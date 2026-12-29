@@ -42,7 +42,7 @@ export interface UseLabelsReturn<G extends LabelGroup> {
   errorMessage: (error: unknown, fallback?: string) => string
   /**
    * The label at `group.key` of any group, or `null` when no source has it
-   * (not the component's `labels`, not `appConfig.backend.labels`, not a
+   * (not the component's `labels` when the key is of its own group, not `appConfig.backend.labels`, not a
    * `backend.<group>.<key>` message, not the package's English): for a key
    * your own data names, such as a task's `label`, which is plain text when
    * it is not a key.
@@ -178,6 +178,29 @@ export function useLabels<G extends LabelGroup>(group: G, overrides?: MaybeRefOr
   const englishLocale = () => locale.value !== undefined && /^en(?:-|$)/i.test(locale.value)
 
   /**
+   * A label from the app's i18n messages, `undefined` when they have none
+   * of their own: asked for the active locale's alone, the package's English
+   * reached through the fallback chain is not one.
+   */
+  const fromMessages = (path: string, params: LabelParams, english: string | undefined, sources: LabelSources): string | undefined => {
+    const message = `backend.${path}`
+    if (!i18n?.te(message)) return undefined
+    // A placeholder without a value stays as written, as the formatter
+    // leaves it; vue-i18n would leave it out.
+    const named: Record<string, unknown> = { ...params }
+    // vue-i18n indexes a message's forms by the count, and a fraction is no index: it takes the form for many, as in the formatter, and still reads as itself.
+    const fraction = typeof params.count === 'number' && !Number.isInteger(params.count)
+    if (fraction) named.count = String(params.count)
+    for (const name of english === undefined ? [] : placeholders(english)) named[name] ??= `{${name}}`
+    // A key this locale leaves out falls back quietly: the package's English is the plan, not a slip.
+    const text = i18n.t(message, named, { ...(typeof params.count === 'number' ? { plural: fraction ? 2 : params.count } : {}), missingWarn: false, fallbackWarn: false })
+    // `te` answers through the fallback chain, so the package's own English, reached
+    // from another locale or registered for an English one, is not the locale's own.
+    const inLocale = i18n.te(message, currentLocale()) && !englishLocale()
+    return sources === 'all' || inLocale || english === undefined || text !== formatLabel(english, params) ? text : undefined
+  }
+
+  /**
    * One label of any group, through the four sources in order; with
    * `sources`, through the app's overrides alone or the active locale's
    * messages alone, and the key when they have none.
@@ -194,19 +217,8 @@ export function useLabels<G extends LabelGroup>(group: G, overrides?: MaybeRefOr
     if (sources === 'overrides') return path
     if (import.meta.dev && groupName === 'notifications') warnOnce(path, () => shadowWarning(path, overrideOf(key.replace(/Yours$/, ''))))
     const english = englishLabel(path, groupName === group)
-    const message = `backend.${path}`
-    if (i18n?.te(message)) {
-      // A placeholder without a value stays as written, as the formatter
-      // leaves it; vue-i18n would leave it out.
-      const named: Record<string, unknown> = { ...params }
-      for (const name of english === undefined ? [] : placeholders(english)) named[name] ??= `{${name}}`
-      // A key this locale leaves out falls back quietly: the package's English is the plan, not a slip.
-      const text = i18n.t(message, named, { ...(typeof params.count === 'number' ? { plural: params.count } : {}), missingWarn: false, fallbackWarn: false })
-      // `te` answers through the fallback chain, so the package's own English, reached
-      // from another locale or registered for an English one, is not the locale's own.
-      const inLocale = i18n.te(message, currentLocale()) && !englishLocale()
-      if (sources === 'all' || inLocale || english === undefined || text !== formatLabel(english, params)) return text
-    }
+    const message = fromMessages(path, params, english, sources)
+    if (message !== undefined) return message
     return english === undefined || sources !== 'all' ? path : formatLabel(english, params)
   }
 
@@ -235,9 +247,9 @@ export function useLabels<G extends LabelGroup>(group: G, overrides?: MaybeRefOr
     return children
   }
 
-  const anyGroup = (key: string, params: LabelParams = {}, sources: LabelSources = 'all') => {
+  const anyGroup = (key: string, params: LabelParams = {}, sources: LabelSources = 'all', own?: LabelTree) => {
     const [groupName, ...rest] = key.split('.')
-    return resolve(groupName as LabelGroup, rest.join('.'), params, undefined, sources)
+    return resolve(groupName as LabelGroup, rest.join('.'), params, groupName === group ? own : undefined, sources)
   }
   // The app's own labels first, each source from its most specific key to the code's, then the package's.
   const errorMessage = (error: unknown, fallback?: string): string => {
@@ -255,7 +267,7 @@ export function useLabels<G extends LabelGroup>(group: G, overrides?: MaybeRefOr
 
   const lookup = (key: string, params: LabelParams = {}): string | null => {
     if (!/^[A-Z]\w*(?:\.\w+)+$/i.test(key)) return null
-    const text = anyGroup(key, params)
+    const text = anyGroup(key, params, 'all', toValue(overrides) as LabelTree | undefined)
     return text === key ? null : text
   }
 

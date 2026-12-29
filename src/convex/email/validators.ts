@@ -104,7 +104,7 @@ export const vEmailSyncReport = v.object({
     action: v.union(v.literal('created'), v.literal('updated'), v.literal('exists'), v.literal('would-create'), v.literal('would-update'), v.literal('skipped'), v.literal('missing')),
     missingEvents: v.array(v.string()),
     enabled: v.optional(v.boolean()),
-    changed: v.optional(v.union(v.literal('enabled'), v.literal('would-enable'), v.literal('secret-rotated'), v.literal('would-rotate'))),
+    changed: v.optional(v.union(v.literal('enabled'), v.literal('would-enable'), v.literal('secret-rotated'), v.literal('would-rotate'), v.literal('secret-read'), v.literal('would-read-secret'))),
     secret: v.optional(v.string()),
   }),
   senders: v.array(v.object({

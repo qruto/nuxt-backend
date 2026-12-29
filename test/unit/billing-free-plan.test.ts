@@ -226,11 +226,21 @@ describe('the billing entities the auth routes make', () => {
     const { userId } = await flow.signInWithCode('ada@example.com')
     const [workspace] = flow.db.organization!
     // The account's after-hook runs first; the session's workspace is made as the sign-up's session opens.
-    expect(listener.mock.calls.map(([, entity]) => entity)).toEqual([{ kind: 'user', id: userId }, { kind: 'workspace', id: workspace!.id }])
+    expect(listener.mock.calls.map(([, entity]) => entity)).toEqual([{ kind: 'user', id: userId }, { kind: 'workspace', id: workspace!.id, personalOf: userId }])
     // The listener gets the request's context, which can queue work.
     expect(listener.mock.calls[0]![0]).toBe(flow.runtime.ctx)
     await flow.signInWithCode('ada@example.com')
     expect(listener).toHaveBeenCalledTimes(2)
+  })
+
+  it('tells whose personal workspace it made, after their last one was deleted too', async () => {
+    const { flow, listener } = await heard()
+    const { userId, cookie } = await flow.signInWithCode('ada@example.com')
+    const [first] = flow.db.organization!
+    expect((await flow.post('/organization/delete', { organizationId: first!.id }, { cookie })).status).toBe(200)
+    const [next] = flow.db.organization!
+    expect(next!.id).not.toBe(first!.id)
+    expect(listener).toHaveBeenLastCalledWith(flow.runtime.ctx, { kind: 'workspace', id: next!.id, personalOf: userId })
   })
 
   it('tells of a workspace a member creates, once the route answered', async () => {
@@ -274,7 +284,7 @@ describe('the billing entities the auth routes make', () => {
       .map(([delay, reference, args]) => [delay, getFunctionName(reference as FunctionReference<'action'>), args])
       .filter(([, name]) => name === 'billing:startFreePlan')
     // `billing:startFreePlan` decides: nothing without a free plan, nor for the kind billing does not bill.
-    expect(queued).toEqual([[0, 'billing:startFreePlan', { entityId: userId, kind: 'user' }], [0, 'billing:startFreePlan', { entityId: workspace!.id, kind: 'workspace' }]])
+    expect(queued).toEqual([[0, 'billing:startFreePlan', { entityId: userId, kind: 'user' }], [0, 'billing:startFreePlan', { entityId: workspace!.id, kind: 'workspace', personalOf: userId }]])
   })
 
   it('holds a member to a few new workspaces an hour: each one is a billing entity', async () => {

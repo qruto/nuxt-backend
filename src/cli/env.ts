@@ -1,13 +1,12 @@
 import { defineCommand, type ArgsDef } from 'citty'
 import { runConvex } from '../convex-cli'
-import { readEnvFiles } from '../deployment'
+import { deployKeyType, readEnvFiles } from '../deployment'
 import { ENV_DEFAULT_TYPES, runEnvDefaults, type EnvDefaultType } from '../env-defaults'
-import { deployKeyType, deploymentFlags, devPushRefusal, envPushLines, runEnvPush, type EnvPushRunResult } from '../env-push'
+import { deploymentFlags, envPushLines, runEnvPush, type EnvPushRunResult } from '../env-push'
 import { type EnvelopeDeployment, deploymentOf, type Outcome, withContract } from './contract'
 import { forceRefusal, parseForce } from './env-push-args'
 import { type Failure, failureOf, refusal } from './failure'
 import { envRotate } from './rotate'
-import { targetKeyRefusal } from './target'
 
 /** What `env push` did with each name: names and outcomes, never a value. */
 export interface EnvPushData {
@@ -101,9 +100,8 @@ function parseSiteUrl(raw: string | undefined): string | undefined {
 /**
  * A deploy key the Convex CLI would follow somewhere other than the target.
  * A preview is reached with the developer's login or a preview key; project
- * defaults are never written with a production key in hand; the dev
- * deployment is pushed to with no key or a dev one (`devPushRefusal`), and
- * production with none or its own.
+ * defaults are never written with a production key in hand. The dev and the
+ * production deployment are the runner's to check.
  */
 function deployKeyRefusal(target: EnvPushTarget, rootDir: string): string | null {
   const type = deployKeyType({ ...readEnvFiles(rootDir), ...process.env })
@@ -113,8 +111,7 @@ function deployKeyRefusal(target: EnvPushTarget, rootDir: string): string | null
   if (target.kind === 'defaults' && type === 'prod') {
     return 'CONVEX_DEPLOY_KEY is a production deploy key. Write project env defaults with your login, or a dev or preview key.'
   }
-  if (target.kind !== 'deployment') return null
-  return target.prod ? targetKeyRefusal(rootDir, true) ?? null : devPushRefusal(rootDir)
+  return null
 }
 
 /** Where `env push` writes, as its envelope's `deployment` and its first line say it: project defaults are no deployment. */

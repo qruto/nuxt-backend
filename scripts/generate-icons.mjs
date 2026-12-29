@@ -29,7 +29,7 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const GROUND = '#111a14'
 
 function write(file, data) {
-  // fallow-ignore-next-line security-sink -- every `file` is a fixed path named below, inside the repository; verified 2026-12-25
+  // fallow-ignore-next-line security-sinks -- every `file` is a fixed path named below, inside the repository; verified 2026-12-25
   writeFileSync(join(root, file), data)
   console.log(`${file.padEnd(58)} ${String(data.length).padStart(6)} B`)
 }
@@ -69,7 +69,7 @@ for (const [file, data] of Object.entries(drawings)) write(file, data)
 
 for (const scheme of ['dark', 'light']) {
   const file = `.github/assets/hero-${scheme}.svg`
-  // fallow-ignore-next-line security-sink -- one of the README's two heroes, at a fixed path; verified 2026-12-25
+  // fallow-ignore-next-line security-sinks -- one of the README's two heroes, at a fixed path; verified 2026-12-25
   const hero = readFileSync(join(root, file), 'utf-8')
   const place = /(<g id="mark"[^>]*>)[\s\S]*?(<\/g><!-- \/mark -->)/
   if (!place.test(hero)) throw new Error(`generate-icons: ${file} has no <g id="mark">…</g><!-- /mark --> to draw in.`)

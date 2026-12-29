@@ -1,15 +1,10 @@
-import type { DefaultFunctionArgs, FunctionReference } from 'convex/server'
-import { computed, type ComputedRef, inject, type MaybeRefOrGetter, toValue } from 'vue'
-import { ConvexAuthStateKey, useAction, useMutation } from 'nuxt-convex-module/client'
-import { useActions } from '../../core/utils/actions'
+import { computed, type ComputedRef, type MaybeRefOrGetter, toValue } from 'vue'
+import { useAction } from 'nuxt-convex-module/client'
+import { adminCalls, useAdminRead } from '../../core/utils/admin-read'
 import type { BackendError } from '../../core/utils/backend-error'
-import { diagnostics } from '../../core/utils/diagnostics'
-import { useLiveQuery } from '../../core/utils/live-query'
-import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import type { WaitlistApiRefs, WaitlistCaps, AdminWaitlist } from './use-waitlist'
 import type { WaitlistStatus } from '../../../convex/access/waitlist/rules'
-import { missingFunction } from '../../core/utils/missing-function'
 
 export type { WaitlistCaps, AdminWaitlist, WaitlistEntry } from './use-waitlist'
 export type { WaitlistStatus } from '../../../convex/access/waitlist/rules'
@@ -65,38 +60,18 @@ export interface UseAdminWaitlistReturn {
  */
 export function useAdminWaitlist(options: UseAdminWaitlistOptions = {}): UseAdminWaitlistReturn {
   const api = useBackendNamespace<WaitlistApiRefs>('waitlist', 'useAdminWaitlist', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
-  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const authLoading = computed(() => auth != null && auth.isLoading.value)
   const filter = computed(() => Object.fromEntries(Object.entries(toValue(options.filter) ?? {}).filter(([, value]) => typeof value === 'string' && value.trim())) as WaitlistFilter)
-  const read = useLiveQuery(api.getAdminWaitlist, () => (signedOut.value ? 'skip' : filter.value))
-  const actions = useActions({ signedOut: () => signedOut.value })
-  const { isPending, run } = actions
-  const call = <A extends DefaultFunctionArgs, R>(ref: FunctionReference<'mutation', 'public', A, R> | undefined, name: string) => {
-    if (!ref && diagnostics.enabled) console.warn(missingFunction(name, 'useAdminWaitlist()').message)
-    const mutate = ref ? useMutation(ref) : null
-    return (args: A) => run(async () => {
-      if (!mutate) throw missingFunction(name, 'useAdminWaitlist()')
-      return await mutate(args as never) as R
-    })
-  }
+  const { data, state, run } = useAdminRead(api.getAdminWaitlist, () => filter.value)
+  const call = adminCalls(run, 'useAdminWaitlist()')
   const admit = call(api.admitWaitlist, 'admitWaitlist')
   const decline = call(api.declineWaitlist, 'declineWaitlist')
   const note = call(api.noteWaitlist, 'noteWaitlist')
   const planWave = call(api.planWaitlistWave, 'planWaitlistWave')
   const readCaps = api.getAdminWaitlistCaps ? useAction(api.getAdminWaitlistCaps) : null
 
-  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
-    console: computed(() => {
-      if (authLoading.value) return undefined
-      if (signedOut.value || read.error.value?.code === 'forbidden') return null
-      return read.data.value
-    }),
-    isLoading: state.isLoading,
-    isReady: state.isReady,
-    isPending,
-    error: state.error,
+    console: data,
+    ...state,
     admit: async input => (await admit(input)).admitted,
     decline: async (ids, { abuse } = {}) => (await decline({ ids, ...(abuse ? { abuse } : {}) })).declined,
     note: async (id, text) => {

@@ -1,5 +1,6 @@
 import { createCreemProvider } from './creem/index.js'
 import { createDodoProvider } from './dodo/index.js'
+import { keyMismatch } from './keys.js'
 import { createPolarProvider } from './polar/index.js'
 import type { BillingProvider, BillingProviderOptions } from './provider.js'
 import { createStripeProvider } from './stripe/index.js'
@@ -28,8 +29,10 @@ export function billingProviderName(value: string | undefined): BillingProviderN
   throw new Error(`[nuxt-backend] BILLING_PROVIDER is "${value}": set it to one of ${BILLING_PROVIDER_NAMES.join(', ')}.`)
 }
 
-/** The adapter for `name`, with the provider's secret API key. */
+/** The adapter for `name`, with the provider's secret API key; refused with a key of the provider's other mode. */
 export function createBillingProvider(name: BillingProviderName, options: BillingProviderOptions): BillingProvider {
   if (!options.apiKey) throw new Error(`[nuxt-backend] ${name} billing needs BILLING_ACCESS_TOKEN: the provider's secret API key.`)
+  const mismatch = keyMismatch(name, options.apiKey, options.environment)
+  if (mismatch) throw new Error(`[nuxt-backend] BILLING_ACCESS_TOKEN ${mismatch}: set ${name}'s ${options.environment === 'production' ? 'live' : 'test-mode'} key on the deployment. BACKEND_ENVIRONMENT decides where billing runs: live only on production.`)
   return FACTORIES[name](options)
 }

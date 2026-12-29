@@ -30,7 +30,7 @@ Start with [Polar](/docs/build/billing/providers/polar) unless you have a reason
 | [Polar](/docs/build/billing/providers/polar) | You want pay-as-you-go, pauses until a date, or the provider that covers the most |
 | [Stripe](/docs/build/billing/providers/stripe) | Your company already uses Stripe, or you want several currencies and promotions without Polar. Digital products only, and no pause |
 | [Dodo](/docs/build/billing/providers/dodo) | You can't use Polar, and want pauses and part refunds |
-| [Creem](/docs/build/billing/providers/creem) | You need no gifts, no part refunds and no switch from yearly to monthly |
+| [Creem](/docs/build/billing/providers/creem) | You need no gifts and no part refunds |
 
 Compare their fees and the countries they pay out to on their own sites, as these change.
 
@@ -44,7 +44,8 @@ What each can do here, from the code:
 |---|---|---|---|---|
 | Trials (`trials`) | Yes | Yes | Yes | Yes |
 | Pause a plan (`pause`) | Until a date | No | Until resumed | Until resumed |
-| A plan change that waits, as from yearly to monthly (`scheduledChanges`) | Yes | Yes | Yes | No |
+| A plan change that ends a trial with a first payment (`endsTrial`) | Yes | Yes | Yes | No |
+| Who keeps a plan change that waits for the period to end (`scheduledChanges`) | The provider | The provider | The provider | Your backend |
 | Refund from your app (`refunds`) | All or a part | All or a part | All or a part | All of it |
 | Open an invoice from your app (`invoices`) | Yes | Yes | Yes | No, sent by email |
 | Discounts (`discounts`) | From your catalog, and codes | From your catalog, and codes | Codes made in its dashboard | Codes made in its dashboard |
@@ -92,6 +93,13 @@ Each provider looks at your business before it sends you money. Start one or two
 ## Change provider later
 
 Your code doesn't change, but your customers do. People who already pay stay with the old provider until they subscribe again with the new one, because cards can't move. So choose before you launch if you can.
+
+After the change, your app works with the new provider only:
+
+- **A plan at the old provider** can't be changed, paused or canceled in your app. The call is refused as [`invalid_input` with `former_provider`](/docs/reference/backend/errors#invalid_input), and the message sends the person to the old provider's receipt email. You can also cancel it for them in that provider's dashboard.
+- **The billing section says so.** It names the plan and the old provider, and sends people to the link in its receipts. With [`legal.contactPoints.users`](/docs/ship/compliance/moderation), or else `legal.contact`, set, it links to you too. There is no link to the old provider's portal, because your backend no longer has its key. In a page of yours, read `useBilling().former`.
+- **People can subscribe again at once.** A plan at the old provider doesn't stand in the way of a new checkout. It isn't canceled by it either, and `<PricingTable>` says that above the plans. Ask them to cancel the old one, or do it for them.
+- **Your app doesn't hear when the old plan ends.** The old provider's events no longer arrive, so the note stays after someone cancels there. Only a plan that was already set to end before the change loses its note by itself, on that date.
 
 ## Good to know
 

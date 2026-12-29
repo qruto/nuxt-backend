@@ -45,6 +45,11 @@ type Named = [(typeof plugins)[number]] extends [BackendAuthPlugin] ? [BackendAu
  * protection plugin answers the bot check's challenge on the requests that
  * send a code, when the app shows one.
  *
+ * It looks `fetch` up as each request leaves. Better Auth would keep the one
+ * it finds here, and BotID's client puts its own in place once it has loaded,
+ * which can be later: a request sent with the first one carries no sign that
+ * it was checked, and the app's server refuses it as a bot's.
+ *
  * Point `convex.betterAuth.authClient` at your own module to replace it —
  * include these plugins (plus yours, e.g. `crossDomainClient()`) to keep the
  * bundled flows and composables working. The package's own plugins are not
@@ -55,6 +60,9 @@ type Named = [(typeof plugins)[number]] extends [BackendAuthPlugin] ? [BackendAu
  * `better-auth/client/plugins` — which work the same and load more with
  * the client (the passkey ceremony alone is about 12 kB).
  */
-export const authClient: VueAuthClient<{ plugins: BackendAuthPlugin[] }> = createAuthClient({ plugins: plugins satisfies Named[] })
+export const authClient: VueAuthClient<{ plugins: BackendAuthPlugin[] }> = createAuthClient({
+  plugins: plugins satisfies Named[],
+  fetchOptions: { customFetchImpl: (input: string | URL | Request, init?: RequestInit) => globalThis.fetch(input, init) },
+})
 
 export type AuthClient = typeof authClient

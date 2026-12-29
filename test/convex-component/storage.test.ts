@@ -190,6 +190,14 @@ const testing = {
       await ctx.db.patch(row._id, { sha256: undefined })
     },
   }),
+  /** Records of more files identical to one. */
+  copyFile: mutationGeneric({
+    args: { id: v.string(), uploads: v.array(v.string()) },
+    handler: async (ctx, { id, uploads }) => {
+      const { _id, _creationTime, servedId, ...row } = (await ctx.db.query('files').collect()).find(file => file.storageId === id)!
+      for (const storageId of uploads) await ctx.db.insert('files', { ...row, storageId })
+    },
+  }),
 }
 const backend = (componentsGeneric() as unknown as { backend: Record<string, Record<string, FunctionReference<'query' | 'mutation' | 'action', 'internal'>>> }).backend
 
@@ -252,7 +260,7 @@ async function stored(t: App): Promise<number> {
 }
 
 /** The component's owner records. */
-async function records(t: App): Promise<Array<{ servedId?: string, contentType?: string, status: string }>> {
+async function records(t: App): Promise<Array<{ servedId?: string, size?: number, contentType?: string, status: string }>> {
   return await t.query(backend.testing!.files as unknown as FunctionReference<'query', 'internal'>, {}) as never
 }
 
@@ -356,6 +364,21 @@ describe('upload URLs and claims', () => {
     expect(record!.servedId).toBeDefined()
   })
 
+  test('a claimed upload\'s bytes are read by its id once it is checked, in an action and in an export\'s zip', async () => {
+    const t = appUnderTest()
+    const author = await asUser(t)
+    const id = await author.mutation(ref.create, { title: 'Monday' })
+    const fileId = await upload(t, exifJpeg())
+    await author.mutation(ref.attachFile, { id, fileId })
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    const [record] = await records(t)
+    const bytes = await t.action(backend.storage!.bytes as unknown as FunctionReference<'action', 'internal'>, { storageId: fileId }) as ArrayBuffer | null
+    expect(bytes?.byteLength).toBe(record!.size)
+    const { exportId } = await t.mutation(backend.account!.startExport as unknown as FunctionReference<'mutation', 'internal'>, { userId: author.userId }) as { exportId: string }
+    const parts = await t.action(backend.account!.bundleFiles as unknown as FunctionReference<'action', 'internal'>, { exportId, files: [{ storageId: fileId, name: 'files/photo.jpg', size: record!.size! }] }) as Array<{ files: string[] }>
+    expect(parts.map(part => part.files)).toEqual([['files/photo.jpg']])
+  })
+
   test('a kept file is served from a copy under its sniffed type, never under the type its uploader declared', async () => {
     const t = appUnderTest()
     const polyglot = new Uint8Array([...new TextEncoder().encode('GIF89a'), 1, 0, 1, 0, ...new TextEncoder().encode('<script>alert(1)</script>')])
@@ -423,6 +446,33 @@ describe('removing an intimate image\'s copies', () => {
     expect(await stored(t)).toBe(0)
     await checkedPhoto(t, other)
     expect(await stored(t)).toBe(0)
+  })
+
+  test('every file a removal names goes, and every copy of it, however many', async () => {
+    const t = appUnderTest()
+    const author = await asUser(t)
+    const photo = await checkedPhoto(t, author)
+    await t.mutation(backend.testing!.copyFile as unknown as FunctionReference<'mutation', 'internal'>, { id: photo, uploads: await Promise.all(Array.from({ length: 250 }, () => upload(t, exifJpeg()))) })
+    // The photo is named past the files one transaction takes.
+    await removeCopies(t, [...Array.from({ length: 20 }, (_, index) => `gone_${index}`), photo])
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    expect(await records(t)).toEqual([])
+    await checkedPhoto(t, author)
+    expect(await stored(t)).toBe(0)
+  })
+
+  test('an image a model made is refused when someone uploads it, and its uploaded copies go with it', async () => {
+    const t = appUnderTest()
+    const author = await asUser(t)
+    const other = await asUser(t)
+    // Kept as the model's step keeps it: with a description of its source no upload keeps.
+    const generated = await t.action(backend.ai!.storeGeneratedImage as unknown as FunctionReference<'action', 'internal'>, { bytes: exifJpeg().slice().buffer, contentType: 'image/jpeg', owner: author.workspaceId!, userId: author.userId, models: ['test/image'], inputs: [], sourceType: 'trainedAlgorithmicMedia' }) as string
+    await checkedPhoto(t, other)
+    expect(await records(t)).toHaveLength(2)
+    await removeCopies(t, [generated])
+    expect(await records(t)).toEqual([])
+    await checkedPhoto(t, other)
+    expect(await records(t)).toEqual([])
   })
 
   test('an upload still checked is removed by its check, with the copies of its stripped bytes', async () => {
@@ -762,28 +812,42 @@ describe('signed URLs', () => {
   const tick = (t: App) => t.mutation(backend.storage!.tickUrlClock as unknown as FunctionReference<'mutation', 'internal'>, {})
   const expiresOf = (url: string | null) => Number(new URL(url!).searchParams.get('expires'))
 
-  test('answer the same URL between two ticks of the URL clock, and a later one after the next', async () => {
+  test('answer 404 for a path that decodes to nothing', async () => {
+    expect((await appUnderTest().fetch('/storage/%?expires=1&signature=x')).status).toBe(404)
+  })
+
+  test('answer the same URL within a step of half its life, and a later one after the next tick', async () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const photoId = await author.mutation(ref.addOwnPhoto, { photo: png() })
-    // A quarter past: the twenty minutes below cross a half hour with no tick.
+    // Five past: the twenty minutes below stay within the half hour, and the tick falls in the next.
     const half = 30 * 60 * 1000
-    vi.advanceTimersByTime((half / 2 - (Date.now() % half) + half) % half)
+    vi.advanceTimersByTime((half / 6 - (Date.now() % half) + half) % half)
     await tick(t)
-    const tickedAt = Date.now()
+    const madeAt = Date.now()
     const first = await t.query(ref.downloadUrl, { storageId: photoId })
     // Twenty minutes on, no tick: the same URL, so the browser's cache holds.
     vi.advanceTimersByTime(20 * 60 * 1000)
     expect(await t.query(ref.downloadUrl, { storageId: photoId })).toBe(first)
-    // It counts from the tick, not from now: at least the hour, half as long again at most.
-    expect(expiresOf(first) - tickedAt).toBeGreaterThanOrEqual(HOUR)
-    expect(expiresOf(first) - tickedAt).toBeLessThanOrEqual(1.5 * HOUR)
+    // At least the hour, half as long again at most.
+    expect(expiresOf(first) - madeAt).toBeGreaterThanOrEqual(HOUR)
+    expect(expiresOf(first) - madeAt).toBeLessThanOrEqual(1.5 * HOUR)
     vi.advanceTimersByTime(10 * 60 * 1000)
     await tick(t)
     const second = await t.query(ref.downloadUrl, { storageId: photoId })
     expect(expiresOf(second) - expiresOf(first)).toBe(30 * 60 * 1000)
     // Still good past the next tick: never expired on a live page.
     expect(expiresOf(second) - Date.now()).toBeGreaterThan(30 * 60 * 1000)
+  })
+
+  test('a short URL works for its whole life, long after the last tick', async () => {
+    const t = appUnderTest()
+    const photoId = await (await asUser(t)).mutation(ref.addOwnPhoto, { photo: png() })
+    await tick(t)
+    vi.advanceTimersByTime(25 * 60 * 1000)
+    const url = await t.query(ref.downloadUrl, { storageId: photoId, ttl: 5 * 60 * 1000 })
+    expect(expiresOf(url) - Date.now()).toBeGreaterThanOrEqual(5 * 60 * 1000)
+    expect(expiresOf(url) - Date.now()).toBeLessThanOrEqual(7.5 * 60 * 1000)
   })
 
   test('a longer URL changes once a step of half its life, not on every tick', async () => {
@@ -827,6 +891,25 @@ describe('share links', () => {
     await author.mutation(ref.revokeShareLink, { table: 'strips', id })
     expect(await t.query(ref.shared, { token: rotated.token })).toBeNull()
     expect(await author.query(ref.getShareLink, { table: 'strips', id })).toBeNull()
+  })
+
+  test('a link turned on by another spelling of the row\'s id is the row\'s link: shown, replaced and revoked by its id', async () => {
+    const t = appUnderTest()
+    const author = await asUser(t)
+    const id = await author.mutation(ref.create, { title: 'Monday' })
+    // Convex reads an id's older spelling too; convex-test does not, so the spelling is taught here.
+    const { Convex } = globalThis as unknown as { Convex: { syscall: (op: string, args: string) => string } }
+    const syscall = Object.getOwnPropertyDescriptor(Convex, 'syscall')!.get! as () => typeof Convex.syscall
+    vi.spyOn(Convex as { syscall: unknown }, 'syscall', 'get').mockImplementation(() => (op: string, args: string) => syscall()(op, op === '1.0/db/normalizeId' ? args.replace('older:', '') : args))
+    const older = `older:${id}`
+
+    const { token } = await author.mutation(ref.enableShareLink, { table: 'strips', id: older })
+    expect(await t.query(ref.shared, { token })).toMatchObject({ title: 'Monday' })
+    expect(await author.query(ref.getShareLink, { table: 'strips', id })).not.toBeNull()
+    const next = await author.mutation(ref.enableShareLink, { table: 'strips', id })
+    expect(await t.query(ref.shared, { token })).toBeNull()
+    await author.mutation(ref.revokeShareLink, { table: 'strips', id: older })
+    expect(await t.query(ref.shared, { token: next.token })).toBeNull()
   })
 
   test('onEnable runs in the same mutation, with the caller, the row and the link, and a throw rolls the link back', async () => {

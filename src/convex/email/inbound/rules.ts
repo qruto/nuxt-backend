@@ -3,14 +3,15 @@
 // the app's email domain and the tests read the same names, limits and
 // checks.
 
+import { addressProblem, EMAIL_ADDRESS_MAX } from '../../core/address.js'
+import { clip } from '../../core/text.js'
+
 /** The shortest message the contact form takes, in characters (after trimming). */
 export const CONTACT_MESSAGE_MIN = 10
 /** The longest message the contact form takes, in characters. */
 export const CONTACT_MESSAGE_MAX = 2000
 /** The longest name the contact form takes, in characters. */
 export const CONTACT_NAME_MAX = 100
-/** The longest address an email can have (RFC 5321). */
-export const EMAIL_ADDRESS_MAX = 254
 
 /** How long a contact message and an inbound message are kept: 90 days. */
 export const INBOUND_RETENTION_MS = 90 * 24 * 60 * 60 * 1000
@@ -21,6 +22,8 @@ export const REPLY_ADDRESS_RETENTION_MS = 365 * 24 * 60 * 60 * 1000
 export const INBOUND_TEXT_MAX = 20_000
 /** The most attachments of one message that are listed (name and size). */
 export const INBOUND_ATTACHMENTS_MAX = 20
+/** The most addresses on the receiving domain that one email reaches. */
+export const INBOUND_RECIPIENTS_MAX = 20
 /** The most messages the Inbox tab lists. */
 export const INBOX_CONSOLE_ROWS = 100
 /** The longest reply an administrator sends from the Inbox tab. */
@@ -67,9 +70,19 @@ export interface ParsedAddress {
   name?: string
 }
 
-/** `Name <local@domain>` or a bare `local@domain`, taken apart; `null` for anything else. */
+/**
+ * Whether a `From` names one mailbox: a message may list several, and then
+ * no check vouches for the one that is shown. Commas in a quoted name, a
+ * comment or a bare one (`Doe, Ana <ana@example.com>`) name no other.
+ */
+export function namesOneMailbox(from: string): boolean {
+  const bare = from.replace(/"(?:[^"\\]|\\.)*"|\([^()]*\)/g, '')
+  return bare.split(/[,;]/).filter(part => part.includes('@')).length <= 1
+}
+
+/** `Name <local@domain>` or a bare `local@domain`, taken apart; `null` for anything else, a list of addresses included. */
 export function parseAddress(value: unknown): ParsedAddress | null {
-  if (typeof value !== 'string') return null
+  if (typeof value !== 'string' || !namesOneMailbox(value)) return null
   const text = value.trim()
   const angle = /^(.*)<([^<>]+)>\s*$/.exec(text)
   const raw = (angle ? angle[2]! : text).trim()
@@ -140,6 +153,15 @@ export function authenticSender(authentication: InboundAuthentication | null | u
   return strict ? dmarc === 'pass' : true
 }
 
+/** The most addresses of a `Reply-To` that are kept: more than any mail program writes. */
+const REPLY_TO_MAX = 20
+
+/** Where an answer to a message goes: the addresses of its `Reply-To`, else its sender. One that reads as no address is kept as written. */
+export function replyRecipients(replyTo: readonly string[] | null | undefined, sender: string): string[] {
+  const named = [...new Set((replyTo ?? []).map(value => parseAddress(value)?.address ?? clip(value.trim(), EMAIL_ADDRESS_MAX)).filter(Boolean))]
+  return named.length ? named.slice(0, REPLY_TO_MAX) : [sender]
+}
+
 /** What the contact form sends, as the deployment checks it. */
 export interface ContactInput {
   name?: string
@@ -156,7 +178,7 @@ export function contactProblem(input: ContactInput, { signedIn }: { signedIn: bo
   if (!signedIn) {
     if (!input.name?.trim()) return { field: 'name', reason: 'required' }
     if (!input.email?.trim()) return { field: 'email', reason: 'required' }
-    if (!parseAddress(input.email) || /<|>/.test(input.email)) return { field: 'email', reason: 'malformed' }
+    if (addressProblem(input.email.trim()) === 'malformed') return { field: 'email', reason: 'malformed' }
   }
   return null
 }
@@ -172,7 +194,7 @@ export function newContactRef(): string {
 
 /** Strip what could pass as a header or a second line from a name that goes into a subject. */
 function oneLine(text: string, max: number): string {
-  return text.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
+  return clip(text.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim(), max)
 }
 
 /**

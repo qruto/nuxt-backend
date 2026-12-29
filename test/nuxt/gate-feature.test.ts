@@ -23,6 +23,12 @@ vi.mock('#hub/auth-session', async () => {
   return { useAuthSession: () => ({ isLoading: computed(() => false), isAuthenticated: computed(() => true), banned: computed(() => false), hasRole: () => true }) }
 })
 
+// The session's own module needs an auth client, which nothing here reads.
+vi.mock('../../src/runtime/core/utils/reader', async () => {
+  const { computed, shallowRef } = await import('vue')
+  return { claimsRefreshed: shallowRef(0), useReaderKey: () => computed(() => 'u1:') }
+})
+
 const featuresRef = makeFunctionReference<'query'>('billing:getFeatures')
 
 let client: ConvexVueClient

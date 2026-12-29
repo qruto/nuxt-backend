@@ -67,7 +67,7 @@ cost: { estimate: 20, creditsPerUsd: 100, round: 'up', minimum: 1 }
 | `round`, `minimum` | Whole credits, and the least a run costs. |
 | `prices` | [Token prices](/docs/build/ai/metered-actions#token-pricing) for models that don't report their cost. |
 
-If a call doesn't say what it cost and has no price, the whole estimate is charged, so a call is never free by accident. If every model call in a run fails, all the credits go back. You still pay the provider for the tokens it used.
+The whole estimate is charged if a call doesn't say what it cost and has no price, or if its provider didn't count the tokens. So a call is never free by accident. If every model call in a run fails, all the credits go back. You still pay the provider for the tokens it used.
 
 This needs a meter that counts amounts, which is what `meters: { credits: {} }` in your catalog gives you.
 
@@ -137,7 +137,7 @@ With `lowBalanceThreshold`, the workspace's activity shows `billing.credits_low`
 - **Per customer,** as usage at your billing provider.
 - **Per model,** on the dashboard of your gateway.
 
-If the log says `ai.cost_over_reservation`, raise that action's estimate. `ai.cost_unreported` means that a call had no price.
+If the log says `ai.cost_over_reservation`, raise that action's estimate. `ai.cost_unreported` means that a call had no price, or that its provider didn't count the tokens.
 
 ## Pause AI
 

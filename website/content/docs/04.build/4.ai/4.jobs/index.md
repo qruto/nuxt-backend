@@ -141,6 +141,8 @@ export const create = member.mutation({
 
 `enqueue` checks the same things as a [metered action](/docs/build/ai/metered-actions#what-happens-on-each-call), and then the plan's [daily budget](/docs/build/ai/jobs/priority#cap-what-an-owner-spends-per-day). If it refuses, the whole mutation is undone: there is no strip, no job, and nothing is spent. A job is never refused because the line is long: it waits.
 
+A job carries at most 64 KiB of arguments, about ten thousand words. Past that, `enqueue` throws `invalid_input` with `reason: 'oversized'`. Save a longer text or a file first, pass its id, and read it in a step.
+
 ### Jobs the app pays for
 
 For content that belongs to everyone, such as examples on a demo page, add `{ billTo: 'app' }` as the last argument of `jobs.enqueue`. The job must be one with `meter: false`. Nobody has to be signed in, so your mutation decides who may start it. Its pictures belong to the app, not to a person.
@@ -192,7 +194,7 @@ Each change of `status` decides what happens to the credits:
 | Starts | `running` | Charged |
 | Ends | `done` | Stay charged |
 | Is canceled while it waits | `canceled` | Given back |
-| Is canceled while it runs | `canceled` | Stay charged. It stops after the current step |
+| Is canceled while it runs | `canceled` | Stay charged, or [pay for what it made](/docs/build/ai/jobs/credits#charge-for-what-a-job-made). It stops after the current step |
 | Fails | `failed` | Given back, also if some steps worked |
 
 `error` says why a job failed:

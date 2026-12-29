@@ -113,7 +113,7 @@ declare module 'nuxt-backend/server' {
   "version": 1,
   "functions": {
     "acceptSaveOffer": "action fc0c5d66ab3e286d bcde375ebd4cbacf user+entity=manage+sensitive",
-    "admitEmails": "mutation cc04eba69b847d1c 523d2364de8f4272 admin+recentSignIn",
+    "admitEmails": "mutation cc04eba69b847d1c 13511f410c36ee07 admin+recentSignIn",
     "admitWaitlist": "mutation 83b9496ea233184e de29e3732477d6c0 admin+recentSignIn",
     "appealDecision": "mutation 6bf5cf0b199c37a1 bcde375ebd4cbacf public",
     "authConfig": "query 5151b7eb8536aa97 614b0e5877e67425 public",

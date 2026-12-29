@@ -390,7 +390,7 @@ What `jobs.cancel` takes.
 
 ```ts
 interface CancelOptions {
-  refund?: boolean // Give a running job's charged credits back as well. Default `false`
+  refund?: boolean // Give a running job's credits back as well. Default `false`
 }
 ```
 
@@ -705,6 +705,7 @@ interface TokenUsage {
   input: number // Input tokens billed at the full rate
   output: number // Output tokens
   cachedInput?: number // Cache-read input tokens, when the model reports them separately
+  cacheWrite?: number // Input tokens written to the prompt cache
 }
 ```
 

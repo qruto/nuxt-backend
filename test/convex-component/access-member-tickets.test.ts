@@ -110,8 +110,8 @@ async function updateUser(app: App, userId: string, update: Record<string, unkno
 }
 
 /** A friend signs up through the token, and the account is made. */
-async function signUp(app: App, email: string, token: string) {
-  const taken = await app.mutation(redeemRef, { email, code: token, ticket: 'access-link' })
+async function signUp(app: App, email: string, token?: string) {
+  const taken = await app.mutation(redeemRef, { email, ...(token ? { code: token } : {}), ticket: 'access-link' })
   const friend = await asUser(app, { email })
   await app.mutation(attachRef, { email, userId: friend.userId })
   return { taken, friend }
@@ -147,7 +147,7 @@ describe('a member\'s ticket', () => {
   test('admits its uses as the member-ticket ticket, labelled with its member on the ledger, then stays the member\'s, used up', async () => {
     const ada = await asUser(t, { email: 'ada@panels.example' })
     const token = tokenOf(await ada.mutation(issueMemberTicket, {}))
-    expect(await t.query(admissionRef, { email: 'friend1@example.org', code: token })).toMatchObject({ phase: 'early-access', ticket: 'access-link', invite: 'valid' })
+    expect(await t.query(admissionRef, { email: 'friend1@example.org', code: token })).toMatchObject({ phase: 'early-access', ticket: 'member-ticket', invite: 'valid' })
     for (const friend of ['friend1@example.org', 'friend2@example.org', 'friend3@example.org']) {
       // The sign-up's hooks see the cohort, never the member's id.
       expect(await t.mutation(redeemRef, { email: friend, code: token, ticket: 'access-link' })).toEqual({ ticket: 'member-ticket', label: 'member' })
@@ -299,6 +299,27 @@ describe('a member\'s ticket', () => {
     expect(await guest.query(getMemberTicket, {})).toEqual({ state: 'none', uses: 3 })
     const guestToken = tokenOf(await guest.mutation(issueMemberTicket, {}))
     expect(await chained.mutation(redeemRef, { email: 'friend-of-friend@example.org', code: guestToken, ticket: 'access-link' })).toMatchObject({ ticket: 'member-ticket' })
+  })
+
+  test('and a workspace invitation don\'t chain either: an account one brought in uses neither, unless the app asks for chains', async () => {
+    const invite = async (app: App, inviterId: string, email: string) =>
+      await app.mutation(components.backend.adapter.create, { input: { model: 'invitation', data: { organizationId: `w-${inviterId}`, email, role: 'member', status: 'pending', expiresAt: Date.now() + DAY, createdAt: Date.now(), inviterId } } } as never)
+    const ada = await asUser(t, { email: 'ada@panels.example' })
+    // A link, then a workspace invitation.
+    const { friend } = await signUp(t, 'friend@example.org', tokenOf(await ada.mutation(issueMemberTicket, {})))
+    await invite(t, friend.userId, 'next@example.org')
+    expect(await t.query(admissionRef, { email: 'next@example.org' })).toMatchObject({ ticket: null })
+    // A workspace invitation, then a link.
+    await invite(t, ada.userId, 'colleague@example.org')
+    const { friend: colleague } = await signUp(t, 'colleague@example.org')
+    expect(await t.query(ticketOf, { userId: colleague.userId })).toEqual({ kind: 'workspace-invitation' })
+    expect(await colleague.mutation(issueMemberTicket, {})).toEqual({ state: 'off' })
+
+    const chained = memberApp({ chain: true })()
+    const host = await asUser(chained, { email: 'ada@panels.example' })
+    const { friend: guest } = await signUp(chained, 'friend@example.org', tokenOf(await host.mutation(issueMemberTicket, {})))
+    await invite(chained, guest.userId, 'next@example.org')
+    expect(await chained.query(admissionRef, { email: 'next@example.org' })).toMatchObject({ ticket: 'workspace-invitation' })
   })
 
   test('claims each friend it admits as its member\'s referral where the app runs a referral program, as the account is made, whatever code a link carries', async () => {

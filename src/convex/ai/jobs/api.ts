@@ -4,9 +4,9 @@ import { backendError } from '../../core/errors.js'
 import { chargeInFlight, MAX_CONCURRENCY, type QueuePolicy, refundInFlight } from '../jobs-policy.js'
 import { logBackend } from '../../core/log.js'
 import { callerId } from '../../core/packaged.js'
-import { isAdministratorNow, requireAdministratorInPerson } from '../../core/policy.js'
+import { hasAnyRole, isAdministratorNow, requireAdministratorInPerson } from '../../core/policy.js'
 import { vAdminJobPage, vJobView, vQueueOverview } from '../validators.js'
-import { APP_OWNER, type JobQueueComponents, type Job, type AdminJob, type QueueChange, type JobQueue, type Ctx, type ReadCtx, type JobRow, defined, chargedOf, createQueueCore, joinLine, type QueueCore, type QueueLine, type QueueOptions } from './queue.js'
+import { APP_OWNER, released, reservationOf, type JobQueueComponents, type Job, type AdminJob, type QueueChange, type JobQueue, type Ctx, type ReadCtx, type JobRow, defined, chargedOf, createQueueCore, joinLine, type QueueCore, type QueueLine, type QueueOptions } from './queue.js'
 import { createBilling } from './billing.js'
 import { createRun, type QueueRun } from './run.js'
 
@@ -36,8 +36,8 @@ export { vJobEnd } from './queue.js'
 export function defineJobQueue(components: JobQueueComponents, options: QueueOptions): JobQueue {
   const core = createQueueCore(components, options)
   const { enqueue, countBudget, holdCredits } = joinLine(core)
-  const { billStep, requireRefundableMeter, billJob } = createBilling(core)
-  const { define, step, runQueue, afterEnd, cancelRunning } = createRun(core, { billStep, requireRefundableMeter })
+  const { billStep, chargeMade, requireRefundableMeter, billJob } = createBilling(core)
+  const { define, step, runQueue, afterEnd, cancelRunning } = createRun(core, { billStep, chargeMade, requireRefundableMeter })
   const { getJob, get, cancelJob, cancel, getQueue, listJobs, setQueue, retryJob, discardJob } = createApi(core, { countBudget, holdCredits, afterEnd, cancelRunning })
 
   return {
@@ -71,7 +71,7 @@ function createApi(core: QueueCore, { countBudget, holdCredits, afterEnd, cancel
   const mayCancel = async (ctx: ReadCtx & { auth: Auth }, job: JobRow, userId: string): Promise<boolean> => {
     if (job.userId === userId) return true
     const role = await reads.memberRole(ctx as never, userId, job.owner)
-    if (role === 'owner' || role === 'admin') return true
+    if (hasAnyRole(role ?? '', ['owner', 'admin'])) return true
     return await isAdmin(ctx, 'cancelJob')
   }
 
@@ -132,7 +132,7 @@ function createApi(core: QueueCore, { countBudget, holdCredits, afterEnd, cancel
 
   // Stopping a job is a way out: it spends no `write`, so a drained bucket never keeps a spend running.
   const cancelJob = fn.mutation('jobs.cancelJob', {
-    // Cancelling forfeits what a running job was charged: the person's own act, never a visit's.
+    // Cancelling forfeits what a running job was charged, or charges what it made: the person's own act, never a visit's.
     policy: { access: 'user', sensitive: true },
     limit: false,
     args: { jobId: v.string(), refund: v.optional(v.boolean()) },
@@ -230,6 +230,9 @@ function createApi(core: QueueCore, { countBudget, holdCredits, afterEnd, cancel
       const budget = job.visitor === undefined ? await countBudget(ctx, job.owner, job.cost, true) : { budgetCounted: 0 }
       // A charge at start that was never refunded carries over: the new run neither holds nor charges again.
       const carry = job.charged && !job.refunded && job.price === undefined
+      // A charge that died on its way kept the last run's hold: it goes back before the new one is taken.
+      const left = job.charged || job.charging === undefined ? undefined : reservationOf(job)
+      if (left) await billing.releaseSpend(ctx as never, released(left))
       const hold = carry ? undefined : await holdCredits(ctx, job.owner, job.meter ?? false, job.cost)
       await ctx.runMutation(queue.requeue, defined({ jobId, hold, carry: carry || undefined, ...budget, policy }))
       await billing.recordEvent(ctx as never, job.owner, { type: 'job.retried', actor, data: { kind: job.kind } } as never)

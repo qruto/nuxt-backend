@@ -5,25 +5,13 @@
  */
 import { existsSync } from 'node:fs'
 import { MCP_SDK } from '../agents'
-import { nonProductionDeployKey } from '../env-push'
-import { readEnvFiles } from '../deployment'
-import { withContract } from './contract'
+import { holdTarget, withContract } from './contract'
 import { CommandFailure, refusal } from './failure'
 
 /** Whether `error` is the SDK failing to resolve, as opposed to a failure inside the server. */
 export function isMissingMcpSdk(error: unknown): boolean {
   const { code, message } = (error ?? {}) as { code?: string, message?: string }
   return (code === 'ERR_MODULE_NOT_FOUND' || code === 'MODULE_NOT_FOUND') && typeof message === 'string' && message.includes(MCP_SDK)
-}
-
-/** Why the server will not start, or null when it may. */
-export function mcpStartRefusal(rootDir: string, prod: boolean): string | null {
-  if (!existsSync(rootDir)) return `${rootDir} does not exist: pass the project directory with --cwd.`
-  if (!prod) return null
-  const type = nonProductionDeployKey({ ...readEnvFiles(rootDir), ...process.env })
-  return type
-    ? `CONVEX_DEPLOY_KEY is a ${type} deployment key, and the Convex CLI would read that deployment instead of production.`
-    : null
 }
 
 export const mcp = withContract('mcp', {
@@ -41,8 +29,8 @@ export const mcp = withContract('mcp', {
     prod: { type: 'boolean', description: 'Read production: the tools that read answer for it, and no tool that writes is listed', default: false },
   },
   async run({ args, rootDir }) {
-    const refused = mcpStartRefusal(rootDir, args.prod)
-    if (refused) throw refusal(refused)
+    if (!existsSync(rootDir)) throw refusal(`${rootDir} does not exist: pass the project directory with --cwd.`)
+    if (args.prod) await holdTarget(rootDir, true)
     // Loaded here, not at the top: every other command runs without the SDK.
     const server = await import('../mcp/server').catch((error: unknown) => {
       if (!isMissingMcpSdk(error)) throw error

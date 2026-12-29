@@ -19,6 +19,7 @@ import type { AiContext } from './context.js'
 import { type AiEmbeddingModel, embeddingModelId, embeddingReachable, meteredEmbeddingModel, requireEmbeddingModel } from './embeddings.js'
 import type { AiMetering } from './metering.js'
 import { type ModelCall, modelRefusal, refusalRouting } from './models.js'
+import { clip } from '../core/text.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { vKnowledgeDocumentPage, vKnowledgeSearch } from './validators.js'
@@ -202,9 +203,9 @@ function requireTitle(title: string): string {
 }
 
 /** A document's text, checked: non-empty, at most {@link KNOWLEDGE_TEXT_MAX} characters. */
-function requireText(text: string, field: 'text' | 'storageId'): string {
-  if (!text.trim()) throw backendError('invalid_input', { field, reason: 'empty' }, '[nuxt-backend] A document needs some text.')
-  if (text.length > KNOWLEDGE_TEXT_MAX) throw backendError('invalid_input', { field, reason: 'too_long' }, `[nuxt-backend] A document is at most ${KNOWLEDGE_TEXT_MAX} characters.`)
+function requireText(text: string): string {
+  if (!text.trim()) throw backendError('invalid_input', { field: 'text', reason: 'empty' }, '[nuxt-backend] A document needs some text.')
+  if (text.length > KNOWLEDGE_TEXT_MAX) throw backendError('invalid_input', { field: 'text', reason: 'too_long' }, `[nuxt-backend] A document is at most ${KNOWLEDGE_TEXT_MAX} characters.`)
   return text
 }
 
@@ -218,7 +219,7 @@ function isText(contentType: string | null): boolean {
 async function uploadText(ctx: ActionCtx, storage: StorageRefs, storageId: string): Promise<{ text: string } | { refused: string }> {
   try {
     const url = await ctx.runQuery(storage.url, { storageId })
-    // fallow-ignore-next-line security-sink -- the URL is the deployment's own file storage URL for an upload the component holds (storage.url), never request input; verified 2026-10-28
+    // fallow-ignore-next-line security-sinks -- the URL is the deployment's own file storage URL for an upload the component holds (storage.url), never request input; verified 2026-10-28
     const response = url ? await fetch(url) : null
     if (!response?.ok || !isText(response.headers.get('content-type'))) return { refused: 'the upload is no plain text or Markdown file' }
     const text = await response.text()
@@ -299,29 +300,30 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
 
     /**
      * Embed one document's text into its namespace, and mark it ready (or
-     * failed). Returns whether it is ready: one removed while it was
-     * embedded is not, and its passages go too.
+     * failed). One removed or replaced while it was embedded comes back
+     * `removed`, and its passages go too. The entry carries no `key`: the component would drop the older document's passages before
+     * anyone knows that this one still stands, and `settleDocument` replaces
+     * them once it does.
      */
-    const embedDocument = async (ctx: EmbedCtx, row: { documentId: string, owner: string, title: string, key?: string }, text: string, calls: ModelCall[]): Promise<boolean> => {
+    const embedDocument = async (ctx: EmbedCtx, row: { documentId: string, owner: string, title: string }, text: string, calls: ModelCall[]): Promise<'ready' | 'removed' | 'failed'> => {
       let rag: Awaited<ReturnType<typeof ragFor>> | undefined
       try {
         rag = await ragFor(calls)
         const { entryId } = await rag.add(ctx as never, {
           namespace: row.owner,
-          ...(row.key === undefined ? {} : { key: row.key }),
           title: row.title,
           text,
           metadata: { documentId: row.documentId },
         })
-        if (await ctx.runMutation(rows.settleDocument, { documentId: row.documentId, status: 'ready', entryId })) return true
+        if (await ctx.runMutation(rows.settleDocument, { documentId: row.documentId, status: 'ready', entryId })) return 'ready'
         await ctx.runMutation(ragRefs.entries.deleteAsync, { entryId, startOrder: 0 })
-        return false
+        return 'removed'
       }
       catch (error) {
         logBackend('warn', 'ai.knowledge_embed_failed', 'A knowledge document could not be embedded; it reads failed and its reservation was released.', error)
         if (rag) await dropPartial(ctx, rag, row)
         await ctx.runMutation(rows.settleDocument, { documentId: row.documentId, status: 'failed' })
-        return false
+        return 'failed'
       }
     }
 
@@ -357,7 +359,7 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
       handler: async (ctx, args): Promise<string> => {
         const title = requireTitle(args.title)
         if ((args.text === undefined) === (args.storageId === undefined)) throw backendError('invalid_input', { field: 'text' }, '[nuxt-backend] Add a document from `text` or from an upload\'s `storageId`, one of them.')
-        const text = args.text === undefined ? undefined : requireText(args.text, 'text')
+        const text = args.text === undefined ? undefined : requireText(args.text)
         const caller = (await entityFor(ctx, 'write'))!
         if (args.key !== undefined) {
           const authors = await ctx.runQuery(rows.keyAuthors, { store, owner: caller.owner, key: args.key })
@@ -402,13 +404,14 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
         if ('refused' in read) return fail(read.refused)
         const { text } = read
         const calls: ModelCall[] = []
-        const ready = await embedDocument(ctx, { documentId: args.documentId, owner: row.owner, title: row.title, ...(row.key === undefined ? {} : { key: row.key }) }, text, calls)
+        const outcome = await embedDocument(ctx, { documentId: args.documentId, owner: row.owner, title: row.title }, text, calls)
         // What the embedding cost, ready or failed, against who added it: it was paid for either way.
         await recordCost(ctx, { userId: usage.userId, owner: usage.entityId }, calls)
-        if (!ready) {
+        if (outcome === 'failed') {
           if (metered) await releaseMetered(ctx as never, reservation)
           return null
         }
+        // One removed while it was embedded is charged too: the model did the work, and whoever removed it chose to.
         if (metered) await closeSpend(ctx as never, usage, reservation, { finalAmount: creditsOf(definition.cost?.add, text.length), metadata: { knowledge: 'add' } })
         return null
       },
@@ -419,7 +422,8 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
       const rag = await ragFor(calls)
       // A namespace no document was added to yet: nothing to find, and no question to embed (or pay for).
       if (!await rag.getNamespace(ctx as never, { namespace })) return []
-      const found = await rag.search(ctx as never, { namespace, query, limit, vectorScoreThreshold: 0 })
+      // A chat searches with the whole message; the question is embedded up to the length a search may have.
+      const found = await rag.search(ctx as never, { namespace, query: clip(query, KNOWLEDGE_QUERY_MAX), limit, vectorScoreThreshold: 0 })
       const titles = new Map(found.entries.map((entry) => {
         const documentId = (entry.metadata as { documentId?: unknown } | undefined)?.documentId
         return [entry.entryId as string, { id: typeof documentId === 'string' ? documentId : entry.entryId as string, title: entry.title ?? '' }]
@@ -481,14 +485,14 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
 
     const addFromServer: Knowledge['addDocument'] = async (ctx, document) => {
       const title = requireTitle(document.title)
-      const text = requireText(document.text, 'text')
+      const text = requireText(document.text)
       const namespace = document.namespace || APP_NAMESPACE
       const documentId = await createRow(ctx, { owner: namespace, addedBy: '', title, ...(document.key === undefined ? {} : { key: document.key }), characters: text.length })
       const calls: ModelCall[] = []
-      const ready = await embedDocument(ctx, { documentId, owner: namespace, title, ...(document.key === undefined ? {} : { key: document.key }) }, text, calls)
+      const outcome = await embedDocument(ctx, { documentId, owner: namespace, title }, text, calls)
       // The app's own document: its cost counts against the namespace it went to.
       await recordCost(ctx, { owner: namespace }, calls)
-      if (!ready) throw backendError('unavailable', { service: 'ai', reason: 'provider_refused' }, '[nuxt-backend] knowledge.addDocument: the document could not be embedded; it reads failed.')
+      if (outcome !== 'ready') throw backendError('unavailable', { service: 'ai', reason: 'provider_refused' }, '[nuxt-backend] knowledge.addDocument: the document could not be embedded; it reads failed.')
       return { documentId }
     }
 

@@ -28,8 +28,9 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "query",
         "internal",
         {
+          chain?: boolean;
           email?: string;
-          members?: { chain: boolean };
+          members?: boolean;
           tokenHash?: string;
           workspaceInvitations?: number;
         },
@@ -37,6 +38,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           invite: null | {
             kind?: "code" | "link";
             label?: string;
+            member?: boolean;
             status: "valid" | "expired" | "used-up" | "revoked" | "unknown";
           };
           phase: null | string;
@@ -56,6 +58,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           createdBy?: string;
+          emailed?: boolean;
           emails: Array<string>;
           expiresAt: number;
           label?: string;
@@ -64,7 +67,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         {
           admitted: Array<string>;
           ids: Array<string>;
-          skipped: Array<{ email: string; reason: string }>;
+          skipped: Array<{ email: string; reason: "account" | "unsubscribed" }>;
         },
         Name
       >;
@@ -161,9 +164,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
+          chain?: boolean;
           email: string;
-          members?: { chain: boolean };
+          members?: boolean;
           tokenHash?: string;
+          unproven?: boolean;
           workspaceInvitations?: number;
         },
         | { label?: string; ticket: string }
@@ -231,6 +236,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null | {
           data: any;
           email: string;
+          former: Array<{ email: string; until: number }>;
           lists: Array<string>;
           ownedAlone: Array<string>;
         },
@@ -3273,7 +3279,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         { streamId: string },
-        boolean,
+        "claimed" | "taken" | "expired",
         Name
       >;
       clear: FunctionReference<
@@ -3311,6 +3317,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           externalId: string;
           meterId?: string;
           name: string;
+          remove?: string;
           streamId: string;
           userId: string;
         },
@@ -3346,6 +3353,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
+      expireRequest: FunctionReference<
+        "mutation",
+        "internal",
+        { streamId: string },
+        null,
+        Name
+      >;
       getByStream: FunctionReference<
         "query",
         "internal",
@@ -3358,6 +3372,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           externalId: string;
           meterId?: string;
           name: string;
+          remove?: string;
           status: "reserved" | "streaming" | "settled" | "released";
           streamId: string;
           userId: string;
@@ -3741,7 +3756,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             type: string;
           };
           forward?: string;
-          late?: { at: number; overtaken: boolean };
+          late?: { at: number; once?: boolean; overtaken: boolean };
           notify?: { channels: Array<"app" | "email" | "push">; link?: string };
         },
         { deliveries: { email: boolean; inApp: boolean }; id: string },
@@ -3754,6 +3769,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { externalId: string; jobId: string; userId: string },
         null,
+        Name
+      >;
+      claimFreeMonth: FunctionReference<
+        "mutation",
+        "internal",
+        { entityId: string; month: string; personalOf?: string },
+        boolean,
         Name
       >;
       claimTrial: FunctionReference<
@@ -3821,6 +3843,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           finalAmount?: number;
           spend?: {
             amount: number;
+            at?: number;
+            metadata?: Record<string, string | number | boolean>;
             meterId: string;
             mirror?: {
               provider: "polar" | "stripe" | "dodo" | "creem";
@@ -3872,8 +3896,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       markTrialUsed: FunctionReference<
         "mutation",
         "internal",
-        { entityId: string; ownerUserId: string },
-        null,
+        {
+          entityId: string;
+          ownerUserId: string;
+          productId: string;
+          startedAt: number;
+          subscriptionId: string;
+        },
+        boolean,
         Name
       >;
       recordSubscriptionChange: FunctionReference<
@@ -4111,6 +4141,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           os?: string;
           recovery: boolean;
           sessionId?: string;
+          sessionIds?: Array<string>;
         }>,
         Name
       >;
@@ -4128,6 +4159,15 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           userId: string;
         },
         { alert: boolean; email: boolean },
+        Name
+      >;
+    };
+    directory: {
+      search: FunctionReference<
+        "query",
+        "internal",
+        { model: "user" | "organization"; numItems: number; term: string },
+        Array<any>,
         Name
       >;
     };
@@ -4218,6 +4258,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         }>,
         Name
       >;
+      noteSequence: FunctionReference<
+        "mutation",
+        "internal",
+        { name: string; sweepAt: number },
+        boolean,
+        Name
+      >;
       send: FunctionReference<
         "mutation",
         "internal",
@@ -4230,7 +4277,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           headers?: Array<{ name: string; value: string }>;
           hold?: {
             contactId: string;
-            topic: { key: string; subscribedByDefault: boolean };
+            topic?: { key: string; subscribedByDefault: boolean };
           };
           html?: string;
           idempotencyKey?: string;
@@ -4259,7 +4306,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           headers?: Array<{ name: string; value: string }>;
           hold?: {
             contactId: string;
-            topic: { key: string; subscribedByDefault: boolean };
+            topic?: { key: string; subscribedByDefault: boolean };
           };
           html?: string;
           idempotencyKey?: string;
@@ -4274,6 +4321,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           to: string | Array<string>;
         },
         string | null,
+        Name
+      >;
+      sequences: FunctionReference<
+        "query",
+        "internal",
+        {},
+        Array<string>,
         Name
       >;
       status: FunctionReference<
@@ -4418,7 +4472,12 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           cursor: string | null;
           list: string;
           numItems: number;
-          person: { email: string; ownedAlone: Array<string>; userId: string };
+          person: {
+            email: string;
+            former?: Array<{ email: string; until: number }>;
+            ownedAlone: Array<string>;
+            userId: string;
+          };
         },
         { continueCursor: string; isDone: boolean; page: Array<any> },
         Name
@@ -4676,6 +4735,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { giftId: string },
         {
+          addressedAt?: number;
+          admittedAt?: number;
           amount?: number;
           billingCustomerId?: string;
           billingOrderId?: string;
@@ -4725,6 +4786,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { billingOrderId: string },
         {
+          addressedAt?: number;
+          admittedAt?: number;
           amount?: number;
           billingCustomerId?: string;
           billingOrderId?: string;
@@ -4787,6 +4850,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { email: string; status?: "paid" | "claimed" },
         Array<{
+          addressedAt?: number;
+          admittedAt?: number;
           amount?: number;
           billingCustomerId?: string;
           billingOrderId?: string;
@@ -4836,6 +4901,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { purchaserUserId: string },
         Array<{
+          addressedAt?: number;
+          admittedAt?: number;
           amount?: number;
           billingCustomerId?: string;
           billingOrderId?: string;
@@ -4978,7 +5045,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       reservePass: FunctionReference<
         "mutation",
         "internal",
-        { entityId: string; giftId: string; until: number; userId: string },
+        {
+          email: string;
+          entityId: string;
+          giftId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          until: number;
+          userId: string;
+        },
         "reserved" | "busy" | "taken" | "closed",
         Name
       >;
@@ -4999,7 +5073,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       startClaim: FunctionReference<
         "mutation",
         "internal",
-        { entityId: string; giftId: string; userId: string },
+        {
+          email: string;
+          entityId: string;
+          giftId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          userId: string;
+        },
         boolean,
         Name
       >;
@@ -5069,11 +5149,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           kind: "contact" | "reply" | "workspace" | "support";
           name: string | null;
           repliedAt: number | null;
+          replyTo: Array<string> | null;
           subject: string | null;
           text: string;
           thread: string | null;
           threadId: string | null;
           userId: string | null;
+          verified: boolean | null;
           workspaceId: string | null;
         }>,
         Name
@@ -5105,11 +5187,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         {
           message: {
             attachments: Array<{ name: string; size?: number }>;
+            dmarc?: string;
             emailId: string;
             from: string;
             fromName?: string;
             inboxEmailId?: string;
             receivedAt: number;
+            replyTo?: Array<string>;
             route: "reply" | "workspace" | "support";
             subject: string;
             text?: string;
@@ -5165,6 +5249,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           id: string;
           ref: string;
         },
+        Name
+      >;
+      storedInbound: FunctionReference<
+        "query",
+        "internal",
+        { emailId: string },
+        Array<{ handled: boolean; to: string }>,
         Name
       >;
     };
@@ -5420,6 +5511,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           wake?: string;
         },
         {
+          more: boolean;
           running: number;
           started: Array<{ args: any; jobId: string; kind: string }>;
           waiting: number;
@@ -5488,6 +5580,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         any,
         Name
       >;
+      retakeRefunds: FunctionReference<
+        "mutation",
+        "internal",
+        {},
+        Array<string>,
+        Name
+      >;
       setQueue: FunctionReference<
         "mutation",
         "internal",
@@ -5550,6 +5649,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           forward?: string;
           jobId: string;
           lastError?: string;
+          made?: boolean;
           progress?: { done: number; label?: string; total: number };
           spendLimitUsd?: number;
           until: number;
@@ -5561,7 +5661,12 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             usd?: number;
           };
         },
-        null | { owner: string; userId?: string },
+        null | {
+          ended?: boolean;
+          owner: string;
+          settle?: boolean;
+          userId?: string;
+        },
         Name
       >;
       visitorJobs: FunctionReference<
@@ -5625,6 +5730,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           provider?: "polar" | "stripe" | "dodo" | "creem";
           rollover: boolean;
           source: "plan" | "pack" | "grant";
+          unspends?: boolean;
           userId: string;
         },
         { adopted?: boolean; balance: number; granted: boolean },
@@ -6039,6 +6145,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           catalog: {
             credits: Array<{
               meterId: string;
+              monthUnits?: number;
               productId: string;
               rollover: boolean;
               source: "plan" | "pack";
@@ -6056,6 +6163,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 subscription: {
                   amount: null | number;
                   cancelAtPeriodEnd: boolean;
+                  cancellationReason?: string;
                   checkoutKey?: string;
                   currency: null | string;
                   currentPeriodEnd: null | number;
@@ -6070,6 +6178,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   };
                   productId: string;
                   resumesAt: null | number;
+                  startedAt?: number;
                   status:
                     | "incomplete"
                     | "trialing"
@@ -6120,6 +6229,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   subscription: {
                     amount: null | number;
                     cancelAtPeriodEnd: boolean;
+                    cancellationReason?: string;
                     checkoutKey?: string;
                     currency: null | string;
                     currentPeriodEnd: null | number;
@@ -6134,6 +6244,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                     };
                     productId: string;
                     resumesAt: null | number;
+                    startedAt?: number;
                     status:
                       | "incomplete"
                       | "trialing"
@@ -6193,6 +6304,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 type: "refetch";
               }
           >;
+          onePlan?: boolean;
           provider: "polar" | "stripe" | "dodo" | "creem";
           quiet?: boolean;
           reads?: Array<
@@ -6204,6 +6316,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 subscription: {
                   amount: null | number;
                   cancelAtPeriodEnd: boolean;
+                  cancellationReason?: string;
                   checkoutKey?: string;
                   currency: null | string;
                   currentPeriodEnd: null | number;
@@ -6218,6 +6331,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   };
                   productId: string;
                   resumesAt: null | number;
+                  startedAt?: number;
                   status:
                     | "incomplete"
                     | "trialing"
@@ -6268,6 +6382,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   subscription: {
                     amount: null | number;
                     cancelAtPeriodEnd: boolean;
+                    cancellationReason?: string;
                     checkoutKey?: string;
                     currency: null | string;
                     currentPeriodEnd: null | number;
@@ -6282,6 +6397,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                     };
                     productId: string;
                     resumesAt: null | number;
+                    startedAt?: number;
                     status:
                       | "incomplete"
                       | "trialing"
@@ -6345,6 +6461,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         Name
       >;
+      claimPlannedChanges: FunctionReference<
+        "mutation",
+        "internal",
+        { limit?: number; provider: "polar" | "stripe" | "dodo" | "creem" },
+        Array<{ subscriptionId: string }>,
+        Name
+      >;
       deferWake: FunctionReference<
         "mutation",
         "internal",
@@ -6354,6 +6477,17 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           subscriptionId: string;
         },
         null,
+        Name
+      >;
+      dropPlannedChange: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          runEffects?: string;
+          subscriptionId: string;
+        },
+        boolean,
         Name
       >;
       dueWakes: FunctionReference<
@@ -6399,6 +6533,30 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         number | null,
         Name
       >;
+      planChange: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          appliesAt: number;
+          fromProductId: string;
+          productId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          runEffects?: string;
+          subscriptionId: string;
+        },
+        null,
+        Name
+      >;
+      plannedChangeDue: FunctionReference<
+        "query",
+        "internal",
+        {
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          subscriptionId: string;
+        },
+        null | string,
+        Name
+      >;
       retryFailedEffects: FunctionReference<
         "mutation",
         "internal",
@@ -6422,7 +6580,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           orderId?: null | string;
           provider: "polar" | "stripe" | "dodo" | "creem";
           quiet?: boolean;
-          status: "completed" | "expired" | "unread";
+          status: "completed" | "expired" | "processing" | "unread";
         },
         boolean,
         Name
@@ -6520,6 +6678,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           email: string;
           sunset?: boolean;
           topic?: { key: string; subscribedByDefault: boolean };
+          unsubscribeAll?: boolean;
           userId?: string;
         },
         | { at: number | null; contactId: string; outcome: "send" }
@@ -6596,10 +6755,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           contactId: string;
           topics: Array<{ key: string; subscribedByDefault: boolean }>;
         },
-        null | Array<{
-          key: string;
-          state: "subscribed" | "unsubscribed" | "pending";
-        }>,
+        null | {
+          optedOut: boolean;
+          topics: Array<{
+            key: string;
+            state: "subscribed" | "unsubscribed" | "pending";
+          }>;
+        },
         Name
       >;
       saveProviderIds: FunctionReference<
@@ -6628,6 +6790,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           contactId?: string;
+          email?: string;
           source: string;
           topic: string;
           topics: Array<{
@@ -6666,8 +6829,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       subscribe: FunctionReference<
         "mutation",
         "internal",
-        { auth: string; endpoint: string; p256dh: string; userId: string },
-        null,
+        {
+          auth: string;
+          endpoint: string;
+          p256dh: string;
+          sessionId: string;
+          userId: string;
+        },
+        boolean,
         Name
       >;
       unsubscribe: FunctionReference<
@@ -6718,9 +6887,10 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           orderId: string;
           provider: "polar" | "stripe" | "dodo" | "creem";
           reason: null | string;
-          requestedBy: string;
+          requestedBy?: string;
         },
-        | { state: "asked" | "nothing_left" }
+        | { state: "nothing_left" }
+        | { key: string; state: "asked" }
         | { state: "waiting"; until?: number }
         | { amount: number; key: string; state: "unknown" },
         Name
@@ -6841,12 +7011,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             customerId: string;
             endedAt: null | number;
             entityId: string;
+            extra?: true;
             free: boolean;
             pendingChange: null | { appliesAt: number; productId: string };
             productId: string;
             provider: "polar" | "stripe" | "dodo" | "creem";
             providerUpdatedAt: number;
             resumesAt: null | number;
+            startedAt?: number;
             status:
               | "incomplete"
               | "trialing"
@@ -6864,7 +7036,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "query",
         "internal",
         { entityId: string },
-        null | { email: string; kind: "user" | "workspace" },
+        null | {
+          email: string;
+          emailVerified: boolean;
+          kind: "user" | "workspace";
+        },
         Name
       >;
       invoiceFilesOf: FunctionReference<
@@ -6888,7 +7064,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       markMirrored: FunctionReference<
         "mutation",
         "internal",
-        { externalIds: Array<string>; refused?: boolean },
+        { ids: Array<string>; refused?: boolean },
         null,
         Name
       >;
@@ -7012,6 +7188,18 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         Name
       >;
+      payerAt: FunctionReference<
+        "query",
+        "internal",
+        {
+          customerId: string;
+          email: string;
+          entityId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+        },
+        null | { paid: boolean; userId: string },
+        Name
+      >;
       recordCheckout: FunctionReference<
         "mutation",
         "internal",
@@ -7096,12 +7284,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           customerId: string;
           endedAt: null | number;
           entityId: string;
+          extra?: true;
           free: boolean;
           pendingChange: null | { appliesAt: number; productId: string };
           productId: string;
           provider: "polar" | "stripe" | "dodo" | "creem";
           providerUpdatedAt: number;
           resumesAt: null | number;
+          startedAt?: number;
           status:
             | "incomplete"
             | "trialing"
@@ -7122,7 +7312,10 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           amount: number;
           at: number;
           customerId: string;
+          entityId: string;
           externalId: string;
+          id: string;
+          metadata?: Record<string, string | number | boolean>;
           meterId: string;
           name: string;
         }>,
@@ -7152,6 +7345,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             amount: number;
             at: number;
             externalId: string;
+            metadata?: Record<string, string | number | boolean>;
             meterId: string;
             name: string;
           }>;
@@ -7296,6 +7490,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         Name
       >;
+      holdOffer: FunctionReference<
+        "mutation",
+        "internal",
+        { entityId: string; holdMs: number; userId: string },
+        boolean,
+        Name
+      >;
       mine: FunctionReference<
         "query",
         "internal",
@@ -7409,6 +7610,24 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         } | null,
         Name
       >;
+      closeDecided: FunctionReference<
+        "mutation",
+        "internal",
+        { decision: string; hinted?: boolean; notices?: Array<string> },
+        {
+          action: "hidden" | "dismissed";
+          closed: number;
+          more: boolean;
+          notifiers: Array<{
+            email: string;
+            locale?: string;
+            name?: string;
+            url?: string;
+          }>;
+          reason: string;
+        } | null,
+        Name
+      >;
       decide: FunctionReference<
         "mutation",
         "internal",
@@ -7418,6 +7637,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           authorId?: string;
           by: string;
           ground: "illegal" | "terms";
+          hinted?: boolean;
           notice?: string;
           notices?: Array<string>;
           reason: string;
@@ -7425,7 +7645,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         {
           decisionId: string;
-          intimate: boolean;
+          more: boolean;
           notice: boolean;
           notifiers: Array<{
             email: string;
@@ -7433,7 +7653,9 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             name?: string;
             url?: string;
           }>;
+          removal: boolean;
           reports: number;
+          restore: boolean;
         } | null,
         Name
       >;
@@ -7515,6 +7737,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         boolean,
         Name
       >;
+      isReported: FunctionReference<
+        "query",
+        "internal",
+        { subject: { id: string; table: string } },
+        boolean,
+        Name
+      >;
       reportsConsole: FunctionReference<
         "query",
         "internal",
@@ -7556,6 +7785,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             crime: { at: number; by: string; note?: string } | null;
             id: string;
             intimateAt: number | null;
+            more: boolean;
             notices: Array<{
               createdAt: number;
               crime: { at: number; by: string; note?: string } | null;
@@ -7587,7 +7817,27 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "query",
         "internal",
         {},
-        Array<{ id: string; url: string | null }>,
+        Array<{
+          hint: { id: string; table: string } | null;
+          id: string;
+          url: string | null;
+        }>,
+        Name
+      >;
+    };
+    slugs: {
+      accept: FunctionReference<
+        "query",
+        "internal",
+        { slug: string; workspaceId?: string },
+        string | null,
+        Name
+      >;
+      resolve: FunctionReference<
+        "query",
+        "internal",
+        { slug: string },
+        { slug: string; workspaceId: string } | null,
         Name
       >;
     };
@@ -7767,6 +8017,20 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           termsVersion?: string;
           userId?: string;
         }>,
+        Name
+      >;
+      dropWithdrawal: FunctionReference<
+        "mutation",
+        "internal",
+        { subscriptionId: string },
+        null,
+        Name
+      >;
+      isMarked: FunctionReference<
+        "query",
+        "internal",
+        { every?: number; key: string },
+        boolean,
         Name
       >;
       lastOffer: FunctionReference<
@@ -8084,11 +8348,32 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         number,
         Name
       >;
+      declinedOf: FunctionReference<
+        "query",
+        "internal",
+        { email?: string; id?: string; userId?: string },
+        Array<{ email: string; id: string }>,
+        Name
+      >;
+      keepDeclines: FunctionReference<
+        "mutation",
+        "internal",
+        { declines: Array<{ id: string; keys: Array<string> }> },
+        null,
+        Name
+      >;
       leave: FunctionReference<
         "mutation",
         "internal",
         { id: string },
         boolean,
+        Name
+      >;
+      liftDeclines: FunctionReference<
+        "mutation",
+        "internal",
+        { keys: Array<string> },
+        null,
         Name
       >;
       lookup: FunctionReference<
@@ -8163,6 +8448,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           boost: { cap: null | number; perFriend: number; welcome: number };
+          declineKeys?: Array<string>;
           email: string;
           join?: string;
           locale?: string;

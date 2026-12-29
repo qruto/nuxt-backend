@@ -1,9 +1,8 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type Ref } from 'vue'
-import { useFetch } from '#imports'
-import type { AccountDataRecord } from '../../../convex/auth/account/data'
+import { useFetch, useRuntimeConfig } from '#imports'
 import { HEALTH_ROUTE } from '../../../convex/core/constants'
-import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, type DataMapGroup, isMerchantName, LEGAL_PAGE_KEYS, type LegalDetails, type LegalPageKey, MERCHANTS, purposesInUse, SUBPROCESSORS, subprocessorsInUse } from '../../../convex/auth/account/legal'
+import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, type DataMapGroup, type InUse, isMerchantName, LEGAL_PAGE_KEYS, type LegalDetails, type LegalPageKey, MERCHANTS, purposesInUse, SUBPROCESSORS, subprocessorsInUse } from '../../../convex/auth/account/legal'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
@@ -27,6 +26,8 @@ interface Health {
   withdrawal?: boolean
   /** The services that check content for the app, by processor key. */
   moderation?: string[]
+  /** The capabilities the app was built with, whatever their state. */
+  uses?: string[]
 }
 
 /** The details a page shows, in the order it shows them. */
@@ -69,14 +70,25 @@ export interface LegalLink {
 /**
  * The capabilities the app uses, as its health route states them: awaited
  * in the page's setup, so the server render and a client navigation both
- * show the page once it is known.
+ * show the page once it is known. An app whose backend did not answer names
+ * its data capability alone: that is an error here, not a health.
  *
  * @internal
  */
 export function useLegalHealth() {
-  // Only what the pages print reaches the payload: an administrator's render also gets `detail`, and a
-  // cached public page must not carry it.
-  return useFetch<Health | null>(HEALTH_ROUTE, { key: 'backend-legal-health', pick: ['capabilities', 'merchant', 'withdrawal', 'moderation'], default: () => null })
+  return useFetch<Health | null>(HEALTH_ROUTE, {
+    key: 'backend-legal-health',
+    // A failing capability answers 503 with the same health as any other: the body is read either way.
+    ignoreResponseError: true,
+    transform: (answer) => {
+      if (!answer?.capabilities?.auth) throw new Error('[nuxt-backend] The backend did not say which capabilities the app uses.')
+      return answer
+    },
+    // Only what the pages print reaches the payload: an administrator's render also gets `detail`, and a
+    // cached public page must not carry it.
+    pick: ['capabilities', 'merchant', 'withdrawal', 'moderation', 'uses'],
+    default: () => null,
+  })
 }
 
 /**
@@ -88,7 +100,9 @@ export function useLegalHealth() {
 export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null | undefined>, overrides?: () => LabelGroupOverrides<'legal'> | undefined) {
   const config = useBackendConfig()
   const labels = useLabels('legal', overrides)
-  const inUse = (capability: AccountDataRecord['capability']) => capabilityInUse(health.value?.capabilities, capability)
+  // BotID runs on the app's own server, which the backend's health cannot see.
+  const botDetection = (useRuntimeConfig().public.backend as { botDetection?: boolean } | undefined)?.botDetection === true
+  const inUse: InUse = (capability, connected) => (capability === 'protection' && botDetection) || capabilityInUse(health.value, capability, connected)
 
   const details = computed<LegalDetails>(() => Object.fromEntries(DETAIL_KEYS.flatMap((key) => {
     const value = config.legal?.[key]?.trim()
@@ -117,10 +131,10 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
   })
   /** The host as a legal notice names it: its name, address and phone, once the app gives an address or a phone. */
   const hostLine = computed(() => hostLineOf(config.legal?.host))
-  /** The merchant of record billing sells through, as the backend states it: Polar when it says none. */
+  /** The merchant of record billing sells through, as the backend states it; `null` when it could not say. */
   const seller = computed(() => {
     const name = health.value?.merchant
-    return isMerchantName(name) ? name : 'polar'
+    return isMerchantName(name) ? name : null
   })
   // A health that says nothing of AI (the backend could not be reached) names no checker either: all of them count.
   const checkers = computed(() => (health.value?.capabilities?.ai ? health.value.moderation ?? [] : undefined))
@@ -129,8 +143,9 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
       const processes = labels.t(`processors.${key}.processes`)
       if (key === 'host' && host.value) return { key, ...host.value, processes }
       if (key === 'billing' && seller.value !== 'polar') {
-        const merchant: { name: string, agreement?: string } = MERCHANTS[seller.value]
-        return { key, name: merchant.name, agreement: merchant.agreement ?? null, processes, location: config.legal?.locations?.billing?.trim() || labels.t('merchantLocation', { merchant: merchant.name }) }
+        const merchant: { name: string, agreement?: string } | null = seller.value && MERCHANTS[seller.value]
+        const location = merchant ? labels.t('merchantLocation', { merchant: merchant.name }) : labels.t('processors.billing.location')
+        return { key, name: merchant?.name ?? labels.t('merchantUnnamed'), agreement: merchant?.agreement ?? null, processes, location: config.legal?.locations?.billing?.trim() || location }
       }
       const processor: { name: string, agreement?: string } = SUBPROCESSORS[key]
       return { key, name: processor.name, agreement: processor.agreement ?? null, processes, location: config.legal?.locations?.[key]?.trim() || labels.t(`processors.${key}.location`) }
@@ -154,7 +169,8 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
     const name = config.legal?.mediator?.name?.trim()
     return name ? { name, url: config.legal?.mediator?.url?.trim() || null } : null
   })
-  const billing = computed(() => inUse('billing'))
+  /** The app sells: billing has its keys. */
+  const billing = computed(() => inUse('billing', true))
   const versions = useConsentVersions()
   const ai = computed(() => inUse('ai'))
 
@@ -197,11 +213,11 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
     hostLine,
     /** The version of this page's document, as `defineBackend({ account: { consents } })` declares it; null without one. */
     version: computed(() => (page === 'privacy' || page === 'terms' ? versions.version(page) : null)),
-    /** The merchant of record's name and its terms for buyers, while billing is in use. */
+    /** The merchant of record's name and its terms for buyers, while billing is in use; "Our payment provider" when the backend could not say which. */
     merchant: computed(() => {
       if (!billing.value) return null
-      const merchant: { name: string, agreement?: string } = MERCHANTS[seller.value]
-      return { name: merchant.name, terms: merchant.agreement ?? null }
+      const merchant: { name: string, agreement?: string } | null = seller.value && MERCHANTS[seller.value]
+      return { name: merchant?.name ?? labels.t('merchantUnnamed'), terms: merchant?.agreement ?? null }
     }),
     paths,
     links,
@@ -263,10 +279,4 @@ export function useLegalTable(labels: () => LabelGroupOverrides<'legal'> | undef
 export function hostLineOf(host: { name?: string, address?: string, phone?: string } | undefined): string | null {
   const parts = [host?.name, host?.address, host?.phone].map(part => part?.trim()).filter((part): part is string => Boolean(part))
   return host?.address?.trim() || host?.phone?.trim() ? parts.join(', ') : null
-}
-
-/** A contact as a link: an address as `mailto:`, a URL as itself, anything else none. */
-export function contactHref(contact: string): string | null {
-  if (!/[\s/:]/.test(contact) && contact.indexOf('@') > 0 && contact.lastIndexOf('.') > contact.indexOf('@')) return `mailto:${contact}`
-  return /^https?:\/\//i.test(contact) ? contact : null
 }

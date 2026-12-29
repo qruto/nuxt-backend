@@ -34,7 +34,7 @@ async function check(): Promise<void> {
   failed.value = false
   try {
     // Same origin, with the session's cookie: the endpoint reads the caller's role.
-    // fallow-ignore-next-line security-sink -- destination is the app's own fixed health route (HEALTH_ROUTE), a same-origin path, never input; verified 2026-10-19
+    // fallow-ignore-next-line security-sinks -- destination is the app's own fixed health route (HEALTH_ROUTE), a same-origin path, never input; verified 2026-10-19
     const response = await fetch(HEALTH_ROUTE, { credentials: 'same-origin', headers: { accept: 'application/json' } })
     health.value = await response.json() as Health
   }

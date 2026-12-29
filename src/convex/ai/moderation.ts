@@ -7,7 +7,7 @@ import type { RecordCost } from './costs.js'
 import { upstreamErrorOf } from './job-errors.js'
 import { DEFAULT_MODERATION_MODEL } from './model-id.js'
 import { convexGatewayModel, FALLBACK_NAME, loadSdk, meteredModel, modelIdOf, type ModelCall, modelRefusal, type ModelRoute, type ModelRouting, noticeConvexGateway, requireModelId, routeModel } from './models.js'
-import { type ContentSafety, type KnownAbuse, type KnownAbuseProvider, type ModerationImage, type ModerationProvider, moderationProvidersOf, providerRefused, type SecondOpinion } from './moderation-providers.js'
+import { askProvider, type ContentSafety, type KnownAbuse, type KnownAbuseProvider, type ModerationImage, type ModerationProvider, moderationProvidersOf, providerRefused, type SecondOpinion } from './moderation-providers.js'
 import { quoted } from './quoting.js'
 import { type CategoryScore, classifierReading, combineReadings, flaggedCategories, inGrayBand, llamaGuardCategory, llamaGuardCode, MODERATION_CATEGORIES, type ModerationCategory, type ProviderReading, requireThresholds, thresholdsFor } from './moderation-taxonomy.js'
 
@@ -159,10 +159,10 @@ export interface ModerationOptions {
    */
   contentSafety?: ContentSafety | readonly ContentSafety[]
   /**
-   * A provider asked only when a score sits just under its threshold (a
-   * gray band of 0.15): `{ provider: 'openai' }`, which reads
-   * `SECOND_OPINION_KEY`, or one of your own. It can raise a score, never
-   * lower one.
+   * A provider asked only when a score sits just under its threshold
+   * (within 0.15, or one step of a scale as coarse as Azure's for images):
+   * `{ provider: 'openai' }`, which reads `SECOND_OPINION_KEY`, or one of
+   * your own. It can raise a score, never lower one.
    */
   secondOpinion?: SecondOpinion
   /**
@@ -184,8 +184,10 @@ export interface ModerationOptions {
   policy?: { version: string }
   /**
    * The categories that refuse content, as shared names (`sexual`) or
-   * Llama Guard's codes `S1` to `S14`: `requireSafe`, a `moderate` option
-   * and a job's check throw on them, and `moderate` answers `blocked`. The
+   * Llama Guard's codes `S1` to `S14`, where a code stands for its shared
+   * category too, whichever provider found it (`S12` is `sexual`):
+   * `requireSafe`, a `moderate` option and a job's check throw on them, and
+   * `moderate` answers `blocked`. The
    * rest are recorded and let through. Default `'all'`: any flag refuses. A
    * flag naming no category, or a code beyond `S14`, is refused under any
    * policy.
@@ -261,6 +263,9 @@ function entriesOf(list: unknown): string[] | null {
 /** Whether `block` covers an escalated entry: by name, or a code by the category it reads as. */
 const covers = (block: readonly string[], entry: string): boolean => block.includes(entry) || block.some(blocked => llamaGuardCategory(blocked) === entry || llamaGuardCategory(entry) === blocked)
 
+/** A policy's list as a verdict is matched against it: its entries, and the category each code reads as, which is all an image provider names. */
+const matching = (entries: readonly string[]): ReadonlySet<string> => new Set(entries.flatMap(entry => [entry, llamaGuardCategory(entry) ?? entry]))
+
 /** A policy's lists, checked where it is set: `block`'s entries (`null` for 'all') and `escalate`'s, each one `block` covers. */
 function policyLists(config: ModerationOptions | undefined): { blockEntries: string[] | null, escalate: string[] } {
   const block = config?.block ?? 'all'
@@ -309,14 +314,13 @@ export function moderationPolicy(config: ModerationOptions | undefined): { judge
   const ttl = flagTtl(config?.log, escalate.length > 0)
   requireMinorsCovered(moderationProvidersOf(config).contentSafety, blockEntries)
   if (ttl === false && config?.knownAbuse) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): `knownAbuse` needs the flags `log` keeps, so a match leaves its hash on record: drop `log: false`, or `knownAbuse`.')
-  const blocking = blockEntries ? new Set(blockEntries) : null
-  const escalating = new Set(escalate)
+  const blocking = blockEntries ? matching(blockEntries) : null
+  const escalating = matching(escalate)
   // A Llama Guard code beyond S14 is refused, whatever the policy names: it was never weighed.
   const refuses = (entry: string) => (LLAMA_CODE.test(entry) && !CODE.test(entry)) || blocking === null || blocking.has(entry)
   return {
     judge: ({ flagged, categories, codes = [] }) => {
       if (!flagged) return { blocked: false, escalate: false, legalHold: false }
-      // A list names shared categories (`sexual`) or Llama Guard's codes (`S4`) alike.
       const found = [...categories, ...codes.map(llamaGuardCode)]
       const escalated = found.some(entry => escalating.has(entry))
       const blocked = escalated || found.length === 0 || found.some(refuses)
@@ -647,8 +651,7 @@ export function createModeration(config: { moderation?: ModerationOptions, routi
 
   /** Whether a second opinion could change the verdict: no score reached its threshold, and one sits just under it. */
   const undecided = (readings: readonly ProviderReading[], thresholds: Record<string, number>): boolean => {
-    const scores = combineReadings(readings)
-    return flaggedCategories(scores, thresholds).length === 0 && inGrayBand(scores, thresholds)
+    return flaggedCategories(combineReadings(readings), thresholds).length === 0 && readings.some(reading => inGrayBand(reading, thresholds))
   }
 
   /**
@@ -665,10 +668,10 @@ export function createModeration(config: { moderation?: ModerationOptions, routi
     const read = text || classifierImages.length > 0 ? await askClassifier(ctx, text, classifierImages, chosen) : undefined
     if (read) readings.push(classifierReading(read.model, read.codes))
     if (images.length > 0 && imageProviders.length > 0) {
-      for (const provider of imageProviders) readings.push(await provider.check({ images, stage }, runtimeEnv()))
+      for (const provider of imageProviders) readings.push(await askProvider(provider, { images, stage }, runtimeEnv()))
       const minors = await minorsReading(ctx, images)
       if (minors) readings.push(minors)
-      if (secondOpinion && !read?.flagged && undecided(readings, thresholds)) readings.push(await secondOpinion.check({ images, stage }, runtimeEnv()))
+      if (secondOpinion && !read?.flagged && undecided(readings, thresholds)) readings.push(await askProvider(secondOpinion, { images, stage }, runtimeEnv()))
     }
     return { readings, unsafe: read?.flagged ?? false, model: read?.model ?? modelIdOf(named) ?? DEFAULT_MODERATION_MODEL }
   }

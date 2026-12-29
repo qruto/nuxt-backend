@@ -65,6 +65,20 @@ describe('useProfileSettings', () => {
     expect([profile.isLoading.value, profile.isReady.value]).toEqual([false, true])
   })
 
+  it('follows the account until the person types, and starts over with another account', async () => {
+    const profile = await setup(() => useProfileSettings())
+    backend.state.user!.name = 'Ada King'
+    await flushPromises()
+    expect(profile.name.value).toBe('Ada King')
+    profile.name.value = ''
+    backend.state.user!.name = 'Ada Byron'
+    await flushPromises()
+    expect(profile.name.value).toBe('')
+    backend.state.user = { ...backend.state.user!, id: 'user-2', name: 'Grace Hopper' }
+    await flushPromises()
+    expect(profile.name.value).toBe('Grace Hopper')
+  })
+
   it('refuses a second save while one runs', async () => {
     const profile = await setup(() => useProfileSettings())
     const first = profile.saveName()
@@ -198,6 +212,25 @@ describe('useAdminUsers', () => {
     expect(users.banReason.value).toBe('')
     expect(users.status(users.drawn.value!)).not.toBe(users.status(users.items.value[0]!))
     expect(users.own({ id: 'user-1' })).toBe(true)
+  })
+
+  it('starts each account on its own role, and saves none before the account is read', async () => {
+    backend.stub('admin.setRole', () => ({ user: {} }))
+    const users = await setup(() => useAdminUsers())
+    const [grace, alan] = users.items.value as [AdminUser, AdminUser]
+    delete backend.state.queries['backend:getAdminUser']
+    users.open('grace')
+    users.role.value = 'admin'
+    users.open('alan')
+    expect(users.role.value).toBe('user')
+    await expect(users.saveRole(alan)).resolves.toBe(false)
+    backend.state.queries['backend:getAdminUser'] = { user: grace, workspaces: [], sessions: [], truncated: false, ticket: null }
+    await flushPromises()
+    users.open('grace')
+    users.role.value = 'admin'
+    await flushPromises()
+    await expect(users.saveRole(grace)).resolves.toBe(true)
+    expect(backend.callsTo('admin.setRole')).toEqual([{ userId: 'grace', role: 'admin' }])
   })
 
   it('signs an account out everywhere, and says so', async () => {

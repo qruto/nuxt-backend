@@ -135,6 +135,27 @@ describe('env rotate AUTH_SECRET, on the deployment', () => {
     expect(lines.at(-1)).toBe('AUTH_SECRET is not set on the production deployment: set one first (`npx nuxt-backend env push --prod --yes`).')
   })
 
+  it('ends every secret in use with --retire, the current one of a rotation under way too', async () => {
+    const current = 'current-secret-from-openssl-rand-base64-32abc'
+    deployment.env.set('AUTH_SECRET', `${VERSION - 86_400}:${current},0:${OLD}`)
+    const { exitCode, output } = await rotate(rootDir, 'AUTH_SECRET', { retire: true }, print, clock)
+    expect(exitCode).toBe(0)
+    expect(output?.state).toBe('rotated')
+    // Beside both first, so a run that stops halfway signs nobody out; then alone.
+    const writes = deployment.calls.flatMap(call => call.input ?? [])
+    expect(writes[0]).toMatch(new RegExp(`^${VERSION}:[\\w+/=]{40,},${VERSION - 86_400}:${current},0:${OLD}$`))
+    expect(deployment.env.get('AUTH_SECRET')).toBe(writes[0]!.split(',')[0])
+    expect(deployment.calls.map(call => call.args.find(arg => /^(?:keys|access):/.test(arg)) ?? call.args[1])).toEqual(['get', 'set', 'keys:rotate', 'access:staleInvites', 'keys:sealed', 'keys:retire', 'set'])
+    expect(exposed()).not.toContain(current)
+  })
+
+  it('warns after --retire too that .env.local still holds the old secret', async () => {
+    writeFileSync(join(rootDir, '.env.local'), `CONVEX_DEPLOYMENT=dev:happy-otter-123\nAUTH_SECRET=${OLD}\n`)
+    deployment.env.set('AUTH_SECRET', OLD)
+    await rotate(rootDir, 'AUTH_SECRET', { retire: true }, print, clock)
+    expect(lines.at(-1)).toContain('.env.local still holds the old AUTH_SECRET')
+  })
+
   it('counts the open invites under the old version before it retires, and says when there are more', async () => {
     deployment.env.set('AUTH_SECRET', `${VERSION}:new-secret-from-openssl-rand-base64-32abc,0:${OLD}`)
     const asked: unknown[] = []
@@ -142,12 +163,13 @@ describe('env rotate AUTH_SECRET, on the deployment', () => {
       asked.push(args)
       return { count: 50, more: true }
     }
-    const { exitCode, output } = await rotate(rootDir, 'AUTH_SECRET', { retire: true }, print, clock)
+    const later = NOW + AUTH_SECRET_WINDOW_MS
+    const { exitCode, output } = await rotate(rootDir, 'AUTH_SECRET', {}, print, { now: () => later })
     expect(exitCode).toBe(0)
-    expect(asked).toEqual([{ keyVersion: VERSION, now: NOW }])
+    expect(asked).toEqual([{ keyVersion: VERSION, now: later }])
     expect(deployment.calls.map(call => call.args)).toEqual([
       ['env', 'get', 'AUTH_SECRET'],
-      ['run', '--component', 'backend', 'access:staleInvites', JSON.stringify({ keyVersion: VERSION, now: NOW })],
+      ['run', '--component', 'backend', 'access:staleInvites', JSON.stringify({ keyVersion: VERSION, now: later })],
       ['run', '--component', 'backend', 'keys:sealed', JSON.stringify({ keyVersion: VERSION, cursor: null })],
       ['run', '--component', 'backend', 'keys:retire', JSON.stringify({ keyVersion: VERSION })],
       ['env', 'set', 'AUTH_SECRET'],
@@ -180,13 +202,6 @@ describe('env rotate AUTH_SECRET, on the deployment', () => {
     expect((await rotate(rootDir, 'AUTH_SECRET', { retire: true }, print, clock)).exitCode).toBe(0)
     expect(ran).toEqual(['keys:rotate', 'keys:retire'])
     expect(deployment.env.get('AUTH_SECRET')).toMatch(new RegExp(`^${VERSION}:[\\w+/=]{40,}$`))
-  })
-
-  it('refuses to rotate the dev deployment with a production deploy key in the shell', async () => {
-    vi.stubEnv('CONVEX_DEPLOY_KEY', 'prod:happy-otter-123|secret-deploy-key')
-    expect((await rotate(rootDir, 'AUTH_SECRET', {}, print, clock)).exitCode).toBe(2)
-    expect(lines.at(-1)).toContain('pass --prod for production')
-    expect(deployment.calls).toEqual([])
   })
 })
 

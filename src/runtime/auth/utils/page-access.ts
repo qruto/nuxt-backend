@@ -81,11 +81,13 @@ export function isHidden(rules: readonly PageAccessRules[]): boolean {
 }
 
 /**
- * The page guard's answer to anyone a hidden page refuses: the 404 a page
- * that does not exist answers, so its existence stays private.
+ * The page guard's answer to anyone a hidden page refuses: the 404 Nuxt's
+ * router answers for a path without a page, word for word, so its existence
+ * stays private. Fatal in the browser alone, where Nuxt shows only a fatal
+ * error of a middleware.
  */
-export function hiddenPageError(path: string): NuxtError {
-  return createError({ status: 404, fatal: true, data: { path } })
+export function hiddenPageError(fullPath: string): NuxtError {
+  return createError({ status: 404, statusText: `Page not found: ${fullPath}`, fatal: import.meta.client, data: { path: fullPath } })
 }
 
 /**

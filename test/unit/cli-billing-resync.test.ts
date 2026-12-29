@@ -94,7 +94,7 @@ describe('billing resync', () => {
   })
 
   it.each([
-    [[], 'prod', 'it would act on that deployment instead of the dev one'],
+    [[], 'prod', 'Unset it to act on your dev deployment. For production, run it with --prod --yes.'],
     [['--prod', '--yes'], 'preview', 'would act on that deployment instead of production'],
   ])('refuses %j with a %s deploy key, before it runs anything', async (args, type, message) => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', `${type}:app|${randomBytes(8).toString('hex')}`)
@@ -106,7 +106,7 @@ describe('billing resync', () => {
 
   it('prints a refusal in the envelope too, so a script reads why', async () => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', `prod:app|${randomBytes(8).toString('hex')}`)
-    expect(await resync()).toMatchObject({ ok: false, data: null, errors: [{ code: 'refused', message: expect.stringContaining('instead of the dev one') }] })
+    expect(await resync()).toMatchObject({ ok: false, data: null, errors: [{ code: 'refused', message: expect.stringContaining('is a production deploy key') }] })
     expect(runConvex).not.toHaveBeenCalled()
     expect(process.exitCode).toBe(2)
   })
@@ -155,6 +155,14 @@ describe('billing resync', () => {
     expect(await resync('--entity', 'team_1,team_2,team_3')).toMatchObject({ ok: false, data: { entities: [{ id: 'team_1', outcome: 'synced' }] } })
     expect(runConvex).toHaveBeenCalledTimes(2)
     expect(process.exitCode).toBe(1)
+  })
+
+  it('names the entities the provider refused and those never reached, when the run stops', async () => {
+    vi.mocked(runConvex)
+      .mockResolvedValueOnce({ stdout: '"failed"', stderr: '' })
+      .mockRejectedValueOnce(new ConvexCliError('convex run exited with code 1: rate limited', { code: 1, signal: null, timedOut: false, stderrTail: 'rate limited' }))
+    const { errors } = await resync('--entity', 'team_1,team_2,team_3')
+    expect(errors.map(error => error.fix)).toEqual([null, 'npx nuxt-backend billing resync --entity team_1', 'npx nuxt-backend billing resync --entity team_2,team_3'])
   })
 
   it.each([

@@ -7,25 +7,28 @@ import * as z from 'zod'
 import type { AuthMutationCtx, AuthRateLimitName, CanSignIn, CanSignInInput } from './types.js'
 import { noteRouteBefore, recordRouteEvent } from './audit.js'
 import { notifyBanned, notifyEmailChanged } from './notices.js'
-import { assertCodeBrowser, bindCodeToBrowser, clearCodeCookie, setUnboundCodeCookie } from './code-binding.js'
+import { assertCodeBrowser, bindCodeToBrowser, clearCodeCookie, codeIdentifier, spoilCode, storeDecoyCode, waitingCode } from './code-binding.js'
 import { assertAgeBeforeCode } from './age-gate.js'
 import { assertTicketBeforeCode, codeRequestBudget } from './launch-gate.js'
-import { assertKeepsAPasskey, assertRecoveryScope, assertSandboxAdminPasskeyOnly, keepLastPasskey, passkeyOnlyAccount, releaseRecoverySession, sendPasskeyOnlyNotice, stableUserHandle } from './passkey-only.js'
+import { assertKeepsAPasskey, assertRecoveryScope, assertAdminPasskeyOnly, keepLastPasskey, passkeyOnlyAccount, releaseRecoverySession, sendPasskeyOnlyNotice, stableUserHandle } from './passkey-only.js'
+import { assertProvenEmail } from './proven-email.js'
 import { markAdministrator } from './administrator.js'
-import { assertNoPluginFields, hideSessionTokens, readSessionHandle } from './admin-routes.js'
+import { assertNoPluginFields, assertOwnSignIn, hideSessionTokens, readSessionHandle, targetOf } from './admin-routes.js'
 import { type AuthHookCtx, type RequestCarrier, requestKey, requestSession, type RequestSession, rewrittenHeaders } from './request-session.js'
 import { authRefusal, withRefusals } from './refusals.js'
 import { settleSecondStep } from './second-step.js'
+import { holdSessionEnds } from './session-end.js'
+import { endTrustAfterRoute } from './trusted-devices.js'
 import { FIRST_FACTOR_ROUTES, REAUTHENTICATION_PLUGIN_ID } from './two-factor.js'
-import { announceLeaving, reopenWorkspace } from './workspaces.js'
+import { announceLeaving, assertSwitchesToOwn, checkSlug, keepWorkspace, reopenWorkspace } from './workspaces.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter } from './runtime.js'
-import { logsOtp, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
+import { canReceive, logsOtp, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
 import { backendError, refusalResponse } from '../core/errors.js'
 import type { Administrators } from '../core/policy.js'
 import { logBackend } from '../core/log.js'
 import { pausedData } from '../flags/pauses.js'
 import { deploymentAudience, PROOF_HEADER, PROTECTED_AUTH_ROUTES, requestSubject, verifyProof } from '../core/proof.js'
-import { REAUTHENTICATE_HEADER } from '../core/constants.js'
+import { IMPERSONATION_TTL, REAUTHENTICATE_HEADER } from '../core/constants.js'
 import { type SensitiveAction, type SensitiveLimit, sensitiveRoute } from '../core/sensitive-actions.js'
 import { clientAddressKey } from '../core/tokens.js'
 
@@ -142,10 +145,16 @@ export interface RequestPolicy {
   invitations: boolean
   /** The app turned passwords on (`emailAndPassword.enabled`): reset codes go out, under the code limits. */
   passwords: boolean
+  /** Refuse the account a password sign-up would make, writing nothing: what its creation asks again. */
+  mayCreate?: (email: string, request: AuthHookCtx) => Promise<void>
   /** The routes {@link disabledRoutes} turns off. */
   disabled: readonly string[]
   /** The app's administrators: `/get-session` says whether the session is one's own. */
   administrators: Administrators
+  /** How long an administrator's visit to an account lasts, in seconds, by the admin plugin in use. */
+  visitSeconds: number
+  /** The app's server signs its visitors' addresses (`PROTECTION_PROOF_SECRET`), so an address stands for one visitor. */
+  visitors: boolean
   /**
    * The secret the bot check's proofs are signed with, when no package
    * challenge checks the protected routes (`PROTECTION_PROOF_SECRET`, and
@@ -155,7 +164,7 @@ export interface RequestPolicy {
   proof?: string
 }
 
-const DEFAULT_POLICY: RequestPolicy = { codes: true, invitations: true, passwords: false, disabled: [], administrators: { roles: [], userIds: [] } }
+const DEFAULT_POLICY: RequestPolicy = { codes: true, invitations: true, passwords: false, disabled: [], administrators: { roles: [], userIds: [] }, visitSeconds: IMPERSONATION_TTL / 1000, visitors: false }
 
 /** A request the guards look at: the hook's context, and the function ctx they spend limits with. */
 interface Guarded<DM extends GenericDataModel> {
@@ -183,19 +192,22 @@ function routeLimit(path: string): SensitiveLimit {
 /**
  * Spend one token of a limit; a closed one is the 429 `rate_limited` the
  * client sees, with the wait (ms) and the limit in the body. A row that
- * names no such limit spends nothing.
+ * names no such limit spends nothing, and nor does `method: 'check'`, which
+ * only refuses.
  */
 async function spend<DM extends GenericDataModel>(
   { runtime, ctx }: Pick<Guarded<DM>, 'runtime' | 'ctx'>,
   row: SensitiveLimit['global'],
   key?: string,
+  method: 'limit' | 'check' = 'limit',
 ): Promise<void> {
-  if (!runtime.rateLimiter || !row) return
+  // A limiter of the app's own may have no `check`.
+  if (!runtime.rateLimiter?.[method] || !row) return
   // A route's row names auth limits: only a function's row names another (test/unit/sensitive-actions.test.ts).
   const limit = row as AuthRateLimitName
   // The client spreads the refusal's body into the result's `error`, so
   // `retryAfter` is how `useLoginFlow` can say when to retry.
-  const { ok, retryAfter } = key ? await runtime.rateLimiter.limit(ctx, limit, { key }) : await runtime.rateLimiter.limit(ctx, limit)
+  const { ok, retryAfter } = key ? await runtime.rateLimiter[method](ctx, limit, { key }) : await runtime.rateLimiter[method](ctx, limit)
   // A limiter of the app's own may answer a wait that is no number: the
   // refusal goes out without one rather than failing the catalog's check.
   if (!ok) throw authRefusal('rate_limited', { retryAfter: Number.isFinite(retryAfter) ? retryAfter : undefined, limit })
@@ -217,17 +229,11 @@ async function spendAttempt<DM extends GenericDataModel>(
   guarded: Pick<Guarded<DM>, 'runtime' | 'ctx' | 'request'>,
   address: unknown,
   identifier: (address: string) => string,
-  limit = routeLimit(guarded.request.path).address,
 ): Promise<void> {
+  const limit = routeLimit(guarded.request.path).address
   if (typeof address !== 'string' || !guarded.runtime.rateLimiter || !limit) return
-  if (!await codeWaiting(guarded.request, identifier(address.toLowerCase()))) return
+  await waitingCode(guarded.request, identifier(address.toLowerCase()))
   await spend(guarded, limit, await hashKey(address))
-}
-
-/** Whether a code is waiting under the emailOTP plugin's `identifier`, unexpired. */
-async function codeWaiting(request: AuthHookCtx, identifier: string): Promise<boolean> {
-  const waiting = await request.context.internalAdapter.findVerificationValue(identifier)
-  return waiting != null && new Date(waiting.expiresAt).getTime() > Date.now()
 }
 
 /** Ask the gate, when the app has one. */
@@ -247,11 +253,14 @@ const UNDELIVERABLE_KINDS = {
  * in the background and answers success whatever they throw, so a failure
  * there leaves a person waiting for an email that never comes. The cause
  * goes to the logs for the operator; the person reads the `errors` label
- * for the reason, and no code, invitation or deletion token is created.
+ * for the reason, and no code, invitation or deletion token is created. An
+ * invitation to an address no email can go to is `invalid_input` on `email`.
  */
 function assertDeliverable(runtime: Pick<AuthRuntime, 'email'>, address: string, kind: keyof typeof UNDELIVERABLE_KINDS): void {
   // the auth domain requires the email instance; without one there is no send to refuse.
   if (!runtime.email) return
+  // An invitation to an address the provider refuses: its sender's to correct, not the operator's.
+  if (kind === 'invitation' && !canReceive(address)) throw authRefusal('invalid_input', { field: 'email' })
   // Only a sign-in code is ever echoed to the logs.
   const reason = undeliverableReason(address, { echo: kind === 'code' && logsOtp() })
   if (!reason) return
@@ -304,7 +313,13 @@ async function assertCodeSendAllowed<DM extends GenericDataModel>(
   if (!runtime || !ctx) return passkeyOnlyCode(request, policy, type, email)
   const guarded = { runtime, ctx }
   const limit = routeLimit(request.path)
-  // The deployment's ceiling first: a code that goes out costs everyone's
+  const addressKey = await hashKey(email)
+  // What the address's own limit would refuse, and what one visitor asks
+  // beyond their share, never reaches the deployment's ceiling: one script
+  // cannot spend everyone's codes. The address is only looked at here.
+  await spend(guarded, limit.address, addressKey, 'check')
+  await spendForClient({ ...guarded, request }, policy.visitors ? limit.client : undefined)
+  // The ceiling before any other check: a code that goes out costs everyone's
   // sending reputation, whichever check refuses it after. A code to a new
   // address spends the sign-up budget instead, while the launch gate is wired.
   const budget = await codeRequestBudget(runtime, ctx, type, email, limit.global)
@@ -321,7 +336,7 @@ async function assertCodeSendAllowed<DM extends GenericDataModel>(
   if (policy.codes) await assertNotSuppressed(runtime, ctx, email)
   // Per address last, after the gate: a refused address consumes no quota,
   // so an invitation that arrives later still works.
-  await spend(guarded, limit.address, await hashKey(email))
+  await spend(guarded, limit.address, addressKey)
   // A passkey-only account refuses codes: after every limit, so its answer
   // costs what any other does.
   return passkeyOnlyCode(request, policy, type, email)
@@ -349,14 +364,29 @@ async function passkeyOnlyCode(request: AuthHookCtx, policy: RequestPolicy, type
 }
 
 /**
- * A password reset of a passkey-only account, refused before it checks the
- * code: its code request sent none, and a password would be a way in
- * around the passkey. Answered as a wrong code is.
+ * Answer a code request of a passkey-only account: no code, but an email
+ * that says it signs in with a passkey, and the answer, row and cookie any
+ * code request gets.
  */
-async function assertNoResetForPasskeyOnly(request: AuthHookCtx): Promise<void> {
+async function answerWithoutCode<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, policy: RequestPolicy, ctx: AuthHookCtx): Promise<unknown> {
+  const { email, type } = bodyOf(ctx) as { email: string, type: string }
+  if (policy.codes) await storeDecoyCode(ctx, ctx.path === SEND_CODE_PATH ? type : 'forget-password', email)
+  await sendPasskeyOnlyNotice(runtime, ctx, email)
+  return ctx.json({ success: true })
+}
+
+/**
+ * A password reset of a passkey-only account takes no code, whatever is
+ * waiting for its address: its code request sent none, and a password would
+ * be a way in around the passkey. The route answers it as a wrong code.
+ */
+async function assertNoResetForPasskeyOnly(request: AuthHookCtx, policy: RequestPolicy): Promise<void> {
   if (request.path !== RESET_PASSWORD_PATH) return
   const { email } = bodyOf(request)
-  if (isEmail(email) && await passkeyOnlyAccount(request, email)) throw authRefusal('invalid_input', { field: 'otp' })
+  if (!isEmail(email) || !await passkeyOnlyAccount(request, email)) return
+  // An app's own emailOTP plugin stores codes in a form of its own.
+  if (!policy.codes) throw authRefusal('invalid_input', { field: 'otp' })
+  await spoilCode(request, codeIdentifier('forget-password', email))
 }
 
 /**
@@ -376,7 +406,7 @@ async function assertCodeCheckAllowed<DM extends GenericDataModel>(runtime: Auth
   if (!type) return
   const ctx = asMutationCtx(runtime?.ctx)
   if (!runtime || !ctx) return
-  await spendAttempt({ runtime, ctx, request }, bodyOf(request).email, address => `${type}-otp-${address}`)
+  await spendAttempt({ runtime, ctx, request }, bodyOf(request).email, address => codeIdentifier(type, address))
 }
 
 /**
@@ -441,14 +471,16 @@ const ROUTE_CHECKS: Readonly<Record<string, {
       // The package's plugin requires the current address's code; Better
       // Auth refuses a change without it, or to the same address.
       if (!isEmail(newEmail) || newEmail.toLowerCase() === current) return false
-      return !guarded.policy.codes || (checksCode && await codeWaiting(guarded.request, `email-verification-otp-${current}`))
+      if (!guarded.policy.codes) return true
+      if (checksCode) await waitingCode(guarded.request, codeIdentifier('email-verification', current))
+      return checksCode
     },
     then: async (guarded, session) => {
       const { newEmail, otp } = bodyOf(guarded.request) as { newEmail: string, otp?: unknown }
       await gate(guarded, { email: newEmail.toLowerCase(), isNewUser: false, purpose: 'email-change', ticket: null })
       if (guarded.policy.codes) assertDeliverable(guarded.runtime, newEmail, 'code')
       if (guarded.policy.codes) await assertNotSuppressed(guarded.runtime, guarded.ctx, newEmail)
-      if (typeof otp === 'string' && otp !== '') await spendAttempt(guarded, session.user.email, address => `email-verification-otp-${address}`)
+      if (typeof otp === 'string' && otp !== '') await spendAttempt(guarded, session.user.email, address => codeIdentifier('email-verification', address))
     },
   },
   // The new address's code, the step that moves the account. Only a pair
@@ -460,7 +492,8 @@ const ROUTE_CHECKS: Readonly<Record<string, {
       const { newEmail } = bodyOf(guarded.request)
       const current = session.user.email.toLowerCase()
       if (!isEmail(newEmail) || newEmail.toLowerCase() === current) return false
-      return codeWaiting(guarded.request, `change-email-otp-${session.user.id}:${newEmail.toLowerCase()}`)
+      await waitingCode(guarded.request, `change-email-otp-${session.user.id}:${newEmail.toLowerCase()}`)
+      return true
     },
     then: async (guarded) => {
       const { newEmail } = bodyOf(guarded.request) as { newEmail: string }
@@ -475,9 +508,8 @@ const ROUTE_CHECKS: Readonly<Record<string, {
   // a workspace others belong to is refused, so none is left without one.
   '/delete-user': {
     then: async (guarded, session) => {
-      const { confirmation, token } = bodyOf(guarded.request)
-      const confirmed = typeof confirmation === 'string' && confirmation.trim().toLowerCase() === session.user.email.toLowerCase()
-      if (!confirmed && !(typeof token === 'string' && token !== '')) throw authRefusal('invalid_input', { field: 'confirmation' })
+      const { token } = bodyOf(guarded.request)
+      if (!confirmsAddress(guarded.request, session) && !(typeof token === 'string' && token !== '')) throw authRefusal('invalid_input', { field: 'confirmation' })
       await assertNotSoleOwner(guarded, session.user.id)
     },
   },
@@ -485,14 +517,20 @@ const ROUTE_CHECKS: Readonly<Record<string, {
   '/delete-user/callback': {
     then: async (guarded, session) => assertNotSoleOwner(guarded, session.user.id),
   },
-  // What `data` may name: never a field a plugin keeps to its own routes.
-  '/admin/update-user': { then: async ({ request }) => assertNoPluginFields(request.context.options, bodyOf(request)) },
+  // What `data` may name: never a field a plugin keeps to its own routes, nor how another administrator signs in.
+  '/admin/update-user': {
+    then: async ({ request, policy }, session) => {
+      assertNoPluginFields(request.context.options, bodyOf(request))
+      await assertOwnSignIn(request, session.user.id, bodyOf(request), policy.administrators)
+    },
+  },
+  '/admin/set-user-password': { then: async ({ request, policy }, session) => assertOwnSignIn(request, session.user.id, bodyOf(request), policy.administrators) },
   '/admin/create-user': { then: async ({ request }) => assertNoPluginFields(request.context.options, bodyOf(request)) },
   // An administrator deleting an account is held to the same: no workspace left without an owner.
   '/admin/remove-user': {
     then: async (guarded) => {
-      const { userId } = bodyOf(guarded.request)
-      if (typeof userId === 'string' && userId !== '') await assertNotSoleOwner(guarded, userId)
+      const userId = targetOf(bodyOf(guarded.request))
+      if (userId) await assertNotSoleOwner(guarded, userId)
     },
   },
 }
@@ -502,18 +540,27 @@ const ROUTE_CHECKS: Readonly<Record<string, {
  * route's row has checked by now) is scheduled instead of run, when the app's
  * account domain can: the route answers as if it went through and
  * Better Auth never deletes anything. The erasure runs at the end of the
- * grace period. `null` leaves the route to Better Auth: another route, a
- * confirmation link of an earlier release, or no instance to schedule with.
+ * grace period. The app's `user.deleteUser` rule holds first, as on the
+ * route: its `beforeDelete` may refuse. `null` leaves the route to Better
+ * Auth: another route, a rule that turns deletion off (404), a confirmation
+ * link of an earlier release, or no instance to schedule with.
  */
-async function deferAccountDeletion<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, request: AuthHookCtx): Promise<{ success: true, scheduled: true, requestedAt: number, deletesAt: number } | null> {
+async function deferAccountDeletion<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, request: AuthHookCtx): Promise<unknown> {
   if (request.path !== '/delete-user' || !runtime?.account.scheduleDeletion) return null
-  const { confirmation } = bodyOf(request)
-  if (typeof confirmation !== 'string' || confirmation === '') return null
+  const rule = request.context.options.user?.deleteUser
+  if (!rule?.enabled) return null
   const ctx = asMutationCtx(runtime.ctx)
   const session = await requestSession(request)
-  if (!ctx || !session) return null
+  if (!ctx || !session || !confirmsAddress(request, session)) return null
+  await rule.beforeDelete?.(session.user as never, request.request)
   const deletion = await runtime.account.scheduleDeletion(ctx as never, session.user.id)
-  return { success: true, scheduled: true, ...deletion }
+  return request.json({ success: true, scheduled: true, ...deletion })
+}
+
+/** Whether the body's `confirmation` is the account's own address, typed. */
+function confirmsAddress(request: AuthHookCtx, session: RequestSession): boolean {
+  const { confirmation } = bodyOf(request)
+  return typeof confirmation === 'string' && confirmation.trim().toLowerCase() === session.user.email.toLowerCase()
 }
 
 /**
@@ -616,6 +663,18 @@ async function assertRouteAllowed<DM extends GenericDataModel>(
   else if (session) await spendForCaller(guarded, session, row?.limit ?? {})
 }
 
+/**
+ * A password sign-up the app would refuse, refused before the route runs:
+ * from inside it Better Auth answers a refusal as it answers a taken address,
+ * with a success that made nothing, and the person would wait for a code. An
+ * address with an account is asked the same, so the answer tells nobody it has one.
+ */
+async function assertPasswordSignUp(policy: RequestPolicy, request: AuthHookCtx): Promise<void> {
+  if (request.path !== '/sign-up/email') return
+  const { email } = bodyOf(request)
+  if (isEmail(email)) await policy.mayCreate?.(email.toLowerCase(), request)
+}
+
 /** Refuse an administrator's visit off its allowlist, then a sign-in older than the route's row takes. */
 function assertSessionMay(request: AuthHookCtx, session: RequestSession, row: SensitiveAction | undefined): void {
   if (session.session.impersonatedBy) assertVisitMay(request)
@@ -629,9 +688,14 @@ function assertSessionMay(request: AuthHookCtx, session: RequestSession, row: Se
  */
 async function spendAnonymous<DM extends GenericDataModel>(guarded: Guarded<DM>, limit: SensitiveLimit): Promise<void> {
   if (limit.address) return
-  const address = limit.client ? clientAddress(guarded.request) : null
-  if (limit.client && address) await spend(guarded, limit.client, await clientAddressKey(guarded.request.context.secret, address))
+  await spendForClient(guarded, limit.client)
   await spend(guarded, limit.global)
+}
+
+/** Spend the bucket of the client's network address, keyed by an HMAC of it; nothing where the headers name none. */
+async function spendForClient<DM extends GenericDataModel>(guarded: Pick<Guarded<DM>, 'runtime' | 'ctx' | 'request'>, limit: SensitiveLimit['client']): Promise<void> {
+  const address = limit ? clientAddress(guarded.request) : null
+  if (address) await spend(guarded, limit, await clientAddressKey(guarded.request.context.secret, address))
 }
 
 /** The route's own checks around the caller's bucket, then the ceiling. */
@@ -702,7 +766,7 @@ function marked(ctx: RequestCarrier): boolean {
  * visit, and as `forbidden` (reason `other_account`) for a code to any
  * address but the account's own. The header on any other route is ignored
  * here, and a session such a route opens is refused before it is written
- * ({@link reauthenticatedWorkspace}).
+ * ({@link keptWorkspace}).
  */
 export async function assertReauthentication(ctx: AuthHookCtx): Promise<void> {
   if (!marked(ctx) || !Object.hasOwn(REAUTHENTICATION_ROUTES, ctx.path)) return
@@ -729,25 +793,23 @@ export async function assertReauthentication(ctx: AuthHookCtx): Promise<void> {
  * for (a route that is not one of the re-authentication's, or a request
  * this hook cannot tie to the one the before-hook saw): it fails closed,
  * never as an ordinary sign-in of whichever account answered. Answers the
- * workspace the new session keeps: the old session's active one, while the
- * account still belongs to it; `undefined` for any other sign-in, or when
- * it no longer belongs.
+ * workspace the new session keeps: the active one of the session it takes
+ * the place of, here or where Better Auth copied it into the new one (the
+ * authenticator app turned on or off), while the account still belongs to
+ * it; `undefined` for any other sign-in, or when it no longer belongs.
  */
-export async function reauthenticatedWorkspace(session: { userId: string }, hookCtx: unknown): Promise<string | undefined> {
+export async function keptWorkspace(session: { userId: string, activeOrganizationId?: unknown }, hookCtx: unknown): Promise<string | undefined> {
   const carrier = (hookCtx ?? {}) as RequestCarrier
   const key = requestKey(carrier)
   const replaced = key ? superseding.get(key) : undefined
-  if (!replaced) {
-    if (marked(carrier)) throw authRefusal('forbidden', { reason: 'other_account' })
-    return undefined
-  }
-  if (replaced.userId !== session.userId) throw authRefusal('forbidden', { reason: 'other_account' })
-  if (!replaced.activeOrganizationId) return undefined
+  if (replaced ? replaced.userId !== session.userId : marked(carrier)) throw authRefusal('forbidden', { reason: 'other_account' })
+  const workspace = replaced ? replaced.activeOrganizationId : session.activeOrganizationId
+  if (typeof workspace !== 'string' || !workspace) return undefined
   const member = await hookAdapter(hookCtx)?.findOne({
     model: 'member',
-    where: [{ field: 'organizationId', value: replaced.activeOrganizationId }, { field: 'userId', value: session.userId }],
+    where: [{ field: 'organizationId', value: workspace }, { field: 'userId', value: session.userId }],
   })
-  return member ? replaced.activeOrganizationId : undefined
+  return member ? workspace : undefined
 }
 
 /** Whether a hook runs for a sign-in that re-authenticates the session its request carries. */
@@ -934,6 +996,11 @@ async function assertProofOnProtectedRoute(ctx: AuthHookCtx, proofSecret: string
   throw authRefusal('forbidden', { reason: 'bot_check' })
 }
 
+/** Whether what a before-hook returned answers the request: only a `context` lets the route run on. */
+function answersRequest(returned: unknown): boolean {
+  return typeof returned === 'object' && returned !== null && !('context' in returned)
+}
+
 /** The package's before- and after-hooks, each chained ahead of a consumer-supplied one. */
 export function makeRequestHooks<DM extends GenericDataModel>(
   runtime: AuthRuntime<DM> | undefined,
@@ -945,6 +1012,8 @@ export function makeRequestHooks<DM extends GenericDataModel>(
   return {
     ...consumer,
     before: createAuthMiddleware(withRefusals(async (ctx) => {
+      // Before anything reads the session: a visit's and a recovery's end is fixed, and a visit ends with its administrator.
+      holdSessionEnds(ctx.context, policy.visitSeconds, policy.administrators)
       // A server-only endpoint has no path, and no route of the package's.
       if (typeof ctx.path === 'string') {
         if (policy.disabled.includes(ctx.path)) throw new APIError('NOT_FOUND', { message: 'Not found.' })
@@ -954,33 +1023,32 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         await assertReauthentication(ctx)
         // A recovery session saves a passkey before anything else.
         await assertRecoveryScope(ctx, sessionless(ctx.path) || NO_SESSION_ROUTES.has(ctx.path))
-        // On a sandbox, Better Auth's admin routes are a passkey-only administrator's, as the admin tier is.
-        await assertSandboxAdminPasskeyOnly(ctx)
+        // Where administrators use a passkey, Better Auth's admin routes ask for it too, as the admin tier does.
+        await assertAdminPasskeyOnly(ctx)
         if (await assertCodeSendAllowed(runtime, policy, ctx) === 'passkey-only') {
-          // No code: an email that says the account signs in with a
-          // passkey, and the answer and cookie any code request gets.
-          await sendPasskeyOnlyNotice(runtime, ctx, String(bodyOf(ctx).email))
-          setUnboundCodeCookie(ctx)
-          return ctx.json({ success: true })
+          return answerWithoutCode(runtime, policy, ctx)
         }
-        await assertNoResetForPasskeyOnly(ctx)
         // A code checked in another browser than the one that asked, before it spends an attempt.
         await assertCodeBrowser(ctx)
         await assertCodeCheckAllowed(runtime, ctx)
+        await assertNoResetForPasskeyOnly(ctx, policy)
         // A new address in a closed launch phase, with no ticket: refused once its code checks, before it is used up.
         await assertTicketBeforeCode(runtime, ctx)
         // A new address under the app's minimum age, or one that has not said: refused once its code checks, before it is used up.
         await assertAgeBeforeCode(runtime, ctx)
         await assertRouteAllowed(runtime, policy, ctx)
+        await assertPasswordSignUp(policy, ctx)
+        // A passkey or an authenticator app, only on an account whose address was proven.
+        await assertProvenEmail(ctx)
         await assertKeepsAPasskey(ctx)
+        await assertSwitchesToOwn(ctx)
         await readSessionHandle(ctx)
-        // An account's own deletion waits out its grace period instead of running.
-        const deferred = await deferAccountDeletion(runtime, ctx)
-        if (deferred) return ctx.json(deferred)
         // Allowed: what its event will need from before it runs.
         await noteRouteBefore(ctx)
       }
-      if (consumerBefore) return consumerBefore(ctx)
+      const answered = await consumerBefore?.(ctx)
+      // An account's own deletion waits out its grace period instead of running.
+      return answersRequest(answered) ? answered : await deferAccountDeletion(runtime, ctx) ?? answered
     })),
     after: createAuthMiddleware(withRefusals(async (ctx) => {
       if (typeof ctx.path === 'string') {
@@ -993,9 +1061,12 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         markAdministrator(ctx as never, policy.administrators)
         hideSessionTokens(ctx as never)
         await releaseRecoverySession(ctx as never)
+        await endTrustAfterRoute(ctx as never)
         await recordRouteEvent(runtime, ctx)
+        await checkSlug(runtime, ctx)
         await announceLeaving(runtime, ctx)
         await reopenWorkspace(runtime, ctx)
+        await keepWorkspace(ctx)
       }
       if (consumerAfter) return consumerAfter(ctx)
     })),

@@ -3,9 +3,11 @@
  * The decision on a reported thing or a notice on its own: the reason the
  * people who reported it and its author read, the ground (the terms or the
  * law), and hide, dismiss, or flag a suspected crime. Hide and dismiss wait
- * for a reason. A notice the app could not place hides nothing of the
- * app's: its first action reads "Mark handled", and its sender hears that
- * it was acted on.
+ * for a reason. Where the thing shows files and a signed intimate-image
+ * removal request is open on it (`copies`), a checkbox, never ticked for
+ * the administrator, has hiding it also delete every identical file. A
+ * notice the app could not place hides nothing of the app's: its first
+ * action reads "Mark handled", and its sender hears that it was acted on.
  *
  * Internal: a part of `AdminReports.vue`.
  *
@@ -14,7 +16,7 @@
 import { computed } from 'vue'
 import type { ReportsTab } from './admin-reports-tab'
 
-const props = defineProps<{ tab: ReportsTab, target: { subject?: { table: string, id: string }, notice?: string } }>()
+const props = defineProps<{ tab: ReportsTab, target: { subject?: { table: string, id: string }, notice?: string }, copies?: boolean }>()
 const { t } = props.tab
 const form = computed(() => props.tab.draft(props.target))
 const key = computed(() => props.tab.keyOf(props.target))
@@ -54,6 +56,22 @@ const ready = computed(() => form.value.reason.trim().length > 0)
         {{ t('reports.grounds.illegal') }}
       </option>
     </select>
+    <template v-if="copies">
+      <label data-admin="reports-copies">
+        <input
+          v-model="form.removeCopies"
+          type="checkbox"
+          :aria-describedby="`${fieldId}-copies`"
+        >
+        {{ t('reports.removeCopies') }}
+      </label>
+      <p
+        :id="`${fieldId}-copies`"
+        data-admin="reports-hint"
+      >
+        {{ t('reports.removeCopiesHint') }}
+      </p>
+    </template>
     <div data-admin="reports-actions">
       <button
         type="submit"

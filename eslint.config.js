@@ -61,17 +61,27 @@ export default createConfigForNuxt({
     // The Nuxt world — the module, its runtime and the CLI. The project
     // service picks the root tsconfig (Nuxt's generated one), the same program
     // `pnpm typecheck` runs, so a file the typecheck sees is a file these rules
-    // see. There are no `.vue` files in `src/`, so the glob is complete.
+    // see. The components' script blocks are read as TypeScript of that program.
     {
-      files: ['src/**/*.ts'],
+      files: ['src/**/*.ts', 'src/**/*.vue'],
       ignores: ['src/convex/**'],
       languageOptions: {
         parserOptions: {
           projectService: true,
           tsconfigRootDir: import.meta.dirname,
+          extraFileExtensions: ['.vue'],
         },
       },
       rules: typeAwareRules,
+    },
+    // With types, the rule sees what a prop holds. A composable's record of
+    // refs goes to these components as a prop to write through (`flow.email`,
+    // a `v-model`); replacing the prop itself stays an error.
+    {
+      files: ['src/**/*.vue'],
+      rules: {
+        'vue/no-mutating-props': ['error', { shallowOnly: true }],
+      },
     },
     // The Convex world (component + integrations + client) runs in the Convex
     // worker runtime and has its own program, `tsconfig.convex.json` — a file
@@ -95,6 +105,9 @@ export default createConfigForNuxt({
     // Imported from source: CI lints before anything is built, and Node strips
     // the types.
     ...backendEslint({ functionsDir: 'src/convex' }),
+    // The preset leaves out the files the package writes into an app. Two of
+    // those names are sources here: the HTTP router and the auth config.
+    { ignores: ['!src/convex/auth.config.ts', '!src/convex/http.ts'] },
     // The component schema mirrors the Better Auth adapter's schema. When the
     // adapter sorts by creation time it needs an index of exactly the queried
     // fields, so an index that prefixes a longer one is not redundant there.

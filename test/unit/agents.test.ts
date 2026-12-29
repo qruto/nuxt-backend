@@ -2,8 +2,8 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { AGENT_HINT, agentFilesFinding, agentsSection, AGENTS_END, AGENTS_START, DEVELOPER_MCP_SERVER, INSTALLED_SKILL, INSTALLED_SKILLS, installAgentSkills, installedVersion, mergeAgentsMd, mergeMcpJson, PROJECT_SKILLS, writeAgentFiles } from '../../src/agents'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AGENT_HINT, agentFilesFinding, agentsSection, AGENTS_END, AGENTS_START, DEVELOPER_MCP_SERVER, INSTALLED_SKILL, INSTALLED_SKILLS, installAgentSkills, installedVersion, MCP_SERVER_NAME, mergeAgentsMd, mergeMcpJson, PROJECT_SKILLS, writeAgentFiles } from '../../src/agents'
 import { packageVersion } from '../../src/dirs'
 import { AGENT_SKILLS, TASK_SKILLS } from '../../src/guidance/skills'
 
@@ -194,6 +194,9 @@ describe('agentFilesFinding', () => {
   })
 })
 
+// Two skills an earlier version shipped, as far as these tests go.
+vi.mock('../../src/guidance/skills', async importOriginal => ({ ...await importOriginal<object>(), RETIRED_SKILLS: ['nuxt-backend-gone', 'nuxt-backend-old'] }))
+
 describe('installAgentSkills', () => {
   let dir: string
   beforeEach(() => {
@@ -298,6 +301,25 @@ describe('installAgentSkills', () => {
     expect(readFileSync(join(elsewhere, 'SKILL.md'), 'utf8')).toBe('not ours')
   })
 
+  it('never deletes a skill no version is known to have shipped, and says so', () => {
+    installAgentSkills(dir)
+    // The team's own, under a name of the package's.
+    mkdirSync(join(dir, '.claude/skills/nuxt-backend-conventions'), { recursive: true })
+    const own = join(dir, '.claude/skills/nuxt-backend-conventions/SKILL.md')
+    writeFileSync(own, 'how we name things')
+
+    const { skills, messages } = writeAgentFiles(dir, { force: true, version: '0.2.0' })
+    expect(skills.removed).toEqual([])
+    expect(skills.stale).toEqual(['nuxt-backend-conventions'])
+    expect(messages.join('\n')).toContain('ships no skill named nuxt-backend-conventions, so init left it alone')
+    expect(readFileSync(own, 'utf8')).toBe('how we name things')
+
+    const reported = agentFilesFinding(dir, '0.2.0')
+    expect(reported).toMatchObject({ status: 'warn', message: expect.stringContaining('nuxt-backend-conventions') })
+    expect(reported.fixHint).toContain('give it a name that doesn\'t start with "nuxt-backend"')
+    expect(reported.fixHint).not.toContain('init --agents')
+  })
+
   it('leaves the skills skills-lock.json lists to the skills CLI, even when forced', () => {
     installAgentSkills(dir)
     writeFileSync(installed('nuxt-backend'), 'the site\'s newer core')
@@ -357,6 +379,12 @@ describe('mergeMcpJson', () => {
     expect(JSON.parse(content!)).toEqual({ mcpServers: { 'nuxt-backend': DEVELOPER_MCP_SERVER } })
     expect(DEVELOPER_MCP_SERVER).toEqual({ command: 'npx', args: ['nuxt-backend', 'mcp'] })
     expect(content!.endsWith('}\n')).toBe(true)
+  })
+
+  it('keeps the CRLF line ends and the indent of a file checked out on Windows', () => {
+    const crlf = (value: unknown) => `${JSON.stringify(value, null, 4)}\n`.replace(/\n/g, '\r\n')
+    const other = { command: 'npx', args: ['other'] }
+    expect(mergeMcpJson(crlf({ mcpServers: { other } })).content).toBe(crlf({ mcpServers: { other, [MCP_SERVER_NAME]: DEVELOPER_MCP_SERVER } }))
   })
 
   it('adds the server beside the others, keeping indentation and the missing newline', () => {

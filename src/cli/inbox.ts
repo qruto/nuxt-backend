@@ -8,15 +8,13 @@
  *
  * It is how a coding agent, or a script, finishes an email-code sign-in on a
  * dev deployment with no mailbox and no terminal to read. So it refuses
- * everything else: `--prod`, a deploy key for anything but a dev deployment,
- * a configured deployment that is not dev-class, and an address that is not a
- * test one. The component adds its own guard: with test mode off, or with
+ * everything else: `--prod`, any deployment but a dev one, and an address
+ * that is not a test one. The component adds its own guard: with test mode off, or with
  * no key, it answers nothing. Only each message's sender, subject, time and code are printed,
  * never its body.
  */
 import { runConvex } from '../convex-cli'
-import { isDevDeploymentId, readEnvFiles } from '../deployment'
-import { configuredDeployment, deployKeyType } from '../env-push'
+import { selectedDeployment } from '../env-push'
 import { findCode, isSandboxAddress } from '../runtime/email/utils/sandbox-code'
 import { type Outcome, withContract } from './contract'
 import { CommandFailure, failureOf, refusal } from './failure'
@@ -43,33 +41,15 @@ export interface InboxReport {
   code: string | null
 }
 
-/**
- * Why `email inbox` will not read this deployment, or null when it may. The deploy
- * key is looked up where the Convex CLI looks (the process env over
- * `.env.local` over `.env`): the CLI follows it whatever `.env.local` names.
- */
-export function inboxRefusal(rootDir: string, { prod, address }: { prod: boolean, address: string }): string | null {
+/** Why `email inbox` will not read this deployment, or null when it may: a dev one alone, and a test address. */
+export async function inboxRefusal(rootDir: string, { prod, address }: { prod: boolean, address: string }): Promise<string | null> {
   if (prod) return 'inbox reads dev deployments only: --prod is refused. A sign-in code on a production deployment belongs to its owner\'s mailbox.'
-  const keyType = deployKeyType({ ...readEnvFiles(rootDir), ...process.env })
-  if (keyType !== null && keyType !== 'dev') {
-    return `inbox reads dev deployments only: CONVEX_DEPLOY_KEY is a ${keyType === 'prod' ? 'production' : keyType} deploy key, and the Convex CLI would read that deployment. Unset it to read the dev deployment .env.local names.`
-  }
-  if (keyType === null) {
-    if (process.env.CONVEX_SELF_HOSTED_URL || readEnvFiles(rootDir).CONVEX_SELF_HOSTED_URL) {
-      return 'inbox reads dev deployments only, and a self-hosted deployment does not say whether it is one.'
-    }
-    const deployment = configuredDeployment(rootDir)
-    const kind = deployment?.split(':')[0]
-    if (!isDevDeploymentId(deployment)) {
-      return kind
-        ? `inbox reads dev deployments only, and CONVEX_DEPLOYMENT is ${kind}:… — not a dev, local or anonymous one.`
-        : 'No dev deployment is configured: run `npx nuxt-backend dev` once, then read the inbox.'
-    }
-  }
   if (!isSandboxAddress(address)) {
     return `${address} has no dev inbox: only the provider's test addresses do (${DEFAULT_INBOX_ADDRESS}, or delivered+<label>@resend.dev). Sign in with one of them.`
   }
-  return null
+  const { kind, why } = await selectedDeployment(rootDir)
+  if (kind === 'none') return 'No dev deployment is configured: run `npx nuxt-backend dev` once, then read the inbox.'
+  return why ? `inbox reads dev deployments only. ${why}` : null
 }
 
 /** The raw message, as the component's `email:inbox` returns it. */
@@ -124,7 +104,7 @@ export const inbox = withContract('email inbox', {
   },
   async run({ args, rootDir }): Promise<Outcome<InboxReport>> {
     const address = args.address?.trim() || DEFAULT_INBOX_ADDRESS
-    const refused = inboxRefusal(rootDir, { prod: args.prod, address })
+    const refused = await inboxRefusal(rootDir, { prod: args.prod, address })
     if (refused) throw refusal(refused)
     const data = await readInbox(rootDir, address).catch((error: unknown) => {
       throw new CommandFailure(failureOf(error, `could not read the inbox: ${error instanceof Error ? error.message : String(error)}. Is \`npx nuxt-backend dev\` running, has the backend been pushed, and is EMAIL_API_KEY set on the deployment with full access?`))

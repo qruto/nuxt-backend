@@ -17,7 +17,7 @@ import { useConnectionStatus } from '../../src/runtime/data/composables/use-conn
 // loading, ready and failed states, and how its actions end.
 
 let backend: MockBackend
-let health: () => unknown = () => ({ status: 'ok', capabilities: {} })
+let health: () => unknown = () => ({ status: 'ok', capabilities: { auth: 'live', data: 'live' } })
 registerEndpoint(HEALTH_ROUTE, () => health())
 
 async function setup<T>(use: () => T, child: Component | string = 'p'): Promise<T> {
@@ -33,7 +33,7 @@ async function setup<T>(use: () => T, child: Component | string = 'p'): Promise<
 
 beforeEach(() => {
   clearNuxtData()
-  health = () => ({ status: 'ok', capabilities: {} })
+  health = () => ({ status: 'ok', capabilities: { auth: 'live', data: 'live' } })
   backend = mockBackend({ user: { email: 'ada@example.com' } })
 })
 afterEach(() => mockBackend().reset())
@@ -70,13 +70,18 @@ describe('useLegalProcessors and useLegalStorage', () => {
   })
 
   it('hold the failure when the deployment cannot say', async () => {
-    health = () => {
+    // The route failed, or the app answered for a backend it could not reach.
+    const failed = () => {
       throw createError({ statusCode: 503 })
     }
-    const processors = await setup(() => useLegalProcessors())
-    await flushPromises()
-    expect(processors.isReady.value).toBe(false)
-    expect(processors.error.value).not.toBeNull()
+    for (const answer of [failed, () => ({ status: 'failing', capabilities: { data: 'failing' } })]) {
+      clearNuxtData()
+      health = answer
+      const processors = await setup(() => useLegalProcessors())
+      await flushPromises()
+      expect(processors.isReady.value).toBe(false)
+      expect(processors.error.value).not.toBeNull()
+    }
   })
 })
 

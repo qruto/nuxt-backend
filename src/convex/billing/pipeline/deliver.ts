@@ -3,6 +3,7 @@ import type { VerifiedDelivery, ProviderEvent, ProviderOrder, ProviderSubscripti
 import { type BillingProviderName, CUSTOMER_BY_ADDRESS } from '../providers/types.js'
 import { applyOrder, applyRefund, applySubscription, entityOf, heldRefund, objectKey } from './apply.js'
 import type { ApplicableEvent, Applied, ApplyDeliveryArgs, ApplyDeliveryResult, DeliveredEvent, DeliveredOutcome, Effect, IncomingRefund, LedgerMove, OrderRow, Refetch, RefundRow, SubscriptionRow, UnreadableEvent } from './apply.js'
+import { type PlannedChange, plannedChangeOf } from './planned.js'
 
 // One delivery, from what the adapter verified to what the one mutation
 // writes, around the pure functions of apply.ts. The parts that read from
@@ -17,6 +18,8 @@ export interface DeliveryStore {
   /** Whether `webhookDeliveries` holds the delivery's claim. */
   claimed: (deliveryId: string) => Promise<boolean>
   subscription: (subscriptionId: string) => Promise<SubscriptionRow | null>
+  /** The plan change the backend keeps for a subscription whose provider keeps none for later (`billingPlannedChanges`). */
+  planned: (subscriptionId: string) => Promise<PlannedChange | null>
   order: (orderId: string) => Promise<OrderRow | null>
   refund: (refundId: string) => Promise<RefundRow | null>
   /** The refunds kept for an order that had not landed (`entityId` null). */
@@ -141,7 +144,9 @@ class Planner {
    * S15: the entity of a customer's object, by {@link entityOf}. The customer
    * is linked to it the first time the claim is proven: by the key of a
    * checkout the app opened for it, or, where the provider knows a customer
-   * by the entity, by being linked to nobody else.
+   * by the entity, by being linked to nobody else. One that is linked by the
+   * address says nothing of an object that names no entity: whoever pays
+   * once with another person's address is linked to their customer.
    */
   private async owner({ customerId, checkoutKey }: Pick<ProviderOrder, 'customerId' | 'checkoutKey'>, claimed: string | null, record: string | null): Promise<string | null> {
     const linked = await this.draft.linked(customerId)
@@ -149,7 +154,7 @@ class Planner {
     const proven = named !== null && !linked.includes(named)
       && ((!this.keyed && linked.length === 0) || (checkoutKey !== undefined && await this.store.opened(checkoutKey) === named))
       && await this.store.holds(named)
-    const entityId = entityOf({ record, linked, claimed, proven })
+    const entityId = entityOf({ record, linked: this.keyed && claimed === null ? [] : linked, claimed, proven })
     if (entityId && proven) this.draft.links.push({ customerId, entityId })
     return entityId
   }
@@ -174,7 +179,9 @@ class Planner {
     const row = await this.draft.get('subscriptions', subscription.id)
     const entityId = await this.owner(subscription, event.entityId, row?.entityId ?? null)
     if (!entityId) return 'refused'
-    return this.settle(this.draft.subscriptions, subscription.id, row, applySubscription(row, { ...event, entityId, free: this.free(subscription.productId) }))
+    // A provider that keeps no change for later never names the one the backend keeps: its state reads back with it.
+    const pendingChange = subscription.pendingChange ?? plannedChangeOf(await this.store.planned(subscription.id), subscription)
+    return this.settle(this.draft.subscriptions, subscription.id, row, applySubscription(row, { ...event, subscription: { ...subscription, pendingChange }, entityId, free: this.free(subscription.productId) }))
   }
 
   private async paid(event: Extract<ApplicableEvent, { type: 'order.paid' }>): Promise<DeliveredOutcome> {

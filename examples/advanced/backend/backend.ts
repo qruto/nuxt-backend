@@ -107,6 +107,8 @@ export const onSignup = backend.workflows.define({
     const user = await step.runQuery(components.backend.adapter.findOne, {
       model: 'user',
       where: [{ field: '_id', value: userId }],
+      // The run keeps what a step reads.
+      select: ['email', 'name'],
     }) as { email: string, name: string } | null
     if (!user) return
     await step.runMutation(components.backend.email.send, {

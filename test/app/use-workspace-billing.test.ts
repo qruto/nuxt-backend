@@ -69,6 +69,7 @@ describe('useWorkspaceBilling: the plan\'s state', () => {
       [{ status: 'past_due' }, 'past_due', ['portal', 'change-plan', 'cancel']],
       [{ status: 'paused', resumesAt: Date.parse('2099-05-01T00:00:00.000Z') }, 'paused', ['resume', 'portal']],
       [{ cancelAtPeriodEnd: true }, 'canceling', ['uncancel', 'portal']],
+      [{ resumesAt: Date.parse('2099-05-01T00:00:00.000Z') }, 'pausing', ['resume', 'portal', 'change-plan', 'cancel']],
       [{ pendingChange: { plan: 'team', interval: 'month', appliesAt: Date.parse(PERIOD_END) } }, 'changing', ['cancel-change', 'portal', 'pause', 'cancel']],
       [{ status: 'trialing', trialEnd: Date.parse(PERIOD_END) }, 'trialing', ['portal', 'change-plan', 'cancel']],
       [{}, 'active', ['portal', 'change-plan', 'pause', 'cancel']],
@@ -197,7 +198,7 @@ describe('useWorkspaceBilling: the pause and a gifted plan', () => {
     const backend = backendWith()
     backend.stub('backend:pauseSubscription', () => null)
     await (await section()).pause(2)
-    expect(backend.callsTo('backend:pauseSubscription')).toEqual([{ resumesAt: Date.parse('2099-05-15T00:00:00.000Z') }])
+    expect(backend.callsTo('backend:pauseSubscription')).toEqual([{ subscriptionId: 'sub_1', resumesAt: Date.parse('2099-05-15T00:00:00.000Z') }])
   })
 
   it('says why a pause was refused, and rejects', async () => {
@@ -221,6 +222,6 @@ describe('useWorkspaceBilling: the pause and a gifted plan', () => {
     const read = await section()
     expect(read.change.targets.value?.map(target => `${target.name} · ${target.price}`)).toEqual(['Team · $29/mo'])
     await read.change.switchTo('team', 'month')
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ plan: 'team', interval: 'month', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'team', interval: 'month', proration: 'invoice' }])
   })
 })

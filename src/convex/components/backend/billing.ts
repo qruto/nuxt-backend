@@ -2,8 +2,9 @@ import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
 import { retierOwner } from './jobs.js'
+import { opensStart } from './pipeline.js'
 import { recordUsage, usageOf, vUsageMirror } from './usage.js'
-import { vEntitlementBenefit, vEntitlementMeter } from './schema.js'
+import { vEntitlementBenefit, vEntitlementMeter, vUsageMetadata } from './schema.js'
 
 /**
  * How long a credit hold lasts when its spend asks for no longer: the longest
@@ -16,6 +17,7 @@ type PendingSpend = {
   meterId: string
   amount: number
   overage?: number
+  lapsed?: number
   externalId: string
   at: number
   until?: number
@@ -33,11 +35,19 @@ function entitlementOf(ctx: QueryCtx, userId: string) {
 /** When a hold lapses: at its own time, else ten minutes after it was taken. */
 const lapseOf = (hold: PendingSpend): number => hold.until ?? hold.at + PENDING_SPEND_TTL_MS
 
-/** The meters with `amount` of a hold's credits back on the balance. */
+/** The meters with `amount` of spent credits back on the balance; below zero, spent from it. */
 function giveBack(meters: Array<typeof vEntitlementMeter.type>, meterId: string, amount: number): Array<typeof vEntitlementMeter.type> {
   if (amount === 0) return meters
   return meters.map(meter => meter.meterId === meterId ? { ...meter, balance: meter.balance + amount, consumedUnits: Math.max(0, meter.consumedUnits - amount) } : meter)
 }
+
+/**
+ * How many of a hold's credits go back to the balance when it keeps or
+ * spends `used` of them. Those of a plan's period that ended meanwhile
+ * (`lapsed`) are used first and never go back: they count as consumed, as
+ * they did while they were held.
+ */
+const returnedOf = (hold: PendingSpend, used: number): number => hold.amount - Math.max(used, hold.lapsed ?? 0)
 
 /** A row's holds as it stores them, with the time the first one lapses, which the sweep reads. */
 function holdFields(holds: PendingSpend[]): { pendingSpends: PendingSpend[], holdsLapseAt: number | undefined } {
@@ -55,7 +65,7 @@ function lapsed(row: Pick<Doc<'billingEntitlements'>, 'meters' | 'pendingSpends'
   const holds: PendingSpend[] = []
   for (const hold of row.pendingSpends ?? []) {
     if (now < lapseOf(hold) || hold.externalId === except) holds.push(hold)
-    else meters = giveBack(meters, hold.meterId, hold.amount)
+    else meters = giveBack(meters, hold.meterId, returnedOf(hold, 0))
   }
   return { meters, holds }
 }
@@ -249,11 +259,24 @@ export const debit = mutation({
   },
 })
 
+/** Keep a live hold for as long as the run that starts now may take; `false` when its credits are back on the balance already. */
+export async function renewHold(ctx: MutationCtx, userId: string, externalId: string): Promise<boolean> {
+  const row = await entitlementOf(ctx, userId)
+  if (!row) return false
+  const now = Date.now()
+  const { meters, holds } = lapsed(row, now)
+  const held = holds.find(entry => entry.externalId === externalId)
+  if (!held) return false
+  const until = Math.max(lapseOf(held), now + PENDING_SPEND_TTL_MS)
+  await ctx.db.patch('billingEntitlements', row._id, { meters, ...holdFields(holds.map(entry => entry === held ? { ...entry, until } : entry)), updatedAt: now })
+  return true
+}
+
 /** What closing a reservation did to the meter. */
 export interface SettleOutcome {
   /** `false` when there was nothing to settle: the spend settled before, or nothing of it was left to charge. */
   settled: boolean
-  /** Reserved minus actual: the credits handed back to the balance. */
+  /** The credits handed back to the balance: reserved minus actual, less those whose plan's period ended while they were held. */
   released: number
   /** The meter's balance after settling. */
   balance: number
@@ -292,7 +315,7 @@ export const finalize = mutation({
     externalId: v.string(),
     finalAmount: v.optional(v.number()),
     /** What the usage history records, and where the spend's overage is mirrored. Left out, nothing is recorded, and a hold that is gone is not charged. */
-    spend: v.optional(v.object({ meterId: v.string(), name: v.string(), amount: v.number(), mirror: v.optional(vUsageMirror) })),
+    spend: v.optional(v.object({ meterId: v.string(), name: v.string(), amount: v.number(), at: v.optional(v.number()), metadata: v.optional(vUsageMetadata), mirror: v.optional(vUsageMirror) })),
   },
   returns: v.object({
     settled: v.boolean(),
@@ -320,17 +343,18 @@ export const finalize = mutation({
       }
       const balanceBefore = balanceOf(meters, spend.meterId)
       await write(giveBack(meters, spend.meterId, -amount))
-      await recordUsage(ctx, { userId, externalId, meterId: spend.meterId, name: spend.name, amount, overage: Math.max(0, amount - Math.max(0, balanceBefore)), mirror: spend.mirror })
+      await recordUsage(ctx, { ...spend, userId, externalId, amount, overage: Math.max(0, amount - Math.max(0, balanceBefore)) })
       return { settled: true, released: 0, balance: balanceBefore - amount, balanceBefore }
     }
     const final = Math.min(finalAmount ?? hold.amount, hold.amount)
-    const released = hold.amount - final
+    const released = returnedOf(hold, final)
     const after = giveBack(meters, hold.meterId, released)
     await write(after)
-    // What was handed back comes off the overage first: the credits covered the rest.
-    if (spend && final > 0) await recordUsage(ctx, { userId, externalId, meterId: hold.meterId, name: spend.name, amount: final, overage: Math.max(0, (hold.overage ?? 0) - released), mirror: spend.mirror })
+    // What was not spent comes off the overage first: the credits covered the rest.
+    if (spend && final > 0) await recordUsage(ctx, { ...spend, userId, externalId, meterId: hold.meterId, amount: final, overage: Math.max(0, (hold.overage ?? 0) - (hold.amount - final)) })
     const balance = balanceOf(after, hold.meterId)
-    return { settled: true, released, balance, balanceBefore: balance + final, ...(hold.releaseJobId === undefined ? {} : { releaseJobId: hold.releaseJobId }) }
+    // Credits that lapsed while they were held are none of this balance's, spent or not.
+    return { settled: true, released, balance, balanceBefore: balance + Math.max(0, final - (hold.lapsed ?? 0)), ...(hold.releaseJobId === undefined ? {} : { releaseJobId: hold.releaseJobId }) }
   },
 })
 
@@ -385,8 +409,8 @@ export async function releaseReservation(ctx: MutationCtx, userId: string, exter
   if (!hold) return
   const kept = Math.min(keep ?? 0, hold.amount)
   await ctx.db.patch('billingEntitlements', row._id, {
-    meters: giveBack(meters, hold.meterId, hold.amount - kept),
-    ...holdFields(holds.flatMap(candidate => candidate !== hold ? [candidate] : kept > 0 ? [{ ...candidate, amount: kept }] : [])),
+    meters: giveBack(meters, hold.meterId, returnedOf(hold, kept)),
+    ...holdFields(holds.flatMap(candidate => candidate !== hold ? [candidate] : kept > 0 ? [{ ...candidate, amount: kept, ...(candidate.lapsed ? { lapsed: Math.min(candidate.lapsed, kept) } : {}) }] : [])),
     updatedAt: now,
   })
 }
@@ -439,9 +463,46 @@ export const claimWelcome = mutation({
 })
 
 /**
- * Wipe the entitlement cache — derived data that resyncs from the billing
- * provider, so this is safe for test and dev resets and never loses source
- * truth. Reachable as `components.backend.billing.clear`.
+ * Take a month of the free plan for a workspace. A person's personal
+ * workspaces share one: `false` when another of theirs had this month, so
+ * deleting one and getting the next grants nothing more, and for an entity
+ * an erasure is deleting, as {@link claimWelcome} answers it. `true` for the
+ * workspace that holds the month already (a retry), and for any other
+ * workspace: that one has a month of its own. `personalOf` is the account
+ * it was made for; without it, the slug says.
+ */
+export const claimFreeMonth = mutation({
+  args: { entityId: v.string(), month: v.string(), personalOf: v.optional(v.string()) },
+  returns: v.boolean(),
+  handler: async (ctx, { entityId, month, personalOf }) => {
+    if (await ctx.db.query('billingDeletions').withIndex('entityId', q => q.eq('entityId', entityId)).first()) return false
+    const userId = await personalOwner(ctx, entityId, personalOf)
+    if (!userId) return true
+    const last = await ctx.db.query('billingFreeMonths').withIndex('userId', q => q.eq('userId', userId)).first()
+    if (last?.month === month) return last.entityId === entityId
+    if (last) await ctx.db.patch('billingFreeMonths', last._id, { entityId, month })
+    else await ctx.db.insert('billingFreeMonths', { userId, entityId, month })
+    return true
+  },
+})
+
+/** The account a workspace is the personal one of, while it owns it: the one it was made for, else the one its slug names. */
+async function personalOwner(ctx: QueryCtx, entityId: string, personalOf: string | undefined): Promise<string | null> {
+  const id = ctx.db.normalizeId('organization', entityId)
+  const slug = id ? (await ctx.db.get('organization', id))?.slug : undefined
+  if (slug === undefined || !(personalOf || slug.startsWith('personal-'))) return null
+  for await (const { userId, role } of ctx.db.query('member').withIndex('organizationId', q => q.eq('organizationId', entityId))) {
+    if (isOwnerRole(role) && (userId === personalOf || `${slug}-`.startsWith(`personal-${userId.toLowerCase()}-`))) return userId
+  }
+  return null
+}
+
+/**
+ * Wipe the entitlements of every billing entity, for test and dev resets
+ * only: the plan and its features come back from the billing provider, the
+ * credit balances are kept nowhere else and are lost. Clear
+ * `billingCreditGrants` with it, or credits granted before are never granted
+ * again. Reachable as `components.backend.billing.clear`.
  */
 export const clear = mutation({
   args: {},
@@ -476,6 +537,10 @@ export const deleteByUser = mutation({
     // A deleted account's trial record, kept by its user id.
     for await (const row of ctx.db.query('billingTrials').withIndex('ownerUserId', q => q.eq('ownerUserId', userId))) {
       await ctx.db.delete('billingTrials', row._id)
+    }
+    // And the last free month of its personal workspace.
+    for await (const row of ctx.db.query('billingFreeMonths').withIndex('userId', q => q.eq('userId', userId))) {
+      await ctx.db.delete('billingFreeMonths', row._id)
     }
     for await (const row of ctx.db.query('billingSubscriptionChanges').withIndex('userId', q => q.eq('userId', userId))) {
       await ctx.db.delete('billingSubscriptionChanges', row._id)
@@ -697,14 +762,31 @@ export const trialLeft = query({
   handler: async (ctx, { ownerUserId, ...asked }) => leftFor(await ownerTrials(ctx, ownerUserId), asked),
 })
 
-/** Record that an entity's subscription started its owner's one trial. Idempotent. */
+/** Whether one of the app's own checkouts of the product for the entity can have started a subscription at `startedAt`. */
+async function openedByApp(ctx: QueryCtx, { entityId, productId, startedAt }: { entityId: string, productId: string, startedAt: number }): Promise<boolean> {
+  const checkouts = ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', entityId).eq('productId', productId))
+  for await (const { createdAt } of checkouts) if (opensStart(createdAt, startedAt)) return true
+  return false
+}
+
+/**
+ * Record that a subscription started its owner's one trial, and say
+ * whether it is that one: `false` for an extra trial, of a checkout the app
+ * opened before another subscription of the owner's used theirs. A trial no
+ * checkout of the app's started (one given in the provider's dashboard) is
+ * never extra. Idempotent: a subscription asked about again gets the same.
+ */
 export const markTrialUsed = mutation({
-  args: { ownerUserId: v.string(), entityId: v.string() },
-  returns: v.null(),
-  handler: async (ctx, { ownerUserId, entityId }) => {
-    const own = (await ownerTrials(ctx, ownerUserId)).find(row => row.entityId === entityId)
-    if (own) await ctx.db.patch('billingTrials', own._id, { used: true, at: Date.now() })
-    else await ctx.db.insert('billingTrials', { ownerUserId, entityId, used: true, at: Date.now() })
-    return null
+  args: { ownerUserId: v.string(), entityId: v.string(), subscriptionId: v.string(), productId: v.string(), startedAt: v.number() },
+  returns: v.boolean(),
+  handler: async (ctx, { ownerUserId, entityId, subscriptionId, ...bought }) => {
+    const rows = await ownerTrials(ctx, ownerUserId)
+    const own = rows.find(row => row.entityId === entityId)
+    // The entity's own trial with no subscription on record may be this one's.
+    if (own?.used && (own.subscriptionId ?? subscriptionId) === subscriptionId) return true
+    if (rows.some(row => row.used) && await openedByApp(ctx, { entityId, ...bought })) return false
+    if (!own) await ctx.db.insert('billingTrials', { ownerUserId, entityId, used: true, at: Date.now(), subscriptionId })
+    else if (!own.used) await ctx.db.patch('billingTrials', own._id, { used: true, at: Date.now(), subscriptionId })
+    return true
   },
 })

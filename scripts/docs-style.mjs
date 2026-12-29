@@ -25,7 +25,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const PROPER_NOUNS = [
   'Better Auth', 'Claude Code', 'Claude Desktop', 'VS Code', 'Convex', 'Nuxt', 'Nitro', 'Vue', 'Vite',
   'Polar', 'Resend', 'Vercel', 'Netlify', 'Cloudflare', 'Docus', 'Markdown', 'TypeScript', 'JavaScript',
-  'Node', 'GitHub', 'Google', 'Stripe', 'Turnstile', 'Chrome', 'Safari', 'Firefox', 'Windows', 'macOS',
+  'Node', 'Bun', 'Deno', 'GitHub', 'Google', 'Stripe', 'Turnstile', 'Chrome', 'Safari', 'Firefox', 'Windows', 'macOS',
   'Linux', 'Docker', 'Claude', 'Cursor', 'Dodo', 'Creem', 'Inspector', 'Tailwind', 'ESLint', 'Vitest', 'Playwright',
   'Content Security Policy', 'Sentry', 'Canada', 'California',
 ]
@@ -52,7 +52,7 @@ export function sentenceCase(text) {
   }
   let out = text.replace(/`[^`]*`/g, keep).replace(/\]\([^)]*\)/g, keep).replace(/"[^"]*"|“[^”]*”/g, keep)
   for (const noun of [...PROPER_NOUNS].sort((a, b) => b.length - a.length)) {
-    // fallow-ignore-next-line security-sink -- the pattern is a PROPER_NOUNS entry from this file, regex-escaped; no input reaches it; verified 2026-10-14
+    // fallow-ignore-next-line security-sinks -- the pattern is a PROPER_NOUNS entry from this file, regex-escaped; no input reaches it; verified 2026-10-14
     out = out.replace(new RegExp(`\\b${noun.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), keep)
   }
   let first = true

@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#imports'
 import { defineComponent, h } from 'vue'
 import { ConvexError } from 'convex/values'
 import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
+import { planRead, pricingRead } from '../helpers/billing-reads'
 import { useAccountData } from '../../src/runtime/auth/composables/use-account-data'
 import { useAcceptInvitation } from '../../src/runtime/auth/composables/use-accept-invitation'
 import { useConsentPrompt } from '../../src/runtime/auth/composables/use-consent-prompt'
@@ -37,6 +38,7 @@ beforeEach(() => {
   backend = mockBackend({ user: { email: 'ada@example.com' } })
 })
 afterEach(() => mockBackend().reset())
+enableAutoUnmount(afterEach)
 
 describe('useAccountData', () => {
   it('makes an export, and says so', async () => {
@@ -129,6 +131,17 @@ describe('useAcceptInvitation', () => {
     expect(view.isReady.value).toBe(false)
   })
 
+  it('clears the failure of the last answer when the next one starts', async () => {
+    backend = invited()
+    const view = await setup(() => useAcceptInvitation({ invitationId: 'inv-1' }))
+    backend.fail('organization.acceptInvitation', { status: 503, code: 'SERVICE_UNAVAILABLE', message: 'Down' })
+    await expect(view.accept()).rejects.toBeDefined()
+    expect(view.error.value).not.toBeNull()
+    backend.stub('organization.acceptInvitation', () => ({ invitation: { id: 'inv-1' }, member: { id: 'm9', organizationId: 'ws9', userId: 'user-1', role: 'member' } }))
+    await expect(view.accept()).resolves.toBe(true)
+    expect([view.state.value, view.error.value, view.errorText.value]).toEqual(['accepted', null, null])
+  })
+
   it('rejects a failed answer, and keeps the reason', async () => {
     backend = invited()
     const view = await setup(() => useAcceptInvitation({ invitationId: 'inv-1' }))
@@ -210,6 +223,22 @@ describe('useOnboardingFlow', () => {
   it('leaves the plan step out while nothing is on sale, unless asked to keep it', async () => {
     expect((await setup(() => useOnboardingFlow())).steps.value).not.toContain('plan')
     expect((await setup(() => useOnboardingFlow({ keepPlan: true }))).steps.value).toContain('plan')
+  })
+
+  it('holds the person on their step when the plan step comes, and ends no first run before it is known', async () => {
+    const prices = pricingRead([planRead('pro', { month: 'prod_pro' })])
+    backend.stub('backend:completeOnboarding', () => ({ onboardedAt: 1 }))
+    const before = await setup(() => useOnboardingFlow({ steps: ['plan', 'profile'] }))
+    const after = await setup(() => useOnboardingFlow({ steps: ['profile', 'plan'] }))
+    expect([before.step.value, after.step.value, after.isLast.value]).toEqual(['profile', 'profile', false])
+    const pressed = after.next()
+    expect(after.isPending.value).toBe(true)
+    backend.state.queries['backend:getPricing'] = prices
+    await flushPromises()
+    await expect(pressed).resolves.toBe(true)
+    expect([before.step.value, before.index.value]).toEqual(['profile', 1])
+    expect([after.step.value, after.isLast.value, after.isDone.value]).toEqual(['plan', true, false])
+    expect(backend.callsTo('backend:completeOnboarding')).toEqual([])
   })
 
   it('keeps a failed step, with the reason, and never rejects', async () => {

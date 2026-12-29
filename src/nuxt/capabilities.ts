@@ -2,8 +2,9 @@ import { existsSync, watch } from 'node:fs'
 import { join } from 'node:path'
 import type { Nuxt } from '@nuxt/schema'
 import { generatedModules } from '../aliases'
-import { BACKEND_FILE, backendFileOf, setsOption } from '../backend-file'
+import { BACKEND_FILE, backendFileOf, readBackendFile, setsOption } from '../backend-file'
 import { resolveFunctionsDir } from '../functions-dir'
+import { PROVIDE_API_TEMPLATE } from './registry/data'
 
 /**
  * Which of the app's domains exist, as the build reads them: the one answer
@@ -57,28 +58,38 @@ export function buildCapabilities(nuxt: Nuxt): Promise<BuildCapabilities> {
     return capabilities
   })
   answers.set(nuxt, answer)
-  if (nuxt.options.dev && !nuxt.options.test) void answer.then(first => restartOnChange(nuxt, first))
+  if (nuxt.options.dev && !nuxt.options.test) void answer.then(first => followBackendFile(nuxt, first))
   return answer
 }
 
 /**
- * Restart the dev server when `backend.ts` turns a domain on or off: the
- * pages, plugins and styles of a domain are decided at startup, and Nuxt
- * watches the app's files only.
+ * Follow `backend.ts` in development, which Nuxt does not watch: it watches
+ * the app's files only. A save that turns a domain on or off restarts the
+ * dev server, since the pages, plugins and styles of a domain are decided at
+ * startup. Any other re-renders the plugin that maps the packaged
+ * namespaces, whose keys (`referrals`, `ai`, `presence`) the file sets too.
+ * A file that does not parse says nothing yet: the next save is read.
  */
-function restartOnChange(nuxt: Nuxt, first: BuildCapabilities): void {
+function followBackendFile(nuxt: Nuxt, first: BuildCapabilities): void {
   const { rootDir } = nuxt.options
   const functionsDir = join(rootDir, resolveFunctionsDir(rootDir))
   if (!existsSync(functionsDir)) return
+  const read = async (): Promise<void> => {
+    const file = await readBackendFile(rootDir)
+    if (file && 'unreadable' in file) return
+    const now = await detectCapabilities(rootDir)
+    if (JSON.stringify(now) !== JSON.stringify(first)) await nuxt.callHook('restart')
+    else await nuxt.callHook('builder:generateApp', { filter: template => template.filename === PROVIDE_API_TEMPLATE })
+  }
   let timer: ReturnType<typeof setTimeout> | undefined
   const watcher = watch(functionsDir, (_event, name) => {
     if (name !== BACKEND_FILE) return
     clearTimeout(timer)
     // An editor writes a file in more than one step.
-    timer = setTimeout(() => {
-      void detectCapabilities(rootDir).then(now => JSON.stringify(now) === JSON.stringify(first) ? undefined : nuxt.callHook('restart'))
-    }, 200)
+    timer = setTimeout(() => void read(), 200)
   })
+  // A directory that goes away ends the watch, not the dev server.
+  watcher.on('error', () => watcher.close())
   nuxt.hook('close', () => {
     clearTimeout(timer)
     watcher.close()

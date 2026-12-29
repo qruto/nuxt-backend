@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
-import { useWaitlist, type UseWaitlistReturn, type WaitlistPlace } from '../composables/use-waitlist'
+import { type UseWaitlistReturn, type WaitlistPlace, waitlistSteps } from '../composables/use-waitlist'
 import { provideWaitlistFormContext, type WaitlistFormSlots } from './waitlist-form'
 import type { BackendError } from '../../core/utils/backend-error'
 import { focusDropped, holdsFocus, returnFocus } from '../../core/utils/focus-return'
@@ -55,7 +55,7 @@ const emit = defineEmits({
 
 defineSlots<WaitlistFormSlots>()
 
-const waitlist = useWaitlist({ ...(props.source ? { source: props.source } : {}), shareTo: () => props.shareTo })
+const waitlist = waitlistSteps({ ...(props.source ? { source: props.source } : {}), shareTo: () => props.shareTo }, () => props.labels)
 
 // The place part unmounts the moment the entry is gone, so the form says so
 // for it, and takes the focus its button had.

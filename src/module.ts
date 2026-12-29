@@ -3,7 +3,7 @@ import { defu } from 'defu'
 import type { ModuleDependencies, Nuxt } from '@nuxt/schema'
 import { dependencyRange, moduleDir, packageVersion, runsFromSource } from './dirs'
 import { backendAppConfigDefaults, type BackendAppConfigInput } from './runtime/config'
-import { deriveDeploymentUrls, resolveSiteUrl } from './deployment'
+import { deriveDeploymentUrls, resolveClientUrl, resolveSiteUrl } from './deployment'
 import { registerBackendAliases } from './aliases'
 import { pagesOf, resolveAuthPath, resolvePagePath, type PublishedPages } from './pages'
 import { registerDevtoolsPanel, runPreflight } from './nuxt/dev'
@@ -95,10 +95,17 @@ export default defineNuxtModule<ModuleOptions>({
     // env names are NUXT_PUBLIC_BACKEND_URL, and NUXT_PUBLIC_BACKEND_SITE_URL
     // for a custom domain in front of the HTTP routes, whose origin otherwise
     // derives from the first; precedence for the url *default* is
-    // backend.url → that name → derived. Both reach the base module as its
-    // `url` and `siteUrl` defaults here, and at runtime through
-    // runtime/server/backend-url.
-    const derived = deriveDeploymentUrls(nuxt.options.rootDir)
+    // backend.url → that name → derived, and the site URL is always the same
+    // deployment's. Both reach the base module as its `url` and `siteUrl`
+    // defaults here, and at runtime through runtime/server/backend-url. An
+    // app's own `convex.url` wins over the default, so it is counted here.
+    const sources = {
+      url: (typeof convex.url === 'string' && convex.url) || backend.url,
+      env: process.env,
+      derived: deriveDeploymentUrls(nuxt.options.rootDir),
+    }
+    const url = resolveClientUrl(sources)
+    const siteUrl = resolveSiteUrl(sources)
     return {
       // The error-reporting SDK's module, only once it is installed and a
       // DSN is set: an app without either never bundles it (an optional
@@ -122,14 +129,14 @@ export default defineNuxtModule<ModuleOptions>({
         : { 'nuxt-security': { version: dependencyRange('nuxt-security'), defaults: securityDefaults(nuxt.options.dev), ...(nuxt.options.dev ? { overrides: securityDevOverrides(nuxt) } : {}) } }),
       // <NuxtImg provider="backend"> once the app adds @nuxt/image: the
       // provider and the deployment's file hosts as its defaults.
-      ...imageDependency(resolver, [backend.url ?? process.env.NUXT_PUBLIC_BACKEND_URL ?? derived?.url, resolveSiteUrl({ url: backend.url, env: process.env, derived })]),
+      ...imageDependency(resolver, [url, siteUrl]),
       'nuxt-convex-module': {
         version: dependencyRange('nuxt-convex-module'),
         defaults: {
-          url: backend.url ?? process.env.NUXT_PUBLIC_BACKEND_URL ?? derived?.url,
+          url,
           // A platform build that knows only the client URL still gets its
           // HTTP-actions origin (the .site twin of a .cloud URL).
-          siteUrl: resolveSiteUrl({ url: backend.url, env: process.env, derived }),
+          siteUrl,
           // nuxt-security is this package's dependency, not the app's, and the
           // base module only auto-detects a package the app itself declares —
           // so ask for it outright (the module itself installs it, above).
@@ -256,7 +263,7 @@ export default defineNuxtModule<ModuleOptions>({
     registerMonitoring(resolver, nuxt)
     // The visitor's address for the billing provider's local pricing: a checkout is created on the deployment.
     addServerHandler({ route: VISITOR_IP_ROUTE, method: 'get', handler: { nuxt: resolver.resolve('./runtime/server/visitor-ip') } })
-    // The preflight checks the env a first run needs.
+    // The preflight checks the env a first run needs, and a build's backend URL.
     runPreflight(options, nuxt)
 
     // The Backend tab in Nuxt DevTools, where a panel can be opened (nuxt/dev.ts).

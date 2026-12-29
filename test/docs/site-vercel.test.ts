@@ -1,12 +1,12 @@
 import { createRequire } from 'node:module'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { createApp, type EventHandler, eventHandler, toNodeListener } from 'h3'
+import { createApp, type EventHandler, eventHandler, fetchWithEvent, getRequestURL, type H3Event, toNodeListener } from 'h3'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appMonitoringDsn, MONITORING_SDK, monitoringSdkInstalled } from '../../src/monitoring'
 import { assistantFlag, checkAssistant, checkNegotiation } from '../../scripts/check-website-agents.mjs'
 import { ASSISTANT_API_PATH, ASSISTANT_FAQ, ASSISTANT_FAQ_LEFT_OUT, ASSISTANT_MAX_BODY, ASSISTANT_MAX_HISTORY, ASSISTANT_MAX_QUESTION, ASSISTANT_MAX_TURNS, ASSISTANT_RATE_LIMIT, assistantCallerRefusal, assistantConversation, assistantCredential, assistantEnabled, assistantFaqQuestions } from '../../website/shared/assistant'
-import { DOCS_MCP_PATH, DOCS_MCP_RATE_LIMIT, DOCS_MCP_ROUTE } from '../../website/shared/docs-mcp'
+import { DOCS_MCP_MAX_BODY, DOCS_MCP_PATH, DOCS_MCP_RATE_LIMIT, DOCS_MCP_ROUTE } from '../../website/shared/docs-mcp'
 import { DOCS_TABS } from '../../website/shared/docs-routes'
 import { FIREWALL_HEADERS, FIREWALL_RULES, FIREWALL_TIMEOUT, firewallHeaders, firewallRuleFor } from '../../website/shared/firewall'
 import { INSIGHTS_MODULES, insightsModules, onVercel, untypePageHeaderRoutes, type VercelRoute } from '../../website/shared/vercel'
@@ -27,10 +27,10 @@ vi.mock('@vercel/firewall', () => firewall)
 const assistant = vi.hoisted(() => ({
   enabled: true,
   streamText: vi.fn((options: unknown) => ({ options })),
-  getAssistantDefaultOptions: vi.fn(async () => ({ instructions: 'the docs prompt', tools: {} })),
+  getAssistantDefaultOptions: vi.fn(async (_event: unknown): Promise<object> => ({ instructions: 'the docs prompt', tools: {} })),
   createAssistantResponse: vi.fn(() => new Response('an answer', { status: 200 })),
 }))
-vi.mock('ai', () => ({ streamText: assistant.streamText }))
+vi.mock('ai', () => ({ streamText: assistant.streamText, isStepCount: vi.fn(), smoothStream: vi.fn() }))
 vi.mock('docus/modules/assistant/runtime/server/utils/assistant', () => ({
   getAssistantDefaultOptions: assistant.getAssistantDefaultOptions,
   createAssistantResponse: assistant.createAssistantResponse,
@@ -228,6 +228,28 @@ describe('the assistant\'s endpoint', () => {
         providerOptions: { gateway: { caching: 'auto' } },
         messages: [{ role: 'user', content: 'How do credits work?' }, { role: 'assistant', content: 'Prepaid.' }, { role: 'user', content: 'And top-ups?' }],
       })
+    })
+
+    it('reads the docs in a conversation longer than one request to the docs MCP may be', async () => {
+      const { answerDocsMcp } = await import('../../website/server/docs-mcp/server')
+      const tool = { name: 'search', description: 'Search the docs.', handler: () => 'a page' }
+      vi.stubGlobal('getRequestURL', getRequestURL)
+      vi.stubGlobal('useRuntimeConfig', () => ({ assistant: { mcpServer: DOCS_MCP_ROUTE } }))
+      vi.stubGlobal('getSiteConfig', () => ({ name: 'Nuxt backend' }))
+      // Docus's own helper, on an event that fetches as Nitro's does: in
+      // process, with the headers of the request it came with.
+      const path = 'docus/modules/assistant/runtime/server/utils/assistant'
+      const docus = await vi.importActual<{ getAssistantDefaultOptions: (event: H3Event) => Promise<object> }>(path)
+      const local = ((input: string, init: RequestInit) => answerDocsMcp(new Request(new URL(input, origin), init), [tool as never])) as typeof fetch
+      assistant.getAssistantDefaultOptions.mockImplementationOnce((event) => {
+        const asked = event as H3Event
+        return docus.getAssistantDefaultOptions(Object.assign(asked, { fetch: (request: string, init: RequestInit) => fetchWithEvent(asked, request, init, { fetch: local }) }))
+      })
+      const page = { type: 'tool-get-page', toolCallId: 'call-1', state: 'output-available', input: {}, output: 'x'.repeat(DOCS_MCP_MAX_BODY) }
+      const response = await post({ messages: [message('user', 'How do credits work?'), message('assistant', 'Prepaid.', page), message('user', 'And top-ups?')] })
+      vi.unstubAllGlobals()
+      expect(response.status).toBe(200)
+      expect(assistant.streamText.mock.calls[0]![0]).toMatchObject({ tools: { search: { description: 'Search the docs.' } } })
     })
 
     it('refuses before the model is asked, saying why', async () => {

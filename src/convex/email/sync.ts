@@ -16,7 +16,7 @@ import { flowAutomationName, type FlowSettings, flowTemplateAlias, type Lifecycl
 // reads; and the senders' domains are read for their region and DMARC. It
 // never deletes anything, and changes nothing that is right already.
 
-/** The events the deployment's webhook must send: delivery status, clicks for the sunset rule, and every change of a contact (its topics, an unsubscribe from everything) or suppression. */
+/** The events the deployment's webhook must send: delivery status, clicks for the sunset rule, and every change of a contact (its topics, an unsubscribe from everything) or suppression, a send it dropped for one included. */
 export const REQUIRED_EMAIL_WEBHOOK_EVENTS = [
   'email.sent',
   'email.delivered',
@@ -25,6 +25,7 @@ export const REQUIRED_EMAIL_WEBHOOK_EVENTS = [
   'email.bounced',
   'email.clicked',
   'email.failed',
+  'email.suppressed',
   'contact.updated',
   'contact.topics.updated',
   'suppression.added',
@@ -53,7 +54,7 @@ export interface EmailSyncLogEntry {
   note?: string
 }
 
-/** What `email sync` found and did. `webhook.secret` is the new endpoint's signing secret, for the CLI to store; it is never printed. */
+/** What `email sync` found and did. `webhook.secret` is a signing secret the deployment lacks, for the CLI to store; it is never printed. */
 export interface EmailSyncReport {
   dryRun: boolean
   /** The key's reach: `full` manages topics and contacts, `restricted` only sends, `missing` is no key. */
@@ -74,8 +75,12 @@ export interface EmailSyncReport {
     missingEvents: string[]
     /** Whether the provider delivers to it: it turns off a webhook that keeps failing. Absent until the webhook is found. */
     enabled?: boolean
-    /** What became of its delivery switch or its signing secret, when the sync was asked to change one. */
-    changed?: 'enabled' | 'would-enable' | 'secret-rotated' | 'would-rotate'
+    /**
+     * What became of its delivery switch or its signing secret: changed when
+     * the sync was asked to, and the secret read when the webhook was there
+     * and the deployment lacks it.
+     */
+    changed?: 'enabled' | 'would-enable' | 'secret-rotated' | 'would-rotate' | 'secret-read' | 'would-read-secret'
     secret?: string
   }
   /** Each sender's domain, its sending region and DMARC policy (`null`: none found). */
@@ -207,7 +212,7 @@ export async function listAll<Item extends { id: string }>(page: (options: { lim
 }
 
 /** Every topic at the provider. The SDK's `topics.list` takes no page options, so this asks the API itself. */
-const listTopics = (resend: Resend) => listAll<Topic>(({ limit, after }) =>
+export const listTopics = (resend: Resend) => listAll<Topic>(({ limit, after }) =>
   resend.get<{ data: Topic[], has_more?: boolean }>(`/topics?${new URLSearchParams({ limit: String(limit), ...(after ? { after } : {}) }).toString()}`))
 
 /** A DMARC policy from a TXT record's text, or `null`. */
@@ -276,7 +281,7 @@ async function createTopic(run: SyncRun, key: string, topic: EmailTopic, version
 /** A topic the provider has: its words brought up to date, a different default reported as drift (the provider cannot change it). */
 async function updateTopic(run: SyncRun, found: Topic, key: string, topic: EmailTopic): Promise<void> {
   if (found.default_subscription !== (topic.subscribedByDefault ? 'opt_in' : 'opt_out')) {
-    return void run.log.push({ action: 'drift', kind: 'topic', key, id: found.id, note: `subscribes by ${found.default_subscription} at the provider, which cannot change it: rename the topic to make a new one` })
+    return void run.log.push({ action: 'drift', kind: 'topic', key, id: found.id, note: `subscribes by ${found.default_subscription} at the provider, which cannot change it: give the topic a new key and a new name to make a new one` })
   }
   const stale = found.name !== topic.name || (found.description ?? '') !== topic.description
   if (stale && !run.dryRun) {
@@ -329,10 +334,21 @@ async function syncProperties(run: SyncRun, declared: Readonly<Record<string, Em
   }
 }
 
-/** The webhook at `url`, with every event the deployment's copies read: found and completed, or made (its secret goes back to the CLI). */
+/** The webhook at `url`, with every event the deployment's copies read: found and completed, or made. The secret the deployment lacks goes back to the CLI. */
 async function syncWebhook(run: SyncRun, url: string): Promise<EmailSyncReport['webhook']> {
-  const hook = await findWebhook(run, url)
-  return hook ? completeWebhook(run, url, hook) : createWebhook(run, url)
+  const hook = await findWebhook(run.resend, url)
+  if (!hook) return createWebhook(run, url)
+  const completed = await completeWebhook(run, url, hook)
+  // Made by hand, or its secret was never stored: until the deployment has it, every event is refused.
+  return readEnv('EMAIL_WEBHOOK_SECRET') ? completed : { ...completed, ...await readWebhookSecret(run, hook.id) }
+}
+
+/** The signing secret of a webhook that exists, which the provider hands back on every read of it; a dry run reads none. */
+async function readWebhookSecret(run: SyncRun, id: string): Promise<Pick<EmailSyncReport['webhook'], 'changed' | 'secret'>> {
+  if (run.dryRun) return { changed: 'would-read-secret' }
+  const read = await run.resend.webhooks.get(id)
+  if (read.error || !read.data) throw refused('read the webhook\'s signing secret', read.error)
+  return { changed: 'secret-read', secret: read.data.signing_secret }
 }
 
 /** A new webhook at `url` with every event (none on a dry run); its secret goes back to the CLI. */
@@ -362,7 +378,7 @@ async function completeWebhook(run: SyncRun, url: string, hook: { id: string, st
  * as they are, for the plain sync to complete. Only ever on, never off.
  */
 async function turnWebhookOn(run: SyncRun, url: string): Promise<EmailSyncReport['webhook']> {
-  const hook = await findWebhook(run, url)
+  const hook = await findWebhook(run.resend, url)
   if (!hook) return { url, action: 'missing', missingEvents: [...REQUIRED_EMAIL_WEBHOOK_EVENTS] }
   const missing = missingEvents(hook)
   if (hook.status !== 'disabled') return { url, action: 'exists', missingEvents: missing, enabled: true }
@@ -377,9 +393,9 @@ async function updateWebhook(run: SyncRun, id: string, { events, enable = false 
   if (updated.error) throw refused(enable ? 'turn the webhook back on' : 'update the webhook\'s events', updated.error)
 }
 
-/** The provider's webhook at `url`, or `null`. */
-async function findWebhook(run: SyncRun, url: string) {
-  const hooks = await listAll(options => run.resend.webhooks.list(options))
+/** The provider's webhook at `url`, on any page of the account's, or `null`; throws when the provider refuses the list. */
+export async function findWebhook(resend: Resend, url: string) {
+  const hooks = await listAll(options => resend.webhooks.list(options))
   if (hooks.error) throw refused('list the webhooks', hooks.error)
   return hooks.data?.find(entry => entry.endpoint.replace(/\/+$/, '') === url.replace(/\/+$/, '')) ?? null
 }
@@ -391,7 +407,7 @@ async function findWebhook(run: SyncRun, url: string) {
  * goes back to the CLI, which stores it and never prints it.
  */
 async function rotateWebhookSecret(run: SyncRun, url: string): Promise<EmailSyncReport['webhook']> {
-  const hook = await findWebhook(run, url)
+  const hook = await findWebhook(run.resend, url)
   if (!hook) return { url, action: 'missing', missingEvents: [...REQUIRED_EMAIL_WEBHOOK_EVENTS] }
   const enabled = hook.status !== 'disabled'
   if (run.dryRun) return { url, action: 'exists', missingEvents: [], enabled, changed: 'would-rotate' }
@@ -410,13 +426,22 @@ export interface LifecycleSyncDeclared {
   from: (flow: LifecycleFlow) => string | undefined
 }
 
-/** One flow's template at the provider, by its alias: found, or made and published. Answers its id. */
+/** Publish a flow's template: a draft sends nothing. */
+async function publishTemplate(run: SyncRun, flow: LifecycleFlow, id: string): Promise<void> {
+  const published = await run.resend.templates.publish(id)
+  if (published.error) throw refused(`publish the ${flow} template`, published.error)
+}
+
+/** One flow's template at the provider, by its alias: found (and published, when an earlier sync got no further than making it), or made and published. Answers its id. */
 async function syncFlowTemplate(run: SyncRun, flow: LifecycleFlow, declared: LifecycleSyncDeclared): Promise<string | null> {
   const alias = flowTemplateAlias(flow)
   const found = await run.resend.templates.get(alias)
   if (found.data) {
-    run.log.push({ action: 'exists', kind: 'template', key: flow, id: found.data.id })
-    return found.data.id
+    const { id, status } = found.data
+    const draft = status === 'draft'
+    if (draft && !run.dryRun) await publishTemplate(run, flow, id)
+    run.log.push({ action: draft ? (run.dryRun ? 'would-update' : 'updated') : 'exists', kind: 'template', key: flow, id })
+    return id
   }
   if (found.error && found.error.statusCode !== 404 && found.error.name !== 'not_found') throw refused(`read the ${flow} template`, found.error)
   if (run.dryRun) {
@@ -428,8 +453,7 @@ async function syncFlowTemplate(run: SyncRun, flow: LifecycleFlow, declared: Lif
   // Made once: an edit in the provider's editor stays, and a later sync leaves it.
   const made = await run.resend.templates.create({ name: `nuxt-backend: ${flow}`, alias, subject: email.subject, html: email.html, text: email.text, ...(from ? { from } : {}) })
   if (made.error || !made.data) throw refused(`create the ${flow} template`, made.error)
-  const published = await run.resend.templates.publish(made.data.id)
-  if (published.error) throw refused(`publish the ${flow} template`, published.error)
+  await publishTemplate(run, flow, made.data.id)
   run.log.push({ action: 'created', kind: 'template', key: flow, id: made.data.id })
   return made.data.id
 }
@@ -525,7 +549,7 @@ async function readSenders(resend: Resend, fetcher: typeof fetch): Promise<Email
 }
 
 /** The URL the webhook should point at: the deployment's `/email/events` for `auto`, `null` for `off` (or no site to point at). */
-function webhookUrl(webhook: EmailSyncArgs['webhook']): string | null {
+export function webhookUrl(webhook: EmailSyncArgs['webhook']): string | null {
   if (webhook === 'off') return null
   if (webhook !== 'auto') return webhook
   const site = (readEnv('CONVEX_SITE_URL') ?? '').replace(/\/+$/, '')

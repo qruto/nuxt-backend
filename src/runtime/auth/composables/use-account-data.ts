@@ -109,9 +109,9 @@ export function useAccountData(options: UseAccountDataOptions = {}): UseAccountD
   }
   async function keepAccount(): Promise<boolean> {
     const done = await act('delete', async () => {
-      await account.cancelDeletion()
-      status.value = labels.t('kept')
-      return true
+      const canceled = await account.cancelDeletion()
+      status.value = labels.t(canceled ? 'kept' : 'nothingToCancel')
+      return canceled
     })
     return done === true
   }

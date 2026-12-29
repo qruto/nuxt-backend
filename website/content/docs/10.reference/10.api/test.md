@@ -34,7 +34,7 @@ Uses [`BackendTest`](#backendtest-1), [`BackendTestOptions`](#backendtestoptions
 
 ### upload()
 
-**Experimental.** Send a file into the `backend` component's storage, claimed by nobody, as the browser leaves it after posting to an upload URL, and return its storage id. With no file, a valid 2 × 2 PNG (`fixtures.png`).
+**Experimental.** Send a file into the `backend` component's storage, claimed by nobody, as the browser leaves it after posting to an upload URL, and return its storage id. With no file, a valid 64 × 64 PNG (`fixtures.png`).
 
 ```ts
 function upload<Schema extends AnySchema>(t: TestConvex<Schema>, file?: TestFile, options?: TestUploadOptions, name?: string): Promise<Id<'_storage'>>

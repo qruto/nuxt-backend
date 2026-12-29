@@ -3,6 +3,7 @@
 // settings. Runtime-neutral, so the auth and billing integrations share it.
 
 import { stage as backendEnvironment } from '../app.js'
+import { addressProblem } from './address.js'
 import { isLive, logsSignInCodes, publishesDevInbox, runsProviderAdminActions } from './environment.js'
 import { backendError } from './errors.js'
 
@@ -76,6 +77,17 @@ export function requireProviderAdminEnvironment(what: string, effect: string): v
  */
 export function logsOtp(): boolean {
   return logsSignInCodes(backendEnvironment())
+}
+
+/**
+ * Whether an address a person typed is one email can go to
+ * ({@link addressProblem}). A domain kept for examples and tests is refused
+ * where mail goes out for real; in test mode, which delivers to the
+ * provider's test addresses alone, {@link undeliverableReason} answers for it.
+ */
+export function canReceive(address: string): boolean {
+  const problem = addressProblem(address)
+  return problem === null || (problem === 'reserved' && !isLive(backendEnvironment()))
 }
 
 /** Why a message would not arrive: see {@link undeliverableReason}. */

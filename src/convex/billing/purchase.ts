@@ -10,6 +10,7 @@ import { backendError } from '../core/errors.js'
 import { trustsLocalOrigins } from '../core/environment.js'
 import { isLocalOrigin } from '../core/local-origins.js'
 import { logBackend } from '../core/log.js'
+import { clip } from '../core/text.js'
 
 // What a buyer may choose and what only the server decides. A client picks
 // from the app's catalog, lands back on the app's own site, and attaches its
@@ -205,12 +206,13 @@ export function createPurchaseRules({ config, catalogIds: generated, products, f
       )
     }
     const unfit = entries.length > METADATA_CLIENT_KEYS
-      || entries.some(([key, value]) => key.length === 0 || key.length > METADATA_KEY_LENGTH || typeof value !== 'string' || value.length > METADATA_VALUE_LENGTH)
+      // A bracket would nest the key in Stripe's form, beside the package's own.
+      || entries.some(([key, value]) => key.length === 0 || key.length > METADATA_KEY_LENGTH || /[[\]]/.test(key) || typeof value !== 'string' || value.length > METADATA_VALUE_LENGTH)
     if (unfit) {
       throw backendError(
         'invalid_input',
         { field: 'metadata' },
-        `[nuxt-backend] Billing: metadata takes at most ${METADATA_CLIENT_KEYS} keys of 1–${METADATA_KEY_LENGTH} characters, with string values of at most ${METADATA_VALUE_LENGTH}.`,
+        `[nuxt-backend] Billing: metadata takes at most ${METADATA_CLIENT_KEYS} keys of 1–${METADATA_KEY_LENGTH} characters and no square bracket, with string values of at most ${METADATA_VALUE_LENGTH}.`,
       )
     }
   }
@@ -239,7 +241,7 @@ export function createPurchaseRules({ config, catalogIds: generated, products, f
 export function campaignMetadata(utm: Campaign | undefined): Record<string, string> {
   const flat: Record<string, string> = {}
   for (const field of CAMPAIGN_FIELDS) {
-    const value = utm?.[field]?.trim().slice(0, CAMPAIGN_VALUE_LENGTH)
+    const value = clip(utm?.[field]?.trim() ?? '', CAMPAIGN_VALUE_LENGTH)
     if (value) flat[`${CAMPAIGN_METADATA_PREFIX}${field}`] = value
   }
   return flat

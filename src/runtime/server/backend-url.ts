@@ -1,5 +1,19 @@
 import { siteFromCloudUrl } from '../../convex/core/urls.js'
 
+/** A URL as the env holds it, without the spaces and slashes at its end. */
+const clean = (url: string | undefined): string | undefined => url?.trim().replace(/\/+$/, '') || undefined
+
+/**
+ * The deployment the server's env names, under the package's names or the
+ * base module's: the client URL and the HTTP routes' origin, each absent
+ * where the env says nothing of it and the build's stands.
+ */
+export function runtimeUrls(env: NodeJS.ProcessEnv = process.env): { url?: string, siteUrl?: string } {
+  const url = clean(env.NUXT_PUBLIC_CONVEX_URL) ?? clean(env.NUXT_PUBLIC_BACKEND_URL)
+  const siteUrl = clean(env.NUXT_PUBLIC_BACKEND_SITE_URL) ?? clean(env.NUXT_PUBLIC_CONVEX_SITE_URL) ?? (url && siteFromCloudUrl(url)) ?? undefined
+  return { url, siteUrl }
+}
+
 /**
  * The deployment's URLs at runtime. The package names them
  * `NUXT_PUBLIC_BACKEND_URL` and `NUXT_PUBLIC_BACKEND_SITE_URL`; the base
@@ -12,17 +26,15 @@ import { siteFromCloudUrl } from '../../convex/core/urls.js'
  * the client URL's `.convex.site` twin. A client URL the base module's own
  * name already holds wins.
  *
- * The render and the server utilities read the runtime config per request,
- * with the environment applied, so setting the names once at start is enough.
- * A Nitro plugin that uses nothing of the Nitro app, so the same file runs on
+ * The render and the auth proxy read the runtime config per request, with
+ * the environment applied then, so they get the names set here. The config
+ * read without a request is not one of them: Nitro builds it before any
+ * plugin runs, and it keeps the build's URLs. What reads that one takes the
+ * env first (`readSiteUrl`, the policy plugin). A Nitro plugin that uses nothing of the Nitro app, so the same file runs on
  * Nitro 2 and Nitro 3.
  */
 export default function backendUrlPlugin(): void {
-  const env = process.env
-  const url = (env.NUXT_PUBLIC_CONVEX_URL || env.NUXT_PUBLIC_BACKEND_URL)?.trim().replace(/\/+$/, '')
-  if (url) env.NUXT_PUBLIC_CONVEX_URL ||= url
-  const site = env.NUXT_PUBLIC_BACKEND_SITE_URL?.trim().replace(/\/+$/, '')
-  const twin = url ? siteFromCloudUrl(url) : null
-  if (site) env.NUXT_PUBLIC_CONVEX_SITE_URL = site
-  else if (twin) env.NUXT_PUBLIC_CONVEX_SITE_URL ||= twin
+  const { url, siteUrl } = runtimeUrls()
+  if (url) process.env.NUXT_PUBLIC_CONVEX_URL = url
+  if (siteUrl) process.env.NUXT_PUBLIC_CONVEX_SITE_URL = siteUrl
 }

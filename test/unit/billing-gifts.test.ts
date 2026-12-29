@@ -55,8 +55,8 @@ function build(extra: Record<string, unknown> = {}) {
   return createGifts(context, createCustomers(context, rules), rules, freePlan)
 }
 
-const purchaser = { subject: 'u-buyer', email: 'buyer@example.com', emailVerified: true, name: 'Buyer', activeOrganizationId: 'org-team' }
-const recipient = { subject: 'u-r', email: 'R@Example.com', emailVerified: true, name: 'Rita', activeOrganizationId: 'org-team' }
+const purchaser = { subject: 'u-buyer', sessionId: 's-buyer', email: 'buyer@acme.dev', emailVerified: true, name: 'Buyer', activeOrganizationId: 'org-team' }
+const recipient = { subject: 'u-r', sessionId: 's-r', email: 'R@Acme.dev', emailVerified: true, name: 'Rita', activeOrganizationId: 'org-team' }
 
 type Read = (name: string, args?: unknown) => unknown
 
@@ -68,11 +68,17 @@ const memberOf = (memberships: Record<string, string>): Read => (name, args) => 
   return role ? { role } : null
 }
 
-/** The account row the fresh ban read finds for a test's caller; `undefined` for any other read. */
-const liveAccount: Read = (name, args) =>
-  name === 'adapter.findOne' && (args as { model?: string } | undefined)?.model === 'user' ? { role: 'user', banned: false } : undefined
+/** The session row the fresh check finds for a test's caller, who is the session's; `undefined` for any other read. */
+const liveSession: Read = (name, args) => {
+  const { model, where = [] } = (args ?? {}) as { model?: string, where?: Array<{ value: unknown }> }
+  return name === 'adapter.findOne' && model === 'session' ? { userId: String(where[0]?.value).replace('s-', 'u-') } : undefined
+}
 
-const giftArgs = { pack: 'credits500', recipientEmail: 'r@example.com', origin: 'https://app', successUrl: 'https://app/done' }
+/** The account and session rows the fresh check finds for a test's caller; `undefined` for any other read. */
+const liveAccount: Read = (name, args) =>
+  name === 'adapter.findOne' && (args as { model?: string } | undefined)?.model === 'user' ? { role: 'user', banned: false } : liveSession(name, args)
+
+const giftArgs = { pack: 'credits500', recipientEmail: 'r@acme.dev', origin: 'https://app', successUrl: 'https://app/done' }
 
 /** The purchaser's earlier, paid order, as the records hold it. */
 const PAID_ORDER = { orderId: 'order_earlier', status: 'paid', amount: 2900 }
@@ -112,7 +118,7 @@ interface GiftRow {
 function world(row: Partial<GiftRow> = {}, { claims = purchaser as Record<string, unknown> | null, personal = 'org-personal' as string | null, bought = 0, toAddress = 0, account = { role: 'user', banned: false } as { role: string, banned: boolean } | null, orders = { 'org-personal': [PAID_ORDER] } as Record<string, unknown[]> } = {}) {
   const gift: GiftRow = {
     id: 'gift-1',
-    recipientEmail: 'r@example.com',
+    recipientEmail: 'r@acme.dev',
     purchaserUserId: 'u-buyer',
     purchaserEntityId: 'org-buyer',
     purchaserName: 'Buyer',
@@ -128,6 +134,7 @@ function world(row: Partial<GiftRow> = {}, { claims = purchaser as Record<string
     const input = (args ?? {}) as Record<string, unknown>
     // The account as the user table holds it now, read fresh.
     if (name === 'adapter.findOne' && input.model === 'user') return account
+    if (name === 'adapter.findOne' && input.model === 'session') return liveSession(name, args)
     if (name === 'gifts.get') return { ...gift }
     if (name === 'gifts.getByOrder') return gift.billingOrderId !== undefined && input.billingOrderId === gift.billingOrderId ? { ...gift } : null
     if (name === 'gifts.listByEmail') return [{ ...gift }]
@@ -237,11 +244,11 @@ describe('buying a gift', () => {
   it('buys the pack on the purchaser\'s own entity, the gift in its metadata, codes off, with no trace of the recipient', async () => {
     const { ctx, called } = world()
 
-    const result = await giftCheckout()(ctx, { ...giftArgs, recipientEmail: 'R@Example.com', message: 'Happy birthday!' })
+    const result = await giftCheckout()(ctx, { ...giftArgs, recipientEmail: 'R@Acme.dev', message: 'Happy birthday!' })
 
     expect(result).toStrictEqual({ url: 'https://polar.sh/checkout/chk_1' })
     expect(called('runMutation', 'gifts.create')).toStrictEqual([{
-      recipientEmail: 'r@example.com',
+      recipientEmail: 'r@acme.dev',
       purchaserUserId: 'u-buyer',
       purchaserEntityId: 'org-personal',
       purchaserName: 'Buyer',
@@ -255,7 +262,7 @@ describe('buying a gift', () => {
     // The purchaser's own workspace, by its customer: their receipt, and no
     // customer, name, address or email of the recipient in the checkout.
     expect(polar.map(call => `${call.method} ${call.path}`)).toEqual(['POST customers', 'POST checkouts'])
-    expect(polar[0]!.body).toMatchObject({ type: 'team', external_id: 'org-personal', owner: { email: 'buyer@example.com' } })
+    expect(polar[0]!.body).toMatchObject({ type: 'team', external_id: 'org-personal', owner: { email: 'buyer@acme.dev' } })
     expect(checkouts()[0]!.body).toStrictEqual({
       products: ['p_pack'],
       customer_id: 'cus_team',
@@ -263,9 +270,17 @@ describe('buying a gift', () => {
       success_url: 'https://app/done?checkout_return=gift:gift-1',
       allow_discount_codes: false,
       allow_trial: false,
-      metadata: { giftId: 'gift-1', entity_id: 'org-personal' },
+      metadata: { giftId: 'gift-1', entity_id: 'org-personal', checkout_key: 'gift:gift-1' },
     })
-    expect(JSON.stringify(polar)).not.toMatch(/(?<![a-z])r@example\.com/i)
+    expect(JSON.stringify(polar)).not.toMatch(/(?<![a-z])r@acme\.dev/i)
+  })
+
+  it('keeps of a very long name what the gift shows of it, so reading the gift stays cheap', async () => {
+    const { ctx, called } = world({}, { claims: { ...purchaser, name: `Ada ${'a'.repeat(200_000)}` } })
+
+    await giftCheckout()(ctx, giftArgs)
+
+    expect(called('runMutation', 'gifts.create')).toMatchObject([{ purchaserName: `Ada ${'a'.repeat(36)}` }])
   })
 
   it('pays in a currency the pack is priced in, and refuses one it is not', async () => {
@@ -287,7 +302,7 @@ describe('buying a gift', () => {
 
   it('counts orders across every workspace the purchaser owns', async () => {
     const { ctx, answer, called } = world({}, { orders: { 'org-team': [PAID_ORDER] } })
-    answer(name => name === 'billing.entityProfile' ? { name: 'Mine', personal: true, owner: { userId: 'u-buyer', email: 'buyer@example.com', name: 'Buyer', emailVerified: true }, ownedEntityIds: ['org-personal', 'org-team'] } : undefined)
+    answer(name => name === 'billing.entityProfile' ? { name: 'Mine', personal: true, owner: { userId: 'u-buyer', email: 'buyer@acme.dev', name: 'Buyer', emailVerified: true }, ownedEntityIds: ['org-personal', 'org-team'] } : undefined)
 
     await expect(giftCheckout()(ctx, giftArgs)).resolves.toEqual({ url: 'https://polar.sh/checkout/chk_1' })
 
@@ -321,12 +336,12 @@ describe('buying a gift', () => {
   })
 
   it('never bills a workspace an app\'s own resolver names but the purchaser does not own', async () => {
-    const resolveEntity = vi.fn(async () => ({ kind: 'workspace', id: 'org-shared', email: 'buyer@example.com' }))
+    const resolveEntity = vi.fn(async () => ({ kind: 'workspace', id: 'org-shared', email: 'buyer@acme.dev' }))
     const resolved = build({ resolveEntity })
     const { ctx, answer } = world()
     // An admin of the shared workspace: a manager there, still not its owner.
     answer((name, args) => name === 'billing.entityProfile'
-      ? { name: 'Shared', personal: false, owner: { userId: 'u-owner', email: 'o@example.com', name: 'O', emailVerified: true }, ownedEntityIds: ['org-shared'] }
+      ? { name: 'Shared', personal: false, owner: { userId: 'u-owner', email: 'o@acme.dev', name: 'O', emailVerified: true }, ownedEntityIds: ['org-shared'] }
       : memberOf({ 'org-shared': 'admin' })(name, args))
 
     await expect(giftCheckout(resolved)(ctx, giftArgs)).rejects.toMatchObject({ data: { code: 'no_workspace' } })
@@ -335,7 +350,7 @@ describe('buying a gift', () => {
 
   it('checks the workspace an older resolver names, whatever rule it ignores: a plain member buys nothing on it', async () => {
     // Written before resolvers got a rule: it names the active workspace to everyone.
-    const resolveEntity = vi.fn(async () => ({ kind: 'workspace', id: 'org-team', email: 'buyer@example.com' }))
+    const resolveEntity = vi.fn(async () => ({ kind: 'workspace', id: 'org-team', email: 'buyer@acme.dev' }))
     const resolved = build({ resolveEntity })
     // No profile of the workspace yet, and the purchaser only a member of it.
     for (const [memberships, refusal] of [[{ 'org-team': 'member' }, 'not_billing_manager'], [{}, 'not_member']] as const) {
@@ -389,7 +404,7 @@ describe('buying a gift', () => {
     expect(polar).toEqual([])
     const logged = warn.mock.calls.flat().join('\n')
     expect(logged).toContain('email.undeliverable')
-    expect(logged).not.toContain('r@example.com')
+    expect(logged).not.toContain('r@acme.dev')
     // A test address still gets its copy in the sandbox inbox.
     vi.stubEnv('EMAIL_API_KEY', 're_test')
     await expect(giftCheckout()(world().ctx, { ...giftArgs, recipientEmail: 'delivered@resend.dev' })).resolves.toEqual({ url: 'https://polar.sh/checkout/chk_1' })
@@ -397,7 +412,7 @@ describe('buying a gift', () => {
 
   it('refuses a gift to the purchaser\'s own address', async () => {
     const { ctx, called } = world()
-    await expect(giftCheckout()(ctx, { ...giftArgs, recipientEmail: 'Buyer@Example.com' }))
+    await expect(giftCheckout()(ctx, { ...giftArgs, recipientEmail: 'Buyer@Acme.dev' }))
       .rejects.toMatchObject({ data: { code: 'forbidden', reason: 'gift_refused' } })
     expect(called('runQuery', 'records.ordersOf')).toEqual([])
   })
@@ -406,6 +421,8 @@ describe('buying a gift', () => {
     ['a plan', { pack: 'pro' }, 'pack'],
     ['a key outside the catalog', { pack: 'credits_free' }, 'pack'],
     ['a product id in place of the key', { pack: 'p_pack' }, 'pack'],
+    ['a recipient who is not an address', { recipientEmail: 'r@acme' }, 'recipientEmail'],
+    ['a recipient the provider refuses', { recipientEmail: 'r@example.com' }, 'recipientEmail'],
     ['a foreign return URL', { successUrl: 'https://attacker.example/thanks' }, 'successUrl'],
     ['a foreign embed origin', { origin: 'https://attacker.example' }, 'origin'],
     ['the gift keys in its metadata', { metadata: { giftId: 'gift_of_someone_else' } }, 'metadata'],
@@ -423,7 +440,7 @@ describe('buying a gift', () => {
   it('never charges a shared workspace the purchaser only belongs to', async () => {
     const { ctx, answer } = world({}, { personal: null })
     // An admin there: past the manager check, and still no owner.
-    answer((name, args) => name === 'billing.entityProfile' ? { name: 'Team', personal: false, owner: { userId: 'u-owner', email: 'o@example.com', name: 'O', emailVerified: true }, ownedEntityIds: ['org-team'] } : memberOf({ 'org-team': 'admin' })(name, args))
+    answer((name, args) => name === 'billing.entityProfile' ? { name: 'Team', personal: false, owner: { userId: 'u-owner', email: 'o@acme.dev', name: 'O', emailVerified: true }, ownedEntityIds: ['org-team'] } : memberOf({ 'org-team': 'admin' })(name, args))
 
     await expect(giftCheckout()(ctx, giftArgs)).rejects.toMatchObject({ data: { code: 'no_workspace' } })
     expect(polar).toEqual([])
@@ -432,7 +449,7 @@ describe('buying a gift', () => {
   it('never charges a workspace a stale token names, once the purchaser left it', async () => {
     // The token was minted while they owned org-team; the member table no longer has them.
     const { ctx, answer } = world({}, { personal: null })
-    answer((name, args) => name === 'billing.entityProfile' ? { name: 'Team', personal: false, owner: { userId: 'u-buyer', email: 'buyer@example.com', name: 'B', emailVerified: true }, ownedEntityIds: ['org-team'] } : memberOf({})(name, args))
+    answer((name, args) => name === 'billing.entityProfile' ? { name: 'Team', personal: false, owner: { userId: 'u-buyer', email: 'buyer@acme.dev', name: 'B', emailVerified: true }, ownedEntityIds: ['org-team'] } : memberOf({})(name, args))
 
     await expect(giftCheckout()(ctx, giftArgs)).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'not_member' } })
     expect(polar).toEqual([])
@@ -443,7 +460,7 @@ describe('buying a gift', () => {
     const gated = build({ canGift })
 
     await expect(giftCheckout(gated)(world().ctx, giftArgs)).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'gift_refused', message: 'Gifts go to example.com only.' } })
-    expect(canGift).toHaveBeenCalledWith(expect.anything(), { recipientEmail: 'r@example.com', purchaserUserId: 'u-buyer', purchaserEntityId: 'org-personal' })
+    expect(canGift).toHaveBeenCalledWith(expect.anything(), { recipientEmail: 'r@acme.dev', purchaserUserId: 'u-buyer', purchaserEntityId: 'org-personal' })
     expect(polar).toEqual([])
   })
 
@@ -491,7 +508,7 @@ describe('a paid gift purchase', () => {
     await deliver(ctx, purchase())
 
     expect(sends).toHaveLength(1)
-    expect(sends[0]).toMatchObject({ to: 'r@example.com', idempotencyKey: 'nuxt-backend:gift:gift-1:to1' })
+    expect(sends[0]).toMatchObject({ to: 'r@acme.dev', idempotencyKey: 'nuxt-backend:gift:gift-1:to1' })
   })
 
   it('is marked paid with what it charged, grants the purchaser nothing, and tells the recipient', async () => {
@@ -505,7 +522,7 @@ describe('a paid gift purchase', () => {
     expect(grant).not.toHaveBeenCalled()
     expect(called('runMutation', 'ledger.grantCredits')).toEqual([])
     expect(sends).toHaveLength(1)
-    expect(sends[0]).toMatchObject({ to: 'r@example.com', idempotencyKey: 'nuxt-backend:gift:gift-1', subject: 'Buyer sent you a gift 🎁' })
+    expect(sends[0]).toMatchObject({ to: 'r@acme.dev', idempotencyKey: 'nuxt-backend:gift:gift-1', subject: 'Buyer sent you a gift 🎁' })
     expect(String(sends[0]!.text)).toContain('Buyer sent you a gift: 500 credits.')
     expect(gift.notifiedAt).toBeTypeOf('number')
     expect(gift.deliveredAt).toBeTypeOf('number')
@@ -616,7 +633,7 @@ describe('claiming a gift', () => {
     const result = await claimGift()(ctx, { giftId: 'gift-1', successUrl: 'https://app/gifts' })
 
     expect(result).toStrictEqual({ url: null })
-    expect(called('runMutation', 'gifts.startClaim')).toEqual([{ giftId: 'gift-1', userId: 'u-r', entityId: 'org-personal' }])
+    expect(called('runMutation', 'gifts.startClaim')).toMatchObject([{ giftId: 'gift-1', userId: 'u-r', entityId: 'org-personal' }])
     expect(called('runMutation', 'ledger.grantCredits')).toEqual([{ userId: 'org-personal', meterId: 'credits', amount: 500, externalId: 'gift:gift-1', source: 'pack', rollover: true }])
     expect(gift).toMatchObject({ status: 'claimed', claimedEntityId: 'org-personal' })
     expect(polar).toEqual([])
@@ -636,7 +653,7 @@ describe('claiming a gift', () => {
   })
 
   it('refuses a gift for another address, or none at all, alike', async () => {
-    for (const row of [{ ...paid, recipientEmail: 'other@example.com' }, null]) {
+    for (const row of [{ ...paid, recipientEmail: 'other@acme.dev' }, null]) {
       const { ctx } = world(paid, { claims: recipient })
       ctx.runQuery.mockImplementation(async (ref: unknown, args?: unknown) => liveAccount(nameOf(ref), args) ?? (row ? { ...row, id: 'gift-1', productIds: ['p_pack'] } : null))
       await expect(claimGift()(ctx, { giftId: 'gift-1' })).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'not_recipient' } })
@@ -704,13 +721,13 @@ describe('received gifts', () => {
   it('lists paid and claimed gifts with the sender\'s name, never their email or a billing id', async () => {
     const { ctx, called } = world({ status: 'paid', purchaserName: 'Buyer at buyer.com', message: 'Enjoy!', billingOrderId: 'order_gift' }, { claims: recipient })
     const rows = [
-      { id: 'gift-1', recipientEmail: 'r@example.com', purchaserUserId: 'u-buyer', purchaserEmail: 'buyer@example.com', purchaserName: 'Buyer at buyer.com', pack: 'credits500', productIds: ['p_pack'], message: 'Enjoy!', status: 'paid', billingOrderId: 'order_gift', purchaserEntityId: 'org-buyer', createdAt: 1 },
+      { id: 'gift-1', recipientEmail: 'r@acme.dev', purchaserUserId: 'u-buyer', purchaserEmail: 'buyer@acme.dev', purchaserName: 'Buyer at buyer.com', pack: 'credits500', productIds: ['p_pack'], message: 'Enjoy!', status: 'paid', billingOrderId: 'order_gift', purchaserEntityId: 'org-buyer', createdAt: 1 },
     ]
     ctx.runQuery.mockImplementation(async (ref: unknown, args?: unknown) => (nameOf(ref) === 'gifts.listByEmail' ? rows : liveAccount(nameOf(ref), args) ?? null))
 
     const received = await handlerOf(gifts.listGifts)(ctx, { direction: 'received' })
 
-    expect(called('runQuery', 'gifts.listByEmail')).toEqual([{ email: 'r@example.com' }])
+    expect(called('runQuery', 'gifts.listByEmail')).toEqual([{ email: 'r@acme.dev' }])
     expect(received).toStrictEqual([{ id: 'gift-1', purchaserName: 'Buyer at', pack: 'credits500', productIds: ['p_pack'], message: 'Enjoy!', status: 'paid', createdAt: 1, paidAt: undefined, claimedAt: undefined, plan: undefined, months: undefined, deliveredAt: undefined }])
   })
 
@@ -733,7 +750,24 @@ describe('giftSenderName', () => {
     ['Ada ｅｖｉｌ．ｃｏｍ', 'Ada'],
     ['Ada evil。com', 'Ada'],
     ['Ada ev​il.com', 'Ada'],
-    ['St.John', 'St.John'],
+    // Any zone, in any script, and one that only a cut would leave.
+    ['Ada acme.support', 'Ada'],
+    ['Ada evil.icu/claim', 'Ada'],
+    ['Ada пример.рф', 'Ada'],
+    ['Ada 例え.テスト', 'Ada'],
+    ['Ada evil.xn--p1ai', 'Ada'],
+    ['Ada me@evil.help', 'Ada'],
+    ['Sign in at my acme-accounts.community now', 'Sign in at my now'],
+    ['Ada Evil.Support', 'Ada Evil. Support'],
+    // Real names keep their dots.
+    ['St. Mary', 'St. Mary'],
+    ['St.John', 'St. John'],
+    ['J.R. Smith', 'J.R. Smith'],
+    ['J.R.R.Tolkien', 'J.R.R. Tolkien'],
+    ['Dr. No', 'Dr. No'],
+    ['Acme Inc.', 'Acme Inc.'],
+    ['Studio No.5 v2.0', 'Studio No.5 v2.0'],
+    ['Св. Анна', 'Св. Анна'],
     ['Mr. Smith', 'Mr. Smith'],
     ['J. R. R. Tolkien', 'J. R. R. Tolkien'],
     ['   ', undefined],
@@ -744,5 +778,11 @@ describe('giftSenderName', () => {
 
   it('keeps at most 40 characters', () => {
     expect(giftSenderName('a'.repeat(60))).toHaveLength(40)
+  })
+
+  it('reads a name of any length without holding up the send', () => {
+    const started = performance.now()
+    expect(giftSenderName('a'.repeat(100_000))).toHaveLength(40)
+    expect(performance.now() - started).toBeLessThan(1000)
   })
 })

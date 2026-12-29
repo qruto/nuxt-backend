@@ -12,6 +12,7 @@ import { type BillingApi, useBilling } from '../../src/runtime/billing/composabl
 import { useFeatures } from '../../src/runtime/billing/composables/use-features'
 import { useCredits } from '../../src/runtime/billing/composables/use-credits'
 import { useOrders } from '../../src/runtime/billing/composables/use-orders'
+import { claimsRefreshed } from '../../src/runtime/core/utils/reader'
 import { useUsage } from '../../src/runtime/billing/composables/use-usage'
 import { useBillingAccess } from '../../src/runtime/billing/utils/billing-access'
 import { type EmailApi, useEmailStatus } from '../../src/runtime/email/composables/use-email-status'
@@ -636,6 +637,46 @@ describe('useOrders', () => {
     await flushPromises()
     expect(result.orders.value).toStrictEqual([])
     reader.workspace.value = 'w1'
+  })
+
+  it('reads again once the connection has the new workspace\'s token: the session may name it first', async () => {
+    const answers: Array<(value: unknown) => void> = []
+    vi.spyOn(client, 'action').mockImplementation((() => new Promise(resolve => answers.push(resolve))) as never)
+    const { result } = await mountWithConvex(client, () => useOrders({ api: ordersApi }), { provide: authedProvide })
+    await flushPromises()
+    answers[0]!(page)
+    await flushPromises()
+    claimsRefreshed.value++
+    await flushPromises()
+    expect(answers).toHaveLength(2)
+    expect(result.orders.value).toBeUndefined()
+    answers[1]!({ items: [] })
+    await flushPromises()
+    expect(result.orders.value).toStrictEqual([])
+  })
+
+  it('reads as loading while the session does, and as empty only for a visitor', async () => {
+    const isLoading = ref(true)
+    const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(page)
+    const settlingProvide = () => provide(ConvexAuthStateKey, { isLoading: computed(() => isLoading.value), isAuthenticated: computed(() => false), isRefreshing: computed(() => false) })
+    const orders = () => {
+      const { orders: items, isLoading, isReady } = useOrders({ api: ordersApi })
+      return { items: items as { value: unknown }, isLoading, isReady }
+    }
+    const usage = () => {
+      const { events: items, isLoading, isReady } = useUsage({ api: { listUsageEvents: ordersRef } as unknown as BillingApi })
+      return { items: items as { value: unknown }, isLoading, isReady }
+    }
+    for (const use of [orders, usage]) {
+      isLoading.value = true
+      const { result } = await mountWithConvex(client, use, { provide: settlingProvide })
+      await flushPromises()
+      expect([result.items.value, result.isLoading.value, result.isReady.value]).toEqual([undefined, true, false])
+      isLoading.value = false
+      await flushPromises()
+      expect([result.items.value, result.isLoading.value, result.isReady.value]).toEqual([[], false, true])
+    }
+    expect(actionSpy).not.toHaveBeenCalled()
   })
 
   it('a failed invoice rejects with the original error and lands in error, over the page', async () => {

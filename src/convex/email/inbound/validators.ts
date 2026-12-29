@@ -14,6 +14,7 @@ export const inboxRowFields = {
   at: v.number(),
   from: v.union(v.string(), v.null()),
   name: v.union(v.string(), v.null()),
+  verified: v.union(v.boolean(), v.null()),
   subject: v.union(v.string(), v.null()),
   text: v.string(),
   attachments: v.array(v.object({ name: v.string(), size: v.optional(v.number()) })),
@@ -23,6 +24,7 @@ export const inboxRowFields = {
   thread: v.union(v.string(), v.null()),
   threadId: v.union(v.string(), v.null()),
   canReply: v.boolean(),
+  replyTo: v.union(v.array(v.string()), v.null()),
   repliedAt: v.union(v.number(), v.null()),
 }
 

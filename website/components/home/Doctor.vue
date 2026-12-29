@@ -109,6 +109,13 @@ function type() {
 /** One part of a dial's ring, `index` of `count`, on a circle whose length is `count` tens. */
 const arc = (index: number, count: number) => ({ 'pathLength': count * 10, 'stroke-dasharray': `${count > 4 ? 8 : 9.2} ${count * 10}`, 'stroke-dashoffset': -index * 10 })
 
+/** How bright a check's part of its ring is: dark until a person acts, dim on a dial not picked, lit as its line is typed. */
+const arcLight = (entry: ConsoleRun, index: number) => {
+  if (entry.lines[index]!.status !== 'pass') return 'opacity-10'
+  if (entry.capability !== capability.value) return 'opacity-45 group-hover:opacity-75'
+  return index < reached.value ? '' : 'opacity-15'
+}
+
 const lcdId = useId()
 const lcd = useTemplateRef<HTMLElement>('lcd')
 const { stop } = usePlayOnce(lcd, { blank: () => (typed.value = 0), play: type, share: 0.12 })
@@ -216,7 +223,7 @@ onBeforeUnmount(() => clearInterval(timer))
                     stroke-width="9"
                     v-bind="arc(index, entry.lines.length)"
                     class="transition-opacity duration-200"
-                    :class="line.status !== 'pass' ? 'opacity-10' : entry.capability !== capability ? 'opacity-45 group-hover:opacity-75' : index < reached ? '' : 'opacity-15'"
+                    :class="arcLight(entry, index)"
                   />
                 </svg>
                 <HomePixels

@@ -50,7 +50,9 @@ export const tables = {
     userId: v.optional(v.union(v.null(), v.string())),
   })
     .index('email_name', ['email', 'name'])
-    .index('name', ['name']),
+    .index('name', ['name'])
+    // The admin console's search (directory.ts).
+    .searchIndex('search_email', { searchField: 'email' }),
   session: defineTable({
     expiresAt: v.number(),
     token: v.string(),
@@ -73,6 +75,8 @@ export const tables = {
     .index('expiresAt_userId', ['expiresAt', 'userId'])
     .index('token', ['token'])
     .index('userId', ['userId'])
+    // The visits an administrator has open, ended with their own sessions (auth/session-end.ts).
+    .index('impersonatedBy_expiresAt', ['impersonatedBy', 'expiresAt'])
     // listSessions filters by user then range-checks expiry.
     .index('userId_expiresAt', ['userId', 'expiresAt']),
   account: defineTable({
@@ -158,7 +162,9 @@ export const tables = {
     metadata: v.optional(v.union(v.null(), v.string())),
   })
     .index('name', ['name'])
-    .index('slug', ['slug']),
+    .index('slug', ['slug'])
+    // The admin console's search (directory.ts).
+    .searchIndex('search_name', { searchField: 'name' }),
   member: defineTable({
     organizationId: v.string(),
     userId: v.string(),
@@ -218,6 +224,8 @@ export const deviceTables = {
     emailedAt: v.optional(v.number()),
     /** The session its alert's sign-in opened, so the Alerts section can sign it out. */
     sessionId: v.optional(v.string()),
+    /** Every session the device opened from its alert on, oldest first and bounded, so all of them can be signed out. */
+    sessionIds: v.optional(v.array(v.string())),
   })
     .index('userId_fingerprint', ['userId', 'fingerprint'])
     .index('userId_device_emailedAt', ['userId', 'device', 'emailedAt'])
@@ -247,11 +255,32 @@ export const vErasureTimer = v.object({ name: v.string(), setAt: v.number() })
  * until it is cancelled or the erasure removes it.
  */
 export const accountTables = {
+  /** The slugs kept from other workspaces: those given up, and the lower-case form of the ones 0.7 stored with capitals (slugs.ts). */
+  workspaceSlugs: defineTable({
+    /** Lower-cased. */
+    slug: v.string(),
+    /** The workspace it still leads to; absent once that is deleted, or when two lay claim to it. */
+    workspaceId: v.optional(v.id('organization')),
+  }).index('slug', ['slug']),
+  /** The addresses an account moved away from: what was kept by one of them alone is still the account's (addresses.ts). */
+  accountAddresses: defineTable({
+    userId: v.string(),
+    /** The address it left, lower-cased. */
+    email: v.string(),
+    /** When it left it: what came from the address later is someone else's. */
+    until: v.number(),
+  })
+    .index('userId', ['userId'])
+    .index('email', ['email']),
   accountErasures: defineTable({
     /** The account's id; absent for an erasure by address alone (`account.forget` with only `email`), and for a workspace's. */
     userId: v.optional(v.string()),
     /** The address, lower-cased, for the participants that erase by it. */
     email: v.optional(v.string()),
+    /** The addresses the account moved away from, still to erase by: each takes a round of its own through the participants. */
+    former: v.optional(v.array(v.string())),
+    /** The former address of the round under way; absent in the first, which erases by `email`. */
+    round: v.optional(v.string()),
     /** The workspace a deleted workspace's erasure is for, alone in `deleted`. */
     workspaceId: v.optional(v.string()),
     /** The app's part deletes the provider customer, and then the records it is found by, which this part leaves to it. */

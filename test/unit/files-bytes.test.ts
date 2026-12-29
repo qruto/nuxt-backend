@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { isAcceptedType, signFileUrl, sniffContentType, stripImageMetadata, verifyFileUrl } from '../../src/convex/data/files'
-import { jpegSegments, orientationOf, webpChunks } from '../helpers/images'
+import { jpegSegments, orientationOf, pngChunks, webpChunks } from '../helpers/images'
 
 // The byte-level decisions files.test.ts leaves out: the rarer signatures a
 // file is sniffed by, text whose first kilobyte ends mid-character, and the
@@ -203,6 +203,33 @@ describe('stripImageMetadata on a JPEG', () => {
     expect(stripImageMetadata(cut, 'image/jpeg')).toEqual(cut)
   })
 
+  test('keeps only what shows the picture: content credentials, a vendor\'s segments and embedded thumbnails go', () => {
+    const icc = segment(0xE2, ascii('ICC_PROFILE\0\x01\x01profile'))
+    const adobe = segment(0xEE, [...ascii('Adobe'), 0, 100, 0, 0, 0, 0, 1])
+    const jfif = (thumbnail: number[]) => segment(0xE0, [...ascii('JFIF'), 0, 1, 2, 0, 0, 1, 0, 1, ...thumbnail])
+    const jpeg = concat([
+      [0xFF, 0xD8],
+      jfif([1, 1, ...ascii('GPS')]),
+      segment(0xE0, ascii('JFXX\0\x10GPS')),
+      segment(0xEB, ascii('JP\0\x01\0\0\0\x01jumbc2pa GPS')),
+      segment(0xE2, ascii('FPXR\0GPS')),
+      ...[0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9, 0xEA, 0xEF].map(marker => segment(marker, ascii('Vendor\0GPS'))),
+      segment(0xEE, ascii('Vendor\0GPS')),
+      icc,
+      adobe,
+      DQT,
+      SCAN,
+    ])
+    expect(Array.from(stripImageMetadata(jpeg, 'image/jpeg'))).toEqual(Array.from(concat([[0xFF, 0xD8], jfif([0, 0]), icc, adobe, DQT, SCAN])))
+  })
+
+  test('drops metadata written between a progressive image\'s scans too', () => {
+    const first = concat([segment(0xDA, [1, 1, 0, 0, 0x3F, 0]), [0x12, 0xFF, 0x00, 0xFF, 0xD0, 0x34]])
+    const second = concat([segment(0xC4, [0x00, 0xFF, 0xD9, 0x01]), segment(0xDA, [1, 1, 0, 1, 0x3F, 0]), [0x56, 0xFF, 0xD9]])
+    const jpeg = concat([[0xFF, 0xD8], DQT, first, segment(0xFE, ascii('GPS')), segment(0xEB, ascii('JP GPS')), second])
+    expect(Array.from(stripImageMetadata(jpeg, 'image/jpeg'))).toEqual(Array.from(concat([[0xFF, 0xD8], DQT, first, second])))
+  })
+
   test('throws on bytes between segments that are no marker', () => {
     expect(() => stripImageMetadata(new Uint8Array([0xFF, 0xD8, 0x00, 0x00, 0x00, 0x00]), 'image/jpeg')).toThrow(/Not a JPEG segment/)
   })
@@ -214,6 +241,22 @@ describe('stripImageMetadata on a PNG and a WebP', () => {
     new DataView(length.buffer).setUint32(0, 1000)
     const png = concat([[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], length, ascii('IDAT'), [1, 2, 3, 0, 0, 0, 0]])
     expect(() => stripImageMetadata(png, 'image/png')).toThrow(/runs past the end/)
+  })
+
+  test('a PNG keeps its picture, its colours and its frames, and no chunk beside them', () => {
+    const chunk = (type: string) => concat([[0, 0, 0, 3], ascii(type), ascii('GPS'), [0, 0, 0, 0]])
+    const shown = ['IHDR', 'cICP', 'iCCP', 'sRGB', 'gAMA', 'cHRM', 'sBIT', 'pHYs', 'PLTE', 'tRNS', 'bKGD', 'acTL', 'fcTL', 'IDAT', 'fdAT', 'IEND']
+    const hidden = ['caBX', 'eXIf', 'tEXt', 'zTXt', 'iTXt', 'tIME', 'dSIG', 'iDOT', 'prVt']
+    const png = concat([[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], ...[shown[0]!, ...hidden, ...shown.slice(1)].map(chunk)])
+    expect(pngChunks(stripImageMetadata(png, 'image/png'))).toEqual(shown)
+  })
+
+  test('a WebP keeps its picture, its profile and its frames, and no chunk beside them, inside a frame either', () => {
+    const frame = (...chunks: Uint8Array[]) => riff('ANMF', concat([Array.from({ length: 16 }, () => 0), ...chunks]))
+    const [vp8x, icc, anim, alpha, vp8] = [riff('VP8X', [0x32, 0, 0, 0, 0, 0, 0, 0, 0, 0]), riff('ICCP', ascii('profile')), riff('ANIM', [0, 0, 0, 0, 0, 0]), riff('ALPH', [1]), riff('VP8 ', [0x30, 1, 0])]
+    const hidden = [riff('C2PA', ascii('jumb GPS')), riff('VNDR', ascii('GPS'))]
+    const animated = webp(vp8x, icc, anim, frame(alpha, vp8, ...hidden), ...hidden)
+    expect(stripImageMetadata(animated, 'image/webp')).toEqual(webp(vp8x, icc, anim, frame(alpha, vp8)))
   })
 
   test('a rotated WebP keeps an EXIF chunk with its orientation alone, and its VP8X flag says so', () => {

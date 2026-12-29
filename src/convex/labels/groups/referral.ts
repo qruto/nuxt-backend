@@ -11,6 +11,12 @@ import type { LabelTree } from '../format.js'
 const REFERRAL_LABELS = {
   title: 'Invite friends',
   intro: 'Share your link. When a friend signs up and pays, you both get a reward.',
+  // In place of `intro` when only the friend gets a reward.
+  introFriend: 'Share your link. When a friend signs up and pays, they get a reward.',
+  // In place of `intro` when only the person sharing gets one.
+  introSharer: 'Share your link. When a friend signs up and pays, you get a reward.',
+  // In place of `intro` when the program gives no reward.
+  introNoReward: 'Share your link, and see how many friends join through it.',
   // The share text: a lead, what the friend gets, what the sharer gets.
   shareLead: 'Try this app with my link.',
   friendDiscount: 'You get {name} on your first payment.',
@@ -30,6 +36,8 @@ const REFERRAL_LABELS = {
   rewarded: '{count} friend rewarded | {count} friends rewarded',
   sharePages: 'Show my code on the pages I share',
   sharePagesNote: 'A badge on a shared page links to your invitation link, and says you earn a reward when someone joins.',
+  // In place of `sharePagesNote` when the person sharing gets no reward.
+  sharePagesNoteNoReward: 'A badge on a shared page links to your invitation link.',
   loading: 'Getting your link…',
   signedOut: 'Sign in to get your link.',
   failed: 'Your link could not be read. Try again.',

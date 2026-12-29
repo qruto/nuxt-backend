@@ -6,6 +6,7 @@ import { clearNuxtData, useRouter, useState } from '#app'
 import { backendError } from '#hub/errors'
 import type { Plan, Pricing } from '#hub/billing-records'
 import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
+import { failedCheckout } from '../../src/runtime/billing/utils/checkout-return'
 import { useGiftForm, type UseGiftFormReturn } from '../../src/runtime/billing/composables/use-gift-form'
 import { registerComponents } from '../helpers/register-components'
 import { inRuntimeLocale } from '../helpers/runtime-locale'
@@ -160,6 +161,19 @@ describe('useGiftForm', () => {
     expect(gift.isPending.value).toBe(false)
   })
 
+  it('reads a payment that failed, which the page may have taken off the address already, until the next send', async () => {
+    backend()
+    failedCheckout.value = true
+    const gift = await form('/gifts?sent=1')
+    failedCheckout.value = false
+    expect(gift.failed.value).toBe(true)
+    expect(gift.sent.value).toBe(false)
+    gift.pack.value = 'credits500'
+    gift.recipientEmail.value = 'ada@example.com'
+    await gift.send()
+    expect(gift.failed.value).toBe(false)
+  })
+
   it('reads a return from a paid checkout once, taking ?sent=1 off the address', async () => {
     backend()
     const gift = await form('/gifts?sent=1')
@@ -270,6 +284,12 @@ describe('<GiftForm>', () => {
     expect(part(wrapper, 'pass-hint').exists()).toBe(true)
     await wrapper.findAll('[data-gift="lengths"] input')[1]!.setValue(true)
     expect(part(wrapper, 'send').text()).toBe('Pay $27 and send')
+  })
+
+  it('says a declined payment did not go through, never that the gift is paid', async () => {
+    backend()
+    const back = await mounted('/gifts?sent=1&checkout_return=ck_1&payment_id=pay_1&status=failed')
+    expect(part(back, 'sent').text()).toBe('Your payment didn\'t go through. You weren\'t charged, and you can try again.')
   })
 
   it('marks the field a refusal names, described by the alert, and tells its listener', async () => {

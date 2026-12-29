@@ -49,11 +49,13 @@ const store = ai.meteredAction({
     const raw = bytes ? new Uint8Array(bytes) : PNG
     const file = shape === 'bytes'
       ? raw
-      : shape === 'gif'
-        ? new Blob([GIF], { type: 'image/gif' })
-        : shape === 'sdk'
-          ? { uint8Array: raw }
-          : shape
+      : shape === 'svg'
+        ? new Blob([raw], { type: 'image/svg+xml' })
+        : shape === 'gif'
+          ? new Blob([GIF], { type: 'image/gif' })
+          : shape === 'sdk'
+            ? { uint8Array: raw }
+            : shape
     return await ctx.storeImage(file as never, { ...(inputs !== undefined ? { inputs } : {}), ...(sourceType !== undefined ? { sourceType } : {}) })
   },
 })
@@ -225,6 +227,16 @@ describe('the file ctx.storeImage takes', () => {
     await ada.action(ref.store, { shape: 'gif' })
     await ada.action(ref.store, { shape: 'gif' })
     expect(warn.mock.calls.flat().filter(line => String(line).includes('A generated image/gif was stored without content credentials'))).toHaveLength(1)
+  })
+
+  test('has the type its bytes say, and none when they are no raster image', async () => {
+    const t = appUnderTest()
+    const ada = await asUser(t)
+    const page = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
+    const drawing = await ada.action(ref.store, { shape: 'svg', bytes: page.buffer })
+    expect(await contentTypeOf(t, drawing)).toBe('application/octet-stream')
+    const mislabelled = await ada.action(ref.store, { shape: 'svg', bytes: GIF.slice().buffer })
+    expect(await contentTypeOf(t, mislabelled)).toBe('image/gif')
   })
 
   test('is refused when it is none of the shapes the AI SDK hands over', async () => {

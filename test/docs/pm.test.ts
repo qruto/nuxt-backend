@@ -63,10 +63,18 @@ describe('new projects', () => {
       'npm create nuxt@latest my-app -- -t gh:qruto/nuxt-backend/templates/starter',
       'pnpm create nuxt@latest my-app -t gh:qruto/nuxt-backend/templates/starter',
       'yarn create nuxt my-app -t gh:qruto/nuxt-backend/templates/starter',
-      'bun create nuxt@latest my-app -t gh:qruto/nuxt-backend/templates/starter',
+      'bun create nuxt@latest my-app --template=gh:qruto/nuxt-backend/templates/starter',
     ])
     expect(each('npm create nuxt -- --template=gh:x/y')).toEqual(['npm create nuxt -- --template=gh:x/y', 'pnpm create nuxt --template=gh:x/y', 'yarn create nuxt --template=gh:x/y', 'bun create nuxt --template=gh:x/y'])
     expect(each('npm init nuxt@latest app')).toEqual(['npm init nuxt@latest app', 'pnpm create nuxt@latest app', 'yarn create nuxt app', 'bun create nuxt@latest app'])
+  })
+
+  it('writes `-t` out for bun, which refuses short flags, and leaves npm to any other', () => {
+    expect(convertCommand('npm create nuxt -- app -t gh:x/y --gitInit', 'bun')).toBe('bun create nuxt app --template=gh:x/y --gitInit')
+    expect(convertCommand('npm create nuxt app -- -f', 'bun')).toBeNull()
+    expect(convertCommand('npm create nuxt app -- -t', 'bun')).toBeNull()
+    expect(convertCommand('npm create vite app -- -t vue', 'bun')).toBeNull()
+    expect(convertCommand('npm create vite app -- -t vue', 'pnpm')).toBe('pnpm create vite app -t vue')
   })
 
   it('leaves a pinned initializer to npm, which yarn create cannot run', () => {
@@ -80,6 +88,7 @@ describe('the project\'s own CLIs', () => {
   it.each([
     ['npx nuxt-backend doctor --prod', 'pnpm nuxt-backend doctor --prod', 'yarn nuxt-backend doctor --prod', 'bunx nuxt-backend doctor --prod'],
     ['npx convex env set --prod SITE_URL https://app.example.com', 'pnpm convex env set --prod SITE_URL https://app.example.com', 'yarn convex env set --prod SITE_URL https://app.example.com', 'bunx convex env set --prod SITE_URL https://app.example.com'],
+    ['npx playwright test', 'pnpm playwright test', 'yarn playwright test', 'bunx playwright test'],
     ['npx nuxi info', 'pnpm nuxi info', 'yarn nuxi info', 'bunx nuxi info'],
     ['npx nuxt module add nuxt-backend', 'pnpm nuxt module add nuxt-backend', 'yarn nuxt module add nuxt-backend', 'bunx nuxt module add nuxt-backend'],
   ])('run the installed copy, never dlx: %s', (npm, pnpm, yarn, bun) => {
@@ -121,7 +130,7 @@ describe('deno, aube, nub and upm', () => {
 describe('download and run', () => {
   it.each([
     ['npx nuxt-backend@latest init', 'pnpm dlx nuxt-backend@latest init', 'yarn dlx nuxt-backend@latest init', 'bunx nuxt-backend@latest init'],
-    ['npx @convex-dev/bundle-analyzer packages zod', 'pnpm dlx @convex-dev/bundle-analyzer packages zod', 'yarn dlx @convex-dev/bundle-analyzer packages zod', 'bunx @convex-dev/bundle-analyzer packages zod'],
+    ['npx @convex-dev/bundle-analyzer@0.1.2 packages zod', 'pnpm dlx @convex-dev/bundle-analyzer@0.1.2 packages zod', 'yarn dlx @convex-dev/bundle-analyzer@0.1.2 packages zod', 'bunx @convex-dev/bundle-analyzer@0.1.2 packages zod'],
     ['npx skills add https://nuxt-backend.dev --skill \'*\'', 'pnpm dlx skills add https://nuxt-backend.dev --skill \'*\'', 'yarn dlx skills add https://nuxt-backend.dev --skill \'*\'', 'bunx skills add https://nuxt-backend.dev --skill \'*\''],
   ])('%s', (npm, pnpm, yarn, bun) => {
     expect(each(npm)).toEqual([npm, pnpm, yarn, bun])

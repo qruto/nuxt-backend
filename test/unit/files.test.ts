@@ -121,18 +121,21 @@ describe('signed URLs and share tokens', () => {
     const hour = 60 * minute
     expect(signedUrlExpiry(0)).toBe(hour)
     expect(signedUrlExpiry(0, 30 * 24 * hour)).toBe(MAX_SIGNED_URL_TTL)
-    expect(signedUrlExpiry(1, 1000)).toBe(30 * minute)
     expect(signedUrlExpiry(0, -5)).toBe(hour)
-    // A short URL counts from the clock's tick: the same answer all through the interval.
-    const tick = 10 * hour
-    expect(signedUrlExpiry(tick + minute, hour, tick)).toBe(signedUrlExpiry(tick + 29 * minute, hour, tick))
-    expect(signedUrlExpiry(tick + 29 * minute, hour, tick)).toBe(tick + hour)
-    // A clock that stopped (two intervals with no tick) counts from the current half hour, never from the stale tick.
-    expect(signedUrlExpiry(tick + 3 * hour, hour, tick)).toBe(tick + 4 * hour)
-    // Six hours steps every three: twelve ticks, six hours, three URLs at most.
-    expect(new Set(Array.from({ length: 12 }, (_, n) => signedUrlExpiry(tick + n * 30 * minute, 6 * hour, tick + n * 30 * minute))).size).toBeLessThanOrEqual(3)
-    // A day or more reads no clock: down to the hour, never past the ttl.
-    expect(signedUrlExpiry(tick + 59 * minute, 24 * hour, tick)).toBe(tick + 24 * hour)
+    // At least its ttl and half as long again at most, however short it is and whenever it is made.
+    const start = 10 * hour
+    for (const ttl of [1000, minute, 5 * minute, hour, 100 * minute, 6 * hour]) {
+      for (let at = start; at < start + 2 * hour; at += 7 * minute + 13) {
+        const left = signedUrlExpiry(at, ttl) - at
+        expect(left, `${ttl} at ${at}`).toBeGreaterThanOrEqual(ttl)
+        expect(left, `${ttl} at ${at}`).toBeLessThanOrEqual(1.5 * ttl)
+      }
+    }
+    // The same URL within a step: six hours steps every three, so twelve half hours make three URLs at most.
+    expect(signedUrlExpiry(start + minute, hour)).toBe(signedUrlExpiry(start + 29 * minute, hour))
+    expect(new Set(Array.from({ length: 12 }, (_, n) => signedUrlExpiry(start + n * 30 * minute, 6 * hour))).size).toBeLessThanOrEqual(3)
+    // A day or more: down to the hour, never past the ttl.
+    expect(signedUrlExpiry(start + 59 * minute, 24 * hour)).toBe(start + 24 * hour)
     expect(readsUrlClock()).toBe(true)
     expect(readsUrlClock(24 * hour)).toBe(false)
   })

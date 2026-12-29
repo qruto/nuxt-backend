@@ -224,7 +224,13 @@ People can add a second step after the email code: a six-digit code from an auth
 
 `enabled` says whether the second step is on. `start`, `disable` and `regenerateBackupCodes` need a recent sign-in. The secret and the backup codes are stored encrypted.
 
-At sign-in, the person has ten minutes to enter the code, and can skip this step on the same device for 30 days.
+At sign-in, the person has ten minutes to enter the code, and can skip this step on the same device for 30 days. Every device asks for the code again once the person:
+
+- signs out another device, every other device, or everywhere;
+- turns the app off or sets it up again;
+- turns on passkey-only sign-in.
+
+The same happens when an administrator signs the person out or bans them. An ordinary sign-out keeps the device trusted.
 
 ### Change the security page
 

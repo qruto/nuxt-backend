@@ -16,7 +16,7 @@
  * come out as intended, and writes through a temporary file. A file that
  * does not parse is reported, never touched.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { definesStream, sourceFiles } from './backend-sources'
@@ -25,7 +25,7 @@ import { REMOVED_ENV } from './convex/core/env-registry'
 import { finding, type PreflightFinding } from './diagnostics/findings'
 import { definedOptions } from './backend-file'
 import { resolveFunctionsDir } from './functions-dir'
-import { applyEdits, keyOf, type Magicast, type Node, parse, readSource, type SourceText, walk, writeSource } from './source-text'
+import { applyEdits, keyOf, type Magicast, type Node, parse, readSource, readTextIfPresent, type SourceText, walk, writeSource } from './source-text'
 import { MANAGED_FILE_TEMPLATES, STREAMING_MOUNT } from './templates'
 
 /** The file an app's own is measured against: the managed `convex.config.ts` of this version. */
@@ -267,7 +267,7 @@ function backendUsage(magicast: Magicast, rootDir: string, functionsDir: string)
   const usage: BackendUsage = { imports: new Set(), components: new Set() }
   const dir = join(rootDir, functionsDir)
   for (const file of sourceFiles(dir).filter(path => path !== join(dir, 'convex.config.ts'))) {
-    const program = parse(magicast, readFileSync(file, 'utf-8'))
+    const program = parse(magicast, readTextIfPresent(file) ?? '')
     if (typeof program === 'string') continue
     for (const name of importedNames(program)) usage.imports.add(name)
     for (const key of definedOptions(program).options ?? []) usage.imports.add(`defineBackend:${key}`)
@@ -555,7 +555,8 @@ function mountInsertion(code: string, body: Node[], sources: Map<string, string>
  */
 function addMounts(magicast: Magicast, source: SourceText, missing: ExpectedMount[]): { code: string, added: string[] } {
   const { code } = source
-  const program = magicast.parseModule(code).$ast as unknown as Node
+  // It parses: its drift was read from it.
+  const program = parse(magicast, code) as Node
   const body = program.body as Node[]
   const sources = importSources(program)
   const bindings = topLevelNames(program)

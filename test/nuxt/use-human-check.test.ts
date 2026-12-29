@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp, useRuntimeConfig } from '#imports'
 import plugin from '../../src/runtime/plugins/protection.client'
 import { useHumanCheck } from '../../src/runtime/protection/composables/use-human-check'
-import { configureProtection, protectedRequests, protectionClient } from '../../src/runtime/protection/state'
+import { configureProtection, protectedRequests, protectionClient, startBotCheck } from '../../src/runtime/protection/state'
 import { getBackendError } from '#hub/errors'
 
 // The browser's half of bot protection, on the test's own Nuxt app: the
@@ -86,6 +86,40 @@ describe('the protection plugin', () => {
     finally {
       vi.doMock('botid/client/core', () => ({ initBotId }))
     }
+  })
+
+  it('sends a code request through the fetch BotID put in place, however long before the auth client was made', async () => {
+    const answer = async () => Response.json({ success: true })
+    const native = vi.fn(answer)
+    vi.stubGlobal('fetch', native)
+    vi.resetModules()
+    // One module graph: the client's own protection plugin is the one configured.
+    const { authClient } = await import('../../src/runtime/auth/client/auth-client')
+    const state = await import('../../src/runtime/protection/state')
+    state.configureProtection({ authRoute: '/api/auth', botDetection: true, challengeSiteKey: '', caption: async () => '' })
+    const checked = vi.fn(answer)
+    let loaded!: () => void
+    state.startBotCheck(() => new Promise<void>(resolve => (loaded = resolve)).then(() => vi.stubGlobal('fetch', checked)))
+    const sent = authClient.emailOtp.sendVerificationOtp({ email: 'ada@example.com', type: 'sign-in' })
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(native).not.toHaveBeenCalled()
+    loaded()
+    expect(await sent).toMatchObject({ data: { success: true } })
+    expect(String((checked.mock.calls as unknown[][])[0]![0])).toContain('/api/auth/email-otp/send-verification-otp')
+    expect(native).not.toHaveBeenCalled()
+    state.configureProtection(null)
+  })
+
+  it('tries a failed load of BotID again on the next protected request, and never twice once it started', async () => {
+    configureProtection({ authRoute: '/api/auth', botDetection: true, challengeSiteKey: '', caption: async () => '' })
+    const load = vi.fn<() => Promise<unknown>>().mockRejectedValueOnce(new Error('Failed to fetch dynamically imported module')).mockResolvedValue(undefined)
+    startBotCheck(load)
+    await vi.waitFor(() => expect(load).toHaveBeenCalledOnce())
+    await authRequest('/api/auth/get-session')
+    expect(load).toHaveBeenCalledOnce()
+    await authRequest('/api/auth/email-otp/send-verification-otp')
+    await authRequest('/api/auth/email-otp/send-verification-otp')
+    expect(load).toHaveBeenCalledTimes(2)
   })
 
   it('loads nothing of BotID elsewhere, and starts it beside a challenge on Vercel', async () => {

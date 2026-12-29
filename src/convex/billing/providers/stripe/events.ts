@@ -40,7 +40,8 @@ const subscription = (deleted: boolean): Reader => ({
 
 const invoice: Reader = {
   read: (object) => {
-    if (!stripeInvoiceOfSubscription(object)) return IGNORED
+    // An endpoint on an API version before 2025-03-31 names the subscription at the top: read again, in the adapter's own version.
+    if (!stripeInvoiceOfSubscription(object)) return idOf(raw(object)?.subscription) ? null : IGNORED
     const read = stripeOrderOfInvoice(object)
     return read && { type: 'order.paid', order: read, version: null, refetch: { kind: 'order', id: read.id } }
   },

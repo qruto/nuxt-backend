@@ -8,7 +8,7 @@ import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import { devicePushManager, type PushDevice, pushDevice, PUSH_WORKER_SCOPE, PUSH_WORKER_URL, subscriptionFor, watchDevicePushSignOut } from '../utils/push-device'
+import { claimDevicePush, devicePushManager, deviceSubscription, type PushDevice, pushDevice, pushTarget, PUSH_WORKER_SCOPE, PUSH_WORKER_URL, subscriptionFor, usePushOwner, watchDevicePush } from '../utils/push-device'
 
 export type { PushConfig } from '../../../convex/email/notifications/index'
 
@@ -57,6 +57,10 @@ export interface UsePushSubscriptionReturn {
  * and earlier Safari subscribe through the small service worker the
  * module serves, which shows the same message and opens the app on a click.
  *
+ * A device gets push while the person who turned it on is signed in there.
+ * It stops when their session ends, resumes when they sign in again, and is
+ * dropped when somebody else signs in.
+ *
  * @example
  * ```vue
  * <script setup lang="ts">
@@ -87,7 +91,9 @@ export function usePushSubscription(options: UsePushSubscriptionOptions = {}): U
   const installed = ref(false)
   const permission = ref<NotificationPermission>('default')
   const subscribed = ref(false)
+  const owner = usePushOwner()
   const app = getCurrentInstance()?.appContext.app
+  const inApp = <T>(run: () => T): T => (app ? app.runWithContext(run) : run())
 
   async function readDevice(): Promise<void> {
     const device = pushDevice()
@@ -95,16 +101,13 @@ export function usePushSubscription(options: UsePushSubscriptionOptions = {}): U
     appleMobile.value = isAppleMobile()
     installed.value = isInstalled()
     permission.value = typeof Notification === 'undefined' ? 'default' : Notification.permission
-    subscribed.value = device ? (await (await devicePushManager(device, { register: false }))?.getSubscription() ?? null) !== null : false
+    subscribed.value = await deviceSubscription() !== null
   }
 
   onMounted(() => {
     void readDevice().catch(() => {})
-    // Signing out drops this device's subscription (watchPushSignOut); signing in reads it again.
-    watch(signedOut, (out) => {
-      if (out) subscribed.value = false
-      else void readDevice().catch(() => {})
-    })
+    // Another person's sign-in drops this device's subscription (watchPushOwner): the browser is read again.
+    watch([signedOut, owner], () => void readDevice().catch(() => {}))
   })
 
   const needs = (name: string): never => {
@@ -120,23 +123,21 @@ export function usePushSubscription(options: UsePushSubscriptionOptions = {}): U
     if (permission.value !== 'granted') return false
     const manager = await devicePushManager(device as PushDevice, { register: true })
     if (!manager) throw new Error(`[nuxt-backend] usePushSubscription: the push service worker (${PUSH_WORKER_URL}, scope ${PUSH_WORKER_SCOPE}) did not register.`)
-    const subscription = await subscriptionFor(manager, publicKey)
-    const { endpoint, keys } = subscription.toJSON()
-    await runSubscribe!({ endpoint: endpoint!, p256dh: keys!.p256dh!, auth: keys!.auth! })
+    await runSubscribe!(pushTarget(await subscriptionFor(manager, publicKey)))
     subscribed.value = true
-    // A subscription made on this page is dropped by signing out here too.
-    void watchDevicePushSignOut(watch => (app ? app.runWithContext(watch) : watch())).catch(() => {})
+    // The device is this person's from now on, and follows them on this page too.
+    void claimDevicePush(owner, inApp).then(() => watchDevicePush(inApp)).catch(() => {})
     return true
   })
 
   const unsubscribe = () => run(async () => {
     if (!runUnsubscribe) needs('unsubscribePush')
-    const device = pushDevice()
-    const subscription = device ? await (await devicePushManager(device, { register: false }))?.getSubscription() : null
+    const subscription = await deviceSubscription()
     if (subscription) {
       await runUnsubscribe!({ endpoint: subscription.endpoint })
       await subscription.unsubscribe()
     }
+    owner.value = null
     subscribed.value = false
   })
 

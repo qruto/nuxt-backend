@@ -184,7 +184,7 @@ export const downloadUrl = member.query({
 })
 ```
 
-`ttl` is one hour unless you set it, and seven days at most. The link works for at least that long, and up to half as long again. After that, or once the file is deleted, it answers 404.
+`ttl` is one hour unless you set it, and seven days at most. The link works for at least that long, and up to half as long again. A page that stays open gets a new link in time when `ttl` is an hour or more. After that, or once the file is deleted, it answers 404.
 
 - **An open page stays fresh.** A live query gets a new link before the old one ends. That works for a `ttl` of at least an hour and less than a day. With a `ttl` of a day or more, the link isn't renewed while the page is open.
 - **A page with many images** loads each of them again every half `ttl`, when it gets a new link. Use a longer `ttl`, such as six hours.

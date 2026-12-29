@@ -3,7 +3,7 @@ import { v } from 'convex/values'
 import { internal } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
 import { internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
-import { administratorActs, ERASED_PREFIX, nameReader, partyOf } from './parties.js'
+import { administratorActs, administratorsRecord, ERASED_PREFIX, nameReader, partyOf } from './parties.js'
 import { vEventRow } from './schema.js'
 import { vAuditPage } from '../../events/validators.js'
 import { backendError } from '../../core/errors.js'
@@ -30,7 +30,7 @@ import { writeEvent } from './trail.js'
 const vNotifyPlan = v.object({ channels: v.array(v.union(v.literal('app'), v.literal('email'), v.literal('push'))), link: v.optional(v.string()) })
 
 /** An event recorded after the fact (`LateRecord` in the catalog). */
-const vLate = v.object({ at: v.number(), overtaken: v.boolean() })
+const vLate = v.object({ at: v.number(), overtaken: v.boolean(), once: v.optional(v.boolean()) })
 
 const vDeliveries = v.object({ inApp: v.boolean(), email: v.boolean() })
 
@@ -49,7 +49,9 @@ export const AUDIT_PAGE_MAX = 100
  * app's `runDelivery`, which email and push notifications go
  * through. An event recorded `late` is dated when it happened; one
  * `overtaken` since notifies nobody and starts or stops no lifecycle flow,
- * while the funnel counts it and the hook hears of it: it did happen.
+ * while the funnel counts it and the hook hears of it: it did happen. One
+ * recorded `once` that the trail has for its subject and time is left as it
+ * is, and sets nothing off again.
  * Returns the row's id and what the event
  * derives by the channel matrix. Run from a mutation, it commits or rolls
  * back with the caller's writes.
@@ -70,6 +72,12 @@ export const record = mutation({
   handler: async (ctx, { event, forward, notify, deliver, activation, late }) => {
     const problem = eventProblem(event)
     if (problem) throw backendError('invalid_input', { field: problem.field, reason: problem.reason }, `[nuxt-backend] recordBackendEvent: ${problem.field} must be ${problem.reason}.`)
+    const deliveries = deriveDeliveries(event.type, event.subjectId)
+    if (late?.once) {
+      // One subject has a handful of events of one millisecond at most.
+      const known = (await ctx.db.query('auditEvents').withIndex('subjectId_at', q => q.eq('subjectId', event.subjectId).eq('at', late.at)).take(100)).find(row => row.type === event.type)
+      if (known) return { id: known._id, deliveries }
+    }
     const now = Date.now()
     const recorded = await writeEvent(ctx, event, forward, late?.at ?? now)
     const { id } = recorded
@@ -84,7 +92,7 @@ export const record = mutation({
     }
     // The growth funnel counts it.
     await beside(() => countEvent(ctx, recorded, { ...(activation ? { activation } : {}), ...(forward ? { forward } : {}) }), error => logBackend('warn', 'funnel.count_failed', `The growth funnel did not count ${event.type} ${id}; the event is recorded.`, error))
-    return { id, deliveries: deriveDeliveries(event.type, event.subjectId) }
+    return { id, deliveries }
   },
 })
 
@@ -229,17 +237,18 @@ export const firstEvents = query({
  * What an account's erasure does with a row the account took part in:
  * removes it as the account's own record, or keeps it as someone else's
  * with the account's id pseudonymized.
- * - Kept: a row an administrator took part in, acting on an account or
- *   behind its session. It is the record of what an administrator did,
- *   which neither account's deletion removes.
+ * - Kept: a row an administrator took part in, acting on an account,
+ *   behind its session or on the app itself. It is the record of what an
+ *   administrator did, which neither account's deletion removes.
  * - Removed: any other row in the account's personal workspace, which is
- *   named after the person and would point to the pseudonym.
+ *   named after the person and would point to the pseudonym, unless someone
+ *   else is a member and reads it.
  * - Kept: any other row in a workspace (its other managers read it), and a
  *   row where the account acted on another, or another acted on it.
  * - Removed: the rest, the account's own record.
  */
 function erasureOf(row: Doc<'auditEvents'>, userId: string, personal: boolean): 'remove' | 'keep' {
-  if (row.impersonatorId !== undefined || administratorActs(row)) return 'keep'
+  if (administratorsRecord(row)) return 'keep'
   if (personal) return 'remove'
   if (row.entityId !== undefined || row.subjectId !== userId) return 'keep'
   return row.actorId === undefined || row.actorId === userId ? 'remove' : 'keep'
@@ -248,7 +257,8 @@ function erasureOf(row: Doc<'auditEvents'>, userId: string, personal: boolean): 
 /**
  * Whether a workspace is the account's personal one, which its first
  * sign-in made under the slug `personal-<id>` (or that slug and a suffix,
- * when others held the first). Each workspace is read once per batch.
+ * when others held the first), and nobody else is in it. Each workspace is
+ * read once per batch.
  */
 function personalWorkspaces(ctx: MutationCtx, userId: string): (entityId: string | undefined) => Promise<boolean> {
   const slug = `personal-${userId.toLowerCase()}`
@@ -256,7 +266,9 @@ function personalWorkspaces(ctx: MutationCtx, userId: string): (entityId: string
   const read = async (entityId: string) => {
     const id = ctx.db.normalizeId('organization', entityId)
     const workspace = id ? await ctx.db.get('organization', id) : null
-    return workspace ? workspace.slug === slug || workspace.slug.startsWith(`${slug}-`) : false
+    if (!workspace || !(workspace.slug === slug || workspace.slug.startsWith(`${slug}-`))) return false
+    const members = await ctx.db.query('member').withIndex('organizationId', q => q.eq('organizationId', workspace._id)).take(2)
+    return members.every(member => member.userId === userId)
   }
   return (entityId) => {
     if (entityId === undefined) return Promise.resolve(false)

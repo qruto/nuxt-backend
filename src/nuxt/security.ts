@@ -132,7 +132,8 @@ export function allowCrossOriginResources(nuxt: Pick<Nuxt, 'options'>, paths: re
  * - `'wasm-unsafe-eval'` in `script-src` when `@nuxt/content` is installed,
  *   through the package's one policy plugin (src/runtime/server/security-policy.ts),
  *   which also lets in what the bot check, the photo decoder and the error
- *   reports load ({@link allowPolicyException}).
+ *   reports load, and the deployment the server starts with
+ *   ({@link allowPolicyException}).
  *
  * Only while nuxt-security is installed: with `security: false` there is
  * no header to make an exception to. `convex.security: false` turns off
@@ -145,6 +146,7 @@ export function registerSecurityRules(resolver: Resolver, nuxt: Nuxt): void {
     const logo = await appBrandLogoPath(nuxt)
     if (logo) allowCrossOriginResources(nuxt, [logo])
     if (hasNuxtModule('@nuxt/content', nuxt)) allowPolicyException(nuxt, 'wasm')
+    if ((nuxt.options as { convex?: { security?: boolean } }).convex?.security !== false) allowPolicyException(nuxt, 'deployment')
     // Once every module has set up: Nitro runs the policy hook in plugin
     // order, and the base module's plugin narrows `connect-src` first.
     const plugin = resolver.resolve('./runtime/server/security-policy')
@@ -155,5 +157,5 @@ export function registerSecurityRules(resolver: Resolver, nuxt: Nuxt): void {
 /** Turn on one of the policy plugin's build-time exceptions (`runtimeConfig.backendPolicy`). */
 export function allowPolicyException(nuxt: Pick<Nuxt, 'options'>, name: keyof PolicyExceptions): void {
   const runtimeConfig = nuxt.options.runtimeConfig as { backendPolicy?: PolicyExceptions }
-  runtimeConfig.backendPolicy = { wasm: false, blobWorkers: false, directReports: false, ...runtimeConfig.backendPolicy, [name]: true }
+  runtimeConfig.backendPolicy = { wasm: false, blobWorkers: false, directReports: false, deployment: false, ...runtimeConfig.backendPolicy, [name]: true }
 }

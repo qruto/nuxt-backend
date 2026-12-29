@@ -38,6 +38,7 @@ export const vReportsConsole = v.object({
     open: v.number(),
     reasons: v.record(v.string(), v.number()),
     notices: v.array(vReportNotice),
+    more: v.boolean(),
     deadline: v.union(v.number(), v.null()),
     crime: v.union(vCrime, v.null()),
     updatedAt: v.number(),

@@ -106,6 +106,27 @@ describe('useReferrals', () => {
     expect(referrals.program.value).toBeNull()
   })
 
+  it('reads another account\'s own code, and drops an answer that was the last one\'s', async () => {
+    const backend = signedIn()
+    const answers: Array<(value: unknown) => void> = []
+    backend.stub('backend:ensureReferralCode', () => new Promise(resolve => answers.push(resolve)))
+    const referrals = await inPage()
+    // Another tab signed out and in: the session goes from one account to the other.
+    backend.signIn({ id: 'user_b' })
+    await flushPromises()
+    expect(answers).toHaveLength(2)
+    answers[1]!({ code: 'GRACE', sharePages: true, program: PROGRAM })
+    await flushPromises()
+    answers[0]!({ code: 'ADA', sharePages: false, program: PROGRAM })
+    await flushPromises()
+    expect(referrals.code.value).toBe('GRACE')
+    expect(referrals.sharePages.value).toBe(true)
+    backend.signIn({ id: 'user_c' })
+    await flushPromises()
+    expect(referrals.code.value).toBeNull()
+    expect(referrals.isLoading.value).toBe(true)
+  })
+
   it('says why the code could not be read, and is done loading', async () => {
     const backend = signedIn()
     backend.fail('backend:ensureReferralCode', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))

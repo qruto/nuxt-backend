@@ -188,11 +188,11 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
           product_id: input.productId,
           discount_code: discountCode,
           trial_period_days: input.kind === 'subscription' && input.trialDays ? input.trialDays : undefined,
-          // The customer when the app knows one; else the address Creem makes one for, or finds one by.
-          customer: input.customerId ? { id: input.customerId } : { email: input.entity.email },
+          // The customer when the app knows one; else the address Creem makes one for, or finds one by. With neither, the buyer types theirs.
+          customer: input.customerId ? { id: input.customerId } : input.entity.email ? { email: input.entity.email } : undefined,
           // Left out where Creem would refuse it: the buyer then lands on Creem's own page.
           success_url: takesSuccessUrl(input.successUrl) ? input.successUrl : undefined,
-          metadata: { ...input.metadata, ...claimFor('creem', input), entity_kind: input.entity.kind },
+          metadata: { ...input.metadata, ...claimFor(input), entity_kind: input.entity.kind },
         },
       })
       return { id: readAs('checkout', str(created?.id)), url: providerUrl('creem', 'checkout', created?.checkout_url), expiresAt: null }
@@ -221,6 +221,15 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
           throw error
         }
       },
+      emailOf: async (customerId) => {
+        try {
+          return readAs('customer read', str((await get('customer read', 'customers', { customer_id: queryId(customerId) }))?.email))
+        }
+        catch (error) {
+          if (error instanceof BillingHttpError && error.statusCode === 404) return null
+          throw error
+        }
+      },
       create: async () => unsupported('create a customer', 'Creem makes the customer at the checkout, from the address it is opened with.'),
       delete: async () => unsupported('delete a customer', 'Creem has no endpoint that deletes one: ask its support.'),
     },
@@ -234,9 +243,13 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
     },
     // Transactions, the paid ones: one request a page, so none is read with its subscription, and none names a product or an entity.
     listOrders: (customerId, cursor) => searched(call, 'order list', 'transactions/search', { customer_id: customerId }, cursor, item => creemTransactionKept(item) ? creemOrder(item) : undefined),
-    // Creem switches the product at once either way: it charges the difference now, or bills the new price from the renewal. A change that has to wait is refused before it gets here (`scheduledChanges`).
-    changePlan: ({ subscriptionId, productId, proration }) => act('plan change', subscriptionId, 'upgrade', { product_id: productId, update_behavior: proration === 'immediately' ? 'proration-charge-immediately' : 'proration-none' }),
-    // Creem schedules no plan change: there is never one to take back.
+    // Creem switches the product at once either way: it charges the difference now, or bills the new price from the renewal. A change that waits is kept by the backend, which asks for it shortly before the period ends (billing/pipeline/planned.ts).
+    // In a trial it charges nothing, and the trial runs on: Creem's docs name no charge there, and end one early only for some stores.
+    changePlan: async ({ subscriptionId, productId, proration, trial }) => {
+      const free = proration === 'next_period' || (trial !== undefined && (await getSubscription(subscriptionId)).status === 'trialing')
+      return act('plan change', subscriptionId, 'upgrade', { product_id: productId, update_behavior: free ? 'proration-none' : 'proration-charge-immediately' })
+    },
+    // Creem schedules no plan change: one that waits is the backend's own, taken back there.
     cancelPlanChange: getSubscription,
     cancelSubscription: (subscriptionId, options) => act('cancellation', subscriptionId, 'cancel', { mode: options?.immediately ? 'immediate' : 'scheduled' }),
     // Creem's resume is also what takes a scheduled cancellation back.

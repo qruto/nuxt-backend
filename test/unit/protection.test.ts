@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { probeProof, protectionFindings, type ProtectionDoctorInput } from '../../src/cli/protection'
 import { getBackendError } from '#hub/errors'
 import { verifyHuman } from 'nuxt-backend/server'
-import { CALL_METHOD, CLIENT_ADDRESS_HEADER, HUMAN_PROOF_ROUTE, PROOF_HEADER, readClientAddress, type ProofTarget, proofVisitor, signProof as signProofFor, signVisitor, TEST_CHALLENGE_SECRET_KEYS, TEST_CHALLENGE_SITE_KEYS, verifyProof as verifyProofFor, VISITOR_METHOD, withVisitor } from '../../src/convex/core/proof'
+import { CALL_METHOD, CLIENT_ADDRESS_HEADER, HUMAN_PROOF_ROUTE, PROOF_HEADER, readClientAddress, signClientAddress, type ProofTarget, proofVisitor, signProof as signProofFor, signVisitor, TEST_CHALLENGE_SECRET_KEYS, TEST_CHALLENGE_SITE_KEYS, verifyProof as verifyProofFor, VISITOR_METHOD, withVisitor } from '../../src/convex/core/proof'
 import { provenVisitor, requestVisitor } from '../../src/convex/core/visitor'
 import { authFlow, ORIGIN } from '../helpers/auth-flow'
 
@@ -67,11 +67,11 @@ describe('on the deployment', () => {
   }
 
   /** A sign-in code request through the auth routes, with the headers a proxy or a browser would add. */
-  async function requestCode(flow: Awaited<ReturnType<typeof authFlow>>, headers: Record<string, string> = {}, path = SEND) {
+  async function requestCode(flow: Awaited<ReturnType<typeof authFlow>>, headers: Record<string, string> = {}, path = SEND, email = ADA) {
     return flow.auth.handler(new Request(`${ORIGIN}${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'origin': ORIGIN, ...headers },
-      body: JSON.stringify({ email: ADA, type: 'sign-in' }),
+      body: JSON.stringify({ email, type: 'sign-in' }),
     }))
   }
 
@@ -117,6 +117,14 @@ describe('on the deployment', () => {
       expect(flow.codeFor(ADA)).toMatch(/^\d{6}$/)
     })
 
+    it('answers doctor\'s probe, which names no address, so that it can tell one secret from another', async () => {
+      const { flow, secret } = await proofFlow()
+      vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => flow.auth.handler(new Request(url, init))))
+      expect(await probeProof(SITE, secret)).toBe('accepted')
+      expect(await probeProof(SITE, newSecret())).toBe('refused')
+      expect(flow.sent).toHaveLength(0)
+    })
+
     it('refuses a proof signed under another secret, for another route, address or deployment, or more than a minute ago', async () => {
       const { flow, secret } = await proofFlow()
       const cases = {
@@ -136,6 +144,35 @@ describe('on the deployment', () => {
         expect(await refusal(response), name).toMatchObject({ status: 403, reason: 'bot_check' })
       }
       expect(flow.sent).toHaveLength(0)
+    })
+
+    it('limits the codes one visitor asks for, whatever address each goes to, before the deployment\'s budget', async () => {
+      const { flow, secret } = await proofFlow()
+      const ask = async (visitor: string, email: string) => requestCode(flow, {
+        [PROOF_HEADER]: await signProof(secret, { method: 'POST', path: SEND, subject: email }),
+        [CLIENT_ADDRESS_HEADER]: await signClientAddress(secret, visitor, new URL(SITE).host),
+        // The app's server, which every visitor's request comes from.
+        'x-forwarded-for': '198.51.100.7',
+      }, SEND, email)
+
+      for (let send = 0; send < 30; send++) expect((await ask('203.0.113.9', `a${send}@example.com`)).status).toBe(200)
+      for (let send = 0; send < 5; send++) {
+        expect(await refusal(await ask('203.0.113.9', `b${send}@example.com`))).toMatchObject({ status: 429, code: 'rate_limited', limit: 'emailOtpClient' })
+      }
+      expect(flow.limiter.total('emailOtpGlobal')).toBe(30)
+      expect((await ask('203.0.113.10', ADA)).status).toBe(200)
+
+      const keys = flow.limiter.limit.mock.calls.filter(call => call[1] === 'emailOtpClient').map(call => call[2]?.key)
+      expect(new Set(keys).size).toBe(2)
+      expect(keys[0]).toMatch(/^[0-9a-f]{64}$/)
+    })
+
+    it('has no limit per visitor without the secret: every request comes from the app\'s server', async () => {
+      const flow = await authFlow()
+      for (let send = 0; send < 40; send++) {
+        expect((await requestCode(flow, { 'x-forwarded-for': '198.51.100.7' }, SEND, `a${send}@example.com`)).status).toBe(200)
+      }
+      expect(flow.limiter.total('emailOtpGlobal')).toBe(40)
     })
 
     it('leaves the routes that send no mail alone: checking a code takes no proof', async () => {
@@ -356,7 +393,7 @@ describe('on the app\'s server', () => {
     const instance = createApp()
     instance.use(gate as never)
     instance.use('/api/auth', defineEventHandler(async (event: { req: Request }) => {
-      return { forwarded: event.req.headers.get(PROOF_HEADER), client: event.req.headers.get(CLIENT_ADDRESS_HEADER), body: await event.req.text() }
+      return { forwarded: event.req.headers.get(PROOF_HEADER), client: event.req.headers.get(CLIENT_ADDRESS_HEADER), city: event.req.headers.get('x-vercel-ip-city'), country: event.req.headers.get('x-vercel-ip-country'), body: await event.req.text() }
     }) as never)
     return instance
   }
@@ -402,6 +439,64 @@ describe('on the app\'s server', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllEnvs()
+  })
+
+  describe('the visitor\'s address', () => {
+    /** The address of a request from `peer`, on a server built for `preset`. */
+    async function addressFrom(preset: string, peer: string | undefined, headers: Record<string, string>) {
+      const { clientIp } = await import('../../src/runtime/server/client-ip')
+      const event = { req: { headers: new Headers(headers) }, context: { clientAddress: peer }, node: { req: { socket: {} } } }
+      return clientIp(event as never, preset)
+    }
+    const EVERY = { 'x-forwarded-for': '198.51.100.1, 203.0.113.1', 'cf-connecting-ip': '203.0.113.2', 'x-nf-client-connection-ip': '203.0.113.3' }
+
+    beforeEach(() => {
+      vi.stubEnv('VERCEL', '')
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+    })
+
+    it.each([
+      ['vercel-edge', '203.0.113.1'],
+      ['deno-deploy', '203.0.113.1'],
+      ['aws-lambda', '203.0.113.1'],
+      // Over a Unix socket, from a proxy on the same machine.
+      ['node-server', '203.0.113.1'],
+      ['cloudflare-module', '203.0.113.2'],
+      ['cloudflare-pages', '203.0.113.2'],
+      ['netlify', '203.0.113.3'],
+      ['netlify-edge', '203.0.113.3'],
+      ['bun', undefined],
+      ['deno-server', undefined],
+      ['', undefined],
+    ])('is read, where no connection is known, from the header the host writes: %s', async (preset, address) => {
+      expect(await addressFrom(preset, undefined, EVERY)).toBe(address)
+    })
+
+    it('is the connection\'s own from the internet, and the last forwarded one through a private proxy, on any server', async () => {
+      for (const preset of ['node-server', 'vercel', 'bun']) {
+        expect(await addressFrom(preset, '192.0.2.7', EVERY)).toBe('192.0.2.7')
+        expect(await addressFrom(preset, '10.0.0.4', EVERY)).toBe('203.0.113.1')
+        expect(await addressFrom(preset, '10.0.0.4', {})).toBe('10.0.0.4')
+      }
+    })
+
+    it('comes without the port, the brackets or the zone written around it', async () => {
+      expect(await addressFrom('vercel', undefined, { 'x-forwarded-for': '[2001:db8::1]:50124' })).toBe('2001:db8::1')
+      expect(await addressFrom('vercel', undefined, { 'x-forwarded-for': '203.0.113.9, [fd00::4]:8080' })).toBe('203.0.113.9')
+      expect(await addressFrom('node-server', 'fe80::1%en0', {})).toBe('fe80::1')
+      expect(await addressFrom('node-server', '[2001:db8::2]', {})).toBe('2001:db8::2')
+    })
+
+    it('is none when what stands there is no address, and never the entry before it, which the visitor may have written', async () => {
+      expect(await addressFrom('vercel', undefined, { 'x-forwarded-for': '198.51.100.1, unknown' })).toBeUndefined()
+      vi.stubEnv('PROTECTION_CLIENT_IP_HEADER', 'x-client')
+      expect(await addressFrom('vercel', undefined, { 'x-client': '203.0.113.9;proto=https', 'x-forwarded-for': '203.0.113.9' })).toBeUndefined()
+    })
+
+    it('is none where the host left its header out, whatever else a visitor wrote', async () => {
+      expect(await addressFrom('netlify', undefined, { 'x-forwarded-for': '203.0.113.1' })).toBeUndefined()
+      expect(await addressFrom('cloudflare-module', undefined, { 'x-forwarded-for': '203.0.113.1' })).toBeUndefined()
+    })
   })
 
   describe.each(['plain', 'web'] as const)('the bot check in front of the auth proxy (%s request)', (shape) => {
@@ -450,6 +545,25 @@ describe('on the app\'s server', () => {
       expect(await addressOf({ 'x-forwarded-for': '198.51.100.1, 104.16.0.1', 'cf-connecting-ip': '203.0.113.9' })).toBe('203.0.113.9')
     })
 
+    it('reads no address on a server that is told no connection, unless the app names the header its proxy writes', async () => {
+      vi.stubEnv('VERCEL', '')
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const forged = { 'x-forwarded-for': '203.0.113.9', 'cf-connecting-ip': '203.0.113.9', 'x-nf-client-connection-ip': '203.0.113.9' }
+      expect((await get(shape, '/api/auth/get-session', forged)).client).toBeNull()
+      expect(warn).toHaveBeenCalledOnce()
+      expect(String(warn.mock.calls[0]![0])).toContain('PROTECTION_CLIENT_IP_HEADER')
+      vi.stubEnv('PROTECTION_CLIENT_IP_HEADER', 'x-forwarded-for')
+      const { client } = await get(shape, '/api/auth/get-session', { 'x-forwarded-for': '198.51.100.1, 203.0.113.9' })
+      expect(await readClientAddress(secret, client as string, 'happy-otter-123.convex.site')).toBe('203.0.113.9')
+    })
+
+    it('forwards the host\'s geolocation on Vercel, and off it none a caller wrote', async () => {
+      const place = { 'x-vercel-ip-city': 'Lisbon', 'x-vercel-ip-country': 'PT' }
+      expect(await get(shape, '/api/auth/get-session', place)).toMatchObject({ city: 'Lisbon', country: 'PT' })
+      vi.stubEnv('VERCEL', '')
+      expect(await get(shape, '/api/auth/get-session', place)).toMatchObject({ city: null, country: null })
+    })
+
     it('never forwards a proof the caller wrote', async () => {
       // With a secret, the server's own proof replaces it; without one, it is dropped all the same.
       const signed = await post(shape, SEND, undefined, { [PROOF_HEADER]: 'v1.1.forged' })
@@ -464,6 +578,29 @@ describe('on the app\'s server', () => {
       expect(await post(shape, SEND)).toMatchObject({ status: 503, body: { code: 'unavailable', service: 'protection', reason: 'provider_refused' } })
     })
 
+    it.each([{ isBot: undefined, isHuman: true }, { isBot: null }, { isBot: 'false' }, {}])('signs nothing for an answer of BotID\'s that holds no verdict: %o', async (answer) => {
+      checkBotId.mockResolvedValue(answer)
+      for (const [path, body] of [[SEND, undefined], [HUMAN_PROOF_ROUTE, { action: 'vote', subject: 'strip-1' }]] as const) {
+        expect(await post(shape, path, body)).toMatchObject({ status: 503, body: { code: 'unavailable', service: 'protection', reason: 'provider_refused' } })
+      }
+    })
+
+    it('leaves the check to the challenge while BotID is down, for an app that shows one', async () => {
+      runtimeConfig.public.backend.challengeSiteKey = '1x00000000000000000000AA'
+      try {
+        checkBotId.mockResolvedValue({ isBot: undefined, isHuman: true })
+        // No proof: the deployment verifies the answer the browser sent, or refuses.
+        expect(await post(shape, SEND, undefined, { [PROOF_HEADER]: 'v1.1.forged' })).toMatchObject({ status: 200, body: { forwarded: null } })
+        expect(await post(shape, HUMAN_PROOF_ROUTE, { action: 'vote' })).toMatchObject({ status: 200, body: { proof: null } })
+        // A bot is one with a challenge too.
+        checkBotId.mockResolvedValue({ isBot: true, isHuman: false })
+        expect(await post(shape, SEND)).toMatchObject({ status: 403, body: { reason: 'bot_check' } })
+      }
+      finally {
+        runtimeConfig.public.backend.challengeSiteKey = ''
+      }
+    })
+
     it('checks only the protected routes, and only their POSTs', async () => {
       const other = await post(shape, '/api/auth/sign-in/email-otp')
       expect(other.body.forwarded).toBeNull()
@@ -472,6 +609,7 @@ describe('on the app\'s server', () => {
 
     it('runs no check off Vercel, signs nothing it did not check, and says once that its proof secret signs nothing', async () => {
       vi.stubEnv('VERCEL', '')
+      vi.stubEnv('PROTECTION_CLIENT_IP_HEADER', 'x-forwarded-for')
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const { body } = await post(shape, SEND, undefined, { [PROOF_HEADER]: 'v1.1.forged' })
       expect(checkBotId).not.toHaveBeenCalled()
@@ -499,6 +637,7 @@ describe('on the app\'s server', () => {
 
     it('says nothing of an unsigned proof off Vercel when a challenge does the work', async () => {
       vi.stubEnv('VERCEL', '')
+      vi.stubEnv('PROTECTION_CLIENT_IP_HEADER', 'x-forwarded-for')
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       runtimeConfig.public.backend.challengeSiteKey = '1x00000000000000000000AA'
       try {
@@ -702,6 +841,17 @@ describe('doctor', () => {
       }))
       expect((await byId({ env: { PROTECTION_PROOF_SECRET: newSecret() }, deployed: ['PROTECTION_PROOF_SECRET'] }))['protection-proof']).toMatchObject({ status: 'warn' })
       vi.stubGlobal('fetch', vi.fn(async () => new Response('Not found', { status: 404 })))
+      expect(await probeProof(SITE, newSecret())).toBe('unreachable')
+    })
+
+    it.each([
+      ['a failing deployment', () => Response.json({ message: 'Server Error' }, { status: 500 })],
+      ['a deployment that is away', () => new Response('Unavailable', { status: 503 })],
+      ['another site\'s page', () => new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html' } })],
+      ['another site\'s refusal in HTML', () => new Response('<!doctype html>', { status: 400 })],
+      ['a redirect', () => Response.redirect('https://elsewhere.example/', 307)],
+    ])('takes %s for no answer: nothing read the proof', async (_case, answer) => {
+      vi.stubGlobal('fetch', vi.fn(async () => answer()))
       expect(await probeProof(SITE, newSecret())).toBe('unreachable')
     })
 

@@ -59,6 +59,49 @@ describe('the personal workspace', () => {
   })
 })
 
+describe('the active workspace', () => {
+  const active = (flow: Awaited<ReturnType<typeof authFlow>>, userId: string) => flow.db.session!.find(row => row.userId === userId)!.activeOrganizationId
+  const workspaceOf = async (flow: Awaited<ReturnType<typeof authFlow>>, cookie: string, slug: string) =>
+    await (await flow.post('/organization/create', { name: slug, slug }, { cookie })).json() as { id: string, slug: string }
+
+  it('stays when a switch to one the account is not in is refused, by id or by slug', async () => {
+    const flow = await authFlow()
+    const ada = await flow.signedIn(ADA)
+    const grace = await flow.signedIn('grace@example.com')
+    const [home, theirs] = [await workspaceOf(flow, ada.cookie, 'home'), await workspaceOf(flow, grace.cookie, 'theirs')]
+    await flow.post('/organization/set-active', { organizationId: home.id }, { cookie: ada.cookie })
+    for (const body of [{ organizationId: theirs.id }, { organizationSlug: theirs.slug }]) {
+      const refused = await flow.post('/organization/set-active', body, { cookie: ada.cookie })
+      expect(refused.status).toBe(403)
+      expect(await refused.json()).toMatchObject({ code: 'USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION' })
+      expect(active(flow, ada.userId)).toBe(home.id)
+    }
+    expect((await flow.post('/organization/set-active', { organizationId: null }, { cookie: ada.cookie })).status).toBe(200)
+    expect(active(flow, ada.userId)).toBeNull()
+  })
+
+  it('stays when an invitation is accepted, and is the joined one for a person who was in none', async () => {
+    const flow = await authFlow()
+    const root = await flow.signedIn('root@example.com')
+    // An invitation goes only to an address that can receive it.
+    const ada = await flow.signedIn('ada@acme.dev')
+    const invited = async (name: string) => {
+      const workspace = await workspaceOf(flow, root.cookie, name)
+      const invitation = await (await flow.post('/organization/invite-member', { email: 'ada@acme.dev', role: 'member', organizationId: workspace.id }, { cookie: root.cookie })).json() as { id: string }
+      return { workspace: workspace.id, invitation: invitation.id }
+    }
+    const home = await workspaceOf(flow, ada.cookie, 'home')
+    await flow.post('/organization/set-active', { organizationId: home.id }, { cookie: ada.cookie })
+    const first = await invited('first')
+    expect((await flow.post('/organization/accept-invitation', { invitationId: first.invitation }, { cookie: ada.cookie })).status).toBe(200)
+    expect(active(flow, ada.userId)).toBe(home.id)
+    await flow.post('/organization/set-active', { organizationId: null }, { cookie: ada.cookie })
+    const second = await invited('second')
+    expect((await flow.post('/organization/accept-invitation', { invitationId: second.invitation }, { cookie: ada.cookie })).status).toBe(200)
+    expect(active(flow, ada.userId)).toBe(second.workspace)
+  })
+})
+
 describe('a refused sign-in', () => {
   it('leaves no workspace behind when the gate refuses the session', async () => {
     const canSignIn = vi.fn(async (_ctx: unknown, input: { purpose: string }) =>

@@ -10,7 +10,8 @@
     font-weight: 700;
   }
 
-  [data-settings='plan-status'] {
+  [data-settings='plan-status'],
+  [data-settings='former'] {
     margin: 0;
     font-size: 0.85rem;
   }

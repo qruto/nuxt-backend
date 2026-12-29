@@ -36,7 +36,7 @@ async function waitForCode({ url, adminKey }: DeploymentLog, email: string, sinc
   let cursor = 0
   while (!signal.aborted) {
     try {
-      // fallow-ignore-next-line security-sink -- the kit's own local deployment on a loopback port, never a request's input; verified 2026-12-28
+      // fallow-ignore-next-line security-sinks -- the kit's own local deployment on a loopback port, never a request's input; verified 2026-12-28
       const response = await fetch(`${url}/api/stream_function_logs?cursor=${cursor}`, { headers: { authorization: `Convex ${adminKey}` }, signal })
       if (!response.ok) return null
       const page = await response.json() as LogPage

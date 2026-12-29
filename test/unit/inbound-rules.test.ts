@@ -7,10 +7,12 @@ import {
   contactProblem,
   contactRefOf,
   isReservedLocal,
+  namesOneMailbox,
   newContactRef,
   newReplyToken,
   parseAddress,
   replyAddressFor,
+  replyRecipients,
   replyTokenOf,
   routeOf,
 } from '../../src/convex/email/inbound/rules'
@@ -27,6 +29,24 @@ describe('addresses', () => {
       expect(parseAddress(value), String(value)).toBeNull()
     }
     expect(parseAddress(`${'a'.repeat(250)}@example.com`)).toBeNull()
+  })
+})
+
+describe('a sender', () => {
+  it('is one mailbox: commas in a name or a comment are no list', () => {
+    for (const from of ['ana@example.com', 'Ana <ana@example.com>', '"Bell, Ana (a@b)" <ana@example.com>', 'Bell, Ana <ana@example.com>', 'ana@example.com (work, a@b)', '']) {
+      expect(namesOneMailbox(from), from).toBe(true)
+    }
+    for (const from of ['mo@evil.example, ana@example.com', 'Mo <mo@evil.example>, Ana <ana@example.com>', 'Both: mo@evil.example, ana@example.com;']) {
+      expect(namesOneMailbox(from), from).toBe(false)
+      expect(parseAddress(from), from).toBeNull()
+    }
+  })
+
+  it('is answered at the addresses its mail asks for, else at its own', () => {
+    expect(replyRecipients([], 'ana@example.com')).toEqual(['ana@example.com'])
+    expect(replyRecipients(null, 'ana@example.com')).toEqual(['ana@example.com'])
+    expect(replyRecipients(['Desk <Desk@example.com>', 'desk@example.com', 'odd value'], 'ana@example.com')).toEqual(['desk@example.com', 'odd value'])
   })
 })
 
@@ -100,6 +120,8 @@ describe('the contact message', () => {
     expect(contactProblem({ name: 'Mo', message }, { signedIn: false })).toEqual({ field: 'email', reason: 'required' })
     expect(contactProblem({ name: 'Mo', email: 'nope', message }, { signedIn: false })).toEqual({ field: 'email', reason: 'malformed' })
     expect(contactProblem({ name: 'Mo', email: 'Mo <mo@example.com>', message }, { signedIn: false })).toEqual({ field: 'email', reason: 'malformed' })
+    // One "@" and nothing a provider would refuse: such an address is the copy's Reply-To.
+    expect(contactProblem({ name: 'Mo', email: 'mo@acme..dev', message }, { signedIn: false })).toEqual({ field: 'email', reason: 'malformed' })
     expect(contactProblem({ message }, { signedIn: true })).toBeNull()
     expect(contactProblem({ name: 'x'.repeat(101), message }, { signedIn: true })).toEqual({ field: 'name', reason: 'too_long' })
   })

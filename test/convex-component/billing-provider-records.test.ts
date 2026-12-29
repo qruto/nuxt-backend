@@ -45,7 +45,7 @@ vi.stubEnv('BILLING_WEBHOOK_SECRET', SECRET)
 vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'provider-records-secret-0123456789abcdefghijkl')
 
-const components = componentsGeneric() as unknown as { backend: { records: { subscriptionsOf: FunctionReference<'query', 'internal', { entityId: string }, Array<Record<string, unknown>>> } } }
+const components = componentsGeneric() as unknown as { backend: { records: { subscriptionsOf: FunctionReference<'query', 'internal', { entityId: string }, Array<Record<string, unknown>>> }, audit: { list: FunctionReference<'query', 'internal', Record<string, unknown>, { page: Array<{ type: string, data: unknown }> }> } } }
 const billing = setupBilling(components as never, { email: setupEmail(components as never), catalog: CATALOG, products: { sandbox: { polar: GENERATED } } })
 
 const http = httpRouter()
@@ -142,6 +142,11 @@ describe('a subscription', () => {
     await fake.idle()
     const cancelled = { cancelAtPeriodEnd: true, providerUpdatedAt: Date.now() }
     expect(await stored(ada.workspaceId!, record.id)).toMatchObject(cancelled)
+    // The activity trail has the reason they gave, which a win-back email reads.
+    vi.advanceTimersByTime(1000)
+    await t.finishInProgressScheduledFunctions()
+    const { page } = await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: ada.workspaceId!, viewerId: ada.userId }, paginationOpts: { numItems: 100, cursor: null } })
+    expect(page.find(entry => entry.type === 'billing.subscription_canceled')?.data).toEqual({ productId: PRO, reason: 'too_expensive' })
     // The version from before the cancellation, redelivered late.
     expect(await deliver('subscription.updated', 'subscription', before)).toBe(200)
     expect(await stored(ada.workspaceId!, record.id)).toMatchObject(cancelled)

@@ -29,8 +29,8 @@ export function outcomeUnknown(error: unknown): boolean {
 /** Whether two amounts are one refund's: a provider that adds the tax itself may round by one. */
 const sameAmount = (a: number, b: number): boolean => Math.abs(a - b) <= 1
 
-/** One ask: what is left of the order, or a part of it. */
-export interface Ask { orderId: string, amount?: number, reason?: string, requestedBy: string }
+/** One ask: what is left of the order, or a part of it. `requestedBy` is absent for one the package makes by itself. */
+export interface Ask { orderId: string, amount?: number, reason?: string, requestedBy?: string }
 
 /** The refunds of one billing setup: `refundOrder` for an administrator, `refund` for one the package itself owes. */
 export function createRefunds(context: BillingContext, adapter: BillingAdapter): { refundOrder: BillingDomain['refundOrder'], refund: (ctx: RunWriteCtx, ask: Ask) => Promise<Refund>, settleAsk: (ctx: RunWriteCtx, orderId: string) => Promise<void>, mayArrive: (ctx: RunWriteCtx, orderId: string, error: unknown) => Promise<boolean> } {
@@ -82,8 +82,8 @@ export function createRefunds(context: BillingContext, adapter: BillingAdapter):
     const amount = part ?? order.amount - order.refundedAmount
     // One key per request: one whose answer was lost is the same refund, however late. The request after it, or after a refusal, is a new one.
     const key = `refund:${order.orderId}:${amount}:${order.refundedAmount}:${order.refundsRefused ?? 0}`
-    const answer = await ctx.runMutation(records.askRefund, { provider, orderId: order.orderId, key, amount, reason: reason ?? null, requestedBy })
-    return { order, amount, key, answer }
+    const answer = await ctx.runMutation(records.askRefund, { provider, orderId: order.orderId, key, amount, reason: reason ?? null, ...(requestedBy === undefined ? {} : { requestedBy }) })
+    return { order, amount, answer }
   }
 
   /**
@@ -99,7 +99,7 @@ export function createRefunds(context: BillingContext, adapter: BillingAdapter):
       await notMade(ctx, ask.orderId, kept.answer.key, true)
       kept = await keepAsk(ctx, ask)
     }
-    if (kept.answer.state === 'asked') return { kept }
+    if (kept.answer.state === 'asked') return { kept: { order: kept.order, amount: kept.amount, key: kept.answer.key } }
     if (kept.answer.state === 'nothing_left') throw backendError('invalid_input', { field: 'amount' }, `[nuxt-backend] refundOrder: order ${ask.orderId} has nothing left to refund.`)
     const until = kept.answer.state === 'waiting' ? kept.answer.until : undefined
     throw backendError('not_ready', { reason: 'refund_pending', ...(until === undefined ? {} : { until }) }, `[nuxt-backend] refundOrder: a refund of order ${ask.orderId} is on its way, and its delivery settles it. Ask again ${until === undefined ? 'once it is settled' : `after ${new Date(until).toISOString()}`}.`)

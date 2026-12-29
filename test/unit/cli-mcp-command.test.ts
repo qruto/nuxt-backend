@@ -51,7 +51,7 @@ describe('nuxt-backend mcp', () => {
     writeFileSync(join(dir, '.env.local'), 'CONVEX_DEPLOY_KEY=preview:team:app|secret-preview-key\n')
     await runCommand(mcp, { rawArgs: ['--cwd', dir, '--prod'] })
     expect(process.exitCode).toBe(2)
-    expect(stderr.join('\n')).toContain('mcp refused: CONVEX_DEPLOY_KEY is a preview deployment key')
+    expect(stderr.join('\n')).toContain('mcp refused: CONVEX_DEPLOY_KEY is a preview deploy key')
     expect(stderr.join('\n')).not.toContain('secret-preview-key')
     expect(server.runDeveloperMcp).not.toHaveBeenCalled()
     // Without --prod the same key is the dev server's business, not a refusal.

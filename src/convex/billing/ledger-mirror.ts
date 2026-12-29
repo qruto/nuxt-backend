@@ -10,8 +10,8 @@ import type { RunWriteCtx } from './types/base.js'
 // ledger is the record: a spend settles here first, and the mirror reports
 // only its overage after, the units the entity's credits could not cover
 // (an `allowOverage` spend past the balance), under the entity's customer
-// at the provider, through `usage.ingest`, which dedupes by the spend's
-// own id. A spend credits covered is never ingested: the provider grants
+// at the provider, through `usage.ingest`, which dedupes by the entity
+// and the spend's own id. A spend credits covered is never ingested: the provider grants
 // no credits on its meter, so a usage price there would bill the included
 // and pack credits as overage. The outbox runner
 // sends what is pending, a batch at a time; a refusal the provider may
@@ -37,7 +37,7 @@ type Ingest = NonNullable<NonNullable<ReturnType<NonNullable<BillingContext['ada
 const refusesTheSpends = (error: unknown): boolean => error instanceof BillingHttpError && (error.statusCode === 400 || error.statusCode === 422)
 
 /** A pending spend, as the mirror sends it. */
-interface Unmirrored { externalId: string, customerId: string, meterId: string, name: string, amount: number, at: number }
+interface Unmirrored { id: string, entityId: string, externalId: string, customerId: string, meterId: string, name: string, amount: number, at: number, metadata?: Record<string, string | number | boolean> }
 
 export function createLedgerMirror({ adapter, accessToken, components, creditMeters }: BillingContext) {
   const records = components.backend.records
@@ -45,7 +45,8 @@ export function createLedgerMirror({ adapter, accessToken, components, creditMet
   const meters = new Map(Object.entries(creditMeters).map(([key, meter]) => [meter.meterId, { name: meter.eventName ?? key, property: meter.property }]))
   const usageOf = (row: Unmirrored) => {
     const meter = meters.get(row.meterId)
-    return { id: row.externalId, customerId: row.customerId, meter: meter?.name ?? row.name, ...(meter?.property ? { property: meter.property } : {}), units: row.amount, at: row.at }
+    // Unique to its entity in the ledger, so the entity is in the provider's id too.
+    return { id: `${row.entityId}:${row.externalId}`, customerId: row.customerId, meter: meter?.name ?? row.name, ...(meter?.property ? { property: meter.property } : {}), units: row.amount, at: row.at, ...(row.metadata ? { metadata: row.metadata } : {}) }
   }
   const runnerReference = makeFunctionReference<'action', Record<string, never>>(RUN_BILLING_EFFECTS_FUNCTION)
   let handle: Promise<string | undefined> | undefined
@@ -81,13 +82,13 @@ export function createLedgerMirror({ adapter, accessToken, components, creditMet
     catch (error) {
       if (!refusesTheSpends(error)) throw error
       if (rows.length === 1) {
-        await ctx.runMutation(records.markMirrored, { externalIds: [rows[0]!.externalId], refused: true })
+        await ctx.runMutation(records.markMirrored, { ids: [rows[0]!.id], refused: true })
         return 1
       }
       const half = Math.ceil(rows.length / 2)
       return await send(ctx, ingestion, rows.slice(0, half)) + await send(ctx, ingestion, rows.slice(half))
     }
-    await ctx.runMutation(records.markMirrored, { externalIds: rows.map(row => row.externalId) })
+    await ctx.runMutation(records.markMirrored, { ids: rows.map(row => row.id) })
     return 0
   }
 

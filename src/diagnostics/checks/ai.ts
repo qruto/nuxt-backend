@@ -294,11 +294,11 @@ export function moderationProvidersFinding(rootDir: string): PreflightFinding {
   const id = 'ai-moderation-providers'
   const providers = moderationProviders(rootDir)
   if (providers.length === 0) return finding(id, 'pass', 'The backend names no moderation provider: its safety classifier checks content alone.')
-  const knownAbuse = providers.some(provider => provider.id === 'arachnid-shield')
+  const knownAbuse = providers.some(provider => provider.role === 'knownAbuse')
   const problems = [unmatchedImages(rootDir, knownAbuse), regionOutsideEu(rootDir, providers)].filter(problem => problem !== undefined)
   // No image provider the package ships judges minors in an image.
   const minors = checksImages(rootDir) ? ` ${MINORS_NOTE}` : ''
-  if (problems.length === 0) return finding(id, 'pass', `The backend names ${listed(providers.map(provider => provider.id))}${knownAbuse ? ', a known-abuse match first' : ''}.${minors}`)
+  if (problems.length === 0) return finding(id, 'pass', `The backend names ${listed(providers.map(provider => provider.id === 'own' ? `its own ${provider.role}` : provider.id))}${knownAbuse ? ', a known-abuse match first' : ''}.${minors}`)
   return finding(id, 'warn', `${problems.map(problem => problem.message).join(' ')}${minors}`, problems.map(problem => problem.fix).join(' '))
 }
 
@@ -364,7 +364,7 @@ export function moderationImagesFinding(rootDir: string): PreflightFinding {
   const id = 'ai-moderation-images'
   if (!checksImages(rootDir)) return finding(id, 'pass', 'No backend file checks images with the safety classifier.')
   if (namesModerationModel(rootDir)) return finding(id, 'pass', 'The backend checks images with the classifier it names in defineBackend({ ai: { moderation: { model } } }).')
-  if (moderationProviders(rootDir).some(provider => provider.id === 'azure-content-safety')) return finding(id, 'pass', 'The backend checks images with the provider it names in defineBackend({ ai: { moderation: { contentSafety } } }).')
+  if (moderationProviders(rootDir).some(provider => provider.role === 'contentSafety')) return finding(id, 'pass', 'The backend checks images with the provider it names in defineBackend({ ai: { moderation: { contentSafety } } }).')
   if (pinnedRegion(rootDir) === undefined) return finding(id, 'pass', 'The backend checks images with Llama Guard 4, which either gateway serves.')
   return finding(
     id,

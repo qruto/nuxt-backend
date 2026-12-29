@@ -41,7 +41,7 @@ import type { BackendPaths } from './core/paths.js'
 import type { RegisteredDataModel } from './core/register.js'
 import { DEFAULT_LIMITS, type RateLimitConfig, type RateLimiterComponents, setupRateLimiter } from './core/rate-limit.js'
 import { claimBackend, type ForwardedFunction, isRegisteredFunction, type OptionalDomain, setBackend } from './core/registry.js'
-import { type BackendPresence, type PresenceComponents, type PresenceOptions, setupPresence } from './data/presence.js'
+import { leaveRooms, type BackendPresence, type PresenceComponents, type PresenceOptions, setupPresence } from './data/presence.js'
 import { type BackendSearch, createSearch } from './data/search.js'
 import { setupStorage, type Storage, type StorageComponents } from './data/storage.js'
 import { defineEmailSequence, type EmailSequenceStep, setupWorkflows, type WorkflowComponents } from './data/workflows.js'
@@ -239,14 +239,15 @@ export interface BackendHooks {
   /**
    * After a change of the billing records, on every provider, once
    * the package acted on it: a subscription's change, an order paid,
-   * refunded or disputed. It runs from the outbox, so a throw runs it again
-   * later with the same `event.id`: key what it starts on that id.
+   * refunded or disputed. It runs from the outbox, so a throw, or a run
+   * longer than two minutes, runs it again later with the same `event.id`:
+   * key what it starts on that id, and schedule an action for long work.
    *
    * @guarantee
    * - Runs: in the action ctx of the billing outbox's runner, on every provider, after the delivery's mutation recorded the change
-   * - Delivery: once per change of the records; again after a throw, with the same `event.id`
+   * - Delivery: once per change of the records; again after a throw or a run of more than two minutes, with the same `event.id`
    * - Order: last of the change's steps, after the activity trail, the emails, gifts and referrals, so it reads the records as the package left them
-   * - When it throws: the hook alone runs again, 30 s, 2 min, 10 min and 1 h later; each logs `billing.effect_failed`, and the fifth is the last. The delivery itself is kept
+   * - When it throws: the hook alone runs again, 30 s, 2 min, 10 min and 1 h later; each logs `billing.effect_failed`, and the fifth is the last. One still running after two minutes counts as failed, though it may finish on its own. The delivery itself is kept
    * - Idempotency: key what it starts on `event.id`, the same each time a change is heard
    */
   'billing:event'?: (ctx: GenericActionCtx<RegisteredDataModel>, event: BillingEvent) => unknown
@@ -471,9 +472,6 @@ function heard<Ctx, Event>(hook: ((ctx: Ctx, event: Event) => unknown) | undefin
   return hook && (async (ctx, event) => void await hook(ctx, event))
 }
 
-/** The most rooms of a person read to tell whether they are in their workspace's. */
-const MEMBER_ROOMS_MAX = 1000
-
 /**
  * A workspace hook that first takes who lost access out of the workspace's
  * own presence room, `workspace:<id>`, where the app turned presence on.
@@ -498,13 +496,18 @@ function authHooks(hooks: BackendHooks, presence: BackendPresence | undefined): 
     onWorkspaceCreated: heard(hooks['workspace:created']),
     onMemberAdded: heard(hooks['member:added']),
     onWorkspaceDeleted: inWorkspaceRoom(presence, hooks['workspace:deleted'], (ctx, room) => presence!.removeRoom(ctx, room)),
-    onMemberRemoved: inWorkspaceRoom(presence, hooks['member:removed'], async (ctx, room, { userId }) => {
-      // Asked first, as the component warns with both ids when the person is not in the room.
-      const rooms = await presence!.listUser(ctx, userId, false, MEMBER_ROOMS_MAX)
-      if (rooms.some(({ roomId }) => roomId === room)) await presence!.removeRoomUser(ctx, room, userId)
-    }),
+    onMemberRemoved: inWorkspaceRoom(presence, hooks['member:removed'], (ctx, room, { userId }) => presence!.removeRoomUser(ctx, room, userId)),
   }
   return Object.fromEntries(Object.entries(named).filter(([, hook]) => hook))
+}
+
+/** What an account's erasure runs of the app's: the presence rooms it leaves, and the `'user:deleted'` hook; one left out has nothing to run. */
+function accountHooks(hooks: BackendHooks, presence: BackendPresence | undefined): Pick<SetupAccountOptions, 'leaveRooms' | 'onUserDeleted'> {
+  const onUserDeleted = heard(hooks['user:deleted']) as SetupAccountOptions['onUserDeleted']
+  return {
+    ...(presence ? { leaveRooms: (ctx, erased) => leaveRooms(presence, ctx, erased) } : {}),
+    ...(onUserDeleted ? { onUserDeleted } : {}),
+  }
 }
 
 /** What each hook of an optional domain needs, so a hook that could never run fails the push instead of staying silent. */
@@ -609,8 +612,8 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const limitNames = Object.keys({ ...DEFAULT_LIMITS, ...options.limits })
   const limiter = limits as AnyLimiter
   const workflows = setupWorkflows(components)
-  // Bound late: the events domain needs the inbox, which needs this one. Read when an event is recorded, long after this call.
-  const audit: NonNullable<SetupEmailOptions['audit']> = { recordBackendEvent: (ctx, event) => events.recordBackendEvent(ctx, event) }
+  // Bound late: the events domain needs the inbox, which needs this one. Read when an event is recorded, long after this call; every argument goes on, the package's own third included.
+  const audit: NonNullable<SetupEmailOptions['audit']> = { recordBackendEvent: (...args) => events.recordBackendEvent(...args) }
   const email = setupEmail(components, { ...options.email, ...administrators, paths, brand, labels, rateLimiter: limiter, audit, onEvent: heard(hooks['email:event']) } as SetupEmailOptions)
   const notifications = setupNotifications(components, { ...options.notifications, email, paths, rateLimiter: limiter })
   const events = setupAudit(components, { ...options.events, ...administrators, notifications, rateLimiter: limiter, onEvent: heard(hooks['event:recorded']) } as SetupAuditOptions)
@@ -620,13 +623,12 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const billing = configured.has('billing') ? setupBilling(components, { ...options.billing, ...administrators, email, audit: events, paths, rateLimiter: limits, hooks: billingHooks(hooks) } as SetupBillingConfig) : undefined
   // Left out as a key, not passed as undefined: a factory reads an undefined dependency as an import cycle.
   const ownBilling = billing ? { billing } : {}
-  const onUserDeleted = heard(hooks['user:deleted']) as SetupAccountOptions['onUserDeleted']
-  const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter, ...(onUserDeleted ? { onUserDeleted } : {}) })
+  const presence = configured.has('presence') ? setupPresence(components, options.presence) : undefined
+  const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter, ...accountHooks(hooks, presence) })
   const { questions, rule } = accessParts(options.access)
   // Bound late, as billing's own domains come after this one. Read when a sign-up is admitted.
   const access = setupAccess(components, { ...rule, ...administrators, audit: events, email, paths, rateLimiter: limiter, referrals: () => referrals })
   const waitlist = setupWaitlist(components, { questions, access, email, paths, rateLimiter: limiter })
-  const presence = configured.has('presence') ? setupPresence(components, options.presence) : undefined
   const { authComponent, createAuth, ...authApi } = setupAuth<RegisteredDataModel>(components, builders.query, {
     ...options.auth,
     // Ban, impersonation and the session hook know the same administrators.
@@ -643,7 +645,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames, forward: events.forward })
   // The report emails and the appeal link of `admin.reports` go through this call's email and paths.
   const admin = setupAdmin<RegisteredDataModel>(components, { ...options.admin, email, audit: events, paths, rateLimiter: limiter })
-  const webhooks = setupWebhooks(components, { ...administrators, audit: events })
+  const webhooks = setupWebhooks(components, { ...administrators, ...routePaths(options.routes), audit: events })
   const limitReads = setupLimits(components, { limiter: limits, names: limitNames, ...ownBilling })
   const flags = setupFlags(components, { flags: checkedFlags(options.flags), audit: events, ...ownBilling, ...administrators })
   const storage = setupStorage<RegisteredDataModel>(components, { ...options.storage, ...ownBilling, rateLimiter: limiter })
@@ -670,7 +672,12 @@ export function defineBackend(options: BackendOptions = {}): Backend {
         ai: ai ?? DORMANT_ROUTES.ai,
         storage,
         administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds },
-        facts: { withdrawal: Boolean(billing && options.billing?.lifecycle?.withdrawal), moderation: ai ? moderationProcessorsOf(options.ai?.moderation) : [] },
+        facts: {
+          withdrawal: Boolean(billing && options.billing?.lifecycle?.withdrawal),
+          moderation: ai ? moderationProcessorsOf(options.ai?.moderation) : [],
+          // The inbox and the growth counts are in every backend.
+          uses: ['notifications', 'analytics', ...(billing ? ['billing' as const] : []), ...(ai ? ['ai' as const] : [])],
+        },
         ...routePaths(options.routes),
       })
     },

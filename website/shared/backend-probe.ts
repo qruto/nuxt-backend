@@ -48,6 +48,21 @@ function nothingThere(error: unknown): boolean {
   return false
 }
 
+/** How long the header's light keeps an answer. */
+export const LIVE_TTL_MS = 60_000
+
+let asked: { siteUrl: string, at: number, live: Promise<boolean> } | null = null
+
+/**
+ * Whether the deployment at `siteUrl` is live, by an answer never older than
+ * {@link LIVE_TTL_MS}: past it, the request that comes next waits for a new
+ * probe. One probe a minute per server instance, whatever the traffic.
+ */
+export function backendLive(siteUrl: string, fetcher: ProbeFetch, now = Date.now()): Promise<boolean> {
+  if (asked?.siteUrl !== siteUrl || now - asked.at >= LIVE_TTL_MS) asked = { siteUrl, at: now, live: probeBackend(siteUrl, fetcher).then(found => found === 'live') }
+  return asked.live
+}
+
 /** Probe the deployment whose HTTP actions are at `siteUrl`. Never rejects. */
 export async function probeBackend(siteUrl: string, fetcher: ProbeFetch): Promise<BackendProbe> {
   const local = isLocalSite(siteUrl)

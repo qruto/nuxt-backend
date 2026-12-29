@@ -11,6 +11,7 @@ import { grantsFeature } from '../../../convex/billing/catalog.js'
 import type { ConvexBetterAuthEvent } from 'nuxt-convex-module/better-auth/server'
 import type { AccessDeniedData, PageAccessRules } from './access-rules'
 import { accessDenial, accessDeniedError, type AccessSubject, hiddenPageError, isHidden } from './page-access'
+import { isRecoverySession } from './recovery-session'
 import { appRole, isAdministratorSession } from './roles'
 import { shareablePath } from './session-end'
 
@@ -128,7 +129,8 @@ async function clientSubject(nuxtApp: NuxtApp, features: FeaturesQuery): Promise
   let user: { role?: unknown, banned?: unknown, administrator?: unknown } | undefined
   try {
     await until(() => session.value.isPending).toBe(false)
-    user = (session.value.data as { user?: typeof user } | null | undefined)?.user
+    // A session a recovery code opened may only save a passkey: signed out to every page, as on the server.
+    user = isRecoverySession(session.value.data) ? undefined : (session.value.data as { user?: typeof user } | null | undefined)?.user
   }
   finally {
     scope.stop()
@@ -164,10 +166,10 @@ export async function guardPage(nuxtApp: NuxtApp, to: RouteLocationNormalized, r
   const hidden = isHidden(rules)
   if (!subject) {
     if (to.path === context.loginPath) return undefined
-    if (hidden) return hiddenPageError(path)
+    if (hidden) return hiddenPageError(to.fullPath)
     return nuxtApp.runWithContext(() => navigateTo({ path: context.loginPath, query: { redirect: path } }))
   }
   const reason = await accessDenial(rules, subject)
   if (!reason) return undefined
-  return hidden ? hiddenPageError(path) : accessDeniedError(reason, path)
+  return hidden ? hiddenPageError(to.fullPath) : accessDeniedError(reason, path)
 }

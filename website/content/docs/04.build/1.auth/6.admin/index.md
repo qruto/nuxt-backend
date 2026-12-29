@@ -28,7 +28,7 @@ In a script, where nothing can answer a question, use this:
 npx convex run backend:setUserRole '{"email":"you@example.com","role":"admin"}'
 ```
 
-No browser can call that function. If your app isn't open to everyone yet, run `doctor --fix` once before you sign in too: it lets your address in ([Launch phases](/docs/build/growth/launch#change-the-phase)).
+No browser can call that function. On a demo, or a preview with a public dev inbox, [set up a passkey first](#where-administrators-use-a-passkey). If your app isn't open to everyone yet, run `doctor --fix` once before you sign in too: it lets your address in ([Launch phases](/docs/build/growth/launch#change-the-phase)).
 
 ## The tabs
 
@@ -73,6 +73,8 @@ The Users tab has a button for each of these, which calls the route beside it:
 - **Write the reason for the person.** Say what they did and which of your terms or which law it breaks. The EU's Digital Services Act asks for this when you suspend someone over what they posted ([Moderation](/docs/ship/compliance/moderation)).
 - **Tick "Don't tell them the reason" only when they must not learn it,** as in a fraud investigation. The email then says that you withhold it. The reason stays on the account for administrators.
 - **You can't change your own role or ban yourself,** and you can't visit another administrator.
+- **You can't change how another administrator signs in.** Their email address, phone number and password stay theirs, also for code of your own that calls `/admin/update-user` or `/admin/set-user-password`. The refusal is `forbidden`, reason `admin_target`.
+- **A person hears of a new email address.** When your code changes it with `/admin/update-user`, the old address gets an email. The trail names the fields that changed, never what they held.
 - **You can't change a workspace directly.** Visit one of its members instead.
 - **Everything is rate limited and recorded,** so a stolen session can't ban a thousand accounts, and the trail shows who did what.
 
@@ -136,7 +138,7 @@ Behind it are four functions, which you can also call as `api.backend.<name>`:
 
 ::field-group
   :::field{name="listAdminUsers" type="query"}
-  A page of accounts, newest first. `search` matches part of the address.
+  A page of accounts, newest first. `search` matches part of the address. A word of it, or the whole, finds an account of any age. A part from the middle of a word is looked for a few hundred accounts at a time. So a page can be empty while `isDone` is `false`: ask for the next one.
   :::
 
   :::field{name="getAdminUser" type="query"}
@@ -144,7 +146,7 @@ Behind it are four functions, which you can also call as `api.backend.<name>`:
   :::
 
   :::field{name="listAdminWorkspaces" type="query"}
-  A page of workspaces, newest first. `search` matches part of the name.
+  A page of workspaces, newest first. `search` matches part of the name, the same way.
   :::
 
   :::field{name="getAdminWorkspace" type="query"}
@@ -200,7 +202,7 @@ The page hides the screen, not the data. Build every function the tab calls with
 | `icon` | An icon class, if your app has an icon set. |
 | `order` | Where it sits. The built-in tabs run from 10 (Users) to 170 (System), mostly ten apart, so `25` goes after Workspaces. Without it, your tab comes last. |
 
-The console's own guard covers every page under `/admin`. Repeating `auth` on your page, as above, keeps the rule where you read it.
+The console's own guard covers every page under `/admin`, also one that gets its address from `definePageMeta({ path })`. Repeating `auth` on your page, as above, keeps the rule where you read it.
 
 ### Write from a tab
 
@@ -242,9 +244,13 @@ export const backend = defineBackend({
 
 Everyone named there can open `/admin`, use the actions above and call your own `admin` functions. In your own pages, `auth: { admin: true }` and `useAuth().isAdmin` ask the same question. Don't check `role: 'admin'` instead: it misses everyone else on this list.
 
-## Administrators of a public demo
+If you leave `admin` out, as in `adminRoles: ['operator']`, accounts that still have the `admin` role become ordinary ones. They can't list, change, ban or visit accounts, or give anyone a role. If you pass `roles` of your own in `auth.admin`, those say what each role may do.
 
-On a `sandbox` deployment, anyone can read sign-in codes in the dev inbox. So an administrator there must use a passkey: save one, turn on passkey-only at `/security`, and sign in again with it. Until then, everything on this page is refused as `forbidden`, reason `passkey_only_admin` ([What a demo refuses](/docs/ship/deploy/previews#what-a-demo-refuses)).
+## Where administrators use a passkey
+
+An emailed code proves who owns an address only when the inbox is private. So on a `sandbox` deployment, and on a preview with a public dev inbox (`EMAIL_DEV_INBOX=1`), administrators use a passkey. Save one, turn on passkey-only at `/security`, and sign in again with it ([the steps, in order](/docs/ship/deploy/previews#become-the-administrator-of-a-preview)).
+
+Until then, the session works as an ordinary person's. `/admin` says how to get in, and everything on this page is refused as `forbidden`, reason `passkey_only_admin`. It makes no difference whether the account took the role before or after it signed in. Production and local development ask for no passkey.
 
 ## Test it
 
@@ -273,7 +279,7 @@ test('only an administrator can list accounts', async () => {
 Three things to plan for when you add pages to the console:
 
 - **A page with a parameter**, such as `/admin/strips/[id]`, can't be a tab. Make the list page the tab and link to the detail. The list stays selected.
-- **Your own `app/pages/admin.vue` replaces the console,** tab bar included.
+- **Your own `app/pages/admin.vue` replaces the console,** tab bar and guard included. The module then warns about each page under `/admin` without `auth`, in a build too. Give it `auth: { admin: true, hidden: true }`, or `auth: false` if everyone may open it.
 - **The tab bar wraps** on small screens. If you have many small tools of your own, group them on one page.
 
 ## Related

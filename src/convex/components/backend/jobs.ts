@@ -1,5 +1,5 @@
 import { type FunctionHandle, paginationOptsValidator } from 'convex/server'
-import { v } from 'convex/values'
+import { getDocumentSize, v } from 'convex/values'
 import { featureKeyOf } from '../../billing/catalog.js'
 import { currentGrants } from '../../billing/grants.js'
 import {
@@ -7,12 +7,14 @@ import {
   DEFAULT_MODEL_LIMIT,
   dedicatedInEffect,
   erred,
+  madeAfter,
   type ModelLimit,
   chargeInFlight,
   pickStarts,
   type PickState,
   type QueuePolicy,
   rankOf,
+  REFUND_STALE_MS,
   refundInFlight,
   resolveTiers,
   type ResolvedTier,
@@ -25,6 +27,8 @@ import {
 import { internal } from './_generated/api.js'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { internalMutation, type MutationCtx, mutation, type QueryCtx, query } from './_generated/server.js'
+import { clip } from '../../core/text.js'
+import { readWithin } from '../../core/read-within.js'
 import { addAiCost } from './costs.js'
 import { vJobHold, vJobUsage } from './schema.js'
 import { fileOwnerOf, reown } from './storage.js'
@@ -65,6 +69,32 @@ const LINE_WINDOW = 400
  * owner's backlog never hides everyone else's jobs behind it.
  */
 const LINE_SCAN = 2000
+
+const MIB = 1024 * 1024
+
+/**
+ * How many bytes of rows that read takes at most, and the read owner by
+ * owner after it again half as many. A transaction reads 16 MiB, every
+ * write of a row reads it again, and a job queued before its arguments had
+ * a limit (`JOB_ARGS_MAX`) is up to 1 MiB on its own: with the running jobs
+ * and a start that fails, a pick of such jobs stays below it.
+ */
+const LINE_BYTES = 2.5 * MIB
+/** The dead refunds one run takes over, and the bytes it reads of them: the next sweep takes the rest. */
+const REFUND_BATCH = 20
+const REFUND_BYTES = MIB / 2
+
+/** The same for a read that starts and writes nothing. */
+const VIEW_BYTES = 8 * MIB
+
+/** How many bytes of running jobs a pick reads. Twenty with the largest arguments that join now are 1.3 MiB. */
+const RUNNING_BYTES = 2 * MIB
+
+/** A row past this was queued before arguments had a limit: one such job runs at a time, and takes no slot from the others while it waits. */
+const LARGE_ROW = 128 * 1024
+
+/** What a row must have left of a document's 1 MiB for its job to run and end: its times, its usage, why it failed. */
+const ROW_ROOM = 8 * 1024
 
 /** The finished jobs the average length leans on: each new one weighs this much. */
 const AVERAGE_WEIGHT = 0.2
@@ -126,6 +156,24 @@ function addUsage(sum: JobUsage | undefined, usage: JobUsage): JobUsage {
   }
 }
 
+/** What a job's steps made once a sign of life is counted in: an attempt that begins while the job runs, one that is over, or a progress to count from. */
+function stepsAfter(job: Doc<'jobs'>, { attempt, made, progress }: { attempt?: boolean, made?: boolean, progress?: { total: number } }): Doc<'jobs'>['made'] {
+  const running = job.status === 'running'
+  return madeAfter(job.made, {
+    began: attempt === true && running && !job.cancel,
+    ended: made === undefined ? undefined : { made },
+    reported: running && progress !== undefined && progress.total > 0,
+  })
+}
+
+/** What a sign of life writes on a running job: its lease, its attempts, and what its last one said. */
+const signOfLife = (job: Doc<'jobs'>, { until, attempt, lastError, progress }: { until: number, attempt?: boolean, lastError?: string, progress?: Doc<'jobs'>['progress'] }) => ({
+  leaseUntil: Math.max(job.leaseUntil ?? 0, until),
+  attempts: attempt ? job.attempts + 1 : undefined,
+  lastError: lastError === undefined ? undefined : clip(lastError, 500),
+  progress,
+})
+
 /** A finished job's length folded into the queue's average. */
 async function recordLength(ctx: MutationCtx, length: number): Promise<void> {
   const row = await writableQueue(ctx)
@@ -164,26 +212,50 @@ async function firstWaiting(ctx: QueryCtx): Promise<Doc<'jobs'> | null> {
   return await ctx.db.query('jobs').withIndex('by_status_and_score', q => q.eq('status', 'queued')).first()
 }
 
-/** Running jobs, all of them: never more than the concurrency, at most twenty. */
+/** The jobs a read yields, up to `count`, stopping at the one that brings them to `bytes`: a job's arguments may be large. */
+export const readJobs: (rows: AsyncIterable<Doc<'jobs'>>, count: number, bytes: number) => Promise<Doc<'jobs'>[]> = readWithin
+
+/** How many bytes the rows of some jobs hold. */
+export const bytesOf = (jobs: Doc<'jobs'>[]): number => jobs.reduce((sum, job) => sum + getDocumentSize(job), 0)
+
+/** Whether a job was queued with more than may join now ({@link LARGE_ROW}). */
+const isLarge = (job: Doc<'jobs'>): boolean => getDocumentSize(job) > LARGE_ROW
+
+/** The waiting jobs a pick may start: every one, but of the large ones only the first, while no other runs. */
+function startable(running: Doc<'jobs'>[], waiting: Doc<'jobs'>[]): Doc<'jobs'>[] {
+  if (bytesOf(running) >= RUNNING_BYTES) return []
+  const large = running.some(isLarge) ? undefined : waiting.find(isLarge)
+  return waiting.filter(job => job === large || !isLarge(job))
+}
+
+/** Whether a job's row can still take what its run and its end write on it. */
+const hasRoom = (job: Doc<'jobs'>): boolean => getDocumentSize(job) <= MIB - ROW_ROOM
+
+/** Running jobs, all of them: never more than the concurrency, at most twenty. Large ones may be cut at {@link RUNNING_BYTES}: a pick that reads that many starts nothing. */
 async function runningJobs(ctx: QueryCtx): Promise<Doc<'jobs'>[]> {
-  return await ctx.db.query('jobs').withIndex('by_status_and_score', q => q.eq('status', 'running')).take(100)
+  return await readJobs(ctx.db.query('jobs').withIndex('by_status_and_score', q => q.eq('status', 'running')), 100, RUNNING_BYTES)
 }
 
 /**
  * The front of the line, in score order: at most `perOwner` jobs of each
- * owner, the rest of theirs passed over, so the window holds every owner
- * a free slot could start.
+ * owner, the rest of theirs passed over, so one owner's jobs never fill
+ * the window. `rest` is where the read stopped short of that,
+ * its rows or its bytes spent: from there the line is read owner by owner.
  */
-async function waitingJobs(ctx: QueryCtx, perOwner = Number.POSITIVE_INFINITY): Promise<Doc<'jobs'>[]> {
+async function waitingJobs(ctx: QueryCtx, perOwner: number, most: number): Promise<{ line: LineFront, front: Doc<'jobs'>[], rest?: number }> {
   const line = new LineFront(perOwner)
+  const front: Doc<'jobs'>[] = []
   let scanned = 0
+  let bytes = 0
   for await (const job of ctx.db.query('jobs').withIndex('by_status_and_score', q => q.eq('status', 'queued'))) {
     if (line.jobs.length >= LINE_WINDOW) break
-    // The scan spent on jobs passed over: the rest of the line is read owner by owner.
-    if (++scanned > LINE_SCAN) return await pastBacklog(ctx, line, job.score)
+    if (++scanned > LINE_SCAN) return { line, front, rest: job.score }
     line.add(job)
+    if (front.length < LINE_WINDOW) front.push(job)
+    bytes += getDocumentSize(job)
+    if (bytes >= most) return { line, front, rest: job.score }
   }
-  return line.jobs
+  return { line, front }
 }
 
 /** The front of the line as it is read: at most `perOwner` jobs of each owner, by its line owner. */
@@ -209,20 +281,31 @@ class LineFront {
 /**
  * The line past a scan that one owner's backlog used up: each owner's jobs
  * from `from` on, read owner by owner (at most `perOwner` of each, within
- * the scan's reads again), merged with the front by score.
+ * the scan's reads again and half its bytes), added to the front. It starts
+ * after the owner `walked` names, and answers the owner it stopped at when
+ * its reads ran out: the next pick goes on from there, so no owner stays
+ * hidden behind others who may start no more.
  */
-async function pastBacklog(ctx: QueryCtx, line: LineFront, from: number): Promise<Doc<'jobs'>[]> {
-  let owner: string | undefined
-  for (let reads = 0; reads < LINE_SCAN;) {
+async function pastBacklog(ctx: QueryCtx, line: LineFront, from: number, walked: string | undefined): Promise<string | undefined> {
+  let owner = walked
+  for (let reads = 0, bytes = 0; reads < LINE_SCAN && bytes < LINE_BYTES / 2;) {
     const after = owner
     const next = await ctx.db.query('jobs').withIndex('by_status_and_owner_and_score', q => after === undefined ? q.eq('status', 'queued') : q.eq('status', 'queued').gt('owner', after)).first()
-    if (!next) break
+    if (!next) return undefined
     owner = next.owner
-    const theirs = await ctx.db.query('jobs').withIndex('by_status_and_owner_and_score', q => q.eq('status', 'queued').eq('owner', next.owner).gte('score', from)).take(Math.min(line.perOwner, LINE_WINDOW))
+    line.add(next)
+    bytes += getDocumentSize(next)
+    const ahead = next.score < from
+    const theirs = await readJobs(
+      ctx.db.query('jobs').withIndex('by_status_and_owner_and_score', q => ahead ? q.eq('status', 'queued').eq('owner', next.owner).gte('score', from) : q.eq('status', 'queued').eq('owner', next.owner).gt('score', next.score)),
+      Math.min(line.perOwner, LINE_WINDOW) - (ahead ? 0 : 1),
+      LINE_BYTES / 2 - bytes,
+    )
     reads += 1 + theirs.length
+    bytes += bytesOf(theirs)
     for (const job of theirs) line.add(job)
   }
-  return line.jobs.sort((a, b) => a.score - b.score).slice(0, LINE_WINDOW)
+  return owner
 }
 
 /** The most running jobs any owner may have: as many of each owner's waiting jobs as a pick could start. */
@@ -358,10 +441,13 @@ export const join = mutation({
 /** How many of a visitor's jobs of one status a claim or a count reads: a visitor gets a handful of tries at most. */
 const VISITOR_JOBS = 100
 
-/** A visitor's jobs of some statuses, read by status, so no number of others hides them. */
-async function visitorJobsIn(ctx: QueryCtx, visitor: string, statuses: ReadonlyArray<Doc<'jobs'>['status']>): Promise<Doc<'jobs'>[]> {
-  const pages = await Promise.all(statuses.map(status => ctx.db.query('jobs').withIndex('by_visitor_and_status', q => q.eq('visitor', visitor).eq('status', status)).take(VISITOR_JOBS)))
-  return pages.flat()
+/** A visitor's jobs of some statuses, read by status, so no number of others hides them, up to `bytes` in all. */
+async function visitorJobsIn(ctx: QueryCtx, visitor: string, statuses: ReadonlyArray<Doc<'jobs'>['status']>, bytes: number): Promise<Doc<'jobs'>[]> {
+  const jobs: Doc<'jobs'>[] = []
+  for (const status of statuses) {
+    jobs.push(...await readJobs(ctx.db.query('jobs').withIndex('by_visitor_and_status', q => q.eq('visitor', visitor).eq('status', status)), VISITOR_JOBS, bytes - bytesOf(jobs)))
+  }
+  return jobs
 }
 
 /** How long a browser's used tries are kept after its last: the visitor cookie's year. */
@@ -396,7 +482,7 @@ export const visitorJobs = query({
   args: { visitor: v.string() },
   returns: v.number(),
   handler: async (ctx, { visitor }) => {
-    const [jobs, tries] = await Promise.all([visitorJobsIn(ctx, visitor, ['queued', 'running', 'done']), triesOf(ctx, visitor)])
+    const [jobs, tries] = await Promise.all([visitorJobsIn(ctx, visitor, ['queued', 'running', 'done'], VIEW_BYTES), triesOf(ctx, visitor)])
     const live = jobs.filter(job => job.status !== 'done').length
     return live + Math.max(tries?.done ?? 0, jobs.length - live)
   },
@@ -414,7 +500,7 @@ export const claimVisitor = mutation({
   args: { visitor: v.string(), userId: v.string() },
   returns: v.number(),
   handler: async (ctx, { visitor, userId }) => {
-    const jobs = await visitorJobsIn(ctx, visitor, ['queued', 'running', 'done', 'failed', 'canceled'])
+    const jobs = await visitorJobsIn(ctx, visitor, ['queued', 'running', 'done', 'failed', 'canceled'], LINE_BYTES)
     const unclaimed = jobs.filter(job => job.userId === undefined)
     for (const job of unclaimed) await ctx.db.patch('jobs', job._id, { userId })
     // The browser's used tries are the claiming account's from now: its erasure removes them.
@@ -438,7 +524,7 @@ export const moveClaimed = mutation({
   args: { userId: v.string(), owner: v.string() },
   returns: v.array(v.string()),
   handler: async (ctx, { userId, owner }) => {
-    const jobs = await ctx.db.query('jobs').withIndex('by_userId', q => q.eq('userId', userId)).take(500)
+    const jobs = await readJobs(ctx.db.query('jobs').withIndex('by_userId', q => q.eq('userId', userId)), 500, LINE_BYTES)
     const moved: string[] = []
     for (const job of jobs) {
       if (job.visitor === undefined || job.owner !== guestOwner(job.visitor)) continue
@@ -456,6 +542,50 @@ export const moveClaimed = mutation({
 })
 
 /**
+ * The jobs a pick chooses from, with the front of each tier that has
+ * dedicated slots: its slots are kept for them, however many jobs of lower
+ * tiers fill the window ahead of them.
+ */
+async function withDedicated(ctx: QueryCtx, waiting: Doc<'jobs'>[], perOwner: number, dedicated: readonly number[]): Promise<Doc<'jobs'>[]> {
+  const jobs = new Map(waiting.map(job => [job._id, job]))
+  let bytes = 0
+  for (const [rank, slots] of dedicated.entries()) {
+    if (slots === 0 || bytes >= LINE_BYTES / 2) continue
+    const tier = await readJobs(ctx.db.query('jobs').withIndex('by_status_and_rank_and_score', q => q.eq('status', 'queued').eq('rank', rank)), LINE_WINDOW, LINE_BYTES / 2 - bytes)
+    bytes += bytesOf(tier)
+    const line = new LineFront(perOwner)
+    for (const job of tier) line.add(job)
+    for (const job of line.jobs) jobs.set(job._id, job)
+  }
+  return [...jobs.values()].sort((a, b) => a.score - b.score)
+}
+
+/** The line as a pick reads it: its front, the waiting jobs it chooses from, and the owner its reads ran out at, kept for the next pick. */
+async function pickLine(ctx: MutationCtx, row: Doc<'jobQueue'>, perOwner: number, dedicated: readonly number[]): Promise<{ front: Doc<'jobs'>[], waiting: Doc<'jobs'>[], walked?: string }> {
+  const { line, front, rest } = await waitingJobs(ctx, perOwner, LINE_BYTES)
+  const walked = rest === undefined ? undefined : await pastBacklog(ctx, line, rest, row.walked)
+  if (walked !== row.walked) await ctx.db.patch('jobQueue', row._id, { walked })
+  const waiting = rest === undefined ? line.jobs : line.jobs.sort((a, b) => a.score - b.score).slice(0, LINE_WINDOW)
+  const whole = rest === undefined && waiting.length < LINE_WINDOW
+  return { front, waiting: whole ? waiting : await withDedicated(ctx, waiting, perOwner, dedicated), walked }
+}
+
+/** Move the waiting jobs whose tier left the code to their owner's tier now. Each move writes the whole row: the next picks move what this one leaves. */
+async function leaveRemovedTiers(ctx: MutationCtx, policy: QueuePolicy, tiers: ResolvedTier[], waiting: Doc<'jobs'>[]): Promise<void> {
+  let moved = 0
+  for (const job of waiting) {
+    if (moved >= MIB / 2) break
+    if (isGuest(job) || job.tier === undefined || tiers.some(tier => tier.name === job.tier) || isLarge(job)) continue
+    moved += getDocumentSize(job)
+    const placed = await ownerTier(ctx, tiers, job.owner, policy.plans)
+    const tier = tiers.find(entry => entry.name === placed.tier)
+    const fields = { tier: placed.tier, rank: placed.rank, score: scoreOf(job.joinedAt, tier) }
+    await ctx.db.patch('jobs', job._id, fields)
+    Object.assign(job, fields)
+  }
+}
+
+/**
  * Fill the free slots: mark every job the pick starts as running, with its
  * lease, and keep the tiers in code so a plan change can re-tier waiting
  * jobs. A job whose tier left the code moves to its owner's tier now.
@@ -466,6 +596,8 @@ export const pick = mutation({
     started: v.array(v.object({ jobId: v.string(), kind: v.string(), args: v.any() })),
     waiting: v.number(),
     running: v.number(),
+    /** A slot is free and owners past this pick's reads may have a job for it: pick again. */
+    more: v.boolean(),
   }),
   handler: async (ctx, { policy, pausedAi, wake }) => {
     const row = await writableQueue(ctx)
@@ -474,37 +606,36 @@ export const pick = mutation({
     if (wake && wake !== row.wake) await ctx.db.patch('jobQueue', row._id, { wake })
     const tiers = resolveTiers(policy, row.tiers)
     const running = await runningJobs(ctx)
-    const waiting = await waitingJobs(ctx, pickWindow(policy, tiers))
-    for (const job of waiting) {
-      if (isGuest(job) || job.tier === undefined || tiers.some(tier => tier.name === job.tier)) continue
-      const placed = await ownerTier(ctx, tiers, job.owner, policy.plans)
-      const tier = tiers.find(entry => entry.name === placed.tier)
-      await ctx.db.patch('jobs', job._id, { tier: placed.tier, rank: placed.rank, score: scoreOf(job.joinedAt, tier) })
-      Object.assign(job, { tier: placed.tier, rank: placed.rank })
-    }
-    const starts = pickStarts(pickState(policy, row, tiers, running, waiting, pausedAi))
+    const { front, waiting, walked } = await pickLine(ctx, row, pickWindow(policy, tiers), dedicatedInEffect(tiers, concurrencyOf(policy, row)))
+    await leaveRemovedTiers(ctx, policy, tiers, waiting)
     const now = Date.now()
-    const started = []
-    for (const id of starts) {
+    const started: Array<{ jobId: string, kind: string, args: unknown }> = []
+    for (const id of pickStarts(pickState(policy, row, tiers, running, startable(running, waiting), pausedAi))) {
       const job = waiting.find(entry => entry._id === id)!
-      await ctx.db.patch('jobs', job._id, { status: 'running', startedAt: now, leaseUntil: now + policy.stallAfter })
+      // A row filled to the brim lets its arguments go: its workflow has them, and the job could neither run nor fail with them here.
+      await ctx.db.patch('jobs', job._id, { status: 'running', startedAt: now, leaseUntil: now + policy.stallAfter, ...(hasRoom(job) ? {} : { args: {} }) })
       started.push({ jobId: id, kind: job.kind, args: job.args })
     }
     if (started.length > 0) await armSweep(ctx)
-    await writeStarts(ctx, policy, row, tiers, { running: [...running, ...waiting.filter(job => starts.includes(job._id)).map(job => ({ ...job, startedAt: now }))], waiting: waiting.filter(job => !starts.includes(job._id)) }, now)
-    return { started, waiting: waiting.length - started.length, running: running.length + started.length }
+    const starts = new Set(started.map(job => job.jobId))
+    await writeStarts(ctx, policy, row, tiers, {
+      running: [...running, ...waiting.filter(job => starts.has(job._id)).map(job => ({ ...job, startedAt: now }))],
+      waiting: [...front, ...waiting].filter(job => !starts.has(job._id)),
+    }, now)
+    const slots = pausedAi || row.paused ? 0 : concurrencyOf(policy, row)
+    return { started, waiting: waiting.length - started.length, running: running.length + started.length, more: walked !== undefined && running.length + started.length < slots }
   },
 })
 
 /**
  * Work out the line's next starts and keep them, for everyone who waits to
  * read: whatever changes the line runs a pick, so one read of it here
- * serves them all. The front of the line joins the pick's own window, which
- * passes over an owner's jobs past what may start for them.
+ * serves them all. The `waiting` jobs are the front of the line and the
+ * pick's own window, which passes over an owner's jobs past what may start
+ * for them.
  */
 async function writeStarts(ctx: MutationCtx, policy: QueuePolicy, row: Doc<'jobQueue'>, tiers: ResolvedTier[], line: { running: Doc<'jobs'>[], waiting: Doc<'jobs'>[] }, now: number): Promise<void> {
-  const front = await ctx.db.query('jobs').withIndex('by_status_and_score', q => q.eq('status', 'queued')).take(LINE_WINDOW)
-  const waiting = [...new Map([...front, ...line.waiting].map(job => [job._id, job])).values()].sort((a, b) => a.score - b.score)
+  const waiting = [...new Map(line.waiting.map(job => [job._id, job])).values()].sort((a, b) => a.score - b.score)
   const starts = comingStarts({
     ...pickState(policy, row, tiers, line.running, waiting, false),
     now,
@@ -522,8 +653,8 @@ async function writeStarts(ctx: MutationCtx, policy: QueuePolicy, row: Doc<'jobQ
  * from crons.ts as a backstop: wake the app's queue when a running job's
  * lease ran out, paused or not, so a stall still ends and is heard, or when
  * jobs wait beside a free slot in a line that runs (a switch turned back
- * on, a plan that changed). It reads and returns otherwise, and does
- * nothing in an app with no queue.
+ * on, a plan that changed), or when a refund's try never answered. It reads
+ * and returns otherwise, and does nothing in an app with no queue.
  */
 export const sweep = internalMutation({
   args: {},
@@ -536,10 +667,11 @@ export const sweep = internalMutation({
     const stalled = running.some(job => job.leaseUntil !== undefined && job.leaseUntil < now)
     const waiting = await firstWaiting(ctx)
     const free = (row.concurrency ?? Number.POSITIVE_INFINITY) > running.length
-    if (stalled || (!row.paused && waiting && free)) await ctx.scheduler.runAfter(0, row.wake as FunctionHandle<'mutation', { op: 'pick' }>, { op: 'pick' })
+    const unanswered = await deadRefunds(ctx, now).first()
+    if (stalled || unanswered || (!row.paused && waiting && free)) await ctx.scheduler.runAfter(0, row.wake as FunctionHandle<'mutation', { op: 'pick' }>, { op: 'pick' })
     // Keep the chain going while there is work. Without any it ends here:
     // `sweepAt` is past, so the next job arms a new one.
-    if (running.length > 0 || (waiting && !row.paused)) await armSweep(ctx)
+    if (running.length > 0 || unanswered || (waiting && !row.paused)) await armSweep(ctx)
     return null
   },
 })
@@ -559,8 +691,13 @@ export const attachWorkflow = mutation({
  * A sign of life from a running job: its lease, and what its last attempt
  * did. `attempt` counts one attempt of a step; `usage` adds what its model
  * calls used; `lastError` keeps the provider's own text for administrators.
+ * A step may outlive its job (canceled, stalled, or deleted with its owner's
+ * account): what its calls cost counts all the same, as they were paid for.
  * Answers who the job is for, its owner and who started it, while it is a
- * job at all: what a step's `ctx.job` names.
+ * job at all: what a step's `ctx.job` names. `ended` says that it no longer
+ * runs, or was canceled, so nothing more should start for it; `settle` that
+ * the last attempt under way in a canceled job is over, so what the job
+ * made is known.
  */
 export const touch = mutation({
   args: {
@@ -570,26 +707,31 @@ export const touch = mutation({
     lastError: v.optional(v.string()),
     usage: v.optional(vJobUsage),
     progress: v.optional(v.object({ done: v.number(), total: v.number(), label: v.optional(v.string()) })),
+    /** An attempt of a step is over, and whether it made something. */
+    made: v.optional(v.boolean()),
     /** The app's daily AI spend limit, in US dollars (`defineBackend({ ai: { spendLimit } })`), checked once the usage is added. */
     spendLimitUsd: v.optional(v.number()),
     /** The app's `'event:recorded'` hook, by its handle, for the event a reached limit records. */
     forward: v.optional(v.string()),
   },
-  returns: v.union(v.null(), v.object({ owner: v.string(), userId: v.optional(v.string()) })),
-  handler: async (ctx, { jobId, until, attempt, lastError, usage, progress, spendLimitUsd, forward }) => {
+  returns: v.union(v.null(), v.object({ owner: v.string(), userId: v.optional(v.string()), ended: v.optional(v.boolean()), settle: v.optional(v.boolean()) })),
+  handler: async (ctx, { jobId, until, attempt, lastError, usage, progress, made, spendLimitUsd, forward }) => {
     const job = await jobOf(ctx, jobId)
+    // A deleted job's step counts against the app: whose it was is no longer known.
+    if (usage) await addAiCost(ctx, job ?? { owner: 'app' }, Date.now(), { usage, spendLimitUsd, forward })
     if (!job) return null
-    const whose = job.userId === undefined ? { owner: job.owner } : { owner: job.owner, userId: job.userId }
-    if (job.status !== 'running') return whose
-    await ctx.db.patch('jobs', job._id, defined({
-      leaseUntil: Math.max(job.leaseUntil ?? 0, until),
-      attempts: attempt ? job.attempts + 1 : undefined,
-      lastError: lastError?.slice(0, 500),
-      usage: usage && addUsage(job.usage, usage),
-      progress,
-    }))
-    if (usage) await addAiCost(ctx, job, Date.now(), { usage, spendLimitUsd, forward })
-    return whose
+    const running = job.status === 'running'
+    const ended = !running || job.cancel !== undefined
+    const steps = stepsAfter(job, { attempt, made, progress })
+    if (running || usage || steps) {
+      await ctx.db.patch('jobs', job._id, defined({
+        usage: usage && addUsage(job.usage, usage),
+        made: steps,
+        ...(running ? signOfLife(job, { until, attempt, lastError, progress }) : {}),
+      }))
+    }
+    const settle = job.status === 'canceled' && made !== undefined && steps?.running === 0
+    return defined({ owner: job.owner, userId: job.userId, ended: ended || undefined, settle: settle || undefined }) as { owner: string, userId?: string, ended?: boolean, settle?: boolean }
   },
 })
 
@@ -605,7 +747,7 @@ export const recordError = mutation({
     const id = ctx.db.normalizeId('jobs', jobId)
     const job = id ? await ctx.db.get('jobs', id) : null
     if (!job || (job.error !== undefined && replace !== true)) return null
-    await ctx.db.patch('jobs', job._id, { error, ...(lastError === undefined ? {} : { lastError: lastError.slice(0, 500) }) })
+    await ctx.db.patch('jobs', job._id, { error, ...(lastError === undefined ? {} : { lastError: clip(lastError, 500) }) })
     return null
   },
 })
@@ -743,9 +885,10 @@ export const mark = mutation({
 })
 
 /**
- * Keep the hold a job's first step took, for a job that joined on a balance
- * not read yet. Answers whether the job still runs: a hold taken for a job
- * that ended meanwhile is the app's to let go.
+ * Keep the hold a job's first step took: a first one, for a job that joined
+ * on a balance not read yet, or the same one again. Answers whether the job
+ * still runs: a hold taken for a job that ended meanwhile is the app's to
+ * let go.
  */
 export const holdTaken = mutation({
   args: { jobId: v.string(), hold: vJobHold },
@@ -777,17 +920,37 @@ export const refundTried = mutation({
   },
 })
 
+/** The refunds whose try never answered (its action died, and a scheduled action runs once), the longest waiting first. */
+const deadRefunds = (ctx: QueryCtx, now: number) => ctx.db.query('jobs').withIndex('by_refundOwed_and_refundAt', q => q.eq('refundOwed', 'pending').lte('refundAt', now - REFUND_STALE_MS))
+
 /**
- * Owe a charged job's credits back again, once its refund gave up: what a
- * retry of a job charged by output waits for, as the rerun takes a fresh
- * hold instead of the charge it paid. `false` when nothing is owed.
+ * Take over the refunds whose try never answered: each counts as tried from
+ * now, and the caller schedules it in the same transaction. The refund's own
+ * key keeps one that did land from paying twice.
+ */
+export const retakeRefunds = mutation({
+  args: {},
+  returns: v.array(v.string()),
+  handler: async (ctx) => {
+    const now = Date.now()
+    const dead = await readJobs(deadRefunds(ctx, now), REFUND_BATCH, REFUND_BYTES)
+    for (const job of dead) await ctx.db.patch('jobs', job._id, { refundAt: now })
+    return dead.map(job => job._id as string)
+  },
+})
+
+/**
+ * Owe a charged job's credits back again, once its refund gave up or its
+ * try never answered: what a retry of a job charged by output waits for, as
+ * the rerun takes a fresh hold instead of the charge it paid. `false` when
+ * nothing is owed, or a try is on its way.
  */
 export const oweRefund = mutation({
   args: { jobId: v.string() },
   returns: v.boolean(),
   handler: async (ctx, { jobId }) => {
     const job = await jobOf(ctx, jobId)
-    if (!job?.charged || job.refunded || job.refundOwed === 'pending') return false
+    if (!job?.charged || job.refunded || refundInFlight(job)) return false
     await ctx.db.patch('jobs', job._id, { refundOwed: 'pending', refundAt: Date.now() })
     return true
   },
@@ -825,7 +988,7 @@ export const overview = query({
     const concurrency = concurrencyOf(policy, row)
     const inEffect = dedicatedInEffect(tiers, concurrency)
     const running = await runningJobs(ctx)
-    const waiting = await waitingJobs(ctx)
+    const waiting = (await waitingJobs(ctx, Number.POSITIVE_INFINITY, VIEW_BYTES)).line.jobs
     const count = (jobs: Doc<'jobs'>[], rank: number) => jobs.filter(job => !isGuest(job) && job.rank === rank).length
     const guests = (jobs: Doc<'jobs'>[]) => jobs.filter(isGuest).length
     const stored = await ctx.db.query('jobModels').take(200)
@@ -876,7 +1039,7 @@ export const list = query({
     const query = deadLetters
       ? ctx.db.query('jobs').withIndex('by_deadLetter_and_endedAt', q => q.eq('deadLetter', true)).order('desc')
       : ctx.db.query('jobs').order('desc')
-    return await query.paginate(paginationOpts)
+    return await query.paginate({ ...paginationOpts, maximumBytesRead: VIEW_BYTES })
   },
 })
 
@@ -1012,6 +1175,7 @@ export const requeue = mutation({
       deadLetter: undefined,
       cancel: undefined,
       progress: undefined,
+      made: undefined,
       retries: job.retries + 1,
     })
     await armSweep(ctx)
@@ -1049,10 +1213,11 @@ export const stalled = query({
  * just written the plan's features from the catalog): the
  * better of each waiting job's tier and the owner's tier now, with the score
  * it gives. Upgrades help waiting jobs at the next pick; a downgrade never
- * worsens one. Guest jobs keep their rank.
+ * worsens one. Guest jobs keep their rank. It moves the owner's first jobs,
+ * as many as the refresh that calls it has room to read and write.
  */
 export async function retierOwner(ctx: MutationCtx, owner: string): Promise<void> {
-  const waiting = await ctx.db.query('jobs').withIndex('by_owner_and_status', q => q.eq('owner', owner).eq('status', 'queued')).take(500)
+  const waiting = await readJobs(ctx.db.query('jobs').withIndex('by_owner_and_status', q => q.eq('owner', owner).eq('status', 'queued')), 500, LINE_BYTES)
   if (waiting.length === 0) return
   const row = await queueRow(ctx)
   const plan = row?.plan
@@ -1060,9 +1225,10 @@ export async function retierOwner(ctx: MutationCtx, owner: string): Promise<void
   const placed = await ownerTier(ctx, plan, owner)
   for (const job of waiting) {
     // A claimed guest job keeps the guest rank until it starts.
-    if (isGuest(job) || placed.rank >= job.rank) continue
-    const tier = plan[placed.rank]!
-    await ctx.db.patch('jobs', job._id as Id<'jobs'>, { tier: tier.name, rank: placed.rank, score: job.joinedAt - tier.headStart })
+    if (isGuest(job) || placed.rank >= job.rank || !hasRoom(job)) continue
+    // Past the last tier, for an owner whose plan gives none: only the rank, which a longer list of tiers left higher.
+    const tier = plan[placed.rank]
+    await ctx.db.patch('jobs', job._id as Id<'jobs'>, { rank: placed.rank, ...(tier ? { tier: tier.name, score: job.joinedAt - tier.headStart } : {}) })
   }
 }
 

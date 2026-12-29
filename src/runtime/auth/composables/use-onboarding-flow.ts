@@ -1,4 +1,5 @@
-import { computed, type ComputedRef, type MaybeRefOrGetter, toValue } from 'vue'
+import { computed, type ComputedRef, type MaybeRefOrGetter, ref, toValue } from 'vue'
+import { until } from '@vueuse/core'
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
 import { usePricing } from '../../billing/composables/use-pricing'
 import { useApiNamespace } from '../../core/utils/namespace'
@@ -36,7 +37,26 @@ export function useOnboardingFlow(options: UseOnboardingFlowOptions = {}): UseOn
   const planOnSale = computed(() => pricing?.plans.value?.some(plan => !plan.retired && !plan.free) === true)
   const steps = computed(() => (toValue(options.steps) ?? ONBOARDING_STEPS).filter(step => step !== 'plan' || toValue(options.keepPlan) === true || planOnSale.value))
   const onboarding = useOnboarding({ steps, labels: () => toValue(options.labels), onDone: () => options.onDone?.() })
+  // Until the catalog is read, the plan step may still come: the step before it is not the last yet, and leaving it waits to know.
+  const isUndecided = computed(() => pricing !== null && pricing.plans.value === undefined && !pricing.error.value
+    && toValue(options.keepPlan) !== true && (toValue(options.steps) ?? ONBOARDING_STEPS).includes('plan'))
+  const { isLast, isPending, next } = onboarding
+  const waiting = ref(false)
+  async function forward(): Promise<boolean> {
+    if (waiting.value) return false
+    if (isLast.value && isUndecided.value) {
+      waiting.value = true
+      await until(isUndecided).toBe(false).finally(() => {
+        waiting.value = false
+      })
+    }
+    return next()
+  }
   return Object.assign(onboarding, {
+    isLast: computed(() => isLast.value && !isUndecided.value),
+    isPending: computed(() => waiting.value || isPending.value),
+    next: forward,
+    skip: forward,
     errorText: computed(() => (onboarding.error.value ? onboarding.labels.errorMessage(onboarding.error.value) : null)),
   })
 }

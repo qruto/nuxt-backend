@@ -1,6 +1,6 @@
 import { computed, type ComputedRef, type MaybeRefOrGetter, ref, toValue } from 'vue'
 import { busyAttributes } from '../../core/a11y'
-import { alertDevice, type SignInAlert, type SignInAlertsApi, useSignInAlertsState } from '../components/account/security-alerts'
+import { alertDevice, alertSessions, type SignInAlert, type SignInAlertsApi, useSignInAlertsState } from '../components/account/security-alerts'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { defineBindings } from '../../core/utils/bindings'
 import { DATE_AND_TIME, formatDate } from '../../core/utils/format'
@@ -33,11 +33,11 @@ export interface UseSignInAlertsReturn {
   date: (alert: SignInAlert) => string
   /** The alert as one sentence: "New sign-in from Firefox · macOS, 3/11/2026, 09:12", or the recovery code's. */
   sentence: (alert: SignInAlert) => string
-  /** The session the alert opened, while it is still signed in; `undefined` once it ended. Its `current` says it is this browser's. */
+  /** A session of the alert's device that is still signed in, another browser's before this one's; `undefined` once they all ended. Its `current` says it is this browser's. */
   sessionOf: (alert: SignInAlert) => SessionInfo | undefined
-  /** Whether a sign-out applies: the session is still signed in, and it is not this browser's. */
+  /** Whether a sign-out applies: the device is still signed in, in a session that is not this browser's. */
   canSignOut: (alert: SignInAlert) => boolean
-  /** Sign the alert's session out. The list of sessions updates on its own. Rejects with the failure, which `error` also holds. */
+  /** Sign the alert's device out of every session it opened, but for this browser's. The list of sessions updates on its own. Rejects with the failure, which `error` also holds. */
   signOut: (alert: SignInAlert) => Promise<void>
   /** What the status says: "No new device has signed in to your account." once the list is empty; empty otherwise. */
   status: ComputedRef<string>
@@ -70,8 +70,8 @@ const keyOf = (alert: SignInAlert) => `${alert.at}:${alert.sessionId ?? ''}`
  * What an account shows around its sign-ins, without the markup: the
  * latest sign-ins from a device it had not used before, and with its
  * recovery code (the ones the person is also emailed about), each with its
- * device and time, and a button that signs that session out while it is
- * still signed in and is not this browser's. `<SecuritySettings>`' Alerts
+ * device and time, and a button that signs that device out while it is
+ * still signed in and is not this browser. `<SecuritySettings>`' Alerts
  * section is this with the package's markup. Reads `listSignInAlerts` and
  * the session functions of `backend/backend.ts`.
  *
@@ -102,16 +102,18 @@ export function useSignInAlerts(options: UseSignInAlertsOptions = {}): UseSignIn
   const device = (alert: SignInAlert) => alertDevice(alert, labels.t)
   const date = (alert: SignInAlert) => formatDate(alert.at, DATE_AND_TIME, labels.locale.value)
   const sentence = (alert: SignInAlert) => labels.t(alert.recovery ? 'alertRecovery' : 'alertNewDevice', { device: device(alert), date: date(alert) })
-  const sessionOf = (alert: SignInAlert) => (alert.sessionId ? sessions.sessions.value?.find(row => row.id === alert.sessionId) : undefined)
-  const canSignOut = (alert: SignInAlert) => sessionOf(alert)?.current === false
+  const live = (alert: SignInAlert) => alertSessions(alert, sessions.sessions.value)
+  const elsewhere = (alert: SignInAlert) => live(alert).filter(session => !session.current)
+  const sessionOf = (alert: SignInAlert) => elsewhere(alert)[0] ?? live(alert)[0]
+  const canSignOut = (alert: SignInAlert) => elsewhere(alert).length > 0
 
   async function signOut(alert: SignInAlert): Promise<void> {
-    const session = sessionOf(alert)
-    if (!session || session.current || signingOut.value) return
+    const open = elsewhere(alert)
+    if (!open.length || signingOut.value) return
     failure.value = null
     signingOut.value = keyOf(alert)
     try {
-      await sessions.revoke(session.id)
+      for (const session of open) await sessions.revoke(session.id)
     }
     catch (cause) {
       failure.value = failureOf(cause)

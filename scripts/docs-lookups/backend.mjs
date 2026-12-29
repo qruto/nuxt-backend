@@ -298,6 +298,7 @@ const RETENTION = [
   ['src/convex/ai/jobs/queue.ts', 'HOLD_MS', 'Queued job credit hold', value => `until the job starts, ${duration(value)} at most`],
   ['src/convex/billing/checkout.ts', 'DISCOUNT_CODE_REFUSALS', 'Refused discount codes', value => `${value.max} per ${duration(value.windowMs).replace(/^1 /, '')}, per billing entity`],
   ['src/convex/billing/customers.ts', 'TRIAL_HOLD_MS', 'Trial hold', duration],
+  ['src/convex/billing/customers.ts', 'TRIAL_HOLD_OPEN_MS', 'Trial hold on Creem', duration],
   ['src/convex/billing/purchase.ts', 'MAX_TRIAL_DAYS', 'Longest trial', value => `${value} days`],
   ['src/convex/billing/gifts.ts', 'GIFT_LIMIT', 'Gifts per purchaser', value => `${value.rate} in ${duration(value.period)}`],
   ['src/convex/billing/gifts.ts', 'OPEN_CHECKOUT_MS', 'Open gift checkout', duration],
@@ -307,13 +308,14 @@ const RETENTION = [
   ['src/convex/components/backend/maintenance.ts', 'EXPIRED_SESSION_RETENTION_MS', 'Expired session', after('expiry')],
   ['src/convex/components/backend/maintenance.ts', 'EXPIRED_VERIFICATION_RETENTION_MS', 'Expired code or verification', after('expiry')],
   ['src/convex/components/backend/maintenance.ts', 'IDLE_RATE_LIMIT_RETENTION_MS', 'Idle auth rate-limit counter', after('the last request')],
-  ['src/convex/components/backend/maintenance.ts', 'FINISHED_AI_REQUEST_RETENTION_MS', 'Finished AI request', after('it was created, once settled or released')],
+  ['src/convex/components/backend/maintenance.ts', 'AI_STREAM_RETENTION_MS', 'AI stream and its text', after('it started, once it is over')],
   ['src/convex/components/backend/maintenance.ts', 'STUCK_AI_REQUEST_RETENTION_MS', 'AI request stuck in reserved', after('it was created')],
   ['src/convex/components/backend/maintenance.ts', 'EMAIL_RECORD_RETENTION_MS', 'Email record', value => `${after('its final status')(value)}, unless \`defineBackend({ email: { retention } })\` says otherwise`],
   ['src/convex/components/backend/maintenance.ts', 'ABANDONED_EMAIL_RETENTION_MS', 'Email record with no final status', value => `${after('it was created')(value)}, unless \`defineBackend({ email: { retention } })\` says otherwise`],
   ['src/convex/components/backend/email.ts', 'SECRET_OUTBOX_TTL_MS', 'Secret email (sign-in code)', value => `no record; its message until the provider answers, ${duration(value)} at most`],
   ['src/convex/components/backend/maintenance.ts', 'EXPIRED_INVITATION_RETENTION_MS', 'Invitation, answered or not', after('expiry')],
   ['src/convex/components/backend/billing.ts', 'WELCOME_RETENTION_MS', 'Hash that welcome credits were given', after('they were given')],
+  ['src/convex/components/backend/waitlist.ts', 'WAITLIST_DECLINE_RETENTION_MS', 'Hash that a person was declined on the waitlist', after('their entry was removed')],
   ['src/convex/components/backend/access.ts', 'MEMBER_TICKET_RETENTION_MS', 'Ended member ticket', after('it ended')],
   ['src/convex/auth/account/index.ts', 'DEFAULT_GRACE', 'Deletion grace period', value => `${duration(value)}, unless \`defineBackend({ account: { grace } })\` says otherwise`],
   ['src/convex/components/backend/maintenance.ts', 'AUDIT_EVENT_RETENTION_MS', 'Audit event', after('it was recorded')],
@@ -375,7 +377,7 @@ export function dataInventory() {
 /** Where a participant's rows are, what finds them, and what becomes of them. */
 function inventoryFacts(source) {
   return [
-    ['Where', source.where === 'provider' ? `the ${source.tables.join(', ')}` : codes(source.tables)],
+    ['Where', source.where === 'provider' ? `the ${source.tables.join(', ')}` : source.where === 'workflow' ? `the workflow component: ${codes(source.tables)}` : codes(source.tables)],
     ['Found by', source.keyedBy.map(entry => KEY_WORDS[entry]).join(', ') || 'none'],
     ['Erasure', `${ERASURE_WORDS[source.erasure]}. ${source.erasureNote}`],
     ['Kept', source.retention],

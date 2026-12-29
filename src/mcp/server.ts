@@ -15,10 +15,11 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import { installedVersion } from '../agents'
 import { packageVersion } from '../dirs'
 import { docsTools, type DocsClient, docsClient } from './docs'
 import { projectTools } from './project'
-import { messageOf, PassThrough, ToolRefusal, type ToolContext } from './tools'
+import { type DevTool, messageOf, PassThrough, ToolRefusal, type ToolContext } from './tools'
 import { writeTools } from './writes'
 
 /** The server's name, in its `serverInfo` and in the `.mcp.json` entry `init` writes. */
@@ -49,6 +50,14 @@ function resultOf(value: unknown): CallToolResult {
 
 const refused = (message: string): CallToolResult => ({ content: [{ type: 'text', text: message }], isError: true })
 
+/**
+ * Whether a tool acts on what this version of the package holds: its
+ * templates, its migrations, its env names. After an update a server still
+ * running the old version would plan the old upgrade, and write the old
+ * files back.
+ */
+const actsAsVersion = (tool: DevTool): boolean => !tool.readOnly || tool.name === 'upgrade_plan'
+
 /** The server, its tools wired, not yet connected to a transport. */
 export function createDeveloperMcpServer({ rootDir, prod, docs = docsClient() }: DeveloperMcpOptions): { server: McpServer, close: () => Promise<void> } {
   const mcp = new McpServer(
@@ -60,6 +69,22 @@ export function createDeveloperMcpServer({ rootDir, prod, docs = docsClient() }:
   /** Every tool this mode lists: with `--prod`, the ones that only read. */
   const listed = tools.filter(tool => !prod || tool.readOnly)
   const context: ToolContext = { rootDir, prod }
+  const started = installedVersion(rootDir)
+
+  /** What to say once the app has another version installed than when this server started; null while it has not. */
+  const outdated = (): string | null => {
+    const installed = installedVersion(rootDir)
+    return installed === started ? null : `nuxt-backend ${installed} is installed now, and this MCP server still runs ${packageVersion()}. Restart the server.`
+  }
+
+  const answer = async (tool: DevTool, args: Record<string, unknown>): Promise<CallToolResult> => {
+    try {
+      return resultOf(await tool.run(args, context))
+    }
+    catch (error) {
+      return refused(error instanceof ToolRefusal ? error.message : `${tool.name} failed: ${messageOf(error)}`)
+    }
+  }
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: listed.map(tool => ({
@@ -77,12 +102,10 @@ export function createDeveloperMcpServer({ rootDir, prod, docs = docsClient() }:
       const writes = prod && tools.some(candidate => candidate.name === request.params.name)
       return refused(writes ? `Refused: ${request.params.name} changes something, and \`nuxt-backend mcp --prod\` changes nothing. Run its command at a terminal with --prod --yes.` : `No tool named ${request.params.name}.`)
     }
-    try {
-      return resultOf(await tool.run(request.params.arguments ?? {}, context))
-    }
-    catch (error) {
-      return refused(error instanceof ToolRefusal ? error.message : `${tool.name} failed: ${messageOf(error)}`)
-    }
+    const note = outdated()
+    if (note && actsAsVersion(tool)) return refused(`${tool.name} refused, and nothing changed: ${note} Then call ${tool.name} again, or run its command with \`npx nuxt-backend\`.`)
+    const result = await answer(tool, request.params.arguments ?? {})
+    return note ? { ...result, content: [...result.content, { type: 'text', text: note }] } : result
   })
 
   return { server: mcp, close: () => mcp.close() }

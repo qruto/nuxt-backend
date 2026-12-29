@@ -163,7 +163,7 @@ const TRIAL = { start: 1796748772575, end: 1796835172575 }
 
 /** What the recorded subscriptions read as. */
 const READ = {
-  plain: { id: 'sub_1ybqpxUh508PU05rBBEbLC', customerId: 'cust_6dq6NT7sQAAkhxNpQjcPXy', entityId: 'kn71s5q20y5gbwf8zayxqgqc098kqfa0', productId: STUDIO, status: 'active', cancelAtPeriodEnd: false, currentPeriodStart: at('2026-12-08T16:42:23.871Z'), currentPeriodEnd: at('2027-01-08T16:42:23.871Z'), trialEnd: null, endedAt: null, amount: 1200, currency: 'usd', pendingChange: null, resumesAt: null, updatedAt: at('2026-12-08T16:42:25.361Z') },
+  plain: { id: 'sub_1ybqpxUh508PU05rBBEbLC', customerId: 'cust_6dq6NT7sQAAkhxNpQjcPXy', entityId: 'kn71s5q20y5gbwf8zayxqgqc098kqfa0', productId: STUDIO, status: 'active', cancelAtPeriodEnd: false, startedAt: at('2026-12-08T16:42:25.248Z'), currentPeriodStart: at('2026-12-08T16:42:23.871Z'), currentPeriodEnd: at('2027-01-08T16:42:23.871Z'), trialEnd: null, endedAt: null, amount: 1200, currency: 'usd', pendingChange: null, resumesAt: null, updatedAt: at('2026-12-08T16:42:25.361Z') },
   trial: { id: 'sub_4ccfcOvYXmfgoUnGD7Qfsp', customerId: 'cust_2rL8HSEisf07pGhBkAAEkU', entityId: 'kn7edxqn3e49090g0r00f0mdjn8kpr03', productId: STUDIO, status: 'active', cancelAtPeriodEnd: false, currentPeriodStart: at('2026-12-08T16:53:31.789Z'), currentPeriodEnd: at('2027-01-08T16:53:31.375Z'), trialEnd: null, endedAt: null, amount: 1200, currency: 'usd', pendingChange: null, resumesAt: null, updatedAt: at('2026-12-08T16:53:33.873Z') },
 } satisfies Record<string, ProviderSubscription>
 
@@ -673,6 +673,14 @@ describe('creem, on the wire', () => {
     expect(sent).toEqual([])
   })
 
+  it('charges nothing for a change in a trial, but only while Creem itself says one runs', async () => {
+    for (const [held, behavior] of [[{ ...store.plain as Json, status: 'trialing' }, 'proration-none'], [store.plain, 'proration-charge-immediately']] as const) {
+      const { adapter, bodies } = wire(request => request.method === 'GET' ? held : {})
+      await adapter.changePlan({ subscriptionId: 'sub_1', productId: 'prod_y', proration: 'immediately', trial: 'keep' })
+      expect(bodies()).toContainEqual({ product_id: 'prod_y', update_behavior: behavior })
+    }
+  })
+
   it('drives the portal and each subscription action, and reads the subscription after each', async () => {
     const { adapter, calls, bodies, sent } = wire(request => request.url.pathname.endsWith('/customers/billing') ? { customer_portal_link: 'https://portal.example/1' } : request.method === 'GET' ? store.plain : {})
     expect(await adapter.createPortal('cust_1', { returnUrl: 'https://app.example/settings' })).toEqual({ url: 'https://portal.example/1' })
@@ -769,6 +777,17 @@ describe('creem, on the wire', () => {
     const odd = wire(() => ({ items: [...transactions, { ...transactions[0], id: 'tran_odd', status: 'a_status_of_next_year' }] }))
     await expect(odd.adapter.listOrders('cust_1')).rejects.toMatchObject({ code: 'unreadable_answer', objectId: 'tran_odd' })
     await expect(wire(() => ({ items: 'none' })).adapter.listOrders('cust_1')).rejects.toBeInstanceOf(ProviderAnswerError)
+  })
+
+  it('reads whose address a customer has, and starts a checkout for nobody where none is known', async () => {
+    const found = wire(() => ({ id: 'cust_1', email: 'ada@example.com' }))
+    expect(await found.adapter.customers.emailOf!('cust_1')).toBe('ada@example.com')
+    expect(found.sent[0]!.url.search).toBe('?customer_id=cust_1')
+    expect(await wire(() => refused(404)).adapter.customers.emailOf!('cust_1')).toBeNull()
+    await expect(wire(() => refused(500)).adapter.customers.emailOf!('cust_1')).rejects.toMatchObject({ statusCode: 500 })
+    const open = wire(() => ({ id: 'ch_1', checkout_url: 'https://checkout.example/ch_1' }))
+    await open.adapter.createCheckout({ ...checkout, entity: { ...entity, email: '' } })
+    expect(JSON.parse(open.sent.at(-1)!.body!)).not.toHaveProperty('customer')
   })
 
   it('finds a customer by the address, and creates or deletes none', async () => {

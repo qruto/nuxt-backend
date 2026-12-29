@@ -9,8 +9,9 @@ import type { BillingLinkSlots } from './billing-links'
  * entity, through the app's `createPortal`, on click. With
  * workspaces the portal is the caller's own member of the workspace's
  * billing customer: anyone but its owner or an admin is refused
- * (`forbidden`, reason `not_billing_manager`), and an entity that never
- * paid has no portal yet (`not_ready`, reason `no_customer`) — both emitted
+ * (`forbidden`, reason `not_billing_manager`), as is a manager on Dodo or
+ * Creem where the customer's address is somebody else's; an entity that
+ * never paid has no portal yet (`not_ready`, reason `no_customer`) — both emitted
  * as `error`. It renders nothing for a caller the server says manages none
  * of the billing (`useBilling().canManage`).
  * The logic is `useBillingPortalLink`, so markup of your own can do the same.

@@ -4,7 +4,9 @@ import { busyAttributes } from '../../core/a11y'
 import { valueLabel } from '../../core/composables/use-labels'
 import type { EntitlementBenefit } from '../../../convex/billing/types/records.js'
 import type { WorkspaceBillingProps } from '../../parts'
+import { useFormerPlanNote } from '../utils/former-plan'
 import CancelConfirmGroup from './CancelConfirmGroup.vue'
+import FormerPlanNote from './FormerPlanNote.vue'
 import type { PlanState, WorkspaceBillingAction } from './workspace-billing'
 import WorkspaceBillingPause from './WorkspaceBillingPause.vue'
 import WorkspaceBillingSwitch from './WorkspaceBillingSwitch.vue'
@@ -13,7 +15,7 @@ import { injectWorkspaceSettingsContext } from '../../auth/components/workspaces
 /**
  * `<WorkspaceSettings>`'s plan: its name and state (a trial's end, a failed
  * payment to update in the portal, a pause to resume, a cancellation to keep
- * the plan from, a scheduled change to cancel), the one action each state
+ * the plan from, a scheduled pause or change to cancel), the one action each state
  * calls for, what it includes, a switch to another plan or billing period
  * that says when it applies and how the period settles before it does, a
  * pause of one to three months from the period's end, and a cancellation
@@ -46,6 +48,11 @@ const STATE_WORDS: Record<PlanState, () => [string, string | null]> = {
   past_due: () => [t('pastDue'), ending()],
   paused: () => [t('paused'), when('resumes', props.billing.resumesAt.value) ?? ending()],
   canceling: () => [t('cancels'), ending()],
+  pausing: () => {
+    const from = section.date(periodEnd())
+    const until = props.billing.resumesAt.value
+    return [t('pauseSet'), from ? t('pausesOn', { date: from, resumes: section.date(until) ?? '' }) : when('resumes', until)]
+  },
   changing: () => {
     const change = props.billing.pendingChange.value!
     const plan = view.planName(change.plan) ?? t('unknownPlan')
@@ -56,7 +63,7 @@ const STATE_WORDS: Record<PlanState, () => [string, string | null]> = {
   trialing: () => [t('onTrial'), when('trialEnds', props.billing.trialEnd.value)],
   active: () => [t('planActive'), when('renews', periodEnd())],
 }
-const TONES: Record<PlanState, 'ok' | 'warn' | 'error'> = { gifted: 'ok', past_due: 'error', paused: 'warn', canceling: 'warn', changing: 'warn', trialing: 'ok', active: 'ok' }
+const TONES: Record<PlanState, 'ok' | 'warn' | 'error'> = { gifted: 'ok', past_due: 'error', paused: 'warn', canceling: 'warn', pausing: 'warn', changing: 'warn', trialing: 'ok', active: 'ok' }
 
 const words = computed(() => (section.state.value ? STATE_WORDS[section.state.value]() : null))
 // Busy until the plan is known (its name reads "—" until then), unless the
@@ -65,6 +72,14 @@ const finishing = computed(() => props.billing.isFinishingCheckout.value)
 const loading = section.plan.isLoading
 const failed = computed(() => section.plan.state.value === 'error')
 const managing = computed(() => props.billing.canManage.value)
+
+// A plan the provider before this one still bills: no button here can change it, so the section says where to.
+const { note: former, contact } = useFormerPlanNote(props.billing, view.planName, () => t('formerPlan'))
+const formerText = computed(() => {
+  if (!former.value) return null
+  const date = section.date(former.value.endsAt)
+  return date ? t('formerEnds', { ...former.value.words, date }) : t('formerBilled', former.value.words)
+})
 
 /** A button of the section: busy while its own action runs, and keeping focus through it. */
 const pending = (key: string) => view.context.value.pending === key
@@ -81,7 +96,7 @@ const cancellable = section.plan.cancellable
 const cancelling = computed(() => {
   if (props.billing.saveOffers?.value !== true) return { is: CancelConfirmGroup, props: { confirm: section.confirm } }
   if (!section.confirm.isOpen.value) return { is: () => null, props: {} }
-  return { is: resolveComponent('CancelFlow'), props: { id: view.partId('cancel', 'confirm'), onClosed: () => section.confirm.close(), onCanceled: section.flowCanceled, onKept: section.flowKept } }
+  return { is: resolveComponent('CancelFlow'), props: { id: view.partId('cancel', 'confirm'), subscriptionId: props.billing.subscription.value?.id, onClosed: () => section.confirm.close(), onCanceled: section.flowCanceled, onKept: section.flowKept } }
 })
 /** One button of the plan's row: its hook, what it carries and what it says, and where a group it opens gives focus back. */
 interface PlanButton { hook: string, attributes: Record<string, unknown>, text: string, element?: Ref<HTMLElement | null> }
@@ -100,7 +115,10 @@ const runs = (hook: string, key: string, idle: string, busy: string, action: () 
 const BUTTONS: Record<Exclude<WorkspaceBillingAction, 'keep-gifted'>, () => PlanButton> = {
   // A failed payment's portal button says what it is for.
   'portal': () => runs('portal', 'portal', section.state.value === 'past_due' ? t('updatePayment') : t('portal'), t('openingPortal'), section.openPortal),
-  'resume': () => runs('resume', 'resume', t('resume'), t('resuming'), section.resumePlan),
+  // A pause that has not started is taken back.
+  'resume': () => props.billing.isPaused.value
+    ? runs('resume', 'resume', t('resume'), t('resuming'), section.resumePlan)
+    : runs('resume', 'resume', t('cancelPause'), t('cancelingPause'), section.resumePlan),
   'uncancel': () => runs('uncancel', 'uncancel', t('keepPlan'), t('keeping'), section.keepPlan),
   'cancel-change': () => runs('cancel-change', 'cancel-change', t('cancelChange'), t('cancelingChange'), section.cancelChange),
   'change-plan': () => opens('change-plan', t('changePlan'), section.switchToggleProps()),
@@ -172,6 +190,12 @@ const benefitsTitle = view.partId('benefits', 'title')
         {{ t('pastDueHint') }}
       </p>
     </template>
+    <FormerPlanNote
+      area="settings"
+      :text="formerText"
+      :contact="contact"
+      :contact-text="t('formerContact')"
+    />
     <div
       v-if="section.benefits.value.length > 0"
       data-settings="benefits"

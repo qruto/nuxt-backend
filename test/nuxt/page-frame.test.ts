@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Comment, computed, h, nextTick, ref, toValue, type Component, type MaybeRefOrGetter } from 'vue'
+import { Comment, computed, defineComponent, h, nextTick, ref, toValue, type Component, type MaybeRefOrGetter } from 'vue'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { BACKEND_PAGE_DEFS } from '../../src/pages'
@@ -86,10 +86,10 @@ describe('the module-page frame', () => {
     const wrapper = mount(Page, { global: { stubs } })
     const frame = wrapper.findComponent(BackendPageFrame)
     expect(frame.exists()).toBe(true)
-    expect(wrapper.element.tagName).toBe('MAIN')
-    expect(wrapper.attributes('data-backend-page')).toBe(key)
+    const main = wrapper.find('main')
+    expect(main.attributes('data-backend-page')).toBe(key)
     // The one attribute an app themes every packaged page and component by.
-    expect(wrapper.attributes('data-backend')).toBe('')
+    expect(main.attributes('data-backend')).toBe('')
     expect(wrapper.find('[data-stub]').exists()).toBe(true)
     const title = toValue((useHead.mock.calls.at(-1)?.[0] as { title: MaybeRefOrGetter<string> }).title)
     expect(title).toBe(frame.props('title'))
@@ -102,18 +102,15 @@ describe('the module-page frame', () => {
       // A region whose `v-if` is off renders a comment, which is no content.
       slots: { banner: () => [h(Comment, 'v-if')] },
     })
-    // One root element: a page transition needs one.
-    expect(empty.element.tagName).toBe('MAIN')
+    // One root element, which a page transition needs, around the page.
+    expect([...empty.element.children].map(child => child.tagName)).toEqual(['MAIN'])
     expect(empty.findAll('[data-backend-region]').map(region => region.attributes('data-backend-region'))).toEqual(['status'])
     expect(empty.find('h1[data-profile="title"]').text()).toBe('Profile')
-    expect(empty.attributes('data-profile')).toBe('page')
+    expect(empty.find('main').attributes('data-profile')).toBe('page')
 
-    const filled = mount({
-      render: () => h('div', h(BackendPageFrame, { page: 'profile', family: 'profile', title: 'Profile', heading: false }, {
-        banner: () => h('p', 'Impersonating Ada'),
-        status: () => h('p', 'Connected'),
-        default: () => h('section', 'page'),
-      })),
+    const filled = mount(BackendPageFrame, {
+      props: { page: 'profile', family: 'profile', title: 'Profile', heading: false },
+      slots: { banner: () => h('p', 'Impersonating Ada'), status: () => h('p', 'Connected'), default: () => h('section', 'page') },
     })
     const order = [...filled.element.children].map(child => child.getAttribute('data-backend-region') ?? child.tagName)
     expect(order).toEqual(['banner', 'MAIN'])
@@ -128,7 +125,7 @@ describe('the module-page frame', () => {
   it('shows an administrator\'s visit in the notices region of every page, first of the notices', () => {
     impersonating.value = true
     try {
-      const frame = mount({ render: () => h('div', h(BackendPageFrame, { page: 'security', family: 'security', title: 'Security' })) })
+      const frame = mount(BackendPageFrame, { props: { page: 'security', family: 'security', title: 'Security' } })
       const order = [...frame.element.children].map(child => child.getAttribute('data-backend-region') ?? child.tagName)
       expect(order).toEqual(['banner', 'MAIN'])
       const banner = frame.find('[data-backend-region="banner"] [data-notices="region"] > aside[data-impersonation="banner"]')
@@ -162,6 +159,40 @@ describe('the module-page frame', () => {
     await nextTick()
     // Turned off, it goes without a reload.
     expect(frame.find('[data-backend-region="banner"]').exists()).toBe(false)
+  })
+
+  it('keeps what a person typed when a notice comes and goes', async () => {
+    const setups = vi.fn()
+    const Form = defineComponent({
+      setup() {
+        setups()
+        const step = ref('email')
+        return () => h('form', { onSubmit: (event: Event) => {
+          event.preventDefault()
+          step.value = 'code'
+        } }, [h('output', step.value), h('input')])
+      },
+    })
+    const frame = mount(BackendPageFrame, { props: { page: 'login', family: 'auth', title: 'Sign in' }, slots: { default: () => h(Form) }, attachTo: document.body })
+    const input = frame.find('input')
+    await input.setValue('1234')
+    await frame.find('form').trigger('submit')
+    input.element.focus()
+    try {
+      for (const notice of [{ message: 'Back at 3 pm.' }, null]) {
+        maintenance.value = notice
+        await nextTick()
+        expect(frame.find('[data-backend-region="banner"]').exists()).toBe(notice !== null)
+        expect(frame.find('input').element).toBe(input.element)
+        expect(document.activeElement).toBe(input.element)
+        expect(input.element.value).toBe('1234')
+        expect(frame.find('output').text()).toBe('code')
+      }
+      expect(setups).toHaveBeenCalledTimes(1)
+    }
+    finally {
+      maintenance.value = null
+    }
   })
 
   it('shows one maintenance banner however many are mounted: the layout\'s, and the frame\'s stands aside', async () => {

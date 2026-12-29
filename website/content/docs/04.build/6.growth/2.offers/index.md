@@ -247,7 +247,8 @@ This is not legal advice ([Subscription law](/docs/ship/compliance/subscriptions
 - **Cancelling ends it.** Someone who comes back after the offer pays the normal price.
 - **Campaign links set no cookie.** The campaign stays in the address and is gone when the visitor leaves. Say in your privacy notice that the values go to your payment provider with an order.
 - **A `utm_` value is cut at 100 characters.**
-- **Guessing codes doesn't work.** After ten wrong ones from one account, codes are refused until an hour after the first ([Rate limits](/docs/ship/security/rate-limits)).
+- **A code is public.** Anyone who knows it can use it, and see its offer on the pricing page. For an offer meant for a few people, leave the `code` out and apply the discount on your server.
+- **Ten wrong codes from one account** at checkout, and codes are refused until an hour after the first ([Rate limits](/docs/ship/security/rate-limits)).
 - **Clicks on a campaign link aren't counted here.** Your newsletter tool does that.
 
 ## Test it

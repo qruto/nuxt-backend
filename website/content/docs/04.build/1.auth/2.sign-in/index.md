@@ -168,7 +168,7 @@ Three things protect an emailed code:
 
 - **It works in one browser.** A code typed in any other than the one that asked for it is refused, so a code read over someone's shoulder or typed into a fake page is useless. The person sees "This code works only in the browser where you asked for it."
 - **It lasts five minutes and three guesses.** An address can also check at most ten codes an hour.
-- **The email says who asked.** It names the browser, the approximate place and the time, so people can ignore a request that wasn't theirs. The place comes from your host, and is left out when the host doesn't provide one.
+- **The email says who asked.** It names the browser, the approximate place and the time, so people can ignore a request that wasn't theirs. On Vercel, the place is the country. It is the city too once you set [`PROTECTION_PROOF_SECRET`](/docs/build/auth/sign-in/bots): your server's signature proves that nobody made the city up. Other hosts provide no place, so the email leaves it out.
 
 The package sends codes and never links. Mail scanners open the links in a message, and would use up a sign-in link before the person sees it.
 

@@ -14,11 +14,11 @@ export type { Appeal } from '../../../convex/ai/reports/index.js'
 
 /**
  * Where an appeal is: no token to read (`none`), reading the decision
- * (`checking`), a link that names no decision (`unknown`), a decision past
- * its six months (`expired`), the form (`form`), or the appeal sent and
+ * (`checking`), a decision that could not be read (`error`), a link that
+ * names no decision (`unknown`), a decision past its six months (`expired`), the form (`form`), or the appeal sent and
  * waiting (`open`), then decided (`upheld`, `reversed`).
  */
-export type ReportAppealState = 'none' | 'checking' | 'unknown' | 'expired' | 'form' | 'open' | 'upheld' | 'reversed'
+export type ReportAppealState = 'none' | 'checking' | 'error' | 'unknown' | 'expired' | 'form' | 'open' | 'upheld' | 'reversed'
 
 /** The functions the appeal calls. */
 export interface ReportAppealApiRefs {
@@ -42,14 +42,14 @@ export interface UseReportAppealReturn {
   token: ComputedRef<string | null>
   /** Where the appeal is. */
   state: ComputedRef<ReportAppealState>
-  /** The decision and its reason, until when it may be appealed, and the appeal sent, if any: `undefined` while it is read, `null` for no token or a link that names no decision. */
+  /** The decision and its reason, until when it may be appealed, and the appeal sent, if any: `undefined` while it is read and when it could not be, `null` for no token or a link that names no decision. */
   decision: ComputedRef<Appeal | null | undefined>
   /** Why the decision should change: up to 4,000 characters. */
   text: Ref<string>
   /** `true` while the appeal is on its way. */
   isPending: ComputedRef<boolean>
-  /** Why the last send failed, else `null`. */
-  error: Readonly<Ref<BackendError | null>>
+  /** Why the last send failed, else why the decision could not be read, else `null`. */
+  error: ComputedRef<BackendError | null>
   /** Send the appeal: once per decision. Resolves `true` once the deployment took it, `false` otherwise (nothing written, no form, a refusal); never rejects. */
   send: () => Promise<boolean>
   /** A date of the decision (`at`, `until`) in the active language, as the packaged page writes it. */
@@ -112,7 +112,7 @@ export function useReportAppeal(token?: MaybeRefOrGetter<string | null | undefin
     if (!current.value) return 'none'
     const view = decision.value
     if (view === null) return 'unknown'
-    if (view === undefined) return 'checking'
+    if (view === undefined) return read.error.value ? 'error' : 'checking'
     if (view.appeal) return view.appeal.status
     return view.until < Date.now() ? 'expired' : 'form'
   })
@@ -143,7 +143,7 @@ export function useReportAppeal(token?: MaybeRefOrGetter<string | null | undefin
     decision,
     text,
     isPending: computed(() => pending.value),
-    error,
+    error: computed(() => error.value ?? (state.value === 'error' ? read.error.value : null)),
     send,
     formatDate: at => formatDate(at, { dateStyle: 'long' }, labels.locale.value),
     labels,

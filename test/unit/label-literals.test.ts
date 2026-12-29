@@ -26,12 +26,17 @@ const files = (readdirSync(runtime, { recursive: true }) as string[]).map(file =
 
 /**
  * Words the package shows in English on purpose, each with its reason: an
- * auto-imported helper whose return value is English by contract. Nothing
+ * auto-imported helper whose return value is English by contract, or a
+ * company's name, which no language translates. Nothing
  * else belongs here.
  */
 const ENGLISH_BY_CONTRACT: Record<string, string[]> = {
   // `describeUserAgent` is the English reading; <SecuritySettings> words a device through its labels.
   'auth/composables/use-sessions.ts': ['"Browser · value"'],
+  // A hidden page answers as the router does for a path without a page, word for word.
+  'auth/utils/page-access.ts': ['"Page not found: value"'],
+  // A payment provider's own name, as its receipts sign it.
+  'billing/utils/former-plan.ts': ['"Dodo Payments"'],
 }
 
 /** Attributes whose value a person reads or hears. */

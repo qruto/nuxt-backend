@@ -3,6 +3,7 @@ import { type ArgsDef, type CommandDef, parseArgs, type ParsedArgs } from 'citty
 import { detectAgent } from 'std-env'
 import { computeDeployment, readEnvFiles } from '../deployment'
 import { packageVersion } from '../dirs'
+import { targetRefusal } from '../env-push'
 import type { CapabilityDeployment } from '../convex/core/capabilities'
 import { askOnTerminal } from './ask'
 import { type EXIT_CODES, exitCodeOf, type Failure, failureOf, Interrupted, refusal } from './failure'
@@ -91,6 +92,8 @@ interface BackendCommand<T extends ArgsDef, Data> {
   bare?: readonly string[]
   /** Whether flags it does not declare go on to another program, as `dev`'s do to `nuxt dev`. */
   forwards?: boolean
+  /** Whether its last positional takes every word after it too, as `access admit`'s addresses do. */
+  variadic?: boolean
   run: (run: CommandRun<T>) => Promise<Outcome<Data> | undefined>
 }
 
@@ -117,6 +120,36 @@ function flagsOf(key: string): Array<[string, string | true]> {
 /** The `byFlag` keys that write production, as the flags each takes beside `--yes`. */
 function productionWrites(contract: CommandContract): Array<Array<[string, string | true]>> {
   return Object.keys(contract.byFlag ?? {}).map(flagsOf).filter(flags => flags.some(([name]) => name === 'yes')).map(flags => flags.filter(([name]) => name !== 'yes'))
+}
+
+/** What a run with these arguments may change: the effects of the `byFlag` key that names most of them, else the command's own. */
+function effectsOf(contract: CommandContract, args: Record<string, unknown>): readonly SideEffect[] {
+  const given = Object.entries(contract.byFlag ?? {})
+    .map(([key, effects]) => ({ flags: flagsOf(key).filter(([name]) => name !== 'yes'), effects }))
+    // A string flag may stand in a key without its value: `--preview`.
+    .filter(({ flags }) => flags.every(([name, value]) => value === true ? args[name] === true || typeof args[name] === 'string' : args[name] === value))
+    .sort((a, b) => b.flags.length - a.flags.length)
+  return given[0]?.effects ?? contract.sideEffects
+}
+
+/**
+ * Refuse a write to a deployment the flags do not name ({@link targetRefusal}):
+ * a production write a deploy key moves elsewhere, and a dev one that would
+ * not land on a dev deployment. A command that runs until stopped checks
+ * before its own writes.
+ */
+async function refuseTarget(rootDir: string, contract: CommandContract, args: Record<string, unknown>): Promise<void> {
+  const effects = effectsOf(contract, args)
+  const prod = effects.includes('writes production')
+  // `deploy` alone writes either: `--build` goes by the deploy key, and checks it.
+  if (contract.data === null || (prod ? effects.includes('writes a preview deployment') : !effects.includes('writes the dev deployment'))) return
+  await holdTarget(rootDir, prod, !prod && productionWrites(contract).length > 0 ? ' For production, run it with --prod --yes.' : '')
+}
+
+/** Throw the {@link targetRefusal} there is: for a write, and for a command that reads production with `--prod`. */
+export async function holdTarget(rootDir: string, prod: boolean, hint = ''): Promise<void> {
+  const refused = await targetRefusal(rootDir, prod)
+  if (refused) throw refusal(refused + hint)
 }
 
 /** Whether the command can write anything: such a command has a `--dry-run`. */
@@ -146,15 +179,39 @@ function refuseUnknownFlags(args: Record<string, unknown>, declared: ArgsDef): v
 }
 
 /**
+ * Refuse what the parser takes and no command reads: a word past the ones
+ * the command declares, and whatever stands after `--`, where a flag is a
+ * word (`deploy -- --dry-run` would deploy). So is a string flag that took
+ * the flag after it for its value (`--adopt --dry-run`). A flag is named
+ * without its value and a word is not quoted: either may be a key.
+ */
+function refuseStrayArgs(args: Record<string, unknown> & { _: string[] }, declared: ArgsDef, variadic = false): void {
+  const refuse = (message: string) => {
+    throw refusal(message, { code: 'usage' })
+  }
+  const swallowed = Object.keys(declared).find((name) => {
+    const value = args[name]
+    return declared[name]!.type === 'string' && typeof value === 'string' && value.startsWith('--')
+  })
+  if (swallowed) refuse(`--${swallowed} needs a value, and a flag follows it.`)
+  const words = args._
+  const flags = words.filter(word => word.startsWith('-')).map(word => word.split('=')[0]!)
+  if (flags.length > 0) refuse(`${flags.join(', ')} ${flags.length === 1 ? 'stands' : 'stand'} after --, where a flag does nothing: leave the -- out.`)
+  const takes = Object.values(declared).filter(arg => arg.type === 'positional').length
+  const extra = words.length - takes
+  if (extra > 0 && !variadic) refuse(`it was given ${extra === 1 ? 'one argument' : `${extra} arguments`} it does not take${takes > 0 ? `, past the ${takes === 1 ? 'one' : takes} it does` : ''}. A flag starts with --.`)
+}
+
+/**
  * Confirm a write to production: `--yes`, or a person's yes at a terminal.
  * Anywhere else it is refused, with the command to run. `confirms` is the
  * contract's: what is agreed to, where that is more than the write itself.
  */
-export async function confirmProduction({ yes, json, command, confirms }: { yes: boolean, json: boolean, command: string, confirms?: string }): Promise<void> {
+async function confirmProduction({ yes, json, command, confirms }: { yes: boolean, json: boolean, command: string, confirms?: string }): Promise<void> {
   if (yes) return
   const said = confirms ? ` ${confirms[0]!.toUpperCase()}${confirms.slice(1)}.` : ''
   if (!json && canPrompt() && /^y(?:es)?$/i.test(await askOnTerminal(`[nuxt-backend] This writes production.${said} Continue? (y/N) `))) return
-  throw refusal(`it writes production, which takes --yes: add it to confirm, or --dry-run to see the plan.${said}`, { code: 'unconfirmed', fix: command.includes('--yes') ? command : `${command} --yes` })
+  throw refusal(`it writes production, which takes --yes: add it to confirm, or --dry-run to see the plan.${said}`, { code: 'unconfirmed', fix: `${command} --yes` })
 }
 
 /** The path of what no command ends itself: an unknown command, a group without its subcommand. */
@@ -196,8 +253,9 @@ export function report<Data>(path: string, outcome: Outcome<Data>, { json, dryRu
 /**
  * A command under its contract: registered, its side effects appended to
  * its description, and its `run` held to the rules every command keeps. An
- * unknown flag is refused, a write to production confirmed, and what the
- * run returns, or throws, becomes the output and the exit code.
+ * unknown flag or a stray argument is refused, and so is a deployment the
+ * flags do not name; a write to production is confirmed, and what the run returns, or throws,
+ * becomes the output and the exit code.
  */
 export function withContract<const T extends ArgsDef, Data>(path: string, contract: CommandContract, command: BackendCommand<T, Data>): CommandDef<ArgsDef> {
   COMMAND_CONTRACTS.set(path, contract)
@@ -212,7 +270,11 @@ export function withContract<const T extends ArgsDef, Data>(path: string, contra
       const dryRun = args['dry-run'] === true
       const end = (outcome: Outcome<Data>) => report(path, outcome, { json, dryRun, deployment: 'prod' in declared ? deploymentOf(rootDir, args.prod === true) : null })
       try {
-        if (!command.forwards) refuseUnknownFlags(args, declared)
+        if (!command.forwards) {
+          refuseUnknownFlags(args, declared)
+          refuseStrayArgs(args, declared, command.variadic)
+        }
+        await refuseTarget(rootDir, contract, args)
         if (!dryRun && productionWrites(contract).some(flags => flags.every(([name, value]) => args[name] === value))) await confirmProduction({ yes: args.yes === true, json, command: asRun(path, context.rawArgs), confirms: contract.confirms })
         const outcome = await command.run({ args, rawArgs: context.rawArgs, rootDir, json, dryRun, print: progress(json) })
         if (outcome) end(outcome)

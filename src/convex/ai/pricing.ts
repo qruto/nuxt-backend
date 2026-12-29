@@ -43,13 +43,14 @@ export function requireReportedCost(cost: unknown, where: string): void {
  * One call's credits: its reported cost at `creditsPerUsd`, else, once it
  * finished, its tokens at `prices` (keyed by the id the call was made with).
  * A refused call never answered and costs nothing. `undefined` for a call
- * that cannot be priced: one that finished with no cost and no price, or a
- * stream that broke or was left unread before it reported anything.
+ * that cannot be priced: one that finished with no cost and no price, or
+ * whose provider counted no tokens, or a stream that broke or was left
+ * unread before it reported anything.
  */
 function priceCall(call: ModelCall, cost: Pick<ReportedCost<PropertyValidators>, 'creditsPerUsd' | 'prices'>): number | undefined {
   if (call.state === 'refused') return 0
   if (call.usd !== undefined) return call.usd * cost.creditsPerUsd
-  if (call.state === 'finished' && cost.prices?.[call.usage.model]) return priceTokens(call.usage, cost.prices)
+  if (call.state === 'finished' && !call.uncounted && cost.prices?.[call.usage.model]) return priceTokens(call.usage, cost.prices)
   return undefined
 }
 
@@ -57,7 +58,7 @@ function priceCall(call: ModelCall, cost: Pick<ReportedCost<PropertyValidators>,
  * Credits for the model calls a run made, from the cost each one reported at
  * `creditsPerUsd`, or its tokens at `prices` when it reported none. A run
  * with no call costs nothing but the `minimum`. `undefined` when a call
- * cannot be priced (no cost, no price, or a stream that never reported one):
+ * cannot be priced (no cost, no price or no token counts, or a stream that never reported one):
  * the caller then settles at the reservation, never at a guess.
  */
 export function priceModelCalls(calls: readonly ModelCall[], cost: Pick<ReportedCost<PropertyValidators>, 'creditsPerUsd' | 'prices' | 'round' | 'minimum'>): number | undefined {
@@ -78,18 +79,31 @@ export function priceModelCalls(calls: readonly ModelCall[], cost: Pick<Reported
 /**
  * Credits actually spent, once the work is done — `undefined` when the cost
  * was fixed up front, or reported by no call it could be priced from, and the
- * reservation settles as-is.
+ * reservation settles as-is. So it does when the app's `finalize` throws:
+ * the work is done and its answer belongs to the caller, so the mistake is
+ * logged, and costs neither the answer nor the charge.
  */
 export function finalizeCost(cost: unknown, result: unknown, usage: MeteredUsage, calls: readonly ModelCall[] = []): number | undefined {
   if (isReportedCost(cost)) {
     const credits = priceModelCalls(calls, cost)
     if (credits === undefined) {
-      logBackend('warn', 'ai.cost_unreported', `A model call reported no cost (no price covers its model, or its stream never reached its end): charging the ${usage.cost} credits reserved. Add the model to the cost's \`prices\`, and read a stream to its end.`)
+      logBackend('warn', 'ai.cost_unreported', `A model call reported no cost (no price covers its model, its provider sent no token counts, or its stream never reached its end): charging the ${usage.cost} credits reserved. Add the model to the cost's \`prices\`, turn on the provider's usage reports (\`includeUsage: true\` in @ai-sdk/openai-compatible), and read a stream to its end.`)
     }
     return credits
   }
   if (typeof cost !== 'object' || cost === null || !('finalize' in cost)) return undefined
-  return (cost as FinalizedCost<PropertyValidators, unknown>).finalize(result, usage)
+  try {
+    return (cost as FinalizedCost<PropertyValidators, unknown>).finalize(result, usage)
+  }
+  catch (error) {
+    logBackend('error', 'ai.cost_finalize_failed', `The cost's \`finalize\` threw: charging the ${usage.cost} credits reserved. Fix it, or add the model it could not price.`, error)
+    return undefined
+  }
+}
+
+/** What `credits` of a reported cost stand for, in US dollars; `undefined` for a cost no dollars are behind. */
+export function creditsInUsd(cost: unknown, credits: number): number | undefined {
+  return isReportedCost(cost) ? credits / cost.creditsPerUsd : undefined
 }
 
 /** What one model charges, in credits per {@link ModelPrice.per} tokens. */
@@ -103,6 +117,13 @@ export interface ModelPrice {
    * separately. Omit and cached tokens are billed as ordinary input.
    */
   cachedInput?: number
+  /**
+   * Credits per block of input tokens written to the prompt cache, when the
+   * model prices them separately (Claude: 1.25 times `input` for the
+   * 5-minute cache, twice `input` for the 1-hour one). Omit and they are
+   * billed as ordinary input.
+   */
+  cacheWrite?: number
   /** Tokens each rate covers. Default 1; use `1_000_000` for per-million rates. */
   per?: number
 }
@@ -120,6 +141,8 @@ export interface TokenUsage {
   output: number
   /** Cache-read input tokens, when the model reports them separately. */
   cachedInput?: number
+  /** Input tokens written to the prompt cache, when the model reports them separately. */
+  cacheWrite?: number
 }
 
 /**
@@ -135,7 +158,7 @@ export interface TokenUsage {
  * ```ts
  * const prices = {
  *   'fast-1': { input: 3, output: 15, per: 1_000_000 },
- *   'deep-1': { input: 15, output: 75, cachedInput: 1.5, per: 1_000_000 },
+ *   'deep-1': { input: 15, output: 75, cachedInput: 1.5, cacheWrite: 18.75, per: 1_000_000 },
  * }
  * priceTokens({ model: 'fast-1', input: 12_000, output: 800 }, prices) // → 0.048
  * ```
@@ -156,13 +179,12 @@ export function priceTokens(
   if (!(per > 0)) {
     throw new Error(`[nuxt-backend] priceTokens: 'per' must be a positive number of tokens (got ${per}).`)
   }
-  // Cached input is priced separately when the entry says so; otherwise those
-  // tokens are ordinary input (the model just billed them cheaper upstream).
-  const cached = usage.cachedInput ?? 0
-  const input = price.cachedInput === undefined ? usage.input + cached : usage.input
-  const cost = (input * price.input
+  // Cache reads and writes are priced separately when the entry says so;
+  // otherwise those tokens are ordinary input.
+  const cost = (usage.input * price.input
     + (usage.output ?? 0) * price.output
-    + cached * (price.cachedInput ?? 0)) / per
+    + (usage.cachedInput ?? 0) * (price.cachedInput ?? price.input)
+    + (usage.cacheWrite ?? 0) * (price.cacheWrite ?? price.input)) / per
   const rounded = options.round === 'up'
     ? Math.ceil(cost)
     : options.round === 'nearest' ? Math.round(cost) : cost

@@ -98,14 +98,14 @@ export const PAIRS = [
 ]
 
 /** Splits a list on its top-level commas. */
-function splitTopLevel(text, separator = ',') {
+function splitTopLevel(text) {
   const parts = []
   let depth = 0
   let current = ''
   for (const char of text) {
     if (char === '(') depth++
     if (char === ')') depth--
-    if (char === separator && depth === 0) {
+    if (char === ',' && depth === 0) {
       parts.push(current.trim())
       current = ''
     }

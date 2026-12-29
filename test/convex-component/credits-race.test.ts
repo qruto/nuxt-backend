@@ -398,16 +398,51 @@ describe('a metered stream\'s request is claimed by one dispatch', () => {
   const request = { streamId: 's1', name: 'answer', entityId: USER, userId: USER, args: '{}', meterId: METER, cost: 5, externalId: 'stream-1' }
   const status = async () => (await t.query(api.ai.getByStream, { streamId: 's1' }))?.status
 
-  test('the first claim wins, every other loses, and the run still settles', async () => {
+  beforeEach(async () => {
+    await seed(100)
+    await debit('stream-1', 5)
     await t.mutation(api.ai.createRequest, request)
+  })
+
+  test('its timer gives the credits back while nobody opened it, and it can\'t be opened then', async () => {
+    await t.mutation(api.ai.expireRequest, { streamId: 's1' })
+    expect(await meter()).toMatchObject({ balance: 100 })
+    expect(await status()).toBe('released')
+    expect(await t.mutation(api.ai.claimRequest, { streamId: 's1' })).toBe('taken')
+  })
+
+  test('its credits stay held for the whole run once it is opened, however late', async () => {
+    advanceClock(9 * 60 * 1000)
+    expect(await t.mutation(api.ai.claimRequest, { streamId: 's1' })).toBe('claimed')
+    // The timer that comes now finds it running.
+    await t.mutation(api.ai.expireRequest, { streamId: 's1' })
+    advanceClock(9 * 60 * 1000)
+    expect(await pendingIds()).toStrictEqual(['stream-1'])
+    await debit('another', 1)
+    expect(await meter()).toMatchObject({ balance: 94 })
+    // A run that died gives them back.
+    advanceClock(60 * 1000)
+    await debit('later', 1)
+    expect(await pendingIds()).not.toContain('stream-1')
+  })
+
+  test('one whose hold lapsed expires, and one that holds nothing never does', async () => {
+    await t.mutation(api.ai.createRequest, { ...request, streamId: 'free', meterId: undefined, externalId: 'free-1' })
+    advanceClock(PENDING_SPEND_TTL_MS)
+    expect(await t.mutation(api.ai.claimRequest, { streamId: 's1' })).toBe('expired')
+    expect(await status()).toBe('released')
+    expect(await t.mutation(api.ai.claimRequest, { streamId: 'free' })).toBe('claimed')
+  })
+
+  test('the first claim wins, every other loses, and the run still settles', async () => {
     const claims = await Promise.all([1, 2, 3].map(() => t.mutation(api.ai.claimRequest, { streamId: 's1' })))
-    expect(claims.filter(Boolean)).toHaveLength(1)
+    expect(claims.sort()).toEqual(['claimed', 'taken', 'taken'])
     expect(await status()).toBe('streaming')
-    expect(await t.mutation(api.ai.claimRequest, { streamId: 'unknown' })).toBe(false)
+    expect(await t.mutation(api.ai.claimRequest, { streamId: 'unknown' })).toBe('taken')
     await t.mutation(api.ai.markSettled, { streamId: 's1' })
     expect(await status()).toBe('settled')
     // A finished request is claimed by no one.
-    expect(await t.mutation(api.ai.claimRequest, { streamId: 's1' })).toBe(false)
+    expect(await t.mutation(api.ai.claimRequest, { streamId: 's1' })).toBe('taken')
   })
 })
 

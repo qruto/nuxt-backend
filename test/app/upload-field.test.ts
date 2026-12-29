@@ -329,6 +329,65 @@ describe('useShareLink, on the backend mock', () => {
     expect(page.find('code').exists()).toBe(false)
   })
 
+  it('forgets the link once it is replaced elsewhere, or the person signs out', async () => {
+    let sharedAt = 1
+    backend.state.queries['backend:getShareLink'] = null
+    backend.stub('backend:enableShareLink', () => {
+      backend.state.queries['backend:getShareLink'] = { sharedAt: ++sharedAt }
+      return { token: 'tok', url: `https://panels.example.com/s/${sharedAt}` }
+    })
+    const page = await mountSuspended(ShareStrip, { props: { stripId: 'strip-1' } })
+    const enable = async () => {
+      await page.find('[data-test="enable"]').trigger('click')
+      await flushPromises()
+    }
+    await enable()
+    // A new link in this tab replaces the one on screen.
+    await enable()
+    expect(page.find('code').text()).toBe('https://panels.example.com/s/3')
+    // Another tab's: this one's token opens nothing any more.
+    backend.state.queries['backend:getShareLink'] = { sharedAt: 9 }
+    await flushPromises()
+    expect(page.find('[data-test="state"]').text()).toBe('shared since 9')
+    expect(page.find('code').exists()).toBe(false)
+    await enable()
+    expect(page.find('code').exists()).toBe(true)
+    backend.state.user = null
+    await flushPromises()
+    expect(page.find('code').exists()).toBe(false)
+  })
+
+  it('ties the link to its row: an answer for the row before is not shown, and an update of the same row keeps it', async () => {
+    let answer!: () => void
+    backend.state.queries['backend:getShareLink'] = { sharedAt: 1 }
+    backend.stub('backend:enableShareLink', ({ id }: { id: string }) => new Promise((resolve) => {
+      answer = () => resolve({ token: 'tok', url: `https://panels.example.com/s/${id}` })
+    }))
+    const strip = ref({ _id: 'strip-1', title: 'Rain' })
+    let share!: ReturnType<typeof useShareLink>
+    await mountSuspended(defineComponent({
+      setup() {
+        share = useShareLink('strips', () => strip.value._id)
+        return () => h('div')
+      },
+    }))
+    const late = share.enable()
+    strip.value = { _id: 'strip-2', title: 'Snow' }
+    await flushPromises()
+    answer()
+    expect((await late).url).toBe('https://panels.example.com/s/strip-1')
+    await flushPromises()
+    expect(share.url.value).toBeNull()
+
+    const own = share.enable()
+    await flushPromises()
+    answer()
+    await own
+    strip.value = { _id: 'strip-2', title: 'Snow, at last' }
+    await flushPromises()
+    expect(share.url.value).toBe('https://panels.example.com/s/strip-2')
+  })
+
   it('keeps a refusal in error', async () => {
     backend.state.queries['backend:getShareLink'] = null
     backend.fail('backend:enableShareLink', backendError('forbidden', { reason: 'cannot_share' }))

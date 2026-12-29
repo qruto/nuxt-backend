@@ -243,9 +243,10 @@ function reportingActions<Builder>(builder: Builder): Builder {
  * read on every call (a removed member is locked out immediately, not at
  * token expiry), and its `roles` the member's role. The `admin` builder
  * reads the role fresh too, so a demoted admin is refused on their next
- * call. The mutations and actions of every builder read the account fresh,
- * so a ban or a deletion lands on the next write; `authed` queries read
- * the token's claims, which can lag by up to its 15-minute lifetime.
+ * call. Both, and the mutations and actions of `authed`, read the account
+ * and the session fresh, so a ban, a deletion or a sign-out from another
+ * device lands on the next call; `authed` queries read the token's claims,
+ * which can lag by up to its 15-minute lifetime.
  *
  * Impersonation is one rule: while an administrator impersonates a person,
  * every `admin` function refuses, and so does every `sensitive` and
@@ -313,14 +314,14 @@ export function createFunctions<DM extends GenericDataModel>(
   return {
     /**
      * Signed-in (and not banned): injects `ctx.user`. Its mutations and
-     * actions read the account fresh, so a ban lands at once; its queries
-     * read the token's claims.
+     * actions read the account and the session fresh, so a ban or a
+     * sign-out lands at once; its queries read the token's claims.
      */
     authed: tier<{ user: User }, FunctionDeclaration>('authed', { feature: true }, async (ctx, _write, rule) => ({ user: await authorization.requireUser(ctx, rule) })),
     /**
      * Workspace member (fresh check), of one of its `roles` when the
      * function names some: injects `ctx.user` + `ctx.workspace`
-     * (`{ id, slug, name, role }`). Its writes read the account fresh too.
+     * (`{ id, slug, name, role }`). It reads the account and the session fresh too.
      */
     workspace: tier<{ user: User, workspace: Workspace }, MemberFunctionDeclaration>('workspace', { roles: true, feature: true }, async (ctx, _write, rule, { roles }) => {
       const { user, workspace } = await authorization.requireWorkspace(ctx, { ...rule, ...(roles ? { role: [...roles] } : {}) })
@@ -332,15 +333,16 @@ export function createFunctions<DM extends GenericDataModel>(
      * `ctx.user`. It refuses an impersonated session on every call, and its
      * mutations and actions take a sign-in from the last ten minutes unless
      * the function says `recentSignIn: false` (`reauthentication_required`).
-     * On a `sandbox` deployment it refuses an administrator whose account
-     * is not passkey-only (`forbidden`, reason `passkey_only_admin`).
+     * On a `sandbox` deployment, and on a preview with a public dev inbox, it
+     * refuses an administrator who did not sign in with a passkey, to a
+     * passkey-only account (`forbidden`, reason `passkey_only_admin`).
      */
     admin: tier<{ user: User }, FunctionDeclaration>('admin', {}, async (ctx, _write, rule) => {
       const { recentSignIn, ...caller } = rule
       const user = await authorization.requireUser(ctx, { ...caller, fresh: true, impersonation: 'refused' })
       if (!isAdministrator(user, administrators)) throw backendError('forbidden', { reason: 'role' }, 'Forbidden: missing required role')
       refuseStaleSignIn(user.claims, recentSignIn, 'This function')
-      // A sandbox's administrator signs in with passkeys only: its public inbox shows codes.
+      // Where the dev inbox is public, administrators use a passkey.
       await authorization.requireAdminSignIn(ctx, user)
       return { user }
     }, RECENT_SIGN_IN_TTL),

@@ -39,7 +39,7 @@
     p a:hover, li a:hover { text-decoration: underline; }
     figure { width: 100%; }
     img { border-radius: var(--r); }
-    .cards li { display: block; padding: 0; border: 0; }
+    .cards li { display: grid; grid-template-rows: 1fr auto; align-items: stretch; padding: 0; border: 0; }
     .page :is(h2, p, figure, figcaption) { margin: 0; }
     .panels figure { display: grid; gap: 0.6rem; align-content: start; }
     section > button { align-self: start; }
@@ -60,6 +60,8 @@
 
 /* A list of strips: a raised card each, with its three frames above the idea. */
 [data-shell='root'] .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1.25rem; }
+/* An open "Delete" makes its own card longer, not its neighbours. */
+[data-shell='root'] .cards:has(details[open]) { align-items: start; }
 [data-shell='root'] .card { display: grid; gap: 0.6rem; height: 100%; box-sizing: border-box; padding: 0.75rem 0.75rem 1rem; border-radius: var(--r-lg); background: var(--grad-plaque); box-shadow: var(--plaque); color: inherit; text-decoration: none; align-content: start; }
 [data-shell='root'] .card > :not(.frames) { padding-inline: 0.35rem; }
 [data-shell='root'] .card:hover { filter: brightness(1.04); }

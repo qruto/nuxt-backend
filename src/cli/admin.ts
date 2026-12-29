@@ -50,9 +50,9 @@ export async function deploymentHasAdmin(rootDir: string, { prod }: { prod: bool
   }
 }
 
-/** The command that makes `email` an administrator, as a person types it. */
-function setRoleCommand(rootDir: string | undefined, email: string, prod: boolean): string {
-  return `npx convex run${prod ? ' --prod' : ''} ${BACKEND_MODULE}:setUserRole '${JSON.stringify({ email, role: 'admin' })}'`
+/** The command that makes an address an administrator, with a stand-in for it, as a person types it. */
+function setRoleCommand(rootDir: string | undefined, prod: boolean): string {
+  return `npx convex run${prod ? ' --prod' : ''} ${BACKEND_MODULE}:setUserRole '${JSON.stringify({ email: 'you@example.com', role: 'admin' })}'`
 }
 
 /** The admin-bootstrap finding for what {@link deploymentHasAdmin} read: none when it could not read. */
@@ -63,7 +63,7 @@ export function adminBootstrapFindings(hasAdmin: boolean | null, { prod, rootDir
     'admin-bootstrap',
     'warn',
     'No account holds the admin role yet: nobody can open the admin console (/admin), ban an account or act as one.',
-    `Sign in once, then run \`npx nuxt-backend doctor --fix${prod ? ' --prod' : ''}\` and enter your address, or \`${setRoleCommand(rootDir, 'you@example.com', prod)}\`.`,
+    `Sign in once, then run \`npx nuxt-backend doctor --fix${prod ? ' --prod' : ''}\` and enter your address, or \`${setRoleCommand(rootDir, prod)}\`.`,
   )]
 }
 
@@ -213,7 +213,7 @@ export async function firstAdministratorOnFix(rootDir: string, { prod, interacti
   if (interactive) return bootstrapAdmin(rootDir, { prod, ask, print })
   const hasAdmin = await deploymentHasAdmin(rootDir, { prod })
   if (hasAdmin === true) return null
-  const fix = `Run \`npx nuxt-backend doctor --fix${prod ? ' --prod' : ''}\` at a terminal, or \`${setRoleCommand(rootDir, 'you@example.com', prod)}\`.`
+  const fix = `Run \`npx nuxt-backend doctor --fix${prod ? ' --prod' : ''}\` at a terminal, or \`${setRoleCommand(rootDir, prod)}\`.`
   print(hasAdmin === false
     ? `[nuxt-backend] doctor --fix: no first administrator made: there is no terminal to ask at. ${fix}`
     : `[nuxt-backend] doctor --fix: could not check for a first administrator: the deployment's accounts did not answer, or hold more than doctor reads. If none holds the admin role, ${fix.charAt(0).toLowerCase()}${fix.slice(1)}`)

@@ -1,4 +1,4 @@
-import { computed, getCurrentInstance, onMounted, ref, type ComputedRef } from 'vue'
+import { computed, getCurrentInstance, onMounted, ref, watch, type ComputedRef } from 'vue'
 import { type Passkey, type RegisterPasskeyOptions, useAuthSession } from '../utils/auth-session'
 import { unwrapAuth } from '../utils/auth-result'
 import { preparePasskeyPrompt } from '../utils/passkey-prompt'
@@ -95,16 +95,35 @@ export function usePasskeys(options: UsePasskeysOptions = {}): UsePasskeysReturn
   const capabilities = ref<PasskeyCapabilities | null>(null)
   const userOf = () => auth.user.value as { id: string, email: string, passkeyOnly?: boolean | null } | null | undefined
 
+  // Only the latest load answers: an older one that lands after it knows less.
+  let latest = 0
+
+  /**
+   * The device keeps only the passkeys the account still holds (the WebAuthn
+   * Signal API). The list is the session cookie's, which another window may
+   * have changed: it speaks for the account this one shows only when every
+   * row names it, or, empty, once the session read again is still its own.
+   */
+  async function tellDevice(rows: Passkey[], mine: number): Promise<void> {
+    const id = userOf()?.id
+    if (!id || rows.some(row => row.userId !== id)) return
+    if (rows.length === 0) await auth.session.value.refetch()
+    if (mine !== latest || userOf()?.id !== id) return
+    await signalAcceptedCredentials(id, rows.flatMap(row => (row.credentialID ? [row.credentialID] : [])))
+  }
+
   async function refresh(): Promise<void> {
+    const mine = ++latest
     loads.value++
     loadFailure.value = null
     try {
-      list.value = unwrapAuth<Passkey[] | null>(await client.passkey.listUserPasskeys()) ?? []
-      // The device keeps only the passkeys the account still holds (the WebAuthn Signal API).
-      const user = userOf()
-      if (user) void signalAcceptedCredentials(user.id, list.value.flatMap(passkey => (passkey.credentialID ? [passkey.credentialID] : [])))
+      const rows = unwrapAuth<Passkey[] | null>(await client.passkey.listUserPasskeys()) ?? []
+      if (mine !== latest) return
+      list.value = rows
+      void tellDevice(rows, mine).catch(() => undefined)
     }
     catch (cause) {
+      if (mine !== latest) return
       list.value = undefined
       loadFailure.value = failureOf(cause)
     }
@@ -120,6 +139,17 @@ export function usePasskeys(options: UsePasskeysOptions = {}): UsePasskeysReturn
       capabilities.value = await clientCapabilities()
     })
     if (options.immediate ?? true) onMounted(refresh)
+    // The list is one account's: another, or signing out, drops it, and the next account's loads.
+    let dropped = false
+    watch(() => userOf()?.id, (now, before) => {
+      if (before) {
+        latest++
+        list.value = undefined
+        loadFailure.value = null
+        dropped = true
+      }
+      if (now && dropped && (options.immediate ?? true)) void refresh()
+    })
   }
 
   return {

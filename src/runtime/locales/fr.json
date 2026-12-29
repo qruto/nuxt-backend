@@ -196,6 +196,7 @@
       "keep": "Conserver mon compte",
       "keeping": "Conservation de votre compte…",
       "kept": "Votre compte est conservé.",
+      "nothingToCancel": "Il n’y a rien à annuler : la suppression a déjà été annulée ou a déjà commencé.",
       "filesPart": "Vos fichiers, partie {part} sur {count}",
       "impersonating": "Un administrateur qui agit au nom de ce compte ne peut ni exporter ses données ni le supprimer."
     },
@@ -310,6 +311,9 @@
       "managed": "Le propriétaire et les administrateurs de votre espace de travail gèrent son forfait et achètent ses {unit}.",
       "finishingPurchase": "Finalisation de votre achat…",
       "paymentFailed": "Votre paiement n’a pas abouti. Rien n’a été débité, et vous pouvez réessayer.",
+      "formerPlan": "Votre ancien forfait",
+      "formerBilled": "{plan} est toujours payé via {provider}, notre ancien prestataire de paiement. Un forfait acheté ici n’y met pas fin. Pour le résilier, utilisez le lien dans les reçus que {provider} vous a envoyés par e-mail.",
+      "formerContact": "Introuvable ? Contactez-nous",
       "confirmTitle": "Résilier le forfait",
       "confirmEnds": "Le forfait prend fin le {date}. Tout ce qu’il inclut reste disponible d’ici là.",
       "confirmEndsPeriod": "Le forfait prend fin avec la période en cours. Tout ce qu’il inclut reste disponible d’ici là.",
@@ -361,6 +365,10 @@
       "ends": "prend fin le {date}",
       "changing": "Changement de forfait programmé",
       "changesTo": "passe le {date} à {plan}",
+      "formerPlan": "Votre ancien forfait",
+      "formerBilled": "{plan} est toujours payé via {provider}, notre ancien prestataire de paiement. Pour le résilier ou en changer, utilisez le lien dans les reçus que {provider} vous a envoyés par e-mail.",
+      "formerEnds": "{plan} est payé via {provider}, notre ancien prestataire de paiement, et se termine le {date}.",
+      "formerContact": "Introuvable ? Contactez-nous",
       "managed": "Le propriétaire et les administrateurs de votre espace de travail gèrent son forfait.",
       "portal": "Gérer la facturation",
       "updatePayment": "Mettre à jour le moyen de paiement",
@@ -368,6 +376,11 @@
       "resume": "Reprendre le forfait",
       "resuming": "Reprise…",
       "resumed": "Le forfait est de nouveau actif.",
+      "pauseSet": "Pause programmée",
+      "pausesOn": "en pause le {date}, reprend le {resumes}",
+      "cancelPause": "Annuler la pause",
+      "cancelingPause": "Annulation de la pause…",
+      "pauseCanceled": "La pause est annulée : le forfait se renouvelle comme avant.",
       "keepPlan": "Conserver le forfait",
       "keeping": "Conservation du forfait…",
       "kept": "Le forfait sera de nouveau renouvelé.",
@@ -515,6 +528,7 @@
           "passkey_added": "{actor} : ajout d’une clé d’accès",
           "passkey_removed": "{actor} : suppression d’une clé d’accès",
           "passkey_only_changed": "{actor} : modification de l’accès par code de connexion",
+          "two_factor_changed": "{actor} : activation ou désactivation de l’application d’authentification",
           "email_changed": "{actor} : modification de l’adresse e-mail",
           "session_revoked": "{actor} : fermeture d’une session",
           "new_device": "{actor} : connexion depuis un nouvel appareil"
@@ -531,7 +545,11 @@
           "impersonation_stopped": "{actor} : fin d’une session en tant que {subject}",
           "role_changed": "{actor} : rôle {role} de l’application attribué à {subject}",
           "user_banned": "{actor} : bannissement de {subject}",
-          "user_unbanned": "{actor} : levée du bannissement de {subject}"
+          "user_unbanned": "{actor} : levée du bannissement de {subject}",
+          "user_created": "{actor} : création d’un compte pour {subject}",
+          "user_updated": "{actor} : modification du compte de {subject}",
+          "password_set": "{actor} : définition d’un mot de passe pour {subject}",
+          "user_removed": "{actor} : suppression d’un compte"
         },
         "flag": {
           "changed": "{actor} : modification du flag {flag}"
@@ -582,6 +600,7 @@
           "subscription_updated": "{actor} : mise à jour d’un abonnement",
           "subscription_canceled": "{actor} : résiliation d’un abonnement",
           "subscription_revoked": "{actor} : fin d’un abonnement",
+          "extra_subscription_ended": "{actor} : deuxième forfait résilié et remboursé",
           "order_paid": "{actor} : paiement enregistré",
           "order_refunded": "{actor} : remboursement enregistré",
           "refund_issued": "{actor} : remboursement effectué",
@@ -627,6 +646,7 @@
     "admin": {
       "title": "Administration",
       "tabsLabel": "Sections d’administration",
+      "openSecurity": "Ouvrir les paramètres de sécurité",
       "tabs": {
         "users": "Utilisateurs",
         "workspaces": "Espaces de travail",
@@ -838,6 +858,10 @@
         "open": "Lire",
         "close": "Fermer",
         "answered": "Répondu",
+        "unverified": "Expéditeur non vérifié",
+        "unverifiedHint": "Rien ne prouve que cet e-mail vient de cette adresse. Vérifiez avant de donner des informations sur un compte.",
+        "replyTo": "Votre réponse part vers {address}.",
+        "replyToUnknown": "La destination de la réponse n’a pas été enregistrée : regardez chez votre prestataire d’e-mail avant de répondre.",
         "replyLabel": "Votre réponse",
         "replyHint": "Elle part de l’adresse de support et reste dans le fil.",
         "send": "Envoyer la réponse",
@@ -915,6 +939,7 @@
       "pageLoading": "Chargement de la page…",
       "newer": "Plus récents",
       "older": "Plus anciens",
+      "noneSoFar": "Aucun résultat pour l’instant. « {older} » cherche plus loin.",
       "close": "Fermer",
       "confirmAccept": "Confirmer",
       "confirmCancel": "Annuler",
@@ -1125,7 +1150,8 @@
         "skipReasons": {
           "malformed": "ce n’est pas une adresse",
           "reserved": "domaine réservé",
-          "account": "a déjà un compte"
+          "account": "a déjà un compte",
+          "unsubscribed": "s’est désinscrite de vos e-mails"
         },
         "admissionsTitle": "Adresses invitées",
         "noAdmissions": "Aucune adresse invitée pour l’instant.",
@@ -1176,16 +1202,20 @@
         "preview": "M’envoyer un aperçu",
         "previewing": "Envoi…",
         "previewed": "Un aperçu est en route vers votre adresse.",
+        "notPreviewed": "Aucun aperçu n’a été envoyé. Vérifiez que ce déploiement peut envoyer des e-mails à votre adresse.",
         "sendAt": "Envoyer le",
         "sendAtHint": "Laissez vide pour envoyer maintenant.",
         "send": "Envoyer l’e-mail",
         "sending": "Envoi…",
-        "sendConfirm": "Envoyer cet e-mail à toutes les personnes de son audience qui l’ont accepté ? Il part une seule fois et ne peut pas être rappelé.",
+        "sendConfirm": "Envoyer cet e-mail maintenant à toutes les personnes de son audience qui l’ont accepté ? Il part une seule fois et ne peut pas être rappelé.",
+        "scheduleConfirm": "Envoyer cet e-mail le {date} à toutes les personnes de son audience qui l’ont accepté ? Il part une seule fois. Vous pouvez l’annuler jusque-là.",
         "sent": "L’e-mail est en route.",
+        "notSent": "Rien n’a été envoyé : l’e-mail a été annulé entre-temps.",
         "scheduled": "L’e-mail est programmé.",
         "cancel": "Annuler l’e-mail",
         "cancelling": "Annulation…",
         "cancelled": "L’e-mail est annulé.",
+        "notCancelled": "Rien n’a été annulé : l’e-mail est déjà parti ou avait déjà été annulé.",
         "testMode": "Les e-mails ne partent qu’en production. Ici, envoyez-vous un aperçu.",
         "noAddress": "Ajoutez votre adresse postale (`backend.brand.address` dans app.config) avant d’envoyer : chaque e-mail marketing la contient.",
         "notSynced": "Exécutez d’abord npx nuxt-backend email sync : l’audience n’est pas encore chez le prestataire d’e-mail."
@@ -1261,6 +1291,7 @@
           "other": "Autre"
         },
         "notices": "Notifications",
+        "more": "Tous les signalements ne sont pas affichés ici. Votre décision les clôt tous.",
         "notifier": "De {name}, {email}",
         "anonymous": "Envoyé sans nom",
         "signedBy": "Signé par {name}",
@@ -1272,6 +1303,9 @@
           "terms": "Enfreint nos conditions",
           "illegal": "Illégal"
         },
+        "removeCopies": "Supprimer aussi toutes les copies identiques",
+        "removeCopiesHint": "Pour une demande de retrait valable. Les fichiers et tous ceux qui leur sont identiques sont supprimés de tous les comptes et ne peuvent plus être importés.",
+        "removeCopiesConfirm": "Masquer ceci et supprimer ces fichiers ainsi que tous les fichiers identiques, dans tous les comptes ? Ils ne pourront pas être restaurés, même après un recours.",
         "hide": "Masquer",
         "dismiss": "Rejeter",
         "flag": "Signaler une infraction présumée",
@@ -1287,7 +1321,9 @@
         "appealText": "L’auteur a écrit",
         "uphold": "Maintenir la décision",
         "reverse": "L’annuler",
-        "appealDecided": "Décision prise. L’auteur a été prévenu."
+        "appealDecided": "Décision prise. L’auteur a été prévenu.",
+        "appealRestored": "Décision annulée. Le contenu est de nouveau affiché et l’auteur a été prévenu.",
+        "appealWithheld": "Décision annulée, et l’auteur a été prévenu. Le contenu est encore masqué. S’il a été signalé de nouveau, rejetez ces signalements pour l’afficher."
       },
       "waitlist": {
         "title": "Liste d’attente",
@@ -1332,6 +1368,7 @@
         "declineConfirm": "Refuser {count} inscription ? Son ticket est retiré. | Refuser {count} inscriptions ? Leurs tickets sont retirés.",
         "abuseConfirm": "Retirer {count} inscription pour abus ? Ce qu’elle a apporté à l’ami qui l’a partagée lui est repris. | Retirer {count} inscriptions pour abus ? Ce que chacune a apporté à l’ami qui l’a partagée lui est repris.",
         "noEntries": "Personne pour l’instant.",
+        "declinedHint": "Une personne refusée qui a quitté la liste ou dont les données ont été effacées n’apparaît pas ici et reste refusée pendant un an. Pour l’admettre, invitez son adresse dans l’onglet « Accès ».",
         "planTitle": "La prochaine vague",
         "planHint": "Les personnes en attente voient seulement si elles en font partie et combien d’amis il leur manque, jamais sa taille.",
         "planSize": "Personnes",
@@ -1569,6 +1606,9 @@
     "referral": {
       "title": "Inviter des amis",
       "intro": "Partagez votre lien. Quand un ami s’inscrit et paie, vous recevez tous les deux une récompense.",
+      "introFriend": "Partagez votre lien. Quand un ami s’inscrit et paie, il reçoit une récompense.",
+      "introSharer": "Partagez votre lien. Quand un ami s’inscrit et paie, vous recevez une récompense.",
+      "introNoReward": "Partagez votre lien et voyez combien d’amis arrivent par lui.",
       "shareLead": "Essayez cette application avec mon lien.",
       "friendDiscount": "Vous bénéficiez de {name} sur votre premier paiement.",
       "friendTrial": "Vous bénéficiez de {days} jours gratuits.",
@@ -1586,6 +1626,7 @@
       "rewarded": "{count} ami récompensé | Amis récompensés : {count}",
       "sharePages": "Afficher mon code sur les pages que je partage",
       "sharePagesNote": "Un badge sur une page partagée renvoie vers votre lien d’invitation et indique que vous recevez une récompense quand quelqu’un s’inscrit.",
+      "sharePagesNoteNoReward": "Un badge sur une page partagée renvoie vers votre lien d’invitation.",
       "loading": "Récupération de votre lien…",
       "signedOut": "Connectez-vous pour obtenir votre lien.",
       "failed": "Impossible de récupérer votre lien. Réessayez.",
@@ -1657,6 +1698,7 @@
       "signInToSend": "Connectez-vous pour envoyer un cadeau",
       "payHint": "Vous payez maintenant. Tant que le cadeau n’est pas reçu, vous pouvez changer la date ou l’adresse, ou l’annuler avec un remboursement complet.",
       "sentBack": "Payé. Le cadeau part le jour choisi ; vous le trouverez dans Envoyés.",
+      "paymentFailed": "Votre paiement n’a pas abouti. Rien n’a été débité, et vous pouvez réessayer.",
       "nothingToGive": "Aucun cadeau n’est encore en vente.",
       "sendFailed": "Le cadeau n’a pas pu être envoyé",
       "soon": "Les forfaits arrivent bientôt, et les cadeaux avec eux.",
@@ -1796,7 +1838,7 @@
       "contactHint": "Nous vous envoyons par e-mail un accusé de réception et notre décision. Pour du contenu pédopornographique, vous pouvez laisser ces deux champs vides.",
       "signature": "Votre nom complet, en guise de signature",
       "signatureHint": "En signant, vous confirmez être la personne représentée ou pouvoir agir en son nom.",
-      "intimateNote": "Nous statuons dans les 48 heures sur toute demande de retrait d’une image intime partagée sans consentement, et retirons aussi les copies identiques.",
+      "intimateNote": "Nous statuons dans les 48 heures sur toute demande de retrait d’une image intime partagée sans consentement. Si nous l’acceptons, nous retirons aussi les copies identiques.",
       "goodFaith": "Je déclare de bonne foi que ce signalement est exact et complet.",
       "send": "Envoyer le signalement",
       "sending": "Envoi…",
@@ -1812,6 +1854,7 @@
         "title": "Contester une décision",
         "checking": "Vérification du lien…",
         "unknown": "Ce lien de recours ne fonctionne pas. Vérifiez que vous l’avez copié en entier.",
+        "error": "Nous n’avons pas pu ouvrir votre recours. Réessayez plus tard.",
         "hidden": "Le {date}, nous avons retiré « {title} ».",
         "dismissed": "Le {date}, nous avons décidé de conserver « {title} ».",
         "untitled": "votre contenu",
@@ -1831,6 +1874,7 @@
       "unset": "Renseignez appConfig.backend.legal : {fields}.",
       "thisApp": "cette application",
       "merchantLocation": "Là où l’indique la politique de confidentialité de {merchant} ; elle peut les conserver hors de l’EEE et du Royaume-Uni.",
+      "merchantUnnamed": "Notre prestataire de paiement",
       "nav": "Pages légales",
       "pages": {
         "privacy": "Politique de confidentialité",
@@ -2025,16 +2069,20 @@
           "kept": "Aussi longtemps que le compte ; une invitation, avec ou sans réponse, 30 jours après son expiration."
         },
         "auth": {
-          "holds": "Le compte : nom, adresse, langue, rôle dans l’application et bannissement, et s’il a terminé le premier lancement et fermé la liste de tâches d’activation ; ses sessions avec leur navigateur et leur adresse réseau ; ses clés d’accès ; la clé de son application d’authentification et ses codes de secours, chiffrés avec le secret d’authentification ; les codes de connexion et de changement d’e-mail en attente pour son adresse, stockés sous forme de hachages à clé.",
+          "holds": "Le compte : nom, adresse et adresses précédentes, langue, rôle dans l’application et bannissement, et s’il a terminé le premier lancement et fermé la liste de tâches d’activation ; ses sessions avec leur navigateur et leur adresse réseau ; ses clés d’accès ; la clé de son application d’authentification et ses codes de secours, chiffrés avec le secret d’authentification ; les codes de connexion et de changement d’e-mail en attente pour son adresse, stockés sous forme de hachages à clé.",
           "kept": "Aussi longtemps que le compte ; une session, un jour après son expiration ; un code, une heure après son expiration."
         },
         "knownDevices": {
-          "holds": "Les appareils depuis lesquels le compte s’est connecté, pour les alertes de nouvel appareil : un hachage à clé du navigateur, du système et de la plage réseau de chaque appareil (jamais l’empreinte elle-même), les noms du navigateur et du système, la date de première et de dernière détection, et si sa première connexion a fait l’objet d’une alerte.",
+          "holds": "Les appareils depuis lesquels le compte s’est connecté, pour les alertes de nouvel appareil : un hachage à clé du navigateur, du système et de la plage réseau de chaque appareil (jamais l’empreinte elle-même), les noms du navigateur et du système, la date de première et de dernière détection, si sa première connexion a fait l’objet d’une alerte, et les identifiants des sessions ouvertes par un appareil signalé.",
           "kept": "Un an après la dernière détection de l’appareil ; le fait que le compte s’est déjà connecté, aussi longtemps que le compte."
         },
         "access": {
           "holds": "Les invitations par adresse qu’un administrateur a créées pour l’adresse, le ticket qui a admis le compte pendant que l’application était fermée (le registre des utilisations, qui nomme le membre dont le ticket a admis un ami), les codes et liens qu’il a créés en tant qu’administrateur, ses tickets de membre (un hachage de chaque lien, ses utilisations et sa fin), et son inscription sur la liste d’attente : l’adresse, ses réponses, sa place, sa provenance (le formulaire, suivi des utm_source et utm_campaign de l’adresse de la page, choisis par l’auteur du lien et pouvant contenir un identifiant) et l’état de son contact pour les nouvelles du lancement (le consentement à ces nouvelles figure lui-même dans le registre des consentements).",
           "kept": "Une invitation par adresse jusqu’à son utilisation ou sa révocation ; l’enregistrement du ticket aussi longtemps que le compte ; un ticket de membre jusqu’à 30 jours après sa fin ; une inscription sur la liste d’attente jusqu’à ce que la personne la quitte ou soit effacée, et une inscription dont le code n’a jamais été vérifié, un jour."
+        },
+        "waitlistDeclines": {
+          "holds": "Un hachage à clé de l’adresse d’une personne qu’un administrateur a refusée et dont l’inscription sur la liste d’attente a depuis été supprimée (elle a quitté la liste, ou ses données ont été effacées), calculé avec la clé secrète de l’application, si elle a été refusée pour abus, et quand : jamais l’adresse, un nom, les réponses ni la note.",
+          "kept": "Un an après la suppression de l’inscription, ou jusqu’à ce qu’un administrateur invite l’adresse ou qu’elle ait un compte."
         },
         "consents": {
           "holds": "Le registre des consentements : une ligne pour chaque fois que le compte (ou, avant son inscription, un hachage de son adresse) a accepté un document ou une option, l’a retiré ou a fait un choix de stockage facultatif, avec le type, sa version, l’heure et sa provenance.",
@@ -2045,7 +2093,7 @@
           "kept": "Aussi longtemps que le compte."
         },
         "billing": {
-          "holds": "Les forfaits, fonctionnalités et soldes de crédits des entités de facturation du compte, la part de chaque quota du forfait qu’elles occupent et leurs changements de forfait programmés ; leurs identifiants client chez le prestataire, abonnements, paiements ouverts, commandes payées et remboursements (montants, taxes, devise, qui a ouvert ou demandé chacun, jamais une carte), et les fichiers de facture conservés pour elles ; les offres de maintien que le parcours de résiliation leur a faites, et l’essai utilisé par le compte. Avec Stripe, Dodo ou Creem, aussi les crédits accordés par ces commandes et les crédits dépensés. Jusqu’à ce que les migrations de données de 0.7.0 les suppriment, aussi les identifiants client et les commandes conservés par les adaptateurs de 0.6.",
+          "holds": "Les forfaits, fonctionnalités et soldes de crédits des entités de facturation du compte, la part de chaque quota du forfait qu’elles occupent et leurs changements de forfait programmés ; leurs identifiants client chez le prestataire, abonnements, paiements ouverts, commandes payées et remboursements (montants, taxes, devise, qui a ouvert ou demandé chacun, jamais une carte), et les fichiers de facture conservés pour elles ; les offres de maintien que le parcours de résiliation leur a faites, l’essai utilisé par le compte et le dernier mois où son espace de travail personnel a reçu les crédits du forfait gratuit. Avec Stripe, Dodo ou Creem, aussi les crédits accordés par ces commandes et les crédits dépensés. Jusqu’à ce que les migrations de données de 0.7.0 les suppriment, aussi les identifiants client et les commandes conservés par les adaptateurs de 0.6.",
           "kept": "Aussi longtemps que l’entité ; une marque de suppression, 30 jours."
         },
         "welcomeCredits": {
@@ -2069,8 +2117,8 @@
           "kept": "Un jour après sa dernière requête."
         },
         "aiRequests": {
-          "holds": "Les arguments d’un flux d’IA facturé à l’usage lancé par le compte, pendant son exécution.",
-          "kept": "Un jour après son règlement ; une semaine s’il n’est jamais réglé."
+          "holds": "Les flux d’IA facturés à l’usage lancés par un compte : les arguments de chacun pendant son exécution, et son texte, que conserve le composant de streaming.",
+          "kept": "30 jours après son lancement ; une semaine s’il ne s’est jamais terminé."
         },
         "jobs": {
           "holds": "Les tâches de génération mises en file par un compte ou son espace de travail (les arguments de la tâche, qui l’a lancée, sa progression, son résultat et son coût), le budget utilisé par chaque propriétaire par fenêtre, et le nombre d’essais invités utilisés par le navigateur dans lequel le compte s’est inscrit, selon l’identifiant de son cookie de visiteur.",
@@ -2106,7 +2154,7 @@
         },
         "pushSubscriptions": {
           "holds": "Chaque appareil sur lequel le compte a autorisé les notifications push Web : l’adresse du service push pour cet appareil et les clés avec lesquelles les messages qui lui sont destinés sont chiffrés.",
-          "kept": "Jusqu’à ce que le service push indique que l’appareil n’existe plus, que le compte en abonne un plus récent au-delà de vingt, ou que l’appareil soit abonné par un autre compte."
+          "kept": "Jusqu’à la fin de la session dans laquelle il a été activé, jusqu’à ce que le service push indique que l’appareil n’existe plus, que le compte en abonne un plus récent au-delà de vingt, ou que l’appareil soit abonné par un autre compte."
         },
         "announcements": {
           "holds": "Les annonces que le compte a fermées et, pour un administrateur, les annonces qu’il a publiées ou envoyées, par identifiant de compte.",
@@ -2116,8 +2164,12 @@
           "holds": "Chaque séquence d’e-mails de cycle de vie dans laquelle se trouve le compte : quel e-mail, quand il est prévu, son adresse, et s’il a été envoyé, ignoré par une règle d’envoi ou arrêté.",
           "kept": "Une exécution terminée d’une séquence susceptible de se répéter, 90 jours après sa date prévue ; l’enregistrement d’une séquence envoyée une seule fois, jusqu’à l’effacement du compte."
         },
+        "emailSequences": {
+          "holds": "Chaque série d’e-mails que l’application a lancée pour le compte : ce avec quoi elle a été lancée (son identifiant, son adresse et son nom, selon ce que l’application transmet) et les e-mails qu’elle a rédigés.",
+          "kept": "Jusqu’à un jour après la fin de la série."
+        },
         "inbound": {
-          "holds": "Les messages envoyés par le compte via le formulaire de contact, et les e-mails qu’il (ou son adresse) a envoyés à l’application : le nom et l’adresse de l’expéditeur, l’objet, le texte, les noms et tailles des pièces jointes ; et les adresses de réponse créées pour lui, chacune un jeton aléatoire associé au fil auquel elle répond.",
+          "holds": "Les messages envoyés par le compte via le formulaire de contact, et les e-mails qu’il (ou son adresse) a envoyés à l’application : le nom et l’adresse de l’expéditeur, les adresses où lui répondre, l’objet, le texte, les noms et tailles des pièces jointes ; et les adresses de réponse créées pour lui, chacune un jeton aléatoire associé au fil auquel elle répond.",
           "kept": "Un message, 90 jours ; une adresse de réponse, un an après le dernier e-mail dans lequel elle a été envoyée."
         },
         "reports": {
@@ -2141,7 +2193,7 @@
           "kept": "7 jours après un statut définitif, 30 jours sans statut définitif."
         },
         "emailPreferences": {
-          "holds": "Le choix de l’adresse pour chaque thème d’e-mail et la manière dont il a été fait, son fuseau horaire, la dernière fois qu’elle a cliqué sur un e-mail ou utilisé l’application, et quand des e-mails marketing lui ont été envoyés au cours des 7 derniers jours.",
+          "holds": "Le choix de l’adresse pour chaque thème d’e-mail et la manière dont il a été fait, quand elle s’est désinscrite de tous les e-mails, son fuseau horaire, la dernière fois qu’elle a cliqué sur un e-mail ou utilisé l’application, et quand des e-mails marketing lui ont été envoyés au cours des 7 derniers jours.",
           "kept": "Jusqu’à l’effacement du compte."
         },
         "emailContact": {
@@ -2263,7 +2315,7 @@
           "lasts": "La durée de la visite, 30 minutes au plus."
         },
         "storageChoice": {
-          "why": "Mémorise ce que la personne a autorisé, afin que rien de facultatif ne soit stocké sans son accord.",
+          "why": "Mémorise ce que la personne a autorisé et pour quel compte, afin que rien de facultatif ne soit stocké sans son accord.",
           "lasts": "6 mois, puis la question est reposée."
         },
         "lastSignIn": {
@@ -2293,6 +2345,10 @@
         "pushSubscription": {
           "why": "L’abonnement push permet à l’application d’envoyer des notifications à cet appareil. Le service worker, lorsque le navigateur en a besoin, les affiche et ouvre l’application en cas de clic ; il ne met rien en cache.",
           "lasts": "Jusqu’à ce que la personne désactive les notifications sur l’appareil ou retire l’autorisation du site."
+        },
+        "pushOwner": {
+          "why": "Retient à qui sont destinées les notifications de l’appareil : elles reprennent quand cette personne se reconnecte et s’arrêtent quand quelqu’un d’autre se connecte.",
+          "lasts": "Jusqu’à ce que la personne désactive les notifications sur l’appareil ou que quelqu’un d’autre s’y connecte."
         },
         "replay": {
           "why": "Enregistre, de façon masquée, la minute précédant une erreur et le reste de cette visite, afin de trouver ce qui n’a pas fonctionné.",
@@ -2380,6 +2436,10 @@
           "title": "La connexion par clé d’accès uniquement a changé",
           "body": "Vérifiez votre mode de connexion dans vos paramètres de sécurité."
         },
+        "two_factor_changed": {
+          "title": "Votre application d’authentification a été activée ou désactivée",
+          "body": "Si ce n’était pas vous, vérifiez immédiatement vos paramètres de sécurité."
+        },
         "email_changed": {
           "title": "Votre adresse e-mail a changé",
           "body": "Si ce n’était pas vous, vérifiez immédiatement vos paramètres de sécurité."
@@ -2428,6 +2488,11 @@
           "title": "Un abonnement a pris fin",
           "body": "Le forfait de {workspace} n’est plus actif.",
           "bodyYours": "Votre forfait n’est plus actif."
+        },
+        "extra_subscription_ended": {
+          "title": "Un deuxième forfait a été résilié",
+          "body": "{workspace} a déjà un forfait payant. Ce qui a été payé pour le deuxième est remboursé en totalité.",
+          "bodyYours": "Vous avez déjà un forfait payant. Ce que vous avez payé pour le deuxième est remboursé en totalité."
         },
         "subscription_past_due": {
           "title": "Un paiement a échoué",
@@ -2716,8 +2781,8 @@
       "forbidden_not_member": "Vous n’êtes pas membre de cet espace de travail.",
       "forbidden_not_billing_manager": "Seuls le propriétaire et les administrateurs de l’espace de travail gèrent sa facturation.",
       "forbidden_impersonating": "Un administrateur qui agit au nom de ce compte ne peut pas faire cela.",
-      "forbidden_admin_target": "Impossible d’agir au nom d’un administrateur.",
-      "forbidden_passkey_only_admin": "Sur cette démo, les administrateurs se connectent avec une clé d’accès, sur un compte qui se connecte uniquement avec des clés d’accès. Activez la connexion uniquement avec des clés d’accès dans vos paramètres de sécurité, puis reconnectez-vous avec votre clé d’accès.",
+      "forbidden_admin_target": "Impossible sur le compte d’un administrateur.",
+      "forbidden_passkey_only_admin": "Ici, les administrateurs utilisent une clé d’accès. Dans vos paramètres de sécurité, ajoutez une clé d’accès et activez la connexion uniquement avec des clés d’accès, puis reconnectez-vous avec la clé d’accès.",
       "forbidden_sign_in_refused": "La connexion se fait sur invitation pour le moment.",
       "forbidden_too_many_attempts": "Trop de codes erronés. Demandez-en un nouveau.",
       "forbidden_bot_check": "Nous n’avons pas pu confirmer que vous êtes une personne. Réessayez.",
@@ -2730,6 +2795,7 @@
       "forbidden_two_factor_required": "Saisissez le code de votre application d’authentification pour terminer la connexion.",
       "forbidden_age_required": "Indiquez votre âge pour continuer.",
       "forbidden_under_age": "Nous ne pouvons pas créer de compte pour vous.",
+      "forbidden_email_unverified": "Confirmez d’abord votre adresse e-mail : connectez-vous avec un code envoyé à cette adresse.",
       "forbidden_sole_owner": "Vous êtes le seul propriétaire d’un espace de travail dont d’autres personnes sont membres. Nommez d’abord un autre membre propriétaire.",
       "forbidden_paid_subscription": "Cet espace de travail a un forfait payant. Résiliez-le avant de supprimer l’espace de travail.",
       "forbidden_cannot_share": "Vous ne pouvez pas partager cet élément.",
@@ -2744,6 +2810,7 @@
       "quota_exceeded": "La limite de votre forfait est atteinte. Passez à un forfait supérieur pour en avoir plus.",
       "invalid_input": "Cette saisie n’est pas valide. Vérifiez-la et réessayez.",
       "invalid_input_email": "Saisissez une adresse e-mail valide.",
+      "invalid_input_recipientEmail": "Saisissez une adresse e-mail valide.",
       "invalid_input_required": "Remplissez ce champ.",
       "invalid_input_too_short": "Ce message est trop court. Écrivez au moins 10 caractères.",
       "invalid_input_too_long": "C’est trop long. Limitez un message à 2 000 caractères et un nom à 100.",
@@ -2771,6 +2838,7 @@
       "invalid_input_goodFaith": "Confirmez que votre signalement est exact et fait de bonne foi.",
       "invalid_input_cancel_scheduled": "La résiliation de ce forfait est déjà programmée pour la fin de sa période.",
       "invalid_input_no_cancel_scheduled": "Aucune résiliation de ce forfait n’est programmée : il n’y a rien à annuler.",
+      "invalid_input_former_provider": "Ce forfait est encore facturé par notre ancien prestataire de paiement. Pour le résilier ou en changer, utilisez le lien dans l’e-mail de reçu de ce prestataire.",
       "invalid_input_withdrawal_closed": "Aucun achat n’est plus dans son délai de rétractation : il n’y a rien dont vous rétracter.",
       "invalid_input_retired": "Ce forfait n’est plus proposé. Choisissez-en un autre.",
       "invalid_input_free_plan": "Le forfait gratuit reste actif jusqu’à ce qu’un forfait payant le remplace. Choisissez un forfait pour passer au niveau supérieur.",
@@ -2780,6 +2848,7 @@
       "invalid_input_has_account": "Cette adresse appartient à un compte. Supprimez plutôt le compte.",
       "invalid_input_file": "Ce fichier ne peut pas être conservé. Essayez-en un autre.",
       "invalid_input_over_budget": "C’est plus que ce qu’un forfait autorise en une journée. Réduisez la taille.",
+      "invalid_input_oversized": "C’est trop à la fois. Raccourcissez et réessayez.",
       "invalid_input_content_blocked": "Ce contenu n’est pas autorisé ici. Essayez autre chose.",
       "invalid_input_too_large": "Ce fichier est trop volumineux. Choisissez-en un plus petit.",
       "invalid_input_unsupported_type": "Ce type de fichier n’est pas accepté. Choisissez-en un autre.",
@@ -3041,7 +3110,7 @@
       },
       "waitlistAdmitted": {
         "subject": "C’est votre tour",
-        "intro": "Vous êtes admis. Inscrivez-vous avec l’adresse e-mail utilisée pour rejoindre la liste.",
+        "intro": "Vous êtes admis. Inscrivez-vous sous 30 jours avec l’adresse e-mail utilisée pour rejoindre la liste.",
         "action": "S’inscrire"
       },
       "noticeReceived": {

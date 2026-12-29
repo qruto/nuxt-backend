@@ -161,6 +161,16 @@ export const consents = query({
   },
 })
 
+/** The mark of a step under `key`, when it is still fresh: set less than `every` milliseconds before `now`, or ever without `every`. */
+const freshMark = (row: Doc<'billingLifecycleMarks'> | null, now: number, every?: number): boolean => row !== null && (every === undefined || now - row.at < every)
+
+/** Whether {@link markOnce} would answer `false`: the step was done within the window. What a step that marks itself after its work reads first. */
+export const isMarked = query({
+  args: { key: v.string(), every: v.optional(v.number()) },
+  returns: v.boolean(),
+  handler: async (ctx, { key, every }) => freshMark(await ctx.db.query('billingLifecycleMarks').withIndex('key', q => q.eq('key', key)).first(), Date.now(), every),
+})
+
 /**
  * Mark a step of the lifecycle done, once per `every` milliseconds: answers
  * `true` when it was not done within that window (and marks it now), `false`
@@ -172,7 +182,7 @@ export const markOnce = mutation({
   handler: async (ctx, { key, every }) => {
     const now = Date.now()
     const row = await ctx.db.query('billingLifecycleMarks').withIndex('key', q => q.eq('key', key)).first()
-    if (row && (every === undefined || now - row.at < every)) return false
+    if (freshMark(row, now, every)) return false
     if (row) await ctx.db.patch('billingLifecycleMarks', row._id, { at: now })
     else await ctx.db.insert('billingLifecycleMarks', { key, at: now })
     return true
@@ -188,6 +198,17 @@ export const recordWithdrawal = mutation({
     if (existing) return false
     await ctx.db.insert('billingWithdrawals', args)
     return true
+  },
+})
+
+/** Take back the withdrawal of a subscription the provider refused to end. */
+export const dropWithdrawal = mutation({
+  args: { subscriptionId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { subscriptionId }) => {
+    const row = await ctx.db.query('billingWithdrawals').withIndex('subscriptionId', q => q.eq('subscriptionId', subscriptionId)).first()
+    if (row) await ctx.db.delete('billingWithdrawals', row._id)
+    return null
   },
 })
 

@@ -51,7 +51,7 @@ export interface RegisterBackendRoutesOptions {
   billing: {
     webhookHandler: (ctx: never, request: Request) => Promise<Response>
     /** @internal */
-    entityCreated?: (ctx: never, entity: { kind: 'workspace' | 'user', id: string }) => Promise<void>
+    entityCreated?: (ctx: never, entity: { kind: 'workspace' | 'user', id: string, personalOf?: string }) => Promise<void>
     /** @internal */
     deletionRefusal?: (ctx: never, entity: { kind: 'workspace' | 'user', id: string }) => Promise<string | null>
   }

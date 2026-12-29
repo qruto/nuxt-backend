@@ -394,7 +394,7 @@ pages to a whole one), except the suppressions', whose ceiling is their count:
 | `starter` | The JavaScript every page of `templates/starter` loads before it runs (the client entry and the chunks it imports statically), gzipped bytes, built against the tarball | `pnpm check:budgets` | as `install` |
 | `website` | The docs site's heaviest initial JavaScript per page type (the home page, a docs page, a docs page with a demo) and what a demo loads once it starts, gzipped bytes, in the shape nuxt-backend.dev serves | `scripts/check-website-bundle.mjs`, after `nuxt build website` (CI's `website` job) | fails |
 | `docs` | Pages and words per docs tab, the reference included | `test/docs/budgets.test.ts` (the docs contract) | fails |
-| `security-sink` | The `fallow-ignore-… security-sink` suppressions in the code: a ceiling at the count, so it only goes down | `test/docs/budgets.test.ts` | fails, and fails too when the count drops below the ceiling, until `budgets:update` lowers it |
+| `security-sink` | The `fallow-ignore-… security-sinks` suppressions in the code: a ceiling at the count, so it only goes down | `test/docs/budgets.test.ts` | fails, and fails too when the count drops below the ceiling, until `budgets:update` lowers it |
 
 CI's `pack` job runs both checks on the tarball it packs; `check:budgets` reads the starter the
 consumer smoke test built there (`--starter <dir>`), and builds one of its own when run by hand.

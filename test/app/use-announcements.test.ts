@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
@@ -49,6 +49,37 @@ describe('useAnnouncements', () => {
     backend.signOut()
     await nextTick()
     expect(ids(state)).toEqual([])
+  })
+
+  it('takes each notice away as it expires, with nothing read again', async () => {
+    const backend = mockBackend({ user: {}, queries: { [LIST]: [] } })
+    const state = await inPage(() => useAnnouncements())
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    try {
+      backend.state.queries[LIST] = [notice('a', { expiresAt: Date.now() + 60_000 }), notice('b', { expiresAt: Date.now() + 120_000 }), notice('c')]
+      await nextTick()
+      expect(ids(state)).toEqual(['a', 'b', 'c'])
+      vi.advanceTimersByTime(60_001)
+      expect(ids(state)).toEqual(['b', 'c'])
+      vi.advanceTimersByTime(60_001)
+      expect(ids(state)).toEqual(['c'])
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows the next account what the last one dismissed', async () => {
+    const backend = mockBackend({ user: { id: 'ana' }, queries: { [LIST]: [notice('a')] } })
+    backend.stub('backend:dismissAnnouncement', () => null)
+    const state = await inPage(() => useAnnouncements())
+    await state.dismiss('a')
+    expect(ids(state)).toEqual([])
+    backend.signOut()
+    await nextTick()
+    backend.signIn({ id: 'ben' })
+    await nextTick()
+    expect(ids(state)).toEqual(['a'])
   })
 
   it('takes a dismissed notice away at once, before the backend answers, and keeps it away', async () => {

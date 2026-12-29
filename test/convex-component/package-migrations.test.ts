@@ -314,6 +314,26 @@ describe('the package migrations', () => {
     expect(second!.holdsLapseAt).toBeUndefined()
   })
 
+  test('keep the lower-case form of a slug with capitals for its workspace, and rename none', async () => {
+    const make = (slug: string) => t.run(ctx => ctx.db.insert('organization', { name: slug, slug, createdAt: 0 })) as Promise<string>
+    const acme = await make('Acme')
+    // Two that differ in capitals alone: the one mail already reached keeps it.
+    await make('Studio')
+    const studio = await make('studio')
+    // Neither had the mail, so neither gets it.
+    await make('Lab')
+    await make('LAB')
+    await make('plain')
+
+    await runAll()
+
+    const mailTo = async (slug: string) => (await t.query(api.slugs.resolve, { slug }))?.workspaceId ?? null
+    expect([await mailTo('acme'), await mailTo('studio'), await mailTo('lab')]).toEqual([acme, studio, null])
+    for (const slug of ['acme', 'studio', 'lab']) expect(await t.query(api.slugs.accept, { slug }), slug).toBeNull()
+    expect((await rows('organization')).map(row => row.slug)).toEqual(['Acme', 'Studio', 'studio', 'Lab', 'LAB', 'plain'])
+    expect((await t.run(ctx => ctx.db.query('workspaceSlugs').collect())).map(row => row.slug)).toEqual(['acme', 'lab'])
+  })
+
   test('remove the note 0.6 kept of credits added ahead of the provider, and leave the balance they are on', async () => {
     const noted = { meterId: 'mtr_credits', amount: 8, externalId: 'welcome:org_1', at: Date.now() }
     await t.run(async (ctx) => {

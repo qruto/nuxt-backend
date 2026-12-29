@@ -34,6 +34,7 @@ const auth = {
   user: ref<{ id: string, email: string, name: string } | null>(null),
   isLoading: ref(false),
   isAuthenticated: ref(false),
+  session: ref({ data: null }),
 }
 
 vi.mock('#app', async importOriginal => ({
@@ -42,7 +43,7 @@ vi.mock('#app', async importOriginal => ({
   useAppConfig: () => appConfig,
 }))
 vi.mock('nuxt-convex-module/client', () => ({
-  useQuery: (query: { rows: unknown }) => ref(query.rows),
+  useQuery_experimental: ({ query }: { query: { rows: unknown } }) => ref({ status: 'success', data: query.rows }),
   useConvex: () => ({ action: vi.fn() }),
 }))
 vi.mock('../../src/runtime/core/utils/namespace', () => ({ useApiNamespace: (name: string) => namespaces.get(name), withoutWarning: <T>(_name: string, setup: () => T) => setup() }))

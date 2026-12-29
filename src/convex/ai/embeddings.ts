@@ -11,6 +11,7 @@ import {
   reportedUsd,
   requireModelId,
   routeId,
+  uncountedUnless,
 } from './models.js'
 import { testDoubles } from './doubles.js'
 
@@ -69,7 +70,7 @@ export async function meteredEmbeddingModel(model: AiEmbeddingModel, calls: Mode
         try {
           const result = await doEmbed()
           checkRegion(id, result.providerMetadata, pin)
-          calls.push({ model: id, state: 'finished', usd: reportedUsd(result.providerMetadata), usage: { model: id, input: result.usage?.tokens ?? 0, output: 0 } })
+          calls.push({ model: id, state: 'finished', usd: reportedUsd(result.providerMetadata), usage: { model: id, input: result.usage?.tokens ?? 0, output: 0 }, ...uncountedUnless(result.usage?.tokens) })
           return result
         }
         catch (error) {

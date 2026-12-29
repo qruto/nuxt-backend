@@ -1,14 +1,10 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
-import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
+import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import type { AdminFlag, FlagValues } from '../../../convex/flags/index'
 import type { FlagOverride } from '../../../convex/flags/rules'
-import { useActions } from '../../core/utils/actions'
+import { adminCalls, useAdminRead } from '../../core/utils/admin-read'
 import type { BackendError } from '../../core/utils/backend-error'
-import { diagnostics } from '../../core/utils/diagnostics'
 import { useLiveQuery } from '../../core/utils/live-query'
-import { missingFunction } from '../../core/utils/missing-function'
-import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 
 export type { AdminFlag, FlagValues } from '../../../convex/flags/index'
@@ -125,29 +121,14 @@ export interface UseAdminFlagsReturn {
  */
 export function useAdminFlags(options: UseAdminFlagsOptions = {}): UseAdminFlagsReturn {
   const api = useBackendNamespace<FlagsApiRefs>('flags', 'useAdminFlags', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
-  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api.listAdminFlags, () => (signedOut.value ? 'skip' : {}))
-  const runSet = api.setFlag ? useMutation(api.setFlag) : null
-  const actions = useActions({ signedOut: () => signedOut.value })
-  const { isPending, run } = actions
-  if (!api.setFlag && diagnostics.enabled) console.warn(missingFunction('setFlag', 'useAdminFlags()').message)
+  const { data, state, run } = useAdminRead(api.listAdminFlags, () => ({}))
+  const setFlag = adminCalls(run, 'useAdminFlags()')(api.setFlag, 'setFlag')
 
-  const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
-    flags: computed(() => {
-      if (authLoading.value) return undefined
-      if (signedOut.value || read.error.value?.code === 'forbidden') return []
-      return read.data.value
-    }),
-    isLoading: combined.isLoading,
-    isReady: combined.isReady,
-    isPending,
-    error: combined.error,
-    setFlag: (key, override) => run(async () => {
-      if (!runSet) throw missingFunction('setFlag', 'useAdminFlags()')
-      await runSet({ key, override })
-    }),
+    flags: computed(() => (data.value === null ? [] : data.value)),
+    ...state,
+    setFlag: async (key, override) => {
+      await setFlag({ key, override })
+    },
   }
 }

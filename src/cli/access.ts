@@ -2,7 +2,6 @@ import { defineCommand } from 'citty'
 import { type AccessAdmitReport, ADMISSION_DAYS, admitCleaned, admitInputRefusal, CLI_ADMISSION_LABEL } from './admin'
 import { type Outcome, withContract } from './contract'
 import { refusal } from './failure'
-import { targetKeyRefusal } from './target'
 
 // `nuxt-backend access`: the launch access an app runs in phases (early
 // access, invite only, public), from the terminal. `admit` gives addresses
@@ -47,10 +46,11 @@ export const accessAdmit = withContract('access admit', {
     'days': { type: 'string', description: `How many days the invitations admit (default ${ADMISSION_DAYS}, at most 365)`, default: String(ADMISSION_DAYS) },
     'dry-run': { type: 'boolean', description: 'Print which addresses it would admit, and admit none; one that has an account is only found, and skipped, by the run itself', default: false },
   },
+  variadic: true,
   async run({ args, rootDir, dryRun }): Promise<Outcome<AccessAdmitReport>> {
     const emails = addressesOf(args)
     const days = Number(args.days)
-    const refused = admitInputRefusal(emails, args.label, days) ?? targetKeyRefusal(rootDir, args.prod)
+    const refused = admitInputRefusal(emails, args.label, days)
     if (refused) throw refusal(refused)
     const data = await admitCleaned(rootDir, emails, { prod: args.prod, dryRun, label: args.label.trim(), expiresAt: Date.now() + days * 24 * 60 * 60 * 1000 })
     return { data, lines: admitLines(data, { prod: args.prod, dryRun }) }

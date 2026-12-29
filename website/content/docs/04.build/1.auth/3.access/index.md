@@ -118,7 +118,7 @@ Your page reads each refusal with `getBackendError` ([Handle errors](/docs/build
 |---|---|
 | [`unauthenticated`](/docs/reference/backend/errors#unauthenticated) | Nobody is signed in. |
 | [`forbidden`](/docs/reference/backend/errors#forbidden) | Reason `banned`, `role` (not an administrator), `workspace_role` (not one of `roles`), or `impersonating` (an administrator's visit). |
-| `forbidden`, reason `passkey_only_admin` | An `admin` function on a [public demo](/docs/build/auth/admin#administrators-of-a-public-demo). The administrator's account isn't passkey-only, or they didn't sign in with a passkey. |
+| `forbidden`, reason `passkey_only_admin` | An `admin` function [where administrators use a passkey](/docs/build/auth/admin#where-administrators-use-a-passkey): a public demo, or a preview with a public dev inbox. The administrator's account isn't passkey-only, or they didn't sign in with a passkey. |
 | [`no_workspace`](/docs/reference/backend/errors#no_workspace) | A `member` function, and the caller has no active workspace. |
 | `forbidden`, reason `not_member` | A `member` function, and the caller was removed from the active workspace. |
 | [`feature_required`](/docs/reference/backend/errors#feature_required) | The plan lacks the feature. `data.plans` lists the plans that have it. |
@@ -211,9 +211,9 @@ The rule on a page and `isAdmin` only decide what is shown. The `admin` builder 
 
 ### When a change takes effect
 
-A role change or a ban applies to the person's next write, and a workspace role to their next call of any kind. The `admin` builder always reads the account again, so someone you demote is refused at once.
+A role change, a ban or signing a device out applies to the next write, and to the next call of any kind to a `member` or an `admin` function. A workspace role applies to the next call of any `member` function. The `admin` builder always reads the account again, so someone you demote is refused at once.
 
-Only queries can lag. `user` and `member` queries read the account from the session token, which is up to fifteen minutes old. For that long, they can still see the old app-wide role, or answer someone you banned. Where that matters, check in a mutation or use `admin`.
+Only `user` queries can lag. They read the account from the session token, which is up to fifteen minutes old. For that long, they can still see the old app-wide role, or answer someone you banned or a device that was signed out. Where that matters, check in a mutation or use `admin` or `member`.
 
 ## Related
 

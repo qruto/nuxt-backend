@@ -37,9 +37,10 @@ function memoryGate(phase: AccessPhase) {
     return invite.uses >= invite.maxUses ? 'used-up' : invite.status
   }
   const gate: AccessGate = {
-    admission: async (_ctx, { email, code }) => {
+    admission: async (_ctx, { email, code, unproven }) => {
       const invite = inviteStatus(code)
-      const ticket = email.endsWith('@team.example') ? 'domain' : state.held.get(email) ?? (invite === 'valid' ? 'invite-code' : null)
+      const own = unproven ? undefined : email.endsWith('@team.example') ? 'domain' : state.held.get(email)
+      const ticket = own ?? (invite === 'valid' ? 'invite-code' : null)
       return { phase: state.phase, ticket, invite }
     },
     redeem: async (_ctx, { email, code, ticket }) => {
@@ -70,10 +71,10 @@ function memoryGate(phase: AccessPhase) {
   return { gate, state }
 }
 
-async function launch(phase: AccessPhase, options: { canSignIn?: CanSignIn } = {}) {
+async function launch(phase: AccessPhase, options: { canSignIn?: CanSignIn, passwords?: boolean } = {}) {
   const { gate, state } = memoryGate(phase)
   const audit = { recordBackendEvent: vi.fn(async () => ({ id: 'event_1', deliveries: {} })) }
-  const flow = await authFlow({ runtime: { access: gate, audit: audit as never, ...(options.canSignIn ? { canSignIn: options.canSignIn } : {}) } })
+  const flow = await authFlow({ ...(options.passwords ? { build: { authOptions: { emailAndPassword: { enabled: true } } } } : {}), runtime: { access: gate, audit: audit as never, ...(options.canSignIn ? { canSignIn: options.canSignIn } : {}) } })
   return { ...flow, state, audit }
 }
 
@@ -236,6 +237,35 @@ describe('early access', () => {
     await flow.post('/sign-in/email-otp', { email: 'new@resend.dev', otp: code })
     expect(flow.sent.filter(entry => entry.name === 'waitlistFriendJoined')).toHaveLength(0)
     expect(flow.audit.recordBackendEvent).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ type: 'waitlist.friend_joined', data: { friends: 1 } }))
+  })
+})
+
+describe('a password sign-up in a closed phase', () => {
+  const password = 'a-long-enough-password-1'
+
+  it('is admitted by no ticket of the address it typed, only by a code it holds', async () => {
+    const flow = await launch('invite-only', { passwords: true })
+    flow.state.held.set('invited@resend.dev', 'invitation')
+    for (const email of ['anyone@team.example', 'invited@resend.dev']) {
+      expect(await body(await flow.post('/sign-up/email', { email, name: 'Eve', password }))).toMatchObject({ status: 403, code: 'forbidden', reason: 'ticket_required' })
+    }
+    expect(flow.db.user).toHaveLength(0)
+    // An address that has an account is answered the same: nobody learns it does.
+    flow.state.phase = 'public'
+    await flow.signedIn('here@resend.dev')
+    flow.state.phase = 'invite-only'
+    expect(await body(await flow.post('/sign-up/email', { email: 'here@resend.dev', name: 'Eve', password }))).toMatchObject({ status: 403, reason: 'ticket_required' })
+    flow.state.invites.set('7KQ2M-XW9PA', { status: 'valid', uses: 0, maxUses: 1 })
+    expect((await flow.post('/sign-up/email', { email: 'invited@resend.dev', name: 'Ada', password, inviteCode: '7KQ2M-XW9PA' })).status).toBe(200)
+    expect(flow.state.ledger).toMatchObject([{ email: 'invited@resend.dev', ticket: 'invite-code' }])
+  })
+
+  it('leaves the address its ticket, for the person who proves it with a code', async () => {
+    const flow = await launch('invite-only', { passwords: true })
+    flow.state.held.set('invited@resend.dev', 'invitation')
+    await flow.post('/sign-up/email', { email: 'invited@resend.dev', name: 'Eve', password })
+    expect((await flow.signInWithCode('invited@resend.dev')).response.status).toBe(200)
+    expect(flow.state.ledger).toMatchObject([{ email: 'invited@resend.dev', ticket: 'invitation' }])
   })
 })
 

@@ -41,7 +41,7 @@ The module installs [`nuxt-security`](https://nuxt-security.vercel.app), which s
 
 | When | What joins the policy |
 |---|---|
-| Always | Your deployment's origins, in `connect-src` (in production), `img-src` and `media-src` |
+| Always | The origins of the deployment the server starts with, in `connect-src` (in production), `img-src` and `media-src` |
 | A [bot check](/docs/build/auth/sign-in/bots) with a site key | `https://challenges.cloudflare.com`, in `script-src` and `frame-src` |
 | [Nuxt Content](https://content.nuxt.com) is installed | `'wasm-unsafe-eval'` in `script-src`. It allows WebAssembly, never `eval()`. |
 | `heic-to` is installed, for [phone photos](/docs/build/data/files/checked-uploads#prepare-phone-photos) | `blob:` in `worker-src` |
