@@ -404,7 +404,8 @@ export function createLifecycle(
     catch (error) {
       const read = outcomeUnknown(error) ? await client.getSubscription(subscriptionId).catch(() => 'unread' as const) : null
       if (read === 'unread') {
-        logBackend('error', 'billing.withdrawal_unconfirmed', `A withdrawal from subscription ${subscriptionId} is recorded, but ${adapter.name} did not answer whether the subscription ended: end it there if it still runs.`, error)
+        const provider = adapter.name
+        logBackend('error', 'billing.withdrawal_unconfirmed', `A withdrawal from subscription ${subscriptionId} is recorded, but ${provider} did not answer whether the subscription ended: end it there if it still runs.`, error)
       }
       else if (!read || HELD_STATUSES.has(read.status)) {
         await ctx.runMutation(records.dropWithdrawal, { subscriptionId })

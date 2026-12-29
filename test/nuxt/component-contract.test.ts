@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, h, nextTick, reactive, ref, watch, type Component } from 'vue'
+import { computed, h, nextTick, reactive, ref, shallowRef, watch, type Component } from 'vue'
 import { config as testUtils, flushPromises, mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import type { StorageId, UploadQueueItem, UseUploadQueueOptions } from 'nuxt-convex-module/client'
@@ -798,6 +798,7 @@ vi.mock('../../src/runtime/flags/composables/use-flags', async importOriginal =>
   useMaintenanceNotice: () => computed(() => world.maintenance.value),
 }))
 // The billing links' own seams: the namespace, who may manage, the checkout and the portal action.
+vi.mock('../../src/runtime/core/utils/reader', () => ({ claimsRefreshed: shallowRef(0), useReaderKey: () => computed(() => 'u1:') }))
 vi.mock('../../src/runtime/core/utils/namespace', () => ({
   useBackendNamespace: () => ({ createPortal: {}, generateUploadUrl: {}, submitContactMessage: contactRef, getCancelFlow: cancelFlowRef }),
   withoutWarning: <T>(_name: string, setup: () => T) => setup(),

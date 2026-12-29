@@ -232,7 +232,9 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
     if (!giftId) return
     const gift = await ctx.runQuery(gifts.get, { giftId })
     if (!gift || !isPurchase(gift, order)) {
-      logBackend(gift ? 'warn' : 'error', 'billing.gift_unverified', `Order ${order.orderId} was paid and names ${gift ? 'a gift it did not buy (another product, customer or order)' : 'a gift that is gone'}. If it bought credits, they went to whoever paid; if a plan, nobody got it, and the order is yours to refund.`)
+      const outcome = 'If it bought credits, they went to whoever paid; if a plan, nobody got it, and the order is yours to refund.'
+      if (gift) logBackend('warn', 'billing.gift_unverified', `Order ${order.orderId} was paid and names a gift it did not buy (another product, customer or order). ${outcome}`)
+      else logBackend('error', 'billing.gift_unverified', `Order ${order.orderId} was paid and names a gift that is gone. ${outcome}`)
       await grantToPayer()
       return
     }
