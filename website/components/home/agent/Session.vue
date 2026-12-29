@@ -53,7 +53,7 @@ usePlayOnce(root, {
             <p
               v-for="(line, number) in WROTE"
               :key="number"
-              class="px-4 whitespace-pre transition-opacity duration-150"
+              class="px-4 whitespace-pre max-sm:ps-13 max-sm:-indent-9 max-sm:whitespace-pre-wrap transition-opacity duration-150"
               :class="{ 'opacity-0': number >= lines }"
             >
               <span

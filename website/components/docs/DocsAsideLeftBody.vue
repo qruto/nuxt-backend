@@ -25,6 +25,7 @@ const openGroup = computed(() => sidebarNavigation.value.find(item => item.child
 <template>
   <UContentNavigation
     :key="openGroup"
+    aria-label="Docs pages"
     default-open
     :unmount-on-hide="false"
     :highlight="contentNavVariants.highlight ?? true"

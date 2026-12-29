@@ -1674,7 +1674,7 @@
         {
           "name": "19 in all",
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app",
-          "label": "19 pages in all"
+          "label": "19 in all: pages"
         }
       ]
     },
@@ -1684,7 +1684,7 @@
         {
           "name": "41 in all",
           "to": "/docs/reference/components",
-          "label": "41 components in all"
+          "label": "41 in all: components"
         }
       ]
     },
@@ -1694,7 +1694,7 @@
         {
           "name": "103 in all",
           "to": "/docs/reference/nuxt/composables",
-          "label": "103 composables in all"
+          "label": "103 in all: composables"
         }
       ]
     },
@@ -1704,7 +1704,7 @@
         {
           "name": "1 in all",
           "to": "/docs/reference/nuxt#server-utilities",
-          "label": "1 nitro auto-imports in all"
+          "label": "1 in all: nitro auto-imports"
         }
       ]
     },
@@ -1714,7 +1714,7 @@
         {
           "name": "5 in all",
           "to": "/docs/reference/backend/http-routes",
-          "label": "5 routes in all"
+          "label": "5 in all: routes"
         }
       ]
     },
@@ -1724,7 +1724,7 @@
         {
           "name": "5 in all",
           "to": "/docs/reference/cheat-sheet#backend-helpers",
-          "label": "5 backend helpers in all"
+          "label": "5 in all: backend helpers"
         }
       ]
     },
@@ -1734,7 +1734,7 @@
         {
           "name": "28 in all",
           "to": "/docs/reference/configuration/environment-variables#the-registry",
-          "label": "28 environment variables in all"
+          "label": "28 in all: environment variables"
         }
       ]
     },
@@ -1744,7 +1744,7 @@
         {
           "name": "120 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "120 findings in all"
+          "label": "120 in all: findings"
         }
       ]
     }

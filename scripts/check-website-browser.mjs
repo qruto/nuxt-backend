@@ -15,6 +15,9 @@
 // - The policy blocks no script on the way, inline handlers included, and no
 //   icon: one that the build did not bundle is asked for at Iconify's API,
 //   which the policy refuses, and its place stays empty.
+// - What a reader works answers: on a phone the "On this page" drawer goes to
+//   the heading tapped in it, and what is typed right after the search's
+//   shortcut is in its field, the first letters included.
 // - No page rendered at build time has `'strict-dynamic'` in its policy, even
 //   one that starts (see `pageFailures`).
 //
@@ -109,16 +112,25 @@ async function servePage(route) {
   await route.fulfill({ response: await route.fetch(), path: file })
 }
 
-/** Opens `from`, follows `links`, and returns what failed. */
-async function visit(browser, origin, { from, links }, { live }) {
-  const context = await browser.newContext()
+/** Runs `use` on a page of its own, which reads a build as the live host serves it and nothing from any other host. */
+async function withPage(browser, origin, { live, ...options }, use) {
+  const context = await browser.newContext(options)
   try {
     await context.addInitScript(recordBlocked)
     if (!live) {
       await context.route(url => url.origin === origin, servePage)
       await context.route(url => url.origin !== origin, route => route.abort())
     }
-    const page = await context.newPage()
+    return await use(await context.newPage())
+  }
+  finally {
+    await context.close()
+  }
+}
+
+/** Opens `from`, follows `links`, and returns what failed. */
+function visit(browser, origin, { from, links }, { live }) {
+  return withPage(browser, origin, { live }, async (page) => {
     await page.goto(`${origin}${from}`, { waitUntil: 'load' })
     const failures = pageFailures(from, await settled(page))
     // A link followed by a page that does not run is a plain page load, which proves nothing.
@@ -142,10 +154,57 @@ async function visit(browser, origin, { from, links }, { live }) {
       if (failures.length) return failures
     }
     return failures
-  }
-  finally {
-    await context.close()
-  }
+  })
+}
+
+/** The docs page the controls are tried on: it has headings. */
+const CONTROLS_PAGE = '/docs/start/quickstart'
+
+/** Taps a heading in a phone's contents drawer: the drawer closes, and the heading is on screen and stays there, with the focus in it. */
+async function contentsDrawer(page) {
+  await page.getByRole('button', { name: 'On this page' }).tap()
+  const link = page.getByRole('dialog').locator('a[href^="#"]').nth(3)
+  const heading = decodeURIComponent((await link.getAttribute('href')).slice(1))
+  await link.tap({ timeout: 5000 })
+  await page.getByRole('dialog').waitFor({ state: 'hidden', timeout: 5000 })
+  await page.waitForFunction((id) => {
+    const element = document.getElementById(id)
+    const { top } = element.getBoundingClientRect()
+    return element.contains(document.activeElement) && top >= 0 && top < innerHeight / 2
+  }, heading, { timeout: 5000 })
+}
+
+/** Types right after the search's shortcut, before its field is there to take the keys. */
+async function searchTyping(page) {
+  const word = 'credits'
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.keyboard.type(word, { delay: 40 })
+  const field = page.getByRole('dialog').getByRole('textbox').or(page.getByRole('dialog').getByRole('combobox')).first()
+  await field.waitFor({ timeout: 10_000 })
+  await page.waitForFunction(() => document.activeElement?.matches('[role=dialog] input'), undefined, { timeout: 5000 })
+  const value = await field.inputValue()
+  if (value !== word) throw new Error(`typed "${word}", and the field has "${value}"`)
+}
+
+/** The controls to try, each on a page of its own, on the screen it is for. */
+const CONTROLS = [
+  { name: 'the contents drawer on a phone', use: contentsDrawer, screen: { viewport: { width: 390, height: 844 }, hasTouch: true } },
+  { name: 'typing into the search as it opens', use: searchTyping, screen: { viewport: { width: 1280, height: 800 } } },
+]
+
+/** Tries one control, and returns what failed. */
+function tryControl(browser, origin, { name, use, screen }, { live }) {
+  return withPage(browser, origin, { live, ...screen }, async (page) => {
+    await page.goto(`${origin}${CONTROLS_PAGE}`, { waitUntil: 'load' })
+    await settled(page)
+    try {
+      await use(page)
+      return []
+    }
+    catch (error) {
+      return [`${CONTROLS_PAGE}: ${name} (${error.message.split('\n')[0]})`]
+    }
+  })
 }
 
 async function main() {
@@ -157,6 +216,7 @@ async function main() {
     const check = async (origin, live) => {
       const failures = []
       for (const steps of VISITS) failures.push(...await visit(browser, origin, steps, { live }))
+      for (const control of CONTROLS) failures.push(...await tryControl(browser, origin, control, { live }))
       return failures
     }
     const failures = values.origin ? await check(new URL(values.origin).origin, true) : await serveBuild(origin => check(origin, false))
@@ -165,7 +225,7 @@ async function main() {
       process.exitCode = 1
       return
     }
-    console.log(`${site} in ${name}: the homepage, the docs and the playground start, their links open in the app, and the policy blocks no script and no icon.`)
+    console.log(`${site} in ${name}: the homepage, the docs and the playground start, their links open in the app, the contents drawer and the search answer, and the policy blocks no script and no icon.`)
   }
   finally {
     await browser.close()

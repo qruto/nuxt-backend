@@ -21,10 +21,9 @@ const turned = ref(false)
         type="button"
         class="k justify-start! gap-0.5! font-medium! tracking-normal! normal-case! [--k-fs:12px] [--k-px:18px]!"
         :aria-pressed="turned"
-        aria-label="Read the page as Markdown"
         @click="turned = !turned"
       >
-        <span class="min-w-0 truncate py-1">{{ PAGE }}</span><span
+        <span class="sr-only">Read the page as Markdown: </span><span class="min-w-0 truncate py-1">{{ PAGE }}</span><span
           class="rounded px-1 py-1 font-semibold transition-colors duration-200"
           :class="turned ? 'bg-(--ok) text-(--on-ok)' : 'text-(--ok)'"
         >.md</span>

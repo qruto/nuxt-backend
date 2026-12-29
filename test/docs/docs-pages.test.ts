@@ -111,6 +111,14 @@ describe('a parsed page', () => {
     expect(JSON.stringify(value)).not.toContain('Try it live')
   })
 
+  // A box of `- [ ]` is an input with no name, and says nothing its item does not.
+  it('hides the boxes of its checklists from screen readers, and nothing else', () => {
+    const list = (box: object) => ['ul', {}, ['li', {}, ['input', box], ' ', ['code', {}, 'AUTH_SECRET'], ' is set']]
+    const page = { body: { type: 'minimark', value: [list({ type: 'checkbox', disabled: true }), ['input', { type: 'text' }]] } }
+    enrichPage(page, undefined)
+    expect(page.body.value).toEqual([list({ 'type': 'checkbox', 'disabled': true, 'aria-hidden': 'true' }), ['input', { type: 'text' }]])
+  })
+
   it('opens with its header and keys in the Markdown agents read', async () => {
     const hooks = new Map<string, (event: unknown, page: Record<string, unknown>) => void>()
     const { default: plugin } = await import('../../website/server/plugins/agent-surfaces')

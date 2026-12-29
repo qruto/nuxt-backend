@@ -24,6 +24,7 @@ const contentTocVariants = useUIConfig('contentToc')
   <div>
     <UContentToc
       v-if="links.length"
+      :aria-label="appConfig.toc?.title || t('docs.toc')"
       :highlight="contentTocVariants.highlight ?? true"
       :highlight-color="contentTocVariants.highlightColor"
       :highlight-variant="contentTocVariants.highlightVariant ?? 'circuit'"

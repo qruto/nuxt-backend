@@ -27,6 +27,9 @@ import { wrapPmBlocks } from '../shared/pm-blocks'
 //   (shared/planned.ts): the page shows it, the site's search indexes it and
 //   the twin prints it, so a reader who lands from any of them knows the
 //   feature is not built yet, or that the code still has the previous API.
+// - A checklist's boxes, hidden from screen readers: Markdown draws `- [ ]` as
+//   an input that is disabled and has no name, and the item's own text says
+//   all there is.
 // - The last-updated date: the committer date of the last commit that
 //   touched the file. It fills `modifiedAt`, which the aside shows and the
 //   TechArticle JSON-LD carries as `dateModified`, and `meta.modifiedAt`,
@@ -152,10 +155,19 @@ function wrapCommands(body: unknown): void {
   if (type === 'minimark' && Array.isArray(value)) wrapPmBlocks(value)
 }
 
+/** Hide the boxes of a parsed page's checklists from screen readers, in place. */
+function hideTaskBoxes(node: unknown): void {
+  if (!Array.isArray(node)) return
+  const [tag, props] = node as [unknown, Record<string, unknown> | undefined]
+  if (tag === 'input' && props?.type === 'checkbox') props['aria-hidden'] = 'true'
+  node.forEach(hideTaskBoxes)
+}
+
 /** What the build adds to a parsed page, in place (see the top of this file). */
 export function enrichPage(page: Record<string, unknown> & { body?: unknown }, date: string | undefined): void {
   expandForAgents(page.body)
   wrapCommands(page.body)
+  hideTaskBoxes((page.body as { value?: unknown } | undefined)?.value)
   noteMarker(page)
   badgeStatus(page)
   if (date) stampModifiedAt(page, date)
