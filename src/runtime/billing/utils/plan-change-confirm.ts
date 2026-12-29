@@ -44,9 +44,7 @@ interface PriceKey { plan: string, interval: PricingInterval | null }
 /**
  * How a confirmed switch settles: the period's difference charged or
  * credited at once, as the confirmation says it is. Sent with every switch
- * the packaged components make, so the organization's
- * own default, which may defer the charge to the next invoice or schedule
- * the switch for the period's end, never makes the words untrue.
+ * the packaged components make.
  */
 export const CONFIRMED_PRORATION = 'invoice' satisfies ClientProrationBehavior
 

@@ -24,7 +24,7 @@ export interface ChangePlanOptions extends SubscriptionTarget {
   plan: string
   /** The plan's interval; its monthly price without one, else its only one. */
   interval?: CatalogInterval
-  /** How to settle the mid-period money difference. Without one, the provider's own default. */
+  /** `next_period` keeps the switch for the end of the period paid for. Any other, or none, settles the difference now. */
   proration?: Proration
 }
 

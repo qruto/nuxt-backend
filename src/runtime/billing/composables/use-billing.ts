@@ -105,9 +105,8 @@ export type PlanChangeInterval = CatalogInterval
  * (`backend.billing.changePlan`), for a switch made with
  * `changePlan(price, { proration: 'invoice' })`, the one the packaged
  * confirmations make, so a confirmation of your own that switches the same
- * way says what the switch will do. A `changePlan` without `proration`
- * settles by the organization's default instead, which may defer the
- * charge to the next invoice or schedule the switch for the period's end.
+ * way says what the switch will do. So does a `changePlan` without
+ * `proration`.
  */
 export interface PlanChangePreview {
   /** The plan the subscription would switch to, by its catalog key. */
@@ -434,8 +433,8 @@ export interface SubscriptionTargetOptions {
 /** Per-call options for {@link UseBillingReturn.changePlan}. */
 export interface ChangePlanOptions extends SubscriptionTargetOptions {
   /**
-   * How to settle the mid-period difference. Defaults to the provider setting.
-   * Client-selectable behaviours only — see `Proration` in `nuxt-backend/billing` has the server's own too.
+   * Both settle the mid-period difference now, as leaving it out does.
+   * Client-selectable behaviours only — `Proration` in `nuxt-backend/billing` has the server's own too.
    */
   proration?: ClientProrationBehavior
 }
@@ -636,10 +635,9 @@ export interface UseBillingReturn {
    * (`{ plan: 'team', interval: 'year' }`). To a cheaper price, or from a
    * yearly one to a monthly one, the switch waits for the end of the period
    * paid for, whatever
-   * `proration` says: it reads back as `pendingChange`. Without
-   * `proration` the organization's default settles it; `changeOf`
-   * describes the switch made with `proration: 'invoice'`, as the packaged
-   * confirmations make it.
+   * `proration` says: it reads back as `pendingChange`. Any other
+   * settles the difference now, with `proration` or without it.
+   * `changeOf` describes the switch.
    */
   changePlan: (price: PlanPrice, options?: ChangePlanOptions) => Promise<void>
   /**
