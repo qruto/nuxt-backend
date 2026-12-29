@@ -1,4 +1,4 @@
-import { computed, type ComputedRef, type MaybeRefOrGetter, ref, type Ref, toValue, useId } from 'vue'
+import { computed, type ComputedRef, type MaybeRefOrGetter, ref, type Ref, toValue, useId, watch } from 'vue'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import { useSignOut } from '../../auth/utils/sign-out'
 import { useHydrated } from '../../core/utils/hydrated'
@@ -134,6 +134,14 @@ export function useWorkspaceSwitcher(overrides?: MaybeRefOrGetter<LabelGroupOver
   const message = ref<ShellMessage | null>(null)
   const newName = ref('')
   let loaded = false
+  const accountId = () => (auth.user.value as { id?: string } | null | undefined)?.id
+  // What opening it read is one account's: the next one reads its own.
+  watch(accountId, () => {
+    loaded = false
+    roles.value = {}
+    invitations.value = null
+    message.value = null
+  }, { flush: 'sync' })
 
   const unnamed = () => t('workspaces.unnamed')
   const nameOf = (entry: Pick<Workspace, 'name'> | null | undefined) => entry?.name?.trim() || unnamed()
@@ -156,7 +164,7 @@ export function useWorkspaceSwitcher(overrides?: MaybeRefOrGetter<LabelGroupOver
   async function load(): Promise<void> {
     if (loaded) return
     loaded = true
-    const userId = (auth.user.value as { id?: string } | null)?.id
+    const userId = accountId()
     const client = (auth.client?.organization ?? {}) as {
       listMembers?: (args: { query: Record<string, unknown> }) => Promise<MemberAnswer>
     }
@@ -164,7 +172,8 @@ export function useWorkspaceSwitcher(overrides?: MaybeRefOrGetter<LabelGroupOver
     await Promise.all([
       (async () => {
         try {
-          invitations.value = (await workspace.listReceivedInvitations()).filter(invitation => invitation.status === 'pending').length
+          const count = (await workspace.listReceivedInvitations()).filter(invitation => invitation.status === 'pending').length
+          if (accountId() === userId) invitations.value = count
         }
         catch {
           // Unknown stays unknown: no count is better than a wrong one.
@@ -183,7 +192,7 @@ export function useWorkspaceSwitcher(overrides?: MaybeRefOrGetter<LabelGroupOver
         }
       }),
     ])
-    roles.value = { ...roles.value, ...found }
+    if (accountId() === userId) roles.value = { ...roles.value, ...found }
   }
 
   async function switchTo(id: string): Promise<boolean> {

@@ -18,6 +18,7 @@ const PATHS = [
   '/organization/create', '/organization/delete', '/organization/update', '/organization/set-active', '/organization/set-active-team',
   '/organization/remove-member', '/organization/leave', '/organization/accept-invitation', '/organization/update-member-role',
   '/organization/invite-member', '/organization/list', '/two-factor/enable', '/two-factor/verify-totp', '/two-factor/verify-backup-code', '/sign-out', '/sign-in/email-otp', '/get-session',
+  '/update-user', '/update-session', '/sign-up/email', '/sign-in/email', '/delete-user', '/verify-email', '/revoke-sessions', '/revoke-session', '/revoke-other-sessions', '/change-email', '/change-password',
 ]
 
 /** Which signal each listener raises for each path: what the client's proxy reads from `atomListeners`. */

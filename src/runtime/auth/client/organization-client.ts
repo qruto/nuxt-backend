@@ -11,6 +11,9 @@ type PermissionCheck = Parameters<ReturnType<OrganizationClientPlugin['getAction
 
 const roles = { admin: adminAc, member: memberAc, owner: ownerAc }
 
+/** The core routes that change the session, as Better Auth's client lists them (it exports no such list). */
+const SESSION_PATHS = new Set(['/sign-out', '/update-user', '/update-session', '/sign-up/email', '/sign-in/email', '/delete-user', '/verify-email', '/revoke-sessions', '/revoke-session', '/revoke-other-sessions', '/change-email', '/change-password'])
+
 /**
  * Better Auth's organization client plugin without its error-code table,
  * for the reason ./admin-client gives: the plugin is in every page's entry,
@@ -67,7 +70,8 @@ export function organizationClient(): OrganizationClientPlugin {
         signal: '$listOrg',
       },
       {
-        matcher: path => path === '/sign-out' || path.startsWith('/organization'),
+        // As in Better Auth's plugin: whatever changes the session, for the names and pictures among the members.
+        matcher: path => SESSION_PATHS.has(path) || path.startsWith('/organization'),
         signal: '$activeOrgSignal',
       },
       {

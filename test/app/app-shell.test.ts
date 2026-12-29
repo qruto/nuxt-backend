@@ -186,6 +186,22 @@ describe('the workspace switcher', () => {
     shell.unmount()
   })
 
+  it('reads the roles and the invitations anew for the next account', async () => {
+    backend.stub('organization.listUserInvitations', () => [{ id: 'inv-1', status: 'pending', workspaceId: 'ws-9', email: 'ada@example.com' }])
+    const shell = await mountSuspended(AppShell, { slots: { brand } })
+    await flushPromises()
+    await toggle(shell.find('[data-shell="switcher-panel"]'), 'open')
+    expect(shell.find('[data-shell="invitations"]').exists()).toBe(true)
+    backend.state.user = { ...backend.state.user!, id: 'someone-else', email: 'grace@example.com' }
+    backend.stub('organization.listUserInvitations', () => [])
+    await flushPromises()
+    expect(shell.find('[data-shell="invitations"]').exists()).toBe(false)
+    const before = backend.callsTo('organization.listUserInvitations').length
+    await toggle(shell.find('[data-shell="switcher-panel"]'), 'open')
+    expect(backend.callsTo('organization.listUserInvitations').length).toBeGreaterThan(before)
+    shell.unmount()
+  })
+
   it('switches the active workspace and says it did', async () => {
     const shell = await mountSuspended(AppShell, { slots: { brand } })
     await flushPromises()

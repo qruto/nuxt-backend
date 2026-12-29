@@ -65,6 +65,20 @@ describe('useProfileSettings', () => {
     expect([profile.isLoading.value, profile.isReady.value]).toEqual([false, true])
   })
 
+  it('follows the account until the person types, and starts over with another account', async () => {
+    const profile = await setup(() => useProfileSettings())
+    backend.state.user!.name = 'Ada King'
+    await flushPromises()
+    expect(profile.name.value).toBe('Ada King')
+    profile.name.value = ''
+    backend.state.user!.name = 'Ada Byron'
+    await flushPromises()
+    expect(profile.name.value).toBe('')
+    backend.state.user = { ...backend.state.user!, id: 'user-2', name: 'Grace Hopper' }
+    await flushPromises()
+    expect(profile.name.value).toBe('Grace Hopper')
+  })
+
   it('refuses a second save while one runs', async () => {
     const profile = await setup(() => useProfileSettings())
     const first = profile.saveName()
