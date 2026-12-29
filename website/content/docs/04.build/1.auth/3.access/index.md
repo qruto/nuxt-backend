@@ -118,7 +118,7 @@ Your page reads each refusal with `getBackendError` ([Handle errors](/docs/build
 |---|---|
 | [`unauthenticated`](/docs/reference/backend/errors#unauthenticated) | Nobody is signed in. |
 | [`forbidden`](/docs/reference/backend/errors#forbidden) | Reason `banned`, `role` (not an administrator), `workspace_role` (not one of `roles`), or `impersonating` (an administrator's visit). |
-| `forbidden`, reason `passkey_only_admin` | An `admin` function on a [public demo](/docs/build/auth/admin#administrators-of-a-public-demo), called by an administrator who didn't sign in with a passkey to a passkey-only account. |
+| `forbidden`, reason `passkey_only_admin` | An `admin` function [where administrators use a passkey](/docs/build/auth/admin#where-administrators-use-a-passkey) (a public demo, or a preview with a public dev inbox), called by an administrator who didn't sign in with a passkey to a passkey-only account. |
 | [`no_workspace`](/docs/reference/backend/errors#no_workspace) | A `member` function, and the caller has no active workspace. |
 | [`feature_required`](/docs/reference/backend/errors#feature_required) | The plan lacks the feature. `data.plans` lists the plans that have it. |
 | [`reauthentication_required`](/docs/reference/backend/errors#reauthentication_required) | The sign-in is too old for `recentSignIn`. |

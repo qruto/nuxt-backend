@@ -8303,11 +8303,32 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         number,
         Name
       >;
+      declinedOf: FunctionReference<
+        "query",
+        "internal",
+        { email?: string; id?: string; userId?: string },
+        Array<{ email: string; id: string }>,
+        Name
+      >;
+      keepDeclines: FunctionReference<
+        "mutation",
+        "internal",
+        { declines: Array<{ id: string; keys: Array<string> }> },
+        null,
+        Name
+      >;
       leave: FunctionReference<
         "mutation",
         "internal",
         { id: string },
         boolean,
+        Name
+      >;
+      liftDeclines: FunctionReference<
+        "mutation",
+        "internal",
+        { keys: Array<string> },
+        null,
         Name
       >;
       lookup: FunctionReference<
@@ -8382,6 +8403,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           boost: { cap: null | number; perFriend: number; welcome: number };
+          declineKeys?: Array<string>;
           email: string;
           join?: string;
           locale?: string;

@@ -52,6 +52,24 @@ describe('a session of an administrator', () => {
     expect(await said(flow, ada.cookie)).toMatchObject({ session: true, claim: true, user: { role: 'user' } })
   })
 
+  it('says it needs a passkey only where administrators use one, until the session has it', async () => {
+    const flow = await authFlow()
+    const root = await flow.signedIn('root@example.com', { role: 'admin', passkeyOnly: true })
+    const ada = await flow.signedIn('ada@example.com')
+    const needs = async (cookie: string) => (await said(flow, cookie)).user.administratorNeedsPasskey
+    const signedInWith = (method: string) => {
+      for (const row of flow.db.session!.filter(session => session.token === root.token)) row.signInMethod = method
+    }
+    signedInWith('email-otp')
+    expect(await needs(root.cookie)).toBe(false)
+    vi.stubEnv('BACKEND_ENVIRONMENT', 'preview')
+    vi.stubEnv('EMAIL_DEV_INBOX', '1')
+    expect(await needs(root.cookie)).toBe(true)
+    expect(await needs(ada.cookie)).toBe(false)
+    signedInWith('passkey')
+    expect(await needs(root.cookie)).toBe(false)
+  })
+
   it('never says so during a visit, though the visitor is an administrator', async () => {
     const flow = await withAdmin({ adminRoles: ['admin', 'support'] })
     const ada = await flow.signedIn('ada@example.com')

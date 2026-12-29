@@ -26,6 +26,7 @@ import {
 import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { ACCESS_INVITATION_FUNCTION } from '../core/function-names.js'
 import { checkedWaitlistRule, statusToken, type WaitlistBoostRule, type WaitlistOptions, type WaitlistRule } from './waitlist/rules.js'
+import { declineKeys, type DeclineRefs, liftDeclinesOf } from './waitlist/declines.js'
 import { readEnv } from '../core/delivery.js'
 import { authSecrets, liveSecrets } from '../core/secrets.js'
 import { backendError } from '../core/errors.js'
@@ -396,8 +397,8 @@ interface AccessRefs {
     bookInvitationEmails: FunctionReference<'mutation', 'internal', { count: number }, { start: number, gapMs: number }>
     consoleRows: FunctionReference<'query', 'internal', Record<string, never>, { invites: AccessInvite[], memberTickets: AccessMemberTicket[], admissions: AccessAdmission[] }>
   }
-  waitlist: {
-    verify: FunctionReference<'mutation', 'internal', { email: string, join?: string, locale?: string, boost: WaitlistBoostRule }, { id: string, created: boolean, status: string, source: string, referred: boolean, news: boolean, sharer?: { id: string, email: string, locale: string | null, friends: number, credit: number } }>
+  waitlist: DeclineRefs['waitlist'] & {
+    verify: FunctionReference<'mutation', 'internal', { email: string, join?: string, locale?: string, boost: WaitlistBoostRule, declineKeys?: string[] }, { id: string, created: boolean, status: string, source: string, referred: boolean, news: boolean, sharer?: { id: string, email: string, locale: string | null, friends: number, credit: number } }>
     place: FunctionReference<'query', 'internal', { id: string, rank?: boolean }, { position: number | null, total: number, shareCode: string } | null>
   }
   adapter: { findOne: AdapterFindOne }
@@ -617,6 +618,8 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
     const stored = clean.length
       ? await ctx.runMutation(refs.access.admit, { emails: clean, source: 'invitation', ...(label ? { label } : {}), expiresAt: Date.now() + ADMISSION_TTL_MS, ...(createdBy ? { createdBy } : {}), emailed: input.email === true })
       : { admitted: [], ids: [], skipped: [] }
+    // An invitation is a new decision: a decline kept about the address ends with it.
+    await liftDeclinesOf(ctx, refs, secrets, stored.admitted)
     const result = { admitted: stored.admitted, skipped: [...skipped, ...stored.skipped] }
     if (result.admitted.length) await audit.recordBackendEvent(ctx, { type: 'access.admitted', data: { count: result.admitted.length, ...(label ? { label } : {}) } })
     // The emails go by the invitations' ids alone, from an action of their own: no address waits in a scheduled call.
@@ -672,7 +675,8 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
   const waitlist: AccessGate['waitlist'] = phases.includes('early-access')
     ? async (ctx, { email, locale, join }) => {
       const rule = waitlistRule
-      const entry = await ctx.runMutation(refs.waitlist.verify, { email: admissionEmail(email), ...(join ? { join } : {}), ...(locale ? { locale } : {}), boost: rule.boost })
+      const address = admissionEmail(email)
+      const entry = await ctx.runMutation(refs.waitlist.verify, { email: address, ...(join ? { join } : {}), ...(locale ? { locale } : {}), boost: rule.boost, declineKeys: await declineKeys(secrets(), address) })
       const waiting = entry.status === 'waiting'
       // A private rank is never read, so nothing about the list's size leaves here.
       const place = waiting && rule.rank ? await ctx.runQuery(refs.waitlist.place, { id: entry.id }) : null
@@ -720,7 +724,10 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
       return 'refused' in taken ? taken : usedTicket(taken)
     },
     attach: async (ctx, { email, userId }) => {
-      const row = await ctx.runMutation(refs.access.attachUser, { email: admissionEmail(email), userId })
+      const address = admissionEmail(email)
+      const row = await ctx.runMutation(refs.access.attachUser, { email: address, userId })
+      // The address has an account now, which ends a kept decline as it ends a declined entry.
+      await liftDeclinesOf(ctx, refs, secrets, [address])
       if (!row) return null
       await claimForMember(ctx, row, userId)
       return usedTicket(row)

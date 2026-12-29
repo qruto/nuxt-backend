@@ -638,6 +638,7 @@
     "admin": {
       "title": "Administration",
       "tabsLabel": "Sections d’administration",
+      "openSecurity": "Ouvrir les paramètres de sécurité",
       "tabs": {
         "users": "Utilisateurs",
         "workspaces": "Espaces de travail",
@@ -1359,6 +1360,7 @@
         "declineConfirm": "Refuser {count} inscription ? Son ticket est retiré. | Refuser {count} inscriptions ? Leurs tickets sont retirés.",
         "abuseConfirm": "Retirer {count} inscription pour abus ? Ce qu’elle a apporté à l’ami qui l’a partagée lui est repris. | Retirer {count} inscriptions pour abus ? Ce que chacune a apporté à l’ami qui l’a partagée lui est repris.",
         "noEntries": "Personne pour l’instant.",
+        "declinedHint": "Une personne refusée qui a quitté la liste ou dont les données ont été effacées n’apparaît pas ici et reste refusée pendant un an. Pour l’admettre, invitez son adresse dans l’onglet « Accès ».",
         "planTitle": "La prochaine vague",
         "planHint": "Les personnes en attente voient seulement si elles en font partie et combien d’amis il leur manque, jamais sa taille.",
         "planSize": "Personnes",
@@ -2070,6 +2072,10 @@
           "holds": "Les invitations par adresse qu’un administrateur a créées pour l’adresse, le ticket qui a admis le compte pendant que l’application était fermée (le registre des utilisations, qui nomme le membre dont le ticket a admis un ami), les codes et liens qu’il a créés en tant qu’administrateur, ses tickets de membre (un hachage de chaque lien, ses utilisations et sa fin), et son inscription sur la liste d’attente : l’adresse, ses réponses, sa place, sa provenance (le formulaire, suivi des utm_source et utm_campaign de l’adresse de la page, choisis par l’auteur du lien et pouvant contenir un identifiant) et l’état de son contact pour les nouvelles du lancement (le consentement à ces nouvelles figure lui-même dans le registre des consentements).",
           "kept": "Une invitation par adresse jusqu’à son utilisation ou sa révocation ; l’enregistrement du ticket aussi longtemps que le compte ; un ticket de membre jusqu’à 30 jours après sa fin ; une inscription sur la liste d’attente jusqu’à ce que la personne la quitte ou soit effacée, et une inscription dont le code n’a jamais été vérifié, un jour."
         },
+        "waitlistDeclines": {
+          "holds": "Un hachage à clé de l’adresse d’une personne qu’un administrateur a refusée et dont l’inscription sur la liste d’attente a depuis été supprimée (elle a quitté la liste, ou ses données ont été effacées), calculé avec la clé secrète de l’application, si elle a été refusée pour abus, et quand : jamais l’adresse, un nom, les réponses ni la note.",
+          "kept": "Un an après la suppression de l’inscription, ou jusqu’à ce qu’un administrateur invite l’adresse ou qu’elle ait un compte."
+        },
         "consents": {
           "holds": "Le registre des consentements : une ligne pour chaque fois que le compte (ou, avant son inscription, un hachage de son adresse) a accepté un document ou une option, l’a retiré ou a fait un choix de stockage facultatif, avec le type, sa version, l’heure et sa provenance.",
           "kept": "Aussi longtemps que le compte ; les lignes d’une adresse qui ne s’est jamais inscrite, jusqu’à son effacement."
@@ -2763,7 +2769,7 @@
       "forbidden_not_billing_manager": "Seuls le propriétaire et les administrateurs de l’espace de travail gèrent sa facturation.",
       "forbidden_impersonating": "Un administrateur qui agit au nom de ce compte ne peut pas faire cela.",
       "forbidden_admin_target": "Impossible sur le compte d’un administrateur.",
-      "forbidden_passkey_only_admin": "Sur cette démo, les administrateurs se connectent avec une clé d’accès, sur un compte qui se connecte uniquement avec des clés d’accès. Activez la connexion uniquement avec des clés d’accès dans vos paramètres de sécurité, puis reconnectez-vous avec votre clé d’accès.",
+      "forbidden_passkey_only_admin": "Ici, les administrateurs utilisent une clé d’accès. Dans vos paramètres de sécurité, ajoutez une clé d’accès et activez la connexion uniquement avec des clés d’accès, puis reconnectez-vous avec la clé d’accès.",
       "forbidden_sign_in_refused": "La connexion se fait sur invitation pour le moment.",
       "forbidden_too_many_attempts": "Trop de codes erronés. Demandez-en un nouveau.",
       "forbidden_bot_check": "Nous n’avons pas pu confirmer que vous êtes une personne. Réessayez.",

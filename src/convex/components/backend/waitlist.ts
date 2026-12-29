@@ -28,6 +28,7 @@ import { vWaitlistConsoleRows, vWaitlistStatus, vWaveStanding } from '../../acce
 import { components, internal } from './_generated/api.js'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { recordFor, recordForAddress } from './consents.js'
+import { ownAddresses } from './addresses.js'
 import { dropEntryCode, ensureCode, handCodeToAccount, ownerOfCode, peekOwnerCode } from './referrals.js'
 import { providerPool } from './providerPool.js'
 import { type ActionCtx, env, internalAction, internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
@@ -57,6 +58,9 @@ const DAY_MS = 24 * 60 * 60 * 1000
 
 /** A staged join is kept this long, waiting for its code. */
 export const WAITLIST_JOIN_TTL_MS = DAY_MS
+
+/** A declined person's decision is kept this long after their entry is gone, as long as a welcome grant's hash is. */
+export const WAITLIST_DECLINE_RETENTION_MS = 365 * 24 * 60 * 60 * 1000
 
 /** A contact left pending or drifting this long is written again by the maintenance pass. */
 export const WAITLIST_MIRROR_RETRY_MS = 60 * 60 * 1000
@@ -276,12 +280,14 @@ async function createEntry(ctx: MutationCtx, input: { address: string, join: Joi
  * join whose `key` the code check carries counts: a check without one, or
  * with another browser's, records the bare entry. Answers the entry;
  * `created` is false for a person already on the list, whose place is kept
- * (a later join may add launch news or answers).
+ * (a later join may add launch news or answers). An address with no entry
+ * whose decline is kept (`declineKeys`, current first) is answered as a
+ * declined entry is, and nothing about it is recorded.
  */
 export const verify = mutation({
-  args: { email: v.string(), join: v.optional(v.string()), source: v.optional(v.string()), locale: v.optional(v.string()), boost: vBoost },
+  args: { email: v.string(), join: v.optional(v.string()), source: v.optional(v.string()), locale: v.optional(v.string()), boost: vBoost, declineKeys: v.optional(v.array(v.string())) },
   returns: vEntryRef,
-  handler: async (ctx, { email, join, source, locale, boost }) => {
+  handler: async (ctx, { email, join, source, locale, boost, declineKeys = [] }) => {
     const address = waitlistEmail(email)
     const now = Date.now()
     const staged = join
@@ -289,6 +295,11 @@ export const verify = mutation({
           .filter(row => row.key === join && now - row.createdAt < WAITLIST_JOIN_TTL_MS)
       : []
     const existing = await ctx.db.query('waitlistEntries').withIndex('email', q => q.eq('email', address)).first()
+    const kept = existing ? null : await keptDecline(ctx, declineKeys)
+    if (kept) {
+      for (const row of staged) await ctx.db.delete('waitlistJoins', row._id)
+      return { id: kept._id as string, created: false, status: 'declined' as const, source: staged[0]?.source ?? source ?? SOURCE_SIGN_IN, referred: false, news: false }
+    }
     if (existing) await addToEntry(ctx, existing, staged[0])
     const made = existing ? undefined : await createEntry(ctx, { address, join: staged[0], source, locale, now, boost })
     for (const row of staged) await ctx.db.delete('waitlistJoins', row._id)
@@ -617,6 +628,72 @@ export const decline = mutation({
   },
 })
 
+// ── Declines kept without an entry ──────────────────────────────────────
+
+/** The decline kept under one of an address's keys. Found under an older secret's, it moves to the current one, so it outlives the older one's retirement. */
+async function keptDecline(ctx: MutationCtx, keys: string[]): Promise<Doc<'waitlistDeclines'> | null> {
+  for (const key of keys) {
+    const row = await ctx.db.query('waitlistDeclines').withIndex('key', q => q.eq('key', key)).first()
+    if (!row) continue
+    if (key !== keys[0]) await ctx.db.patch('waitlistDeclines', row._id, { key: keys[0] })
+    return row
+  }
+  return null
+}
+
+/**
+ * The declined entries a person's request is about to remove, for the app
+ * to hash their addresses (the component holds no secret): the one named by
+ * `id` when they leave, else those of the address and of every address the
+ * account had, when their data is erased.
+ */
+export const declinedOf = query({
+  args: { id: v.optional(v.string()), email: v.optional(v.string()), userId: v.optional(v.string()) },
+  returns: v.array(v.object({ id: v.string(), email: v.string() })),
+  handler: async (ctx, { id, email, userId }) => {
+    const entryId = id ? ctx.db.normalizeId('waitlistEntries', id) : null
+    const accountId = userId ? ctx.db.normalizeId('user', userId) : null
+    const account = accountId ? await ctx.db.get('user', accountId) : null
+    const former = userId ? await ownAddresses(ctx, userId) : []
+    const addresses = new Set([email, account?.email, ...former.map(address => address.email)].filter(address => address !== undefined).map(waitlistEmail))
+    const entries = await Promise.all([
+      ...(entryId ? [ctx.db.get('waitlistEntries', entryId)] : []),
+      ...[...addresses].map(address => ctx.db.query('waitlistEntries').withIndex('email', q => q.eq('email', address)).first()),
+    ])
+    return entries.filter(entry => entry?.status === 'declined').map(entry => ({ id: entry!._id as string, email: entry!.email }))
+  },
+})
+
+/** Keep the decision about each declined entry under its address's keyed hash, before the entry goes: its reason and its time, and nothing else of it. Safe to run again. */
+export const keepDeclines = mutation({
+  args: { declines: v.array(v.object({ id: v.string(), keys: v.array(v.string()) })) },
+  returns: v.null(),
+  handler: async (ctx, { declines }) => {
+    for (const { id, keys } of declines) {
+      const entry = await entryById(ctx, id)
+      if (entry?.status !== 'declined' || !keys[0] || await keptDecline(ctx, keys)) continue
+      await ctx.db.insert('waitlistDeclines', {
+        key: keys[0],
+        ...(entry.declinedFor ? { declinedFor: entry.declinedFor } : {}),
+        ...(entry.declinedAt !== undefined ? { declinedAt: entry.declinedAt } : {}),
+      })
+    }
+    return null
+  },
+})
+
+/** Forget the declines kept under these keys: an administrator invited the address, or it has an account now. */
+export const liftDeclines = mutation({
+  args: { keys: v.array(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, { keys }) => {
+    for (const key of keys) {
+      for (const row of await ctx.db.query('waitlistDeclines').withIndex('key', q => q.eq('key', key)).take(10)) await ctx.db.delete('waitlistDeclines', row._id)
+    }
+    return null
+  },
+})
+
 /** Keep an administrator's note on an entry; an empty note clears it. */
 export const note = mutation({
   args: { id: v.string(), note: v.string() },
@@ -649,7 +726,8 @@ export async function markJoined(ctx: MutationCtx, email: string, userId?: strin
 
 /**
  * The waitlist's part of an erasure by address: the entry, its staged
- * joins, and what it gave a friend. The contact at the provider goes with
+ * joins, and what it gave a friend. The app has kept a declined entry's
+ * decision by then (`keepDeclines`). The contact at the provider goes with
  * the email part of the erasure. `true` while rows are left.
  *
  * @internal

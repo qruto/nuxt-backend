@@ -638,6 +638,7 @@
     "admin": {
       "title": "Admin",
       "tabsLabel": "Admin-Bereiche",
+      "openSecurity": "Sicherheitseinstellungen öffnen",
       "tabs": {
         "users": "Nutzer",
         "workspaces": "Workspaces",
@@ -1359,6 +1360,7 @@
         "declineConfirm": "{count} Eintrag ablehnen? Sein Ticket wird entzogen. | {count} Einträge ablehnen? Ihre Tickets werden entzogen.",
         "abuseConfirm": "{count} Eintrag als Missbrauch entfernen? Was er der Person, die ihn geworben hat, eingebracht hat, wird zurückgenommen. | {count} Einträge als Missbrauch entfernen? Was jeder Eintrag der Person, die ihn geworben hat, eingebracht hat, wird zurückgenommen.",
         "noEntries": "Noch niemand hier.",
+        "declinedHint": "Abgelehnte Personen, die die Liste verlassen haben oder deren Daten gelöscht wurden, stehen nicht hier und bleiben ein Jahr lang abgelehnt. Um sie zuzulassen, laden Sie ihre Adresse im Tab „Zugang“ ein.",
         "planTitle": "Die nächste Welle",
         "planHint": "Wartende sehen nur, ob sie dabei sind und wie viele Personen ihnen fehlen, nie die Größe der Welle.",
         "planSize": "Personen darin",
@@ -2070,6 +2072,10 @@
           "holds": "Die adressbezogenen Einladungen, die ein Administrator für die Adresse erstellt hat, welches Ticket das Konto zugelassen hat, während die App geschlossen war (das Einlösungsprotokoll, das bei einem Freund das Mitglied nennt, dessen Ticket ihn zugelassen hat), die Codes und Links, die es als Administrator erstellt hat, seine Mitglieder-Tickets (ein Hash jedes Links, seine Verwendungen und sein Ende) und sein Wartelisteneintrag: die Adresse, ihre Antworten, ihr Platz, ihre Herkunft (das Formular, gefolgt von utm_source und utm_campaign der Seitenadresse, die der Ersteller des Links gewählt hat und die eine Kennung enthalten können) und der Status ihres Kontakts für Startneuigkeiten (die Einwilligung in Startneuigkeiten selbst steht im Einwilligungsprotokoll).",
           "kept": "Eine adressbezogene Einladung, bis sie verwendet oder widerrufen wird; der Ticketeintrag so lange wie das Konto; ein Mitglieder-Ticket bis 30 Tage nach seinem Ende; ein Wartelisteneintrag, bis die Person die Liste verlässt oder gelöscht wird, und eine Eintragung, deren Code nie bestätigt wurde, einen Tag."
         },
+        "waitlistDeclines": {
+          "holds": "Ein Hashwert der Adresse einer Person, die ein Administrator abgelehnt hat und deren Wartelisteneintrag seither entfernt wurde (sie hat die Liste verlassen, oder ihre Daten wurden gelöscht), gebildet mit dem geheimen Schlüssel der App, ob sie wegen Missbrauchs abgelehnt wurde und wann: nie die Adresse, ein Name, die Antworten oder die Notiz.",
+          "kept": "Ein Jahr, nachdem der Eintrag entfernt wurde, oder bis ein Administrator die Adresse einlädt oder sie ein Konto bekommt."
+        },
         "consents": {
           "holds": "Das Einwilligungsprotokoll: eine Zeile für jedes Mal, wenn das Konto (oder vor der Registrierung ein Hash seiner Adresse) einem Dokument oder einem Opt-in zugestimmt, die Zustimmung widerrufen oder optionale Speicherung gewählt hat, mit Art, Version, Zeitpunkt und Herkunft.",
           "kept": "So lange wie das Konto; die Zeilen einer Adresse, die sich nie registriert hat, bis sie gelöscht wird."
@@ -2763,7 +2769,7 @@
       "forbidden_not_billing_manager": "Nur Inhaber und Admins des Workspaces verwalten die Abrechnung.",
       "forbidden_impersonating": "Ein Administrator, der für dieses Konto handelt, kann das nicht tun.",
       "forbidden_admin_target": "Bei einem Administratorkonto ist das nicht möglich.",
-      "forbidden_passkey_only_admin": "In dieser Demo melden sich Administratoren mit einem Passkey an, bei einem Konto, das sich nur mit Passkeys anmeldet. Aktivieren Sie die Anmeldung nur mit Passkeys in Ihren Sicherheitseinstellungen und melden Sie sich dann erneut mit Ihrem Passkey an.",
+      "forbidden_passkey_only_admin": "Hier verwenden Administratoren einen Passkey. Fügen Sie in Ihren Sicherheitseinstellungen einen Passkey hinzu, aktivieren Sie die Anmeldung nur mit Passkeys und melden Sie sich dann erneut mit dem Passkey an.",
       "forbidden_sign_in_refused": "Die Anmeldung ist derzeit nur mit Einladung möglich.",
       "forbidden_too_many_attempts": "Zu viele falsche Codes. Fordern Sie einen neuen an.",
       "forbidden_bot_check": "Wir konnten nicht bestätigen, dass Sie ein Mensch sind. Versuchen Sie es erneut.",

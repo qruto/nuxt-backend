@@ -128,7 +128,7 @@ export const BACKEND_ENV = {
     side: 'deployment',
     devOnly: true,
     without: 'the dev inbox\'s page reader (getSandboxInbox, behind useSandboxInbox) answers nothing; the CLI\'s inbox still reads',
-    values: '`1` publishes the dev inbox to pages: getSandboxInbox answers on a deployment whose BACKEND_ENVIRONMENT is set and not production. `nuxt-backend dev` sets it on dev deployments and `nuxt-backend deploy --sandbox` on a sandbox (a public demo, whose visitors read their codes off the page); set it by hand on a preview that publishes the inbox, and never on a live production, where `doctor --prod` flags it',
+    values: '`1` publishes the dev inbox to pages: getSandboxInbox answers on a deployment whose BACKEND_ENVIRONMENT is set and not production. `nuxt-backend dev` sets it on dev deployments and `nuxt-backend deploy --sandbox` on a sandbox (a public demo, whose visitors read their codes off the page); set it by hand on a preview that publishes the inbox, where administrators then use a passkey, and never on a live production, where `doctor --prod` flags it',
     example: '1',
     dotenv: true,
     findings: ['deployment-email-dev-inbox'],

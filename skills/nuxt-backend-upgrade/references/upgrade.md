@@ -214,6 +214,12 @@ agent files and skills.
 |---|---|---|---|
 | `memberTickets.chain` | `memberTickets.chain` | reshaped | without it, an account a member brought in brings in nobody, by a link or by a workspace invitation; 0.7 stopped only a chain of one kind |
 
+## [Administrators use a passkey on a preview with a public inbox](https://nuxt-backend.dev/docs/operate/releases/upgrade#administrators-use-a-passkey-on-a-preview-with-a-public-inbox)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `EMAIL_DEV_INBOX=1` | `EMAIL_DEV_INBOX=1` | reshaped | only on a preview: administrators sign in there with a passkey, on a passkey-only account |
+
 ## [An account made with a password confirms its address](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-account-made-with-a-password-confirms-its-address)
 
 | Was | Now | Change | Note |

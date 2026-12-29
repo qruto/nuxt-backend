@@ -300,10 +300,10 @@ export async function assertRecoveryScope(ctx: AuthHookCtx, lenient: boolean): P
   if (session?.session.passkeyRecovery) throw authRefusal('forbidden', { reason: 'passkey_required' })
 }
 
-/** The administrator's way out of a visit: it only gives power back, so a sandbox never holds it. */
+/** The administrator's way out of a visit: it only gives power back, so the passkey rule never holds it. */
 const STOP_VISIT_PATH = '/admin/stop-impersonating'
 
-/** A session row as the sandbox rule reads it. */
+/** A session row as the administrators' passkey rule reads it. */
 interface AdminSessionRow {
   userId?: string
   signInMethod?: string | null
@@ -335,20 +335,21 @@ async function visitingAdminSession(ctx: AuthHookCtx, adminId: string): Promise<
  * Refuse Better Auth's admin routes (`/admin/impersonate-user`,
  * `/admin/ban-user`, `/admin/set-role` and every other `/admin/*`, the
  * package's `/admin/disable-passkey-only` included) on a `sandbox`
- * deployment, by the rule the admin tier and the console refuse with
+ * deployment and a preview with a public dev inbox, by the rule the admin
+ * tier and the console refuse with
  * (`passkeyOnlyAdminRefusal`): the account passkey-only, read fresh, and
  * the session signed in to with a passkey (`session.signInMethod`) —
- * `forbidden`, reason `passkey_only_admin`, otherwise. A sandbox is a
- * public demo whose dev inbox anyone may read, so a sign-in code read there
- * must never reach admin, not even through a session the code opened before
- * the account turned passkey-only. During a visit it is the administrator's
+ * `forbidden`, reason `passkey_only_admin`, otherwise. An emailed
+ * code proves nothing where anyone may read the inbox, so a session one
+ * opened is an ordinary person's there, whenever the account took the role
+ * or turned passkey-only. During a visit it is the administrator's
  * own account and session that are checked (the visit's session was opened
  * by no sign-in). `/admin/stop-impersonating` stays open: it only gives
  * power back. A request with no session is left to the route, which
  * answers 401.
  */
-export async function assertSandboxAdminPasskeyOnly(ctx: AuthHookCtx): Promise<void> {
-  if (!ctx.path.startsWith('/admin/') || ctx.path === STOP_VISIT_PATH || !requiresPasskeyOnlyAdmins(backendEnvironment())) return
+export async function assertAdminPasskeyOnly(ctx: AuthHookCtx): Promise<void> {
+  if (!ctx.path.startsWith('/admin/') || ctx.path === STOP_VISIT_PATH || !requiresPasskeyOnlyAdmins(backendEnvironment(), readEnv('EMAIL_DEV_INBOX'))) return
   const session = await requestSession(ctx, { lenient: true }) as (Awaited<ReturnType<typeof requestSession>> & { session: AdminSessionRow }) | null
   if (!session) return
   const visitBy = session.session.impersonatedBy

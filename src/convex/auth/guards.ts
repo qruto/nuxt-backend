@@ -10,7 +10,7 @@ import { notifyBanned, notifyEmailChanged } from './notices.js'
 import { assertCodeBrowser, bindCodeToBrowser, clearCodeCookie, codeIdentifier, spoilCode, storeDecoyCode, waitingCode } from './code-binding.js'
 import { assertAgeBeforeCode } from './age-gate.js'
 import { assertTicketBeforeCode, codeRequestBudget } from './launch-gate.js'
-import { assertKeepsAPasskey, assertRecoveryScope, assertSandboxAdminPasskeyOnly, keepLastPasskey, passkeyOnlyAccount, releaseRecoverySession, sendPasskeyOnlyNotice, stableUserHandle } from './passkey-only.js'
+import { assertKeepsAPasskey, assertRecoveryScope, assertAdminPasskeyOnly, keepLastPasskey, passkeyOnlyAccount, releaseRecoverySession, sendPasskeyOnlyNotice, stableUserHandle } from './passkey-only.js'
 import { assertProvenEmail } from './proven-email.js'
 import { markAdministrator } from './administrator.js'
 import { assertNoPluginFields, assertOwnSignIn, hideSessionTokens, readSessionHandle, targetOf } from './admin-routes.js'
@@ -1023,8 +1023,8 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         await assertReauthentication(ctx)
         // A recovery session saves a passkey before anything else.
         await assertRecoveryScope(ctx, sessionless(ctx.path) || NO_SESSION_ROUTES.has(ctx.path))
-        // On a sandbox, Better Auth's admin routes are a passkey-only administrator's, as the admin tier is.
-        await assertSandboxAdminPasskeyOnly(ctx)
+        // Where administrators use a passkey, Better Auth's admin routes ask for it too, as the admin tier does.
+        await assertAdminPasskeyOnly(ctx)
         if (await assertCodeSendAllowed(runtime, policy, ctx) === 'passkey-only') {
           return answerWithoutCode(runtime, policy, ctx)
         }

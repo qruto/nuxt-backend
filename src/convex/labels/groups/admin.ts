@@ -8,6 +8,8 @@ const ADMIN_LABELS = {
   // The heading and the page's document title.
   title: 'Admin',
   tabsLabel: 'Admin sections',
+  // The link to the security page, shown to an administrator who needs a passkey here (under the errors.forbidden_passkey_only_admin text).
+  openSecurity: 'Open security settings',
   // One per tab of the console, by its key.
   tabs: {
     users: 'Users',
@@ -757,6 +759,8 @@ const ADMIN_LABELS = {
     declineConfirm: 'Decline {count} entry? Its ticket is withdrawn. | Decline {count} entries? Their tickets are withdrawn.',
     abuseConfirm: 'Remove {count} entry as abuse? What it gave the friend who shared with it is taken back. | Remove {count} entries as abuse? What each gave the friend who shared with it is taken back.',
     noEntries: 'Nobody here yet.',
+    // Above the declined people.
+    declinedHint: 'A declined person who left the list or had their data erased isn\'t shown here, and stays declined for a year. To let them in, invite their address on the Access tab.',
     planTitle: 'The next wave',
     planHint: 'People waiting see whether they are in it, and how many friends would put them in it, never its size.',
     planSize: 'People in it',

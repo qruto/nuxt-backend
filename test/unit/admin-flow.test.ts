@@ -352,7 +352,7 @@ function signedInWith(flow: { db: Record<string, Array<Record<string, unknown>>>
   for (const row of flow.db.session!.filter(session => session.token === token)) row.signInMethod = method
 }
 
-describe('Better Auth\'s admin routes on a sandbox deployment', () => {
+describe('Better Auth\'s admin routes where administrators use a passkey', () => {
   it('refuse an administrator who still signs in with codes, and change nothing', async () => {
     const flow = await authFlow()
     vi.stubEnv('BACKEND_ENVIRONMENT', 'sandbox')
@@ -372,6 +372,20 @@ describe('Better Auth\'s admin routes on a sandbox deployment', () => {
     expect(flow.db.session!.filter(session => session.impersonatedBy)).toEqual([])
     expect(flow.db.user!.find(user => user.id === ada.userId)).toMatchObject({ role: 'user' })
     expect(flow.db.user!.find(user => user.id === ada.userId)?.banned).toBeFalsy()
+  })
+
+  it('hold the same rule on a preview with a public dev inbox', async () => {
+    const flow = await authFlow()
+    vi.stubEnv('BACKEND_ENVIRONMENT', 'preview')
+    vi.stubEnv('EMAIL_DEV_INBOX', '1')
+    const ada = await flow.signedIn('ada@example.com')
+    const root = await flow.signedIn('root@example.com', { role: 'admin', passkeyOnly: true })
+    signedInWith(flow, root.token, 'email-otp')
+    const refused = await flow.post('/admin/set-role', { userId: ada.userId, role: 'admin' }, { cookie: root.cookie })
+    expect(await refusal(refused)).toMatchObject({ code: 'forbidden', data: { reason: 'passkey_only_admin' } })
+    expect(flow.db.user!.find(user => user.id === ada.userId)).toMatchObject({ role: 'user' })
+    signedInWith(flow, root.token, 'passkey')
+    expect((await flow.post('/admin/set-role', { userId: ada.userId, role: 'admin' }, { cookie: root.cookie })).status).toBe(200)
   })
 
   it('let a passkey-only administrator in who signed in to this session with a passkey', async () => {

@@ -564,6 +564,20 @@ describe('<AdminWorkspaces>', () => {
 })
 
 describe('the admin console', () => {
+  it('shows an administrator whose session needs a passkey how to get in, in place of the tabs', async () => {
+    const before = me.value
+    me.value = { ...before, administrator: true, administratorNeedsPasskey: true }
+    const wrapper = mount(AdminConsole as never, { attachTo: document.body, global: { provide, stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } } }) as VueWrapper
+    mounted.push(wrapper)
+    await flushPromises()
+    expect(wrapper.find('[data-admin="passkey"]').text()).toBe('Here, administrators use a passkey. In your security settings, add a passkey and turn on passkey-only sign-in, then sign in again with the passkey.')
+    expect(wrapper.find('a[href="/security"]').text()).toBe('Open security settings')
+    expect(wrapper.findAll('[role="tab"]')).toHaveLength(0)
+    me.value = before
+    await flushPromises()
+    expect(wrapper.findAll('[role="tab"]').length).toBeGreaterThan(0)
+  })
+
   it('moves between tabs with the arrow keys, Home and End, and loads each panel when its tab opens', async () => {
     answers.set(key('admin:listAdminUsers', firstPage()), page([account('ada')]))
     const wrapper = render(AdminConsole)
@@ -1046,6 +1060,18 @@ describe('the Waitlist tab', () => {
     expect(wrapper.findAll('[data-admin="waitlist-count"]').map(count => count.text())).toEqual(['2', '1', '0', '4'])
     expect(wrapper.findAll('[data-admin="waitlist-table"] tbody tr').map(row => row.find('th').text())).toEqual(['mo@panels.example', 'kai@panels.example'])
     expect(wrapper.find('[data-admin="waitlist-drift"]').text()).toContain('1 contact has drifted')
+    wrapper.unmount()
+  })
+
+  it('says over the declined people how to let in one who left', async () => {
+    answers.set(key('waitlist:getAdminWaitlist', { status: 'declined' }), waitlistConsole({ entries: [] }))
+    const wrapper = waitlistTab({}, { status: 'waiting' })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('stays declined for a year')
+    await wrapper.find('[data-admin="waitlist-filter"] select').setValue('declined')
+    await wrapper.find('[data-admin="waitlist-filter"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('stays declined for a year. To let them in, invite their address on the Access tab.')
     wrapper.unmount()
   })
 

@@ -1,7 +1,7 @@
 import type { Auth, FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
 import { identitySessionId } from '../auth/identity.js'
 import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, RECENT_SIGN_IN_TTL, SIGN_IN_METHOD_CLAIM } from './constants.js'
-import { backendEnvironment } from './delivery.js'
+import { backendEnvironment, readEnv } from './delivery.js'
 import { requiresPasskeyOnlyAdmins } from './environment.js'
 import { backendError } from './errors.js'
 
@@ -165,21 +165,21 @@ export interface AccountNow {
 }
 
 /**
- * The refusal of an administrator who may not act as one here: on a
- * `sandbox` deployment, a public demo whose dev inbox anyone may read, an
- * administrator's account must be passkey-only AND this very session must
- * have been signed in to with a passkey (the `signInMethod` claim, the
- * session's own) — `forbidden`, reason `passkey_only_admin`. A session a
- * code opened before the account turned passkey-only stays a code's
- * session, so a code read from that inbox never reaches admin. `null`
- * everywhere else. Every admin gate of the package asks this one rule:
+ * The refusal of an administrator who may not act as one here. On a
+ * `sandbox` deployment and on a preview with a public dev inbox
+ * (`requiresPasskeyOnlyAdmins`), administrators use a passkey: the account
+ * is passkey-only AND this very session was signed in to with a passkey
+ * (the `signInMethod` claim, the session's own) — `forbidden`, reason
+ * `passkey_only_admin`, otherwise. A session a code opened stays a code's
+ * session, whether the account turned passkey-only or took the role before
+ * it or after. `null` everywhere else. Every admin gate of the package asks this one rule:
  * the tiers, the console's reads and writes, billing's, the audit trail's,
  * the health detail's, and (by the session row) Better Auth's `/admin/*`.
  */
 export function passkeyOnlyAdminRefusal(account: { passkeyOnly?: boolean | null }, signInMethod: unknown, what: string): Error | null {
-  if (!requiresPasskeyOnlyAdmins(backendEnvironment())) return null
+  if (!requiresPasskeyOnlyAdmins(backendEnvironment(), readEnv('EMAIL_DEV_INBOX'))) return null
   if (account.passkeyOnly === true && signInMethod === 'passkey') return null
-  return backendError('forbidden', { reason: 'passkey_only_admin' }, `[nuxt-backend] ${what}: on a sandbox deployment, an administrator signs in with a passkey, on an account that signs in with passkeys only. Turn on passkey-only sign-in for this account, then sign in with the passkey.`)
+  return backendError('forbidden', { reason: 'passkey_only_admin' }, `[nuxt-backend] ${what}: on a sandbox deployment, or a preview with a public dev inbox, an administrator signs in with a passkey, on an account that signs in with passkeys only. Add a passkey to this account, turn on passkey-only sign-in, then sign in with the passkey.`)
 }
 
 /** The session's own sign-in method, as its token's claims say; none for an administrator's visit. */
@@ -256,7 +256,7 @@ export function createAccessReads(findOne: AdapterFindOne) {
 /**
  * Whether the caller is an administrator now, in person: a person's own
  * live session (never an administrator acting as someone), whose account is live and is an administrator, its role read
- * fresh, and on a sandbox deployment passkey-only and signed in to with a passkey ({@link passkeyOnlyAdminRefusal}). A read of the package's
+ * fresh, and where administrators use a passkey, passkey-only and signed in to with one ({@link passkeyOnlyAdminRefusal}). A read of the package's
  * own that is for administrators refuses anyone else as `forbidden` instead (`policy: 'admin'`).
  */
 export async function isAdministratorNow(
@@ -277,7 +277,7 @@ export async function isAdministratorNow(
  * `unauthenticated` for nobody signed in, a deleted account and a session
  * that has ended; `forbidden` for an administrator acting as someone
  * (`impersonating`) and anyone without an admin role (`admin_only`), or
- * an administrator a sandbox refuses (`passkey_only_admin`). No
+ * an administrator who must use a passkey here (`passkey_only_admin`). No
  * recent sign-in: a read changes nothing. Answers the administrator's
  * account id.
  */
@@ -292,7 +292,7 @@ export async function requireAdministratorNow(
   // In person first: a visit is refused as `impersonating`, whoever's account it is.
   const userId = await ownCaller(ctx, what)
   if (!await isAdministratorNow(ctx, reads, administrators, what)) {
-    // An administrator a sandbox refuses is told why: the read is the one isAdministratorNow made.
+    // An administrator who must use a passkey here is told so: the read is the one isAdministratorNow made.
     const account = await reads.caller(ctx, identity)
     if (!account) throw backendError('unauthenticated', {}, `[nuxt-backend] ${what}: this session has ended.`)
     const passkey = !account.banned && isAdministrator({ id: userId, role: account.role }, administrators) ? passkeyOnlyAdminRefusal(account, claimedSignInMethod(identity as unknown as Record<string, unknown>), what) : null

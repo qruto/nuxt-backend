@@ -431,7 +431,7 @@
       "capability": "email",
       "title": "Deployment EMAIL_DEV_INBOX",
       "url": "/docs/reference/cli/diagnostics#deployment-email-dev-inbox",
-      "entry": "### `deployment-email-dev-inbox`\n\n`EMAIL_DEV_INBOX`, the dev inbox's page reader, once it is set (unset, `getSandboxInbox` answers nothing and there is usually no finding). Set outside production passes. Set on a deployment whose `BACKEND_ENVIRONMENT` is `production` warns, and under `--prod` so does a production that is not a deliberate `sandbox`. Under `--prod`, a deliberate `sandbox` whose `backend/backend.ts` re-exports `nuxt-backend/api`, `getSandboxInbox` with it, warns while it is unset: the demo publishes an inbox that answers nothing.\n\n**Deployment EMAIL_DEV_INBOX**. In dev: warns.\n\n**Why it matters:** The reader is opt-in and never answers on production: left set there, the variable says the inbox is published when it is not. **Fix:** On production, remove it: `npx convex env remove --prod EMAIL_DEV_INBOX`. `npx nuxt-backend dev` sets it on dev deployments and `npx nuxt-backend deploy --sandbox` on a sandbox; set it by hand on a preview that publishes the inbox."
+      "entry": "### `deployment-email-dev-inbox`\n\n`EMAIL_DEV_INBOX`, the dev inbox's page reader, once it is set (unset, `getSandboxInbox` answers nothing and there is usually no finding). Set outside production passes. Set on a deployment whose `BACKEND_ENVIRONMENT` is `production` warns, and under `--prod` so does a production that is not a deliberate `sandbox`. Under `--prod`, a deliberate `sandbox` whose `backend/backend.ts` re-exports `nuxt-backend/api`, `getSandboxInbox` with it, warns while it is unset: the demo publishes an inbox that answers nothing.\n\n**Deployment EMAIL_DEV_INBOX**. In dev: warns.\n\n**Why it matters:** The reader is opt-in and never answers on production: left set there, the variable says the inbox is published when it is not. **Fix:** On production, remove it: `npx convex env remove --prod EMAIL_DEV_INBOX`. `npx nuxt-backend dev` sets it on dev deployments and `npx nuxt-backend deploy --sandbox` on a sandbox; set it by hand on a preview that publishes the inbox: administrators use a passkey there ([Become the administrator of a preview](/docs/ship/deploy/previews#become-the-administrator-of-a-preview))."
     },
     "email-sender-domain": {
       "capability": "email",
@@ -817,7 +817,7 @@
       "capability": "email",
       "readOn": "Deployment",
       "required": "Dev only",
-      "takes": "`1` publishes the dev inbox to pages: getSandboxInbox answers on a deployment whose BACKEND_ENVIRONMENT is set and not production. `nuxt-backend dev` sets it on dev deployments and `nuxt-backend deploy --sandbox` on a sandbox (a public demo, whose visitors read their codes off the page); set it by hand on a preview that publishes the inbox, and never on a live production, where `doctor --prod` flags it",
+      "takes": "`1` publishes the dev inbox to pages: getSandboxInbox answers on a deployment whose BACKEND_ENVIRONMENT is set and not production. `nuxt-backend dev` sets it on dev deployments and `nuxt-backend deploy --sandbox` on a sandbox (a public demo, whose visitors read their codes off the page); set it by hand on a preview that publishes the inbox, where administrators then use a passkey, and never on a live production, where `doctor --prod` flags it",
       "example": "1",
       "without": "the dev inbox's page reader (getSandboxInbox, behind useSandboxInbox) answers nothing; the CLI's inbox still reads",
       "checkedBy": [

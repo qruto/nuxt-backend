@@ -315,6 +315,7 @@ const RETENTION = [
   ['src/convex/components/backend/email.ts', 'SECRET_OUTBOX_TTL_MS', 'Secret email (sign-in code)', value => `no record; its message until the provider answers, ${duration(value)} at most`],
   ['src/convex/components/backend/maintenance.ts', 'EXPIRED_INVITATION_RETENTION_MS', 'Invitation, answered or not', after('expiry')],
   ['src/convex/components/backend/billing.ts', 'WELCOME_RETENTION_MS', 'Hash that welcome credits were given', after('they were given')],
+  ['src/convex/components/backend/waitlist.ts', 'WAITLIST_DECLINE_RETENTION_MS', 'Hash that a person was declined on the waitlist', after('their entry was removed')],
   ['src/convex/components/backend/access.ts', 'MEMBER_TICKET_RETENTION_MS', 'Ended member ticket', after('it ended')],
   ['src/convex/auth/account/index.ts', 'DEFAULT_GRACE', 'Deletion grace period', value => `${duration(value)}, unless \`defineBackend({ account: { grace } })\` says otherwise`],
   ['src/convex/components/backend/maintenance.ts', 'AUDIT_EVENT_RETENTION_MS', 'Audit event', after('it was recorded')],

@@ -199,7 +199,8 @@ export interface Authorization {
   requireRecentSignIn: (ctx: AuthorizationCtx, options?: { within?: number } & FreshRead) => Promise<User>
   /**
    * Refuse an administrator who may not act as one on this deployment: on
-   * `sandbox`, an account that is not passkey-only (`forbidden`, reason
+   * `sandbox`, and on a preview with a public dev inbox, one who did not
+   * sign in with a passkey, to a passkey-only account (`forbidden`, reason
    * `passkey_only_admin`). The `admin` tier asks it of every caller its
    * role lets in; the account read is the one the role check made.
    *
