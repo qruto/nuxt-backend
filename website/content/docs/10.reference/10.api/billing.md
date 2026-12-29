@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/billing"
-description: "The exports of nuxt-backend/billing, as TypeScript: defineCatalog, BillingUnsupportedError, BillingHttpError and 64 more."
+description: "The exports of nuxt-backend/billing, as TypeScript: defineCatalog, BillingUnsupportedError, BillingHttpError and 63 more."
 kind: reference
 navigation:
   title: "nuxt-backend/billing"
@@ -611,14 +611,6 @@ interface ReferralPreview {
 
 Uses [`ReferralProgram`](#referralprogram).
 
-### Proration
-
-When a subscription's switch to a dearer product is made.
-
-```ts
-type Proration = 'invoice' | 'prorate' | 'next_period' | 'reset'
-```
-
 ### CancellationReason
 
 The provider's churn-reason enum, recorded with a cancellation.
@@ -703,11 +695,11 @@ interface ChangePlanOptions {
   subscriptionId?: string // Which subscription to act on
   plan: string // The plan to switch to, by its catalog key
   interval?: CatalogInterval // The plan's interval
-  proration?: Proration // `next_period` keeps the switch for the end of the period paid for
+  atPeriodEnd?: true // Keep the switch for the end of the period paid for
 }
 ```
 
-Uses [`CatalogInterval`](#cataloginterval), [`Proration`](#proration).
+Uses [`CatalogInterval`](#cataloginterval).
 
 ### CancelSubscriptionOptions
 

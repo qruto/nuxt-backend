@@ -268,7 +268,7 @@ export function createLifecycle(
     const { subscriptionId, offer } = taken
     try {
       if (offer.kind === 'pause') await subscriptions.pauseSubscription(ctx, { subscriptionId, resumesAt: new Date(offer.resumesAt!) })
-      else if (offer.kind === 'downgrade') await subscriptions.changePlan(ctx, { subscriptionId, ...planOf(offer.productId!)!, proration: 'next_period' })
+      else if (offer.kind === 'downgrade') await subscriptions.changePlan(ctx, { subscriptionId, ...planOf(offer.productId!)!, atPeriodEnd: true })
       else await subscriptions.applyDiscount(ctx, { entityId: userId, discount: offer.discount!, subscriptionId })
     }
     catch (error) {

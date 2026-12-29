@@ -118,13 +118,13 @@ A visitor who isn't signed in has no plan: `plan` is `null`. `subscription` has 
 ```ts
 const { changePlan, cancelPlanChange } = useBilling()
 
-await changePlan({ plan: 'studio', interval: 'year' }, { proration: 'invoice' })
+await changePlan({ plan: 'studio', interval: 'year' })
 await cancelPlanChange() // take back a change that waits for the period's end
 ```
 
-A change that happens at once also settles the difference at once, whether you pass `invoice`, `prorate` or nothing. Someone who moves up keeps the credits they have left and gets [the difference for the time that is left](/docs/build/billing/credits#when-credits-arrive-and-expire).
+A change that happens at once also settles the difference at once. Someone who moves up keeps the credits they have left and gets [the difference for the time that is left](/docs/build/billing/credits#when-credits-arrive-and-expire).
 
-Two changes wait for the end of the paid period, whatever `proration` says: to a cheaper price, and from yearly to monthly. Until then people keep the plan they paid for, and its credits, and `cancelPlanChange()` takes the change back. In a trial nothing is paid yet, so a cheaper price starts at once there. A change from yearly to monthly waits for the trial's end.
+Two changes wait for the end of the paid period: to a cheaper price, and from yearly to monthly. Until then people keep the plan they paid for, and its credits, and `cancelPlanChange()` takes the change back. In a trial nothing is paid yet, so a cheaper price starts at once there. A change from yearly to monthly waits for the trial's end.
 
 This is the same with every provider. Creem can't keep a change for later, so [your backend keeps it](/docs/build/billing/providers/creem#good-to-know) there.
 
@@ -211,7 +211,7 @@ The pricing page offers the trial only to visitors and to people who can still h
 
 ## From server code
 
-`backend.billing` has the same actions for your own functions: `changePlan`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription` and `resumeSubscription`. They check the caller in the same way ([Billing API](/docs/reference/api/billing)).
+`backend.billing` has the same actions for your own functions: `changePlan`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription` and `resumeSubscription`. They check the caller in the same way ([Billing API](/docs/reference/api/billing)). There, `changePlan(ctx, { plan, atPeriodEnd: true })` keeps a dearer plan for the period's end too. A page can't ask for that.
 
 ## Good to know
 

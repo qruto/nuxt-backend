@@ -129,7 +129,7 @@ export interface ProviderOrganization {
   slug: string
   /** A customer may hold several subscriptions at the same time. */
   multipleSubscriptions: boolean
-  /** How a change of plan in the middle of a cycle is charged: `invoice`, `prorate`, `next_period`. */
+  /** How the customer portal settles a change of plan in the middle of a cycle: `invoice`, `prorate`, `next_period`, `auto`. The adapter names its own on each change. */
   proration: string
   /** How long features stay granted after a subscription ends, in the provider's unit; 0 is not at all. */
   featureGracePeriod: number

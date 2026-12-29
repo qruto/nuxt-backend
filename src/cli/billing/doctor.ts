@@ -36,7 +36,7 @@ export interface BillingOrganizationState {
   slug: string
   /** A customer may hold several subscriptions at the same time. */
   allowMultipleSubscriptions: boolean
-  /** How a mid-cycle plan change is charged (`invoice` | `prorate` | `next_period` | …). */
+  /** How the provider's portal settles a mid-cycle plan change (`invoice` | `prorate` | `next_period` | `auto` | …). The app's own switches name theirs. */
   prorationBehavior: string
   /** How long benefits stay granted after a subscription ends (provider units; 0 = immediately). */
   benefitRevocationGracePeriod: number
@@ -501,6 +501,25 @@ export function meterUsageFindings(catalog: Catalog): PreflightFinding[] {
       )]
 }
 
+/**
+ * Whether the customer portal hands money back for a switch to a cheaper
+ * plan: the setting is the portal's alone, as the app names the settlement
+ * of each switch it makes. `next_period` and `auto` keep a cheaper plan for
+ * the period's end, as the app does.
+ */
+function prorationFinding({ portal, prorationBehavior }: BillingOrganizationState, offered: number): PreflightFinding {
+  if (!portal.updatePlan) return finding('billing-proration', 'pass', 'The customer portal changes no plan, and your app settles its own switches.')
+  if (offered > 1 && (prorationBehavior === 'invoice' || prorationBehavior === 'prorate')) {
+    return finding(
+      'billing-proration',
+      'warn',
+      `The customer portal settles a plan change as '${prorationBehavior}': a cheaper plan starts there at once, and part of the money comes back while the period's credits stay.`,
+      'In the provider\'s subscription settings, choose "Prorate upgrades, schedule downgrades", as your app does.',
+    )
+  }
+  return finding('billing-proration', 'pass', `The customer portal settles a plan change as '${prorationBehavior}'.`)
+}
+
 export function collectBillingFindings(
   catalog: Catalog | null,
   state: BillingOrganizationState | null,
@@ -533,14 +552,7 @@ export function collectBillingFindings(
         ? 'Multiple subscriptions are allowed, and the catalog offers at most one plan.'
         : 'A customer holds one subscription at a time.'))
 
-  findings.push(offered > 1 && state.prorationBehavior === 'next_period'
-    ? finding(
-        'billing-proration',
-        'warn',
-        `Plan changes are settled as '${state.prorationBehavior}' — an upgrade grants the new plan's credits and features immediately but is not charged until the next cycle.`,
-        'Set the organization\'s proration behaviour to `invoice` or `prorate` if an upgrade should be charged when it happens.',
-      )
-    : finding('billing-proration', 'pass', `Plan changes are settled as '${state.prorationBehavior}'.`))
+  findings.push(prorationFinding(state, offered))
 
   findings.push(state.benefitRevocationGracePeriod > 0 && features.length > 0
     ? finding(

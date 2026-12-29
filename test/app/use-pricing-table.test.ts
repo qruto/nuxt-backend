@@ -249,7 +249,7 @@ describe('usePricingTable: what a plan\'s button does', () => {
     const onPlanChanged = vi.fn()
     const table = await read({ onPlanChanged })
     await press(table, 'team')
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_pro', plan: 'team', interval: 'year', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_pro', plan: 'team', interval: 'year' }])
     expect(backend.callsTo('backend:createCheckout')).toEqual([])
     expect(onPlanChanged).toHaveBeenCalledExactlyOnceWith('team')
   })

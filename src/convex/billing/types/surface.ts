@@ -1,5 +1,5 @@
 import type { actionGeneric, Auth, internalActionGeneric, queryGeneric, RegisteredAction, RegisteredQuery, Scheduler } from 'convex/server'
-import type { CancellationReason, ClientProrationBehavior, UpdatedSubscription, RunQueryCtx, RunWriteCtx } from './base.js'
+import type { CancellationReason, UpdatedSubscription, RunQueryCtx, RunWriteCtx } from './base.js'
 import type { CatalogInterval } from '../catalog.js'
 import type { BillingLaunch } from '../launch.js'
 import type { RecordBillingEvent } from '../activity.js'
@@ -146,7 +146,7 @@ export interface BillingDomain {
      */
     getAdminBilling: RegisteredQuery<'public', { entityId?: string }, Promise<AdminBilling>>
     /** Switch the caller's subscription to another plan of the catalog, by its key and interval. */
-    changePlan: RegisteredAction<'public', { subscriptionId?: string, plan: string, interval?: CatalogInterval, proration?: ClientProrationBehavior }, Promise<null>>
+    changePlan: RegisteredAction<'public', { subscriptionId?: string, plan: string, interval?: CatalogInterval }, Promise<null>>
     /**
      * Cancel at period end (default) or revoke immediately — or answer with
      * the save offer for the reason first, where `lifecycle.saveOffers`
@@ -571,18 +571,17 @@ export interface BillingDomain {
    */
   applyDiscount: (ctx: RunWriteCtx, options: ApplyDiscountOptions) => Promise<UpdatedSubscription>
   /**
-   * Switch a subscription to another plan of the catalog, optionally
-   * choosing how the mid-period difference is settled. A switch to a price
-   * that charges less, or from a yearly price to a monthly one, is
-   * scheduled for the end of the period paid for (`next_period`) whatever
-   * `proration` says: that period's credits were granted up front, so an
+   * Switch a subscription to another plan of the catalog. A dearer price
+   * starts now and settles the difference at once, or at the end of the
+   * period paid for with `atPeriodEnd: true`. A switch to a price that
+   * charges less, or from a yearly price to a monthly one, always waits
+   * for that end: the period's credits were granted up front, so an
    * immediate switch would hand back money while they stay spent. During a
    * trial a cheaper price is taken at once. A provider that keeps no change
    * for later (`capabilities.scheduledChanges`: Creem) is asked for it by
    * your backend, about an hour before the period ends. Call from an
-   * **action**; the
-   * packaged `changePlan` function does it for the caller, with the
-   * prorations a client may pick.
+   * **action**; the packaged `changePlan` function does it for the caller,
+   * who can't choose `atPeriodEnd`.
    */
   changePlan: (ctx: RunWriteCtx & { auth?: Auth }, options: ChangePlanOptions) => Promise<UpdatedSubscription>
   /**

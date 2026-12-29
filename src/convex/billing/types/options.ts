@@ -1,5 +1,5 @@
 import type { Campaign } from '../../events/funnel.js'
-import type { CancellationReason, Proration, ProviderDiscount, RefundReason } from './base.js'
+import type { CancellationReason, ProviderDiscount, RefundReason } from './base.js'
 import type { CatalogInterval, MeterUnit } from '../catalog.js'
 import type { OrderReason, OrderStatus } from '../providers/records.js'
 
@@ -24,8 +24,12 @@ export interface ChangePlanOptions extends SubscriptionTarget {
   plan: string
   /** The plan's interval; its monthly price without one, else its only one. */
   interval?: CatalogInterval
-  /** `next_period` keeps the switch for the end of the period paid for. Any other, or none, settles the difference now. */
-  proration?: Proration
+  /**
+   * Keep the switch for the end of the period paid for. Without it, a
+   * dearer price starts now and settles the difference at once; a cheaper
+   * one waits either way.
+   */
+  atPeriodEnd?: true
 }
 
 /** Options for `billing.cancelSubscription`. */
