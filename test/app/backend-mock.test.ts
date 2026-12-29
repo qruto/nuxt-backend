@@ -200,8 +200,7 @@ describe('workspaces', () => {
 
     await expect(workspace.setActive('elsewhere')).rejects.toThrow('You\'re not a member of this workspace.')
     expect(workspace.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'not_member' } })
-    // Better Auth clears the active workspace before it refuses.
-    expect(backend.state.activeWorkspace).toBeNull()
+    expect(backend.state.activeWorkspace).toBe('ws2')
   })
 
   it('switches by slug, falls back to the active workspace, and answers the plain workspace', async () => {
@@ -244,7 +243,7 @@ describe('workspaces', () => {
     expect(backend.state.activeWorkspace).toBe('ws1')
   })
 
-  it('accepts an invitation sent to the account, makes its workspace active, and reads it as gone after', async () => {
+  it('accepts an invitation sent to the account, makes its workspace active when asked to, and reads it as gone after', async () => {
     mockBackend({
       user: {},
       invitations: [{ id: 'inv-1', email: 'Ada@example.com', role: 'admin', status: 'pending', workspaceId: 'ws9', workspaceName: 'Acme', inviterId: 'u9', expiresAt: Date.now() + DAY }],
@@ -252,7 +251,7 @@ describe('workspaces', () => {
     const workspace = inSetup(() => useWorkspace())
     await expect(workspace.listReceivedInvitations()).resolves.toHaveLength(1)
     await expect(workspace.getInvitation('inv-1')).resolves.toMatchObject({ workspaceName: 'Acme', workspaceSlug: 'ws9', inviterEmail: 'inviter@example.com' })
-    await expect(workspace.acceptInvitation('inv-1')).resolves.toMatchObject({ workspaceId: 'ws9', role: 'admin' })
+    await expect(workspace.acceptInvitation('inv-1', { activate: true })).resolves.toMatchObject({ workspaceId: 'ws9', role: 'admin' })
     expect(workspace.current.value).toMatchObject({ id: 'ws9', name: 'Acme' })
     expect(workspace.role.value).toBe('admin')
     await expect(workspace.getInvitation('inv-1')).resolves.toBeNull()

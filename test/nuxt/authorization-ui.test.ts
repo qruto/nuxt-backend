@@ -494,6 +494,15 @@ describe('useWorkspace', () => {
     expect(setAuth).toHaveBeenCalled()
   })
 
+  it('accepting switches nothing unless asked to', async () => {
+    user.value = { id: 'u1' }
+    const organization = inSetup(() => useWorkspace())
+    await expect(organization.acceptInvitation('inv-1')).resolves.toEqual(joined)
+    expect(client.organization.setActive).not.toHaveBeenCalled()
+    // The new membership rides on the token all the same.
+    expect(setAuth).toHaveBeenCalled()
+  })
+
   it('resolves an accepted invitation even when the switch to its workspace fails, keeping that failure in error', async () => {
     user.value = { id: 'u1' }
     const organization = inSetup(() => useWorkspace())

@@ -20,7 +20,7 @@ import { settleSecondStep } from './second-step.js'
 import { holdSessionEnds } from './session-end.js'
 import { endTrustAfterRoute } from './trusted-devices.js'
 import { FIRST_FACTOR_ROUTES, REAUTHENTICATION_PLUGIN_ID } from './two-factor.js'
-import { announceLeaving, checkSlug, reopenWorkspace } from './workspaces.js'
+import { announceLeaving, assertSwitchesToOwn, checkSlug, keepWorkspace, reopenWorkspace } from './workspaces.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter } from './runtime.js'
 import { canReceive, logsOtp, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
 import { backendError, refusalResponse } from '../core/errors.js'
@@ -1041,6 +1041,7 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         // A passkey or an authenticator app, only on an account whose address was proven.
         await assertProvenEmail(ctx)
         await assertKeepsAPasskey(ctx)
+        await assertSwitchesToOwn(ctx)
         await readSessionHandle(ctx)
         // Allowed: what its event will need from before it runs.
         await noteRouteBefore(ctx)
@@ -1065,6 +1066,7 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         await checkSlug(runtime, ctx)
         await announceLeaving(runtime, ctx)
         await reopenWorkspace(runtime, ctx)
+        await keepWorkspace(ctx)
       }
       if (consumerAfter) return consumerAfter(ctx)
     })),

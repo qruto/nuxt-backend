@@ -104,8 +104,8 @@ export interface UseWorkspaceReturn {
   /** Take a member out of the active workspace (owner and admins only). */
   removeMember: (memberId: string) => Promise<void>
   /**
-   * Accept a received invitation. Refreshes the workspace claim; with
-   * `activate: true` the joined workspace also becomes the active one.
+   * Accept a received invitation. The active workspace stays the active
+   * one; with `activate: true`, or with none before, the joined one becomes it.
    * Resolves with the new membership once the server accepted: a switch that
    * fails afterwards does not undo that, and shows in `error` instead.
    */
@@ -287,8 +287,7 @@ export function useWorkspace(): UseWorkspaceReturn {
     // claim like the other membership changes do.
     acceptInvitation: (invitationId, options) => run(async () => {
       const member = memberOf(unwrapAuth<{ member: WorkspaceMember & UpstreamRow }>(await client.organization.acceptInvitation({ invitationId })).member)
-      // Better Auth makes the joined workspace the session's active one.
-      movedTo(member.workspaceId)
+      // The server keeps the workspace the person was in: only one who had none is in the joined one now.
       await refreshWorkspaceClaim()
       if (options?.activate && member.workspaceId) {
         // The invitation is accepted either way: a failed switch is the

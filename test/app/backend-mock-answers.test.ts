@@ -112,7 +112,7 @@ describe('the mock\'s workspace answers', () => {
     const workspace = inSetup(() => useWorkspace())
     await expect(workspace.getInvitation('inv-2')).resolves.toMatchObject({ workspaceId: 'ws2', workspaceName: 'Acme', workspaceSlug: 'acme', inviterEmail: 'grace@example.com' })
     // Accepting it into a workspace the account is already in joins no second copy.
-    await expect(workspace.acceptInvitation('inv-2')).resolves.toMatchObject({ workspaceId: 'ws2', role: 'admin' })
+    await expect(workspace.acceptInvitation('inv-2', { activate: true })).resolves.toMatchObject({ workspaceId: 'ws2', role: 'admin' })
     expect(workspace.workspaces.value.map(entry => entry.id)).toEqual(['ws1', 'ws2'])
     expect(workspace.current.value?.name).toBe('Acme')
   })

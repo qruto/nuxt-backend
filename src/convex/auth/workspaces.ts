@@ -2,6 +2,7 @@ import type { organization } from 'better-auth/plugins'
 import type { GenericDataModel } from 'convex/server'
 import type { Workspace } from '../core/authorization.js'
 import type { WorkspaceOptions } from './types.js'
+import { APIError } from 'better-auth/api'
 import { logBackend } from '../core/log.js'
 import { announceEntity, deletionRefusal } from './entities.js'
 import { authRefusal, withRefusals } from './refusals.js'
@@ -178,6 +179,44 @@ export async function reopenWorkspace<DM extends GenericDataModel>(runtime: Auth
   const { id, name } = caller.user as { id: string, name?: string }
   const activeOrganizationId = await ensureActiveWorkspace(id, ctx, name, (workspace, created) => announcePersonalWorkspace(runtime, workspace, created, id))
   if (activeOrganizationId) await ctx.context.internalAdapter.updateSession(session.token, { activeOrganizationId })
+}
+
+/** Whether an account is a member of a workspace. */
+async function isMember(ctx: AuthHookCtx, userId: string, organizationId: string): Promise<boolean> {
+  return await ctx.context.adapter.findOne({ model: 'member', where: [{ field: 'userId', value: userId }, { field: 'organizationId', value: organizationId }] }) !== null
+}
+
+/**
+ * A switch to a workspace the caller is not in is refused before the route
+ * runs, in its own words: the plugin takes the active workspace away first,
+ * and the caller would be left in none.
+ */
+export async function assertSwitchesToOwn(ctx: AuthHookCtx): Promise<void> {
+  if (ctx.path !== '/organization/set-active') return
+  const { organizationId, organizationSlug } = (ctx.body ?? {}) as { organizationId?: unknown, organizationSlug?: unknown }
+  const caller = await requestSession(ctx, { lenient: true })
+  if (!caller) return
+  const target = typeof organizationId === 'string' && organizationId
+    ? organizationId
+    : typeof organizationSlug === 'string' && organizationId !== null
+      ? (await ctx.context.adapter.findOne<{ id: string }>({ model: 'organization', where: [{ field: 'slug', value: organizationSlug }] }))?.id
+      : undefined
+  if (!target || await isMember(ctx, caller.user.id, target)) return
+  throw new APIError('FORBIDDEN', { code: 'USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION', message: 'User is not a member of the organization' })
+}
+
+/**
+ * Accepting an invitation leaves the person in the workspace they were in:
+ * the plugin opens the joined one, and `/organization/set-active` is there
+ * for whoever wants that. One who was in none goes on in the joined one.
+ */
+export async function keepWorkspace(ctx: AuthHookCtx): Promise<void> {
+  if (ctx.path !== '/organization/accept-invitation' || (ctx.context as { returned?: unknown }).returned instanceof Error) return
+  // The session as the request brought it, read before the route ran.
+  const caller = await requestSession(ctx, { lenient: true })
+  const { token, activeOrganizationId } = (caller?.session ?? {}) as { token?: string, activeOrganizationId?: string | null }
+  if (!caller || !token || !activeOrganizationId || !await isMember(ctx, caller.user.id, activeOrganizationId)) return
+  await ctx.context.internalAdapter.updateSession(token, { activeOrganizationId })
 }
 
 /**
