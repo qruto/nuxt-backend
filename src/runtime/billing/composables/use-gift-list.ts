@@ -46,9 +46,8 @@ export type GiftListState = 'loading' | 'empty' | 'ready' | 'pending' | 'error'
 
 /**
  * How a claim went: `'claimed'`, the server confirmed it (the credits or
- * the plan arrive reactively); `'opened'`, the provider's $0 checkout opened
- * in a new tab for a pack that asks for checkout fields, the last step
- * before the gift lands.
+ * the plan arrive reactively). `'opened'` never comes back, as a claim opens
+ * no checkout.
  */
 export type GiftClaimOutcome = 'claimed' | 'opened'
 
@@ -80,8 +79,7 @@ export interface UseGiftListReturn {
   /**
    * Receive one gift into the workspace in `target` (the personal one by
    * default), announcing it: `claimedPass` for a plan pass, `claimed` for a
-   * pack, `claimOpened` when the last step opened in a new tab. Resolves
-   * that outcome, or `null` when another action was running or the claim
+   * pack. Resolves that outcome, or `null` when another action was running or the claim
    * was refused (in `error`).
    */
   claim: (giftId: string) => Promise<GiftClaimOutcome | null>
@@ -119,6 +117,8 @@ export interface UseGiftListReturn {
  * @example
  * ```vue
  * <script setup lang="ts">
+ * import { useGiftList } from '#backend/headless'
+ *
  * const list = useGiftList()
  * </script>
  * <template>

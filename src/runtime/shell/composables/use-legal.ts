@@ -24,7 +24,7 @@ export interface UseLegalReadState {
   isLoading: ComputedRef<boolean>
   /** `true` once it has said. */
   isReady: ComputedRef<boolean>
-  /** Why it could not be read, or `null`. The table then lists only what the app config names. */
+  /** Why it could not be read, or `null`. The table then counts every capability as in use, so it lists too much rather than too little. */
   error: ComputedRef<BackendError | null>
 }
 
@@ -41,6 +41,8 @@ export interface UseLegalProcessorsReturn extends UseLegalReadState {
  *
  * @example
  * ```ts
+ * import { useLegalProcessors } from '#backend/headless'
+ *
  * const { processors } = useLegalProcessors()
  * ```
  */
@@ -62,6 +64,8 @@ export interface UseLegalStorageReturn extends UseLegalReadState {
  *
  * @example
  * ```ts
+ * import { useLegalStorage } from '#backend/headless'
+ *
  * const { storage } = useLegalStorage()
  * ```
  */
@@ -93,6 +97,8 @@ export interface UseLegalDetailReturn {
  *
  * @example
  * ```ts
+ * import { useLegalDetail } from '#backend/headless'
+ *
  * const contact = useLegalDetail('contact')
  * ```
  */
@@ -139,6 +145,8 @@ export interface UseLegalVersionReturn {
  *
  * @example
  * ```ts
+ * import { useLegalVersion } from '#backend/headless'
+ *
  * const { text } = useLegalVersion('terms')
  * ```
  */
@@ -188,6 +196,8 @@ export interface UseLegalContactPointsReturn {
  *
  * @example
  * ```ts
+ * import { useLegalContactPoints } from '#backend/headless'
+ *
  * const { points, languages } = useLegalContactPoints({ except: ['users'] })
  * ```
  */
@@ -236,6 +246,8 @@ export interface UseLegalModerationReturn {
  *
  * @example
  * ```ts
+ * import { useLegalModeration } from '#backend/headless'
+ *
  * const { tools } = useLegalModeration()
  * ```
  */

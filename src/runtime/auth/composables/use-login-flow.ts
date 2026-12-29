@@ -163,8 +163,8 @@ export interface UseLoginFlowReturn {
   verifyTwoFactor: () => Promise<void>
   /**
    * Check `inviteCode` and sign up with it and the code already typed →
-   * `passkey-offer`. A code that admits nobody stays on `invite-code`,
-   * refused as `invalid_input` on `inviteCode` (reason `invite_expired`,
+   * `passkey-offer`. A code that admits nobody keeps the step it was
+   * typed on, `invite-code` or `waitlisted`, refused as `invalid_input` on `inviteCode` (reason `invite_expired`,
    * `invite_used_up` or `invite_revoked`, none for an unknown code).
    */
   redeemInviteCode: () => Promise<void>

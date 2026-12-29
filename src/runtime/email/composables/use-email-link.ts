@@ -65,13 +65,15 @@ export interface UseEmailLinkReturn {
  * ```vue
  * <script setup lang="ts">
  * const route = useRoute()
- * const { state, topicName, leave, confirm } = useEmailLink(() => ({
+ * const { state, link, topicName, leave, confirm } = useEmailLink(() => ({
  *   token: route.query.token as string | undefined,
  *   confirm: route.query.confirm as string | undefined,
  * }))
  * </script>
  * <template>
- *   <button v-if="state === 'ready'" @click="leave()">Leave {{ topicName }}</button>
+ *   <button v-if="state === 'ready' && link?.kind === 'confirm'" @click="confirm()">Join {{ topicName }}</button>
+ *   <button v-else-if="state === 'ready'" @click="leave()">Leave {{ topicName }}</button>
+ *   <p v-else-if="state === 'confirmed'">You are on this list.</p>
  *   <p v-else-if="state === 'done'">You are off this list.</p>
  * </template>
  * ```

@@ -13,7 +13,7 @@ export interface ConsentDeclaration {
   url?: string
   /** `true`: a person must accept it to use the app, so sign-up asks for it. Otherwise it is an opt-in. */
   required?: boolean
-  /** What the prompt calls it. Default: the `consent.kinds.<kind>` label, else the kind with spaces. */
+  /** What the prompt calls it. Default: the `consent.kinds` label for `terms` and `privacy`, else the kind with spaces. */
   title?: string
 }
 

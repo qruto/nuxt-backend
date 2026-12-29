@@ -89,6 +89,8 @@ export interface UseWorkspaceSettingsReturn {
  * @example
  * ```vue
  * <script setup lang="ts">
+ * import { useWorkspaceSettings } from '#backend/headless'
+ *
  * const settings = useWorkspaceSettings({ sections: ['billing'] })
  * </script>
  * <template>

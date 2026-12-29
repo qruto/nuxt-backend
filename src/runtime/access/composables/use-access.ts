@@ -277,7 +277,7 @@ export interface UseAdminAccessReturn {
   isReady: ComputedRef<boolean>
   /** `true` while a change is saved. */
   isPending: ComputedRef<boolean>
-  /** Why the last change failed, else why the read failed (`forbidden` for a caller who is no administrator), else `null`. */
+  /** `forbidden` for a caller who is no administrator, else why the last change failed, else why the read failed, else `null`. */
   error: ComputedRef<BackendError | null>
   /** Move the app to a phase. Takes a recent sign-in. Rejects on failure. */
   setPhase: (phase: AccessPhase) => Promise<void>

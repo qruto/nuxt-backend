@@ -62,7 +62,7 @@ export interface UseReportAppealReturn {
  * The appeal of a content decision, without its markup: the decision a
  * `#appeal=<token>` link names, the appeal's state, and sending it once.
  *
- * The author of something hidden (or of a report dismissed) opens the link
+ * The author of something hidden opens the link
  * in their statement of reasons, `/report#appeal=<token>`, reads the
  * decision and its reason, then says once, until six months after it, why
  * it should change (DSA Art. 20). The appeal waits in the admin console's

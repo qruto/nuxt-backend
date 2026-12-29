@@ -33,7 +33,7 @@ export interface UseWebhookLogReturn {
   isReady: ComputedRef<boolean>
   /** `true` while a replay runs. */
   isPending: ComputedRef<boolean>
-  /** Why the last replay failed, else why the log could not be read (`forbidden` for a caller who is no administrator), else `null`. */
+  /** `forbidden` for a caller who is no administrator, else why the last replay failed, else why the log could not be read, else `null`. */
   error: ComputedRef<BackendError | null>
   /** Ask the delivery's provider to send it again. Rejects with the failure, which `error` holds too. */
   replay: (row: Pick<WebhookDelivery, 'service' | 'deliveryId'>) => Promise<WebhookReplay>

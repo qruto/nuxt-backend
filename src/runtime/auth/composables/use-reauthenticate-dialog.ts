@@ -28,6 +28,8 @@ export interface UseReauthenticateDialogReturn extends UseReauthenticationReturn
  *
  * @example
  * ```ts
+ * import { useReauthenticateDialog } from '#backend/headless'
+ *
  * const { isOpen, step, withPasskey, sendCode, cancel } = useReauthenticateDialog()
  * ```
  */
