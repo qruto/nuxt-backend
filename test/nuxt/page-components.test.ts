@@ -483,7 +483,7 @@ describe('PricingTable', () => {
     expect(down.text()).toContain('Downgrade to Starter')
     await down.trigger('click')
     await flushPromises()
-    expect(billing.changePlan).toHaveBeenCalledWith({ plan: 'starter', interval: 'month' }, { subscriptionId: 'sub1', proration: 'invoice' })
+    expect(billing.changePlan).toHaveBeenCalledWith({ plan: 'starter', interval: 'month' }, { subscriptionId: 'sub1' })
     expect(switching.emitted('plan-changed')).toBeTruthy()
   })
 
@@ -938,7 +938,7 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     expect(own.text()).toBe('Switch to monthly billing')
     await own.trigger('click')
     await flushPromises()
-    expect(billing.changePlan).toHaveBeenCalledWith({ plan: 'pro', interval: 'month' }, { subscriptionId: 'sub1', proration: 'invoice' })
+    expect(billing.changePlan).toHaveBeenCalledWith({ plan: 'pro', interval: 'month' }, { subscriptionId: 'sub1' })
   })
 
   it('shows a retired plan to its subscribers alone, and switches nobody to it', () => {

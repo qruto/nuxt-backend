@@ -1,16 +1,22 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { flushPromises } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { clearNuxtData, useState } from '#app'
 import type { Pricing } from '#hub/billing-records'
 import { mockBackend } from 'nuxt-backend/test-utils'
+import { registerComponents } from '../helpers/register-components'
 import { usePricing, type UsePricingReturn } from '../../src/runtime/billing/composables/use-pricing'
+
+await registerComponents('PricingTable')
+const { default: PricingTable } = await import('../../src/runtime/billing/components/PricingTable.vue')
 
 // The currency usePricing reads the pricing in, over the backend mock: the
 // visitor's guess (this browser's language), a `?currency=` in the address,
 // the visitor's own pick, and the page's option, in that order of strength;
 // the server's answer names the one it priced in.
+
+enableAutoUnmount(afterEach)
 
 const asked: Array<string | undefined> = []
 
@@ -65,5 +71,27 @@ describe('usePricing\'s currency', () => {
     expect(linked.currency.value).toBe('usd')
     const fixed = await read('/pricing?currency=usd', { currency: 'eur' })
     expect(fixed.currency.value).toBe('eur')
+  })
+})
+
+describe('<PricingTable>\'s currency switch', () => {
+  it('stays on the page, with the focus in it, while the other currency\'s prices load', async () => {
+    const backend = mockBackend()
+    const pricing = (currency: string): Pricing => ({ plans: [], packs: [], currency, currencies: ['usd', 'eur'] })
+    backend.state.queries['backend:getPricing'] = ({ currency = 'usd' }: { currency?: string }) => (currency === 'usd' ? pricing('usd') : undefined)
+    const table = await mountSuspended(PricingTable, { attachTo: document.body, route: '/pricing' })
+    await flushPromises()
+    const select = table.get<HTMLSelectElement>('[data-pricing="currency-select"]')
+    select.element.focus()
+    await select.setValue('eur')
+    await flushPromises()
+    expect(table.attributes('data-loading')).toBe('')
+    expect(document.activeElement).toBe(select.element)
+
+    backend.state.queries['backend:getPricing'] = ({ currency = 'usd' }: { currency?: string }) => pricing(currency)
+    await flushPromises()
+    expect(table.attributes('data-loading')).toBeUndefined()
+    expect(document.activeElement).toBe(select.element)
+    expect(select.element.value).toBe('eur')
   })
 })

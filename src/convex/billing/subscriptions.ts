@@ -280,9 +280,9 @@ export function createSubscriptions(
     return { userId, subscription }
   }
 
-  const changePlan: BillingDomain['changePlan'] = (ctx, { plan, interval, proration, subscriptionId }) => {
+  const changePlan: BillingDomain['changePlan'] = (ctx, { plan, interval, atPeriodEnd: later, subscriptionId }) => {
     let productId: string | undefined
-    let atPeriodEnd = proration === 'next_period'
+    let atPeriodEnd = later === true
     let trial: 'keep' | 'end' | undefined
     return changeSubscription(ctx, 'plan change', { subscriptionId }, () => ({ kind: 'plan', productId, atPeriodEnd, trial }), async (subscription) => {
       productId = productOfItem(catalogIds, { plan, interval })
@@ -297,7 +297,7 @@ export function createSubscriptions(
       if (!target?.interval) {
         throw backendError('invalid_input', { field: 'plan' }, '[nuxt-backend] changePlan: `plan` is no recurring plan that `npx nuxt-backend billing sync` has loaded yet.')
       }
-      // A cheaper price, or a monthly one after a yearly one: at the paid period's end, whatever proration was asked for.
+      // A cheaper price, or a monthly one after a yearly one: at the paid period's end, asked for or not.
       atPeriodEnd ||= await waitsForPeriod(ctx, subscription, target)
       // A trial carries over to a plan whose own would still run; else the change ends it.
       if (!atPeriodEnd && inTrial(subscription)) trial = trialRunsAt(target.trial, subscription.createdAt, Date.now()) ? 'keep' : 'end'

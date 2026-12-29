@@ -1,5 +1,4 @@
 import { computed, nextTick, ref, type ComputedRef, type Ref } from 'vue'
-import type { ClientProrationBehavior } from '../../../convex/billing/types/base'
 import type { PlanChangePreview } from '../composables/use-billing'
 import type { PricingInterval } from '../composables/use-pricing'
 import type { PlanSwitch } from './plan-switch'
@@ -40,13 +39,6 @@ export function samePrice(a: PriceKey | null | undefined, b: PriceKey | null | u
 
 /** A price by its plan's key and its interval; a subscription's interval is `null` where its price has none (a pass). */
 interface PriceKey { plan: string, interval: PricingInterval | null }
-
-/**
- * How a confirmed switch settles: the period's difference charged or
- * credited at once, as the confirmation says it is. Sent with every switch
- * the packaged components make.
- */
-export const CONFIRMED_PRORATION = 'invoice' satisfies ClientProrationBehavior
 
 /** The labels the words read, the same keys in every group that confirms a switch. */
 type ChangeKey = 'changeTitle' | 'changeNow' | 'changeLater' | 'changeLaterPeriod' | 'changeTrial' | 'changeTrialEnds' | 'changeTrialLater' | 'confirmChange' | 'payChange' | 'switchingPlan' | 'keepCurrent'

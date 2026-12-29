@@ -53,7 +53,7 @@ export const CONSOLE_RUNS: ConsoleRun[] = [
       { id: 'deployment-billing-webhook-secret', status: 'pass', title: 'Deployment BILLING_WEBHOOK_SECRET', message: 'BILLING_WEBHOOK_SECRET is set on the deployment.' },
       { id: 'billing-webhook-route', status: 'pass', title: 'Billing webhook route', message: '/billing/events is mounted (the unsigned probe was rejected, as expected).' },
       { id: 'billing-multiple-subscriptions', status: 'pass', title: 'Multiple subscriptions', message: 'A customer holds one subscription at a time.' },
-      { id: 'billing-proration', status: 'warn', title: 'Plan change proration', message: 'Plan changes are settled as \'next_period\' — an upgrade grants the new plan\'s credits and features immediately but is not charged until the next cycle.', fixHint: 'Set the organization\'s proration behaviour to `invoice` or `prorate` if an upgrade should be charged when it happens.' },
+      { id: 'billing-proration', status: 'warn', title: 'Plan change proration', message: 'The customer portal settles a plan change as \'prorate\': a cheaper plan starts there at once, and part of the money comes back while the period\'s credits stay.', fixHint: 'In the provider\'s subscription settings, choose "Prorate upgrades, schedule downgrades", as your app does.' },
       { id: 'billing-feature-grace', status: 'pass', title: 'Feature grace period', message: 'Features are revoked as soon as a subscription ends.' },
       { id: 'billing-trial-abuse', status: 'pass', title: 'Trial abuse prevention', message: 'No plan declares a trial.' },
       { id: 'billing-portal', status: 'pass', title: 'Customer portal', message: 'The customer portal offers plan changes (pause: off).' },

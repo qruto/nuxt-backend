@@ -53,7 +53,7 @@ const catalog: fc.Arbitrary<Catalog> = fc.record({
 const state: fc.Arbitrary<BillingOrganizationState> = fc.record({
   slug: fc.constant('acme'),
   allowMultipleSubscriptions: fc.boolean(),
-  prorationBehavior: fc.constantFrom('invoice', 'prorate', 'next_period'),
+  prorationBehavior: fc.constantFrom('invoice', 'prorate', 'next_period', 'auto'),
   benefitRevocationGracePeriod: fc.integer({ min: 0, max: 30 }),
   preventTrialAbuse: fc.boolean(),
   customerEmailsOff: fc.constant([]),
@@ -117,7 +117,7 @@ describe('collectBillingFindings', () => {
       const status = (warn: boolean) => (warn ? 'warn' : 'pass')
 
       expect(only(findings, 'billing-multiple-subscriptions').status).toBe(status(settings.allowMultipleSubscriptions && offered > 1))
-      expect(only(findings, 'billing-proration').status).toBe(status(offered > 1 && settings.prorationBehavior === 'next_period'))
+      expect(only(findings, 'billing-proration').status).toBe(status(offered > 1 && settings.portal.updatePlan && ['invoice', 'prorate'].includes(settings.prorationBehavior)))
       expect(only(findings, 'billing-feature-grace').status).toBe(status(settings.benefitRevocationGracePeriod > 0 && features.length > 0))
       expect(only(findings, 'billing-trial-abuse').status).toBe(status(sold.some(([, item]) => item.trial) && !settings.preventTrialAbuse))
       expect(only(findings, 'billing-portal').status).toBe(status(offered > 1 && !settings.portal.updatePlan))
