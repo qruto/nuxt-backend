@@ -211,7 +211,7 @@ export async function listAll<Item extends { id: string }>(page: (options: { lim
 }
 
 /** Every topic at the provider. The SDK's `topics.list` takes no page options, so this asks the API itself. */
-const listTopics = (resend: Resend) => listAll<Topic>(({ limit, after }) =>
+export const listTopics = (resend: Resend) => listAll<Topic>(({ limit, after }) =>
   resend.get<{ data: Topic[], has_more?: boolean }>(`/topics?${new URLSearchParams({ limit: String(limit), ...(after ? { after } : {}) }).toString()}`))
 
 /** A DMARC policy from a TXT record's text, or `null`. */

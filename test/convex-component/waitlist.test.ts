@@ -543,6 +543,62 @@ describe('launch news', () => {
     expect(calls.some(call => call.method === 'DELETE' && call.url.includes('/contacts/'))).toBe(true)
   })
 
+  test('asks again on the next pass for a contact the provider would not remove, and not once the person is back', async () => {
+    provider()
+    const entry = await join('asked@panels.example', { launchNews: true })
+    const removals = () => calls.filter(call => call.method === 'DELETE').length
+    provider(() => 503)
+    await t.mutation(leaveWaitlist, { token: entry.token })
+    await settle()
+    const pass = async () => {
+      provider()
+      calls.length = 0
+      vi.advanceTimersByTime(2 * 60 * 60 * 1000)
+      await t.mutation(componentRef('maintenance:run'), {})
+      await settle()
+    }
+    await pass()
+    expect(removals()).toBe(1)
+    await pass()
+    expect(removals()).toBe(0)
+
+    const back = await join('asked@panels.example', { launchNews: true })
+    provider(() => 503)
+    await t.mutation(leaveWaitlist, { token: back.token })
+    await settle()
+    provider()
+    await join('asked@panels.example', { launchNews: true })
+    await pass()
+    expect(removals()).toBe(0)
+  })
+
+  test('takes the contact of a person with an account out of the news alone, and records it for the account', async () => {
+    provider()
+    const entry = await join('asked@panels.example', { launchNews: true })
+    const asked = await asUser(t, { email: 'asked@panels.example' })
+    await t.mutation(makeFunctionReference<'mutation'>('account:signUp'), { userId: asked.userId, email: 'asked@panels.example' })
+    calls.length = 0
+    await t.mutation(leaveWaitlist, { token: entry.token })
+    await settle()
+    expect(calls.map(({ method, url }) => [method, decodeURIComponent(new URL(url).pathname)])).toEqual([['DELETE', '/contacts/asked@panels.example/segments/seg_1'], ['PATCH', '/contacts/asked@panels.example/topics']])
+    expect(JSON.stringify(calls[1]!.body)).toContain('opt_out')
+    expect((await t.query(components.backend.consents.history, { userId: asked.userId })).map((row: { granted: boolean }) => row.granted).sort()).toEqual([false, true])
+  })
+
+  test('makes one segment and one topic for contacts written at once', async () => {
+    provider()
+    const [first, second] = [await join('one@panels.example'), await join('two@panels.example')]
+    const claim = (entryId: string) => t.mutation(componentRef('waitlist:claimAudience'), { entryId })
+    expect(await claim(first.id)).toBeNull()
+    await expect(claim(second.id)).rejects.toThrow('being made by another job')
+    // The job that makes them may start again; ids kept meanwhile stand.
+    expect(await claim(first.id)).toBeNull()
+    const save = (segmentId: string) => t.mutation(componentRef('waitlist:saveAudience'), { segmentId, topicId: 'top_1' })
+    await save('seg_1')
+    expect(await save('seg_2')).toEqual({ segmentId: 'seg_1', topicId: 'top_1' })
+    expect(await claim(second.id)).toEqual({ segmentId: 'seg_1', topicId: 'top_1' })
+  })
+
   test('removes a contact a write put back after the person left, unless the address joined again for the news', async () => {
     provider()
     const entry = await join('asked@panels.example', { launchNews: true })

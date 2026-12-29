@@ -4,6 +4,7 @@ import { v } from 'convex/values'
 import { Resend } from 'resend'
 import { ADMISSION_TTL_MS } from '../../access/tickets.js'
 import { undeliverableReason } from '../../core/delivery.js'
+import { listAll, listTopics } from '../../email/sync.js'
 import { backendError } from '../../core/errors.js'
 import { LAUNCH_NEWS_KIND, LAUNCH_NEWS_VERSION } from '../../auth/account/consent.js'
 import { logBackend } from '../../core/log.js'
@@ -25,8 +26,8 @@ import {
 import type { vWaitlistEntryRow } from '../../access/waitlist/validators.js'
 import { vWaitlistConsoleRows, vWaitlistStatus, vWaveStanding } from '../../access/waitlist/validators.js'
 import { components, internal } from './_generated/api.js'
-import type { Doc } from './_generated/dataModel.js'
-import { recordForAddress } from './consents.js'
+import type { Doc, Id } from './_generated/dataModel.js'
+import { recordFor, recordForAddress } from './consents.js'
 import { dropEntryCode, ensureCode, handCodeToAccount, ownerOfCode, peekOwnerCode } from './referrals.js'
 import { providerPool } from './providerPool.js'
 import { type ActionCtx, env, internalAction, internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
@@ -45,7 +46,8 @@ import { type ActionCtx, env, internalAction, internalMutation, internalQuery, m
  * provider as contacts of one segment, subscribed to one topic, by a job
  * on the nested `waitlistMirror` workpool: it retries with backoff, and an
  * entry whose contact could not be written is flagged `drift` until a
- * later pass writes it.
+ * later pass writes it. The contact of a person who left is removed the
+ * same way, from a row of its own.
  *
  * Reachable only through the app (the waitlist domain, and the sign-in hooks
  * through the access domain).
@@ -61,6 +63,9 @@ export const WAITLIST_MIRROR_RETRY_MS = 60 * 60 * 1000
 
 /** How many contacts one maintenance pass writes again. */
 const MIRROR_RETRY_BATCH = 50
+
+/** How long a job making the segment and the topic keeps the others waiting. */
+const AUDIENCE_LEASE_MS = 30_000
 
 /** The name of the segment and the topic the mirror finds or makes at the provider. */
 const SEGMENT_NAME = 'Waitlist'
@@ -530,16 +535,21 @@ export const leave = mutation({
     await withdrawTickets(ctx, email)
     await removeEntry(ctx, entry)
     if (news) {
-      await providerPool.enqueueAction(ctx, internal.waitlist.removeContact, { email })
-      await recordForAddress(ctx, email, [{ kind: LAUNCH_NEWS_KIND, version: LAUNCH_NEWS_VERSION, granted: false, source: 'waitlist' }])
+      await enqueueRemoval(ctx, email)
+      const withdrawn = [{ kind: LAUNCH_NEWS_KIND, version: LAUNCH_NEWS_VERSION, granted: false, source: 'waitlist' }]
+      const account = await accountOf(ctx, email)
+      await (account ? recordFor(ctx, { userId: account._id }, withdrawn) : recordForAddress(ctx, email, withdrawn))
     }
     return true
   },
 })
 
+/** The account of the address, or `null`. */
+const accountOf = (ctx: QueryCtx, email: string) => ctx.db.query('user').withIndex('email_name', q => q.eq('email', email)).first()
+
 /** Whether an account exists for the address. */
-export async function accountExists(ctx: MutationCtx, email: string): Promise<boolean> {
-  return await ctx.db.query('user').withIndex('email_name', q => q.eq('email', email)).first() !== null
+export async function accountExists(ctx: QueryCtx, email: string): Promise<boolean> {
+  return await accountOf(ctx, email) !== null
 }
 
 /** The address's ticket that still admits it, an invitation by address among them. */
@@ -648,6 +658,7 @@ export async function forgetWaitlist(ctx: MutationCtx, email: string): Promise<b
   const address = waitlistEmail(email)
   for (const row of await ctx.db.query('waitlistJoins').withIndex('email', q => q.eq('email', address)).take(STAGED_PER_ADDRESS)) await ctx.db.delete('waitlistJoins', row._id)
   for (const entry of await ctx.db.query('waitlistEntries').withIndex('email', q => q.eq('email', address)).take(50)) await removeEntry(ctx, entry)
+  for (const row of await ctx.db.query('waitlistRemovals').withIndex('email', q => q.eq('email', address)).take(5)) await ctx.db.delete('waitlistRemovals', row._id)
   return false
 }
 
@@ -658,12 +669,14 @@ export async function pruneJoins(ctx: MutationCtx, before: number): Promise<{ pr
   return { pruned: rows.length, done: rows.length < 200 }
 }
 
-/** Contacts left pending or drifting for a while are written again (maintenance), the longest-waiting first: ones retried lately never hide them. */
+/** Contacts left pending or drifting for a while are written again, and ones still to remove are removed (maintenance), the longest-waiting first: ones retried lately never hide them. */
 export async function retryMirrors(ctx: MutationCtx, before: number): Promise<void> {
   for (const state of ['pending', 'drift'] as const) {
     const rows = await ctx.db.query('waitlistEntries').withIndex('mirror_mirrorAt', q => q.eq('mirror', state).lt('mirrorAt', before)).take(MIRROR_RETRY_BATCH)
     for (const entry of rows) await enqueueMirror(ctx, entry)
   }
+  const removals = await ctx.db.query('waitlistRemovals').withIndex('at', q => q.lt('at', before)).take(MIRROR_RETRY_BATCH)
+  for (const { email } of removals) await enqueueRemoval(ctx, email)
 }
 
 // ── The launch-news mirror ──────────────────────────────────────────────
@@ -680,15 +693,35 @@ export const mirrorTarget = internalQuery({
   },
 })
 
-/** Keep the ids of the segment and the topic the mirror writes to. */
+const vAudience = v.object({ segmentId: v.string(), topicId: v.string() })
+
+/** The segment and the topic kept, or `null` for the one job that is to make them: any other fails, and its retry finds them. */
+export const claimAudience = internalMutation({
+  args: { entryId: v.id('waitlistEntries') },
+  returns: v.union(vAudience, v.null()),
+  handler: async (ctx, { entryId }) => {
+    const row = await ctx.db.query('waitlistSettings').first()
+    if (row?.segmentId && row.topicId) return { segmentId: row.segmentId, topicId: row.topicId }
+    const now = Date.now()
+    const held = row?.audienceClaim
+    if (held && held.entryId !== entryId && held.at > now - AUDIENCE_LEASE_MS) throw new Error('[nuxt-backend] The launch-news segment and topic are being made by another job.')
+    const audienceClaim = { entryId, at: now }
+    if (row) await ctx.db.patch('waitlistSettings', row._id, { audienceClaim })
+    else await ctx.db.insert('waitlistSettings', { audienceClaim, updatedAt: now })
+    return null
+  },
+})
+
+/** Keep the ids of the segment and the topic the mirror writes to, once. Answers the ones kept. */
 export const saveAudience = internalMutation({
   args: { segmentId: v.string(), topicId: v.string() },
-  returns: v.null(),
-  handler: async (ctx, { segmentId, topicId }) => {
+  returns: vAudience,
+  handler: async (ctx, made) => {
     const row = await ctx.db.query('waitlistSettings').first()
-    if (row) await ctx.db.patch('waitlistSettings', row._id, { segmentId, topicId, updatedAt: Date.now() })
-    else await ctx.db.insert('waitlistSettings', { segmentId, topicId, updatedAt: Date.now() })
-    return null
+    if (row?.segmentId && row.topicId) return { segmentId: row.segmentId, topicId: row.topicId }
+    if (row) await ctx.db.patch('waitlistSettings', row._id, { ...made, audienceClaim: undefined, updatedAt: Date.now() })
+    else await ctx.db.insert('waitlistSettings', { ...made, updatedAt: Date.now() })
+    return made
   },
 })
 
@@ -711,14 +744,12 @@ async function foundOrMade(action: string, listed: { error: { name?: string, mes
 }
 
 /** The segment and the topic launch news is written to: the ids kept, else found or made at the provider and kept. */
-async function audienceOf(ctx: ActionCtx, resend: Resend, target: { segmentId: string | null, topicId: string | null }): Promise<{ segmentId: string, topicId: string }> {
-  if (target.segmentId && target.topicId) return { segmentId: target.segmentId, topicId: target.topicId }
-  const segments = await resend.segments.list()
-  const segmentId = await foundOrMade('segment', { error: segments.error, data: segments.data?.data ?? null }, SEGMENT_NAME, () => resend.segments.create({ name: SEGMENT_NAME }))
-  const topics = await resend.topics.list()
-  const topicId = await foundOrMade('topic', { error: topics.error, data: topics.data?.data ?? null }, TOPIC_NAME, () => resend.topics.create({ name: TOPIC_NAME, description: 'News about the launch, for people who asked for it.', defaultSubscription: 'opt_out' }))
-  await ctx.runMutation(internal.waitlist.saveAudience, { segmentId, topicId })
-  return { segmentId, topicId }
+async function audienceOf(ctx: ActionCtx, resend: Resend, entryId: Id<'waitlistEntries'>): Promise<{ segmentId: string, topicId: string }> {
+  const kept = await ctx.runMutation(internal.waitlist.claimAudience, { entryId })
+  if (kept) return kept
+  const segmentId = await foundOrMade('segment', await listAll(options => resend.segments.list(options)), SEGMENT_NAME, () => resend.segments.create({ name: SEGMENT_NAME }))
+  const topicId = await foundOrMade('topic', await listTopics(resend), TOPIC_NAME, () => resend.topics.create({ name: TOPIC_NAME, description: 'News about the launch, for people who asked for it.', defaultSubscription: 'opt_out' }))
+  return await ctx.runMutation(internal.waitlist.saveAudience, { segmentId, topicId })
 }
 
 /** Write one contact: created in the segment and subscribed to the topic, else (when it exists) added and subscribed. */
@@ -750,9 +781,40 @@ export const mirrorOne = internalAction({
     const reason = undeliverableReason(target.email)
     if (!key || reason) return { skipped: reason ?? 'no-key' }
     const resend = new Resend(key)
-    await writeContact(resend, target.email, await audienceOf(ctx, resend, target))
+    const audience = target.segmentId && target.topicId ? { segmentId: target.segmentId, topicId: target.topicId } : await audienceOf(ctx, resend, entryId)
+    await writeContact(resend, target.email, audience)
     // The address it wrote: should the person have left meanwhile, the job's end removes the contact again.
     return { written: target.email }
+  },
+})
+
+/** Whether the provider's refusal is the contact not being there. */
+const notThere = (error: { name?: string, statusCode?: number | null }) => error.statusCode === 404 || error.name === 'not_found'
+
+/** Ask for the contact of a person who left to be removed: the row stays until it is, for a later pass to ask again. */
+async function enqueueRemoval(ctx: MutationCtx, email: string): Promise<void> {
+  const at = Date.now()
+  const held = await ctx.db.query('waitlistRemovals').withIndex('email', q => q.eq('email', email)).first()
+  if (held) await ctx.db.patch('waitlistRemovals', held._id, { at })
+  const removalId = held?._id ?? await ctx.db.insert('waitlistRemovals', { email, at })
+  await providerPool.enqueueAction(ctx, internal.waitlist.removeContact, { email }, { onComplete: internal.waitlist.contactRemoved, context: { removalId } })
+}
+
+/**
+ * What a removal takes: `null` for a person who joined again for the news.
+ * `shared` when the contact is an account's too, or holds email choices: it
+ * leaves the segment and the topic, and stays.
+ */
+export const removalTarget = internalQuery({
+  args: { email: v.string() },
+  returns: v.union(v.null(), v.object({ shared: v.boolean(), segmentId: v.optional(v.string()), topicId: v.optional(v.string()) })),
+  handler: async (ctx, { email }) => {
+    const entries = await ctx.db.query('waitlistEntries').withIndex('email', q => q.eq('email', email)).take(50)
+    if (entries.some(wantsNews)) return null
+    const settings = await ctx.db.query('waitlistSettings').first()
+    const shared = await accountExists(ctx, email)
+      || await ctx.db.query('emailContacts').withIndex('email', q => q.eq('email', email)).first() !== null
+    return { shared, segmentId: settings?.segmentId, topicId: settings?.topicId }
   },
 })
 
@@ -760,12 +822,33 @@ export const mirrorOne = internalAction({
 export const removeContact = internalAction({
   args: { email: v.string() },
   returns: v.null(),
-  handler: async (_ctx, { email }) => {
+  handler: async (ctx, { email }): Promise<null> => {
     const key = env.EMAIL_API_KEY
     if (!key || undeliverableReason(email)) return null
-    const removed = await new Resend(key).contacts.remove({ email })
-    if (removed.error && removed.error.name !== 'not_found' && removed.error.statusCode !== 404) throw providerError('remove the contact', removed.error)
+    const target = await ctx.runQuery(internal.waitlist.removalTarget, { email })
+    if (!target) return null
+    const { contacts } = new Resend(key)
+    const { shared, segmentId, topicId } = target
+    const calls = shared
+      ? [
+          ...(segmentId ? [() => contacts.segments.remove({ email, segmentId })] : []),
+          ...(topicId ? [() => contacts.topics.update({ email, topics: [{ id: topicId, subscription: 'opt_out' as const }] })] : []),
+        ]
+      : [() => contacts.remove({ email })]
+    for (const call of calls) {
+      const { error } = await call()
+      if (error && !notThere(error)) throw providerError('remove the contact', error)
+    }
     return null
+  },
+})
+
+/** A removal job ended: its row goes once the contact is removed, else it waits for the maintenance pass. */
+export const contactRemoved = internalMutation({
+  args: vOnCompleteArgs(v.object({ removalId: v.id('waitlistRemovals') })),
+  handler: async (ctx, { context, result }) => {
+    if (result.kind === 'failed') logBackend('warn', 'waitlist.mirror_drift', 'The launch-news contact of a person who left could not be removed from the email provider; the next maintenance pass tries again.', result.error)
+    else if (result.kind === 'success' && await ctx.db.get('waitlistRemovals', context.removalId)) await ctx.db.delete('waitlistRemovals', context.removalId)
   },
 })
 
@@ -777,7 +860,7 @@ export const removeContact = internalAction({
 async function removeLateContact(ctx: MutationCtx, email: string | undefined): Promise<void> {
   if (!email) return
   const entries = await ctx.db.query('waitlistEntries').withIndex('email', q => q.eq('email', email)).take(50)
-  if (!entries.some(wantsNews)) await providerPool.enqueueAction(ctx, internal.waitlist.removeContact, { email })
+  if (!entries.some(wantsNews)) await enqueueRemoval(ctx, email)
 }
 
 /** A mirror job ended: the entry says whether its contact is written, skipped, or has drifted. */

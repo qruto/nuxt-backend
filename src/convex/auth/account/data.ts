@@ -92,7 +92,7 @@ export const ACCOUNT_DATA_SOURCES = {
   access: {
     capability: 'auth',
     where: 'component',
-    tables: ['accessAdmissions', 'accessRedemptions', 'accessInvites', 'waitlistEntries', 'waitlistJoins'],
+    tables: ['accessAdmissions', 'accessRedemptions', 'accessInvites', 'waitlistEntries', 'waitlistJoins', 'waitlistRemovals'],
     holds: 'The invitations by address an administrator made for the address, which ticket admitted the account while the app was closed (the redemption ledger, which names the member whose ticket admitted a friend), the codes and links it made as an administrator, its member tickets (a hash of each link, its uses and its end), and its waitlist entry: the address, its answers, its place, where it came from (the form, followed by the page address\'s utm_source and utm_campaign, which whoever made the link chose and may carry an identifier) and the state of its launch-news contact (the launch-news consent itself is on the consent ledger).',
     keyedBy: ['account', 'email'],
     erasure: 'deleted',
