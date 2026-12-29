@@ -47,6 +47,28 @@ describe('the line', () => {
     expect(started).toHaveLength(2)
   })
 
+  test('a long line of lower tiers never hides a job from the slots kept for its tier', async () => {
+    const tiers = [{ name: 'studio', feature: 'studio', dedicated: 1 }, { name: 'free' }]
+    const studio = await t.run(async (ctx) => {
+      await ctx.db.insert('jobs', job('workspace-running', NOW - 200_000, { rank: 1, tier: 'free', status: 'running', startedAt: NOW, leaseUntil: NOW + MINUTE }))
+      for (let index = 0; index < 450; index++) await ctx.db.insert('jobs', job(`workspace-free-${index}`, NOW - 100_000 + index, { rank: 1, tier: 'free' }))
+      return await ctx.db.insert('jobs', job('workspace-studio', NOW, { tier: 'studio' }))
+    })
+    const { started } = await t.mutation(api.jobs.pick, { policy: { ...POLICY, concurrency: 2, tiers }, pausedAi: false })
+    expect(started.map(entry => entry.jobId)).toEqual([studio])
+  })
+
+  test('a plan that gives no tier is kept after the list of tiers got shorter while a job waits', async () => {
+    const waiting = await t.run(ctx => ctx.db.insert('jobs', job('workspace-1', NOW, { rank: 2 })))
+    const tiers = [{ name: 'studio', feature: 'studio' }]
+    await t.mutation(api.jobs.pick, { policy: { ...POLICY, tiers }, pausedAi: true })
+    await t.mutation(api.billing.upsert, { userId: 'workspace-1', activeProductIds: ['plan-basic'], benefits: [], meters: [] })
+    expect(await t.query(api.billing.getByUser, { userId: 'workspace-1' })).toMatchObject({ activeProductIds: ['plan-basic'] })
+    const row = await t.run(ctx => ctx.db.get('jobs', waiting))
+    expect(row).toMatchObject({ rank: 1, score: NOW })
+    expect(row).not.toHaveProperty('tier')
+  })
+
   test('everyone who waits reads their place from what the last pick kept, never the line itself', async () => {
     const [first, held, next] = await t.run(async ctx => Promise.all([
       ctx.db.insert('jobs', job('workspace-1', NOW, { args: { idea: 'x'.repeat(10_000) } })),
@@ -195,6 +217,16 @@ describe('the charge', () => {
     await t.mutation(api.jobs.recordError, { jobId: other, error: { code: 'provider_refused' } })
     await t.mutation(api.jobs.mark, { jobId: other, charged: true })
     expect(await t.mutation(api.jobs.finish, { jobId: other, outcome: 'failed', error: { code: 'model_failed' } })).toMatchObject({ error: { code: 'model_failed' } })
+  })
+
+  test('a refund whose try never answered is owed again an hour later, never while a try is on its way', async () => {
+    const jobId = await t.run(ctx => ctx.db.insert('jobs', job('workspace-1', NOW, { status: 'failed', endedAt: NOW, deadLetter: true, charged: true, price: 5, refundOwed: 'pending', refundAt: NOW })))
+    expect(await t.mutation(api.jobs.oweRefund, { jobId })).toBe(false)
+    vi.setSystemTime(NOW + 61 * MINUTE)
+    expect(await t.mutation(api.jobs.oweRefund, { jobId })).toBe(true)
+    expect(await t.run(ctx => ctx.db.get('jobs', jobId))).toMatchObject({ refundOwed: 'pending', refundAt: NOW + 61 * MINUTE })
+    // It is on its way again: a second retry sends no other.
+    expect(await t.mutation(api.jobs.oweRefund, { jobId })).toBe(false)
   })
 
   test('a dead letter whose charge may still land goes back in line only once it no longer can', async () => {

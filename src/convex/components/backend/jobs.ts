@@ -233,8 +233,8 @@ async function runningJobs(ctx: QueryCtx): Promise<Doc<'jobs'>[]> {
 
 /**
  * The front of the line, in score order: at most `perOwner` jobs of each
- * owner, the rest of theirs passed over, so the window holds every owner
- * a free slot could start. `rest` is where the read stopped short of that,
+ * owner, the rest of theirs passed over, so one owner's jobs never fill
+ * the window. `rest` is where the read stopped short of that,
  * its rows or its bytes spent: from there the line is read owner by owner.
  */
 async function waitingJobs(ctx: QueryCtx, perOwner: number, most: number): Promise<{ line: LineFront, front: Doc<'jobs'>[], rest?: number }> {
@@ -536,12 +536,33 @@ export const moveClaimed = mutation({
   },
 })
 
+/**
+ * The jobs a pick chooses from, with the front of each tier that has
+ * dedicated slots: its slots are kept for them, however many jobs of lower
+ * tiers fill the window ahead of them.
+ */
+async function withDedicated(ctx: QueryCtx, waiting: Doc<'jobs'>[], perOwner: number, dedicated: readonly number[]): Promise<Doc<'jobs'>[]> {
+  const jobs = new Map(waiting.map(job => [job._id, job]))
+  let bytes = 0
+  for (const [rank, slots] of dedicated.entries()) {
+    if (slots === 0 || bytes >= LINE_BYTES / 2) continue
+    const tier = await readJobs(ctx.db.query('jobs').withIndex('by_status_and_rank_and_score', q => q.eq('status', 'queued').eq('rank', rank)), LINE_WINDOW, LINE_BYTES / 2 - bytes)
+    bytes += bytesOf(tier)
+    const line = new LineFront(perOwner)
+    for (const job of tier) line.add(job)
+    for (const job of line.jobs) jobs.set(job._id, job)
+  }
+  return [...jobs.values()].sort((a, b) => a.score - b.score)
+}
+
 /** The line as a pick reads it: its front, the waiting jobs it chooses from, and the owner its reads ran out at, kept for the next pick. */
-async function pickLine(ctx: MutationCtx, row: Doc<'jobQueue'>, perOwner: number): Promise<{ front: Doc<'jobs'>[], waiting: Doc<'jobs'>[], walked?: string }> {
+async function pickLine(ctx: MutationCtx, row: Doc<'jobQueue'>, perOwner: number, dedicated: readonly number[]): Promise<{ front: Doc<'jobs'>[], waiting: Doc<'jobs'>[], walked?: string }> {
   const { line, front, rest } = await waitingJobs(ctx, perOwner, LINE_BYTES)
   const walked = rest === undefined ? undefined : await pastBacklog(ctx, line, rest, row.walked)
   if (walked !== row.walked) await ctx.db.patch('jobQueue', row._id, { walked })
-  return { front, waiting: rest === undefined ? line.jobs : line.jobs.sort((a, b) => a.score - b.score).slice(0, LINE_WINDOW), walked }
+  const waiting = rest === undefined ? line.jobs : line.jobs.sort((a, b) => a.score - b.score).slice(0, LINE_WINDOW)
+  const whole = rest === undefined && waiting.length < LINE_WINDOW
+  return { front, waiting: whole ? waiting : await withDedicated(ctx, waiting, perOwner, dedicated), walked }
 }
 
 /** Move the waiting jobs whose tier left the code to their owner's tier now. Each move writes the whole row: the next picks move what this one leaves. */
@@ -580,7 +601,7 @@ export const pick = mutation({
     if (wake && wake !== row.wake) await ctx.db.patch('jobQueue', row._id, { wake })
     const tiers = resolveTiers(policy, row.tiers)
     const running = await runningJobs(ctx)
-    const { front, waiting, walked } = await pickLine(ctx, row, pickWindow(policy, tiers))
+    const { front, waiting, walked } = await pickLine(ctx, row, pickWindow(policy, tiers), dedicatedInEffect(tiers, concurrencyOf(policy, row)))
     await leaveRemovedTiers(ctx, policy, tiers, waiting)
     const now = Date.now()
     const started: Array<{ jobId: string, kind: string, args: unknown }> = []
@@ -893,16 +914,17 @@ export const refundTried = mutation({
 })
 
 /**
- * Owe a charged job's credits back again, once its refund gave up: what a
- * retry of a job charged by output waits for, as the rerun takes a fresh
- * hold instead of the charge it paid. `false` when nothing is owed.
+ * Owe a charged job's credits back again, once its refund gave up or its
+ * try never answered: what a retry of a job charged by output waits for, as
+ * the rerun takes a fresh hold instead of the charge it paid. `false` when
+ * nothing is owed, or a try is on its way.
  */
 export const oweRefund = mutation({
   args: { jobId: v.string() },
   returns: v.boolean(),
   handler: async (ctx, { jobId }) => {
     const job = await jobOf(ctx, jobId)
-    if (!job?.charged || job.refunded || job.refundOwed === 'pending') return false
+    if (!job?.charged || job.refunded || refundInFlight(job)) return false
     await ctx.db.patch('jobs', job._id, { refundOwed: 'pending', refundAt: Date.now() })
     return true
   },
@@ -1178,8 +1200,9 @@ export async function retierOwner(ctx: MutationCtx, owner: string): Promise<void
   for (const job of waiting) {
     // A claimed guest job keeps the guest rank until it starts.
     if (isGuest(job) || placed.rank >= job.rank || !hasRoom(job)) continue
-    const tier = plan[placed.rank]!
-    await ctx.db.patch('jobs', job._id as Id<'jobs'>, { tier: tier.name, rank: placed.rank, score: job.joinedAt - tier.headStart })
+    // Past the last tier, for an owner whose plan gives none: only the rank, which a longer list of tiers left higher.
+    const tier = plan[placed.rank]
+    await ctx.db.patch('jobs', job._id as Id<'jobs'>, { rank: placed.rank, ...(tier ? { tier: tier.name, score: job.joinedAt - tier.headStart } : {}) })
   }
 }
 
