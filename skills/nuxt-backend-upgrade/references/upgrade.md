@@ -222,6 +222,13 @@ agent files and skills.
 |---|---|---|---|
 | `t.withIdentity({ subject })` | `asUser(t)` | reshaped | in tests: a write, and every `member` and `admin` function, refuses an identity with no live session as `unauthenticated`; `asUser` from `nuxt-backend/test` makes the account and the session |
 
+## [A cached page and a changed query start empty](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-cached-page-and-a-changed-query-start-empty)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `useAsyncQuery` | `useAsyncQuery` | reshaped | only where its arguments change: `data` is `undefined` and `status` is `'pending'` until the new arguments have an answer, where it showed the first result again |
+| `nuxt-convex-module` | `^0.17.1` | reshaped | only an app that lists it itself: an older range can install a second copy |
+
 ## [A retention rule's time is a number](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-retention-rules-time-is-a-number)
 
 | Was | Now | Change | Note |

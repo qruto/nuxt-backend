@@ -66,20 +66,48 @@ async function read(options: UsePricingOptions = {}, route = '/pricing'): Promis
 
 describe('usePricing', () => {
   it('is not ready for another currency until its prices land, the last ones shown meanwhile', async () => {
-    const usd: Pricing = { ...PRICING, currencies: ['usd', 'eur'] }
-    const eur: Pricing = { ...PRICING, currency: 'eur', currencies: ['usd', 'eur'] }
-    const backend = backendWith(undefined, usd)
-    backend.state.queries['backend:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? undefined : usd)
+    const currencies = ['usd', 'eur', 'gbp']
+    const backend = backendWith()
+    /** Answer the pricing in these currencies alone; the read for any other keeps loading. */
+    const answer = (...landed: string[]) => {
+      backend.state.queries['backend:getPricing'] = ({ currency = 'usd' }: { currency?: string }) => (landed.includes(currency) ? { ...PRICING, currency, currencies } : undefined)
+    }
+    /** What a page draws from the pricing. */
+    const shown = () => [pricing.currency.value, pricing.currencies.value, pricing.intervals.value, pricing.plans.value?.length, pricing.packs.value?.length, pricing.launched.value]
+    answer('usd')
     const pricing = await read()
-    expect([pricing.isLoading.value, pricing.isReady.value, pricing.currency.value]).toEqual([false, true, 'usd'])
+    expect([pricing.isLoading.value, pricing.isReady.value]).toEqual([false, true])
+    expect(shown()).toEqual(['usd', currencies, ['month', 'year'], 3, 5, true])
 
-    pricing.setCurrency('EUR')
-    await flushPromises()
-    expect([pricing.isLoading.value, pricing.isReady.value, pricing.currency.value]).toEqual([true, false, 'usd'])
+    // A second switch before the first one's prices land holds them too.
+    for (const next of ['EUR', 'GBP']) {
+      pricing.setCurrency(next)
+      await flushPromises()
+      expect([pricing.isLoading.value, pricing.isReady.value]).toEqual([true, false])
+      expect(shown()).toEqual(['usd', currencies, ['month', 'year'], 3, 5, true])
+    }
 
-    backend.state.queries['backend:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? eur : usd)
+    answer('usd', 'gbp')
     await flushPromises()
-    expect([pricing.isLoading.value, pricing.isReady.value, pricing.currency.value]).toEqual([false, true, 'eur'])
+    expect([pricing.isLoading.value, pricing.isReady.value]).toEqual([false, true])
+    expect(shown()).toEqual(['gbp', currencies, ['month', 'year'], 3, 5, true])
+  })
+
+  it('shows no prices once those of another currency could not be read, or while it is paused', async () => {
+    const backend = backendWith()
+    const enabled = ref(true)
+    const pricing = await read({ enabled })
+    enabled.value = false
+    await flushPromises()
+    expect([pricing.plans.value, pricing.isLoading.value]).toEqual([undefined, false])
+    enabled.value = true
+    await flushPromises()
+    expect(pricing.plans.value).toHaveLength(3)
+
+    backend.fail('backend:getPricing', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
+    pricing.setCurrency('eur')
+    await flushPromises()
+    expect([pricing.plans.value, pricing.isLoading.value, pricing.error.value?.code]).toEqual([undefined, false, 'unavailable'])
   })
 
   it('says whether billing sells on the deployment yet, and nothing until the pricing loads', async () => {
