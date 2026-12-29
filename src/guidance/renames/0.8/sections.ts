@@ -8,6 +8,8 @@ export const JOINED_WORKSPACE = 'Accepting an invitation switches workspaces onl
 
 export const PACK_WITHDRAWAL = 'Credit packs can be withdrawn from'
 
+export const STRIPE_CATALOG = 'Stripe sells in every currency you price, and takes your promotions'
+
 export const SEQUENCE_RUNS = 'An email series\' finished runs are removed'
 
 export const CONFIRM_TWO_FACTOR = 'Confirming it\'s you asks for the authenticator app\'s code'

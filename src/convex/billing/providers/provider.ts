@@ -169,9 +169,11 @@ export interface ProviderProduct {
   archived: boolean
   /** `null` for a one-time product. */
   interval: 'month' | 'year' | null
-  /** One price per currency, in the minor unit. */
-  prices: Array<{ currency: string, amount: number }>
+  /** One price per currency, in the minor unit, with its tax treatment where the adapter reads one: Stripe. */
+  prices: Array<{ currency: string, amount: number, taxBehavior?: 'inclusive' | 'exclusive' }>
   trialDays: number | null
+  /** The tax code it is sold under, `null` for none, where the adapter reads one: Stripe, whose Managed Payments sells nothing without. */
+  taxCode?: string | null
   /** The trial in its own unit, `null` for none, where a product carries one in other units than days: Polar, as the fields below. */
   trial?: ProductTrial | null
   /** Sold through a checkout the app opens alone, never listed by the provider. */

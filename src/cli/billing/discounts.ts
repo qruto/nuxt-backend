@@ -1,7 +1,7 @@
 import { type Catalog, type CatalogDiscount, DISCOUNT_CODE, discountMonths, discountProductKeys, freePlanOf, packPricesByCurrency, planPricesByCurrency, pricedIntervals } from '../../convex/billing/catalog'
 import type { Discount } from '../../convex/billing/types/records'
 import type { DiscountTerms, HeldDiscount } from '../../convex/billing/providers/objects'
-import type { PolarProvider } from '../../convex/billing/providers/polar/index'
+import type { BillingProvider } from '../../convex/billing/providers/provider'
 import { BillingHttpError } from '../../convex/billing/providers/types'
 import { type ProviderIds, stillAdopted, type SyncLogEntry } from './provider'
 
@@ -188,9 +188,15 @@ const sortedIds = (ids: string[]) => [...ids].sort().join()
 /** The terms that may always change, each with the catalog's name for it in the log. */
 const MUTABLE_TERMS = { name: 'name', code: 'code', startsAt: 'startsAt', endsAt: 'endsAt', maxRedemptions: 'maxRedemptions', productIds: 'products' } as const
 
-/** The terms the catalog moved that may always change: name, code, dates, cap and products. */
+/**
+ * The terms the catalog moved that may always change: name, code, dates,
+ * cap and products. One that has ended keeps no code where the provider
+ * turns it off then (Stripe, which makes none for it again): no change.
+ */
 function mutableChanges(live: HeldDiscount, wanted: WantedDiscount): Array<keyof typeof MUTABLE_TERMS> {
-  return (Object.keys(MUTABLE_TERMS) as Array<keyof typeof MUTABLE_TERMS>).filter(term => term === 'productIds'
+  const ended = live.code === null && wanted.endsAt !== null && wanted.endsAt <= Date.now()
+  const terms = (Object.keys(MUTABLE_TERMS) as Array<keyof typeof MUTABLE_TERMS>).filter(term => term !== 'code' || !ended)
+  return terms.filter(term => term === 'productIds'
     ? sortedIds(live.productIds) !== sortedIds(wanted.productIds)
     : live[term] !== wanted[term])
 }
@@ -271,7 +277,7 @@ function openEnded(discount: CatalogDiscount): string[] {
 }
 
 export interface DiscountSyncContext {
-  provider: Pick<PolarProvider, 'discounts'>
+  provider: { discounts: NonNullable<BillingProvider['discounts']> }
   /** The products' ids, written by the sync before the discounts. */
   ids: ProviderIds
   currency: string | undefined
@@ -390,8 +396,9 @@ async function updateDiscount(key: string, existing: HeldDiscount, wanted: Wante
     log.push({ action: 'would-update', kind: 'discount', key, id: existing.id, note: fields.join(', ') })
     return existing
   }
+  // Stripe answers a new coupon for most changes: the id the app applies changes with it.
   const updated = await provider.discounts.upsert({ id: existing.id, key, ...patch })
-  log.push({ action: 'updated', kind: 'discount', key, id: existing.id, note: fields.join(', ') })
+  log.push({ action: 'updated', kind: 'discount', key, id: updated.id, note: fields.join(', ') })
   return updated
 }
 
@@ -428,17 +435,19 @@ async function retireDiscount(key: string, found: HeldDiscount[], { provider, dr
  * on a discount this run made, or once a write did not take.
  */
 async function alignPerCustomer(key: string, id: string, { perCustomer: wanted, code }: WantedDiscount, created: boolean, { provider, dryRun, log }: DiscountSyncContext): Promise<void> {
+  const { customerLimit, setCustomerLimit } = provider.discounts
+  if (!customerLimit || !setCustomerLimit) return
   let unlimited = created
   const failed = (why: string) => log.push({ action: unlimited && code !== null && wanted !== null ? 'failed' : 'warn', kind: 'discount', key, id, note: `${why}: set it in the provider's dashboard` })
   try {
-    const current = await provider.discounts.customerLimit(id)
+    const current = await customerLimit(id)
     if (current === wanted) return
     unlimited = true
     if (dryRun) {
       log.push({ action: 'would-update', kind: 'discount', key, id, note: `per-customer limit ${current ?? 'none'} → ${wanted ?? 'none'}` })
       return
     }
-    const held = await provider.discounts.setCustomerLimit(id, wanted)
+    const held = await setCustomerLimit(id, wanted)
     if (held !== wanted) {
       failed(`the provider holds the per-customer limit at ${held ?? 'none'}, not ${wanted ?? 'none'}`)
       return

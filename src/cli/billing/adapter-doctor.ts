@@ -1,5 +1,6 @@
 import { type Catalog, isFreePlan, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
 import { meterUsageFindings } from './doctor'
+import { BILLING_CAPABILITIES } from '../../convex/billing/providers/capabilities'
 import { billingProviderName } from '../../convex/billing/providers/index'
 import { keyMismatch } from '../../convex/billing/providers/keys'
 import type { BillingProviderName } from '../../convex/billing/providers/types'
@@ -82,13 +83,40 @@ export function adapterTokenFindings(name: AdapterName, token: string | undefine
     : `Put the ${key} in .env.local and run \`npx nuxt-backend env push --force BILLING_ACCESS_TOKEN\`.`)]
 }
 
+/** The catalog's running promotions a checkout could not apply: not synced yet where the provider takes them, not sold where it takes none. */
+async function promotionFindings(rootDir: string, catalog: Catalog, name: AdapterName, environment: 'sandbox' | 'production'): Promise<PreflightFinding[]> {
+  const label = PROVIDER_LABEL[name]
+  const promotions = Object.entries(catalog.discounts ?? {}).filter(([, discount]) => !discount.retired).map(([key]) => key)
+  if (promotions.length === 0) return []
+  if (BILLING_CAPABILITIES[name].discounts !== 'catalog') {
+    return [finding(
+      'billing-adapter-promotions',
+      'warn',
+      `${label} takes no promotion from the catalog (${promotions.join(', ')}): a checkout that names one is refused, and the pricing page offers none.`,
+      `Create the codes in ${label}'s dashboard instead: a checkout takes one as \`discountCode\`.`,
+    )]
+  }
+  const synced = await loadGenerated(rootDir).then(map => map[environment]?.[name]?.discounts ?? {}, () => ({}))
+  // One that ended before it was made is left out by the sync too.
+  const ended = (key: string) => new Date(catalog.discounts?.[key]?.endsAt ?? Number.NaN).getTime() <= Date.now()
+  const missing = promotions.filter(key => !Object.hasOwn(synced, key) && !ended(key))
+  if (missing.length === 0) return []
+  return [finding(
+    'billing-adapter-promotions',
+    'warn',
+    `billing.generated.ts has no ${environment} id for the catalog's ${missing.length === 1 ? 'promotion' : 'promotions'} ${missing.join(', ')}: a checkout that names one is refused.`,
+    `Run \`npx nuxt-backend billing sync${environment === 'production' ? ' --prod' : ''}\`: it makes them on ${label}.`,
+  )]
+}
+
 /**
  * Doctor's billing checks when `BILLING_PROVIDER` names Stripe, Dodo or
  * Creem: Polar's organization checks do not apply, and what decides a sale
  * is the catalog with the ids `billing sync` wrote to `billing.generated.ts`. Each paid plan price and pack
  * has an id in the environment billed, shaped as the provider's; the token
- * is the environment's; the catalog's promotions and a plan's usage
- * prices, which are Polar's, are named as not sold there. Under --prod neither local check runs: the
+ * is the environment's; the catalog's promotions have their ids where the
+ * provider takes them (Stripe), and are named as not sold where it does not,
+ * as a plan's usage prices, which are Polar's, are. Under --prod neither local check runs: the
  * production checks read production's ids, and the shell's key.
  *
  * @internal
@@ -97,15 +125,7 @@ export async function adapterBillingFindings(rootDir: string, catalog: Catalog, 
   const label = PROVIDER_LABEL[name]
   const findings = [...meterUsageFindings(catalog), ...prod ? [] : await adapterIdFindings(rootDir, catalog, name, environment)]
   if (!prod) findings.push(...adapterTokenFindings(name, env.BILLING_ACCESS_TOKEN, environment))
-  const promotions = Object.entries(catalog.discounts ?? {}).filter(([, discount]) => !discount.retired).map(([key]) => key)
-  if (promotions.length > 0) {
-    findings.push(finding(
-      'billing-adapter-promotions',
-      'warn',
-      `The catalog's promotions (${promotions.join(', ')}) are Polar's: on ${label} a checkout that names one is refused, and the pricing page offers none.`,
-      `Create the codes in ${label}'s dashboard instead: a checkout takes one as \`discountCode\`.`,
-    ))
-  }
+  findings.push(...await promotionFindings(rootDir, catalog, name, environment))
   const metered = Object.entries(catalog.plans ?? {}).filter(([, plan]) => !plan.retired && (plan.usage ?? []).length > 0).map(([key]) => key)
   if (metered.length > 0) {
     findings.push(finding(

@@ -61,7 +61,7 @@ describe('templates/panels/backend on BILLING_PROVIDER=stripe', { timeout: 30_00
     expect(credits?.meters.find(meter => meter.name === 'credits')?.balance).toBe(30)
   })
 
-  test('shows no launch offer, which this provider does not take from a catalog, and keeps Studio\'s trial', async () => {
+  test('shows no launch offer before a sync made it there, and keeps Studio\'s trial', async () => {
     const t = testApp()
     const ada = await asUser(t, { email: 'ada@example.com' })
     const { plans } = await ada.query(fn<'query'>('backend:getPricing'), { discount: 'PANELS20' }) as { plans: Array<{ key: string, prices: Record<string, { trial?: unknown, promotion?: unknown }> }> }
@@ -70,15 +70,16 @@ describe('templates/panels/backend on BILLING_PROVIDER=stripe', { timeout: 30_00
     expect(month?.trial).toEqual({ interval: 'day', count: 14 })
   })
 
-  test('prices in US dollars only, so a checkout the pricing page opens in its currency reaches Stripe', async () => {
+  test('prices in both the catalog\'s currencies, and opens the checkout in the one the page shows', async () => {
     const t = testApp()
     const ada = await asUser(t, { email: 'ada@example.com' })
     await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
     const pricing = await ada.query(fn<'query'>('backend:getPricing'), {}) as { currencies: string[], plans: Array<{ key: string, prices: Record<string, { currency?: string }> }> }
-    expect(pricing.currencies).toEqual(['usd'])
+    expect(pricing.currencies).toEqual(['usd', 'eur'])
     expect(pricing.plans.find(plan => plan.key === 'studio')?.prices.month?.currency).toBe('usd')
-    const { url } = await ada.action(fn<'action'>('backend:createCheckout'), { ...catalogItem('studio'), origin: 'http://localhost:3000', successUrl: 'http://localhost:3000/billing', currency: 'usd' }) as { url: string }
+    const { url } = await ada.action(fn<'action'>('backend:createCheckout'), { ...catalogItem('studio'), origin: 'http://localhost:3000', successUrl: 'http://localhost:3000/billing', currency: 'eur' }) as { url: string }
     expect(url).toBe('https://checkout.stripe.com/c/pay/cs_test_1')
     expect(checkouts.at(-1)?.get('line_items[0][price]')).toBe(PRICES.studio)
+    expect(checkouts.at(-1)?.get('currency')).toBe('eur')
   })
 })

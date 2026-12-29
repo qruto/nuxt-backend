@@ -140,12 +140,14 @@ describe('billing-adapter-token and billing-adapter-promotions', () => {
     expect(meter!.message).toMatch(/minutes/)
   })
 
-  it('names the catalog\'s running promotions as Polar\'s', async () => {
+  it('names the catalog\'s running promotions: not synced yet on Stripe, not sold on Dodo', async () => {
     const promoted: Catalog = { ...CATALOG, discounts: { launch: { name: 'Launch', duration: 'once', code: 'LAUNCH', percentOff: 20, products: { plans: ['studio'] } }, old: { name: 'Old', duration: 'once', code: 'OLD', percentOff: 10, retired: true, products: { plans: ['studio'] } } } }
-    const findings = await adapterBillingFindings(root, promoted, {}, 'stripe', 'sandbox')
-    const promotions = findings.find(entry => entry.id === 'billing-adapter-promotions')
-    expect(promotions).toMatchObject({ status: 'warn' })
-    expect(promotions!.message).toMatch(/\(launch\)/)
+    const promotionsOn = async (provider: 'stripe' | 'dodo') => (await adapterBillingFindings(root, promoted, {}, provider, 'sandbox')).find(entry => entry.id === 'billing-adapter-promotions')
+    expect(await promotionsOn('stripe')).toMatchObject({ status: 'warn', message: expect.stringContaining('promotion launch:'), fixHint: expect.stringContaining('billing sync') })
+    promoted.discounts!.launch!.endsAt = '2026-01-01'
+    expect(await promotionsOn('stripe')).toBeUndefined()
+    delete promoted.discounts!.launch!.endsAt
+    expect(await promotionsOn('dodo')).toMatchObject({ status: 'warn', message: expect.stringContaining('(launch)'), fixHint: expect.stringContaining('discountCode') })
   })
 
   it('names a plan still sold that prices usage past its credits, which nothing bills there', async () => {

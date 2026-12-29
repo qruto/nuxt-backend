@@ -38,7 +38,7 @@
       "refunds": "partial",
       "invoices": "link",
       "meters": false,
-      "currencies": false
+      "currencies": true
     },
     {
       "id": "dodo",

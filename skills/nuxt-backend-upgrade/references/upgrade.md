@@ -183,6 +183,12 @@ agent files and skills.
 | `DIGITAL_CONSENT` | `DIGITAL_CONSENT` | reshaped | its text, which `digitalConsent: true` records, now keeps the right to withdraw for unused credits: show that text beside a checkout of your own. For digital content, such as an e-book, use `DIGITAL_CONTENT_CONSENT` with `digitalConsent: 'content'` |
 | `api.backend.getWithdrawal` | `api.backend.getWithdrawal` | reshaped | it answers `periods`, a list of plans and packs (`kind`), in place of `period` |
 
+## [Stripe sells in every currency you price, and takes your promotions](https://nuxt-backend.dev/docs/operate/releases/upgrade#stripe-sells-in-every-currency-you-price-and-takes-your-promotions)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `npx nuxt-backend billing sync` | `npx nuxt-backend billing sync` | reshaped | on Stripe it also writes each currency the catalog prices, its promotions and `taxBehavior`: run it before the deploy, and turn off a promotion code made by hand first |
+
 ## [An email series' finished runs are removed](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-email-series-finished-runs-are-removed)
 
 | Was | Now | Change | Note |

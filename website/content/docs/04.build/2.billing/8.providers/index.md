@@ -27,8 +27,8 @@ Start with [Polar](/docs/build/billing/providers/polar) unless you have a reason
 
 | Pick | When |
 |---|---|
-| [Polar](/docs/build/billing/providers/polar) | You want several currencies, promotions from your catalog, or pay-as-you-go |
-| [Stripe](/docs/build/billing/providers/stripe) | Your company already uses Stripe. Digital products only, and no pause |
+| [Polar](/docs/build/billing/providers/polar) | You want pay-as-you-go, pauses until a date, or the provider that covers the most |
+| [Stripe](/docs/build/billing/providers/stripe) | Your company already uses Stripe, or you want several currencies and promotions without Polar. Digital products only, and no pause |
 | [Dodo](/docs/build/billing/providers/dodo) | You can't use Polar, and want pauses and part refunds |
 | [Creem](/docs/build/billing/providers/creem) | You need no gifts, no part refunds and no switch to a cheaper plan |
 
@@ -48,8 +48,8 @@ What each can do here, from the code:
 | A plan change that waits, as to a cheaper plan (`scheduledChanges`) | Yes | Yes | Yes | No |
 | Refund from your app (`refunds`) | All or a part | All or a part | All or a part | All of it |
 | Open an invoice from your app (`invoices`) | Yes | Yes | Yes | No, sent by email |
-| Discounts (`discounts`) | From your catalog, and codes | Codes made in its dashboard | Codes made in its dashboard | Codes made in its dashboard |
-| Several currencies (`currencies`) | Yes | No | No | No |
+| Discounts (`discounts`) | From your catalog, and codes | From your catalog, and codes | Codes made in its dashboard | Codes made in its dashboard |
+| Several currencies (`currencies`) | Yes | Yes | No | No |
 | Bill usage past the credits (`meters`) | Yes | No | No | No |
 | Products made by `billing sync` (`catalog`) | Yes | Yes | Yes | Yes |
 | Features listed in its dashboard too (`features`) | Yes | No | No | No |

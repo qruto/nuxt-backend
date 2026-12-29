@@ -45,7 +45,7 @@ Push it with `npx nuxt-backend billing sync`, and show it on your pricing page:
 The page now says "20% off for 3 months, then $12/mo" and "Offer ends Jan 31, 2027". Whoever subscribes there gets it.
 
 ::note
-Discounts from the catalog need [Polar](/docs/build/billing/providers/polar). On Stripe, Dodo and Creem, make the code in their dashboard. People can type it at checkout, or you pass it as `discountCode`.
+Discounts from the catalog need [Polar](/docs/build/billing/providers/polar) or [Stripe](/docs/build/billing/providers/stripe#what-differs). On Dodo and Creem, make the code in their dashboard. People can type it at checkout, or you pass it as `discountCode`.
 ::
 
 ## Declare it

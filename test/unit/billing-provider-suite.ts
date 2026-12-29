@@ -131,7 +131,7 @@ export interface ProviderFixtures {
    * - `pageEnd`: a list answer says nothing of a next page, so a full page
    *   costs one more request, and a listed object may be read whole (Dodo).
    */
-  lacks?: { pendingChange?: true, refundRead?: true, reversalOutcomes?: true, pageEnd?: true }
+  lacks?: { pendingChange?: true, refundRead?: true, reversalOutcomes?: true, pageEnd?: true, discountStart?: true }
   /** The provider's webhook body for a subscription in this state. */
   subscriptionEvent: (state: ProviderSubscription, delivery: DeliveryStamp) => string
   /** The same, in one of the provider's own statuses. */
@@ -1282,8 +1282,10 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
 
       it('discounts.list reads what discounts.upsert wrote, an update keeps its id, and archive takes it away', async () => {
         if (!adapter.discounts) return expect(capabilities.catalog).toBe(name !== 'polar')
-        const made = await adapter.discounts.upsert({ key: 'launch', code: 'LAUNCH', percentOff: 20, months: 3, productIds: ['prod_a'], startsAt: NOW })
-        expect(made).toMatchObject({ key: 'launch', managed: true, code: 'LAUNCH', percentOff: 20, amountOff: null, duration: 'repeating', months: 3, productIds: ['prod_a'], startsAt: NOW, endsAt: null, redemptions: 0 })
+        world.products = [{ id: 'prod_a', key: 'a', name: 'A', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1000 }], trialDays: null }]
+        const startsAt = fixtures.lacks?.discountStart ? null : NOW
+        const made = await adapter.discounts.upsert({ key: 'launch', code: 'LAUNCH', percentOff: 20, months: 3, productIds: ['prod_a'], startsAt })
+        expect(made).toMatchObject({ key: 'launch', managed: true, code: 'LAUNCH', percentOff: 20, amountOff: null, duration: 'repeating', months: 3, productIds: ['prod_a'], startsAt, endsAt: null, redemptions: 0 })
         expect(await adapter.discounts.list()).toEqual([made])
         // Only the terms named change.
         expect(await adapter.discounts.upsert({ id: made.id, key: 'launch', code: 'LAUNCH2' })).toEqual({ ...made, code: 'LAUNCH2' })

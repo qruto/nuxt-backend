@@ -50,7 +50,7 @@ export const BILLING_FINDINGS = {
   'billing-adapter-ids': { title: 'Provider product ids', prod: 'fail' },
   // Stripe, Creem: BILLING_ACCESS_TOKEN is a key of the environment billed (test or live); under --prod the shell's, since production's own is not read.
   'billing-adapter-token': { title: 'Provider key', prod: 'fail' },
-  // Stripe, Dodo, Creem: the catalog's promotions are Polar's, refused there.
+  // Stripe: a promotion of the catalog not synced yet. Dodo, Creem: they take none.
   'billing-adapter-promotions': { title: 'Promotions on the provider' },
   // Stripe, Dodo, Creem: a plan's usage prices are Polar's, billed nowhere there.
   'billing-adapter-usage': { title: 'Usage billing on the provider' },

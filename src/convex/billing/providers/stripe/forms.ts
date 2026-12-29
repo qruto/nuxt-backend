@@ -1,5 +1,5 @@
 import { claimFor, idOf, num, str, stringMetadata, TRIAL_CHECKOUT_MS } from '../http.js'
-import type { ChangePlanInput, CheckoutInput } from '../provider.js'
+import type { ChangePlanInput, CheckoutInput, ProductPriceWrite, ProductWrite, ProviderProduct } from '../provider.js'
 import { stripeListed, stripeObject } from './read.js'
 
 // What the adapter writes to Stripe as forms: a Checkout Session, and the
@@ -38,6 +38,8 @@ export function stripeCheckoutForm(input: CheckoutInput, discount: Raw | undefin
     client_reference_id: input.entity.id,
     // A one-time buyer needs a customer too, for the portal and for a refund's receipt later.
     ...(input.customerId ? { customer: input.customerId } : { customer_email: input.entity.email, customer_creation: subscription ? undefined : 'always' }),
+    // One of the price's own currencies; without it, the price's first, or the buyer's.
+    currency: input.currency,
     locale: stripeLocale(input.locale),
     metadata,
     // Stripe's own is a day: a trial's page ends while the trial is held for it.
@@ -53,6 +55,42 @@ export function stripeCheckoutForm(input: CheckoutInput, discount: Raw | undefin
 export function stripeTrialEnd(subscription: Raw | null | undefined, trial: ChangePlanInput['trial']): Raw {
   if (!trial || subscription?.status !== 'trialing') return {}
   return { trial_end: trial === 'end' ? 'now' : num(subscription.trial_end) ?? undefined }
+}
+
+/** A price's tax treatment as Stripe takes it: nothing for `location`, which is the account's own setting. */
+const taxOf = ({ taxBehavior }: ProductPriceWrite): string | undefined => taxBehavior === 'location' ? undefined : taxBehavior
+
+const optionsOf = (prices: readonly ProductPriceWrite[]): Raw | undefined =>
+  prices.length > 0 ? Object.fromEntries(prices.map(price => [price.currency, { unit_amount: price.amount, tax_behavior: taxOf(price) }])) : undefined
+
+/** A product's prices as one Stripe price: the first is the price's own, each other currency an option of it. */
+export function stripePriceForm({ key, prices: [price, ...others] }: Pick<ProductWrite, 'key' | 'prices'>): Raw {
+  if (!price?.currency) throw new TypeError(`[nuxt-backend] billing sync: ${key} has no price to sell on Stripe.`)
+  return { currency: price.currency, unit_amount: price.amount, tax_behavior: taxOf(price), currency_options: optionsOf(others) }
+}
+
+/**
+ * What brings a held price in line in place: the currencies and the tax
+ * treatment it does not have yet. `null` where it needs a new price:
+ * Stripe keeps an amount, an interval and a tax treatment once set, and a
+ * currency the catalog dropped would still be sold.
+ */
+export function heldPriceChange(held: ProviderProduct, { interval, prices }: Pick<ProductWrite, 'interval' | 'prices'>): Raw | null {
+  const [own] = prices
+  if (held.archived || held.interval !== interval || held.prices[0]?.currency !== own?.currency) return null
+  const wanted = new Map(prices.map(price => [price.currency, price]))
+  const moved = held.prices.some(({ currency, amount, taxBehavior }) => {
+    const want = wanted.get(currency)
+    const tax = want && taxOf(want)
+    return want?.amount !== amount || (tax !== undefined && taxBehavior !== undefined && tax !== taxBehavior)
+  })
+  if (moved) return null
+  const untaxed = (currency: string | undefined) => held.prices.find(price => price.currency === currency)?.taxBehavior === undefined
+  const missing = prices.slice(1).filter(price => !held.prices.some(({ currency }) => currency === price.currency) || (taxOf(price) !== undefined && untaxed(price.currency)))
+  return {
+    ...(own && taxOf(own) !== undefined && untaxed(own.currency) ? { tax_behavior: taxOf(own) } : {}),
+    ...(missing.length > 0 ? { currency_options: optionsOf(missing) } : {}),
+  }
 }
 
 /** What both phases of a scheduled change carry from the subscription: its currency, its metadata and its discounts. */

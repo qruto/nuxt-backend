@@ -330,15 +330,19 @@ export const stripeRefundOf = (value: unknown): Refund | null => reversalOf(valu
 /** A dispute (`dp_…`, `du_…`), as a {@link Refund} of kind `dispute`. */
 export const stripeDisputeOf = (value: unknown): Refund | null => reversalOf(value, 'dispute', DISPUTE_STATUSES)
 
+/** A price's tax treatment, where it has one of its own. */
+const taxOf = (price: Raw | null): { taxBehavior?: 'inclusive' | 'exclusive' } =>
+  price?.tax_behavior === 'inclusive' || price?.tax_behavior === 'exclusive' ? { taxBehavior: price.tax_behavior } : {}
+
 /** A price's amounts: its own, and each of its `currency_options` where expanded. */
 function pricesOf(price: Raw): ProviderProduct['prices'] {
   const own = str(price.currency)?.toLowerCase()
   const amount = num(price.unit_amount)
   const others = Object.entries(raw(price.currency_options) ?? {}).flatMap(([currency, option]) => {
     const unit = num(raw(option)?.unit_amount)
-    return currency === own || unit === null ? [] : [{ currency, amount: unit }]
+    return currency === own || unit === null ? [] : [{ currency, amount: unit, ...taxOf(raw(option)) }]
   })
-  return [...(own && amount !== null ? [{ currency: own, amount }] : []), ...others]
+  return [...(own && amount !== null ? [{ currency: own, amount, ...taxOf(price) }] : []), ...others]
 }
 
 /**
@@ -361,5 +365,6 @@ export function stripeProductOf(value: unknown): ProviderProduct | null {
     interval: recurring?.interval === 'month' || recurring?.interval === 'year' ? recurring.interval : null,
     prices: pricesOf(price),
     trialDays: num(recurring?.trial_period_days),
+    ...(product && 'tax_code' in product ? { taxCode: idOf(product.tax_code) } : {}),
   }
 }

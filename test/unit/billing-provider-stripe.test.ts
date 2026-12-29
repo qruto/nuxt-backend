@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { keepsPlan } from '../../src/convex/billing/pipeline/apply'
 import { createStripeProvider, STRIPE_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/stripe/index'
 import { everyPage } from '../../src/convex/billing/providers/listing'
-import { stripeCancellationDetails, stripeChangePhases, stripeCheckoutForm } from '../../src/convex/billing/providers/stripe/forms'
+import { heldPriceChange, stripeCancellationDetails, stripeChangePhases, stripeCheckoutForm } from '../../src/convex/billing/providers/stripe/forms'
 import { stripeDisputeOf, stripeOrderOfInvoice, stripeOrderOfSession, stripeProductOf, stripeRefundOf, stripeSubscriptionOf } from '../../src/convex/billing/providers/stripe/read'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import type { ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
@@ -269,6 +269,66 @@ function writtenCatalog(route: string, form: URLSearchParams, world: World): unk
   return undefined
 }
 
+/** The metadata a form writes: an empty value takes a key off. */
+function taggedBy(form: URLSearchParams, held: unknown = {}): Json {
+  const given = [...form].flatMap(([key, value]) => key.startsWith('metadata[') ? [[key.slice('metadata['.length, -1), value] as const] : [])
+  return Object.fromEntries(Object.entries({ ...held as Json, ...Object.fromEntries(given) }).filter(([, value]) => value !== ''))
+}
+
+const wholeNumber = (value: string | null): number | null => value === null ? null : Number(value)
+
+/** The fake's coupons and promotion codes, kept as Stripe answers them; `undefined` for any other route. A coupon's update changes its name and its metadata alone. */
+function discountWrite(route: string, form: URLSearchParams, world: World): unknown {
+  const coupons = world.objects.coupons ??= []
+  const codes = world.objects.promotion_codes ??= []
+  if (route === 'POST coupons') {
+    const options = [...form].flatMap(([key, value]) => {
+      const code = /^currency_options\[(\w+)\]\[amount_off\]$/.exec(key)?.[1]
+      return code ? [[code, { amount_off: Number(value) }] as const] : []
+    })
+    const amount = wholeNumber(form.get('amount_off'))
+    const currency = form.get('currency')
+    const coupon = {
+      id: `coupon_${coupons.length + 1}`,
+      object: 'coupon',
+      name: form.get('name'),
+      percent_off: wholeNumber(form.get('percent_off')),
+      amount_off: amount,
+      currency,
+      currency_options: currency ? { [currency]: { amount_off: amount }, ...Object.fromEntries(options) } : undefined,
+      duration: form.get('duration'),
+      duration_in_months: wholeNumber(form.get('duration_in_months')),
+      redeem_by: wholeNumber(form.get('redeem_by')),
+      max_redemptions: wholeNumber(form.get('max_redemptions')),
+      times_redeemed: 0,
+      created: seconds(Date.UTC(2026, 11, 1)) ?? 0,
+      applies_to: { products: formList(form, 'applies_to[products]') },
+      metadata: taggedBy(form),
+    }
+    coupons.push(coupon)
+    return coupon
+  }
+  if (route === 'POST promotion_codes') {
+    const code = { id: `promo_${codes.length + 1}`, object: 'promotion_code', active: true, code: form.get('code'), promotion: { type: 'coupon', coupon: form.get('promotion[coupon]') }, metadata: taggedBy(form) }
+    codes.push(code)
+    return code
+  }
+  const coupon = coupons.find(held => route === `POST coupons/${held.id}`)
+  if (coupon) return Object.assign(coupon, { name: form.get('name') ?? coupon.name, metadata: taggedBy(form, coupon.metadata) })
+  const code = codes.find(held => route === `POST promotion_codes/${held.id}`)
+  return code && Object.assign(code, { active: form.get('active') !== 'false' })
+}
+
+/** The fake's answers to a read of a coupon or of the promotion codes; `undefined` for any other path. */
+function discountRead(path: string, query: URLSearchParams, world: World): unknown {
+  const codes = (world.objects.promotion_codes ?? []).filter(code => code.active && (!query.has('coupon') || (code.promotion as Json).coupon === query.get('coupon')))
+  if (path === 'promotion_codes') return query.has('code') ? list({ id: 'promo_1', object: 'promotion_code', active: true, code: query.get('code') }) : list(...codes)
+  if (path === 'coupons') return list(...world.objects.coupons ?? [])
+  if (!path.startsWith('coupons/')) return undefined
+  const id = path.slice('coupons/'.length)
+  return world.objects.coupons?.find(coupon => coupon.id === id) ?? { id, object: 'coupon', metadata: {} }
+}
+
 /** The fake's answers to a write. */
 function written(route: string, form: URLSearchParams, world: World): unknown {
   if (route === 'POST checkout/sessions') return { ...base.session.data.object, id: 'cs_test_1', status: 'open', payment_status: 'unpaid', payment_intent: null, invoice: null, expires_at: seconds(Date.UTC(2026, 11, 2, 12)), url: world.url ?? 'https://checkout.stripe.com/c/pay/cs_test_1' }
@@ -282,7 +342,7 @@ function written(route: string, form: URLSearchParams, world: World): unknown {
     world.endpoints.push(endpoint)
     return { ...endpointObject(endpoint), secret: 'made-up' }
   }
-  const catalogWrite = writtenCatalog(route, form, world)
+  const catalogWrite = writtenCatalog(route, form, world) ?? discountWrite(route, form, world)
   if (catalogWrite !== undefined) return catalogWrite
   const endpoint = world.endpoints.find(held => route === `POST webhook_endpoints/${held.id}`)
   if (!endpoint) return missing()
@@ -297,6 +357,10 @@ function api(request: SentRequest, world: World): unknown {
   const query = request.url.searchParams
   const route = `${request.method} ${path}`
   const subscription = (): Json => subscriptionObject(world.subscription, { status: world.providerStatus, expanded: true })
+  if (route.startsWith('DELETE coupons/')) {
+    world.objects.coupons = (world.objects.coupons ?? []).filter(coupon => path !== `coupons/${coupon.id}`)
+    return { deleted: true }
+  }
   // A read, an update and a cancellation each answer the subscription.
   if (/^(?:subscriptions|payment_intents)\/search$/.test(path)) return { ...list(...(world.customerExists && path.startsWith('payment') ? [{ id: 'pi_1', object: 'payment_intent', customer: 'cus_1' }] : [])), object: 'search_result', next_page: null }
   if (path.startsWith('subscriptions/')) return subscription()
@@ -309,7 +373,8 @@ function api(request: SentRequest, world: World): unknown {
   if (path.startsWith('refunds/')) return refundObject(world.refund)
   if (path.startsWith('disputes/')) return disputeObject(world.refund)
   if (path === 'checkout/sessions') return list()
-  if (path === 'promotion_codes') return list({ id: 'promo_1', object: 'promotion_code', active: true, code: query.get('code') })
+  const discount = discountRead(path, query, world)
+  if (discount !== undefined) return discount
   if (path === 'products/search') {
     const key = /metadata\['key'\]:'([^']*)'/.exec(query.get('query') ?? '')?.[1]
     return { ...list(...[...productKeys].filter(([, held]) => held === key).map(([id]) => ({ id, object: 'product', active: true }))), object: 'search_result', next_page: null }
@@ -318,6 +383,7 @@ function api(request: SentRequest, world: World): unknown {
   if (held) return priceObject(held)
   if (path.startsWith('prices/')) return { id: path.split('/')[1], object: 'price', recurring: { interval: 'month', interval_count: 1 } }
   if (path === 'prices') return list(...world.products.map(priceObject))
+  if (path === 'tax/settings') return { object: 'tax.settings', defaults: { tax_behavior: 'exclusive', tax_code: 'txcd_10103000' }, status: 'active' }
   if (path === 'webhook_endpoints') return list(...world.endpoints.map(endpointObject))
   return missing()
 }
@@ -367,6 +433,8 @@ const fixtures: ProviderFixtures = {
   customerDeletedEvent: (customerId, delivery) => event('customer.deleted', { id: customerId, object: 'customer', deleted: true }, delivery),
   unknownEvent: ({ id, at }) => ({ providerType: 'invoiceitem.created', body: JSON.stringify({ ...pick(others, 'invoiceitem.created'), id, created: seconds(at) }) }),
   idempotencyHeader: 'idempotency-key',
+  // A coupon has no start date.
+  lacks: { discountStart: true },
   subscribed: STRIPE_WEBHOOK_EVENTS,
   events,
   statuses: { incomplete: 'incomplete', incomplete_expired: 'ended', trialing: 'trialing', active: 'active', past_due: 'past_due', canceled: 'ended', unpaid: 'paused', paused: 'paused' },
@@ -809,6 +877,154 @@ describe('stripe, beyond the suite', () => {
   })
 })
 
+describe('stripe, the catalog\'s discounts', () => {
+  const price = (id: string, key: string): World['products'][number] => ({ id, key, name: key, archived: false, interval: 'month', prices: [{ currency: 'eur', amount: 699 }], trialDays: null })
+  /** The adapter over a Stripe that sells `pro` and `max`, each price on a product of its own. */
+  function selling() {
+    const made = harness()
+    made.world.products = [price('price_pro', 'pro'), price('price_max', 'max')]
+    return { ...made, discounts: made.adapter.discounts!, coupons: () => made.world.objects.coupons ?? [], codes: () => (made.world.objects.promotion_codes ?? []).map(code => [code.code, code.active, (code.promotion as Json).coupon]) }
+  }
+  const beta = { key: 'beta30', name: 'Beta', code: 'BETA30', percentOff: 30, duration: 'forever' as const, maxRedemptions: 500, endsAt: Date.UTC(2027, 2, 31), productIds: ['price_pro'] }
+
+  it('makes a coupon for the prices\' products and a promotion code of it, both tagged as the sync\'s', async () => {
+    const { discounts, coupons, codes } = selling()
+    const made = await discounts.upsert(beta)
+    expect(made).toMatchObject({ ...beta, id: 'coupon_1', managed: true, months: null, startsAt: null, redemptions: 0 })
+    expect(coupons()[0]).toMatchObject({ percent_off: 30, duration: 'forever', max_redemptions: 500, redeem_by: Date.UTC(2027, 2, 31) / 1000, applies_to: { products: ['prod_of_price_pro'] }, metadata: { key: 'beta30', managedBy: 'nuxt-backend' } })
+    expect(codes()).toEqual([['BETA30', true, 'coupon_1']])
+  })
+
+  it('takes a fixed amount off in every currency it names', async () => {
+    const { discounts, coupons } = selling()
+    const made = await discounts.upsert({ key: 'five', name: 'Five off', amountOff: { eur: 500, usd: 600 }, productIds: ['price_pro'] })
+    expect(coupons()[0]).toMatchObject({ currency: 'eur', amount_off: 500, currency_options: { usd: { amount_off: 600 } }, duration: 'once' })
+    expect(made).toMatchObject({ amountOff: { eur: 500, usd: 600 }, percentOff: null, code: null })
+  })
+
+  it('makes a new coupon for a term a coupon keeps, the redemptions counted on, the old one\'s code off', async () => {
+    const { discounts, coupons, codes } = selling()
+    const made = await discounts.upsert(beta)
+    await discounts.setCustomerLimit!(made.id, 1)
+    coupons()[0]!.times_redeemed = 120
+    const longer = await discounts.upsert({ id: made.id, key: 'beta30', endsAt: Date.UTC(2027, 3, 30), metadata: { product: 'pro' } })
+    expect(longer).toMatchObject({ id: 'coupon_2', code: 'BETA30', maxRedemptions: 500, redemptions: 120, endsAt: Date.UTC(2027, 3, 30) })
+    expect(coupons()[1]).toMatchObject({ max_redemptions: 380 })
+    expect(codes()).toEqual([['BETA30', false, 'coupon_1'], ['BETA30', true, 'coupon_2']])
+    // The old coupon is out of the list, and still there for whoever holds it.
+    expect((await discounts.list()).map(({ id }) => id)).toEqual(['coupon_2'])
+    expect(coupons()).toHaveLength(2)
+    expect(await discounts.customerLimit!('coupon_2')).toBe(1)
+  })
+
+  it('keeps the coupon for the same months, whatever duration the write names with them', async () => {
+    const { discounts, coupons } = selling()
+    const made = await discounts.upsert({ ...beta, duration: 'once', months: 3 })
+    expect(made.duration).toBe('repeating')
+    expect((await discounts.upsert({ ...beta, id: made.id, duration: 'once', months: 3 })).id).toBe(made.id)
+    expect(coupons()).toHaveLength(1)
+  })
+
+  it('keeps the coupon for a new name or code, and turns the old code off', async () => {
+    const { discounts, codes } = selling()
+    const made = await discounts.upsert(beta)
+    expect(await discounts.upsert({ id: made.id, key: 'beta30', name: 'Beta testers', code: 'TESTERS' })).toEqual({ ...made, name: 'Beta testers', code: 'TESTERS' })
+    expect(codes()).toEqual([['BETA30', false, 'coupon_1'], ['TESTERS', true, 'coupon_1']])
+  })
+
+  it('retires a discount by its tag and its code: a coupon cannot be ended without being deleted', async () => {
+    const { discounts, coupons, codes } = selling()
+    const made = await discounts.upsert(beta)
+    const retired = await discounts.upsert({ id: made.id, key: 'beta30', endsAt: NOW, code: null, metadata: { ...made.metadata, retired: true } })
+    expect(retired).toMatchObject({ id: 'coupon_1', code: null, metadata: { retired: true } })
+    expect([coupons().length, codes()]).toEqual([1, [['BETA30', false, 'coupon_1']]])
+  })
+
+  it('refuses what a coupon cannot say: a start date, a price Stripe does not list, one of two prices on a product, a spent cap', async () => {
+    const { discounts, coupons, sent, world } = selling()
+    await expect(discounts.upsert({ ...beta, startsAt: NOW })).rejects.toThrow('startsAt')
+    await expect(discounts.upsert({ ...beta, productIds: ['price_gone'] })).rejects.toThrow('price_gone')
+    expect(sent.filter(request => request.method !== 'GET')).toEqual([])
+    const made = await discounts.upsert(beta)
+    coupons()[0]!.times_redeemed = 500
+    await expect(discounts.upsert({ id: made.id, key: 'beta30', endsAt: Date.UTC(2027, 3, 30) })).rejects.toThrow('redeemed 500 times')
+    expect(world.objects.coupons).toHaveLength(1)
+    const shared = harness((request) => {
+      if (request.method !== 'GET' || !request.url.pathname.endsWith('/prices')) return undefined
+      return list({ id: 'price_pro', lookup_key: 'pro', product: 'prod_1' }, { id: 'price_pro_year', lookup_key: 'pro:year', product: 'prod_1' })
+    })
+    await expect(shared.adapter.discounts!.upsert(beta)).rejects.toThrow('price_pro_year')
+  })
+
+  it('refuses a checkout to a customer who redeemed it as often as the catalog lets one, an earlier coupon of its key included', async () => {
+    const redeemed = (id: string, coupon: Json): Json => ({ ...base.invoice.data.object, id: `in_${id}`, discounts: [{ id, source: { type: 'coupon', coupon } }] })
+    const invoices: Json[] = []
+    const { adapter, world, routes } = harness(request => request.url.pathname.endsWith('/invoices') ? list(...invoices) : undefined)
+    world.objects.coupons = [{ id: 'coupon_2', metadata: { key: 'beta30', per_customer: '1' } }, { id: 'coupon_free', metadata: {} }]
+    const open = { productId: 'price_pro', kind: 'subscription' as const, entity: { id: 'ws_1', kind: 'workspace' as const, email: 'reader@resend.dev' }, successUrl: 'https://app.example/thanks', idempotencyKey: 'checkout-1', customerId: 'cus_1' }
+    invoices.push(redeemed('di_other', { id: 'coupon_9', metadata: { key: 'other' } }))
+    await adapter.createCheckout({ ...open, discountId: 'coupon_2' })
+    invoices.push(redeemed('di_1', { id: 'coupon_1', metadata: { key: 'beta30' } }))
+    await expect(adapter.createCheckout({ ...open, discountId: 'coupon_2' })).rejects.toMatchObject({ statusCode: 400, code: 'discount_used_up', retryable: false })
+    // A promotion code's id reads the coupon behind it.
+    const byCode = harness(request => request.url.pathname.endsWith('/invoices') ? list(...invoices) : request.url.pathname.endsWith('/promotion_codes/promo_7') ? { id: 'promo_7', promotion: { coupon: { id: 'coupon_2', metadata: { key: 'beta30', per_customer: '1' } } } } : undefined)
+    await expect(byCode.adapter.createCheckout({ ...open, discountId: 'promo_7' })).rejects.toMatchObject({ code: 'discount_used_up' })
+    // No customer yet, or no limit: nothing to count.
+    const before = routes().length
+    await adapter.createCheckout({ ...open, customerId: undefined, discountId: 'coupon_2' })
+    await adapter.createCheckout({ ...open, discountId: 'coupon_free' })
+    expect(routes().slice(before)).not.toContain('GET invoices')
+  })
+
+  it('puts a discount on a subscription, takes it off, and writes a scheduled change again with it', async () => {
+    const { adapter, world, routes, form } = harness()
+    await adapter.applyDiscount!('sub_1', 'coupon_1')
+    expect(form(-1).get('discounts[0][coupon]')).toBe('coupon_1')
+    await adapter.applyDiscount!('sub_1', null)
+    expect(form(-1).get('discounts')).toBe('')
+    world.subscription = scheduledState
+    await adapter.applyDiscount!('sub_1', 'coupon_1')
+    expect(routes().slice(2)).toEqual(['POST subscriptions/sub_1', 'GET prices/prod_b', 'POST subscription_schedules/sub_sched_1', 'GET subscriptions/sub_1'])
+  })
+})
+
+describe('stripe, a price in several currencies', () => {
+  const held = (prices: Array<{ currency: string, amount: number, taxBehavior?: 'inclusive' | 'exclusive' }>) => ({ id: 'price_1', key: 'pro', name: 'Pro', archived: false, interval: 'month' as const, prices, trialDays: null })
+  const wanted = { interval: 'month' as const, prices: [{ currency: 'eur', amount: 699, taxBehavior: 'inclusive' as const }, { currency: 'usd', amount: 799, taxBehavior: 'inclusive' as const }] }
+
+  it('makes one price: the first currency its own, the others its options, the tax included in each', async () => {
+    const { adapter, sent } = harness()
+    await adapter.catalog.upsert({ key: 'pro', name: 'Pro', ...wanted })
+    const form = new URLSearchParams(sent.at(-1)?.body)
+    expect(Object.fromEntries(form)).toMatchObject({ 'currency': 'eur', 'unit_amount': '699', 'tax_behavior': 'inclusive', 'currency_options[usd][unit_amount]': '799', 'currency_options[usd][tax_behavior]': 'inclusive' })
+  })
+
+  it('opens the checkout in the currency asked for', async () => {
+    const { adapter, form } = harness()
+    await adapter.createCheckout({ productId: 'price_1', kind: 'subscription', currency: 'usd', entity: { id: 'ws_1', kind: 'workspace', email: 'reader@resend.dev' }, successUrl: 'https://app.example/thanks', idempotencyKey: 'checkout-1' })
+    expect(form(0).get('currency')).toBe('usd')
+  })
+
+  it('adds a currency and a tax treatment in place, and needs a new price for one that moved or went', () => {
+    expect(heldPriceChange(held([{ currency: 'eur', amount: 699 }]), wanted)).toEqual({ tax_behavior: 'inclusive', currency_options: { usd: { unit_amount: 799, tax_behavior: 'inclusive' } } })
+    expect(heldPriceChange(held([{ currency: 'eur', amount: 699, taxBehavior: 'inclusive' }, { currency: 'usd', amount: 799, taxBehavior: 'inclusive' }]), wanted)).toEqual({})
+    // The account's own setting: a price that has none is as the catalog asks.
+    expect(heldPriceChange(held([{ currency: 'eur', amount: 699 }]), { interval: 'month', prices: [{ currency: 'eur', amount: 699, taxBehavior: 'location' }] })).toEqual({})
+    for (const prices of [
+      [{ currency: 'eur', amount: 799 }],
+      [{ currency: 'usd', amount: 799 }],
+      [{ currency: 'eur', amount: 699, taxBehavior: 'exclusive' as const }],
+      [{ currency: 'eur', amount: 699 }, { currency: 'gbp', amount: 599 }],
+    ]) expect(heldPriceChange(held(prices), wanted)).toBeNull()
+  })
+
+  it('reads a price\'s tax treatment in each currency, and none for one that leaves it to the account', () => {
+    const read = (tax: string) => stripeProductOf({ id: 'price_1', active: true, currency: 'eur', unit_amount: 699, tax_behavior: tax, currency_options: { usd: { unit_amount: 799, tax_behavior: tax } }, product: { name: 'Pro' } })?.prices
+    expect(read('inclusive')).toEqual([{ currency: 'eur', amount: 699, taxBehavior: 'inclusive' }, { currency: 'usd', amount: 799, taxBehavior: 'inclusive' }])
+    expect(read('unspecified')).toEqual([{ currency: 'eur', amount: 699 }, { currency: 'usd', amount: 799 }])
+  })
+})
+
 describe('every page of a list', () => {
   it('follows the cursor to the last page, and fails a list whose cursor comes back: Stripe\'s `has_more` with the same last id', async () => {
     const pages: Record<string, { items: string[], next: string | null }> = { first: { items: ['a', 'b'], next: 'b' }, b: { items: ['c'], next: null } }
@@ -820,6 +1036,37 @@ describe('every page of a list', () => {
     })
     await expect(looping).rejects.toBeInstanceOf(ProviderAnswerError)
     expect(calls).toBe(2)
+  })
+})
+
+describe('stripe, the tax code Managed Payments asks of each product', () => {
+  const pack = { key: 'credits900', name: '500 credits', interval: null, prices: [{ currency: 'usd', amount: 900 }], trialDays: null }
+  const taxCodes = (made: ReturnType<typeof harness>, route: string) => made.sent.filter(request => `${request.method} ${request.url.pathname.slice(4)}` === route).map(request => new URLSearchParams(request.body).get('tax_code'))
+  const heldWith = (taxCode: string | null) => harness(request => request.method === 'GET' && request.url.pathname === '/v1/prices/price_held'
+    ? new Response(JSON.stringify({ id: 'price_held', object: 'price', active: true, currency: 'usd', unit_amount: 900, lookup_key: 'credits900', recurring: null, product: { id: 'prod_held', object: 'product', active: true, name: '500 credits', tax_code: taxCode } }))
+    : undefined)
+
+  it('gives a new product the account\'s own', async () => {
+    const made = harness()
+    await made.adapter.catalog.upsert(pack)
+    expect(taxCodes(made, 'POST products')).toEqual(['txcd_10103000'])
+  })
+
+  it('gives it to a product that has none, and leaves the one a product has', async () => {
+    const without = heldWith(null)
+    await without.adapter.catalog.upsert({ ...pack, id: 'price_held' })
+    expect(taxCodes(without, 'POST products/prod_held')).toEqual(['txcd_10103000'])
+
+    const own = heldWith('txcd_10105001')
+    await own.adapter.catalog.upsert({ ...pack, id: 'price_held' })
+    expect(taxCodes(own, 'POST products/prod_held')).toEqual([null])
+    expect(own.routes()).not.toContain('GET tax/settings')
+  })
+
+  it('makes no product where the account has none, and says where to choose it', async () => {
+    const { adapter, routes } = harness(request => request.url.pathname === '/v1/tax/settings' ? new Response(JSON.stringify({ object: 'tax.settings', defaults: { tax_code: null } })) : undefined)
+    await expect(adapter.catalog.upsert(pack)).rejects.toThrow(/no default tax code.*dashboard\.stripe\.com\/settings\/tax/)
+    expect(routes()).not.toContain('POST products')
   })
 })
 
