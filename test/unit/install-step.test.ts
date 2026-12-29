@@ -19,6 +19,7 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(rootDir, { recursive: true, force: true })
+  vi.unstubAllEnvs()
 })
 
 const nuxtAt = (options: { dev?: boolean, _prepare?: boolean, test?: boolean } = {}) =>
@@ -99,6 +100,15 @@ describe('the install step', () => {
       expect(lines).toEqual([expect.stringContaining('npx nuxt-backend init')])
     }
     expect(existsSync(join(rootDir, 'backend'))).toBe(false)
+  })
+
+  it('does nothing inside the install a setup runs', async () => {
+    vi.stubEnv('NUXT_BACKEND_SETUP', '1')
+    const { given, lines } = surroundings()
+    await installProject(nuxtAt(), given)
+    expect(given.terminal.prompt).not.toHaveBeenCalled()
+    expect(lines).toEqual([])
+    expect(readdirSync(rootDir)).toEqual(['package.json'])
   })
 
   it('names init through the project\'s package manager', async () => {

@@ -23,6 +23,11 @@ describe('installDeclaredDependencies', () => {
     expect(spawnSync).not.toHaveBeenCalled()
   })
 
+  it('marks the install, so a `nuxt prepare` it runs does not set the project up again', () => {
+    installDeclaredDependencies('/app', 'npm')
+    expect(vi.mocked(spawnSync).mock.calls[0]![2]!.env).toMatchObject({ NUXT_BACKEND_SETUP: '1', PATH: process.env.PATH })
+  })
+
   it('says when the install failed', () => {
     vi.mocked(spawnSync).mockReturnValueOnce({ status: 1 } as ReturnType<typeof spawnSync>)
     expect(installDeclaredDependencies('/app', 'npm')).toBe(false)
