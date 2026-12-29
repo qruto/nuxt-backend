@@ -270,7 +270,7 @@ missing.
 
 - Prose: Anybody 400/500, sentence case, about 68 characters to a line. The
   link from a block to its page (`<DocsLink>`) goes on from its icon in small
-  letters: "how it works".
+  letters: "read more".
 - Headings h1–h3: sentence case (`pnpm docs:style`), Anybody wide.
 - **Uppercase is for labels only**: `stamp`, keys, LCD lines. One recipe, the
   `stamp` part, so a label never gets hand-rolled tracking.
