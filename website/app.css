@@ -303,13 +303,18 @@ html.light { color-scheme: light; }
   /* Not in a table: "anywhere" lets a column shrink to one letter, so a wide
      last column would cut every name in the first (`useAu` `th`). A name
      keeps its column as wide as itself, and the table scrolls in its own box.
-     On a phone only the first column does, and only up to 26 characters. */
+     On a phone the first column stops at 26 characters, so the next one shows
+     beside it, and the others have room for a few words in a line. Only in
+     the docs' own tables (`.unit`): the console's turn into cards there. */
   @media (width >= 40rem) {
     :where(td, th) > code,
     :where(td, th) > a > code { overflow-wrap: break-word; }
   }
   @media (width < 40rem) {
     :where(td:first-child) > code { display: inline-block; max-width: 26ch; overflow-wrap: break-word; }
+    :where(.unit > table td:not(:first-child)) { min-width: 9rem; }
+    :where(.unit > table) :where(td, th) > code,
+    :where(.unit > table) :where(td, th) > a > code { overflow-wrap: break-word; }
   }
 }
 
