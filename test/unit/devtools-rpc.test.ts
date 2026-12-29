@@ -9,6 +9,7 @@ import { doctorEnvelope, type Diagnosis } from '../../src/diagnostics/engine'
 import { finding } from '../../src/diagnostics/findings'
 import type { PreflightFinding } from '../../src/diagnostics/preflight'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
+import { ConvexCliError } from '#hub/convex-cli'
 import { readBackendHealth } from '../../src/devtools/health'
 import { readEmailPreviews, sendEmailPreview } from '../../src/devtools/email-previews'
 
@@ -292,10 +293,10 @@ describe('the email previews', () => {
 
   it('say what keeps them exported when the deployment lacks them, and send only a preview\'s key', async () => {
     writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:brave-fox-123\n')
-    cli.runConvex.mockRejectedValueOnce(Object.assign(new Error('convex run failed'), { stderrTail: 'Could not find public function for \'backend:previewEmails\'' }))
+    cli.runConvex.mockRejectedValueOnce(new ConvexCliError('convex run failed', { code: 1, signal: null, timedOut: false, stderrTail: '• backend:getFlags\n• backend:listActivity\n• backend:setFlag', missingFunction: true }))
     expect(await readEmailPreviews(rootDir)).toMatchObject({ status: 'missing', reason: expect.stringContaining('The deployment has no preview functions: backend/backend.ts must keep') })
     // A deployment the CLI cannot find is no missing export.
-    cli.runConvex.mockRejectedValueOnce(Object.assign(new Error('convex run failed'), { stderrTail: 'Deployment not found' }))
+    cli.runConvex.mockRejectedValueOnce(new ConvexCliError('convex run failed', { code: 1, signal: null, timedOut: false, stderrTail: 'Deployment not found' }))
     expect(await readEmailPreviews(rootDir)).toMatchObject({ status: 'unavailable', reason: 'The Convex CLI could not run backend:previewEmails (is the dev deployment running this version?).' })
 
     expect(await sendEmailPreview(rootDir, { key: 'welcome"; rm -rf' })).toMatchObject({ status: 'unavailable' })
@@ -303,5 +304,8 @@ describe('the email previews', () => {
     cli.runConvex.mockResolvedValueOnce({ stdout: '"email_1"', stderr: '' })
     expect(await sendEmailPreview(rootDir, { key: 'otp-sign-in', locale: 'fr' })).toEqual({ status: 'sent', to: 'delivered@resend.dev', emailId: 'email_1' })
     expect(cli.runConvex).toHaveBeenLastCalledWith(rootDir, ['run', 'backend:sendEmailPreview', '{"key":"otp-sign-in","to":"delivered@resend.dev","locale":"fr"}'], expect.anything())
+    // A deployment without its key sends nothing and answers null, which the CLI prints as nothing.
+    cli.runConvex.mockResolvedValueOnce({ stdout: '', stderr: '' })
+    expect(await sendEmailPreview(rootDir, { key: 'welcome' })).toEqual({ status: 'unavailable', reason: expect.stringContaining('EMAIL_API_KEY') })
   })
 })
