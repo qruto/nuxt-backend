@@ -268,7 +268,9 @@ sets and per weight band (@nuxt/fonts writes none for a global family);
 @nuxt/fonts writes Handjet's. `check-website-css` fails the build when one goes
 missing.
 
-- Prose: Anybody 400/500, sentence case, about 68 characters to a line.
+- Prose: Anybody 400/500, sentence case, about 68 characters to a line. The
+  link from a block to its page (`<DocsLink>`) goes on from its icon in small
+  letters: "how it works".
 - Headings h1–h3: sentence case (`pnpm docs:style`), Anybody wide.
 - **Uppercase is for labels only**: `stamp`, keys, LCD lines. One recipe, the
   `stamp` part, so a label never gets hand-rolled tracking.

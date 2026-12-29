@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * The way from a block of the homepage to the page about it: a book, then
- * its label, "Documentation" unless the slot says otherwise. `about` names
+ * its label, "how it works" unless the slot says otherwise: in small
+ * letters, since it goes on from the icon. `about` names
  * the page to a screen reader, which reads several of these in a row.
  */
 const props = withDefaults(defineProps<{ to: string, about?: string }>(), { about: '' })
@@ -15,7 +16,7 @@ const props = withDefaults(defineProps<{ to: string, about?: string }>(), { abou
     <UIcon
       name="i-lucide-book-open"
       class="size-4.5 shrink-0"
-    /><span><slot>Documentation</slot><span
+    /><span><slot>how it works</slot><span
       v-if="props.about"
       class="sr-only"
     >: {{ props.about }}</span></span>
