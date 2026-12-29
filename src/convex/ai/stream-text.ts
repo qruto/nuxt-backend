@@ -21,14 +21,20 @@ export function streamText(ctx: RunCtx, requests: AiContext['requests'], streamI
   let unsaved = ''
   let order = 0
   let savedAt = 0
+  let saving = Promise.resolve()
 
-  /** Save what is not saved yet. */
-  const save = async (): Promise<void> => {
+  const savePieces = async (): Promise<void> => {
     // Half of a pair the model sent in two is no text the database takes.
     const pieces = unsaved.replace(/\p{Surrogate}/gu, '\uFFFD').match(PIECE) ?? []
     unsaved = ''
     for (const text of pieces) await ctx.runMutation(requests.appendText, { streamId, order: order++, text })
+  }
+
+  /** Save what is not saved yet, after what is being saved: the text keeps its order for a handler that doesn't wait for `append` too. */
+  const save = (): Promise<void> => {
     savedAt = Date.now()
+    saving = saving.then(savePieces)
+    return saving
   }
 
   return {
