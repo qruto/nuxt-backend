@@ -3,7 +3,7 @@ import { v } from 'convex/values'
 import { internal } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
 import { internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
-import { administratorActs, ERASED_PREFIX, nameReader, partyOf } from './parties.js'
+import { administratorActs, administratorsRecord, ERASED_PREFIX, nameReader, partyOf } from './parties.js'
 import { vEventRow } from './schema.js'
 import { vAuditPage } from '../../events/validators.js'
 import { backendError } from '../../core/errors.js'
@@ -229,17 +229,18 @@ export const firstEvents = query({
  * What an account's erasure does with a row the account took part in:
  * removes it as the account's own record, or keeps it as someone else's
  * with the account's id pseudonymized.
- * - Kept: a row an administrator took part in, acting on an account or
- *   behind its session. It is the record of what an administrator did,
- *   which neither account's deletion removes.
+ * - Kept: a row an administrator took part in, acting on an account,
+ *   behind its session or on the app itself. It is the record of what an
+ *   administrator did, which neither account's deletion removes.
  * - Removed: any other row in the account's personal workspace, which is
- *   named after the person and would point to the pseudonym.
+ *   named after the person and would point to the pseudonym, unless someone
+ *   else is a member and reads it.
  * - Kept: any other row in a workspace (its other managers read it), and a
  *   row where the account acted on another, or another acted on it.
  * - Removed: the rest, the account's own record.
  */
 function erasureOf(row: Doc<'auditEvents'>, userId: string, personal: boolean): 'remove' | 'keep' {
-  if (row.impersonatorId !== undefined || administratorActs(row)) return 'keep'
+  if (administratorsRecord(row)) return 'keep'
   if (personal) return 'remove'
   if (row.entityId !== undefined || row.subjectId !== userId) return 'keep'
   return row.actorId === undefined || row.actorId === userId ? 'remove' : 'keep'
@@ -248,7 +249,8 @@ function erasureOf(row: Doc<'auditEvents'>, userId: string, personal: boolean): 
 /**
  * Whether a workspace is the account's personal one, which its first
  * sign-in made under the slug `personal-<id>` (or that slug and a suffix,
- * when others held the first). Each workspace is read once per batch.
+ * when others held the first), and nobody else is in it. Each workspace is
+ * read once per batch.
  */
 function personalWorkspaces(ctx: MutationCtx, userId: string): (entityId: string | undefined) => Promise<boolean> {
   const slug = `personal-${userId.toLowerCase()}`
@@ -256,7 +258,9 @@ function personalWorkspaces(ctx: MutationCtx, userId: string): (entityId: string
   const read = async (entityId: string) => {
     const id = ctx.db.normalizeId('organization', entityId)
     const workspace = id ? await ctx.db.get('organization', id) : null
-    return workspace ? workspace.slug === slug || workspace.slug.startsWith(`${slug}-`) : false
+    if (!workspace || !(workspace.slug === slug || workspace.slug.startsWith(`${slug}-`))) return false
+    const members = await ctx.db.query('member').withIndex('organizationId', q => q.eq('organizationId', workspace._id)).take(2)
+    return members.every(member => member.userId === userId)
   }
   return (entityId) => {
     if (entityId === undefined) return Promise.resolve(false)

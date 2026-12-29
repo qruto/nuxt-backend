@@ -17,6 +17,7 @@ import {
   INVITE_USES_MAX,
   inviteHash,
   type InviteKind,
+  MEMBER_COHORT,
   memberTicketToken,
   type InviteStatus,
   newInviteCode,
@@ -450,9 +451,6 @@ function checkLimits(input: { maxUses: number, expiresAt?: number, kind: InviteK
 /** The tickets a sign-up records as they come: an address's own, and a code's or link's. */
 const TICKETS: readonly AccessTicket[] = ['invite-code', 'access-link', 'member-ticket', 'invitation', 'waitlist', 'workspace-invitation', 'gift', 'domain', 'administrator']
 const asTicket = (kind: string): AccessTicket => (TICKETS.includes(kind as AccessTicket) ? kind as AccessTicket : 'invitation')
-
-/** The cohort a member's ticket signs up under, on the activity trail and in the funnels. */
-const MEMBER_COHORT = 'member'
 
 /** The label a member's ticket keeps, and the ledger with it: `member:<userId>`, its member, until they are erased. */
 const memberLabel = (holder: string) => `${MEMBER_COHORT}:${holder}`

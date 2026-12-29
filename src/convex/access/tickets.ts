@@ -219,3 +219,6 @@ export interface AccessGate {
    */
   waitlist?: (ctx: GateWriteCtx, input: { email: string, locale?: string, join?: string }) => Promise<WaitlistRecord>
 }
+
+/** The cohort a member's ticket signs up under, on the activity trail and in the funnels. */
+export const MEMBER_COHORT = 'member'
