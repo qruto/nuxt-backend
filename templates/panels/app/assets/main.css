@@ -35,6 +35,7 @@
   details fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
   details label { display: flex; gap: 0.5rem; align-items: center; }
   summary { cursor: pointer; }
+  img { max-width: 100%; height: auto; }
 }
 
 .muted { opacity: 0.65; font-size: 0.9rem; }

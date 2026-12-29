@@ -99,19 +99,28 @@ export const backend = defineBackend({
       return member !== null
     },
   },
-  // The Reports tab: how to describe a reported strip, and how to hide one.
+  // The Reports tab: how to describe a reported strip, how to hide one, and how
+  // to show it again when its author wins the appeal. `files` are what goes, with
+  // every copy, when an intimate image is removed: a canned idea's panels are
+  // left out, because every strip made from that idea shows the same files.
   admin: {
     reports: {
       describe: async (ctx, { table, id }) => {
         if (table !== 'strips') return null
         const strip = await ctx.db.get('strips', id)
-        return strip && { title: strip.idea, url: routes.strip(id), authorId: strip.authorId, files: strip.photoId ? [strip.photoId] : [] }
+        if (!strip) return null
+        const panels = strip.cached ? [] : strip.panels.map(panel => panel.imageId)
+        return { title: strip.idea, url: routes.strip(id), authorId: strip.authorId, files: strip.photoId ? [strip.photoId, ...panels] : panels }
       },
       hide: async (ctx, { table, id }) => {
         if (table !== 'strips') return
         await ctx.db.patch('strips', id, { hidden: true })
         // Nobody may open a hidden strip, so nobody is still looking at it.
         await backend.presence.removeRoom(ctx, `strip:${id}`)
+      },
+      // Unset, not `false`: strips.find searches the strips without the field.
+      restore: async (ctx, { table, id }) => {
+        if (table === 'strips') await ctx.db.patch('strips', id, { hidden: undefined })
       },
     },
   },

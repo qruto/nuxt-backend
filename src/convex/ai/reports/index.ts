@@ -77,7 +77,7 @@ export interface ReportsOptions<DM extends GenericDataModel = GenericDataModel> 
   describe: (ctx: GenericQueryCtx<DM>, subject: ReportSubject<DM>) => Promise<DescribedSubject | null> | DescribedSubject | null
   /** Hide it from everyone, in the decision's mutation. */
   hide: (ctx: GenericMutationCtx<DM>, subject: ReportSubject<DM>) => Promise<unknown> | unknown
-  /** Show it again, when an appeal reverses a decision that hid it and nothing reported or hid it again since. Without it, reversing records the outcome and tells the author, and showing the content again is yours. */
+  /** Show it again, when an appeal reverses a decision that hid it and nothing reported, hid or deleted it since. Without it, reversing records the outcome and tells the author, and showing the content again is yours. */
   restore?: (ctx: GenericMutationCtx<DM>, subject: ReportSubject<DM>) => Promise<unknown> | unknown
   /**
    * The thing a notice's link points at, for a notice sent without one
@@ -725,7 +725,8 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
       const decided = await ctx.runMutation(refs.decideAppeal, { appeal: args.appealId, outcome, reason, by: adminId })
       if (!decided) throw backendError('invalid_input', { field: 'appealId' }, '[nuxt-backend] decideAppeal: no open appeal has that id.')
       const id = decided.subject ? normalized(ctx, decided.subject) : null
-      if (decided.restore && id && options.restore) await options.restore(ctx, id)
+      // A row deleted since the decision has nothing to show again: the reversal still stands.
+      if (decided.restore && id && options.restore && await ctx.db.get(id.table, id.id)) await options.restore(ctx, id)
       const described = decided.subject ? await describe(ctx, decided.subject) : null
       const authorEmail = decided.authorId ? await addressOf(ctx, decided.authorId) : null
       if (authorEmail) {
