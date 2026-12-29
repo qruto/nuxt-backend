@@ -416,6 +416,36 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
     expect(patched().at(-1)![0]).toBe('sub_1')
   })
 
+  it('reads the plan that runs, past one whose first payment never went through', async () => {
+    const billing = make()
+    const unpaid = { ...liveSubscription, subscriptionId: 'sub_unpaid', status: 'incomplete' }
+    withSubscriptions([unpaid, liveSubscription])
+    expect(await invoke(billing.api.getBilling)(makeCtx(), {})).toMatchObject({ subscription: { id: 'sub_1' } })
+    withSubscriptions([unpaid])
+    expect(await invoke(billing.api.getBilling)(makeCtx(), {})).toMatchObject({ subscription: null })
+  })
+
+  it('keeps what a former provider\'s plan gives through a refresh, until that plan ends', async () => {
+    const billing = make()
+    const reports = { benefitId: 'local:reports', type: 'feature_flag', metadata: { feature: 'reports' } }
+    const written = async (subscriptions: Array<Record<string, unknown>>, cached: Record<string, unknown> | null) => {
+      withSubscriptions(subscriptions)
+      const calls: Array<Record<string, unknown>> = []
+      const ctx = makeCtx() as unknown as { runQuery: (ref: string, args: unknown) => Promise<unknown>, runMutation: (ref: string, args: Record<string, unknown>) => Promise<unknown> }
+      const { runQuery } = ctx
+      ctx.runQuery = async (ref, args) => (ref === 'ref:getByUser' ? cached : runQuery(ref, args))
+      ctx.runMutation = async (ref, args) => void (ref === 'ref:ledger.setPlanState' && calls.push(args))
+      await invoke(billing.api.syncEntitlements)(ctx, {})
+      return (calls[0]!.benefits as Array<{ benefitId: string }>).map(benefit => benefit.benefitId)
+    }
+    const former = { ...liveSubscription, provider: 'stripe', productId: 'price_former' }
+    const cached = { activeProductIds: ['price_former'], benefits: [reports], meters: [] }
+    expect(await written([former], cached)).toEqual(['local:reports'])
+    // Nothing cached for that plan: nothing of another's is taken for it.
+    expect(await written([former], { ...cached, activeProductIds: ['prod_a'] })).toEqual([])
+    expect(await written([{ ...former, endedAt: Date.now() - 1, status: 'ended' }], cached)).not.toContain('local:reports')
+  })
+
   it('refuses a subscriptionId from another billing account', async () => {
     const billing = make()
     withSubscriptions()

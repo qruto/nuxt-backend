@@ -101,6 +101,9 @@ export function subscriptionRead(row: SubscriptionRecord, product: ProductView |
   }
 }
 
+/** The statuses a subscription grants its plan in: `incomplete` is one whose first payment never went through. */
+export const LIVE_STATUSES: ReadonlySet<string> = new Set(['active', 'trialing', 'past_due', 'paused'])
+
 /** A trial past its end, which the stored row may not have caught up with yet. */
 export function trialOver(subscription: { status: string, trialEnd: number | null }, now: number): boolean {
   return subscription.status === 'trialing' && subscription.trialEnd != null && subscription.trialEnd <= now
@@ -121,7 +124,7 @@ export function createBillingReads(adapter: BillingAdapter, components: BillingC
     ownSubscriptions,
     current: async (ctx, entityId) => {
       const now = Date.now()
-      const subscription = (await ownSubscriptions(ctx, entityId)).find(row => row.endedAt == null)
+      const subscription = (await ownSubscriptions(ctx, entityId)).find(row => row.endedAt == null && LIVE_STATUSES.has(row.status))
       if (!subscription || trialOver(subscription, now)) return null
       const product = byId.get(subscription.productId)
       if (!product) return null
