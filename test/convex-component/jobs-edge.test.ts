@@ -33,7 +33,7 @@ vi.mock('convex-test', async (original) => {
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
 const METER_ID = 'm1'
-const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'>, rateLimiter: never, workflow: never, persistentTextStreaming: never }
+const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'>, rateLimiter: never, workflow: never }
 const backend = components.backend
 
 /** What the fake billing provider was asked to do. */

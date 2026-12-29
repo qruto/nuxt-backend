@@ -1,5 +1,4 @@
 import agent from '@convex-dev/agent/convex.config'
-import persistentTextStreaming from '@convex-dev/persistent-text-streaming/convex.config'
 import presence from '@convex-dev/presence/convex.config'
 import rag from '@convex-dev/rag/convex.config'
 import rateLimiter from '@convex-dev/rate-limiter/convex.config'
@@ -16,7 +15,6 @@ app.use(backend, { env: forwardEnv(app.env) })
 app.use(rateLimiter)
 app.use(workflow)
 app.use(workpool)
-app.use(persistentTextStreaming)
 app.use(agent)
 app.use(presence)
 app.use(rag)

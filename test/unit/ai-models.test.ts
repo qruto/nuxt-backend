@@ -40,7 +40,7 @@ const convexGateway = vi.hoisted(() => ({
   }),
   models: [] as string[],
 }))
-vi.mock('convex/server', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), getServiceToken: convexGateway.token, createFunctionHandle: async () => 'function://handle' }))
+vi.mock('convex/server', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), getServiceToken: convexGateway.token }))
 vi.mock('@convex-dev/ai-sdk-provider', async () => {
   const { MockLanguageModelV4 } = await import('ai/test')
   return {
@@ -61,40 +61,14 @@ vi.mock('@convex-dev/ai-sdk-provider', async () => {
   }
 })
 
-// The streaming component, as far as a metered stream drives it, and as it
-// does it (0.3.x): the response goes back at once, and the writer runs the
-// handler behind it, unawaited, closing the body when the handler is done.
-vi.mock('@convex-dev/persistent-text-streaming', () => ({
-  PersistentTextStreaming: class {
-    component = { lib: { deleteStream: 'ref:pts.deleteStream', setStreamStatus: 'ref:pts.setStreamStatus' } }
-    createStream = async () => 'stream_1'
-    getStreamBody = async () => null
-    async stream(ctx: unknown, request: Request, streamId: string, run: (ctx: unknown, request: Request, streamId: string, append: (text: string) => Promise<void>) => Promise<void>) {
-      const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>()
-      const writer = writable.getWriter()
-      const encoder = new TextEncoder()
-      void (async () => {
-        try {
-          await run(ctx, request, streamId, async text => writer.write(encoder.encode(text)))
-        }
-        catch {
-          // The component marks the stream `error`; the response just ends.
-        }
-        await writer.close()
-      })()
-      return new Response(readable)
-    }
-  },
-}))
-
 const components = {
   backend: {
     ai: {
       createRequest: 'ref:ai.createRequest',
       getByStream: 'ref:ai.getByStream',
       claimRequest: 'ref:ai.claimRequest',
-      markSettled: 'ref:ai.markSettled',
-      markReleased: 'ref:ai.markReleased',
+      appendText: 'ref:ai.appendText',
+      finishRequest: 'ref:ai.finishRequest',
     },
     billing: {
       finalize: 'ref:billing.finalize',
@@ -105,7 +79,6 @@ const components = {
     adapter: { findOne: 'ref:adapter.findOne' },
     flags: { get: 'ref:flags.get' },
   },
-  persistentTextStreaming: { lib: { createStream: 'ref:pts.createStream' } },
 } as unknown as AiComponents
 
 function makeBilling(value = 50): Billing {
@@ -945,7 +918,7 @@ describe('the model nuxt-backend/test gives every id', () => {
     expect(billing.settleSpend).not.toHaveBeenCalled()
     expect(await response.text()).toContain('Stream this')
     expect(settledAt(billing)).toBeCloseTo(TEST_MODEL_USD * 10_000, 6)
-    expect(ctx.runMutation).toHaveBeenCalledWith('ref:ai.markSettled', { streamId: 's1' })
+    expect(ctx.runMutation).toHaveBeenCalledWith('ref:ai.finishRequest', { streamId: 's1', credits: 'settled', text: 'done' })
   })
 
   it('runs the model once per stream: a dispatch that loses the claim answers 409 and calls nothing', async () => {
@@ -992,7 +965,7 @@ describe('the model nuxt-backend/test gives every id', () => {
       await response.text()
 
       expect(limiter.credit).not.toHaveBeenCalled()
-      expect(ctx.runMutation).toHaveBeenCalledWith('ref:ai.markReleased', { streamId: 's1' })
+      expect(ctx.runMutation).toHaveBeenCalledWith('ref:ai.finishRequest', { streamId: 's1', credits: 'released', text: 'error' })
     })
   })
 
@@ -1173,8 +1146,7 @@ describe('a run whose model calls fail or stop early', () => {
 
     expect(billing.releaseSpend).toHaveBeenCalled()
     expect(billing.settleSpend).not.toHaveBeenCalled()
-    expect(ctx.runMutation).toHaveBeenCalledWith('ref:ai.markReleased', { streamId: 's1' })
-    expect(ctx.runMutation).not.toHaveBeenCalledWith('ref:ai.markSettled', expect.anything())
+    expect(ctx.runMutation).toHaveBeenCalledWith('ref:ai.finishRequest', { streamId: 's1', credits: 'released', text: 'error' })
   })
 })
 

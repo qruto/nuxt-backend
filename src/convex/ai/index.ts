@@ -13,10 +13,10 @@
  * AI Gateway with `AI_GATEWAY_API_KEY`. When none answers, a call is refused,
  * saying why.
  *
- * Composes the billing spend reservation (the billing domain), the rate limiter,
- * and the upstream persistent-text-streaming component — usage recording IS
- * the provider event, so per-customer usage shows up in the provider's own
- * portal and dashboard with no extra tables here.
+ * Composes the billing spend reservation (the billing domain) and the rate
+ * limiter — usage recording IS the provider event, so per-customer usage
+ * shows up in the provider's own portal and dashboard with no extra tables
+ * here.
  *
  * Experimental: the metering model (reserve/settle over provider meter
  * events) is the newest part of the package and may change shape in a minor

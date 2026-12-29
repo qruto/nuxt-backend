@@ -209,8 +209,8 @@ export const ACCOUNT_DATA_SOURCES = {
   aiRequests: {
     capability: 'ai',
     where: 'component',
-    tables: ['aiRequests'],
-    holds: 'The metered AI streams an account started: the arguments of each while it runs, and its text, which the streaming component keeps.',
+    tables: ['aiRequests', 'aiStreams', 'aiStreamText'],
+    holds: 'The metered AI streams an account started: the arguments of each while it runs, and its text.',
     keyedBy: ['account'],
     erasure: 'deleted',
     erasureNote: 'Every stream of the account, and every stream a workspace deleted with it paid for, goes with its text.',

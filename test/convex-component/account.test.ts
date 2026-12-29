@@ -102,7 +102,9 @@ describe('the erasure sweep', () => {
       await ctx.db.insert('billingWelcomes', { address: 'digest-of-stays', entityId: shared, at: now })
       const bought = await ctx.db.insert('billingGifts', { recipientEmail: 'friend@example.com', purchaserUserId: gone, purchaserEmail: GONE, purchaserName: 'Gone', productIds: ['p'], message: 'For you', status: 'paid', purchaserEntityId: personal, createdAt: now })
       const received = await ctx.db.insert('billingGifts', { recipientEmail: GONE, purchaserUserId: stays, purchaserEmail: 'stays@example.com', purchaserName: 'Stays', productIds: ['p'], message: 'Enjoy', status: 'claimed', claimingUserId: gone, claimedByUserId: gone, claimedEntityId: personal, createdAt: now })
-      await ctx.db.insert('aiRequests', { streamId: 's1', name: 'chat', entityId: personal, userId: gone, args: '{"prompt":"hi"}', cost: 1, externalId: 'x', status: 'reserved', createdAt: now })
+      const itsStream = await ctx.db.insert('aiStreams', { status: 'streaming' })
+      await ctx.db.insert('aiStreamText', { streamId: itsStream, order: 0, text: `Hello ${GONE}` })
+      await ctx.db.insert('aiRequests', { streamId: itsStream, name: 'chat', entityId: personal, userId: gone, args: '{"prompt":"hi"}', cost: 1, externalId: 'x', status: 'reserved', createdAt: now })
       for (const userId of [gone, stays]) {
         await ctx.db.insert('knownDevices', { userId, fingerprint: `fp-${userId}`, device: 'kind', browser: 'Firefox', os: 'Linux', firstSeenAt: now, lastSeenAt: now, alertedAt: now, sessionId: `session-${userId}` })
       }
@@ -284,7 +286,9 @@ describe('the erasure sweep', () => {
     const { gone, stays, shared, personal } = await seed()
     await root.run(async (ctx) => {
       const now = Date.now()
-      await ctx.db.insert('aiRequests', { streamId: 's2', name: 'chat', entityId: shared, userId: stays, args: '{"prompt":"hi"}', cost: 1, externalId: 'y', status: 'reserved', createdAt: now })
+      const itsStream = await ctx.db.insert('aiStreams', { status: 'done' })
+      await ctx.db.insert('aiStreamText', { streamId: itsStream, order: 0, text: `Hello ${shared}` })
+      await ctx.db.insert('aiRequests', { streamId: itsStream, name: 'chat', entityId: shared, userId: stays, args: '{"prompt":"hi"}', cost: 1, externalId: 'y', status: 'reserved', createdAt: now })
       await ctx.db.insert('billingRenewalConsents', { checkoutId: 'co_3', entityId: shared, userId: stays, productId: 'p', amount: 900, currency: 'usd', interval: 'month', intervalCount: 1, createdAt: now, consentedAt: now })
       await ctx.db.insert('inboundMessages', { emailId: 'em_9', route: 'workspace', to: 'acme@in.example.com', from: 'client@example.com', subject: 'Hello', attachments: [], receivedAt: now, workspaceId: shared })
       await ctx.db.insert('flagOverrides', { key: 'beta', override: { workspaces: [shared, personal] }, updatedAt: now })
@@ -295,6 +299,8 @@ describe('the erasure sweep', () => {
 
     const after = await everything()
     expect(after.billingDeletions).toEqual([expect.objectContaining({ entityId: shared })])
+    // Its members' streams for it went, text and all; the one another workspace paid for stays.
+    for (const table of ['aiRequests', 'aiStreams', 'aiStreamText']) expect(after[table], table).toHaveLength(1)
     for (const [table, rows] of Object.entries(after)) {
       // What a member's own AI calls cost stays with the member, under the id of whoever paid.
       if (!['billingDeletions', 'aiCosts'].includes(table)) expect(JSON.stringify(rows), `${table} still names the workspace`).not.toContain(shared)
