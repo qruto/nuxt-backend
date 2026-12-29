@@ -168,6 +168,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     // A trial runs from its first period's start, which the provider dates: the row itself may be stored later.
     'billing.subscription_created': (effect, { subscription }, productId) => ({ targetId: effect.subscriptionId ?? '', data: { productId, ...intervalOf(productId), ...trialOf(subscription) } }),
     'billing.subscription_updated': (effect, _records, productId) => ({ targetId: effect.subscriptionId ?? '', data: { productId, status: String(effect.data.status ?? 'unknown') } }),
+    'billing.subscription_canceled': (effect, _records, productId) => ({ targetId: effect.subscriptionId ?? '', data: { productId, ...(typeof effect.data.reason === 'string' ? { reason: effect.data.reason } : {}) } }),
     'billing.subscription_revoked': (effect, _records, productId) => ({ targetId: effect.subscriptionId ?? '', data: { productId } }),
   }
 

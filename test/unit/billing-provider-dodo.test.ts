@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { Webhook } from 'standardwebhooks'
 import { describe, expect, it } from 'vitest'
 import { createDodoProvider, DODO_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/dodo/index'
-import { readDodoOrder, readDodoRefund } from '../../src/convex/billing/providers/dodo/read'
+import { readDodoOrder, readDodoRefund, readDodoSubscription } from '../../src/convex/billing/providers/dodo/read'
 import type { ProviderEvent, ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
@@ -432,6 +432,11 @@ describe('dodo, as the test host recorded it', () => {
     expect(await adapter.getSubscription(text(sub.cancelled.subscription_id))).toMatchObject({ status: 'ended', endedAt: time(sub.cancelled.cancelled_at), currentPeriodEnd: null, cancelAtPeriodEnd: false, pendingChange: null })
     // Bought with a day's trial and charged since: active, and the trial ended a day after it was made.
     expect(await adapter.getSubscription(text(sub.trial.subscription_id))).toMatchObject({ status: 'active', trialEnd: time(sub.trial.created_at) + DAY, entityId: entityOf(sub.trial) })
+  })
+
+  it('reads why the customer cancelled, when they said', () => {
+    expect(readDodoSubscription({ ...sub.monthly, cancellation_feedback: 'too_expensive' })).toMatchObject({ cancellationReason: 'too_expensive' })
+    expect(readDodoSubscription(sub.monthly)).not.toHaveProperty('cancellationReason')
   })
 
   it('reads a subscription in the list as the one read by id', async () => {

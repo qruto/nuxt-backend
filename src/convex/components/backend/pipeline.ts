@@ -35,6 +35,7 @@ const vSubscription = v.object({
   status: v.union(v.literal('incomplete'), v.literal('trialing'), v.literal('active'), v.literal('past_due'), v.literal('paused'), v.literal('ended')),
   cancelAtPeriodEnd: v.boolean(),
   startedAt: v.optional(v.number()),
+  cancellationReason: v.optional(v.string()),
   currentPeriodStart: v.number(),
   currentPeriodEnd: vNullableNumber,
   trialEnd: vNullableNumber,

@@ -1,4 +1,4 @@
-import { ENTITY_METADATA_KEY, idOf, millis, num, startOf, str, stringMetadata, trialEndOf } from '../http.js'
+import { cancelReasonOf, ENTITY_METADATA_KEY, idOf, millis, num, startOf, str, stringMetadata, trialEndOf } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
 import type { ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
@@ -126,6 +126,7 @@ export function stripeSubscriptionOf(value: unknown, deleted = false): ProviderS
     amount: billedAmount(item, currency),
     currency,
     ...termsOf(data, item, status, productId),
+    ...cancelReasonOf(raw(data.cancellation_details)?.feedback),
     // Stripe pauses the collection of an active subscription, never the subscription until a date.
     resumesAt: null,
     updatedAt: null,

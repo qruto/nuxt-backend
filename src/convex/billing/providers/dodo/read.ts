@@ -1,4 +1,4 @@
-import { claimOf, loggableId, millis, num, str, stringMetadata, trialEndOf } from '../http.js'
+import { cancelReasonOf, claimOf, loggableId, millis, num, str, stringMetadata, trialEndOf } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
 import type { ProviderEvent, ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
@@ -107,6 +107,7 @@ export function readDodoSubscription(value: unknown): ProviderSubscription | nul
     productId,
     status: trialing ? 'trialing' : word,
     cancelAtPeriodEnd: !ended && data.cancel_at_next_billing_date === true,
+    ...cancelReasonOf(data.cancellation_feedback),
     startedAt: createdAt,
     currentPeriodStart: millis(data.previous_billing_date) ?? createdAt,
     currentPeriodEnd: ended ? null : nextBilling,

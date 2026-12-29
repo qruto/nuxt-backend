@@ -95,7 +95,7 @@ interface Stored {
  * is of the catalog's free product now, so it is no paid plan. `activated`:
  * it was `active` at least once, so a trial's first charge has been paid.
  */
-export type SubscriptionRow = Fields<Omit<ProviderSubscription, 'id' | 'entityId' | 'checkoutKey' | 'updatedAt'> & Stored & { subscriptionId: string, entityId: string, free: boolean, activated: boolean }>
+export type SubscriptionRow = Fields<Omit<ProviderSubscription, 'id' | 'entityId' | 'checkoutKey' | 'cancellationReason' | 'updatedAt'> & Stored & { subscriptionId: string, entityId: string, free: boolean, activated: boolean }>
 
 /** An order's stored state: `billingOrderFields` with what was taken back of it, and whether its payment was announced. */
 export type OrderRow = Fields<Omit<ProviderOrder, 'id' | 'entityId' | 'checkoutKey' | 'updatedAt'> & Stored & {
@@ -297,7 +297,7 @@ const unordered = (row: Stored, incoming: { version: number, source: StateSource
 
 /** The row a subscription state would be stored as. */
 function subscriptionRowOf(row: SubscriptionRow | null, incoming: IncomingSubscription): SubscriptionRow {
-  const { id, entityId: _claimed, checkoutKey: _key, updatedAt: _updatedAt, ...state } = incoming.subscription
+  const { id, entityId: _claimed, checkoutKey: _key, cancellationReason: _reason, updatedAt: _updatedAt, ...state } = incoming.subscription
   // A trial the provider names no more ended where the paid period starts (Creem keeps no end of its own after an end-trial, #292), and stays on record after.
   const trialEnd = state.trialEnd ?? (row?.status === 'trialing' && state.status !== 'trialing' && state.status !== 'ended' ? state.currentPeriodStart : row?.trialEnd ?? null)
   // A start does not move: the first one named stands.
@@ -400,9 +400,9 @@ export function applySubscription(row: SubscriptionRow | null, incoming: Incomin
   if (kept) return kept
   const next = subscriptionRowOf(row, incoming)
   // A row from before the start was kept takes it from the first state that names it.
-  if (row && sameSubscription(row, next)) return row.startedAt === next.startedAt ? repeat(row.providerUpdatedAt, incoming.version) : subscriptionWrite(row, next)
+  if (row && sameSubscription(row, next)) return row.startedAt === next.startedAt ? repeat(row.providerUpdatedAt, incoming.version) : subscriptionWrite(row, next, incoming)
   if (row && unordered(row, incoming)) return refetchOf('subscription', next.subscriptionId)
-  return subscriptionWrite(row, next)
+  return subscriptionWrite(row, next, incoming)
 }
 
 /** Why a state is not even compared with the row: the free product's, one to read first, a row that ended, an older version. `null` when it is to be compared. */
@@ -416,7 +416,7 @@ function subscriptionKept(row: SubscriptionRow | null, incoming: IncomingSubscri
 }
 
 /** The new state in place of the row, with the effects of what changed and the lapse of a plan that ended. */
-function subscriptionWrite(row: SubscriptionRow | null, next: SubscriptionRow): Applied<SubscriptionRow> {
+function subscriptionWrite(row: SubscriptionRow | null, next: SubscriptionRow, { subscription: { cancellationReason } }: IncomingSubscription): Applied<SubscriptionRow> {
   const effects = subscriptionChanges(row, next).map((kind): Effect => ({
     id: `sub:${next.provider}:${next.subscriptionId}:${kind}:${next.providerUpdatedAt}`,
     kind,
@@ -429,6 +429,7 @@ function subscriptionWrite(row: SubscriptionRow | null, next: SubscriptionRow): 
       status: next.status,
       previousStatus: row?.status ?? null,
       currentPeriodEnd: next.currentPeriodEnd,
+      ...(kind === 'subscription.canceled' && cancellationReason ? { reason: cancellationReason } : {}),
     },
   }))
   // Whatever the row ran as: one that was charged while still `incomplete` and then ended holds a grant too.
