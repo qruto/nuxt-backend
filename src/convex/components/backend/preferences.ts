@@ -95,13 +95,20 @@ async function leftBehind(ctx: MutationCtx, contact: Contact): Promise<boolean> 
  * An account's contact, at the account's address now. An address another
  * contact already holds (a waitlist entry that signed up) keeps that row:
  * the account's choices move onto it and the old row goes, so no row is
- * left holding the old address. The old address's contact at the provider
+ * left holding the old address. The contact of another account that has
+ * moved on follows that account first, its choices with it. The old address's contact at the provider
  * is removed, and the new one written.
  */
 async function followAddress(ctx: MutationCtx, owned: Contact, address: string): Promise<Contact> {
   if (owned.email === address) return owned
-  const other = await contactByEmail(ctx, address)
-  const kept = other && other._id !== owned._id ? await mergeInto(ctx, owned, other) : owned._id
+  const found = await contactByEmail(ctx, address)
+  let other = found && found._id !== owned._id ? found : null
+  if (other?.userId && other.userId !== owned.userId) {
+    // Two accounts may have swapped their addresses: this one's is free before the other's contact moves.
+    await ctx.db.patch('emailContacts', owned._id, { email: '' })
+    if (await leftBehind(ctx, other)) other = null
+  }
+  const kept = other ? await mergeInto(ctx, owned, other) : owned._id
   if (kept === owned._id) await ctx.db.patch('emailContacts', owned._id, { email: address })
   await ctx.scheduler.runAfter(0, internal.preferences.removeContact, { email: owned.email, attempt: 1 })
   await queueProviderSync(ctx, kept)

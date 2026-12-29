@@ -340,6 +340,25 @@ describe('an address change', () => {
     expect((await ada.query(getPrefs, {}))!.find(topic => topic.key === 'updates')).toMatchObject({ subscribed: false })
   })
 
+  test.each([
+    ['moved on', 'bo@new.example.com'],
+    ['swapped with it', 'ada@example.com'],
+  ])('an address of an account that has %s leaves both accounts their own choices', async (_how, moved) => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const bo = await asUser(t, { email: 'bo@example.com' })
+    await ada.mutation(setTopic, { topic: 'updates', subscribed: true })
+    await bo.mutation(setTopic, { topic: 'updates', subscribed: false })
+    // Bo changes the address and stays away; Ada takes the old one, and picks a topic there.
+    await t.mutation(changeAddressRef, { userId: bo.userId, email: 'between@example.com' })
+    await t.mutation(changeAddressRef, { userId: ada.userId, email: 'bo@example.com' })
+    await t.mutation(changeAddressRef, { userId: bo.userId, email: moved })
+    await t.mutation(sendRef, { to: 'bo@example.com', topic: 'updates' })
+    expect(await states('bo@example.com')).toMatchObject({ updates: 'subscribed' })
+    expect(await states(moved)).toMatchObject({ updates: 'unsubscribed' })
+    expect((await ada.query(getPrefs, {}))!.find(topic => topic.key === 'updates')).toMatchObject({ subscribed: true })
+    expect((await bo.query(getPrefs, {}))!.find(topic => topic.key === 'updates')).toMatchObject({ subscribed: false })
+  })
+
   test('an address someone else signs up with next leaves the first account its choices', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await ada.mutation(setTopic, { topic: 'updates', subscribed: false })
