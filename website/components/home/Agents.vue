@@ -65,7 +65,7 @@ import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_AGENTS } from '~~/shared/ho
           v-else
           :hydrate-on-visible="{ rootMargin: '300px' }"
         />
-        <div class="grid content-start justify-items-start gap-(--space-near) px-1">
+        <div class="grid content-start justify-items-start gap-(--space-near) px-3">
           <h3 class="emb-sm font-display text-xl leading-tight font-bold [font-stretch:112%]">
             {{ tool.title }}
           </h3>

@@ -37,7 +37,7 @@ const panels = ORDER.map(capability => ({
           :capability="panel.capability"
           :class="panel.hue"
         />
-        <div class="grid content-start justify-items-start gap-(--space-near) px-1">
+        <div class="grid content-start justify-items-start gap-(--space-near) px-3">
           <h3 class="emb-sm flex flex-wrap items-center gap-x-4 gap-y-2 font-display text-2xl leading-tight font-bold [font-stretch:112%]">
             {{ panel.title }}
             <span

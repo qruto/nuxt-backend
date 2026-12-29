@@ -318,7 +318,8 @@ cut longer (`socket`) and takes the screen and, beside it, the keys that work it
 pieces stand at one height: a strip of keys has no wall and no cast there, only
 the lit top edge and the shaded foot the glass has, and a key of it goes down
 when it is pressed. The socket's floor is one width around them and between
-them. Two things stay out: the words about the screen, and a control that
+them. The words under a socket start 12px in: where the screen starts, and
+4px more for its round corner. Two things stay out: those words, and a control that
 changes one line on the glass, which stands on the glass beside that line.
 
 **One colour to a screen.** A screen is lit in one hue, its group's: green for
