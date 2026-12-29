@@ -2,6 +2,7 @@ import { v } from 'convex/values'
 import { internal } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
 import { internalMutation, type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
+import { clip } from '../../core/clip.js'
 import type { WebhookNote } from '../../core/webhook-notes.js'
 import { vDeliveryOutcome, vWebhookDeliveryRow, vWebhookNote } from './schema.js'
 
@@ -93,13 +94,6 @@ const TALLIED_OUTCOMES: ReadonlySet<DeliveryOutcome> = new Set<TalliedOutcome>([
 /** Answered before any signature verified: counted, never logged one by one. */
 function isTallied(outcome: DeliveryOutcome): outcome is TalliedOutcome {
   return TALLIED_OUTCOMES.has(outcome)
-}
-
-/** `value` cut to `limit` UTF-16 units, never between the halves of a surrogate pair. */
-function clip(value: string, limit: number): string {
-  if (value.length <= limit) return value
-  const last = value.charCodeAt(limit - 1)
-  return value.slice(0, last >= 0xD800 && last <= 0xDBFF ? limit - 1 : limit)
 }
 
 /**

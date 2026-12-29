@@ -945,6 +945,25 @@ describe('knowledge search', () => {
     expect(provider.charges.at(-1)).toMatchObject({ finalAmount: 2, metadata: { chat: 'helper' } })
   })
 
+  test('searches with the start of a long message, never all of it', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    await ada.mutation(library.add, { title: 'Weather', text: 'In the strip it always rains on Tuesdays.' })
+    await drain(t)
+    const searched: string[] = []
+    await withEmbedding((options, doEmbed) => {
+      searched.push(...options.values)
+      return doEmbed(options)
+    }, async () => {
+      // The last unit the search may have falls inside the fox.
+      await ada.mutation(chat.send, { text: `${'a'.repeat(1_999)}🦊${' and more'.repeat(1_000)}` })
+      await drain(t)
+    })
+    expect(searched).toEqual(['a'.repeat(1_999)])
+    expect(provider.charges.at(-1)).toMatchObject({ metadata: { chat: 'helper' } })
+  })
+
   test('a document cannot close the quotes its passages are put in', async () => {
     const t = testApp()
     const ada = await asUser(t)
@@ -1002,7 +1021,7 @@ describe('knowledge search', () => {
     expect((await ada.query(library.documents, { paginationOpts: firstPage })).page).toEqual([])
   })
 
-  test('a document removed while it was embedded leaves no passages, and costs nothing', async () => {
+  test('a document removed while it was embedded leaves no passages, and is charged as the work it was', async () => {
     const t = testApp()
     const ada = await asUser(t)
     await fund(t, ada.workspaceId!, 100)
@@ -1018,8 +1037,8 @@ describe('knowledge search', () => {
     })
 
     expect((await ada.query(library.documents, { paginationOpts: firstPage })).page).toEqual([])
-    expect(provider.charges).toEqual([])
-    expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
+    expect(provider.charges).toMatchObject([{ metadata: { knowledge: 'add' } }])
+    expect(await balanceOf(t, ada.workspaceId!)).toBeLessThan(100)
     expect((await ada.action(library.search, { query: 'the secret plan of the fox' })).passages).toEqual([])
   })
 
