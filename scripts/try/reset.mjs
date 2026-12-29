@@ -12,7 +12,7 @@
  */
 import { spawn } from 'node:child_process'
 import { resetDeployment, resetPlan } from '../db-reset.mjs'
-import { bin, childEnv, convexRun, deploymentAnswers, deploymentRefusal, foreignPortsMessage, localPorts, portHolder, sandboxCatalog, scrubDeploymentEnv, waitFor, websiteDir, websiteEnv } from './kit.mjs'
+import { bin, childEnv, convexRun, deploymentAnswers, deploymentRefusal, foreignPortsMessage, localPorts, portHolder, scrubDeploymentEnv, waitFor, websiteDir, websiteEnv } from './kit.mjs'
 import { seedPersonas } from './seeds.mjs'
 
 const log = line => console.log(`\x1B[36m[try:reset]\x1B[0m ${line}`)
@@ -46,7 +46,7 @@ async function main() {
     resetDeployment(await resetPlan(), { env: childEnv(), cwd: websiteDir, deploymentArgs: [] }, () => {})
     log('Seeding the personas again…')
     // The canned ideas are drawn again from the admin console's Demo tab: a reset spends nothing on models.
-    await seedPersonas({ convexRun, catalog: await sandboxCatalog().catch(() => undefined), log })
+    await seedPersonas({ convexRun, log })
     log('Reset complete: the personas are as `pnpm try` first seeded them.')
   }
   finally {

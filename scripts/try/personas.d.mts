@@ -9,6 +9,12 @@ export interface TryStrip {
   reportedBy?: string
 }
 
+/** One note in a persona's library, in its workspace: the writers' room's helper reads it. */
+export interface TryNote {
+  title: string
+  text: string
+}
+
 /** One persona of the try kit: an account `pnpm try` seeds, and what it has. */
 export interface TryPersona {
   key: string
@@ -35,6 +41,8 @@ export interface TryPersona {
   gift?: { pack: string, to: string, message?: string }
   /** Its strips, in its workspace. */
   strips?: TryStrip[]
+  /** Its workspace's notes, for the writers' room; they count against its plan's `notes` quota. */
+  notes?: TryNote[]
   /** Its answer to "How did you hear about us?". */
   source?: string
 }

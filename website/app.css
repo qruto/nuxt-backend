@@ -554,7 +554,6 @@ aside nav a.text-primary::after { opacity: 1; scale: 1; }
 [data-shell='root'],
 [data-shell='root'] :where([data-backend]) {
   --bk-accent: var(--ok);
-  --bk-on-accent: var(--on-ok);
   --bk-muted: var(--ink-dim);
   --bk-edge: var(--edge);
   --bk-surface: var(--surface);
@@ -564,5 +563,11 @@ aside nav a.text-primary::after { opacity: 1; scale: 1; }
   --bk-radius: var(--r-sm);
   /* A button drawn as a button is a key on this site. */
   --bk-radius-control: var(--r-sm);
-  --bk-shadow-control: var(--elev-0);
+  --bk-background-control: var(--key-face);
+  --bk-shadow-control: var(--key-shadow);
+  --bk-shadow-control-active: var(--key-shadow-down);
+  --bk-offset-control-active: 0 2px;
+  /* The one main button is the GO key, lettered in its own ink. */
+  --bk-background-accent: linear-gradient(180deg, var(--go-hi), var(--go-lo));
+  --bk-on-accent: var(--go-ink);
 }

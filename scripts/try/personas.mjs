@@ -37,6 +37,8 @@
  *   (`fixtures/`) and announced through Panels' `app.strip_ready`
  *   notification; a `queued` one has no job, as one whose job is gone; `reportedBy` names the
  *   persona who reported it;
+ * - `notes`: its workspace's notes in the writers' room's library:
+ *   `{ title, text }`, counted against its plan's `notes` quota;
  * - `source`: its answer to "How did you hear about us?" (`friend`,
  *   `search`, `ai-assistant`, `social`, `podcast` or `other`).
  */
@@ -65,10 +67,14 @@ export const PERSONAS = [
     label: 'Owner on Studio',
     name: 'Olive Owner',
     email: 'delivered+tryworkspaceowner@resend.dev',
-    summary: 'Owns the Acme workspace, which starts on the free plan with a drawn strip and its "ready" notification. Subscribe Acme to Studio with the test card for the paid plan: 400 credits a month and the queue\'s head start.',
+    summary: 'Owns the Acme workspace, which starts on the free plan with a drawn strip and its "ready" notification, and two notes about it in the writers\' room. Subscribe Acme to Studio with the test card for the paid plan: 400 credits a month and the queue\'s head start.',
     workspace: 'Acme',
     plan: 'studio',
     strips: [{ idea: 'Two pigeons open a café', status: 'ready', captions: ['The pigeons hang a sign: open.', 'The first customer orders crumbs.', 'Business is booming on the windowsill.'] }],
+    notes: [
+      { title: 'Pip and Coo', text: 'Pip and Coo are the two pigeons who run the café. Pip is in a hurry, forgets every order and says sorry by giving cake away. Coo is calm, counts the crumbs each evening and never laughs, except at the hat Pip wears on Sundays.' },
+      { title: 'The windowsill café', text: 'The café is on a windowsill on the third floor, above a noisy bakery. It has four bottle caps for tables. When the baker opens the window, everything slides to the left, so regular customers sit on the right.' },
+    ],
   },
   {
     key: 'member',

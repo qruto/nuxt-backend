@@ -11,22 +11,33 @@
    the template's. */
 @layer base {
   [data-shell='root'] {
+    /* One measure for every page, Panels' own and the packaged ones. */
+    --measure: 60rem;
+    --plate: clamp(1.25rem, 3vw, 1.75rem);
+    /* A well in a plate: a deeper tint of the plate's own face. */
+    --well: light-dark(color-mix(in oklab, var(--sink) 62%, var(--surface)), var(--sink));
+
     line-height: 1.6;
     color: var(--ink);
 
     main { padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1rem, 3vw, 2rem); }
     nav { display: flex; gap: 0.25rem; align-items: center; }
-    .page { max-width: 60rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1.75rem; }
+    .page { max-width: var(--measure); margin: 0 auto; display: flex; flex-direction: column; gap: 1.75rem; }
     nav a { color: inherit; }
     h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; line-height: 1.06; }
     h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
-    section { border-radius: var(--r-lg); padding: clamp(1.25rem, 3vw, 1.75rem); display: flex; flex-direction: column; align-items: flex-start; gap: 0.9rem; background: var(--grad-plaque); box-shadow: var(--plaque); }
-    button { padding: 0.5rem 1rem; border-radius: var(--r-sm); border: 1px solid var(--seam); background: var(--key-face); box-shadow: var(--key-shadow); color: var(--key-ink); font: inherit; font-weight: 600; cursor: pointer; }
-    button:active { translate: 0 1px; background: var(--key-down); box-shadow: var(--key-shadow-down); }
+    section { border-radius: var(--r-lg); padding: var(--plate); display: flex; flex-direction: column; align-items: flex-start; gap: 0.9rem; background: var(--grad-plaque); box-shadow: var(--plaque); }
+    button { min-height: 2.75rem; padding: 0.5rem 1rem; border-radius: var(--r-sm); border: 1px solid var(--seam); background: var(--key-face); box-shadow: var(--key-shadow); color: var(--key-ink); font: inherit; font-weight: 600; cursor: pointer; }
+    button:active { translate: 0 2px; background: var(--key-down); box-shadow: var(--key-shadow-down); }
     button.primary { background: linear-gradient(180deg, var(--go-hi), var(--go-lo)); border-color: var(--go-seam); color: var(--go-ink); font-weight: 600; }
     a.primary { display: inline-block; padding: 0.8rem 1.4rem; border-radius: var(--r-sm); border: 1px solid var(--go-seam); background: linear-gradient(180deg, var(--go-hi), var(--go-lo)); box-shadow: var(--key-shadow); color: var(--go-ink); font-weight: 600; text-decoration: none; }
-    input, select { padding: 0.55rem 0.8rem; border-radius: var(--r-sm); border: 0; background: var(--sink); box-shadow: var(--inset-1); color: inherit; font: inherit; }
-    form.row { padding: clamp(1.25rem, 3vw, 1.75rem); border-radius: var(--r-lg); background: var(--grad-plaque); box-shadow: var(--plaque); }
+    input, select { padding: 0.55rem 0.8rem; border-radius: var(--r-sm); border: 0; background: var(--well); box-shadow: var(--slot); color: inherit; font: inherit; }
+    input:not([type='checkbox'], [type='radio']) { min-height: 2.75rem; }
+    input::placeholder { color: var(--ink-faint); }
+    input[type='search'] { flex: 1 1 16rem; min-width: 0; max-width: 28rem; }
+    :is(input[type='checkbox'], input[type='radio']) { accent-color: var(--ok); }
+    :is(a, button, input, select, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    form.row { padding: var(--plate); border-radius: var(--r-lg); background: var(--grad-plaque); box-shadow: var(--plaque); }
     form.row > input { flex: 1 1 16rem; }
     /* In a section, the section is the card. */
     section form.row { padding: 0; border-radius: 0; background: none; box-shadow: none; }
@@ -39,7 +50,10 @@
     p a:hover, li a:hover { text-decoration: underline; }
     figure { width: 100%; }
     img { border-radius: var(--r); }
-    .cards li { display: grid; grid-template-rows: 1fr auto; align-items: stretch; padding: 0; border: 0; }
+    /* The strip is one card: its frames and its idea, and what can be done with it at the foot. */
+    .cards li { display: grid; grid-template-rows: 1fr auto; align-items: stretch; padding: 0; border: 0; border-radius: var(--r-lg); background: var(--grad-plaque); box-shadow: var(--plaque); transition: box-shadow var(--transition); }
+    .cards li:hover { box-shadow: var(--plaque-hi); }
+    .cards details { padding: 0.35rem 1.1rem 1rem; color: var(--ink-dim); font-size: 0.9rem; }
     .page :is(h2, p, figure, figcaption) { margin: 0; }
     .panels figure { display: grid; gap: 0.6rem; align-content: start; }
     section > button { align-self: start; }
@@ -62,12 +76,13 @@
 [data-shell='root'] .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1.25rem; }
 /* An open "Delete" makes its own card longer, not its neighbours. */
 [data-shell='root'] .cards:has(details[open]) { align-items: start; }
-[data-shell='root'] .card { display: grid; gap: 0.6rem; height: 100%; box-sizing: border-box; padding: 0.75rem 0.75rem 1rem; border-radius: var(--r-lg); background: var(--grad-plaque); box-shadow: var(--plaque); color: inherit; text-decoration: none; align-content: start; }
+[data-shell='root'] .card { display: grid; gap: 0.5rem; height: 100%; box-sizing: border-box; padding: 0.75rem 0.75rem 0.5rem; border-radius: var(--r-lg); color: inherit; text-decoration: none; align-content: start; }
 [data-shell='root'] .card > :not(.frames) { padding-inline: 0.35rem; }
-[data-shell='root'] .card:hover { filter: brightness(1.04); }
+[data-shell='root'] .card:hover { text-decoration: none; }
+[data-shell='root'] .card:hover strong { color: var(--ok); }
 [data-shell='root'] .frames { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
 /* One panel's place: its picture, or an empty well until there is one. */
-[data-shell='root'] .frame { display: block; box-sizing: border-box; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r); background: var(--sink); box-shadow: var(--inset-1); }
+[data-shell='root'] .frame { display: block; box-sizing: border-box; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r); background: var(--well); box-shadow: var(--slot); }
 [data-shell='root'] img.frame { box-shadow: none; }
 /* A strip on its page: three panels in a row, one under the other on a phone. */
 [data-shell='root'] .panels { display: grid; gap: 1rem; }
@@ -113,4 +128,238 @@
 [data-shell='root'] :is([data-shell='brand'] a, a.primary, button):active { filter: brightness(0.9); }
 
 /* A menu floats over the page on the site's own raised face. */
-[data-shell='root'] [data-shell$='-panel'] { background: var(--surface-hi); box-shadow: var(--elev-4); color: var(--ink); }
+[data-shell='root'] :is([data-shell$='-panel'], [data-notifications='panel']) { padding: 0.6rem; border-radius: var(--r-lg); background: var(--surface-hi); box-shadow: var(--elev-4); color: var(--ink); }
+[data-shell='root'] [data-shell='create-submit'] { color: var(--go-ink); }
+[data-shell='root'] [data-pricing='best-value'] { color: color-mix(in oklab, var(--ok) 82%, var(--ink)); }
+/* What waits unread is a lamp on the bell. */
+[data-shell='root'] [data-notifications='count'] { background: var(--ok); color: var(--on-ok); -webkit-text-fill-color: currentcolor; }
+/* Its places are rows, the way out one of them. */
+[data-shell='root'] [data-shell='account-links'] { align-items: stretch; gap: 0; }
+[data-shell='root'] :is([data-shell='account-links'] a, [data-shell='sign-out'], [data-shell='manage']) { min-height: 0; padding: 0.55rem 0.7rem; border: 0; border-radius: var(--r-sm); background: none; box-shadow: none; translate: none; font-weight: 500; text-align: start; }
+[data-shell='root'] :is([data-shell='account-links'] a, [data-shell='sign-out'], [data-shell='manage']):hover { background: var(--well); color: var(--ok); }
+[data-shell='root'] :is([data-shell='signed-in-as'], [data-shell='switcher-heading']) { margin-inline: 0.7rem; }
+
+/* ── The packaged pages ─────────────────────────────────────────────────────
+   Settings, pricing, security and the rest are the module's, on the same
+   ground as Panels' own: the same measure, the same title, and three levels
+   and no more. A block of a page is a plate, what stands in it is a well or a
+   row, and what is pressed is a key. */
+[data-shell='root'] {
+  --bk-radius: var(--r);
+  --bk-border-width-surface: 0px;
+}
+[data-shell='root'] [data-backend-page]:not([data-auth='page']) { max-width: var(--measure); padding: 0; }
+[data-shell='root'] [data-backend-page='admin']:not([data-auth='page']) { max-width: 80rem; }
+[data-shell='root'] :is([data-backend-page] > h1, h1[data-pricing='header']) { margin: 0 0 1.75rem; font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; line-height: 1.06; letter-spacing: normal; }
+[data-shell='root'] h1[data-pricing='header'] { margin-bottom: 0; }
+[data-shell='root'] :is([data-settings='root'], [data-security='root'], [data-account='root'], [data-profile='root'], [data-gift='form-root'], [data-gift='list'], [data-contact='root']) { max-width: none; gap: 1.25rem; }
+[data-shell='root'] [data-backend-page] > :not(h1) + :not([data-backend-region]) { margin-top: 1.25rem; }
+
+/* The plates. */
+[data-shell='root'] :is(
+  [data-settings^='section-']:not([data-settings='section-title']),
+  [data-security^='section-']:not([data-security='section-title']),
+  [data-account^='section-']:not([data-account='section-title']),
+  [data-profile='identity'],
+  [data-profile^='section-'],
+  [data-history='root'],
+  [data-usage='root'],
+  [data-audit='root'],
+  [data-activation='root'],
+  [data-referral='root'],
+  [data-gift='form'],
+  [data-gift='section'],
+  [data-contact='form'],
+  [data-onboarding='step'],
+  [data-pricing='plan'],
+  [data-pricing='pack'],
+  [data-upgrade='root'],
+  [data-quota='root']
+) {
+  box-sizing: border-box;
+  max-width: none;
+  padding: var(--plate);
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--grad-plaque);
+  box-shadow: var(--plaque);
+}
+/* Every plate's title is one size, in the words' own case. */
+[data-shell='root'] :is([data-settings='section-title'], [data-security='section-title'], [data-account='section-title'], [data-history='header'], [data-usage='header'], [data-audit='header'], [data-activation='title'], [data-referral='title'], [data-gift='form-title'], [data-gift='section-title'], [data-preferences='title'], [data-onboarding='step-title']) {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: normal;
+  text-transform: none;
+}
+/* A plate's rows run its whole width. */
+[data-shell='root'] :is([data-audit='list'], [data-history='list'], [data-usage='list'], [data-preferences='topics'], [data-preferences='channels'], [data-activation='tasks']) { width: 100%; border: 0; box-shadow: none; }
+
+/* What stands in a plate is a well in it. */
+[data-shell='root'] :is([data-settings='workspace'], [data-security='session'], [data-security='passkey'], [data-security='alert'], [data-security='passkey-only'], [data-gift='entry']) { border: 0; border-radius: var(--r); background: var(--well); box-shadow: var(--slot); }
+[data-shell='root'] [data-backend] :is(input:not([type='checkbox'], [type='radio'], [type='file'], [type='range']), select, textarea) { border: 0; border-radius: var(--r-sm); background: var(--well); box-shadow: var(--slot); color: var(--ink); }
+[data-shell='root'] [data-backend] :is(input, textarea)::placeholder { color: var(--ink-faint); }
+
+/* A field and its key stand in one row while there is room for both. */
+[data-shell='root'] [data-settings='create-form'] { flex-wrap: wrap; }
+[data-shell='root'] [data-settings='label-create'] { flex: 1 1 14rem; }
+[data-shell='root'] [data-settings='refresh'] { padding-inline: 0; }
+
+/* The credits' balance, and a plan's price: the figure is what is read. */
+[data-shell='root'] :is([data-settings='balance'], [data-settings='plan-name']) { font-size: 1.75rem; font-weight: 700; line-height: 1.2; }
+
+/* The profile: the two short forms side by side, the long list under them. */
+[data-shell='root'] [data-profile='root'] { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); align-items: start; }
+[data-shell='root'] [data-profile='root'] > :not(form) { grid-column: 1 / -1; }
+[data-shell='root'] [data-profile='root'] > form { height: 100%; }
+
+/* The prices: the period and the currency on one line over the plans, and the
+   buyer's word on credits on the line over the packs it is about. */
+[data-shell='root'] [data-pricing='table'] { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 1.5rem 1.25rem; }
+[data-shell='root'] [data-pricing='table'] > * { grid-column: 1 / -1; }
+[data-shell='root'] [data-pricing='table'] > [data-pricing='interval'] { grid-column: 1; }
+[data-shell='root'] [data-pricing='table'] > [data-pricing='currency'] { grid-column: 2; }
+@media (max-width: 40rem) { [data-shell='root'] [data-pricing='table'] > [data-pricing='currency'] { grid-column: 1; } }
+[data-shell='root'] :is([data-pricing='plans'], [data-pricing='packs']) { gap: 1.25rem; }
+[data-shell='root'] [data-pricing='table'] > [data-pricing='digital-consent'] { margin: 0.5rem 0 -0.5rem; color: var(--ink-dim); }
+[data-shell='root'] [data-pricing='plan'][data-current] { outline: 2px solid var(--ok); outline-offset: -2px; }
+[data-shell='root'] [data-pricing='plan-price'] { font-size: 2.5rem; line-height: 1.1; letter-spacing: normal; }
+[data-shell='root'] [data-pricing='plan-name'] { font-size: 1.25rem; font-weight: 700; }
+[data-shell='root'] [data-pricing='plan-feature'] { border: 0; padding: 0; }
+[data-shell='root'] [data-pricing='plan-features'] { gap: 0.5rem; font-size: 0.95rem; }
+
+/* The period is one switch of two: a well, and the chosen one a key in it. */
+[data-shell='root'] [data-pricing='interval'] { gap: 0.25rem; }
+[data-shell='root'] [data-pricing='interval-legend'] { float: left; width: 100%; margin-bottom: 0.5rem; }
+[data-shell='root'] [data-pricing='interval-option'] { position: relative; min-height: 2.75rem; box-sizing: border-box; padding: 0.5rem 1rem; border: 1px solid transparent; border-radius: var(--r-sm); background: var(--well); box-shadow: var(--slot); font-weight: 600; }
+[data-shell='root'] [data-pricing='interval-savings'] { white-space: nowrap; }
+[data-shell='root'] [data-pricing='interval-option']:hover { color: var(--ok); }
+[data-shell='root'] [data-pricing='interval-option'][data-checked] { border-color: var(--seam); background: var(--key-face); box-shadow: var(--key-shadow); }
+[data-shell='root'] [data-pricing='interval-option']:focus-within:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* The first run reads from the page's own edge. */
+[data-shell='root'] [data-onboarding='root'] { width: 100%; max-inline-size: 36rem; margin-inline: 0; }
+
+/* The console: its tabs are places to go, lit under the one that is open, and
+   each view of it is a plate. */
+[data-shell='root'] [data-admin='tabs'] { display: flex; flex-wrap: wrap; gap: 0.25rem; border: 0; }
+[data-shell='root'] [data-admin='tab'] { min-height: 2.5rem; padding: 0.4rem 0.8rem; border: 0; border-radius: var(--r-sm); color: var(--ink-dim); font-size: 0.92rem; }
+[data-shell='root'] [data-admin='tab']:hover { color: var(--ink); background: var(--well); }
+[data-shell='root'] [data-admin='tab'][aria-selected='true'] { background: var(--well); box-shadow: var(--slot); color: var(--ok); }
+[data-shell='root'] [data-admin='panel'] table { font-size: 0.92rem; }
+[data-shell='root'] [data-admin='panel'] :is(th, td) { padding-block: 0.7rem; vertical-align: middle; }
+[data-shell='root'] [data-admin='panel'] :is([data-admin='title'], [data-admin='list']) { width: 100%; }
+/* A tab is one plate: the parts of it are ruled off, not plates of their own. */
+[data-shell='root'] [data-admin='panel'] section section { align-self: stretch; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+[data-shell='root'] [data-admin='panel'] section > :not(:first-child):is(section) { padding-block-start: 1.5rem; margin-block-start: 0.6rem; border-block-start: 1px solid var(--seam); }
+[data-shell='root'] [data-admin='panel'] :is(h2, h3) { font-size: 1.15rem; font-weight: 700; }
+[data-shell='root'] [data-admin='panel'] form { align-self: stretch; }
+[data-shell='root'] [data-admin='announcements-publish'] { align-self: flex-start; }
+[data-shell='root'] [data-admin='panel'] form > :is(p, [data-admin='hint']) { flex-basis: 100%; }
+/* The counts of a waitlist and of the referrals read as one row of figures. */
+[data-shell='root'] :is([data-admin='waitlist-counts'], [data-admin='referrals-counts']) { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.75rem; align-self: stretch; }
+[data-shell='root'] :is([data-admin='waitlist-counts'], [data-admin='referrals-counts']) > li { flex-direction: column; align-items: flex-start; gap: 0.1rem; padding: 0.75rem 1rem; border: 0; border-radius: var(--r); background: var(--well); box-shadow: var(--slot); }
+[data-shell='root'] :is([data-admin='waitlist-count'], [data-admin='referrals-count']) { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+/* A switch, what it does, and the field it opens: one column. */
+[data-shell='root'] [data-admin='switch'] { align-items: flex-start; }
+[data-shell='root'] [data-admin='save-message'] { align-self: flex-start; }
+[data-shell='root'] :is([data-admin='waitlist-filter'], [data-admin='waitlist-wave'], [data-admin='waitlist-plan'], [data-admin='access-create']) { align-items: flex-end; }
+[data-shell='root'] [data-admin='drawer'] { background: var(--surface-hi); color: var(--ink); }
+
+/* A checklist that is still being read, or is dismissed, leaves no gap. */
+[data-shell='root'] .page > [data-activation='wrapper']:not(:has(> [data-activation='root'])) { margin-block-end: -1.75rem; }
+
+/* The checklist's bar is a groove that fills with light. */
+[data-shell='root'] progress { appearance: none; width: 100%; height: 0.5rem; border: 0; border-radius: 999px; overflow: hidden; background: var(--sink); box-shadow: var(--slot); }
+[data-shell='root'] progress::-webkit-progress-bar { background: transparent; }
+[data-shell='root'] progress::-webkit-progress-value { border-radius: 999px; background: var(--ok-lit); }
+[data-shell='root'] progress::-moz-progress-bar { border-radius: 999px; background: var(--ok-lit); }
+
+/* What the app has to say to everyone: one plate under the header, with a
+   lamp for its signal. The colour is the lamp's alone. */
+[data-shell='root'] [data-notices='region'] { box-sizing: border-box; width: 100%; max-width: calc(var(--measure) + 2 * clamp(1rem, 3vw, 2rem)); margin: 0 auto; padding: 1rem clamp(1rem, 3vw, 2rem) 0; display: grid; gap: 0.75rem; }
+[data-shell='root'] [data-notices='region']:not(:has([data-credits='banner'], [data-announcement='banner'], [data-impersonation='banner'], [data-past-due='banner'], [data-maintenance='banner'], [data-deletion='notice'], [data-gift='banner'])) { padding: 0; }
+[data-shell='root'] :is([data-credits='banner'], [data-announcement='banner'], [data-impersonation='banner'], [data-past-due='banner'], [data-maintenance='banner'], [data-deletion='notice'], [data-gift='banner']) { --lamp: var(--warn-lit); display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; padding: 0.7rem 0.8rem 0.7rem 1.1rem; border: 0; border-radius: var(--r); background: var(--grad-plaque); box-shadow: var(--plaque); color: var(--ink); }
+[data-shell='root'] :is([data-gift='banner'], [data-announcement='banner']) { --lamp: var(--ok-lit); }
+[data-shell='root'] :is([data-past-due='banner'], [data-deletion='notice']) { --lamp: var(--err-lit); }
+[data-shell='root'] :is([data-credits='banner'], [data-announcement='banner'], [data-impersonation='banner'], [data-past-due='banner'], [data-maintenance='banner'], [data-deletion='notice'], [data-gift='banner'])::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--lamp); box-shadow: 0 0 8px var(--lamp); }
+
+/* The balance in the header: a figure in a well. */
+[data-shell='root'] [data-shell='end'] > a:not([data-shell]) { @apply slot; --slot-r: var(--r-sm); padding: 0.45rem 0.75rem; color: var(--ink); font-size: 0.9rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; text-decoration: none; white-space: nowrap; }
+[data-shell='root'] [data-shell='end'] > a:not([data-shell]):hover { color: var(--ok); }
+/* A name that is still being read holds its place. */
+[data-shell='root'] [data-shell='switcher-name']:empty { display: inline-block; width: 5ch; height: 1lh; }
+
+/* A long workspace name gives way before the header breaks into two rows. */
+[data-shell='root'] [data-shell='switcher-name'] { display: block; max-width: 7.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 90rem) { [data-shell='root'] [data-shell='nav'] a { padding-inline: 0.55rem; } }
+
+/* Where one row is too short, the header is two: the app and the person's own
+   controls, then the places, on one line that scrolls sideways. */
+@media (max-width: 75rem) {
+  [data-shell='root'] [data-shell='header'] { gap: 0.5rem; padding-block: 0.6rem 0.2rem; }
+  [data-shell='root'] [data-shell='end'] { flex: 1 1 0; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; gap: 0.4rem; }
+  [data-shell='root'] [data-shell='nav'] { order: 1; flex: 1 0 100%; flex-wrap: nowrap; margin-inline: -0.75rem; overflow-x: auto; scrollbar-width: none; mask: linear-gradient(90deg, transparent, #000 0.75rem calc(100% - 1.5rem), transparent); }
+  [data-shell='root'] [data-shell='nav'] a { flex: none; }
+}
+/* On a phone the name takes what the other controls leave. */
+@media (max-width: 30rem) {
+  [data-shell='root'] [data-shell='brand'] a { padding-inline: 0.55rem; font-size: 1.25rem; }
+  [data-shell='root'] [data-shell='end'] { gap: 0.3rem; }
+  [data-shell='root'] [data-shell='end'] > a:not([data-shell]) { padding-inline: 0.55rem; }
+  [data-shell='root'] [data-shell='switcher'] { flex: 0 1 auto; min-width: 0; }
+  [data-shell='root'] [data-shell='switcher-button'] { max-width: 100%; padding-inline: 0.6rem; }
+  [data-shell='root'] [data-shell='switcher-name'] { max-width: 9ch; }
+}
+
+/* ── The writers' room ──────────────────────────────────────────────────────
+   The site's own page (pages/playground/writers-room.vue, components/room/):
+   the chat beside the notes it reads, the script across both. */
+[data-shell='root'] .room { display: grid; gap: 1.75rem; align-items: start; }
+[data-shell='root'] .room > section { min-width: 0; }
+[data-shell='root'] .room :is(textarea, input:not([type='checkbox'])) { box-sizing: border-box; width: 100%; padding: 0.6rem 0.8rem; border: 0; border-radius: var(--r-sm); background: var(--well); box-shadow: var(--slot); color: var(--ink); font: inherit; resize: vertical; }
+[data-shell='root'] .room :is(textarea, input)::placeholder { color: var(--ink-faint); }
+[data-shell='root'] .room textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[data-shell='root'] .room label { font-size: 0.92rem; font-weight: 600; }
+[data-shell='root'] .room details label { display: grid; gap: 0.35rem; align-items: start; }
+[data-shell='root'] .room details form { width: 100%; justify-items: start; }
+@media (min-width: 60rem) {
+  [data-shell='root'] .room { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  [data-shell='root'] .room > :last-child { grid-column: 1 / -1; }
+}
+
+/* The chat: what the person said is a well on their side, what the helper
+   answers is plain text on the plate. */
+[data-shell='root'] .room-log { display: flex; flex: 1 1 auto; flex-direction: column; gap: 1rem; width: 100%; min-height: 18rem; max-height: 30rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+[data-shell='root'] .room-log:focus-visible { outline: 2px solid var(--focus); outline-offset: 6px; border-radius: var(--r-sm); }
+[data-shell='root'] .room-line { max-width: 62ch; white-space: pre-line; text-wrap: pretty; }
+[data-shell='root'] .room-line[data-role='user'] { align-self: flex-end; max-width: 85%; padding: 0.6rem 0.9rem; border-radius: var(--r) var(--r) var(--r-xs, 6px) var(--r); background: var(--well); box-shadow: var(--slot); }
+[data-shell='root'] .room-start { display: grid; gap: 0.6rem; justify-items: start; margin-block: auto; }
+[data-shell='root'] .room-start button { height: auto; text-align: start; }
+
+/* A row's own text button: a thread to open, a note to remove. */
+[data-shell='root'] :is(.room-thread, .room-quiet) { min-height: 2.25rem; padding: 0.35rem 0.6rem; border: 0; border-radius: var(--r-sm); background: none; box-shadow: none; color: var(--ink-dim); font-weight: 500; translate: none; }
+[data-shell='root'] :is(.room-thread, .room-quiet):hover { background: var(--well); color: var(--ink); }
+[data-shell='root'] .room-thread { flex: 1; min-width: 0; margin-inline-start: -0.6rem; overflow: hidden; color: var(--ink); text-align: start; text-overflow: ellipsis; white-space: nowrap; }
+[data-shell='root'] .room-thread[aria-current='true'] { color: var(--ok); font-weight: 700; }
+
+/* A passage a question found, and the three frames a script fills. */
+[data-shell='root'] .room-passage { display: grid; gap: 0.3rem; margin: 0; padding: 0.8rem 1rem; border-radius: var(--r); background: var(--well); box-shadow: var(--slot); }
+[data-shell='root'] .room-panels { display: grid; gap: 1rem; width: 100%; margin: 0; padding: 0; list-style: none; }
+[data-shell='root'] .room-panels > li { display: grid; align-content: start; gap: 0.35rem; min-height: 8.5rem; padding: 0.9rem 1rem; border: 0; border-radius: var(--r); background: var(--well); box-shadow: var(--slot); text-wrap: pretty; }
+@media (min-width: 40rem) { [data-shell='root'] .room-panels { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* The vote: an idea to press, its share of the votes as a groove, its count. */
+[data-shell='root'] .room-vote > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem 1rem; border: 0; }
+[data-shell='root'] .room-vote button { height: auto; text-align: start; }
+[data-shell='root'] .room-vote button[data-voted] { border-color: var(--go-seam); color: var(--ok); }
+[data-shell='root'] .room-bar { grid-row: 2; height: 6px; border-radius: 999px; background: var(--sink); box-shadow: var(--slot); overflow: hidden; }
+[data-shell='root'] .room-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--ok); transition: width 300ms var(--ease-out, ease-out); }
+[data-shell='root'] .room-vote .muted { align-self: center; min-width: 5rem; text-align: end; }
+@media (min-width: 40rem) {
+  [data-shell='root'] .room-vote > li { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr) auto; align-items: center; }
+  [data-shell='root'] .room-bar { grid-row: auto; }
+}
+@media (prefers-reduced-motion: reduce) { [data-shell='root'] .room-bar > span { transition: none; } }

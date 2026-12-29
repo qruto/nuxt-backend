@@ -78,7 +78,7 @@
     font-family: var(--bk-font-control, var(--bk-font));
     letter-spacing: var(--bk-tracking-control, revert-layer);
     border-radius: var(--bk-radius-control);
-    background: transparent;
+    background: var(--bk-background-control, transparent);
     color: var(--bk-ink);
     font-weight: 600;
     font-size: 0.88rem;

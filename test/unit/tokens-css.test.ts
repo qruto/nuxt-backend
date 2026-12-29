@@ -174,13 +174,15 @@ describe('component tokens', () => {
     }
   })
 
-  it('leaves the tracking, the split outline widths and the press states unset, so an app that sets none sees no change', () => {
+  it('leaves the tracking, the split outline widths, the button faces and the press states unset, so an app that sets none sees no change', () => {
     for (const token of [
       '--bk-tracking-heading',
       '--bk-tracking-control',
       '--bk-tracking-label',
       '--bk-border-width-surface',
       '--bk-border-width-control',
+      '--bk-background-accent',
+      '--bk-background-control',
       '--bk-shadow-control-hover',
       '--bk-shadow-control-active',
       '--bk-offset-control-hover',
@@ -254,6 +256,36 @@ describe('component tokens', () => {
     expect(lowest).toContain('--_bk-press-offset: var(--bk-offset-control-active, var(--bk-offset-control-hover));')
     expect(lowest).toContain('transition: var(--bk-transition-control);')
     expect(lowest).toContain('letter-spacing: var(--bk-tracking-heading);')
+  })
+
+  it('fills every accent button and every other drawn button from its face token, and no text button', () => {
+    let accents = 0
+    let controls = 0
+    for (const [name, css] of stylesheets) {
+      for (const [, selector, body] of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const rule = `${name} ${selector!.trim()}`
+        // The text on an accent is set for its face token's fill: a button filled past it could not be read.
+        const accent = /background: var\(--bk-background-accent, var\(--(?:bk|auth)-accent\)\);/.test(body!)
+        expect(body, rule).not.toMatch(/background: var\(--(?:bk|auth)-accent\);/)
+        if (/(?:^|[;\s])color: var\(--(?:bk|auth)-on-accent\);/.test(body!)) expect(accent, rule).toBe(true)
+        if (accent) accents++
+        else if (body!.includes('box-shadow: var(--_bk-press-shadow, var(--bk-shadow-control));')) {
+          controls++
+          expect(body, rule).toMatch(/background: var\(--bk-background-control, (?:transparent|var\(--bk-surface\))\);/)
+        }
+        if (/box-shadow: none;/.test(body!) && /translate: none;/.test(body!)) expect(body, rule).toContain('background: none;')
+      }
+    }
+    expect(accents).toBeGreaterThan(30)
+    expect(controls).toBeGreaterThan(20)
+  })
+
+  it('never fills with the ink where it sets a text color: the ink is the text\'s color, and would hide it', () => {
+    for (const [name, css] of stylesheets) {
+      for (const [, selector, body] of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        if (/background(?:-color)?:\s*(?:var\(--bk-ink\)|currentcolor);/i.test(body!)) expect(body, `${name} ${selector!.trim()}`).not.toMatch(/(?:^|[;\s])color:/)
+      }
+    }
   })
 
   it('presses only the element in the state, hovers only under a pointer that hovers, and moves nothing for someone who asked for less motion', () => {

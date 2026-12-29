@@ -64,6 +64,11 @@ export const backend = defineBackend({
       },
     },
   },
+  // Who may sign up. The first phase holds until an administrator picks
+  // another in the console's Access tab, so Panels is open to everyone, and
+  // can be closed to invited people or a waitlist with no deploy. The demo's
+  // rule above (`canSignIn`) is asked after the phase, in each of them.
+  access: { phases: ['public', 'invite-only', 'early-access'] },
   hooks: {
     // The onboarding sequence below, once an account exists. The packaged
     // welcome email has already gone out.

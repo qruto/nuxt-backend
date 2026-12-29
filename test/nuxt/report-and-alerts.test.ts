@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, reactive, ref } from 'vue'
 import { mount } from '@vue/test-utils'
+import { useNuxtApp } from '#imports'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { backendError } from '#hub/errors'
@@ -278,6 +279,25 @@ describe('useContactForm', () => {
       write(form)
       await expect(form.send()).resolves.toBe(false)
       expect(form.state.value, form.error.value?.code).toBe(state)
+    }
+  })
+
+  it('asks for a visitor\'s fields while the browser hydrates the server\'s render, then knows who is signed in', async () => {
+    const nuxtApp = useNuxtApp()
+    nuxtApp.isHydrating = true
+    try {
+      let first: boolean | undefined
+      const form = withComposable(() => {
+        const contact = useContactForm({ api: contactApi })
+        first = contact.isSignedIn.value
+        return contact
+      })
+      expect(first).toBe(false)
+      await nextTick()
+      expect(form.isSignedIn.value).toBe(true)
+    }
+    finally {
+      nuxtApp.isHydrating = false
     }
   })
 

@@ -77,7 +77,7 @@
 
   [data-gift='send'] {
     justify-self: start;
-    background: var(--bk-accent);
+    background: var(--bk-background-accent, var(--bk-accent));
     border-color: var(--bk-accent);
     color: var(--bk-on-accent);
     font-weight: 600;

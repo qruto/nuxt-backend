@@ -259,8 +259,9 @@ the *published* package, not `src/`). Each has a job beyond being documentation:
   `templates/panels/`, then run `pnpm panels:sync`**: `scripts/sync-panels.mjs` copies
   `app/` to the site's root and `backend/` to `website/backend/` byte for byte (the layout
   becomes `layouts/panels.vue`, the landing `pages/playground/index.vue`, and the site's
-  `backend/routes.ts` says `base = '/playground'`). The site's own files (its config, its docs
-  pages, the docs demos' counter, codegen) are the script's `OWNED`. CI runs
+  `backend/routes.ts` says `base = '/playground'`; the script's header lists every other
+  difference). The site's own files (its config, its docs pages, the docs demos' counter, the
+  writers' room, codegen) are the script's `OWNED`. CI runs
   `node scripts/sync-panels.mjs --check`, and `test/unit/panels-sync.test.ts` pins the mount,
   the catalog and the dependencies.
 - **[`examples/advanced/`](./examples/advanced)** — every customization seam at once (local
@@ -772,7 +773,7 @@ pnpm try
 
 1. It reuses the website's local deployment (the one `website/.env.local` names) or provisions one with no account. It never touches a cloud deployment: `pnpm dev` keeps using the one the root `.env.local` names.
 2. It pushes the deployment's env: `SITE_URL` set to the origin the app is served at, a generated `AUTH_SECRET`, and `BACKEND_ENVIRONMENT=development`, so any `https://*.localhost` origin of this machine signs in too and codes print in the terminal.
-3. It forwards the sandbox keys in the root `.env.local`, a Polar sandbox token (`BILLING_ACCESS_TOKEN`), a Resend key and an AI gateway key, and syncs the catalog to Polar's sandbox ([Develop on real sandboxes](https://nuxt-backend.dev/docs/test/sandboxes)). Without them, billing, email and AI read `missing`, and their rows show empty states: with no gateway key nothing is drawn. When `pnpm dev` sells through another provider (`BILLING_PROVIDER` in that file), the kit takes Polar's token from `POLAR_ACCESS_TOKEN` in the root `.env.sandbox`.
+3. It forwards the sandbox keys in the root `.env.local`, a Polar sandbox token (`BILLING_ACCESS_TOKEN`), a Resend key and an AI gateway key, and syncs the catalog to Polar's sandbox ([Develop on real sandboxes](https://nuxt-backend.dev/docs/test/sandboxes)). Without them, billing, email and AI read `missing`, and the rows that need a checkout or an email show empty states. The free plan with its 30 credits starts without a billing key, and prepared models stand in for the real ones ([Draw without a key](#draw-without-a-key)). When `pnpm dev` sells through another provider (`BILLING_PROVIDER` in that file), the kit takes Polar's token from `POLAR_ACCESS_TOKEN` in the root `.env.sandbox`.
 4. It serves the app at `https://nuxt-backend.localhost` through [portless](https://portless.sh), and the deployment's own URLs beside it (`https://api.nuxt-backend.localhost`, `https://site.nuxt-backend.localhost`), so a phone can reach them and no browser sees mixed content.
 5. It runs `convex dev`, seeds the personas and their strips, queues Panels' canned ideas to be drawn when the root `.env.local` holds an AI gateway key (`AI_GATEWAY_API_KEY`), and starts the docs and the playground.
 
@@ -818,13 +819,13 @@ A local deployment gets no webhooks from Polar or Resend, so the rows that wait 
 
 One click signs in as the owner, the member or the admin: the **Sign in as** key in the corner of every page, open on the sign-in page. It is the ordinary sign-in by code with the code read for you, from the local deployment's log, so the kit offers it only where it serves this machine alone: not with `--lan` or `--tailscale`.
 
-Everyone signs in with a sign-in code too: type the address on the sign-in page, and the code prints in the `pnpm try` terminal, where a `development` deployment echoes every code. Every workspace starts on Panels' free plan, through the package's own start.
+Everyone signs in with a sign-in code too: type the address on the sign-in page, and the code prints in the `pnpm try` terminal, where a `development` deployment echoes every code. Every workspace starts on Panels' free plan, through the package's own start, with or without a billing key.
 
 | Persona | Sign in with | What it has |
 |---|---|---|
 | Admin | `delivered+tryplaygroundadmin@resend.dev` | The app-wide admin role: the admin console with its Reports, Queue, Costs, Flags, Analytics and Demo tabs. The dev inbox never shows an administrator's mail. |
 | Passkey-only admin | `delivered+trypasskeyonlyadmin@resend.dev` | An administrator who signs in with a passkey only, as the public demo requires of its admins. It has no passkey here, so nobody signs in as it: a code asked for it is never sent. |
-| Owner on Studio | `delivered+tryworkspaceowner@resend.dev` | Owns the Acme workspace, on the free plan until you subscribe it to Studio (see below): 400 credits a month and the queue's head start. Its strip "Two pigeons open a café" is drawn, and its "Your strip is ready" notification waits unread. |
+| Owner on Studio | `delivered+tryworkspaceowner@resend.dev` | Owns the Acme workspace, on the free plan until you subscribe it to Studio (see below): 400 credits a month and the queue's head start. Its strip "Two pigeons open a café" is drawn, and its "Your strip is ready" notification waits unread. Two notes in the writers' room's library, "Pip and Coo" and "The windowsill café", out of the free plan's three. |
 | Member | `delivered+tryworkspacemember@resend.dev` | A member of Acme: its plan, credits and strips, no billing or member management. Its strip "The office plant plots a takeover" stopped before it was drawn. |
 | Free user | `delivered+tryfreeplanpersona@resend.dev` | A personal workspace on the free plan, with 30 credits a month: one strip. Its drawn strip "A snail enters a marathon" has an open report from the owner. It answered "How did you hear about us?" with a podcast. |
 | Gift purchaser | `delivered+trygiftpurchaser@resend.dev` | Buys a credit pack, then gives one to the gift recipient. |
@@ -835,7 +836,7 @@ The drawn strips' panels are three small fixture images (`scripts/try/fixtures/`
 
 #### Draw without a key
 
-With no `AI_GATEWAY_API_KEY` in the root `.env.local`, prepared models stand in for the real ones on the kit's local deployment (`website/backend/tryModels.ts`): three captions, three of the fixture images, two seconds a call, nothing spent. The rest is the real thing: the line, the progress, the credits, the provenance record and the "Your strip is ready" notification. A photo is always found safe. Add a gateway key and start again for real drawings.
+With no `AI_GATEWAY_API_KEY` in the root `.env.local`, prepared models stand in for the real ones on the kit's local deployment (`website/backend/tryModels.ts`): three captions, three of the fixture images, two seconds a call, nothing spent. The rest is the real thing: the line, the progress, the credits, the provenance record and the "Your strip is ready" notification. In the writers' room, the helper and the script answer word by word over the same two seconds, and the library finds a note by the words it shares with the question. A photo or a text is always found safe. Add a gateway key and start again for real drawings.
 
 #### Buy the paid states once
 
@@ -867,6 +868,7 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 | Your data | `/playground/security` | Owner on Studio, then Leaving user | **Your data** gives a link to one JSON export of the account, its strips' files among them. As the owner, deleting is refused with `sole_owner`: Milo still belongs to Acme. As the leaving user it deletes the account and lands on the sign-in page; the admin console no longer lists it. |
 | Keep the account | `/playground/account/keep` | Leaving user | Where the "keep my account" link of a scheduled deletion lands: from that email it cancels the deletion; opened bare, it says there is nothing to cancel. |
 | Admin console | `/playground/admin` | Admin, then Member | The admin sees every persona under Users and Acme under Workspaces, read-only, with **Impersonate** on Milo; impersonating reloads Panels as him with the banner saying so. As the member, the console is the 404 of a page that does not exist. |
+| Launch phases | `/playground/admin` › **Access** | Admin, then Anyone | **Launch phase** reads "Now: Public". Move to Invite only: it asks to confirm that it is you when the last sign-in is over ten minutes old. Signed out, `/playground/waitlist` then says that signing up takes an invite, and a new address is refused on the sign-in page. Move back to Public after. |
 | Passkey-only admin | `/playground/admin` | Admin | **View** on Pia Passkey reads "Signs in with passkeys only." with **Allow sign-in codes again**. Asking a code for her address on the sign-in page sends none: the terminal shows the "Sign in with your passkey" email instead. |
 
 #### Data
@@ -925,6 +927,9 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 | Feature | Try it | As | Expected |
 |---|---|---|---|
 | Canned ideas | `/playground/admin/demo` | Admin, then Free user | Once the canned ideas' jobs finish, the Demo tab reads "4 of 4 canned ideas drawn." As the free user, each idea under "Start from an idea" on the strips page then reads "(free)", and a strip started from one is copied ready at once, with no model call and no credits. |
+| Story helper | `/playground/writers-room` | Owner on Studio | Send "Plan a strip about Pip and Coo": the answer arrives word by word, keeps to the note "Pip and Coo", and takes one credit. After a reload it is under **Earlier chats**. |
+| Notes | `/playground/writers-room` | Owner on Studio | Ask "Who runs the café?" under **Ask your notes**: the closest passages show with their note and how close they are. The head reads "2 of 3" on the free plan; a third note fills it, and the form gives way to a link to Studio, which keeps as many as you like. |
+| Script | `/playground/writers-room` | Free user | **Write the script** for an idea of your own: the three frames fill as the lines are written, for one credit. **Start this strip** then opens a new strip from the idea. |
 | Photo upload | `/playground/strips` | Free user | On the page of a strip not drawn yet, a JPEG, PNG or WebP photo under 8 MB is checked, stripped of its location data and shown; another type is refused. The drawing uses it. |
 | Reports | `/playground/admin` › **Reports** | Admin, then Free user, then Member | "A snail enters a marathon" with Olive's open report; hiding it takes it off the free user's list. As the member, **Report this strip** on "Two pigeons open a café" opens the reasons, and sending one thanks the reporter and adds a report here. A strip of one's own has no such line. |
 | Report form | `/playground/report` | Anyone | The public notice form, for people without an account too: a link, a reason and why. |
@@ -934,6 +939,7 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
+| Human vote | `/playground/writers-room` | Anyone | Signed out too: press an idea under "What should Panels draw next?", and its count goes up at once in every open browser. Each vote carries a proof that `verifyHuman` reads. |
 | Bot protection | `/playground/admin` › **System** | Admin | The kit sets no protection secret, so the System tab reads protection as taking nothing, with why. |
 
 #### Monitoring

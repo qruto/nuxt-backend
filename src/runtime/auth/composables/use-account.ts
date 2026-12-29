@@ -3,6 +3,7 @@ import { computed, inject, type ComputedRef } from 'vue'
 import { ConvexAuthStateKey, useAction, useMutation } from 'nuxt-convex-module/client'
 import type { AccountDeletion, AccountExport, AccountExportStatus } from '../../../convex/auth/account/index'
 import { useActions } from '../../core/utils/actions'
+import { useHydrated } from '../../core/utils/hydrated'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
@@ -134,6 +135,7 @@ export function useAccount(options: UseAccountOptions = {}): UseAccountReturn {
   const api = useBackendNamespace<AccountApi>('account', 'useAccount', options.api)
   const auth = useAuthSession()
   const state = inject(ConvexAuthStateKey, null)
+  const hydrated = useHydrated()
   const signedOut = computed(() => state == null || !state.isAuthenticated.value)
   const authLoading = computed(() => state != null && state.isLoading.value)
 
@@ -159,6 +161,8 @@ export function useAccount(options: UseAccountOptions = {}): UseAccountReturn {
       return status === undefined ? undefined : status?.remaining ?? 0
     }),
     confirmation: computed(() => {
+      // The server knows no address, so the browser's first render shows none either.
+      if (!hydrated.value) return ''
       const email = (auth.user.value as { email?: unknown } | null | undefined)?.email
       return typeof email === 'string' ? email : ''
     }),

@@ -92,6 +92,14 @@
     --bk-shadow-control: none;
     --bk-shadow-overlay: 0 8px 24px color-mix(in srgb, black 24%, transparent);
 
+    /* The faces of buttons: what an accent button (and everything else filled
+       with the accent) is filled with, and what every other drawn button is.
+       Each is a `background` value, so a gradient goes too. Left at
+       `inherit`, the first is `--bk-accent` and the second lets the page
+       through. A text button sets `background: none` itself. */
+    --bk-background-accent: inherit;
+    --bk-background-control: inherit;
+
     /* The press: a button drawn as a button can change its shadow and move
        on hover and while pressed (`translate` values: `-1px -2px` lifts it,
        `2px 2px` lands it). Left at `inherit`, a hover keeps the resting

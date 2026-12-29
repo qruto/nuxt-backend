@@ -11,8 +11,6 @@ export interface SeededAccount {
 /** What seeding runs with. */
 export interface SeedContext {
   convexRun: (fn: string, args: Record<string, unknown>) => Promise<unknown>
-  /** The sandbox catalog ids (`billing.generated.ts`); absent while billing is missing. */
-  catalog?: { products?: Record<string, string>, gifts?: Record<string, string>, plans?: Record<string, { month?: string, year?: string }>, free?: string } | undefined
   /** The deployment holds an AI gateway key: the canned-idea cache is drawn. */
   ai?: boolean
   /** The fixture panels a ready strip is drawn with, base64 PNG images, read from `fixtures/` when absent. */
