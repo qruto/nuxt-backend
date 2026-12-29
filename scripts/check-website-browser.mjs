@@ -18,6 +18,9 @@
 // - What a reader works answers: on a phone the "On this page" drawer goes to
 //   the heading tapped in it, and what is typed right after the search's
 //   shortcut is in its field, the first letters included.
+// - The header's menus and the search bring no style sheet with them: the
+//   browser lays the whole page out again for one, in the frame the menu
+//   should open in (website/components/IconsAhead.vue).
 // - No page rendered at build time has `'strict-dynamic'` in its policy, even
 //   one that starts (see `pageFailures`).
 //
@@ -186,8 +189,36 @@ async function searchTyping(page) {
   if (value !== word) throw new Error(`typed "${word}", and the field has "${value}"`)
 }
 
+/** Opens the search and each of the header's menus on the homepage, and looks for a style that came with one. */
+async function menusDrawnAhead(page) {
+  await page.goto(new URL('/', page.url()).href, { waitUntil: 'load' })
+  await settled(page)
+  await page.evaluate(() => {
+    globalThis.lateStyles = []
+    new MutationObserver((changes) => {
+      for (const { addedNodes } of changes) {
+        for (const node of addedNodes) if (node.nodeName === 'STYLE') globalThis.lateStyles.push(node.textContent.slice(0, 60))
+      }
+    }).observe(document.head, { childList: true })
+  })
+  const controls = page.locator('header :is([aria-haspopup=menu], [aria-haspopup=dialog]):visible')
+  const count = await controls.count()
+  if (count < 3) throw new Error(`the header has ${count} controls that open something, not the search and two menus`)
+  for (let at = 0; at < count; at++) {
+    await controls.nth(at).click()
+    const opened = page.locator('[role=menu], [role=dialog]').first()
+    await opened.waitFor({ timeout: 10_000 })
+    await page.waitForTimeout(300)
+    await page.keyboard.press('Escape')
+    await opened.waitFor({ state: 'detached', timeout: 5000 })
+  }
+  const late = await page.evaluate(() => globalThis.lateStyles)
+  if (late.length) throw new Error(`${late.length} styles came with a menu: ${late.join(', ')}`)
+}
+
 /** The controls to try, each on a page of its own, on the screen it is for. */
 const CONTROLS = [
+  { name: 'the menus of the header, drawn ahead', use: menusDrawnAhead, screen: { viewport: { width: 1280, height: 800 } } },
   { name: 'the contents drawer on a phone', use: contentsDrawer, screen: { viewport: { width: 390, height: 844 }, hasTouch: true } },
   { name: 'typing into the search as it opens', use: searchTyping, screen: { viewport: { width: 1280, height: 800 } } },
 ]
@@ -225,7 +256,7 @@ async function main() {
       process.exitCode = 1
       return
     }
-    console.log(`${site} in ${name}: the homepage, the docs and the playground start, their links open in the app, the contents drawer and the search answer, and the policy blocks no script and no icon.`)
+    console.log(`${site} in ${name}: the homepage, the docs and the playground start, their links open in the app, the contents drawer, the search and the header's menus answer, and the policy blocks no script and no icon.`)
   }
   finally {
     await browser.close()
