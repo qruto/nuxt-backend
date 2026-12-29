@@ -57,8 +57,6 @@ export function clientOf(address: string): string {
 /**
  * An IP address as a request names it: IPv4 dotted, or IPv6 in hex groups
  * (an embedded IPv4 tail included), with no port, brackets or zone.
- *
- * @internal
  */
 export function isIpAddress(value: string): boolean {
   return IPV4.test(value) || isIpv6(value)
