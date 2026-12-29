@@ -401,14 +401,20 @@ export function useMemberTicket(options: UseMemberTicketOptions = {}): UseMember
   const runIssue = api.issueMemberTicket ? useMutation(api.issueMemberTicket) : null
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
-  // What `issue` answered, until the live read catches up with it.
+  // What `issue` answered, until the live read's next answer, which knows
+  // of a revoke too, or a change of session: neither lets a late one in.
   const issued = ref<MemberTicket | null>(null)
+  let answers = 0
+  watch([read.data, signedOut], () => {
+    answers++
+    issued.value = null
+  }, { flush: 'sync' })
   const invitePath = usePagePath('invite')
   const origin = usePageOrigin()
   const ticket = computed<MemberTicket | null | undefined>(() => {
     if (authLoading.value) return undefined
     if (signedOut.value) return null
-    return read.data.value?.state === 'issued' || !issued.value ? read.data.value : issued.value
+    return issued.value ?? read.data.value
   })
   const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
   return {
@@ -420,8 +426,9 @@ export function useMemberTicket(options: UseMemberTicketOptions = {}): UseMember
     }),
     issue: () => run(async () => {
       if (!runIssue) throw missingTickets('issueMemberTicket')
+      const before = answers
       const answer = await runIssue({})
-      issued.value = answer
+      if (answers === before) issued.value = answer
       return answer
     }),
     isLoading: combined.isLoading,
