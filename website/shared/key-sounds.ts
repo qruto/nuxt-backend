@@ -8,7 +8,8 @@
 // has no body to press, so it is a keyboard touched gently.
 //
 // The rule is the one of design.md §11, Sound: what a reader can press makes
-// a sound. A field holds something, so it is silent.
+// a sound. A field holds something, so it is silent, and so is a copy button
+// under its tick.
 
 /** Each sound and the recording it is cut from, in the file's order. */
 export const KEY_SOUNDS = {
@@ -43,7 +44,7 @@ const PARTS: [selector: string, sound: Exclude<KeySound, 'on' | 'off'> | 'switch
 /** The part under `target` that is pressed, and the sound it makes; nothing for one that cannot be. */
 export function soundingPart(target: EventTarget | null): { part: Element, sound: KeySound } | undefined {
   const part = target instanceof Element && target.closest(PRESSED)
-  if (!part || part.matches(':disabled, [aria-disabled="true"], :has(:disabled)')) return
+  if (!part || part.matches(':disabled, [aria-disabled="true"], :has(:disabled, [class*="copy-check"])')) return
   const sound = PARTS.find(([selector]) => part.matches(selector))![1]
   if (sound !== 'switch') return { part, sound }
   const flip = part.matches('[role="switch"]') ? part : part.querySelector('[role="switch"]')!

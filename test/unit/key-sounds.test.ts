@@ -53,6 +53,7 @@ describe('the sound of a part', () => {
     ['a disabled key', '<button id="pressed" class="k" disabled>Send</button>'],
     ['a busy key', '<button id="pressed" class="k" aria-disabled="true">Send</button>'],
     ['a disabled switch', '<label id="pressed" class="k"><input type="checkbox" role="switch" disabled>AI</label>'],
+    ['the copy button of a code block, under its tick', '<button id="pressed" aria-label="Copy code"><span class="i-lucide:copy-check"></span></button>'],
   ])('%s is silent', (_name, html) => {
     expect(soundOf(html)).toBeUndefined()
   })

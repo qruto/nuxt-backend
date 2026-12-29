@@ -350,7 +350,8 @@ grows. Resting UI whispers: blur under 8px, offset under 4px.
 
 No edge at night is black: a rim, a seam, a slot and the wall a key stands on
 (`--key-wall`) are deep green, and a coloured key's wall is its own colour,
-deeper. Shades are a green near black at night. By day they are a near-black of the ground's own hue
+deeper. **A wall is always deeper than the foot of its face,** by day and by
+night: a lighter one reads as a grey lip, and the key as hollow. Shades are a green near black at night. By day they are a near-black of the ground's own hue
 (`rgb(13 38 32)`) at a few percent: a deep soft shade on a pale page reads as
 dirt, so an edge and a contact line do its work.
 
@@ -416,7 +417,7 @@ The relief parts are in §7. The components wrap the parts that take props:
 | `<Strip>` | `strip` | `tone`, `vertical` |
 | `<Key>` | `k` | `to` (a link) or a button's `type`; `size`, `signal`, `pressed` (a button's toggle state; a link's `aria-current="true"`), `disabled` (a link loses its `href`), `loading` (disabled and busy, with a spinner), `code` (a label that is code or an id keeps its case), `wrap` (a long label wraps inside the key) |
 | `<Lcd>` | `lcd` | `label`, `live` |
-| `<CopyKey>` | `k` | `text`, `name` (what it copies). The one way to copy: a square key at the end of the well that holds the text, one `--gap` from its edges, with two sheets in pixels that turn into a tick |
+| `<CopyKey>` | `k` | `text`, `name` (what it copies). The one way to copy: a square key at the end of the well that holds the text, one `--gap` from its edges, with two sheets in pixels that turn into a tick. Under the tick it stays down and cannot be pressed, as every copy button |
 
 **A control looks like what it does.** A key is for doing something here, so it
 is drawn as the thing it works: a digit is a keypad key, a passkey a

@@ -47,10 +47,10 @@
   --key-face:    linear-gradient(180deg, var(--key-hi) 0%, var(--key-mid) 50%, var(--key-lo) 100%);
   --key-down:    linear-gradient(180deg, var(--key-down-hi), var(--key-down-lo));
   /* A key at rest: a lit top edge, and the wall it stands on, two pixels of
-     the key's own metal, over a soft cast. Pressed, it drops by its wall into
+     the key's own metal, deeper than its face, over a soft cast. Pressed, it drops by its wall into
      the plate. The two lists run in the same order, so one eases into the
      other. */
-  --key-wall: light-dark(#c3cbc6, #2c4135);
+  --key-wall: light-dark(#c3cbc6, #0f2016);
   --key-shadow:
     inset 0 1px 0 light-dark(rgb(255 255 255 / 1), rgb(214 255 229 / 0.20)),
     0 0 0 1px light-dark(rgb(13 38 32 / 0.10), transparent),

@@ -192,7 +192,8 @@ export default defineAppConfig({
       // Code is on a screen, like everything the package prints, under a
       // metal plate with its file's name.
       // The screen is positioned and comes after its copy button, so the button is lifted over it.
-      pre: { slots: { base: 'lcd lcd-page [--lcd-r:var(--r)] [--lcd-rim:2px] text-(--lcd-ink)', header: 'code-plate', copy: 'z-1' } },
+      // While the button shows its tick it cannot be pressed.
+      pre: { slots: { base: 'lcd lcd-page [--lcd-r:var(--r)] [--lcd-rim:2px] text-(--lcd-ink)', header: 'code-plate', copy: 'z-1 has-[[class*=copy-check]]:pointer-events-none' } },
       codeGroup: { slots: { list: 'code-plate', indicator: 'slot slot-xs' } },
       // A step's number is a digit on a small screen of its own.
       steps: {

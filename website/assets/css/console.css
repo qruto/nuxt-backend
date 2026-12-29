@@ -77,7 +77,8 @@
     outline-offset: 3px;
   }
 
-  &:is(:disabled, [aria-disabled='true']) {
+  /* A key held down (`.k-down`) is not faded: it has just done its work. */
+  &:is(:disabled, [aria-disabled='true']):not(.k-down) {
     opacity: 0.5;
     cursor: not-allowed;
     transform: none;
@@ -371,13 +372,14 @@
     inset 0 3px 7px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 14%, transparent), rgb(2 10 6 / 0.45)),
     inset 0 0 0 1px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 12%, transparent), rgb(2 10 6 / 0.30)),
     0 1px 0 light-dark(rgb(255 255 255 / 0.80), rgb(190 255 214 / 0.12));
-  /* A key moulded of the glass. */
-  --seam: light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 62%, var(--c, var(--ok-lit))), #1b2a21);
+  /* A key moulded of the glass. Its wall and its edge are its own colour,
+     deeper than the foot of its face: a lighter wall reads as a grey lip. */
+  --seam: light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 62%, var(--c, var(--ok-lit))), color-mix(in oklab, var(--bloom, var(--ok-bloom)) 14%, #04120a));
   --key-ink: var(--lcd-ink);
-  --key-wall: light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 70%, var(--c, var(--ok-lit))), #2c4135);
+  --key-wall: light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 70%, var(--c, var(--ok-lit))), color-mix(in oklab, var(--bloom, var(--ok-bloom)) 19%, #04120a));
   --key-face: linear-gradient(180deg,
-    light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 5%, #fff), color-mix(in oklab, var(--bloom, var(--ok-bloom)) 24%, #18211c)),
-    light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 28%, #fff), color-mix(in oklab, var(--bloom, var(--ok-bloom)) 11%, #121915)));
+    light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 5%, #fff), color-mix(in oklab, var(--bloom, var(--ok-bloom)) 38%, #18211c)),
+    light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 28%, #fff), color-mix(in oklab, var(--bloom, var(--ok-bloom)) 24%, #121915)));
   --key-down: linear-gradient(180deg,
     light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 58%, #fff), color-mix(in oklab, var(--bloom, var(--ok-bloom)) 8%, #0a110d)),
     light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 38%, #fff), color-mix(in oklab, var(--bloom, var(--ok-bloom)) 16%, #121915)));
