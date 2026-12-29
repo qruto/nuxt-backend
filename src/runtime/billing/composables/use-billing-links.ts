@@ -54,9 +54,9 @@ export interface UseBillingCheckoutLinkReturn {
   softOptIn: ComputedRef<boolean>
   /** The opt-out box's value, sent with the checkout while `softOptIn` is on. */
   emailOptOut: Ref<boolean>
-  /** The consent box (`<PricingDigitalConsent>`), unticked at first: while it shows, a pack is sold only once it is ticked. */
+  /** The consent box (`<PricingDigitalConsent>`), unticked at first: while it shows, nothing is sold until it is ticked. */
   digitalConsent: Ref<boolean>
-  /** Whether that box shows: the link sells a pack, `appConfig.backend.billing.digitalConsent` is on, and the checkout's options say nothing of the consent themselves. */
+  /** Whether that box shows: `appConfig.backend.billing.digitalConsent` is on for a link that sells a pack, or `planConsent` for a plan's, and the checkout's options say nothing of the consent themselves. */
   showsDigitalConsent: ComputedRef<boolean>
   /** `true` while the person's billing access is read. */
   isLoading: ComputedRef<boolean>
@@ -85,7 +85,7 @@ export function useBillingCheckoutLink(item: MaybeRefOrGetter<CheckoutItem>, opt
   const checkout = createCheckout(billing)
   const { canManage, softOptIn, isLoading, isReady } = useBillingAccess(billing.getBilling)
   const emailOptOut = ref(false)
-  const consent = useDigitalConsent(() => canManage.value && toValue(item).pack !== undefined && toValue(options.checkout)?.digitalConsent === undefined)
+  const consent = useDigitalConsent(() => canManage.value && toValue(options.checkout)?.digitalConsent === undefined, () => (toValue(item).pack === undefined ? 'plan' : 'pack'))
   // Async, so an unticked box is a failure of the session like any other.
   const session = useSessionOpener(async () => checkout(toValue(item), {
     ...toValue(options.checkout),

@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import type { PricingDigitalConsentProps } from '../../parts'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { useLabels } from '../../core/composables/use-labels'
+import { injectPricingTableLabels } from './pricing-table'
 
 /**
  * The unticked box a credit pack's purchase asks first: the buyer wants the
@@ -10,12 +13,16 @@ import { useLabels } from '../../core/composables/use-labels'
  * `<BillingCheckoutLink>` that sells a pack, unless
  * `appConfig.backend.billing.digitalConsent` is `false`. Its words are the
  * `pricing` label `digitalConsent`, or `digitalContentConsent` with
- * `'content'`, for digital content that ends the right.
+ * `'content'`, for digital content that ends the right. With `plan`, it is
+ * the box of a plan's purchase, which `appConfig.backend.billing.planConsent`
+ * turns on, in the words of the label `planConsent`.
  */
 defineOptions({ name: 'PricingDigitalConsent' })
+const props = defineProps<PricingDigitalConsentProps>()
 const agreed = defineModel<boolean>({ required: true })
-const { t } = useLabels('pricing')
+const { t } = injectPricingTableLabels() ?? useLabels('pricing')
 const config = useBackendConfig()
+const text = computed(() => t(props.plan ? 'planConsent' : config.billing.digitalConsent === 'content' ? 'digitalContentConsent' : 'digitalConsent'))
 </script>
 
 <template>
@@ -28,7 +35,7 @@ const config = useBackendConfig()
       data-pricing="digital-consent-box"
       type="checkbox"
     >
-    <span data-pricing="digital-consent-text">{{ t(config.billing.digitalConsent === 'content' ? 'digitalContentConsent' : 'digitalConsent') }}</span>
+    <span data-pricing="digital-consent-text">{{ text }}</span>
   </label>
 </template>
 

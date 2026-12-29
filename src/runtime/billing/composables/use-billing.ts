@@ -407,7 +407,8 @@ export interface CheckoutOptions {
    * (`nuxt-backend/billing`), or your translation of it: they keep 14 days
    * to withdraw for the credits they don't use. `'content'` for a pack that
    * is digital content, under `DIGITAL_CONTENT_CONSENT.text`: they lose the
-   * right. The server records
+   * right. For a plan, `true` under `PLAN_CONSENT.text`: it starts at once,
+   * and they pay for what they used if they withdraw. The server records
    * the proof and emails the buyer a confirmation. `false` rejects the
    * checkout as `invalid_input` (`digitalConsent`), so keep the buy button
    * off until the box is ticked. Omit it where no box shows.

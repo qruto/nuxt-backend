@@ -425,6 +425,7 @@ Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountE
 | `BILLING_EVENTS` | Polar's webhook event names, every one it sends: an email event under one of them is a billing event, which email never tracks. |
 | `DIGITAL_CONSENT` | The checkbox for a credit pack whose credits arrive at once: the buyer keeps their 14 days for the credits they don't use. |
 | `DIGITAL_CONTENT_CONSENT` | The checkbox for digital content delivered at once, such as an e-book: the buyer loses the right to withdraw. |
+| `PLAN_CONSENT` | The checkbox for a plan, which starts as soon as it is paid: the buyer keeps their 14 days, and pays for what they used by then. |
 | `BILLING_CAPABILITIES` | What each provider's API can do, as values: the one source the runtime, the doctor and the docs read. |
 | `BillingHttpError` | A provider's HTTP answer that was not a success. |
 | `BillingUnsupportedError` | A call a provider's API does not offer: the app shows the dashboard or the portal instead. |

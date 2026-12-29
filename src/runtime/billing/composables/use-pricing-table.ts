@@ -161,6 +161,10 @@ export interface UsePricingTableReturn {
   digitalConsent: Ref<boolean>
   /** Whether that box shows: there is a pack the caller may buy, and `appConfig.backend.billing.digitalConsent` is on. */
   showsDigitalConsent: ComputedRef<boolean>
+  /** The consent box of a plan (`<PricingDigitalConsent plan>`) above the plans, unticked at first: while it shows, a plan is sold only once it is ticked. */
+  planConsent: Ref<boolean>
+  /** Whether that box shows: the caller would buy a plan here, not switch one, and `appConfig.backend.billing.planConsent` is on. */
+  showsPlanConsent: ComputedRef<boolean>
   /** The EU soft opt-in's "Don't email me" box, under the checkout buttons while a topic takes it. */
   emailOptOut: Ref<boolean>
   /** Whether that box shows. */
@@ -395,6 +399,8 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
   const optOut = () => (showsEmailOptOut.value ? { emailOptOut: emailOptOut.value } : {})
 
   const consent = useDigitalConsent(() => packs.value.length > 0 && isAuthenticated.value && billing.canManage.value)
+  // A subscriber switches plans, which agreed to this already; a gifted plan's holder buys one.
+  const planConsent = useDigitalConsent(() => plans.value.some(plan => !plan.isFree) && isAuthenticated.value && billing.canManage.value && (!billing.isSubscribed.value || billing.pass.value !== null), 'plan')
 
   /** Where a checkout of this kind returns, when the `successUrl` option names it. */
   function returnTo(kind: 'plan' | 'pack', key: string): { successUrl?: string } {
@@ -412,7 +418,8 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
   const subscribeAt = (key: string, at?: PricingInterval) => run(key, () => t('checkingOut'), async () => {
     const plan = planByKey(key)
     if (!plan) return
-    opened(await withCampaign(Boolean(plan.promotion), campaignOptions => billing.checkout({ plan: plan.key, interval: at ?? plan.interval }, { redirect: redirect(), ...payIn(plan.priceAt.currency), ...optOut(), ...returnTo('plan', key), ...campaignOptions })))
+    const agreed = planConsent.option()
+    opened(await withCampaign(Boolean(plan.promotion), campaignOptions => billing.checkout({ plan: plan.key, interval: at ?? plan.interval }, { redirect: redirect(), ...payIn(plan.priceAt.currency), ...agreed, ...optOut(), ...returnTo('plan', key), ...campaignOptions })))
   })
   const subscribe = (key: string) => subscribeAt(key)
   const switchAt = (key: string, at?: PricingInterval) => run(key, () => t('changing'), async () => {
@@ -602,6 +609,8 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     change,
     digitalConsent: consent.agreed,
     showsDigitalConsent: consent.shows,
+    planConsent: planConsent.agreed,
+    showsPlanConsent: planConsent.shows,
     emailOptOut,
     showsEmailOptOut,
     offersTrial,

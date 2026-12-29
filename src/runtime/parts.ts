@@ -121,6 +121,11 @@ export interface PricingPackCardProps extends PricingPartProps {
   /** The pack: its live pricing, joined with the app's copy. */
   pack: ResolvedPack
 }
+/** `PricingDigitalConsent`: the consent box of a purchase. */
+export interface PricingDigitalConsentProps {
+  /** Of a plan rather than a credit pack. */
+  plan?: boolean
+}
 
 /** The profile parts that read the account: `ProfileIdentity`, `ProfileNameSection`, `ProfileLanguageSection`. */
 export interface ProfilePartProps {

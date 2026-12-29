@@ -480,12 +480,13 @@ export function createLifecycle(
 
   /**
    * Keep what a renewing checkout showed, as it is made: the plan, the price
-   * and its interval, the terms version the person agreed to and who. The
+   * and its interval, the terms version the person agreed to, whether they
+   * asked for the plan to start at once (`startConsent`) and who. The
    * subscription it starts, or the free plan's it upgrades, confirms it.
    * Never fails the checkout: a lost proof is logged.
    */
-  const recordConsent = async (ctx: RunWriteCtx & { auth?: Auth }, entityId: string, checkout: { id: string, amount?: number | null, currency?: string | null, productId?: string | null, interval?: CatalogInterval | null }): Promise<void> => {
-    const { interval } = checkout
+  const recordConsent = async (ctx: RunWriteCtx & { auth?: Auth }, entityId: string, checkout: { id: string, amount?: number | null, currency?: string | null, productId?: string | null, interval?: CatalogInterval | null, startConsent?: string }): Promise<void> => {
+    const { interval, startConsent } = checkout
     if (!interval || !checkout.productId) return
     try {
       const userId = (await ctx.auth?.getUserIdentity())?.subject
@@ -500,6 +501,7 @@ export function createLifecycle(
         interval,
         intervalCount: 1,
         ...(terms?.granted ? { termsVersion: terms.version } : {}),
+        ...(startConsent ? { startConsent } : {}),
       })
     }
     catch (error) {
@@ -623,6 +625,7 @@ export function createLifecycle(
         interval: row.interval,
         intervalCount: row.intervalCount,
         termsVersion: row.termsVersion ?? null,
+        startConsent: row.startConsent ?? null,
         consentedAt: row.consentedAt,
       }))),
     }
@@ -634,26 +637,31 @@ export function createLifecycle(
     return user?.email || undefined
   }
 
-  // ── The consent of a one-time purchase ─────────────────────────────────
+  // ── The consent of a purchase ──────────────────────────────────────────
 
   /**
    * A paid order whose checkout recorded a `digitalConsent`: the buyer
    * gets the confirmation that states it (Directive 2011/83/EU, Art. 8(7)).
-   * For credits it says until when they may withdraw and where; for digital
-   * content it ends the right (Art. 16(m)). A late one goes out too: it is
+   * For credits and a plan it says until when they may withdraw and where;
+   * for digital content it ends the right (Art. 16(m)). Of a plan's orders,
+   * the one its checkout paid: a renewal or a change carries the same
+   * metadata, and agrees to nothing new. A late one goes out too: it is
    * owed. Once per order, by the email's key; one that can't be sent throws,
    * so the outbox tries again.
    */
-  const confirmPurchase = async (ctx: RunWriteCtx, order: { orderId: string, productId: string | null, paidAt: number, metadata: Record<string, string> }): Promise<void> => {
+  const confirmPurchase = async (ctx: RunWriteCtx, order: Pick<ProviderOrder, 'reason' | 'checkoutId'> & { orderId: string, productId: string | null, paidAt: number, metadata: Record<string, string> }): Promise<void> => {
     const { openedBy } = order.metadata
     // Without its product yet: `order.named` sends it once a read has named one.
     const consent = consentOfOrder(order.metadata)
     if (!consent || !openedBy || order.productId === null) return
+    const plan = order.reason !== 'purchase'
+    // A plan bought from the free one is paid as an update of its subscription, and names its checkout.
+    if (order.reason === 'subscription_cycle' || (order.reason === 'subscription_update' && !order.checkoutId)) return
     const email = await emailOf(ctx, openedBy)
     if (!email) return
     const site = readEnv('SITE_URL')
     const withdrawal = consent.endsWithdrawal ? {} : { withdrawal: { until: withdrawalEnds(order.paidAt), ...(lifecycle.withdrawal && site ? { url: `${site}${settingsPath}` } : {}) } }
-    await config.email.sendTemplate(ctx, 'purchaseConfirmation', { email, item: await nameOf(ctx, order.productId), paidAt: order.paidAt, ...withdrawal }, { idempotencyKey: `nuxt-backend:purchase:${order.orderId}` })
+    await config.email.sendTemplate(ctx, 'purchaseConfirmation', { email, item: await nameOf(ctx, order.productId), paidAt: order.paidAt, ...(plan ? { plan } : {}), ...withdrawal }, { idempotencyKey: `nuxt-backend:purchase:${order.orderId}` })
   }
 
   // ── The soft opt-in ────────────────────────────────────────────────────

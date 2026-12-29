@@ -53,6 +53,10 @@ export interface WorkspaceSettingsSlotContext {
   digitalConsent: Ref<boolean>
   /** Whether that box shows: there is a pack to buy, and `appConfig.backend.billing.digitalConsent` is on. */
   showsDigitalConsent: boolean
+  /** The consent box of a plan (`<PricingDigitalConsent plan>`), unticked at first: while it shows, a gifted plan is kept only once it is ticked. */
+  planConsent: Ref<boolean>
+  /** Whether that box shows: a gifted plan can be kept by buying it, and `appConfig.backend.billing.planConsent` is on. */
+  showsPlanConsent: boolean
   refreshCredits: () => Promise<void>
 }
 

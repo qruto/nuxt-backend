@@ -1,4 +1,4 @@
-import { DIGITAL_CONSENT, DIGITAL_CONTENT_CONSENT } from '../../billing/consent.js'
+import { DIGITAL_CONSENT, DIGITAL_CONTENT_CONSENT, PLAN_CONSENT } from '../../billing/consent.js'
 import type { LabelTree } from '../format.js'
 
 /** `<PricingTable>` and the pricing page. */
@@ -12,6 +12,8 @@ const PRICING_LABELS = {
   digitalConsent: DIGITAL_CONSENT.text,
   // The same box for a pack that is digital content (`billing.digitalConsent: 'content'`).
   digitalContentConsent: DIGITAL_CONTENT_CONSENT.text,
+  // The box a plan's purchase asks first, with `billing.planConsent` on.
+  planConsent: PLAN_CONSENT.text,
   // The pricing page's meta description, for search results and link previews.
   description: 'Plans and prices.',
   // After each price, by the interval it is billed at.

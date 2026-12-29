@@ -2133,6 +2133,8 @@ interface UsePricingTableReturn {
   change: PlanChangeConfirm
   digitalConsent: Ref<boolean>
   showsDigitalConsent: ComputedRef<boolean>
+  planConsent: Ref<boolean>
+  showsPlanConsent: ComputedRef<boolean>
   emailOptOut: Ref<boolean>
   showsEmailOptOut: ComputedRef<boolean>
   offersTrial: (plan: ResolvedPlan) => boolean

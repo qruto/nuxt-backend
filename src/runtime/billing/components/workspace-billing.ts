@@ -247,6 +247,8 @@ export interface BillingSectionContext {
   planName: (plan: string) => string | undefined
   /** The prices the plan can switch to (`plan.change.targets`), in the section's words. */
   switchOptions: () => PlanSwitchOption[]
+  /** What a gifted plan's checkout says of the consent box above it; throws while the box is unticked. */
+  agreed: () => CheckoutOptions
   /** Tell the component's own listener: the matching event, with its argument. */
   notify: (event: 'plan-canceled' | 'plan-uncanceled' | 'plan-resumed' | 'change-canceled' | 'plan-changed' | 'plan-paused', ...args: unknown[]) => void
   /** Say in the status region how a step taken outside `run` went: `<CancelFlow>`'s. */
@@ -482,7 +484,7 @@ export function createBillingSection(context: BillingSectionContext): BillingSec
       notify('change-canceled')
     }, () => t('changeCanceled')),
     openPortal: () => run('portal', () => t('openingPortal'), () => billing.portal({ redirect: true })),
-    keepGifted: () => run('keep-gifted', () => t('keepingGiftedPlan'), () => plan.keepGifted()),
+    keepGifted: () => run('keep-gifted', () => t('keepingGiftedPlan'), async () => plan.keepGifted(context.agreed())),
     switchOptions,
     switchable: plan.switchable,
     switchOpen,

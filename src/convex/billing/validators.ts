@@ -348,6 +348,7 @@ export const vAdminBilling = v.object({
     interval: v.string(),
     intervalCount: v.number(),
     termsVersion: v.union(v.string(), v.null()),
+    startConsent: v.union(v.string(), v.null()),
     consentedAt: v.number(),
   })),
 })
