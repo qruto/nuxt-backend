@@ -109,7 +109,7 @@ const HOME_FILLERS: Fillers = {
     ['ul', {}, ...HOME_FILES.map(({ owner, files }) => item(`${owner}: `, ...codeList(files), `. ${HOME_FILE_NOTES[owner]}`))],
     ['p', {}, 'Its three lines of code:'],
     ['ul', {}, ...HOME_WIRES.map(wire => item(code(wire.line), `: ${wire.count} ${wire.unit}. ${wire.what} ${wire.parts.map(part => 'count' in part ? `${part.name}: ${part.count}` : `${part.name}: ${part.what}`).join('; ')}.`))],
-    ['p', {}, link('/docs/reference/configuration/project-files', 'Project files'), ' says what each holds. This is ', code('backend.ts'), ' as the starter has it:'],
+    ['p', {}, link('/docs/reference/configuration/project-files', 'Project files'), ' says what each holds. This is ', code('backend.ts'), ', without its comments, as the starter has it:'],
   ],
   'home-providers': () => [
     ['h2', {}, 'Pick your billing provider'],
@@ -128,7 +128,7 @@ const HOME_FILLERS: Fillers = {
     ['p', {}, 'These docs answer as MCP tools too, read-only and with no sign-in: ', code(DOCS_MCP_URL), '. ', link(DOCS_MCP_PAGE, 'Docs MCP'), ' lists the tools and connects a client.'],
   ],
   'home-closing-cta': () => [
-    ['h2', {}, SITE.closing.join(' ').replaceAll('\u2060', '')],
+    ['h2', {}, SITE.closing.join(', ').replace(/, \w/g, start => start.toLowerCase()).replaceAll('\u2060', '')],
     ['p', {}, 'Add the module with ', code(SITE.install), '. The first ', code('npx nuxt-backend dev'), ' writes the backend\'s files and fills in the environment. Open the app and sign in with the code in the terminal.'],
   ],
 }
@@ -144,8 +144,6 @@ function expand(node: MinimarkNode, fillers: Fillers): void {
 /** Fill one block of the homepage, its own children kept after the text. */
 function fillHome(node: MinimarkNode): void {
   if (typeof node === 'string') return
-  // The page opens every file of the backend folder; the text shows the one an app writes.
-  if (node[0] === 'home-wiring') node.splice(2, Infinity, ...node.slice(2).filter(child => Array.isArray(child) && child[0] === 'pre').slice(0, 1) as MinimarkNode[])
   node.splice(2, 0, ...(HOME_FILLERS[node[0]]?.(node[1]) ?? []))
 }
 

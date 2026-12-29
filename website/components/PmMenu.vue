@@ -30,7 +30,7 @@ const items = computed(() => PACKAGE_MANAGERS.map(name => ({
   >
     <button
       type="button"
-      class="slot flex h-[34px] w-36 cursor-pointer items-center justify-between gap-2 ps-3 pe-2.5 font-mono text-[13px] font-semibold text-(--ink) [--slot-r:10px] hover:text-(--ok) data-[state=open]:outline-2 data-[state=open]:outline-offset-2 data-[state=open]:outline-(--focus) pointer-coarse:h-11"
+      class="slot flex h-7 w-30 cursor-pointer items-center justify-between gap-2 ps-2 pe-2 font-mono text-xs font-semibold text-(--ink) [--slot-r:8px] hover:text-(--ok) data-[state=open]:outline-2 data-[state=open]:outline-offset-2 data-[state=open]:outline-(--focus) pointer-coarse:h-11"
       :aria-label="`Show commands for: ${pm}`"
     >
       <span
@@ -40,11 +40,11 @@ const items = computed(() => PACKAGE_MANAGERS.map(name => ({
         aria-hidden="true"
       ><span class="flex items-center gap-2"><UIcon
         :name="icons[name]!"
-        class="size-4"
+        class="size-3.5"
       />{{ name }}</span></span>
       <UIcon
         name="i-lucide-chevrons-up-down"
-        class="size-3.5 text-(--ink-dim)"
+        class="size-3 text-(--ink-dim)"
         aria-hidden="true"
       />
     </button>

@@ -121,10 +121,10 @@
      it is cut in, so it is always of that face's colour: its upper wall in
      shade, its sides, its lower wall, and the edge over it. The light at its
      foot is the screen's own, and the part adds it. */
-  --socket-near: light-dark(rgb(13 38 32 / 0.27), #040906);
-  --socket-wall: light-dark(rgb(13 38 32 / 0.105), #080f0b);
-  --socket-far:  light-dark(rgb(13 38 32 / 0.03), #070b09);
-  --socket-edge: light-dark(rgb(13 38 32 / 0.14), rgb(0 4 2 / 0.70));
+  --socket-near: light-dark(rgb(13 38 32 / 0.165), #040906);
+  --socket-wall: light-dark(rgb(13 38 32 / 0.095), #080f0b);
+  --socket-far:  light-dark(rgb(13 38 32 / 0.07), #070b09);
+  --socket-edge: light-dark(rgb(13 38 32 / 0.10), rgb(0 4 2 / 0.70));
   --lcd-ok:     light-dark(#015e28, #4ade80);
   --lcd-warn:   light-dark(#a03c00, #facc15);
   --lcd-err:    light-dark(#ac0311, var(--color-red-300));
@@ -331,17 +331,17 @@
      under it, darker at its foot, and its cast, all in `em`, so a larger
      title stands higher. `emb-sm` is a small title's: one ink, with a wall a
      pixel deep. */
-  --emb-ink:  light-dark(#101512, #eef3ef);
-  --emb-hi:   light-dark(#232824, #ffffff);
-  --emb-lo:   light-dark(#060a07, #d3ddd6);
-  --emb-rim:  light-dark(#8d9891, #ffffff);
-  --emb-wall: light-dark(#aeb8b1, #84958a);
-  --emb-foot: light-dark(#87928b, #4a584f);
-  --emb-cast: light-dark(rgb(13 38 32 / 0.14), rgb(2 12 7 / 0.85));
+  --emb-ink:  light-dark(#1e2520, #eef3ef);
+  --emb-hi:   light-dark(#3b443e, #ffffff);
+  --emb-lo:   light-dark(#1a201c, #d3ddd6);
+  --emb-rim:  light-dark(#6d7871, #ffffff);
+  --emb-wall: light-dark(#070b08, #84958a);
+  --emb-foot: light-dark(#070b08, #4a584f);
+  --emb-cast: light-dark(rgb(13 38 32 / 0.22), rgb(2 12 7 / 0.85));
   --emb-sm:
-    0 -0.5px 0 light-dark(#98a29c, #ffffff),
-    0 1px 0 light-dark(#bcc5bf, #47524b),
-    0 2px 2px light-dark(rgb(13 38 32 / 0.10), rgb(2 12 7 / 0.55));
+    0 -0.5px 0 light-dark(#6d7871, #ffffff),
+    0 1px 0 light-dark(#070b08, #47524b),
+    0 2px 2px light-dark(rgb(13 38 32 / 0.16), rgb(2 12 7 / 0.55));
   --engr:
     0 1px 0 light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.08)),
     0 -1px 0 light-dark(rgb(13 38 32 / 0.18), rgb(2 12 7 / 0.70));

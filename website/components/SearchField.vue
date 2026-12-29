@@ -28,8 +28,8 @@ const LABEL = 'Search the docs'
     icon="i-lucide-search"
     :label="LABEL"
     aria-haspopup="dialog"
-    class="search-field slot h-[34px] w-full cursor-pointer pointer-coarse:h-11 gap-2.5 px-3 text-(--ink-dim) [--slot-r:10px] hover:text-(--ink)"
-    :ui="{ leadingIcon: 'size-4 text-current', label: 'text-sm' }"
+    class="search-field slot h-7 w-full cursor-pointer pointer-coarse:h-11 gap-2 px-2.5 py-0! text-(--ink-dim) [--slot-r:8px] hover:text-(--ink)"
+    :ui="{ leadingIcon: 'size-3.5 text-current', label: 'text-[13px]' }"
     @click="open = true"
   >
     <template #trailing>
@@ -39,6 +39,7 @@ const LABEL = 'Search the docs'
           :key="key"
           :value="key"
           variant="subtle"
+          size="sm"
         />
       </span>
     </template>

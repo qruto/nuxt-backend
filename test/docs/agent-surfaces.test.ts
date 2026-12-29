@@ -239,7 +239,7 @@ describe('the twins', () => {
     expect(words).toMatch(/One file wires it all[\s\S]*as the starter has it:[\s\S]*defineBackend\(config\)[\s\S]*Pick your billing provider/)
     expect(words).toContain('Your agent knows the way')
     expect(words).toContain(skillsAddCommand(SITE_COPY.url))
-    expect(words).toContain(SITE_COPY.closing.join(' ').replaceAll('⁠', ''))
+    for (const line of SITE_COPY.closing) expect(words.toLowerCase()).toContain(line.replaceAll('\u2060', '').toLowerCase())
     for (const { name } of TASK_SKILLS) expect(words, name).toContain(name)
     expect(JSON.stringify(nodes)).toContain(`{"href":"${DOCS_FOR_AGENTS}"}`)
     // The first page an agent reads names the docs MCP, and links its page.

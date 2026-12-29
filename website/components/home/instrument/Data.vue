@@ -85,7 +85,7 @@ usePlayOnce(root, {
             <span class="px text-3xl leading-none">{{ PEOPLE[screen] }}</span>
             <span class="text-xs text-(--lcd-ink)">{{ typing(other(screen)) ? `${PEOPLE[other(screen)]} is typing` : 'Online' }}</span>
           </p>
-          <div class="flex min-h-60 flex-col justify-end gap-2.5 overflow-hidden pb-1">
+          <div class="flex min-h-36 flex-col sm:min-h-60 justify-end gap-2.5 overflow-hidden pb-1">
             <p
               v-for="message in shown(screen)"
               :key="message.index"

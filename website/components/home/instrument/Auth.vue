@@ -119,7 +119,7 @@ usePlayOnce(root, {
               </button>
             </p>
             <p class="px text-[clamp(3.5rem,6.6vw,6.25rem)] leading-[0.82] whitespace-nowrap">
-              Hello, {{ PERSON.name }}.
+              Hello, {{ PERSON.name }}
             </p>
             <p class="lcd-row text-sm text-(--lcd-ink)">
               <span class="pxled" />{{ PERSON.name }}'s workspace is ready

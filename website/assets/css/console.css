@@ -345,7 +345,7 @@
   /* Every glass is two layers, and the socket one. */
   background:
     var(--lcd-face, var(--lcd-glass)),
-    linear-gradient(180deg, var(--socket-near), var(--socket-wall) calc(var(--lcd-rim, 6px) * 2.4) calc(100% - var(--lcd-rim, 6px) * 2.4), light-dark(var(--socket-far), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 3%, var(--socket-far))));
+    linear-gradient(180deg, var(--socket-near), var(--socket-wall) calc(var(--lcd-rim, 6px) * 1.5) calc(100% - var(--lcd-rim, 6px) * 1.5), light-dark(var(--socket-far), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 3%, var(--socket-far))));
   background-clip: padding-box, padding-box, border-box;
   background-origin: padding-box, padding-box, border-box;
   color: var(--c, var(--ok-lit));
@@ -450,7 +450,7 @@
   gap: var(--gap);
   padding: var(--gap);
   border-radius: var(--r-lg);
-  background: linear-gradient(180deg, var(--socket-near), var(--socket-wall) calc(var(--gap) * 2.4) calc(100% - var(--gap) * 2.4), light-dark(var(--socket-far), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 3%, var(--socket-far))));
+  background: linear-gradient(180deg, var(--socket-near), var(--socket-wall) calc(var(--gap) * 1.5) calc(100% - var(--gap) * 1.5), light-dark(var(--socket-far), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 3%, var(--socket-far))));
   box-shadow:
     0 1px 0 light-dark(#fff, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 11%, transparent)),
     0 -1px 0 var(--socket-edge),
@@ -891,8 +891,10 @@
     position: absolute;
     inset: 0 var(--groove-x, 1rem) auto;
     height: 2px;
-    border-radius: 2px;
-    background: linear-gradient(90deg, transparent, var(--ok-lit) 22% 78%, transparent);
+    background:
+      linear-gradient(90deg, transparent 18%, light-dark(color-mix(in srgb, var(--ok-lit) 52%, transparent), transparent) 50%, transparent 82%) 0 0 / 100% 1px no-repeat,
+      linear-gradient(90deg, transparent, light-dark(var(--seam), var(--ok-lit)) 22% 78%, transparent) 0 0 / 100% 1px no-repeat,
+      linear-gradient(90deg, transparent, light-dark(#fff, var(--ok-lit)) 22% 78%, transparent) 0 100% / 100% 1px no-repeat;
     filter: drop-shadow(0 0 6px light-dark(transparent, var(--ok-bloom)));
 
     @supports (animation-timeline: view()) and (animation-range: entry) {

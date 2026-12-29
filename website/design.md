@@ -183,12 +183,12 @@ rewrites the table):
 | `--engrave-ink-sm` | ground | 5.45:1 | 5.72:1 | 4.5:1 |
 | `--engrave-ink-sm` | raised | 5.51:1 | 5.81:1 | 4.5:1 |
 | `--engrave-ink-sm` | well | 5.21:1 | 6.46:1 | 4.5:1 |
-| `--emb-ink` | ground | 17.30:1 | 14.42:1 | 4.5:1 (raised titles) |
-| `--emb-ink` | raised | 17.48:1 | 12.85:1 | 4.5:1 (raised titles) |
-| `--emb-hi` | ground | 14.06:1 | 16.19:1 | 4.5:1 (raised titles) |
-| `--emb-hi` | raised | 14.21:1 | 14.43:1 | 4.5:1 (raised titles) |
-| `--emb-lo` | ground | 18.68:1 | 11.63:1 | 4.5:1 (raised titles) |
-| `--emb-lo` | raised | 18.87:1 | 10.36:1 | 4.5:1 (raised titles) |
+| `--emb-ink` | ground | 14.69:1 | 14.42:1 | 4.5:1 (raised titles) |
+| `--emb-ink` | raised | 14.84:1 | 12.85:1 | 4.5:1 (raised titles) |
+| `--emb-hi` | ground | 9.45:1 | 16.19:1 | 4.5:1 (raised titles) |
+| `--emb-hi` | raised | 9.56:1 | 14.43:1 | 4.5:1 (raised titles) |
+| `--emb-lo` | ground | 15.54:1 | 11.63:1 | 4.5:1 (raised titles) |
+| `--emb-lo` | raised | 15.70:1 | 10.36:1 | 4.5:1 (raised titles) |
 | `--focus` | ground | 5.20:1 | 9.29:1 | 3:1 (focus ring) |
 | `--focus` | raised | 5.25:1 | 8.28:1 | 3:1 (focus ring) |
 | `--focus` | well | 4.66:1 | 10.90:1 | 3:1 (focus ring) |
@@ -268,10 +268,12 @@ sets and per weight band (@nuxt/fonts writes none for a global family);
 @nuxt/fonts writes Handjet's. `check-website-css` fails the build when one goes
 missing.
 
-- Prose: Anybody 400/500, sentence case, about 68 characters to a line. The
-  link from a block to its page (`<DocsLink>`) goes on from its icon in small
-  letters: "read more".
-- Headings h1–h3: sentence case (`pnpm docs:style`), Anybody wide.
+- Prose: Anybody 400/500, sentence case, about 68 characters to a line.
+- Headings h1–h3: sentence case (`pnpm docs:style`), Anybody wide, and no full
+  stop: a title is a name.
+- **The way into the docs is the title itself** (`<DocsLink>`): a small arrow of
+  lit pixels stands after its last word, dim until the title is pointed at. A
+  block has no "read more" of its own.
 - **Uppercase is for labels only**: `stamp`, keys, LCD lines. One recipe, the
   `stamp` part, so a label never gets hand-rolled tracking.
 - Inline code may break anywhere: Martian Mono is wide enough that a long name
@@ -288,7 +290,7 @@ of what it does:
 | --- | --- | --- |
 | **−1** a well | what a reader fills or has chosen, and what a value sits in: `slot`, `field`, the chosen row | a deeper tint of the very face it is cut in, shade under its top edge, a lit lip below |
 | **0** the ground | the page, a place to go | nothing |
-| **1** a plate, a screen, and what works a screen | `unit`, `plaque`, `lcd`, `bank` | a plate has a lit rim and a soft cast. A screen stands in a **socket** cut in the face around it, in that face's own colour: its upper wall in shade, and a lit lip under its lower one. The glass in it is convex, so it is drawn the other way round: lit along the top, deeper in its own colour at the foot. A menu floats, so it has no socket |
+| **1** a plate, a screen, and what works a screen | `unit`, `plaque`, `lcd`, `bank` | a plate has a lit rim and a soft cast. A screen stands in a **socket** cut in the face around it, in that face's own colour: its floor one even tone all the way round, a narrow shade along its upper wall, and a lit lip under its lower one. The glass in it is convex, so it is drawn the other way round: lit along the top, deeper in its own colour at the foot. A menu floats, so it has no socket |
 | **2** a key | what a reader presses: `k`, `cap`, the keys of a list | a 2px wall under its face, whatever its size |
 
 A part takes the material it stands on. A `slot` on the glass is cut in the
@@ -407,7 +409,7 @@ properties its part reads, so parts and modifiers compose in any order
 | `trace` | a signal that runs along an SVG wire once (`pathLength="1"`) | — |
 | `menu` | a list that opens as a screen: its rows come on one by one, and light under the pointer | — |
 | `bay` | a section of the homepage: the site's column, its margins and the distance between its parts (§8) | — |
-| `groove` | the light between two sections, which runs out from its middle as the next one scrolls in and dies away at both ends, glow and all | — |
+| `groove` | the light between two sections, which runs out from its middle as the next one scrolls in and dies away at both ends, glow and all. By day it is a cut a pixel deep with a white lip, and only its middle has a breath of green | — |
 | `rise` | what comes into view: it comes up straight, from `--rise` below, with its row on one line. Nothing tilts, or flies in from a side | — |
 | `recede` | the first screen, which tilts back and dims as the page leaves it | — |
 | `digit` | a number on a small screen of its own: a step of a walkthrough | — |
@@ -450,7 +452,7 @@ Tailwind's scan finds every part it must emit.
 
 | Part | Use | Ink |
 | --- | --- | --- |
-| `emb` | a page's or a section's title, raised off the metal: a face that darkens toward its foot, a wall about a twelfth of an em deep and two casts, all in `em` | `--emb-hi` to `--emb-lo` |
+| `emb` | a page's or a section's title, raised off the metal: a face that darkens toward its foot, a wall about a twelfth of an em deep and one soft cast, all in `em`. By day the wall is the letter's own ink, a tone darker than its face: a light grey wall under dark lettering reads as a second shadow | `--emb-hi` to `--emb-lo` |
 | `emb-sm` | a small title: one ink, with a wall a pixel deep | `--emb-ink` |
 | `engr` | an engraved label at any size | `--engrave-ink-sm` (4.5:1) |
 | `engr-lt` | the same cut in a brighter ink | `--ink-dim` |
@@ -486,6 +488,9 @@ nothing in between:
   parts of one device, never for telling two features apart.
 - One large thing to a group. A title, a command and a list of names at one
   size compete; the hero's title is about three times its command.
+- **The homepage sells, and the docs explain.** A block of it says one thing in
+  one large figure or sight, with a sentence under it. Lists, tables and whole
+  transcripts are the docs', and the block's title leads there.
 - Glass needs margins too: 28px on a service's screen, 32px on a demo's, 72px on
   the hero.
 
@@ -527,7 +532,8 @@ Where a slot is not enough, the site shadows the Docus component
   What **holds something of the reader's** is a well: the search, and the package
   manager (`<PmMenu>`), a field with a select's pair of arrows, as wide as its
   list. It changes every command on the site, so no command has tabs of its own.
-  The two are one height, 34px, or 44px under a finger. The switch of the sounds
+  The two are one height, 28px, or 44px under a finger: a slim bar keeps the
+  page the loud part. The switch of the sounds
   (`<SoundSwitch>`, §11) holds nothing to read, so beside them it is its icon
   alone, as GitHub is its mark; below `lg` the drawer has both. The menus open
   as lit screens, from the control that opened them. The six tabs below are lit

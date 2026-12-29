@@ -11,12 +11,11 @@ const LEAD = 'Charge for what people use: give credits with a plan, sell more in
 const CODE = 'meters: { credits: {} }'
 /** The same code, as the Markdown has it. */
 const SOURCE = `\`\`\`ts\n${CODE}\n\`\`\``
-const LISTS = ['/llms.txt', '/llms-full.txt', '/sitemap.md'] as const
 const turned = ref(false)
 </script>
 
 <template>
-  <div class="socket h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto]">
+  <div class="socket h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr]">
     <div class="bank">
       <button
         type="button"
@@ -76,14 +75,6 @@ const turned = ref(false)
           />
         </div>
       </div>
-    </div>
-    <div class="bank auto-cols-auto!">
-      <a
-        v-for="list in LISTS"
-        :key="list"
-        :href="list"
-        class="k tracking-normal! normal-case! [--k-fs:10px]! [--k-ink:var(--ok)] [--k-px:2px]!"
-      >{{ list }}</a>
     </div>
   </div>
 </template>

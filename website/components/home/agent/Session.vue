@@ -7,7 +7,7 @@
 const ASKED = 'Sell a Pro plan with 400 credits a month'
 const STEPS = [
   { did: 'Read', what: 'the billing skill' },
-  { did: 'Wrote', what: 'backend/billing.catalog.ts' },
+  { did: 'Wrote', what: 'billing.catalog.ts' },
   { did: 'Ran', what: 'doctor, all checks passed' },
 ] as const
 const WROTE = ['pro: {', '  name: \'Pro\',', '  prices: { month: 1200 },', '  credits: { meter: \'credits\', units: 400 },', '},'] as const
@@ -31,7 +31,7 @@ usePlayOnce(root, {
   <div ref="root">
     <Lcd
       label="An agent session"
-      class="content-start gap-8 p-7! sm:p-9!"
+      class="content-start gap-8 p-6! sm:p-9!"
     >
       <p class="px text-[clamp(1.6rem,3.2vw,2.5rem)] leading-none text-balance">
         &gt; {{ ASKED }}
