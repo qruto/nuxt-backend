@@ -19,7 +19,7 @@ import { createPayers } from './payer.js'
 import { activityOf, type EffectHandler, type EffectHandlers, type PendingEffect, runEffects } from './pipeline/effects.js'
 import { namedEntity } from './pipeline/apply.js'
 import { resyncReads } from './pipeline/deliver.js'
-import { handleBillingDelivery, readAndApply } from './pipeline/route.js'
+import { handleBillingDelivery, readAndApply, type ReadLoop } from './pipeline/route.js'
 import type { ProviderOrder, Refund, ProviderSubscription } from './providers/records.js'
 import { BillingHttpError } from './providers/types.js'
 import type { RewardOrders } from './referral-orders.js'
@@ -356,9 +356,9 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     returns: v.null(),
     handler: async (ctx) => {
       // The checkouts past their expiry no provider said expired go first, so their abandonment runs in this batch;
-      // then the subscriptions due to change on their own, read back, whose changes join it too.
+      // then the subscriptions due to change on their own, read back, and the plan changes the backend keeps, made: their effects join it too.
       // One that throws stops neither the effects nor the next run, which then waits: what it left is due still.
-      const swept = [await stepOf('open checkouts', sweepCheckouts, ctx), await stepOf('subscriptions due to change', wakeSubscriptions, ctx)]
+      const swept = [await stepOf('open checkouts', sweepCheckouts, ctx), await stepOf('subscriptions due to change', wakeSubscriptions, ctx), await stepOf('scheduled plan changes', makePlannedChanges, ctx)]
       const notBefore = swept.includes(false) ? Date.now() + SWEEP_RETRY_MS : 0
       const run = await runEffects({
         lease: limit => ctx.runMutation(pipeline.leaseEffects, { limit }),
@@ -408,6 +408,14 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     })
   }
 
+  /** A subscription as `provider` reads it now, applied as a delivery of its own, its effects into the outbox. */
+  const applySubscriptionRead = async (ctx: RunWriteCtx, provider: ReadLoop['provider'], subscriptionId: string, { deliveryId, type }: { deliveryId: string, type: string }): Promise<void> => {
+    const runEffectsHandle = await runnerHandle()
+    const receivedAt = Date.now()
+    const loop: ReadLoop = { provider, now: Date.now, apply: args => ctx.runMutation(pipeline.applyDelivery, { ...args, type, catalog, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }) }
+    await readAndApply(loop, { provider: adapter.name, deliveryId, sentAt: receivedAt, ordering: 'refetch', events: [{ type: 'ignored', providerType: type, refetch: { kind: 'subscription', id: subscriptionId } }] }, receivedAt)
+  }
+
   /**
    * The subscriptions due to change with no delivery to say so (a trial's
    * end, a pause's end: `wakeAt`), each read from the provider and applied
@@ -417,19 +425,45 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
    */
   const wakeSubscriptions = async (ctx: RunWriteCtx): Promise<void> => {
     const due = await ctx.runQuery(pipeline.dueWakes, { provider: adapter.name })
-    if (due.length === 0) return
-    const runEffectsHandle = await runnerHandle()
     for (const { subscriptionId, wakeAt } of due) {
-      const receivedAt = Date.now()
       try {
         // The client inside: without the provider's key there is none, which puts the read off like any other failure, and the batch goes on.
-        const loop = { provider: adapter.client(), now: Date.now, apply: (args: Parameters<Parameters<typeof readAndApply>[0]['apply']>[0]) => ctx.runMutation(pipeline.applyDelivery, { ...args, type: 'subscription.wake', catalog, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }) }
-        await readAndApply(loop, { provider: adapter.name, deliveryId: `wake:${subscriptionId}:${wakeAt}`, sentAt: receivedAt, ordering: 'refetch', events: [{ type: 'ignored', providerType: 'subscription.wake', refetch: { kind: 'subscription', id: subscriptionId } }] }, receivedAt)
+        await applySubscriptionRead(ctx, adapter.client(), subscriptionId, { deliveryId: `wake:${subscriptionId}:${wakeAt}`, type: 'subscription.wake' })
       }
       catch (error) {
         logBackend('warn', 'billing.provider_failed', `A subscription due to change on its own could not be read from the provider; it is read again in an hour.`, error)
       }
       await ctx.runMutation(pipeline.deferWake, { provider: adapter.name, subscriptionId, at: wakeAt })
+    }
+  }
+
+  /**
+   * One plan change the backend keeps, looked at. The subscription is read
+   * from the provider first, which settles what happened meanwhile: one
+   * changed already (a run that died after the provider answered), set to
+   * cancel, ended or on another product leaves nothing to make, and one that
+   * renewed moves the change to its new period. Then, in the hour before the
+   * period ends, the provider is asked for the change with nothing prorated,
+   * and its answer applied.
+   */
+  const makePlannedChange = async (ctx: RunWriteCtx, subscriptionId: string): Promise<void> => {
+    const client = adapter.client()
+    const apply = (step: string, read: ProviderSubscription) => applySubscriptionRead(ctx, { ...client, getSubscription: async () => read }, subscriptionId, { deliveryId: `planned:${subscriptionId}:${Date.now()}:${step}`, type: 'subscription.planned' })
+    await apply('read', await client.getSubscription(subscriptionId))
+    const productId = await ctx.runQuery(pipeline.plannedChangeDue, { provider: adapter.name, subscriptionId })
+    if (productId !== null) await apply('made', await client.changePlan({ subscriptionId, productId, proration: 'next_period' }))
+  }
+
+  /** The plan changes the backend keeps for a provider that keeps none (billing/pipeline/planned.ts), each looked at when it is due; one that failed is tried again, as the claim holds it until its next try. */
+  const makePlannedChanges = async (ctx: RunWriteCtx): Promise<void> => {
+    if (adapter.capabilities.scheduledChanges) return
+    for (const { subscriptionId } of await ctx.runMutation(pipeline.claimPlannedChanges, { provider: adapter.name })) {
+      try {
+        await makePlannedChange(ctx, subscriptionId)
+      }
+      catch (error) {
+        logBackend('warn', 'billing.plan_change_retry', `The scheduled plan change of subscription ${subscriptionId} could not be made at the provider; it is tried again until the period ends.`, error)
+      }
     }
   }
 

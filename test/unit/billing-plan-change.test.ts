@@ -4,7 +4,7 @@ import { planChangeRule } from '#hub/plan-change'
 // When a plan change waits for the period paid for: the rule the server
 // switches by and the confirmation speaks from.
 
-const paid = { trial: false, scheduledChanges: true }
+const paid = { trial: false }
 const usd = (amount: number | null, interval: 'month' | 'year' = 'month') => ({ amount, currency: 'usd', interval })
 
 describe('planChangeRule', () => {
@@ -27,10 +27,8 @@ describe('planChangeRule', () => {
     expect(planChangeRule({ ...usd(2900), currency: 'USD' }, usd(900), paid)).toBe('cheaper')
   })
 
-  it('takes a cheaper price at once in a trial and where no change can be scheduled, a paid year still waiting', () => {
-    for (const options of [{ ...paid, trial: true }, { ...paid, scheduledChanges: false }]) {
-      expect(planChangeRule(usd(2900), usd(900), options)).toBeNull()
-      expect(planChangeRule(usd(9000, 'year'), usd(900), options)).toBe('paid_year')
-    }
+  it('takes a cheaper price at once in a trial, a paid year still waiting', () => {
+    expect(planChangeRule(usd(2900), usd(900), { trial: true })).toBeNull()
+    expect(planChangeRule(usd(9000, 'year'), usd(900), { trial: true })).toBe('paid_year')
   })
 })

@@ -415,10 +415,10 @@ function subscriptionKept(row: SubscriptionRow | null, incoming: IncomingSubscri
   return incoming.version < row.providerUpdatedAt ? nothing('stale') : null
 }
 
-/** The new state in place of the row, with the effects of what changed and the lapse of a plan that ended. */
-function subscriptionWrite(row: SubscriptionRow | null, next: SubscriptionRow, { subscription: { cancellationReason } }: IncomingSubscription): Applied<SubscriptionRow> {
-  const effects = subscriptionChanges(row, next).map((kind): Effect => ({
-    id: `sub:${next.provider}:${next.subscriptionId}:${kind}:${next.providerUpdatedAt}`,
+/** The effects of what changed between two states of a subscription, keyed by `at`: the state's version, or when the backend itself changed it. */
+export function subscriptionEffects(row: SubscriptionRow | null, next: SubscriptionRow, at: number, cancellationReason?: string): Effect[] {
+  return subscriptionChanges(row, next).map((kind): Effect => ({
+    id: `sub:${next.provider}:${next.subscriptionId}:${kind}:${at}`,
     kind,
     provider: next.provider,
     entityId: next.entityId,
@@ -432,6 +432,11 @@ function subscriptionWrite(row: SubscriptionRow | null, next: SubscriptionRow, {
       ...(kind === 'subscription.canceled' && cancellationReason ? { reason: cancellationReason } : {}),
     },
   }))
+}
+
+/** The new state in place of the row, with the effects of what changed and the lapse of a plan that ended. */
+function subscriptionWrite(row: SubscriptionRow | null, next: SubscriptionRow, { subscription: { cancellationReason } }: IncomingSubscription): Applied<SubscriptionRow> {
+  const effects = subscriptionEffects(row, next, next.providerUpdatedAt, cancellationReason)
   // Whatever the row ran as: one that was charged while still `incomplete` and then ended holds a grant too.
   const lapses = row !== null && !row.free && (next.status === 'ended' || next.free)
   const ledger: LedgerMove[] = lapses ? [{ kind: 'plan.lapse', subscriptionId: next.subscriptionId, version: next.providerUpdatedAt }] : []

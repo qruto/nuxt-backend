@@ -193,7 +193,7 @@ agent files and skills.
 
 | Was | Now | Change | Note |
 |---|---|---|---|
-| `changePlan(price, { proration })` | `changePlan(price, { proration }), at the end of the paid period for a cheaper plan` | reshaped | a move to a cheaper price made at once is now a `pendingChange`, but on Creem, which keeps no change for later |
+| `changePlan(price, { proration })` | `changePlan(price, { proration }), at the end of the paid period for a cheaper plan` | reshaped | a move to a cheaper price made at once is now a `pendingChange`, on every provider: on Creem, which keeps none, the backend keeps it, and a change from yearly to monthly works there too |
 | `changeOf({ plan, interval })` | `changeOf({ plan, interval, amount, currency })` | reshaped | a cheaper price waits for the end of the period paid for (`rule: 'cheaper'`): without the price's `amount` and `currency` it reads as a switch made now |
 
 ## [An email series' finished runs are removed](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-email-series-finished-runs-are-removed)

@@ -169,8 +169,6 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
     if (price.archived) return undefined
     const at = { plan: plan.key, interval }
     if ((!gifted.value && samePrice(at, held.value ?? null)) || samePrice(at, pending.value)) return undefined
-    // A provider that schedules no change (Creem) refuses one that waits for the paid year's end.
-    if (!gifted.value && billing.capabilities.value?.scheduledChanges === false && previewOf(at, price)?.applies === 'period_end') return undefined
     return {
       ...at,
       // Its own plan at the other period is named with it: "Pro, billed yearly".

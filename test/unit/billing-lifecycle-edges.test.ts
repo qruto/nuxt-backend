@@ -34,6 +34,7 @@ const components = {
     records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'recordCheckout', 'dropCheckout'].map(name => [name, ref(`records.${name}`)])),
     ledger: { setPlanState: ref('ledger.setPlanState') },
     consents: { latest: ref('consents.latest') },
+    pipeline: { planChange: ref('pipeline.planChange') },
   },
 } as never
 
@@ -211,6 +212,28 @@ describe('save offers', () => {
     const ctx = makeCtx({ 'lifecycle.recordOffer': 'offer_1' })
     expect(await invoke(billing.api.cancelSubscription)(ctx, { reason: 'missing_features' })).toEqual({ offer: { id: 'offer_1', reason: 'missing_features', kind: 'downgrade', plan: 'starter', appliesAt: periodEnd } })
     expect(ctx.calls).toContainEqual(['ref:lifecycle.recordOffer', expect.objectContaining({ offer: { kind: 'downgrade', plan: 'starter', productId: 'prod_starter' } })])
+  })
+
+  it('offers a cheaper plan on Creem too, which the backend keeps for the end of the period', async () => {
+    vi.stubEnv('BILLING_PROVIDER', 'creem')
+    const asked: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      asked.push(`${init?.method ?? 'GET'} ${new URL(String(input)).pathname}`)
+      return new Response(JSON.stringify({ id: 'sub_1', customer: { id: 'cus_1' }, product: { id: 'prod_pro' }, items: [{ units: 1 }], status: 'active', current_period_start_date: iso(pro.currentPeriodStart), current_period_end_date: iso(periodEnd), created_at: iso(pro.createdAt), updated_at: iso(pro.providerUpdatedAt), metadata: { entity_id: 'u1' } }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }))
+    try {
+      withSubscriptions([{ ...pro, provider: 'creem' }])
+      const billing = make({ saveOffers: { missing_features: { downgrade: 'starter' } } }, { accessToken: 'creem_test_1', products: { sandbox: { creem: { products: { 'pro': 'prod_pro', 'pro:year': 'prod_pro_year', 'starter': 'prod_starter', 'addon': 'prod_addon' }, meters: {} } } } })
+      expect(await invoke(billing.api.cancelSubscription)(makeCtx({ 'lifecycle.recordOffer': 'offer_1' }), { reason: 'missing_features' })).toEqual({ offer: { id: 'offer_1', reason: 'missing_features', kind: 'downgrade', plan: 'starter', appliesAt: periodEnd } })
+      const ctx = makeCtx({ 'lifecycle.takeOffer': { subscriptionId: 'sub_1', reason: 'missing_features', offer: { kind: 'downgrade', plan: 'starter', productId: 'prod_starter' } } })
+      await invoke(billing.api.acceptSaveOffer)(ctx, { offerId: 'offer_1' })
+      expect(ctx.calls).toContainEqual(['ref:pipeline.planChange', expect.objectContaining({ provider: 'creem', subscriptionId: 'sub_1', fromProductId: 'prod_pro', productId: 'prod_starter', appliesAt: periodEnd })])
+      // Read, and changed in nothing.
+      expect(asked.filter(call => !call.startsWith('GET'))).toEqual([])
+    }
+    finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('shows a flat discount by the amount it takes off, with no percentage or months of its own', async () => {

@@ -13,7 +13,7 @@ function carriesTrial(subscription: Subscription, trial: PricedTrial | null | un
 }
 
 /** What a provider's capabilities stand at until they are read. */
-const UNREAD = { endsTrial: true, scheduledChanges: true }
+const UNREAD = { endsTrial: true }
 
 /**
  * What a switch of `subscription` to `price` would do
@@ -21,8 +21,7 @@ const UNREAD = { endsTrial: true, scheduledChanges: true }
  * subscription's own amount unless given: where an amount is unknown, or
  * the two are in different currencies, no price reads as cheaper. Of the
  * provider's `capabilities`, one without `endsTrial` keeps a running trial
- * whatever the new price grants, and one without `scheduledChanges` makes a
- * change to a cheaper price at once.
+ * whatever the new price grants.
  */
 export function previewPlanChange(
   subscription: Subscription | null | undefined,
@@ -32,12 +31,12 @@ export function previewPlanChange(
 ): PlanChangePreview | null {
   if (!subscription || subscription.free === true || subscription.pass) return null
   const { interval } = price
-  const { endsTrial, scheduledChanges } = { ...UNREAD, ...capabilities }
+  const { endsTrial } = { ...UNREAD, ...capabilities }
   if (subscription.plan === price.plan && (subscription.interval ?? 'month') === interval) return null
   const fromInterval = subscription.interval ?? undefined
   const now = Date.now()
   const trial = subscription.status === 'trialing' || (subscription.trialEnd ?? 0) > now
-  const rule = planChangeRule({ ...from, interval: fromInterval }, price, { trial, scheduledChanges })
+  const rule = planChangeRule({ ...from, interval: fromInterval }, price, { trial })
   const waits = rule !== null
   const trialCarries = !endsTrial || carriesTrial(subscription, price.trial, now)
   return {

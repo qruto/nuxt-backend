@@ -136,6 +136,9 @@ export const tripwires = { armed: new Set<string>(), ran: [] as string[], /** Th
 /** The templates the suite's billing sent, with their data. */
 export const sentEmails: Array<{ name: string, data: unknown }> = []
 
+/** The subscription changes the app's `billing:event` hook heard, in the suites that record them here. */
+export const heardChanges: string[] = []
+
 /** The app's email, each template it sends recorded in {@link sentEmails}. */
 export function recordEmails(email: SetupBillingConfig['email']): SetupBillingConfig['email'] {
   return { ...email, sendTemplate: async (ctx, name, data, options) => {
@@ -336,6 +339,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
   beforeEach(async () => {
     built.heard?.splice(0)
     sentEmails.splice(0)
+    heardChanges.splice(0)
     t = testApp()
     api = fixture.fake()
   })
@@ -1526,22 +1530,13 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       }
     })
 
-    test(BILLING_CAPABILITIES[fixture.name].scheduledChanges ? 'keeps a plan change for the next period through later deliveries' : 'refuses a plan change for the next period, which the provider would make at once', async () => {
+    test('keeps a plan change for the next period through later deliveries', async () => {
       const ada = await freeAda()
       const subscription = events.yearly(ada.workspaceId!)
       api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
       expect((await deliver(events.created(subscription))).status).toBe(200)
       // From the yearly price to the monthly one: at the paid year's end.
-      const change = () => ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro' })
-      if (!BILLING_CAPABILITIES[fixture.name].scheduledChanges) {
-        const asked = api.calls.length
-        expect(await refusal(change())).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_unsupported' } })
-        // Nothing was asked of the provider, and the paid year stands.
-        expect(api.calls.slice(asked).filter(call => call.method !== 'GET')).toEqual([])
-        expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: null })
-        return
-      }
-      await change()
+      await ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro' })
       const changed = await current(ada)
       expect(changed?.pendingChange).toMatchObject({ plan: 'pro', interval: 'month' })
       expect((await deliver(events.updated(subscription))).status).toBe(200)
@@ -1558,23 +1553,235 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect((await current(ada))?.pendingChange).toBeNull()
     })
 
-    test(BILLING_CAPABILITIES[fixture.name].scheduledChanges ? 'keeps a move to a cheaper plan for the end of the paid period, whose credits may be spent already' : 'makes a move to a cheaper plan at once, which the provider cannot keep for later', async () => {
+    test('keeps a move to a cheaper plan for the end of the paid period, whose credits may be spent already', async () => {
       const ada = await freeAda()
       const subscription = events.yearly(ada.workspaceId!)
       api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
       expect((await deliver(events.created(subscription))).status).toBe(200)
-      const asked = api.calls.length
-      const cheaper = await refusal(ada.action(fn<'action'>('backend:changePlan'), { plan: 'basic', proration: 'invoice' }))
-      if (BILLING_CAPABILITIES[fixture.name].scheduledChanges) {
-        expect(cheaper).toBeNull()
-        expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: { plan: 'basic', interval: 'year' } })
-      }
-      else {
-        expect(cheaper).toBeNull()
-        expect(api.calls.slice(asked).filter(call => call.method !== 'GET')).toHaveLength(1)
-        expect(await current(ada)).toMatchObject({ pendingChange: null })
-      }
+      await ada.action(fn<'action'>('backend:changePlan'), { plan: 'basic', proration: 'invoice' })
+      expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: { plan: 'basic', interval: 'year' } })
     })
+
+    if (!BILLING_CAPABILITIES[fixture.name].scheduledChanges) {
+      describe('a plan change the provider cannot keep, which the backend keeps and makes', () => {
+        const HOUR = 3600_000
+        const YEAR = 365 * 24 * HOUR
+        const { ids } = fixture
+        const run = () => t.action(internalFn('backend:runBillingEffects'), {})
+        /** The outbox runner at a time of its own. */
+        const runAt = async (time: number) => {
+          vi.setSystemTime(time)
+          await run()
+        }
+        const change = (caller: Caller, plan: 'pro' | 'basic', interval?: 'month' | 'year') => caller.action(fn<'action'>('backend:changePlan'), { plan, ...(interval ? { interval } : {}) })
+        /** What the provider was asked to change the plan to, and how. */
+        const made = () => api.calls.filter(call => call.path.endsWith('/upgrade')).map(call => [call.body.product_id, call.body.update_behavior])
+        const nextRun = () => t.query(components.backend.pipeline.nextEffectAt, { provider: fixture.name })
+        const logged = (event: string) => (['warn', 'error'] as const).flatMap(level => vi.mocked(console[level]).mock.calls).map(call => String(call[0])).filter(line => line.includes(event))
+        /** Ada on a yearly plan, and when its period ends. */
+        const yearlyAda = async (plan: 'pro' | 'basic' = 'pro') => {
+          const ada = await freeAda()
+          const subscription = events.yearly(ada.workspaceId!, plan)
+          expect((await deliver(events.created(subscription))).status).toBe(200)
+          heardChanges.splice(0)
+          return { ada, id: String(subscription.id), end: Date.parse(String(subscription.current_period_end_date)) }
+        }
+
+        beforeEach(() => {
+          vi.useFakeTimers({ toFake: ['Date', 'setTimeout'], now: Date.UTC(2027, 0, 10, 12) })
+          for (const level of ['warn', 'error'] as const) vi.mocked(console[level]).mockClear()
+        })
+        afterEach(() => void vi.useRealTimers())
+
+        test.each([
+          ['a cheaper plan', 'basic', 'year', 'basic:year'],
+          ['a monthly price after a yearly one', 'pro', 'month', 'pro'],
+        ] as const)('makes a change to %s an hour before the paid period ends, once, with nothing prorated', async (_what, plan, interval, target) => {
+          const { ada, id, end } = await yearlyAda()
+          await change(ada, plan, interval)
+          await run()
+          expect(made()).toEqual([])
+          expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: { plan, interval, appliesAt: end } })
+          expect(heardChanges).toEqual(['subscription.change_scheduled'])
+          expect(await nextRun()).toBe(end - HOUR)
+          await runAt(end - HOUR - 1000)
+          expect(made()).toEqual([])
+          await runAt(end - HOUR)
+          expect(made()).toEqual([[ids[target], 'proration-none']])
+          expect(await current(ada)).toMatchObject({ plan, interval, pendingChange: null })
+          await run()
+          expect(heardChanges).toEqual(['subscription.change_scheduled', 'subscription.plan_changed'])
+          // The renewal finds the new plan, and nothing is left to make.
+          vi.setSystemTime(end + 1000)
+          expect((await deliver(events.updated(events.renewed(api.subscriptions[id]!, end + YEAR)))).status).toBe(200)
+          await runAt(end + YEAR - HOUR)
+          expect(made()).toHaveLength(1)
+        })
+
+        test('makes it once though two runs look at it together', async () => {
+          const { ada, end } = await yearlyAda()
+          await change(ada, 'basic')
+          vi.setSystemTime(end - HOUR)
+          await Promise.all([run(), run()])
+          expect(made()).toHaveLength(1)
+          expect(await current(ada)).toMatchObject({ plan: 'basic', pendingChange: null })
+        })
+
+        test('moves it to the end of the new period when the renewal came first, and says so', async () => {
+          const { ada, id, end } = await yearlyAda()
+          await change(ada, 'basic')
+          api.subscriptions[id] = events.renewed(api.subscriptions[id]!, end + YEAR)
+          await runAt(end + 60_000)
+          expect(made()).toEqual([])
+          expect(await current(ada)).toMatchObject({ plan: 'pro', pendingChange: { plan: 'basic', appliesAt: end + YEAR } })
+          expect(logged('billing.plan_change_missed')).toHaveLength(1)
+          expect(await nextRun()).toBe(end + YEAR - HOUR)
+          await runAt(end + YEAR - HOUR)
+          expect(made()).toEqual([[ids['basic:year'], 'proration-none']])
+        })
+
+        test('is taken back with no call to the provider', async () => {
+          const { ada, end } = await yearlyAda()
+          await change(ada, 'basic')
+          const asked = api.calls.length
+          await ada.action(fn<'action'>('backend:cancelPlanChange'), {})
+          expect(api.calls).toHaveLength(asked)
+          expect((await current(ada))?.pendingChange).toBeNull()
+          await run()
+          expect(heardChanges).toEqual(['subscription.change_scheduled', 'subscription.change_canceled'])
+          expect(await refusal(ada.action(fn<'action'>('backend:cancelPlanChange'), {}))).toMatchObject({ data: { reason: 'no_change_scheduled' } })
+          await runAt(end - HOUR)
+          expect(made()).toEqual([])
+        })
+
+        test('is replaced by the next one asked for', async () => {
+          const { ada, end } = await yearlyAda()
+          await change(ada, 'basic')
+          await change(ada, 'pro', 'month')
+          expect((await current(ada))?.pendingChange).toMatchObject({ plan: 'pro', interval: 'month' })
+          await runAt(end - HOUR)
+          expect(made()).toEqual([[ids.pro, 'proration-none']])
+        })
+
+        test('is tried again after a refusal, ten minutes later, and never once the period is about to end', async () => {
+          const { ada, end } = await yearlyAda()
+          await change(ada, 'basic')
+          api.objects.upgradeAnswer = { status: 402 }
+          await runAt(end - HOUR)
+          await run()
+          expect(made()).toHaveLength(1)
+          expect(await current(ada)).toMatchObject({ plan: 'pro', pendingChange: { plan: 'basic' } })
+          expect(logged('billing.plan_change_retry')).toHaveLength(1)
+          for (let minute = 1; minute <= 180; minute++) await runAt(end - HOUR + minute * 60_000)
+          expect(made()).toHaveLength(6)
+          // Late, the renewal is waited for: the change is shown still, and can be taken back.
+          expect((await current(ada))?.pendingChange).toMatchObject({ plan: 'basic' })
+        })
+
+        test('goes through at the next try once the refusal is over', async () => {
+          const { ada, end } = await yearlyAda()
+          await change(ada, 'basic')
+          api.objects.upgradeAnswer = { status: 402 }
+          await runAt(end - HOUR)
+          delete api.objects.upgradeAnswer
+          await runAt(end - HOUR + 10 * 60_000)
+          expect(made()).toHaveLength(2)
+          expect(await current(ada)).toMatchObject({ plan: 'basic', pendingChange: null })
+        })
+
+        test('is not made twice when the provider made it and its answer was lost', async () => {
+          const { ada, end } = await yearlyAda()
+          await change(ada, 'basic')
+          api.objects.upgradeAnswer = { status: 503, made: true }
+          await runAt(end - HOUR)
+          expect(await current(ada)).toMatchObject({ plan: 'pro', pendingChange: { plan: 'basic' } })
+          await runAt(end - HOUR + 10 * 60_000)
+          expect(made()).toHaveLength(1)
+          expect(await current(ada)).toMatchObject({ plan: 'basic', pendingChange: null })
+        })
+
+        test('goes with a cancellation, and none waits for a subscription set to cancel', async () => {
+          const { ada, id, end } = await yearlyAda()
+          await change(ada, 'basic')
+          await ada.action(fn<'action'>('backend:cancelSubscription'), {})
+          // Before the cancellation's delivery lands, the provider already says so.
+          expect(await refusal(change(ada, 'pro', 'month'))).toMatchObject({ data: { reason: 'cancel_scheduled' } })
+          expect((await deliver(events.updated(api.subscriptions[id]!))).status).toBe(200)
+          expect(await current(ada)).toMatchObject({ cancelAtPeriodEnd: true, pendingChange: null })
+          expect(heardChanges.sort()).toEqual(['subscription.canceled', 'subscription.change_canceled', 'subscription.change_scheduled'])
+          await runAt(end - HOUR)
+          expect(made()).toEqual([])
+        })
+
+        test.each(['scheduled_cancel', 'canceled', 'paused'])('is not made on a subscription the provider says is %s, though no delivery said so', async (status) => {
+          const { ada, id, end } = await yearlyAda()
+          await change(ada, 'basic')
+          api.subscriptions[id] = { ...events.updated(api.subscriptions[id]!).object, status, ...(status === 'canceled' ? { canceled_at: new Date().toISOString() } : {}) }
+          await runAt(end - HOUR)
+          expect(made()).toEqual([])
+        })
+
+        test('waits out a pause, and is made at the end of the period the subscription resumes into', async () => {
+          const { ada, id, end } = await yearlyAda()
+          await change(ada, 'basic')
+          await ada.action(fn<'action'>('backend:pauseSubscription'), {})
+          expect((await deliver(events.updated(api.subscriptions[id]!))).status).toBe(200)
+          await runAt(end - HOUR)
+          await runAt(end + HOUR)
+          expect(made()).toEqual([])
+          await ada.action(fn<'action'>('backend:resumeSubscription'), {})
+          expect((await deliver(events.updated(events.renewed(api.subscriptions[id]!, end + YEAR)))).status).toBe(200)
+          expect((await current(ada))?.pendingChange).toMatchObject({ plan: 'basic', appliesAt: end + YEAR })
+          expect(logged('billing.plan_change_missed')).toEqual([])
+          await runAt(end + YEAR - HOUR)
+          expect(made()).toHaveLength(1)
+        })
+
+        test('goes with a plan change made at once, and one asked for right after it stays', async () => {
+          const { ada, id, end } = await yearlyAda('basic')
+          await change(ada, 'pro', 'month')
+          await change(ada, 'pro', 'year')
+          expect(made()).toEqual([[ids['pro:year'], 'proration-charge-immediately']])
+          const upgraded = structuredClone(api.subscriptions[id]!)
+          // Asked for before the change's own delivery landed: it is a change of the new plan.
+          await change(ada, 'pro', 'month')
+          expect((await deliver(events.updated(upgraded))).status).toBe(200)
+          expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: { plan: 'pro', interval: 'month' } })
+          await runAt(end - HOUR)
+          expect(made().at(-1)).toEqual([ids.pro, 'proration-none'])
+        })
+
+        test('goes when the plan is changed at once', async () => {
+          const { ada, id, end } = await yearlyAda('basic')
+          await change(ada, 'pro', 'month')
+          await change(ada, 'pro', 'year')
+          expect((await deliver(events.updated(api.subscriptions[id]!))).status).toBe(200)
+          expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: null })
+          expect(heardChanges).not.toContain('subscription.change_canceled')
+          await runAt(end - HOUR)
+          expect(made()).toHaveLength(1)
+        })
+
+        test('goes with the subscription\'s end', async () => {
+          const { ada, id, end } = await yearlyAda()
+          await change(ada, 'basic')
+          expect((await deliver(events.ended(api.subscriptions[id]!))).status).toBe(200)
+          await runAt(end - HOUR)
+          expect(made()).toEqual([])
+          expect(await t.mutation(components.backend.pipeline.dropPlannedChange, { provider: fixture.name, subscriptionId: id })).toBe(false)
+        })
+
+        test('goes with the billing entity\'s records', async () => {
+          const { ada, id, end } = await yearlyAda()
+          await change(ada, 'basic')
+          await t.mutation(components.backend.ledger.forgetEntity, { entityId: ada.workspaceId! })
+          expect(await t.mutation(components.backend.pipeline.dropPlannedChange, { provider: fixture.name, subscriptionId: id })).toBe(false)
+          const asked = api.calls.length
+          await runAt(end - HOUR)
+          expect(api.calls).toHaveLength(asked)
+        })
+      })
+    }
 
     if (fixture.name === 'dodo') {
       test('keeps a change taken back at the provider gone, though the delivery that scheduled it comes after the one saying none', async () => {

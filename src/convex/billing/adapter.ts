@@ -454,6 +454,15 @@ export type LifecycleChange
  */
 export async function applyLifecycleChange(adapter: BillingAdapter, subscriptionId: string, change: LifecycleChange, operation: string, storedPeriodEnd: number | null = null): Promise<UpdatedSubscription> {
   const read = await adapterCall(operation, () => callLifecycle(adapter, subscriptionId, change, operation))
+  return updatedAs(read, {
+    pendingChange: pendingAnswer(read, change, read.currentPeriodEnd ?? storedPeriodEnd),
+    // The date a pause resumes: the provider's once it holds one, else the one just asked for.
+    resumesAt: read.resumesAt ?? (change.kind === 'pause' ? change.resumesAt : null),
+  })
+}
+
+/** What a lifecycle operation answers: the subscription as the provider reads it now, with the change and the date it carries. */
+export function updatedAs(read: Pick<ProviderSubscription, 'id' | 'productId' | 'status' | 'cancelAtPeriodEnd' | 'currentPeriodEnd'>, changes: Pick<UpdatedSubscription, 'pendingChange' | 'resumesAt'>): UpdatedSubscription {
   const now = Date.now()
   return {
     id: read.id,
@@ -462,9 +471,7 @@ export async function applyLifecycleChange(adapter: BillingAdapter, subscription
     cancelAtPeriodEnd: read.cancelAtPeriodEnd,
     currentPeriodEnd: read.currentPeriodEnd,
     endsAt: read.status === 'ended' ? now : read.cancelAtPeriodEnd ? read.currentPeriodEnd : null,
-    pendingChange: pendingAnswer(read, change, read.currentPeriodEnd ?? storedPeriodEnd),
-    // The date a pause resumes: the provider's once it holds one, else the one just asked for.
-    resumesAt: read.resumesAt ?? (change.kind === 'pause' ? change.resumesAt : null),
+    ...changes,
     updatedAt: now,
   }
 }

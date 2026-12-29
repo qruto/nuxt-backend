@@ -244,6 +244,7 @@ function memoryStore(records: Records, holds: (entityId: string) => boolean): De
   return {
     claimed: async deliveryId => records.claimed.has(deliveryId),
     subscription: async id => records.subscriptions.get(id) ?? null,
+    planned: async () => null,
     order: async id => records.orders.get(id) ?? null,
     refund: async id => records.refunds.get(id) ?? null,
     heldRefunds: async orderId => [...records.refunds.values()].filter(row => row.orderId === orderId && row.entityId === null),

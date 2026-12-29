@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import { hmacSha256Hex } from '../../src/convex/billing/providers/http'
+import type { BillingEvent } from '../../src/convex/billing/types/setup'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { fakeCredential } from '../helpers/secrets'
 import { commerceSuite, json, soldTo, stubApi, type FakeEvent } from './commerce-suite'
@@ -22,9 +23,9 @@ vi.mock('#hub/built-billing', async () => {
   // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
   const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
   nameFunctionsUnderBackend()
-  const { CATALOG, recordEmails } = await import('./commerce-suite')
+  const { CATALOG, heardChanges, recordEmails } = await import('./commerce-suite')
   const setupBilling: typeof source.setupBilling = (components, config) => {
-    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: true, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { creem: { products: fixture.ids, meters: {} } } } })
+    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: true, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { creem: { products: fixture.ids, meters: {} } } }, hooks: { 'billing:event': (_ctx: unknown, event: BillingEvent) => void (event.change && heardChanges.push(event.change)) } })
     return fixture.billing
   }
   return { ...source, setupBilling }
@@ -94,10 +95,13 @@ commerceSuite({
       const [, id, action] = /^subscriptions\/([^/]+)\/(.+)$/.exec(call.path) ?? []
       const held = id ? state.subscriptions[id] : undefined
       if (!held || !action) return undefined
+      // A test holds `objects.upgradeAnswer`: the status an upgrade is refused with, `made` when it went through all the same.
+      const refused = action === 'upgrade' ? state.objects.upgradeAnswer as { status: number, made?: boolean } | undefined : undefined
+      if (refused && !refused.made) return new Response(JSON.stringify({ status: refused.status, error: 'subscription_change_payment_declined' }), { status: refused.status, headers: { 'content-type': 'application/json' } })
       if (action === 'upgrade') held.product = { ...held.product as object, id: call.body.product_id }
       else if (AFTER[action]) held.status = AFTER[action](call.body)
       held.updated_at = changedAt()
-      return json(held)
+      return refused ? new Response('{}', { status: refused.status }) : json(held)
     })
   },
   hold: ({ type, object }, api) => {

@@ -1,8 +1,9 @@
 import type { FunctionHandle } from 'convex/server'
 import { type Infer, v } from 'convex/values'
-import { wakeAtOf } from '../../billing/pipeline/apply.js'
+import { subscriptionEffects, wakeAtOf } from '../../billing/pipeline/apply.js'
 import type { ApplyDeliveryArgs, Effect, LedgerMove, OrderRow, RefundRow, SubscriptionRow } from '../../billing/pipeline/apply.js'
 import { type DeliveryStore, type DeliveryWrites, planDelivery } from '../../billing/pipeline/deliver.js'
+import { isPlannedDue, plannedRetryAt, plannedRunAt } from '../../billing/pipeline/planned.js'
 import type { BillingProviderName } from '../../billing/providers/types.js'
 import { logBackend } from '../../core/log.js'
 import type { WebhookNote } from '../../core/webhook-notes.js'
@@ -144,14 +145,21 @@ function rowOf<Row>(doc: Record<string, unknown> | null, drop: readonly string[]
   return row as Row
 }
 
+/** A subscription's row, by the provider's id. */
+const subscriptionDoc = (ctx: { db: QueryCtx['db'] }, provider: BillingProviderName, id: string) => ctx.db.query('billingSubscriptions').withIndex('provider_subscriptionId', q => q.eq('provider', provider).eq('subscriptionId', id)).unique()
+
+/** The plan change the backend keeps for a subscription; `null` for none. */
+const plannedDoc = (ctx: { db: QueryCtx['db'] }, provider: BillingProviderName, id: string) => ctx.db.query('billingPlannedChanges').withIndex('provider_subscriptionId', q => q.eq('provider', provider).eq('subscriptionId', id)).unique()
+
 /** The billing tables of one provider, as `planDelivery` reads them. */
 function tableStore(ctx: { db: QueryCtx['db'] }, provider: BillingProviderName, kinds: Map<string, 'user' | 'workspace'>): DeliveryStore {
-  const subscription = (id: string) => ctx.db.query('billingSubscriptions').withIndex('provider_subscriptionId', q => q.eq('provider', provider).eq('subscriptionId', id)).unique()
+  const subscription = (id: string) => subscriptionDoc(ctx, provider, id)
   const order = (id: string) => ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', id)).unique()
   const refund = (id: string) => ctx.db.query('billingReversals').withIndex('provider_refundId', q => q.eq('provider', provider).eq('refundId', id)).unique()
   return {
     claimed: async deliveryId => await claimOf(ctx, 'billing', deliveryId) !== null,
     subscription: async id => rowOf<SubscriptionRow>(await subscription(id), ['createdAt', 'wakeAt']),
+    planned: id => plannedDoc(ctx, provider, id),
     order: async id => rowOf<OrderRow>(await order(id), ['refundsRefused', 'invoiceFile', 'openedBy']),
     refund: async id => rowOf<RefundRow>(await refund(id), ['requestedBy']),
     heldRefunds: async (orderId) => {
@@ -231,15 +239,115 @@ async function completeCheckout(ctx: MutationCtx, provider: BillingProviderName,
   if (checkout && checkout.status !== 'completed') await ctx.db.patch('billingCheckouts', checkout._id, { status: 'completed', completedAt: now, ...(orderId === null ? {} : { orderId }) })
 }
 
-/** A subscription's row, with the time it next changes on its own (`wakeAt`) and `createdAt`: when it started, or first sight where the provider names no start. Answers that time. */
+/** A subscription's row, with the time it next changes on its own (`wakeAt`) and `createdAt`: when it started, or first sight where the provider names no start. Answers when the runner looks at it next: then, or for the plan change the backend keeps for it. */
 async function writeSubscription(ctx: MutationCtx, provider: BillingProviderName, row: SubscriptionRow, now: number): Promise<number | undefined> {
-  const stored = await ctx.db.query('billingSubscriptions').withIndex('provider_subscriptionId', q => q.eq('provider', provider).eq('subscriptionId', row.subscriptionId)).unique()
+  const stored = await subscriptionDoc(ctx, provider, row.subscriptionId)
   const wakeAt = wakeAtOf(row, now) ?? undefined
   const createdAt = Math.min(stored?.createdAt ?? now, row.startedAt ?? now)
   if (stored) await ctx.db.patch('billingSubscriptions', stored._id, { ...row, createdAt, wakeAt })
   else await ctx.db.insert('billingSubscriptions', { ...row, createdAt, ...(wakeAt === undefined ? {} : { wakeAt }) })
-  return wakeAt
+  const times = [wakeAt, await settlePlanned(ctx, provider, stored, row)].filter(at => at !== undefined)
+  return times.length > 0 ? Math.min(...times) : undefined
 }
+
+/**
+ * Bring the plan change the backend keeps for a subscription to the state
+ * just written, whose `pendingChange` says what is left of it: gone once
+ * it was made or overtaken, waiting while the subscription is paused, and
+ * moved to the end of the period it is in now. A period that ended before
+ * the change was made charged the old price again: that is logged, and told
+ * to the administrators. Answers when the runner looks at it next.
+ */
+async function settlePlanned(ctx: MutationCtx, provider: BillingProviderName, before: Doc<'billingSubscriptions'> | null, row: SubscriptionRow): Promise<number | undefined> {
+  const planned = await plannedDoc(ctx, provider, row.subscriptionId)
+  if (!planned) return undefined
+  if (row.pendingChange === null) {
+    await ctx.db.delete('billingPlannedChanges', planned._id)
+    return undefined
+  }
+  const { appliesAt } = row.pendingChange
+  if (appliesAt > planned.appliesAt && before?.status !== 'paused') {
+    logBackend('error', 'billing.plan_change_missed', `Subscription ${row.subscriptionId} at ${provider} renewed before its scheduled plan change was made, so it was charged the old price once more. The change waits for the end of the new period, ${new Date(appliesAt).toISOString()}. The \`billing.plan_change_retry\` lines before this one say what failed. Refund the difference if the person asks.`)
+    await needsAttention(ctx, 'billing_effect', `A subscription at ${provider} renewed at its old price, before its scheduled plan change was made. The \`billing.plan_change_missed\` line of the log names it: the change now waits for the end of the new period.`)
+  }
+  const kept = appliesAt === planned.appliesAt ? planned.runAt : undefined
+  const runAt = row.status === 'paused' ? undefined : kept ?? plannedRunAt(appliesAt)
+  await ctx.db.patch('billingPlannedChanges', planned._id, { appliesAt, runAt })
+  return runAt
+}
+
+/** Write the plan change a subscription's row carries, where the backend is who changed it: its effects go into the outbox, as a delivery's would, and the runner is due at `at`. The row's version stays the provider's own. */
+async function writePending(ctx: MutationCtx, stored: Doc<'billingSubscriptions'>, pendingChange: SubscriptionRow['pendingChange'], runEffects: string | undefined, at: number): Promise<void> {
+  const now = Date.now()
+  const row = rowOf<SubscriptionRow>(stored, ['createdAt', 'wakeAt'])!
+  const effects = subscriptionEffects(row, { ...row, pendingChange }, now)
+  await ctx.db.patch('billingSubscriptions', stored._id, { pendingChange })
+  await writeEffects(ctx, effects, now)
+  if (runEffects) await scheduleRunner(ctx, runEffects, effects.length > 0 ? now : at)
+}
+
+/**
+ * Keep a plan change for the end of the period paid for, at a provider that
+ * keeps none for later: in place of the one kept before, read back on the
+ * subscription at once, and made by the outbox runner shortly before
+ * `appliesAt`. `fromProductId` and `appliesAt` are the provider's, read
+ * just now: the row may be behind them.
+ */
+export const planChange = mutation({
+  args: { provider: vBillingProvider, subscriptionId: v.string(), fromProductId: v.string(), productId: v.string(), appliesAt: v.number(), runEffects: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, { runEffects, ...change }) => {
+    const { provider, subscriptionId, productId, appliesAt } = change
+    const stored = await subscriptionDoc(ctx, provider, subscriptionId)
+    if (!stored || stored.status === 'ended') throw new Error('[nuxt-backend] pipeline.planChange: no running subscription holds this id.')
+    const runAt = plannedRunAt(appliesAt)
+    const planned = await plannedDoc(ctx, provider, subscriptionId)
+    if (planned) await ctx.db.patch('billingPlannedChanges', planned._id, { ...change, runAt })
+    else await ctx.db.insert('billingPlannedChanges', { ...change, entityId: stored.entityId, runAt })
+    await writePending(ctx, stored, { productId, appliesAt }, runEffects, runAt)
+    return null
+  },
+})
+
+/** Take back the plan change the backend keeps for a subscription. Nothing is asked of the provider, which never heard of it. Answers whether there was one. */
+export const dropPlannedChange = mutation({
+  args: { provider: vBillingProvider, subscriptionId: v.string(), runEffects: v.optional(v.string()) },
+  returns: v.boolean(),
+  handler: async (ctx, { provider, subscriptionId, runEffects }) => {
+    const planned = await plannedDoc(ctx, provider, subscriptionId)
+    if (!planned) return false
+    await ctx.db.delete('billingPlannedChanges', planned._id)
+    const stored = await subscriptionDoc(ctx, provider, subscriptionId)
+    if (stored) await writePending(ctx, stored, null, runEffects, Date.now())
+    return true
+  },
+})
+
+/**
+ * Take the plan changes of `provider` to look at now, the earliest first.
+ * Each is held until its next try, so a second run finds none of them, and
+ * a run that dies leaves it due again.
+ */
+export const claimPlannedChanges = mutation({
+  args: { provider: vBillingProvider, limit: v.optional(v.number()) },
+  returns: v.array(v.object({ subscriptionId: v.string() })),
+  handler: async (ctx, { provider, limit = 20 }) => {
+    const now = Date.now()
+    const due = await ctx.db.query('billingPlannedChanges').withIndex('provider_runAt', q => q.eq('provider', provider).gt('runAt', 0).lte('runAt', now)).take(Math.min(Math.max(Math.trunc(limit), 1), 50))
+    for (const planned of due) await ctx.db.patch('billingPlannedChanges', planned._id, { runAt: plannedRetryAt(planned.appliesAt, now) })
+    return due.map(({ subscriptionId }) => ({ subscriptionId }))
+  },
+})
+
+/** The product a subscription is to be moved to now, as the records stand once it was read from the provider: `null` for a change taken back or overtaken meanwhile, one that waits, and one whose period is over. */
+export const plannedChangeDue = query({
+  args: { provider: vBillingProvider, subscriptionId: v.string() },
+  returns: v.union(v.null(), v.string()),
+  handler: async (ctx, { provider, subscriptionId }) => {
+    const [planned, stored] = [await plannedDoc(ctx, provider, subscriptionId), await subscriptionDoc(ctx, provider, subscriptionId)]
+    return planned && stored && isPlannedDue(planned, stored, Date.now()) ? planned.productId : null
+  },
+})
 
 /** How long a subscription read at its `wakeAt` that the provider has not moved on yet waits for the next read. */
 const WAKE_RETRY_MS = 60 * 60_000
@@ -266,7 +374,7 @@ export const deferWake = mutation({
   args: { provider: vBillingProvider, subscriptionId: v.string(), at: v.number() },
   returns: v.null(),
   handler: async (ctx, { provider, subscriptionId, at }) => {
-    const row = await ctx.db.query('billingSubscriptions').withIndex('provider_subscriptionId', q => q.eq('provider', provider).eq('subscriptionId', subscriptionId)).unique()
+    const row = await subscriptionDoc(ctx, provider, subscriptionId)
     // Moved on already (the read wrote a later time, or none).
     if (row?.wakeAt === undefined || row.wakeAt > at) return null
     const now = Date.now()
@@ -781,7 +889,9 @@ export const nextEffectAt = query({
     const open = await ctx.db.query('billingCheckouts').withIndex('status_expiresAt', q => q.eq('status', 'open')).first()
     // And a subscription of the provider's due to change on its own, read then: another provider's is never read (see `dueWakes`).
     const waking = await ctx.db.query('billingSubscriptions').withIndex('provider_wakeAt', q => q.eq('provider', provider).gt('wakeAt', 0)).first()
-    const times = [next?.nextAttemptAt, open && open.expiresAt + CHECKOUT_EXPIRY_GRACE_MS, waking?.wakeAt].filter((at): at is number => typeof at === 'number')
+    // And a plan change the backend keeps for one of its subscriptions, made before the period ends.
+    const planned = await ctx.db.query('billingPlannedChanges').withIndex('provider_runAt', q => q.eq('provider', provider).gt('runAt', 0)).first()
+    const times = [next?.nextAttemptAt, open && open.expiresAt + CHECKOUT_EXPIRY_GRACE_MS, waking?.wakeAt, planned?.runAt].filter((at): at is number => typeof at === 'number')
     return times.length > 0 ? Math.min(...times) : null
   },
 })

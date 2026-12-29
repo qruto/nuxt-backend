@@ -91,6 +91,8 @@ export const LOG_CODES = {
   'billing.extra_trial_ended': 'A second trial of one owner started, from a checkout opened before their first one did: the subscription was cancelled at the provider at once, with nothing charged.',
   'billing.checkout_discount_dropped': 'The provider no longer redeems the discount billing.checkoutDiscount picked (it ended, is used up, or the customer redeemed it already), so the checkout opened again at the regular price.',
   'billing.subscription_change_unrecorded': 'A subscription change went through at the provider, but its scheduled plan change or resume date could not be kept; the next subscription webhook records it.',
+  'billing.plan_change_retry': 'A plan change that waits for the end of the paid period could not be made at Creem, which keeps none itself (an outage, or a declined card): it is tried every ten minutes until shortly before the period ends.',
+  'billing.plan_change_missed': 'A subscription at Creem renewed before its scheduled plan change could be made, so it was charged the old price once more: the change waits for the end of the new period. The line names the subscription, and the administrators are alerted.',
   'billing.free_plan_unqueued': 'A new workspace (or account, with billTo: \'user\') could not be queued for the free plan; it was created all the same.',
   'billing.resync_failed': 'billing resync gave up on one billing entity after its tries (the provider\'s rate limit, or another refusal): its entitlements were not read again. The line names its id.',
   'billing.resync_done': 'A billing resync finished: how many billing entities were read again (and how many of them have no customer at the provider), left to an erasure, and given up on, with the ids given up on.',
