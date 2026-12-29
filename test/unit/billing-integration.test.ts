@@ -538,6 +538,12 @@ describe('billing entity resolution (billTo)', () => {
     expect(debited(ctx)).toEqual(['org-override'])
   })
 
+  it('refuses a spend that names no meter, which would charge nothing', async () => {
+    const ctx = identityCtx({ subject: 'u1', activeOrganizationId: 'org-1' })
+    await expect(setup().spendCredits(ctx as never, { name: 'credits', value: 5 })).rejects.toThrow(/name the `meter`/)
+    expect(debited(ctx)).toEqual([])
+  })
+
   it('refuses a caller nobody signed in as, with no explicit userId, as unauthenticated', async () => {
     const instance = setup()
     await expect(instance.spendCredits(identityCtx(null) as never, { name: 'credits' }))

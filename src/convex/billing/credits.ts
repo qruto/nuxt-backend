@@ -74,9 +74,8 @@ export function createCredits(
     const meter = resolveMeter(event)
     const externalId = event.externalId ?? crypto.randomUUID()
 
-    if (!meter) {
-      return { entityId, externalId, reserved: false, value }
-    }
+    // Nothing would be charged or recorded, and the caller would never know.
+    if (!meter) throw new Error('[nuxt-backend] spendCredits: name the `meter` to spend from, a key of `credits` in the billing catalog.')
     // Configured count meters count events — one event is one credit, so a
     // multi-credit spend has no representable event shape. Raw `meterId`
     // spends skip this: the caller owns the event shape there.
