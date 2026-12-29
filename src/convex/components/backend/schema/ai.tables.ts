@@ -339,7 +339,7 @@ export const reportTables = {
     .index('status', ['status'])
     .index('by', ['by']),
   blockedFiles: defineTable({
-    /** The SHA-256 of a removed image's bytes, hex. */
+    /** The SHA-256 a removed image's record held, hex. */
     sha256: v.string(),
     decision: v.optional(v.id('reportDecisions')),
     at: v.number(),

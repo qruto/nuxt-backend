@@ -67,14 +67,38 @@ async function overQuota(ctx: QueryCtx, holder: string, limits: Limits, size: nu
   return null
 }
 
-/** The SHA-256 of bytes, hex: what identical copies share. */
+/** The SHA-256 of bytes as they are, hex. */
 async function sha256Of(bytes: Uint8Array | ArrayBuffer): Promise<string> {
   return toHex(await crypto.subtle.digest('SHA-256', bytes as BufferSource))
 }
 
-/** Whether bytes with this hash were removed as an intimate image shared without consent: a copy is never kept again. */
-async function isBlocked(ctx: QueryCtx, sha256: string): Promise<boolean> {
-  return Boolean(await ctx.db.query('blockedFiles').withIndex('sha256', q => q.eq('sha256', sha256)).first())
+/**
+ * The hash a file and its copies share, as a file's record holds it: of a
+ * JPEG, PNG or WebP without its metadata and content credentials, whether or
+ * not the stored one keeps them, so an image a model made and the same image
+ * uploaded have one hash. Any other file, and one the stripper cannot walk,
+ * is hashed as it is.
+ *
+ * @internal
+ */
+export async function fileSha256(input: Uint8Array | ArrayBuffer): Promise<string> {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input)
+  const type = sniffContentType(bytes)
+  if (!type || !STRIPPABLE_TYPES.has(type)) return sha256Of(bytes)
+  try {
+    return await sha256Of(stripImageMetadata(bytes, type))
+  }
+  catch {
+    return sha256Of(bytes)
+  }
+}
+
+/** Whether a file with one of these hashes was removed as an intimate image shared without consent: a copy is never kept again. */
+async function isBlocked(ctx: QueryCtx, ...hashes: Array<string | undefined>): Promise<boolean> {
+  for (const sha256 of new Set(hashes)) {
+    if (sha256 && await ctx.db.query('blockedFiles').withIndex('sha256', q => q.eq('sha256', sha256)).first()) return true
+  }
+  return false
 }
 
 /** A file's owner record, by the id the app holds. */
@@ -126,8 +150,8 @@ export const store = mutation({
   returns: v.union(v.object({ storageId: v.id('_storage') }), v.object({ refused: vQuotaRefusal }), v.object({ blocked: v.literal(true) })),
   handler: async (ctx, { bytes, contentType, owner, holder, limits, counters }) => {
     const size = bytes.byteLength
-    const sha256 = await sha256Of(bytes)
-    if (await isBlocked(ctx, sha256)) return { blocked: true as const }
+    const sha256 = await fileSha256(bytes)
+    if (await isBlocked(ctx, sha256, await sha256Of(bytes))) return { blocked: true as const }
     const refused = await overQuota(ctx, holder, limits, size)
     if (refused) return { refused }
     const storageId = await ctx.storage.store(new Blob([bytes], { type: contentType }))
@@ -140,14 +164,6 @@ export const store = mutation({
 
 /** Who owns a file: the account, and the workspace whose members read it. */
 type FileOwner = { userId: string, workspaceId?: string }
-
-/**
- * The hash a file's record holds, of bytes an action is about to store:
- * what {@link keepGenerated} records.
- *
- * @internal
- */
-export const fileSha256 = (bytes: ArrayBuffer): Promise<string> => sha256Of(bytes)
 
 /**
  * Keep an image a model made (`ctx.storeImage`) as its owner's, in the
@@ -276,9 +292,9 @@ export const check = internalAction({
     // Always a copy under the sniffed type, never the upload itself: storage
     // serves a file with the type its uploader declared, and a GIF declared
     // as text/html would render as a page on the deployment's origin.
-    const sha256 = await sha256Of(stripped)
+    const sha256 = await (stripped === bytes ? fileSha256(bytes) : sha256Of(stripped))
     const servedId = await ctx.storage.store(new Blob([stripped as BlobPart], { type: contentType }))
-    await ctx.runMutation(internal.storage.finishCheck, { storageId, outcome: { contentType, size: stripped.byteLength, servedId, sha256 } })
+    await ctx.runMutation(internal.storage.finishCheck, { storageId, outcome: { contentType, size: stripped.byteLength, servedId, sha256, uploaded: await sha256Of(bytes) } })
     return null
   },
 })
@@ -307,7 +323,7 @@ export const finishCheck = internalMutation({
     storageId: v.id('_storage'),
     outcome: v.union(
       v.object({ refused: v.literal(true) }),
-      v.object({ contentType: v.string(), size: v.number(), servedId: v.optional(v.id('_storage')), sha256: v.optional(v.string()) }),
+      v.object({ contentType: v.string(), size: v.number(), servedId: v.optional(v.id('_storage')), sha256: v.optional(v.string()), uploaded: v.optional(v.string()) }),
     ),
   },
   returns: v.null(),
@@ -331,13 +347,15 @@ export const finishCheck = internalMutation({
 })
 
 /**
- * Delete a checked file that a removed intimate image's hash blocks, refused
- * like a file of a type the app does not keep; or one a removal named while
+ * Delete a checked file that a removed intimate image's hash blocks, its own
+ * or that of the bytes as they were uploaded (a removal in 0.7 blocked an
+ * image a model made by those), refused like a file of a type the app does
+ * not keep; or one a removal named while
  * it was checked, blocking its stripped bytes and removing every copy of
  * them with it. Answers whether it went.
  */
-async function removedOnCheck(ctx: MutationCtx, record: Doc<'files'>, { servedId, sha256 }: { servedId?: Id<'_storage'>, sha256?: string }): Promise<boolean> {
-  if (!record.removal && !(sha256 && await isBlocked(ctx, sha256))) return false
+async function removedOnCheck(ctx: MutationCtx, record: Doc<'files'>, { servedId, sha256, uploaded }: { servedId?: Id<'_storage'>, sha256?: string, uploaded?: string }): Promise<boolean> {
+  if (!record.removal && !await isBlocked(ctx, sha256, uploaded)) return false
   if (servedId) await ctx.storage.delete(servedId)
   if (record.removal && sha256) await blockAndRemove(ctx, sha256, record.removal.decision)
   await deleteFile(ctx, record)
@@ -551,7 +569,7 @@ export const hashForRemoval = internalAction({
       logBackend('error', 'reports.copies_unmatched', 'A removed intimate image\'s bytes could not be read: its identical copies were not found or blocked. Remove them by hand.')
       return null
     }
-    await ctx.runMutation(internal.storage.removeHashed, { sha256: await sha256Of(await blob.arrayBuffer()), storageId, ...(decision ? { decision } : {}) })
+    await ctx.runMutation(internal.storage.removeHashed, { sha256: await fileSha256(await blob.arrayBuffer()), storageId, ...(decision ? { decision } : {}) })
     return null
   },
 })
