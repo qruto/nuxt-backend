@@ -80,12 +80,14 @@ describe('email sync', () => {
     expect(vi.mocked(runConvex).mock.calls[1]![1].at(-1)).toBe('{}')
   })
 
-  it('gives the inbound sync the URL --webhook named, and nothing for `off`', async () => {
+  it('gives the inbound sync the URL --webhook named, and `off`, which leaves the webhook alone', async () => {
     const inboundArgs = () => JSON.parse(String(vi.mocked(runConvex).mock.calls.findLast(([, args]) => args.includes('backend:syncInbound'))![1].at(-1)))
     await runEmailSyncCommand(rootDir, { webhook: 'https://api.panels.example/email/events' }, print)
     expect(inboundArgs()).toEqual({ webhook: 'https://api.panels.example/email/events' })
+    deployment.functions['backend:syncInbound'] = { ...INBOUND, webhook: { state: 'ok', id: null, added: [] } }
     await runEmailSyncCommand(rootDir, { webhook: 'off' }, print)
-    expect(inboundArgs()).toEqual({})
+    expect(inboundArgs()).toEqual({ webhook: 'off' })
+    expect(printed).toContain('  skipped       webhook   inbound events (--webhook off)')
   })
 
   it('stores the signing secret of a webhook that was there already, when the deployment lacks it, and never prints it', async () => {
