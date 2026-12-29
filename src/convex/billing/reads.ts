@@ -45,8 +45,10 @@ export interface BillingSubscription {
 export type CurrentSubscription = BillingSubscription & { productKey: string | undefined, product: ProductView }
 
 export interface BillingReads {
-  /** Every subscription of the entity at every provider, ended ones included. */
+  /** Every subscription of the entity at every provider, ended ones included, but for an extra one: it was never a plan of the entity's. */
   subscriptions: (ctx: RunQueryCtx, entityId: string) => Promise<BillingSubscription[]>
+  /** Those with the extra ones too, for an export and an erasure. */
+  everySubscription: (ctx: RunQueryCtx, entityId: string) => Promise<BillingSubscription[]>
   /** Those at the provider the app bills with: the only ones it can change, and the ones the one-plan rule counts. */
   ownSubscriptions: (ctx: RunQueryCtx, entityId: string) => Promise<BillingSubscription[]>
   /** The one not ended at the provider the app bills with, none for a trial past its end. */
@@ -75,6 +77,8 @@ interface SubscriptionRecord {
   resumesAt: number | null
   providerUpdatedAt: number
   createdAt: number
+  /** A second plan, bought from a checkout opened before the first one was paid: cancelled and refunded. */
+  extra?: true
 }
 
 /** A stored subscription as the reads answer it, its product joined on. */
@@ -113,14 +117,14 @@ export function createBillingReads(adapter: BillingAdapter, components: BillingC
   const products = adapter.ids.products
   const byId = new Map(adapter.products.map(row => [row.id, row]))
   const records = components.backend.records
-  const subscriptions: BillingReads['subscriptions'] = async (ctx, entityId) => {
-    const rows = await ctx.runQuery(records.subscriptionsOf, { entityId }) as SubscriptionRecord[]
-    return rows.map(row => subscriptionRead(row, byId.get(row.productId) ?? null))
-  }
+  const rowsOf = (ctx: RunQueryCtx, entityId: string): Promise<SubscriptionRecord[]> => ctx.runQuery(records.subscriptionsOf, { entityId })
+  const read = (row: SubscriptionRecord) => subscriptionRead(row, byId.get(row.productId) ?? null)
+  const subscriptions: BillingReads['subscriptions'] = async (ctx, entityId) => (await rowsOf(ctx, entityId)).filter(row => !row.extra).map(read)
   const ownSubscriptions: BillingReads['ownSubscriptions'] = async (ctx, entityId) =>
     (await subscriptions(ctx, entityId)).filter(row => row.provider === adapter.name)
   return {
     subscriptions,
+    everySubscription: async (ctx, entityId) => (await rowsOf(ctx, entityId)).map(read),
     ownSubscriptions,
     current: async (ctx, entityId) => {
       const now = Date.now()

@@ -101,6 +101,7 @@ Only your catalog counts. Something you add in the provider's dashboard, such as
 | `isPastDue` | The last payment failed |
 | `isPaused`, `resumesAt` | Paused, and until when |
 | `cancelAtPeriodEnd` | Set to end |
+| `former` | A paid plan still at [the provider you billed with before](/docs/build/billing/providers#change-provider-later): `{ provider, plan, endsAt }` |
 | `pendingChange` | A change that waits: `{ plan, interval, appliesAt }` |
 | `canManage` | This person may change the plan |
 | `canPause` | The provider can pause |
@@ -116,7 +117,7 @@ await changePlan({ plan: 'studio', interval: 'year' }, { proration: 'invoice' })
 await cancelPlanChange() // take back a change that waits for the period's end
 ```
 
-The difference is settled now, with `invoice`, with `prorate` or with neither. A change to a cheaper price waits for the paid period to end, and so does one from yearly to monthly. People keep the plan they paid for, and its credits, until then, and `cancelPlanChange()` takes the change back. In a trial nothing is paid yet, so a cheaper price starts at once there.
+The difference is settled now, with `invoice`, with `prorate` or with neither. A change to a cheaper price waits for the paid period to end, and so does one from yearly to monthly. People keep the plan they paid for, and its credits, until then, and `cancelPlanChange()` takes the change back. Someone who moves up keeps the credits they have left and gets [the difference for the time that is left](/docs/build/billing/credits#when-credits-arrive-and-expire). In a trial nothing is paid yet, so a cheaper price starts at once there.
 
 This is the same with every provider. Creem can't keep a change for later, so [your backend keeps it](/docs/build/billing/providers/creem#good-to-know) there.
 

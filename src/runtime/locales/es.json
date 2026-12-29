@@ -311,6 +311,9 @@
       "managed": "El propietario y los administradores de tu espacio de trabajo gestionan su plan y compran sus {unit}.",
       "finishingPurchase": "Finalizando tu compra…",
       "paymentFailed": "Tu pago no se completó. No se te ha cobrado nada y puedes intentarlo de nuevo.",
+      "formerPlan": "Tu plan anterior",
+      "formerBilled": "{plan} se sigue pagando a través de {provider}, nuestro proveedor de pagos anterior. Comprar un plan aquí no lo cancela. Para cancelarlo, usa el enlace de los recibos que {provider} te envió por correo.",
+      "formerContact": "¿No lo encuentras? Contáctanos",
       "confirmTitle": "Cancelar el plan",
       "confirmEnds": "El plan termina el {date}. Todo lo que incluye se mantiene hasta entonces.",
       "confirmEndsPeriod": "El plan termina con el periodo actual. Todo lo que incluye se mantiene hasta entonces.",
@@ -362,6 +365,10 @@
       "ends": "termina el {date}",
       "changing": "Cambio de plan programado",
       "changesTo": "cambia el {date} a {plan}",
+      "formerPlan": "Tu plan anterior",
+      "formerBilled": "{plan} se sigue pagando a través de {provider}, nuestro proveedor de pagos anterior. Para cancelarlo o cambiarlo, usa el enlace de los recibos que {provider} te envió por correo.",
+      "formerEnds": "{plan} se paga a través de {provider}, nuestro proveedor de pagos anterior, y termina el {date}.",
+      "formerContact": "¿No lo encuentras? Contáctanos",
       "managed": "El propietario y los administradores de tu espacio de trabajo gestionan su plan.",
       "portal": "Gestionar facturación",
       "updatePayment": "Actualizar método de pago",
@@ -593,6 +600,7 @@
           "subscription_updated": "{actor} actualizó una suscripción",
           "subscription_canceled": "{actor} canceló una suscripción",
           "subscription_revoked": "{actor} finalizó una suscripción",
+          "extra_subscription_ended": "{actor} canceló y reembolsó un segundo plan",
           "order_paid": "{actor} registró un pago",
           "order_refunded": "{actor} registró un reembolso",
           "refund_issued": "{actor} emitió un reembolso",
@@ -2480,6 +2488,11 @@
           "title": "Una suscripción finalizó",
           "body": "El plan de {workspace} ya no está activo.",
           "bodyYours": "Tu plan ya no está activo."
+        },
+        "extra_subscription_ended": {
+          "title": "Se canceló un segundo plan",
+          "body": "{workspace} ya tiene un plan de pago. Lo que se pagó por el segundo se reembolsa por completo.",
+          "bodyYours": "Ya tienes un plan de pago. Lo que pagaste por el segundo se reembolsa por completo."
         },
         "subscription_past_due": {
           "title": "Un pago falló",

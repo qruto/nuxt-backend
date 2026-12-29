@@ -474,6 +474,16 @@ export const billingTables = {
     subscriptionId: v.optional(v.string()),
     /** Granted for a trial, before anything was paid: the plan's first payment grants its credits whole, never what was left of these. */
     trial: v.optional(v.boolean()),
+    /**
+     * Of a plan's grant: the paid period (or the month of it) it was made
+     * for, and the credits the plan gives for a whole one. What a change of
+     * plan inside that period adds is counted from them, so a grant that is
+     * itself such an addition holds fewer credits than its `allowance`.
+     * Absent on a grant of 0.7, whose period is the meter's cycle.
+     */
+    cycleStart: v.optional(v.number()),
+    cycleEnd: v.optional(v.number()),
+    allowance: v.optional(v.number()),
     at: v.number(),
   })
     .index('externalId', ['externalId'])
@@ -719,11 +729,14 @@ export const billingTables = {
   // change and resume date. `createdAt` is when it started: the provider's own
   // date, or when the app first saw it where the provider names none;
   // `wakeAt` the next time its state changes with no delivery to say so (a
-  // trial's end, a pause's end), for which one write is scheduled.
+  // trial's end, a pause's end), for which one write is scheduled; `extra` a
+  // second plan bought from a checkout opened before the first one was paid:
+  // it gives nothing, and the outbox cancels and refunds it.
   billingSubscriptions: defineTable({
     ...billingSubscriptionFields,
     createdAt: v.number(),
     wakeAt: v.optional(v.number()),
+    extra: v.optional(v.literal(true)),
   })
     .index('provider_subscriptionId', ['provider', 'subscriptionId'])
     .index('entityId_endedAt', ['entityId', 'endedAt'])
@@ -820,6 +833,8 @@ export const billingTables = {
     lapsedAt: v.optional(v.number()),
     completedAt: v.optional(v.number()),
     orderId: v.optional(v.string()),
+    /** The first subscription that carried its key: another with the same key took that one's place, and was not bought again. */
+    subscriptionId: v.optional(v.string()),
   })
     .index('entityId_productId_status', ['entityId', 'productId', 'status'])
     // `getBilling`'s open checkout: one member's open checkouts of an entity.

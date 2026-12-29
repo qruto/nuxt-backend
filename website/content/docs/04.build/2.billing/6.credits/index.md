@@ -236,7 +236,9 @@ const pack = computed(() => packFor(props.need - props.balance, 'credits'))
 
 With `rollover: true` in a plan's `credits`, what is left stays. While a payment is failing, a plan gives no new credits. When Stripe gives up on it and keeps the subscription as unpaid, the plan's features and credits both end until it is paid.
 
-A plan gives its credits once per paid period. Someone who switches away and back within the period gets back what they had left, not a new allowance.
+A plan gives its credits once per paid period. Someone who switches to a bigger plan inside it keeps what they had left, and gets the difference between the two plans for the time that is left. From 500 to 2,000 credits halfway through the month adds 750, and the next payment gives the full 2,000. A smaller plan takes nothing away and adds nothing, so switching back and forth earns nothing.
+
+When the switch starts a new period, as from monthly to yearly, that period gives its credits in full and what was left of the old one ends. On Dodo and Creem, every switch that is paid at once starts one.
 
 ### Grant credits every month on a yearly plan
 

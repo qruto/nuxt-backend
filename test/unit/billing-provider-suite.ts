@@ -1162,8 +1162,8 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         for (const part of ['prod_a', 'entity_1', 'https://app.example/billing/return']) expect(wire).toContain(part)
         if (fixtures.idempotencyHeader) expect(request.headers[fixtures.idempotencyHeader]).toBe('checkout-key-1')
         else expect(JSON.stringify(request.headers)).not.toContain('checkout-key-1')
-        // The key proves a claim where one customer may pay for several entities, and goes nowhere else: on Polar and Stripe a customer is one entity's.
-        expect(wire.includes('checkout_key')).toBe(adapter.name === 'dodo' || adapter.name === 'creem')
+        // The key tells what the app sold from what was sold outside it, and proves a claim where one customer may pay for several entities.
+        expect(wire).toContain('checkout_key')
       })
 
       it('a permanent refusal is not retryable; a timeout, 408, 429 and 5xx are', async () => {

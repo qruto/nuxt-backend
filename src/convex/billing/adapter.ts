@@ -55,6 +55,8 @@ export interface BillingAdapter {
   client: () => BillingProvider
   /** The ids in force: the deployment's billing environment's. */
   ids: CatalogIds
+  /** The catalog key of the plan a product is at any provider `billing.generated.ts` holds the ids of, in the same environment; `null` for one it does not. */
+  planAt: (provider: BillingProviderName, productId: string) => string | null
   /** The provider's own id of each catalog meter it holds (Polar), with its key: what 0.6 kept balances under. */
   meterKeys: ReadonlyMap<string, string>
   /** The catalog's products, by the ids in force. */
@@ -419,6 +421,12 @@ export function adapterOf(config: { catalog?: Catalog, products?: Partial<Record
     capabilities,
     client: () => client ??= createBillingProvider(name, { apiKey: accessToken ?? '', environment, fetch: (input, init) => globalThis.fetch(input, init) }),
     ids,
+    planAt: (other, productId) => {
+      const held = config.products?.[environment]?.[other]
+      const key = Object.entries(held?.products ?? {}).find(([, id]) => id === productId)?.[0] ?? held?.superseded?.[productId]
+      // A yearly price is keyed `pro:year`.
+      return key?.split(':')[0] ?? null
+    },
     meterKeys: new Map(Object.entries(generated?.meters ?? {}).flatMap(([key, meter]) => ids.meters?.[key] && meter.meterId !== key ? [[meter.meterId, key] as const] : [])),
     products: catalogProductRows(sold, ids),
   }

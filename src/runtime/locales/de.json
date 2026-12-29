@@ -311,6 +311,9 @@
       "managed": "Inhaber und Admins Ihres Workspaces verwalten dessen Tarif und kaufen dessen {unit}.",
       "finishingPurchase": "Ihr Kauf wird abgeschlossen…",
       "paymentFailed": "Ihre Zahlung ist nicht durchgegangen. Ihnen wurde nichts berechnet, und Sie können es erneut versuchen.",
+      "formerPlan": "Ihr früherer Tarif",
+      "formerBilled": "{plan} wird weiterhin über {provider} abgerechnet, unseren früheren Zahlungsanbieter. Ein hier gekaufter Tarif beendet ihn nicht. Zum Kündigen nutzen Sie den Link in den Beleg-E-Mails von {provider}.",
+      "formerContact": "Nicht gefunden? Kontaktieren Sie uns",
       "confirmTitle": "Tarif kündigen",
       "confirmEnds": "Der Tarif endet am {date}. Alle enthaltenen Leistungen bleiben bis dahin erhalten.",
       "confirmEndsPeriod": "Der Tarif endet mit dem aktuellen Zeitraum. Alle enthaltenen Leistungen bleiben bis dahin erhalten.",
@@ -362,6 +365,10 @@
       "ends": "endet am {date}",
       "changing": "Tarifwechsel geplant",
       "changesTo": "wechselt am {date} zu {plan}",
+      "formerPlan": "Ihr früherer Tarif",
+      "formerBilled": "{plan} wird weiterhin über {provider} abgerechnet, unseren früheren Zahlungsanbieter. Zum Kündigen oder Ändern nutzen Sie den Link in den Beleg-E-Mails von {provider}.",
+      "formerEnds": "{plan} wird über {provider} abgerechnet, unseren früheren Zahlungsanbieter, und endet am {date}.",
+      "formerContact": "Nicht gefunden? Kontaktieren Sie uns",
       "managed": "Inhaber und Admins Ihres Workspaces verwalten dessen Tarif.",
       "portal": "Abrechnung verwalten",
       "updatePayment": "Zahlungsmethode aktualisieren",
@@ -593,6 +600,7 @@
           "subscription_updated": "{actor}: ein Abo aktualisiert",
           "subscription_canceled": "{actor}: ein Abo gekündigt",
           "subscription_revoked": "{actor}: ein Abo beendet",
+          "extra_subscription_ended": "{actor}: einen zweiten Tarif gekündigt und erstattet",
           "order_paid": "{actor}: eine Zahlung erfasst",
           "order_refunded": "{actor}: eine Erstattung erfasst",
           "refund_issued": "{actor}: eine Erstattung veranlasst",
@@ -2480,6 +2488,11 @@
           "title": "Ein Abo ist beendet",
           "body": "Der Tarif von {workspace} ist nicht mehr aktiv.",
           "bodyYours": "Ihr Tarif ist nicht mehr aktiv."
+        },
+        "extra_subscription_ended": {
+          "title": "Ein zweiter Tarif wurde gekündigt",
+          "body": "{workspace} hat bereits einen bezahlten Tarif. Was für den zweiten gezahlt wurde, wird vollständig erstattet.",
+          "bodyYours": "Sie haben bereits einen bezahlten Tarif. Was Sie für den zweiten gezahlt haben, wird vollständig erstattet."
         },
         "subscription_past_due": {
           "title": "Eine Zahlung ist fehlgeschlagen",

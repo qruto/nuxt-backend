@@ -192,7 +192,7 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
           customer: input.customerId ? { id: input.customerId } : input.entity.email ? { email: input.entity.email } : undefined,
           // Left out where Creem would refuse it: the buyer then lands on Creem's own page.
           success_url: takesSuccessUrl(input.successUrl) ? input.successUrl : undefined,
-          metadata: { ...input.metadata, ...claimFor('creem', input), entity_kind: input.entity.kind },
+          metadata: { ...input.metadata, ...claimFor(input), entity_kind: input.entity.kind },
         },
       })
       return { id: readAs('checkout', str(created?.id)), url: providerUrl('creem', 'checkout', created?.checkout_url), expiresAt: null }

@@ -132,6 +132,7 @@ const AUDIT_LABELS = {
       subscription_updated: '{actor} updated a subscription',
       subscription_canceled: '{actor} canceled a subscription',
       subscription_revoked: '{actor} ended a subscription',
+      extra_subscription_ended: '{actor} canceled and refunded a second plan',
       order_paid: '{actor} recorded a payment',
       order_refunded: '{actor} recorded a refund',
       refund_issued: '{actor} issued a refund',

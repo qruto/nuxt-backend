@@ -1,6 +1,7 @@
 import { createFunctionHandle, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import { RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
+import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { parseSecretList } from '../core/webhook-guard.js'
 import type { BackendEventActor } from '../events/index.js'
@@ -22,6 +23,7 @@ import { resyncReads } from './pipeline/deliver.js'
 import { handleBillingDelivery, readAndApply, type ReadLoop } from './pipeline/route.js'
 import type { ProviderOrder, Refund, ProviderSubscription } from './providers/records.js'
 import { BillingHttpError } from './providers/types.js'
+import type { createRefunds } from './refunds.js'
 import type { RewardOrders } from './referral-orders.js'
 import type { BillingSubscription } from './reads.js'
 import type { RunWriteCtx } from './types/base.js'
@@ -105,6 +107,8 @@ export interface LedgerEventKit {
   lifecycle: Pick<BillingLifecycleOps, 'confirmConsent' | 'confirmPurchase' | 'remindRenewal' | 'softOptIn' | 'abandonCheckout'>
   referralOrders: RewardOrders
   hook: BillingEventHook | undefined
+  /** Refunds an order, for a second plan the package ends by itself. */
+  refund: ReturnType<typeof createRefunds>['refund']
 }
 
 /** An open checkout of the app's, as {@link createLedgerEvents}'s `askCheckout` asks the provider about it: its key, its id there, whose and of what, and when it opened. */
@@ -141,6 +145,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   const payers = createPayers(context)
   const runnerReference = makeFunctionReference<'action', Record<string, never>>(RUN_BILLING_EFFECTS_FUNCTION)
   const catalog = deliveryCatalogOf(adapter, freePlan?.productId)
+  const onePlan = !context.config.multipleSubscriptions
   const cycle = createLedgerCycle(context, adapter, kit.entitlements.refreshEntitlements)
   const carryMeters = createMeterCarry(context, adapter, catalog, cycle)
   const mirror = createLedgerMirror(context)
@@ -196,9 +201,48 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     // Any other type (a subscription that ended) names the plan alone.
     const entry = (ACTIVITY_ENTRIES[type] ?? ACTIVITY_ENTRIES['billing.subscription_revoked']!)(effect, records, productId)
     if (!entry) return
-    const late = isLate(effect) ? { at: effect.createdAt, overtaken: await overtaken(ctx, effect, records.subscription) } : undefined
+    // An extra subscription's changes stay on the trail: its person hears of it once ({@link noteExtra}).
+    const quiet = records.subscription?.extra === true
+    const late = quiet || isLate(effect) ? { at: effect.createdAt, overtaken: quiet || await overtaken(ctx, effect, records.subscription) } : undefined
     // Each builder writes its type's own fields: the cast names one type for the call.
     await recordEvent(ctx, effect.entityId, { type: type as 'billing.subscription_revoked', actor: entry.actor ?? null, targetId: entry.targetId, data: entry.data as { productId: string } }, late)
+  }
+
+  /** Cancel a subscription at the provider at once, asked there first, and only as it still `stands` there. Whether it was cancelled. */
+  const cancelIf = async (subscriptionId: string, stands: (status: ProviderSubscription['status']) => boolean): Promise<boolean> => {
+    const client = adapter.client()
+    if (!stands((await adapterCall('subscription read', () => client.getSubscription(subscriptionId))).status)) return false
+    await adapterCall('cancellation', () => client.cancelSubscription(subscriptionId, { immediately: true }))
+    return true
+  }
+
+  /**
+   * An extra subscription (the pipeline's `extra`: a second plan paid from a
+   * checkout opened before the first one was) ended at the provider. Every
+   * change of it asks again, so one the provider would not cancel is tried
+   * at its next charge too.
+   */
+  const endExtra = async (effect: PendingEffect): Promise<void> => {
+    const { kind, subscriptionId } = effect
+    if (kind === 'subscription.ended' || subscriptionId === undefined || !await cancelIf(subscriptionId, status => status !== 'ended')) return
+    logBackend('warn', 'billing.extra_subscription_ended', `Subscription ${subscriptionId} of billing entity ${effect.entityId} started beside a paid one, from a checkout opened before that one was paid. It was cancelled at ${effect.provider}, and what was paid for it is refunded.`)
+  }
+
+  /** What was paid for an extra subscription, refunded whole. Tried again until the provider took it; one refunded already is done. */
+  const refundExtra = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    const { subscription, order } = await recordsOf(ctx, effect)
+    if (!subscription?.extra || !order || order.status === 'disputed' || order.refundedAmount >= order.amount) return
+    const made = await kit.refund(ctx, { orderId: order.orderId, reason: 'duplicate' })
+    if (made.status === 'failed') throw backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] The refund of order ${order.orderId}, of an extra subscription, failed at ${effect.provider}.`)
+  }
+
+  /** The one word its person gets of an extra subscription: with its refunded payment, or as it starts where nothing was paid (a trial). */
+  const noteExtra = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    const { subscription, order } = await recordsOf(ctx, effect)
+    if (!subscription?.extra) return
+    const paid = order && order.amount > 0 ? { amount: order.amount, currency: order.currency } : {}
+    if (effect.kind === 'subscription.created' ? effect.data.status === 'active' : !('amount' in paid) && subscription.trialEnd !== null) return
+    await recordEvent(ctx, effect.entityId, { type: 'billing.extra_subscription_ended', actor: null, targetId: subscription.subscriptionId, data: { productId: subscription.productId, ...paid } })
   }
 
   /**
@@ -211,10 +255,8 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   const settleTrial = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<boolean> => {
     const subscription = await subscriptionOf(ctx, effect)
     if (!subscription || await kit.customers.recordTrial(ctx, effect.entityId, { subscriptionId: subscription.id, productId: String(effect.data.productId ?? subscription.productId), startedAt: subscription.createdAt })) return true
-    const client = adapter.client()
-    const running = subscription.endedAt === null && (await adapterCall('subscription read', () => client.getSubscription(subscription.id))).status === 'trialing'
-    if (!running) return subscription.endedAt === null
-    await adapterCall('cancellation', () => client.cancelSubscription(subscription.id, { immediately: true }))
+    if (subscription.endedAt !== null) return false
+    if (!await cancelIf(subscription.id, status => status === 'trialing')) return true
     logBackend('warn', 'billing.extra_trial_ended', `Subscription ${subscription.id} of billing entity ${effect.entityId} started a second trial of an owner who had theirs, from a checkout opened before the first one started. It was cancelled at ${effect.provider}, with nothing charged.`)
     return false
   }
@@ -239,17 +281,23 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     }
   }
 
+  /** What a subscription's change does: an extra one is ended, and any other followed. */
+  const settleSubscription = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    if ((await recordsOf(ctx, effect)).subscription?.extra) await endExtra(effect)
+    else await followSubscription(ctx, effect)
+  }
+
   /** The annual renewal reminder, on a subscription's start and each renewal. */
   const remindRenewal = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
     const subscription = await subscriptionOf(ctx, effect)
     if (subscription) await kit.lifecycle.remindRenewal(ctx, effect.entityId, subscription)
   }
 
-  /** A step of a paid order, with the order as the records hold it: none once it is gone. */
+  /** A step of a paid order, with the order as the records hold it: none once it is gone, nor for an extra subscription's, which is refunded. */
   type OrderRecord = NonNullable<EffectRecords['order']>
   const withOrder = (step: (ctx: RunWriteCtx, order: OrderRecord) => Promise<void>) => async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
-    const { order } = await recordsOf(ctx, effect)
-    if (order) await step(ctx, order)
+    const { order, subscription } = await recordsOf(ctx, effect)
+    if (order && !subscription?.extra) await step(ctx, order)
   }
 
   // A paid order's steps, each noted once it is through, so a retry after one failed runs none of them twice.
@@ -320,13 +368,13 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   /** Every step of the outbox, by effect kind and name; `'*'`'s run for each kind, after its own. */
   const handlersOf = (ctx: RunWriteCtx): EffectHandlers => {
     const bind = (handler: (ctx: RunWriteCtx, effect: PendingEffect) => Promise<void>): EffectHandler => effect => handler(ctx, effect)
-    const subscription = { plan: bind(followSubscription) }
+    const subscription = { plan: bind(settleSubscription) }
     const reversal = { reversal: bind(followReversal) }
     return {
-      'subscription.created': { ...subscription, reminder: bind(remindRenewal) },
+      'subscription.created': { ...subscription, reminder: bind(remindRenewal), extra: bind(noteExtra) },
       'subscription.renewed': { ...subscription, reminder: bind(remindRenewal) },
       ...Object.fromEntries(['activated', 'plan_changed', 'past_due', 'recovered', 'paused', 'resumed', 'canceled', 'uncanceled', 'change_scheduled', 'change_canceled', 'ended'].map(kind => [`subscription.${kind}`, subscription])),
-      'order.paid': { consent: bind(confirmConsent), confirmation: bind(confirmPurchase), optIn: bind(softOptIn), referral: bind(holdReferral), gift: bind(fulfilGift) },
+      'order.paid': { consent: bind(confirmConsent), confirmation: bind(confirmPurchase), optIn: bind(softOptIn), referral: bind(holdReferral), gift: bind(fulfilGift), refund: bind(refundExtra), extra: bind(noteExtra) },
       'order.named': { confirmation: bind(confirmPurchase) },
       'order.refunded': reversal,
       'order.disputed': reversal,
@@ -401,7 +449,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       provider: adapter.client(),
       secrets: parseSecretList(context.webhookSecret),
       catalog,
-      apply: args => ctx.runMutation(pipeline.applyDelivery, { ...args, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }),
+      apply: args => ctx.runMutation(pipeline.applyDelivery, { ...args, onePlan, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }),
       refuse: async (outcome, deliveryId, note) => {
         await ctx.runMutation(webhookLog.record, { service: 'billing', deliveryId, outcome, ...(note === undefined ? {} : { note }) })
       },
@@ -412,7 +460,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   const applySubscriptionRead = async (ctx: RunWriteCtx, provider: ReadLoop['provider'], subscriptionId: string, { deliveryId, type }: { deliveryId: string, type: string }): Promise<void> => {
     const runEffectsHandle = await runnerHandle()
     const receivedAt = Date.now()
-    const loop: ReadLoop = { provider, now: Date.now, apply: args => ctx.runMutation(pipeline.applyDelivery, { ...args, type, catalog, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }) }
+    const loop: ReadLoop = { provider, now: Date.now, apply: args => ctx.runMutation(pipeline.applyDelivery, { ...args, type, catalog, onePlan, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }) }
     await readAndApply(loop, { provider: adapter.name, deliveryId, sentAt: receivedAt, ordering: 'refetch', events: [{ type: 'ignored', providerType: type, refetch: { kind: 'subscription', id: subscriptionId } }] }, receivedAt)
   }
 
@@ -519,7 +567,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     const provider = { ...client, getOrder: async (orderId: string) => named(orderId === paid ? order : await client.getOrder(orderId)) }
     const runEffectsHandle = await runnerHandle()
     const receivedAt = Date.now()
-    const loop = { provider, now: Date.now, apply: (args: Parameters<Parameters<typeof readAndApply>[0]['apply']>[0]) => ctx.runMutation(pipeline.applyDelivery, { ...args, type, catalog, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }) }
+    const loop = { provider, now: Date.now, apply: (args: Parameters<Parameters<typeof readAndApply>[0]['apply']>[0]) => ctx.runMutation(pipeline.applyDelivery, { ...args, type, catalog, onePlan, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }) }
     const applied = await readAndApply(loop, { provider: adapter.name, deliveryId: `return:${checkout.key}`, sentAt: receivedAt, ordering: 'refetch', events: [{ type: 'ignored', providerType: type, refetch: { kind: 'order', id: paid } }] }, receivedAt)
     if (applied === 'retry') throw new Error(`[nuxt-backend] ${adapter.name} did not answer a read the checkout's order needs, so nothing of it was applied.`)
     return true

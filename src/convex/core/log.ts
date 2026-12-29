@@ -89,6 +89,7 @@ export const LOG_CODES = {
   'billing.welcome_credits_unqueued': 'A new billing entity started on the free plan, but its welcome credits could not be queued.',
   'billing.pass_cycle_failed': 'A plan pass started or ended, and the plan and credits it changes could not be written at once: they are queued to run again.',
   'billing.extra_trial_ended': 'A second trial of one owner started, from a checkout opened before their first one did: the subscription was cancelled at the provider at once, with nothing charged.',
+  'billing.extra_subscription_ended': 'A second plan was paid from a checkout opened before the first one was, and the app sells one plan at a time: the subscription was cancelled at the provider at once, and its payment is refunded.',
   'billing.checkout_discount_dropped': 'The provider no longer redeems the discount billing.checkoutDiscount picked (it ended, is used up, or the customer redeemed it already), so the checkout opened again at the regular price.',
   'billing.subscription_change_unrecorded': 'A subscription change went through at the provider, but its scheduled plan change or resume date could not be kept; the next subscription webhook records it.',
   'billing.plan_change_retry': 'A plan change that waits for the end of the paid period could not be made at Creem, which keeps none itself (an outage, or a declined card): it is tried every ten minutes until shortly before the period ends.',

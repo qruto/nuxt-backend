@@ -270,7 +270,7 @@ describe('buying a gift', () => {
       success_url: 'https://app/done?checkout_return=gift:gift-1',
       allow_discount_codes: false,
       allow_trial: false,
-      metadata: { giftId: 'gift-1', entity_id: 'org-personal' },
+      metadata: { giftId: 'gift-1', entity_id: 'org-personal', checkout_key: 'gift:gift-1' },
     })
     expect(JSON.stringify(polar)).not.toMatch(/(?<![a-z])r@acme\.dev/i)
   })

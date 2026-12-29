@@ -87,7 +87,7 @@ export function setupBilling(
   const { createGiftCheckout, claimGift, listGifts, resendGift, changeGiftRecipient, rescheduleGift, cancelGift, runGiftSweep } = gifts
   const referralOrders = createReferralOrders(context, rewards)
   // The pipeline's route, its outbox runner, and the credit cycle the provider does not run.
-  const ledgerEvents = createLedgerEvents(context, adapter, { entitlements, customers, freePlan, gifts, lifecycle, referralOrders, hook: config.hooks?.['billing:event'] })
+  const ledgerEvents = createLedgerEvents(context, adapter, { entitlements, customers, freePlan, gifts, lifecycle, referralOrders, refund, hook: config.hooks?.['billing:event'] })
   const { createCheckout, checkout } = createCheckoutFunctions(context, rules, customers, freePlan, catalogDiscounts, lifecycle, ledgerEvents.askCheckout)
   const functions = createBillingFunctions(context, entitlements, subscriptions, history, customers, quotas, freePlan, lifecycle, revenue, ledgerEvents.finishCheckout)
   freePlan.hooks.localStart = ledgerEvents.cycle

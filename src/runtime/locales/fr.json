@@ -311,6 +311,9 @@
       "managed": "Le propriétaire et les administrateurs de votre espace de travail gèrent son forfait et achètent ses {unit}.",
       "finishingPurchase": "Finalisation de votre achat…",
       "paymentFailed": "Votre paiement n’a pas abouti. Rien n’a été débité, et vous pouvez réessayer.",
+      "formerPlan": "Votre ancien forfait",
+      "formerBilled": "{plan} est toujours payé via {provider}, notre ancien prestataire de paiement. Un forfait acheté ici n’y met pas fin. Pour le résilier, utilisez le lien dans les reçus que {provider} vous a envoyés par e-mail.",
+      "formerContact": "Introuvable ? Contactez-nous",
       "confirmTitle": "Résilier le forfait",
       "confirmEnds": "Le forfait prend fin le {date}. Tout ce qu’il inclut reste disponible d’ici là.",
       "confirmEndsPeriod": "Le forfait prend fin avec la période en cours. Tout ce qu’il inclut reste disponible d’ici là.",
@@ -362,6 +365,10 @@
       "ends": "prend fin le {date}",
       "changing": "Changement de forfait programmé",
       "changesTo": "passe le {date} à {plan}",
+      "formerPlan": "Votre ancien forfait",
+      "formerBilled": "{plan} est toujours payé via {provider}, notre ancien prestataire de paiement. Pour le résilier ou en changer, utilisez le lien dans les reçus que {provider} vous a envoyés par e-mail.",
+      "formerEnds": "{plan} est payé via {provider}, notre ancien prestataire de paiement, et se termine le {date}.",
+      "formerContact": "Introuvable ? Contactez-nous",
       "managed": "Le propriétaire et les administrateurs de votre espace de travail gèrent son forfait.",
       "portal": "Gérer la facturation",
       "updatePayment": "Mettre à jour le moyen de paiement",
@@ -593,6 +600,7 @@
           "subscription_updated": "{actor} : mise à jour d’un abonnement",
           "subscription_canceled": "{actor} : résiliation d’un abonnement",
           "subscription_revoked": "{actor} : fin d’un abonnement",
+          "extra_subscription_ended": "{actor} : deuxième forfait résilié et remboursé",
           "order_paid": "{actor} : paiement enregistré",
           "order_refunded": "{actor} : remboursement enregistré",
           "refund_issued": "{actor} : remboursement effectué",
@@ -2480,6 +2488,11 @@
           "title": "Un abonnement a pris fin",
           "body": "Le forfait de {workspace} n’est plus actif.",
           "bodyYours": "Votre forfait n’est plus actif."
+        },
+        "extra_subscription_ended": {
+          "title": "Un deuxième forfait a été résilié",
+          "body": "{workspace} a déjà un forfait payant. Ce qui a été payé pour le deuxième est remboursé en totalité.",
+          "bodyYours": "Vous avez déjà un forfait payant. Ce que vous avez payé pour le deuxième est remboursé en totalité."
         },
         "subscription_past_due": {
           "title": "Un paiement a échoué",

@@ -311,6 +311,9 @@
       "managed": "Your workspace's owner and admins manage its plan and buy its {unit}.",
       "finishingPurchase": "Finishing your purchase…",
       "paymentFailed": "Your payment didn't go through. You weren't charged, and you can try again.",
+      "formerPlan": "Your earlier plan",
+      "formerBilled": "{plan} is still paid through {provider}, our previous payment provider, and buying a plan here doesn't end it. To cancel it, use the link in the receipts {provider} emailed you.",
+      "formerContact": "Can't find it? Contact us",
       "confirmTitle": "Cancel the plan",
       "confirmEnds": "The plan ends on {date}. Everything it includes stays until then.",
       "confirmEndsPeriod": "The plan ends with the current period. Everything it includes stays until then.",
@@ -362,6 +365,10 @@
       "ends": "ends {date}",
       "changing": "Plan change scheduled",
       "changesTo": "switches on {date} to {plan}",
+      "formerPlan": "Your earlier plan",
+      "formerBilled": "{plan} is still paid through {provider}, our previous payment provider. To change or cancel it, use the link in the receipts {provider} emailed you.",
+      "formerEnds": "{plan} is paid through {provider}, our previous payment provider, and ends on {date}.",
+      "formerContact": "Can't find it? Contact us",
       "managed": "Your workspace's owner and admins manage its plan.",
       "portal": "Manage billing",
       "updatePayment": "Update payment method",
@@ -593,6 +600,7 @@
           "subscription_updated": "{actor} updated a subscription",
           "subscription_canceled": "{actor} canceled a subscription",
           "subscription_revoked": "{actor} ended a subscription",
+          "extra_subscription_ended": "{actor} canceled and refunded a second plan",
           "order_paid": "{actor} recorded a payment",
           "order_refunded": "{actor} recorded a refund",
           "refund_issued": "{actor} issued a refund",
@@ -2480,6 +2488,11 @@
           "title": "A subscription ended",
           "body": "The plan of {workspace} is no longer active.",
           "bodyYours": "Your plan is no longer active."
+        },
+        "extra_subscription_ended": {
+          "title": "A second plan was canceled",
+          "body": "{workspace} already has a paid plan. Anything paid for the second one is refunded in full.",
+          "bodyYours": "You already have a paid plan. Anything you paid for the second one is refunded in full."
         },
         "subscription_past_due": {
           "title": "A payment failed",

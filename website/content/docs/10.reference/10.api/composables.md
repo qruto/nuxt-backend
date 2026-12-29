@@ -917,6 +917,7 @@ interface UseBillingReturn {
   isSubscribed: ComputedRef<boolean>
   isFree: ComputedRef<boolean>
   pass: ComputedRef<GiftedPass | null>
+  former: ComputedRef<FormerPlan | null>
   isLoading: ComputedRef<boolean>
   isReady: ComputedRef<boolean>
   isPending: ComputedRef<boolean>
@@ -980,6 +981,14 @@ interface GiftedPass {
   startedAt: Date
   endsAt: Date
   trial?: true
+}
+
+// A plan that still runs at the provider the app billed with before it changed
+// `BILLING_PROVIDER`
+interface FormerPlan {
+  provider: BillingProviderName
+  plan: string | null
+  endsAt: number | null
 }
 
 // What a provider's API can do, as values
@@ -1174,6 +1183,7 @@ interface Billing {
   subscription: Subscription | null
   subscriptions: Subscription[]
   pass: PlanPass | null
+  former: FormerPlan | null
   credits: CreditBalance[]
   checkout: OpenCheckout | null
 }

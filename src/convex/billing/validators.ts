@@ -99,6 +99,12 @@ export const vOpenCheckout = v.object({
   expiresAt: v.number(),
 })
 
+export const vFormerPlan = v.object({
+  provider: vBillingProvider,
+  plan: v.union(v.string(), v.null()),
+  endsAt: v.union(v.number(), v.null()),
+})
+
 export const vBilling = v.object({
   provider: vBillingProvider,
   capabilities: vBillingCapabilities,
@@ -110,6 +116,7 @@ export const vBilling = v.object({
   subscription: v.union(vSubscription, v.null()),
   subscriptions: v.array(vSubscription),
   pass: v.union(vPlanPass, v.null()),
+  former: v.union(vFormerPlan, v.null()),
   credits: v.array(vCreditBalance),
   checkout: v.union(vOpenCheckout, v.null()),
 })

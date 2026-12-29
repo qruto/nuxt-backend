@@ -323,7 +323,7 @@ async function trialStanding(ctx: MutationCtx, run: Run, flow: FlowSettings): Pr
   const { entityId } = run
   if (flow.flow !== 'trialEnding' || entityId === undefined) return null
   const running = await ctx.db.query('billingSubscriptions').withIndex('entityId_endedAt', q => q.eq('entityId', entityId).eq('endedAt', null)).take(20)
-  const trial = running.find(subscription => subscription.status === 'trialing' && !subscription.cancelAtPeriodEnd)
+  const trial = running.find(subscription => subscription.status === 'trialing' && !subscription.cancelAtPeriodEnd && !subscription.extra)
   if (!trial) return { state: 'stopped', reason: 'no_trial' }
   const dueAt = (trial.trialEnd ?? 0) - flow.delays[0]!
   return dueAt > Date.now() ? { state: 'waiting', dueAt } : null

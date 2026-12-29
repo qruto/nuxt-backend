@@ -280,9 +280,3 @@ export function hostLineOf(host: { name?: string, address?: string, phone?: stri
   const parts = [host?.name, host?.address, host?.phone].map(part => part?.trim()).filter((part): part is string => Boolean(part))
   return host?.address?.trim() || host?.phone?.trim() ? parts.join(', ') : null
 }
-
-/** A contact as a link: an address as `mailto:`, a URL as itself, anything else none. */
-export function contactHref(contact: string): string | null {
-  if (!/[\s/:]/.test(contact) && contact.indexOf('@') > 0 && contact.lastIndexOf('.') > contact.indexOf('@')) return `mailto:${contact}`
-  return /^https?:\/\//i.test(contact) ? contact : null
-}

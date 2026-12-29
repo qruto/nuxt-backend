@@ -80,7 +80,7 @@ export interface ProviderSubscription {
    * the provider's object names none (a subscription made in its dashboard).
    */
   entityId: string | null
-  /** The `billingCheckouts` key of the app's checkout it was paid through: what proves the claim where the provider knows a customer by the address (Dodo, Creem). */
+  /** The `billingCheckouts` key of the app's checkout it was paid through: absent for one sold outside the app, and what proves the claim where the provider knows a customer by the address (Dodo, Creem). */
   checkoutKey?: string
   productId: string
   status: SubscriptionStatus
@@ -122,7 +122,7 @@ export interface ProviderSubscription {
   updatedAt: number | null
 }
 
-/** Why an order was charged. Every paid one grants (the only grant there is): a renewal's credits are the plan's cycle, a plan change's the new plan's in full, in place of what the period had. */
+/** Why an order was charged. Every paid one grants (the only grant there is): a renewal's credits are the plan's cycle, a plan change's the difference to the new plan's for the time left, or the new plan's in full where it starts a new period. */
 export type OrderReason = 'purchase' | 'subscription_create' | 'subscription_cycle' | 'subscription_update'
 
 /** What became of a paid order's money: kept, given back in part or whole, or disputed (a chargeback open or lost). */

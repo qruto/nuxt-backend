@@ -87,6 +87,7 @@ export const NOTIFICATION_KINDS = {
   'billing.subscription_created': BILLING_ENTITY,
   'billing.subscription_canceled': BILLING_ENTITY,
   'billing.subscription_revoked': BILLING_ENTITY,
+  'billing.extra_subscription_ended': { ...BILLING_ENTITY, transactional: true },
   'billing.subscription_past_due': { ...BILLING_ENTITY, transactional: true },
   'billing.order_paid': { ...BILLING_ENTITY, transactional: true },
   'billing.order_refunded': { ...BILLING_ENTITY, transactional: true },

@@ -466,6 +466,13 @@ export const BACKEND_EVENTS = {
     description: 'A paid subscription ended, and its benefits with it. `targetId` is the subscription.',
     recordedBy: BY_WEBHOOK,
   },
+  'billing.extra_subscription_ended': {
+    scope: 'entity',
+    data: { productId: STRING, amount: OPTIONAL_NUMBER, currency: OPTIONAL_STRING },
+    channels: ['in-app'],
+    description: 'A second plan was bought from a checkout opened before the first one was paid: its subscription was cancelled at once, and its payment (`amount`, in the currency\'s smallest unit, absent when nothing was charged) refunded in full. `targetId` is the subscription.',
+    recordedBy: BY_WEBHOOK,
+  },
   'billing.subscription_past_due': {
     scope: 'entity',
     data: { productId: STRING },
@@ -491,7 +498,7 @@ export const BACKEND_EVENTS = {
     scope: 'entity',
     data: { amount: OPTIONAL_NUMBER, reason: STRING },
     channels: [],
-    description: 'An administrator (the actor) refunded an order: `amount` when it was a part of it, `reason` the provider\'s reason. `targetId` is the order. A withdrawal from a credit pack refunds its order too: the actor is then the person who withdrew, and the reason `withdrawal`.',
+    description: 'An administrator (the actor) refunded an order: `amount` when it was a part of it, `reason` the provider\'s reason. `targetId` is the order. A withdrawal from a credit pack refunds its order too: the actor is then the person who withdrew, and the reason `withdrawal`. So does a second plan bought by mistake (`billing.extra_subscription_ended`): nobody is the actor, and the reason is `duplicate`.',
     recordedBy: '`backend:refundOrder` and `backend:withdraw`',
   },
   'billing.credits_low': {

@@ -223,6 +223,7 @@ export const UI_INTERNALS: readonly UiEntry[] = [
   internal('ConfirmDialog', 'core/components', 'auth'),
   internal('FrameConnectionStatus', 'shell/components', 'auth'),
   internal('CancelConfirmGroup', 'billing/components', 'billing'),
+  internal('FormerPlanNote', 'billing/components', 'billing'),
   internal('PlanChangeConfirmGroup', 'billing/components', 'billing'),
   internal('WorkspaceBillingSwitch', 'billing/components', 'billing'),
   internal('WorkspaceBillingPause', 'billing/components', 'billing'),

@@ -19,6 +19,8 @@ const canManage = ref(true)
 // A return from checkout being finished, and a plan change scheduled for the period's end.
 const finishingCheckout = ref(false)
 const failedCheckout = ref(false)
+/** The plan a former provider still bills, as `getBilling` names it. */
+const former = ref<{ provider: string, plan: string | null, endsAt: number | null } | null>(null)
 // Whether the owner has their one trial left, as the server says.
 const trialLeft = ref(true)
 const pendingChange = ref<{ plan: string, interval: 'month' | 'year', appliesAt: Date } | null>(null)
@@ -59,6 +61,7 @@ const billing = {
   isPending: computed(() => false),
   canManage: computed(() => canManage.value),
   canTrial: computed(() => trialLeft.value && subscription.value === null),
+  former: computed(() => former.value),
   canPause: computed(() => true),
   error: computed(() => billingError.value),
   checkout: vi.fn(async () => 'https://billing.example/checkout'),
@@ -266,6 +269,7 @@ const backendConfig = {
   },
   brand: {},
   labels: {},
+  legal: {} as { contact?: string, contactPoints?: { users?: string } },
 }
 
 // Partial mock: the component reads its money/date formatting from the same
@@ -426,6 +430,8 @@ beforeEach(() => {
   giftClaiming.value = false
   finishingCheckout.value = false
   failedCheckout.value = false
+  former.value = null
+  backendConfig.legal = {}
   trialLeft.value = true
   pendingChange.value = null
   grantedBenefits.value = []
@@ -2053,6 +2059,60 @@ describe('WorkspaceSettings billing section', () => {
       expect(page.find(`[data-${prefix}="status"]`).attributes('role')).toBe('status')
       expect(page.find(`[data-${prefix}="finishing"]`).exists()).toBe(false)
     }
+  })
+})
+
+describe('a plan a former provider still bills', () => {
+  const both = () => [mount(WorkspaceSettings).find('[data-settings="former"]'), mount(PricingTable).find('[data-pricing="former"]')] as const
+  const said = (note: ReturnType<typeof both>[number]) => note.text().replace(/\s+/g, ' ')
+
+  it('says who bills it and where to cancel it, on the free plan, with no button for it', () => {
+    subscription.value = null
+    expect(both().map(note => note.exists())).toEqual([false, false])
+    former.value = { provider: 'dodo', plan: 'pro', endsAt: null }
+    const [section, table] = both()
+    expect(said(section)).toBe('Pro is still paid through Dodo Payments, our previous payment provider. To change or cancel it, use the link in the receipts Dodo Payments emailed you.')
+    // A plan bought here is a second one.
+    expect(said(table)).toBe('Pro is still paid through Dodo Payments, our previous payment provider, and buying a plan here doesn\'t end it. To cancel it, use the link in the receipts Dodo Payments emailed you.')
+    const settings = mount(WorkspaceSettings)
+    for (const hook of ['portal', 'change-plan', 'cancel']) expect(settings.find(`[data-settings="${hook}"]`).exists()).toBe(false)
+  })
+
+  it('links to the app\'s contact where it names one, and says nothing to a member', () => {
+    subscription.value = null
+    former.value = { provider: 'creem', plan: 'pro', endsAt: null }
+    for (const note of both()) expect(note.find('a').exists()).toBe(false)
+    backendConfig.legal = { contact: 'privacy@app.example', contactPoints: { users: 'help@app.example' } }
+    for (const note of both()) {
+      expect(note.find('a').attributes('href')).toBe('mailto:help@app.example')
+      expect(note.find('a').text()).toBe('Can\'t find it? Contact us')
+    }
+    backendConfig.legal = { contact: 'privacy@app.example' }
+    for (const note of both()) expect(note.find('a').attributes('href')).toBe('mailto:privacy@app.example')
+    canManage.value = false
+    expect(both().map(note => note.exists())).toEqual([false, false])
+  })
+
+  it('names no plan the app no longer knows', () => {
+    subscription.value = null
+    former.value = { provider: 'polar', plan: null, endsAt: null }
+    for (const note of both()) expect(note.text()).toContain('Your earlier plan is still paid through Polar')
+  })
+
+  it('says when one set to end does, and leaves it out of the pricing table', () => {
+    subscription.value = null
+    former.value = { provider: 'stripe', plan: 'pro', endsAt: Date.UTC(2030, 4, 6, 12) }
+    const [section, table] = both()
+    expect(said(section)).toMatch(/^Pro is paid through Stripe, our previous payment provider, and ends on .*2030\.$/)
+    expect(table.exists()).toBe(false)
+  })
+
+  it('stays in the settings beside a plan bought here since, which sells no second one', () => {
+    subscription.value = { id: 'sub1', status: 'active', plan: 'pro', interval: 'month' }
+    former.value = { provider: 'creem', plan: 'pro', endsAt: null }
+    const [section, table] = both()
+    expect(section.exists()).toBe(true)
+    expect(table.exists()).toBe(false)
   })
 })
 

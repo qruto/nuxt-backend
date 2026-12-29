@@ -9,7 +9,7 @@ import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import type { CatalogInterval, MeterUnit } from '../../../convex/billing/catalog.js'
-import type { Billing, EntitlementBenefit, EntitlementMeter, PricedTrial, Pricing, Quota, Subscription } from '../../../convex/billing/types/records.js'
+import type { Billing, EntitlementBenefit, EntitlementMeter, FormerPlan, PricedTrial, Pricing, Quota, Subscription } from '../../../convex/billing/types/records.js'
 import type { CancellationReason, ClientProrationBehavior } from '../../../convex/billing/types/base.js'
 import type { Order } from '../../../convex/billing/types/options.js'
 import type { Campaign } from '../../../convex/events/funnel.js'
@@ -23,7 +23,7 @@ import { onSite } from '../utils/pricing-bindings'
 import { createCheckout, notConfigured } from './billing-provider'
 
 export type { Campaign, CancelFlow, CancelOutcome, SaveOffer, Withdrawal }
-export type { Billing, Subscription } from '../../../convex/billing/types/records.js'
+export type { Billing, FormerPlan, Subscription } from '../../../convex/billing/types/records.js'
 export type { Order } from '../../../convex/billing/types/options.js'
 export type { SubscriptionStatus } from '../../../convex/billing/providers/records.js'
 export type { BillingCapabilities } from '../../../convex/billing/providers/provider.js'
@@ -495,6 +495,14 @@ export interface UseBillingReturn {
    * plan: `isSubscribed` is `true` and `isFree` `false` while it runs.
    */
   pass: ComputedRef<GiftedPass | null>
+  /**
+   * The paid plan the workspace still has at the provider the app billed
+   * with before (`BILLING_PROVIDER` changed): that provider, the plan's
+   * catalog key and when it ends, if it is set to. Only that provider can
+   * change or cancel it, so no action here applies to it, and
+   * `subscription` never reads it. `null` when there is none.
+   */
+  former: ComputedRef<FormerPlan | null>
   /** `true` until the subscription state has loaded (always `false` when signed out, and once a read failed). */
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
@@ -833,6 +841,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
       const pass = held.value?.pass
       return pass ? { plan: pass.plan, ...(pass.months === undefined ? {} : { months: pass.months }), startedAt: new Date(pass.startedAt), endsAt: new Date(pass.endsAt), ...(pass.trial ? { trial: true as const } : {}) } : null
     }),
+    former: computed(() => read.value?.former ?? null),
     isLoading: computed(() => (signedOut.value ? settling() : billingRead.isLoading.value)),
     isReady: billingRead.isReady,
     isPending,
