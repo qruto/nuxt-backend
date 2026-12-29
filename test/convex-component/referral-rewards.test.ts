@@ -14,6 +14,7 @@ import { setupReferrals } from '#hub/referrals'
 import type { CatalogIds } from '#hub/billing-records'
 import { setupEmail } from '#hub/email'
 import type { AdminReferrals, ReferralProgram, Referrals } from '#hub/referrals'
+import type { MutationCtx } from '../../src/convex/components/backend/_generated/server'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { catalogItem } from '../helpers/catalog-item'
@@ -195,6 +196,10 @@ async function payPro(friend: Caller) {
   return orderOf(url)
 }
 
+/** Run a function on the backend component's own tables: convex-test has the call and does not type it on the app's instance. */
+const inBackend = <Result>(run: (ctx: MutationCtx) => Promise<Result>) =>
+  (t as unknown as { runInComponent: (path: string, run: (ctx: MutationCtx) => Promise<Result>) => Promise<Result> }).runInComponent('backend', run)
+
 /** The credits a referrer's workspace holds, as the entitlement cache has them: what a referral's pack reward leaves. */
 const creditsOf = async (caller: Caller) => (await t.query(components.backend.billing.getByUser, { userId: caller.workspaceId! }))?.meters[0]?.balance ?? 0
 
@@ -333,9 +338,9 @@ describe('the grant', () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await payPro(await friendOf(await codeOf(ada), 'grace@example.com'))
     await t.mutation(components.backend.adapter.updateOne, { input: { model: 'user', where: [{ field: '_id', value: ada.userId }], update: { banned: true, banExpires: Date.now() + DAY } } } as never)
-    const former = await t.runInComponent('backend', async (ctx) => {
+    const former = await inBackend(async (ctx) => {
       const orders = await ctx.db.query('billingOrders').collect()
-      for (const order of orders) await ctx.db.patch(order._id, { provider: 'stripe' } as never)
+      for (const order of orders) await ctx.db.patch('billingOrders', order._id, { provider: 'stripe' })
       return orders.length
     })
     expect(former).toBe(1)

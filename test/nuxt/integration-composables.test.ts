@@ -659,15 +659,22 @@ describe('useOrders', () => {
     const isLoading = ref(true)
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(page)
     const settlingProvide = () => provide(ConvexAuthStateKey, { isLoading: computed(() => isLoading.value), isAuthenticated: computed(() => false), isRefreshing: computed(() => false) })
-    for (const use of [() => useOrders({ api: ordersApi }), () => useUsage({ api: { listUsageEvents: ordersRef } as unknown as BillingApi })]) {
+    const orders = () => {
+      const { orders: items, isLoading, isReady } = useOrders({ api: ordersApi })
+      return { items: items as { value: unknown }, isLoading, isReady }
+    }
+    const usage = () => {
+      const { events: items, isLoading, isReady } = useUsage({ api: { listUsageEvents: ordersRef } as unknown as BillingApi })
+      return { items: items as { value: unknown }, isLoading, isReady }
+    }
+    for (const use of [orders, usage]) {
       isLoading.value = true
       const { result } = await mountWithConvex(client, use, { provide: settlingProvide })
       await flushPromises()
-      const items = () => ('orders' in result ? result.orders.value : result.events.value)
-      expect([items(), result.isLoading.value, result.isReady.value]).toEqual([undefined, true, false])
+      expect([result.items.value, result.isLoading.value, result.isReady.value]).toEqual([undefined, true, false])
       isLoading.value = false
       await flushPromises()
-      expect([items(), result.isLoading.value, result.isReady.value]).toEqual([[], false, true])
+      expect([result.items.value, result.isLoading.value, result.isReady.value]).toEqual([[], false, true])
     }
     expect(actionSpy).not.toHaveBeenCalled()
   })
