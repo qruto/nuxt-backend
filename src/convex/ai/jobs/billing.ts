@@ -2,17 +2,19 @@ import type { WorkflowCtx } from '@convex-dev/workflow'
 import { v } from 'convex/values'
 import { getBackendError } from '../../core/errors.js'
 import { logBackend } from '../../core/log.js'
-import type { Reservation } from '../../billing/types/records.js'
+import type { Reservation, SettleOutcome } from '../../billing/types/records.js'
 import { BILLING_METERS } from '../../billing/context.js'
 import { usageMetadata } from '../../billing/usage-metadata.js'
 import { catalogPayload } from '../job-errors.js'
 import type { ModerationInput } from '../moderation.js'
+import { createBalance, type BalanceChange } from '../balance.js'
 import { settledAmount } from '../metering.js'
 import { BILL_JOB, HOLD_MS, REFUND_ATTEMPTS, billBackoff, BILL_WAITS, billWait, CATALOG_MARK, type ActionCtx, type Ctx, type JobRow, payloadOf, failure, defined, errorText, released, holdData, reservationOf, type QueueCore } from './queue.js'
 
 /** The queue's billing: each job's hold, charge, refund and safety check, as its workflow's steps and `billJob`. */
 export function createBilling(core: QueueCore) {
-  const { context, billing, queue, fn, scheduleRefund, lease } = core
+  const { context, aiConfig, billing, queue, fn, scheduleRefund, scheduleBalance, lease } = core
+  const balance = createBalance({ config: aiConfig, billing })
 
   /** How a charge's step is tried: three times, two seconds apart and doubling. */
   const BILL_RETRY = { maxAttempts: 3, initialBackoffMs: 2000, base: 2 }
@@ -94,6 +96,32 @@ export function createBilling(core: QueueCore) {
     throw error
   }
 
+  /**
+   * Tell of a balance a job's charge took across its low mark or zero, as of
+   * any metered call: on the activity, by the member who started the job,
+   * and to the app's hooks. The charge stands whatever happens here.
+   */
+  const tellBalance = async (ctx: ActionCtx, job: JobRow, change: BalanceChange): Promise<void> => {
+    const { userId, hold } = job
+    if (!hold || !userId) return
+    try {
+      await balance.tell(ctx as never, { entityId: job.owner, userId, meter: hold.meter, meterId: hold.meterId }, change, { userId })
+    }
+    catch (error) {
+      logBackend('error', 'ai.balance_hook_failed', `Job ${job._id} was charged, but its low-balance events could not be recorded.`, error)
+    }
+  }
+
+  /** {@link tellBalance} from a mutation, which runs no hook: `billJob` does it. The charge stands here too. */
+  const tellLater = async (ctx: Ctx, job: JobRow, change: BalanceChange): Promise<void> => {
+    try {
+      await scheduleBalance(ctx, job._id, change)
+    }
+    catch (error) {
+      logBackend('error', 'ai.balance_hook_failed', `Job ${job._id} was charged, but its low-balance events could not be scheduled.`, error)
+    }
+  }
+
   /** `job.charge(0)`: nothing made, nothing billed. The hold goes back, and the job is charged nothing. */
   const chargeNothing = async (ctx: ActionCtx, job: JobRow, hold: Reservation): Promise<undefined> => {
     await billing.releaseSpend(ctx as never, released(hold))
@@ -124,11 +152,12 @@ export function createBilling(core: QueueCore) {
     const price = amount === undefined ? undefined : settledAmount(job.cost, amount)
     if (price === 0) return await chargeNothing(ctx, job, hold)
     let held: Reservation | undefined
+    let outcome: SettleOutcome | undefined
     try {
       // A hold that lapsed is taken again for what the job charges, not its whole cost.
       held = await billing.reserveCredits(ctx as never, { userId: job.owner, meter: hold.meter, meterId: hold.meterId, value: price ?? job.cost, externalId: hold.externalId, hold: HOLD_MS })
       // The job's hold id is the event's idempotency key: a charge run again never bills twice.
-      await billing.settleSpend(ctx as never, held, defined({ finalAmount: price, metadata: chargeTags(job, metadata) }))
+      outcome = await balance.settle(ctx as never, held, defined({ finalAmount: price, metadata: chargeTags(job, metadata) }))
     }
     catch (error) {
       return await chargeRefused(ctx, job, held ?? hold, attempt, error)
@@ -136,6 +165,7 @@ export function createBilling(core: QueueCore) {
     // A job that ended while its charge was on its way gets it back at once.
     const { refund: owed } = await ctx.runMutation(queue.mark, defined({ jobId: job._id, charged: true as const, price }))
     if (owed) await scheduleRefund(ctx, job._id)
+    else if (outcome?.settled) await tellBalance(ctx, job, outcome)
   }
 
   /**
@@ -148,7 +178,8 @@ export function createBilling(core: QueueCore) {
     try {
       if (price > 0) {
         const held = await billing.reserveCredits(ctx as never, { userId: job.owner, meter: hold.meter, meterId: hold.meterId, value: price, externalId: hold.externalId, hold: HOLD_MS, allowRefresh: false })
-        await billing.settleSpend(ctx as never, held, { finalAmount: price, metadata: chargeTags(job, undefined) })
+        const outcome = await balance.settle(ctx as never, held, { finalAmount: price, metadata: chargeTags(job, undefined) })
+        if (outcome?.settled && balance.crosses(outcome)) await tellLater(ctx, job, outcome)
         return price
       }
     }
@@ -249,23 +280,26 @@ export function createBilling(core: QueueCore) {
   const billJob = fn.action('jobs.billJob', {
     policy: { access: 'internal' },
     args: {
-      op: v.union(v.literal('charge'), v.literal('hold'), v.literal('refund'), v.literal('moderate')),
+      op: v.union(v.literal('charge'), v.literal('hold'), v.literal('refund'), v.literal('moderate'), v.literal('balance')),
       jobId: v.string(),
       attempt: v.optional(v.number()),
       /** What `job.charge` charges, for a kind charged by output. */
       amount: v.optional(v.number()),
+      /** What a canceled job's charge did to the balance. */
+      change: v.optional(v.object({ balance: v.number(), balanceBefore: v.number() })),
       /** The app's own metadata for the usage event (`job.charge(n, { metadata })`). */
       metadata: v.optional(v.record(v.string(), v.string())),
       input: v.optional(v.object({ text: v.optional(v.string()), images: v.optional(v.array(v.string())), subject: v.optional(v.string()), stage: v.optional(v.string()) })),
     },
     returns: v.union(v.null(), v.object({ blocked: v.any() }), v.object({ wait: v.number() })),
-    handler: async (ctx, { op, jobId, attempt, amount, metadata, input }): Promise<null | BillOutcome> => {
+    handler: async (ctx, { op, jobId, attempt, amount, change, metadata, input }): Promise<null | BillOutcome> => {
       if (op === 'moderate') return await moderateJob(ctx, jobId, input)
       const job = await ctx.runQuery(queue.get, { jobId }) as JobRow | null
       if (!job) return null
       if (op === 'charge') return await charge(ctx, job, amount, metadata, attempt) ?? null
       if (op === 'hold') return await takeHold(ctx, job, attempt) ?? null
       if (op === 'refund') await refund(ctx, job, attempt)
+      if (op === 'balance' && change) await tellBalance(ctx, job, change)
       return null
     },
   })

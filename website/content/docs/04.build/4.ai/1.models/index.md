@@ -131,6 +131,8 @@ A public demo (`BACKEND_ENVIRONMENT=sandbox`) refuses all AI until you set a `sp
 
 With `lowBalanceThreshold`, the workspace's activity shows `billing.credits_low` when its balance falls to that number or below it, and its owners and admins are [notified](/docs/build/email/notifications). To run code of your own, use the [hooks](/docs/reference/backend/hooks) `credits:low` and `credits:exhausted`. Each runs once, when the line is crossed. On the page, people see [a notice and a way to buy more](/docs/build/billing/credits).
 
+Metered actions, streams, chat, document search and jobs all count. Credits you take yourself with `spendCredits` don't.
+
 ### See what it cost
 
 - **Per person,** in the **Costs** tab of the [admin console](/docs/build/auth/admin), for the last 90 days.
