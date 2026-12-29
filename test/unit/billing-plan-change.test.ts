@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { planChangeRule } from '#hub/plan-change'
+import { planChangeRule, trialRunsAt } from '#hub/plan-change'
 
 // When a plan change waits for the period paid for: the rule the server
 // switches by and the confirmation speaks from.
@@ -30,5 +30,30 @@ describe('planChangeRule', () => {
   it('takes a cheaper price at once in a trial, a paid year still waiting', () => {
     expect(planChangeRule(usd(2900), usd(900), { trial: true })).toBeNull()
     expect(planChangeRule(usd(9000, 'year'), usd(900), { trial: true })).toBe('paid_year')
+  })
+})
+
+describe('trialRunsAt', () => {
+  const start = Date.UTC(2026, 0, 31)
+  const at = (month: number, day: number, year = 2026) => Date.UTC(year, month - 1, day)
+
+  it.each([
+    { trial: { interval: 'day', count: 3 }, end: at(2, 3) },
+    { trial: { interval: 'week', count: 2 }, end: at(2, 14) },
+    // A calendar month, as the provider counts it: the last day of a shorter one.
+    { trial: { interval: 'month', count: 1 }, end: at(2, 28) },
+    { trial: { interval: 'year', count: 1 }, end: at(1, 31, 2027) },
+    // A count of none still gives one.
+    { trial: { interval: 'day', count: 0 }, end: at(2, 1) },
+  ])('counts $trial.count $trial.interval from the start, and is over at its end', ({ trial, end }) => {
+    expect(trialRunsAt(trial, start, end - 1)).toBe(true)
+    expect(trialRunsAt(trial, start, end)).toBe(false)
+  })
+
+  it('runs with no known start, and never for a price without a trial or in a unit no trial has', () => {
+    expect(trialRunsAt({ interval: 'day', count: 1 }, null, start)).toBe(true)
+    expect(trialRunsAt(null, null, start)).toBe(false)
+    expect(trialRunsAt(undefined, start, start)).toBe(false)
+    expect(trialRunsAt({ interval: 'fortnight', count: 1 }, start, start)).toBe(false)
   })
 })
