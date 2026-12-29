@@ -1,5 +1,5 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, type ComputedRef, inject, ref } from 'vue'
+import { computed, type ComputedRef, inject, ref, watch } from 'vue'
 import { ConvexAuthStateKey, useAction, useMutation } from 'nuxt-convex-module/client'
 import type {
   AnnouncementRow,
@@ -7,6 +7,7 @@ import type {
   Announcement,
   PublishAnnouncementInput,
 } from '../../../convex/email/announcements/index'
+import { useAuthSession } from '../../auth/utils/auth-session'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { diagnostics } from '../../core/utils/diagnostics'
@@ -14,6 +15,7 @@ import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
+import { useNowPast } from '../../core/utils/tick'
 
 export type {
   AnnouncementAudience,
@@ -83,12 +85,18 @@ export function useAnnouncements(options: UseAnnouncementsOptions = {}): UseAnno
   const failure = actions.error
   // Dismissed in this page: gone before the read catches up.
   const dismissed = ref<string[]>([])
+  // The frame that shows them outlives a change of account, and what one person dismissed is not the next one's.
+  const { user } = useAuthSession()
+  watch(() => (user.value as { id?: string } | null)?.id, () => {
+    dismissed.value = []
+  })
+  // An expiry changes nothing in the database, so no read says it.
+  const now = useNowPast(() => (read.data.value ?? []).map(item => item.expiresAt))
 
   return {
     announcements: computed(() => {
       if (signedOut.value) return []
-      const now = Date.now()
-      return (read.data.value ?? []).filter(item => item.expiresAt > now && !dismissed.value.includes(item.id))
+      return (read.data.value ?? []).filter(item => item.expiresAt > now.value && !dismissed.value.includes(item.id))
     }),
     isPending,
     error: computed(() => failure.value),
