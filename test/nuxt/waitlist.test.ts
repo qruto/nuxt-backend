@@ -257,6 +257,38 @@ describe('useWaitlist', () => {
     expect(waitlist.error.value).toMatchObject({ code: 'forbidden' })
   })
 
+  it('says an entry that no longer waits was refused, and claims no place for it', async () => {
+    const waitlist = inSetup(() => useWaitlist())
+    waitlist.email.value = 'mo@panels.example'
+    waitlist.step.value = 'verify'
+    client.signIn.emailOtp.mockResolvedValueOnce(ticketRequired('early-access'))
+    expect(await waitlist.verify()).toBeNull()
+    expect([waitlist.step.value, waitlist.place.value]).toEqual(['verify', undefined])
+    expect(waitlist.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'ticket_required' } })
+  })
+
+  it('goes back to the join when the entry made here is gone, and shows a dead link no earlier place', async () => {
+    const waitlist = inSetup(() => useWaitlist())
+    waitlist.email.value = 'mo@panels.example'
+    waitlist.code.value = '123456'
+    client.signIn.emailOtp.mockResolvedValue(ticketRequired('early-access', { position: 48, total: 1204, token: 'entry.signature' }))
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'entry.signature' }), VIEW)
+    await waitlist.verify()
+    await nextTick()
+    expect(waitlist.place.value).toMatchObject({ position: 48 })
+    // Left by the emailed link, in another tab.
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'entry.signature' }), null)
+    await nextTick()
+    expect([waitlist.step.value, waitlist.left.value, waitlist.place.value]).toEqual(['join', true, undefined])
+
+    answers.delete(key('waitlist:getWaitlistStatus', { token: 'entry.signature' }))
+    await waitlist.verify()
+    expect(waitlist.place.value).toMatchObject({ position: 48 })
+    waitlist.status('dead.signature')
+    expect(waitlist.place.value).toBeUndefined()
+    client.signIn.emailOtp.mockReset().mockImplementation(async () => ({ data: { user: {} }, error: null }))
+  })
+
   it('follows a status link, and leaves with its token', async () => {
     const waitlist = inSetup(() => useWaitlist())
     answers.set(key('waitlist:getWaitlistStatus', { token: 'entry.signature' }), VIEW)
@@ -417,6 +449,17 @@ describe('<WaitlistForm>', () => {
     await leaveFor(wrapper)
     expect(wrapper.emitted('left')).toHaveLength(1)
     expect(document.activeElement).toBe(wrapper.find('[data-waitlist="root"]').element)
+  })
+
+  it('records the words the box showed, the form\'s own included', async () => {
+    const form = render(WaitlistForm, { labels: { launchNews: 'Send me launch news and weekly offers' } })
+    await flushPromises()
+    await form.find('input[type="email"]').setValue('mo@panels.example')
+    await form.find('input[type="checkbox"]').setValue(true)
+    expect(form.text()).toContain('Send me launch news and weekly offers')
+    await form.find('form').trigger('submit')
+    await flushPromises()
+    expect(joinCall).toHaveBeenCalledWith(expect.objectContaining({ launchNews: true, launchNewsText: 'Send me launch news and weekly offers' }))
   })
 
   it('shows a refusal as an alert the field is described by, and emits it', async () => {

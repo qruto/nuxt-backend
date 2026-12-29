@@ -780,7 +780,7 @@ vi.mock('../../src/runtime/billing/composables/use-referrals', () => ({ useRefer
 vi.mock('../../src/runtime/events/composables/use-how-did-you-hear', () => ({ useHowDidYouHear: () => sourceQuestion }))
 vi.mock('../../src/runtime/billing/composables/use-features', () => ({ useFeatures: () => features }))
 vi.mock('../../src/runtime/auth/composables/use-login-flow', () => ({ useLoginFlow: () => loginFlow }))
-vi.mock('../../src/runtime/access/composables/use-waitlist', () => ({ useWaitlist: () => waitlistFlow }))
+vi.mock('../../src/runtime/access/composables/use-waitlist', () => ({ useWaitlist: () => waitlistFlow, waitlistSteps: () => waitlistFlow }))
 vi.mock('../../src/runtime/auth/composables/use-email-change', () => ({ useEmailChange: () => emailChange }))
 vi.mock('../../src/runtime/auth/composables/use-passkeys', () => ({ usePasskeys: () => passkeys }))
 vi.mock('../../src/runtime/auth/composables/use-sessions', async importOriginal => ({
