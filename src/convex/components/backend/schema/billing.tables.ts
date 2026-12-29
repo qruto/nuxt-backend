@@ -474,6 +474,16 @@ export const billingTables = {
     subscriptionId: v.optional(v.string()),
     /** Granted for a trial, before anything was paid: the plan's first payment grants its credits whole, never what was left of these. */
     trial: v.optional(v.boolean()),
+    /**
+     * Of a plan's grant: the paid period (or the month of it) it was made
+     * for, and the credits the plan gives for a whole one. What a change of
+     * plan inside that period adds is counted from them, so a grant that is
+     * itself such an addition holds fewer credits than its `allowance`.
+     * Absent on a grant of 0.7, whose period is the meter's cycle.
+     */
+    cycleStart: v.optional(v.number()),
+    cycleEnd: v.optional(v.number()),
+    allowance: v.optional(v.number()),
     at: v.number(),
   })
     .index('externalId', ['externalId'])

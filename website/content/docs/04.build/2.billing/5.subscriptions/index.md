@@ -116,7 +116,7 @@ await changePlan({ plan: 'studio', interval: 'year' }, { proration: 'invoice' })
 await cancelPlanChange() // take back a change that waits for the period's end
 ```
 
-The difference is settled now, with `invoice`, with `prorate` or with neither. A change to a cheaper price waits for the paid period to end, and so does one from yearly to monthly. People keep the plan they paid for, and its credits, until then, and `cancelPlanChange()` takes the change back. In a trial nothing is paid yet, so a cheaper price starts at once there.
+The difference is settled now, with `invoice`, with `prorate` or with neither. A change to a cheaper price waits for the paid period to end, and so does one from yearly to monthly. People keep the plan they paid for, and its credits, until then, and `cancelPlanChange()` takes the change back. Someone who moves up keeps the credits they have left and gets [the difference for the time that is left](/docs/build/billing/credits#when-credits-arrive-and-expire). In a trial nothing is paid yet, so a cheaper price starts at once there.
 
 Creem can't keep a change for later. There, a change from yearly to monthly is refused as `unavailable` with the reason `provider_unsupported`, and the ready-made pages don't offer it. People cancel, and subscribe again when the year is over. A change to a cheaper plan happens at once there. In a page of yours, ask `useBilling().capabilities.scheduledChanges`.
 

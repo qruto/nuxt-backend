@@ -2525,11 +2525,12 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       }
     })
 
-    test('grants the new plan\'s month whole on a yearly plan change that keeps the period, and each plan\'s once a period', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
+    test('adds the difference for the rest of the month on a yearly plan change that keeps the period, once, and a dispute of its charge takes back that alone', async () => {
+      const start = Date.UTC(2027, 0, 10, 12)
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: start })
       try {
         const ada = await freeAda()
-        const basic = events.yearly(ada.workspaceId!, 'basic')
+        const basic = events.renewed(events.yearly(ada.workspaceId!, 'basic'), Date.UTC(2028, 0, 10, 12))
         const id = String(basic.id ?? basic.subscription_id)
         const deliverAs = async (subscription: Record<string, unknown>) => {
           api.subscriptions[id] = subscription
@@ -2540,19 +2541,23 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect((await deliver(events.created(basic))).status).toBe(200)
         await runScheduledNow()
         expect(await credits(ada)).toBe(100)
+        await deliver(events.charge(basic, 'order_year_1'))
         await spend(ada, 3)
-        // Basic → Pro on the same period (a price change keeps Stripe's period start): Basic's month lapses, Pro's lands whole.
-        await deliverAs(onPlan(basic, 'pro'))
-        expect(await credits(ada)).toBe(400)
+        // Basic → Pro halfway through the month (31 days): what is left stays, and 300 for the half that is left lands on top.
+        const pro = onPlan(basic, 'pro')
+        vi.setSystemTime(start + 15.5 * 86_400_000)
+        await deliverAs(pro)
+        expect(await credits(ada)).toBe(97 + 150)
+        await deliver(events.charge(pro, 'order_change'))
         await spend(ada, 3)
-        // Back to Basic in the same month: its month comes back as it was left (97), Pro's lapsing; flipping plans grants nothing new.
-        await deliverAs(onPlan(basic, 'basic'))
-        expect(await credits(ada)).toBe(97)
-        await deliverAs(onPlan(basic, 'pro'))
-        expect(await credits(ada)).toBe(397)
-        // The same delivery again changes nothing.
-        await deliverAs(onPlan(basic, 'pro'))
-        expect(await credits(ada)).toBe(397)
+        // Back to Basic and up again in the same month: nothing is taken, and flipping plans adds nothing.
+        for (const plan of ['basic', 'pro', 'pro'] as const) {
+          // Stripe's period is on the item: the one it was sold with.
+          await deliverAs({ ...onPlan(basic, plan), ...('items' in basic ? { items: (plan === 'pro' ? pro : basic).items } : {}) })
+          expect(await credits(ada)).toBe(244)
+        }
+        await deliver(events.dispute('order_change'))
+        expect(await credits(ada)).toBe(94)
       }
       finally {
         vi.useRealTimers()
@@ -2682,11 +2687,11 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       }
     })
 
-    test('grants Basic\'s month whole on a change down from Pro that keeps the period, Pro\'s lapsing', async () => {
+    test('leaves the month as it is on a change down from Pro that keeps the period, and the next month is Basic\'s', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
       try {
         const ada = await freeAda()
-        const pro = events.yearly(ada.workspaceId!, 'pro')
+        const pro = events.renewed(events.yearly(ada.workspaceId!, 'pro'), Date.UTC(2028, 0, 10, 12))
         const id = String(pro.id ?? pro.subscription_id)
         api.subscriptions[id] = pro
         expect((await deliver(events.created(pro))).status).toBe(200)
@@ -2697,13 +2702,10 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         api.subscriptions[id] = basic
         expect((await deliver(events.updated(basic))).status).toBe(200)
         await runScheduledNow()
-        expect(await credits(ada)).toBe(100)
-        await spend(ada, 5)
-        // Back up to Pro in the same month: Pro's month as Ada left it (397), not lost behind Basic's, and not whole again.
-        api.subscriptions[id] = pro
-        expect((await deliver(events.updated(pro))).status).toBe(200)
-        await runScheduledNow()
         expect(await credits(ada)).toBe(397)
+        vi.setSystemTime(Date.UTC(2027, 1, 10, 13))
+        await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
+        expect(await credits(ada)).toBe(100)
       }
       finally {
         vi.useRealTimers()
@@ -3044,14 +3046,14 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           await deliver(part('order_year_1', 'refund_1', amount * 2 / 5))
           expect(await credits(ada)).toBe(60)
           await spend(ada, 3)
-          // Another plan of the same period lands less the share; back, the month is as it was left.
+          // Another plan of the same period adds its difference, whole: the refund was not of it. Back, the month keeps it.
           await deliverAs(onPlan(basic, 'pro'))
-          expect(await credits(ada)).toBe(240)
+          expect(await credits(ada)).toBe(357)
           await deliverAs(onPlan(basic, 'basic'))
-          expect(await credits(ada)).toBe(57)
+          expect(await credits(ada)).toBe(357)
           // Next month: what is left of the month lapses, a pack's credits beside it stay, and the plan's hundred lands less the share again, once.
           await deliver(events.pack(ada.workspaceId!, 'pi_pack_1'))
-          expect(await credits(ada)).toBe(157)
+          expect(await credits(ada)).toBe(457)
           vi.setSystemTime(Date.UTC(2027, 1, 10, 13))
           await cycle()
           await cycle()

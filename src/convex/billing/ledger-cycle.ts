@@ -186,7 +186,7 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
       const periodStart = subscription.currentPeriodStart
       const window = month ? monthOfPeriod(periodStart, subscription.currentPeriodEnd, now) : null
       // Keyed by the subscription, the plan and the month's start: the same month whenever the cycle runs, a new one where the period moved,
-      // and one per plan of a period, so a plan change grants the new plan's month once (a price change keeps Stripe's period start).
+      // and one per plan of a period, so a plan change adds the new plan's difference once (a price change keeps Stripe's period start).
       return month && window
         ? [{ ...month, ...window, externalId: `cycle:${subscription.id}:${month.key}:${window.start}`, paidBy: { subscriptionId: subscription.id, since: periodStart - DAY_MS }, adopts: `cycle:${entityId}:${month.key}:` }]
         : []

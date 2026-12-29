@@ -68,17 +68,22 @@ import type { BillingProviderName } from '../providers/types.js'
 //
 // A subscription moves no credit of its own while it runs. Credits are
 // granted by paid orders alone (`order.grant`): once per order, and for a
-// subscription's charge under `(subscriptionId, the subscription's current
-// period start)`, where a second grant replaces the first. So a plan
-// change paid inside a period gives the new plan's credits in full and
-// the old plan's remainder lapses, the next period's paid order replaces
-// the last period's grant, and a renewal that fails grants nothing: the
-// credits already granted stay until the recovery's order replaces them
-// or the subscription ends (`plan.lapse`). The period's end is the date
-// shown beside them, not a cut. A charge of a subscription that has ended,
-// or is of the free product by now, is recorded and announced and grants
-// nothing: there is no plan left to hold the credits. The plan's features
-// follow the status instead ({@link keepsPlan}).
+// subscription's charge under the subscription's current period. The first
+// charge of a period grants its plan's credits whole and replaces the last
+// period's. A change of plan that keeps the period (same start, same end)
+// replaces nothing: what was left stays, and its charge adds the difference
+// between the two plans' credits for the share of the period that is left
+// (the ledger's `changeWithin`; an equal or a smaller plan adds nothing).
+// Which of the two a charge is, the stored period says, not the amount: a
+// change that starts a new period (monthly to yearly, or a provider that
+// restarts it with every change) is that period's first charge. A renewal
+// that fails grants nothing: the credits already granted stay until the
+// recovery's order replaces them or the subscription ends (`plan.lapse`).
+// The period's end is the date shown beside them, not a cut. A charge of a
+// subscription that has ended, or is of the free product by now, is
+// recorded and announced and grants nothing: there is no plan left to hold
+// the credits. The plan's features follow the status instead
+// ({@link keepsPlan}).
 
 /** An object type written out, so a derived row reads (and compares) as its fields. */
 type Fields<T> = { [K in keyof T]: T[K] }
@@ -171,9 +176,10 @@ export type LedgerMove
    * Grant what a paid order buys. A pack's credits, keyed by the order. A
    * plan's, keyed by the order and by `(subscriptionId, periodStart)`,
    * where `periodStart` is the subscription's current period start (never
-   * a date of the order's own lines): a second grant under that key, or
-   * the next period's, replaces the subscription's plan grant instead of
-   * adding to it. `periodEnd` is the date shown, not a cut. `trial`:
+   * a date of the order's own lines): the next period's grant replaces the
+   * subscription's plan grant instead of adding to it, and a change of plan
+   * inside the period adds the difference for the time left. `periodEnd`
+   * is the date shown, not a cut, and what that time is counted to. `trial`:
    * nothing was paid yet, so a yearly plan grants one month, and the year
    * with its first payment.
    */
