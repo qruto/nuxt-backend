@@ -719,6 +719,8 @@ export interface ProviderPagerOptions {
   immediate?: boolean
   /** While this is `false` the pager stays empty and never calls out. */
   enabled?: () => boolean
+  /** While this is `true` and `enabled` is not, it is not known yet who reads: the pager reads as loading, never as empty. */
+  settling?: () => boolean
   /** Extra reactive inputs that should reload from page 1 when they change. */
   watchSources?: () => unknown
   /**

@@ -4,7 +4,7 @@ import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { openUrl } from '../../core/utils/open-url'
-import { useReaderKey } from '../../core/utils/reader'
+import { claimsRefreshed, useReaderKey } from '../../core/utils/reader'
 import { combineState } from '../../core/utils/state'
 import { type BillingApi, type Order, createProviderPager } from './use-billing'
 import { notConfigured } from './billing-provider'
@@ -109,7 +109,7 @@ export function useOrders(options: UseOrdersOptions = {}): UseOrdersReturn {
   const pager = createProviderPager<Order>(
     runOrders && (args => runOrders(args)),
     // The server bills the active workspace: another one is another history.
-    { limit: options.limit, immediate: options.immediate, enabled: () => !signedOut.value, reader: () => reader.value },
+    { limit: options.limit, immediate: options.immediate, enabled: () => !signedOut.value, settling: () => auth?.isLoading.value === true, reader: () => `${reader.value}:${claimsRefreshed.value}` },
   )
 
   const state = combineState({ reads: [pager], actions: actions })

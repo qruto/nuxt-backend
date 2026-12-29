@@ -151,6 +151,8 @@ export function createProviderPager<Item>(
   const loading = ref(Boolean(fetchPage) && immediate)
 
   const enabled = () => (options.enabled ? options.enabled() : true)
+  /** Whether it is not known yet who reads: a session still loading is no visitor's empty history. */
+  const settling = () => !enabled() && options.settling?.() === true
 
   // Loads overlap: a filter or a sign-out reloads page 1 while a `next()`
   // is still on its way, and either may answer last. Only the latest load
@@ -162,6 +164,10 @@ export function createProviderPager<Item>(
   async function load(wanted: number): Promise<void> {
     const run = ++latest
     const target = byCursor.value ? Math.min(wanted, starts.value.length) : wanted
+    if (fetchPage && settling()) {
+      loading.value = true
+      return
+    }
     if (!fetchPage || !enabled()) {
       items.value = []
       total.value = undefined
@@ -192,7 +198,7 @@ export function createProviderPager<Item>(
     if (immediate) onMounted(() => load(page.value))
     // A page size or filter change invalidates the position, not just the data.
     watch(
-      () => [toValue(options.limit), options.watchSources?.(), enabled()],
+      () => [toValue(options.limit), options.watchSources?.(), enabled(), settling()],
       restart,
       { flush: 'post' },
     )
@@ -222,7 +228,7 @@ export function createProviderPager<Item>(
     }),
     hasPrevious: computed(() => page.value > 1),
     isLoading: computed(() => loading.value),
-    isReady: computed(() => !fetchPage || !enabled() || (items.value !== undefined && !loading.value && error.value === null)),
+    isReady: computed(() => !fetchPage || (!enabled() && !settling()) || (items.value !== undefined && !loading.value && error.value === null)),
     error: computed(() => error.value),
     refresh: () => load(page.value),
     next: async () => {
