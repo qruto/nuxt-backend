@@ -1,5 +1,5 @@
 import type { FunctionArgs, FunctionReference, FunctionReference_future, FunctionReturnType } from 'convex/server'
-import { computed, hasInjectionContext, inject, isRef, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue'
+import { computed, hasInjectionContext, inject, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { ConvexAuthStateKey, useQuery_experimental } from 'nuxt-convex-module/client'
 import { convexToJson, type Value } from 'convex/values'
 import { type AsyncQueryOptions, useAsyncQuery } from 'nuxt-convex-module/app'
@@ -159,28 +159,4 @@ export function useLiveQuery<Query extends AnyQuery>(
     error,
     refresh: async () => {},
   }, Promise.resolve())
-}
-
-/**
- * Warn in development when a composable that takes an options object is
- * handed a bare value, ref or getter: the call shape before the options
- * object, which would otherwise read as paused with no hint why.
- */
-export function warnCallShape(composable: string, options: unknown, example: string): void {
-  if (!diagnostics.enabled) return
-  const plain = typeof options === 'object' && options !== null && !isRef(options) && !Array.isArray(options)
-  if (!plain) console.warn(`[nuxt-backend] ${composable}() takes an options object, such as ${example}.`)
-}
-
-/**
- * Warn in development when a composable that takes its subject first is
- * handed the 0.6 options object in its place (`{ term }`, `{ emailId }`):
- * the subject would read as an object, and the composable as paused with no
- * hint why.
- */
-export function warnSubjectFirst(composable: string, subject: unknown, key: string, example: string): void {
-  if (!diagnostics.enabled) return
-  if (typeof subject === 'object' && subject !== null && !isRef(subject) && key in subject) {
-    console.warn(`[nuxt-backend] ${composable}() takes its subject first, as ${example}: pass \`${key}\` on its own, not inside an object.`)
-  }
 }

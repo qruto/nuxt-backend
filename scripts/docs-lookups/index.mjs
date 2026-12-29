@@ -21,7 +21,6 @@ import { hooksSections } from './hooks.mjs'
 import { capabilitiesPage } from './capabilities.mjs'
 import { baseComposablesList, bindingsTable, composablesTable, conventionsTable, entrypointsTable, headlessTable } from './nuxt.mjs'
 import { writeRegion } from './regions.mjs'
-import { RENAME_REGIONS, renamesTable, RENAMES_PAGE_FILE } from './renames.mjs'
 import { sectionsOf } from './sections.mjs'
 import { sensitiveActionsTable } from './sensitive-actions.mjs'
 import { root } from './source.mjs'
@@ -103,7 +102,6 @@ const ALL = [
   { file: 'website/shared/docs-routes.ts', region: 'finding-ids', source: 'src/diagnostics/findings/index.ts', render: findingIdsSource },
   { file: 'website/shared/docs-routes.ts', region: 'generated-sections', source: 'scripts/docs-lookups/sections.mjs', render: () => generatedSectionsSource() },
   // Operate
-  ...RENAME_REGIONS.map(([region, section]) => ({ file: RENAMES_PAGE_FILE, region, source: 'src/guidance/renames/', render: () => renamesTable(section), next: true })),
   // Agents
   { file: 'website/content/docs/01.start/07.agents/index.md', region: 'agent-skills', source: 'src/guidance/skills.ts', render: agentSkillsTable },
   { file: DOCS_MCP_PAGE_FILE, region: 'docs-mcp-tools', source: 'website/shared/docs-mcp.ts', render: docsMcpToolsTable },

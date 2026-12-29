@@ -526,7 +526,7 @@ const REMOVAL_COPIES = 100
  * Act): block each file's hash, so the same bytes are never kept again, and
  * delete every file that has it. A claimed upload still checked is marked,
  * and its check removes it once it has the stripped bytes' hash; a file kept
- * before hashes were (0.1) is hashed in the background from the copy it
+ * without a hash is hashed in the background from the copy it
  * serves. What one transaction does not reach goes in the next, right
  * after. Answers how many files went now.
  */

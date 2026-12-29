@@ -442,12 +442,6 @@ export const jobTables = {
      */
     refundOwed: v.optional(v.union(v.literal('pending'), v.literal('given_up'))),
     refundAt: v.optional(v.number()),
-    /** 0.6's owed charge: nothing writes it since 0.7, and a package data migration clears it. */
-    chargeOwed: v.optional(v.union(v.literal('pending'), v.literal('given_up'))),
-    /** 0.6's owed charge's next try: nothing writes it since 0.7, and a package data migration clears it. */
-    chargeAt: v.optional(v.number()),
-    /** 0.6's owed charge's usage-event metadata: nothing writes it since 0.7, and a package data migration clears it. */
-    chargeMetadata: v.optional(v.record(v.string(), v.string())),
     workflowId: v.optional(v.string()),
     /** Attempts of its steps, the throttled ones included. */
     attempts: v.number(),

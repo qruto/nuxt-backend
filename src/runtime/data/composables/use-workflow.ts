@@ -1,7 +1,7 @@
 import type { FunctionArgs, FunctionReference, FunctionReference_future, FunctionReturnType } from 'convex/server'
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import type { BackendError } from '../../core/utils/backend-error'
-import { useLiveQuery, warnSubjectFirst } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 
 export interface UseWorkflowStatusReturn<Query extends FunctionReference<'query'> | FunctionReference_future<'query'>> {
   /** The status your query returns: `undefined` until the first read lands, while paused, and after a failed read. */
@@ -39,7 +39,6 @@ export function useWorkflowStatus<Query extends FunctionReference<'query'> | Fun
   query: Query,
   workflowId: MaybeRefOrGetter<string | null | undefined>,
 ): UseWorkflowStatusReturn<Query> {
-  warnSubjectFirst('useWorkflowStatus', workflowId, 'workflowId', 'useWorkflowStatus(query, workflowId)')
   const args = computed((): FunctionArgs<Query> | 'skip' => {
     const value = toValue(workflowId)
     const id = typeof value === 'string' ? value.trim() : undefined

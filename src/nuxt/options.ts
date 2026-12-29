@@ -80,27 +80,6 @@ export interface ModuleOptions {
 /** The module's name and config key, as `modules` and `nuxt.config` name it. */
 const MODULE_NAME = 'nuxt-backend'
 
-/** The Module options section on the removed options. */
-const REMOVED_SECTION = 'https://nuxt-backend.dev/docs/reference/configuration/module-options#removed-options'
-
-/** Each removed option, with the release that removed it and what replaces it. */
-const REMOVED_OPTIONS: Record<string, { release: string, instead: string }> = {
-  auth: { release: '0.7.0', instead: 'nothing: Better Auth is the package\'s one auth. An app on \'convex-auth\' uses nuxt-convex-module\'s Convex Auth directly' },
-  authRoute: { release: '0.7.0', instead: '`backend.pages.auth`, with the same default, \'/api/auth\'' },
-  siteUrl: { release: '0.2.0', instead: 'the origin derived from `url`. A custom domain sets NUXT_PUBLIC_BACKEND_SITE_URL' },
-  autoEnv: { release: '0.2.0', instead: '`npx nuxt-backend dev` and `npx nuxt-backend env push`' },
-  scaffold: { release: '0.2.0', instead: '`npx nuxt-backend init`' },
-  mcp: { release: '0.2.0', instead: 'nothing yet' },
-  loginPath: { release: '0.2.0', instead: '`backend.pages.login`' },
-}
-
-/** One sentence per removed option the options still set. */
-function removedOptionProblems(values: Record<string, unknown>): string[] {
-  return Object.entries(REMOVED_OPTIONS)
-    .filter(([key]) => values[key] !== undefined)
-    .map(([key, { release, instead }]) => `\`backend.${key}\` was removed in ${release}. Use ${instead}.`)
-}
-
 /** The Module options section on the page keys: what each takes. */
 const PAGES_SECTION = 'https://nuxt-backend.dev/docs/reference/configuration/module-options#page-keys'
 
@@ -135,9 +114,9 @@ function assertRedirects(redirects: unknown): void {
 }
 
 /**
- * Refuse module options the module cannot use: a removed option, a
- * `redirects` value off this site, an `installable` it cannot make a
- * manifest from, and a page value that is neither a path nor `false`.
+ * Refuse module options the module cannot use: a `redirects` value off
+ * this site, an `installable` it cannot make a manifest from, and a page
+ * value that is neither a path nor `false`.
  * Ignored, a page value would mount the page an app meant to turn off, or
  * send signed-out visitors to `/login` rather than the app's own sign-in
  * path. One error names every page problem and links the Module options
@@ -146,12 +125,6 @@ function assertRedirects(redirects: unknown): void {
 export function assertModuleOptions(options: unknown): void {
   if (!options || typeof options !== 'object') return
   const values = options as Record<string, unknown>
-  const removed = removedOptionProblems(values)
-  if (removed.length > 0) {
-    const error = new Error(`nuxt-backend: ${removed.join(' ')}\nSee ${REMOVED_SECTION}`)
-    error.name = 'BackendOptionsError'
-    throw error
-  }
   assertRedirects(values.redirects)
   const installable = installableProblems(values.installable)
   if (installable.length > 0) {

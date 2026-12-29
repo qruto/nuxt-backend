@@ -1201,19 +1201,19 @@ describe('the app\'s half', () => {
   describe('reschedule, what `upgrade` and `doctor --fix` run', () => {
     const DAY_MS = 24 * 60 * 60 * 1000
     const reschedule = () => t.action(makeFunctionReference<'action', { reschedule: boolean }>('account:runErasure') as unknown as FunctionReference<'action', 'internal', { reschedule: boolean }>, { reschedule: true })
-    /** A deletion as 0.6 left it: the row, and no call this app answers. Its call went to a name that is gone. */
-    const deletionOf06 = (userId: string, graceMs: number) => t.mutation(components.backend.account.requestDeletion, { userId, graceMs, tokenHash: `keep-${userId}` })
+    /** A deletion whose call was lost: the row, and no call this app answers. Its call went to a name that is gone. */
+    const lostDeletion = (userId: string, graceMs: number) => t.mutation(components.backend.account.requestDeletion, { userId, graceMs, tokenHash: `keep-${userId}` })
     const exists = async (userId: string) => await t.query(components.backend.adapter.findOne, { model: 'user', where: [{ field: '_id', value: userId }] } as never) !== null
     /** The calls waiting on the app's scheduler, with when each runs. */
     const waiting = () => t.run(async ctx => (await ctx.db.system.query('_scheduled_functions').collect()).filter(job => job.state.kind === 'pending').map(job => ({ ...(job.args[0] as { due?: string, round?: number }), at: job.scheduledTime })))
 
     test('erases an account whose date passed now, the others at theirs, and never a cancelled or an erased one', async () => {
       const [late, later, kept, erased] = [await asUser(t), await asUser(t), await asUser(t), await asUser(t)]
-      await deletionOf06(late.userId, -3 * DAY_MS)
-      const { deletesAt } = await deletionOf06(later.userId, 5 * DAY_MS)
-      await deletionOf06(kept.userId, 5 * DAY_MS)
+      await lostDeletion(late.userId, -3 * DAY_MS)
+      const { deletesAt } = await lostDeletion(later.userId, 5 * DAY_MS)
+      await lostDeletion(kept.userId, 5 * DAY_MS)
       await t.mutation(components.backend.account.cancelDeletion, { userId: kept.userId })
-      await deletionOf06(erased.userId, -DAY_MS)
+      await lostDeletion(erased.userId, -DAY_MS)
       await t.mutation(makeFunctionReference<'mutation'>('account:forget'), { userId: erased.userId })
       await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1000))
       billing.forgetAccount.mockClear()
@@ -1233,20 +1233,20 @@ describe('the app\'s half', () => {
       expect(billing.forgetAccount).toHaveBeenCalledTimes(2)
     })
 
-    test('schedules nothing twice, however often it runs, and leaves a deletion 0.7 scheduled alone', async () => {
+    test('schedules nothing twice, however often it runs, and leaves a deletion whose call waits alone', async () => {
       const [old, current] = [await asUser(t), await asUser(t)]
       await t.mutation(scheduleRef, { userId: current.userId })
-      await deletionOf06(old.userId, 2 * DAY_MS)
+      await lostDeletion(old.userId, 2 * DAY_MS)
       for (let run = 0; run < 3; run++) await reschedule()
       expect((await waiting()).map(job => job.due)).toEqual([current.userId, old.userId])
-      // Asked again by the person, 0.6's deletion is scheduled already.
+      // Asked again by the person, the lost one is scheduled already.
       await t.mutation(scheduleRef, { userId: old.userId })
       expect(await waiting()).toHaveLength(2)
     })
 
     test('spares an account that is kept after it was scheduled again', async () => {
       const ada = await asUser(t)
-      await deletionOf06(ada.userId, DAY_MS)
+      await lostDeletion(ada.userId, DAY_MS)
       await reschedule()
       expect(await ada.mutation(keepRef, {})).toBe(true)
       await t.finishAllScheduledFunctions(() => vi.runAllTimers())
@@ -1254,15 +1254,15 @@ describe('the app\'s half', () => {
       expect(billing.forgetAccount).not.toHaveBeenCalled()
     })
 
-    test('schedules a 0.6 deletion its person asks for again', async () => {
+    test('schedules a lost deletion its person asks for again', async () => {
       const ada = await asUser(t, { email: 'ada@example.com' })
-      const { deletesAt } = await deletionOf06(ada.userId, DAY_MS)
+      const { deletesAt } = await lostDeletion(ada.userId, DAY_MS)
       await t.mutation(scheduleRef, { userId: ada.userId })
       expect(await waiting()).toEqual([{ due: ada.userId, at: deletesAt }])
     })
 
     test('starts the ones that are late a second apart, past one page of them', async () => {
-      for (let index = 0; index < 105; index++) await deletionOf06(`gone-${index}`, -DAY_MS)
+      for (let index = 0; index < 105; index++) await lostDeletion(`gone-${index}`, -DAY_MS)
       await reschedule()
       const times = (await waiting()).map(job => job.at)
       expect(times).toHaveLength(105)
@@ -1272,7 +1272,7 @@ describe('the app\'s half', () => {
     test('tries one a day past its date again though its call was noted, and only once an hour', async () => {
       vi.spyOn(console, 'warn').mockImplementation(() => {})
       const ada = await asUser(t)
-      await deletionOf06(ada.userId, DAY_MS)
+      await lostDeletion(ada.userId, DAY_MS)
       // Noted under today's name, and lost all the same.
       await t.mutation(components.backend.erasures.timeDeletion, { userId: ada.userId, timer: 'account:runErasure' })
       await reschedule()
@@ -1283,7 +1283,7 @@ describe('the app\'s half', () => {
       expect(await waiting()).toEqual([expect.objectContaining({ due: ada.userId })])
     })
 
-    test('runs the next round of a kept plan whose retry 0.6 scheduled, and not of one that ran out of rounds', async () => {
+    test('runs the next round of a kept plan whose retry was lost, and not of one that ran out of rounds', async () => {
       const plan = { deleted: ['ws_1'], left: [], done: ['emailContact'], failed: ['billingCustomer'] }
       await t.mutation(components.backend.erasures.keepFailure, { ...plan, userId: 'u_1', rounds: 2 })
       await t.mutation(components.backend.erasures.keepFailure, { ...plan, email: 'grace@example.com', rounds: LATE_ROUNDS + 1 })

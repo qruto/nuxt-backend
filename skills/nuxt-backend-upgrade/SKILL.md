@@ -1,6 +1,6 @@
 ---
 name: nuxt-backend-upgrade
-description: Upgrading a Nuxt app to a new version of nuxt-backend, or from a preview build of main to 0.2. The steps in order (install, nuxt-backend upgrade to repair the scaffold and migrate the data, refresh the agent files and skills, read the changelog, type check), and the rename map, every composable, component, factory, option, type and constant a release renamed, reshaped or removed, each with what replaces it and the Upgrade page section that explains it. Use when bumping nuxt-backend, when code written for an earlier version fails on a name that no longer exists, or when doctor or the type check reports what an upgrade changed. Read the nuxt-backend core skill first.
+description: Upgrading a Nuxt app to a new version of nuxt-backend. The steps in order (install, nuxt-backend upgrade to repair the scaffold and migrate the data, refresh the agent files and skills, read the changelog, type check), and the rename map, every composable, component, factory, option, type and constant a release renamed, reshaped or removed, each with what replaces it and the Upgrade page section that explains it. Use when bumping nuxt-backend, when code written for an earlier version fails on a name that no longer exists, or when doctor or the type check reports what an upgrade changed. Read the nuxt-backend core skill first.
 ---
 
 # nuxt-backend: upgrade
@@ -12,10 +12,12 @@ an upgrade, and [references/upgrade.md](references/upgrade.md) has every renamed
 
 `nuxt-backend upgrade` repairs the scaffold, rewrites `backend/api.lock.json` and runs the
 package's data migrations. It rewrites none of the app's code: a release that renames or removes
-a public name says so in the changelog, with the edit to make, and you make it. On an app still
-laid out as 0.6 laid it out (a file per domain), it writes `backend.ts`, the managed files and
-the lock beside them, deletes nothing, and lists the 0.6 files to delete in `layout.delete`:
-move each file's options into `defineBackend` first.
+a public name says so in the changelog, with the edit to make, and you make it.
+
+An app on 0.6 or earlier moves to 0.7.2 first, with the steps on the
+[Upgrade page as 0.7.2 published it](https://github.com/qruto/nuxt-backend/blob/v0.7.2/website/content/docs/07.operate/9.releases/3.upgrade.md),
+in production too: this version has neither 0.7's data migrations nor its renames, and `upgrade`
+refuses such an app.
 
 ## The steps, in order
 
@@ -30,8 +32,7 @@ move each file's options into `defineBackend` first.
    (`data.scaffold`), rewrites the lock (`data.api`: each public function the version adds, removes
    or changes; show it to the user, since `doctor` fails until the new lock is committed) and runs
    the package's data migrations on the dev deployment (`data.migrations`). `needs-push` there means
-   the deployment still runs the old backend: step 7 comes back to it. A `pools` failure before
-   that push is harmless.
+   the deployment still runs the old backend: step 7 comes back to it.
 4. **Refresh what you read**: `npx nuxt-backend init --agents` rewrites the `nuxt-backend` section
    of `AGENTS.md`, adds the developer server to `.mcp.json`, and copies the installed version's
    skills into `.agents/skills/`. Read the refreshed skills, this one included, before the edits.
@@ -41,14 +42,10 @@ move each file's options into `defineBackend` first.
 6. **Type check the app.** Each error on a package name is a rename: look it up in
    [references/upgrade.md](references/upgrade.md).
 7. **Push, migrate, resync**, in this order:
-   - On Stripe, Dodo or Creem, coming from 0.6: `npx nuxt-backend billing sync` first.
    - Run `npx nuxt-backend dev` once, which pushes, and stop it.
    - `npx nuxt-backend upgrade --json` again, for the data migrations.
    - An app that bills: `npx nuxt-backend billing resync`, which reads each customer's billing back
      from the provider.
-   - On Polar, coming from 0.6: `npx nuxt-backend billing sync` last, once the resync is done. It
-     takes 0.6's credit benefits off the products, which can empty balances the resync has yet to
-     carry over.
 8. **Check**: `npx nuxt-backend doctor`, and follow each finding's fix line until none fails.
 9. **Tell the user** what changed in their code, and what is left for them: a provider setting, a
    production env push, and production itself. `npx nuxt-backend upgrade --prod --dry-run --json`
@@ -58,23 +55,15 @@ move each file's options into `defineBackend` first.
    asked to delete whose date has passed: tell the user how many (`data.erasures.due` of the dry
    run). All of these write production: run them only when the user says so.
 
-`ok` is false, with the cause in `errors`, when a migration or a backfill failed, or an account
+`ok` is false, with the cause in `errors`, when a migration failed, or an account
 deletion was not scheduled again.
 
 ## Applying the Upgrade page
 
 The [Upgrade page](https://nuxt-backend.dev/docs/operate/releases/upgrade) has a section per change
 that needs an edit, newest release first. Take the releases newer than the app's version oldest
-first, and the sections of 0.7.0 in the page's order, top to bottom. Some need an edit nothing
+first. Some need an edit nothing
 finds in code, such as a provider setting or a label.
-
-## From a preview build
-
-`0.1.0` on npm was a test publish, so most apps start on 0.2 directly. An app built on a preview
-of `main` (`https://pkg.pr.new/qruto/nuxt-backend@main`) before 0.2.0 meets the changes between
-the previews, which the rename map no longer carries. They are on the
-[Upgrade page as 0.2.1 published it](https://github.com/qruto/nuxt-backend/blob/v0.2.1/website/content/docs/05.ship/6.releases/4.upgrade.md),
-newest first: make the edits of every section newer than the build, oldest first, the same way.
 
 ## Reading the rename map
 

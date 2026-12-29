@@ -3,7 +3,7 @@ import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
 import type { MeterUnit } from '../../../convex/billing/catalog.js'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
-import { useLiveQuery, warnCallShape } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { type BillingApi, type CheckoutOptions, createCheckout } from './use-billing'
@@ -105,9 +105,7 @@ export interface UseCreditsReturn {
  * ```
  */
 export function useCredits(options: UseCreditsOptions = {}): UseCreditsReturn {
-  // The old shape, `useCredits(meter, { api })`, passed a second argument.
-  warnCallShape('useCredits', arguments.length > 1 ? null : options, 'useCredits({ meter: \'credits\' })')
-  const billing = useBackendNamespace<BillingApi>('billing', 'useCredits', options?.api)
+  const billing = useBackendNamespace<BillingApi>('billing', 'useCredits', options.api)
 
   // Read only for a signed-in session: signed out, there are no credits to read.
   const auth = inject(ConvexAuthStateKey, null)
@@ -128,7 +126,7 @@ export function useCredits(options: UseCreditsOptions = {}): UseCreditsReturn {
     if (credits.value === null) return null
     const list = credits.value?.meters
     if (list === undefined) return undefined
-    const id = toValue(options?.meter)?.trim()
+    const id = toValue(options.meter)?.trim()
     if (!id) return list.find(m => m.name !== undefined) ?? list[0] ?? null
     return list.find(m => m.name === id) ?? list.find(m => m.meterId === id) ?? null
   })

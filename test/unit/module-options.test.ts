@@ -88,26 +88,6 @@ describe('the auth route, a page key', () => {
   })
 })
 
-describe('a removed option', () => {
-  it('stops the build, naming what replaces it', () => {
-    for (const [options, replacement] of [
-      [{ auth: 'convex-auth' }, /`backend\.auth` was removed in 0\.7\.0\. Use nothing: Better Auth is the package's one auth/],
-      [{ auth: 'better-auth' }, /`backend\.auth` was removed in 0\.7\.0/],
-      [{ authRoute: '/auth' }, /`backend\.authRoute` was removed in 0\.7\.0\. Use `backend\.pages\.auth`/],
-      [{ siteUrl: 'https://x.convex.site' }, /`backend\.siteUrl` was removed in 0\.2\.0\. Use the origin derived from `url`\. A custom domain sets NUXT_PUBLIC_BACKEND_SITE_URL/],
-      [{ autoEnv: true }, /`backend\.autoEnv` was removed in 0\.2\.0/],
-      [{ scaffold: true }, /`backend\.scaffold` was removed in 0\.2\.0\. Use `npx nuxt-backend init`/],
-      [{ mcp: true }, /`backend\.mcp` was removed in 0\.2\.0\. Use nothing yet/],
-      [{ loginPath: '/in' }, /`backend\.loginPath` was removed in 0\.2\.0\. Use `backend\.pages\.login`/],
-    ] as const) {
-      const error = refusal(options)
-      expect(error.name).toBe('BackendOptionsError')
-      expect(error.message, JSON.stringify(options)).toMatch(replacement)
-      expect(error.message).toContain('https://nuxt-backend.dev/docs/reference/configuration/module-options#removed-options')
-    }
-  })
-})
-
 describe('readModuleOptions', () => {
   const nuxtWith = (options: Record<string, unknown>) => ({ options }) as unknown as Nuxt
 
@@ -125,7 +105,7 @@ describe('readModuleOptions', () => {
   })
 
   it('refuses an inline option the backend key would not show', () => {
-    expect(() => readModuleOptions(nuxtWith({ modules: [['nuxt-backend', { authRoute: '/auth' }]] }))).toThrow(/backend\.authRoute` was removed/)
+    expect(() => readModuleOptions(nuxtWith({ modules: [['nuxt-backend', { pages: false }]] }))).toThrow(/`backend\.pages` is `false`/)
   })
 })
 
@@ -142,7 +122,7 @@ describe('settleModuleOptions', () => {
   })
 
   it('checks them too', () => {
-    expect(() => settleModuleOptions(nuxtWith({}), { authRoute: '/auth' } as never)).toThrow(/backend\.authRoute` was removed/)
+    expect(() => settleModuleOptions(nuxtWith({}), { pages: false } as never)).toThrow(/`backend\.pages` is `false`/)
   })
 })
 

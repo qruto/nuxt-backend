@@ -508,7 +508,7 @@ export const DOCS_REDIRECTS: DocsRedirect[] = [
   // 0.7.0 cut A/B experiments: their page goes to the flags they were built on.
   { from: '/docs/build/growth/measure/experiments', to: '/docs/operate/flags' },
   // 0.7.0 removed Convex Auth mode: its page goes to the Upgrade note on what replaces it.
-  { from: '/docs/build/auth/convex-auth', to: '/docs/operate/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages' },
+  { from: '/docs/build/auth/convex-auth', to: '/docs/operate/releases/upgrade' },
 
   // 0.7.0: Auth says each thing on one page, so these became sections of the page they belong to.
   { from: '/docs/build/auth/sign-in/hooks', to: '/docs/build/auth/setup#hooks' },
@@ -553,6 +553,7 @@ export const DOCS_REDIRECTS: DocsRedirect[] = [
   { from: '/docs/ship/deploy/template', to: '/docs/ship/deploy/vercel#start-from-the-template' },
   { from: '/docs/ship/compliance/moderation/csam-playbook', to: '/docs/ship/compliance/moderation#known-abuse-material' },
   // 0.7.0: checking a release is part of keeping the supply chain safe.
+  { from: '/docs/operate/releases/renames', to: '/docs/operate/releases/upgrade' },
   { from: '/docs/operate/releases/verify', to: '/docs/ship/security/supply-chain#verify-a-release' },
   // 0.7.0: Test and Operate rewritten: the rules of your own lint run beside the other CI checks, and where to ask sits at the end of Troubleshooting.
   { from: '/docs/test/linting', to: '/docs/test/ci#lint' },

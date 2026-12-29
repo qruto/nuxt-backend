@@ -82,15 +82,15 @@ commerceSuite({
         return json({ id: 'ref_1', object: 'refund', status: answer?.status ?? 'pending', refund_amount: 1440, refund_currency: 'USD', transaction: { id: call.body.transaction_id }, created_at: Date.now() })
       }
       if (call.path === 'subscriptions') return state.subscriptions[call.query.get('subscription_id') ?? ''] ? json(state.subscriptions[call.query.get('subscription_id')!]) : undefined
-      // `billing resync`'s reads: the customer found by its address, then its subscriptions. A 0.6 checkout was paid from another address than the account's (`objects.legacy`).
+      // `billing resync`'s reads: the customer found by its address, then its subscriptions. One paid from another address than the account's is not found (`objects.linkedOnly`).
       const customer = Object.values(state.subscriptions).map(subscription => subscription.customer as { id: string }).find(Boolean)
       if (call.path === 'customers' && call.query.has('customer_id')) return json({ id: call.query.get('customer_id'), object: 'customer', email: state.address })
-      if (call.path === 'customers') return customer && !state.objects.legacy ? json({ ...customer, email: call.query.get('email') }) : undefined
+      if (call.path === 'customers') return customer && !state.objects.linkedOnly ? json({ ...customer, email: call.query.get('email') }) : undefined
       if (call.path === 'subscriptions/search') {
         return json({ items: Object.values(state.subscriptions).filter(subscription => (subscription.customer as { id: string }).id === call.query.get('customer_id')), pagination: { next_page: null } })
       }
-      // Its paid orders, where a test reads them back (`objects.legacy`, `objects.listed`); none in the others, which deliver them.
-      if (call.path === 'transactions/search') return json({ items: state.objects.legacy || state.objects.listed ? Object.values(state.objects).filter(object => object.object === 'transaction') : [], pagination: { next_page: null } })
+      // Its paid orders, where a test reads them back (`objects.linkedOnly`, `objects.listed`); none in the others, which deliver them.
+      if (call.path === 'transactions/search') return json({ items: state.objects.linkedOnly || state.objects.listed ? Object.values(state.objects).filter(object => object.object === 'transaction') : [], pagination: { next_page: null } })
       if (call.path === 'transactions') return state.objects[call.query.get('transaction_id') ?? ''] ? json(state.objects[call.query.get('transaction_id')!]) : undefined
       const [, id, action] = /^subscriptions\/([^/]+)\/(.+)$/.exec(call.path) ?? []
       const held = id ? state.subscriptions[id] : undefined

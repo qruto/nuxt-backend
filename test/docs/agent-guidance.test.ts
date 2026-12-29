@@ -126,17 +126,9 @@ describe('the public-surface manifest', () => {
 })
 
 describe('the rename map', () => {
-  // The page's sections down to the first "Before" ("Before 0.7.0", then
-  // "Before 0.2.0"): the headings under those only keep the anchors an
-  // earlier release links (test/docs/docs-structure.test.ts), and their names
-  // are in the rename map as that release published it, 0.6.0's and 0.2.1's.
-  const whole = read(contentFile('/docs/operate/releases/upgrade'))
-  const archives = whole.search(/^## Before \d/m)
-  const page = archives === -1 ? whole : whole.slice(0, archives)
+  const page = read(contentFile('/docs/operate/releases/upgrade'))
   const chunks = (text: string) => new Map(text.split(/^## /m).slice(1).map(chunk => [chunk.slice(0, chunk.indexOf('\n')), chunk]))
-  // A section's names are in its prose, or in its table on the page of renamed names.
-  const tables = chunks(read(contentFile('/docs/operate/releases/renames')))
-  const sections = new Map([...chunks(page)].map(([heading, chunk]) => [heading, chunk + (tables.get(heading) ?? '')]))
+  const sections = chunks(page)
 
   it('has an entry for every section of the Upgrade page, as every breaking change adds one', () => {
     const covered = new Set(RENAMES.map(entry => entry.section))
@@ -274,7 +266,7 @@ describe('the wrong-name list', () => {
     expect(returnedMembers(composable), `${composable}() returns no ${member}`).toContain(member)
   })
 
-  it.each(renamedNames(data).map(entry => [entry.wrong, entry] as const))('0.1\'s `%s` is gone from what an app sees', (_wrong, entry) => {
+  it.each(renamedNames(data).map(entry => [entry.wrong, entry] as const))('the renamed `%s` is gone from what an app sees', (_wrong, entry) => {
     expect(known.has(bareName(entry.wrong))).toBe(false)
     expect(known.has(bareName(entry.right))).toBe(true)
   })

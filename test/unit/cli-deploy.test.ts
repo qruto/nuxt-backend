@@ -12,7 +12,6 @@ import type { DeploymentMigrations } from '../../src/cli/upgrade/data'
 import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../src/convex/core/package-migrations'
 import { EMAIL_EVENTS } from 'nuxt-backend/email'
 import type { Stage } from '../../src/convex/core/environment'
-import { refusal } from '../../src/cli/failure'
 import { finding } from '../../src/diagnostics/findings'
 import { ended } from '../helpers/cli-outcome'
 
@@ -29,12 +28,11 @@ const DEPLOY_KEY = 'prod:happy-otter-123|secret-deploy-key'
 /** No account deletion lost its call. */
 const NONE_LOST: DeploymentMigrations['erasures'] = { state: 'none', deletions: 0, due: 0, retries: 0, sweeps: [] }
 
-/** Production's migrations, each in `state` (a failed one with its error), and the workpool backfill started on the app's pool. */
-function migrated(state: PackageMigrationStatus['state'] = 'done', pools: DeploymentMigrations['pools'] = { state: 'started', pools: ['workpool'], failed: [] }, erasures = NONE_LOST): DeploymentMigrations {
+/** Production's migrations, each in `state` (a failed one with its error). */
+function migrated(state: PackageMigrationStatus['state'] = 'done', erasures = NONE_LOST): DeploymentMigrations {
   const overall = state === 'done' ? 'done' : state === 'failed' ? 'failed' : state
   return {
     data: { deployment: 'production', state: overall, migrations: PACKAGE_MIGRATIONS.map(({ name, since, does }) => ({ name, since, does, state, processed: 0, ...(state === 'failed' ? { error: 'a row did not parse' } : {}) })) },
-    pools,
     erasures,
   }
 }
@@ -43,7 +41,6 @@ function migrated(state: PackageMigrationStatus['state'] = 'done', pools: Deploy
 function unanswered(): DeploymentMigrations {
   return {
     data: { deployment: 'production', state: 'failed', reason: 'the production deployment did not answer: convex run timed out', migrations: PACKAGE_MIGRATIONS.map(({ name, since, does }) => ({ name, since, does, state: 'pending', processed: 0 })) },
-    pools: { state: 'skipped', pools: [], failed: [], reason: 'the production deployment did not answer: convex run timed out' },
     erasures: { ...NONE_LOST, state: 'failed', reason: 'the production deployment\'s account deletions could not be read' },
   }
 }
@@ -150,15 +147,6 @@ async function deployed(...args: Parameters<typeof runDeploy>) {
 const outcomes = (report: DeployReport) => Object.fromEntries(report.steps.map(step => [step.id, step.outcome]))
 
 describe('nuxt-backend deploy', () => {
-  it('skips the catalog while 0.6\'s credit balances are not carried over, and migrates', async () => {
-    const run = deps(fakeProduction({ exists: true }))
-    run.billingSync.mockRejectedValueOnce(refusal('0.6 left credit balances on Polar\'s meters.', { code: 'credits-not-carried' }))
-    const { exitCode, report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
-    expect(outcomes(report)).toMatchObject({ 'backend': 'done', 'billing-catalog': 'skipped', 'data-migrations': 'done' })
-    expect(report.steps.find(step => step.id === 'billing-catalog')?.detail).toContain('0.6 left credit balances')
-    expect(exitCode).toBe(0)
-  })
-
   it('takes a project with no production deployment to a passing doctor --prod', async () => {
     const production = fakeProduction({ exists: false })
     const { host, added } = fakeHost()
@@ -450,13 +438,13 @@ describe('the data migrations on deploy', () => {
     expect(run.migrate).toHaveBeenCalledWith({ dryRun: false })
     expect(pushedBefore).toBe(1)
     const step = report.steps.find(entry => entry.id === 'data-migrations')!
-    expect(step).toMatchObject({ capability: 'data', outcome: 'done', detail: 'every data migration done; the workpool backfill started on workpool; every account deletion has its call' })
+    expect(step).toMatchObject({ capability: 'data', outcome: 'done', detail: 'every data migration done; every account deletion has its call' })
   })
 
   it('read where they stand on a dry run, and wait for a push that did not go', async () => {
     const production = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
     const dry = deps(production)
-    dry.migrate.mockImplementationOnce(async () => migrated('pending', { state: 'pending', pools: [], failed: [] }))
+    dry.migrate.mockImplementationOnce(async () => migrated('pending'))
     const planned = await deployed({ dryRun: true, sandbox: false }, dry.deps)
     expect(dry.migrate).toHaveBeenCalledWith({ dryRun: true })
     expect(planned.report.steps.find(step => step.id === 'data-migrations')).toMatchObject({ outcome: 'planned', detail: expect.stringContaining(`would run ${PACKAGE_MIGRATIONS[0]!.name}`) })
@@ -475,19 +463,19 @@ describe('the data migrations on deploy', () => {
     expect(failed.report.steps.find(step => step.id === 'data-migrations')).toMatchObject({ outcome: 'failed', detail: expect.stringMatching(new RegExp(`^${PACKAGE_MIGRATIONS[0]!.name} failed \\(a row did not parse\\).*: fix it, then run npx nuxt-backend upgrade --prod --yes$`)) })
     // The gate still runs: the rest of the deploy is not held back.
     expect(failing.doctor).toHaveBeenCalled()
-    expect(migrationsOutcome(migrated('running', { state: 'none', pools: [], failed: [] }), false)).toMatchObject({ outcome: 'done', detail: expect.stringContaining('still running on production\'s scheduler') })
+    expect(migrationsOutcome(migrated('running'), false)).toMatchObject({ outcome: 'done', detail: expect.stringContaining('still running on production\'s scheduler') })
   })
 
   it('say which account deletions were scheduled again, plan them on a dry run, and skip the step when production refuses', () => {
     const lost = { ...NONE_LOST, deletions: 2, due: 1, retries: 1 }
-    const outcome = (erasures: DeploymentMigrations['erasures'], dryRun = false) => migrationsOutcome(migrated('done', undefined, erasures), dryRun)
+    const outcome = (erasures: DeploymentMigrations['erasures'], dryRun = false) => migrationsOutcome(migrated('done', erasures), dryRun)
     expect(outcome({ ...lost, state: 'rescheduled' })).toMatchObject({ outcome: 'done', detail: expect.stringContaining('; 2 account deletions and 1 erasure retry scheduled again') })
     expect(outcome({ ...lost, state: 'pending' }, true)).toMatchObject({ outcome: 'planned', detail: expect.stringContaining('1 account whose deletion date has passed is erased for good now; 1 account is erased on its deletion date') })
     expect(outcome({ ...NONE_LOST, state: 'needs-push', reason: 'older' }, true).detail).toContain('once the backend is pushed, the account deletions')
     expect(outcome({ ...lost, state: 'failed', reason: 'offline' })).toMatchObject({ outcome: 'skipped', detail: expect.stringMatching(/not all scheduled again \(offline\): .*upgrade --prod --yes/) })
   })
 
-  it('skip the step, and fail nothing, when production does not answer them or a pool refuses the backfill', async () => {
+  it('skip the step, and fail nothing, when production does not answer them', async () => {
     const quiet = deps(fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' }))
     quiet.migrate.mockImplementationOnce(async () => unanswered())
     const run = await deployed({ dryRun: false, sandbox: false }, quiet.deps)
@@ -498,7 +486,6 @@ describe('the data migrations on deploy', () => {
     throwing.migrate.mockRejectedValueOnce(new Error('convex run exited with code 1'))
     expect((await deployed({ dryRun: false, sandbox: false }, throwing.deps)).report.steps.find(step => step.id === 'data-migrations')).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining('convex run exited with code 1') })
 
-    expect(migrationsOutcome(migrated('done', { state: 'failed', pools: [], failed: [{ component: 'workpool', reason: 'boom' }] }), false)).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining('workpool (boom)') })
     expect(migrationsOutcome({ ...migrated(), data: { deployment: 'production', state: 'needs-push', reason: 'production runs an older backend', migrations: [] } }, false).outcome).toBe('skipped')
   })
 })
@@ -565,21 +552,18 @@ describe('deploy --build', () => {
     expect(await prod.run()).toBe(0)
     expect(prod.migrate).toHaveBeenCalledTimes(1)
     expect(prod.migrate.mock.invocationCallOrder[0]).toBeGreaterThan(prod.convexDeploy.mock.invocationCallOrder[0]!)
-    expect(prod.printed).toEqual(['[nuxt-backend] deploy --build: the data migrations: every data migration done; the workpool backfill started on workpool; every account deletion has its call'])
+    expect(prod.printed).toEqual(['[nuxt-backend] deploy --build: the data migrations: every data migration done; every account deletion has its call'])
 
     const failing = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY }, ['AUTH_SECRET', 'SITE_URL'])
     failing.migrate.mockImplementationOnce(async () => migrated('failed'))
     expect(await failing.run()).toBe(1)
 
-    // The backend is up already: a production that did not answer, or a pool
-    // that refused the backfill, warns, and the app built against it ships.
+    // The backend is up already: a production that did not answer warns, and
+    // the app built against it ships.
     const quiet = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY }, ['AUTH_SECRET', 'SITE_URL'])
     quiet.migrate.mockImplementationOnce(async () => unanswered())
     expect(await quiet.run()).toBe(0)
     expect(quiet.printed).toEqual(['[nuxt-backend] deploy --build: the data migrations (warning): the production deployment did not answer: convex run timed out: the deploy goes on; run npx nuxt-backend upgrade --prod --yes to finish them'])
-    const refused = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY }, ['AUTH_SECRET', 'SITE_URL'])
-    refused.migrate.mockImplementationOnce(async () => migrated('done', { state: 'failed', pools: ['workpool'], failed: [{ component: 'resend/workpool', reason: 'boom' }] }))
-    expect(await refused.run()).toBe(0)
     const throwing = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY }, ['AUTH_SECRET', 'SITE_URL'])
     throwing.migrate.mockRejectedValueOnce(new Error('convex run exited with code 1'))
     expect(await throwing.run()).toBe(0)

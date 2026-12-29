@@ -16,7 +16,7 @@ interface HeldGrants<Cached extends FeatureBenefit> {
   benefits: readonly Cached[]
 }
 
-/** Whether a cached benefit came from the catalog: one the app made from it, or one 0.6's `billing sync` made at Polar. */
+/** Whether a cached benefit came from the catalog: one the app made from it, or one cached from the provider that `billing sync` made there. */
 const fromCatalog = ({ benefitId, metadata }: FeatureBenefit): boolean =>
   benefitId.startsWith(LOCAL_ID_PREFIX) || metadata?.managedBy === MANAGED_BY
 

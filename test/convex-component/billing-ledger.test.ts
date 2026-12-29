@@ -180,13 +180,11 @@ describe('the credit grant ledger', () => {
     expect(await t.query(ledger.grantedTo, { externalId: 'm1' })).toBeNull()
   })
 
-  test('forgets a dissolved workspace\'s usage, checkouts and outbox effects with its records, and 0.6\'s adapter rows of it; another entity\'s stay', async () => {
+  test('forgets a dissolved workspace\'s usage, checkouts and outbox effects with its records; another entity\'s stay', async () => {
     const rows = (entityId: string) => ({
       billingUsage: { userId: entityId, meterId: 'credits', name: 'credits', amount: 1, externalId: `use-${entityId}`, at: 1 },
       billingCheckouts: { provider: 'dodo' as const, entityId, productId: 'pdt_pro', key: `key-${entityId}`, fingerprint: 'f', status: 'completed' as const, createdAt: 1, expiresAt: 2 },
       billingEffects: { effectId: `order:dodo:${entityId}:paid`, kind: 'order.paid', provider: 'dodo' as const, entityId, data: {}, status: 'done' as const, attempts: 1, nextAttemptAt: 1, createdAt: 1 },
-      billingCommerceCustomers: { entityId, provider: 'dodo', customerId: `cus-${entityId}` },
-      billingCommerceOrders: { orderId: `ord-${entityId}`, provider: 'dodo', entityId, amount: 500, currency: 'usd', status: 'paid' as const, refundedAmount: 0, refundIds: [], createdAt: 1 },
     })
     const tables = Object.keys(rows('')) as Array<keyof ReturnType<typeof rows>>
     await t.run(async (ctx) => {

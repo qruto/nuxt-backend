@@ -859,8 +859,6 @@ export const DOCS_FRAGMENT_MOVES: Record<string, string> = {
   '/docs/reference/capabilities#the-convex-deployment': '/docs/build/data/convex',
   '/docs/reference/capabilities#the-twelve-capabilities': '/docs/reference/capabilities#every-capability',
   '/docs/reference/capabilities#what-this-means-for-you': '/docs/reference/capabilities#a-capabilitys-state-is-detected',
-  '/docs/reference/configuration/project-files#from-06': '/docs/operate/releases/upgrade#where-the-06-files-went',
-  '/docs/reference/entrypoints#where-the-06-paths-went': '/docs/operate/releases/upgrade#where-the-06-paths-went',
   '/docs/operate/releases/changelog#upgrading-from-05': '/docs/operate/releases/upgrade',
   '/docs/operate/releases/changelog#what-waits-for-a-later-release': '/docs/start/roadmap#service-app-features',
   '/docs/operate/releases/changelog#experimental': '/docs/operate/releases/stability#the-experimental-tier',

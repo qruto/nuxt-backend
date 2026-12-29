@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, toValue } from 'vue'
 import type { BackendError } from '../../core/utils/backend-error'
-import { useLiveQuery, warnSubjectFirst } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 /** Email delivery status (mirrors the component `status` query). */
@@ -64,7 +64,6 @@ export interface UseEmailStatusReturn {
  * ```
  */
 export function useEmailStatus(emailId: MaybeRefOrGetter<string | null | undefined>, options: UseEmailStatusOptions = {}): UseEmailStatusReturn {
-  warnSubjectFirst('useEmailStatus', emailId, 'emailId', 'useEmailStatus(emailId, options)')
   const email = useBackendNamespace<EmailApi>('email', 'useEmailStatus', options.api)
 
   const read = useLiveQuery(email.getEmailStatus, computed(() => {

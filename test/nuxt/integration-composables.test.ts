@@ -165,7 +165,7 @@ describe('useBilling', () => {
     expect(result.isSubscribed.value).toBe(false)
   })
 
-  it('reads a subscription at nothing, one 0.6 left at the provider, as still free, and names each plan by its key', async () => {
+  it('reads a subscription at nothing, one the provider holds, as still free, and names each plan by its key', async () => {
     seedBilling(billingRead({ subscription: subscriptionRead('free', { id: 's1', interval: null, amount: null, currency: null, free: true }) }))
     const { result } = await mountWithConvex(client, () => useBilling({ api: billingApi }))
     expect(result.subscription.value).toMatchObject({ id: 's1', free: true, plan: 'free' })
@@ -1142,14 +1142,6 @@ describe('useCredits', () => {
     expect(result.meterId.value).toBe('m2')
   })
 
-  it('warns in development when handed the meter bare, the call shape before options', async () => {
-    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await mountWithConvex(client, () => useCredits('credits' as never))
-    // The old shape with no meter: `useCredits(undefined, { api })`.
-    await mountWithConvex(client, () => (useCredits as (...args: unknown[]) => unknown)(undefined, { api: billingApi }))
-    expect(warned.mock.calls.filter(([text]) => String(text).includes('useCredits() takes an options object, such as useCredits({ meter: \'credits\' })'))).toHaveLength(2)
-  })
-
   it('says neither a balance nor a plan while the session is unknown: no credits and the free plan come with a signed-out answer', async () => {
     const isLoading = ref(true)
     const session = () => provide(ConvexAuthStateKey, { isLoading: computed(() => isLoading.value), isAuthenticated: computed(() => false), isRefreshing: computed(() => false) } as never)
@@ -1329,13 +1321,6 @@ describe('useSandboxInbox', () => {
     expect(result.messages.value).toEqual([])
   })
 
-  it('warns in development when handed the address inside an object, the 0.6 call shape', async () => {
-    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const { result } = await mountWithConvex(client, () => useSandboxInbox({ address, api: inboxApi } as never))
-    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useSandboxInbox() takes its subject first, as useSandboxInbox(address, options)'))
-    expect(result.messages.value).toBeUndefined()
-  })
-
   it('puts a failed read in error, as unavailable when it carries no code', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(client, 'action').mockRejectedValue(new Error('[CONVEX A(email:getSandboxInbox)] Server Error'))
@@ -1415,12 +1400,6 @@ describe('useEmailStatus', () => {
     expect(result.isLoading.value).toBe(false)
   })
 
-  it('warns in development when handed the id inside an object, the 0.6 call shape', async () => {
-    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await mountWithConvex(client, () => useEmailStatus({ emailId: 'em_1' } as never))
-    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useEmailStatus() takes its subject first, as useEmailStatus(emailId, options)'))
-  })
-
   it('pauses while the id is undefined', async () => {
     const { result } = await mountWithConvex(client, () => useEmailStatus(undefined, { api: emailApi }))
     expect(result.data.value).toBeUndefined()
@@ -1471,12 +1450,6 @@ describe('useSearch', () => {
     finally {
       vi.useRealTimers()
     }
-  })
-
-  it('warns in development when handed the term inside an object, the 0.6 call shape', async () => {
-    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await mountWithConvex(client, () => useSearch(searchRef, { term: ref('hello') } as never))
-    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useSearch() takes its subject first, as useSearch(query, term, options)'))
   })
 
   it('takes the term as a getter', async () => {
@@ -1575,12 +1548,6 @@ describe('useWorkflowStatus', () => {
     await nextTick()
     expect(result.error.value).toBeNull()
     expect(result.data.value).toStrictEqual({ type: 'inProgress' })
-  })
-
-  it('warns in development when handed the id inside an object, the 0.6 call shape', async () => {
-    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await mountWithConvex(client, () => useWorkflowStatus(workflowRef, { workflowId: ref('wf_1') } as never))
-    expect(warned).toHaveBeenCalledWith(expect.stringContaining('useWorkflowStatus() takes its subject first, as useWorkflowStatus(query, workflowId)'))
   })
 
   it('puts a failed read in error instead of throwing', async () => {

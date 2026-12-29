@@ -77,8 +77,6 @@ const ctx = (page: { page: Array<{ _id: string }>, isDone: boolean, continueCurs
     if (name === 'records.customerOf') return unlinked.includes(entityId!) ? null : `cus_${entityId}`
     // No address to look a customer up by either.
     if (name === 'records.entityContact') return null
-    // Linked by a delivery, never carried over from 0.6: the provider is not asked about it.
-    if (name === 'records.carriedCustomer') return null
     return name === 'billing.getByUser' ? null : []
   }),
   runMutation: vi.fn(async () => null),

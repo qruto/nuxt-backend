@@ -9,11 +9,8 @@ import { type DataReport, migrateDeployment } from './upgrade/data'
 import { unifiedDiff } from './upgrade/diff'
 import { ejectedChanges, type EjectedChange, formatEjected } from './upgrade/ejected'
 import { formatUpgrade } from './upgrade/format'
-import type { PoolsReport } from './upgrade/pools'
 import type { ErasuresReport } from './erasures'
-import type { LayoutMove } from './upgrade/layout'
 import { nextCommands } from './upgrade/next'
-import { leftoverFiles } from '../layout'
 import { planRepairs } from './upgrade/scaffold'
 
 /** What `upgrade` did, or under `--dry-run` would do: the `data` of its envelope. */
@@ -24,16 +21,12 @@ export interface UpgradeData {
   to: string
   /** The repairs `doctor --fix` makes: the files written, a line per change, and with `--dry-run` the diffs. */
   scaffold: { written: string[], changes: string[], diffs?: string[] }
-  /** The move from 0.6's layout: what became of the three files both layouts name, and the 0.6 files left to delete by hand. */
-  layout: LayoutMove & { delete: string[] }
   /** How `api.lock.json` changed: each public function this version adds (with its kind and domain), removes or changes. */
   api: { added: Array<{ name: string, kind: string, domain: string }>, removed: string[], changed: string[] }
   /** The ejected files whose stamp names an older version, with the count of upstream changes since. */
   ejected: EjectedChange[]
   /** The package's data migrations on the deployment. */
   migrations: DataReport
-  /** The workpool backfill, on every pool the deployment mounts. */
-  pools: PoolsReport
   /** The account deletions and sweeps an earlier release scheduled under names this one moved, scheduled again. */
   erasures: ErasuresReport
 }
@@ -60,35 +53,46 @@ function lockReport(difference: LockDifference | undefined): UpgradeData['api'] 
   }
 }
 
+/** The last release that moves an app from before 0.7: its files, its stored data and its billing. */
+const LAST_BEFORE = 'nuxt-backend@0.7.2'
+
+/** Refuse an app set up with a release before 0.7, which this version has no move for. */
+function refuseOlderApp(from: string | undefined): void {
+  if (!from || !/^0\.[0-6](?:\.|$)/.test(from)) return
+  throw refusal(`AGENTS.md says the app was set up with nuxt-backend ${from}, and this version upgrades an app from 0.7 on: ${LAST_BEFORE} is the last one that moves an older app's files, data and billing. Run \`npx ${LAST_BEFORE} upgrade\` first and take every step it names. Its \`init --agents\` puts the new version in AGENTS.md.`, { code: 'version-too-old', fix: `npx ${LAST_BEFORE} upgrade` })
+}
+
 /**
  * Upgrade the app in `rootDir` to this version: `doctor --fix`'s repairs
  * of the scaffold, then the package's data migrations on the deployment. It
  * rewrites none of the app's code. A dry run plans the repairs on a scratch
- * copy, writes nothing, and reads where the migrations stand.
+ * copy, writes nothing, and reads where the migrations stand. An app from
+ * before 0.7 is refused before anything is read or written.
  */
 export async function runUpgrade(rootDir: string, options: UpgradeOptions): Promise<UpgradeReport> {
+  const from = agentsMdVersion(rootDir)
+  refuseOlderApp(from)
   const to = packageVersion()
   let scaffold: UpgradeReport['scaffold']
-  let repairs: Pick<ProjectRepairs, 'layout' | 'lock'>
+  let lock: ProjectRepairs['lock']
   if (options.dryRun) {
     const planned = await planRepairs(rootDir)
     // A new file's diff would be the whole template: it is listed by name.
     scaffold = { written: planned.written, changes: planned.changes, diffs: planned.files.filter(file => !planned.written.includes(file.path)).map(file => unifiedDiff(file.path, file.before, file.after)) }
-    repairs = planned
+    lock = planned.lock
   }
   else {
-    options.print('[nuxt-backend] upgrade: the repairs doctor --fix makes, the 0.7 layout and the lock…')
-    const { written, changes, ...rest } = await repairProjectFiles(rootDir, undefined, { move: true, lock: true })
-    scaffold = { written, changes }
-    repairs = rest
+    options.print('[nuxt-backend] upgrade: the repairs doctor --fix makes, and the lock…')
+    const repairs = await repairProjectFiles(rootDir, undefined, { lock: true })
+    scaffold = { written: repairs.written, changes: repairs.changes }
+    lock = repairs.lock
   }
-  const layout = { ...repairs.layout ?? { moved: false, replaced: [], kept: [] }, delete: leftoverFiles(rootDir) }
-  const api = lockReport(repairs.lock)
+  const api = lockReport(lock)
 
   const ejected = await ejectedChanges(rootDir)
   options.print(`[nuxt-backend] upgrade: the package's data migrations, ${options.prod ? 'production' : 'dev'} deployment…`)
-  const { data: migrations, pools, erasures } = await migrateDeployment(rootDir, { prod: options.prod, dryRun: options.dryRun, print: options.print })
-  const report = { from: agentsMdVersion(rootDir) ?? null, to, dryRun: options.dryRun, scaffold, layout, api, ejected, migrations, pools, erasures }
+  const { data: migrations, erasures } = await migrateDeployment(rootDir, { prod: options.prod, dryRun: options.dryRun, print: options.print })
+  const report = { from: from ?? null, to, dryRun: options.dryRun, scaffold, api, ejected, migrations, erasures }
   return { ...report, next: nextCommands(rootDir, report, options.prod) }
 }
 
@@ -99,13 +103,12 @@ function erasureErrors({ erasures }: UpgradeReport, prod: boolean, unmigrated: b
   return []
 }
 
-/** What failed: a migration, a pool's backfill, an account deletion left unscheduled, or production left unmigrated. None when the run did what it could. */
+/** What failed: a migration, an account deletion left unscheduled, or production left unmigrated. None when the run did what it could. */
 function upgradeErrors(report: UpgradeReport, prod: boolean): Failure[] {
-  const { migrations, pools } = report
+  const { migrations } = report
   const errors: Failure[] = []
   if (migrations.state === 'failed') errors.push({ code: 'migrations-failed', message: migrations.reason ?? migrations.migrations.filter(migration => migration.state === 'failed').map(migration => `${migration.name}: ${migration.error ?? 'failed'}`).join('; '), fix: `npx nuxt-backend upgrade${prod ? ' --prod --yes' : ''}` })
   else if (prod && !['done', 'none', 'running', 'pending'].includes(migrations.state)) errors.push({ code: 'production-unmigrated', message: migrations.reason ?? `production's data is ${migrations.state}`, fix: migrations.state === 'needs-push' ? DEPLOY_COMMAND : null })
-  if (pools.state === 'failed') errors.push({ code: 'pools-failed', message: pools.failed.map(({ component, reason }) => `${component}: ${reason}`).join('; '), fix: `npx nuxt-backend upgrade${prod ? ' --prod --yes' : ''}` })
   return [...errors, ...erasureErrors(report, prod, errors.some(error => error.code === 'production-unmigrated'))]
 }
 
@@ -130,13 +133,13 @@ export const upgrade = withContract('upgrade', {
     '--prod --yes': ['writes project files', 'writes production'],
   },
   confirms: 'the production data is migrated, and the accounts whose deletion an earlier release left past its date are erased',
-  data: '`{ from, to, scaffold: { written, changes, diffs }, layout: { moved, replaced, kept: [{ file, reads }], delete }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason }, erasures: { state, deletions, due, retries, sweeps, reason } }`: `migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`, and it counts accounts, never names one (0 until the deployment is read); `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `{ ejected: [{ target, file, from, to, changes, diff }] }`',
+  data: '`{ from, to, scaffold: { written, changes, diffs }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, erasures: { state, deletions, due, retries, sweeps, reason } }`: `migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`, and it counts accounts, never names one (0 until the deployment is read); `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `{ ejected: [{ target, file, from, to, changes, diff }] }`',
   exitCodes: {
-    0: 'done: the scaffold repaired; the data migrated, still migrating, waiting for a push, or skipped with no dev deployment; the workpool backfill started on every pool, or none needs it; the account deletions an earlier release left without a call scheduled again',
-    1: 'a data migration or a pool\'s backfill failed, an account deletion could not be scheduled again, or with `--prod`, production could not be migrated',
+    0: 'done: the scaffold repaired; the data migrated, still migrating, waiting for a push, or skipped with no dev deployment; the account deletions an earlier release left without a call scheduled again',
+    1: 'a data migration failed, an account deletion could not be scheduled again, or with `--prod`, production could not be migrated',
   },
 }, {
-  meta: { name: 'upgrade', description: 'Move the app to the installed version: repair the scaffold as doctor --fix does, move a 0.6 app to backend.ts (writing the new files, reshaping billing.generated.ts, deleting none), rewrite api.lock.json, run the package\'s data migrations, start the workpool backfill on every pool, and schedule again the account deletions an earlier release left without a call. It rewrites none of the app\'s code, and names the steps left in order, billing resync among them, without running them' },
+  meta: { name: 'upgrade', description: 'Move the app to the installed version: repair the scaffold as doctor --fix does, rewrite api.lock.json, run the package\'s data migrations, and schedule again the account deletions an earlier release left without a call. It rewrites none of the app\'s code, and names the steps left in order, billing resync among them, without running them' },
   args: {
     'dry-run': { type: 'boolean', description: 'Show what the scaffold repairs would change, as diffs, and where the data migrations stand; write nothing', default: false },
     // A flag and a positional, not a string flag: `--diff --json` must not read `--json` as the name.

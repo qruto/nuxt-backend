@@ -5,7 +5,7 @@ import { parse } from 'vue/compiler-sfc'
 import { describe, expect, it } from 'vitest'
 import manifest from '../../src/convex/api.manifest.json'
 
-// An app on 0.7 has `defineBackend({ ai, account, … })` in backend/backend.ts,
+// An app has `defineBackend({ ai, account, … })` in backend/backend.ts,
 // and its functions deploy as `backend:<name>`. What the package tells a
 // person (a message, a finding, a doc comment the API reference prints) must
 // name those, never a 0.6 helper, file or function path: the app has none of
@@ -64,9 +64,6 @@ function saidIn(file: string, source: string): string[] {
 /** Where a 0.6 name belongs: what moves an app off it. */
 const ABOUT_0_6 = [
   /^src\/guidance\/renames\//,
-  /^src\/cli\/upgrade\//,
-  // Finds the 0.6 files an app still has, by name.
-  /^src\/layout\.ts$/,
   // Reads which helpers an app imports: `setupBilling` is still exported.
   /^src\/convex-config\.ts$/,
   // The first form of each name, which the single-domain component tests read.
@@ -85,7 +82,7 @@ const found = new Map(globSync(['src/**/*.{ts,mjs,vue,json}', 'devtools-client-a
   .map(file => [file, saidIn(file, readFileSync(join(root, file), 'utf8')).flatMap(oldNames)] as const)
   .filter(([, names]) => names.length > 0))
 
-describe('what the package says to a 0.7 app', () => {
+describe('what the package says to an app', () => {
   it('reads strings and doc comments, not code', () => {
     const source = '/** Pass `setupEmail` one. */\nimport { setupEmail } from \'./setup\'\n// setupEmail here\nexport const hint = `see backend/email.ts`\nsetupEmail(\'npx convex run account:runErasure\', \'email:inbox\')\n'
     expect(saidIn('x.ts', source).flatMap(oldNames)).toEqual(['setupEmail', 'account:runErasure', 'backend/email.ts'].sort((left, right) => source.indexOf(left) - source.indexOf(right)))

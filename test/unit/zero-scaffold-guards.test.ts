@@ -241,9 +241,6 @@ describe('backend-file and api-lock', () => {
     expect(await status('backend-file')).toEqual(['warn'])
     starter()
     expect(await status('backend-file')).toEqual(['pass'])
-    // A 0.6 file left beside it.
-    write('billing.ts', 'import { setupBilling } from \'nuxt-backend/billing\'\n')
-    expect(await status('backend-file')).toEqual(['warn'])
   })
 
   it('fails a lock that differs from what the package deploys, and doctor --fix leaves it so', async () => {

@@ -198,7 +198,6 @@ describe('the check', () => {
         const hello = 'Hello, ' + name
         if (broken) throw new Error('[nuxt-backend] wiring is missing, see the docs')
         console.warn('a developer reads this one')
-        warnCallShape('useProbe', options, 'useProbe({ meter: value })')
         const selector = '[data-auth^="step-"] input, button'
         const key = 'one-time-code'
         return () => slots.empty?.() ?? h('p', { 'aria-label': 'Close the dialog', 'data-x': 'compact' }, [

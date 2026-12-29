@@ -35,12 +35,10 @@ function toWire(row: Doc<'billingGifts'>) {
     id: row._id as string,
     recipientEmail: row.recipientEmail,
     purchaserUserId: row.purchaserUserId,
-    purchaserEmail: row.purchaserEmail,
     purchaserName: row.purchaserName,
     productIds: row.productIds,
     message: row.message,
     status: row.status,
-    billingCustomerId: row.billingCustomerId,
     billingOrderId: row.billingOrderId,
     purchaserEntityId: row.purchaserEntityId,
     pack: row.pack,
@@ -48,7 +46,6 @@ function toWire(row: Doc<'billingGifts'>) {
     packCredits: row.packCredits,
     amount: row.amount,
     currency: row.currency,
-    discountId: row.discountId,
     claimingEntityId: row.claimingEntityId,
     claimingUserId: row.claimingUserId,
     claimOrderId: row.claimOrderId,
@@ -549,39 +546,6 @@ async function passHeld(ctx: QueryCtx, entityId: string, now: number, giftId?: s
 function passStart({ userId, entityId, endsAt }: { userId: string, entityId: string, endsAt: number }, now: number) {
   return { claimedAt: now, claimedByUserId: userId, claimedEntityId: entityId, passStartedAt: now, passEndsAt: endsAt }
 }
-
-const vLegacyPass = v.object({ giftId: v.id('billingGifts'), subscriptionId: v.string(), startedAt: v.number(), months: v.optional(v.number()), endsAt: v.optional(v.number()) })
-
-/**
- * The plan passes of an entity that 0.6 held on a Polar subscription and
- * that are not the backend's own yet: what `billing resync` adopts.
- */
-export const legacyPasses = query({
-  args: { entityId: v.string() },
-  returns: v.array(vLegacyPass),
-  handler: async (ctx, { entityId }) => {
-    const rows = await ctx.db.query('billingGifts').withIndex('claimedEntityId_passEndedAt', q => q.eq('claimedEntityId', entityId).eq('passEndedAt', undefined)).take(READ_CAP)
-    return rows.flatMap(row => row.passSubscriptionId === undefined
-      ? []
-      : [{ giftId: row._id, subscriptionId: row.passSubscriptionId, startedAt: row.passStartedAt ?? row.claimedAt ?? row.createdAt, ...(row.months !== undefined ? { months: row.months } : {}), ...(row.passEndsAt !== undefined ? { endsAt: row.passEndsAt } : {}) }])
-  },
-})
-
-/**
- * Make a 0.6 pass the backend's own: from its start to `endsAt`, held by
- * no subscription, ended by the sweep on its day as any pass is. `false`
- * for one adopted already or ended.
- */
-export const adoptLegacyPass = mutation({
-  args: { giftId: v.id('billingGifts'), startedAt: v.number(), endsAt: v.number() },
-  returns: v.boolean(),
-  handler: async (ctx, { giftId, startedAt, endsAt }) => {
-    const gift = await ctx.db.get('billingGifts', giftId)
-    if (!gift?.passSubscriptionId || gift.passEndedAt !== undefined) return false
-    await ctx.db.patch('billingGifts', giftId, { passStartedAt: startedAt, passEndsAt: endsAt, passSubscriptionId: undefined, passReturnFrom: undefined, passReturnScheduledAt: undefined })
-    return true
-  },
-})
 
 /**
  * Hold a plan pass for one claim into a workspace until `until`, before it

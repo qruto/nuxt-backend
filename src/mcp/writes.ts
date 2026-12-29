@@ -34,7 +34,7 @@ export function writeTools(): DevTool[] {
     defineTool({
       name: 'upgrade',
       title: 'Upgrade',
-      description: 'Upgrade the app to the installed nuxt-backend on the dev deployment: `doctor --fix`\'s repairs of the scaffold, the layout move, the lock, then the package\'s data migrations. It rewrites none of the app\'s code. With dry_run (the default), the plan as `upgrade --dry-run --json` prints it, the same as upgrade_plan; with dry_run: false and confirm: true, the run as `upgrade --json` prints it.',
+      description: 'Upgrade the app to the installed nuxt-backend on the dev deployment: `doctor --fix`\'s repairs of the scaffold, the lock, then the package\'s data migrations. It rewrites none of the app\'s code. With dry_run (the default), the plan as `upgrade --dry-run --json` prints it, the same as upgrade_plan; with dry_run: false and confirm: true, the run as `upgrade --json` prints it.',
       input: z.object(writeArgs),
       readOnly: false,
       run: async (args, { rootDir }) => {

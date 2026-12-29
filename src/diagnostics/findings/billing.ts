@@ -39,7 +39,7 @@ export const BILLING_FINDINGS = {
   'billing-plan-features': { title: 'Plan features' },
   // A plan or pack product's live prices against the catalog's: the sync never rewrites a product it made.
   'billing-catalog-drift': { title: 'Catalog drift' },
-  // A product still carrying a credit benefit the package attached before the credit ledger granted credits; `billing sync` detaches it.
+  // A product carrying a credit benefit the package made, whose credits the credit ledger grants; `billing sync` detaches it.
   'billing-credit-features': { title: 'Credits at the provider' },
   // Billing set up with no billing.catalog.ts: the deployment runs, and sells nothing.
   'billing-catalog-missing': { title: 'Billing catalog' },

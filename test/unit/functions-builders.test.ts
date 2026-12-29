@@ -242,9 +242,8 @@ describe('one createFunctions call', () => {
     }
   })
 
-  it('refuses a declaration that cannot work when the function is defined, 0.6\'s impersonation included', async () => {
+  it('refuses a declaration that cannot work when the function is defined', async () => {
     const { authed, admin } = createFunctions(fakeBuilders(), { components })
-    await expect(invoke(authed, 'mutation', ctxWith(claims), () => 'x', { impersonation: 'refused' })).rejects.toThrow(/impersonation is gone: .*sensitive: true/)
     await expect(invoke(authed, 'mutation', ctxWith(claims), () => 'x', { sensitive: 'yes' })).rejects.toThrow(/sensitive is true/)
     await expect(invoke(authed, 'mutation', ctxWith(claims), () => 'x', { roles: ['owner'] })).rejects.toThrow(/for the member builder/)
     await expect(invoke(admin, 'mutation', ctxWith(claims), () => 'x', { feature: 'reports' })).rejects.toThrow(/user and member builders/)

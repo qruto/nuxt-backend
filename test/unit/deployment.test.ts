@@ -146,7 +146,7 @@ describe('resolveSiteUrl', () => {
     expect(resolveSiteUrl({ env: {}, derived })).toBe('https://brave-otter-123.convex.site')
   })
 
-  it('reads the package\'s name, not 0.6\'s NUXT_PUBLIC_CONVEX_SITE_URL', () => {
+  it('reads the package\'s own name, never NUXT_PUBLIC_CONVEX_SITE_URL', () => {
     expect(resolveSiteUrl({ env: { NUXT_PUBLIC_CONVEX_SITE_URL: 'https://env.example' }, derived })).toBe('https://brave-otter-123.convex.site')
     expect(resolveSiteUrl({ env: { NUXT_PUBLIC_CONVEX_SITE_URL: 'https://env.example', NUXT_PUBLIC_BACKEND_URL: 'https://calm-fox-9.convex.cloud' }, derived: null })).toBe('https://calm-fox-9.convex.site')
     expect(resolveSiteUrl({ env: { NUXT_PUBLIC_BACKEND_SITE_URL: 'https://api.example.com', NUXT_PUBLIC_BACKEND_URL: 'https://calm-fox-9.convex.cloud' }, derived: null })).toBe('https://api.example.com')

@@ -218,10 +218,6 @@ The names of the deployment's variables say which are set, but not their values.
 - the catalog's production ids
 - the live site, unless `SITE_URL` is unset, local or plain HTTP
 
-## `status`
-
-0.7.0 folds `status` into [`doctor`](#doctor): run `npx nuxt-backend doctor`, and read `data.capabilities` where a script read `status --json`.
-
 ## `deploy`
 
 Take production from nothing to a passing `doctor --prod`, the managed files and the data migrations included. A second run leaves what is already right as it is.
@@ -239,9 +235,9 @@ Take production from nothing to a passing `doctor --prod`, the managed files and
 
 ## `upgrade`
 
-Move the app to the version installed. It writes the files of `backend/` the app lacks and refreshes the managed ones. It rewrites `backend/api.lock.json` and prints each function the version adds to your API. Then it runs the package's data migrations and backfills every workpool.
+Move the app to the version installed. It writes the files of `backend/` the app lacks and refreshes the managed ones. It rewrites `backend/api.lock.json` and prints each function the version adds to your API. Then it runs the package's data migrations.
 
-It rewrites none of your code: the [Upgrade page](/docs/operate/releases/upgrade) names each edit. `next` lists the steps left, in order, with the edits and the billing commands, which it leaves to you.
+It rewrites none of your code: the [Upgrade page](/docs/operate/releases/upgrade) names each edit. `next` lists the steps left, in order, which it leaves to you.
 
 ```bash
 npx nuxt-backend upgrade --dry-run       # report, write nothing
@@ -253,31 +249,28 @@ npx nuxt-backend upgrade --prod --yes    # production's data
 |---|---|
 | `--diff [name]` | Only print the upstream changes to each ejected file, or to the one named, as `data.ejected` |
 
-`--dry-run` writes nothing and reports what `upgrade` will do (`scaffold`, `api`, `migrations`, `pools`, `erasures`). A real `upgrade` prints the same `data`, with what it did.
+`--dry-run` writes nothing and reports what `upgrade` will do (`scaffold`, `api`, `migrations`, `erasures`). A real `upgrade` prints the same `data`, with what it did.
 
 ```json
 {
-  "from": "0.6.3",
-  "to": "0.7.0",
-  "scaffold": { "written": ["backend/backend.ts"], "changes": [] },
-  "layout": { "moved": true, "replaced": [], "kept": [], "delete": ["backend/auth.ts"] },
-  "api": { "added": [{ "name": "createCheckout", "kind": "action", "domain": "billing" }], "removed": [], "changed": [] },
+  "from": "0.7.2",
+  "to": "0.8.0",
+  "scaffold": { "written": ["backend/api.lock.json"], "changes": [] },
+  "api": { "added": [{ "name": "withdrawPack", "kind": "action", "domain": "billing" }], "removed": [], "changed": [] },
   "ejected": [],
   "migrations": { "deployment": "dev", "state": "done", "migrations": [] },
-  "pools": { "state": "started", "pools": ["workpool"], "failed": [] },
   "erasures": { "state": "rescheduled", "deletions": 3, "due": 1, "retries": 0, "sweeps": ["gift"] }
 }
 ```
 
 - **`from`** is the version your `AGENTS.md` section names, `null` when it names none; **`to`** the one installed.
 - **`scaffold`** lists the files written and a line per change, with `diffs` under `--dry-run`.
-- **`layout`** is the move from 0.6's file per domain to `backend.ts`, which deletes nothing.
 - **`api`** lists the functions added to the lock, removed from it and changed.
 - **`ejected`** lists the ejected files stamped with an older version.
-- **`migrations`** is the data migrations, and **`pools`** the workpool backfill.
-- **`erasures`** is about the account deletions an earlier release scheduled under a function name this version moved. `upgrade` schedules them again. `deletions` counts them, and `due` counts those past their date, which are erased at once. `retries` counts the erasures a provider had refused, which are tried again. `sweeps` lists the gift and referral clean-ups registered again. It names no account. A canceled deletion stays canceled, and running `upgrade` again schedules nothing twice.
+- **`migrations`** is the data migrations.
+- **`erasures`** is about the account deletions whose scheduled call was lost. `upgrade` schedules them again. `deletions` counts them, and `due` counts those past their date, which are erased at once. `retries` counts the erasures a provider had refused, which are tried again. `sweeps` lists the gift and referral clean-ups registered again. It names no account. A canceled deletion stays canceled, and running `upgrade` again schedules nothing twice.
 
-[Its JSON Schema](https://nuxt-backend.dev/schemas/upgrade.json) describes the envelope. The three `state` fields take these values:
+[Its JSON Schema](https://nuxt-backend.dev/schemas/upgrade.json) describes the envelope. The two `state` fields take these values:
 
 | `migrations.state` | Means |
 |---|---|
@@ -288,14 +281,6 @@ npx nuxt-backend upgrade --prod --yes    # production's data
 | `skipped` | No dev deployment, no answer from it, or a file could not be written. |
 | `needs-push` | The deployment's backend is older than this version. |
 | `failed` | A migration stopped on an error (`migrations[].error`). |
-
-| `pools.state` | Means |
-|---|---|
-| `started` | The backfill started on every pool in `pools`. |
-| `none` | No pool has the backfill. |
-| `pending` | A dry run: nothing started. |
-| `skipped` | The deployment was not reached (`reason`). |
-| `failed` | A pool refused it (`failed[]`); the others still started. |
 
 | `erasures.state` | Means |
 |---|---|
@@ -396,7 +381,7 @@ Start the dev deployment's billing over after `BILLING_ACCESS_TOKEN` moved to an
 
 ## `billing resync`
 
-Rebuild the billing records from the provider: each billing entity's subscriptions, then the entitlements and credit grants they imply. Run it once after the upgrade to 0.7.0. Each subscription keeps the day it started at the provider, so a long-standing customer's [withdrawal period](/docs/ship/compliance/subscriptions#how-the-period-is-counted) does not start again.
+Rebuild the billing records from the provider: each billing entity's subscriptions, then the entitlements and credit grants they imply. Run it after your webhooks were off for a while, or after you restored a backup. Each subscription keeps the day it started at the provider, so a long-standing customer's [withdrawal period](/docs/ship/compliance/subscriptions#how-the-period-is-counted) does not start again.
 
 | Flag | Effect |
 |---|---|
@@ -431,10 +416,6 @@ Print the newest messages the dev deployment sent to `<address>`, such as a sign
 **Side effects:** reads only. **`--json`:** `data` is `{ address, messages: [{ from, subject, receivedAt, code }], code }`: newest first, `code` the newest message's; bodies are never printed. **Exit codes:** `0` the inbox was read; it may be empty (`code` null); `2` `--prod`, a deployment that is not a dev one, or an address with no dev inbox.
 
 <!-- /generated:cli-email-inbox -->
-
-## `inbox`
-
-0.7.0 moves `inbox` under `email`: run [`npx nuxt-backend email inbox <address>`](#email-inbox).
 
 ## `access admit`
 

@@ -43,9 +43,9 @@ export function createBillingErasure(
    * through is out of reach, and the log names it for an operator.
    *
    * An entity no record links to a customer asks nothing, except where the
-   * provider keys customers by the entity's id (Polar): a customer made
-   * before the records kept it (0.6), or for a workspace's checkout nobody
-   * paid, is deleted by that id, and none there is fine. Without an access
+   * provider keys customers by the entity's id (Polar): a customer no
+   * delivery linked, made for a checkout nobody paid say, is deleted by that
+   * id, and none there is fine. Without an access
    * token that asks nothing either.
    */
   const deleteCustomers = async (ctx: RunWriteCtx, billing: BillingAdapter, entityId: string): Promise<void> => {

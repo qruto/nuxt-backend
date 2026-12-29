@@ -45,7 +45,7 @@ import { BACKEND_ERRORS } from '../src/convex/core/errors.ts'
 import { BACKEND_ENV } from '../src/convex/core/env-registry.ts'
 import { FINDINGS } from '../src/diagnostics/findings/index.ts'
 import { CAPABILITY_NAMES, capabilityOfEnv, CAPABILITIES } from '../src/convex/core/capabilities/index.ts'
-import { ARCHIVED_UPGRADE_PAGE, headingAnchor, PREVIEW_UPGRADE_PAGE, RENAMES, sectionUrl } from '../src/guidance/renames/index.ts'
+import { ARCHIVED_UPGRADE_PAGE, headingAnchor, RENAMES, sectionUrl } from '../src/guidance/renames/index.ts'
 import { packRenames } from '../src/guidance/renames/map.ts'
 import { AGENT_SKILLS, CORE_SKILL, TASK_SKILLS } from '../src/guidance/skills.ts'
 import { WRONG_NAMES } from '../src/guidance/wrong-names.ts'
@@ -263,7 +263,7 @@ function rowPerLine({ $comment, sections, scopes, renames }) {
 /** The rename map, as renames.json holds it ({@link packRenames}). */
 function renameMap() {
   return {
-    $comment: `Every public name a release since 0.7.0 renamed, reshaped or removed, with the Upgrade page section that explains it; the releases before are on the Upgrade page as 0.6.0 published it (${ARCHIVED_UPGRADE_PAGE}). \`npx nuxt-backend upgrade\` rewrites none of an app's code: the edit is yours. In an entry, \`section\` is a key of \`sections\`, which has that section's title and link, and each item of \`scope\` is a key of \`scopes\`, which has the globs it stands for, or else a glob itself. ${GENERATED_BY}`,
+    $comment: `Every public name a release since 0.8.0 renamed, reshaped or removed, with the Upgrade page section that explains it; the releases before are on the Upgrade page as 0.7.2 published it (${ARCHIVED_UPGRADE_PAGE}). \`npx nuxt-backend upgrade\` rewrites none of an app's code: the edit is yours. In an entry, \`section\` is a key of \`sections\`, which has that section's title and link, and each item of \`scope\` is a key of \`scopes\`, which has the globs it stands for, or else a glob itself. ${GENERATED_BY}`,
     ...packRenames(RENAMES),
   }
 }
@@ -400,8 +400,8 @@ export function knownNames(data) {
 }
 
 /**
- * The rename map's plain renames, one public name for another: what 0.1
- * called each one. A plain rename whose new name the package does not have
+ * The rename map's plain renames, one public name for another: what an
+ * earlier release called each one. A plain rename whose new name the package does not have
  * stops the generator, since it would send an agent to a name that isn't
  * there: mark an option or a field `reshaped`, or spell it with its call.
  * A rename to what a component hands its parts (`injectAuthFormContext`)
@@ -667,12 +667,12 @@ function upgradeReference(data) {
   ]
   const body = entries.length > 0
     ? entries.join('\n\n')
-    : 'No entries: no release since `0.6.0` has renamed, reshaped or removed a public name.'
+    : 'No entries: no release since `0.7.2` has renamed, reshaped or removed a public name.'
   return `<!-- ${GENERATED_BY} -->
 
 # Upgrading: renamed and removed names
 
-The names a release since \`0.7.0\` renamed, reshaped or removed, under the Upgrade page section
+The names a release since \`0.8.0\` renamed, reshaped or removed, under the Upgrade page section
 that explains each, newest first: every composable, component, factory, type and constant the
 page lists as gone, and the calls and options whose shape changed. When code written for an
 earlier version fails on a name, find it in the **Was** column and write what **Now** says; the
@@ -683,10 +683,8 @@ section's link has the reasons and every step. The core skill's \`references/ren
 - **reshaped**: the same name, called or read differently.
 - **removed**: gone. **Now** names what to use instead; a — means nothing replaces it.
 
-An app on \`0.2\` to \`0.6\` first makes the edits of the releases it skipped, oldest first, from the
-[Upgrade page as \`0.6.0\` published it](${ARCHIVED_UPGRADE_PAGE}), then the ones here. An app built
-on a preview of \`main\` before \`0.2.0\` starts on the
-[Upgrade page as \`0.2.1\` published it](${PREVIEW_UPGRADE_PAGE}).
+An app on \`0.6\` or earlier moves to \`0.7.2\` first, by the
+[Upgrade page as \`0.7.2\` published it](${ARCHIVED_UPGRADE_PAGE}), then makes the edits here.
 
 \`npx nuxt-backend upgrade\` rewrites none of this: make each edit in the app's code yourself.
 After it, run \`npx nuxt-backend doctor\`, and \`npx nuxt-backend init --agents\` to refresh the app's

@@ -327,7 +327,7 @@ export const accountTables = {
     /** The rounds of retries it has run. */
     rounds: v.number(),
     failedAt: v.number(),
-    /** The function its next round is scheduled on; absent once the rounds ran out, and in a row 0.6 wrote. */
+    /** The function its next round is scheduled on; absent once the rounds ran out, and in a row written before it was kept. */
     timer: v.optional(vErasureTimer),
   })
     .index('userId', ['userId'])
@@ -368,7 +368,7 @@ export const accountTables = {
     deletesAt: v.number(),
     /** SHA-256 (hex) of the token in the "keep my account" link, which works without a sign-in. */
     tokenHash: v.string(),
-    /** The function the end of its grace period is scheduled on; absent in a row 0.6 wrote. */
+    /** The function the end of its grace period is scheduled on; absent in a row written before it was kept. */
     timer: v.optional(vErasureTimer),
   })
     .index('userId', ['userId'])

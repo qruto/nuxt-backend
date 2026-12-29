@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { main, removedCommand } from '../../src/cli/main'
+import { main } from '../../src/cli/main'
 import { diagnose, repair, type Diagnosis } from '../../src/diagnostics/engine'
 import { asPerson } from '../helpers/person'
 
@@ -79,16 +79,5 @@ describe('doctor --fix', () => {
     terminal(true)
     await doctor()
     expect(confirmation()).toMatchObject({ interactive: false, yes: true })
-  })
-})
-
-describe('the commands 0.7 took away', () => {
-  it('name what runs instead, where citty would only say the command is unknown', () => {
-    expect(removedCommand(['status'])).toContain('npx nuxt-backend doctor')
-    expect(removedCommand(['status', '--json'])).toContain('doctor --json')
-    expect(removedCommand(['inbox', 'delivered@resend.dev'])).toContain('npx nuxt-backend email inbox')
-    expect(removedCommand(['doctor'])).toBeUndefined()
-    expect(removedCommand(['email', 'inbox'])).toBeUndefined()
-    expect(removedCommand([])).toBeUndefined()
   })
 })

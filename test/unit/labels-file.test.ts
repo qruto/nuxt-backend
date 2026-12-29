@@ -7,8 +7,8 @@ import { brandSourceDirs } from '../../src/brand-file'
 import { appLabelsOf, labelsOfAppConfig, readAppLabels } from '../../src/labels-file'
 
 // The labels app.config sets (`backend.labels`), carried into the functions
-// directory as labels.generated.ts, which the scaffold's email.ts passes to
-// setupEmail: the emails, notification emails and push say what the pages
+// directory in config.generated.ts, which backend.ts passes to
+// defineBackend: the emails, notification emails and push say what the pages
 // say, from copy written once.
 
 describe('reading the labels from app.config', () => {

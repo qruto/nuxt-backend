@@ -44,9 +44,9 @@ export async function pagePathFindings(appConfig: () => Promise<AppConfig | null
 /**
  * `account-deletions`: the accounts people asked to delete that are still
  * there a day past their date. The call that erases one runs at its date,
- * so it was lost: 0.7 moved every function, and one scheduled under its
- * 0.6 name never runs. The count only, never whose they are. Nothing when
- * the deployment cannot be read.
+ * so it was lost: one scheduled under a name the app no longer deploys
+ * never runs. The count only, never whose they are. Nothing when the
+ * deployment cannot be read.
  */
 export async function overdueDeletionFindings(rootDir: string, { prod }: { prod: boolean }): Promise<PreflightFinding[]> {
   const overdue = await readOverdueDeletions(rootDir, prod)

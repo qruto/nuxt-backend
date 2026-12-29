@@ -716,8 +716,8 @@ export { checkIn, isReportable, MONITORING_TAGS, reportError } from './core/moni
 export { DEFAULT_LIMITS } from './core/rate-limit.js'
 export { DAY, HOUR, MINUTE, SECOND } from '@convex-dev/rate-limiter'
 
-// What the 0.6 paths `functions`, `rate-limit` and `monitoring` held, and the
-// domain objects `Backend` is made of.
+// The types of functions, policies and monitoring, and the domain objects
+// `Backend` is made of.
 export type { Policy } from './core/policy.js'
 export type { BackendError, BackendErrorCode, BackendErrorData, FunctionDeclaration, User, Workspace, RetentionOptions } from './core/functions.js'
 export { withCheckIn, withReporting } from './core/monitoring/index.js'

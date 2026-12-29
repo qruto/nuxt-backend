@@ -445,45 +445,14 @@ export const report = query({
   },
 })
 
-// ── 0.6's experiments, until 0.8 ─────────────────────────────────────
-
-/**
- * Clear an experiment's counts from the `funnelCounts` aggregate: 0.6 kept
- * them under `experiment:<key>`, and the 0.7.0 package migration
- * `experiments` clears them as it deletes the experiment's row. Removed in
- * 0.8.
- */
-export async function clearExperimentCounts(ctx: MutationCtx, key: string): Promise<void> {
-  // The aggregate's `clear` deletes the namespace's counts but leaves one
-  // empty tree behind for it: a root node per experiment, which sums to 0 and
-  // which `paginateNamespaces` still lists. The component has no call that
-  // drops a namespace whole.
-  await counts.clear(ctx, { namespace: `experiment:${key}` })
-}
-
 // ── Erasure ─────────────────────────────────────────────────────────────
 
 /**
  * The funnel's part of an account's erasure: its row goes (who it was,
- * its answer, its attribution), and so do 0.6's experiment exposures until
- * the 0.7.0 migration `experimentExposures` has deleted them all: its own
- * go, and it leaves the workspace exposures it saw. Every count stays: no
- * count is keyed by the account. Returns whether rows may be left.
+ * its answer, its attribution). Every count stays: no count is keyed by the
+ * account.
  */
-export async function forgetFunnel(ctx: MutationCtx, userId: string, batch: number): Promise<boolean> {
-  let left = batch
+export async function forgetFunnel(ctx: MutationCtx, userId: string): Promise<void> {
   const person = await personOf(ctx, userId)
-  if (person) {
-    await ctx.db.delete('funnelPeople', person._id)
-    left--
-  }
-  for (const row of await ctx.db.query('experimentExposures').withIndex('subject', q => q.eq('subject', userId)).take(Math.max(0, left))) {
-    await ctx.db.delete('experimentExposures', row._id)
-    left--
-  }
-  for (const row of await ctx.db.query('experimentExposures').withIndex('userId', q => q.eq('userId', userId)).take(Math.max(0, left))) {
-    await ctx.db.patch('experimentExposures', row._id, { userId: undefined })
-    left--
-  }
-  return left <= 0
+  if (person) await ctx.db.delete('funnelPeople', person._id)
 }

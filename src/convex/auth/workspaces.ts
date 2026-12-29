@@ -16,56 +16,19 @@ type OrganizationOptions = NonNullable<Parameters<typeof organization>[0]>
 // session activates.
 
 /**
- * What finding or making a user's workspace reads and writes: the auth
- * adapter in the session hook ({@link ensureActiveWorkspace}), the
- * component's own tables in the package's data migration
- * (`components/backend/migrations.ts`), so the two make the same workspace.
- */
-export interface WorkspaceStore {
-  /** The organization of the user's first membership, or null. */
-  membershipOf: (userId: string) => Promise<string | null>
-  /** The organization with this slug, or null. */
-  workspaceBySlug: (slug: string) => Promise<string | null>
-  /** Whether the organization has any member. */
-  hasMember: (organizationId: string) => Promise<boolean>
-  /** Create an organization; resolves with its id. */
-  createWorkspace: (data: { name: string, slug: string }) => Promise<string>
-  /** Make the user the organization's owner. */
-  addOwner: (organizationId: string, userId: string) => Promise<void>
-}
-
-/**
- * The workspace a user acts in: their first membership, or their personal
- * workspace, made here when they have none. `name` is the account's display
- * name, which names a workspace made here.
+ * Resolve the workspace a new session should activate: the user's first
+ * membership, or their personal workspace, made here when they have none.
+ * `name` is the account's display name, which names a workspace made here.
+ * It goes through the Better Auth adapter the session hook carries:
+ * organization and owner membership rows written as the organization plugin
+ * writes them. `joined` hears of the personal workspace the user became the
+ * owner of here, and whether it was made for them.
  *
  * A personal workspace can outlive its owner's membership. Left empty, it is
  * the user's again; still held by others, it stays with them, and the user
  * gets a new one under a slug of its own. Creating the old slug again would
  * break the organization's unique slug, and with it every sign-in of the
  * account.
- */
-export async function userWorkspace(store: WorkspaceStore, userId: string, name?: string): Promise<string> {
-  const membership = await store.membershipOf(userId)
-  if (membership) return membership
-  const slug = `personal-${userId.toLowerCase()}`
-  const personal = await store.workspaceBySlug(slug)
-  const organizationId = personal && !(await store.hasMember(personal))
-    ? personal
-    : await store.createWorkspace({
-        name: name ? `${name}'s workspace` : 'Personal workspace',
-        slug: personal ? `${slug}-${randomSuffix()}` : slug,
-      })
-  await store.addOwner(organizationId, userId)
-  return organizationId
-}
-
-/**
- * Resolve the workspace a new session should activate ({@link userWorkspace}),
- * through the Better Auth adapter the session hook carries: organization and
- * owner membership rows written as the organization plugin writes them.
- * `joined` hears of the personal workspace the user became the owner of
- * here, and whether it was made for them.
  */
 export async function ensureActiveWorkspace(
   userId: string,
@@ -75,31 +38,22 @@ export async function ensureActiveWorkspace(
 ): Promise<string | undefined> {
   const adapter = hookAdapter(hookCtx)
   if (!adapter) return undefined
-  const now = new Date()
-  let personal: PluginOrganization | undefined
-  let created = false
-  let owner = false
-  const organizationId = await userWorkspace({
-    membershipOf: async id => (await adapter.findOne({ model: 'member', where: [{ field: 'userId', value: id }] }) as { organizationId?: string } | null)?.organizationId ?? null,
-    workspaceBySlug: async (slug) => {
-      const found = await adapter.findOne({ model: 'organization', where: [{ field: 'slug', value: slug }] }) as PluginOrganization | null
-      if (found) personal = found
-      return found?.id ?? null
-    },
-    hasMember: async id => Boolean(await adapter.findOne({ model: 'member', where: [{ field: 'organizationId', value: id }] })),
-    createWorkspace: async (data) => {
-      const { id } = await adapter.create({ model: 'organization', data: { ...data, createdAt: now } }) as { id: string }
-      personal = { id, ...data }
-      created = true
-      return id
-    },
-    addOwner: async (organizationId, member) => {
-      await adapter.create({ model: 'member', data: { organizationId, userId: member, role: 'owner', createdAt: now } })
-      owner = true
-    },
-  }, userId, name)
-  if (owner && personal) await joined?.(personal, created)
-  return organizationId
+  const find = async <Row>(model: string, field: string, value: string) => await adapter.findOne({ model, where: [{ field, value }] }) as Row | null
+  const membership = await find<{ organizationId?: string }>('member', 'userId', userId)
+  if (membership?.organizationId) return membership.organizationId
+  const createdAt = new Date()
+  const slug = `personal-${userId.toLowerCase()}`
+  const personal = await find<PluginOrganization>('organization', 'slug', slug)
+  let workspace = personal && !await find('member', 'organizationId', personal.id) ? personal : null
+  const created = workspace === null
+  if (!workspace) {
+    const data = { name: name ? `${name}'s workspace` : 'Personal workspace', slug: personal ? `${slug}-${randomSuffix()}` : slug }
+    const { id } = await adapter.create({ model: 'organization', data: { ...data, createdAt } }) as { id: string }
+    workspace = { id, ...data }
+  }
+  await adapter.create({ model: 'member', data: { organizationId: workspace.id, userId, role: 'owner', createdAt } })
+  await joined?.(workspace, created)
+  return workspace.id
 }
 
 /** Eight hex characters: a fresh slug beside a personal workspace someone else now holds. */

@@ -44,9 +44,7 @@ export const vWebhookDeliveryRow = v.object({
  * provider's redelivery horizon (`expiresAt`; an `ok` row is the delivery's
  * claim, keyed `(service, deliveryId)`); a request
  * answered before any signature verified is counted in `webhookTallies`, one
- * row per service and outcome. `webhookTrims` held the 0.6 ring's next trim:
- * no longer written, its row deleted by the prune, the table dropped with
- * the 0.7 data migration.
+ * row per service and outcome.
  */
 export const webhookTables = {
   webhookDeliveries: defineTable({
@@ -65,8 +63,8 @@ export const webhookTables = {
     replayedAt: v.optional(v.number()),
     /**
      * When the prune deletes the row: its arrival plus its provider's
-     * redelivery horizon. Absent on a row written before 0.7, which the
-     * prune ages out 30 days after it arrived.
+     * redelivery horizon. Absent on a row written before it was kept,
+     * which the prune ages out 30 days after it arrived.
      */
     expiresAt: v.optional(v.number()),
     /**
@@ -105,10 +103,6 @@ export const webhookTables = {
   })
     .index('service_outcome', ['service', 'outcome'])
     .index('receivedAt', ['receivedAt']),
-  webhookTrims: defineTable({
-    /** When the 0.6 ring's trim was due. Written no more. */
-    dueAt: v.number(),
-  }),
 }
 
 /**

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { ENV_EXAMPLE } from '../../src/setup'
 import { env } from 'nuxt-backend/app'
-import { BACKEND_ENV, CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REMOVED_DEPLOYMENT_ENV, REMOVED_ENV, REQUIRED_DEPLOYMENT_ENV, type BackendEnvName } from '../../src/convex/core/env-registry'
+import { BACKEND_ENV, CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV, type BackendEnvName } from '../../src/convex/core/env-registry'
 import { BACKEND_ENV_NAMES, planEnvPush } from '../../src/env-push'
 import { capabilityOfEnv, CAPABILITIES } from '../../src/convex/core/capabilities'
-import before from '../fixtures/upgrade/0.6.0/surface.json'
+import before from '../fixtures/upgrade/0.7.2/surface.json'
 
 // The env registry against every other list of env names: the deployment's
 // contract (env), the lists the preflight and `env push` use, the
@@ -32,20 +32,6 @@ describe('the env registry', () => {
     const planned = planEnvPush({ deployedNames: [], localEnv: { BACKEND_ENVIRONMENT: 'production' }, dev: false, preview: false })
     expect(planned.find(action => action.name === 'BACKEND_ENVIRONMENT')).toMatchObject({ action: 'provision', value: 'production' })
     expect(planEnvPush({ deployedNames: [], localEnv: { BACKEND_ENVIRONMENT: 'production' }, dev: true }).find(action => action.name === 'BACKEND_ENVIRONMENT')).toMatchObject({ value: 'development' })
-  })
-
-  it('has no name for a variable 0.2.0 removed: its replacement is the only way to say it', () => {
-    expect(Object.keys(REMOVED_ENV)).toEqual(['EMAIL_TEST_MODE', 'BILLING_ENVIRONMENT', 'MONITORING_ENVIRONMENT', 'AUTH_TRUST_LOCAL_ORIGINS', 'NUXT_BACKEND_LOG_OTP', 'BILLING_SIMULATOR_URL', 'NUXT_BACKEND_SIMULATE_MODELS', 'NUXT_PUBLIC_CONVEX_SITE_URL'])
-    // The site URL is the app's to read, never the deployment's.
-    expect(REMOVED_DEPLOYMENT_ENV).toEqual(Object.keys(REMOVED_ENV).filter(name => name !== 'NUXT_PUBLIC_CONVEX_SITE_URL'))
-    for (const name of Object.keys(REMOVED_ENV)) {
-      expect(Object.keys(BACKEND_ENV)).not.toContain(name)
-      expect(CONTRACT_ENV_NAMES).not.toContain(name)
-      expect(BACKEND_ENV_NAMES).not.toContain(name)
-      expect(Object.keys(env)).not.toContain(name)
-      // A leftover in .env.local is never forwarded.
-      for (const dev of [true, false]) expect(planEnvPush({ deployedNames: [], localEnv: { [name]: 'x' }, dev }).map(action => action.name)).not.toContain(name)
-    }
   })
 
   it('names the region and the marketing sender, with no finding of their own yet', () => {
@@ -92,9 +78,9 @@ describe('.env.example', () => {
     expect(ENV_EXAMPLE.slice(ENV_EXAMPLE.indexOf('# ── Platform'))).toContain('CONVEX_DEPLOYMENT')
   })
 
-  it('lists no name that is provisioned or derived, and no removed one', () => {
+  it('lists no name that is provisioned or derived', () => {
     const listed = Object.values(groups).flat()
-    for (const name of ['AUTH_SECRET', 'SITE_URL', 'BACKEND_ENVIRONMENT', ...Object.keys(REMOVED_ENV)]) expect(listed, name).not.toContain(name)
+    for (const name of ['AUTH_SECRET', 'SITE_URL', 'BACKEND_ENVIRONMENT']) expect(listed, name).not.toContain(name)
     for (const name of names) {
       if ((BACKEND_ENV[name] as { dotenv?: true }).dotenv) expect(capabilityOfEnv(name), name).toBeDefined()
     }
@@ -102,11 +88,11 @@ describe('.env.example', () => {
 })
 
 describe('the env names in the docs', () => {
-  // STABILITY.md promises the names: the surface 0.6.0 published is the frozen list.
-  it('keeps every name 0.6.0 published, or says what replaces it', () => {
+  // STABILITY.md promises the names: the surface 0.7.2 published is the frozen list.
+  it('keeps every name 0.7.2 published', () => {
     const published = Object.keys(before.env)
     expect(published.length).toBeGreaterThan(20)
-    expect(published.filter(name => !(name in BACKEND_ENV) && !(name in REMOVED_ENV))).toEqual([])
+    expect(published.filter(name => !(name in BACKEND_ENV))).toEqual([])
   })
 
   // The environment variables page's table is generated from the registry:

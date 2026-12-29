@@ -17,7 +17,7 @@ const items = [
   [
     { label: 'Changelog', icon: 'i-lucide-scroll-text', to: '/docs/operate/releases/changelog' },
     { label: 'Stability', icon: 'i-lucide-shield-check', to: '/docs/operate/releases/stability' },
-    { label: 'Upgrade from 0.1', icon: 'i-lucide-arrow-up-circle', to: '/docs/operate/releases/upgrade' },
+    { label: 'Upgrade', icon: 'i-lucide-arrow-up-circle', to: '/docs/operate/releases/upgrade' },
   ],
   [
     { label: 'npm', icon: 'i-simple-icons-npm', to: 'https://www.npmjs.com/package/nuxt-backend', target: '_blank' as const },

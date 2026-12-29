@@ -71,7 +71,7 @@ function lapsed(row: Pick<Doc<'billingEntitlements'>, 'meters' | 'pendingSpends'
 }
 
 /** What an entitlement row stores once its lapsed holds are let go. */
-export function datedHolds(row: Pick<Doc<'billingEntitlements'>, 'meters' | 'pendingSpends'>, now: number) {
+function datedHolds(row: Pick<Doc<'billingEntitlements'>, 'meters' | 'pendingSpends'>, now: number) {
   const { meters, holds } = lapsed(row, now)
   return { meters, ...holdFields(holds) }
 }
@@ -398,7 +398,7 @@ export const attachReleaseJob = mutation({
 /**
  * Hand a reservation's credits back to the balance, all but `keep` of
  * them: nothing when the entity or the reservation is gone. What
- * {@link release} does, and the 0.7 migration of a 0.6 job's owed charge.
+ * {@link release} does, and the end of an AI run that died.
  */
 export async function releaseReservation(ctx: MutationCtx, userId: string, externalId: string, keep?: number): Promise<void> {
   const row = await entitlementOf(ctx, userId)

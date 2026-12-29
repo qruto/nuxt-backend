@@ -180,7 +180,7 @@ describe('formatMoney', () => {
 describe('an app without @nuxtjs/i18n', () => {
   // The package's own words are English without i18n, and so are its numbers
   // and dates: never the visitor's runtime default, which a server render and
-  // the browser read apart. 0.6 formatted some of them in that default.
+  // the browser read apart.
   it('formats money and a date in English, whatever the runtime\'s own default', async () => {
     await inRuntimeLocale('de-DE', () => {
       // The runtime's default is German here: what an inline `Intl` call wrote.

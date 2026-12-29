@@ -39,15 +39,13 @@ vi.mock('../../src/cli/upgrade', async importOriginal => ({
   runUpgrade: vi.fn(async (_rootDir: string, { dryRun }: { dryRun: boolean }): Promise<UpgradeReport> => {
     runs.upgrade.push(dryRun)
     return {
-      from: '0.6.0',
-      to: '0.7.0',
+      from: '0.7.2',
+      to: '0.8.0',
       dryRun,
       scaffold: { written: [], changes: [] },
-      layout: { moved: false, replaced: [], kept: [], delete: [] },
       api: { added: [], removed: [], changed: [] },
       ejected: [],
       migrations: { deployment: 'dev', state: dryRun ? 'pending' : 'done', migrations: [] },
-      pools: { state: dryRun ? 'pending' : 'none', pools: [], failed: [] },
       erasures: { state: 'none', deletions: 0, due: 0, retries: 0, sweeps: [] },
       next: [],
     }

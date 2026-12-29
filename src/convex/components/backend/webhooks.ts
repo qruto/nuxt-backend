@@ -59,7 +59,7 @@ export type DeliverySender = keyof typeof RETENTION_DAYS
  * after it was received: longer where its provider redelivers for longer
  * ({@link RETENTION_DAYS}, Polar's 90 days), and pruned by age alone, never
  * by a row count, so no burst pushes a claim out. Also how long a row
- * written before 0.7, with no expiry, is kept.
+ * with no expiry is kept.
  */
 const MIN_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
@@ -259,11 +259,10 @@ export const settle = mutation({
 /**
  * Delete the rows whose time is up, oldest expiry first, a batch per
  * transaction: a row expires its provider's horizon after it arrived,
- * and a row written before 0.7, with no expiry, 30 days after. It reads
+ * and one with no expiry, written before it was kept, 30 days after. It reads
  * only rows far older than any delivery being recorded, so it never
  * conflicts with one. The cron runs it hourly; a backlog carries on in a
- * fresh transaction. Also clears the schedule row the 0.6 ring trim left
- * (`webhookTrims`).
+ * fresh transaction.
  */
 export const trim = internalMutation({
   args: {},
@@ -276,15 +275,14 @@ export const trim = internalMutation({
       .query('webhookDeliveries')
       .withIndex('expiresAt', q => q.gte('expiresAt', 0).lt('expiresAt', now))
       .take(TRIM_BATCH)
-    const legacy = expired.length < TRIM_BATCH
+    const undated = expired.length < TRIM_BATCH
       ? await ctx.db
           .query('webhookDeliveries')
           .withIndex('expiresAt', q => q.eq('expiresAt', undefined).lt('receivedAt', now - MIN_RETENTION_MS))
           .take(TRIM_BATCH - expired.length)
       : []
-    for (const row of [...expired, ...legacy]) await ctx.db.delete('webhookDeliveries', row._id)
-    for (const left of await ctx.db.query('webhookTrims').take(10)) await ctx.db.delete('webhookTrims', left._id)
-    if (expired.length + legacy.length === TRIM_BATCH) await ctx.scheduler.runAfter(0, internal.webhooks.trim, {})
+    for (const row of [...expired, ...undated]) await ctx.db.delete('webhookDeliveries', row._id)
+    if (expired.length + undated.length === TRIM_BATCH) await ctx.scheduler.runAfter(0, internal.webhooks.trim, {})
     return null
   },
 })

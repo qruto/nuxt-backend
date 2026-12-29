@@ -98,7 +98,7 @@ npx convex run backend:setUserRole '{"email":"you@example.com","role":"admin"}'
 - **A write** is a verb and a noun: `createCheckout`, `changePlan`, `cancelSubscription`.
 - **What the package calls itself** is internal, and most often `run<Job>` or `sync<Thing>`.
 
-A name is unique across the package. The [Upgrade page](/docs/operate/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does) has the names from before 0.7.
+A name is unique across the package.
 
 ## Errors
 

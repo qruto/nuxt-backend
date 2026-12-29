@@ -117,14 +117,13 @@ interface TierFields { roles?: true, feature?: true, billing?: boolean, limits?:
  * defined, so a wrong one fails the push rather than its first call: a
  * window is `true`, `false` or milliseconds above 0, and a query takes none (it
  * is not rerun as time passes, and must not read the clock); `sensitive` is
- * `true`; `roles` and `feature` only where the builder takes them; a
- * `limit` a declared limit's name or `false`; and 0.6's `impersonation` names what took
- * its place.
+ * `true`; `roles` and `feature` only where the builder takes them; and a
+ * `limit` a declared limit's name or `false`.
  */
 function checkingDeclaration<Builder>(builder: Builder, kind: 'query' | 'write', tier: string, fields: TierFields): RequiringReturns<Builder> {
   const build = builder as unknown as (definition: unknown) => unknown
   return ((definition: unknown) => {
-    const declared = (typeof definition === 'object' && definition !== null ? definition : {}) as Declaration
+    const declared = (typeof definition === 'object' && definition !== null ? definition : {}) as MemberFunctionDeclaration
     signInWindow(declared.recentSignIn, undefined)
     for (const check of DECLARATION_CHECKS) {
       const refusal = check(declared, { kind, tier, fields })
@@ -134,9 +133,6 @@ function checkingDeclaration<Builder>(builder: Builder, kind: 'query' | 'write',
   }) as unknown as RequiringReturns<Builder>
 }
 
-/** A declaration as written, 0.6's `impersonation` included. */
-type Declaration = MemberFunctionDeclaration & { impersonation?: unknown }
-
 /** Where a declaration is checked: the kind of function, its builder, and what that builder takes. */
 interface DeclarationSite { kind: 'query' | 'write', tier: string, fields: TierFields }
 
@@ -144,10 +140,7 @@ interface DeclarationSite { kind: 'query' | 'write', tier: string, fields: TierF
 const named = (value: unknown): value is string => typeof value === 'string' && value !== ''
 
 /** Each check of a declaration: what is wrong with it, or nothing. */
-const DECLARATION_CHECKS: ReadonlyArray<(declared: Declaration, site: DeclarationSite) => string | undefined> = [
-  declared => 'impersonation' in declared
-    ? 'impersonation is gone: while an administrator impersonates, every admin function refuses, and so does every one that says sensitive: true or recentSignIn. Say sensitive: true where it said impersonation: \'refused\', and nothing where it said \'allowed\'.'
-    : undefined,
+const DECLARATION_CHECKS: ReadonlyArray<(declared: MemberFunctionDeclaration, site: DeclarationSite) => string | undefined> = [
   (declared, { kind }) => kind === 'query' && declared.recentSignIn !== undefined && declared.recentSignIn !== false
     ? 'recentSignIn is for mutations and actions: a query is not rerun as time passes, so it cannot hold a window. Ask in the mutation or action the sensitive step runs in.'
     : undefined,

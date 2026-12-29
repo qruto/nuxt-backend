@@ -288,9 +288,9 @@ describe('the catalog against its production ids', () => {
   packs: { credits100: { name: '100 credits', price: 500, credits: { meter: 'credits', units: 100 } } },
 }
 `)
-    writeFileSync(join(rootDir, 'backend/billing.generated.ts'), `export const catalog = {
-  sandbox: { products: { pro: '00000000-0000-4000-8000-000000000004', 'pro:year': '00000000-0000-4000-8000-000000000005', credits100: '00000000-0000-4000-8000-000000000006' }, meters: { credits: { meterId: 'm', eventName: 'credits', property: 'amount' } } },
-  production: { products: { pro: '00000000-0000-4000-8000-000000000001', credits100: '00000000-0000-4000-8000-000000000003' }, meters: {} },
+    writeFileSync(join(rootDir, 'backend/billing.generated.ts'), `export const products = {
+  sandbox: { polar: { products: { pro: '00000000-0000-4000-8000-000000000004', 'pro:year': '00000000-0000-4000-8000-000000000005', credits100: '00000000-0000-4000-8000-000000000006' }, meters: { credits: { meterId: 'm', eventName: 'credits', property: 'amount' } } } },
+  production: { polar: { products: { pro: '00000000-0000-4000-8000-000000000001', credits100: '00000000-0000-4000-8000-000000000003' }, meters: {} } },
 }
 `)
   })
@@ -305,8 +305,8 @@ describe('the catalog against its production ids', () => {
   })
 
   it('passes a catalog production can sell whole', async () => {
-    writeFileSync(join(rootDir, 'backend/billing.generated.ts'), `export const catalog = {
-  production: { products: { credits100: '00000000-0000-4000-8000-000000000003' }, plans: { pro: { month: '00000000-0000-4000-8000-000000000001', year: '00000000-0000-4000-8000-000000000002' } }, meters: { credits: { meterId: 'm', eventName: 'credits', property: 'amount' } } },
+    writeFileSync(join(rootDir, 'backend/billing.generated.ts'), `export const products = {
+  production: { polar: { products: { credits100: '00000000-0000-4000-8000-000000000003' }, plans: { pro: { month: '00000000-0000-4000-8000-000000000001', year: '00000000-0000-4000-8000-000000000002' } }, meters: { credits: { meterId: 'm', eventName: 'credits', property: 'amount' } } } },
 }
 `)
     expect((await doctor(['--only', 'billing']))['billing-catalog-production']!.status).toBe('pass')
@@ -343,8 +343,8 @@ describe('billing\'s launch on production', () => {
   packs: { credits100: { name: '100 credits', price: 500, credits: { meter: 'credits', units: 100 } } },
 }
 `)
-    writeFileSync(join(rootDir, 'backend/billing.generated.ts'), `export const catalog = {
-  production: { products: ${products}, meters: {} },
+    writeFileSync(join(rootDir, 'backend/billing.generated.ts'), `export const products = {
+  production: { polar: { products: ${products}, meters: {} } },
 }
 `)
   }

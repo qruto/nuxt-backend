@@ -130,8 +130,8 @@ const vGiftRow = v.object({
   // its claim discount minted) → 'claimed' (the recipient's $0 order is
   // paid), or 'refunded' (the purchase was refunded before the claim).
   status: v.string(),
-  // Before 0.2: the provider customer keyed by the recipient's email,
-  // which the purchase was billed to. Gifts are billed to the purchaser now.
+  // The provider customer an old gift was billed to, keyed by the
+  // recipient's email. Written by nothing: a gift is billed to its purchaser.
   billingCustomerId: v.optional(v.string()),
   // The purchase order, paid by the purchaser's own billing entity.
   billingOrderId: v.optional(v.string()),
@@ -145,7 +145,7 @@ const vGiftRow = v.object({
   // What the purchase order charged, in the currency's smallest unit.
   amount: v.optional(v.number()),
   currency: v.optional(v.string()),
-  // The single-use discount a 0.6 gift was claimed with. Written by nothing since 0.7, whose claim grants the pack itself.
+  // The single-use discount an old gift was claimed with. Written by nothing: the claim grants the pack itself.
   discountId: v.optional(v.string()),
   // The claim checkout in flight: who opened it, for which entity. A plan
   // pass's claim holds the gift until `claimingUntil`, while it switches the
@@ -193,9 +193,9 @@ const vGiftRow = v.object({
   // subscription.
   passStartedAt: v.optional(v.number()),
   passEndsAt: v.optional(v.number()),
-  // 0.6's pass on a Polar subscription: the subscription it switched, from
-  // when its return to the free plan could be booked, and when it was. Kept
-  // on the rows 0.6 wrote; nothing writes or reads them now.
+  // An old pass held by a Polar subscription: the subscription it switched,
+  // from when its return to the free plan could be booked, and when it was.
+  // Kept on the rows that have them; nothing writes them.
   passSubscriptionId: v.optional(v.string()),
   passReturnFrom: v.optional(v.number()),
   passReturnScheduledAt: v.optional(v.number()),
@@ -212,8 +212,8 @@ const vGiftRow = v.object({
   rewardId: v.optional(v.string()),
 })
 
-/** A gift as the component's reads return it: its id, without the claim and cancel holds or the reward it came from. */
-export const vGift = vGiftRow.omit('claimingUntil', 'cancelingUntil', 'passSubscriptionId', 'passReturnFrom', 'passReturnScheduledAt', 'rewardId').extend({ id: v.string() })
+/** A gift as the component's reads return it: its id, without the claim and cancel holds, the reward it came from or the fields only old rows have. */
+export const vGift = vGiftRow.omit('claimingUntil', 'cancelingUntil', 'purchaserEmail', 'billingCustomerId', 'discountId', 'passSubscriptionId', 'passReturnFrom', 'passReturnScheduledAt', 'rewardId').extend({ id: v.string() })
 
 /** A save offer's terms, as the cancel flow made it. */
 export const vSaveOfferTerms = v.object({
@@ -371,12 +371,6 @@ export const billingTables = {
     pendingSpends: v.optional(v.array(vPendingSpend)),
     /** When the first of `pendingSpends` lapses, epoch ms: what the hourly sweep reads. Absent without one. */
     holdsLapseAt: v.optional(v.number()),
-    /**
-     * @deprecated Read by nothing since 0.7; a 0.7.0 package migration clears it. It stays in the
-     * schema because a row 0.6 wrote still has it when 0.7 is pushed, before any migration runs, and
-     * Convex refuses a push whose schema an existing row does not match. Kept while an app can come from 0.6.
-     */
-    pendingCredits: v.optional(v.array(v.object({ meterId: v.string(), amount: v.number(), externalId: v.string(), at: v.number() }))),
     updatedAt: v.number(),
   })
     .index('userId', ['userId'])
@@ -395,14 +389,6 @@ export const billingTables = {
     .index('address', ['address'])
     .index('entityId', ['entityId'])
     .index('at', ['at']),
-  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Kept while an app can come from 0.6. */
-  billingBenefitMetadata: defineTable({
-    benefitId: v.string(),
-    metadata: v.record(v.string(), v.union(v.string(), v.number(), v.boolean())),
-    description: v.optional(v.string()),
-    updatedAt: v.number(),
-  })
-    .index('benefitId', ['benefitId']),
   // How many discount codes the provider refused at checkout, per billing
   // entity, in a fixed one-hour window (the codes themselves are not kept):
   // a checkout must not test codes one after another. `refused` also counts
@@ -490,47 +476,6 @@ export const billingTables = {
     .index('userId_meterId', ['userId', 'meterId'])
     .index('userId_orderId', ['userId', 'orderId'])
     .index('subscriptionId_at', ['subscriptionId', 'at']),
-  // 0.6's adapter-mode tables on Stripe, Dodo and Creem, experimental there:
-  // the billing pipeline keeps the customer links alone (`billing resync`
-  // reads the rest back from the provider). Declared only until the
-  // 0.7.0 package migrations (`adapterCustomers`, `adapterOrders`,
-  // `adapterReversals`) have moved or deleted their rows, so the
-  // migration reads them and a push onto a deployment that holds them
-  // passes. Kept while an app can come from 0.6.
-  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Kept while an app can come from 0.6. */
-  billingCommerceCustomers: defineTable({
-    entityId: v.string(),
-    provider: v.string(),
-    customerId: v.string(),
-  })
-    .index('entityId_provider', ['entityId', 'provider']),
-  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Kept while an app can come from 0.6. */
-  billingCommerceOrders: defineTable({
-    orderId: v.string(),
-    provider: v.string(),
-    entityId: v.string(),
-    productId: v.optional(v.string()),
-    subscriptionId: v.optional(v.string()),
-    amount: v.number(),
-    taxAmount: v.optional(v.number()),
-    currency: v.string(),
-    status: vOrderStatus,
-    refundedAmount: v.number(),
-    refundIds: v.array(v.string()),
-    failedRefundIds: v.optional(v.array(v.string())),
-    refundsRefused: v.optional(v.number()),
-    createdAt: v.number(),
-  })
-    .index('entityId_createdAt', ['entityId', 'createdAt']),
-  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Kept while an app can come from 0.6. */
-  billingCommerceReversals: defineTable({
-    orderId: v.string(),
-    kind: v.union(v.literal('refund'), v.literal('dispute')),
-    refundId: v.string(),
-    amount: v.optional(v.number()),
-    failed: v.optional(v.boolean()),
-    at: v.number(),
-  }),
   // Each spend of credits settled on a provider that keeps no meters of its
   // own (Stripe, Dodo, Creem): the usage history and the revenue view's
   // meters read it. Polar's meters keep Polar's.
@@ -586,12 +531,6 @@ export const billingTables = {
     resumesAt: v.union(v.null(), v.number()),
     // The provider's `modifiedAt` (else `createdAt`) of the state written, epoch ms.
     modifiedAt: v.number(),
-    /**
-     * @deprecated Written by 0.6's adapters on Stripe, Dodo and Creem, read
-     * by nothing since 0.7: declared only so a push onto rows that carry it
-     * passes. The `adapterSubscriptionStates` package migration strips it. Kept while an app can come from 0.6.
-     */
-    state: v.optional(v.union(v.null(), v.object({ status: v.string(), ending: v.boolean(), ended: v.boolean() }))),
   })
     .index('subscriptionId', ['subscriptionId'])
     .index('userId', ['userId']),
@@ -600,8 +539,8 @@ export const billingTables = {
   // claimed of the quota, kept at zero after a release, so erasing the
   // entity finds every key it counted. A row without one registers a key
   // the storage module counts a holder's files or bytes under, which a quota
-  // read adds to the claims. `count` is absent on a row 0.6 wrote: its count
-  // was the app's sharded counter's, not carried over, so it reads 0.
+  // read adds to the claims. `count` is absent on an old row, whose
+  // count was kept elsewhere and not carried over: it reads 0.
   billingQuotaKeys: defineTable(v.union(
     v.object({ userId: v.string(), key: v.string(), count: v.optional(v.number()) }),
     v.object({ key: v.string(), source: v.union(v.literal('files'), v.literal('bytes')) }),
@@ -720,7 +659,7 @@ export const billingTables = {
     createdAt: v.number(),
     /** When the provider said the customer was deleted (`customer.deleted`), or the erasure deleted it there. */
     deletedAt: v.optional(v.number()),
-    /** A link the 0.7.0 data migration made from 0.6's cache of Polar customers, not yet checked with Polar: `billing resync` checks it once. */
+    /** Marks a link an earlier release's data migration made. Written and read by nothing. */
     carried: v.optional(v.literal(true)),
   })
     .index('entityId_provider', ['entityId', 'provider'])

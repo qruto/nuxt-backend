@@ -95,8 +95,6 @@ describe('setup factories', () => {
     expect(billing.api.syncEntitlements).toBeDefined()
     expect(billing.api.listGifts).toBeDefined()
     expect(billing.api.claimGift).toBeDefined()
-    // The four reads of 0.6 are the one `getBilling` now.
-    for (const removed of ['getCurrentSubscription', 'listAllSubscriptions', 'getBillingAccess', 'getConfiguredProducts']) expect(billing.api).not.toHaveProperty(removed)
     // The one webhook pipeline keeps the records fresh: no per-event handlers to wire.
     expect(billing).not.toHaveProperty('webhookEvents')
     // SaaS depth: customer state, prepaid-credit spend, discounts made in the catalog.

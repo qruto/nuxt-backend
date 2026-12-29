@@ -4,7 +4,6 @@
  * and its globs with hundreds of others, so the file states each once, at
  * its top, and an entry names them.
  */
-import * as SECTIONS_0_7 from './0.7/sections'
 import * as SECTIONS_0_8 from './0.8/sections'
 import { sectionUrl, type Rename } from './index'
 
@@ -24,7 +23,7 @@ export const SCOPES: Readonly<Record<string, readonly string[]>> = {
 
 /** Each section's heading by its key, the name of its constant in `sections.ts`: `BILLING_PIPELINE` is `billing-pipeline`. */
 export const SECTION_TITLES: Readonly<Record<string, string>> = Object.fromEntries(
-  Object.entries({ ...SECTIONS_0_8, ...SECTIONS_0_7 }).map(([name, title]) => [name.toLowerCase().replaceAll('_', '-'), title]),
+  Object.entries(SECTIONS_0_8).map(([name, title]) => [name.toLowerCase().replaceAll('_', '-'), title]),
 )
 
 /** What `renames.json` holds beside its `$comment`. */

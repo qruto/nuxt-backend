@@ -44,9 +44,8 @@ export async function planRepairs(rootDir: string): Promise<RepairPlan> {
   const functionsDir = resolveFunctionsDir(rootDir)
   const plan = await onScratchCopy(rootDir, [functionsDir, 'convex.json', 'package.json'], async (scratch): Promise<RepairPlan> => {
     // The copy holds no nuxt.config or app.config: they are read from the app,
-    // or the paths, brand and labels files would be planned empty.
-    // As `upgrade` runs them: a 0.6 app is moved, and the lock rewritten.
-    const repairs = await repairProjectFiles(scratch, undefined, { configRoot: rootDir, move: true, lock: true })
+    // or config.generated.ts would be planned empty. The lock is rewritten, as `upgrade` does.
+    const repairs = await repairProjectFiles(scratch, undefined, { configRoot: rootDir, lock: true })
     const files = [...filesUnder(join(scratch, functionsDir), `${functionsDir}/`), 'convex.json', 'package.json'].flatMap((path) => {
       if (!existsSync(join(scratch, path))) return []
       const after = readFileSync(join(scratch, path), 'utf-8')

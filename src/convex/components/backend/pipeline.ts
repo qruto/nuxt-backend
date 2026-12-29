@@ -128,7 +128,7 @@ const vApplyDeliveryResult = v.object({
 type Catalog = { free: string[], credits: Array<Infer<typeof vProductCredits>> }
 
 /** A billing entity the app's own records hold: a user, a workspace, or one a provider's customer was linked to before. `null` for none. */
-export async function entityKind(ctx: { db: QueryCtx['db'] }, entityId: string): Promise<'user' | 'workspace' | null> {
+async function entityKind(ctx: { db: QueryCtx['db'] }, entityId: string): Promise<'user' | 'workspace' | null> {
   const user = ctx.db.normalizeId('user', entityId)
   if (user && await ctx.db.get('user', user)) return 'user'
   const workspace = ctx.db.normalizeId('organization', entityId)

@@ -485,8 +485,8 @@ export function createGifts(
 
   /**
    * Record a gift's step for the entity it concerns: the purchaser's for a
-   * purchase and a refund, the recipient's for a claim. A gift bought before
-   * 0.2 names no purchasing entity, and records nothing.
+   * purchase and a refund, the recipient's for a claim. A gift with no
+   * purchasing entity records nothing.
    */
   const recordGift = async (ctx: RunWriteCtx, entityId: string | undefined, event: Parameters<typeof recordEvent>[2]): Promise<void> => {
     if (entityId) await recordEvent(ctx, entityId, event)
@@ -541,7 +541,7 @@ export function createGifts(
     handler: (ctx, { direction }) => (direction === 'received' ? receivedGifts(ctx) : sentGifts(ctx)),
   })
 
-  return { createGiftCheckout, ledgerOrderPaid, ledgerOrderReversed, ledgerRefundFailed, claimGift, listGifts, passes, registerSweep, ...managed }
+  return { createGiftCheckout, ledgerOrderPaid, ledgerOrderReversed, ledgerRefundFailed, claimGift, listGifts, passes, ...managed }
 }
 
 export type BillingGifts = ReturnType<typeof createGifts>

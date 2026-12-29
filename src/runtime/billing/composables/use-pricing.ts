@@ -104,7 +104,7 @@ export interface UsePricingReturn {
    * production catalog), where `<PricingTable>` reads "Plans open soon"
    * and every checkout is refused (`unavailable`, reason `not_launched`).
    * Hide your own pricing and gift links on it. `undefined` until the
-   * pricing loads; a backend older than 0.3 reads as launched.
+   * pricing loads.
    */
   launched: ComputedRef<boolean | undefined>
   /**
@@ -274,7 +274,7 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn & 
       const key = route.query.plan
       return typeof key === 'string' && (plans.value ?? []).some(plan => plan.key === key) ? key : undefined
     }),
-    launched: computed(() => (read.data.value ? read.data.value.launched !== false : undefined)),
+    launched: computed(() => read.data.value?.launched),
     welcome: computed(() => plans.value?.find(plan => plan.free)?.welcome),
     capabilities: computed(() => read.data.value?.capabilities),
     setCurrency: (currency) => {

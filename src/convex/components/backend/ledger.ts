@@ -201,15 +201,6 @@ const vGrantCredits = {
    */
   paidBy: v.optional(v.object({ subscriptionId: v.string(), since: v.number() })),
   /**
-   * A yearly plan's month: the prefix of the key 0.6 granted the plan's
-   * calendar month under (`cycle:<entityId>:<plan>:`, then `YYYY-MM`). An
-   * open grant of 0.6 under it that landed in this month (`cycleStart` on)
-   * is the month's own: it takes the new key, balance and all, and nothing
-   * is granted again. One that landed before is an earlier month's, which
-   * the new grant lapses as any plan grant would.
-   */
-  adopts: v.optional(v.string()),
-  /**
    * A plan pass's month: the pass (its gift's id) the month is granted
    * for. Read in this same transaction, so a pass that ended meanwhile (a
    * paid plan that started, the sweep on its end date) grants nothing.
@@ -228,21 +219,6 @@ async function passRuns(ctx: MutationCtx, giftId: string, now: number): Promise<
   const id = ctx.db.normalizeId('billingGifts', giftId)
   const gift = id ? await ctx.db.get('billingGifts', id) : null
   return gift !== null && gift.passEndedAt === undefined && gift.passEndsAt !== undefined && gift.passEndsAt > now
-}
-
-/** 0.6's key of a plan's calendar month: `cycle:<entityId>:<plan>:<YYYY-MM>`. */
-const LEGACY_MONTH = /^\d{4}-\d{2}$/
-
-/** The latest open grant 0.6 made of the plan's month under `prefix`, on this meter, landed at `since` or later: one per entity and plan. */
-async function legacyMonth(ctx: MutationCtx, userId: string, meterId: string, prefix: string, since: number): Promise<Doc<'billingCreditGrants'> | null> {
-  const grants = ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', userId).eq('meterId', meterId)).order('desc')
-  let read = 0
-  for await (const grant of grants) {
-    if (++read > PLAN_GRANTS_READ) break
-    if (grant.source !== 'plan' || !grant.externalId.startsWith(prefix)) continue
-    return grant.closed === undefined && grant.at >= since && LEGACY_MONTH.test(grant.externalId.slice(prefix.length)) ? grant : null
-  }
-  return null
 }
 
 /** The stored order a grant is paid by: a yearly plan's month's, or the one named; `null` for none. */
@@ -528,20 +504,6 @@ export async function isOvertaken(ctx: MutationCtx, charge: Doc<'billingOrders'>
   return false
 }
 
-/**
- * Whether the grant under `externalId` was made already: `'made'` under
- * that key, `'adopted'` when 0.6's grant of the month (`adopts`) takes the
- * key now, `null` when it is still to make.
- */
-async function grantMade(ctx: MutationCtx, { userId, meterId, externalId, paidBy, adopts, cycleStart }: Pick<GrantCreditsArgs, 'userId' | 'meterId' | 'externalId' | 'paidBy' | 'adopts' | 'cycleStart'>): Promise<'made' | 'adopted' | null> {
-  const made = await ctx.db.query('billingCreditGrants').withIndex('externalId', q => q.eq('externalId', externalId)).first()
-  if (made) return 'made'
-  const legacy = adopts ? await legacyMonth(ctx, userId, meterId, adopts, cycleStart ?? 0) : null
-  if (!legacy) return null
-  await ctx.db.patch('billingCreditGrants', legacy._id, { externalId, ...(paidBy ? { subscriptionId: paidBy.subscriptionId } : {}) })
-  return 'adopted'
-}
-
 /** What {@link grantCreditsIn} takes: `grantCredits`'s arguments, and the subscription a plan's grant is for (the billing pipeline's), which its end lapses. `returnsTo`: the plan's earlier grant ({@link planGrantLeft}), of which only what was left is granted. `trial`: nothing was paid for it yet. `within`: a change of plan inside the paid period ({@link changeWithin}). */
 type GrantCreditsArgs = ObjectType<typeof vGrantCredits> & { subscriptionId?: string, returnsTo?: PlanReturn, trial?: boolean, within?: PeriodChange }
 
@@ -554,15 +516,15 @@ async function isUnpaid(ctx: MutationCtx, { pass, paidBy }: GrantCreditsArgs): P
   return paidBy !== undefined && (await periodReversed(ctx, paidBy)).whole
 }
 
-/** {@link grantCredits} in the caller's transaction: the billing pipeline's `order.grant`. `adopted`: a grant 0.6 made of the month took the key instead. */
+/** {@link grantCredits} in the caller's transaction: the billing pipeline's `order.grant`. `adopted`: the plan's open grant took the key instead ({@link renewMonth}). */
 export async function grantCreditsIn(ctx: MutationCtx, args: GrantCreditsArgs): Promise<{ granted: boolean, balance: number, adopted?: boolean }> {
-  const { userId, meterId, amount, externalId, orderId, paidBy, adopts, cycleStart } = args
+  const { userId, meterId, amount, externalId, orderId } = args
   if (!Number.isFinite(amount) || amount <= 0) throw new Error(`[nuxt-backend] ledger.grantCredits: \`amount\` must be a finite number above zero (got ${amount}).`)
   const row = await entitlementRow(ctx, userId)
   const index = row.meters.findIndex(meter => meter.meterId === meterId)
   const meter = index === -1 ? { meterId, consumedUnits: 0, creditedUnits: 0, balance: 0 } : row.meters[index]!
-  const made = await grantMade(ctx, { userId, meterId, externalId, paidBy, adopts, cycleStart })
-  if (made) return { granted: false, balance: meter.balance, ...(made === 'adopted' ? { adopted: true } : {}) }
+  const made = await ctx.db.query('billingCreditGrants').withIndex('externalId', q => q.eq('externalId', externalId)).first()
+  if (made) return { granted: false, balance: meter.balance }
   const order = await payerOf(ctx, args)
   if (await isUnpaid(ctx, args)) return { granted: false, balance: meter.balance }
   const month = await monthWithin(ctx, args, order)
@@ -727,143 +689,6 @@ export const revokeGrant = mutation({
   handler: async (ctx, { userId, externalId }) => {
     const grant = await ctx.db.query('billingCreditGrants').withIndex('externalId', q => q.eq('externalId', externalId)).first()
     return grant && grant.userId === userId ? await takeBack(ctx, grant, { whole: true, refunded: 0, paid: 0 }) : 0
-  },
-})
-
-/** Credits 0.6 cached under the provider's own meter id, and the catalog's meter they move to. */
-const vCarriedMeter = v.object({
-  from: v.string(),
-  to: v.string(),
-  /**
-   * The open period of each plan that grants on the meter, whose credits 0.6
-   * has in the balance already: its month's key where the app's cycle grants
-   * it, else the subscription whose order of the period pays for it.
-   */
-  plans: v.array(v.object({ units: v.number(), rollover: v.boolean(), cycleStart: v.number(), cycleEnd: v.optional(v.number()), externalId: v.optional(v.string()), paidBy: v.optional(v.object({ subscriptionId: v.string(), since: v.number() })) })),
-  /** What each pack the catalog sells grants on the meter. */
-  packs: v.array(v.object({ productId: v.string(), units: v.number(), rollover: v.boolean() })),
-})
-
-type CarriedPlan = ObjectType<{ plan: typeof vCarriedMeter }>['plan']['plans'][number]
-
-/** A grant to stand behind carried credits: a plan's period, a pack's order, or the rest. */
-type CarriedGrant = Pick<Doc<'billingCreditGrants'>, 'externalId' | 'amount' | 'source' | 'rollover' | 'orderId' | 'subscriptionId'>
-
-const grantUnder = (ctx: MutationCtx, externalId: string) => ctx.db.query('billingCreditGrants').withIndex('externalId', q => q.eq('externalId', externalId)).first()
-
-/** The entity's packs on the meter that no grant stands for yet, newest first, as many as `credited` can hold: none refunded, and no gift's, whose credits went to someone else. */
-async function packsBought(ctx: MutationCtx, provider: Doc<'billingOrders'>['provider'], userId: string, { to, packs }: typeof vCarriedMeter.type, credited: number): Promise<CarriedGrant[]> {
-  const bought: CarriedGrant[] = []
-  let units = 0
-  for await (const order of ctx.db.query('billingOrders').withIndex('entityId_paidAt', q => q.eq('entityId', userId)).order('desc')) {
-    if (units >= credited) break
-    const pack = order.provider === provider && packs.find(each => each.productId === order.productId)
-    const externalId = `order:${provider}:${order.orderId}:${to}`
-    if (!pack || order.metadata.giftId || order.status === 'refunded' || order.status === 'disputed' || await grantUnder(ctx, externalId)) continue
-    units += pack.units
-    bought.push({ externalId, amount: pack.units, source: 'pack', rollover: pack.rollover, orderId: order.orderId })
-  }
-  return bought
-}
-
-/** The grant a plan's open period has, under the key that period is granted by, so nothing grants it again. */
-async function periodGrant(ctx: MutationCtx, provider: string, to: string, plan: CarriedPlan): Promise<CarriedGrant> {
-  const order = plan.paidBy ? await payingOrder(ctx, plan.paidBy) : null
-  const externalId = plan.externalId ?? (order ? `order:${provider}:${order.orderId}:${to}` : `carried:${provider}:${plan.paidBy?.subscriptionId}:${plan.cycleStart}:${to}`)
-  return { externalId, amount: plan.units, source: 'plan', rollover: plan.rollover, ...(order ? { orderId: order.orderId } : {}), ...(plan.paidBy ? { subscriptionId: plan.paidBy.subscriptionId } : {}) }
-}
-
-/**
- * The grants that stand behind a meter's carried credits. What the entity's
- * packs were bought for is theirs first, so nobody loses credits they paid
- * for; what is beyond them, up to the open period's units, is the plan's,
- * which the next one lapses; the rest (gifts, rewards, credits by hand)
- * carries. What was spent came out of the plan's first. A period granted
- * here already (the resync ran before this carried anything, or the plan
- * renewed since) takes the place of 0.6's: what was left of that is
- * `dropped`, and the others stand for what is left of them alone.
- * `returned`, what 0.6 credited back with no benefit behind it, carries
- * with the rest.
- */
-async function carriedGrants(ctx: MutationCtx, provider: Doc<'billingOrders'>['provider'], userId: string, carry: typeof vCarriedMeter.type, { credited, returned, spent: consumed }: { credited: number, returned: number, spent: number }): Promise<{ grants: CarriedGrant[], dropped: number, again: boolean }> {
-  const bought = await packsBought(ctx, provider, userId, carry, credited)
-  let planned = credited - Math.min(credited, bought.reduce((sum, pack) => sum + pack.amount, 0))
-  let spent = consumed
-  const periods = []
-  for (const plan of carry.plans) {
-    const grant = await periodGrant(ctx, provider, carry.to, plan)
-    const amount = Math.min(planned, grant.amount)
-    const left = amount - Math.min(amount, spent)
-    planned -= amount
-    spent -= amount - left
-    periods.push({ grant, amount, left, made: await grantUnder(ctx, grant.externalId) !== null })
-  }
-  const again = periods.some(period => period.made)
-  const grants = periods.filter(period => !period.made).map(({ grant, amount, left }) => ({ ...grant, amount: again ? left : amount }))
-  let kept = credited + returned - periods.reduce((sum, period) => sum + period.amount, 0) - (again ? spent : 0)
-  for (const pack of [...bought, { externalId: `carried:${provider}:${userId}:${carry.to}`, amount: kept, source: 'grant' as const, rollover: true }]) {
-    const amount = Math.min(kept, pack.amount)
-    if (amount > 0) grants.push({ ...pack, amount })
-    kept -= Math.max(0, amount)
-  }
-  return { grants, dropped: periods.reduce((sum, period) => period.made ? sum + period.left : sum, 0), again }
-}
-
-/** Move one of 0.6's meters onto the catalog's: its balance, what was credited and spent of it, and the grants behind them. The row's meters after it. */
-async function carryOne(ctx: MutationCtx, row: Doc<'billingEntitlements'>, meters: MeterState[], provider: Doc<'billingOrders'>['provider'], carry: typeof vCarriedMeter.type): Promise<MeterState[]> {
-  const legacy = meters.find(meter => meter.meterId === carry.from)
-  if (!legacy) return meters
-  const { userId } = row
-  const held = (row.pendingSpends ?? []).filter(hold => hold.meterId === carry.from).reduce((sum, hold) => sum + hold.amount, 0)
-  // Below zero is overage, which 0.6 reported to the provider's meter as it was spent: taken from the next grant too, it would be paid twice.
-  const balance = Math.max(legacy.balance, -held)
-  const credited = Math.max(0, legacy.balance + legacy.consumedUnits)
-  // 0.6 gave its welcome credits and refunds as usage below zero, which Polar counts as units not consumed, never as credited ones.
-  const returned = Math.max(0, -legacy.consumedUnits)
-  // Never credited, nor held: there is nothing to carry, and the period is still to grant.
-  if (credited === 0 && returned === 0 && held === 0) return meters.filter(meter => meter !== legacy)
-  const spent = credited + returned - balance
-  const others = meters.filter(meter => meter.meterId !== carry.from && meter.meterId !== carry.to)
-  const meter = meters.find(each => each.meterId === carry.to) ?? { meterId: carry.to, balance: 0, consumedUnits: 0, creditedUnits: 0 }
-  // Only credited units can be a plan's: with none, its period is still to grant.
-  const { grants, dropped, again } = credited + returned === 0 ? { grants: [], dropped: 0, again: false } : await carriedGrants(ctx, provider, userId, credited === 0 ? { ...carry, plans: [] } : carry, { credited, returned, spent })
-  for (const grant of grants) await ctx.db.insert('billingCreditGrants', { userId, meterId: carry.to, ...grant, consumedAtGrant: meter.consumedUnits, at: Date.now() })
-  const consumed = again ? held : spent
-  const [period] = carry.plans
-  const next: MeterState = {
-    ...meter,
-    balance: meter.balance + balance - dropped,
-    consumedUnits: meter.consumedUnits + consumed,
-    creditedUnits: meter.creditedUnits + balance - dropped + consumed,
-    ...(period && !again ? pick({ cycleStart: period.cycleStart, cycleEnd: period.cycleEnd }) : {}),
-  }
-  return [...others, { ...next, ...(period ? { rollover: carry.plans.some(plan => plan.rollover) || await carriesOver(ctx, userId, next) } : {}) }]
-}
-
-/**
- * Move the credits 0.6 kept under the provider's own meter ids (Polar's)
- * onto the catalog's meters, where every spend and grant looks: `billing
- * resync`'s, once it read the entity's subscriptions and orders back. Each
- * balance lands as 0.6 showed it, with the grants behind it
- * ({@link carriedGrants}), and open holds follow it. The meters of no
- * catalog key are dropped once empty; one that still holds credits stays,
- * and is answered (`left`). Once: the moved meter is gone from the row.
- */
-export const carryMeters = mutation({
-  args: { provider: vBillingProvider, userId: v.string(), carry: v.array(vCarriedMeter), known: v.array(v.string()) },
-  returns: v.object({ carried: v.boolean(), left: v.array(v.string()) }),
-  handler: async (ctx, { provider, userId, carry, known }) => {
-    const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', userId)).unique()
-    if (!row) return { carried: false, left: [] }
-    const moved = carry.filter(({ from }) => row.meters.some(meter => meter.meterId === from))
-    const target = new Map(moved.map(({ from, to }) => [from, to]))
-    const pendingSpends = row.pendingSpends?.map(hold => ({ ...hold, meterId: target.get(hold.meterId) ?? hold.meterId }))
-    let meters: MeterState[] = row.meters
-    for (const each of moved) meters = await carryOne(ctx, row, meters, provider, each)
-    const isDead = (meter: MeterState) => !known.includes(meter.meterId) && meter.balance === 0 && !pendingSpends?.some(hold => hold.meterId === meter.meterId)
-    meters = meters.filter(meter => !isDead(meter))
-    if (moved.length > 0 || meters.length < row.meters.length) await ctx.db.patch('billingEntitlements', row._id, { meters, ...(pendingSpends ? { pendingSpends } : {}), updatedAt: Date.now() })
-    return { carried: moved.length > 0, left: meters.map(meter => meter.meterId).filter(id => !known.includes(id)) }
   },
 })
 
@@ -1092,8 +917,6 @@ const ENTITY_ROWS: ReadonlyArray<(ctx: MutationCtx, entityId: string, count: num
   async (ctx, entityId, count) => dropRows(ctx, 'billingCreditGrants', await ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', entityId)).take(count)),
   async (ctx, entityId, count) => dropRows(ctx, 'billingCheckouts', await ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', entityId)).take(count)),
   async (ctx, entityId, count) => dropRows(ctx, 'billingEffects', await ctx.db.query('billingEffects').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(count)),
-  async (ctx, entityId, count) => dropRows(ctx, 'billingCommerceCustomers', await ctx.db.query('billingCommerceCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId)).take(count)),
-  async (ctx, entityId, count) => dropRows(ctx, 'billingCommerceOrders', await ctx.db.query('billingCommerceOrders').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(count)),
   // Last: a row for each spend, far more than of anything else.
   async (ctx, entityId, count) => dropRows(ctx, 'billingUsage', await ctx.db.query('billingUsage').withIndex('userId_at', q => q.eq('userId', entityId)).take(count)),
 ]
@@ -1101,9 +924,8 @@ const ENTITY_ROWS: ReadonlyArray<(ctx: MutationCtx, entityId: string, count: num
 /**
  * Forget a billing entity's records here (an account's erasure): its
  * customers, subscriptions, orders, refunds, grants, usage, checkouts and
- * the outbox's effects, and what 0.6's adapters kept of it until their
- * migration ran. {@link FORGET_BATCH} rows at a time: what is left goes in
- * transactions of its own right after. The provider, the merchant of
+ * the outbox's effects. {@link FORGET_BATCH} rows at a time: what is left
+ * goes in transactions of its own right after. The provider, the merchant of
  * record, keeps what tax law has it keep.
  */
 export const forgetEntity = mutation({
