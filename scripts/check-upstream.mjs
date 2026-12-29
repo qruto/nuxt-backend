@@ -25,7 +25,7 @@ const PACKAGE_NAME = /^(?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/
 /** The latest published manifest of a package. */
 async function latest(name) {
   if (!PACKAGE_NAME.test(name)) throw new Error(`.github/upstream.json: ${JSON.stringify(name)} is not an npm package name`)
-  // fallow-ignore-next-line security-sink -- a fixed origin (the npm registry) and a package name checked against PACKAGE_NAME; runs in the weekly workflow only; verified 2026-10-15
+  // fallow-ignore-next-line security-sinks -- a fixed origin (the npm registry) and a package name checked against PACKAGE_NAME; runs in the weekly workflow only; verified 2026-10-15
   const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(name)}/latest`)
   if (!response.ok) throw new Error(`${name}: the registry answered ${response.status}`)
   return await response.json()

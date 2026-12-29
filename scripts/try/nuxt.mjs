@@ -25,7 +25,7 @@ if (served && served !== expected) {
   console.log(`\x1B[36m[try]\x1B[0m SITE_URL is now ${served}, where the app is served.`)
 }
 
-// fallow-ignore-next-line security-sink -- the repository's own nuxt binary, no shell, fixed arguments; verified 2026-10-19
+// fallow-ignore-next-line security-sinks -- the repository's own nuxt binary, no shell, fixed arguments; verified 2026-10-19
 const nuxt = spawn(bin('nuxt'), ['dev', websiteDir, '--dotenv', '.env.local'], { cwd: root, stdio: 'inherit', env: { ...process.env, ...(served ? { NUXT_TRY_KIT_ORIGIN: served, ...signInEnv(served) } : {}) } })
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => nuxt.kill(signal))
 nuxt.on('exit', (code, signal) => process.exit(code ?? (signal ? 130 : 1)))

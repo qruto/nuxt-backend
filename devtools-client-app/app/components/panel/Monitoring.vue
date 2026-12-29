@@ -36,7 +36,7 @@ const newestFirst = computed(() => [...entries.value].reverse())
 
 async function refresh() {
   try {
-    // fallow-ignore-next-line security-sink -- destinations are the app's own same-origin route constants, never input; verified 2026-10-19
+    // fallow-ignore-next-line security-sinks -- destinations are the app's own same-origin route constants, never input; verified 2026-10-19
     const [healthResponse, logResponse] = await Promise.all([fetch(HEALTH_ROUTE), fetch(LOCAL_LOG_ROUTE)])
     health.value = await healthResponse.json() as AppHealth
     entries.value = logResponse.ok ? (await logResponse.json() as { entries: LocalErrorEntry[] }).entries : []
@@ -48,7 +48,7 @@ async function refresh() {
 }
 
 async function clear() {
-  // fallow-ignore-next-line security-sink -- destination is the app's own same-origin route constant, never input; verified 2026-10-19
+  // fallow-ignore-next-line security-sinks -- destination is the app's own same-origin route constant, never input; verified 2026-10-19
   await fetch(LOCAL_LOG_ROUTE, { method: 'DELETE' })
   entries.value = []
 }

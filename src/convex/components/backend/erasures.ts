@@ -86,6 +86,7 @@ const LOST_PAGE = 100
  */
 const deletionsLost = (ctx: QueryCtx, timer: string, count: number) => {
   const now = Date.now()
+  // eslint-disable-next-line @convex-dev/no-filter-in-query -- no index answers "another name than", and the table holds only the deletions still to come
   return ctx.db.query('accountDeletions').filter(q => q.or(
     q.neq(q.field('timer.name'), timer),
     q.and(q.lt(q.field('deletesAt'), now - ERASURE_OVERDUE_MS), q.lt(q.field('timer.setAt'), now - ERASURE_RETIMED_MS)),
@@ -94,6 +95,7 @@ const deletionsLost = (ctx: QueryCtx, timer: string, count: number) => {
 
 /** The kept plans with a round still to run whose call was scheduled under another name than `timer`, or under none. */
 const plansLost = (ctx: QueryCtx, timer: string, count: number) => ctx.db.query('accountErasureFailures')
+  // eslint-disable-next-line @convex-dev/no-filter-in-query -- no index answers "another name than", and the table holds only the erasures that failed
   .filter(q => q.and(q.lte(q.field('rounds'), ERASURE_LATE_ROUNDS), q.neq(q.field('timer.name'), timer)))
   .take(count)
 

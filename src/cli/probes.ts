@@ -37,7 +37,7 @@ export const HSTS_MIN_AGE = 86_400
 /** One anonymous request to the site; `null` when nothing answered. */
 async function probe(url: string, init: RequestInit = {}, fetcher: typeof fetch = fetch): Promise<Response | null> {
   try {
-    // fallow-ignore-next-line security-sink -- the doctor probes production's own site, the origin its SITE_URL names, with anonymous requests; verified 2026-10-19
+    // fallow-ignore-next-line security-sinks -- the doctor probes production's own site, the origin its SITE_URL names, with anonymous requests; verified 2026-10-19
     return await fetcher(url, { redirect: 'manual', ...init, signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) })
   }
   catch {

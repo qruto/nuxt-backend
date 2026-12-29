@@ -54,7 +54,7 @@ function oid(der: Uint8Array, item: Element): string {
 
 /** The DER of every PEM block of `label` in `text`, in order. Escaped line ends (`\n`), as a one-line env value has, are read as line ends. */
 export function pemBlocks(text: string, label: string): Uint8Array[] {
-  // fallow-ignore-next-line security-sink -- every caller passes a literal PEM label (CERTIFICATE, PRIVATE KEY), never input, and the pattern is linear; verified 2026-10-28
+  // fallow-ignore-next-line security-sinks -- every caller passes a literal PEM label (CERTIFICATE, PRIVATE KEY), never input, and the pattern is linear; verified 2026-10-28
   const pattern = new RegExp(`-----BEGIN ${label}-----([\\s\\S]*?)-----END ${label}-----`, 'g')
   return [...text.replace(/\\n/g, '\n').matchAll(pattern)].map(([, body]) => base64Bytes(body!.replace(/\s+/g, '')))
 }

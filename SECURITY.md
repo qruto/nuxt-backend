@@ -75,7 +75,7 @@ These are the gates a change passes before it can reach a release.
 
 [`fallow security`](https://docs.fallow.tools) runs as its own step in the `static` job and in the `pre-push` hook, since fallow keeps security findings out of its other runs. It looks for 44 kinds of risky code, such as injection, server-side request forgery, path traversal and weak crypto, in the whole repository. The build fails on any candidate.
 
-A candidate is a question, not a proof. One confirmed harmless carries a dated reason beside the code, `// fallow-ignore-next-line security-sink -- <why>`, so the reason is reviewed with it. Their number may only go down: `budgets.json` holds the ceiling. `git grep "fallow-ignore-next-line security-sink"` lists them.
+A candidate is a question, not a proof. One confirmed harmless carries a dated reason beside the code, `// fallow-ignore-next-line security-sinks -- <why>`, so the reason is reviewed with it. Their number may only go down: `budgets.json` holds the ceiling. `git grep "fallow-ignore-next-line security-sink"` lists them.
 
 `hardcoded-secret` and `secret-to-network` stay off on purpose: naming them in `security.categories.include` would drop the other 44. GitHub's secret scanning does that job.
 

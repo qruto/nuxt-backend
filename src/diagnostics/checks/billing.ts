@@ -6,6 +6,7 @@ import type { ReadIngested } from '../../api-doctor'
 import type { Catalog } from '../../convex/billing/catalog'
 import { productionCatalogFindings } from '../../cli/billing/doctor'
 import { effectsCounted, readFailedEffects } from '../../cli/billing/effects'
+import { readUnreadableDeliveries, UNREADABLE_READ } from '../../cli/billing/unreadable'
 import { adapterBillingFindings, adapterIdFindings, adapterProviderOf, polarIdFindings } from '../../cli/billing/adapter-doctor'
 import { productionBillingLaunch } from '../../cli/billing/launch'
 import type { BillingLaunch } from '../../convex/billing/launch'
@@ -159,5 +160,28 @@ export async function failedEffectFindings(rootDir: string, { prod }: { prod: bo
     'warn',
     `${effectsCounted(failed.count)} ran out of tries${failed.kinds ? `: ${failed.kinds}` : ''}. The billing records and credits are kept, but an email, a gift, an activity entry or your \`billing:event\` hook is owed still.`,
     `Fix the cause first: the \`billing.effect_failed\` warnings in the deployment's logs (npx convex logs${flag}) name it. Then run npx nuxt-backend doctor --fix${flag}, which runs them again: each goes on at the step that failed, and what it owes goes out then.`,
+  )]
+}
+
+/** How many of the objects the finding names; the count covers the rest. */
+const OBJECTS_NAMED = 10
+
+/**
+ * `billing-unreadable`: the billing deliveries of the last 30 days whose
+ * event could not be read, on every provider. Each was answered 2xx, so the
+ * provider does not send it again. Nothing when the deployment cannot be read.
+ */
+export async function unreadableDeliveryFindings(rootDir: string, { prod }: { prod: boolean }): Promise<PreflightFinding[]> {
+  const unread = await readUnreadableDeliveries(rootDir, prod)
+  if (!unread) return []
+  const { count, latestAt, objects } = unread
+  if (count === 0) return [finding('billing-unreadable', 'pass', 'Every billing delivery of the last 30 days could be read.')]
+  const flags = prod ? ' --prod --yes' : ''
+  const named = objects.length > OBJECTS_NAMED ? `${objects.slice(0, OBJECTS_NAMED).join(', ')} and ${objects.length - OBJECTS_NAMED} more` : objects.join(', ')
+  return [finding(
+    'billing-unreadable',
+    'warn',
+    `${count >= UNREADABLE_READ ? `${UNREADABLE_READ} or more` : count} billing ${count === 1 ? 'delivery' : 'deliveries'} of the last 30 days could not be read, the last on ${new Date(latestAt).toISOString().slice(0, 10)}${named ? `: ${named}` : ''}. The provider does not send them again, so what they changed may be missing here.`,
+    `Send each one again from the webhook log in the provider's dashboard: the first try did not count, so it is handled in full. A subscription can be read again instead, with npx nuxt-backend billing resync${flags}; an order or a refund cannot.`,
   )]
 }

@@ -1,11 +1,9 @@
-import { computed, type ComputedRef, inject, type MaybeRefOrGetter, toValue } from 'vue'
-import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import { useActions } from '../../core/utils/actions'
+import { type ComputedRef, type MaybeRefOrGetter, toValue } from 'vue'
+import { useMutation } from 'nuxt-convex-module/client'
+import { useAdminRead } from '../../core/utils/admin-read'
 import type { BackendError } from '../../core/utils/backend-error'
 import { diagnostics } from '../../core/utils/diagnostics'
-import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
-import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import type { AdminReferrals, ReferralsApiRefs } from './use-referrals'
 
@@ -39,26 +37,13 @@ export interface UseAdminReferralsReturn {
  */
 export function useAdminReferrals(options: UseAdminReferralsOptions = {}): UseAdminReferralsReturn {
   const api = useBackendNamespace<ReferralsApiRefs>('referrals', 'useAdminReferrals', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
-  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api.getAdminReferrals, () => (signedOut.value ? 'skip' : (toValue(options.referrerId) ? { referrerId: toValue(options.referrerId)! } : {})))
-  const actions = useActions({ signedOut: () => signedOut.value })
-  const { isPending, run } = actions
+  const { data, state, run } = useAdminRead(api.getAdminReferrals, () => (toValue(options.referrerId) ? { referrerId: toValue(options.referrerId)! } : {}))
   if (!api.resolveReferral && diagnostics.enabled) console.warn(missingFunction('resolveReferral', 'useAdminReferrals()', 'referrals').message)
   const resolveCall = api.resolveReferral ? useMutation(api.resolveReferral) : null
 
-  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
-    console: computed(() => {
-      if (authLoading.value) return undefined
-      if (signedOut.value || read.error.value?.code === 'forbidden') return null
-      return read.data.value
-    }),
-    isLoading: state.isLoading,
-    isReady: state.isReady,
-    isPending,
-    error: state.error,
+    console: data,
+    ...state,
     resolve: (id, resolution) => run(async () => {
       if (!resolveCall) throw missingFunction('resolveReferral', 'useAdminReferrals()', 'referrals')
       return (await resolveCall({ id, resolution })).resolved

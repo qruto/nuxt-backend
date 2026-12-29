@@ -17,12 +17,8 @@ export async function probeWebhookRoute(url: string): Promise<{ state: 'mounted'
     // probe sends an empty body: the one thing from a file in the request
     // is that origin, which is where the probe has to go. A local or
     // self-hosted deployment's site port is known from nowhere else.
-    // fallow-ignore-next-line security-sink -- the doctor probes the project's own SITE_URL (its env file), from the developer's machine; verified 2026-09-17
-    const response = await fetch(
-      // codeql[js/file-access-to-http] The URL is the project's own deployment origin from its env file; the body is empty. Reviewed 2026-10-18.
-      url,
-      { method: 'POST', body: '', signal: AbortSignal.timeout(5000) },
-    )
+    // fallow-ignore-next-line security-sinks -- the doctor probes the project's own SITE_URL (its env file), from the developer's machine; verified 2026-09-17
+    const response = await fetch(url, { method: 'POST', body: '', signal: AbortSignal.timeout(5000) })
     const status = response.status
     if (status === 404) return { state: 'missing', status }
     if (status === 503) return { state: 'fail-closed', status }

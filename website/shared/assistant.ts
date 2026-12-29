@@ -152,6 +152,19 @@ function textOf(message: Record<string, unknown>): string {
     .join('\n\n')
 }
 
+/** The newest turns of a history that fit the assistant's limits, opening with a question, as a chat does. */
+function newestTurns(turns: readonly AssistantTurn[]): AssistantTurn[] {
+  const history: AssistantTurn[] = []
+  let room = ASSISTANT_MAX_HISTORY
+  for (const turn of turns.filter(each => each.content).reverse()) {
+    if (history.length === ASSISTANT_MAX_TURNS || turn.content.length > room) break
+    room -= turn.content.length
+    history.unshift(turn)
+  }
+  while (history[0]?.role === 'assistant') history.shift()
+  return history
+}
+
 /**
  * What the model sees of a request's conversation, or why the endpoint
  * refuses it. The chat sends every message back with each question, and
@@ -181,17 +194,7 @@ export function assistantConversation(body: unknown): { turns: AssistantTurn[] }
   if (question.content.length > ASSISTANT_MAX_QUESTION) {
     return { refusal: { status: 413, error: 'question_too_long', message: `A question is at most ${ASSISTANT_MAX_QUESTION.toLocaleString('en-US')} characters.` } }
   }
-  const history: AssistantTurn[] = []
-  let room = ASSISTANT_MAX_HISTORY
-  for (const turn of turns.reverse()) {
-    if (!turn.content) continue
-    if (history.length === ASSISTANT_MAX_TURNS || turn.content.length > room) break
-    room -= turn.content.length
-    history.unshift(turn)
-  }
-  // The history the model sees opens with a question, as a chat does.
-  while (history[0]?.role === 'assistant') history.shift()
-  return { turns: [...history, question] }
+  return { turns: [...newestTurns(turns), question] }
 }
 
 /** A question the assistant offers before the first message, and the page that answers it. */

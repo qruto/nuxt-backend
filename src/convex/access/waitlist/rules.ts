@@ -95,6 +95,9 @@ export interface WaitlistOptions {
   place?: { rank?: boolean }
 }
 
+/** Whether an option is a whole number between two bounds. */
+const isWhole = (value: number, min: number, max = Infinity): boolean => Number.isInteger(value) && value >= min && value <= max
+
 /** The rule `defineBackend({ access: { waitlist } })` names, checked: whole milliseconds, a positive step, a cap of at least one friend or none. */
 export function checkedWaitlistRule(options: WaitlistOptions | undefined): WaitlistRule {
   const rank = options?.place?.rank !== false
@@ -103,9 +106,9 @@ export function checkedWaitlistRule(options: WaitlistOptions | undefined): Waitl
   const perFriend = boost?.perFriend ?? DEFAULT_BOOST.perFriend
   const cap = boost?.cap === undefined ? DEFAULT_BOOST.cap : boost.cap
   const welcome = boost?.welcome ?? DEFAULT_BOOST.welcome
-  if (!Number.isInteger(perFriend) || perFriend < 60_000 || perFriend > WAITLIST_BOOST_MAX_MS) throw new TypeError('[nuxt-backend] defineBackend({ access }): `waitlist.boost.perFriend` is a whole number of milliseconds, from a minute to a year.')
-  if (cap !== null && (!Number.isInteger(cap) || cap < 1)) throw new TypeError('[nuxt-backend] defineBackend({ access }): `waitlist.boost.cap` is a whole number of friends, at least 1, or `null` for no limit. To turn sharing off, pass `boost: false`.')
-  if (!Number.isInteger(welcome) || welcome < 0 || welcome > WAITLIST_BOOST_MAX_MS) throw new TypeError('[nuxt-backend] defineBackend({ access }): `waitlist.boost.welcome` is a whole number of milliseconds, from 0 to a year.')
+  if (!isWhole(perFriend, 60_000, WAITLIST_BOOST_MAX_MS)) throw new TypeError('[nuxt-backend] defineBackend({ access }): `waitlist.boost.perFriend` is a whole number of milliseconds, from a minute to a year.')
+  if (cap !== null && !isWhole(cap, 1)) throw new TypeError('[nuxt-backend] defineBackend({ access }): `waitlist.boost.cap` is a whole number of friends, at least 1, or `null` for no limit. To turn sharing off, pass `boost: false`.')
+  if (!isWhole(welcome, 0, WAITLIST_BOOST_MAX_MS)) throw new TypeError('[nuxt-backend] defineBackend({ access }): `waitlist.boost.welcome` is a whole number of milliseconds, from 0 to a year.')
   return { boost: { perFriend, cap, welcome }, rank, notify: boost?.notify === true }
 }
 

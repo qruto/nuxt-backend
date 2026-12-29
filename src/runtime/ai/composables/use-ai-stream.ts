@@ -133,7 +133,7 @@ export function useAiStream(stream: AiStreamApi, options: UseAiStreamOptions = {
   const drive = async (gen: number, url: string, streamId: string, signal: AbortSignal) => {
     const current = () => gen === generation
     try {
-      // fallow-ignore-next-line security-sink -- the stream URL is the deployment site URL from runtime config plus the configured route; verified 2026-09-17
+      // fallow-ignore-next-line security-sinks -- the stream URL is the deployment site URL from runtime config plus the configured route; verified 2026-09-17
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...toValue(options.headers) },

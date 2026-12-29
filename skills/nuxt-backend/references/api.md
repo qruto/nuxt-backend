@@ -887,6 +887,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `billing-meter-usage` | billing | Billing meters |
 | `billing-meter-mirror` | billing | Meter mirror |
 | `billing-effects` | billing | Billing effects |
+| `billing-unreadable` | billing | Unreadable billing deliveries |
 | `billing-sweep-handle` | billing | Sweep handles |
 | `billing-organization` | billing | Billing organization |
 | `billing-customer-mapping` | billing | Customer mappings |

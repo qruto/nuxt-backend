@@ -43,7 +43,7 @@ export function sentenceCase(text) {
   }
   let out = text.replace(/`[^`]*`/g, keep).replace(/\]\([^)]*\)/g, keep).replace(/"[^"]*"|“[^”]*”/g, keep)
   for (const noun of [...PROPER_NOUNS].sort((a, b) => b.length - a.length)) {
-    // fallow-ignore-next-line security-sink -- the pattern is a PROPER_NOUNS entry from this file, regex-escaped; no input reaches it; verified 2026-10-14
+    // fallow-ignore-next-line security-sinks -- the pattern is a PROPER_NOUNS entry from this file, regex-escaped; no input reaches it; verified 2026-10-14
     out = out.replace(new RegExp(`\\b${noun.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), keep)
   }
   let first = true
