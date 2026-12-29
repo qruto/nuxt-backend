@@ -143,9 +143,9 @@ export function createLifecycle(
 
   // ── Save offers ────────────────────────────────────────────────────────
 
-  /** The terms of a downgrade to a plan, at the subscription's interval or else by the month: `null` for one not sold, not cheaper, or on a provider that schedules no plan change and so could not keep it. */
+  /** The terms of a downgrade to a plan, at the subscription's interval or else by the month: `null` for one not sold, or not cheaper. */
   const downgradeTo = async (ctx: RunQueryCtx, subscription: BillingSubscription, plan: string) => {
-    if (!capabilities.scheduledChanges || catalogIds?.retired?.includes(plan)) return null
+    if (catalogIds?.retired?.includes(plan)) return null
     const prices = catalogIds?.plans?.[plan]
     const productId = prices?.[(planOf(subscription.productId)?.interval ?? 'month') as 'month'] ?? prices?.month
     if (!productId || productId === subscription.productId || await freePlan.isFreeProduct(ctx, productId)) return null

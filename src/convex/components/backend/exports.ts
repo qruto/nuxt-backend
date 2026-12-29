@@ -133,6 +133,7 @@ export const EXPORT_LISTS = {
   billingCustomers: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingCustomers', rows => rows.withIndex('entityId_provider', q => q.eq('entityId', entityId)))) },
   billingSubscriptions: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingSubscriptions', rows => rows.withIndex('entityId_endedAt', q => q.eq('entityId', entityId)).order('desc'))) },
   billingScheduledChanges: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingSubscriptionChanges', rows => rows.withIndex('userId', q => q.eq('userId', entityId)).order('desc'))) },
+  billingPlannedChanges: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingPlannedChanges', rows => rows.withIndex('entityId', q => q.eq('entityId', entityId)))) },
   billingTrials: { source: 'billing', reads: ({ userId }) => [read('billingTrials', rows => rows.withIndex('ownerUserId', q => q.eq('ownerUserId', userId)).order('desc'))] },
   billingFreeMonths: { source: 'billing', reads: ({ userId }) => [read('billingFreeMonths', rows => rows.withIndex('userId', q => q.eq('userId', userId)))] },
   billingSaveOffers: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingSaveOffers', rows => rows.withIndex('entityId_madeAt', q => q.eq('entityId', entityId)).order('desc'))) },

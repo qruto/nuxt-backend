@@ -27,7 +27,7 @@ export interface BillingCapabilities {
   invoices: 'none' | 'link' | 'pdf'
   /** `signed`: the provider signs the query it appends to the success URL (Creem), and `finishCheckout` verifies it. `plain`: nothing to verify; the checkout is read back by id. */
   redirect: 'plain' | 'signed'
-  /** Whether a plan change can wait for the period's end, and be taken back until then. Creem changes a subscription at once, with no change it holds for later. */
+  /** Whether the provider itself keeps a plan change that waits for the period's end. Where it doesn't (Creem changes a subscription at once), the backend keeps the change and makes it shortly before the period ends: the app and the customer see the same. */
   scheduledChanges: boolean
   /** Whether a plan change made in a trial can end it with the new plan's first payment. Creem ends one early only for the stores it turned that on for, so there every change keeps the trial. */
   endsTrial: boolean
@@ -118,7 +118,8 @@ export interface ChangePlanInput {
    * `next_period`: keep the old plan until the period ends (a Stripe
    * subscription schedule, Dodo `effective_at: next_billing_date`, Polar's
    * pending update). Creem has no schedule: it switches at once and bills
-   * the new price from the renewal.
+   * the new price from the renewal, so the backend asks for it shortly
+   * before the period ends.
    */
   proration: 'immediately' | 'next_period'
   /**

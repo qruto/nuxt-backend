@@ -577,11 +577,10 @@ export interface BillingDomain {
    * scheduled for the end of the period paid for (`next_period`) whatever
    * `proration` says: that period's credits were granted up front, so an
    * immediate switch would hand back money while they stay spent. During a
-   * trial a cheaper price is taken at once. A provider that schedules no
-   * change (`capabilities.scheduledChanges`: Creem) takes a cheaper price
-   * at once too, and refuses a yearly price left for a monthly one, as it
-   * does `next_period`: `unavailable`, reason `provider_unsupported`. Call
-   * from an **action**; the
+   * trial a cheaper price is taken at once. A provider that keeps no change
+   * for later (`capabilities.scheduledChanges`: Creem) is asked for it by
+   * your backend, about an hour before the period ends. Call from an
+   * **action**; the
    * packaged `changePlan` function does it for the caller, with the
    * prorations a client may pick.
    */

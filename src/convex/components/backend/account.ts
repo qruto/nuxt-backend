@@ -331,6 +331,7 @@ export const ERASURE_PARTICIPANTS = {
       await budget.remove(ctx, 'billingCreditGrants', () => ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', entityId)).take(budget.left))
       if (!erasure.appBilling) {
         await budget.remove(ctx, 'billingCustomers', () => ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId)).take(budget.left))
+        await budget.remove(ctx, 'billingPlannedChanges', () => ctx.db.query('billingPlannedChanges').withIndex('entityId', q => q.eq('entityId', entityId)).take(budget.left))
         await budget.remove(ctx, 'billingSubscriptions', () => ctx.db.query('billingSubscriptions').withIndex('entityId_endedAt', q => q.eq('entityId', entityId)).take(budget.left))
         await budget.remove(ctx, 'billingOrders', () => ctx.db.query('billingOrders').withIndex('entityId_paidAt', q => q.eq('entityId', entityId)).take(budget.left))
       }

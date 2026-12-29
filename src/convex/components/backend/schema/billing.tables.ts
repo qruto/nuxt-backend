@@ -734,6 +734,26 @@ export const billingTables = {
     .index('createdAt', ['createdAt'])
     // The outbox runner's read: the subscriptions due to change on their own.
     .index('provider_wakeAt', ['provider', 'wakeAt']),
+  // A plan change that waits for the end of the paid period, at a provider
+  // that keeps none for later (Creem): the backend keeps it, and the outbox
+  // runner makes it shortly before the period ends (billing/pipeline/planned.ts).
+  // One row per subscription, gone once the change is made, taken back or
+  // overtaken. The subscription's own row carries it as its `pendingChange`.
+  billingPlannedChanges: defineTable({
+    provider: vBillingProvider,
+    subscriptionId: v.string(),
+    entityId: v.string(),
+    /** The product the subscription had when the change was asked for. */
+    fromProductId: v.string(),
+    productId: v.string(),
+    /** The end of the period paid for. */
+    appliesAt: v.number(),
+    /** When the runner looks at it next; absent while the subscription is paused, and once a delivery alone moves it on. */
+    runAt: v.optional(v.number()),
+  })
+    .index('provider_subscriptionId', ['provider', 'subscriptionId'])
+    .index('entityId', ['entityId'])
+    .index('provider_runAt', ['provider', 'runAt']),
   // Each paid order, with what was taken back of it. `refundedAmount` is
   // the sum of the `billingReversals` rows counted into it, never a number a
   // delivery sets: two refunds of one order arriving at once add up.

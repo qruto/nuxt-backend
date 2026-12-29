@@ -6460,6 +6460,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         Name
       >;
+      claimPlannedChanges: FunctionReference<
+        "mutation",
+        "internal",
+        { limit?: number; provider: "polar" | "stripe" | "dodo" | "creem" },
+        Array<{ subscriptionId: string }>,
+        Name
+      >;
       deferWake: FunctionReference<
         "mutation",
         "internal",
@@ -6469,6 +6476,17 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           subscriptionId: string;
         },
         null,
+        Name
+      >;
+      dropPlannedChange: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          runEffects?: string;
+          subscriptionId: string;
+        },
+        boolean,
         Name
       >;
       dueWakes: FunctionReference<
@@ -6512,6 +6530,30 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { provider: "polar" | "stripe" | "dodo" | "creem" },
         number | null,
+        Name
+      >;
+      planChange: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          appliesAt: number;
+          fromProductId: string;
+          productId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          runEffects?: string;
+          subscriptionId: string;
+        },
+        null,
+        Name
+      >;
+      plannedChangeDue: FunctionReference<
+        "query",
+        "internal",
+        {
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          subscriptionId: string;
+        },
+        null | string,
         Name
       >;
       retryFailedEffects: FunctionReference<

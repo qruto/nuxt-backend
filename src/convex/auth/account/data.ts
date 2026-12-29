@@ -127,7 +127,7 @@ export const ACCOUNT_DATA_SOURCES = {
   billing: {
     capability: 'billing',
     where: 'component',
-    tables: ['billingEntitlements', 'billingSubscriptionChanges', 'billingDiscountAttempts', 'billingQuotaKeys', 'billingTrials', 'billingFreeMonths', 'billingDeletions', 'billingSaveOffers', 'billingCreditGrants', 'billingUsage', 'billingCustomers', 'billingSubscriptions', 'billingOrders', 'billingReversals', 'billingCheckouts', 'billingEffects', 'billingCommerceCustomers', 'billingCommerceOrders'],
+    tables: ['billingEntitlements', 'billingSubscriptionChanges', 'billingDiscountAttempts', 'billingQuotaKeys', 'billingTrials', 'billingFreeMonths', 'billingDeletions', 'billingSaveOffers', 'billingCreditGrants', 'billingUsage', 'billingCustomers', 'billingSubscriptions', 'billingPlannedChanges', 'billingOrders', 'billingReversals', 'billingCheckouts', 'billingEffects', 'billingCommerceCustomers', 'billingCommerceOrders'],
     holds: 'The plans, features and credit balances of the account\'s billing entities, how much of each plan quota they hold, and their scheduled plan changes; their customer ids at the provider, subscriptions, checkouts, paid orders and refunds (amounts, tax, currency, who opened or asked for each, never a card), and the invoice files kept for them; the save offers the cancel flow made them, the trial the account used, and the last month its personal workspace got the free plan\'s credits. On Stripe, Dodo or Creem also the credit grants those orders made and the credits they spent. Until the 0.7.0 data migrations delete them, also the customer ids and orders 0.6\'s adapters kept.',
     keyedBy: ['account', 'entity'],
     erasure: 'deleted',

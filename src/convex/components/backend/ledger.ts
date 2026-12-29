@@ -939,6 +939,7 @@ async function dropRows<Table extends TableNames>(ctx: MutationCtx, table: Table
 /** What deletes everything kept of an entity here, each at most `count` rows of a table. */
 const ENTITY_ROWS: ReadonlyArray<(ctx: MutationCtx, entityId: string, count: number) => Promise<number>> = [
   async (ctx, entityId, count) => dropRows(ctx, 'billingCustomers', await ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId)).take(count)),
+  async (ctx, entityId, count) => dropRows(ctx, 'billingPlannedChanges', await ctx.db.query('billingPlannedChanges').withIndex('entityId', q => q.eq('entityId', entityId)).take(count)),
   async (ctx, entityId, count) => dropRows(ctx, 'billingSubscriptions', await ctx.db.query('billingSubscriptions').withIndex('entityId_endedAt', q => q.eq('entityId', entityId)).take(count)),
   async (ctx, entityId, count) => dropRows(ctx, 'billingOrders', await ctx.db.query('billingOrders').withIndex('entityId_paidAt', q => q.eq('entityId', entityId)).take(count)),
   async (ctx, entityId, count) => dropRows(ctx, 'billingReversals', await ctx.db.query('billingReversals').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(count)),
