@@ -8,11 +8,12 @@ import { DOCS_VERSION } from '~~/shared/docs-version'
  * (PmMenu.vue). An amber light stands before a line that is not on npm yet
  * (`DOCS_VERSION.released`).
  */
-const { github } = useAppConfig()
+const { github, ui } = useAppConfig()
 const repository = github ? github.url : undefined
 
 const status = DOCS_VERSION.released ? 'on npm' : 'not on npm yet'
-const items = [
+interface Item { label: string, icon?: string, type?: 'label', to?: string, target?: '_blank' }
+const items: Item[][] = [
   [{ type: 'label' as const, label: `${DOCS_VERSION.line} · ${status}` }],
   [
     { label: 'Changelog', icon: 'i-lucide-scroll-text', to: '/docs/operate/releases/changelog' },
@@ -52,6 +53,7 @@ const early = useEarlyPress('release', () => {
         class="size-3.5"
         aria-hidden="true"
       />
+      <IconsAhead :names="[...items.flat().map(item => item.icon), ui.icons.external]" />
     </button>
   </UDropdownMenu>
 </template>

@@ -27,5 +27,6 @@ function flip() {
       :name="on ? 'i-lucide-volume-2' : 'i-lucide-volume-off'"
       class="size-5"
     />
+    <IconsAhead :names="['i-lucide-volume-2', 'i-lucide-volume-off']" />
   </button>
 </template>
