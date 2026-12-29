@@ -8,9 +8,10 @@ import { COPY_ICONS } from '~~/shared/pixels'
  * pixels. They turn into a tick, or a cross where the browser refuses. Under
  * its tick the key stays down and cannot be pressed: it has just done it. `name`
  * says what it copies to a screen reader, and a polite status how it went.
+ * With a `label` it is a key among others, in no well, and says so itself.
  */
 defineOptions({ inheritAttrs: false })
-const props = defineProps<{ text: string, name: string }>()
+const props = defineProps<{ text: string, name: string, label?: string }>()
 const { state, copy } = useCopy()
 const copied = computed(() => state.value === 'copied')
 const said = computed(() => ({
@@ -23,17 +24,18 @@ const said = computed(() => ({
 <template>
   <button
     type="button"
-    class="k w-[var(--k-h,40px)] shrink-0 px-0! [--k-r:calc(var(--slot-r)-var(--gap))]"
-    :class="{ 'k-down pointer-events-none': copied }"
+    class="k shrink-0"
+    :class="[props.label ? 'k-name' : 'w-[var(--k-h,40px)] px-0! [--k-r:calc(var(--slot-r)-var(--gap))]', { 'k-down pointer-events-none': copied }]"
     :aria-disabled="copied || undefined"
-    :aria-label="`Copy the ${props.name}`"
+    :aria-label="props.label ? undefined : `Copy the ${props.name}`"
     v-bind="$attrs"
     @click="copied || copy(props.text)"
   >
     <HomePixels
       :icon="COPY_ICONS[state]"
-      class="size-[44%] [--glyph:currentColor]"
-    />
+      :class="props.label ? 'size-4' : 'size-[44%]'"
+      class="[--glyph:currentColor]"
+    />{{ props.label }}
   </button>
   <span
     class="sr-only"

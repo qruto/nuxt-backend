@@ -4,7 +4,7 @@ import { DOCS_VERSION } from '~~/shared/docs-version'
 /**
  * The release line these docs describe: lettering with an arrow, like the
  * places at the left, because its menu leads somewhere, to the release pages,
- * npm and GitHub. It sets nothing, which is what the field beside it is for
+ * npm and GitHub. It sets nothing, which is what the screen beside it is for
  * (PmMenu.vue). An amber light stands before a line that is not on npm yet
  * (`DOCS_VERSION.released`).
  */
@@ -24,16 +24,23 @@ const items = [
     ...(repository ? [{ label: 'Releases on GitHub', icon: 'i-simple-icons-github', to: `${repository}/releases`, target: '_blank' as const }] : []),
   ],
 ]
+
+const open = ref(false)
+const early = useEarlyPress('release', () => {
+  open.value = true
+})
 </script>
 
 <template>
   <UDropdownMenu
+    v-model:open="open"
     :items="items"
     :content="{ align: 'end', sideOffset: 8 }"
   >
     <button
       type="button"
       class="k k-nav k-flat gap-1.5! normal-case! tracking-normal! [--k-fs:13px]"
+      :data-early="early"
     >
       <Led
         v-if="!DOCS_VERSION.released"

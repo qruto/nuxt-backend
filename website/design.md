@@ -30,10 +30,9 @@ follows from it:
 
 A screen is the one other light. At night it spills on the page round it, in the
 colour of its own glass: one layer of the signal's bloom, faint and **as wide on
-every side**. It has no offset, and it never tints the socket. Light that
-gathers under a screen says the screen hangs over the page, and a socket in the
-screen's colour is a frame round it: either way the recess is gone. The first
-screen has the most of it (`lcd-cast`). **No line is lit at the glass's foot.**
+every side**. It has no offset: light that gathers under a screen says the
+screen hangs over the page, and then the recess is gone. The first screen has
+the most of it (`lcd-cast`). **No line is lit at the glass's foot.**
 A screen lit at both ends has no light above it, and its foot looks flat where
 its top looks round.
 
@@ -50,7 +49,7 @@ shines. What carries it differs:
 | | By night | By day |
 | --- | --- | --- |
 | A screen stands out by | light: glyphs far brighter than the ground | colour: saturated green glass, since nothing is brighter than white |
-| A glyph is | the light | the dark segment in front of the light, with a little shade under it |
+| A glyph is | the light | the dark segment in front of the light, with a pale shade of it underneath |
 | A part is raised by | a lit rim over deep shade | a hairline and a contact line; the cast is barely there |
 | A well is | near-black | one step under the ground, never a mid grey |
 | A screen lights | a breath of the page round it | nothing: its colour is enough |
@@ -65,7 +64,7 @@ shines. What carries it differs:
   few pixels, and nothing glows inside it.
 - **The LCD** carries what the site shows, and it is always on: at night lit
   glyphs on near-black glass; by day green glass, brightest in the middle,
-  in a pale bezel, with dark green glyphs. What glows by day is the
+  in a deeper green bezel, with dark green glyphs. What glows by day is the
   `--*-bloom` of a signal, a brighter colour than the lamp's, because light
   shows on a pale page only as colour. A screen that is read line by line (code,
   a menu, the search) takes `lcd-page`: near-white glass by day.
@@ -108,6 +107,13 @@ Each family reads the same way:
 A sentence on green glass is dark green (`--lcd-ink`), on an orange one dark
 orange (`--lcd-orange-ink`), and a key moulded of the glass is lettered in the
 same ink. The page's own `--ink` is for the neutral faces alone.
+
+**No grey and no white of the page on a coloured ground.** Next to a colour a
+neutral is dirt. A screen, its socket, the keys beside it, the wells in it and
+every edge of theirs are shades of one light, from its palest tint (`--pale`,
+which a lit edge is by day in place of white) to its deepest. One block at the
+foot of tokens.css works them all out from two colours: `--tone`, the glyph's,
+and `--light`, what it gives off.
 
 Light versus dark is the *ramp*, not a second palette. Dark text runs each
 ramp's **400** step, which *is* the lit signal. Light text runs **500**: a lit
@@ -184,12 +190,12 @@ rewrites the table):
 | `--engrave-ink-sm` | ground | 5.45:1 | 5.72:1 | 4.5:1 |
 | `--engrave-ink-sm` | raised | 5.51:1 | 5.81:1 | 4.5:1 |
 | `--engrave-ink-sm` | well | 5.21:1 | 6.46:1 | 4.5:1 |
-| `--emb-ink` | ground | 7.55:1 | 12.46:1 | 4.5:1 (raised titles) |
-| `--emb-ink` | raised | 7.63:1 | 11.10:1 | 4.5:1 (raised titles) |
-| `--emb-hi` | ground | 5.62:1 | 14.59:1 | 4.5:1 (raised titles) |
-| `--emb-hi` | raised | 5.68:1 | 13.00:1 | 4.5:1 (raised titles) |
-| `--emb-lo` | ground | 9.97:1 | 9.33:1 | 4.5:1 (raised titles) |
-| `--emb-lo` | raised | 10.08:1 | 8.31:1 | 4.5:1 (raised titles) |
+| `--emb-ink` | ground | 8.71:1 | 12.46:1 | 4.5:1 (raised titles) |
+| `--emb-ink` | raised | 8.81:1 | 11.10:1 | 4.5:1 (raised titles) |
+| `--emb-hi` | ground | 6.31:1 | 14.59:1 | 4.5:1 (raised titles) |
+| `--emb-hi` | raised | 6.38:1 | 13.00:1 | 4.5:1 (raised titles) |
+| `--emb-lo` | ground | 10.43:1 | 9.33:1 | 4.5:1 (raised titles) |
+| `--emb-lo` | raised | 10.54:1 | 8.31:1 | 4.5:1 (raised titles) |
 | `--focus` | ground | 5.20:1 | 9.29:1 | 3:1 (focus ring) |
 | `--focus` | raised | 5.25:1 | 8.28:1 | 3:1 (focus ring) |
 | `--focus` | well | 4.66:1 | 10.90:1 | 3:1 (focus ring) |
@@ -219,7 +225,6 @@ rewrites the table):
 | `--lcd-pink-ink` | `--lcd-pink-lit`, `--lcd-pink-ground`, `--lcd-pink-foot` under `--lcd-sheen` | 6.86:1 | 9.53:1 | 4.5:1 |
 | `--lcd-err` | `--lcd-red-lit`, `--lcd-red-ground`, `--lcd-red-foot` under `--lcd-sheen` | 4.52:1 | 6.47:1 | 4.5:1 |
 | `--lcd-red-ink` | `--lcd-red-lit`, `--lcd-red-ground`, `--lcd-red-foot` under `--lcd-sheen` | 6.45:1 | 9.43:1 | 4.5:1 |
-| `--lcd-on` | `--lcd-ok`, `--lcd-warn` under `--lcd-sheen` | 5.66:1 | 8.07:1 | 4.5:1 |
 | `--lcd-ok` (display-p3) | `--lcd-lit`, `--lcd-ground`, `--lcd-foot` under `--lcd-sheen` | 5.57:1 | 7.69:1 | 4.5:1 |
 | `--lcd-warn` (display-p3) | `--lcd-lit`, `--lcd-ground`, `--lcd-foot` under `--lcd-sheen` | 4.76:1 | 7.72:1 | 4.5:1 |
 <!-- contrast:end -->
@@ -295,7 +300,7 @@ of what it does:
 | --- | --- | --- |
 | **−1** a well | what a reader fills or has chosen, and what a value sits in: `slot`, `field`, the chosen row | a deeper tint of the very face it is cut in, shade under its top edge, a lit lip below |
 | **0** the ground | the page, a place to go | nothing |
-| **1** a plate, a screen, and what works a screen | `unit`, `plaque`, `lcd`, `bank` | a plate has a lit rim and a soft cast. A screen stands in a **socket** cut in the face around it, of that face's own metal in shade and never of the screen's colour: darkest for a few pixels under its upper wall, even below that, with a crisp dark edge over it and a lit lip under it. The glass in it is convex, so it is drawn the other way round: lit along the top, deeper in its own colour at the foot. A menu floats, so it has no socket |
+| **1** a plate, a screen, and what works a screen | `unit`, `plaque`, `lcd`, `bank` | a plate has a lit rim and a soft cast. A screen stands in a **socket** cut in the face around it, its floor in the shade of the screen's own colour: darkest for a few pixels under its upper wall, even below that, with a crisp dark edge over it and a lit lip under it. The glass in it is convex, so it is drawn the other way round: lit along the top, deeper in its own colour at the foot. A menu floats, so it has no socket |
 | **2** a key | what a reader presses: `k`, `cap`, the keys of a list | a 2px wall under its face, whatever its size |
 
 **A material has six colours, and a level has one recipe.** What a part is made
@@ -310,17 +315,22 @@ which is written once, at the foot of tokens.css:
 
 | Recipe | Level | Geometry |
 | --- | --- | --- |
-| `--slot` | −1 | 2px of `--dent` under the top edge, a 1px `--lip` below |
+| `--slot` | −1 | a crisp 2px step of `--dent` under the top edge and 3px of shade below it, a 1px `--lip` under the cut |
 | `--raised` | 1 | a 1px `--lit` top edge, a 2px `--foot` |
 | `--key-shadow` | 2 | `--raised` on a 2px `--key-wall`, and a 5px `--cast` |
 | `--key-shadow-down` | 2, pressed | `--dent` under the top edge, and no wall |
 
-Metal has the six in tokens.css, and the glass and the GO key their own in
-console.css, so a pale key and the green one beside it are one key in two
-colours. A `slot` on the glass is cut in the glass and a `k` is moulded of it:
+Metal has the six at the top of tokens.css, a coloured ground works out its own
+at the foot of it, and the GO key's are in console.css, so a pale key and the
+green one beside it are one key in two colours. A `slot` on the glass is cut in the glass and a `k` is moulded of it:
 there is no second recipe for a control on a screen. A new part takes a recipe;
 it never writes a shadow of its own. `/__parts` shows the levels side by side on
 every material.
+
+**An edge is crisp.** A lit edge, the foot of a glass, the step of a cut and the
+wall under a key are bands of one colour with no blur, one to three pixels high.
+Blur is for what a part casts on the page. A blurred edge reads as a smudge, and
+the whole part as out of focus.
 
 **Corners are concentric.** The inner radius is the outer one less the gap
 between them, so the band between two edges has one width all the way round. A
@@ -351,6 +361,10 @@ when it is pressed. The socket's floor is one width around them (`--socket`,
 to the edge, because the two are one instrument. The words under a socket start 12px in: where the screen starts, and
 4px more for its round corner. Two things stay out: those words, and a control that
 changes one line on the glass, which stands on the glass beside that line.
+
+**Keys are small.** A key on the homepage or in the docs is one line high, its
+picture before its name. A tall key with a picture over a name is for a panel
+the reader works all the time, never for a choice of three.
 
 **One colour to a screen.** A screen is lit in one hue, its group's: green for
 access, cyan for data and AI, orange for customers, pink for operations. What
@@ -433,8 +447,8 @@ properties its part reads, so parts and modifiers compose in any order
 | `bar` | the header: opaque, with a seam below and, from `lg`, a lit top edge. Its ground goes on above it, so that nothing shows behind a phone's status bar | — |
 | `seam` | the footer's cut | — |
 | `rule-carved` | a machined groove under a heading: a hairline with a lit lip below (the prose h2) | — |
-| `code-plate` | a code block's filename plate | — |
-| `k` | a key: 40px, mono uppercase lettering; down when `:active`, `.k-down`, `aria-pressed` or `aria-current` (then lettered green, or in its signal's ink: `--k-ink-current`) | `k-nav` (34px, 44px on touch), `k-xs` (28px), `k-name` (a picture over a name, as its owner writes it), `k-flat` (lettering with no key around it, a line of light under it when current, which grows from its middle under the pointer: a place to go), `k-go` (lit green, the one primary), `k-warn`, `k-err` |
+| `code-plate` | a code block's filename plate, of the screen's own colour | — |
+| `k` | a key: 40px, mono uppercase lettering; down when `:active`, `.k-down`, `aria-pressed` or `aria-current` (then lettered green, or in its signal's ink: `--k-ink-current`) | `k-nav` (34px, 44px on touch), `k-xs` (28px), `k-name` (a name as its owner writes it, after its picture), `k-flat` (lettering with no key around it, a line of light under it when current, which grows from its middle under the pointer: a place to go), `k-go` (lit green, the one primary), `k-warn`, `k-err` |
 | `led` | an LED | `led-ok`, `led-warn`, `led-err`, `led-off`, `led-lg`, `led-pulse`, `led-square` (a second meaning's shape) |
 | `strip` | a tritium strip, lying flat | `strip-v` (standing), `strip-ok`, `strip-warn`, `strip-err` |
 | `lcd` | a display in a socket cut in the face around it, its glass convex and scanned, lit by night and by day; its corner follows the face's `--gap`; anything on it that is not a glyph is lit green, or takes `--lcd-ink` when it is a sentence to read | `lcd-warn` (the amber glass, for what waits for a person), `lcd-page` (read line by line: near-white glass by day), `lcd-cast` (the widest glow at night, on the first screen only), `lcd-bare` (no socket, edge to edge) |
@@ -500,8 +514,8 @@ Tailwind's scan finds every part it must emit.
 
 | Part | Use | Ink |
 | --- | --- | --- |
-| `emb` | a page's or a section's title, raised off the metal: a face that darkens toward its foot, a lit edge along its top, a wall a twentieth of an em deep and one soft cast, all in `em`. Its three tones have one order in both themes: the edge along the top is the lightest, the face is in the middle, and the wall is the darkest, never paler than the letter. By day the face is a middle grey, to leave room on both sides | `--emb-hi` to `--emb-lo` |
-| `emb-sm` | the same relief in one ink, for a title that carries more than letters: a rule, a link, code | `--emb-ink` |
+| `emb` | a page's or a section's title, raised off the metal: a face that darkens toward its foot, a lit edge along its top and a wall a twentieth of an em deep, all in `em`. By day a title is deep green, as the letters on the first screen are, and casts a pale tint of the same green: a dark shade under a dark letter only makes the letter fatter. At night the letter is pale, so its wall is the dark one, with one soft cast under it | `--emb-hi` to `--emb-lo` |
+| `emb-sm` | the same relief in one ink, for a title that carries more than letters: a rule, a link, code. A smaller heading (h3, h4) has the ink alone, with no relief | `--emb-ink` |
 | `engr` | an engraved label at any size | `--engrave-ink-sm` (4.5:1) |
 | `engr-lt` | the same cut in a brighter ink | `--ink-dim` |
 | `stamp` | the uppercase mono label | `--ink-dim` |
@@ -528,7 +542,7 @@ There are five distances (tokens.css), and nothing in between:
 | `--space-part` | 24px, 36px | the parts of one thing: a demo and the words about it, a table and its note |
 | `--space-head` | 32px, 68px | a section's heading and what it heads |
 | `--space-item` | 52px, 88px | two things in one section |
-| `--space-bay` | 80px, 136px | a section's own edge, over and under the line of light |
+| `--space-bay` | 68px, 108px | a section's own edge, over and under the line of light |
 
 Side by side there are two, and they are kept close, so a row of screens is as
 far from the edge of a tablet as from its neighbour:
@@ -540,7 +554,7 @@ far from the edge of a tablet as from its neighbour:
 
 - Inside a thing the gaps are always smaller than the gap to the next one. A
   heading is the first test of it: on a phone it stands 32px over its own
-  content and 160px under the section before.
+  content and 136px under the section before.
   When a block feels dense, move its neighbours away before shrinking it.
 - Distance comes before a frame. A border, a card or a `socket` is for the
   parts of one device, never for telling two features apart.
@@ -549,7 +563,7 @@ far from the edge of a tablet as from its neighbour:
 - **The homepage sells, and the docs explain.** A block of it says one thing in
   one large figure or sight, with a sentence under it. Lists, tables and whole
   transcripts are the docs', and the block's title leads there.
-- Glass needs margins too: 28px on a service's screen, 32px on a demo's, 72px on
+- Glass needs margins too: 24px on a service's screen, 32px on a demo's, 72px on
   the hero.
 - **What leads to the docs shows a book.** The words under a screen are one link,
   and a small key with a book on it stands at the end of their title, as on a
@@ -568,7 +582,8 @@ overrides where Nuxt UI has a slot:
 | `header.root` | `bar` |
 | `pageHeader.title` | `font-display emb` |
 | `prose.h1` · `prose.h2` | `emb` · `emb-sm` with a carved rule |
-| `prose.pre` | `lcd lcd-page` + `code-plate`: code is on a screen, under a metal plate with its file's name |
+| `prose.h3` · `prose.h4` | the titles' ink, `--emb-ink` |
+| `prose.pre` | `lcd lcd-page` + `code-plate`: code is on a screen, under a plate of its colour with its file's name |
 | `prose.codeGroup` | `code-plate`, the chosen file in a `slot slot-xs` |
 | `tabs` | a `slot slot-pill` of keys, the chosen one a `plaque` lettered green |
 | `prose.steps` | the step's number is a `digit` |
@@ -587,18 +602,20 @@ Where a slot is not enough, the site shadows the Docus component
 - **The header** has two kinds of control, and they never look alike. What
   **leads somewhere** is lettering (`k-nav k-flat`), lit underneath while the
   reader is there or its menu is open. Docs and Playground say so for their whole
-  section (`aria-current="true"`), and Playground carries its LED (`ok` when
-  the playground's deployment answers, `err` when it does not, `off` until it is
-  known). The release line opens a menu of pages and of links out, so it is
+  section (`aria-current="true"`), and Playground carries its LED, lit green and
+  steady: the playground is up unless its deployment says otherwise, and then it
+  is red. A lamp that waits, unlit or breathing, says something is wrong. The release line opens a menu of pages and of links out, so it is
   lettering with an arrow, and an amber LED stands before it until it is on npm.
-  What **holds something of the reader's** is a well: the search, and the package
-  manager (`<PmMenu>`), a field with a select's pair of arrows, as wide as its
+  The search is what a reader fills, so it is a **well**, and the only one in the
+  bar. The package manager (`<PmMenu>`) is a setting that is on, so it is a small
+  **screen** with its name in pixels and a select's pair of arrows, as wide as its
   list. It changes every command on the site, so no command has tabs of its own.
   The two are one height, 32px, at every width, and a finger's reach goes 6px
   past their edges on both sides: a slim bar keeps the page the loud part. The switch of the sounds
   (`<SoundSwitch>`, §11) holds nothing to read, so beside them it is its icon
   alone, as GitHub is its mark; below `lg` the drawer has both. The menus open
-  as lit screens, from the control that opened them. The six tabs below are lit
+  as lit screens, from the control that opened them, and a press before the page
+  is alive opens them too (`shared/early-press.ts` keeps it until then). The six tabs below are lit
   underneath as the places are. GitHub is its mark. There is no light/dark toggle. Below `lg` a
   drawer carries all of it above the six tabs; the menu toggle folds its three
   bars in CSS.
@@ -664,16 +681,21 @@ key.
   A fader's cap is taken hold of, so it rises a little and lights a ring.
 - Presses are fast: 120–130ms, transform and shadow only (`--press`).
 - Transitions use `--transition` (180ms, an ease-out curve).
-- A live LED breathes (`led-pulse`); nothing else moves at rest.
+- An LED breathes (`led-pulse`) beside a thing that runs while the reader looks
+  at it, a live demo or a job. One that says a thing is up is steady, as in the
+  header. Nothing else moves at rest.
 - The homepage moves with the reader's scroll (`recede`, `rise`,
   `groove`): CSS on a view timeline, off the main thread. A
   browser without one, and a reader who asks for less motion, sees every part
   in its place. An entrance ends low on the screen, before the part is
   where it is read.
-- Two things fly from one state of the site into the next, by view transitions
-  (`assets/css/flights.css`): the header's search into its dialog and back, and
-  a service's title on the homepage into its docs page's. A browser without
-  them changes state plainly, and so does a reader who asks for less motion.
+- Two things fly from one state of the site into the next
+  (`assets/css/flights.css`). The search's screen comes out of the header's field
+  and goes back to it, by `transform` and `opacity` alone. A service's title on
+  the homepage flies into its docs page's, by a view transition, which is for a
+  change of page and nothing smaller: it takes a picture of the whole page, and
+  Safari stands still for it. A browser without them changes state plainly, and so
+  does a reader who asks for less motion.
 - A reader who goes back lands where they left (`app/router.options.ts` scrolls
   before the view transition takes its picture of the page).
 - Each capability's icon has a motion of its own (`shared/pixel-motion.ts`),
@@ -684,6 +706,9 @@ key.
   (app.css).
 - Animate `transform` and `opacity`; swap shadow tokens for state rather than
   animating blur.
+- A grain is one line in a small tile that repeats (`background-size`), never a
+  repeating gradient as tall as its element: the page's had thousands of stops, and
+  Safari drew them all again whenever anything on the page changed.
 
 ### Sound
 

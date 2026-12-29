@@ -471,7 +471,7 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
               v-for="name in ['Polar', 'Stripe']"
               :key="name"
               type="button"
-              class="k k-name"
+              class="k k-name [--k-dir:column] [--k-gap:11px]"
             >
               <Led tone="ok" />{{ name }}
             </button>

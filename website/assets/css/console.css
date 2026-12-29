@@ -111,12 +111,9 @@
   --k-r: 8px;
 }
 
-/* A key that is a picture over a name, written as its owner writes it: a
-   maker, a part of the app. */
+/* A key with a name on it, written as its owner writes it: a maker, an agent,
+   a part of the app. Its picture stands before the name. */
 @utility k-name {
-  --k-dir: column;
-  --k-gap: 11px;
-  --k-px: 4px;
   --k-fs: 13px;
   --k-font: var(--font-sans);
   --k-track: normal;
@@ -361,9 +358,6 @@
    `slot` on it is cut in the glass and a `k` is moulded of it. Anything on it
    that is not a `px` glyph is lit in its colour too, never the page's ink. */
 @utility lcd {
-  --ok-lit: var(--lcd-ok);
-  --warn-lit: var(--lcd-warn);
-  --err-lit: var(--lcd-err);
   position: relative;
   overflow: hidden;
   border: var(--lcd-rim, 6px) solid transparent;
@@ -371,18 +365,15 @@
   /* Every glass is two layers, and the socket one. */
   background:
     var(--lcd-face, var(--lcd-glass)),
-    var(--recess);
+    var(--lcd-edge, var(--recess));
   background-clip: padding-box, padding-box, border-box;
   background-origin: padding-box, padding-box, border-box;
   color: var(--c, var(--ok-lit));
   box-shadow:
     var(--lcd-relief,
-      inset 0 0 0 1px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 34%, transparent), transparent),
-      inset 0 1px 0 light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 24%, rgb(255 255 255 / 0.26))),
-      inset 0 2px 0 light-dark(rgb(255 255 255 / 0.90), transparent),
-      inset 0 5px 9px light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.045)),
-      inset 0 -2px 1px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 20%, transparent), rgb(2 12 7 / 0.38)),
-      inset 0 -14px 20px -10px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 13%, transparent), rgb(2 12 7 / 0.18))),
+      inset 0 0 0 1px light-dark(color-mix(in srgb, var(--tone) 38%, transparent), transparent),
+      inset 0 2px 0 light-dark(var(--pale), color-mix(in srgb, var(--light) 26%, transparent)),
+      inset 0 -3px 0 light-dark(color-mix(in srgb, var(--tone) 18%, transparent), rgb(2 12 7 / 0.38))),
     var(--lcd-frame, var(--recess-lip)),
     var(--lcd-cast, 0 0 26px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 7%, transparent)));
 
@@ -427,42 +418,12 @@
     }
   }
 
-  /* A well in the glass: its own light, deeper. */
-  --sink: light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 26%, transparent), color-mix(in srgb, color-mix(in oklab, var(--bloom, var(--ok-bloom)) 9%, #020503) 62%, transparent));
-  /* The six colours of relief (tokens.css), of the glass: a key moulded of it
-     and a slot cut in it. A wall is its key's own colour, deeper than the foot
-     of its face, and no more: a vivid one is a bar under a pale key. */
-  --lit: light-dark(#fff, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 34%, transparent));
-  --foot: light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 13%, transparent), rgb(2 12 7 / 0.34));
-  --key-wall: light-dark(color-mix(in oklab, var(--c, var(--ok-lit)) 34%, color-mix(in oklab, var(--bloom, var(--ok-bloom)) 52%, #fff)), color-mix(in oklab, var(--bloom, var(--ok-bloom)) 19%, #04120a));
-  --cast: light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 24%, transparent), rgb(2 12 7 / 0.45));
-  --dent: light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 42%, transparent), rgb(2 12 7 / 0.75));
-  --lip: light-dark(rgb(255 255 255 / 0.80), rgb(200 255 220 / 0.12));
-  --seam: light-dark(color-mix(in oklab, var(--c, var(--ok-lit)) 34%, color-mix(in oklab, var(--bloom, var(--ok-bloom)) 52%, #fff)), color-mix(in oklab, var(--bloom, var(--ok-bloom)) 14%, #04120a));
-  --key-ink: var(--lcd-ink);
-  --key-face: linear-gradient(180deg,
-    light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 5%, #fff), color-mix(in oklab, var(--bloom, var(--ok-bloom)) 38%, #18211c)),
-    light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 28%, #fff), color-mix(in oklab, var(--bloom, var(--ok-bloom)) 24%, #121915)));
-  --key-down: linear-gradient(180deg,
-    light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 58%, #fff), color-mix(in oklab, var(--bloom, var(--ok-bloom)) 8%, #0a110d)),
-    light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 38%, #fff), color-mix(in oklab, var(--bloom, var(--ok-bloom)) 16%, #121915)));
-  /* The primary key takes the glass's colour: by day deep with pale
-     lettering, at night lit with deep lettering. */
-  --go-hi: light-dark(color-mix(in oklab, var(--c, var(--ok-lit)) 80%, var(--bloom, var(--ok-bloom))), color-mix(in oklab, var(--c, var(--ok-lit)) 80%, #fff));
-  --go-lo: light-dark(var(--c, var(--ok-lit)), color-mix(in oklab, var(--c, var(--ok-lit)) 82%, #04120a));
-  --go-down-hi: color-mix(in oklab, var(--c, var(--ok-lit)) 86%, #04120a);
-  --go-down-lo: var(--c, var(--ok-lit));
-  --go-seam: color-mix(in oklab, var(--c, var(--ok-lit)) 78%, #04120a);
-  --go-wall: light-dark(color-mix(in oklab, var(--c, var(--ok-lit)) 74%, #04120a), color-mix(in oklab, var(--c, var(--ok-lit)) 56%, #04120a));
-  --go-ink: light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 8%, #fff), color-mix(in oklab, var(--c, var(--ok-lit)) 16%, #04120a));
-  --go-rim: light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 50%, rgb(255 255 255 / 0.6)), rgb(255 255 255 / 0.6));
-
   &::after {
     content: "";
     position: absolute;
     inset: 0;
     background:
-      repeating-linear-gradient(0deg, var(--lcd-scan) 0 1px, transparent 1px 3px),
+      linear-gradient(0deg, var(--lcd-scan) 1px, transparent 1px) 0 0 / 100% 3px,
       linear-gradient(180deg, var(--lcd-sheen), transparent 36%);
     pointer-events: none;
   }
@@ -608,7 +569,7 @@
    its rows in variants, after any slot class, so they are named here. */
 @utility menu {
   --lcd-rim: 1px;
-  --recess: linear-gradient(light-dark(#bccac1, #2b3a31) 0 0);
+  --lcd-edge: linear-gradient(light-dark(#a5d9b8, #2b3a31) 0 0);
   --lcd-frame: 0 0 #0000;
 
   [data-slot='item'] {
@@ -618,11 +579,11 @@
     &::before { transition: none; }
 
     &[data-highlighted][data-highlighted] {
-      --lcd-ink: var(--lcd-on);
-      color: var(--lcd-on);
+      color: var(--lcd-ink);
 
       &::before {
-        background: var(--c, var(--ok-lit));
+        background: color-mix(in srgb, var(--light) 24%, transparent);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 55%, transparent);
       }
     }
 

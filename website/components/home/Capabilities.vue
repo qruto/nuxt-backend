@@ -5,11 +5,12 @@ import { promiseTimeout, useIntersectionObserver } from '@vueuse/core'
 
 /**
  * What an app gets, by what it is for: a row per group, its name beside its
- * three services, and the next group more than three times as far away as
- * the next service. Each service is a screen of its own, in the colour of its
- * group. A screen holds three
- * things, set well apart: what the service is, what an app gets from it, and
- * at its foot who can run it, each by its own mark. Each icon moves in its
+ * three services. The rows stand as close as the screens in one, so the twelve
+ * read as one panel, and the colour parts the groups; where a group's name
+ * stands over its services, the next group is further away. Each service is a
+ * screen of its own, in the colour of its group. A screen holds three things:
+ * what the service is, what an app gets from it, and at its foot who can run
+ * it, each by its own mark. Each icon moves in its
  * own way (shared/pixel-motion.ts), once as its screen comes in and again
  * under the pointer. Every screen links to its docs; an experimental one says
  * so.
@@ -46,15 +47,15 @@ useIntersectionObserver(modules, (entries) => {
 <template>
   <section class="groove bay">
     <HomeSectionHead :title="`${inWordsCapitalized(HOME_CAPABILITIES.length)} services, one API`">
-      Your code calls the package, and the package calls the provider. The accounts, the dashboards and the
+      Your code calls one package, and it talks to the providers. The accounts, the dashboards and the
       prices stay yours.
     </HomeSectionHead>
 
-    <div class="grid gap-(--space-item)">
+    <div class="grid gap-10 xl:gap-5">
       <section
         v-for="group in groups"
         :key="group.name"
-        class="grid gap-3 sm:gap-6 md:grid-cols-3 xl:grid-cols-[minmax(0,0.72fr)_repeat(3,minmax(0,1fr))]"
+        class="grid gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-[minmax(0,0.6fr)_repeat(3,minmax(0,1fr))]"
         :class="GROUP_HUES[group.name]"
       >
         <h3 class="px px-1 max-sm:mb-2 text-4xl leading-none [--glyph:var(--c)] md:max-xl:col-span-3 xl:pt-7">
@@ -66,7 +67,7 @@ useIntersectionObserver(modules, (entries) => {
           ref="modules"
           :to="entry.docs"
           :data-capability="entry.capability"
-          class="rise lcd lcd-hue grid grid-rows-[auto_1fr_auto] p-5 sm:p-7 text-(--lcd-ink) md:min-h-66 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-(--c)"
+          class="rise lcd lcd-hue grid grid-rows-[auto_1fr_auto] p-5 sm:p-6 text-(--lcd-ink) focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-(--c)"
           @pointerenter="play(entry.capability)"
           @focus="play(entry.capability)"
         >
@@ -80,8 +81,8 @@ useIntersectionObserver(modules, (entries) => {
               :style="{ viewTransitionName: flying === entry.docs ? 'page-title' : undefined }"
             >{{ entry.title }}</span>
           </span>
-          <span class="mt-3.5 text-sm sm:mt-6 leading-relaxed text-pretty">{{ entry.gives }}<template v-if="entry.status === 'experimental'">. Experimental</template></span>
-          <span class="mt-4 flex flex-wrap sm:mt-8 gap-x-5 gap-y-3 text-xs font-semibold">
+          <span class="mt-3.5 text-sm sm:mt-4 leading-relaxed text-pretty">{{ entry.gives }}<template v-if="entry.status === 'experimental'">. Experimental</template></span>
+          <span class="mt-4 flex flex-wrap sm:mt-6 gap-x-5 gap-y-2.5 text-xs font-semibold">
             <span class="sr-only">Runs on </span>
             <span
               v-for="provider in entry.by"

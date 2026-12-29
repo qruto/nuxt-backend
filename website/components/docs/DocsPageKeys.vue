@@ -15,7 +15,7 @@ const props = defineProps<{
 const keys = computed(() => pageKeys(props.page))
 const status = usePlaygroundStatus()
 
-const LED = { live: 'ok', down: 'err', unknown: 'off' } as const
+const LED = { live: 'ok', down: 'err', unknown: 'ok' } as const
 const ICON = { api: 'i-lucide-book-open', source: 'i-simple-icons-github' } as const
 </script>
 
@@ -31,7 +31,6 @@ const ICON = { api: 'i-lucide-book-open', source: 'i-simple-icons-github' } as c
     <Led
       v-if="key.name === 'playground'"
       :tone="LED[status]"
-      :pulse="status === 'live'"
     />
     <UIcon
       v-else

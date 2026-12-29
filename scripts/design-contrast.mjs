@@ -91,7 +91,6 @@ export const PAIRS = [
       { ink: `--lcd-${hue}-ink`, ...glass, note: `reading text on the ${hue} LCD` },
     ]
   }),
-  { ink: '--lcd-on', grounds: ['--lcd-ok', '--lcd-warn'], overlay: ['--lcd-sheen'], min: TEXT, note: 'a lit row of the LCD' },
   // A P3 screen shows the wide-gamut lit values, and the green and yellow
   // glyphs read them.
   ...['--lcd-ok', '--lcd-warn'].map(ink => ({ ink, ...LCD, gamut: 'p3', note: 'LCD glyphs on a P3 screen' })),

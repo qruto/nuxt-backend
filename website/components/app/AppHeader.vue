@@ -2,22 +2,29 @@
 // Docus 5.15.0's AppHeader (test/docs/docus-copies.test.ts pins the
 // source), changed: every control looks like what it does, and what does the
 // same looks the same. What leads somewhere is lettering (Docs, Playground,
-// the release's menu, GitHub's mark), and what holds something of the
-// reader's is a well (the search, the package manager). From lg up the
+// the release's menu, GitHub's mark), what is written in is a well (the
+// search), and a setting is a small screen (the package manager). From lg up the
 // places stand beside the logo, the search in the middle and the rest at the
 // right; below lg a drawer carries them. There is no
 // light/dark toggle: the scheme is the operating system's. The menu toggle
 // is the site's IconMenuToggle, which says whether the menu is open
-// (`aria-expanded`) and moves with the site's motion. A status region says
+// (`aria-expanded`) and moves with the site's motion; pressed before the page
+// is alive, it opens the menu as soon as it is. A status region says
 // when the reader picks another package manager (usePackageManager).
 const { isEnabled: isAssistantEnabled } = useAssistant()
 const { isEnabled, locales } = useDocusI18n()
 const { subNavigationMode } = useSubNavigation()
 const { announcement } = usePackageManager()
+
+const menuOpen = ref(false)
+const early = useEarlyPress('menu', () => {
+  menuOpen.value = true
+})
 </script>
 
 <template>
   <UHeader
+    v-model:open="menuOpen"
     mode="drawer"
     :ui="{ left: 'gap-5 lg:flex-none [&>a]:flex', center: 'flex-1 max-w-md mx-auto', right: 'lg:flex-none' }"
     :class="{ 'flex flex-col': subNavigationMode === 'header' }"
@@ -65,6 +72,7 @@ const { announcement } = usePackageManager()
     <template #toggle="{ open, toggle }">
       <IconMenuToggle
         :open="open"
+        :data-early="early"
         class="lg:hidden"
         @click="toggle"
       />

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { AGENT_PROMPT } from '~~/shared/agent-prompt'
-import { HOME_AGENT_TOOLS, HOME_AGENTS } from '~~/shared/home'
+import { HOME_AGENT_TOOLS } from '~~/shared/home'
 
 /**
  * For coding agents: the prompt that hands one the install, beside a session
  * on the glass in which an agent builds a feature with the package. The
- * prompt shows its first lines and copies whole. Under them, what the agent
+ * prompt shows its first lines and copies whole, and a key per agent opens it
+ * there (AgentKeys.vue). Under them, what the agent
  * gets, each as one thing to look at: a tree of skills, a question before a
  * write, a page that turns into Markdown.
  */
@@ -34,25 +35,14 @@ import { HOME_AGENT_TOOLS, HOME_AGENTS } from '~~/shared/home'
               class="ms-auto"
             />
           </div>
-          <ul class="flex flex-wrap items-center gap-x-5 gap-y-2 px-1">
-            <li
-              v-for="agent in HOME_AGENTS"
-              :key="agent.name"
-              class="flex items-center gap-2 text-sm font-semibold"
-            >
-              <UIcon
-                :name="agent.icon"
-                class="size-5"
-              />{{ agent.name }}
-            </li>
-          </ul>
+          <HomeAgentKeys class="pointer-coarse:hidden" />
         </div>
       </div>
 
       <LazyHomeAgentSession :hydrate-on-visible="{ rootMargin: '300px' }" />
     </div>
 
-    <ul class="grid gap-x-(--space-col) gap-y-(--space-item) lg:grid-cols-3">
+    <ul class="grid gap-x-(--space-part) gap-y-(--space-item) lg:grid-cols-3">
       <li
         v-for="(tool, index) in HOME_AGENT_TOOLS"
         :key="tool.title"

@@ -17,6 +17,7 @@ import { TASK_SKILLS } from '../../src/guidance/skills'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { useCopy } from '../../website/composables/useCopy'
 import * as shared from '../../website/shared/console'
+import { AGENT_PROVIDERS } from '../../website/shared/agent-links'
 import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_AGENTS, HOME_CALLS, HOME_CAPABILITIES, HOME_FEATURES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_GROUPS, HOME_MCP_TOOLS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_SKILLS, HOME_TALLY, HOME_WIRES, inWords } from '../../website/shared/home'
 import { CONSOLE_RUNS, consoleCommand, type ConsoleRun } from '../../website/shared/console'
 import * as pixels from '../../website/shared/pixels'
@@ -392,6 +393,14 @@ describe('the figures and the commands', () => {
   it('name the coding agents the docs do', () => {
     const page = read(contentFile('/docs/start/agents'))
     for (const { name } of HOME_AGENTS) expect(page).toContain(name)
+  })
+
+  it('offer the install by an agent on the first screen, with a key for each and the prompt for any other', () => {
+    const hero = read('website/components/home/Hero.vue')
+    expect(hero).toContain('<HomeAgentKeys')
+    expect(hero).toContain(':text="AGENT_PROMPT"')
+    const links = new Set(AGENT_PROVIDERS.map(provider => provider.agent))
+    for (const { name } of HOME_AGENTS) expect(links).toContain(name)
   })
 
   it('run commands the CLI has', () => {

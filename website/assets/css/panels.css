@@ -120,7 +120,7 @@
 /* The shell's header is the site's bar, with the app's name on a small
    screen of its own and its places as lettering. */
 [data-shell='root'] [data-shell='header'] { @apply bar; position: relative; padding: 0.7rem clamp(1rem, 3vw, 2rem); border: 0; }
-[data-shell='root'] [data-shell='brand'] a { @apply lcd px; display: block; padding: 0.3rem 0.75rem 0.35rem; --lcd-r: var(--r-sm); font-size: 1.4rem; line-height: 1; }
+[data-shell='root'] [data-shell='brand'] a { @apply lcd px; display: block; padding: 0.3rem 0.75rem 0.35rem; --lcd-r: var(--r-sm); --lcd-rim: 3px; font-size: 1.4rem; line-height: 1; }
 [data-shell='root'] [data-shell='nav'] { gap: 0; }
 [data-shell='root'] [data-shell='nav'] a { @apply k k-nav k-flat; }
 [data-shell='root'] :is([data-shell='account-button'], [data-shell='switcher-button']) { border-color: var(--seam); background: var(--key-face); }

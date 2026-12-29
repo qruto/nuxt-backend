@@ -175,11 +175,16 @@
   box-shadow: 0 1px 0 light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.06));
 }
 
-/* A code block's filename bar: a flush plate on the slot's upper lip. */
+/* A code block's filename bar: a plate on the screen's upper edge, of the
+   screen's own colour. By night it is quieter than a key, since it is none. */
 @utility code-plate {
-  background: var(--surface);
+  background: linear-gradient(180deg,
+    light-dark(color-mix(in oklab, var(--light) 13%, #fff), color-mix(in oklab, var(--light) 15%, #18211c)),
+    light-dark(color-mix(in oklab, var(--light) 30%, #fff), color-mix(in oklab, var(--light) 9%, #121915)));
+  border-color: transparent;
   border-radius: var(--r) var(--r) 0 0;
-  box-shadow: var(--elev-0);
+  box-shadow: inset 0 0 0 1px var(--seam), inset 0 2px 0 var(--lit);
+  color: var(--lcd-ink);
 }
 
 /* ── Relief ─────────────────────────────────────────────────────────

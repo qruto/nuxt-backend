@@ -234,7 +234,7 @@ describe('the twins', () => {
     const words = text(nodes)
     expect(words).toContain('npx nuxt module add nuxt-backend')
     expect(words).toContain('npx nuxt-backend doctor --only billing')
-    expect(words).toContain('Ready on day one')
+    expect(words).toContain('Press a key, it already works')
     expect(words).toContain('Twelve services, one API')
     expect(words).toMatch(/One file wires it all[\s\S]*as the starter has it:[\s\S]*defineBackend\(config\)[\s\S]*Pick your billing provider/)
     expect(words).toContain('Your agent knows the way')
