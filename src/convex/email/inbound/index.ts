@@ -56,6 +56,7 @@ export interface InboundMessage {
   to: string
   subject: string
   text: string | null
+  /** The HTML part. An image inside the mail stays the `cid:` reference it came as: its bytes are an attachment's. */
   html: string | null
   /** Each attachment's name and size; its content is one more call to the provider. */
   attachments: Array<{ name: string, size: number | null }>
@@ -227,6 +228,9 @@ interface StoredInbound {
   threadId?: string
   inboxEmailId?: string
 }
+
+/** Inline images stay references: written into the HTML, those of one large mail would not fit in an HTTP action's memory. */
+const READ_OPTIONS = { html_format: 'cid' } as const
 
 /** A received email as the provider returns it: what the file reads of it. `authentication` is in its API and not in the SDK's type. */
 type ReceivedMail = { authentication?: InboundAuthentication | null, text?: string | null, html?: string | null, subject?: string | null, reply_to?: string[] | null, created_at: string, headers?: Record<string, string> | null, attachments?: Array<{ id?: string, filename?: string | null, size?: number | null }> }
@@ -613,7 +617,7 @@ export function createInbound(deps: InboundDeps) {
     const claimed = emailId ? await claim(ctx, emailId, data) : null
     if (!emailId || !claimed) return
     // Now the message itself, with the results of the provider's own checks.
-    const mail = readOr(await providerClient().emails.receiving.get(emailId), 'A received email')
+    const mail = readOr(await providerClient().emails.receiving.get(emailId, READ_OPTIONS), 'A received email')
     if (!mail) return
     const failures: unknown[] = []
     const dropped: Array<InboundRejection | null> = []
@@ -653,7 +657,7 @@ export function createInbound(deps: InboundDeps) {
    * `rejected`, and only an authenticated sender is tied to its account.
    */
   async function senderAccount(ctx: HookCtx, client: Resend, emailId: string, sender: string): Promise<{ rejected: boolean, authentication?: InboundAuthentication, userId?: string }> {
-    const received = await client.emails.receiving.get(emailId)
+    const received = await client.emails.receiving.get(emailId, READ_OPTIONS)
     if (!received.data && !isNotFound(received.error)) readOr(received, 'A support inbox email')
     const mail: ReceivedMail | null = received.data
     if (mail && !authentic(mail, { strict: false })) return { rejected: true }

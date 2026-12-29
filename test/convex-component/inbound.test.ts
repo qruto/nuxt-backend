@@ -329,7 +329,8 @@ describe('receiving', () => {
     readAs(PASS)
     const data = mail([address], 'ana@example.com')
     accepted(await post('email.received', data))
-    expect(sdk.received).toHaveBeenCalledWith(data.email_id)
+    // An inline image stays a reference: in the HTML itself, the images of one large mail would fill the action's memory.
+    expect(sdk.received).toHaveBeenCalledWith(data.email_id, { html_format: 'cid' })
     expect(hooks.onReply).toHaveBeenCalledTimes(1)
     const [, event] = hooks.onReply.mock.calls[0] as [unknown, { userId: string, thread: string, message: InboundMessage }]
     expect(event).toMatchObject({ userId: ana.userId, thread: 'strip:1' })

@@ -83,7 +83,7 @@ email: {
 
 You can trust `userId` and `thread`. The package lets a reply through only if it comes from that person's own address, and their account isn't banned. If they forward the reply address, nobody else can use it. An address works for a year after its last use.
 
-`message` has the sender, the subject, the text, the results of the sender checks (`authentication`), and the names and sizes of attachments. To read an attachment, ask Resend for it with the message's id.
+`message` has the sender, the subject, the text, the results of the sender checks (`authentication`), and the names and sizes of attachments. To read an attachment, ask Resend for it with the message's id. A picture inside the mail is an attachment too: `message.html` refers to it as `cid:…`, the attachment's `content_id`.
 
 ## Give a workspace an address
 
