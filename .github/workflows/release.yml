@@ -31,8 +31,10 @@ name: Release
 # attestation and the Release, does the real OIDC handshake with npm and stops. Rehearse after every change to this file.
 #
 # `re-stage` is the recovery path when publishing failed after the tag was
-# already pushed: it skips the ci wait, the HEAD check and the tag, and builds and
-# stages that tag as it is.
+# already pushed: it pushes no tag, and builds and stages the one you name. Every
+# check still runs, and that tag has to be on the commit this run is dispatched
+# on: the provenance names the run's commit, so a tag main has moved past is
+# refused.
 on:
   workflow_dispatch:
     inputs:
@@ -98,9 +100,8 @@ jobs:
       # Never release a commit whose CI run is not a completed success. It waits
       # for that run rather than repeating its jobs here. `--event push` accepts
       # only a run on main; a pull_request run on the same commit does not count.
-      # Skipped when re-staging, because that tag was already checked.
+      # A re-stage waits for it too: its tag has to be on this commit.
       - name: Wait for CI on this commit
-        if: env.RE_STAGE == ''
         timeout-minutes: 45
         env:
           GH_TOKEN: ${{ github.token }}
@@ -129,6 +130,23 @@ jobs:
           fetch-depth: 0 # full history + tags: `HEAD~1` below, and `re-stage` resolving a tag
           persist-credentials: false
 
+      # npm's provenance and the attestation both name the commit this run was
+      # dispatched on, whatever was checked out. So the tag has to be on that
+      # commit, which the checks around this step cover.
+      - name: Verify the tag to stage again is this commit
+        if: env.RE_STAGE != ''
+        run: |
+          if [[ ! "$RE_STAGE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::re-stage takes a release tag, vX.Y.Z."
+            exit 1
+          fi
+          commit=$(git rev-parse --verify --quiet "refs/tags/$RE_STAGE^{commit}") \
+            || { echo "::error::Tag $RE_STAGE does not exist."; exit 1; }
+          if [ "$commit" != "$GITHUB_SHA" ]; then
+            echo "::error::$RE_STAGE is on $commit, and this run is on $GITHUB_SHA: the package would be signed as built from the wrong commit. Re-run the failed jobs of the original run, or release the next patch."
+            exit 1
+          fi
+
       # HEAD has to be the merged release commit: Release Prepare's pull
       # request, squash-merged. It bumps package.json's version over its
       # parent's, under the subject that workflow gives it —
@@ -145,7 +163,6 @@ jobs:
       # version any other way (a hand edit, a bad rebase, a copied title) is
       # not a release either.
       - name: Verify HEAD is the release commit
-        if: env.RE_STAGE == ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -183,8 +200,6 @@ jobs:
         id: version
         run: |
           if [ -n "$RE_STAGE" ]; then
-            git rev-parse --verify --quiet "refs/tags/$RE_STAGE^{commit}" >/dev/null \
-              || { echo "::error::Tag $RE_STAGE does not exist."; exit 1; }
             version="${RE_STAGE#v}"
             ref="refs/tags/$RE_STAGE"
           else
@@ -217,12 +232,13 @@ jobs:
             "refs/tags/v$VERSION"
 
       - name: Report the planned release
-        if: env.RE_STAGE == ''
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then
             suffix=" (dry run — nothing written, nothing staged)"
+          elif [ -n "$RE_STAGE" ]; then
+            suffix=" (staged again)"
           else
             suffix=""
           fi
@@ -267,14 +283,20 @@ jobs:
           fi
 
       # The release notes are the top section of the CHANGELOG.md this ref
-      # already carries, reviewed on the release pull request. Read out of the
-      # checkout of the ref being released, so a re-stage describes its tag and
-      # not whatever main has moved on to — and read before the install, so
-      # nothing that runs during it can touch the text that ends up on the
-      # Release page. The tarball and the SBOM are products of that code by
+      # already carries, reviewed on the release pull request. Read and uploaded
+      # before the install, as an artifact of their own, so nothing that runs
+      # during it can touch the text that ends up on the Release page. The tarball and the SBOM are products of that code by
       # nature; the notes need not be.
       - name: Write the release notes
         run: awk '/^## /{n++} n==1 && !/^## /' CHANGELOG.md > release-notes.md
+
+      - name: Upload the release notes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: release-notes.md
+          retention-days: 1
+          if-no-files-found: error
 
       - name: Install pnpm, node & dependencies
         uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
@@ -322,9 +344,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-assets
-          path: |
-            nuxt-backend-*.cdx.json
-            release-notes.md
+          path: nuxt-backend-*.cdx.json
           retention-days: 1
           if-no-files-found: error
 
@@ -426,6 +446,12 @@ jobs:
           name: release-assets
           path: assets
 
+      - name: Download the release notes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: notes
+
       # Exactly the three files `build` is there to make, each a plain file of
       # the version being released. Anything else stops the run before a token
       # is minted or a signature made.
@@ -435,10 +461,10 @@ jobs:
         run: |
           expected=$(printf '%s\n' \
             "assets/nuxt-backend-$VERSION.cdx.json" \
-            assets/release-notes.md \
+            notes/release-notes.md \
             "tarball/nuxt-backend-$VERSION.tgz")
-          actual=$(find assets tarball ! -type d | LC_ALL=C sort)
-          links=$(find assets tarball ! -type d ! -type f)
+          actual=$(find assets notes tarball ! -type d | LC_ALL=C sort)
+          links=$(find assets notes tarball ! -type d ! -type f)
           if [ "$actual" != "$expected" ] || [ -n "$links" ]; then
             echo "::error::The build handed over other files than the tarball, the SBOM and the release notes of v$VERSION; nothing was released."
             printf 'Expected:\n%s\nDownloaded:\n%s\n' "$expected" "$actual"
@@ -511,7 +537,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --title "v$VERSION" \
-            --notes-file assets/release-notes.md \
+            --notes-file notes/release-notes.md \
             "$tarball" "$tarball.sigstore.json" "assets/nuxt-backend-$VERSION.cdx.json"
 
       # npm puts the tarball in a queue. It becomes installable only after a
