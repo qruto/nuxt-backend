@@ -193,9 +193,10 @@ export default defineAppConfig({
     prose: {
       h1: { slots: { base: 'emb font-display font-bold leading-[1.1]' } },
       h2: { slots: { base: 'font-display font-semibold tracking-[0.01em] pb-2 rule-carved emb-sm relative after:absolute after:start-0 after:-bottom-0.5 after:h-[3px] after:w-9 after:rounded-full after:bg-(--ok-lit) after:shadow-[0_0_6px_var(--ok-bloom),0_0_16px_var(--ok-bloom)]' } },
-      h3: { slots: { base: 'font-display font-medium tracking-[0.01em]' } },
+      h3: { slots: { base: 'font-display font-medium tracking-[0.01em] text-(--emb-ink)' } },
+      h4: { slots: { base: 'text-(--emb-ink)' } },
       // Code is on a screen, like everything the package prints, under a
-      // metal plate with its file's name.
+      // plate of the same colour with its file's name.
       // The screen is positioned and comes after its copy button, so the button is lifted over it.
       // While the button shows its tick it cannot be pressed.
       pre: { slots: { base: 'lcd lcd-page [--lcd-r:var(--r)] [--lcd-rim:2px] text-(--lcd-ink)', header: 'code-plate', filename: 'wrap-anywhere', copy: 'z-1 has-[[class*=copy-check]]:pointer-events-none' } },

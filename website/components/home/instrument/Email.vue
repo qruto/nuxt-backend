@@ -113,11 +113,11 @@ usePlayOnce(root, { blank: () => (stops.value = READERS.map(() => 0)), play: () 
             v-for="(person, index) in READERS"
             :key="person.name"
             type="button"
-            class="k k-name items-start! [--k-fs:14px]! [--k-px:12px]! sm:[--k-px:20px]!"
+            class="k k-name items-start! [--k-dir:column] [--k-fs:14px]! [--k-gap:11px] [--k-px:12px]! sm:[--k-px:20px]!"
             :aria-pressed="index === at"
             @click="at = index"
           >
-            <span class="flex w-full items-baseline justify-between gap-2">{{ person.name }}<span class="text-xs font-normal text-(--ink-dim) max-sm:hidden">{{ person.language }}</span></span>
+            <span class="flex w-full items-baseline justify-between gap-2">{{ person.name }}<span class="text-xs font-normal opacity-90 max-sm:hidden">{{ person.language }}</span></span>
             <span class="flex items-center gap-2 text-xs font-medium sm:text-sm"><Led :tone="tone(index)" />{{ status(index) }}</span>
           </button>
         </div>

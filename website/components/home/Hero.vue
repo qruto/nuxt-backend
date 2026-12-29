@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AGENT_PROMPT } from '~~/shared/agent-prompt'
 import { GROUP_HUES, HOME_CAPABILITIES } from '~~/shared/home'
 import { CAPABILITY_ICONS } from '~~/shared/pixels'
 import { SITE } from '~~/shared/site'
@@ -9,7 +10,8 @@ import { SITE } from '~~/shared/site'
  * the capabilities coming on one light at a time in the corner its first line
  * leaves free, each in the colour of its group (Capabilities.vue) and the
  * colours mixed; the install line across the glass, with the key that copies
- * it; and at the foot what the package brings and what it is, in a measure
+ * it, and under it the same install by the reader's agent (AgentKeys.vue); and
+ * at the foot what the package brings and what it is, in a measure
  * that makes two lines of one length of it, with the page's one GO key and
  * the playground's beside them. The install line is written for the package
  * manager picked in the header (PmMenu.vue). Every size is a share of the
@@ -54,12 +56,28 @@ const [first, second] = SITE.title.split(', ')
           </ul>
         </div>
 
-        <HomeCommandLine
-          :command="SITE.install"
-          name="install command"
-          class="text-[7.8cqw] sm:text-[4.6cqw]"
-          large
-        />
+        <div class="grid gap-5">
+          <HomeCommandLine
+            :command="SITE.install"
+            name="install command"
+            class="text-[7.8cqw] sm:text-[4.6cqw]"
+            large
+          />
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <p class="text-(--lcd-ink) sm:text-lg">
+              Or let your agent install it
+            </p>
+            <HomeAgentKeys>
+              <li>
+                <CopyKey
+                  :text="AGENT_PROMPT"
+                  name="prompt"
+                  label="Copy the prompt"
+                />
+              </li>
+            </HomeAgentKeys>
+          </div>
+        </div>
 
         <div class="grid items-center gap-x-10 gap-y-8 @5xl:grid-cols-[minmax(0,1fr)_auto]">
           <ul class="series gap-y-1! text-(--lcd-ink) sm:text-lg @3xl:max-w-[44rem]">

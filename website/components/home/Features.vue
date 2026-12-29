@@ -5,8 +5,8 @@ import { GROUP_HUES, HOME_CAPABILITIES, HOME_FEATURES, isExperimental } from '~~
  * The features at work. Each stands free on the ground, and only distance
  * parts them: its screen and the keys that work it, level in one socket
  * (components/home/instrument), are one device, the words about it stand
- * close by and lead to its docs (Words.vue), and the next feature is three
- * times as far away. Every one is
+ * close by and lead to its docs (Words.vue), and the next feature is twice as
+ * far away. Every one is
  * built the same way, so two of a row share every line. A screen is lit in
  * the colour of its group, as its icon is on the first screen and its
  * service in the next section (Capabilities.vue).
@@ -20,14 +20,15 @@ const panels = ORDER.map(capability => ({
 
 <template>
   <section class="bay">
-    <HomeSectionHead title="Ready on day one">
-      Each screen is a feature to try. The <DocsLink
+    <HomeSectionHead title="Press a key, it&nbsp;already works">
+      Sign in with a code, spend credits on a picture, open a feature to a few people. All of it is ready on
+      day one, and the <DocsLink
         to="/playground"
         words="playground"
-      /> runs the real ones.
+      /> runs it for real.
     </HomeSectionHead>
 
-    <div class="grid gap-x-(--space-col) gap-y-[calc(var(--space-item)*1.35)] lg:grid-cols-2">
+    <div class="grid gap-x-(--space-part) gap-y-(--space-item) lg:grid-cols-2">
       <article
         v-for="panel in panels"
         :key="panel.capability"

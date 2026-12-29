@@ -10,6 +10,9 @@
  */
 defineProps<{ compact?: boolean }>()
 const { open } = useContentSearch()
+const early = useEarlyPress('search', () => {
+  open.value = true
+})
 const LABEL = 'Search the docs'
 </script>
 
@@ -22,6 +25,7 @@ const LABEL = 'Search the docs'
     :aria-label="LABEL"
     aria-haspopup="dialog"
     class="search-field slot"
+    :data-early="early"
     @click="open = true"
   />
   <UButton
@@ -32,6 +36,7 @@ const LABEL = 'Search the docs'
     :label="LABEL"
     aria-haspopup="dialog"
     class="search-field slot relative h-8 w-full cursor-pointer gap-2 px-2.5 py-0! text-(--ink-dim) [--slot-r:var(--r-sm)] after:absolute after:inset-x-0 after:-inset-y-1.5 hover:text-(--ink)"
+    :data-early="early"
     :ui="{ leadingIcon: 'size-3.5 text-current', label: 'text-[13px] translate-y-[0.0625em]' }"
     @click="open = true"
   >

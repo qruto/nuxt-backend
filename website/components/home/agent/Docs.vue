@@ -48,13 +48,13 @@ const turned = ref(false)
             <p class="font-display text-xl leading-tight font-bold [font-stretch:112%]">
               {{ TITLE }}
             </p>
-            <p class="text-sm leading-snug text-(--ink-dim)">
+            <p class="text-sm leading-snug opacity-85">
               {{ LEAD }}
             </p>
             <code class="slot block px-3 py-2 text-xs [--slot-r:var(--r-sm)]">{{ CODE }}</code>
             <!-- The rest of the page, too small to read, down to the sheet's foot. -->
             <span
-              class="mt-1 block bg-[repeating-linear-gradient(180deg,var(--ink-dim)_0_5px,transparent_5px_17px)] opacity-20 [mask:linear-gradient(#000,transparent_82%)]"
+              class="mt-1 block bg-[repeating-linear-gradient(180deg,currentColor_0_5px,transparent_5px_17px)] opacity-20 [mask:linear-gradient(#000,transparent_82%)]"
               aria-hidden="true"
             />
           </div>

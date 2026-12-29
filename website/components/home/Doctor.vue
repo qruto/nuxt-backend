@@ -54,7 +54,7 @@ const arc = (index: number, count: number) => ({ 'pathLength': count * 10, 'stro
 
       <div
         class="rise socket"
-        :class="{ '[--bloom:var(--warn-bloom)]': finding }"
+        :class="{ 'lcd-warn': finding }"
       >
         <div
           class="lcd grid content-between gap-9 p-6 pt-7 sm:min-h-72 sm:p-9"
@@ -81,14 +81,14 @@ const arc = (index: number, count: number) => ({ 'pathLength': count * 10, 'stro
           </div>
           <span class="sr-only">{{ consoleCommand(run) }}</span>
         </div>
-        <fieldset class="bank grid-flow-row! min-w-0 grid-cols-3 [--bank-h:108px] sm:grid-cols-6 lg:grid-cols-3 xl:grid-cols-6">
+        <fieldset class="bank grid-flow-row! min-w-0 grid-cols-3 [--bank-h:92px] sm:grid-cols-6 lg:grid-cols-3 xl:grid-cols-6">
           <legend class="sr-only">
             Capability to check
           </legend>
           <label
             v-for="entry in CONSOLE_RUNS"
             :key="entry.capability"
-            class="k k-name has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-(--focus)"
+            class="k k-name [--k-dir:column] [--k-px:4px] has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-(--focus)"
             :class="[todo(entry).length ? '[--bloom:var(--warn-bloom)] [--c:var(--lcd-warn)]' : 'hue-green', { 'k-down': entry.capability === capability }]"
           >
             <input
@@ -99,7 +99,7 @@ const arc = (index: number, count: number) => ({ 'pathLength': count * 10, 'stro
               :value="entry.capability"
             >
             <span
-              class="relative grid size-14 place-items-center"
+              class="relative grid size-11 place-items-center"
               aria-hidden="true"
             >
               <svg
@@ -121,7 +121,7 @@ const arc = (index: number, count: number) => ({ 'pathLength': count * 10, 'stro
               </svg>
               <HomePixels
                 :icon="CAPABILITY_ICONS[entry.capability]!"
-                class="size-5.5"
+                class="size-4.5"
               />
             </span>
             {{ entry.label }}

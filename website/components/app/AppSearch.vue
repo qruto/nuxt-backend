@@ -6,14 +6,14 @@
 // ranks them again by weight, and keeps the best. The weights load with the
 // first search: their table of generated sections (shared/docs-routes.ts)
 // would otherwise sit in every page's initial JavaScript. It offers no
-// theme: the scheme is the operating system's. It opens as a screen, and the
-// one in the header flies into it (assets/css/flights.css). Nuxt UI's own
-// transition is off: a closing dialog waits for its animation to end, and
-// none runs while the browser holds the page for the flight. The dialog takes a
-// moment to open, longer the first time, when its code loads: what the reader
-// types in it goes into the field all the same.
+// theme: the scheme is the operating system's. It opens as a screen that
+// comes down out of the header's field (assets/css/flights.css), in place of
+// Nuxt UI's own transition: it moves by itself, so the page behind it is not
+// drawn again, which Safari takes a second for. The dialog takes a moment to
+// open, longer the first time, when its code loads: what the reader types in it
+// goes into the field all the same.
 import type { ContentNavigationItem, PageCollections } from '@nuxt/content'
-import { promiseTimeout, useEventListener, useTimeoutFn } from '@vueuse/core'
+import { useEventListener, useTimeoutFn } from '@vueuse/core'
 
 const props = defineProps<{
   navigation?: ContentNavigationItem[]
@@ -74,31 +74,7 @@ function catchTyping() {
     focus()
   }
 }
-
-// The flight between the two: every way to open or close the search sets
-// `open`, so it is caught there, put back until the browser has its picture
-// of the page as it is, and set again inside the view transition.
-let flying = false
-watch(open, (value) => {
-  if (!flying && value) catchTyping()
-  else if (!flying) stopCatching()
-  if (flying || !document.startViewTransition || prefersStill()) return
-  const { dataset } = document.documentElement
-  flying = true
-  open.value = !value
-  dataset.searchFlight = ''
-  const flight = document.startViewTransition(async () => {
-    open.value = value
-    // The dialog's own code loads the first time it opens.
-    for (let wait = 0; wait < 40 && !!document.querySelector('.search-screen') !== value; wait++) await promiseTimeout(10)
-  })
-  // A page change takes the flight over: the search is open or shut all the same.
-  flight.ready.catch(() => {})
-  flight.finished.finally(() => {
-    flying = false
-    delete dataset.searchFlight
-  })
-}, { flush: 'sync' })
+watch(open, value => value ? catchTyping() : stopCatching(), { flush: 'sync' })
 
 if (useFts) {
   // Once the screen has come on: opening the index is work for the main

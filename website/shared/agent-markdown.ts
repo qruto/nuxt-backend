@@ -92,7 +92,7 @@ const HOME_FILLERS: Fillers = {
     ['p', {}, link('/docs/test/doctor', 'Diagnose your setup'), ' says how to read a finding, and ', link('/docs/reference/cli#doctor', 'the reference'), ' lists every check and its fix.'],
   ],
   'home-features': () => [
-    ['h2', {}, 'Ready on day one'],
+    ['h2', {}, 'Press a key, it already works'],
     ['ul', {}, ...HOME_FEATURES.map(feature => item(link(feature.docs, feature.title), `${isExperimental(feature.capability) ? ' (experimental)' : ''}: ${feature.body} `, code(HOME_CALLS[feature.capability])))],
   ],
   'home-capabilities': () => [

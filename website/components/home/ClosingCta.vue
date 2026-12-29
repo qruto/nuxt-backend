@@ -3,7 +3,8 @@ import { SHIP } from '~~/shared/pixels'
 import { SITE } from '~~/shared/site'
 
 /**
- * The closing: one screen from edge to edge, the send-off in lit letters
+ * The closing: the first screen's twin, in the same frame between the same
+ * margins, so the page ends as it began. On it the send-off in lit letters
  * (shared/site.ts) with the cursor waiting after it, the install line, and
  * at the foot of the glass a container ship that sails across, over and over,
  * a dot at a time. It moves for as long as it is in sight, so a press on the
@@ -13,9 +14,13 @@ const anchored = ref(false)
 </script>
 
 <template>
-  <section class="w-full">
-    <div class="lcd lcd-bare">
-      <div class="relative mx-auto grid max-w-(--ui-container) justify-items-center gap-(--space-part) px-(--gutter) pt-(--space-bay) text-center">
+  <section class="mx-auto w-full max-w-(--ui-container) px-(--gutter) pb-(--space-item)">
+    <div class="lcd lcd-cast [--lcd-r:32px] [--lcd-rim:8px] sm:[--lcd-rim:10px]">
+      <div
+        class="dots absolute inset-0 [mask:linear-gradient(200deg,#000,transparent_62%)]"
+        aria-hidden="true"
+      />
+      <div class="relative grid justify-items-center gap-(--space-part) px-5 pt-(--space-head) text-center sm:px-12 sm:pt-20">
         <h2 class="px-big text-[clamp(2.5rem,7vw,5.75rem)] leading-[0.86] text-balance">
           <span
             v-for="(line, index) in SITE.closing"

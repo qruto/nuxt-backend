@@ -112,19 +112,7 @@
   --lcd-page:   linear-gradient(180deg, var(--lcd-page-lit), light-dark(var(--lcd-page-lit), var(--lcd-ground)) 45%, var(--lcd-page-foot));
   --lcd-sheen:  light-dark(rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.05));
   --lcd-scan:   light-dark(rgb(0 90 40 / 0.045), rgb(2 12 7 / 0.20));
-  --lcd-bezel:  light-dark(#d9e0db, #203328);
-  /* The socket a screen sits in: a cut in the page, so it is of the page's own
-     metal, in shade, and never of the screen's colour. The floor is darkest
-     right under its upper wall, for a few pixels, and even below that. The
-     edge over it is dark, and the lip under it catches the light. */
-  --recess:
-    linear-gradient(180deg,
-      light-dark(#bcc5bf, #010302),
-      light-dark(#d9dfdb, #050906) 4px,
-      light-dark(#dde3df, #080e0a));
-  --recess-lip:
-    0 1px 0 light-dark(#fff, rgb(200 255 220 / 0.13)),
-    0 -1px 0 light-dark(rgb(16 37 26 / 0.16), rgb(2 12 7 / 0.90));
+  --lcd-bezel:  light-dark(#8fdcab, #203328);
   --lcd-ok:     light-dark(#015e28, #4ade80);
   --lcd-warn:   light-dark(#a03c00, #facc15);
   --lcd-err:    light-dark(#ac0311, var(--color-red-300));
@@ -137,8 +125,6 @@
   --ok-bloom:   light-dark(#02e36a, var(--ok-lit));
   --warn-bloom: light-dark(#ffb848, var(--warn-lit));
   --err-bloom:  light-dark(#ff645f, var(--err-lit));
-  /* Lettering on a lit row or a filled cell of the glass. */
-  --lcd-on:     light-dark(#dfffe6, #052912);
   /* Reading text on the glass, a sentence or more: plainer than a glyph and
      without its glow. */
   --lcd-ok-ink: light-dark(#0b4a25, #cdf5da);
@@ -268,7 +254,7 @@
   --space-part: clamp(1.5rem, 1.25rem + 1vw, 2.25rem);
   --space-head: clamp(2rem, 1rem + 3.6vw, 4.5rem);
   --space-item: clamp(3.25rem, 2.25rem + 3.6vw, 5.5rem);
-  --space-bay:  clamp(5rem, 3.25rem + 6vw, 8.5rem);
+  --space-bay:  clamp(4.25rem, 3rem + 4.4vw, 6.75rem);
   /* The page's own margin, and the gap between two columns: one is never much
      wider than the other, so a row of screens is as far from the edge of a
      tablet as from its neighbour. Past the column's own width the window has
@@ -340,21 +326,20 @@
     0 -0.8px 0.4px light-dark(rgb(255 255 255 / 0.90), rgb(255 255 255 / 0.12)),
     0 0.8px 0.4px light-dark(rgb(16 37 26 / 0.26), rgb(2 12 7 / 0.60));
   /* The parts' relief (depth.css): `engr` cuts a label. `emb` stands a title
-     on the metal: a face lit from above (`--emb-hi` to `--emb-lo`), the wall
-     under it, a little darker at its foot, and its cast, all in `em`, so a larger
-     title stands higher. The light comes from above, so the three tones have one
-     order in both themes: the edge along the top is the lightest, the face is
-     in the middle, and the wall is the darkest. A wall is in shade, so it is
-     never lighter than the letter. By day the face is a middle grey, which
-     leaves room on both sides of it: over a black face no edge is lit enough,
-     and no wall is deeper. `emb-sm` is the same in one ink, for a title that
-     carries more than letters (a rule, a link, code). */
-  --emb-ink:  light-dark(#47534b, #dbe4de);
-  --emb-hi:   light-dark(#5a665f, #f0f4f1);
-  --emb-lo:   light-dark(#36413a, #bac8bf);
-  --emb-rim:  light-dark(#93a098, #ffffff);
-  --emb-wall: light-dark(#141b17, #46554c);
-  --emb-cast: light-dark(rgb(16 37 26 / 0.24), rgb(2 12 7 / 0.90));
+     on the metal: a face lit from above (`--emb-hi` to `--emb-lo`), and what
+     is under it, all in `em`, so a larger title stands higher. By day a title is
+     deep green, as the letters on the first screen are, and it casts a pale
+     tint of the same green, as they do: a dark shade under a dark letter only
+     makes the letter fatter. At night the letter is pale, so its wall is the
+     dark one: the edge along the top is the lightest, the face is in the
+     middle, and the wall is the darkest. `emb-sm` is the same in one ink, for a
+     title that carries more than letters (a rule, a link, code). */
+  --emb-ink:  light-dark(#0f5229, #dbe4de);
+  --emb-hi:   light-dark(#17693a, #f0f4f1);
+  --emb-lo:   light-dark(#0b4522, #bac8bf);
+  --emb-rim:  light-dark(#ffffff, #ffffff);
+  --emb-wall: light-dark(rgb(1 102 44 / 0.20), #46554c);
+  --emb-cast: light-dark(transparent, rgb(2 12 7 / 0.90));
   --emb-sm:
     0 -0.025em 0 var(--emb-rim),
     0 0.05em 0 var(--emb-wall),
@@ -395,19 +380,22 @@
   --grad-plaque:
     linear-gradient(180deg, var(--plaque-sheen), transparent 45%),
     linear-gradient(0deg, var(--plaque-shade), transparent 45%),
-    repeating-linear-gradient(0deg, var(--plaque-grain) 0 1px, transparent 1px 3px),
+    linear-gradient(0deg, var(--plaque-grain) 1px, transparent 1px) 0 0 / 100% 3px,
     linear-gradient(var(--surface), var(--surface));
 
   /* The ground: light falling from above over a hairline grain, on `--bg`.
      Anchored at the document top (no background-attachment: fixed, which
      janks on iOS). Where it is strongest, the ground is lighter: the
-     contrast test measures the inks at its peak as well as on `--bg`. */
+     contrast test measures the inks at its peak as well as on `--bg`. A grain
+     is one line in a small tile, here and on a screen: a repeating gradient as
+     tall as the page has thousands of stops, and Safari draws them all again
+     whenever anything on the page changes. */
   --ray:        light-dark(rgb(255 255 255 / 0.85), rgb(28 48 36 / 0.50));
   --ray-fade:   light-dark(rgb(255 255 255 / 0.25), rgb(28 48 36 / 0.10));
   --matte-grain: light-dark(rgb(16 37 26 / 0.006), rgb(255 255 255 / 0.007));
   --matte-bg:
     radial-gradient(120vmax 80vmax at 50% -10%, var(--ray), var(--ray-fade) 45%, transparent 100%),
-    repeating-linear-gradient(0deg, var(--matte-grain) 0 1px, transparent 1px 4px),
+    linear-gradient(0deg, var(--matte-grain) 1px, transparent 1px) 0 0 / 100% 4px,
     linear-gradient(var(--bg), var(--bg));
 }
 
@@ -422,8 +410,9 @@
      --key-shadow-down  the key down in the plate; the list runs in the same
                         order, so one eases into the other
      --slot             a cut: shade under its upper lip, light on its lower
-   The playground's cover is a screen by `@apply lcd`, without the class. */
-:root, .lcd, .k-go, [data-shell='root'] .cover {
+   The playground's cover and its nameplate are screens by `@apply lcd`,
+   without the class. */
+:root, .lcd, .socket, .code-plate, .k-go, [data-shell='root'] :is(.cover, [data-shell='brand'] a) {
   --raised:
     inset 0 1px 0 var(--lit),
     inset 0 -2px 1px var(--foot);
@@ -438,8 +427,67 @@
     0 1px 0 var(--lip);
   --slot:
     inset 0 0 0 1px color-mix(in srgb, var(--dent) 32%, transparent),
-    inset 0 1px 2px var(--dent),
+    inset 0 2px 0 color-mix(in srgb, var(--dent) 46%, transparent),
+    inset 0 3px 3px -1px color-mix(in srgb, var(--dent) 60%, transparent),
     0 1px 0 var(--lip);
+}
+
+/* ── A coloured ground ──────────────────────────────────────────
+   A screen, its socket, its nameplate and the keys beside it are of one
+   colour, the light's (`--c` the glyph's, `--bloom` what it gives off), from
+   its palest tint to its deepest shade. No grey and no white of the page comes between them: next
+   to a colour a neutral is dirt. So the six colours of relief, the faces of the
+   keys, the wells and the floor of the socket are all worked out here from
+   those two, and the page's metal stays outside. */
+.lcd, .socket, .code-plate, [data-shell='root'] :is(.cover, [data-shell='brand'] a) {
+  --ok-lit: var(--lcd-ok);
+  --warn-lit: var(--lcd-warn);
+  --err-lit: var(--lcd-err);
+  --tone: var(--c, var(--ok-lit));
+  --light: var(--bloom, var(--ok-bloom));
+  /* The palest tint of the light: what a lit edge is, by day, in place of white. */
+  --pale: color-mix(in oklab, var(--light) 9%, #fff);
+  /* A well in the glass: its own light, deeper. */
+  --sink: light-dark(color-mix(in oklab, color-mix(in oklab, var(--tone) 20%, var(--light)) 46%, transparent), color-mix(in srgb, color-mix(in oklab, var(--light) 9%, #020503) 62%, transparent));
+  /* The six. A wall is its key's own colour, deeper than the foot of its face,
+     and no more: a vivid one is a bar under a pale key. */
+  --lit: light-dark(var(--pale), color-mix(in srgb, var(--light) 34%, transparent));
+  --foot: light-dark(color-mix(in srgb, var(--tone) 13%, transparent), rgb(2 12 7 / 0.34));
+  --key-wall: light-dark(color-mix(in oklab, var(--tone) 34%, color-mix(in oklab, var(--light) 52%, #fff)), color-mix(in oklab, var(--light) 19%, #04120a));
+  --cast: light-dark(color-mix(in srgb, var(--tone) 24%, transparent), rgb(2 12 7 / 0.45));
+  --dent: light-dark(color-mix(in srgb, var(--tone) 62%, transparent), rgb(2 12 7 / 0.75));
+  --lip: light-dark(color-mix(in srgb, var(--pale) 85%, transparent), rgb(200 255 220 / 0.12));
+  --seam: light-dark(color-mix(in oklab, var(--tone) 30%, color-mix(in oklab, var(--light) 52%, #fff)), color-mix(in oklab, var(--light) 14%, #04120a));
+  --key-ink: var(--hue-ink, var(--lcd-ink));
+  --key-face: linear-gradient(180deg,
+    light-dark(color-mix(in oklab, var(--light) 13%, #fff), color-mix(in oklab, var(--light) 38%, #18211c)),
+    light-dark(color-mix(in oklab, var(--light) 36%, #fff), color-mix(in oklab, var(--light) 24%, #121915)));
+  --key-down: linear-gradient(180deg,
+    light-dark(color-mix(in oklab, var(--light) 68%, #fff), color-mix(in oklab, var(--light) 8%, #0a110d)),
+    light-dark(color-mix(in oklab, var(--light) 52%, #fff), color-mix(in oklab, var(--light) 16%, #121915)));
+  --led-off: color-mix(in srgb, var(--tone) 24%, transparent);
+  /* The primary key takes the glass's colour: by day deep with pale
+     lettering, at night lit with deep lettering. */
+  --go-hi: light-dark(color-mix(in oklab, var(--tone) 80%, var(--light)), color-mix(in oklab, var(--tone) 80%, #fff));
+  --go-lo: light-dark(var(--tone), color-mix(in oklab, var(--tone) 82%, #04120a));
+  --go-down-hi: color-mix(in oklab, var(--tone) 86%, #04120a);
+  --go-down-lo: var(--tone);
+  --go-seam: color-mix(in oklab, var(--tone) 78%, #04120a);
+  --go-wall: light-dark(color-mix(in oklab, var(--tone) 74%, #04120a), color-mix(in oklab, var(--tone) 56%, #04120a));
+  --go-ink: light-dark(color-mix(in oklab, var(--light) 8%, #fff), color-mix(in oklab, var(--tone) 16%, #04120a));
+  --go-rim: light-dark(color-mix(in oklab, var(--light) 50%, rgb(255 255 255 / 0.6)), rgb(255 255 255 / 0.6));
+  /* The socket a screen stands in: a cut in the page, its floor in the shade of
+     the screen's own colour, darkest for a few pixels under its upper wall and
+     even below that. The edge over it is dark, and the lip under it catches the
+     light. */
+  --recess:
+    linear-gradient(180deg,
+      light-dark(color-mix(in oklab, var(--tone) 38%, color-mix(in oklab, var(--light) 78%, #fff)), color-mix(in oklab, var(--light) 4%, #010302)),
+      light-dark(color-mix(in oklab, var(--tone) 12%, color-mix(in oklab, var(--light) 66%, #fff)), color-mix(in oklab, var(--light) 8%, #030604)) 3px,
+      light-dark(color-mix(in oklab, var(--tone) 9%, color-mix(in oklab, var(--light) 58%, #fff)), color-mix(in oklab, var(--light) 12%, #050906)));
+  --recess-lip:
+    0 1px 0 light-dark(#fff, rgb(200 255 220 / 0.13)),
+    0 -1px 0 light-dark(color-mix(in srgb, var(--tone) 34%, transparent), rgb(2 12 7 / 0.90));
 }
 
 /* The lit signals in wide gamut, on a screen that shows it. A media query,
