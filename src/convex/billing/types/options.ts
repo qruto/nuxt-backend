@@ -6,7 +6,7 @@ import type { OrderReason, OrderStatus } from '../providers/records.js'
 // What the subscription, order, usage, refund, discount and checkout
 // operations take and return. `useBilling` has types of the same names for a
 // page's own calls: they are never imported from one path.
-// fallow-ignore-file duplicate-export
+// fallow-ignore-file duplicate-export -- a page's own calls have types of the same names (`useBilling`), under another path
 
 /** Shared addressing for the subscription-lifecycle operations. */
 export interface SubscriptionTarget {

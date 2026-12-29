@@ -30,7 +30,7 @@ const sequence = (...items: Uint8Array[]) => tlv(0x30, Buffer.concat(items))
 const set = (...items: Uint8Array[]) => tlv(0x31, Buffer.concat(items))
 const octets = (bytes: Uint8Array) => tlv(0x04, bytes)
 const utf8 = (text: string) => tlv(0x0C, Buffer.from(text, 'utf8'))
-const bool = (value: boolean) => tlv(0x01, Buffer.from([value ? 0xFF : 0x00]))
+const TRUE = tlv(0x01, Buffer.from([0xFF]))
 const explicit = (tag: number, content: Uint8Array) => tlv(0xA0 | tag, content)
 
 /** A non-negative INTEGER from its big-endian bytes, a zero byte ahead of a high bit. */
@@ -80,14 +80,14 @@ function name(commonName: string, organization: string): Buffer {
 }
 
 function extension(id: string, critical: boolean, value: Uint8Array): Buffer {
-  return critical ? sequence(oid(id), bool(true), octets(value)) : sequence(oid(id), octets(value))
+  return critical ? sequence(oid(id), TRUE, octets(value)) : sequence(oid(id), octets(value))
 }
 
 /** The key identifier of a public key: the SHA-1 of its key bits (RFC 5280 4.2.1.2, method 1). */
 function keyIdentifier(publicKey: KeyObject): Buffer {
   const spki = publicKey.export({ type: 'spki', format: 'der' })
   // The key bits are the BIT STRING at the end, past its unused-bits byte; for a P-256 key, its last 65 bytes.
-  // fallow-ignore-next-line security-sink -- SHA-1 of the key bits is the key identifier RFC 5280 4.2.1.2 method 1 defines, an id and not a security property; the algorithm is a literal; verified 2026-10-28
+  // fallow-ignore-next-line security-sinks -- SHA-1 of the key bits is the key identifier RFC 5280 4.2.1.2 method 1 defines, an id and not a security property; the algorithm is a literal; verified 2026-10-28
   return createHash('sha1').update(spki.subarray(spki.length - 65)).digest()
 }
 
@@ -121,9 +121,10 @@ function certificate({ subject, issuer, publicKey, issuerKey, issuerPublicKey, n
   return sequence(tbs, ECDSA_WITH_SHA256, bitString(sign('sha256', tbs, issuerKey)))
 }
 
-function pem(label: string, der: Uint8Array): string {
+/** A certificate as PEM text. */
+function pem(der: Uint8Array): string {
   const base64 = Buffer.from(der).toString('base64').match(/.{1,64}/g)!.join('\n')
-  return `-----BEGIN ${label}-----\n${base64}\n-----END ${label}-----\n`
+  return `-----BEGIN CERTIFICATE-----\n${base64}\n-----END CERTIFICATE-----\n`
 }
 
 const years = (count: number) => new Date(Date.now() + count * 365.25 * 24 * 60 * 60 * 1000)
@@ -152,7 +153,7 @@ export function generateProvenanceCredentials(organization: string): ProvenanceC
     issuerPublicKey: root.publicKey,
     notAfter: years(20),
     extensions: [
-      extension('2.5.29.19', true, sequence(bool(true), integer(Buffer.from([0])))),
+      extension('2.5.29.19', true, sequence(TRUE, integer(Buffer.from([0])))),
       // keyCertSign and cRLSign: bits 5 and 6.
       extension('2.5.29.15', true, bitString(Buffer.from([0x06]), 1)),
     ],
@@ -173,7 +174,7 @@ export function generateProvenanceCredentials(organization: string): ProvenanceC
   })
   return {
     privateKey: signer.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
-    certificate: pem('CERTIFICATE', signerCertificate) + pem('CERTIFICATE', rootCertificate),
+    certificate: pem(signerCertificate) + pem(rootCertificate),
   }
 }
 

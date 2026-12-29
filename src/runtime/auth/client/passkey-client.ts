@@ -79,7 +79,7 @@ export function passkeyClient(): PasskeyClientPlugin {
       // passes straight through, started in the caller's own task.
       const request = $fetch as unknown as (path: string, options?: object) => Promise<unknown>
       const guarded = ((path: string, options?: object) => {
-        // fallow-ignore-next-line security-sink -- the auth client's own $fetch, passed through: Better Auth's passkey actions call it with their literal route paths (`/passkey/...`), resolved against the client's base URL; verified 2026-10-19
+        // fallow-ignore-next-line security-sinks -- the auth client's own $fetch, passed through: Better Auth's passkey actions call it with their literal route paths (`/passkey/...`), resolved against the client's base URL; verified 2026-10-19
         const answer = request(path, options)
         if (!startingAutofill) return answer
         return answer.then(result => (openPrompts === 0 ? result : SUPERSEDED))

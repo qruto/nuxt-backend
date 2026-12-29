@@ -20,7 +20,7 @@
  *   after `nuxt build website`.
  * - `docs`: pages and words per docs tab, the reference included. The docs
  *   contract (test/docs/budgets.test.ts) reads it.
- * - `security-sink`: the `fallow-ignore-… security-sink` suppressions in the
+ * - `security-sink`: the `fallow-ignore-… security-sinks` suppressions in the
  *   code. Its ceiling is the count itself, so it only goes down; the docs
  *   contract reads it too.
  *
@@ -66,7 +66,7 @@ const SITE = join(root, 'website/.output/public')
 /** The docs content tree, one folder per tab. */
 const DOCS = join(root, 'website/content/docs')
 /** A suppression of a fallow security candidate, in a comment of either syntax. */
-const SECURITY_SINK = /fallow-ignore-(?:next-line|file)\s[^\n]*?\bsecurity-sink\b/g
+const SECURITY_SINK = /fallow-ignore-(?:next-line|file)\s[^\n]*?\bsecurity-sinks\b/g
 /** The npm a new user's install is measured with: the pack job's pin (see its smoke test for why). */
 const NPM = ['--yes', 'npm@11.17.0']
 /** Every budget, in the order budgets.json lists them. */

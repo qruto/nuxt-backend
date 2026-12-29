@@ -85,6 +85,12 @@ interface Word {
 /** A command between two operators (`|`, `&&`, `||`, `;`, `&`), as words. */
 type Segment = Word[]
 
+/** A shell's tokens: a quoted string (or one never closed), an escaped character, blanks, an operator, a comment's sign, or a run of plain characters. */
+const TOKENS = /'[^']*(?:'|$)|"(?:\\.|[^"\\])*(?:"|\\?$)|\\.?|\s+|\|\|?|&&?|;;?|#|[^\s'"\\|&;#]+/g
+
+/** Blanks and operators: what a word ends at. */
+const ENDS_WORD = /^[\s|&;]/
+
 /**
  * A line's code read the way a shell splits it: its commands (each a list of
  * words) and where its comment starts, if it has one.
@@ -92,49 +98,23 @@ type Segment = Word[]
 function lex(line: string): { segments: Segment[], comment: number } {
   const segments: Segment[] = [[]]
   let word: Word | undefined
-  let quote: '\'' | '"' | undefined
-  const end = (at: number) => {
-    if (word) segments.at(-1)!.push({ ...word, end: at })
-    word = undefined
+  let comment = -1
+  for (const { 0: token, index: at } of line.matchAll(TOKENS)) {
+    if (token === '#' && !word) {
+      comment = at
+      break
+    }
+    if (ENDS_WORD.test(token)) {
+      word = undefined
+      if (token.trim()) segments.push([])
+      continue
+    }
+    if (!word) segments.at(-1)!.push(word = { text: '', start: at, end: at, quoted: false })
+    word.end = at + token.length
+    word.text = line.slice(word.start, word.end)
+    word.quoted ||= token[0] === '\'' || token[0] === '"'
   }
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i]!
-    if (quote) {
-      if (char === quote) quote = undefined
-      else if (char === '\\' && quote === '"') i++
-      continue
-    }
-    if (char === '\'' || char === '"') {
-      word ??= { text: '', start: i, end: i, quoted: false }
-      word.quoted = true
-      quote = char
-      continue
-    }
-    if (char === '\\') {
-      word ??= { text: '', start: i, end: i, quoted: false }
-      i++
-      continue
-    }
-    if (/\s/.test(char)) {
-      end(i)
-      continue
-    }
-    if (char === '#' && !word) return { segments: close(), comment: i }
-    if (char === '|' || char === '&' || char === ';') {
-      end(i)
-      if (line[i + 1] === char) i++
-      segments.push([])
-      continue
-    }
-    word ??= { text: '', start: i, end: i, quoted: false }
-  }
-  return { segments: close(), comment: -1 }
-
-  function close(): Segment[] {
-    end(line.length)
-    for (const segment of segments) for (const w of segment) w.text = line.slice(w.start, w.end)
-    return segments
-  }
+  return { segments, comment }
 }
 
 /** A leading `NAME=value`, which sets the environment of the command after it. */
@@ -166,37 +146,41 @@ function runScript(script: string | undefined, rest: string[], pm: OtherPackageM
   return BUILTINS.has(script) ? [pm, 'run', script, ...args] : [pm, script, ...args]
 }
 
+/** `npm create <initializer> [-- flags]` for `pm`, or null. */
+function createWith([initializer, ...more]: string[], pm: OtherPackageManager): string[] | null {
+  const match = initializer && !isFlag(initializer) ? PACKAGE.exec(initializer) : null
+  if (!initializer || !match) return null
+  // npm needs `--` before the initializer's own flags; the others pass
+  // everything after it straight through.
+  const at = more.indexOf('--')
+  const passed = at === -1 ? more : more.toSpliced(at, 1)
+  if (pm !== 'yarn') return [pm, 'create', initializer, ...passed]
+  // `yarn create` takes no version: it always runs the latest.
+  const version = match[1]
+  if (version && version !== 'latest') return null
+  return ['yarn', 'create', version ? initializer.slice(0, -(version.length + 1)) : initializer, ...passed]
+}
+
+/** `npm install [packages]` for `pm`, or null. */
+function installWith(args: string[], pm: OtherPackageManager): string[] | null {
+  const packages = packageArguments(args, pm)
+  if (!packages) return null
+  if (packages.some(arg => !isFlag(arg))) return [pm, 'add', ...packages]
+  return packages.length ? null : [pm, 'install']
+}
+
 /** An `npm …` command's words for `pm`, or null. */
 function convertNpm(args: string[], pm: OtherPackageManager): string[] | null {
   const [command, ...rest] = args
   if (!command) return null
-  if (INSTALL.has(command)) {
-    const packages = packageArguments(rest, pm)
-    if (!packages) return null
-    if (!packages.some(arg => !isFlag(arg))) return packages.length ? null : [pm, 'install']
-    return [pm, 'add', ...packages]
-  }
+  if (INSTALL.has(command)) return installWith(rest, pm)
   if (UNINSTALL.has(command)) {
     if (!rest.length || rest.some(isFlag)) return null
     return [pm, 'remove', ...rest]
   }
   if (RUN.has(command)) return runScript(rest[0], rest.slice(1), pm)
   if (SCRIPT_SHORTHANDS.has(command)) return runScript(command, rest, pm)
-  if (CREATE.has(command)) {
-    const [initializer, ...more] = rest
-    if (!initializer || isFlag(initializer)) return null
-    const match = PACKAGE.exec(initializer)
-    if (!match) return null
-    // npm needs `--` before the initializer's own flags; the others pass
-    // everything after it straight through.
-    const at = more.indexOf('--')
-    const passed = at === -1 ? more : [...more.slice(0, at), ...more.slice(at + 1)]
-    if (pm !== 'yarn') return [pm, 'create', initializer, ...passed]
-    // `yarn create` takes no version: it always runs the latest.
-    const version = match[1]
-    if (version && version !== 'latest') return null
-    return ['yarn', 'create', version ? initializer.slice(0, -(version.length + 1)) : initializer, ...passed]
-  }
+  if (CREATE.has(command)) return createWith(rest, pm)
   return null
 }
 
@@ -210,28 +194,34 @@ function convertNpx(args: string[], pm: OtherPackageManager): string[] | null {
   return pm === 'bun' ? ['bunx', bin, ...rest] : [pm, 'dlx', bin, ...rest]
 }
 
+/** A change to a line: the words that stand from `start` to `end` instead. */
+interface Edit { start: number, end: number, text: string }
+
+/** What a command turns into for `pm`: its edit, `undefined` when it is not npm's, null when it cannot say. */
+function convertSegment(segment: Segment, pm: OtherPackageManager): Edit | null | undefined {
+  const at = segment.findIndex(word => !isAssignment(word))
+  const command = segment[at]
+  const runs = command && !command.quoted && (command.text === 'npm' || command.text === 'npx') ? command.text : undefined
+  const args = runs ? segment.slice(at + 1) : segment
+  // npm named anywhere else (quoted, after `--`, behind `then`) is a
+  // command this cannot see the shape of.
+  if (args.some(word => MENTIONS_NPM.test(word.text))) return null
+  if (!command || !runs) return undefined
+  const words = (runs === 'npm' ? convertNpm : convertNpx)(args.map(word => word.text), pm)
+  return words && { start: command.start, end: segment.at(-1)!.end, text: words.join(' ') }
+}
+
 /** A line as it reads for `pm`, `changed` when a command in it did; null when it cannot say. */
 function convertLine(line: string, pm: OtherPackageManager, continued: boolean): { text: string, changed: boolean } | null {
   const { segments, comment } = lex(line)
   const code = comment === -1 ? line : line.slice(0, comment)
   // A line that continues the one above it is that command's arguments.
   if (continued) return MENTIONS_NPM.test(code) ? null : { text: line, changed: false }
-  const edits: Array<{ start: number, end: number, text: string }> = []
+  const edits: Edit[] = []
   for (const segment of segments) {
-    const at = segment.findIndex(word => !isAssignment(word))
-    const command = segment[at]
-    const runs = command && !command.quoted && (command.text === 'npm' || command.text === 'npx') ? command.text : undefined
-    if (!command || !runs) {
-      // npm named anywhere else (quoted, after `--`, behind `then`) is a
-      // command this cannot see the shape of.
-      if (segment.some(word => MENTIONS_NPM.test(word.text))) return null
-      continue
-    }
-    const args = segment.slice(at + 1)
-    if (args.some(word => MENTIONS_NPM.test(word.text))) return null
-    const words = (runs === 'npm' ? convertNpm : convertNpx)(args.map(word => word.text), pm)
-    if (!words) return null
-    edits.push({ start: command.start, end: segment.at(-1)!.end, text: words.join(' ') })
+    const edit = convertSegment(segment, pm)
+    if (edit === null) return null
+    if (edit) edits.push(edit)
   }
   let text = line
   for (const { start, end, text: replacement } of edits.reverse()) text = text.slice(0, start) + replacement + text.slice(end)

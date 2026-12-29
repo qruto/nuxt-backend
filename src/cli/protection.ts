@@ -44,7 +44,7 @@ export type ProofProbe = 'accepted' | 'refused' | 'unreachable'
 export async function probeProof(siteUrl: string, secret: string, basePath = DEFAULT_AUTH_ROUTE): Promise<ProofProbe> {
   const path = `${basePath.replace(/\/+$/, '')}${PROTECTED_AUTH_ROUTES[0]}`
   try {
-    // fallow-ignore-next-line security-sink -- the doctor probes the project's own deployment origin (its env file) with an empty body; verified 2026-10-19
+    // fallow-ignore-next-line security-sinks -- the doctor probes the project's own deployment origin (its env file) with an empty body; verified 2026-10-19
     const response = await fetch(`${siteUrl.replace(/\/+$/, '')}${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', [PROOF_HEADER]: await signProof(secret, { method: 'POST', path, audience: proofAudience(siteUrl) }) },

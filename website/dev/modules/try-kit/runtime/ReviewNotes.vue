@@ -95,7 +95,7 @@ async function save() {
   if (status.value === 'saving' || !draft.value.trim()) return
   status.value = 'saving'
   try {
-    // fallow-ignore-next-line security-sink -- the dev server's own same-origin notes route; verified 2026-10-19
+    // fallow-ignore-next-line security-sinks -- the dev server's own same-origin notes route; verified 2026-10-19
     const response = await fetch(props.endpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

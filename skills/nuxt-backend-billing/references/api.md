@@ -132,6 +132,7 @@ Read every billing entity's entitlements again from the billing provider into th
 | `billing-meter-usage` | billing | Billing meters |
 | `billing-meter-mirror` | billing | Meter mirror |
 | `billing-effects` | billing | Billing effects |
+| `billing-unreadable` | billing | Unreadable billing deliveries |
 | `billing-sweep-handle` | billing | Sweep handles |
 | `billing-organization` | billing | Billing organization |
 | `billing-customer-mapping` | billing | Customer mappings |

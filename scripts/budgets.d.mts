@@ -21,7 +21,7 @@ export declare function readBudgets(): Record<string, Budget>
 /** Pages and words per docs tab, by the tab's name without its number. */
 export declare function measureDocs(dir?: string): Record<string, { pages: number, words: number }>
 
-/** The `fallow-ignore-… security-sink` suppressions in the files git tracks. */
+/** The `fallow-ignore-… security-sinks` suppressions in the files git tracks. */
 export declare function countSuppressions(): { suppressions: number }
 
 /** Bytes and files under a directory, every regular file counted. */

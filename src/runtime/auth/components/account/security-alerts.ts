@@ -1,10 +1,10 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, type ComputedRef, inject } from 'vue'
-import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
+import { computed, type ComputedRef } from 'vue'
 import type { SignInAlert } from '../../../../convex/auth/types.js'
 import type { BackendError } from '../../../core/utils/backend-error'
 import { useLiveQuery } from '../../../core/utils/live-query'
 import { combineState } from '../../../core/utils/state'
+import { useSessionGate } from '../../../core/utils/session-gate'
 import { useApiNamespace } from '../../../core/utils/namespace'
 
 export type { SignInAlert } from '../../../../convex/auth/types.js'
@@ -40,9 +40,7 @@ export function alertDevice(alert: Pick<SignInAlert, 'browser' | 'os'>, t: (key:
  */
 export function useSignInAlertsState(own?: SignInAlertsApi): SignInAlertsState {
   const api = own ?? useApiNamespace<SignInAlertsApi>('auth')
-  const auth = inject(ConvexAuthStateKey, null)
-  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const authLoading = computed(() => auth != null && auth.isLoading.value)
+  const { signedOut, authLoading } = useSessionGate()
   const read = useLiveQuery(api?.listSignInAlerts, () => (signedOut.value ? 'skip' : {}))
   const combined = combineState({ reads: [read], session: { isLoading: authLoading } })
   return {

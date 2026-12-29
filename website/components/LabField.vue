@@ -17,6 +17,7 @@ const props = withDefaults(defineProps<{
   as?: 'label' | 'div'
 }>(), { label: undefined, hint: undefined, error: null, as: 'label' })
 
+const isGroup = computed(() => props.as === 'div')
 const id = useId()
 const ids = { control: `${id}-control`, label: `${id}-label`, note: `${id}-note` }
 // The error stands in for the hint, so either one describes the control.
@@ -25,41 +26,22 @@ const describedby = computed(() => props.error || props.hint ? ids.note : undefi
 
 <template>
   <div
-    v-if="props.as === 'div'"
-    role="group"
-    :aria-labelledby="props.label ? ids.label : undefined"
-    :aria-describedby="describedby"
+    :role="isGroup ? 'group' : undefined"
+    :aria-labelledby="isGroup && props.label ? ids.label : undefined"
+    :aria-describedby="isGroup ? describedby : undefined"
     class="flex flex-col gap-1.5"
   >
-    <span
+    <component
+      :is="isGroup ? 'span' : 'label'"
       v-if="props.label"
       :id="ids.label"
+      :for="isGroup ? undefined : ids.control"
       class="stamp"
-    >{{ props.label }}</span>
-    <slot :describedby="describedby" />
-    <span
-      v-if="props.error"
-      :id="ids.note"
-      class="text-[0.72rem] font-medium text-(--err)"
-    >{{ props.error }}</span>
-    <span
-      v-else-if="props.hint"
-      :id="ids.note"
-      class="text-[0.72rem] text-(--ink-faint)"
-    >{{ props.hint }}</span>
-  </div>
-  <div
-    v-else
-    class="flex flex-col gap-1.5"
-  >
-    <label
-      v-if="props.label"
-      :id="ids.label"
-      :for="ids.control"
-      class="stamp"
-    >{{ props.label }}</label>
+    >
+      {{ props.label }}
+    </component>
     <slot
-      :id="ids.control"
+      :id="isGroup ? undefined : ids.control"
       :describedby="describedby"
     />
     <span

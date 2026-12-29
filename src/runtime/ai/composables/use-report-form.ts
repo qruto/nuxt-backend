@@ -6,7 +6,7 @@ import { backendError } from '../../../convex/core/errors.js'
 import type { NoticeInput } from '../../../convex/ai/reports/index.js'
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from '../../../convex/ai/reports/rules.js'
 import { useActiveLocale } from '../../core/utils/active-locale'
-import { type BackendError, failureOf, isTransient } from '../../core/utils/backend-error'
+import { type BackendError, failureOf, isTransient, secondsToWait } from '../../core/utils/backend-error'
 import { defineBindings } from '../../core/utils/bindings'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { usePagePath } from '../../core/composables/use-page-path'
@@ -264,10 +264,7 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
     const field = error.value?.code === 'invalid_input' ? error.value.data.field : null
     return FIELDS.includes(field as ReportField) ? field as ReportField : null
   })
-  const retryAfter = computed(() => {
-    const failure = error.value
-    return failure?.code === 'rate_limited' && typeof failure.data.retryAfter === 'number' ? Math.ceil(failure.data.retryAfter / 1000) : null
-  })
+  const retryAfter = computed(() => secondsToWait(error.value))
   const noticePath = computed(() => {
     const page = reportPage.value
     const thing = toValue(subject)
