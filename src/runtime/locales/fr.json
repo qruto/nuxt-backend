@@ -593,6 +593,7 @@
           "subscription_updated": "{actor} : mise à jour d’un abonnement",
           "subscription_canceled": "{actor} : résiliation d’un abonnement",
           "subscription_revoked": "{actor} : fin d’un abonnement",
+          "extra_subscription_ended": "{actor} : deuxième forfait résilié et remboursé",
           "order_paid": "{actor} : paiement enregistré",
           "order_refunded": "{actor} : remboursement enregistré",
           "refund_issued": "{actor} : remboursement effectué",
@@ -2474,6 +2475,11 @@
           "title": "Un abonnement a pris fin",
           "body": "Le forfait de {workspace} n’est plus actif.",
           "bodyYours": "Votre forfait n’est plus actif."
+        },
+        "extra_subscription_ended": {
+          "title": "Un deuxième forfait a été résilié",
+          "body": "{workspace} a déjà un forfait payant. Ce qui a été payé pour le deuxième est remboursé en totalité.",
+          "bodyYours": "Vous avez déjà un forfait payant. Ce que vous avez payé pour le deuxième est remboursé en totalité."
         },
         "subscription_past_due": {
           "title": "Un paiement a échoué",

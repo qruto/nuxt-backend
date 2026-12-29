@@ -160,7 +160,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
           currency: input.currency,
           locale: input.locale,
           customer_ip_address: input.customerIpAddress,
-          metadata: { ...input.metadata, ...claimFor('polar', input) },
+          metadata: { ...input.metadata, ...claimFor(input) },
         },
       })
       const checkout = { id: readAs('checkout', str(created?.id)), url: providerUrl('polar', 'checkout', created?.url), expiresAt: millis(created?.expires_at) }

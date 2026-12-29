@@ -22,7 +22,7 @@ import { customerIdOf } from './usage.js'
 
 const vNullableString = v.union(v.null(), v.string())
 
-export const vSubscriptionRecord = v.object({ ...billingSubscriptionFields, createdAt: v.number() })
+export const vSubscriptionRecord = v.object({ ...billingSubscriptionFields, createdAt: v.number(), extra: v.optional(v.literal(true)) })
 export const vOrderRecord = v.object({ ...billingOrderFields, status: vOrderStatus, refundedAmount: v.number(), refundsRefused: v.optional(v.number()), invoiceFile: v.optional(v.string()) })
 export const vRefundRecord = v.object({ ...billingReversalFields, entityId: vNullableString, counted: v.number(), requestedBy: v.optional(v.string()) })
 
@@ -44,7 +44,7 @@ function refundRecord({ _id, _creationTime, ...row }: Doc<'billingReversals'>): 
   return row
 }
 
-/** The entity's subscriptions at every provider, the running ones first. */
+/** The entity's subscriptions at every provider, the running ones first, an `extra` one included. */
 export const subscriptionsOf = query({
   args: { entityId: v.string() },
   returns: v.array(vSubscriptionRecord),
@@ -174,7 +174,7 @@ export const REFUND_WAIT_MS = 15 * 60_000
  * - `nothing_left`: the order holds no money to give back.
  */
 export const askRefund = mutation({
-  args: { provider: vBillingProvider, orderId: v.string(), key: v.string(), amount: v.number(), reason: vNullableString, requestedBy: v.string() },
+  args: { provider: vBillingProvider, orderId: v.string(), key: v.string(), amount: v.number(), reason: vNullableString, requestedBy: v.optional(v.string()) },
   returns: v.union(
     v.object({ state: v.literal('nothing_left') }),
     v.object({ state: v.literal('asked'), key: v.string() }),
@@ -193,7 +193,7 @@ export const askRefund = mutation({
     if (asked) return { state: 'unknown' as const, key: asked.refundId, amount: asked.amount }
     const earlier = reversals.filter(row => row.kind === 'refund').length
     const refundId = earlier === 0 ? key : `${key}:${earlier}`
-    await ctx.db.insert('billingReversals', { provider, refundId, kind: 'refund', orderId, status: 'pending', amount, currency: order.currency, reason, createdAt: now, providerUpdatedAt: NOT_DELIVERED, entityId: order.entityId, counted: 0, requestedBy })
+    await ctx.db.insert('billingReversals', { provider, refundId, kind: 'refund', orderId, status: 'pending', amount, currency: order.currency, reason, createdAt: now, providerUpdatedAt: NOT_DELIVERED, entityId: order.entityId, counted: 0, ...(requestedBy === undefined ? {} : { requestedBy }) })
     return { state: 'asked' as const, key: refundId }
   },
 })
@@ -497,7 +497,8 @@ export const revenueRows = query({
     }
     return {
       orders: orders.map(row => ({ paidAt: row.paidAt, amount: row.amount, taxAmount: row.taxAmount, refundedAmount: row.refundedAmount, currency: row.currency, reason: row.reason })),
-      subscriptions: subscriptions.map(row => ({ createdAt: row.createdAt, endedAt: row.endedAt, amount: row.amount, currency: row.currency, productId: row.productId, free: row.free, status: row.status })),
+      // An extra one was refunded whole: never a customer won, nor one lost.
+      subscriptions: subscriptions.filter(row => !row.extra).map(row => ({ createdAt: row.createdAt, endedAt: row.endedAt, amount: row.amount, currency: row.currency, productId: row.productId, free: row.free, status: row.status })),
       // One being opened is no checkout yet.
       checkouts: checkouts.filter(row => row.status !== 'opening').map(row => ({ createdAt: row.createdAt, completed: row.status === 'completed' })),
       usage,

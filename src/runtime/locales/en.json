@@ -593,6 +593,7 @@
           "subscription_updated": "{actor} updated a subscription",
           "subscription_canceled": "{actor} canceled a subscription",
           "subscription_revoked": "{actor} ended a subscription",
+          "extra_subscription_ended": "{actor} canceled and refunded a second plan",
           "order_paid": "{actor} recorded a payment",
           "order_refunded": "{actor} recorded a refund",
           "refund_issued": "{actor} issued a refund",
@@ -2474,6 +2475,11 @@
           "title": "A subscription ended",
           "body": "The plan of {workspace} is no longer active.",
           "bodyYours": "Your plan is no longer active."
+        },
+        "extra_subscription_ended": {
+          "title": "A second plan was canceled",
+          "body": "{workspace} already has a paid plan. Anything paid for the second one is refunded in full.",
+          "bodyYours": "You already have a paid plan. Anything you paid for the second one is refunded in full."
         },
         "subscription_past_due": {
           "title": "A payment failed",

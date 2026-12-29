@@ -218,8 +218,8 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
   const pauses = BILLING_CAPABILITIES[fixture.name].pause !== 'none'
   /** A pause as the provider takes one: until a date two months on where it pauses only until one (Polar), else until resumed. */
   const pause = () => BILLING_CAPABILITIES[fixture.name].pause === 'until-date' ? { resumesAt: Date.now() + 60 * 24 * 3600 * 1000 } : {}
-  /** The order a refund call takes back: Dodo's `payment_id`, Stripe's `payment_intent`, Polar's `order_id`. */
-  const refundedOrder = (call: FakeCall) => call.body.payment_id ?? call.body.payment_intent ?? call.body.order_id
+  /** The order a refund call takes back: Dodo's `payment_id`, Stripe's `payment_intent`, Polar's `order_id`, Creem's `transaction_id`. */
+  const refundedOrder = (call: FakeCall) => call.body.payment_id ?? call.body.payment_intent ?? call.body.order_id ?? call.body.transaction_id
 
   /**
    * Deliver an event, the provider holding its object as it says first, and
@@ -283,6 +283,8 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
     await t.action(internalFn('backend:runBillingEffects'), {})
   }
 
+  /** How often a subscription was cancelled at once at the provider. */
+  const cancelled = (id: string) => api.calls.filter(call => call.path.startsWith(`subscriptions/${id}`) && (call.method === 'DELETE' || call.path.endsWith('/cancel') || call.body.status === 'cancelled' || call.body.revoke === true)).length
   /** The subscription moved to another yearly plan, its period kept: only the fields that name the plan (and Creem's version) change. */
   const onPlan = (subscription: Record<string, unknown>, plan: 'pro' | 'basic') => {
     const named = events.yearly(String((subscription.metadata as Record<string, unknown>).entity_id), plan)
@@ -432,7 +434,6 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         const [trial, { product_id, product, items }] = [runningTrial(entityId), events.yearly(entityId, 'basic')]
         return { ...trial, ...Object.fromEntries(Object.entries({ product_id, product, items }).filter(([, value]) => value !== undefined)), ...(trial.subscription_id ? { subscription_id: id } : { id }) }
       }
-      const cancelled = (id: string) => api.calls.filter(call => call.path.startsWith(`subscriptions/${id}`) && (call.method === 'DELETE' || call.path.endsWith('/cancel') || call.body.status === 'cancelled' || call.body.revoke === true)).length
       const first = basicTrial(ada.workspaceId!, 'sub_first')
       // The second workspace has a customer of its own at the provider.
       const payer = (first.customer_id ?? (first.customer as { id?: string }).id ?? (first.customer as { customer_id?: string }).customer_id ?? first.customer) as string
@@ -445,6 +446,80 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect([cancelled('sub_first'), cancelled('sub_extra')]).toEqual([0, 1])
       expect((await deliver(events.ended(extra))).status).toBe(200)
       expect([await current(ada), await current(second)]).toMatchObject([{ status: 'trialing' }, null])
+    })
+
+    describe('a second plan paid from a checkout opened before the first one was', () => {
+      /** The plan a checkout sold, as the provider starts it under `id`. */
+      const sold = (caller: Caller, interval: 'month' | 'year', id: string, checkoutKey?: string) => {
+        const subscription = interval === 'month' ? events.subscription(caller.workspaceId!) : events.yearly(caller.workspaceId!)
+        const metadata = { ...subscription.metadata as object, checkout_key: checkoutKey }
+        if (checkoutKey === undefined) delete metadata.checkout_key
+        return { ...subscription, [fixture.name === 'dodo' ? 'subscription_id' : 'id']: id, metadata }
+      }
+      /** Ada with a monthly Pro checkout and a yearly one open side by side, the monthly one paid: both checkouts' keys. */
+      const paidFirst = async () => {
+        const ada = await freeAda()
+        for (const interval of ['month', 'year']) await ada.action(fn<'action'>('backend:createCheckout'), { plan: 'pro', interval, origin: SITE, successUrl: `${SITE}/billing` })
+        const keys = opened().map(call => (call.body.metadata as { checkout_key: string }).checkout_key)
+        expect(new Set(keys).size).toBe(2)
+        const first = sold(ada, 'month', 'sub_first', keys[0])
+        await deliver(events.created(first))
+        await deliver(events.charge(first, 'order_first'))
+        expect(await credits(ada)).toBe(400)
+        return { ada, first, keys }
+      }
+      const refunded = () => api.calls.filter(call => call.path === 'refunds' && call.method === 'POST')
+      /** What Ada's inbox says of the billing since the first plan's own news. */
+      const told = async (ada: Caller) => (await t.query(components.backend.notifications.list, { userId: ada.userId, paginationOpts: { numItems: 100, cursor: null } }))
+        .page.filter(entry => entry.targetId?.includes('second') || entry.type === 'billing.extra_subscription_ended').map(entry => entry.type)
+      const trail = async (ada: Caller) => (await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: ada.workspaceId!, viewerId: ada.userId }, paginationOpts: { numItems: 100, cursor: null } }))
+        .page.filter(entry => entry.type === 'billing.extra_subscription_ended')
+
+      test.each(['subscription first', 'charge first'] as const)('is cancelled at once and refunded whole, once, and gives nothing: %s', async (order) => {
+        const { ada, keys } = await paidFirst()
+        const second = sold(ada, 'year', 'sub_second', keys[1])
+        fixture.hold(events.created(second), api)
+        const sent = [events.created(second), events.charge(second, 'order_second')]
+        for (const event of order === 'charge first' ? sent.reverse() : sent) expect((await deliver(event)).status).toBe(200)
+        expect([cancelled('sub_first'), cancelled('sub_second')]).toEqual([0, 1])
+        expect(refunded().map(refundedOrder)).toEqual([expect.stringContaining('order_second')])
+        expect(await credits(ada)).toBe(400)
+        expect(await current(ada)).toMatchObject({ id: 'sub_first', status: 'active' })
+        // One word to its person, and one entry on the trail, with what goes back.
+        expect(await told(ada)).toEqual(['billing.extra_subscription_ended'])
+        expect(await trail(ada)).toMatchObject([{ targetId: 'sub_second', data: { amount: expect.any(Number), currency: 'usd' } }])
+        // Its deliveries again, and its end: nothing more is asked or said, and the first plan stays.
+        await deliver(events.charge(second, 'order_second'))
+        await deliver(events.ended(second))
+        expect([cancelled('sub_second'), refunded().length, (await told(ada)).length]).toEqual([1, 1, 1])
+        expect([await credits(ada), (await current(ada))?.id]).toEqual([400, 'sub_first'])
+      })
+
+      test('is refunded once the provider takes the refund, and its person told only then', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] })
+        try {
+          const { ada, keys } = await paidFirst()
+          const second = sold(ada, 'year', 'sub_second', keys[1])
+          api.objects.refundAnswer = { status: 'failed' }
+          await deliver(events.created(second))
+          await deliver(events.charge(second, 'order_second'))
+          expect([cancelled('sub_second'), refunded().length, await told(ada)]).toEqual([1, 1, []])
+          delete api.objects.refundAnswer
+          await retry()
+          expect([cancelled('sub_second'), refunded().length, await told(ada)]).toEqual([1, 2, ['billing.extra_subscription_ended']])
+        }
+        finally {
+          vi.useRealTimers()
+        }
+      })
+
+      test('stays when no checkout of the app\'s sold it, or it took the first one\'s place', async () => {
+        const { ada, keys } = await paidFirst()
+        // Made in the provider's dashboard for a customer the app knows: with no key.
+        if (!CUSTOMER_BY_ADDRESS.has(fixture.name)) await deliver(events.created(sold(ada, 'year', 'sub_dashboard')))
+        await deliver(events.created(sold(ada, 'year', 'sub_replaced', keys[0])))
+        expect([cancelled('sub_dashboard'), cancelled('sub_replaced'), await told(ada)]).toEqual([0, 0, []])
+      })
     })
 
     test('tells the provider what a switch does to a running trial: kept for a plan whose own trial would still run, ended with a first payment for one without', async () => {

@@ -29,7 +29,7 @@ function stripeLocale(tag: string | undefined): string | undefined {
  */
 export function stripeCheckoutForm(input: CheckoutInput, discount: Raw | undefined): Raw {
   const subscription = input.kind === 'subscription'
-  const metadata = { ...input.metadata, ...claimFor('stripe', input), entity_kind: input.entity.kind, product_id: input.productId }
+  const metadata = { ...input.metadata, ...claimFor(input), entity_kind: input.entity.kind, product_id: input.productId }
   return {
     mode: subscription ? 'subscription' : 'payment',
     managed_payments: { enabled: true },

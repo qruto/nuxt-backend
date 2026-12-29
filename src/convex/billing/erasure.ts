@@ -90,7 +90,7 @@ export function createBillingErasure(
     const listed = await adapterCall('subscription list', () => everyPage(provider, 'subscription list', cursor => client.listSubscriptions(customerId, cursor)))
     const subscriptions = listed.filter(each => each.status !== 'ended')
     const linked = (await ctx.runQuery(components.backend.records.customerEntities, { provider, customerId })).map(link => link.entityId)
-    const recorded = new Set((await reads.subscriptions(ctx, entityId)).map(subscription => subscription.id))
+    const recorded = new Set((await reads.everySubscription(ctx, entityId)).map(subscription => subscription.id))
     const own = (each: ProviderSubscription): boolean => recorded.has(each.id) || each.entityId === entityId
     const shared = linked.some(other => other !== entityId) || !subscriptions.every(own)
     const charged = await chargedSubscriptions(ctx, entityId)
@@ -179,7 +179,7 @@ export function createBillingErasure(
    */
   const exportAccount: AccountBillingExport = async (ctx, account) => Promise.all(entitiesOf(account).map(async entityId => ({
     entityId,
-    subscriptions: (await reads.subscriptions(ctx, entityId)).map(exportedSubscription),
+    subscriptions: (await reads.everySubscription(ctx, entityId)).map(exportedSubscription),
     orders: await ordersOf(ctx, entityId),
   })))
 

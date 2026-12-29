@@ -593,6 +593,7 @@
           "subscription_updated": "{actor}: ein Abo aktualisiert",
           "subscription_canceled": "{actor}: ein Abo gekündigt",
           "subscription_revoked": "{actor}: ein Abo beendet",
+          "extra_subscription_ended": "{actor}: einen zweiten Tarif gekündigt und erstattet",
           "order_paid": "{actor}: eine Zahlung erfasst",
           "order_refunded": "{actor}: eine Erstattung erfasst",
           "refund_issued": "{actor}: eine Erstattung veranlasst",
@@ -2474,6 +2475,11 @@
           "title": "Ein Abo ist beendet",
           "body": "Der Tarif von {workspace} ist nicht mehr aktiv.",
           "bodyYours": "Ihr Tarif ist nicht mehr aktiv."
+        },
+        "extra_subscription_ended": {
+          "title": "Ein zweiter Tarif wurde gekündigt",
+          "body": "{workspace} hat bereits einen bezahlten Tarif. Was für den zweiten gezahlt wurde, wird vollständig erstattet.",
+          "bodyYours": "Sie haben bereits einen bezahlten Tarif. Was Sie für den zweiten gezahlt haben, wird vollständig erstattet."
         },
         "subscription_past_due": {
           "title": "Eine Zahlung ist fehlgeschlagen",

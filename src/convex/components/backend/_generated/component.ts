@@ -6304,6 +6304,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 type: "refetch";
               }
           >;
+          onePlan?: boolean;
           provider: "polar" | "stripe" | "dodo" | "creem";
           quiet?: boolean;
           reads?: Array<
@@ -6844,7 +6845,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           orderId: string;
           provider: "polar" | "stripe" | "dodo" | "creem";
           reason: null | string;
-          requestedBy: string;
+          requestedBy?: string;
         },
         | { state: "nothing_left" }
         | { key: string; state: "asked" }
@@ -6968,6 +6969,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             customerId: string;
             endedAt: null | number;
             entityId: string;
+            extra?: true;
             free: boolean;
             pendingChange: null | { appliesAt: number; productId: string };
             productId: string;
@@ -7240,6 +7242,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           customerId: string;
           endedAt: null | number;
           entityId: string;
+          extra?: true;
           free: boolean;
           pendingChange: null | { appliesAt: number; productId: string };
           productId: string;

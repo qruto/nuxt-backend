@@ -2,6 +2,7 @@ import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
 import { retierOwner } from './jobs.js'
+import { opensStart } from './pipeline.js'
 import { recordUsage, usageOf, vUsageMirror } from './usage.js'
 import { vEntitlementBenefit, vEntitlementMeter, vUsageMetadata } from './schema.js'
 
@@ -761,18 +762,12 @@ export const trialLeft = query({
   handler: async (ctx, { ownerUserId, ...asked }) => leftFor(await ownerTrials(ctx, ownerUserId), asked),
 })
 
-/** How long before a subscription's start the checkout it came from can have opened: a day, the longest a provider's page is known to live, and an hour for its delivery. */
-const TRIAL_CHECKOUT_WINDOW_MS = 25 * 60 * 60 * 1000
-
 /** Whether one of the app's own checkouts of the product for the entity can have started a subscription at `startedAt`. */
 async function openedByApp(ctx: QueryCtx, { entityId, productId, startedAt }: { entityId: string, productId: string, startedAt: number }): Promise<boolean> {
   const checkouts = ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', entityId).eq('productId', productId))
-  for await (const { createdAt } of checkouts) if (createdAt > startedAt - TRIAL_CHECKOUT_WINDOW_MS && createdAt <= startedAt + TRIAL_CHECKOUT_CLOCK_MS) return true
+  for await (const { createdAt } of checkouts) if (opensStart(createdAt, startedAt)) return true
   return false
 }
-
-/** How far a provider's clock may run behind the deployment's. */
-const TRIAL_CHECKOUT_CLOCK_MS = 5 * 60 * 1000
 
 /**
  * Record that a subscription started its owner's one trial, and say

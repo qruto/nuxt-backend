@@ -1,4 +1,4 @@
-import { cancelReasonOf, ENTITY_METADATA_KEY, idOf, millis, num, startOf, str, stringMetadata, trialEndOf } from '../http.js'
+import { cancelReasonOf, checkoutKeyOf, ENTITY_METADATA_KEY, idOf, millis, num, startOf, str, stringMetadata, trialEndOf } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
 import type { ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
@@ -118,6 +118,7 @@ export function stripeSubscriptionOf(value: unknown, deleted = false): ProviderS
     id,
     customerId,
     entityId: str(stringMetadata(data.metadata)[ENTITY_METADATA_KEY]),
+    ...checkoutKeyOf(data.metadata),
     productId,
     status,
     ...startOf(seconds(data.start_date)),

@@ -185,7 +185,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
           customer: buyerOf(input),
           return_url: input.successUrl,
           // After the caller's keys, so neither can be overridden. Dodo copies them onto the subscription and its payments.
-          metadata: { ...input.metadata, ...claimFor('dodo', input), entity_kind: input.entity.kind },
+          metadata: { ...input.metadata, ...claimFor(input), entity_kind: input.entity.kind },
           discount_codes: codes.length ? codes : undefined,
           // The codes passed above apply either way: this is the buyer's own field.
           feature_flags: input.allowDiscountCodes === false ? { allow_discount_code: false } : undefined,

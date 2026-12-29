@@ -991,6 +991,67 @@ describe('applyDelivery: who opened the checkout', () => {
   })
 })
 
+describe('applyDelivery: a second plan paid from a checkout opened before the first one was', () => {
+  const now = T0 + DAY
+  const checkout = (key: string, fields: { provider?: Args['provider'], entityId?: string, createdAt?: number } = {}) => t.run(async ctx => ctx.db.insert('billingCheckouts', { provider: 'polar', entityId: entity, productId: 'prod_pro_year', key, fingerprint: key, status: 'open', createdAt: now - 60_000, expiresAt: now + DAY, ...fields }))
+  const second = (patch: Partial<ProviderSubscription> = {}) => subscription({ id: 'sub_2', productId: 'prod_pro_year', checkoutKey: 'key_2', startedAt: now, currentPeriodStart: now, currentPeriodEnd: now + 365 * DAY, updatedAt: now, ...patch })
+  const charge = () => order({ id: 'ord_2', productId: 'prod_pro_year', subscriptionId: 'sub_2', periodStart: now, periodEnd: now + 365 * DAY, paidAt: now, updatedAt: now })
+  /** The second plan's start and its charge, applied; whether it is an extra one. */
+  const start = async (state = second(), rest: Partial<Args> = {}) => {
+    const events = [updated(state, now), paid(charge(), now)]
+    await apply('wh_second', events, { onePlan: true, reads: [asRead(events[0]!)], ...rest })
+    return t.run(async ctx => (await ctx.db.query('billingSubscriptions').collect()).find(each => each.subscriptionId === 'sub_2')?.extra ?? false)
+  }
+
+  test('is an extra one: it grants nothing, and stays one through its later deliveries', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    await checkout('key_2')
+    expect(await start()).toBe(true)
+    expect([await balance(), await openGrants()]).toEqual([100, [['order:polar:ord_1:credits', 100]]])
+    // The first one over, the extra one's end changes nothing of what it is.
+    await apply('wh_first_ended', [updated(subscription({ status: 'ended', endedAt: now + 1, updatedAt: now + 1 }), now + 1)], { onePlan: true })
+    await apply('wh_ended', [updated(second({ status: 'ended', endedAt: now + 2, updatedAt: now + 2 }), now + 2)], { onePlan: true })
+    expect(await t.run(async ctx => (await ctx.db.query('billingSubscriptions').collect()).map(each => each.extra ?? false))).toEqual([false, true])
+  })
+
+  test.each<[string, () => Promise<boolean>]>([
+    ['the app allows several', async () => start(undefined, { onePlan: false })],
+    ['a resync reads it', async () => start(undefined, { quiet: true })],
+    ['no checkout of the app\'s sold it', async () => start(second({ checkoutKey: undefined }))],
+    ['its key is no checkout\'s', async () => start(second({ checkoutKey: 'made-up' }))],
+    ['its checkout opened days before it started', async () => {
+      await t.run(async (ctx) => {
+        for (const row of await ctx.db.query('billingCheckouts').collect()) await ctx.db.patch('billingCheckouts', row._id, { createdAt: now - 3 * DAY })
+      })
+      return start()
+    }],
+    ['it took the place of the subscription its checkout started', async () => {
+      await t.run(async (ctx) => {
+        for (const row of await ctx.db.query('billingCheckouts').collect()) await ctx.db.patch('billingCheckouts', row._id, { subscriptionId: 'sub_1' })
+      })
+      return start()
+    }],
+    ['the first one\'s payment fails', async () => {
+      await apply('wh_due', [updated(subscription({ status: 'past_due', updatedAt: T0 + 1 }), T0 + 1)])
+      return start()
+    }],
+    ['the first one ended', async () => {
+      await apply('wh_end', [updated(subscription({ status: 'ended', endedAt: T0 + 1, updatedAt: T0 + 1 }), T0 + 1)])
+      return start()
+    }],
+  ])('is a plan like any other where %s', async (_case, starts) => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    await checkout('key_2')
+    expect(await starts()).toBe(false)
+  })
+
+  test('is a plan like any other beside one a former provider still charges', async () => {
+    await known('wh_1', subscription(), T0, [], 'stripe')
+    await checkout('key_2')
+    expect(await start()).toBe(false)
+  })
+})
+
 describe('applyDelivery: what the delivery says of customers and checkouts', () => {
   test('a customer deleted at the provider is marked on each entity it pays for, once, and no other customer is; its delivery is claimed', async () => {
     for (const [provider, entityId, customerId] of [['dodo', entity, 'cus_1'], ['dodo', 'w_second', 'cus_1'], ['dodo', 'w_other', 'cus_2'], ['creem', entity, 'cus_1']] as const) await link(provider, entityId, customerId)

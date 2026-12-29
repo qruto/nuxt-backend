@@ -65,6 +65,7 @@ const NOTIFICATIONS_LABELS = {
     subscription_created: { title: 'A subscription started', body: 'The plan of {workspace} is active.', bodyYours: 'Your plan is active.' },
     subscription_canceled: { title: 'A subscription was canceled', body: 'It stays active until the end of the period.' },
     subscription_revoked: { title: 'A subscription ended', body: 'The plan of {workspace} is no longer active.', bodyYours: 'Your plan is no longer active.' },
+    extra_subscription_ended: { title: 'A second plan was canceled', body: '{workspace} already has a paid plan. Anything paid for the second one is refunded in full.', bodyYours: 'You already have a paid plan. Anything you paid for the second one is refunded in full.' },
     subscription_past_due: { title: 'A payment failed', body: 'Update the payment method of {workspace} to keep its plan.', bodyYours: 'Update your payment method to keep your plan.' },
     order_paid: { title: 'Payment received', body: 'An order of {amount} was paid.' },
     order_refunded: { title: 'An order was refunded', body: '{amount} was refunded.' },

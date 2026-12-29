@@ -1134,6 +1134,8 @@ describe('server-authoritative checkout', () => {
       utm_term: 't'.repeat(99),
       // The entity every delivery of the order carries back.
       entity_id: 'u1',
+      // The checkout's own key, which tells what the app sold.
+      checkout_key: expect.any(String),
     })
     // No trial the client could have asked for.
     expect(opened()[0]).not.toHaveProperty('trial_interval')

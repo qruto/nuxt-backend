@@ -29,8 +29,8 @@ export function outcomeUnknown(error: unknown): boolean {
 /** Whether two amounts are one refund's: a provider that adds the tax itself may round by one. */
 const sameAmount = (a: number, b: number): boolean => Math.abs(a - b) <= 1
 
-/** One ask: what is left of the order, or a part of it. */
-export interface Ask { orderId: string, amount?: number, reason?: string, requestedBy: string }
+/** One ask: what is left of the order, or a part of it. `requestedBy` is absent for one the package makes by itself. */
+export interface Ask { orderId: string, amount?: number, reason?: string, requestedBy?: string }
 
 /** The refunds of one billing setup: `refundOrder` for an administrator, `refund` for one the package itself owes. */
 export function createRefunds(context: BillingContext, adapter: BillingAdapter): { refundOrder: BillingDomain['refundOrder'], refund: (ctx: RunWriteCtx, ask: Ask) => Promise<Refund>, settleAsk: (ctx: RunWriteCtx, orderId: string) => Promise<void>, mayArrive: (ctx: RunWriteCtx, orderId: string, error: unknown) => Promise<boolean> } {
@@ -82,7 +82,7 @@ export function createRefunds(context: BillingContext, adapter: BillingAdapter):
     const amount = part ?? order.amount - order.refundedAmount
     // One key per request: one whose answer was lost is the same refund, however late. The request after it, or after a refusal, is a new one.
     const key = `refund:${order.orderId}:${amount}:${order.refundedAmount}:${order.refundsRefused ?? 0}`
-    const answer = await ctx.runMutation(records.askRefund, { provider, orderId: order.orderId, key, amount, reason: reason ?? null, requestedBy })
+    const answer = await ctx.runMutation(records.askRefund, { provider, orderId: order.orderId, key, amount, reason: reason ?? null, ...(requestedBy === undefined ? {} : { requestedBy }) })
     return { order, amount, answer }
   }
 

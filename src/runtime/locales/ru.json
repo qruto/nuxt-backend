@@ -593,6 +593,7 @@
           "subscription_updated": "{actor}: обновление подписки",
           "subscription_canceled": "{actor}: отмена подписки",
           "subscription_revoked": "{actor}: прекращение подписки",
+          "extra_subscription_ended": "{actor}: второй тариф отменён, деньги возвращены",
           "order_paid": "{actor}: учтён платёж",
           "order_refunded": "{actor}: учтён возврат",
           "refund_issued": "{actor}: оформление возврата",
@@ -2474,6 +2475,11 @@
           "title": "Подписка закончилась",
           "body": "Тариф пространства {workspace} больше не действует.",
           "bodyYours": "Ваш тариф больше не действует."
+        },
+        "extra_subscription_ended": {
+          "title": "Второй тариф отменён",
+          "body": "У пространства {workspace} уже есть платный тариф. Всё, что заплачено за второй, вернётся полностью.",
+          "bodyYours": "У вас уже есть платный тариф. Всё, что вы заплатили за второй, вернётся полностью."
         },
         "subscription_past_due": {
           "title": "Платёж не прошёл",

@@ -593,6 +593,7 @@
           "subscription_updated": "{actor} actualizó una suscripción",
           "subscription_canceled": "{actor} canceló una suscripción",
           "subscription_revoked": "{actor} finalizó una suscripción",
+          "extra_subscription_ended": "{actor} canceló y reembolsó un segundo plan",
           "order_paid": "{actor} registró un pago",
           "order_refunded": "{actor} registró un reembolso",
           "refund_issued": "{actor} emitió un reembolso",
@@ -2474,6 +2475,11 @@
           "title": "Una suscripción finalizó",
           "body": "El plan de {workspace} ya no está activo.",
           "bodyYours": "Tu plan ya no está activo."
+        },
+        "extra_subscription_ended": {
+          "title": "Se canceló un segundo plan",
+          "body": "{workspace} ya tiene un plan de pago. Lo que se pagó por el segundo se reembolsa por completo.",
+          "bodyYours": "Ya tienes un plan de pago. Lo que pagaste por el segundo se reembolsa por completo."
         },
         "subscription_past_due": {
           "title": "Un pago falló",

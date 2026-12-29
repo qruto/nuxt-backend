@@ -80,7 +80,7 @@ export interface ProviderSubscription {
    * the provider's object names none (a subscription made in its dashboard).
    */
   entityId: string | null
-  /** The `billingCheckouts` key of the app's checkout it was paid through: what proves the claim where the provider knows a customer by the address (Dodo, Creem). */
+  /** The `billingCheckouts` key of the app's checkout it was paid through: absent for one sold outside the app, and what proves the claim where the provider knows a customer by the address (Dodo, Creem). */
   checkoutKey?: string
   productId: string
   status: SubscriptionStatus
