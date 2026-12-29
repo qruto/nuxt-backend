@@ -15,10 +15,10 @@ import { isSandboxIdentity } from '../../website/utils/testEmail'
 /** Panels' catalog as plain keys: its plans and packs by name. */
 const billingCatalog = declared as { plans?: Record<string, unknown>, packs?: Record<string, unknown> }
 
-// The site's personas.ts, loaded as the app loads it. By URL, so this
+// The site's tryLocal.ts, loaded as the app loads it. By URL, so this
 // program does not take the app's types: the module augmentation its
 // config.generated.ts carries belongs to the app's own.
-const { localDeploymentRefusal } = await import(new URL('../../website/backend/personas.ts', import.meta.url).href) as { localDeploymentRefusal: (vars: Readonly<Record<string, string | undefined>>) => string | null }
+const { localDeploymentRefusal } = await import(new URL('../../website/backend/tryLocal.ts', import.meta.url).href) as { localDeploymentRefusal: (vars: Readonly<Record<string, string | undefined>>) => string | null }
 
 const byKey = new Map(PERSONAS.map(persona => [persona.key, persona]))
 
@@ -70,6 +70,15 @@ describe('the personas', () => {
     }
   })
 
+  it('fit their notes in the free plan\'s quota, with a place left to add one', () => {
+    const limit = (billingCatalog.plans!.free as { quotas: { notes: number } }).quotas.notes
+    for (const { key, notes = [] } of PERSONAS) {
+      expect(notes.length, key).toBeLessThan(limit)
+      expect(new Set(notes.map(note => note.title)).size, key).toBe(notes.length)
+    }
+    expect(byKey.get('owner')?.notes).toHaveLength(2)
+  })
+
   it('draw a ready strip with the committed fixture panels', () => {
     const panels = fixturePanels()
     expect(panels).toHaveLength(3)
@@ -116,6 +125,7 @@ function fakeWorld(options: { ai?: boolean, cache?: () => unknown } = {}) {
       return (args.personas as Array<{ key: string }>).map(({ key }) => ({ key, userId: `user_${key}`, workspaceId: key === 'member' ? 'ws_owner' : `ws_${key}`, created: true }))
     }
     if (fn === 'personas:seedStrips') return (args.strips as Array<{ idea: string }>).map(strip => strip.idea)
+    if (fn === 'personas:seedNotes') return (args.notes as Array<{ title: string }>).map(note => note.title)
     if (fn === 'personas:seedSource') return args.answer
     if (fn === 'demo:seedInternal') return options.cache ? options.cache() : { queued: 4 }
     if (fn === 'backend:startFreePlan') {
@@ -126,7 +136,7 @@ function fakeWorld(options: { ai?: boolean, cache?: () => unknown } = {}) {
     }
     throw new Error(`unexpected ${fn}`)
   }
-  const context: SeedContext = { convexRun, catalog: { free: 'free', products: { studio: 'studio-id' } }, ai: options.ai ?? true, panels: ['cGFuZWw='], log: line => lines.push(line) }
+  const context: SeedContext = { convexRun, ai: options.ai ?? true, panels: ['cGFuZWw='], log: line => lines.push(line) }
   return { context, calls, lines, args: (fn: string) => calls.filter(([name]) => name === fn).map(([, body]) => body) }
 }
 
@@ -167,6 +177,9 @@ describe('seedPersonas', () => {
         expect.objectContaining({ authorId: 'user_free', workspaceId: 'ws_free', status: 'ready', reporterId: 'user_owner' }),
       ],
     }])
+    // The owner's notes, in Acme's library, once Acme is on the plan whose quota counts them.
+    expect(args('personas:seedNotes')).toEqual([{ notes: byKey.get('owner')!.notes!.map(note => ({ workspaceId: 'ws_owner', ...note })) }])
+    expect(calls.findLastIndex(([fn]) => fn === 'backend:startFreePlan')).toBeLessThan(calls.findIndex(([fn]) => fn === 'personas:seedNotes'))
     expect(args('personas:seedSource')).toEqual([{ userId: 'user_free', answer: 'podcast' }])
     // The catalog sells from billing.generated.ts: nothing loads products on the deployment.
     expect(calls.map(([fn]) => fn)).not.toContain('backend:syncProducts')
@@ -183,12 +196,6 @@ describe('seedPersonas', () => {
     for (const persona of needs) expect(lines.join('\n')).toContain(`Persona ${persona.key}: ${purchaseOf(persona)}`)
     expect(purchaseOf(byKey.get('owner')!)).toBe('subscribe its workspace to studio on /playground/pricing')
     expect(purchaseOf(byKey.get('purchaser')!)).toBe('buy credits100 and give it to recipient on /playground/gifts')
-  })
-
-  it('starts no plan and loads no product while billing is missing: no sandbox catalog', async () => {
-    const { context, calls } = fakeWorld()
-    await seedPersonas({ ...context, catalog: undefined })
-    expect(calls.map(([fn]) => fn)).toEqual(['personas:seed', 'personas:seedStrips', 'personas:seedSource', 'demo:seedInternal'])
   })
 
   it('draws no canned idea without an AI gateway key, and says so', async () => {

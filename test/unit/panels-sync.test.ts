@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { addNotesQuota, addRoomLink, addSiteSource, addStream, addTryModels, BASE, BASE_LINE, drift, expected, mountRoutes, mountSiteComponents, OWNED, SITE_LINK, SITE_MODELS, SITE_MOUNTS, SITE_QUOTAS, SITE_SOURCE, SITE_STREAM, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
+import { addNotesQuota, addRoomLink, addSiteKeys, addStream, addTryModels, BASE, BASE_LINE, drift, expected, mountRoutes, mountSiteComponents, OWNED, SITE_LIMIT, SITE_LINK, SITE_MODELS, SITE_MOUNTS, SITE_QUOTAS, SITE_SOURCE, SITE_STREAM, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
 import { routes as templateRoutes } from '../../templates/panels/backend/routes'
 import siteCatalog from '../../website/backend/billing.catalog'
 import { routes as siteRoutes } from '../../website/backend/routes'
@@ -44,7 +44,7 @@ describe('the sync', () => {
   })
 
   it('keeps the site\'s own files in place, and writes none of them', () => {
-    const own = ['nuxt.config.ts', 'app.config.ts', 'pages/login.vue', 'pages/playground/offline.vue', 'pages/playground/writers-room.vue', 'middleware/playground-offline.global.ts', 'backend/counter.ts', 'backend/helper.ts', 'backend/library.ts', 'backend/script.ts', 'backend/votes.ts', 'backend/writersRoom.ts', 'backend/personas.ts', 'backend/tryModels.ts', 'backend/billing.generated.ts', 'backend/config.generated.ts', 'backend/_generated/api.d.ts']
+    const own = ['nuxt.config.ts', 'app.config.ts', 'pages/login.vue', 'pages/playground/offline.vue', 'pages/playground/writers-room.vue', 'middleware/playground-offline.global.ts', 'backend/counter.ts', 'backend/helper.ts', 'backend/library.ts', 'backend/script.ts', 'backend/votes.ts', 'backend/writersRoom.ts', 'backend/personas.ts', 'backend/tryLocal.ts', 'backend/tryModels.ts', 'backend/billing.generated.ts', 'backend/config.generated.ts', 'backend/_generated/api.d.ts']
     for (const file of own) {
       expect(existsSync(join(TARGET, file)), file).toBe(true)
       expect(OWNED.some(pattern => pattern.test(file)), file).toBe(true)
@@ -129,12 +129,16 @@ describe('the mount', () => {
     expect(addTryModels(template)).toContain(SITE_MODELS)
   })
 
-  it('names the docs demos\' counters among an account\'s data, which the template has none of', () => {
+  it('names the docs demos\' counters among an account\'s data, and limits the vote, which the template has none of', () => {
     const template = read('templates/panels/backend/backend.ts')
     expect(template).not.toContain('counters')
-    expect(read('website/backend/backend.ts')).toBe(addSiteSource(template))
-    expect(addSiteSource(template)).toContain(`    sources: {\n${SITE_SOURCE}\n      strips: {`)
-    expect(() => addSiteSource('export default 1\n')).toThrow(/sources/)
+    expect(template).not.toContain('limits:')
+    const site = read('website/backend/backend.ts')
+    expect(site).toBe(addSiteKeys(template))
+    expect(site).toContain(`    sources: {\n${SITE_SOURCE}\n      strips: {`)
+    expect(site).toContain(`  ...config,\n${SITE_LIMIT}\n`)
+    expect(() => addSiteKeys('export default 1\n')).toThrow(/config/)
+    expect(() => addSiteKeys('  ...config,\n')).toThrow(/sources/)
   })
 
   it('moves Panels\' pages and leaves the site\'s own where they are', () => {

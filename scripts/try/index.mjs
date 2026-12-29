@@ -38,7 +38,7 @@
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { bin, childEnv, convex, convexRun, createSession, deploymentAnswers, deploymentRefusal, foreignPortsMessage, localPorts, makeSigningKey, parseTryArgs, portHolder, portless, proxyDeployment, root, scrubDeploymentEnv, sandboxCatalog, signInEnv, waitFor, websiteDir, websiteEnv } from './kit.mjs'
+import { bin, childEnv, convex, convexRun, createSession, deploymentAnswers, deploymentRefusal, foreignPortsMessage, localPorts, makeSigningKey, parseTryArgs, portHolder, portless, proxyDeployment, root, scrubDeploymentEnv, signInEnv, waitFor, websiteDir, websiteEnv } from './kit.mjs'
 import { PERSONAS } from './personas.mjs'
 import { deploymentValue, differingKeyLines, dropForeignBillingKey, forwardSandboxKeys, POLAR_TOKEN_HINT, syncSandboxCatalog } from './sandbox.mjs'
 import { seedPersonas } from './seeds.mjs'
@@ -209,7 +209,7 @@ async function run(options, session) {
   else session.start(bin('portless'), [options.name, ...wrapper], { cwd: root, env: nuxtEnv })
 
   try {
-    await seedPersonas({ convexRun, catalog: keyed.billing ? await sandboxCatalog() : undefined, ai: keyed.ai, log })
+    await seedPersonas({ convexRun, ai: keyed.ai, log })
     banner(served, keyed)
   }
   catch (error) {

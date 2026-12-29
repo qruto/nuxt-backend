@@ -15,12 +15,14 @@ import { requireDemoPasskey, runPackaged } from './writersRoom'
 /** The longest note, in characters. */
 const NOTE_MAX = 5_000
 
+const model = 'openai/text-embedding-3-small'
+const dimension = 1536
+
 /** The store itself, for the helper to search. */
-export const notes = backend.ai.knowledge({
-  model: 'openai/text-embedding-3-small',
-  dimension: 1536,
-  meter: false,
-})
+export const notes = backend.ai.knowledge({ model, dimension, meter: false })
+
+/** The name the package keeps the store's documents under, which the try kit lists them by (personas.ts). */
+export const NOTES_STORE = `${model}@${dimension}`
 
 export const { documents, embed } = notes
 

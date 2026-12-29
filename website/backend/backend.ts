@@ -42,6 +42,8 @@ function admitsAddress(email: string): boolean {
 // domain on or changes one.
 export const backend = defineBackend({
   ...config,
+  // How many votes one idea takes from everyone together (votes.ts).
+  limits: { vote: { kind: 'token bucket', rate: 60, period: 60 * 1000 } },
   // Panels' brand: the package's own emails, sign-in codes and receipts
   // included, use the same layout. The logo is public/email-logo.png.
   brand: { ...config.brand, name: 'Panels', logo: '/email-logo.png', address: 'Panels, 1 Example Street, 10115 Berlin, Germany' },
@@ -64,6 +66,11 @@ export const backend = defineBackend({
       },
     },
   },
+  // Who may sign up. The first phase holds until an administrator picks
+  // another in the console's Access tab, so Panels is open to everyone, and
+  // can be closed to invited people or a waitlist with no deploy. The demo's
+  // rule above (`canSignIn`) is asked after the phase, in each of them.
+  access: { phases: ['public', 'invite-only', 'early-access'] },
   hooks: {
     // The onboarding sequence below, once an account exists. The packaged
     // welcome email has already gone out.
