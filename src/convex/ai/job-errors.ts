@@ -1,3 +1,4 @@
+import { clip } from '../core/clip.js'
 import { getBackendError } from '../core/errors.js'
 import type { ModelCall } from './models.js'
 
@@ -86,7 +87,7 @@ export function upstreamErrorOf(error: unknown): string | undefined {
     try {
       const body = JSON.parse(link.responseBody) as { error?: { message?: unknown } | string }
       const message = typeof body?.error === 'string' ? body.error : body?.error?.message
-      if (typeof message === 'string' && message.trim()) return message.trim().slice(0, 500)
+      if (typeof message === 'string' && message.trim()) return clip(message.trim(), 500)
     }
     catch {
       // A body that is not JSON says nothing more than the error does.

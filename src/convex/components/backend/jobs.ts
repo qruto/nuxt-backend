@@ -26,6 +26,7 @@ import {
 import { internal } from './_generated/api.js'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { internalMutation, type MutationCtx, mutation, type QueryCtx, query } from './_generated/server.js'
+import { clip } from '../../core/clip.js'
 import { readWithin } from '../../core/read-within.js'
 import { addAiCost } from './costs.js'
 import { vJobHold, vJobUsage } from './schema.js'
@@ -165,7 +166,7 @@ function stepsAfter(job: Doc<'jobs'>, { attempt, made, progress }: { attempt?: b
 const signOfLife = (job: Doc<'jobs'>, { until, attempt, lastError, progress }: { until: number, attempt?: boolean, lastError?: string, progress?: Doc<'jobs'>['progress'] }) => ({
   leaseUntil: Math.max(job.leaseUntil ?? 0, until),
   attempts: attempt ? job.attempts + 1 : undefined,
-  lastError: lastError?.slice(0, 500),
+  lastError: lastError === undefined ? undefined : clip(lastError, 500),
   progress,
 })
 
@@ -741,7 +742,7 @@ export const recordError = mutation({
     const id = ctx.db.normalizeId('jobs', jobId)
     const job = id ? await ctx.db.get('jobs', id) : null
     if (!job || (job.error !== undefined && replace !== true)) return null
-    await ctx.db.patch('jobs', job._id, { error, ...(lastError === undefined ? {} : { lastError: lastError.slice(0, 500) }) })
+    await ctx.db.patch('jobs', job._id, { error, ...(lastError === undefined ? {} : { lastError: clip(lastError, 500) }) })
     return null
   },
 })

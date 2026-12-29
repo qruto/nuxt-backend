@@ -1,3 +1,4 @@
+import { clip } from '../core/clip.js'
 import { minorUnitDigits, toMajorUnits } from '../core/money.js'
 import type { EmailBlock } from './blocks.js'
 import type { EmailRenderContext, RequestOrigin } from './templates.js'
@@ -117,6 +118,7 @@ export function readable(text: string): string {
 export function plainName(name: string | undefined, max: number): string | undefined {
   if (name === undefined) return undefined
   // The first cuts bound the work, which grows with the square of the length (folding can lengthen a name, so one follows it too); what they cut a domain down to is still taken out.
-  const plain = readable(name.slice(0, NAME_READ_MAX)).slice(0, NAME_READ_MAX).replace(URL_LIKE, ' ').replace(DOMAIN_LIKE, match => DOMAIN_DOT.test(match) ? ' ' : match.replace(LINKING_DOT, '. ')).replace(/\s+/g, ' ').trim().slice(0, max).trim()
-  return plain || undefined
+  const read = clip(readable(clip(name, NAME_READ_MAX)), NAME_READ_MAX)
+  const plain = read.replace(URL_LIKE, ' ').replace(DOMAIN_LIKE, match => DOMAIN_DOT.test(match) ? ' ' : match.replace(LINKING_DOT, '. ')).replace(/\s+/g, ' ').trim()
+  return clip(plain, max).trim() || undefined
 }

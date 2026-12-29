@@ -11,6 +11,7 @@ import {
   type TableNamesInDataModel,
 } from 'convex/server'
 import { type GenericId, v } from 'convex/values'
+import { clip } from '../../core/clip.js'
 import { APPEAL_WINDOW_MS } from '../../core/constants.js'
 import { canReceive, readEnv } from '../../core/delivery.js'
 import { backendError } from '../../core/errors.js'
@@ -324,7 +325,7 @@ function checkedNotice(input: NoticeInput) {
   if (input.goodFaith !== true) throw backendError('invalid_input', { field: 'goodFaith' }, '[nuxt-backend] A notice states that it is accurate and made in good faith.')
   // The TAKE IT DOWN Act's request: signed with the person's name.
   const signature = text(input.signature, 'signature', input.reason === 'intimate')
-  const locale = input.locale?.trim().slice(0, 35) || undefined
+  const locale = clip(input.locale?.trim() ?? '', 35) || undefined
   return {
     ...(input.subject ? { subject: checkedSubject(input.subject) } : {}),
     url,
@@ -392,14 +393,10 @@ function onSite(url: string | undefined): string | undefined {
 
 /**
  * What the activity trail keeps of a reason an administrator wrote: its
- * start, as long as an event's string may be, so the event is written. The
- * cut never leaves half a surrogate pair, which is not valid Unicode.
+ * start, as long as an event's string may be, so the event is written.
  */
-const trailText = (value: string): string => {
-  if (value.length <= EVENT_VALUE_MAX) return value
-  const start = value.slice(0, EVENT_VALUE_MAX - 1)
-  return `${/[\uD800-\uDBFF]$/.test(start) ? start.slice(0, -1) : start}…`
-}
+const trailText = (value: string): string =>
+  value.length <= EVENT_VALUE_MAX ? value : `${clip(value, EVENT_VALUE_MAX - 1)}…`
 
 /** The limits the report forms spend. */
 type ReportLimits = Pick<typeof DEFAULT_LIMITS, 'report' | 'reportGlobal' | 'reportAnonymousGlobal'>

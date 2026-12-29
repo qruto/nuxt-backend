@@ -27,6 +27,7 @@ import { vChatMessagePage, vChatStreamArgs, vChatThread } from './validators.js'
 import type { Knowledge } from './knowledge.js'
 import { KNOWLEDGE_SEARCH } from './knowledge.js'
 import { withoutTags } from './quoting.js'
+import { clip } from '../core/clip.js'
 import { backendError } from '../core/errors.js'
 import { fromMounted } from '../core/mounted.js'
 import { logBackend } from '../core/log.js'
@@ -244,7 +245,7 @@ async function loadAgent(): Promise<AgentModule> {
 /** The title of a thread: the start of its first message. */
 function titleOf(text: string): string {
   const line = text.trim().replace(/\s+/g, ' ')
-  return line.length > TITLE_LENGTH ? `${line.slice(0, TITLE_LENGTH - 1)}…` : line
+  return line.length > TITLE_LENGTH ? `${clip(line, TITLE_LENGTH - 1)}…` : line
 }
 
 /** A message's text, checked: non-empty, at most {@link CHAT_MESSAGE_MAX} characters. */
@@ -638,7 +639,7 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
           userId: args.userId,
           agentName: name,
           promptMessageId: args.promptMessageId,
-          messages: [{ message: { role: 'assistant', content: '' }, status: 'failed', error: error instanceof Error ? error.message.slice(0, 500) : 'refused' }],
+          messages: [{ message: { role: 'assistant', content: '' }, status: 'failed', error: error instanceof Error ? clip(error.message, 500) : 'refused' }],
         })
       }
       catch (marking) {

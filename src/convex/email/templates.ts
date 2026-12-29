@@ -1,3 +1,4 @@
+import { clip } from '../core/clip.js'
 import { LAYOUT_FOOTER_END } from './preferences/rules.js'
 import { type EmailBlock, renderBlocks } from './blocks.js'
 import { plainName } from './helpers.js'
@@ -705,7 +706,7 @@ function header({ brand, theme }: EmailRenderContext): string {
 
 /** The preview text a mailbox shows beside the subject: one line, never longer than it reads. */
 function previewText(text: string): string {
-  return text.replace(/\s+/g, ' ').trim().slice(0, 140)
+  return clip(text.replace(/\s+/g, ' ').trim(), 140)
 }
 
 /** The body of a message: its blocks rendered, else its own `html`; the text and the preview that go with it. */

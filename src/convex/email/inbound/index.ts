@@ -2,6 +2,7 @@ import { RateLimiter } from '@convex-dev/rate-limiter'
 import type { FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
 import { v } from 'convex/values'
 import { Resend } from 'resend'
+import { clip } from '../../core/clip.js'
 import { backendEnvironment, contactMailbox, readEnv } from '../../core/delivery.js'
 import { isLive } from '../../core/environment.js'
 import { backendError } from '../../core/errors.js'
@@ -300,7 +301,7 @@ function authentic(mail: ReceivedMail, options: { strict: boolean }): boolean {
 /** Each attachment as the hooks and the console see it. */
 function attachmentsOf(list: ReceivedData['attachments']): Array<{ name: string, size?: number }> {
   return (list ?? []).slice(0, INBOUND_ATTACHMENTS_MAX).map(item => ({
-    name: (item.filename ?? 'attachment').slice(0, 255),
+    name: clip(item.filename ?? 'attachment', 255),
     ...(typeof item.size === 'number' ? { size: item.size } : {}),
   }))
 }
@@ -562,7 +563,7 @@ export function createInbound(deps: InboundDeps) {
   /** What the hooks receive and what is stored, for one recipient of a received email. */
   function received(emailId: string, sender: ParsedAddress, target: Accepted, mail: ReceivedMail): { message: InboundMessage, stored: StoredInbound } {
     const name = parseAddress(mail.headers?.from)?.name ?? sender.name
-    const text = typeof mail.text === 'string' ? mail.text.slice(0, INBOUND_TEXT_MAX) : null
+    const text = typeof mail.text === 'string' ? clip(mail.text, INBOUND_TEXT_MAX) : null
     const attachments = attachmentsOf(mail.attachments)
     const receivedAt = Date.parse(mail.created_at) || Date.now()
     const subject = mail.subject ?? ''
@@ -573,9 +574,9 @@ export function createInbound(deps: InboundDeps) {
         route: target.kind,
         to: target.recipient,
         from: sender.address,
-        ...defined({ fromName: name?.slice(0, 200), text: text ?? undefined, dmarc: mail.authentication?.dmarc ?? undefined }),
+        ...defined({ fromName: name === undefined ? undefined : clip(name, 200), text: text ?? undefined, dmarc: mail.authentication?.dmarc ?? undefined }),
         replyTo: replyRecipients(mail.reply_to, sender.address),
-        subject: subject.slice(0, 500),
+        subject: clip(subject, 500),
         attachments,
         receivedAt,
         ...(target.kind === 'reply' ? { userId: target.userId, thread: target.thread } : { workspaceId: target.workspaceId }),
@@ -660,9 +661,9 @@ export function createInbound(deps: InboundDeps) {
       route: 'support',
       to: support!,
       from: sender.address,
-      ...defined({ fromName: sender.name?.slice(0, 200), text: body.text ?? undefined, userId: checked.userId, dmarc: checked.authentication?.dmarc ?? undefined }),
+      ...defined({ fromName: sender.name === undefined ? undefined : clip(sender.name, 200), text: body.text ?? undefined, userId: checked.userId, dmarc: checked.authentication?.dmarc ?? undefined }),
       replyTo: replyRecipients(body.reply_to ?? email.reply_to, sender.address),
-      subject: (data.thread?.subject ?? email.subject ?? '').slice(0, 500),
+      subject: clip(data.thread?.subject ?? email.subject ?? '', 500),
       attachments: attachmentsOf(email.attachments),
       receivedAt: Date.parse(email.received_at ?? '') || Date.now(),
       threadId: data.thread_id,
@@ -691,7 +692,7 @@ export function createInbound(deps: InboundDeps) {
     const { email, thread_id: threadId } = data
     const body = readOr(await client.inboxes.threads.emails.get({ emailAddress: support!, threadId, emailId: email.id }), 'A support inbox email')
     if (!body) return
-    const text = typeof body.text === 'string' ? body.text.slice(0, INBOUND_TEXT_MAX) : null
+    const text = typeof body.text === 'string' ? clip(body.text, INBOUND_TEXT_MAX) : null
     const checked = await senderAccount(ctx, client, email.id, sender.address)
     if (checked.rejected) return reject('dmarc')
     // The copy of a contact message this deployment sent: its thread goes to its row in the Inbox tab, which the reference line at its foot finds. A row takes one thread, so a forged copy moves none.

@@ -4,6 +4,7 @@
 // checks.
 
 import { addressProblem, EMAIL_ADDRESS_MAX } from '../../core/address.js'
+import { clip } from '../../core/clip.js'
 
 /** The shortest message the contact form takes, in characters (after trimming). */
 export const CONTACT_MESSAGE_MIN = 10
@@ -155,7 +156,7 @@ const REPLY_TO_MAX = 20
 
 /** Where an answer to a message goes: the addresses of its `Reply-To`, else its sender. One that reads as no address is kept as written. */
 export function replyRecipients(replyTo: readonly string[] | null | undefined, sender: string): string[] {
-  const named = [...new Set((replyTo ?? []).map(value => parseAddress(value)?.address ?? value.trim().slice(0, EMAIL_ADDRESS_MAX)).filter(Boolean))]
+  const named = [...new Set((replyTo ?? []).map(value => parseAddress(value)?.address ?? clip(value.trim(), EMAIL_ADDRESS_MAX)).filter(Boolean))]
   return named.length ? named.slice(0, REPLY_TO_MAX) : [sender]
 }
 
@@ -191,7 +192,7 @@ export function newContactRef(): string {
 
 /** Strip what could pass as a header or a second line from a name that goes into a subject. */
 function oneLine(text: string, max: number): string {
-  return text.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
+  return clip(text.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim(), max)
 }
 
 /**

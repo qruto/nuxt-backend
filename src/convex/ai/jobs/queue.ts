@@ -2,6 +2,7 @@ import { WorkflowManager, type WorkflowComponent } from '@convex-dev/workflow'
 import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericMutationCtx, type GenericQueryCtx, getFunctionName, makeFunctionReference, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { getConvexSize, type ObjectType, type PropertyValidators, v, type Value } from 'convex/values'
 import type { ComponentApi } from '../../components/backend/_generated/component.js'
+import { clip } from '../../core/clip.js'
 import { backendError, getBackendError } from '../../core/errors.js'
 import { budgetPeriod, checkQueuePolicy, DEFAULT_CONCURRENCY, DEFAULT_MODEL_LIMIT, DEFAULT_STALL_AFTER, JOB_ARGS_MAX, type JobMade, type JobTier, type QueuePolicy, windowStartOf } from '../jobs-policy.js'
 import { logBackend } from '../../core/log.js'
@@ -551,7 +552,7 @@ export function defined<T extends Record<string, unknown>>(fields: T): T {
 }
 
 /** The provider's own text for an error, for administrators only. */
-export const errorText = (error: unknown): string => (error instanceof Error ? `${error.name}: ${error.message}` : String(error)).slice(0, 500)
+export const errorText = (error: unknown): string => clip(error instanceof Error ? `${error.name}: ${error.message}` : String(error), 500)
 
 /** The credits a job was charged: its `cost`, or what `job.charge` charged; `0` before a charge. */
 export function chargedOf(job: JobRow): number {

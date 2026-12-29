@@ -1,4 +1,5 @@
 import { v } from 'convex/values'
+import { clip } from '../../core/clip.js'
 import { isSandboxAddress } from '../../core/delivery.js'
 import { isLive } from '../../core/environment.js'
 import {
@@ -115,7 +116,7 @@ async function queueCopy(ctx: MutationCtx, message: { ref: string, name?: string
   }
   catch (cause) {
     logBackend('error', 'email.contact_failed', 'A contact message was stored, and the email provider refused to queue its copy for the team.', cause)
-    return { delivery: 'failed', error: (cause instanceof Error ? cause.message : String(cause)).slice(0, 300) }
+    return { delivery: 'failed', error: clip(cause instanceof Error ? cause.message : String(cause), 300) }
   }
 }
 
