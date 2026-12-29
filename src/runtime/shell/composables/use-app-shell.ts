@@ -319,6 +319,8 @@ export function initialsOf(name: string): string {
  * @example
  * ```vue
  * <script setup lang="ts">
+ * import { useAppShell } from '#backend/headless'
+ *
  * const shell = useAppShell({ switcher: false })
  * </script>
  * <template>

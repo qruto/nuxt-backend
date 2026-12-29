@@ -178,9 +178,10 @@ export interface AdminBilling {
     /**
      * Of a pack: what is owed (`null` where it is yours to say), and whether
      * it was refunded since. Of a plan: what its unused credits come to
-     * (`null` for one without credits), and whether you refunded any of it
-     * since; how much goes back is yours to say. `null` for a plan with no
-     * payment on record.
+     * (`null` for one without credits) if the buyer ticked the consent box
+     * (`PLAN_CONSENT`), else everything they paid, and whether you refunded
+     * any of it since; how much goes back is yours to say. `null` for a plan
+     * with no payment on record.
      */
     refund: { due: number | null, currency: string, sent: boolean } | null
   }>
@@ -196,6 +197,8 @@ export interface AdminBilling {
     interval: string
     intervalCount: number
     termsVersion: string | null
+    /** The version of the `PLAN_CONSENT` box the buyer ticked, for the plan to start at once; `null` where none showed. */
+    startConsent: string | null
     consentedAt: number
   }>
 }

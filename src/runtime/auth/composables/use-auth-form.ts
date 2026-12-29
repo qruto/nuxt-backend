@@ -32,6 +32,8 @@ export interface UseAuthFormReturn extends UseLoginFlowReturn {
  *
  * @example
  * ```ts
+ * import { useAuthForm } from '#backend/headless'
+ *
  * const { step, email, sendCode, errorText } = useAuthForm({ onSignedIn: () => navigateTo('/app') })
  * ```
  */

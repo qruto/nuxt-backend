@@ -945,7 +945,7 @@ interface UseBillingReturn {
   }) => PlanChangePreview | null
   checkout: (item: CheckoutItem, options?: CheckoutOptions) => Promise<string>
   portal: (options?: { returnUrl?: string, redirect?: boolean }) => Promise<string>
-  changePlan: (price: PlanPrice, options?: ChangePlanOptions) => Promise<void>
+  changePlan: (price: PlanPrice, options?: SubscriptionTargetOptions) => Promise<void>
   cancel: (options?: CancelOptions) => Promise<CancelOutcome>
   acceptOffer: (offer: string | SaveOffer) => Promise<void>
   uncancel: (options?: SubscriptionTargetOptions) => Promise<void>
@@ -1080,9 +1080,9 @@ interface Campaign {
   content?: string
 }
 
-// Per-call options for UseBillingReturn.changePlan
-interface ChangePlanOptions extends SubscriptionTargetOptions {
-  proration?: ClientProrationBehavior // Both settle the mid-period difference now
+// Which subscription a lifecycle call acts on
+interface SubscriptionTargetOptions {
+  subscriptionId?: string
 }
 
 // What `cancelSubscription` answers
@@ -1125,11 +1125,6 @@ type SaveOffer
     duration: 'once' | 'forever' | 'repeating'
     months?: number
   }
-
-// Which subscription a lifecycle call acts on
-interface SubscriptionTargetOptions {
-  subscriptionId?: string
-}
 
 // Per-call options for UseBillingReturn.pause
 interface PauseOptions extends SubscriptionTargetOptions {
@@ -1424,8 +1419,8 @@ interface SendGiftOptions extends GiftOptions {
 
 // Per-call options for UseGiftsReturn.claim
 interface ClaimGiftOptions {
-  successUrl?: string // Where the provider's $0 checkout returns to, when the pack needs one
-  redirect?: boolean // Open that checkout in the same tab instead of a new one
+  successUrl?: string // Has no effect
+  redirect?: boolean // Has no effect
   workspaceId?: string // The workspace to receive the gift into, one the person manages
 }
 
@@ -1467,7 +1462,7 @@ interface InvoiceOptions {
 
 interface UseOrdersOptions {
   api?: BillingApi
-  limit?: MaybeRefOrGetter<number | undefined> // Orders per page
+  limit?: MaybeRefOrGetter<number | undefined> // Orders per page, from 1 to 100
   immediate?: boolean // Load the first page on mount. Default `true`
 }
 ```
@@ -2133,6 +2128,8 @@ interface UsePricingTableReturn {
   change: PlanChangeConfirm
   digitalConsent: Ref<boolean>
   showsDigitalConsent: ComputedRef<boolean>
+  planConsent: Ref<boolean>
+  showsPlanConsent: ComputedRef<boolean>
   emailOptOut: Ref<boolean>
   showsEmailOptOut: ComputedRef<boolean>
   offersTrial: (plan: ResolvedPlan) => boolean

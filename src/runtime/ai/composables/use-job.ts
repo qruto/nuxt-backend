@@ -29,7 +29,7 @@ export interface UseJobReturn {
   waitingOn: ComputedRef<'line' | 'owner' | 'paused' | undefined>
   /** About its place in line while it waits, `1` starts next; `null` past 100 jobs ahead, while `'owner'` or `'paused'`, and once it runs. */
   position: ComputedRef<number | null | undefined>
-  /** About how long until it starts, in ms; `undefined` while paused, once it runs, and before any job has finished. */
+  /** About how long until it starts, in ms; `undefined` while paused, past 100 jobs ahead, once it runs, and before any job has finished. */
   estimatedWait: ComputedRef<number | undefined>
   /** What the job last reported with `job.progress`. */
   progress: ComputedRef<JobProgress | undefined>
@@ -49,7 +49,7 @@ export interface UseJobReturn {
   error: ComputedRef<BackendError | null>
   /** Whether the caller may cancel it now. */
   canCancel: ComputedRef<boolean>
-  /** Take it out of line and release its hold; a running job stops after its current step, and stays charged. */
+  /** Take it out of line and release its hold; a running job stops after its current step, and stays charged. A kind charged by output pays only for what it made. */
   cancel: () => Promise<void>
 }
 

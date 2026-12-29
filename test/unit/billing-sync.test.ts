@@ -936,7 +936,7 @@ describe('collectBillingFindings', () => {
     expect(statusOf(collectBillingFindings(catalog, { ...healthyState, allowMultipleSubscriptions: true }, { tokenPresent: true }), 'billing-multiple-subscriptions')).toBe('pass')
   })
 
-  it('warns when plan changes are deferred to the next period but the catalog sells upgrades', () => {
+  it('warns when the customer portal starts a cheaper plan at once, and only while it changes plans', () => {
     const twoPlans: Catalog = {
       plans: {
         pro: { name: 'Pro', prices: { month: 2900 } },
@@ -944,8 +944,14 @@ describe('collectBillingFindings', () => {
       },
     }
 
-    expect(statusOf(collectBillingFindings(twoPlans, { ...healthyState, prorationBehavior: 'next_period' }, { tokenPresent: true }), 'billing-proration')).toBe('warn')
-    expect(statusOf(collectBillingFindings(twoPlans, { ...healthyState, prorationBehavior: 'prorate' }, { tokenPresent: true }), 'billing-proration')).toBe('pass')
+    const settled = (prorationBehavior: string, declared = twoPlans, updatePlan = true) =>
+      statusOf(collectBillingFindings(declared, { ...healthyState, prorationBehavior, portal: { updatePlan, pause: false } }, { tokenPresent: true }), 'billing-proration')
+    expect(['invoice', 'prorate'].map(setting => settled(setting))).toEqual(['warn', 'warn'])
+    // Both keep a cheaper plan for the period's end, as the app does.
+    expect(['auto', 'next_period'].map(setting => settled(setting))).toEqual(['pass', 'pass'])
+    // Nothing to switch to, or no switch in the portal: the app's own never read the setting.
+    expect(settled('prorate', catalog)).toBe('pass')
+    expect(settled('prorate', twoPlans, false)).toBe('pass')
   })
 
   it('warns when a benefit revocation grace period outlives the benefits the catalog grants', () => {

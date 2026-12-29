@@ -74,11 +74,13 @@ const PASS_GRANT_PREFIX = 'pass:'
  * rest still count in who spent what. One a refund took back lapses too:
  * no longer revoked, a failure of that refund leaves it closed, its credits
  * gone as they would be now (see {@link takeBack}). Credits an open
- * reservation holds of them lapse with it ({@link lapseHeld}). Answers how
- * many credits left the balance.
+ * reservation holds of them lapse with it ({@link lapseHeld}). `ending` a
+ * plan takes the credits that roll over too; when it is `refunded`, the
+ * credits its buyer had for free count as spent before the plan's. Answers
+ * how many credits left the balance.
  */
-export async function lapsePlanGrants(ctx: MutationCtx, userId: string, meter: MeterState, keep: readonly string[] = [], closes: (grant: Doc<'billingCreditGrants'>) => boolean = () => true, withRollover = false): Promise<number> {
-  const plans = await planGrants(ctx, userId, meter, withRollover)
+export async function lapsePlanGrants(ctx: MutationCtx, userId: string, meter: MeterState, keep: readonly string[] = [], closes: (grant: Doc<'billingCreditGrants'>) => boolean = () => true, ending?: PlanEnding): Promise<number> {
+  const plans = await planGrants(ctx, userId, meter, ending)
   const left = leftovers(plans, meter)
   const closing: number[] = []
   let lapsed = 0
@@ -130,32 +132,46 @@ async function lapseHeld(ctx: MutationCtx, userId: string, meter: MeterState, { 
   await ctx.db.patch('billingEntitlements', row._id, { pendingSpends })
 }
 
-/** The meter's plan grants that do not roll over, oldest first; with `withRollover`, those that do too. */
-async function planGrants(ctx: MutationCtx, userId: string, meter: MeterState, withRollover = false): Promise<Array<Doc<'billingCreditGrants'>>> {
+/** How a plan whose credits go with it ends: over, or withdrawn from, its money on the way back. */
+type PlanEnding = 'ended' | 'refunded'
+
+/** Whether nobody but the app, or another person, paid for a grant's credits: welcome ones, a referral's or a gift's. A plan's are never free. */
+const isFree = (grant: Doc<'billingCreditGrants'>): boolean => grant.source !== 'plan' && !grant.externalId.startsWith('order:')
+
+/** Whether a lapse counts a grant: a plan's that does not roll over; for a plan that is `ending`, one that does too, and for a refunded one the free credits, but not those that only undid a spend. */
+const counts = (grant: Doc<'billingCreditGrants'>, ending?: PlanEnding): boolean =>
+  grant.source === 'plan' ? !grant.rollover || ending !== undefined : ending === 'refunded' && isFree(grant) && grant.amount > (grant.unspent ?? 0)
+
+/** The meter's grants a lapse counts ({@link counts}), oldest first. */
+async function planGrants(ctx: MutationCtx, userId: string, meter: MeterState, ending?: PlanEnding): Promise<Array<Doc<'billingCreditGrants'>>> {
   // The meter's latest plan grants, oldest first, whatever packs landed between them: far more than the months any open grant shares.
   const plans: Array<Doc<'billingCreditGrants'>> = []
+  let read = 0
   const grants = ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', userId).eq('meterId', meter.meterId)).order('desc')
   for await (const grant of grants) {
-    if (grant.source !== 'plan' || (grant.rollover && !withRollover)) continue
+    if (!counts(grant, ending)) continue
     plans.unshift(grant)
-    if (plans.length === PLAN_GRANTS_READ) break
+    if (grant.source === 'plan' && ++read === PLAN_GRANTS_READ) break
   }
   return plans
 }
 
 /**
  * What is left of each of a meter's plan grants once what the meter
- * consumed is taken from the oldest open one at the time (see
- * {@link lapsePlanGrants}). Reserved credits count as consumed, but those
+ * consumed is taken from the oldest open one at the time, free credits
+ * among them first (see {@link lapsePlanGrants}). Reserved credits count as consumed, but those
  * `unspent` holds.
  */
 function leftovers(plans: Array<Doc<'billingCreditGrants'>>, meter: MeterState, unspent: Hold[] = []): number[] {
-  const left = plans.map(grant => grant.amount - (grant.closed ?? 0) - (grant.takenBack ?? 0))
+  const left = plans.map(grant => grant.amount - (grant.closed ?? 0) - (grant.takenBack ?? 0) - (grant.unspent ?? 0))
+  const order = [...plans.keys()].sort((a, b) => Number(isFree(plans[b]!)) - Number(isFree(plans[a]!)) || a - b)
+  // What was consumed as each landed, less what was given back since.
+  const consumed = plans.map((_, at) => Math.min(meter.consumedUnits, ...plans.slice(at).map(grant => grant.consumedAtGrant)))
   plans.forEach((grant, landed) => {
     const next = plans[landed + 1]
     const held = sum(unspent.filter(hold => heldSince(hold, grant) && !(next && heldSince(hold, next))).map(heldOf))
-    let stretch = Math.max(0, (next?.consumedAtGrant ?? meter.consumedUnits) - grant.consumedAtGrant - held)
-    for (let at = 0; at <= landed && stretch > 0; at++) {
+    let stretch = Math.max(0, (consumed[landed + 1] ?? meter.consumedUnits) - consumed[landed]! - held)
+    for (const at of order.filter(at => at <= landed)) {
       const taken = Math.min(left[at]!, stretch)
       left[at]! -= taken
       stretch -= taken
@@ -578,7 +594,7 @@ async function takenAtLanding(ctx: MutationCtx, grant: Doc<'billingCreditGrants'
 /** How many of `amount` credits, `unspends` when given back after a spend, were spent since the meter's last plan grant landed. What open reservations hold is not spent yet. */
 async function unspendable(ctx: MutationCtx, row: Doc<'billingEntitlements'>, meter: MeterState, amount: number, unspends = false): Promise<number> {
   if (!unspends) return 0
-  const plans = await planGrants(ctx, row.userId, meter, true)
+  const plans = await planGrants(ctx, row.userId, meter, 'ended')
   const held = sum(holdsOn(row, meter.meterId).map(heldOf))
   return Math.min(amount, Math.max(0, meter.consumedUnits - held - (plans.at(-1)?.consumedAtGrant ?? 0)))
 }
@@ -606,12 +622,12 @@ async function keptOfPeriod(ctx: MutationCtx, { userId, meterId, subscriptionId,
 interface LandingAt { row: Doc<'billingEntitlements'>, index: number, meter: MeterState }
 
 /** Insert a grant's row, with what it is of: its order, its subscription, and a plan's paid period and whole allowance. */
-async function insertGrant(ctx: MutationCtx, args: LandingGrant, consumedAtGrant: number, orderId: string | undefined): Promise<Doc<'billingCreditGrants'>> {
+async function insertGrant(ctx: MutationCtx, args: LandingGrant, { consumedAtGrant, unspent }: { consumedAtGrant: number, unspent: number }, orderId: string | undefined): Promise<Doc<'billingCreditGrants'>> {
   const { userId, meterId, amount, allowance, takenBack, basis, externalId, source, rollover, cycleStart, cycleEnd, trial } = args
   const id = await ctx.db.insert('billingCreditGrants', {
     userId, meterId, externalId, amount, source, rollover, consumedAtGrant, at: Date.now(),
     ...pick({ orderId: orderId || undefined, subscriptionId: (args.paidBy?.subscriptionId ?? args.subscriptionId) || undefined, trial: trial || undefined }),
-    ...pick({ takenBack: takenBack || undefined, basis: basis === amount ? undefined : basis }),
+    ...pick({ takenBack: takenBack || undefined, unspent: unspent || undefined, basis: basis === amount ? undefined : basis }),
     ...(source === 'plan' ? pick({ cycleStart, cycleEnd, allowance }) : {}),
   })
   return (await ctx.db.get('billingCreditGrants', id))!
@@ -621,10 +637,10 @@ async function insertGrant(ctx: MutationCtx, args: LandingGrant, consumedAtGrant
 async function landGrant(ctx: MutationCtx, { row, index, meter }: LandingAt, args: LandingGrant, orderId: string | undefined): Promise<{ grant: Doc<'billingCreditGrants'>, balance: number }> {
   const { userId, amount, takenBack, source, rollover, cycleStart, cycleEnd, keep = [], within, unspends } = args
   const lapsed = source === 'plan' && !within?.onTop ? await lapsePlanGrants(ctx, userId, meter, [...keep, ...await keptOfPeriod(ctx, args)]) : 0
-  const grant = await insertGrant(ctx, args, meter.consumedUnits, orderId)
   const credited = amount - takenBack
   const balance = meter.balance - lapsed + credited
   const unspent = await unspendable(ctx, row, meter, credited, unspends)
+  const grant = await insertGrant(ctx, args, { consumedAtGrant: meter.consumedUnits, unspent }, orderId)
   const consumedUnits = meter.consumedUnits - unspent
   // The meter rolls over when any of what it holds does: a pack on top of a
   // plan whose month lapses keeps `rollover`, so only the plan's part reads
@@ -841,13 +857,13 @@ export async function takeUnusedPack(ctx: MutationCtx, order: Pick<Doc<'billingO
 /**
  * End a subscription's plan credits: what is left of each open plan grant it
  * or one of its orders made lapses. Credits that roll over stay, but those
- * of a plan its buyer withdrew from: their money goes back. Again, nothing
- * more.
+ * of a plan its buyer withdrew from: their money goes back, and the credits
+ * the buyer had for free count as spent first. Again, nothing more.
  */
 export async function lapseSubscriptionIn(ctx: MutationCtx, provider: string, entityId: string, subscriptionId: string): Promise<void> {
   const orders = new Set((await ctx.db.query('billingOrders').withIndex('subscriptionId_paidAt', q => q.eq('subscriptionId', subscriptionId)).collect()).filter(order => order.provider === provider).map(order => order.orderId))
   const withdrawn = await ctx.db.query('billingWithdrawals').withIndex('subscriptionId', q => q.eq('subscriptionId', subscriptionId)).first() !== null
-  await lapseWhere(ctx, entityId, grant => grant.subscriptionId === subscriptionId || (grant.orderId !== undefined && orders.has(grant.orderId)), withdrawn)
+  await lapseWhere(ctx, entityId, grant => grant.subscriptionId === subscriptionId || (grant.orderId !== undefined && orders.has(grant.orderId)), withdrawn ? 'refunded' : undefined)
 }
 
 /**
@@ -868,13 +884,13 @@ export async function planCreditsOf(ctx: { db: QueryCtx['db'] }, subscriptionId:
 }
 
 /** Lapse what is left of each open plan grant of the entity that `match` picks; a second call lapses nothing more. */
-async function lapseWhere(ctx: MutationCtx, entityId: string, match: (grant: Doc<'billingCreditGrants'>) => boolean, withRollover = false): Promise<void> {
+async function lapseWhere(ctx: MutationCtx, entityId: string, match: (grant: Doc<'billingCreditGrants'>) => boolean, ending?: PlanEnding): Promise<void> {
   const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', entityId)).unique()
   if (!row) return
   const meters: Doc<'billingEntitlements'>['meters'] = []
   let total = 0
   for (const meter of row.meters) {
-    const lapsed = await lapsePlanGrants(ctx, entityId, meter, [], match, withRollover)
+    const lapsed = await lapsePlanGrants(ctx, entityId, meter, [], match, ending)
     total += lapsed
     meters.push(lapsed > 0 ? { ...meter, balance: meter.balance - lapsed, creditedUnits: meter.creditedUnits - lapsed } : meter)
   }
@@ -908,7 +924,7 @@ export const lapsePass = mutation({
   returns: v.null(),
   handler: async (ctx, { entityId, giftId }) => {
     const prefix = giftId === undefined ? PASS_GRANT_PREFIX : `${PASS_GRANT_PREFIX}${giftId}:`
-    await lapseWhere(ctx, entityId, grant => grant.externalId.startsWith(prefix), true)
+    await lapseWhere(ctx, entityId, grant => grant.externalId.startsWith(prefix), 'ended')
     return null
   },
 })

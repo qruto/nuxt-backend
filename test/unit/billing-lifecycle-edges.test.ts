@@ -310,7 +310,7 @@ describe('the withdrawal', () => {
 
   it('tells each address `notify` names once what was paid and used, for the refund they owe', async () => {
     withSubscriptions([recent])
-    const refund = { paid: 2900, due: 2175, currency: 'usd', credits: { total: 100, used: 25 } }
+    const refund = { paid: 2900, due: 2175, currency: 'usd', credits: { total: 100, used: 25 }, asked: true }
     const ctx = makeCtx({ 'lifecycle.recordWithdrawal': true, 'lifecycle.settleWithdrawal': refund })
     const { withdrawnAt } = await invoke(make({ withdrawal: { notify: ['billing@acme.com', ' Billing@acme.com', 'legal@acme.com'] } }).api.withdraw)(ctx, {}) as { withdrawnAt: number }
     expect(ctx.calls).toContainEqual(['ref:lifecycle.settleWithdrawal', { provider: 'polar', subscriptionId: 'sub_1', since: recent.createdAt }])

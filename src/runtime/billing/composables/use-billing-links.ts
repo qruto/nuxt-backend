@@ -39,7 +39,7 @@ function useSessionOpener(open: () => Promise<unknown>, onError: ((error: Backen
 }
 
 export interface UseBillingCheckoutLinkOptions {
-  /** The checkout's options: the subscription to upgrade, metadata, discounts, where the buyer lands, and whether to open in this tab. */
+  /** The checkout's options: metadata, discounts, the currency, where the buyer lands, and whether to open in this tab. */
   checkout?: MaybeRefOrGetter<BillingCheckoutLinkOptions | undefined>
   /** Override the injected `api.backend`. */
   api?: BillingApi
@@ -50,13 +50,13 @@ export interface UseBillingCheckoutLinkOptions {
 export interface UseBillingCheckoutLinkReturn {
   /** Whether the person may buy for the active workspace: a member who manages no billing gets no link. */
   canManage: ComputedRef<boolean>
-  /** Whether the app asks for the launch-news opt-out beside the link (`billing.emailOptIn: 'soft'`). */
+  /** Whether a paid checkout joins the topics with `softOptIn` (`email.topics`): the link then shows the notice and its opt-out box. */
   softOptIn: ComputedRef<boolean>
   /** The opt-out box's value, sent with the checkout while `softOptIn` is on. */
   emailOptOut: Ref<boolean>
-  /** The consent box (`<PricingDigitalConsent>`), unticked at first: while it shows, a pack is sold only once it is ticked. */
+  /** The consent box (`<PricingDigitalConsent>`), unticked at first: while it shows, nothing is sold until it is ticked. */
   digitalConsent: Ref<boolean>
-  /** Whether that box shows: the link sells a pack, `appConfig.backend.billing.digitalConsent` is on, and the checkout's options say nothing of the consent themselves. */
+  /** Whether that box shows: `appConfig.backend.billing.digitalConsent` is on for a link that sells a pack, or `planConsent` for a plan's, and the checkout's options say nothing of the consent themselves. */
   showsDigitalConsent: ComputedRef<boolean>
   /** `true` while the person's billing access is read. */
   isLoading: ComputedRef<boolean>
@@ -77,6 +77,8 @@ export interface UseBillingCheckoutLinkReturn {
  *
  * @example
  * ```ts
+ * import { useBillingCheckoutLink } from '#backend/headless'
+ *
  * const { open, isPending } = useBillingCheckoutLink({ plan: 'pro', interval: 'year' })
  * ```
  */
@@ -85,7 +87,7 @@ export function useBillingCheckoutLink(item: MaybeRefOrGetter<CheckoutItem>, opt
   const checkout = createCheckout(billing)
   const { canManage, softOptIn, isLoading, isReady } = useBillingAccess(billing.getBilling)
   const emailOptOut = ref(false)
-  const consent = useDigitalConsent(() => canManage.value && toValue(item).pack !== undefined && toValue(options.checkout)?.digitalConsent === undefined)
+  const consent = useDigitalConsent(() => canManage.value && toValue(options.checkout)?.digitalConsent === undefined, () => (toValue(item).pack === undefined ? 'plan' : 'pack'))
   // Async, so an unticked box is a failure of the session like any other.
   const session = useSessionOpener(async () => checkout(toValue(item), {
     ...toValue(options.checkout),
@@ -127,6 +129,8 @@ export interface UseBillingPortalLinkReturn {
  *
  * @example
  * ```ts
+ * import { useBillingPortalLink } from '#backend/headless'
+ *
  * const { open, canManage } = useBillingPortalLink()
  * ```
  */

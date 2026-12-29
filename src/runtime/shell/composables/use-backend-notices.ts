@@ -25,12 +25,14 @@ export interface UseBackendNoticesReturn {
  * one the page shows, and the order its notices come in. It reads no
  * notice's state, so it has nothing to load and nothing that fails. Each notice is its own component and
  * reads its own state. Markup of your own reads the public ones directly:
- * `useAnnouncements` for an announcement, `useBilling` for a past-due plan
- * and a gift, `useCredits` for a low balance, `useAccount` for a scheduled
+ * `useAnnouncements` for an announcement, `useBilling` for a past-due plan,
+ * `useGifts` for a gift, `useCredits` for a low balance, `useAccount` for a scheduled
  * deletion.
  *
  * @example
  * ```ts
+ * import { useBackendNotices } from '#backend/headless'
+ *
  * const { isShown, notices } = useBackendNotices()
  * ```
  */

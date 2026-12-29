@@ -247,6 +247,7 @@
       "emailOptOut": "Don't email me",
       "digitalConsent": "I want my credits right away. I can withdraw within 14 days and get my money back for the credits I haven't used. I pay for the ones I use, and once I've used them all I can no longer withdraw.",
       "digitalContentConsent": "I want access to start right away, and I understand that I lose my right to withdraw from this purchase once it starts.",
+      "planConsent": "I want my plan to start as soon as I pay. If I change my mind within 14 days, I can withdraw and get my money back, minus a share for what I've used.",
       "description": "Plans and prices.",
       "period": {
         "month": "/mo",
@@ -1228,7 +1229,7 @@
         "offersHint": "The offers the cancel flow made, for the reason the person gave, and whether they took it.",
         "offersEmpty": "No save offers yet.",
         "withdrawalsTitle": "Withdrawals",
-        "withdrawalsHint": "Each purchase ended at once. A plan's refund is yours to send within 14 days: the amount is what the unused credits come to. Someone who didn't ask for the plan to start at once gets everything back. A credit pack's goes out by itself: send it yourself where it says so.",
+        "withdrawalsHint": "Each purchase ended at once. A plan's refund is yours to send within 14 days: the amount is what the unused credits come to for someone who agreed at checkout to pay for what they use, and everything for anyone else. A credit pack's goes out by itself: send it yourself where it says so.",
         "withdrawalsEmpty": "No withdrawals.",
         "consentsTitle": "Renewal consent proofs",
         "consentsHint": "What each renewing checkout showed and who agreed to it, kept at least three years.",
@@ -1245,6 +1246,7 @@
           "price": "Price",
           "terms": "Terms version",
           "consentedAt": "Agreed",
+          "startConsent": "Agreed to pay for use",
           "refund": "Refund"
         },
         "refunds": {
@@ -3084,8 +3086,10 @@
         "paid": "They paid {amount}.",
         "unpaid": "No payment for it is on record. Check with your billing provider.",
         "unknown": "What they paid and used could not be read. Look the payment up at your billing provider.",
-        "used": "They used {used} of {total} credits, so the unused ones come to {amount}.",
-        "share": "Keep a share for what they used only if they asked at checkout for the plan to start at once and knew they would pay for it. Otherwise, refund everything.",
+        "used": "At checkout they agreed to pay for what they use. They used {used} of {total} credits, so {amount} goes back.",
+        "agreed": "At checkout they agreed to pay for what they use. The plan has no credits to count, so work out the share from the days it ran.",
+        "whole": "They didn't agree at checkout to pay for what they use, so everything goes back: {amount}.",
+        "share": "Keep a share for what they used only if they agreed to that at checkout. Otherwise, refund everything.",
         "next": "Send the refund at your billing provider by {until}. The subscription is {id}."
       },
       "purchaseConfirmation": {
@@ -3093,6 +3097,7 @@
         "intro": "You bought {item} on {at} (UTC).",
         "consent": "At checkout you asked for access to start right away, and you confirmed that you lose your right to withdraw from this purchase once it starts.",
         "credits": "At checkout you asked for your credits right away. You can withdraw from this purchase until {date} and get your money back for the credits you have not used. You pay for the ones you used, and once all of them are used you can no longer withdraw.",
+        "plan": "At checkout you asked for your plan to start as soon as you paid. You can withdraw from it until {date} and get your money back, minus a share for what you used by then.",
         "action": "Open billing settings",
         "receipt": "The receipt for your payment comes in a separate email."
       },

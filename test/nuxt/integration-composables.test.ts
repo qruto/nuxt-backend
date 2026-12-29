@@ -382,7 +382,7 @@ describe('useBilling', () => {
     const { result } = await mountWithConvex(client, () => useBilling({ api }))
 
     await result.changePlan({ plan: 'pro', interval: 'year' })
-    expect(actionSpy).toHaveBeenLastCalledWith(changePlanRef, { subscriptionId: undefined, plan: 'pro', interval: 'year', proration: undefined })
+    expect(actionSpy).toHaveBeenLastCalledWith(changePlanRef, { subscriptionId: undefined, plan: 'pro', interval: 'year' })
   })
 })
 
@@ -479,7 +479,7 @@ describe('useBilling — subscription lifecycle', () => {
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(null)
     const { result } = await mountWithConvex(client, () => useBilling({ api: lifecycleApi }), { provide: authedProvide })
 
-    await result.changePlan({ plan: 'max', interval: 'month' }, { proration: 'prorate' })
+    await result.changePlan({ plan: 'max', interval: 'month' })
     await result.cancel({ reason: 'too_expensive', comment: 'Out of budget' })
     await result.cancel({ atPeriodEnd: false })
     await result.uncancel()
@@ -487,7 +487,7 @@ describe('useBilling — subscription lifecycle', () => {
     await result.pause({ resumesAt: new Date('2099-03-01T00:00:00.000Z') })
     await result.resume()
 
-    expect(actionSpy).toHaveBeenCalledWith(changePlanRef, { subscriptionId: undefined, plan: 'max', interval: 'month', proration: 'prorate' })
+    expect(actionSpy).toHaveBeenCalledWith(changePlanRef, { subscriptionId: undefined, plan: 'max', interval: 'month' })
     // Cancelling keeps the paid period by default.
     expect(actionSpy).toHaveBeenCalledWith(cancelSubscriptionRef, { subscriptionId: undefined, atPeriodEnd: true, reason: 'too_expensive', comment: 'Out of budget' })
     expect(actionSpy).toHaveBeenCalledWith(cancelSubscriptionRef, { subscriptionId: undefined, atPeriodEnd: false, reason: undefined, comment: undefined })
@@ -507,7 +507,7 @@ describe('useBilling — subscription lifecycle', () => {
     await result.cancel()
     await result.cancel({ atPeriodEnd: false })
 
-    expect(actionSpy).toHaveBeenCalledWith(changePlanRef, { subscriptionId: 'sub_2', plan: 'max', interval: 'month', proration: undefined })
+    expect(actionSpy).toHaveBeenCalledWith(changePlanRef, { subscriptionId: 'sub_2', plan: 'max', interval: 'month' })
     expect(actionSpy).toHaveBeenCalledWith(cancelSubscriptionRef, { subscriptionId: undefined, atPeriodEnd: true, reason: undefined, comment: undefined })
     expect(actionSpy).toHaveBeenCalledWith(cancelSubscriptionRef, { subscriptionId: undefined, atPeriodEnd: false, reason: undefined, comment: undefined })
   })

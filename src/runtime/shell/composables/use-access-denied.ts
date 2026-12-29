@@ -67,6 +67,8 @@ export interface UseAccessDeniedReturn {
  *
  * @example
  * ```ts
+ * import { useAccessDenied } from '#backend/headless'
+ *
  * const { reason, switchAccount } = useAccessDenied({ error: () => props.error })
  * ```
  */

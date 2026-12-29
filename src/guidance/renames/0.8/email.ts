@@ -1,5 +1,11 @@
 import type { Rename } from '../index'
-import { MAIL_PICTURES, SEQUENCE_RUNS } from './sections'
+import { EMAIL_STARTS, MAIL_PICTURES, SEQUENCE_RUNS } from './sections'
+
+/** What a lifecycle email needs from 0.8.0 on, where 0.7 took it and never sent it. */
+export const LIFECYCLE_RENAMES: readonly Rename[] = [
+  { release: '0.8.0', kind: 'option', from: 'creditsLow', to: 'creditsLow, with ai.credits.lowBalanceThreshold', change: 'reshaped', section: EMAIL_STARTS, note: 'without the threshold the push fails: 0.7 took the flow and never sent it', scope: ['backend/**/*.ts', 'convex/**/*.ts'], match: '\\bcreditsLow\\b' },
+  { release: '0.8.0', kind: 'option', from: 'checkoutAbandoned', to: 'checkoutAbandoned, with billing.lifecycle.abandonedCheckout', change: 'reshaped', section: EMAIL_STARTS, note: 'without that option the push fails: 0.7 took the flow and never sent it', scope: ['backend/**/*.ts', 'convex/**/*.ts'], match: '\\bcheckoutAbandoned\\b' },
+]
 
 /** How long a sequence's run can be read: only an app that keeps a run's id has to know. */
 export const SEQUENCE_RENAMES: readonly Rename[] = [

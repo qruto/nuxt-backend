@@ -21,7 +21,7 @@ export interface UsePasskeysReturn {
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
   isReady: ComputedRef<boolean>
-  /** `true` while `add`, `rename` or `remove` runs. */
+  /** `true` while `add`, `rename`, `remove` or `setPasskeyOnly` runs. */
   isPending: ComputedRef<boolean>
   /**
    * Why the last action failed, else why the list could not be loaded, else

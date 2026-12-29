@@ -30,11 +30,10 @@ import type { BackendError } from '../../core/utils/backend-error'
  * A subscriber's switch to another plan or billing period asks first, in
  * one step: the price it moves to, when the switch happens (a yearly price
  * left for a monthly one, or a dearer price for a cheaper one, waits for the paid period's end) and how the
- * period's difference is settled (`useBilling().changeOf`), then switches
- * settling it at once (`proration: 'invoice'`), whatever the provider's
- * default. The price it states is in the subscription's own currency,
- * which the provider keeps on a switch, and a plan with no price in it is
- * offered no switch. A gifted plan's holder is asked too: their switch is
+ * period's difference is settled (`useBilling().changeOf`), then switches,
+ * whatever the provider's default. The price it states is in the
+ * subscription's own currency, which the provider keeps on a switch, and a
+ * plan with no price in it is offered no switch. A gifted plan's holder is asked too: their switch is
  * a checkout of the new plan, which ends the gift in its place. The address
  * picks what shows: `?interval=year` the yearly prices, `?plan=<key>`
  * the card it marks and scrolls into view. A promotion runs by the
@@ -150,7 +149,7 @@ const table = usePricingTable({
   onToppedUp: pack => emit('topped-up', pack),
   onError: error => emit('error', error),
 })
-const { pricing, billing, credits, setInterval, pending, manages, digitalConsent, showsDigitalConsent, emailOptOut, showsEmailOptOut, onSale, switchesInterval, switchesCurrency, statusText } = table
+const { pricing, billing, credits, setInterval, pending, manages, digitalConsent, showsDigitalConsent, planConsent, showsPlanConsent, emailOptOut, showsEmailOptOut, onSale, switchesInterval, switchesCurrency, statusText } = table
 const { t } = table.labels
 const unit = useMeterUnit()
 const resolvedPlans = table.plans
@@ -220,6 +219,7 @@ onMounted(() => {
 const { note: formerNote, contact: formerContact } = useFormerPlanNote(billing, plan => resolvedPlans.value.find(card => card.key === plan)?.name, () => t('formerPlan'))
 const formerText = computed(() => (onSale.value && !billing.isSubscribed.value && formerNote.value?.endsAt === null ? t('formerBilled', formerNote.value.words) : null))
 const listsPacks = computed(() => onSale.value && props.showPacks && resolvedPacks.value.length > 0)
+const portalText = computed(() => t(pending.value === 'portal' ? 'openingPortal' : 'portal'))
 const busy = table.isLoading
 </script>
 
@@ -306,6 +306,11 @@ const busy = table.isLoading
       </p>
     </slot>
     <template v-else-if="pricing.plans.value !== undefined">
+      <PricingDigitalConsent
+        v-if="showsPlanConsent"
+        v-model="planConsent"
+        plan
+      />
       <slot
         v-if="resolvedPlans.length === 0 && !contactCard"
         name="empty"
@@ -427,7 +432,7 @@ const busy = table.isLoading
           v-bind="busyAttributes(pending === 'portal')"
           @click="openPortal"
         >
-          {{ pending === 'portal' ? t('openingPortal') : t('portal') }}
+          {{ portalText }}
         </button>
       </slot>
     </template>

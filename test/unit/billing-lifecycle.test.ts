@@ -577,7 +577,7 @@ describe('the Billing tab', () => {
     expect(read).toEqual({
       saveOffers: [{ id: 'off_1', entityId: 'org_1', subscriptionId: 'sub_1', reason: 'too_expensive', kind: 'pause', months: 2, plan: null, discount: null, madeAt: 10, acceptedAt: null }],
       withdrawals: [{ entityId: 'org_1', subscriptionId: 'sub_2', orderId: null, userId: 'u2', plan: 'Pro', at: 20, refund: null }, { entityId: 'org_1', subscriptionId: null, orderId: 'ord_1', userId: 'u2', plan: 'Pack', at: 15, refund: { due: 250, currency: 'eur', sent: false } }],
-      consents: [{ entityId: 'org_1', subscriptionId: 'sub_1', userId: 'u1', plan: 'Starter', amount: 900, currency: 'eur', interval: 'month', intervalCount: 1, termsVersion: null, consentedAt: 30 }],
+      consents: [{ entityId: 'org_1', subscriptionId: 'sub_1', userId: 'u1', plan: 'Starter', amount: 900, currency: 'eur', interval: 'month', intervalCount: 1, termsVersion: null, startConsent: null, consentedAt: 30 }],
     })
     const member = makeCtx({ 'lifecycle.lifecycleConsole': rows })
     const refused = await invoke(make({}).api.getAdminBilling)(member, {}).catch((error: unknown) => error)

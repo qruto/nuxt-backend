@@ -10,7 +10,7 @@ import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import type { CatalogInterval, MeterUnit } from '../../../convex/billing/catalog.js'
 import type { Billing, EntitlementBenefit, EntitlementMeter, FormerPlan, PricedTrial, Pricing, Quota, Subscription } from '../../../convex/billing/types/records.js'
-import type { CancellationReason, ClientProrationBehavior } from '../../../convex/billing/types/base.js'
+import type { CancellationReason } from '../../../convex/billing/types/base.js'
 import type { Order } from '../../../convex/billing/types/options.js'
 import type { Campaign } from '../../../convex/events/funnel.js'
 import type { SubscriptionStatus } from '../../../convex/billing/providers/records.js'
@@ -102,11 +102,8 @@ export type PlanChangeInterval = CatalogInterval
  * What a plan change would do, before it is made ({@link UseBillingReturn.changeOf}):
  * when it takes effect, how the current period's difference is settled,
  * and the rule that decided it. The same rule the server applies
- * (`backend.billing.changePlan`), for a switch made with
- * `changePlan(price, { proration: 'invoice' })`, the one the packaged
- * confirmations make, so a confirmation of your own that switches the same
- * way says what the switch will do. So does a `changePlan` without
- * `proration`.
+ * (`backend.billing.changePlan`), so a confirmation of your own says what
+ * `changePlan(price)` will do.
  */
 export interface PlanChangePreview {
   /** The plan the subscription would switch to, by its catalog key. */
@@ -227,7 +224,7 @@ export interface BillingApi {
   // Every lifecycle action takes an optional `subscriptionId`: the server
   // resolves the caller's own single live subscription without it, and needs
   // it once `multipleSubscriptions` lets one account hold several.
-  changePlan?: FunctionReference<'action', 'public', { subscriptionId?: string, plan: string, interval?: CatalogInterval, proration?: ClientProrationBehavior }, null>
+  changePlan?: FunctionReference<'action', 'public', { subscriptionId?: string, plan: string, interval?: CatalogInterval }, null>
   cancelSubscription?: FunctionReference<'action', 'public', { subscriptionId?: string, atPeriodEnd?: boolean, reason?: CancellationReason, comment?: string, offer?: false }, CancelOutcome | null>
   getCancelFlow?: FunctionReference<'query', 'public', { subscriptionId?: string }, CancelFlow | null>
   acceptSaveOffer?: FunctionReference<'action', 'public', { offerId: string }, null>
@@ -255,7 +252,7 @@ export interface BillingApi {
 /** Args of the `listOrders` action: `cursor` is the `nextCursor` of the page before; `page` counts from 1, for a function that pages by number. */
 export type OrdersArgs = { page?: number, limit?: number, cursor?: string }
 
-/** Args of the `listUsageEvents` action (provider event history for one meter). */
+/** Args of the `listUsageEvents` action (the credit ledger's spends, on one meter or on all). */
 export type UsageArgs = {
   /** A configured credit-meter name, or a raw meter id. */
   meter?: string
@@ -407,7 +404,8 @@ export interface CheckoutOptions {
    * (`nuxt-backend/billing`), or your translation of it: they keep 14 days
    * to withdraw for the credits they don't use. `'content'` for a pack that
    * is digital content, under `DIGITAL_CONTENT_CONSENT.text`: they lose the
-   * right. The server records
+   * right. For a plan, `true` under `PLAN_CONSENT.text`: it starts at once,
+   * and they pay for what they used if they withdraw. The server records
    * the proof and emails the buyer a confirmation. `false` rejects the
    * checkout as `invalid_input` (`digitalConsent`), so keep the buy button
    * off until the box is ticked. Omit it where no box shows.
@@ -428,15 +426,6 @@ export interface UseBillingOptions {
  */
 export interface SubscriptionTargetOptions {
   subscriptionId?: string
-}
-
-/** Per-call options for {@link UseBillingReturn.changePlan}. */
-export interface ChangePlanOptions extends SubscriptionTargetOptions {
-  /**
-   * Both settle the mid-period difference now, as leaving it out does.
-   * Client-selectable behaviours only — `Proration` in `nuxt-backend/billing` has the server's own too.
-   */
-  proration?: ClientProrationBehavior
 }
 
 /** Per-call options for {@link UseBillingReturn.cancel}. */
@@ -476,7 +465,7 @@ export interface UseBillingReturn {
    * (`plan` names it), with no plan at all, or signed out.
    */
   subscription: ComputedRef<Subscription | null | undefined>
-  /** Every subscription for the billing entity (incl. ended ones and expired trials), or `undefined` while loading. */
+  /** Every live subscription of the billing entity, or `undefined` while loading: more than one only with `multipleSubscriptions`. Ended ones and expired trials are left out. */
   subscriptions: ComputedRef<Subscription[] | undefined>
   /**
    * The catalog key of the current plan (`'pro'`), the free plan's when
@@ -510,7 +499,7 @@ export interface UseBillingReturn {
   /** `true` while an action (checkout, portal, a lifecycle change, …) runs. */
   isPending: ComputedRef<boolean>
   /**
-   * What the provider supports (`pausesUntil`, `prefillName`, …), as the
+   * What the provider supports (`pause`, `prefillName`, …), as the
    * server reports it; `null` until known.
    */
   capabilities: ComputedRef<BillingCapabilities | null>
@@ -615,9 +604,8 @@ export interface UseBillingReturn {
   /**
    * What switching the subscription to `price` would do — when it takes
    * effect, how the period's difference is settled, and why — before
-   * `changePlan(price, { proration: 'invoice' })` makes it: what a
-   * confirmation step says. Name the `interval`: this reads no catalog, so
-   * it cannot tell a plan's only price. Pass the price's `trial`, `amount`
+   * `changePlan(price)` makes it: what a confirmation step says. Name the
+   * `interval`: this reads no catalog, so it cannot tell a plan's only price. Pass the price's `trial`, `amount`
    * and `currency` as `usePricing()` lists them, so a trial carried over is
    * told from one that ends, and a cheaper price from a dearer one; without
    * them a running trial reads as carried over, and a cheaper price as one
@@ -625,7 +613,8 @@ export interface UseBillingReturn {
    * currency, and a yearly price left for a monthly one, wait for the end
    * of the period paid for; any other change applies at once, settling the
    * period's difference then, or during a trial carrying the trial over
-   * when the new plan has one. `null` without a
+   * when the new plan has one. During a trial, a cheaper price applies at
+   * once too: nothing was paid yet. `null` without a
    * paid subscription to change (none, the free plan, a gifted pass, still
    * loading), for the price it is already on, and during a trial where the
    * provider changes no plan then (`capabilities.trialChanges`: Creem). Reactive: call it inside
@@ -644,12 +633,11 @@ export interface UseBillingReturn {
    * Switch the active subscription to another plan or interval
    * (`{ plan: 'team', interval: 'year' }`). To a cheaper price, or from a
    * yearly one to a monthly one, the switch waits for the end of the period
-   * paid for, whatever
-   * `proration` says: it reads back as `pendingChange`. Any other
-   * settles the difference now, with `proration` or without it.
-   * `changeOf` describes the switch.
+   * paid for, and reads back as `pendingChange`. During a trial, a cheaper
+   * price applies at once. Any other starts now and settles the difference at
+   * once. `changeOf` describes the switch.
    */
-  changePlan: (price: PlanPrice, options?: ChangePlanOptions) => Promise<void>
+  changePlan: (price: PlanPrice, options?: SubscriptionTargetOptions) => Promise<void>
   /**
    * Cancel the active subscription — at period end by default, with the
    * customer's optional reason and comment, which go with the cancellation
@@ -881,7 +869,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     }),
     changePlan: (price, opts = {}) => run(async () => {
       if (!runChangePlan) notConfigured('changePlan')
-      await runChangePlan({ subscriptionId: opts.subscriptionId, plan: price.plan, ...(price.interval ? { interval: price.interval } : {}), proration: opts.proration })
+      await runChangePlan({ subscriptionId: opts.subscriptionId, plan: price.plan, ...(price.interval ? { interval: price.interval } : {}) })
     }),
     cancel: opts => run(async () => {
       if (!runCancelSubscription) notConfigured('cancel')

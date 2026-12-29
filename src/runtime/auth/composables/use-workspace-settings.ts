@@ -89,6 +89,8 @@ export interface UseWorkspaceSettingsReturn {
  * @example
  * ```vue
  * <script setup lang="ts">
+ * import { useWorkspaceSettings } from '#backend/headless'
+ *
  * const settings = useWorkspaceSettings({ sections: ['billing'] })
  * </script>
  * <template>
@@ -171,6 +173,8 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
   const planName = (key: string) => pricing.plans.value?.find(entry => entry.key === key)?.name
   const packName = (key: string) => pricing.packs.value?.find(entry => entry.key === key)?.name
   const consent = useDigitalConsent(() => packs.value.length > 0 && billing.canManage.value)
+  // A gifted plan's holder buys the plan to keep it: the one purchase of a plan here.
+  const planConsent = useDigitalConsent(() => plan.actions.value.includes('keep-gifted') && billing.canManage.value, 'plan')
   const buyPack = (key: string) => run(`pack:${key}`, () => t('toppingUp'), async () => {
     if (!packName(key)) return
     await credits.topUp(key, { redirect: true, ...consent.option() })
@@ -211,6 +215,7 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
     partId,
     planName,
     switchOptions,
+    agreed: planConsent.option,
     notify: (event, ...args) => (events[event] as (...values: unknown[]) => void)(...args),
     announce: (text) => {
       note.value = { ok: true, text }
@@ -257,6 +262,8 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
     buyPack,
     digitalConsent: consent.agreed,
     showsDigitalConsent: consent.shows.value,
+    planConsent: planConsent.agreed,
+    showsPlanConsent: planConsent.shows.value,
     refreshCredits,
   }))
 

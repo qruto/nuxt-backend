@@ -7,7 +7,7 @@ import type { Catalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import { CUSTOMER_BY_ADDRESS } from '../../src/convex/billing/providers/types'
-import { consentMetadata } from '../../src/convex/billing/consent'
+import { consentMetadata, PLAN_CONSENT } from '../../src/convex/billing/consent'
 import type { Order } from '../../src/convex/billing/types/options'
 import type { BillingEvent, SetupBillingConfig } from '../../src/convex/billing/types/setup'
 import type { BillingDomain } from '../../src/convex/billing/types/surface'
@@ -541,7 +541,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       const switched = async (price: { plan: string, interval: 'month' | 'year' }) => {
         const held = structuredClone(trial)
         const before = api.calls.length
-        expect(await refusal(ada.action(fn<'action'>('backend:changePlan'), { ...price, proration: 'invoice' }))).toBeNull()
+        expect(await refusal(ada.action(fn<'action'>('backend:changePlan'), price))).toBeNull()
         // The trial as it was, for the next switch.
         Object.assign(trial, held)
         return api.calls.slice(before).find(call => call.method !== 'GET')!.body
@@ -1458,7 +1458,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       const subscription = events.yearly(ada.workspaceId!)
       api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
       expect((await deliver(events.created(subscription))).status).toBe(200)
-      await ada.action(fn<'action'>('backend:changePlan'), { plan: 'basic', proration: 'invoice' })
+      await ada.action(fn<'action'>('backend:changePlan'), { plan: 'basic' })
       expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: { plan: 'basic', interval: 'year' } })
     })
 
@@ -2390,20 +2390,64 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await credits(ada)).toBe(100)
       const admin = await signUp({ email: `admin${crypto.randomUUID()}@example.com`, role: 'admin' })
       const listed = async () => (await admin.query(fn<'query'>('backend:getAdminBilling'), {}) as { withdrawals: Array<Record<string, unknown>> }).withdrawals
-      // 300 of the 400 credits its $12 bought are left.
-      expect(await listed()).toMatchObject([{ subscriptionId: String(subscription.id ?? subscription.subscription_id), refund: { due: 900, currency: 'usd', sent: false } }])
+      // Its buyer saw no box to tick, so all of the $12 goes back.
+      expect(await listed()).toMatchObject([{ subscriptionId: String(subscription.id ?? subscription.subscription_id), refund: { due: 1200, currency: 'usd', sent: false } }])
       // The end the provider reports after it takes nothing more.
       await deliver(events.ended(subscription))
       expect(await credits(ada)).toBe(100)
       await deliver(events.refund('order_plan_1', 'refund_1'))
-      expect(await listed()).toMatchObject([{ refund: { due: 900, sent: true } }])
+      expect(await listed()).toMatchObject([{ refund: { due: 1200, sent: true } }])
+    })
+
+    test('confirms a plan bought with the consent to its buyer by email, once, and keeps the share of what they used when they withdraw', async () => {
+      const ada = await freeAda()
+      await ada.action(fn<'action'>('backend:createCheckout'), { plan: 'pro', origin: SITE, successUrl: `${SITE}/billing`, digitalConsent: true })
+      // The provider got the proof with the sale, and brings it back on every order of the subscription.
+      const proof = { ...consentMetadata(Date.now(), 'plan'), openedBy: ada.userId! }
+      const asked = JSON.stringify(opened().at(-1)!.body)
+      for (const key of Object.keys(proof)) expect(asked).toContain(key)
+      expect(asked).toContain(PLAN_CONSENT.version)
+      const carrying = (object: Record<string, unknown>): Record<string, unknown> => ({ ...object, metadata: { ...(object.metadata as Record<string, string> | undefined), ...proof } })
+      const subscription = carrying(events.subscription(ada.workspaceId!))
+      const id = String(subscription.id ?? subscription.subscription_id)
+      api.subscriptions[id] = subscription
+      await deliver(events.created(subscription))
+      for (const event of fixture.checkoutPaid(subscription, 'order_plan_1')) await deliver({ ...event, object: carrying(event.object) })
+      const confirmations = () => sentEmails.filter(email => email.name === 'purchaseConfirmation')
+      expect(confirmations()).toEqual([{ name: 'purchaseConfirmation', data: { email: 'ada@example.com', item: expect.any(String), paidAt: expect.any(Number), plan: true, withdrawal: { until: expect.any(Number), url: expect.stringContaining(SITE) } } }])
+
+      await spend(ada, 100)
+      await ada.action(fn<'action'>('backend:withdraw'), {})
+      const admin = await signUp({ email: `admin${crypto.randomUUID()}@example.com`, role: 'admin' })
+      // 300 of the 400 credits its $12 bought are left.
+      expect(await admin.query(fn<'query'>('backend:getAdminBilling'), {})).toMatchObject({
+        withdrawals: [{ subscriptionId: id, refund: { due: 900, currency: 'usd', sent: false } }],
+        consents: [{ subscriptionId: id, startConsent: PLAN_CONSENT.version }],
+      })
+    })
+
+    test('confirms no renewal of a plan bought with the consent: its buyer agreed to nothing new', async () => {
+      const ada = await freeAda()
+      const carrying = (object: Record<string, unknown>): Record<string, unknown> => ({ ...object, metadata: { ...(object.metadata as Record<string, string> | undefined), ...consentMetadata(Date.now(), 'plan'), openedBy: ada.userId! } })
+      const subscription = carrying(events.subscription(ada.workspaceId!))
+      api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
+      await deliver(events.created(subscription))
+      for (const event of fixture.checkoutPaid(subscription, 'order_plan_1')) await deliver({ ...event, object: carrying(event.object) })
+      const sent = () => sentEmails.filter(email => email.name === 'purchaseConfirmation').length
+      const before = sent()
+      const renewed = events.renewed(subscription, Date.now() + 60 * 86_400_000)
+      api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = renewed
+      await deliver(events.updated(renewed))
+      const renewal = events.charge(renewed, 'order_plan_2')
+      await deliver({ ...renewal, object: carrying(renewal.object) })
+      expect(sent()).toBe(before)
     })
 
     describe('the withdrawal from a credit pack', () => {
       /** A pack of 100 credits at 500, bought beside the free plan's 30, with the consent `true` or `'content'` in its metadata, or none. */
       const boughtPack = async (consent?: true | 'content') => {
         const ada = await freeAda()
-        await deliver(events.pack(ada.workspaceId!, 'pi_pack_1', { ...(consent ? consentMetadata(Date.now(), consent) : {}), openedBy: ada.userId }))
+        await deliver(events.pack(ada.workspaceId!, 'pi_pack_1', { ...(consent ? consentMetadata(Date.now(), consent === true ? 'credits' : consent) : {}), openedBy: ada.userId }))
         expect(await credits(ada)).toBe(130)
         const periods = async () => (await ada.query(fn<'query'>('backend:getWithdrawal'), {}) as { periods: Array<Record<string, unknown>> }).periods
         const withdraw = () => ada.action(fn<'action'>('backend:withdraw'), { orderId: 'pi_pack_1' })

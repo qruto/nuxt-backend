@@ -28,7 +28,7 @@ export interface UseSecuritySettingsReturn {
   twoFactor: UseTwoFactorReturn
   /** The account's sessions. */
   sessions: UseSessionsReturn
-  /** Whether a new sign-in is emailed. */
+  /** The account's latest sign-ins from a new device, and with its recovery code. */
   alerts: SignInAlertsState
   /** The question a destructive action waits on, for a dialog to answer. */
   confirmation: Confirmation
@@ -98,11 +98,14 @@ export interface UseSecuritySettingsReturn {
  * needs one and a confirmation where it destroys something, one message for
  * what the last action did. Every action resolves `false` when it did not
  * run, and rejects when it fails. The passkey and authenticator actions ask
- * for a recent sign-in through `<ReauthenticateDialog>`: markup of your own
- * mounts one beside it, or they wait on a dialog that never opens.
+ * for a recent sign-in through `<ReauthenticateDialog>`, which `<AppShell>`
+ * brings. Without either on the page, they reject at once with
+ * `reauthentication_required`.
  *
  * @example
  * ```ts
+ * import { useSecuritySettings } from '#backend/headless'
+ *
  * const { passkeys, addPasskey, sessions, revokeOthers, message } = useSecuritySettings()
  * ```
  */

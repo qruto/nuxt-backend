@@ -10,14 +10,19 @@ export function withdrawalReceived({ email, plan, withdrawnAt, subscriptionId, r
   const date = (at: number, timeStyle?: 'short') => new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle, timeZone: 'UTC' }).format(at)
   const price = (amount: number) => formatPrice(amount, refund?.currency ?? '', locale)
   const intro = t('email.withdrawalReceived.intro', { plan, at: date(withdrawnAt, 'short') })
+  const share = () => {
+    if (!refund) return []
+    const { asked, credits, due } = refund
+    const amount = price(due ?? 0)
+    if (!asked) return [t('email.withdrawalReceived.whole', { amount })]
+    return due === null ? [t('email.withdrawalReceived.agreed')] : [t('email.withdrawalReceived.used', { used: credits.used, total: credits.total, amount })]
+  }
   const facts = [
     refund ? t('email.withdrawalReceived.paid', { amount: price(refund.paid) }) : t(settled === 'unknown' ? 'email.withdrawalReceived.unknown' : 'email.withdrawalReceived.unpaid'),
-    ...(refund && refund.due !== null
-      ? [t('email.withdrawalReceived.used', { used: refund.credits.used, total: refund.credits.total, amount: price(refund.due) })]
-      : []),
+    ...share(),
   ].join(' ')
   const next = t('email.withdrawalReceived.next', { until: date(withdrawnAt + 14 * DAY_MS), id: subscriptionId })
-  const paragraphs = [intro, facts, ...(settled ? [t('email.withdrawalReceived.share')] : []), next]
+  const paragraphs = [intro, facts, ...(settled === 'unknown' ? [t('email.withdrawalReceived.share')] : []), next]
   return {
     to: email,
     subject: t('email.withdrawalReceived.subject', { plan }),

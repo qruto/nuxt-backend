@@ -146,11 +146,12 @@ export const confirmConsent = mutation({
 export const purchasedAt = query({
   args: { subscriptionId: v.string() },
   returns: v.union(v.number(), v.null()),
-  handler: async (ctx, { subscriptionId }) => {
-    const row = await ctx.db.query('billingRenewalConsents').withIndex('subscriptionId_consentedAt', q => q.eq('subscriptionId', subscriptionId).gt('consentedAt', 0)).order('desc').first()
-    return row?.consentedAt ?? null
-  },
+  handler: async (ctx, { subscriptionId }) => (await latestConsent(ctx, subscriptionId))?.consentedAt ?? null,
 })
+
+/** A subscription's newest confirmed consent proof: what its buyer agreed to last. */
+const latestConsent = (ctx: { db: QueryCtx['db'] }, subscriptionId: string): Promise<Doc<'billingRenewalConsents'> | null> =>
+  ctx.db.query('billingRenewalConsents').withIndex('subscriptionId_consentedAt', q => q.eq('subscriptionId', subscriptionId).gt('consentedAt', 0)).order('desc').first()
 
 /** A billing entity's confirmed consent proofs, newest first: what an administrator shows a regulator. */
 export const consents = query({
@@ -158,8 +159,8 @@ export const consents = query({
   returns: v.array(vConsentProof),
   handler: async (ctx, { entityId }) => {
     const rows = await ctx.db.query('billingRenewalConsents').withIndex('entityId', q => q.eq('entityId', entityId)).order('desc').take(100)
-    return rows.flatMap(({ subscriptionId, productId, amount, currency, interval, intervalCount, termsVersion, userId, consentedAt }) =>
-      consentedAt === undefined ? [] : [{ subscriptionId, productId, amount, currency, interval, intervalCount, termsVersion, userId, consentedAt }])
+    return rows.flatMap(({ subscriptionId, productId, amount, currency, interval, intervalCount, termsVersion, startConsent, userId, consentedAt }) =>
+      consentedAt === undefined ? [] : [{ subscriptionId, productId, amount, currency, interval, intervalCount, termsVersion, startConsent, userId, consentedAt }])
   },
 })
 
@@ -227,14 +228,17 @@ export const withdrawalOf = query({
 /**
  * Settle the withdrawal from a plan once its subscription ended: what is
  * left of its credits leaves the balance, those that roll over too, and the
- * withdrawal keeps what the credits not used come to of what was paid since
- * `since`, the purchase, less what was refunded of it already. The share is a
- * proposal: how much goes back is an administrator's to say. `null` where no
- * payment is known.
+ * withdrawal keeps what goes back of what was paid since `since`, the
+ * purchase, less what was refunded of it already. A buyer who asked at
+ * checkout for the plan to start at once (`asked`) pays for what they used,
+ * so it is what the credits not used come to (`null` without credits); one
+ * who didn't gets everything (Directive 2011/83/EU, Art. 14(3) and (4)). A
+ * proposal: how much goes back is an administrator's to say. `null` where
+ * no payment is known.
  */
 export const settleWithdrawal = mutation({
   args: { provider: vBillingProvider, subscriptionId: v.string(), since: v.number() },
-  returns: v.union(v.null(), v.object({ paid: v.number(), due: v.union(v.number(), v.null()), currency: v.string(), credits: v.object({ total: v.number(), used: v.number() }) })),
+  returns: v.union(v.null(), v.object({ paid: v.number(), due: v.union(v.number(), v.null()), currency: v.string(), credits: v.object({ total: v.number(), used: v.number() }), asked: v.boolean() })),
   handler: async (ctx, { provider, subscriptionId, since }) => {
     const row = await ctx.db.query('billingWithdrawals').withIndex('subscriptionId', q => q.eq('subscriptionId', subscriptionId)).first()
     if (!row) return null
@@ -247,9 +251,11 @@ export const settleWithdrawal = mutation({
     const refundedAmount = orders.reduce((total, order) => total + order.refundedAmount, 0)
     const credits = await planCreditsOf(ctx, subscriptionId, new Set(orders.map(order => order.orderId)))
     const unused = credits.total - credits.used
-    const due = credits.total > 0 ? Math.max(0, Math.ceil(amount * unused / credits.total) - refundedAmount) : null
+    const asked = (await latestConsent(ctx, subscriptionId))?.startConsent !== undefined
+    const share = credits.total > 0 ? Math.max(0, Math.ceil(amount * unused / credits.total) - refundedAmount) : null
+    const due = asked ? share : amount - refundedAmount
     await ctx.db.patch('billingWithdrawals', row._id, { refund: { provider, credits: unused, due, currency, before: await refundedOf(ctx, provider, subscriptionId) } })
-    return { paid: amount - refundedAmount, due, currency, credits }
+    return { paid: amount - refundedAmount, due, currency, credits, asked }
   },
 })
 
@@ -399,8 +405,8 @@ export const lifecycleConsole = query({
     return {
       saveOffers: (await offers.order('desc').take(CONSOLE_ROWS)).map(({ _id, _creationTime, ...row }) => ({ ...row, id: _id as string })),
       withdrawals: await Promise.all((await withdrawals.order('desc').take(CONSOLE_ROWS)).map(row => withdrawalRow(ctx, row))),
-      consents: consents.map(({ entityId, subscriptionId, productId, amount, currency, interval, intervalCount, termsVersion, userId, consentedAt }) => ({
-        entityId, subscriptionId, productId, amount, currency, interval, intervalCount, termsVersion, userId, consentedAt: consentedAt!,
+      consents: consents.map(({ entityId, subscriptionId, productId, amount, currency, interval, intervalCount, termsVersion, startConsent, userId, consentedAt }) => ({
+        entityId, subscriptionId, productId, amount, currency, interval, intervalCount, termsVersion, startConsent, userId, consentedAt: consentedAt!,
       })),
     }
   },

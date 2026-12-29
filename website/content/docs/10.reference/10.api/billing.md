@@ -79,6 +79,17 @@ const DIGITAL_CONTENT_CONSENT: {
 }
 ```
 
+### PLAN_CONSENT
+
+**Experimental.** The checkbox for a plan.
+
+```ts
+const PLAN_CONSENT: {
+  text: 'I want my plan to start as soon as I pay. If I change my mind within 14 days, I can withdraw and get my money back, minus a share for what I\'ve used.'
+  version: '2026-12-29'
+}
+```
+
 ### BILLING_EVENTS
 
 Polar's webhook event names, every one it sends.
@@ -611,14 +622,6 @@ interface ReferralPreview {
 
 Uses [`ReferralProgram`](#referralprogram).
 
-### Proration
-
-When a subscription's switch to a dearer product is made.
-
-```ts
-type Proration = 'invoice' | 'prorate' | 'next_period' | 'reset'
-```
-
 ### CancellationReason
 
 The provider's churn-reason enum, recorded with a cancellation.
@@ -689,6 +692,7 @@ interface AdminBilling {
     interval: string
     intervalCount: number
     termsVersion: string | null
+    startConsent: string | null
     consentedAt: number
   }[]
 }
@@ -703,11 +707,11 @@ interface ChangePlanOptions {
   subscriptionId?: string // Which subscription to act on
   plan: string // The plan to switch to, by its catalog key
   interval?: CatalogInterval // The plan's interval
-  proration?: Proration // `next_period` keeps the switch for the end of the period paid for
+  atPeriodEnd?: true // Keep the switch for the end of the period paid for
 }
 ```
 
-Uses [`CatalogInterval`](#cataloginterval), [`Proration`](#proration).
+Uses [`CatalogInterval`](#cataloginterval).
 
 ### CancelSubscriptionOptions
 

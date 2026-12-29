@@ -225,9 +225,9 @@ export const FINDING_DOCS = {
     fix: 'Turn off multiple subscriptions in the provider\'s organization settings, or set `multipleSubscriptions` on purpose.',
   },
   'billing-proration': {
-    checks: 'How the provider settles a plan change (its proration setting).',
-    why: 'It decides what a customer pays the moment they switch plans.',
-    fix: 'Pick the proration behaviour you mean in the provider\'s organization settings.',
+    checks: 'How Polar\'s customer portal settles a plan change (the organization\'s proration setting), while it offers plan changes and the catalog has several prices.',
+    why: 'Your app names the settlement of its own switches, so the setting is the portal\'s alone. On `invoice` or `prorate`, a switch to a cheaper plan starts there at once. Part of the money comes back while the period\'s credits stay.',
+    fix: 'In Polar\'s subscription settings, choose **Prorate upgrades, schedule downgrades**.',
   },
   'billing-feature-grace': {
     checks: 'The grace period the provider keeps a plan\'s features for after its subscription ends (Polar\'s benefit revocation grace period), when the catalog has features.',

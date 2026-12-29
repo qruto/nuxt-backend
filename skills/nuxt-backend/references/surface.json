@@ -262,6 +262,7 @@
         "BillingUnsupportedError",
         "DIGITAL_CONSENT",
         "DIGITAL_CONTENT_CONSENT",
+        "PLAN_CONSENT",
         "defineCatalog"
       ],
       "types": [
@@ -312,7 +313,6 @@
         "PlanPass",
         "Price",
         "Pricing",
-        "Proration",
         "ProviderOrder",
         "ProviderSubscription",
         "Quota",

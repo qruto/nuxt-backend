@@ -5,7 +5,7 @@
  */
 // The types live in billing/types/, one file per concern. TypeDoc lists a
 // page's symbols by declaring file, then position.
-export type { Proration, CancellationReason, RefundReason } from '../billing/types/base.js'
+export type { CancellationReason, RefundReason } from '../billing/types/base.js'
 export type { ChangePlanOptions, CancelSubscriptionOptions, PauseSubscriptionOptions, OrdersOptions, Order, BillingPage, UsageOptions, UsageEvent, RefundOrderOptions, DiscountListOptions, ApplyDiscountOptions, CheckoutOptions, FeatureCheckOptions } from '../billing/types/options.js'
 export type { Entitlements, CatalogIds, Discount, SpendCreditsOptions, Reservation, RefundCreditsOptions, Gift, Price, Plan, Pack, Pricing, Quota, Billing, Subscription, PlanChange, PlanPass, CreditBalance, OpenCheckout } from '../billing/types/records.js'
 export type { BillingEntity, BillingEvent } from '../billing/types/setup.js'
@@ -18,7 +18,7 @@ export { BILLING_EVENTS } from '../billing/events.js'
 
 // The merchants of record billing sells through, and the checkboxes of a
 // checkout with `digitalConsent`.
-export { DIGITAL_CONSENT, DIGITAL_CONTENT_CONSENT } from '../billing/consent.js'
+export { DIGITAL_CONSENT, DIGITAL_CONTENT_CONSENT, PLAN_CONSENT } from '../billing/consent.js'
 export { BILLING_CAPABILITIES, BillingHttpError, BillingUnsupportedError } from '../billing/providers/index.js'
 export type { BillingCapabilities, BillingProvider, BillingProviderName } from '../billing/providers/index.js'
 // The records the billing pipeline keeps on every provider, as the `billing:event` hook hears them.

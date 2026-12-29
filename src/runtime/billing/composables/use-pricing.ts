@@ -75,7 +75,7 @@ export interface UsePricingReturn {
    * `undefined` until the pricing loads.
    */
   currency: ComputedRef<string | undefined>
-  /** Every currency the catalog prices in, its own first: what a currency switch offers. */
+  /** The currencies every product on sale is priced in, the catalog's own first: what a currency switch offers. When they share none, every currency the catalog prices in. */
   currencies: ComputedRef<string[]>
   /**
    * The promotion asked for (`discount`) with its real terms and dates;
@@ -116,7 +116,7 @@ export interface UsePricingReturn {
   /**
    * What the provider can do, for anyone, signed in or not: a pricing page
    * hides what it cannot (`pause`, `trials`). `undefined` until the
-   * pricing loads; an answer without it reads as launched.
+   * pricing loads, and for an answer without it.
    */
   capabilities: ComputedRef<BillingCapabilities | undefined>
   /** Show the prices in another currency, for this visit; a checkout from the pricing table pays in it. */
@@ -189,7 +189,7 @@ function useDetectedCurrency() {
  * the credits it grants per cycle; every pack with its price per credit and
  * which is the best value — read through `backend:getPricing`, in
  * the visitor's currency where the catalog prices it. The figures are the
- * live products' (`billing sync` loads them), never a copy in the page.
+ * billing catalog's, as your deployment sells it, never a copy in the page.
  * It reads and sells nothing: `useBilling().checkout` sells, and
  * `usePricingTable` is the table that does both.
  *
