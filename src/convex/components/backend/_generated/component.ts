@@ -5045,7 +5045,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       reservePass: FunctionReference<
         "mutation",
         "internal",
-        { entityId: string; giftId: string; until: number; userId: string },
+        {
+          email: string;
+          entityId: string;
+          giftId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          until: number;
+          userId: string;
+        },
         "reserved" | "busy" | "taken" | "closed",
         Name
       >;
@@ -5066,7 +5073,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       startClaim: FunctionReference<
         "mutation",
         "internal",
-        { entityId: string; giftId: string; userId: string },
+        {
+          email: string;
+          entityId: string;
+          giftId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          userId: string;
+        },
         boolean,
         Name
       >;
@@ -5710,6 +5723,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           provider?: "polar" | "stripe" | "dodo" | "creem";
           rollover: boolean;
           source: "plan" | "pack" | "grant";
+          unspends?: boolean;
           userId: string;
         },
         { adopted?: boolean; balance: number; granted: boolean },
@@ -6516,7 +6530,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           orderId?: null | string;
           provider: "polar" | "stripe" | "dodo" | "creem";
           quiet?: boolean;
-          status: "completed" | "expired" | "unread";
+          status: "completed" | "expired" | "processing" | "unread";
         },
         boolean,
         Name
@@ -7451,6 +7465,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
+      holdOffer: FunctionReference<
+        "mutation",
+        "internal",
+        { entityId: string; holdMs: number; userId: string },
+        boolean,
+        Name
+      >;
       offerFor: FunctionReference<
         "query",
         "internal",
@@ -7937,6 +7958,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           termsVersion?: string;
           userId?: string;
         }>,
+        Name
+      >;
+      dropWithdrawal: FunctionReference<
+        "mutation",
+        "internal",
+        { subscriptionId: string },
+        null,
         Name
       >;
       isMarked: FunctionReference<

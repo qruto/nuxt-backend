@@ -143,6 +143,35 @@ describe('the credit grant ledger', () => {
     expect(await balance('w7')).toBe(50)
   })
 
+  test('gives refunded credits back to what they were spent from: the plan\'s month, which ends with them, then the rest', async () => {
+    const giveBack = (userId: string, amount: number, externalId: string) => t.mutation(ledger.grantCredits, { userId, meterId: 'credits', amount, externalId, source: 'grant', rollover: true, unspends: true })
+    await grant('w11', 'w11-pack', 50, 'pack')
+    await grant('w11', 'w11-m1', 100, 'plan')
+    await spend('w11', 120, 'w11-s1')
+    expect(await giveBack('w11', 60, 'refund:w11')).toEqual({ granted: true, balance: 90 })
+    expect(await giveBack('w11', 60, 'refund:w11')).toEqual({ granted: false, balance: 90 })
+    // The pack holds its 50 again; the month's 40 end with it.
+    await grant('w11', 'w11-m2', 100, 'plan')
+    expect(await balance('w11')).toBe(150)
+    // Spent in a month that is over: nothing of it is open to go back to.
+    expect(await giveBack('w11', 10, 'refund:w11-late')).toEqual({ granted: true, balance: 160 })
+    await grant('w11', 'w11-m3', 100, 'plan')
+    expect(await balance('w11')).toBe(160)
+  })
+
+  test('forgets an entity with more rows than one transaction takes', async () => {
+    vi.useFakeTimers()
+    await t.run(async (ctx) => {
+      for (let at = 0; at < 1100; at++) await ctx.db.insert('billingUsage', { userId: 'w12', meterId: 'credits', name: 'credits', amount: 1, externalId: `w12-${at}`, at })
+    })
+    await t.mutation(ledger.forgetEntity, { entityId: 'w12' })
+    const left = () => t.run(async ctx => (await ctx.db.query('billingUsage').collect()).length)
+    expect(await left()).toBe(600)
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    expect(await left()).toBe(0)
+    vi.useRealTimers()
+  })
+
   test('keeps a plan grant that rolls over, and forgets the entity\'s grants on erasure', async () => {
     await grant('w3', 'm1', 100, 'plan', true)
     await grant('w3', 'm2', 100, 'plan', true)
@@ -438,6 +467,6 @@ describe('a plan pass\'s credits and its end', () => {
     vi.setSystemTime(Date.now() + 31 * DAY)
     const gift = await t.mutation(gifts.create, { recipientEmail: 'delivered@resend.dev', purchaserUserId: 'u2', productIds: ['prod_pro'], plan: 'pro', months: 1 })
     await t.run(async ctx => ctx.db.patch('billingGifts', gift as never, { status: 'paid' }))
-    expect(await t.mutation(gifts.reservePass, { giftId: gift as never, userId: 'u1', entityId: 'w1', until: Date.now() + 60_000 })).toBe('reserved')
+    expect(await t.mutation(gifts.reservePass, { giftId: gift as never, userId: 'u1', entityId: 'w1', until: Date.now() + 60_000, email: 'delivered@resend.dev', provider: 'polar' })).toBe('reserved')
   })
 })

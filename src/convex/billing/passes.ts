@@ -7,6 +7,7 @@ import { logBackend } from '../core/log.js'
 import { hasAnyRole } from '../core/policy.js'
 import { sha256Hex } from '../core/tokens.js'
 import type { BillingContext } from './context.js'
+import { notRecipient } from './gift-access.js'
 import { readEnv } from '../core/delivery.js'
 import type { BillingCustomers } from './customers.js'
 import type { BillingFreePlan, QueueCtx } from './free-plan.js'
@@ -113,12 +114,14 @@ export function createPasses(
     }
   }
 
-  /** Why a pass claim could not hold its gift: it was refunded, or another claim or a cancellation holds it, or it was claimed. */
-  const holdRefusal = async (ctx: RunQueryCtx, giftId: string): Promise<Error> => {
-    if ((await ctx.runQuery(gifts.get, { giftId }))?.status === 'refunded') {
+  /** Why a pass claim could not hold its gift: it was refunded or addressed to someone else, or another claim, a cancellation or a dispute holds it, or it was claimed. */
+  const holdRefusal = async (ctx: RunQueryCtx, giftId: string, email: string): Promise<Error> => {
+    const gift = await ctx.runQuery(gifts.get, { giftId })
+    if (gift?.recipientEmail !== email) return notRecipient()
+    if (gift.status === 'refunded') {
       return backendError('forbidden', { reason: 'gift_refunded' }, '[nuxt-backend] claimGift: this gift was refunded, so it can\'t be received.')
     }
-    return backendError('forbidden', { reason: 'gift_claimed' }, '[nuxt-backend] claimGift: this gift was claimed, or is being claimed or cancelled right now.')
+    return backendError('forbidden', { reason: 'gift_claimed' }, '[nuxt-backend] claimGift: this gift was claimed, or is being claimed or cancelled right now, or its payment is disputed.')
   }
 
   /**
@@ -130,16 +133,16 @@ export function createPasses(
    * lasts `months` from now; its first month of the plan's credits is
    * granted at once, and each later one on the day it begins.
    */
-  const claimPass = async (ctx: RunWriteCtx, gift: Gift, recipient: { userId: string }, entityId: string): Promise<void> => {
+  const claimPass = async (ctx: RunWriteCtx, gift: Gift, recipient: { userId: string, email: string }, entityId: string): Promise<void> => {
     if (!gift.plan || !gift.months || !context.freePlan || !passProductOf(catalogIds, gift.plan)) {
       throw backendError('not_ready', { reason: 'no_catalog' }, '[nuxt-backend] claimGift: this plan pass cannot be applied — the catalog has no product for its plan, or no free plan for it to return to.')
     }
     const taken = backendError('forbidden', { reason: 'already_subscribed' }, '[nuxt-backend] claimGift: this billing account already holds a plan. A pass goes to a workspace on the free plan — claim it into another, or later.')
     if (await ctx.runQuery(gifts.activePass, { entityId }) || await paidSubscription(ctx, entityId)) throw taken
     const hold = { giftId: gift.id, userId: recipient.userId, entityId, until: Date.now() + CLAIM_HOLD_MS }
-    const held = await ctx.runMutation(gifts.reservePass, hold)
+    const held = await ctx.runMutation(gifts.reservePass, { ...hold, email: recipient.email, provider: context.adapter.name })
     if (held === 'taken') throw taken
-    if (held !== 'reserved') throw await holdRefusal(ctx, gift.id)
+    if (held !== 'reserved') throw await holdRefusal(ctx, gift.id, recipient.email)
     // One reading of the clock for both ends: the pass lasts exactly its months.
     const startedAt = Date.now()
     const endsAt = addMonths(startedAt, gift.months)

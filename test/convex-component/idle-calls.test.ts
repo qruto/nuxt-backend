@@ -103,6 +103,7 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'components/backend/trail.ts forward': { idle: 'never', ends: 'once, for an event' },
   'components/backend/email.ts job': { idle: 'never', ends: 'once, for a cleanup asked for' },
   'components/backend/gifts.ts row.wake': { idle: 'never', ends: 'once, by the hourly sweep that found a task due' },
+  'components/backend/ledger.ts api.ledger.forgetEntity': { idle: 'never', ends: 'with the last row of an erased billing entity, 500 a run' },
   'components/backend/referrals.ts row.wake': { idle: 'never', ends: 'once, by the hourly sweep that found a reward due' },
   'components/backend/jobs.ts row.wake': { idle: 'never', ends: 'once, by a sweep that found work' },
   'components/backend/jobs.ts wake': { idle: 'never', ends: 'once, for a claim at sign-up' },

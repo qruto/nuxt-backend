@@ -890,6 +890,8 @@ export const referralTables = {
     state: v.union(v.literal('claimed'), v.literal('held'), v.literal('rewarded'), v.literal('voided')),
     terms: vReferralTerms,
     claimedAt: v.number(),
+    /** The billing entity whose checkout last opened with the promised discount, and when: another's gets none meanwhile. */
+    offerHeld: v.optional(v.object({ entityId: v.string(), at: v.number() })),
     /** The referred person's first paid order, the billing entity it was paid on, and when. */
     orderId: v.optional(v.string()),
     entityId: v.optional(v.string()),

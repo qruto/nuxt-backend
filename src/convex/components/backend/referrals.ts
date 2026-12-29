@@ -292,6 +292,25 @@ export const offerFor = query({
   },
 })
 
+/**
+ * Hold the promised discount for one billing entity's checkout, in one
+ * transaction, so a person who opens checkouts for several workspaces has it
+ * on one of them: `false` while another entity's, opened less than `holdMs`
+ * ago, holds it.
+ */
+export const holdOffer = mutation({
+  args: { userId: v.string(), entityId: v.string(), holdMs: v.number() },
+  returns: v.boolean(),
+  handler: async (ctx, { userId, entityId, holdMs }) => {
+    const row = await ctx.db.query('referrals').withIndex('referredId', q => q.eq('referredId', userId)).first()
+    if (row?.state !== 'claimed') return false
+    const now = Date.now()
+    if (row.offerHeld && row.offerHeld.entityId !== entityId && now - row.offerHeld.at < holdMs) return false
+    await patchReferral(ctx, row, { offerHeld: { entityId, at: now } })
+    return true
+  },
+})
+
 // ── The first payment and the hold ──────────────────────────────────────
 
 /** Whether a person is the entity's owner or a member of it (or the entity is the person's own account): their payment is not a friend's. */
@@ -319,7 +338,7 @@ export const orderPaid = mutation({
     if (!row || row.state !== 'claimed' || settled(row)) return null
     const now = Date.now()
     if (await belongsTo(ctx, row.referrerId, entityId)) {
-      await patchReferral(ctx, row, { state: 'voided', voidedAt: now, voidedFor: 'self_referral' satisfies ReferralVoidReason })
+      await voidRow(ctx, row, 'self_referral')
       return null
     }
     const known = new Set(row.flags ?? [])
@@ -661,6 +680,11 @@ export const resolveFlag = mutation({
   returns: v.boolean(),
   handler: async (ctx, { id, resolution }) => {
     const row = await referralOf(ctx, id)
+    if (row?.state === 'voided' && row.review) {
+      // Voided while it waited here: there is nothing left to decide, and it leaves the queue.
+      await patchReferral(ctx, row, { review: undefined })
+      return true
+    }
     if (!row?.flags?.length || (row.state !== 'claimed' && row.state !== 'held')) return false
     if (resolution === 'void') return await voidRow(ctx, row, 'administrator')
     // A held referral goes back to the sweep, due from the end of its hold.

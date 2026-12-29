@@ -159,6 +159,8 @@ export interface CatalogIds {
   passes?: Record<string, CatalogPassIds>
   /** Catalog key → credit meter config. */
   meters?: Record<string, CreditMeterConfig>
+  /** Checkout field key → the field `billing sync --adopt` took over: the backend does not read it. */
+  checkoutFields?: Record<string, string>
   /**
    * Quota key → what it counts, as the catalog's `description` says it:
    * each one is reported by `getFeatures` (as `useFeatures().quota()`

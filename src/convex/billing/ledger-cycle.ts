@@ -4,6 +4,7 @@ import { START_FREE_PLAN_FUNCTION } from '../core/constants.js'
 import { type BillingAdapter, type CatalogProduct, catalogProductOf, catalogProductsById } from './adapter.js'
 import type { BillingContext } from './context.js'
 import type { DeliveryCatalog } from './pipeline/route.js'
+import { LIVE_STATUSES } from './reads.js'
 import { logBackend } from '../core/log.js'
 import { heldPass } from './passes.js'
 import type { FreePlanStart, QueueCtx } from './free-plan.js'
@@ -15,9 +16,6 @@ import type { RunWriteCtx } from './types/base.js'
 // on the scheduler through the credit ledger. Every other plan's credits
 // and every pack's come with their paid order, which the billing pipeline
 // grants from the catalog this module hands it.
-
-/** The statuses a subscription grants its plan in. */
-export const LIVE_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
 
 export const DAY_MS = 24 * 60 * 60 * 1000
 

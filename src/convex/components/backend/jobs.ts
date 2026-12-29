@@ -858,9 +858,10 @@ export const mark = mutation({
 })
 
 /**
- * Keep the hold a job's first step took, for a job that joined on a balance
- * not read yet. Answers whether the job still runs: a hold taken for a job
- * that ended meanwhile is the app's to let go.
+ * Keep the hold a job's first step took: a first one, for a job that joined
+ * on a balance not read yet, or the same one again. Answers whether the job
+ * still runs: a hold taken for a job that ended meanwhile is the app's to
+ * let go.
  */
 export const holdTaken = mutation({
   args: { jobId: v.string(), hold: vJobHold },

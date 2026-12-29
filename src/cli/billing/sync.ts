@@ -4,7 +4,7 @@ import { refuseInvalidDiscounts, refuseUnpricedDiscounts, syncDiscounts } from '
 import { addCurrencyPrices } from './prices'
 import { derivedPassKeys, productKeys, refuseInvalidGifts, syncPassProducts } from './passes'
 import { checkoutFieldWrite, describeMeterDrift, describeProductDrift, existsOrDrift, resolvePriceCurrency } from './objects'
-import { findPlanProduct, pushPlanTrial, recordPlanProduct, refuseInvalidPrices, refuseMissingDefaultCurrency, refuseMissingOrganizationCurrency, refuseOnceCredits, refuseUnpricedPlans, retirePlan, unpricedPlanProducts, zeroPrices } from './plans'
+import { findPlanProduct, pushPlanTrial, recordPlanProduct, refuseInvalidPrices, refuseMissingDefaultCurrency, refuseMissingOrganizationCurrency, refuseOnceCredits, refuseSharedKeys, refuseUnpricedPlans, retirePlan, unpricedPlanProducts, zeroPrices } from './plans'
 import type { ProviderFeature } from '../../convex/billing/providers/objects'
 import type { PolarProvider } from '../../convex/billing/providers/polar/index'
 import type { ProductPriceWrite, ProductWrite, ProviderProduct, UsagePriceWrite } from '../../convex/billing/providers/provider'
@@ -180,6 +180,7 @@ export async function syncBillingCatalog(
   const ids: ProviderIds = { products: {}, meters: {} }
   const { dryRun, previous } = options
   refuseDerivedKeyCollisions(catalog)
+  refuseSharedKeys(catalog)
   refuseUnpricedPlans(catalog)
   refuseInvalidPrices(catalog)
   refuseOnceCredits(catalog)
@@ -198,6 +199,7 @@ export async function syncBillingCatalog(
   // Only read when the catalog declares any, so a token without the
   // `custom_fields` scope keeps working for catalogs that don't use them.
   const heldCheckoutFields = catalog.customFields ? await provider.checkoutFields.list() : []
+  const adoptedFields = { ...stillAdopted(previous?.checkoutFields ?? {}, heldCheckoutFields), ...options.adopt }
 
   const { currency, organizationCurrency } = await resolvePriceCurrency(catalog, provider, log)
   refuseMissingDefaultCurrency(catalog, currency)
@@ -247,9 +249,10 @@ export async function syncBillingCatalog(
   // --- Checkout fields (attached to products further down) ---
   const checkoutFieldIdByKey = new Map<string, string>()
   for (const [key, field] of Object.entries(catalog.customFields ?? {})) {
-    if (options.adopt[key]) {
-      checkoutFieldIdByKey.set(key, options.adopt[key])
-      log.push({ action: 'adopted', kind: 'checkout-field', key, id: options.adopt[key] })
+    if (adoptedFields[key]) {
+      checkoutFieldIdByKey.set(key, adoptedFields[key])
+      ;(ids.checkoutFields ??= {})[key] = adoptedFields[key]
+      log.push({ action: 'adopted', kind: 'checkout-field', key, id: adoptedFields[key] })
       continue
     }
     const existing = heldCheckoutFields.find(item => isManaged(item, key))
@@ -445,8 +448,8 @@ export async function syncBillingCatalog(
       metadata: { interval },
     }), existing, id => recordPlanProduct(ids, key, interval, id))
     if (!found) return
-    // A plan priced per currency gains the currencies its product lacks.
-    if (amounts.length > 1) await addCurrencyPrices(provider, found, prices, productKey, { dryRun, log })
+    // The product gains each currency the catalog prices and it has no price in.
+    await addCurrencyPrices(provider, found, prices, productKey, { dryRun, log })
     await pushPlanTrial(provider, found, productKey, trial, { dryRun, log })
     await attachPlanQuotas(provider, found, productKey, quotasId, { dryRun, log })
   }
@@ -483,8 +486,7 @@ export async function syncBillingCatalog(
       prices,
       ...checkoutFields,
     }), managedProducts.find(item => isManaged(item, key)))
-    // A pack priced per currency gains the currencies its product lacks.
-    if (amounts.length > 1) await addCurrencyPrices(provider, found, prices, key, { dryRun, log })
+    await addCurrencyPrices(provider, found, prices, key, { dryRun, log })
   }
 
   await syncPassProducts(catalog, {
@@ -493,6 +495,9 @@ export async function syncBillingCatalog(
     ensureProduct,
     price: fixedPricesOf,
     currency,
+    provider,
+    dryRun,
+    log,
   })
 
   // Which products are packs: the runtime lets a gift buy only these.
@@ -500,9 +505,10 @@ export async function syncBillingCatalog(
   if (packKeys.length > 0) ids.packs = packKeys
 
   // --- Discounts (the catalog's promotions), on the products' ids ---
-  // Only read for a catalog that declares any, so a token without the
-  // discounts scope keeps working for one that does not.
-  if (catalog.discounts) {
+  // Only read for a catalog that declares any, or did at the last sync (what
+  // it left behind stays redeemable, and is reported), so a token without
+  // the discounts scope keeps working for one that never did.
+  if (catalog.discounts || Object.keys(previous?.discounts ?? {}).length > 0) {
     await syncDiscounts(catalog, {
       provider,
       ids,

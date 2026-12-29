@@ -416,6 +416,36 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
     expect(patched().at(-1)![0]).toBe('sub_1')
   })
 
+  it('reads the plan that runs, past one whose first payment never went through', async () => {
+    const billing = make()
+    const unpaid = { ...liveSubscription, subscriptionId: 'sub_unpaid', status: 'incomplete' }
+    withSubscriptions([unpaid, liveSubscription])
+    expect(await invoke(billing.api.getBilling)(makeCtx(), {})).toMatchObject({ subscription: { id: 'sub_1' } })
+    withSubscriptions([unpaid])
+    expect(await invoke(billing.api.getBilling)(makeCtx(), {})).toMatchObject({ subscription: null })
+  })
+
+  it('keeps what a former provider\'s plan gives through a refresh, until that plan ends', async () => {
+    const billing = make()
+    const reports = { benefitId: 'local:reports', type: 'feature_flag', metadata: { feature: 'reports' } }
+    const written = async (subscriptions: Array<Record<string, unknown>>, cached: Record<string, unknown> | null) => {
+      withSubscriptions(subscriptions)
+      const calls: Array<Record<string, unknown>> = []
+      const ctx = makeCtx() as unknown as { runQuery: (ref: string, args: unknown) => Promise<unknown>, runMutation: (ref: string, args: Record<string, unknown>) => Promise<unknown> }
+      const { runQuery } = ctx
+      ctx.runQuery = async (ref, args) => (ref === 'ref:getByUser' ? cached : runQuery(ref, args))
+      ctx.runMutation = async (ref, args) => void (ref === 'ref:ledger.setPlanState' && calls.push(args))
+      await invoke(billing.api.syncEntitlements)(ctx, {})
+      return (calls[0]!.benefits as Array<{ benefitId: string }>).map(benefit => benefit.benefitId)
+    }
+    const former = { ...liveSubscription, provider: 'stripe', productId: 'price_former' }
+    const cached = { activeProductIds: ['price_former'], benefits: [reports], meters: [] }
+    expect(await written([former], cached)).toEqual(['local:reports'])
+    // Nothing cached for that plan: nothing of another's is taken for it.
+    expect(await written([former], { ...cached, activeProductIds: ['prod_a'] })).toEqual([])
+    expect(await written([{ ...former, endedAt: Date.now() - 1, status: 'ended' }], cached)).not.toContain('local:reports')
+  })
+
   it('refuses a subscriptionId from another billing account', async () => {
     const billing = make()
     withSubscriptions()
@@ -941,6 +971,13 @@ describe('one trial per owner, across workspaces', () => {
     expect(called('POST', 'customers').map(call => call.body.owner)).toEqual([{ email: 'delivered+accounts@resend.dev' }, { email: 'u1@example.com', name: 'Accounts' }])
   })
 
+  // The customer outlives the checkout: whoever holds its owner's address reaches it at Polar.
+  it('leaves an address a client sent out of the workspace\'s customer', async () => {
+    const { billing, ctx } = workspaceBilling({})
+    await invoke(billing.api.createCheckout)(ctx, { ...sent, prefill: { email: 'someone-else@example.com' } })
+    expect(called('POST', 'customers').map(call => call.body.owner)).toEqual([{ email: 'u1@example.com', name: 'Ada' }])
+  })
+
   it('makes the workspace\'s customer with the billing address the app\'s own resolver names', async () => {
     const { billing, ctx } = workspaceBilling({}, { resolveEntity: async () => ({ id: 'org-1', kind: 'workspace', email: 'delivered+studio@resend.dev' }) })
     await billing.checkout(ctx as never, sent)
@@ -1045,6 +1082,7 @@ describe('server-authoritative checkout', () => {
       expect(await refusal({ metadata: { [key]: 'x' } }), key).toEqual({ code: 'invalid_input', field: 'metadata' })
     }
     expect(await refusal({ metadata: { ['k'.repeat(41)]: 'x' } })).toEqual({ code: 'invalid_input', field: 'metadata' })
+    for (const key of ['entity_id]', 'a[b', '[']) expect(await refusal({ metadata: { [key]: 'x' } }), key).toEqual({ code: 'invalid_input', field: 'metadata' })
     expect(await refusal({ metadata: { note: 'x'.repeat(501) } })).toEqual({ code: 'invalid_input', field: 'metadata' })
     expect(await refusal({ metadata: Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`k${i}`, 'v'])) }))
       .toEqual({ code: 'invalid_input', field: 'metadata' })

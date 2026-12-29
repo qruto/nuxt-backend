@@ -1069,7 +1069,7 @@ interface Campaign {
 
 // Per-call options for UseBillingReturn.changePlan
 interface ChangePlanOptions extends SubscriptionTargetOptions {
-  proration?: ClientProrationBehavior // How to settle the mid-period difference
+  proration?: ClientProrationBehavior // Both settle the mid-period difference now
 }
 
 // What `cancelSubscription` answers
@@ -2221,6 +2221,8 @@ interface ProviderPagerOptions {
   limit?: MaybeRefOrGetter<number | undefined> // Records per page
   immediate?: boolean // Load the first page on mount. Default `true`
   enabled?: () => boolean // While this is `false` the pager stays empty and never calls out
+  // While this is `true` and `enabled` is not, it is not known yet who reads
+  settling?: () => boolean
   // Extra reactive inputs that should reload from page 1 when they change
   watchSources?: () => unknown
   // Who reads: when it changes, the history on screen is another billing entity's, so it clears

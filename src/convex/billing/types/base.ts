@@ -50,20 +50,18 @@ export interface ProviderDiscount {
 }
 
 /**
- * How the provider settles the money difference when a subscription switches
- * product mid-period (`proration_behavior`). Omit to use the organization's
- * configured default.
+ * When a subscription's switch to a dearer product is made. `next_period`
+ * waits for the end of the period paid for; every other value, and none,
+ * switches now and settles the difference at once, whatever the provider's
+ * own default is.
  */
 export type Proration = 'invoice' | 'prorate' | 'next_period' | 'reset'
 
 /**
  * The subset of {@link Proration} a **client** may choose. `invoice`
- * and `prorate` both settle the difference now; `next_period` and `reset`
- * hand over the new plan's credits and features immediately while deferring
- * (or waiving) the charge, so letting a caller pick one is letting them
- * upgrade themselves for free. Those two stay server-side: pass them from
- * app code through `backend.billing.changePlan(ctx, …)`, or make them the
- * organization's configured default.
+ * and `prorate` do the same: both settle the difference now, as leaving it
+ * out does. `next_period` and `reset` are for app code, through
+ * `backend.billing.changePlan(ctx, …)`.
  */
 export type ClientProrationBehavior = 'invoice' | 'prorate'
 

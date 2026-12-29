@@ -29,12 +29,15 @@ export function pricingStructuredData(pricing: Pricing): Record<string, unknown>
   })
   return {
     '@context': 'https://schema.org',
-    '@graph': [
-      ...pricing.plans.filter(plan => !plan.retired).map(plan => product(plan.name, plan.description, CATALOG_INTERVALS.flatMap((interval) => {
-        const price = plan.prices[interval]
-        return price && !price.archived ? [offer(price.amount, price.currency, BILLING_DURATION[interval])] : []
-      }))),
-      ...pricing.packs.map(pack => product(pack.name, pack.description, [offer(pack.amount, pack.currency)])),
-    ],
+    // Nothing is on sale before the launch: no offer the page doesn't show.
+    '@graph': pricing.launched === false
+      ? []
+      : [
+          ...pricing.plans.filter(plan => !plan.retired).map(plan => product(plan.name, plan.description, CATALOG_INTERVALS.flatMap((interval) => {
+            const price = plan.prices[interval]
+            return price && !price.archived ? [offer(price.amount, price.currency, BILLING_DURATION[interval])] : []
+          }))),
+          ...pricing.packs.map(pack => product(pack.name, pack.description, [offer(pack.amount, pack.currency)])),
+        ],
   }
 }

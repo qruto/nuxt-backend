@@ -271,6 +271,16 @@ const testing = {
     args: { jobId: v.string(), workflowId: v.string() },
     handler: async (ctx, { jobId, workflowId }) => ctx.db.patch(jobId as never, { workflowId } as never),
   }),
+  /** A charge whose action died on its way: claimed, and nothing after. */
+  setCharging: mutationGeneric({
+    args: { jobId: v.string(), at: v.number() },
+    handler: async (ctx, { jobId, at }) => ctx.db.patch(jobId as never, { charging: at } as never),
+  }),
+  /** The same, its job failed an hour ago. */
+  setDead: mutationGeneric({
+    args: { jobId: v.string() },
+    handler: async (ctx, { jobId }) => ctx.db.patch(jobId as never, { status: 'failed', deadLetter: true, charging: Date.now() - 60 * MINUTE, endedAt: Date.now() - 60 * MINUTE } as never),
+  }),
   setRunning: mutationGeneric({
     args: { jobId: v.string() },
     handler: async (ctx, { jobId }) => ctx.db.patch(jobId as never, { status: 'running', startedAt: Date.now(), leaseUntil: Date.now() } as never),
@@ -674,6 +684,19 @@ describe('a charge the billing provider refuses', () => {
     expect(await balanceOf(t, ada.workspaceId!)).toBe(95)
   })
 
+  test('that died on its way holds nothing once the job is retried', async () => {
+    const t = withTesting(testApp())
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    const { jobId } = await ada.mutation(ref.create, { idea: 'Dies', panels: 1 })
+    await t.mutation(ref.runQueue, { op: 'pick' })
+    await t.mutation(backendTesting.setDead, { jobId })
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(95)
+    await (await asUser(t, { role: 'admin' })).mutation(ref.retryJob, { jobId })
+    // The new run's hold alone.
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(95)
+  })
+
   test('with a catalog error fails the job with that error', async () => {
     const t = testApp()
     const ada = await asUser(t)
@@ -992,6 +1015,20 @@ describe('jobs.get and jobs.cancel', () => {
     await drain(t)
     expect(await row(t, jobId)).toMatchObject({ status: 'canceled' })
     expect(await endsOf(t, jobId)).toEqual([expect.objectContaining({ status: 'canceled' })])
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
+  })
+
+  test('a charge that died on its way gives a job\'s hold back once the job has ended', async () => {
+    const t = withTesting(testApp())
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    const { jobId } = await ada.mutation(ref.create, { idea: 'Dies', panels: 2 })
+    await t.mutation(ref.runQueue, { op: 'pick' })
+    await t.mutation(backendTesting.setCharging, { jobId, at: Date.now() })
+    await t.mutation(ref.stop, { jobId })
+    await drain(t)
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(90)
+    await expect(t.action(ref.billJob, { op: 'charge', jobId })).rejects.toThrow('ended before its charge')
     expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
   })
 

@@ -74,9 +74,8 @@ export function createCredits(
     const meter = resolveMeter(event)
     const externalId = event.externalId ?? crypto.randomUUID()
 
-    if (!meter) {
-      return { entityId, externalId, reserved: false, value }
-    }
+    // Nothing would be charged or recorded, and the caller would never know.
+    if (!meter) throw new Error('[nuxt-backend] spendCredits: name the `meter` to spend from, a key of `credits` in the billing catalog.')
     // Configured count meters count events — one event is one credit, so a
     // multi-credit spend has no representable event shape. Raw `meterId`
     // spends skip this: the caller owns the event shape there.
@@ -166,7 +165,8 @@ export function createCredits(
   /**
    * Give credits back on a sum meter (e.g. a generation the user rejected):
    * a grant of the ledger, once per `externalId`, so a retried refund under
-   * the same key credits once. Count meters cannot be compensated: their
+   * the same key credits once. What was spent of the plan's month ends with
+   * it, and the rest never does. Count meters cannot be compensated: their
    * events only count up. Answers whether the grant was new.
    */
   const refund = async (ctx: RunWriteCtx & { auth?: Auth }, event: Parameters<BillingDomain['refundCredits']>[1]): Promise<boolean> => {
@@ -179,7 +179,7 @@ export function createCredits(
         `[nuxt-backend] refundCredits: meter '${event.meter}' has no \`property\` (count meter) — only sum meters can be refunded.`,
       )
     }
-    const granted = await ctx.runMutation(components.backend.ledger.grantCredits, { userId: entityId, meterId: meter.meterId, amount: value, externalId: `refund:${event.externalId ?? crypto.randomUUID()}`, source: 'grant', rollover: true })
+    const granted = await ctx.runMutation(components.backend.ledger.grantCredits, { userId: entityId, meterId: meter.meterId, amount: value, externalId: `refund:${event.externalId ?? crypto.randomUUID()}`, source: 'grant', rollover: true, unspends: true })
     return granted.granted
   }
 

@@ -232,10 +232,10 @@ describe('resending a notice', () => {
     const gift = await send(ada, 'delivered+friend@resend.dev')
     const stranger = await asUser(t, { email: 'linus@example.com' })
     expect(await refusal(stranger.action(fn<'action'>('billing:resendGift'), { giftId: gift.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'not_owner' } })
-    // A checkout left unpaid for a day is dropped when the purchaser opens the next one.
+    // A checkout left unpaid for thirty days is dropped when the purchaser opens the next one.
     const { url } = await giftCheckout(ada, 'delivered+abandoned@resend.dev')
     const abandoned = String(Object.values(fake.state.checkouts).find(entry => url.endsWith(entry.id))!.metadata.giftId)
-    vi.setSystemTime(Date.now() + 2 * DAY)
+    vi.setSystemTime(Date.now() + 31 * DAY)
     await giftCheckout(ada, 'delivered+next@resend.dev')
     expect(await stored(abandoned)).toBeNull()
     expect(await refusal(ada.action(fn<'action'>('billing:resendGift'), { giftId: abandoned }))).toMatchObject({ code: 'forbidden', data: { reason: 'not_owner' } })

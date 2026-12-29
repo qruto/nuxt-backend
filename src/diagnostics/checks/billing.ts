@@ -10,9 +10,10 @@ import { effectsCounted, readFailedEffects } from '../../cli/billing/effects'
 import { adapterBillingFindings, adapterIdFindings, adapterProviderOf, adapterTokenFindings, polarIdFindings } from '../../cli/billing/adapter-doctor'
 import { productionBillingLaunch } from '../../cli/billing/launch'
 import type { BillingLaunch } from '../../convex/billing/launch'
+import { loadGenerated } from '../../cli/billing/generated'
 import { polarProvider } from '../../cli/billing/provider'
 import { billingEndpointFindings, readProviderEndpoint } from '../../cli/billing/settings'
-import { billingProviderTarget, type DeployedProvider, isPolarTarget, keyOwner, type PolarTarget } from '../../cli/billing/target'
+import { billingProviderTarget, type DeployedProvider, isPolarTarget, type KeyOwner, keyOwner, type PolarTarget } from '../../cli/billing/target'
 import { checkMappedCustomers, customerMappingFindings, readMappedCustomers } from '../../cli/billing/mappings'
 import type { ProductionPosture } from '../../cli/posture'
 
@@ -53,14 +54,20 @@ export async function billingCatalogFindings(rootDir: string, env: Record<string
   // Under --prod a key in .env.local is dev's: production's checks never use it.
   const target = await billingProviderTarget(env, prod, deployedProvider)
   // Without a key there is nothing to send, so a deployment that can't be read leaves the catalog's own checks.
-  const owner = target ?? await keyOwner({ env, production: false, deployed: async () => await deployed ? deployedProvider() : 'unset' })
+  const owner = target ?? (prod ? await productionOwner(env, deployedProvider) : await keyOwner({ env, production: false, deployed: async () => await deployed ? deployedProvider() : 'unset' }))
   if ('unsettled' in owner) return [...collectBillingFindings(catalog, null, { tokenPresent: false }), finding('billing-organization', 'warn', 'The checks that read the billing provider were skipped: the provider BILLING_ACCESS_TOKEN is for is not settled.', owner.unsettled)]
   const { provider } = owner
   // Stripe, Dodo or Creem: their ids are billing.generated.ts's, under their name, and Polar's organization is not theirs.
   if (provider !== 'polar') return adapterBillingFindings(rootDir, catalog, env, provider, environment, { prod })
-  const state = isPolarTarget(target) ? await readBillingOrganizationState(target) : null
+  const state = isPolarTarget(target) ? await readBillingOrganizationState(target, undefined, await loadGenerated(rootDir).then(map => map[target.environment]?.polar, () => undefined)) : null
   const deployedToken = !target && (await deployed)?.includes('BILLING_ACCESS_TOKEN') ? { prod } : null
   return [...prod ? [] : await polarIdFindings(rootDir, environment), ...collectBillingFindings(catalog, state, { tokenPresent: target !== null, deployedToken })]
+}
+
+/** The provider production sells through where no key is at hand: its own, as {@link productionAdapter} reads it, the local env's only when production's could not be read. */
+async function productionOwner(env: Record<string, string | undefined>, deployedProvider: () => Promise<DeployedProvider>): Promise<KeyOwner> {
+  const read = await deployedProvider()
+  return keyOwner({ env: { BILLING_PROVIDER: read === 'unread' ? env.BILLING_PROVIDER : read === 'unset' ? undefined : read }, production: false, deployed: async () => 'unset' })
 }
 
 /**

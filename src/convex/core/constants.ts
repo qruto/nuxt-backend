@@ -155,6 +155,8 @@ export const IMPERSONATION_TTL = 30 * 60_000
  * cannot drift.
  */
 export const LAST_SIGN_IN_COOKIE = 'better-auth.last_used_login_method'
+/** Where the browser keeps when an upgrade prompt was dismissed: local storage with `preferences` allowed, else the tab's session storage. */
+export const UPGRADE_DISMISSED_KEY = 'nuxt-backend:upgrade-dismissed'
 /**
  * The query parameter a checkout's return URL carries the checkout's id in.
  * The server appends it to the `successUrl` of every plan and pack checkout,

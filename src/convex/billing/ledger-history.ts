@@ -32,7 +32,8 @@ function orderOf(order: OrderRecord, name: string | null, invoices: boolean): Or
     name,
     subscriptionId: order.subscriptionId,
     invoiceNumber: order.invoiceNumber,
-    hasInvoice: invoices,
+    // A Stripe order named by its Checkout Session charged nothing, and has none.
+    hasInvoice: invoices && !order.orderId.startsWith('cs_'),
   }
 }
 

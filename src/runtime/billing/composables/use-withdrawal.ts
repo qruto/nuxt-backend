@@ -1,9 +1,10 @@
 import { useIntervalFn, useNow } from '@vueuse/core'
-import { computed, inject, ref, type ComputedRef, type Ref } from 'vue'
+import { computed, inject, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { useReaderKey } from '../../core/utils/reader'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { notConfigured } from './billing-provider'
@@ -90,6 +91,9 @@ export function useWithdrawal(options: UseWithdrawalOptions = {}): UseWithdrawal
   const withdrawnAt = ref<number | null>(null)
   // What was withdrawn from here, by id: out of the list at once, before the read says so.
   const withdrawn = ref<string[]>([])
+  // The receipt is one workspace's: another's section never shows it.
+  const reader = useReaderKey()
+  watch(reader, () => (withdrawnAt.value = null), { flush: 'sync' })
   // The read can't watch the clock, so this does: a period is open until its end.
   const now = useNow({ scheduler: tick => useIntervalFn(tick, 60_000) })
   const periods = computed<Withdrawal[] | undefined>(() => {
@@ -113,8 +117,9 @@ export function useWithdrawal(options: UseWithdrawalOptions = {}): UseWithdrawal
     withdrawnAt,
     withdraw: (purchase = period.value ?? undefined) => run(async () => {
       if (!runWithdraw) notConfigured('withdraw')
+      const asked = reader.value
       const { withdrawnAt: at } = await runWithdraw(purchase?.kind === 'pack' ? { orderId: purchase.orderId } : { subscriptionId: purchase?.subscriptionId })
-      withdrawnAt.value = at
+      if (asked === reader.value) withdrawnAt.value = at
       if (purchase) withdrawn.value = [...withdrawn.value, purchase.kind === 'pack' ? purchase.orderId : purchase.subscriptionId]
       return at
     }),

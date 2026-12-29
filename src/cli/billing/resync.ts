@@ -97,11 +97,17 @@ function unread(read: readonly ResyncedEntity[], prod: boolean): Failure[] {
   return [{ code: 'entity-unread', message: `the provider kept refusing ${failed.join(', ')}, so ${failed.length === 1 ? 'its' : 'their'} entitlements were not read again (billing.resync_failed in the deployment's logs). Run it again in a minute.`, fix: `npx nuxt-backend billing resync${prod ? ' --prod --yes' : ''} --entity ${failed.join(',')}`, kind: 'unanswered' }]
 }
 
+/** The entities a stopped run was at or never reached, as a failure to run again. */
+function unreached(left: readonly string[], prod: boolean): Failure[] {
+  return [{ code: 'entity-unreached', message: `the run stopped before ${left.join(', ')} ${left.length === 1 ? 'was' : 'were'} read again.`, fix: `npx nuxt-backend billing resync${prod ? ' --prod --yes' : ''} --entity ${left.join(',')}`, kind: 'unanswered' }]
+}
+
 /**
  * Queue every billing entity's entitlement resync on the deployment
  * (`backend:resyncEntitlements '{}'`), and say what the first page queued;
  * with `entities`, read each of those again instead, one at a time. The
- * entities read before a refusal stay in the report.
+ * entities read before a refusal stay in the report, and the errors name
+ * those the provider refused and those the run never read.
  */
 export async function runBillingResync(rootDir: string, { prod, entities = [], dryRun = false }: { prod: boolean, entities?: readonly string[], dryRun?: boolean }, run: typeof runConvex = runConvex): Promise<{ data: BillingResyncReport, errors: Failure[] }> {
   if (dryRun) return { data: { status: 'planned', queued: 0, more: false, entities: entities.map(id => ({ id, outcome: 'planned' })) }, errors: [] }
@@ -119,7 +125,7 @@ export async function runBillingResync(rootDir: string, { prod, entities = [], d
   catch (error) {
     const failure = error instanceof CommandFailure ? error.failure : stopped(rootDir, error, prod)
     if (read.length === 0) throw new CommandFailure(failure)
-    return { data, errors: [failure] }
+    return { data, errors: [failure, ...unread(read, prod), ...unreached(entities.slice(read.length), prod)] }
   }
   return { data, errors: unread(read, prod) }
 }

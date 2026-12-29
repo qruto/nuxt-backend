@@ -211,8 +211,8 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
       const subscriptionId = idOf(session?.subscription)
       const amount = num(session?.amount_total)
       if (session?.status === 'expired') return { status: 'expired', orderId: null, subscriptionId: null, amount }
-      // Complete and unpaid is a delayed method still to settle: not paid yet, so still open.
-      if (session?.status !== 'complete' || session.payment_status === 'unpaid') return { status: 'open', orderId: null, subscriptionId, amount }
+      if (session?.status !== 'complete') return { status: 'open', orderId: null, subscriptionId, amount }
+      // One a delayed method still has to settle too: its order reads as unpaid until then.
       return { status: 'completed', orderId: session.mode === 'subscription' ? idOf(session.invoice) : idOf(session.payment_intent) ?? str(session.id), subscriptionId, amount }
     },
     createPortal: async (customerId, options) => {
@@ -224,10 +224,14 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
     },
     customers: {
       // Stripe's search lags a write by up to a minute: a customer just made may not be found yet.
+      // Checkout makes the customer and writes the entity on what it sold them: a subscription, or a payment.
       find: async (entity) => {
-        const found = await get('customer search', 'customers/search', { query: `metadata['${ENTITY_METADATA_KEY}']:${searchValue(entity.id)}`, limit: 1 })
-        const customerId = str(stripeListed(found)[0]?.id)
-        return customerId ? { id: customerId } : null
+        for (const sold of ['subscriptions', 'payment_intents']) {
+          const found = await get('customer search', `${sold}/search`, { query: `metadata['${ENTITY_METADATA_KEY}']:${searchValue(entity.id)}`, limit: 1 })
+          const customerId = idOf(stripeListed(found)[0]?.customer)
+          if (customerId) return { id: customerId }
+        }
+        return null
       },
       create: async (entity, idempotencyKey) => {
         const created = await post('customer creation', 'customers', { email: entity.email, metadata: { [ENTITY_METADATA_KEY]: entity.id, entity_kind: entity.kind } }, idempotencyKey)
@@ -291,8 +295,11 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
     },
     // The same refusal holds for taking a cancellation back: a schedule that manages the subscription goes first.
     uncancelSubscription: async (subscriptionId) => {
-      await release((await readSubscription(subscriptionId))?.schedule)
-      return subscriptionOf('uncancellation', await updateSubscription('uncancellation', subscriptionId, { cancel_at_period_end: false }))
+      const current = await readSubscription(subscriptionId)
+      await release(current?.schedule)
+      // One set to end on a date of its own, as Stripe's dashboard can, has that date to clear.
+      const dated = current?.cancel_at_period_end !== true && num(current?.cancel_at) !== null
+      return subscriptionOf('uncancellation', await updateSubscription('uncancellation', subscriptionId, dated ? { cancel_at: '' } : { cancel_at_period_end: false }))
     },
     pauseSubscription: async () => {
       throw new BillingUnsupportedError('stripe', 'pause a Managed Payments subscription', 'cancel it at the period\'s end, or send the customer to the portal.')
@@ -325,6 +332,8 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
       return { ...refund, orderId: await orderOfReversal(answer) }
     },
     getInvoice: async (orderId): Promise<Invoice> => {
+      // Named by its session, a one-time order charged nothing: no invoice, no receipt.
+      if (orderId.startsWith('cs_')) return { state: 'pending' }
       const invoice = orderId.startsWith('pi_') ? await invoiceOfPayment(orderId) : await get('invoice read', `invoices/${id(orderId)}`) ?? null
       // A draft has no page yet; any other invoice has one, or its PDF.
       if (invoice?.status === 'draft') return { state: 'pending' }

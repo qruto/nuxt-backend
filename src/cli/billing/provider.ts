@@ -35,6 +35,8 @@ export interface ProviderIds {
   /** Plan key → its gift products: the one-time purchase product per length in months, outside `products`. */
   passes?: Record<string, CatalogPassIds>
   meters: Record<string, CreditMeterIds>
+  /** Checkout field key → the field `--adopt` took over: the provider lists no tag of the package's on it. */
+  checkoutFields?: Record<string, string>
   /** Quota key → what it counts (its `description`): what a feature read reports, granted or not. */
   quotas?: Record<string, string>
   /** The free plan's key: what every billing entity starts on, and returns to when a paid plan ends. */
@@ -91,7 +93,8 @@ export function stillAdopted(previous: Readonly<Record<string, string>>, listed:
 }
 
 export interface SyncLogEntry {
-  action: 'created' | 'exists' | 'adopted' | 'would-create' | 'updated' | 'would-update' | 'attached' | 'would-attach' | 'detached' | 'would-detach' | 'archived' | 'would-archive' | 'drift' | 'warn'
+  /** `warn` asks for a look; `failed` is a step that did not take, which the run ends with as an error. */
+  action: 'created' | 'exists' | 'adopted' | 'would-create' | 'updated' | 'would-update' | 'attached' | 'would-attach' | 'detached' | 'would-detach' | 'archived' | 'would-archive' | 'drift' | 'warn' | 'failed'
   kind: 'meter' | 'feature' | 'product' | 'webhook' | 'checkout-field' | 'currency' | 'discount'
   key: string
   id?: string

@@ -339,7 +339,7 @@ describe('spendCredits', () => {
 
     await named.refundCredits(ctx as never, { userId: 'u1', meter: 'credits', value: 3, externalId: 'gen-1' })
 
-    expect(called(ctx.runMutation, 'ledger.grantCredits')).toEqual([{ userId: 'u1', meterId: 'm_sum', amount: 3, externalId: 'refund:gen-1', source: 'grant', rollover: true }])
+    expect(called(ctx.runMutation, 'ledger.grantCredits')).toEqual([{ userId: 'u1', meterId: 'm_sum', amount: 3, externalId: 'refund:gen-1', source: 'grant', rollover: true, unspends: true }])
     expect(polar).toEqual([])
 
     await expect(
@@ -536,6 +536,12 @@ describe('billing entity resolution (billTo)', () => {
     const ctx = identityCtx({ subject: 'u1', activeOrganizationId: 'org-1' })
     await setup().spendCredits(ctx as never, { userId: 'org-override', meter: 'credits' })
     expect(debited(ctx)).toEqual(['org-override'])
+  })
+
+  it('refuses a spend that names no meter, which would charge nothing', async () => {
+    const ctx = identityCtx({ subject: 'u1', activeOrganizationId: 'org-1' })
+    await expect(setup().spendCredits(ctx as never, { name: 'credits', value: 5 })).rejects.toThrow(/name the `meter`/)
+    expect(debited(ctx)).toEqual([])
   })
 
   it('refuses a caller nobody signed in as, with no explicit userId, as unauthenticated', async () => {

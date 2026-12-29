@@ -1,10 +1,11 @@
-import { computed, nextTick, ref, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { computed, nextTick, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { addMonths } from '../../../convex/billing/catalog.js'
 import type { EntitlementBenefit } from '../../../convex/billing/types/records.js'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { formatDate, toDate } from '../../core/utils/format'
 import { returnFocus } from '../../core/utils/focus-return'
+import { useReaderKey } from '../../core/utils/reader'
 import type { LabelGroupOverrides, UseLabelsReturn } from '../../core/composables/use-labels'
 import type { CancellationReason } from '../../../convex/billing/types/base.js'
 import { useBilling, type CheckoutOptions, type UseBillingReturn } from '../composables/use-billing'
@@ -422,6 +423,14 @@ export function createBillingSection(context: BillingSectionContext): BillingSec
     'aria-disabled': pending.value === busy ? 'true' : undefined,
     'onClick': () => (isOpen.value ? close() : (isOpen.value = true)),
   })
+
+  // Another workspace's plan: no group opened for the last one stays open over it.
+  watch(useReaderKey(), () => {
+    confirm.settle()
+    change.settle()
+    switchOpen.value = false
+    pauseOpen.value = false
+  }, { flush: 'sync' })
 
   /** The cancellation step is over: it closes, and the button pressed went with it, so focus moves to the plan's state. */
   function settle(): void {

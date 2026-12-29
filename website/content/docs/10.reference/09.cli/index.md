@@ -345,7 +345,7 @@ Push `billing.catalog.ts` to the provider, archive the plans it [retires](/docs/
 
 <!-- generated:cli-billing-sync (pnpm docs:lookups, from src/cli/contract.ts) -->
 
-**Side effects:** writes provider accounts; writes project files; writes the dev deployment; --prod --yes: writes provider accounts, writes project files, writes production. **`--json`:** `data` is `{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`: `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`, and `webhook.secret` `stored`, `kept`, `not-stored` or `none`, never the value. **Exit codes:** `0` synced, or nothing to do; a webhook endpoint it skipped is reported, not fatal; `1` a product was refused, or the webhook's secret could not be stored; `2` on Polar, the deployment still keeps credit balances as 0.6 cached them, which this sync would empty: run `billing resync` first; `3` no `BILLING_ACCESS_TOKEN` here; `4` the provider did not answer, or, on Polar, the deployment whose credit balances are checked first.
+**Side effects:** writes provider accounts; writes project files; writes the dev deployment; --prod --yes: writes provider accounts, writes project files, writes production. **`--json`:** `data` is `{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`: `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`, and `webhook.secret` `stored`, `kept`, `not-stored` or `none`, never the value. **Exit codes:** `0` synced, or nothing to do; a webhook endpoint it skipped is reported, not fatal; `1` a product was refused, a discount's per-customer limit did not take, or the webhook's secret could not be stored; `2` on Polar, the deployment still keeps credit balances as 0.6 cached them, which this sync would empty: run `billing resync` first; `3` no `BILLING_ACCESS_TOKEN` here; `4` the provider did not answer, or, on Polar, the deployment whose credit balances are checked first.
 
 <!-- /generated:cli-billing-sync -->
 
@@ -361,13 +361,13 @@ A failing finding is an error under its own id, any difference one `billing-diff
 
 <!-- generated:cli-billing-check (pnpm docs:lookups, from src/cli/contract.ts) -->
 
-**Side effects:** reads only. **`--json`:** `data` is `{ environment, findings, differences, webhook }`: `findings` are doctor's billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), and `webhook` the endpoint as the sync would leave it. **Exit codes:** `0` the provider matches the catalog, and no billing finding failed; `1` a billing finding failed, the provider differs from the catalog, or the plan could not be made.
+**Side effects:** reads only. **`--json`:** `data` is `{ environment, findings, differences, warnings, webhook }`: `findings` are doctor's billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), `warnings` its `warn` entries, and `webhook` the endpoint as the sync would leave it. **Exit codes:** `0` the provider matches the catalog, and no billing finding failed; `1` a billing finding failed, the provider differs from the catalog or has no webhook endpoint for the deployment, or the plan could not be made.
 
 <!-- /generated:cli-billing-check -->
 
 ## `billing reset`
 
-Start the dev deployment's billing over after `BILLING_ACCESS_TOKEN` moved to another account: it clears each billing entity's customer, syncs the catalog, and starts the free plan again. Dev only: `--prod` exits `2`.
+Start the dev deployment's billing over after `BILLING_ACCESS_TOKEN` moved to another account: it syncs the catalog, clears each billing entity's customer, plan and credits, and starts the free plan again. Dev only: `--prod` exits `2`.
 
 <!-- generated:cli-billing-reset (pnpm docs:lookups, from src/cli/contract.ts) -->
 

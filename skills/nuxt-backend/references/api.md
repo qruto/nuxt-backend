@@ -669,10 +669,10 @@ Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Po
 Compare the provider BILLING_PROVIDER names with billing.catalog.ts and billing.generated.ts: doctor's billing findings, and each product, price and webhook endpoint billing sync would create, change or archive, or reports as drift. Reads only, on every provider.
 
 - `--cwd`: Project directory
-- `--prod`: Check production: its provider environment, deployment and webhook endpoint
+- `--prod`: Check production: its deployment, the billing environment that deployment is set to, and its webhook endpoint
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ environment, findings, differences, webhook }`: `findings` are doctor's billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), and `webhook` the endpoint as the sync would leave it.
+`--json`: the envelope, whose `data` is `{ environment, findings, differences, warnings, webhook }`: `findings` are doctor's billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), `warnings` its `warn` entries, and `webhook` the endpoint as the sync would leave it.
 
 ### `npx nuxt-backend billing reset`
 

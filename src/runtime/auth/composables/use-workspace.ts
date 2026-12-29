@@ -3,6 +3,7 @@ import { useConvex } from 'nuxt-convex-module/client'
 import { unwrapAuth } from '../utils/auth-result'
 import { useActions } from '../../core/utils/actions'
 import { type BackendError, failureOf, getBackendError } from '../../core/utils/backend-error'
+import { claimsRefreshed } from '../../core/utils/reader'
 import { useAccountReads } from '../utils/account-reads'
 import { useActiveWorkspace } from '../utils/active-workspace'
 import { useAuthRead } from '../utils/auth-read'
@@ -220,6 +221,8 @@ export function useWorkspace(): UseWorkspaceReturn {
   const refreshWorkspaceClaim = async (): Promise<void> => {
     await auth.fetchAccessToken({ forceRefreshToken: true })
     convex.setAuth(auth.fetchAccessToken)
+    // What is asked from here on waits for the new token.
+    claimsRefreshed.value++
   }
 
   // The session is one for every tab: a switch in another moves this one too,

@@ -1,5 +1,5 @@
 import type { BackendError } from '../../core/utils/backend-error'
-import { type ComputedRef, type MaybeRefOrGetter, onMounted, ref, type Ref, toValue } from 'vue'
+import { type ComputedRef, type MaybeRefOrGetter, onMounted, ref, type Ref, toValue, watch } from 'vue'
 import { useAuth } from '../../auth/composables/use-auth'
 import { type BackendLabels, type LabelOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { useUpgradeOffer } from '../utils/upgrade-offer'
@@ -66,13 +66,17 @@ export function useUpgradePrompt(options: UseUpgradePromptOptions = {}): UseUpgr
   const labels = useLabels('upgrade', () => toValue(options.labels))
   const auth = useAuth()
   /** What the cool-down is kept under: the person, and the feature or the plans offered. */
-  const coolKey = () => `${auth.user.value?.id ?? 'visitor'}:${toValue(options.feature) ?? toValue(options.plans)?.join(',') ?? ''}`
+  const offered = () => toValue(options.feature) ?? toValue(options.plans)?.join(',') ?? ''
+  const coolKey = () => `${auth.user.value?.id ?? 'visitor'}:${offered()}`
+  /** Whether it is known who reads: a page's first moments have the session still loading. */
+  const known = () => !auth.isLoading.value && (!auth.isAuthenticated.value || auth.user.value != null)
   // Read in the browser only: with a cool-down the prompt waits for it, so it never flashes before hiding.
   const hidden = ref(toValue(options.cooldown) !== undefined)
-  onMounted(() => {
-    const cooldown = toValue(options.cooldown)
-    hidden.value = cooldown !== undefined && coolingDown(coolKey(), cooldown)
-  })
+  onMounted(() => watch([offered, () => toValue(options.cooldown), coolKey, known], ([what, cooldown], [before]) => {
+    if (cooldown !== undefined) hidden.value = !known() || coolingDown(coolKey(), cooldown)
+    // With no cool-down, a dismissal holds for what it was made on, while the prompt is on the page.
+    else if (what !== before) hidden.value = false
+  }, { immediate: true }))
   function dismiss(): void {
     coolDown(coolKey(), auth.user.value?.id ?? null)
     hidden.value = true

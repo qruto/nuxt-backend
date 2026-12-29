@@ -497,9 +497,11 @@ async function personalOwner(ctx: QueryCtx, entityId: string, personalOf: string
 }
 
 /**
- * Wipe the entitlement cache — derived data that resyncs from the billing
- * provider, so this is safe for test and dev resets and never loses source
- * truth. Reachable as `components.backend.billing.clear`.
+ * Wipe the entitlements of every billing entity, for test and dev resets
+ * only: the plan and its features come back from the billing provider, the
+ * credit balances are kept nowhere else and are lost. Clear
+ * `billingCreditGrants` with it, or credits granted before are never granted
+ * again. Reachable as `components.backend.billing.clear`.
  */
 export const clear = mutation({
   args: {},

@@ -123,6 +123,7 @@ export interface BillingComponents {
     /** The referral program: what the first paid checkout and the order webhooks ask of it. */
     referrals: {
       offerFor: FunctionReference<'query', 'internal', { userId: string }, { id: string, discount?: string, trialDays?: number } | null>
+      holdOffer: FunctionReference<'mutation', 'internal', { userId: string, entityId: string, holdMs: number }, boolean>
       orderPaid: FunctionReference<'mutation', 'internal', { ownerId: string, entityId: string, orderId: string }, { id: string, holdUntil: number } | null>
       orderRefunded: FunctionReference<'mutation', 'internal', { orderId: string }, string | null>
     }
@@ -143,8 +144,8 @@ export interface BillingComponents {
       }, string>
       markPaid: FunctionReference<'mutation', 'internal', { giftId: string, billingOrderId?: string, amount?: number, currency?: string, provider?: BillingProviderName }, null>
       markNotified: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>
-      startClaim: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string }, boolean>
-      reservePass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number }, 'reserved' | 'busy' | 'taken' | 'closed'>
+      startClaim: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, email: string, provider: BillingProviderName }, boolean>
+      reservePass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number, email: string, provider: BillingProviderName }, 'reserved' | 'busy' | 'taken' | 'closed'>
       releasePass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number }, null>
       beginCancel: FunctionReference<'mutation', 'internal', { giftId: string, until: number }, boolean>
       pauseCancel: FunctionReference<'mutation', 'internal', { giftId: string, until: number }, null>
@@ -188,6 +189,7 @@ export interface BillingComponents {
       isMarked: FunctionReference<'query', 'internal', { key: string, every?: number }, boolean>
       markOnce: FunctionReference<'mutation', 'internal', { key: string, every?: number }, boolean>
       recordWithdrawal: FunctionReference<'mutation', 'internal', { entityId: string, subscriptionId: string, userId: string, productId: string, at: number }, boolean>
+      dropWithdrawal: FunctionReference<'mutation', 'internal', { subscriptionId: string }, null>
       withdrawablePacks: FunctionReference<'query', 'internal', { entityId: string, provider: BillingProviderName, orderId?: string }, Array<{ orderId: string, productId: string | null, paidAt: number, currency: string, metadata: Record<string, string>, credits: { total: number, unused: number }, dueAtOnce: number | null, due: number | null }>>
       withdrawPack: FunctionReference<'mutation', 'internal', { entityId: string, provider: BillingProviderName, orderId: string, userId: string, askedAtOnce: boolean }, { at: number, productId: string, due: number | null, currency: string, whole: boolean } | null>
       withdrawalOf: FunctionReference<'query', 'internal', { subscriptionId: string }, { at: number, userId: string } | null>

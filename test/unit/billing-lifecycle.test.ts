@@ -535,12 +535,20 @@ describe('the soft opt-in at checkout', () => {
 
   it('joins the person who opened a paid checkout to the topics, once per checkout, with the checkout', async () => {
     withTopics()
-    const ctx = await run(paid({ openedBy: 'u1', emailOptOut: 'false' }), { 'lifecycle.markOnce': true })
+    const ctx = await run(paid({ openedBy: 'u1', emailOptOut: 'false' }), { 'lifecycle.isMarked': false })
     expect(ctx.calls).toContainEqual(['ref:lifecycle.markOnce', { key: 'soft-opt-in:co_1' }])
     expect(joined).toEqual([{ email: 'u1@example.com', userId: 'u1', objected: false, checkoutId: 'co_1' }])
     // A redelivery, or the same checkout's next order, joins nothing again.
-    await run(paid({ openedBy: 'u1', emailOptOut: 'false' }), { 'lifecycle.markOnce': false })
+    await run(paid({ openedBy: 'u1', emailOptOut: 'false' }), { 'lifecycle.isMarked': true })
     expect(joined).toHaveLength(1)
+  })
+
+  it('leaves a join that failed due, so the step\'s next run makes it', async () => {
+    withTopics()
+    preferences.softOptIn.mockRejectedValueOnce(new Error('conflict'))
+    const ctx = makeCtx({ 'lifecycle.isMarked': false })
+    await expect(made.lifecycle!.softOptIn(ctx as never, paid({ openedBy: 'u1', emailOptOut: 'false' }))).rejects.toThrow('conflict')
+    expect(ctx.calls.map(([name]) => name)).not.toContain('ref:lifecycle.markOnce')
   })
 
   it('joins nobody who objected, saw no box, renews, or paid nothing', async () => {

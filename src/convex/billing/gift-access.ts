@@ -42,3 +42,6 @@ export async function giftCaller(ctx: RunQueryCtx & { auth: Auth }, what: string
     name: typeof claims.name === 'string' ? claims.name : undefined,
   }
 }
+
+/** Refuse a gift addressed to someone else, or re-addressed since: as one that does not exist. */
+export const notRecipient = (): Error => backendError('forbidden', { reason: 'not_recipient' }, '[nuxt-backend] claimGift: this gift is addressed to a different email.')

@@ -147,6 +147,16 @@ describe('billing sync — credit balances 0.6 left on Polar\'s meters', () => {
   })
 })
 
+describe('billing sync — a step that did not take', () => {
+  it('ends the run with an error, the ids written all the same', async () => {
+    const steps = deps({ sync: vi.fn(async () => ({ log: [{ action: 'failed' as const, kind: 'discount' as const, key: 'launch', note: 'no limit' }], ids: { products: {}, meters: {} } })) })
+    const { exitCode, errors, data } = await sync(rootDir, { webhook: 'off' }, steps)
+    expect(exitCode).toBe(1)
+    expect(errors).toEqual([{ code: 'billing-incomplete', message: 'discount launch: no limit.' }])
+    expect(data?.generated).toContain('billing.generated.ts')
+  })
+})
+
 describe('billing sync — the webhook secret', () => {
   it('provisions the endpoint of the deployment it writes, stores its secret there, and never prints it', async () => {
     const steps = deps()
@@ -159,6 +169,23 @@ describe('billing sync — the webhook secret', () => {
     expect(output()).toContain('deployment demo-slug-1')
     expect(output()).not.toContain(SECRET)
     expect(JSON.stringify(report)).not.toContain(SECRET)
+  })
+
+  it('sends nobody back to billing sync for a Stripe secret, which Stripe reveals only as it makes the endpoint', async () => {
+    const syncAdapter = vi.fn(async (_catalog: unknown, options: BillingSyncOptions): Promise<BillingSyncResult> =>
+      ({ log: [{ action: 'exists', kind: 'webhook', key: options.webhookUrl!, id: 'we_1' }], ids: { products: {}, meters: {} }, webhook: { id: 'we_1', secret: undefined, created: false } }))
+    const { exitCode } = await sync(rootDir, {}, deps({ syncAdapter, deployment: { billingProvider: 'stripe' } }))
+    expect(exitCode).toBe(1)
+    expect(output()).toContain('`npx convex env set BILLING_WEBHOOK_SECRET` asks for it')
+    expect(output()).not.toContain('Run billing sync again')
+  })
+
+  it('refuses an endpoint on one regional deployment whose secret would land on another', async () => {
+    const steps = deps({ deployment: { url: 'https://calm-lynx-7.eu-west-1.convex.cloud' } })
+    const refused = await sync(rootDir, { webhook: 'https://happy-otter-123.eu-west-1.convex.site/billing/events' }, steps)
+    expect(refused.exitCode).toBe(2)
+    expect(output()).toContain('is deployment happy-otter-123.eu-west-1\'s, but its secret would be stored on calm-lynx-7.eu-west-1')
+    expect(steps.sync).not.toHaveBeenCalled()
   })
 
   it('fails when the secret can\'t be stored, and points at a command that asks for it rather than one that carries it', async () => {
@@ -670,7 +697,7 @@ describe('billing sync on an app upgraded from 0.6 (review of A3b1)', () => {
     const { client } = dashboard('dodo')
     await sync(rootDir, { webhook: 'off' }, deps({ syncAdapter: (catalog, options) => syncAdapterCatalog(catalog, options, client) }))
     expect(existsSync(join(rootDir, 'backend/billing.products.ts'))).toBe(true)
-    expect(output()).toContain('sandbox legacy (pdt_legacy06) names nothing billing.catalog.ts sells')
+    expect(output()).toContain('sandbox legacy (pdt_legacy06) is not in billing.generated.ts: billing.catalog.ts sells nothing under the key')
     expect(output()).toContain('remove that key from the file, or delete the file')
     expect(output()).not.toContain('Run `npx nuxt-backend billing sync')
   })

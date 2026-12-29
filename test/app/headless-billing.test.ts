@@ -1,13 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#imports'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { backendError } from '#hub/errors'
 import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { billingRead } from '../helpers/billing-reads'
 import { useBillingCheckoutLink, useBillingPortalLink } from '../../src/runtime/billing/composables/use-billing-links'
 import { useUpgradePrompt } from '../../src/runtime/billing/composables/use-upgrade-prompt'
+import { coolDown } from '../../src/runtime/billing/components/upgrade-prompt'
+import { useBilling } from '../../src/runtime/billing/composables/use-billing'
 import { useCancelFlow } from '../../src/runtime/billing/components/cancel-flow'
 import { useWithdrawalButton } from '../../src/runtime/billing/components/withdrawal-button'
 import { useGiftList } from '../../src/runtime/billing/composables/use-gift-list'
@@ -16,6 +18,10 @@ import { useGiftList } from '../../src/runtime/billing/composables/use-gift-list
 // each one's loading, ready and failed states, and how its actions end. An
 // action rejects with its failure in `error`; a step machine (the cancel
 // flow, the withdrawal button) never rejects and keeps the failure.
+
+// Where the provider's page opens: nowhere, here.
+const opened = vi.hoisted(() => vi.fn())
+vi.mock('../../src/runtime/core/utils/open-url', () => ({ openUrl: opened }))
 
 let backend: MockBackend
 
@@ -73,6 +79,24 @@ describe('the billing links', () => {
 })
 
 describe('useBillingPortalLink', () => {
+  it('opens the portal in the same tab, unless told otherwise', async () => {
+    backend.stub('backend:createPortal', () => ({ url: 'https://billing.test/portal' }))
+    opened.mockClear()
+    await (await setup(() => useBillingPortalLink())).open()
+    await (await setup(() => useBillingPortalLink({ redirect: false }))).open()
+    expect(opened.mock.calls).toEqual([['https://billing.test/portal', { redirect: true }], ['https://billing.test/portal', { redirect: false }]])
+  })
+
+  it('takes a path to come back to, as useBilling().portal and checkout do', async () => {
+    backend.stub('backend:createPortal', () => ({ url: 'https://billing.test/portal' }))
+    backend.stub('backend:createCheckout', () => ({ url: 'https://billing.test/pay' }))
+    const billing = await setup(() => useBilling())
+    await billing.portal({ returnUrl: '/settings' })
+    expect(backend.callsTo('backend:createPortal')).toEqual([{ returnUrl: `${window.location.origin}/settings` }])
+    await billing.checkout({ plan: 'pro' }, { successUrl: '/welcome' })
+    expect(backend.callsTo('backend:createCheckout')).toEqual([expect.objectContaining({ successUrl: `${window.location.origin}/welcome` })])
+  })
+
   it('rejects when the portal cannot be opened, with the failure in error', async () => {
     backend.fail('backend:createPortal', unavailable())
     const portal = await setup(() => useBillingPortalLink())
@@ -92,6 +116,28 @@ describe('useUpgradePrompt', () => {
     expect(prompt.isReady.value).toBe(true)
     expect(prompt.plan.value?.key).toBe('pro')
     expect(prompt.error.value).toBeNull()
+  })
+
+  it('stays hidden until the session names the person, then for as long as they dismissed it', async () => {
+    const day = 24 * 60 * 60 * 1000
+    backend.signIn({ id: 'u1' })
+    coolDown('u1:reports', 'u1')
+    backend.state.isLoading = true
+    const feature = ref('reports')
+    const prompt = await setup(() => useUpgradePrompt({ feature, cooldown: day }))
+    expect(prompt.isHidden.value).toBe(true)
+    backend.state.isLoading = false
+    await flushPromises()
+    expect(prompt.isHidden.value).toBe(true)
+    // Another feature's prompt was never dismissed; nor was this one by another person.
+    feature.value = 'audit'
+    await flushPromises()
+    expect(prompt.isHidden.value).toBe(false)
+    feature.value = 'reports'
+    backend.signIn({ id: 'u2' })
+    await flushPromises()
+    expect(prompt.isHidden.value).toBe(false)
+    sessionStorage.clear()
   })
 
   it('surfaces a failed pricing read, and still links to the pricing page', async () => {

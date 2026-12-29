@@ -19,6 +19,7 @@ import type { CancelFlow, CancelOutcome, SaveOffer, Withdrawal } from '../../../
 import { openUrl } from '../../core/utils/open-url'
 import { toDate } from '../../core/utils/format'
 import { usePassed } from '../../core/utils/tick'
+import { onSite } from '../utils/pricing-bindings'
 import { createCheckout, notConfigured } from './billing-provider'
 
 export type { Campaign, CancelFlow, CancelOutcome, SaveOffer, Withdrawal }
@@ -104,9 +105,8 @@ export type PlanChangeInterval = CatalogInterval
  * (`backend.billing.changePlan`), for a switch made with
  * `changePlan(price, { proration: 'invoice' })`, the one the packaged
  * confirmations make, so a confirmation of your own that switches the same
- * way says what the switch will do. A `changePlan` without `proration`
- * settles by the organization's default instead, which may defer the
- * charge to the next invoice or schedule the switch for the period's end.
+ * way says what the switch will do. So does a `changePlan` without
+ * `proration`.
  */
 export interface PlanChangePreview {
   /** The plan the subscription would switch to, by its catalog key. */
@@ -433,8 +433,8 @@ export interface SubscriptionTargetOptions {
 /** Per-call options for {@link UseBillingReturn.changePlan}. */
 export interface ChangePlanOptions extends SubscriptionTargetOptions {
   /**
-   * How to settle the mid-period difference. Defaults to the provider setting.
-   * Client-selectable behaviours only — see `Proration` in `nuxt-backend/billing` has the server's own too.
+   * Both settle the mid-period difference now, as leaving it out does.
+   * Client-selectable behaviours only — `Proration` in `nuxt-backend/billing` has the server's own too.
    */
   proration?: ClientProrationBehavior
 }
@@ -635,10 +635,9 @@ export interface UseBillingReturn {
    * (`{ plan: 'team', interval: 'year' }`). To a cheaper price, or from a
    * yearly one to a monthly one, the switch waits for the end of the period
    * paid for, whatever
-   * `proration` says: it reads back as `pendingChange`. Without
-   * `proration` the organization's default settles it; `changeOf`
-   * describes the switch made with `proration: 'invoice'`, as the packaged
-   * confirmations make it.
+   * `proration` says: it reads back as `pendingChange`. Any other
+   * settles the difference now, with `proration` or without it.
+   * `changeOf` describes the switch.
    */
   changePlan: (price: PlanPrice, options?: ChangePlanOptions) => Promise<void>
   /**
@@ -718,6 +717,8 @@ export interface ProviderPagerOptions {
   immediate?: boolean
   /** While this is `false` the pager stays empty and never calls out. */
   enabled?: () => boolean
+  /** While this is `true` and `enabled` is not, it is not known yet who reads: the pager reads as loading, never as empty. */
+  settling?: () => boolean
   /** Extra reactive inputs that should reload from page 1 when they change. */
   watchSources?: () => unknown
   /**
@@ -863,7 +864,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     checkout: (item, opts) => run(() => checkout(item, opts)),
     portal: (opts = {}) => run(async () => {
       if (!runPortal) notConfigured('portal')
-      const { url } = await runPortal({ returnUrl: opts.returnUrl })
+      const { url } = await runPortal({ returnUrl: opts.returnUrl === undefined ? undefined : onSite(opts.returnUrl) })
       openUrl(url, { redirect: opts.redirect })
       return url
     }),

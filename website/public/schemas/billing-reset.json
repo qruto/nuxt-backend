@@ -288,6 +288,7 @@
       ],
       "properties": {
         "action": {
+          "description": "`warn` asks for a look; `failed` is a step that did not take, which the run ends with as an error.",
           "enum": [
             "adopted",
             "archived",
@@ -296,6 +297,7 @@
             "detached",
             "drift",
             "exists",
+            "failed",
             "updated",
             "warn",
             "would-archive",

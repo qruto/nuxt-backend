@@ -40,6 +40,9 @@ import type { BillingEvent, BillingEventHook } from './types/setup.js'
 /** How long the runner waits before its next run when it could not look at the checkouts or the subscriptions: they are due still, and asking at once would loop. */
 const SWEEP_RETRY_MS = 5 * 60 * 1000
 
+/** How long a paid checkout's payment is waited for: a bank debit settles within two weeks. */
+const PAYMENT_SETTLES_MS = 14 * 86_400_000
+
 /** A record as the component returns it, before it is shaped for the hook. */
 type EffectRecords = Awaited<ReturnType<typeof readEffectRecords>>
 
@@ -281,11 +284,11 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     })
   })
 
-  /** A refund or a dispute: the referral it holds voided, the gift it bought void before its claim. Late, nothing for an order that counts as paid again (the refund failed, the dispute was won). */
+  /** A refund or a dispute: the referral it holds voided, the gift it bought void before its claim, but for a dispute still open, which may be won: its gift waits (`startClaim`, `reservePass`). Late, nothing for an order that counts as paid again (the refund failed, the dispute was won). */
   const followReversal = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
     if (!effect.orderId || (isLate(effect) && (await recordsOf(ctx, effect)).order?.status === 'paid')) return
     if (effect.kind === 'order.refunded') await kit.referralOrders(ctx, 'order.refunded', { id: effect.orderId }, async () => effect.entityId)
-    await kit.gifts.ledgerOrderReversed(ctx, effect.orderId)
+    if (effect.kind !== 'order.disputed') await kit.gifts.ledgerOrderReversed(ctx, effect.orderId)
   }
 
   /**
@@ -483,8 +486,15 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     const runEffectsHandle = await runnerHandle()
     const receivedAt = Date.now()
     const loop = { provider, now: Date.now, apply: (args: Parameters<Parameters<typeof readAndApply>[0]['apply']>[0]) => ctx.runMutation(pipeline.applyDelivery, { ...args, type, catalog, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }) }
-    await readAndApply(loop, { provider: adapter.name, deliveryId: `return:${checkout.key}`, sentAt: receivedAt, ordering: 'refetch', events: [{ type: 'ignored', providerType: type, refetch: { kind: 'order', id: paid } }] }, receivedAt)
+    const applied = await readAndApply(loop, { provider: adapter.name, deliveryId: `return:${checkout.key}`, sentAt: receivedAt, ordering: 'refetch', events: [{ type: 'ignored', providerType: type, refetch: { kind: 'order', id: paid } }] }, receivedAt)
+    if (applied === 'retry') throw new Error(`[nuxt-backend] ${adapter.name} did not answer a read the checkout's order needs, so nothing of it was applied.`)
     return true
+  }
+
+  /** Ask about a paid checkout past its lifetime again in an hour, or let it go quietly once its payment had its time. */
+  const waitForPayment = async (ctx: RunWriteCtx, { key, createdAt }: CheckoutAsked): Promise<void> => {
+    const status = Date.now() - createdAt < PAYMENT_SETTLES_MS ? 'processing' : 'expired'
+    await ctx.runMutation(pipeline.settleCheckout, { provider: adapter.name, key, status, quiet: true })
   }
 
   /**
@@ -503,9 +513,9 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
    * order cannot be read as paid yet (a payment still processing) is
    * `processing`: left open, so the next return or the order's webhook
    * settles it, and never handed out again. Past its lifetime (`lapsed`)
-   * it is marked unread instead: asked again in an hour, and called
-   * abandoned once the sweep gives up on it, so it is not asked about at
-   * every run for good. A read that fails in a way a retry may pass throws.
+   * it is asked again in an hour, for as long as a bank debit may take
+   * ({@link PAYMENT_SETTLES_MS}), then let go without a word: its buyer
+   * paid, and abandoned nothing. A read that fails in a way a retry may pass throws.
    */
   const askCheckout = async (ctx: RunWriteCtx, checkout: CheckoutAsked, how: { type: string, lapsed?: boolean, quiet?: boolean }): Promise<'open' | 'completed' | 'expired' | 'processing'> => {
     const { type } = how
@@ -514,7 +524,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     if (read.status === 'completed') {
       const paid = read.orderId
       if (paid && !await applyReturnedOrder(ctx, checkout, { orderId: paid, subscriptionId: read.subscriptionId }, type)) {
-        if (how.lapsed) await ctx.runMutation(pipeline.settleCheckout, { provider: adapter.name, key: checkout.key, status: 'unread' })
+        if (how.lapsed) await waitForPayment(ctx, checkout)
         return 'processing'
       }
       await ctx.runMutation(pipeline.settleCheckout, { provider: adapter.name, key: checkout.key, status: 'completed', orderId: paid })

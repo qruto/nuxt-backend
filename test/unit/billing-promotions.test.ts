@@ -3,7 +3,7 @@ import { collectBillingFindings, syncBillingCatalog, type BillingOrganizationSta
 import { DISCOUNT_LIMIT_API_VERSION } from '../../src/convex/billing/providers/polar/catalog'
 import { syncDiscounts } from '../../src/cli/billing/discounts'
 import { missingProductionIds } from '../../src/cli/billing/doctor'
-import { polarProvider } from '../../src/cli/billing/provider'
+import { polarProvider, type ProviderIds } from '../../src/cli/billing/provider'
 import { polarCall } from '../fixtures/polar-fake/client'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
@@ -63,8 +63,8 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const sync = (shape: Catalog, options: { dryRun?: boolean } = {}) =>
-  syncBillingCatalog(shape, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: options.dryRun ?? false, adopt: {} })
+const sync = (shape: Catalog, options: { dryRun?: boolean, adopt?: Record<string, string>, previous?: ProviderIds } = {}) =>
+  syncBillingCatalog(shape, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: options.dryRun ?? false, adopt: options.adopt ?? {}, ...(options.previous ? { previous: options.previous } : {}) })
 
 /** The fake provider's discount by its catalog key. */
 const discountOf = (key: string) => Object.values(fake.state.discounts).find(discount => discount.metadata.key === key)
@@ -138,6 +138,48 @@ describe('billing sync — promotions', () => {
     const result = await sync(catalog({}))
     expect(result.log).toContainEqual(expect.objectContaining({ action: 'drift', kind: 'discount', key: 'launch', note: expect.stringMatching(/stays redeemable until it is retired/) }))
     expect(discountOf('launch')!.endsAt).toBe(Date.parse(ENDS))
+  })
+
+  it('reports what the last promotion leaves behind when the catalog drops its `discounts` too', async () => {
+    const { discounts: _none, ...bare } = catalog({})
+    const { ids } = await sync(catalog({ launch }))
+    expect((await sync(bare, { previous: ids })).log).toContainEqual(expect.objectContaining({ action: 'drift', kind: 'discount', key: 'launch' }))
+    // A catalog that never had one is not asked for the discounts scope.
+    requests = []
+    await sync(bare)
+    expect(requests.filter(request => request.url.includes('/discounts'))).toEqual([])
+  })
+
+  it('retires a discount an earlier sync adopted, which carries no tag of the package\'s', async () => {
+    await sync(catalog({ launch }))
+    const id = stableId('discount', 'launch')
+    fake.state.discounts[id]!.metadata = {}
+    const { ids } = await sync(catalog({ launch }), { adopt: { launch: id } })
+    const result = await sync(catalog({ launch: { ...launch, retired: true } }), { previous: ids })
+    expect(result.log).toContainEqual(expect.objectContaining({ action: 'archived', kind: 'discount', key: 'launch', id }))
+    expect(fake.state.discounts[id]!.code).toBeNull()
+    expect(fake.state.discounts[id]!.endsAt).toBeLessThanOrEqual(Date.now())
+  })
+
+  it('ends with a failed step when a new public code is out without its per-customer limit', async () => {
+    await sync(catalog({}))
+    const answer = globalThis.fetch
+    let limit: Response | null = new Response('{}', { status: 503 })
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init)
+      const asksLimit = request.headers.get('polar-version') === DISCOUNT_LIMIT_API_VERSION
+      return asksLimit && limit ? limit.clone() : answer(request)
+    })
+    const failed = await sync(catalog({ launch }))
+    expect(failed.log).toContainEqual(expect.objectContaining({ action: 'failed', kind: 'discount', key: 'launch', note: expect.stringContaining('per-customer limit could not be read or set') }))
+    limit = null
+    expect((await sync(catalog({ launch }))).log.filter(entry => entry.action === 'failed')).toEqual([])
+    // The provider answers, and holds another limit than the one asked for.
+    limit = null
+    const provider = { discounts: { ...polarProvider({ provider: 'polar', accessToken: 'polar_oat_fake', environment: 'sandbox' }).discounts, customerLimit: async () => null, setCustomerLimit: async () => null } }
+    const log: Awaited<ReturnType<typeof sync>>['log'] = []
+    await syncDiscounts(catalog({ launch }), { provider, ids: { products: { pro: product('pro') }, meters: {} }, currency: 'usd', dryRun: false, adopt: {}, log })
+    expect(log).toContainEqual(expect.objectContaining({ action: 'failed', key: 'launch', note: expect.stringContaining('holds the per-customer limit at none, not 1') }))
   })
 
   it('warns about a public code without limits, and a deadline moved later after the start', async () => {

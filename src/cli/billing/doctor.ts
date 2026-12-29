@@ -11,7 +11,7 @@ import { missingOrganizationCurrency, organizationCurrencyProblem } from './plan
 import { PROVIDER_EMAILS, type ProviderEmail, type ProviderFeatureKind } from '../../convex/billing/providers/objects'
 import type { PolarProvider } from '../../convex/billing/providers/polar/index'
 import type { ProviderProduct } from '../../convex/billing/providers/provider'
-import { type ProviderIds, isManaged, polarProvider } from './provider'
+import { type ProviderIds, isManaged, ownFirst, polarProvider } from './provider'
 import type { PolarTarget } from './target'
 import { emailWords } from './settings'
 
@@ -100,19 +100,19 @@ function productFacts(product: ProviderProduct): BillingOrganizationState['produ
 }
 
 /**
- * The managed products by catalog key: each one's visibility, its live
- * fixed prices, how many features it grants and the package's credit grants
+ * The managed products by catalog key, the one `billing sync` takes for it
+ * (`ownFirst`: another app on the organization may use the key too): each
+ * one's visibility, its live fixed prices, how many features it grants and the package's credit grants
  * it still carries; and each one's catalog key by its id.
  */
-async function readManagedProducts(provider: PolarProvider): Promise<{ productByKey: BillingOrganizationState['productByKey'], keyById: Map<string, string> }> {
+async function readManagedProducts(provider: PolarProvider, previous: ProviderIds | undefined): Promise<{ productByKey: BillingOrganizationState['productByKey'], keyById: Map<string, string> }> {
   const productByKey: BillingOrganizationState['productByKey'] = {}
   const keyById = new Map<string, string>()
-  for (const product of await provider.catalog.list()) {
+  for (const product of ownFirst(await provider.catalog.list(), previous).products) {
     if (!product.managed || product.key === null) continue
     const key = managedProductKey({ ...product, key: product.key })
     keyById.set(product.id, key)
-    // One on sale says what the key sells, whatever an archived one was.
-    if (!product.archived || !productByKey[key]) productByKey[key] = productFacts(product)
+    productByKey[key] ??= productFacts(product)
   }
   return { productByKey, keyById }
 }
@@ -138,15 +138,16 @@ async function readCheckoutLinks(provider: PolarProvider, keyById: ReadonlyMap<s
  * Read {@link BillingOrganizationState}. Returns `null` when the provider
  * cannot be read at all — an expired or wrong-environment token, a missing
  * scope, or no network — so every check built on it degrades to a skip
- * instead of failing the doctor run.
+ * instead of failing the doctor run. `previous` holds the ids the last sync
+ * wrote: which products are this app's.
  *
  * @internal
  */
-export async function readBillingOrganizationState(target: PolarTarget, provider: PolarProvider = polarProvider(target)): Promise<BillingOrganizationState | null> {
+export async function readBillingOrganizationState(target: PolarTarget, provider: PolarProvider = polarProvider(target), previous?: ProviderIds): Promise<BillingOrganizationState | null> {
   try {
     const [{ currency, settings }, organization] = await Promise.all([provider.account.read(), provider.organization.read()])
     const features = (await provider.features.list()).filter(feature => feature.managed)
-    const { productByKey, keyById } = await readManagedProducts(provider)
+    const { productByKey, keyById } = await readManagedProducts(provider, previous)
     const checkoutLinks = await readCheckoutLinks(provider, keyById)
     return {
       slug: organization.slug,
@@ -360,7 +361,7 @@ function catalogTerms(catalog: Catalog, currency: string | undefined): Array<{ k
   return [...plans, ...packs]
 }
 
-/** How one product drifted from the catalog: each price, in a currency both name. */
+/** How one product drifted from the catalog: each price that differs, and each currency the product, priced in others, has none in. */
 function termsDrift(terms: ReturnType<typeof catalogTerms>[number], live: BillingOrganizationState['productByKey'][string]): string[] {
   const prices = live.prices ?? {}
   const values = Object.values(prices)
@@ -368,6 +369,7 @@ function termsDrift(terms: ReturnType<typeof catalogTerms>[number], live: Billin
     // A price that names no currency is in the organization's default: the one live price, when there is one.
     const current = code === undefined ? (values.length === 1 ? values[0] : undefined) : prices[code]
     const unit = code ? ` ${code}` : ''
+    if (current === undefined && code !== undefined && values.length > 0) return [`${terms.key} has no price in ${code}, the catalog ${amount}${unit}`]
     return current === undefined || current === amount ? [] : [`${terms.key} is priced ${current}${unit}, the catalog ${amount}${unit}`]
   })
 }
@@ -402,7 +404,7 @@ function catalogDriftFinding(catalog: Catalog, state: BillingOrganizationState):
         'billing-catalog-drift',
         'warn',
         `${problems.join('; ')} (prices in the currency's smallest unit): customers pay what the provider has, not what billing.catalog.ts says.`,
-        'Put billing.catalog.ts back to what the provider sells, or rename the key to publish a new product at the catalog\'s price (the provider never rewrites a price that carries orders). `npx nuxt-backend billing sync --dry-run` lists the same drift.',
+        'Run `npx nuxt-backend billing sync` to add a missing currency. For a price that differs, put billing.catalog.ts back to what the provider sells, or rename the key to publish a new product at the catalog\'s price (the provider never rewrites a price that carries orders). `npx nuxt-backend billing sync --dry-run` lists the same drift.',
       )]
 }
 

@@ -7,7 +7,7 @@ import type { BillingContext } from './context.js'
 import { canReceive, readEnv, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
 import type { BillingCustomers } from './customers.js'
 import { giftDeliverAt, giftMessage, giftSenderName } from './gift-rules.js'
-import { GIFT_ACCESS, giftCaller } from './gift-access.js'
+import { GIFT_ACCESS, giftCaller, notRecipient } from './gift-access.js'
 import { createLedgerGifts, type GiftPaidOrder, type GiftOrder, type LedgerGifts } from './ledger-gifts.js'
 import { createGiftManagement } from './gift-manage.js'
 import { createPasses } from './passes.js'
@@ -313,7 +313,7 @@ export function createGifts(
       // verified email matching the gift's recipient is the authorization. A
       // gift that does not exist refuses like someone else's.
       if (!gift || gift.recipientEmail !== recipient.email) {
-        throw backendError('forbidden', { reason: 'not_recipient' }, '[nuxt-backend] claimGift: this gift is addressed to a different email.')
+        throw notRecipient()
       }
       if (gift.status === 'refunded') {
         throw backendError('forbidden', { reason: 'gift_refunded' }, '[nuxt-backend] claimGift: this gift was refunded, so it can\'t be received.')
@@ -522,7 +522,7 @@ export function createGifts(
     await ledgerGifts.orderPaid(ctx, order, grantToPayer)
   }
 
-  /** A refund or a dispute of an order in the records: the gift it bought is void before its claim. */
+  /** A refund or a lost dispute of an order in the records: the gift it bought is void before its claim. */
   const ledgerOrderReversed = async (ctx: RunWriteCtx, orderId: string): Promise<void> => {
     await ledgerGifts.orderReversed(ctx, orderId)
   }

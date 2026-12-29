@@ -274,7 +274,7 @@ describe('a gift dated for later', () => {
     expect(await granted(`gift:${bought.id}`)).toBeNull()
     await t.mutation(components.backend.gifts.refuseCancel, { giftId: bought.id, until })
     // A claim the recipient started makes the gift theirs: it can be neither cancelled nor re-addressed.
-    await t.mutation(components.backend.gifts.startClaim, { giftId: bought.id, userId: recipient.userId, entityId: recipient.workspaceId! })
+    await t.mutation(components.backend.gifts.startClaim, { giftId: bought.id, userId: recipient.userId, entityId: recipient.workspaceId!, email: 'delivered+race@resend.dev', provider: 'polar' })
     expect(await refusal(signedInAgo(ada, 0).action(fn<'action'>('backend:cancelGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
     expect(await refusal(ada.action(fn<'action'>('backend:changeGiftRecipient'), { giftId: bought.id, recipientEmail: 'delivered+other@resend.dev' }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
     expect(Object.values(fake.state.refunds)).toEqual([])
@@ -330,7 +330,7 @@ describe('a plan pass', { timeout: 30_000 }, () => {
     const recipient = await onFree('delivered+held@resend.dev')
     // A claim into another workspace holds the gift right now.
     const elsewhere = { giftId: bought.id, userId: recipient.userId, entityId: 'org-elsewhere', until: Date.now() + 60_000 }
-    expect(await t.mutation(components.backend.gifts.reservePass, elsewhere)).toBe('reserved')
+    expect(await t.mutation(components.backend.gifts.reservePass, { ...elsewhere, email: 'delivered+held@resend.dev', provider: 'polar' })).toBe('reserved')
     expect(await refusal(recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
     expect(await refusal(signedInAgo(ada, 0).action(fn<'action'>('backend:cancelGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
     expect(await current(recipient)).toBeNull()
@@ -524,7 +524,8 @@ describe('a gift bought on a deployment the provider sends no webhooks to', () =
     const open = () => ada.action(fn<'action'>('backend:createCheckout'), { pack: 'credits500', origin: SITE, successUrl: `${SITE}/billing` }) as Promise<{ url: string }>
     const { url } = await open()
     const checkoutId = new URL(url).pathname.split('/').at(-1)!
-    await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
+    const paid = await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
+    const key = new URL(paid.headers.get('location')!, FAKE).searchParams.get('checkout_return')!
     await settle()
     orderOf(checkoutId).status = 'pending'
     // A second click while the payment clears: refused, never the paid page again.
@@ -545,6 +546,18 @@ describe('a gift bought on a deployment the provider sends no webhooks to', () =
     expect(asked).toHaveLength(1)
     await t.action(internalFn('backend:runBillingEffects'), {})
     expect(asked).toHaveLength(1)
+
+    // A bank debit may take two weeks: the checkout stays held, and is then let go with no word of an abandonment.
+    const lapsed = Date.now()
+    const held = async (days: number) => {
+      while (Date.now() < lapsed + days * 24 * 60 * 60_000) {
+        vi.setSystemTime(Date.now() + 24 * 60 * 60_000)
+        await t.action(internalFn('backend:runBillingEffects'), {})
+      }
+      return (await t.query(components.backend.records.checkoutOf, { key }))?.status
+    }
+    expect(await held(5)).toBe('open')
+    expect(await held(15)).toBe('expired')
   })
 
   test('settles only the caller\'s own gift', async () => {

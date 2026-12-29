@@ -5,6 +5,7 @@ import { logBackend } from '../core/log.js'
 import { withCheckoutReturn } from './checkout.js'
 import { adapterCall, adapterFailure, type BillingAdapter, notOffered, pricesManyCurrencies } from './adapter.js'
 import type { BillingContext } from './context.js'
+import { notRecipient } from './gift-access.js'
 import { outcomeUnknown } from './refunds.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { Gift } from './types/records.js'
@@ -19,8 +20,8 @@ import type { Gift } from './types/records.js'
 // recipient's claim needs no checkout: the backend component's ledger
 // grants the pack's credits to the entity they claim into, once, under the
 // gift's own key, as many as the pack held when it was bought. A refund or
-// a dispute of the purchase before the claim voids the gift; one after it
-// leaves the credits with the recipient, as on Polar.
+// a lost dispute of the purchase before the claim voids the gift, and an
+// open dispute holds its claim back; one after the claim leaves the credits with the recipient, as on Polar.
 
 /** A paid order as the gift checks read it: the records' row. */
 export interface GiftOrder {
@@ -191,14 +192,15 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
    * cancellation, then the pack's credits granted to the entity once,
    * under the gift's key, and the gift marked claimed.
    */
-  const claim = async (ctx: RunWriteCtx, gift: Gift, recipient: { userId: string }, entityId: string): Promise<{ url: null }> => {
+  const claim = async (ctx: RunWriteCtx, gift: Gift, recipient: { userId: string, email: string }, entityId: string): Promise<{ url: null }> => {
     // The terms bought; a gift from before they were kept reads the catalog.
     const credits = gift.packCredits ?? packCredits(gift.pack)
     if (!credits) {
       throw backendError('not_ready', { reason: 'no_catalog' }, '[nuxt-backend] claimGift: the catalog no longer has this gift\'s credit pack.')
     }
-    if (!await ctx.runMutation(gifts.startClaim, { giftId: gift.id, userId: recipient.userId, entityId })) {
-      throw backendError('forbidden', { reason: 'gift_refunded' }, '[nuxt-backend] claimGift: this gift is being cancelled by its sender, so it can\'t be received.')
+    if (!await ctx.runMutation(gifts.startClaim, { giftId: gift.id, userId: recipient.userId, entityId, email: recipient.email, provider: name })) {
+      if ((await ctx.runQuery(gifts.get, { giftId: gift.id }))?.recipientEmail !== recipient.email) throw notRecipient()
+      throw backendError('forbidden', { reason: 'gift_refunded' }, '[nuxt-backend] claimGift: this gift is being cancelled by its sender, or its payment is disputed, so it can\'t be received.')
     }
     const externalId = `gift:${gift.id}`
     const { granted } = await ctx.runMutation(ledger.grantCredits, { userId: entityId, meterId: credits.meter, amount: credits.units, externalId, source: 'pack', rollover: credits.rollover })
@@ -209,7 +211,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
     return { url: null }
   }
 
-  /** End an unclaimed gift whose purchase was refunded or disputed. */
+  /** End an unclaimed gift whose purchase was refunded, or its dispute lost. */
   const voidGift = async (ctx: RunWriteCtx, gift: Gift): Promise<void> => {
     if (await ctx.runMutation(gifts.markRefunded, { giftId: gift.id })) await kit.recordGift(ctx, gift.purchaserEntityId, { type: 'gift.refunded', actor: null, targetId: gift.id })
   }
@@ -218,8 +220,8 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
    * A paid order the pipeline recorded, which names a gift: the pipeline
    * granted its pack to nobody. A gift's own purchase (its pack,
    * on the purchaser's entity, at a price above zero) is checked against
-   * the caps, marked paid and delivered; a refund or a dispute that came
-   * before it voids it instead. An order that names a gift it did not buy,
+   * the caps, marked paid and delivered; a refund that came before it voids
+   * it instead, and an open dispute holds back its claim. An order that names a gift it did not buy,
    * or a second one for a gift paid already, grants its pack to whoever
    * paid, under the key the pipeline grants a pack's order by; a gift
    * voided before it was paid (over its cap, or refunded first) grants
@@ -230,7 +232,9 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
     if (!giftId) return
     const gift = await ctx.runQuery(gifts.get, { giftId })
     if (!gift || !isPurchase(gift, order)) {
-      logBackend('warn', 'billing.gift_unverified', 'A paid order named a gift it did not buy (another product, customer or order), so its pack went to whoever paid.')
+      const outcome = 'If it bought credits, they went to whoever paid; if a plan, nobody got it, and the order is yours to refund.'
+      if (gift) logBackend('warn', 'billing.gift_unverified', `Order ${order.orderId} was paid and names a gift it did not buy (another product, customer or order). ${outcome}`)
+      else logBackend('error', 'billing.gift_unverified', `Order ${order.orderId} was paid and names a gift that is gone. ${outcome}`)
       await grantToPayer()
       return
     }
@@ -250,7 +254,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
    * Returns the gift as it now stands, `null` once it is settled here.
    */
   const payPending = async (ctx: RunWriteCtx, gift: Gift, order: GiftOrder & { status: string }): Promise<Gift | null> => {
-    if (order.status !== 'paid') {
+    if (order.status !== 'paid' && order.status !== 'disputed') {
       await voidGift(ctx, gift)
       return null
     }
@@ -263,7 +267,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
   }
 
   /**
-   * A refund (in full or in part) or a dispute of an order: the gift it
+   * A refund (in full or in part) or a lost dispute of an order: the gift it
    * bought is void before its claim. One claimed, or being claimed, keeps
    * its credits with the recipient, and the loss is logged.
    */

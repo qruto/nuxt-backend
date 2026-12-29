@@ -267,6 +267,7 @@ agent files and skills.
 | Was | Now | Change | Note |
 |---|---|---|---|
 | `spendCredits({ metadata, timestamp })` | `spendCredits({ metadata, timestamp }), kept in the usage history` | reshaped | both are kept and shown, where 0.7 dropped them: check that the notes hold nothing a member of the workspace must not read, and that no text is over 500 characters |
+| `spendCredits({ name })` | `spendCredits({ meter })` | reshaped | a spend that names no `meter` (nor `meterId`) throws, where 0.7 charged and recorded nothing |
 | `refundCredits({ metadata })` | — | removed | it was never stored: delete it |
 
 ## [A move to a cheaper plan waits for the end of the paid period](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-move-to-a-cheaper-plan-waits-for-the-end-of-the-paid-period)

@@ -206,12 +206,13 @@ export function createPurchaseRules({ config, catalogIds: generated, products, f
       )
     }
     const unfit = entries.length > METADATA_CLIENT_KEYS
-      || entries.some(([key, value]) => key.length === 0 || key.length > METADATA_KEY_LENGTH || typeof value !== 'string' || value.length > METADATA_VALUE_LENGTH)
+      // A bracket would nest the key in Stripe's form, beside the package's own.
+      || entries.some(([key, value]) => key.length === 0 || key.length > METADATA_KEY_LENGTH || /[[\]]/.test(key) || typeof value !== 'string' || value.length > METADATA_VALUE_LENGTH)
     if (unfit) {
       throw backendError(
         'invalid_input',
         { field: 'metadata' },
-        `[nuxt-backend] Billing: metadata takes at most ${METADATA_CLIENT_KEYS} keys of 1–${METADATA_KEY_LENGTH} characters, with string values of at most ${METADATA_VALUE_LENGTH}.`,
+        `[nuxt-backend] Billing: metadata takes at most ${METADATA_CLIENT_KEYS} keys of 1–${METADATA_KEY_LENGTH} characters and no square bracket, with string values of at most ${METADATA_VALUE_LENGTH}.`,
       )
     }
   }

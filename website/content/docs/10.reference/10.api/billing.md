@@ -611,7 +611,7 @@ Uses [`ReferralProgram`](#referralprogram).
 
 ### Proration
 
-How the provider settles the money difference when a subscription switches product mid-period.
+When a subscription's switch to a dearer product is made.
 
 ```ts
 type Proration = 'invoice' | 'prorate' | 'next_period' | 'reset'
@@ -701,7 +701,7 @@ interface ChangePlanOptions {
   subscriptionId?: string // Which subscription to act on
   plan: string // The plan to switch to, by its catalog key
   interval?: CatalogInterval // The plan's interval
-  proration?: Proration // How to settle the mid-period money difference
+  proration?: Proration // `next_period` keeps the switch for the end of the period paid for
 }
 ```
 
@@ -893,6 +893,8 @@ interface CatalogIds {
   packs?: string[] // The catalog keys of `products` that are credit packs
   passes?: Record<string, CatalogPassIds> // Plan key → its gift
   meters?: Record<string, CreditMeterConfig> // Catalog key → credit meter config
+  // Checkout field key → the field `billing sync --adopt` took over
+  checkoutFields?: Record<string, string>
   quotas?: Record<string, string> // Experimental. Quota key → what it counts
   free?: string // The free plan's key
   welcome?: { meter: string, units: number } // The free plan's welcome credits

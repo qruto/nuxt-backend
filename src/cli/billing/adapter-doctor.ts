@@ -32,7 +32,7 @@ const FAILED_PAYMENT_EMAILS: Record<AdapterName, string> = {
 }
 
 /** What an id at each provider looks like: a Stripe price, a Dodo or a Creem product. */
-const ID_SHAPE: Record<BillingProviderName, { shaped: (id: string) => boolean, what: string }> = {
+export const ID_SHAPE: Record<BillingProviderName, { shaped: (id: string) => boolean, what: string }> = {
   polar: { shaped: id => /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(id), what: 'a product id (a UUID)' },
   stripe: { shaped: id => id.startsWith('price_'), what: 'a price id (price_…), not the product\'s (prod_…)' },
   dodo: { shaped: id => id.startsWith('pdt_'), what: 'a product id (pdt_…)' },

@@ -157,6 +157,14 @@ describe('billing resync', () => {
     expect(process.exitCode).toBe(1)
   })
 
+  it('names the entities the provider refused and those never reached, when the run stops', async () => {
+    vi.mocked(runConvex)
+      .mockResolvedValueOnce({ stdout: '"failed"', stderr: '' })
+      .mockRejectedValueOnce(new ConvexCliError('convex run exited with code 1: rate limited', { code: 1, signal: null, timedOut: false, stderrTail: 'rate limited' }))
+    const { errors } = await resync('--entity', 'team_1,team_2,team_3')
+    expect(errors.map(error => error.fix)).toEqual([null, 'npx nuxt-backend billing resync --entity team_1', 'npx nuxt-backend billing resync --entity team_2,team_3'])
+  })
+
   it.each([
     [' , ', 'name at least one billing entity id'],
     [Array.from({ length: 101 }, (_, i) => `team_${i}`).join(','), 'at most 100 entities at a time'],

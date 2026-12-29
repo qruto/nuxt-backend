@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getBackendError } from '#hub/errors'
 import { setupBilling } from '#hub/billing'
 import type { SetupBillingConfig } from '../../src/convex/billing/types/setup'
 import type { Catalog } from '#hub/catalog'
@@ -29,7 +30,7 @@ const components = {
     referrals: { offerFor: ref('referrals.offerFor'), orderPaid: ref('referrals.orderPaid'), orderRefunded: ref('referrals.orderRefunded') },
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, ref(name)])),
     gifts: Object.fromEntries(['create', 'activePass', 'get', 'trialPassTaken', 'startTrialPass', 'registerSweep'].map(name => [name, ref(`gifts.${name}`)])),
-    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'isMarked', 'markOnce', 'recordWithdrawal', 'withdrawalOf', 'withdrawablePacks', 'withdrawPack', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
+    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'isMarked', 'markOnce', 'recordWithdrawal', 'dropWithdrawal', 'withdrawalOf', 'withdrawablePacks', 'withdrawPack', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
     records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'recordCheckout', 'dropCheckout'].map(name => [name, ref(`records.${name}`)])),
     ledger: { setPlanState: ref('ledger.setPlanState') },
     consents: { latest: ref('consents.latest') },
@@ -138,7 +139,7 @@ function withSubscriptions(subscriptions: Array<Record<string, unknown>>) {
 
 /** One request to the fake Polar API. */
 interface ApiCall { method: string, path: string, body: Record<string, unknown> }
-const api = { calls: [] as ApiCall[] }
+const api = { calls: [] as ApiCall[], cancel: 200, read: null as string | null }
 const iso = (at: unknown) => typeof at === 'number' ? new Date(at).toISOString() : at ?? null
 
 /** Polar's API as far as the lifecycle and the checkout ask it, every request kept in `api.calls`. */
@@ -152,8 +153,10 @@ async function polarApi(input: RequestInfo | URL, init?: RequestInit): Promise<R
   const [, subscriptionId] = /^subscriptions\/(.+)$/.exec(path) ?? []
   if (subscriptionId && method === 'PATCH') {
     const row = held.find(subscription => subscription.subscriptionId === subscriptionId) ?? pro
+    if (api.cancel !== 200) return new Response('{}', { status: api.cancel })
     return json({ id: subscriptionId, customer_id: 'cus_1', customer: { external_id: row.entityId }, product_id: row.productId, status: body.revoke ? 'canceled' : row.status, cancel_at_period_end: body.cancel_at_period_end ?? row.cancelAtPeriodEnd, current_period_start: iso(row.currentPeriodStart), current_period_end: iso(row.currentPeriodEnd), ended_at: body.revoke ? new Date().toISOString() : null, amount: row.amount, currency: row.currency, modified_at: new Date().toISOString() })
   }
+  if (subscriptionId && api.read) return json({ id: subscriptionId, customer_id: 'cus_1', customer: { external_id: 'u1' }, product_id: 'prod_pro', status: api.read, cancel_at_period_end: false, created_at: iso(pro.createdAt), current_period_start: iso(pro.currentPeriodStart), current_period_end: iso(periodEnd), ended_at: null, amount: 2900, currency: 'usd', modified_at: new Date().toISOString() })
   if (path === 'checkouts' && method === 'POST') return json({ id: 'co_1', url: 'https://checkout/1', client_secret: 'cs_1', expires_at: new Date(Date.now() + DAY).toISOString() })
   return new Response('{}', { status: 404 })
 }
@@ -167,6 +170,7 @@ beforeEach(() => {
   vi.restoreAllMocks()
   vi.clearAllMocks()
   sent.length = 0
+  Object.assign(api, { cancel: 200, read: null })
   recorded.length = 0
   held = []
   api.calls = []
@@ -186,6 +190,13 @@ describe('save offers', () => {
       const outcome = await invoke(billing.api.cancelSubscription)(makeCtx({ 'lifecycle.recordOffer': 'offer_1' }), { reason: 'missing_features' })
       expect(outcome, downgrade).toEqual({ canceled: true, endsAt: periodEnd })
     }
+  })
+
+  it('offers no plan that costs more than the one held as a downgrade', async () => {
+    withSubscriptions([{ ...pro, productId: 'prod_starter', amount: 900 }])
+    const billing = make({ saveOffers: { missing_features: { downgrade: 'pro' } } })
+    expect(await invoke(billing.api.getCancelFlow)(makeCtx(), {})).toEqual({ offers: false, reasons: [] })
+    expect(await invoke(billing.api.cancelSubscription)(makeCtx({ 'lifecycle.recordOffer': 'offer_1' }), { reason: 'missing_features' })).toMatchObject({ canceled: true })
   })
 
   it('makes no pause on a plan with no running period to follow', async () => {
@@ -234,6 +245,44 @@ describe('the withdrawal', () => {
     expect(patched()).toEqual([['sub_1', { revoke: true }]])
     expect(ctx.calls.some(([name]) => name === 'ref:lifecycle.recordWithdrawal')).toBe(true)
     expect(errorLines()).toContainEqual(expect.stringContaining('billing.withdrawal_receipt_failed'))
+  })
+
+  describe('when the provider does not end the subscription', () => {
+    const withdraw = async (cancel: number, read: string | null) => {
+      Object.assign(api, { cancel, read })
+      withSubscriptions([recent])
+      const ctx = makeCtx({ 'lifecycle.recordWithdrawal': true })
+      const outcome = await invoke(make({ withdrawal: true }).api.withdraw)(ctx, {}).catch((error: unknown) => error)
+      return { outcome, names: ctx.calls.map(([name]) => name) }
+    }
+    const dropped = 'ref:lifecycle.dropWithdrawal'
+
+    it('takes the withdrawal back when it refuses, or did not answer and the subscription runs', async () => {
+      for (const [status, read] of [[422, null], [503, 'active']] as const) {
+        const { outcome, names } = await withdraw(status, read)
+        expect(getBackendError(outcome)).toMatchObject({ code: 'unavailable' })
+        expect(names.indexOf(dropped)).toBeGreaterThan(names.indexOf('ref:lifecycle.recordWithdrawal'))
+      }
+      expect(sent).toEqual([])
+      expect(recorded.filter(event => event.type === 'billing.contract_withdrawn')).toEqual([])
+    })
+
+    it('keeps the withdrawal, its event and its receipt when the answer was lost but the subscription ended', async () => {
+      const { outcome, names } = await withdraw(503, 'canceled')
+      expect(outcome).toEqual({ withdrawnAt: expect.any(Number) })
+      expect(names).not.toContain(dropped)
+      expect(sent).toHaveLength(1)
+      expect(recorded).toContainEqual(expect.objectContaining({ type: 'billing.contract_withdrawn' }))
+      expect(errorLines()).toEqual([])
+    })
+
+    it('keeps it and says so when nobody can read whether the subscription ended', async () => {
+      const { outcome, names } = await withdraw(503, null)
+      expect(outcome).toEqual({ withdrawnAt: expect.any(Number) })
+      expect(names).not.toContain(dropped)
+      expect(sent).toHaveLength(1)
+      expect(errorLines()).toContainEqual(expect.stringContaining('billing.withdrawal_unconfirmed'))
+    })
   })
 
   it('sends no receipt to a caller whose sign-in carries no email', async () => {

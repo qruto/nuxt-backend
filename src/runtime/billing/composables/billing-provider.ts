@@ -5,6 +5,7 @@ import { openUrl } from '../../core/utils/open-url'
 import { usePageOrigin } from '../../core/utils/page-origin'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { failedCheckout } from '../utils/checkout-return'
+import { onSite } from '../utils/pricing-bindings'
 import type { BillingApi, BillingPage, CheckoutItem, CheckoutOptions, GiftOptions, PageFetcher, ProviderPager, ProviderPagerOptions } from './use-billing'
 
 // The round trips to the billing provider that more than one composable
@@ -56,7 +57,7 @@ export function createCheckout(billing: BillingApi) {
     if (!runCheckout) notConfigured('checkout')
     // Trying again: the last payment's failure is said no more.
     failedCheckout.value = false
-    const successUrl = opts.successUrl ?? (typeof window !== 'undefined' ? window.location.href : '')
+    const successUrl = opts.successUrl === undefined ? (typeof window !== 'undefined' ? window.location.href : '') : onSite(opts.successUrl)
     const customerIpAddress = await visitorIp()
     const { url } = await runCheckout({
       ...(item.pack === undefined ? { plan: item.plan, ...(item.interval ? { interval: item.interval } : {}) } : { pack: item.pack }),
@@ -150,6 +151,8 @@ export function createProviderPager<Item>(
   const loading = ref(Boolean(fetchPage) && immediate)
 
   const enabled = () => (options.enabled ? options.enabled() : true)
+  /** Whether it is not known yet who reads: a session still loading is no visitor's empty history. */
+  const settling = () => !enabled() && options.settling?.() === true
 
   // Loads overlap: a filter or a sign-out reloads page 1 while a `next()`
   // is still on its way, and either may answer last. Only the latest load
@@ -161,6 +164,10 @@ export function createProviderPager<Item>(
   async function load(wanted: number): Promise<void> {
     const run = ++latest
     const target = byCursor.value ? Math.min(wanted, starts.value.length) : wanted
+    if (fetchPage && settling()) {
+      loading.value = true
+      return
+    }
     if (!fetchPage || !enabled()) {
       items.value = []
       total.value = undefined
@@ -191,7 +198,7 @@ export function createProviderPager<Item>(
     if (immediate) onMounted(() => load(page.value))
     // A page size or filter change invalidates the position, not just the data.
     watch(
-      () => [toValue(options.limit), options.watchSources?.(), enabled()],
+      () => [toValue(options.limit), options.watchSources?.(), enabled(), settling()],
       restart,
       { flush: 'post' },
     )
@@ -221,7 +228,7 @@ export function createProviderPager<Item>(
     }),
     hasPrevious: computed(() => page.value > 1),
     isLoading: computed(() => loading.value),
-    isReady: computed(() => !fetchPage || !enabled() || (items.value !== undefined && !loading.value && error.value === null)),
+    isReady: computed(() => !fetchPage || (!enabled() && !settling()) || (items.value !== undefined && !loading.value && error.value === null)),
     error: computed(() => error.value),
     refresh: () => load(page.value),
     next: async () => {
@@ -251,7 +258,7 @@ export function createGiftCheckout(billing: BillingApi) {
   const origin = usePageOrigin()
   return async (item: string, opts: GiftOptions & { recipientEmail: string, months?: number, deliverAt?: Date | number }): Promise<string> => {
     if (!runGiftCheckout) notConfigured('gift')
-    const successUrl = opts.successUrl ?? (typeof window !== 'undefined' ? window.location.href : '')
+    const successUrl = opts.successUrl === undefined ? (typeof window !== 'undefined' ? window.location.href : '') : onSite(opts.successUrl)
     const { url } = await runGiftCheckout({
       ...(opts.months === undefined ? { pack: item } : { plan: item, months: opts.months }),
       ...(opts.deliverAt === undefined ? {} : { deliverAt: new Date(opts.deliverAt).getTime() }),
