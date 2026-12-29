@@ -559,7 +559,6 @@ export const billingTables = {
     .index('userId_at', ['userId', 'at'])
     .index('userId_meterId_at', ['userId', 'meterId', 'at'])
     .index('meterId_at', ['meterId', 'at'])
-    .index('externalId', ['externalId'])
     .index('userId_externalId', ['userId', 'externalId'])
     .index('mirror_at', ['mirror', 'at']),
   // What the provider's subscription carries and the synced subscriptions

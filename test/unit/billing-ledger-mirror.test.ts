@@ -13,7 +13,7 @@ const records = { unmirroredUsage: 'unmirroredUsage', markMirrored: 'markMirrore
 const NOW = Date.UTC(2027, 0, 10)
 
 let ingest: ReturnType<typeof vi.fn>
-let pending: Array<{ externalId: string, customerId: string, meterId: string, name: string, amount: number, at: number, metadata?: Record<string, string | number | boolean> }>
+let pending: Array<{ id: string, entityId: string, externalId: string, customerId: string, meterId: string, name: string, amount: number, at: number, metadata?: Record<string, string | number | boolean> }>
 let calls: Array<[string, Record<string, unknown>]>
 
 const contextOf = (meters: boolean, { client = () => ({ usage: { ingest } }), accessToken = 'polar_oat_fake' as string | undefined } = {}) => ({
@@ -45,7 +45,7 @@ beforeEach(() => {
   }
 })
 
-const row = (index: number) => ({ externalId: `s${index}`, customerId: 'cus_1', meterId: 'mtr_credits', name: 'ai_spend', amount: 3, at: NOW - index })
+const row = (index: number) => ({ id: `row${index}`, entityId: 'w1', externalId: `s${index}`, customerId: 'cus_1', meterId: 'mtr_credits', name: 'ai_spend', amount: 3, at: NOW - index })
 
 describe('the meter mirror', () => {
   test('names the provider and the runner of a spend\'s overage, where the provider has meters', async () => {
@@ -54,12 +54,12 @@ describe('the meter mirror', () => {
     expect(calls).toEqual([])
   })
 
-  test('sends a batch as usage records by the spend\'s id, marks it, and runs again at once after a full batch', async () => {
+  test('sends a batch as usage records by the entity and the spend\'s id, marks it, and runs again at once after a full batch', async () => {
     const mirror = createLedgerMirror(contextOf(true))
     pending = [row(1), row(2)]
     expect(await mirror.mirrorBatch(ctx)).toBeNull()
-    expect(ingest).toHaveBeenCalledWith([{ id: 's1', customerId: 'cus_1', meter: 'ai_tokens', property: 'amount', units: 3, at: NOW - 1 }, { id: 's2', customerId: 'cus_1', meter: 'ai_tokens', property: 'amount', units: 3, at: NOW - 2 }])
-    expect(calls.find(([reference]) => reference === 'markMirrored')?.[1]).toEqual({ externalIds: ['s1', 's2'] })
+    expect(ingest).toHaveBeenCalledWith([{ id: 'w1:s1', customerId: 'cus_1', meter: 'ai_tokens', property: 'amount', units: 3, at: NOW - 1 }, { id: 'w1:s2', customerId: 'cus_1', meter: 'ai_tokens', property: 'amount', units: 3, at: NOW - 2 }])
+    expect(calls.find(([reference]) => reference === 'markMirrored')?.[1]).toEqual({ ids: ['row1', 'row2'] })
     pending = Array.from({ length: MIRROR_BATCH + 5 }, (_, index) => row(index))
     expect(await mirror.mirrorBatch(ctx)).toBe(NOW)
   })
@@ -67,7 +67,7 @@ describe('the meter mirror', () => {
   test('sends what the spend said of itself with it', async () => {
     pending = [{ ...row(1), metadata: { userId: 'ada', pages: 3 } }]
     await createLedgerMirror(contextOf(true)).mirrorBatch(ctx)
-    expect(ingest).toHaveBeenCalledWith([expect.objectContaining({ id: 's1', units: 3, metadata: { userId: 'ada', pages: 3 } })])
+    expect(ingest).toHaveBeenCalledWith([expect.objectContaining({ id: 'w1:s1', units: 3, metadata: { userId: 'ada', pages: 3 } })])
   })
 
   test('leaves a batch the provider may take later pending, tried again in 10 minutes; sets a spend it refuses for good aside', async () => {
@@ -79,7 +79,7 @@ describe('the meter mirror', () => {
     expect(calls.some(([reference]) => reference === 'markMirrored')).toBe(false)
     ingest.mockRejectedValueOnce(new BillingHttpError('stripe', 'usage report', 400))
     expect(await mirror.mirrorBatch(ctx)).toBeNull()
-    expect(calls.filter(([reference]) => reference === 'markMirrored').map(([, args]) => args)).toEqual([{ externalIds: ['s1'], refused: true }])
+    expect(calls.filter(([reference]) => reference === 'markMirrored').map(([, args]) => args)).toEqual([{ ids: ['row1'], refused: true }])
   })
 
   // A3c1 review: a token without the scope, or a meter gone, set every spend aside as refused for good, one by one.
@@ -100,12 +100,12 @@ describe('the meter mirror', () => {
     pending = Array.from({ length: 8 }, (_, index) => row(index))
     vi.spyOn(console, 'error').mockImplementation(() => {})
     ingest.mockImplementation(async (sent: Array<{ id: string }>) => {
-      if (sent.some(each => each.id === 's5')) throw new BillingHttpError('stripe', 'usage report', 400)
+      if (sent.some(each => each.id === 'w1:s5')) throw new BillingHttpError('stripe', 'usage report', 400)
     })
     expect(await mirror.mirrorBatch(ctx)).toBeNull()
-    const marked = calls.filter(([reference]) => reference === 'markMirrored').map(([, args]) => args as { externalIds: string[], refused?: boolean })
-    expect(marked.filter(each => each.refused).flatMap(each => each.externalIds)).toEqual(['s5'])
-    expect(marked.filter(each => !each.refused).flatMap(each => each.externalIds).sort()).toEqual(['s0', 's1', 's2', 's3', 's4', 's6', 's7'])
+    const marked = calls.filter(([reference]) => reference === 'markMirrored').map(([, args]) => args as { ids: string[], refused?: boolean })
+    expect(marked.filter(each => each.refused).flatMap(each => each.ids)).toEqual(['row5'])
+    expect(marked.filter(each => !each.refused).flatMap(each => each.ids).sort()).toEqual(['row0', 'row1', 'row2', 'row3', 'row4', 'row6', 'row7'])
     // Halves down to the one: never more sends than twice the depth past the first.
     expect(ingest.mock.calls.length).toBeLessThanOrEqual(1 + 2 * Math.ceil(Math.log2(8)))
   })

@@ -403,7 +403,8 @@ export const invoiceFilesOf = query({
   },
 })
 
-const vMirrored = v.object({ externalId: v.string(), customerId: v.string(), meterId: v.string(), name: v.string(), amount: v.number(), at: v.number(), metadata: v.optional(vUsageMetadata) })
+/** A spend the meter mirror has not sent: its row, the entity that spent, and what the provider's meter is told. */
+const vMirrored = v.object({ id: v.string(), entityId: v.string(), externalId: v.string(), customerId: v.string(), meterId: v.string(), name: v.string(), amount: v.number(), at: v.number(), metadata: v.optional(vUsageMetadata) })
 
 /** The spends the meter mirror has yet to send, oldest first. */
 export const unmirroredUsage = query({
@@ -412,17 +413,17 @@ export const unmirroredUsage = query({
   handler: async (ctx, { limit }) => {
     const rows = await ctx.db.query('billingUsage').withIndex('mirror_at', q => q.eq('mirror', 'pending')).take(Math.min(Math.max(1, limit), 500))
     // The overage alone; a row from before the mirror sent overage alone sends what it was queued with.
-    return rows.map(({ externalId, customerId, meterId, name, amount, overage, at, metadata }) => ({ externalId, customerId: customerId ?? '', meterId, name, amount: overage ?? amount, at, ...(metadata ? { metadata } : {}) }))
+    return rows.map(({ _id, userId, externalId, customerId, meterId, name, amount, overage, at, metadata }) => ({ id: _id, entityId: userId, externalId, customerId: customerId ?? '', meterId, name, amount: overage ?? amount, at, ...(metadata ? { metadata } : {}) }))
   },
 })
 
 /** Mark spends the provider's meter took, or with `refused` the ones it refused for good: set aside, out of the mirror's way. */
 export const markMirrored = mutation({
-  args: { externalIds: v.array(v.string()), refused: v.optional(v.boolean()) },
+  args: { ids: v.array(v.id('billingUsage')), refused: v.optional(v.boolean()) },
   returns: v.null(),
-  handler: async (ctx, { externalIds, refused }) => {
-    for (const externalId of externalIds) {
-      const row = await ctx.db.query('billingUsage').withIndex('externalId', q => q.eq('externalId', externalId)).first()
+  handler: async (ctx, { ids, refused }) => {
+    for (const id of ids) {
+      const row = await ctx.db.get('billingUsage', id)
       if (row?.mirror === 'pending') await ctx.db.patch('billingUsage', row._id, { mirror: refused ? 'refused' : 'sent' })
     }
     return null
