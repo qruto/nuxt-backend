@@ -8101,7 +8101,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           subscriptionId: string;
         },
         null | {
-          credits: { total: number; unused: number };
+          credits: { total: number; used: number };
           currency: string;
           due: number | null;
           paid: number;
