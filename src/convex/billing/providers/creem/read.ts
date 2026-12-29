@@ -1,3 +1,4 @@
+import { CONSENT_METADATA_KEYS } from '../../consent.js'
 import { claimOf, idOf, loggableId, millis, num, startOf, str, stringMetadata } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
 import type { ProviderEvent, ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
@@ -55,6 +56,21 @@ function priceOf(data: Raw): Pick<ProviderSubscription, 'amount' | 'currency'> {
 }
 
 /**
+ * The metadata key of a subscription that its buyer took again in Creem's
+ * portal, which names the ended one. Creem copies all of that one's metadata
+ * beside it (test store, 2026-12-29).
+ */
+const RESUBSCRIBED_KEY = 'resubscribed_from_subscription_id'
+
+/** The metadata a subscription's order keeps. A copy ({@link RESUBSCRIBED_KEY}) says nothing of the buyer's consent: Creem's portal showed them no box. */
+function orderMetadata(value: unknown): Record<string, string> {
+  const metadata = stringMetadata(value)
+  if (!metadata[RESUBSCRIBED_KEY]) return metadata
+  const { [CONSENT_METADATA_KEYS.at]: _at, [CONSENT_METADATA_KEYS.version]: _version, ...copied } = metadata
+  return copied
+}
+
+/**
  * A subscription. Creem has no field for a trial's end: a trial is the
  * subscription's current period (the sandbox's one-day trial ran from
  * `current_period_start_date` for a day), so `trialEnd` is the period's end
@@ -78,6 +94,7 @@ export function readCreemSubscription(value: unknown): ProviderSubscription | nu
     id,
     customerId,
     ...claimOf(data.metadata),
+    ...(stringMetadata(data.metadata)[RESUBSCRIBED_KEY] ? { resubscribed: true as const } : {}),
     productId,
     status,
     cancelAtPeriodEnd: data.status === 'scheduled_cancel',
@@ -176,7 +193,7 @@ export function creemOrder(value: unknown, of: unknown = null): ProviderOrder | 
     periodStart,
     periodEnd: creemTime(data.period_end),
     paidAt,
-    metadata: stringMetadata(subscription?.metadata),
+    metadata: orderMetadata(subscription?.metadata),
     updatedAt: null,
   }
 }

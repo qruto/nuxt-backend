@@ -6113,6 +6113,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                     productId: string;
                   };
                   productId: string;
+                  resubscribed?: true;
                   resumesAt: null | number;
                   startedAt?: number;
                   status:
@@ -6179,6 +6180,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                       productId: string;
                     };
                     productId: string;
+                    resubscribed?: true;
                     resumesAt: null | number;
                     startedAt?: number;
                     status:
@@ -6266,6 +6268,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                     productId: string;
                   };
                   productId: string;
+                  resubscribed?: true;
                   resumesAt: null | number;
                   startedAt?: number;
                   status:
@@ -6332,6 +6335,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                       productId: string;
                     };
                     productId: string;
+                    resubscribed?: true;
                     resumesAt: null | number;
                     startedAt?: number;
                     status:

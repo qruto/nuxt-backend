@@ -524,6 +524,35 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         await deliver(events.created(sold(ada, 'year', 'sub_replaced', keys[0])))
         expect([cancelled('sub_dashboard'), cancelled('sub_replaced'), await told(ada)]).toEqual([0, 0, []])
       })
+
+      if (fixture.name === 'creem') {
+        // The payment run of 2026-12-29: a person took an ended plan again in Creem's portal beside the one that ran, and paid for both.
+        test('taken again in Creem\'s portal is cancelled and refunded beside a plan that runs, and is a plan like any other, with no consent, once none does', async () => {
+          const { ada, first, keys } = await paidFirst()
+          const again = (id: string) => {
+            const plan = sold(ada, 'year', id, keys[1])
+            // Creem copies the ended subscription's metadata, and names it.
+            return { ...plan, metadata: { ...plan.metadata, digitalConsentAt: '2026-01-01T00:00:00.000Z', digitalConsentVersion: '2026-01-01', resubscribed_from_subscription_id: 'sub_before' } }
+          }
+          await deliver(events.created(sold(ada, 'year', 'sub_before', keys[1])))
+          await deliver(events.ended(sold(ada, 'year', 'sub_before', keys[1])))
+          const second = again('sub_second')
+          fixture.hold(events.created(second), api)
+          await deliver(events.charge(second, 'order_second'))
+          expect([cancelled('sub_first'), cancelled('sub_second')]).toEqual([0, 1])
+          expect(refunded().map(refundedOrder)).toEqual([expect.stringContaining('order_second')])
+          expect([await credits(ada), (await current(ada))?.id]).toEqual([400, 'sub_first'])
+          await deliver(events.ended(second))
+          await deliver(events.ended(first))
+          const third = again('sub_third')
+          fixture.hold(events.created(third), api)
+          await deliver(events.charge(third, 'order_third'))
+          expect([cancelled('sub_third'), (await current(ada))?.id]).toEqual([0, 'sub_third'])
+          const { order } = await t.query(components.backend.records.effectRecords, { provider: 'creem', orderId: 'order_third' })
+          expect(order?.metadata).toMatchObject({ checkout_key: keys[1] })
+          expect(order?.metadata).not.toHaveProperty('digitalConsentAt')
+        })
+      }
     })
 
     test('tells the provider what a switch does to a running trial: kept for a plan whose own trial would still run, ended with a first payment for one without', async () => {

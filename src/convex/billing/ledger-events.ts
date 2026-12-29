@@ -213,14 +213,15 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
 
   /**
    * An extra subscription (the pipeline's `extra`: a second plan paid from a
-   * checkout opened before the first one was) ended at the provider. Every
+   * checkout opened before the first one was, or taken again in the
+   * provider's portal) ended at the provider. Every
    * change of it asks again, so one the provider would not cancel is tried
    * at its next charge too.
    */
   const endExtra = async (effect: PendingEffect): Promise<void> => {
     const { kind, subscriptionId } = effect
     if (kind === 'subscription.ended' || subscriptionId === undefined || !await cancelIf(subscriptionId, status => status !== 'ended')) return
-    logBackend('warn', 'billing.extra_subscription_ended', `Subscription ${subscriptionId} of billing entity ${effect.entityId} started beside a paid one, from a checkout opened before that one was paid. It was cancelled at ${effect.provider}, and what was paid for it is refunded.`)
+    logBackend('warn', 'billing.extra_subscription_ended', `Subscription ${subscriptionId} of billing entity ${effect.entityId} started beside a paid one: from a checkout opened before that one was paid, or taken again in the provider's portal. It was cancelled at ${effect.provider}, and what was paid for it is refunded.`)
   }
 
   /** What was paid for an extra subscription, refunded whole. Tried again until the provider took it; one refunded already is done. */

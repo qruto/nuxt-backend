@@ -470,7 +470,7 @@ export const BACKEND_EVENTS = {
     scope: 'entity',
     data: { productId: STRING, amount: OPTIONAL_NUMBER, currency: OPTIONAL_STRING },
     channels: ['in-app'],
-    description: 'A second plan was bought from a checkout opened before the first one was paid: its subscription was cancelled at once, and its payment (`amount`, in the currency\'s smallest unit, absent when nothing was charged) refunded in full. `targetId` is the subscription.',
+    description: 'A second plan was bought beside a running one, from a checkout opened before the first one was paid or again in the provider\'s portal: its subscription was cancelled at once, and its payment (`amount`, in the currency\'s smallest unit, absent when nothing was charged) refunded in full. `targetId` is the subscription.',
     recordedBy: BY_WEBHOOK,
   },
   'billing.subscription_past_due': {

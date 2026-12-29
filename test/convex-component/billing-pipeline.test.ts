@@ -1049,6 +1049,24 @@ describe('applyDelivery: a second plan paid from a checkout opened before the fi
     expect(await starts()).toBe(false)
   })
 
+  test('is an extra one when the buyer took it again in the provider\'s portal, however old the checkout whose key it copies', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    // The checkout sold another subscription, long ago; or its row is gone.
+    await checkout('key_2', { createdAt: T0 - 90 * DAY })
+    await t.run(async (ctx) => {
+      for (const row of await ctx.db.query('billingCheckouts').collect()) await ctx.db.patch('billingCheckouts', row._id, { subscriptionId: 'sub_0' })
+    })
+    expect(await start(second({ resubscribed: true }))).toBe(true)
+  })
+
+  test.each<[string, Partial<ProviderSubscription>, Partial<Args>]>([
+    ['the app allows several', {}, { onePlan: false }],
+    ['it started long ago', { startedAt: now - 5 * DAY }, {}],
+  ])('taken again in the provider\'s portal, is a plan like any other where %s', async (_case, patch, rest) => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    expect(await start(second({ resubscribed: true, ...patch }), rest)).toBe(false)
+  })
+
   test('is a plan like any other beside one a former provider still charges', async () => {
     await known('wh_1', subscription(), T0, [], 'stripe')
     await checkout('key_2')

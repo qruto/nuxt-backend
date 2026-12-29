@@ -32,6 +32,7 @@ const vSubscription = v.object({
   customerId: v.string(),
   entityId: vNullableString,
   checkoutKey: v.optional(v.string()),
+  resubscribed: v.optional(v.literal(true)),
   productId: v.string(),
   status: v.union(v.literal('incomplete'), v.literal('trialing'), v.literal('active'), v.literal('past_due'), v.literal('paused'), v.literal('ended')),
   cancelAtPeriodEnd: v.boolean(),
@@ -367,17 +368,22 @@ const EXTRA_WITHIN_MS = 3 * 86_400_000
 /** What a delivery says, for the checkout a subscription of it was sold through. */
 type Said = Pick<ApplyDeliveryArgs, 'events' | 'reads'>
 
-/** The app's checkout a subscription of the delivery was sold through, by the key it carries: `null` for one made in the provider's dashboard or by a payment link. */
-async function checkoutBehind(ctx: MutationCtx, { events, reads = [] }: Said, subscriptionId: string): Promise<Doc<'billingCheckouts'> | null> {
+/** Where a subscription of the delivery was sold: the app's checkout, by the key it carries; the provider's own `portal`, where the buyer took an ended plan again; `null` for one made in the provider's dashboard or by a payment link. */
+async function soldBy(ctx: MutationCtx, { events, reads = [] }: Said, subscriptionId: string): Promise<Doc<'billingCheckouts'> | 'portal' | null> {
   const states = [...reads, ...events].flatMap(event => event.type === 'subscription.updated' ? [event.subscription] : event.type === 'order.paid' && event.subscription ? [event.subscription.subscription] : [])
+  // The key a portal copied is the ended subscription's.
+  if (states.some(state => state.id === subscriptionId && state.resubscribed)) return 'portal'
   const key = states.find(state => state.id === subscriptionId && state.checkoutKey !== undefined)?.checkoutKey
   return key === undefined ? null : ctx.db.query('billingCheckouts').withIndex('key', q => q.eq('key', key)).first()
 }
 
+/** Whether a subscription that started then may still be ended as an extra one. */
+const startedNow = (row: SubscriptionRow, now: number): boolean => (row.startedAt ?? now) >= now - EXTRA_WITHIN_MS
+
 /** Whether a checkout started this subscription, now: opened for its entity shortly before the start, and not the start of another one, whose id a change of plan replaced. */
 async function startedBy(ctx: MutationCtx, checkout: Doc<'billingCheckouts'>, row: SubscriptionRow, now: number): Promise<boolean> {
   const startedAt = row.startedAt ?? now
-  if (checkout.provider !== row.provider || checkout.entityId !== row.entityId || startedAt < now - EXTRA_WITHIN_MS || !opensStart(checkout.createdAt, startedAt)) return false
+  if (checkout.provider !== row.provider || checkout.entityId !== row.entityId || !startedNow(row, now) || !opensStart(checkout.createdAt, startedAt)) return false
   const { orderId, subscriptionId = row.subscriptionId } = checkout
   if (subscriptionId !== row.subscriptionId) return false
   const order = orderId === undefined ? null : await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', row.provider).eq('orderId', orderId)).unique()
@@ -386,27 +392,28 @@ async function startedBy(ctx: MutationCtx, checkout: Doc<'billingCheckouts'>, ro
 
 /**
  * Whether a subscription that starts is an extra one: its entity has a paid
- * one running at the provider already, as two checkouts opened side by side
- * were both paid, where the app sells one plan. It never gives the plan or
- * its credits, and its effects cancel and refund it. One no checkout of the
- * app's started (made in the provider's dashboard on purpose) is never
- * extra, nor one beside a trial or a plan whose payment fails: the buyer may
- * mean it to take that one's place.
+ * one running at the provider already, where the app sells one plan: two
+ * checkouts opened side by side were both paid, or the buyer took an ended
+ * plan again in the provider's portal, which knows no such rule. It never
+ * gives the plan or its credits, and its effects cancel and refund it. One
+ * made in the provider's dashboard on purpose is never extra, nor one beside
+ * a trial or a plan whose payment fails: the buyer may mean it to take that
+ * one's place.
  */
-async function isSecond(ctx: MutationCtx, checkout: Doc<'billingCheckouts'> | null, row: SubscriptionRow, now: number): Promise<boolean> {
-  if (!checkout || row.free || row.status === 'ended') return false
+async function isSecond(ctx: MutationCtx, sold: Doc<'billingCheckouts'> | 'portal' | null, row: SubscriptionRow, now: number): Promise<boolean> {
+  if (!sold || row.free || row.status === 'ended') return false
   const running = await ctx.db.query('billingSubscriptions').withIndex('entityId_endedAt', q => q.eq('entityId', row.entityId).eq('endedAt', null)).collect()
   if (!running.some(each => each.provider === row.provider && each.subscriptionId !== row.subscriptionId && !each.free && !each.extra && (each.status === 'active' || each.status === 'paused'))) return false
-  return startedBy(ctx, checkout, row, now)
+  return sold === 'portal' ? startedNow(row, now) : startedBy(ctx, sold, row, now)
 }
 
 /** Whether a subscription's row is an extra one's ({@link isSecond}): judged as it starts, until its first charge, and kept from then on. `said` is `null` where nothing is judged (several plans allowed, a rebuild). */
 async function extraOf(ctx: MutationCtx, stored: Doc<'billingSubscriptions'> | null, row: SubscriptionRow, said: Said | null, now: number): Promise<true | undefined> {
   const starting = stored === null || (stored.status === 'incomplete' && !await ctx.db.query('billingOrders').withIndex('subscriptionId_paidAt', q => q.eq('subscriptionId', row.subscriptionId)).first())
   if (!said || !starting) return stored?.extra
-  const checkout = await checkoutBehind(ctx, said, row.subscriptionId)
-  if (checkout?.entityId === row.entityId && checkout.subscriptionId === undefined) await ctx.db.patch('billingCheckouts', checkout._id, { subscriptionId: row.subscriptionId })
-  return await isSecond(ctx, checkout, row, now) || undefined
+  const sold = await soldBy(ctx, said, row.subscriptionId)
+  if (sold && sold !== 'portal' && sold.entityId === row.entityId && sold.subscriptionId === undefined) await ctx.db.patch('billingCheckouts', sold._id, { subscriptionId: row.subscriptionId })
+  return await isSecond(ctx, sold, row, now) || undefined
 }
 
 /** How long a subscription read at its `wakeAt` that the provider has not moved on yet waits for the next read. */

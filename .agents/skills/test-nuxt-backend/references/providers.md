@@ -1,6 +1,6 @@
 # The four providers
 
-Ran on 0.7 on 2026-12-16: every flow on Polar, Stripe and Dodo but the dashboard resends (9 on Stripe and Dodo). Creem has not run on 0.7. **proven**: the recipe ran on the sandbox here. **documented**: the provider's docs say so, and nobody has run it here. **unknown**: neither.
+Ran on 0.7 on 2026-12-16: every flow on Polar, Stripe and Dodo but the dashboard resends (9 on Stripe and Dodo). Creem ran on the code of 0.8 on 2026-12-29, all but flow 7 and the dashboard resend. **proven**: the recipe ran on the sandbox here. **documented**: the provider's docs say so, and nobody has run it here. **unknown**: neither.
 
 On every provider:
 
@@ -23,7 +23,7 @@ On every provider:
 | 4 Plan change | yes | yes | yes | yes: our backend keeps the ones that wait. None in a trial or with a discount |
 | 5 Cancel and reactivate | yes | yes | yes | yes |
 | 6 Card update in the portal | yes | yes | yes | yes |
-| 7 Failed renewal and recovery | yes | yes | yes | **unknown** how to make it fail |
+| 7 Failed renewal and recovery | yes | yes | yes | **not run**: its test mode cannot make one |
 | 8 Refund | yes | yes | yes | whole order only: a part is **refused** |
 | 9 Duplicate and replay | yes, from the app | dashboard | dashboard | dashboard of a claimed store, with a new id |
 | 10 Trial, trial to paid | yes | yes | yes | yes |
@@ -73,17 +73,19 @@ A thing the capability table lacks is refused as `unavailable`, reason `provider
 
 ## Creem
 
-- **Cards:** good `4111 1111 1111 1111`, declined `4507 9900 0000 0028`, no funds `4507 9900 0000 0010`. Any future date, any CVV. The page has two steps: name, then **Continue to payment**. A decline keeps the buyer there with a message, and leaves no row.
+- **Cards:** good `4111 1111 1111 1111`, declined `4507 9900 0000 0028`, no funds `4507 9900 0000 0010`. Any future date, any CVV. The page has two steps: name, then **Continue to payment**. A decline keeps the buyer there with a message, and leaves no row. The price includes the VAT, so an order's `amount` is the price.
 - **The store:** `node $P creem store` makes one without an account and keeps its key and claim token in `.env.sandbox`. It lives seven days. Until a person claims it at creem.io/claim, it has no dashboard and its buyers get no mail.
 - **Webhook:** `billing sync` does not make it. Without `CREEM_WEBHOOK_SECRET` in `.env.sandbox`, the script's `switch` does, and keeps the secret there.
 - **No return to the site:** Creem refuses a return address with a port on any host but `localhost`, so the buyer stays on its page. Open `/playground/pricing` by hand. To test the signed return, browse the dev server at `http://localhost:<port>`.
-- **Plan change, monthly to yearly** (proven): Creem refunds the whole month and charges the whole year. `subscription.paid` comes first and still names the old plan and period; `subscription.update` follows in two to four seconds. Our first answer is a 503, and the delivery comes again after 30 seconds: only then do the year's credits arrive. Expect both orders, and 4,800 plan credits. Back to monthly waits in our own records, so Creem shows nothing of it: check `pendingChange` in the settings page, then **Cancel the change**. The change itself runs in the last hour of the year, so it is not run by hand.
+- **Plan change, monthly to yearly** (proven): Creem refunds the whole month and charges the whole year. `subscription.paid` comes first and still names the old plan and period; `subscription.update` follows in two to four seconds. Where we read the subscription before Creem moved it, our answer is a 503, and the credits arrive with the next delivery, 30 seconds later. Expect both orders, and 4,800 plan credits. Back to monthly waits in our own records, so Creem shows nothing of it: check `pendingChange` in the settings page, then **Cancel the change**. The change itself runs in the last hour of the year. The backend reads the subscription from Creem first, so moving the date in our row alone does not start it.
 - **Plan change at the same interval** (proven 2026-12-29): a dearer plan is charged the difference and the period stays. A cheaper one with `proration-none` charges nothing before the renewal.
 - **Plan changes Creem refuses** (proven 2026-12-29): any in a trial (`subscription_not_active`), and any with a discount on the subscription (`subscription_has_active_discount`), even one for the first payment only. The app says `trial_running` and `discount_active`.
 - **Refund** (proven): answers `pending`. The rows move when `refund.created` arrives, within seconds. A part is refused (`provider_unsupported`).
 - **A delivery that was refused** comes again after 30 seconds, 5 minutes, 30 minutes and 6 hours: fix the cause, and the purchase arrives by itself (proven).
 - **Trial** (proven, from the app's checkout): it starts with an order of 0 and the plan's credits. End it with `api POST /v1/subscriptions/<sub>/end-trial`. 403 `trial_early_end_disabled` means that Creem's support must turn it on; 409 `trial_ending_soon` means wait.
-- **Force a renewal:** no call for it. End a one-day trial instead. For flow 7, put the declined card in the portal during a trial, then end the trial: a refusal may leave the trial as it was. If so, the cell is `not run`.
+- **Force a renewal:** no call for it. End a trial instead. Flow 7 is `not run` (tried 2026-12-29): the portal refuses the no-funds card and keeps the old one, also after the declined card, and a trial does not start with either.
+- **Card update** (flow 6): the portal saves the good card with another expiry and still shows the old one, and no event comes. Creem publishes one good card, so a real change cannot be seen: `not proved`.
+- **Resubscribe in the portal** (proven 2026-12-29): an ended plan has the button. It opens a checkout of Creem's own and copies the old subscription's metadata, with `resubscribed_from_subscription_id` beside it. Try it twice. With no plan running, the plan starts like any other, and its order has no `digitalConsentAt`. With another plan running, the new one is canceled and refunded within seconds, and the credits of the first stay.
 - **Resend:** the dashboard's Developers section. It makes a new id, so the row reads `ok` and the counts must hold. A delivery older than 24 hours is tallied `stale`. On an unclaimed store there is nothing to press: the cell is `not run`.
 
 ## Bugs of the last run, to look for again

@@ -77,7 +77,7 @@ interface SubscriptionRecord {
   resumesAt: number | null
   providerUpdatedAt: number
   createdAt: number
-  /** A second plan, bought from a checkout opened before the first one was paid: cancelled and refunded. */
+  /** A second plan, bought from a checkout opened before the first one was paid or taken again in the provider's portal: cancelled and refunded. */
   extra?: true
 }
 

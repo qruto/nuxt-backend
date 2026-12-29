@@ -82,6 +82,8 @@ export interface ProviderSubscription {
   entityId: string | null
   /** The `billingCheckouts` key of the app's checkout it was paid through: absent for one sold outside the app, and what proves the claim where the provider knows a customer by the address (Dodo, Creem). */
   checkoutKey?: string
+  /** The buyer took an ended plan again in the provider's own portal, which copies the metadata of the old subscription, its `checkoutKey` too (Creem): no checkout of the app's sold this one. */
+  resubscribed?: true
   productId: string
   status: SubscriptionStatus
   /** Whether it ends at the period's end instead of renewing. */
