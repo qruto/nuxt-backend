@@ -48,6 +48,8 @@ const { items, unreadCount, markRead, markAllRead, hasMore, loadMore } = useNoti
 
 ## What people hear about
 
+People hear about these events without any code of yours:
+
 | About | Examples | In the app | By email |
 |---|---|---|---|
 | Their account | A passkey added or removed, a new address, a sign-in from a new device. | Yes | Yes |
@@ -65,13 +67,15 @@ A notification can also arrive by email or as a [push notification](/docs/build/
 
 - **The kind must allow it.** News about plans, payments and gifts stays in the app, because your billing provider already emails people about them. Leave [its emails](/docs/build/billing/events#who-emails-the-customer) on: without them, nobody gets an email about a failed payment.
 - **The person decides.** On their profile they turn each channel on or off, kind by kind.
-- **Email and push can wait.** They follow your [weekly limit and quiet hours](/docs/build/email/preferences#cap-how-often-people-hear-from-you). News about an account's security doesn't wait.
+- **Email and push can wait.** Both wait for the end of your [quiet hours](/docs/build/email/preferences#cap-how-often-people-hear-from-you), and email also counts toward your weekly limit. News about an account's security doesn't wait.
 
 ## Notify people about your own events
 
 You record what happened and say who it is about. The package writes the notification, in the app, by email and on the person's phone, as far as they allow it.
 
 ### Record the event
+
+Record it in the mutation that makes the change:
 
 ```ts [backend/shares.ts]
 import { backendError } from 'nuxt-backend/server'
@@ -102,6 +106,8 @@ Don't put names or other personal data in an event's `data`. Events are kept for
 ::
 
 ### Turn it into a notification
+
+Say where the notification may go, and which page it opens:
 
 ```ts [backend/backend.ts]
 export const backend = defineBackend({
@@ -144,7 +150,7 @@ The same words are used in the app, in the email and on the phone. If your app h
 
 ### Send what people wait for at once
 
-Email and push wait for the end of a person's quiet hours, and count toward your [weekly limit](/docs/build/email/preferences#cap-how-often-people-hear-from-you). That suits a shared strip, but not news a person is waiting for, such as an order that is ready. Mark such a kind as `transactional`:
+Email and push wait for the end of a person's quiet hours, and email counts toward your [weekly limit](/docs/build/email/preferences#cap-how-often-people-hear-from-you). That suits a shared strip, but not news a person is waiting for, such as an order that is ready. Mark such a kind as `transactional`:
 
 ```ts
 'app.strip_printed': { channels: ['app', 'email', 'push'], transactional: true },
@@ -164,6 +170,8 @@ await backend.notifications.forget(ctx, { kind: 'app.strip_shared', target: id }
 One call deletes up to 200 and returns `{ deleted, done }`. While `done` is `false`, call it again.
 
 ### Test an event
+
+Share a strip as one member, and read the unread count of the other:
 
 ```ts [backend/shares.test.ts]
 import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'

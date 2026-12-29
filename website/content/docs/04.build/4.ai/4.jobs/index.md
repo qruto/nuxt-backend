@@ -139,11 +139,11 @@ export const create = member.mutation({
 })
 ```
 
-`enqueue` checks the same things as a [metered action](/docs/build/ai/metered-actions#what-happens-on-each-call), and then the plan's [daily budget](/docs/build/ai/jobs/priority#cap-what-an-owner-spends-per-day). If it refuses, the whole mutation is undone: there is no strip, no job, and nothing is spent. A long line never refuses a job. It waits.
+`enqueue` checks the same things as a [metered action](/docs/build/ai/metered-actions#what-happens-on-each-call), and then the plan's [daily budget](/docs/build/ai/jobs/priority#cap-what-an-owner-spends-per-day). If it refuses, the whole mutation is undone: there is no strip, no job, and nothing is spent. A job is never refused because the line is long: it waits.
 
 ### Jobs the app pays for
 
-For content that belongs to everyone, such as examples on a demo page, add `{ billTo: 'app' }` as the last argument. The job must be one with `meter: false`. It needs nobody signed in, so your mutation decides who may start it. Its pictures belong to the app, not to a person.
+For content that belongs to everyone, such as examples on a demo page, add `{ billTo: 'app' }` as the last argument of `jobs.enqueue`. The job must be one with `meter: false`. Nobody has to be signed in, so your mutation decides who may start it. Its pictures belong to the app, not to a person.
 
 ## Follow it in the page
 
@@ -184,6 +184,8 @@ Every member of the workspace can see its jobs. The person who started one, and 
 
 ## What happens to a job
 
+Each change of `status` decides what happens to the credits:
+
 | The job | `status` | Credits |
 |---|---|---|
 | Waits | `queued` | Reserved |
@@ -197,7 +199,7 @@ Every member of the workspace can see its jobs. The person who started one, and 
 
 | `code` | Reason | Why |
 |---|---|---|
-| `unavailable` | `provider_refused` | The model didn't answer, after several tries |
+| `unavailable` | `provider_refused` | The model didn't answer after [up to 4 tries](/docs/build/ai/jobs/operate#when-a-step-is-tried-again), or a spending limit refused the call |
 | `unavailable` | `stalled` | No sign of life for `stallAfter` |
 | `unavailable` | `job_failed` | Your code threw |
 | `invalid_input` | `content_blocked` | The model, or your [check](/docs/build/ai/content-safety#check-prompts), refused the content |
@@ -232,11 +234,13 @@ From your own functions, `jobs.get(ctx, jobId)` reads a job and `jobs.cancel(ctx
 
 ## Good to know
 
-- A step runs as a Convex action, so it has the same time limit.
+- A step runs as a Convex action, so Convex stops it after 30 minutes, or after 10 in a file with `"use node"`.
 - Image models are alpha on Convex's gateway, so they may change (checked on 2026-10-25).
 - Jobs share Convex's workflow component with [email sequences](/docs/build/growth/engage/lifecycle-emails). To separate them, mount a second one and pass it as `workflow`.
 
 ## Before you launch
+
+Check that all of this is true:
 
 - The price covers what a job costs you. Compare it with the [Costs tab](/docs/build/ai/jobs/credits#what-each-job-cost-you) after a few test runs.
 - `models` lists every model your steps call, with a rate below your provider's limit.

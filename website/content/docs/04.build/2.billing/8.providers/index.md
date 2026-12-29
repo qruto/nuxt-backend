@@ -63,9 +63,11 @@ Last checked on 2026-12-15 against each provider's own docs.
 
 When a provider can't do something, the ready-made pages don't show it, and the server refuses it as `unavailable` with the reason `provider_unsupported`. In your pages, read `useBilling().capabilities`.
 
-Everything else works on all of them: plans, packs, trials, credits, features, limits, the portal, plan passes, referrals, and the [withdrawal button](/docs/ship/compliance/subscriptions). Credits are kept in your own deployment, so they don't depend on the provider.
+Gifts work on all but [Creem](/docs/build/billing/providers/creem#what-differs). Everything else works on all four: plans, packs, trials, credits, features, limits, the portal, plan passes, referrals, and the [withdrawal button](/docs/ship/compliance/subscriptions). Credits are kept in your own deployment, so they don't depend on the provider.
 
 ## Keys
+
+Three variables connect your deployment to the provider:
 
 | Variable | What it is |
 |---|---|

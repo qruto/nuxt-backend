@@ -12,6 +12,8 @@ It runs on [Convex](https://convex.dev), a live database with server functions, 
 
 ## Three ways to start
 
+Pick the one that fits where you are. Each gives your app the same package:
+
 ::tabs
 
 :::tabs-item{label="Agent" icon="i-lucide-bot"}
@@ -76,21 +78,25 @@ It is made for a Nuxt developer or a small team with a product to sell. That can
 
 ### Compared with other ways
 
+Each of these is a good start for some app. The last column is the work you would do yourself:
+
 | Way | What you get | What is left to you |
 |---|---|---|
 | **nuxt-backend** | Sign-in, workspaces, billing with credits, email, notifications, AI, the pages for them and a live database | Your product |
 | **A Nuxt auth module and a payments SDK** | Sessions, passwords and social sign-in, and payments | The database, workspaces, webhooks, credits, email and the pages |
 | **Supabase** | Postgres with auth, storage and live data | Billing, workspaces, most email and the pages |
-| **Hosted sign-in, such as Clerk** | Sign-in, user management and organizations, with their UI | The database, credits and email. The accounts of your users are at the service |
+| **Hosted sign-in, such as Clerk** | Sign-in, user management and organizations, with their UI | The database, credits and email. The service holds the accounts of the people who use your app |
 | **[nuxt-convex-module](https://github.com/qruto/nuxt-convex-module) alone** | The same live database and queries in Nuxt | Everything that this package adds |
 
 ### What you commit to
+
+The package builds on services, and you have an account of your own at each:
 
 - **Convex** is the one service you can't replace. Your data is in your own account there, and `npx convex export` gives you a copy of all of it.
 - **Billing** goes through a merchant of record: a company that sells to your customers in its own name and handles the sales tax. It keeps a share of each sale, 5% + 50¢ at Polar. Customers, subscriptions and invoices are records at the provider.
 - **Email, AI, hosting and error reports** each have a service behind them, and most start free.
 
-You need none of these accounts to start. Add each one when you turn on what it powers: [What powers each](/docs/reference/capabilities#what-powers-each) has the list, and says what works without an account.
+You need none of these accounts to start. Add each one when you turn on what it powers: [What powers each](/docs/reference/capabilities#what-powers-each) lists them, with what works before you have one.
 
 ### Replacing a provider
 
@@ -99,6 +105,8 @@ You can choose the provider for billing: [Polar, Stripe, Dodo or Creem](/docs/bu
 Your code calls `useCredits` or `email.send` and never names a provider, so it stays the same when the provider changes. Existing subscriptions and customers stay with the provider you leave.
 
 ## What it is not
+
+Four things people expect at first, and what is true instead:
 
 - **Not a hosted service.** It runs in your Convex account and your Nuxt app. The data and the customers are yours.
 - **Not a template to fork.** It is a dependency, and `npx nuxt-backend upgrade` brings the new version.

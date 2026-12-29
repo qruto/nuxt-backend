@@ -769,8 +769,8 @@ agent files and skills.
 | `SubscriptionTarget` | `CancelSubscriptionOptions` | removed | the keys every subscription call shares: read them from one of its options types |
 | `UsageHistoryOptions` | `UsageOptions` | renamed |  |
 | `WithdrawalPeriod` | `Withdrawal` | renamed | a read's result is the bare noun |
-| `DIGITAL_CONTENT_CONSENT_TEXT` | `DIGITAL_CONSENT.text` | removed | one constant, `{ text, version }` |
-| `DIGITAL_CONTENT_CONSENT_VERSION` | `DIGITAL_CONSENT.version` | removed | one constant, `{ text, version }` |
+| `DIGITAL_CONTENT_CONSENT_TEXT` | `DIGITAL_CONSENT.text` | removed | one constant, `{ text, version }`. From 0.8.0 on, digital content, such as an e-book, has its own: `DIGITAL_CONTENT_CONSENT.text` |
+| `DIGITAL_CONTENT_CONSENT_VERSION` | `DIGITAL_CONSENT.version` | removed | one constant, `{ text, version }`. From 0.8.0 on, digital content has its own: `DIGITAL_CONTENT_CONSENT.version` |
 | `BillingOrder` | `Order` | renamed | times are epoch ms, and `status`, `amount`, `refundedAmount` and `hasInvoice` replace `totalAmount`, `paid` and `isInvoiceGenerated` |
 | `ChangePlanRequest` | `ChangePlanOptions` | renamed | one options type for a plan change, on the provider interface and from your code |
 | `CheckoutSession` | `Checkout` | renamed |  |

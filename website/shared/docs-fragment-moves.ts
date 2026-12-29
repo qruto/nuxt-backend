@@ -886,4 +886,6 @@ export const DOCS_FRAGMENT_MOVES: Record<string, string> = {
   '/docs/reference/components/shell#legalversion': '/docs/reference/components/legal#legalversion',
   '/docs/reference/components/shell#legalcontactpoints': '/docs/reference/components/legal#legalcontactpoints',
   '/docs/reference/components/shell#legalmoderation': '/docs/reference/components/legal#legalmoderation',
+  // Email › Web push: American spelling, as everywhere else. Released versions name the old anchor in an error.
+  '/docs/build/email/notifications/web-push#colours-maskable-icons-and-other-paths': '/docs/build/email/notifications/web-push#colors-maskable-icons-and-other-paths',
 }

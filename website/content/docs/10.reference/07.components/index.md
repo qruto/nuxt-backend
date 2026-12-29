@@ -1,6 +1,6 @@
 ---
 title: Components
-description: "Every component by area, with its status and its section: one gate, one notice region, the account, workspace, billing, admin and shell components, the parts each is built from, the contract each keeps, and the base module's components it passes through."
+description: "Every component the module adds, by area, with a link to its section, and the contract they all keep: slots, events, states, words and accessibility."
 kind: reference
 source: test/nuxt/component-contract.ts
 navigation:
@@ -8,24 +8,31 @@ navigation:
   icon: i-lucide-component
 ---
 
-The module registers about thirty components of its own, auto-imported in every page and layout, and keeps the base module's `<StorageImage>` under a neutral name. Every one of its own keeps one contract, so a component you have not used yet reads like the ones you have. The shape of slots and events, the `data-*` hooks, the states and the accessibility are the same. This page lists them by area, with each one's status, and links to its section.
+This page lists every component the module adds to your app, by area, with a link to each one's section. They are auto-imported in every page and layout.
+
+The module's own components all keep one [contract](#the-component-contract): slots, events, `data-*` hooks, states and accessibility work the same way in each. The [base module's components](#the-base-modules-components) follow that module's rules instead.
 
 ## One component per job
 
+No two components do the same thing, and each is made of pieces you can replace:
+
 - **One gate.** `<Gate>` shows a region only to the people its `signed-in`, `role`, `workspace`, `feature` and `quota` props admit.
 - **One notice region.** `<BackendNotices>` holds every app-wide notice, each overridden through its slot.
-- **Built from parts.** Each component is a `.vue` file made of named [parts](/docs/reference/components/parts), and a same-named component in your app replaces a part everywhere. Tokens live on `:root` inside `@layer nuxt-backend`, `css: false` loads no package CSS, and `npx nuxt-backend eject` copies a part's source into the app. The components work beside any UI library and depend on none.
+- **Built from parts.** Each component is a `.vue` file made of named [parts](/docs/reference/components/parts), and a component of your app with the same name replaces a part everywhere. `npx nuxt-backend eject` copies a part's source into the app.
+- **Styled with tokens.** The [tokens](/docs/reference/components/theme-tokens) are on `:root`, inside `@layer nuxt-backend-tokens`, and `css: false` loads no package CSS. The components work beside any UI library and depend on none.
 
 ## Components by area
+
+Each name links to the component's section. A status of "Available" means the component is in the current release.
 
 | Component | Area | Status | What it is |
 |---|---|---|---|
 | [`<Gate>`](/docs/reference/components/shell#gate) | Gating | Available | Its content only for the people its props admit: signed in, a role, a workspace, a plan feature, room in a quota |
-| [`<BackendNotices>`](/docs/reference/components/shell#backendnotices) | Notices | Available | One region for every app-wide notice: impersonation, maintenance, announcements, a scheduled deletion, low credits and gifts to claim |
+| [`<BackendNotices>`](/docs/reference/components/shell#backendnotices) | Notices | Available | One region for every app-wide notice: impersonation, maintenance, a failed payment, a scheduled deletion, low credits, gifts to claim and announcements |
 | [`<AuthForm>`](/docs/reference/components/account#authform) | Sign-in and account | Available | The passwordless sign-in: email code and passkey, one slot per step |
 | [`<AcceptInvitation>`](/docs/reference/components/workspaces#acceptinvitation) | Sign-in and account | Available | Accept or decline a workspace invitation |
-| [`<ProfileSettings>`](/docs/reference/components/account#profilesettings) | Sign-in and account | Available | The name, the email change and the language |
-| [`<SecuritySettings>`](/docs/reference/components/account#securitysettings) | Sign-in and account | Available | Passkeys, device sessions and signing out |
+| [`<ProfileSettings>`](/docs/reference/components/account#profilesettings) | Sign-in and account | Available | The name, the email change, the language and the email topics |
+| [`<SecuritySettings>`](/docs/reference/components/account#securitysettings) | Sign-in and account | Available | Passkeys, the authenticator app, device sessions, sign-in alerts and signing out |
 | [`<ReauthenticateDialog>`](/docs/reference/components/account#reauthenticatedialog) | Sign-in and account | Available | "Confirm it's you" before a sensitive action |
 | [`<AccountData>`](/docs/reference/components/account#accountdata) | Sign-in and account | Available | The account's data export, with its files as zip parts, and its deletion, which waits out a grace period the person can cancel |
 | [`<AccessDenied>`](/docs/reference/components/shell#accessdenied) | Sign-in and account | Available | The page guard's 403 |
@@ -55,27 +62,33 @@ The module registers about thirty components of its own, auto-imported in every 
 | [`<ActivationChecklist>`](/docs/reference/components/account#activationchecklist) | Sign-in and account | Available | Three to seven first tasks, with progress ([Guide people to their first result](/docs/build/growth/engage#guide-people-to-their-first-result)) |
 | [`<HowDidYouHear>`](/docs/reference/components/account#howdidyouhear) | Sign-in and account | Available | One optional question after sign-up, stored with the first-touch campaign ([Measure growth](/docs/build/growth/measure)) |
 | [`<ReferralCard>`](/docs/reference/components/billing#referralcard) | Billing | Available | A person's referral link with copy and share buttons, and the disclosure of the reward ([Referrals](/docs/build/growth/offers/referrals)) |
+| [`<LegalProcessors>`](/docs/reference/components/legal#legalprocessors) | Legal pages | Available | The companies your app sends personal data to |
+| [`<LegalStorage>`](/docs/reference/components/legal#legalstorage) | Legal pages | Available | The cookies and browser storage your app keeps |
+| [`<LegalDetail>`](/docs/reference/components/legal#legaldetail) | Legal pages | Available | One company detail from your app config |
+| [`<LegalVersion>`](/docs/reference/components/legal#legalversion) | Legal pages | Available | The version of a legal document that people accept |
+| [`<LegalContactPoints>`](/docs/reference/components/legal#legalcontactpoints) | Legal pages | Available | Whom authorities and the people who use the app can contact, as the EU Digital Services Act asks |
+| [`<LegalModeration>`](/docs/reference/components/legal#legalmoderation) | Legal pages | Available | How reports are decided and which automated tools check content |
 | [`<StorageImage>`](#the-base-modules-components) | Base module | Available | An image from file storage |
 
 Apps add tabs of their own to the admin console ([Add your own admin tabs](/docs/build/auth/admin#add-your-own-admin-tabs)).
 
 ## The component contract
 
-Every packaged component:
+Every component of the module's own:
 
-1. **Renders one root with its family.** It renders semantic, unstyled markup, and every element it renders carries `data-<family>` (`data-pricing="plan"`, `data-settings="switch"`). Those are the hooks the [module's stylesheet](/docs/build/ui/customize/tokens) and your CSS select; a component that renders only your slots has no family.
+1. **Renders one root with its family.** It renders semantic, unstyled markup, and every element it renders carries `data-<family>` (`data-pricing="plan"`, `data-settings="switch"`). The [module's stylesheet](/docs/build/ui/customize/tokens) and your CSS select these hooks. A component that renders only your slots has no family.
 2. **Types its slots.** Each slot is declared with `SlotsType`, so a slot's props type-check in your template. The names below are the whole list, and each region of the markup has one.
 3. **Types its events.** `emits` is an object of validators, so `@plan-changed` and the rest type-check, and an event the table does not list does not exist.
-4. **Has a state for everything it waits on.** Loading, empty, failed, busy and refused each render something deliberate, never a stale or misleading screen. Refused covers a person who is signed out, lacks a role or a feature, or manages no billing. They see no control the server would refuse.
+4. **Has a state for everything it waits on.** Loading, empty, failed, busy and refused each have a screen of their own, never one that is out of date or misleading. Refused covers a person who is signed out, lacks a role or a feature, or manages no billing. They see no control the server would refuse.
 5. **Takes its words from labels.** Every word it shows comes from its [label group](/docs/build/ui/customize/labels), and its `labels` prop overrides that group for one placement. A component with no group shows only words you pass.
-6. **Is accessible.** Every control's accessible name is the words it shows. A repeated control sits in a group named by what it acts on, such as a plan card or a workspace row, which also describes it. A row of *"Subscribe"* buttons then reads apart in any language. A busy button keeps focus (`aria-disabled`) and says what it waits for; loading and empty are polite statuses, a failure is an alert, and the part that waits is `aria-busy`. Each component's section has its own **Accessibility** line, and the [Accessibility](/docs/build/ui/accessibility) page says what all of them guarantee.
+6. **Is accessible.** Every control's accessible name is the words it shows. A repeated control sits in a group named by what it acts on, such as a plan card or a workspace row, which also describes it. A screen reader can then tell a row of *"Subscribe"* buttons apart in any language. A busy button keeps focus (`aria-disabled`) and says what it waits for; loading and empty are polite statuses, a failure is an alert, and the part that waits is `aria-busy`. Each component's section has its own **Accessibility** line, and the [Accessibility](/docs/build/ui/accessibility) page says what all of them guarantee.
 7. **Is made of parts.** Each region is a registered [part](/docs/reference/components/parts). It keeps its `data-*` hook and takes its parent's composable as a prop, so a part you swap in keeps the rest of the contract.
 
-A component that breaks the contract fails the package's tests, which render every component in every state.
+The tests render every component in every state, and fail for one that breaks a rule.
 
 ## The package's components
 
-Generated from the contract's rows, which the contract tests render every component against:
+This table is generated from the rows that the contract tests check. It gives each component's hook, label group, slots, events and states:
 
 <!-- generated:contract (pnpm docs:lookups, from test/nuxt/component-contract.ts) -->
 
@@ -125,7 +138,7 @@ Generated from the contract's rows, which the contract tests render every compon
 
 <!-- /generated:contract -->
 
-A notice shows nothing when it has nothing to say (empty): what stays is an empty live region it appears in, so the region can stay mounted in a layout. A gate's states are which of your slots it renders.
+A notice that does not apply is in the `empty` state: it shows nothing, and leaves an empty live region on the page. A screen reader then announces the notice when it appears. A gate's states say which of your slots it renders.
 
 ## By family
 
@@ -194,6 +207,10 @@ Each component has a section on its family's page: the page that renders it, its
 
   :::card{icon="i-lucide-shield" title="Shell, gates and notices" to="/docs/reference/components/shell"}
   The gate, the notice region, the app shell, the notification inbox, the upload field, the contact form, the access-denied page and the connection status.
+  :::
+
+  :::card{icon="i-lucide-scale" title="Legal pages" to="/docs/reference/components/legal"}
+  The processors, cookies, company details and versions for legal pages you write.
   :::
 
   :::card{icon="i-lucide-palette" title="Tokens and data hooks" to="/docs/reference/components/theme-tokens"}

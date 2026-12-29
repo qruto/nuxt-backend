@@ -15,7 +15,7 @@ import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_AGENTS } from '~~/shared/ho
     <div class="grid items-center gap-(--space-item) lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <div class="grid gap-(--space-part)">
         <HomeSectionHead title="Your agent knows the way.">
-          Hand it the install. It learns the package's rules and names, and checks its own work.
+          Give it the install prompt. It learns the package's rules and names, and checks its own work.
         </HomeSectionHead>
 
         <div class="grid gap-4">

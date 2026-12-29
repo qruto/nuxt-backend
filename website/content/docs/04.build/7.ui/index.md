@@ -123,6 +123,8 @@ Inside a layout with [`<AppShell>`](/docs/build/ui/app-shell), the shell already
 
 ### Search engines
 
+The package tells search engines which pages to leave out:
+
 | Pages | Search engines |
 |---|---|
 | Pages that ask for a sign-in, yours included | Kept out |

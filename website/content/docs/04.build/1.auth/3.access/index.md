@@ -101,12 +101,12 @@ export const remove = member.mutation({
 | `roles` | `member` | One of these workspace roles. |
 | `feature` | `user`, `member` | A [plan feature](/docs/build/billing/subscriptions/feature-gating#enforce-it-on-the-server). Needs the `billing` key of `defineBackend`. |
 | `recentSignIn` | mutations, actions | `true`: a sign-in from the last ten minutes. A number: your own window in milliseconds. `false` turns it off on an `admin` write. |
-| `sensitive` | all three | `true`: an administrator [visiting the account](/docs/build/auth/admin#visit-an-account) can't run it. Use it where money or access is at stake. |
+| `sensitive` | queries, mutations, actions | `true`: an administrator [visiting the account](/docs/build/auth/admin#visit-an-account) can't run it. Use it where money or access is at stake. |
 | `limit` | mutations, actions | The [rate limit](/docs/reference/backend/limits) each call counts against. `user` and `member` writes use `write` unless you name another. `false` turns it off. |
 
-The checks run in this order: access, plan feature, recent sign-in, rate limit. Someone who may never do a thing isn't asked to sign in again first.
+The checks run in this order: access, plan feature, recent sign-in, rate limit. So someone who may not do a thing at all is refused, and isn't asked to sign in again first.
 
-For a check the options don't cover, look at `ctx` in the handler and throw. For example, `ctx.user.signInMethod` is `'passkey'` or `'email-otp'` for this session, and `null` during an administrator's visit.
+For a check the options don't cover, read `ctx` in the handler and throw a [`backendError`](/docs/build/data/read-write/errors). For example, `ctx.user.signInMethod` is `'passkey'` or `'email-otp'` for this session, and `null` during an administrator's visit.
 
 To run your own triggers on every write, pass builders of your own as `builders` in `defineBackend` ([Aggregates](/docs/build/data/read-write/aggregates)).
 
@@ -118,8 +118,9 @@ Your page reads each refusal with `getBackendError` ([Handle errors](/docs/build
 |---|---|
 | [`unauthenticated`](/docs/reference/backend/errors#unauthenticated) | Nobody is signed in. |
 | [`forbidden`](/docs/reference/backend/errors#forbidden) | Reason `banned`, `role` (not an administrator), `workspace_role` (not one of `roles`), or `impersonating` (an administrator's visit). |
-| `forbidden`, reason `passkey_only_admin` | An `admin` function on a [public demo](/docs/build/auth/admin#administrators-of-a-public-demo), called by an administrator who didn't sign in with a passkey to a passkey-only account. |
+| `forbidden`, reason `passkey_only_admin` | An `admin` function on a [public demo](/docs/build/auth/admin#administrators-of-a-public-demo). The administrator's account isn't passkey-only, or they didn't sign in with a passkey. |
 | [`no_workspace`](/docs/reference/backend/errors#no_workspace) | A `member` function, and the caller has no active workspace. |
+| `forbidden`, reason `not_member` | A `member` function, and the caller was removed from the active workspace. |
 | [`feature_required`](/docs/reference/backend/errors#feature_required) | The plan lacks the feature. `data.plans` lists the plans that have it. |
 | [`reauthentication_required`](/docs/reference/backend/errors#reauthentication_required) | The sign-in is too old for `recentSignIn`. |
 | [`rate_limited`](/docs/reference/backend/errors#rate_limited) | Too many calls. |
@@ -150,9 +151,9 @@ A person has one role for the whole app, and one in each workspace they belong t
 
 ### App-wide roles
 
-Everyone starts as `user`. `admin` opens the [admin console](/docs/build/auth/admin) and the functions you build with `admin`. Any other name is a role of your own, such as `editor`. It means only what your pages and functions make of it.
+Everyone starts as `user`. `admin` opens the [admin console](/docs/build/auth/admin) and the functions you build with `admin`. Any other name is a role of your own, such as `editor`. The package gives it no rights: your pages and functions decide what it allows.
 
-To create your first administrator, see [Run the admin console](/docs/build/auth/admin#make-the-first-administrator). After that, administrators give roles from the Users tab. To offer your own roles there, list them on a page of yours:
+To create your first administrator, see [Run the admin console](/docs/build/auth/admin#make-the-first-administrator). After that, administrators give roles from the Users tab. That tab offers `user` and `admin`. To give roles of your own, put `<AdminUsers>` on a page and list them:
 
 ```vue [app/pages/admin/people.vue]
 <script setup lang="ts">
@@ -195,6 +196,8 @@ These three are fixed: workspace owners can't define roles of their own yet ([Ro
 
 ### Check a role
 
+Each place has its own way to ask for a role:
+
 | Where | App-wide role | Workspace role |
 |---|---|---|
 | A page | `auth: { role: 'editor' }` | `auth: { workspace: 'owner' }` |
@@ -204,13 +207,13 @@ These three are fixed: workspace owners can't define roles of their own yet ([Ro
 
 Administrators have checks of their own: `auth: { admin: true }` on a page, `useAuth().isAdmin` in a component, and the `admin` builder for a function. All three let in whoever can open `/admin`, even if you name [other roles or single accounts](/docs/build/auth/admin#choose-who-is-an-administrator).
 
-The first two only decide what is shown. The `admin` builder is what protects the data.
+The rule on a page and `isAdmin` only decide what is shown. The `admin` builder is what protects the data.
 
 ### When a change takes effect
 
 A role change or a ban applies to the person's next write, and a workspace role to their next call of any kind. The `admin` builder always reads the account again, so someone you demote is refused at once.
 
-Only `user` queries can lag. They read the session token, which is up to fifteen minutes old. For that long, they can still see the old role, or answer someone you banned. Where that matters, check in a mutation or use `admin` or `member`.
+Only queries can lag. `user` and `member` queries read the account from the session token, which is up to fifteen minutes old. For that long, they can still see the old app-wide role, or answer someone you banned. Where that matters, check in a mutation or use `admin`.
 
 ## Related
 

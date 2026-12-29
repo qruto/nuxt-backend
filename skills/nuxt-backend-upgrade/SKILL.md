@@ -96,5 +96,5 @@ installed version has: check a name there before writing it.
 ## Tasks
 
 <!-- generated:tasks -->
-- [Upgrade to a new version](https://nuxt-backend.dev/docs/operate/releases/upgrade): Move your app to a new release: install it, let nuxt-backend upgrade repair the scaffold and run the package's data migrations, and make the edits its sections list. The moves to 0.8 and to 0.7.0 are numbered procedures.
+- [Upgrade to a new version](https://nuxt-backend.dev/docs/operate/releases/upgrade): Move your app to a new release: the steps from the version you're on, and every change that needs an edit in your code, with what to write instead.
 <!-- /generated:tasks -->

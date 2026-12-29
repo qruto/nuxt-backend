@@ -281,7 +281,7 @@ export default defineAppConfig({
     titleTemplate: '%s · Nuxt backend',
     title: 'Nuxt backend',
     description:
-      'The all-in-one backend for client apps on Nuxt and Convex — sign-in with codes and passkeys, workspaces, plans and credits, email and notifications, AI jobs, files and an admin console, from one package.',
+      'The all-in-one backend for client apps on Nuxt and Convex. Sign-in with codes and passkeys, workspaces, plans and credits, email and notifications, AI jobs, files and an admin console, from one package.',
   },
 
   // The six docs tabs ride in the header (Docus's sub-navigation), and the

@@ -1,6 +1,6 @@
 ---
 title: "AI features"
-description: "Build features on any AI model and sell them for credits: streamed answers, long generations in a queue, chat, content checks and labels. A run that fails costs your user nothing."
+description: "Build features on any AI model and sell them for credits: streamed answers, long generations in a queue, chat, content checks and labels. A run that fails costs the person nothing."
 kind: landing
 capability: ai
 status: experimental
@@ -12,7 +12,7 @@ navigation:
   icon: i-lucide-compass
 ---
 
-Every call to an AI model costs you money, so your users pay for AI features with credits. They buy credits, each call spends some, and a call that fails gives them back. You write the prompt and what happens with the answer:
+Every call to an AI model costs you money, so the people who use your app pay for AI features with credits. They buy credits, each call spends some, and a call that fails gives them back. You write the prompt and what happens with the answer:
 
 ```ts [backend/captions.ts]
 import { generateText } from 'ai'
@@ -67,6 +67,8 @@ On a paid Convex plan there is no key to set, because calls go through Convex's 
 
 ## Pick what you build
 
+What you show, and how long it takes to make, decides what to use:
+
 | You want | Use |
 |---|---|
 | One answer, in a few seconds | [A metered action](/docs/build/ai/metered-actions) |
@@ -76,6 +78,8 @@ On a paid Convex plan there is no key to set, because calls go through Convex's 
 
 ## What happens on each call
 
+Every call goes through four steps ([the checks in detail](/docs/build/ai/metered-actions#what-happens-on-each-call)):
+
 1. **Check.** The person is signed in and belongs to the workspace that pays. AI isn't paused, and no limit is reached.
 2. **Reserve.** The credits come off the balance, so two calls at once can't spend the same ones.
 3. **Run.** Your code calls the model.
@@ -83,9 +87,11 @@ On a paid Convex plan there is no key to set, because calls go through Convex's 
 
 The workspace pays, or the person if you [bill each person](/docs/build/billing/setup#bill-each-person).
 
-In development you call the same models as in production, at their real price. Only the credits are play money, from your billing sandbox. Your [tests](/docs/build/ai/models#develop-and-test) call no model at all.
+In development you call the same models as in production, at their real price. Only the credits cost nothing, because you buy them in your billing sandbox. Your [tests](/docs/build/ai/models#develop-and-test) call no model at all.
 
 ## Before you launch
+
+Work through this list before people can spend real money:
 
 - Push your catalog to production: `npx nuxt-backend billing sync --prod --yes`.
 - Set a spending limit [at the gateway](/docs/build/ai/models/gateway#cap-what-the-gateway-spends) and one [for each day](/docs/build/ai/models#cap-the-daily-spend).
@@ -135,5 +141,5 @@ Generated from the code, each name linked to its reference:
 
 ## Not included
 
-- **Agents that use your app.** An endpoint for your users' own AI agents is on the [roadmap](/docs/start/roadmap#service-app-features). For agents that help you build, see [Build with a coding agent](/docs/start/agents).
+- **Agents that use your app.** An endpoint for people's own AI agents is on the [roadmap](/docs/start/roadmap#service-app-features). For agents that help you build, see [Build with a coding agent](/docs/start/agents).
 - **Your prices.** The package records what a call cost you. You decide what to charge for it.

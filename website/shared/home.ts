@@ -108,13 +108,13 @@ export const HOME_FEATURES: readonly HomeFeature[] = [
   {
     capability: 'billing',
     title: 'Credits for every job',
-    body: 'Held as a job starts, charged when it is done, returned if it stops. Plans, packs and prices live in one file.',
+    body: 'Held before the work, kept if it succeeds, given back if it fails. Plans, packs and prices are in one file.',
     docs: '/docs/build/billing/credits',
   },
   {
     capability: 'data',
     title: 'Every screen in sync',
-    body: 'Data changes once, and every page that reads it shows the change right away.',
+    body: 'When data changes, every page that reads it shows the change right away.',
     docs: '/docs/build/data/read-write',
   },
   {
@@ -173,7 +173,7 @@ export const HOME_FILE_USES: Readonly<Record<string, { what: string, how: string
 
 /** What each owner's files hold: for the Markdown, since the page has the files open. */
 export const HOME_FILE_NOTES: Readonly<Record<HomeFiles['owner'], string>> = {
-  Yours: 'The star deploys the package\'s functions; defineBackend configures them.',
+  Yours: 'export * deploys the package\'s functions, and defineBackend configures them.',
   Managed: 'The CLI rewrites them when the package changes them, or when your app starts or stops streaming AI text.',
   Generated: 'Your paths, brand and labels, and the list of functions you deploy.',
 }

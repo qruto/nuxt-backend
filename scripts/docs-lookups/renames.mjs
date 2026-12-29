@@ -46,6 +46,8 @@ export function renamesTable(section) {
     const key = `${to}\n${note ?? ''}`
     rows.set(key, { to, note, from: [...rows.get(key)?.from ?? [], from] })
   }
+  // The upgrade guide can name them all: no table then, rather than a header alone.
+  if (rows.size === 0) return ''
   return table(['Gone', 'Instead'], [...rows.values()].map(({ from, to, note }) => [
     from.map(gone).join(', '),
     [to === null ? 'Nothing' : code(to), note].filter(Boolean).join(': '),

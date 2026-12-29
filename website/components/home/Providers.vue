@@ -29,7 +29,7 @@ const others = HOME_PROVIDERS.filter(provider => !provider.standard).map(provide
   <section class="groove bay">
     <HomeSectionHead title="Pick your billing provider.">
       {{ inWordsCapitalized(HOME_PROVIDERS.length) }} merchants of record: each sells in its own name and remits the
-      sales tax. Set <code>BILLING_PROVIDER</code>, and your code stays the same.
+      sales tax. Choose with <code>BILLING_PROVIDER</code>. Your code stays the same.
     </HomeSectionHead>
 
     <div class="grid gap-(--space-part)">

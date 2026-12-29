@@ -39,7 +39,7 @@ export const { start: startCaption, body: captionBody } = backend.ai.stream({
 })
 ```
 
-A prompt that isn't allowed is refused with `invalid_input` and the reason `content_blocked`, and the person pays nothing.
+A prompt that isn't allowed is refused with `invalid_input` and the reason `content_blocked`, and the person pays nothing. Where you set `moderate` decides when the check runs:
 
 | On | `moderate` | When it runs |
 |---|---|---|
@@ -50,6 +50,8 @@ A prompt that isn't allowed is refused with `invalid_input` and the reason `cont
 You pay for each check, not the person. It shows up in your [costs](/docs/build/ai/models#see-what-it-cost).
 
 ### Which classifier reads images
+
+The classifier depends on your [gateway](/docs/build/ai/models/gateway), and on whether there is an image to check:
 
 | Your gateway | Text alone | Images, with or without text |
 |---|---|---|

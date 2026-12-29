@@ -748,7 +748,6 @@ export const GENERATED_SECTIONS: readonly string[] = [
   '/docs/operate/releases/renames#every-function-is-apibackendname-named-for-what-it-does',
   '/docs/operate/releases/renames#exports-take-plainer-names-and-a-define-takes-the-thing-itself',
   '/docs/operate/releases/renames#one-file-backendts-wires-the-backend',
-  '/docs/operate/releases/renames#the-cli-prints-one-envelope-and-doctor-absorbs-status',
   '/docs/reference/backend/component#functions',
   '/docs/reference/backend/component#tables',
   '/docs/reference/backend/errors#feature_required',

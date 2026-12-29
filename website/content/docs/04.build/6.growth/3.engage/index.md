@@ -27,12 +27,14 @@ Some messages answer what a person did: a code, a receipt, a strip that is ready
 
 ## Which message, when
 
+The package has a message for each of these moments:
+
 | Moment | Message | Where |
 |---|---|---|
 | The first visit | [A welcome and a checklist](#guide-people-to-their-first-result) | In the app |
 | A day later, nothing made yet | [A tip](/docs/build/growth/engage/lifecycle-emails) | Email |
 | The first result is ready | [An email](/docs/build/growth/engage/lifecycle-emails) and [a notification](/docs/build/email/notifications) | Email and in the app |
-| Credits run low, or a trial ends | [A notice](/docs/build/growth/engage/lifecycle-emails) | Email |
+| Credits run low, or a trial is about to end | [A notice](/docs/build/growth/engage/lifecycle-emails) | Email |
 | A release | [An announcement](/docs/build/growth/engage/announcements) | In the app, and email if they opted in |
 | Someone cancels | [One question and one offer](/docs/build/growth/engage/cancel-flow) | In the app |
 | 7 and 30 days after a plan ended | [A win-back](/docs/build/growth/engage/cancel-flow#win-people-back) | Email, if they opted in |
@@ -52,6 +54,8 @@ export const activation = defineActivation([
 ])
 ```
 
+Pass the list to your backend:
+
 ```ts [backend/backend.ts]
 import { activation } from './activation'
 
@@ -60,6 +64,8 @@ export const backend = defineBackend({
   events: { checklist: activation, activation: 'app.strip_published' },
 })
 ```
+
+Then put the checklist on the page people start from:
 
 ```vue [app/pages/studio/index.vue]
 <script setup lang="ts">
@@ -83,9 +89,9 @@ People see "2 of 4 done", a link for each open task, and a button to dismiss the
 | `to` | Where the link goes: a page of your app, or an `https:` address. |
 | `scope` | `'workspace'` counts the event for everyone in the workspace. Without it, each person does the task themselves. |
 
-Make the first task one that takes a minute, and the last one the moment your app becomes useful. Keep the list short: with each task more, fewer people finish.
+Make the first task one that takes a minute, and the last one the moment your app becomes useful. Keep the list short: with each extra task, fewer people finish.
 
-A click never completes a task. Only an event that your server recorded does. A task whose event was never recorded stays open, so check the spelling of your own events. The package checks only the names of its own.
+A click never completes a task. Only an event that your server recorded does. Check the spelling of your own events: the package checks only the names of its own, and a task with a misspelled event stays open.
 
 The second `activation`, under `events`, names the event that counts as [activated in the funnel](/docs/build/growth/measure#name-your-activation-event).
 
@@ -102,7 +108,7 @@ After the first sign-in, a new person comes to `/welcome`. It asks four things, 
 3. `teammates`: whom to [invite](/docs/build/auth/workspaces#invite-people).
 4. `plan`: which plan they want, if you sell any. They can skip it.
 
-To choose the steps or add your own, put a page in the same place:
+To choose the steps or add your own, put a page of yours at the same address:
 
 ```vue [app/pages/welcome.vue]
 <script setup lang="ts">
@@ -126,9 +132,7 @@ A step of yours is a slot with the same name. A slot named like one of the four 
 
 People see the welcome once, on the first day of their account. They can leave it at any time, and once they finish or skip it, it doesn't come back.
 
-- If you require a [consent](/docs/build/auth/accounts/consents), that comes first.
-- Someone who is accepting an invitation isn't interrupted.
-- To turn the page off, set `backend.pages.welcome` to `false`.
+If you require a [consent](/docs/build/auth/accounts/consents), that comes first. Someone who is accepting an invitation isn't interrupted. To turn the page off, set `backend.pages.welcome` to `false`.
 
 ### Test the checklist
 
@@ -158,7 +162,7 @@ The ready-made emails and announcements keep these rules for you. If you send ma
 - **Let people unsubscribe.** Every email has an unsubscribe link that works, the one-click header, and your postal address.
 - **Keep offers out of other mail.** A sign-in code, an invitation or a receipt never has an offer in it. After a payment or a cancellation, only people who opted in get marketing.
 - **Send less.** Set a weekly limit and quiet hours, and stop after six months without a click or a visit.
-- **Never write for a user.** People can share your app with friends themselves. The app doesn't email someone who didn't ask.
+- **Never write to someone's friends for them.** People can share your app with friends themselves. The app doesn't email someone who didn't ask.
 
 [Follow email law](/docs/ship/compliance/email-law) names the laws behind these rules. It isn't legal advice. [Guardrails on growth features](/docs/start/concepts/principles#guardrails-on-growth-features) explains why they are the defaults.
 
@@ -172,6 +176,8 @@ The ready-made emails and announcements keep these rules for you. If you send ma
 - People can even get a first result [before they sign up](/docs/build/ai/jobs/priority#guests).
 
 ## Not included
+
+The package leaves these out:
 
 - **A contact list in the package.** Contacts and topics are at Resend, which handles unsubscribes too.
 - **A copy of your billing provider's emails.** The provider sends [receipts, renewals and failed payments](/docs/build/billing/events#who-emails-the-customer).

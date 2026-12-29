@@ -79,7 +79,7 @@ Install `ai` (the AI SDK) and the gateway's provider first.
 <!-- generated:tasks -->
 - [AI gateway](https://nuxt-backend.dev/docs/build/ai/models/gateway): Reach every AI model through Convex, with no key, or through Vercel, with one. Which to choose, how to set it up, and how to limit the bill.
 - [Choose a model](https://nuxt-backend.dev/docs/build/ai/models): Call a model from any provider by its name, charge for what each call cost, and set limits: per workspace, per day, and for the whole app. Reach for `nuxt-backend/ai`.
-- [Meter an AI action](https://nuxt-backend.dev/docs/build/ai/metered-actions): Make one AI call that your users pay for in credits. It is refused before it costs anything, and free when it fails. Reach for `nuxt-backend/ai`.
+- [Meter an AI action](https://nuxt-backend.dev/docs/build/ai/metered-actions): Make one AI call that people pay for in credits. It is refused before it costs anything, and free when it fails. Reach for `nuxt-backend/ai`.
 - [Stream a response](https://nuxt-backend.dev/docs/build/ai/streaming): Show an answer word by word as the model writes it. It survives a reload, and costs nothing if it fails. Reach for `useAiStream()`.
 - [Give plans priority in the queue](https://nuxt-backend.dev/docs/build/ai/jobs/priority): Let paid plans start sooner, run more jobs at once and spend more in a day, while free jobs still get their turn. And let a visitor try one job before they sign up.
 - [Charge for a queued job](https://nuxt-backend.dev/docs/build/ai/jobs/credits): Set a job's price. The credits are reserved while it waits, charged when it starts, and given back when it fails. Or charge only for what it made.

@@ -11,7 +11,7 @@ navigation:
   icon: i-lucide-credit-card
 ---
 
-Your app already has a billing section on `/settings`. It shows the plan and lets its owner change, pause or cancel it. To put it on a page of yours:
+Your app already has a billing section on `/settings`. It shows the plan, and lets the workspace's owner and admins change, pause or cancel it. To put it on a page of yours:
 
 ```vue [app/pages/studio/plan.vue]
 <template>
@@ -76,8 +76,8 @@ Changing a plan costs money, so the section says what will happen and waits for 
 | The switch | When | What is paid |
 |---|---|---|
 | To a plan that costs more, or from monthly to yearly | Now | The difference for this period, now |
-| To a plan that costs less. On [Creem](/docs/build/billing/providers/creem#what-differs), now | When the paid period ends | The new price from then on |
-| From yearly to monthly. Not on [Creem](/docs/build/billing/providers/creem#what-differs) | When the paid year ends | The new price from then on |
+| To a plan that costs less | When the paid period ends. On [Creem](/docs/build/billing/providers/creem#what-differs), now | The new price from then on |
+| From yearly to monthly | When the paid year ends, or when the trial does. Not possible on [Creem](/docs/build/billing/providers/creem#what-differs) | The new price from then on |
 | During a trial, to a plan with a trial | Now | Nothing until the trial ends |
 | During a trial, to a plan without one | Now | The first period, now |
 | From a gifted plan | At checkout | The new plan. The rest of the gift is lost |
@@ -111,6 +111,8 @@ A visitor who isn't signed in has no plan: `plan` is `null`. `subscription` has 
 
 ## Change the plan
 
+`changePlan` moves someone to another plan, or to another period of the same plan:
+
 ```ts
 const { changePlan, cancelPlanChange } = useBilling()
 
@@ -118,11 +120,14 @@ await changePlan({ plan: 'studio', interval: 'year' }, { proration: 'invoice' })
 await cancelPlanChange() // take back a change that waits for the period's end
 ```
 
-`invoice` settles the difference now. `prorate` puts it on the next bill. A change to a cheaper price waits for the paid period to end, and so does one from yearly to monthly. In a trial nothing is paid yet, so a cheaper price starts at once there.
+A change that happens at once also settles the difference at once. `proration` takes `invoice` or `prorate`, and both do the same.
 
-People keep the plan they paid for, and its credits, until the period ends. Until then `cancelPlanChange()` takes the change back.
+Two changes wait for the end of the paid period, whatever `proration` says: to a cheaper price, and from yearly to monthly. Until then people keep the plan they paid for, and its credits, and `cancelPlanChange()` takes the change back. In a trial nothing is paid yet, so a cheaper price starts at once there. A change from yearly to monthly waits for the trial's end.
 
-Creem can't keep a change for later. There, a change from yearly to monthly is refused as `unavailable` with the reason `provider_unsupported`, and the ready-made pages don't offer it. People cancel, and subscribe again when the year is over. A change to a cheaper plan happens at once there. In a page of yours, ask `useBilling().capabilities.scheduledChanges`.
+Creem can't keep a change for later. In a page of yours, ask `useBilling().capabilities.scheduledChanges`. Where it is `false`:
+
+- **To a cheaper price**: the change happens at once.
+- **From yearly to monthly**: it is refused as `unavailable` with the reason `provider_unsupported`, and the ready-made pages don't offer it. People cancel, and subscribe again when the year is over.
 
 Say what will happen before you call it. `useWorkspaceBilling()`, from `#backend/headless`, is the ready-made section without its markup, confirmation included:
 
@@ -149,9 +154,11 @@ const { change } = useWorkspaceBilling()
 </template>
 ```
 
-`change.targets` has every price this person can switch to. `change.when` says what the switch does, in their language. To write your own words, call `changeOf({ plan, interval, amount, currency })` with a price from `usePricing()`. It returns the facts: whether it applies now, and what is paid.
+`change.targets` has every price this person can switch to. `change.when` says what the switch does, in their language. To write your own words, call `changeOf({ plan, interval, amount, currency })` with a price from `usePricing()`. Add the price's `trial` too, or a trial that would end reads as one that goes on. It returns the facts: whether the change applies now, and whether something is paid now.
 
 ## Cancel and keep
+
+A cancellation waits for the end of the paid period, unless you say otherwise:
 
 ```ts
 const { cancel, uncancel } = useBilling()
@@ -166,6 +173,8 @@ After a paid plan ends, the workspace goes back to the [free plan](/docs/build/b
 In the EU, people may have fourteen days to withdraw and get their money back. Turn the withdrawal button on with `lifecycle: { withdrawal: true }`, and the section shows it while it applies ([Follow subscription law](/docs/ship/compliance/subscriptions)).
 
 ## Pause and resume
+
+Someone who needs a break can pause instead of cancelling:
 
 ```ts
 const { canPause, pause, resume } = useBilling()
@@ -214,6 +223,8 @@ The pricing page offers the trial only to visitors and to people who can still h
 - **Every change is recorded** on the [activity trail](/docs/build/billing/events#on-the-activity-trail).
 
 ## Test it
+
+This test gives the settings a failed payment, and checks that they show it:
 
 ```ts [test/app/plan-state.test.ts]
 import { mountSuspended } from '@nuxt/test-utils/runtime'

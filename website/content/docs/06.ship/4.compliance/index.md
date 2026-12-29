@@ -8,7 +8,7 @@ navigation:
   icon: i-lucide-scale
 ---
 
-An app that people sign in to, pay for and create in meets seven areas of law. For each one, this section says what the law asks, what the package does, and what you must decide or do yourself.
+An app where people sign in, pay and create things touches seven areas of law. For each one, this section says what the law asks, what the package does, and what you must decide or do yourself.
 
 ::warning
 **Not legal advice.** These pages summarize primary sources as they read on 2026-10-25, and link each one. Laws differ by country and change often. Confirm what applies to your app with a lawyer before you launch.

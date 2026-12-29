@@ -100,10 +100,10 @@ If a message is refused, for example because the credits ran out, it isn't saved
 | `useChat` gives you | What it is |
 |---|---|
 | `messages` | The open conversation, oldest first. Each has an `id`, a `role`, its `text`, and a `status`: `streaming`, `done` or `failed`. |
-| `threads` | The person's conversations in this workspace, newest first. The title is the start of the first message. |
+| `threads` | The person's conversations in this workspace, newest first, up to 100. The title is the start of the first message. |
 | `threadId` | The open conversation. Set it to open another one. |
 | `send(text)` | Sends a message. With no conversation open, it starts one. |
-| `newThread()`, `remove(threadId)` | Start fresh, or delete a conversation for good. |
+| `newThread()`, `remove(threadId)` | Start a new conversation, or delete one for good. |
 | `loadMore()`, `hasMore`, `isLoadingMore` | Load older messages, 20 at a time. |
 | `status`, `error` | `idle`, `sending`, `streaming` or `error`, and what went wrong. |
 
@@ -118,7 +118,7 @@ To link to a conversation, pass its id: `useChat(api.chat, { threadId: () => rou
 3. The model reads the last 20 messages and replies.
 4. The person pays what the reply cost, and the rest of the estimate goes back. A failed reply costs nothing.
 
-Set the estimate for a long reply in a long conversation, because you pay whatever goes over it. In the example above, a full reply of 4,000 tokens from Claude Sonnet 5.6 costs 40 credits. That leaves 10 of the `50` for what the model reads, about 5,000 tokens. Raise the estimate if people send long messages, or if the chat has a knowledge store.
+Set the estimate for a long reply in a long conversation, because you pay whatever goes over it. In the example above, a full reply of 4,000 tokens from Claude Sonnet 5.6 costs 40 credits. That leaves 10 of the `50` for what the model reads, about 5,000 tokens. Raise the estimate if people send long messages, or if the chat [searches documents](/docs/build/ai/chat/knowledge-search).
 
 A message can be up to 20,000 characters long.
 
@@ -134,7 +134,7 @@ The check covers what people write, not what the model answers. A message can al
 
 ## Who can read a conversation
 
-Only the person who started it, and only while they are a member of the workspace it was started in. An administrator who [visits their account](/docs/build/auth/admin#visit-an-account) can read it, but can't send.
+Only the person who started a conversation can read it, and only while they are a member of the workspace it was started in. An administrator who [visits their account](/docs/build/auth/admin#visit-an-account) can read it, but can't send.
 
 [Exporting an account's data](/docs/build/auth/accounts/data) includes its conversations. Deleting the account or the workspace deletes them.
 

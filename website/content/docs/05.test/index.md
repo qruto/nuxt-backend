@@ -16,6 +16,8 @@ Test a change at the lowest level that can catch the bug. Most tests need no dep
 
 ## Pick the level
 
+Find what you changed in the first column:
+
 | You changed | Test it with | Needs |
 |---|---|---|
 | A query, a mutation or an action | [`convex-test`](/docs/test/functions), signed in as anyone | Nothing |

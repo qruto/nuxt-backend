@@ -728,7 +728,7 @@
         "deployment-auth-secret",
         "env-defaults"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "SITE_URL": {
       "capability": "auth",
@@ -742,7 +742,7 @@
         "deployment-site-url",
         "env-defaults"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "BACKEND_ENVIRONMENT": {
       "capability": "data",
@@ -754,7 +754,7 @@
       "checkedBy": [
         "deployment-backend-environment"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_API_KEY": {
       "capability": "email",
@@ -766,7 +766,7 @@
         "email-transport",
         "deployment-email-api-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_FROM": {
       "capability": "email",
@@ -778,7 +778,7 @@
       "checkedBy": [
         "deployment-email-from"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_MARKETING_FROM": {
       "capability": "email",
@@ -788,7 +788,7 @@
       "example": "Acme News <news@news.acme.com>",
       "without": "marketing mail goes from EMAIL_FROM",
       "checkedBy": [],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_REGION": {
       "capability": "email",
@@ -798,7 +798,7 @@
       "example": "eu-west-1",
       "without": "the provider's default region",
       "checkedBy": [],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_WEBHOOK_SECRET": {
       "capability": "email",
@@ -811,7 +811,7 @@
         "deployment-email-webhook-secret",
         "email-webhook-route"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_DEV_INBOX": {
       "capability": "email",
@@ -823,7 +823,7 @@
       "checkedBy": [
         "deployment-email-dev-inbox"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "BILLING_PROVIDER": {
       "capability": "billing",
@@ -833,7 +833,7 @@
       "example": "polar",
       "without": "billing sells through Polar, on the Convex component the package builds billing on",
       "checkedBy": [],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "BILLING_ACCESS_TOKEN": {
       "capability": "billing",
@@ -846,7 +846,7 @@
         "deployment-billing-access-token",
         "billing-organization"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "BILLING_WEBHOOK_SECRET": {
       "capability": "billing",
@@ -859,7 +859,7 @@
         "deployment-billing-webhook-secret",
         "billing-webhook-route"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "AI_GATEWAY_API_KEY": {
       "capability": "ai",
@@ -870,7 +870,7 @@
       "checkedBy": [
         "deployment-ai-gateway-api-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "CONTENT_SAFETY_ENDPOINT": {
       "capability": "ai",
@@ -881,7 +881,7 @@
       "checkedBy": [
         "deployment-content-safety-endpoint"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "CONTENT_SAFETY_KEY": {
       "capability": "ai",
@@ -892,7 +892,7 @@
       "checkedBy": [
         "deployment-content-safety-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "SECOND_OPINION_KEY": {
       "capability": "ai",
@@ -903,7 +903,7 @@
       "checkedBy": [
         "deployment-second-opinion-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "KNOWN_ABUSE_KEY": {
       "capability": "ai",
@@ -914,7 +914,7 @@
       "checkedBy": [
         "deployment-known-abuse-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PROVENANCE_PRIVATE_KEY": {
       "capability": "ai",
@@ -925,7 +925,7 @@
       "checkedBy": [
         "deployment-provenance-private-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PROVENANCE_CERTIFICATE": {
       "capability": "ai",
@@ -936,7 +936,7 @@
       "checkedBy": [
         "deployment-provenance-certificate"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PUSH_PUBLIC_KEY": {
       "capability": "notifications",
@@ -947,7 +947,7 @@
       "checkedBy": [
         "deployment-push-public-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PUSH_PRIVATE_KEY": {
       "capability": "notifications",
@@ -958,7 +958,7 @@
       "checkedBy": [
         "deployment-push-private-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PROTECTION_PROOF_SECRET": {
       "capability": "protection",
@@ -971,7 +971,7 @@
         "protection-proof",
         "bot-protection"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PROTECTION_CLIENT_IP_HEADER": {
       "capability": "protection",
@@ -981,7 +981,7 @@
       "example": "cf-connecting-ip",
       "without": "the app's server takes a visitor's address from the connection, or behind a proxy on a private network from the last public entry of `x-forwarded-for`: behind a CDN, that is the CDN's address, so visitors share one rate limit per address",
       "checkedBy": [],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PROTECTION_CHALLENGE_SECRET_KEY": {
       "capability": "protection",
@@ -994,7 +994,7 @@
         "protection-challenge-keys",
         "bot-protection"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "MONITORING_DSN": {
       "capability": "monitoring",
@@ -1007,7 +1007,7 @@
         "deployment-monitoring-dsn",
         "monitoring-app"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "NUXT_PUBLIC_BACKEND_URL": {
       "capability": "data",
@@ -1019,7 +1019,7 @@
       "checkedBy": [
         "backend-site-url"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "NUXT_PUBLIC_BACKEND_SITE_URL": {
       "capability": "data",
@@ -1032,7 +1032,7 @@
         "backend-site-url",
         "site-auth-proxy"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY": {
       "capability": "protection",
@@ -1044,7 +1044,7 @@
       "checkedBy": [
         "protection-challenge-keys"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     }
   },
   "composables": {

@@ -62,7 +62,7 @@ Each account has a language, and the package writes its emails in it. Sign-up ta
 
 ### A new email address
 
-The person enters a code from their current address, then one from the new address. So nobody can move an account by getting into only one of the mailboxes. `<ProfileSettings>` does this already. For a form of your own, `useEmailChange()` runs the same steps:
+The person enters a code from their current address, then one from the new address. That way, access to only one of the mailboxes isn't enough to move an account. `<ProfileSettings>` does this already. For a form of your own, `useEmailChange()` runs the same steps:
 
 ```ts
 const change = useEmailChange({ onChanged: email => console.info(`Now ${email}`) })
@@ -75,7 +75,9 @@ change.otp.value = '193557'
 await change.verifyNew() // checks it and moves the account: 'done'
 ```
 
-The actions never throw. A failed step stays where it is, with the reason in `error`, and `retryAfter` after too many tries.
+The actions never throw. A failed step stays where it is, with the reason in `error`. After too many tries, `retryAfter` says how long to wait.
+
+A change of address follows these rules:
 
 - An account can start five changes an hour.
 - If the new address already has an account, no code is sent and the page doesn't say so. That way nobody can use the form to find out who has an account.
@@ -194,11 +196,13 @@ const { withReauthentication } = useReauthentication()
 
 #### Passkey-only
 
-A person with at least one passkey can turn email codes off, so access to their mailbox isn't enough to sign in. `<SecuritySettings>` shows the switch. In your own markup, `setPasskeyOnly(true)` turns it on and returns `{ recoveryCode }`.
+A person with at least one passkey can turn email codes off, so access to their mailbox isn't enough to sign in. `<SecuritySettings>` shows the switch. In your own markup, `setPasskeyOnly(true)` turns it on and returns `{ recoveryCode }`. It needs a recent sign-in, so wrap it in `withReauthentication` too.
 
 ::warning
 Show the recovery code and tell the person to save it. It appears once, and the package keeps only a hash. Without the code and without a passkey, only an administrator can let them back in.
 ::
+
+Passkey-only also changes what the account can do:
 
 - Turning it on signs out every other session of the account.
 - Calling `setPasskeyOnly(true)` again makes a new recovery code, and the old one stops working.
@@ -218,7 +222,7 @@ People can add a second step after the email code: a six-digit code from an auth
 `totpURI` contains the secret. Draw the QR code in the browser, as `<SecuritySettings>` does, and never send the link to a service that draws one.
 ::
 
-`enabled` says whether it is on. `start`, `disable` and `regenerateBackupCodes` need a recent sign-in. The secret and the backup codes are stored encrypted.
+`enabled` says whether the second step is on. `start`, `disable` and `regenerateBackupCodes` need a recent sign-in. The secret and the backup codes are stored encrypted.
 
 At sign-in, the person has ten minutes to enter the code, and can skip this step on the same device for 30 days.
 
@@ -231,7 +235,7 @@ At sign-in, the person has ten minutes to enter the code, and can skip this step
 | Refused with | When |
 |---|---|
 | [`reauthentication_required`](/docs/reference/backend/errors#reauthentication_required) | A passkey or the authenticator app is changed with a sign-in older than ten minutes. |
-| [`forbidden`](/docs/reference/backend/errors#forbidden), reason `impersonating` | An administrator tries to change them during a visit. |
+| [`forbidden`](/docs/reference/backend/errors#forbidden), reason `impersonating` | An administrator tries to change a passkey or the authenticator app during a visit. |
 | [`invalid_input`](/docs/reference/backend/errors#invalid_input) on `passkeys` | Passkey-only is turned on without a passkey, or its last passkey is removed. |
 | `invalid_input` on `twoFactorCode` | A wrong code from the app. |
 

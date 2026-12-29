@@ -33,7 +33,7 @@ const KINDS = {
   'Nitro auto-imports': '/docs/reference/nuxt#server-utilities',
   'Routes': PAGES.httpRoutes,
   'Backend helpers': PAGES.setupHelpers,
-  'Environment variables': `${PAGES.envVars}#every-variable`,
+  'Environment variables': `${PAGES.envVars}#the-registry`,
   'Findings': PAGES.diagnostics,
 }
 

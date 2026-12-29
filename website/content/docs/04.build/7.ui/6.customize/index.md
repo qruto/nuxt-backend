@@ -13,6 +13,8 @@ You can change everything the package shows. Start with the lightest way that do
 
 ## Pick a way
 
+Each row gives you more to change, and more to maintain, than the one above it:
+
 | You want to change | Use | What becomes yours |
 |---|---|---|
 | Nothing | The [packaged pages](/docs/build/ui#the-pages-you-have) | Nothing. |

@@ -29,6 +29,8 @@ Run `doctor --prod` after every change to production's variables. It reads the d
 
 ## When something is wrong
 
+Work in this order, so the damage stops before you look for the cause:
+
 1. **Stop the damage.** An administrator can [pause sign-ups, checkout or AI](/docs/operate/flags#kill-switches), or put up a maintenance notice, without a deploy.
 2. **Find your case** in [Respond to incidents](/docs/operate/runbooks). Each one is a short list of steps.
 3. **Look up the message** in [Troubleshooting](/docs/operate/troubleshooting).

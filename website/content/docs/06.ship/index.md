@@ -25,8 +25,8 @@ npx nuxt-backend doctor --prod  # says what is still missing
 1. **Open the accounts** you need: [Convex](/docs/build/data/convex) for the backend, a host such as [Vercel](/docs/ship/deploy/vercel), [Resend](/docs/build/email/resend) for email, and a [billing provider](/docs/build/billing/providers) if you sell something. Start two weeks early, because a billing provider reviews your business first.
 2. **Deploy.** [One command](/docs/ship/deploy) sets up production. You can run it again whenever you have the next key.
 3. **Check the law.** Put your [privacy notice and terms](/docs/ship/compliance/privacy) online, and look up [what else](/docs/ship/compliance) your app needs.
-4. **Go through the [checklist](#prepare-for-launch).** The command finds most problems. The list has the rest.
-5. **Open the doors,** to everyone or [in groups](#launch-from-a-waitlist).
+4. **Go through the [checklist](#prepare-for-launch).** The command checks what it can reach. The list has the rest.
+5. **Open the app** to everyone, or [in groups](#launch-from-a-waitlist).
 
 Afterwards, [Operate](/docs/operate) helps you run it: errors, backups, switches and new versions.
 
@@ -81,7 +81,7 @@ The command also reads some of production's values, and opens your site as a vis
 | `email-reputation` | In the last 7 days, more than 4% of emails bounced or more than 0.08% were marked as spam, on 100 sends or more | Either is past half its limit |
 | `email-quota` | | Your email plan has a daily limit |
 | `billing-catalog-production` | Something in your catalog has no live id | The same on a `sandbox` |
-| `site-https` | The site redirects to plain HTTP | There is no HSTS header, or the site redirects to another address |
+| `site-https` | The site redirects to plain HTTP | There is no HSTS header, which keeps browsers on HTTPS, or the site redirects to another address |
 | `site-csp` | The security headers block the backend | There are none |
 | `site-backend-url` | The site talks to another deployment, such as development's | The page doesn't say which |
 | `site-gated-page` | A stranger gets a private page from a cache | The page answers, instead of sending them to sign in |

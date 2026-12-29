@@ -456,7 +456,7 @@ describe('the build-output check', () => {
   it('expects llms.txt\'s sections as the site builds them', () => {
     expect(LLMS_HEADINGS).toEqual(['Overview', 'Documentation Sets', ...sections.map(section => section.title), 'Live playground', 'Agent skills', 'Notes'])
     // Docs for agents describes the same layout.
-    expect(read(contentFile(DOCS_FOR_AGENTS))).toContain('Then a link to the homepage\'s twin and one to `/llms-full.txt`. Then one section per tab')
+    expect(read(contentFile(DOCS_FOR_AGENTS))).toContain('links to the homepage\'s twin, to `/llms-full.txt`, to every page by tab, and to the skills')
   })
 
   it('reads llms.txt and a twin back', () => {

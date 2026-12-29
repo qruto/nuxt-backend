@@ -228,7 +228,7 @@ export async function panelFor(model: LanguageModel, caption: string, photo: str
     messages: [{
       role: 'user',
       content: [
-        { type: 'text', text: `Draw one comic panel in ink and flat colour: ${caption}` },
+        { type: 'text', text: `Draw one comic panel in ink and flat color: ${caption}` },
         ...(photo ? [{ type: 'file' as const, mediaType: 'image', data: new URL(photo) }] : []),
       ],
     }],

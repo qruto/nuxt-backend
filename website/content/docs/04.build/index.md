@@ -8,7 +8,7 @@ navigation:
   icon: i-lucide-compass
 ---
 
-In this tab you build the product people sign in to, pay for and create things in. Each group below is one part of the app. Each page in a group covers one job: the code, the page that shows it, what is refused, the limits and the test. The examples build Panels, a comic-strip maker, the same app the [tutorial](/docs/start/tutorial) builds end to end.
+This tab covers the app itself: what people sign in to, pay for and create with. Each group below is one part of it. Each page in a group covers one job: the code, the page that shows it, which calls are refused, the limits and the test. The examples build Panels, a comic-strip maker, the same app the [tutorial](/docs/start/tutorial) builds end to end.
 
 Every group says what the provider does natively and what the package adds on top. When a group needs a provider account, the provider's page is in that group. [What powers each](/docs/reference/capabilities#what-powers-each) lists every provider by capability.
 
@@ -21,7 +21,7 @@ Every group says what the provider does natively and what the package adds on to
 
 ## The groups
 
-[Capabilities](/docs/reference/capabilities) says what powers each group, and the [Feature map](/docs/reference/feature-map) lists every page with its status.
+The [Feature map](/docs/reference/feature-map) lists every page of these groups with its status.
 
 ::card-group
   :::card{icon="i-lucide-key-round" title="Auth, accounts and workspaces" to="/docs/build/auth"}
@@ -45,7 +45,7 @@ Every group says what the provider does natively and what the package adds on to
   :::
 
   :::card{icon="i-lucide-trending-up" title="Grow your app" to="/docs/build/growth"}
-  Launch phases and the waitlist, promotions, referrals and gifts, lifecycle email, the cancel flow, and the funnel, within the law.
+  Launch phases and the waitlist, promotions, referrals and gifts, lifecycle email, the cancel flow, and a funnel from the waitlist to the first payment.
   :::
 
   :::card{icon="i-lucide-layout-template" title="Pages and components" to="/docs/build/ui"}

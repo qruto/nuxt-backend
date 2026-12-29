@@ -64,6 +64,32 @@ describe('callouts', () => {
   })
 })
 
+describe('blocks', () => {
+  /** The blocks (`::demo-credits`, `:::card`) a page opens and never closes, by line. */
+  const unclosed = (page: string) => {
+    const open: { line: number, colons: string, name: string }[] = []
+    let fenced = false
+    for (const [index, text] of page.split('\n').entries()) {
+      if (/^\s*```/.test(text)) fenced = !fenced
+      const [, colons, name] = (!fenced && /^\s*(:{2,})([a-z][\w-]*)?/.exec(text)) || []
+      if (!colons) continue
+      if (name) open.push({ line: index + 1, colons, name })
+      else if (open.at(-1)?.colons === colons) open.pop()
+    }
+    return open.map(({ line, colons, name }) => `${line}: ${colons}${name}`)
+  }
+
+  it.each(pages)('%s closes each block it opens, since the page after an open one is not shown', (file) => {
+    expect(unclosed(read(file))).toEqual([])
+  })
+
+  it('finds an open block, and none in a sample', () => {
+    expect(unclosed('::demo-credits\n\n## After')).toEqual(['1: ::demo-credits'])
+    expect(unclosed('::card-group\n  :::card{title="A"}\n  Text.\n  :::\n::')).toEqual([])
+    expect(unclosed('```md\n::note\n```')).toEqual([])
+  })
+})
+
 describe('kinds', () => {
   const KINDS = ['landing', 'tutorial', 'how-to', 'concept', 'recipe', 'reference']
 

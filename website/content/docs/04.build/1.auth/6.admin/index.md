@@ -32,6 +32,8 @@ No browser can call that function. If your app isn't open to everyone yet, run `
 
 ## The tabs
 
+Some tabs are always there, and others appear once your app uses the feature behind them:
+
 | Tab | What you do there | Shown |
 |---|---|---|
 | Users | Find an account by its address. See its devices and workspaces, change its role, ban it, or visit it. | Always |
@@ -56,6 +58,8 @@ No browser can call that function. If your app isn't open to everyone yet, run `
 The last column names a key of `defineBackend`, or the file a tab needs. You can [add tabs of your own](#add-your-own-admin-tabs).
 
 ## What an administrator may do
+
+The Users tab has a button for each of these, which calls the route beside it:
 
 | Action | Route | Asks for a recent sign-in |
 |---|---|---|
@@ -94,7 +98,7 @@ You can't do anything that touches their security, money or membership. That inc
 
 ## Review reports
 
-The Reports tab collects content that people reported, with the most reported first. Hide it, dismiss the report, or open the author's account. Each decision asks for a recent sign-in and is recorded, without naming who reported it.
+The Reports tab collects content that people reported, with the most reported first. For each one, hide the content, dismiss the report, or open the author's account. Each decision asks for a recent sign-in and is recorded, without naming who reported it.
 
 The tab appears once you tell it how to show and hide your content, under `admin.reports` in `defineBackend`. [Keep content safe](/docs/build/ai/content-safety#review-reports) sets that up, and [Moderate user content](/docs/ship/compliance/moderation) explains the legal duties it helps with, such as appeals and the 48-hour limit for intimate images.
 
@@ -244,6 +248,8 @@ On a `sandbox` deployment, anyone can read sign-in codes in the dev inbox. So an
 
 ## Test it
 
+This test lists the accounts as an administrator, and is refused as anyone else:
+
 ```ts [backend/admin.test.ts]
 import { asUser, backendTest } from 'nuxt-backend/test'
 import { expect, test } from 'vitest'
@@ -263,6 +269,8 @@ test('only an administrator can list accounts', async () => {
 ```
 
 ## Good to know
+
+Three things to plan for when you add pages to the console:
 
 - **A page with a parameter**, such as `/admin/strips/[id]`, can't be a tab. Make the list page the tab and link to the detail. The list stays selected.
 - **Your own `app/pages/admin.vue` replaces the console,** tab bar included.
