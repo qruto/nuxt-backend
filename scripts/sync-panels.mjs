@@ -9,7 +9,7 @@
 // template is a Nuxt 4 app (`app/` + `backend/`); the site keeps the flat
 // layout (pages/, components/ … at its root), so `app/<x>` lands at
 // `website/<x>` and `backend/<x>` at `website/backend/<x>`, byte for byte,
-// with eight exceptions:
+// with seven exceptions:
 //
 // - `app/layouts/default.vue` becomes `layouts/panels.vue`: the site's
 //   default layout is the docs', and its nuxt.config gives every
@@ -23,13 +23,10 @@
 // - `backend/convex.config.ts` also mounts the components the site's own
 //   files need: the sharded counter the docs demos' counter
 //   (`backend/counter.ts`) and the vote (`backend/votes.ts`) count with, and
-//   the agent, RAG and streaming components of the writers' room
-//   (`backend/helper.ts`, `library.ts`, `script.ts`);
+//   the agent and RAG components of the writers' room (`backend/helper.ts`,
+//   `library.ts`);
 // - `backend/billing.catalog.ts` also gives each plan its `notes` quota, how
 //   many notes the writers' room's library keeps;
-// - `backend/http.ts` also imports the writers' room's script, so the route
-//   that writes a stream knows it, and drops its `managed` line, as an app
-//   that edits the file does;
 // - `backend/jobs.ts` also imports the try kit's prepared models
 //   (`backend/tryModels.ts`, the site's own), which draw on its local
 //   deployment when that has no AI gateway key;
@@ -40,7 +37,8 @@
 // What only the template has (its config, its root component, its
 // stylesheet, its tests) is never copied; what only the site has (its
 // config, its docs pages, the docs demos' counter, the writers' room, the try
-// kit, codegen) is never written nor removed. In the folders the sync owns (backend/, pages/,
+// kit, codegen, and the `http.ts` the package manages for the streams it
+// finds here) is never written nor removed. In the folders the sync owns (backend/, pages/,
 // layouts/) every other file is stale and removed; components/ is shared
 // with the docs, so a component Panels drops is not found there.
 //
@@ -84,6 +82,8 @@ export const TEMPLATE_ONLY = [
   // The paths, brand and labels, which the module writes from each app's
   // nuxt.config and app.config.
   /^backend\/config\.generated\.ts$/,
+  // The package's own text, which names the stream files of the app it is in.
+  /^backend\/http\.ts$/,
   // Tests run against the template (vitest.config.ts there); the site has no
   // runner for them, and Convex would push nothing from them anyway.
   /\.test\.ts$/,
@@ -95,8 +95,9 @@ export const TEMPLATE_ONLY = [
  * page, chat, library, script and vote, and the rules they share), the
  * try kit's seeding functions and prepared models, and what is generated for
  * the site's own deployment and config (codegen, the billing ids, the config
- * the module writes from its nuxt.config and app.config). components/ is the docs' too: only the files Panels has
- * are written there.
+ * the module writes from its nuxt.config and app.config, and the managed
+ * `http.ts`, which imports its stream files). components/ is the docs' too:
+ * only the files Panels has are written there.
  */
 export const OWNED = [
   /^nuxt\.config\.ts$/,
@@ -114,6 +115,7 @@ export const OWNED = [
   /^backend\/tryModels\.ts$/,
   /^backend\/billing\.generated\.ts$/,
   /^backend\/config\.generated\.ts$/,
+  /^backend\/http\.ts$/,
 ]
 
 /** The site's folders the sync owns: a file there that is neither synced nor owned is stale. */
@@ -173,13 +175,12 @@ export function addTryModels(text) {
 /**
  * The components the site mounts beside Panels' own: the sharded counter its
  * docs demos' counter and its vote count with, and what the writers' room's
- * chat, library and script need.
+ * chat and library need.
  */
 export const SITE_MOUNTS = [
   { local: 'shardedCounter', from: '@convex-dev/sharded-counter/convex.config' },
   { local: 'agent', from: '@convex-dev/agent/convex.config' },
   { local: 'rag', from: '@convex-dev/rag/convex.config' },
-  { local: 'persistentTextStreaming', from: '@convex-dev/persistent-text-streaming/convex.config' },
 ]
 
 /** The site's backend/convex.config.ts: the template's, with {@link SITE_MOUNTS} imported after its last import and used after its last mount. */
@@ -227,17 +228,6 @@ export function addNotesQuota(text) {
   return lines.join('\n')
 }
 
-/** What the site's backend/http.ts imports beside the template's: the writers' room's stream, which the `/ai/stream` route finds only once its file is loaded. */
-export const SITE_STREAM = 'import \'./script\''
-
-/** The site's backend/http.ts: the template's without its `managed` line, as the site changes the file, and with {@link SITE_STREAM} after its import of the backend. */
-export function addStream(text) {
-  const lines = text.split('\n')
-  if (!lines[0].startsWith('// nuxt-backend: managed')) throw new Error('templates/panels/backend/http.ts must open with its `managed` line')
-  lines.splice(lineAt(lines, 'import \'./backend\'', 'backend/http.ts') + 1, 0, SITE_STREAM)
-  return lines.slice(1).join('\n')
-}
-
 /** What the menu of the site's layouts/panels.vue links to beside the template's pages: the writers' room, the site's own. */
 export const SITE_LINK = `      <NuxtLink :to="{ name: 'writers-room' }">
         Writers' room
@@ -260,7 +250,6 @@ const SITE_EDITS = {
   'backend/routes.ts': mountRoutes,
   'backend/convex.config.ts': mountSiteComponents,
   'backend/billing.catalog.ts': addNotesQuota,
-  'backend/http.ts': addStream,
   'backend/jobs.ts': addTryModels,
 }
 

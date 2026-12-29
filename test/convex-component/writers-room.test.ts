@@ -1,8 +1,6 @@
 /// <reference types="vite/client" />
-import { readFileSync } from 'node:fs'
 import counterTest from '@convex-dev/sharded-counter/test'
-import type { StreamId, StreamWriter } from '@convex-dev/persistent-text-streaming'
-import { componentsGeneric, type FunctionReference, type GenericActionCtx, type GenericDataModel, makeFunctionReference } from 'convex/server'
+import { componentsGeneric, type FunctionReference, makeFunctionReference } from 'convex/server'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { getBackendError } from '#hub/errors'
 import { asUser, backendTest, drain as drainScheduled, fixtures, seedWorkspace } from 'nuxt-backend/test'
@@ -20,22 +18,6 @@ import schema from '../../website/backend/schema'
 
 // The first test loads the Agent and RAG components' modules.
 vi.setConfig({ testTimeout: 60_000 })
-
-// The streaming component's writer, run to its end before the response goes
-// back: the real one runs it behind the response, unawaited.
-vi.mock('@convex-dev/persistent-text-streaming', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@convex-dev/persistent-text-streaming')>()
-  class Awaited extends original.PersistentTextStreaming {
-    override async stream<A extends GenericActionCtx<GenericDataModel>>(ctx: A, request: Request, streamId: StreamId, writer: StreamWriter<A>) {
-      const appended: string[] = []
-      await writer(ctx, request, streamId, async (text) => {
-        appended.push(text)
-      })
-      return new Response(appended.join(''))
-    }
-  }
-  return { ...original, PersistentTextStreaming: Awaited }
-})
 
 const testApp = backendTest(schema, import.meta.glob(['../../website/backend/**/*.ts', '../../website/backend/_generated/*.js', '!**/*.d.ts', '!**/convex.config.ts', '!**/auth.config.ts']), { mounts: { shardedCounter: counterTest } })
 const { backend } = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
@@ -303,8 +285,4 @@ describe('what the room keeps', () => {
     await remove(owner, note)
     expect(await quota(owner)).toMatchObject({ used: 0 })
   })
-})
-
-test('http.ts loads the script, which the route would not know otherwise', () => {
-  expect(readFileSync('website/backend/http.ts', 'utf8')).toContain('import \'./script\'')
 })

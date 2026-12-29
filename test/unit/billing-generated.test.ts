@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { renderGenerated } from '../../src/cli/billing/generated'
+import catalog from '../../website/backend/billing.catalog'
+import { products } from '../../website/backend/billing.generated'
 
 /**
  * `billing sync` writes `backend/billing.generated.ts` into the consumer's
@@ -39,5 +41,13 @@ describe('generated catalog file', () => {
     expect(generated).toMatch(/^ {2}sandbox: \{$/m)
     expect(generated).not.toMatch(/"[a-z]/i)
     expect(generated).toMatch(/',\n/)
+  })
+
+  it('the committed playground map has every plan, pack, promotion and quota of its catalog', () => {
+    const ids = products.sandbox!.polar!
+    expect(Object.keys(ids.plans!)).toEqual(Object.keys(catalog.plans))
+    expect(ids.packs).toEqual(Object.keys(catalog.packs))
+    expect(Object.keys(ids.discounts!)).toEqual(Object.keys(catalog.discounts))
+    expect(ids.quotas).toEqual(Object.fromEntries(Object.entries(catalog.quotas).map(([key, { description }]) => [key, description])))
   })
 })

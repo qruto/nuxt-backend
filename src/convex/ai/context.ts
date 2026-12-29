@@ -1,5 +1,4 @@
 import type { PropertyValidators } from 'convex/values'
-import { PersistentTextStreaming } from '@convex-dev/persistent-text-streaming'
 import type { BillingDomain } from '../billing/types/surface.js'
 import type { AiComponents, AiRateLimiter, MeteredStreamOptions, SetupAiConfig } from './config.js'
 import { costRecorder, type RecordCost, type SpendLimitArgs } from './costs.js'
@@ -22,14 +21,13 @@ const DEFAULT_STREAM_TIMEOUT_MS = 5 * 60 * 1000
 /**
  * What the metering and streaming modules share, resolved once per AI domain
  * call: the configuration, the billing and rate-limiter instances it composes,
- * the streaming client and component handles, and the registry the HTTP
- * dispatcher routes streams by.
+ * the component handles, and the registry the HTTP dispatcher routes streams
+ * by.
  */
 export interface AiContext {
   config: SetupAiConfig
   billing: BillingDomain
   rateLimiter: AiRateLimiter | undefined
-  pts: PersistentTextStreaming
   requests: AiComponents['backend']['ai']
   cache: AiComponents['backend']['billing']
   /** The pause_ai kill switch, read on every metered call. */
@@ -66,8 +64,6 @@ export const AI_CONTEXTS = new WeakMap<object, AiContext>()
 
 export function createAiContext(components: AiComponents, config: SetupAiConfig): AiContext {
   const { billing, rateLimiter } = config
-  // Only `ai.stream` calls it, and an app that defines one mounts it: the CLI and `doctor` see to that.
-  const pts = new PersistentTextStreaming(components.persistentTextStreaming!)
   const requests = components.backend.ai
   const cache = components.backend.billing
   const corsOrigin = config.cors?.origin
@@ -112,5 +108,5 @@ export function createAiContext(components: AiComponents, config: SetupAiConfig)
   const administrators: Administrators = { roles: config.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: config.adminUserIds ?? [] }
   // The builders touch no auth table until the first call: the AI domain itself reads none.
   const fn = packagedBuilders({ components: components as never, administrators, rateLimiter: rateLimiter as never })
-  return { config, billing, rateLimiter, pts, requests, cache, paused, refuseAi, corsOrigin, streamTimeout, streamRegistry, moderation, recordCost, spendLimit, routing, administrators, fn }
+  return { config, billing, rateLimiter, requests, cache, paused, refuseAi, corsOrigin, streamTimeout, streamRegistry, moderation, recordCost, spendLimit, routing, administrators, fn }
 }

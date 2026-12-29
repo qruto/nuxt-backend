@@ -1,6 +1,5 @@
 import type { actionGeneric, FunctionReference, GenericActionCtx, GenericDataModel, httpActionGeneric, queryGeneric, RegisteredQuery } from 'convex/server'
 import type { ObjectType, PropertyValidators, Validator } from 'convex/values'
-import type { PersistentTextStreaming } from '@convex-dev/persistent-text-streaming'
 import type { RateLimitConfig } from '@convex-dev/rate-limiter'
 import type { LanguageModel } from 'ai'
 import type { BillingDomain } from '../billing/types/surface.js'
@@ -10,6 +9,7 @@ import type { Knowledge, KnowledgeOptions } from './knowledge.js'
 import type { TokenPriceTable } from './pricing.js'
 import type { ModerationOptions, ModerationCtx, ModerationFlag, ModerationInput, ModerationStatement, ModerationSubject, Moderation } from './moderation.js'
 import type { ImageStoreContext, JobProvenance, ProvenanceConfig } from './provenance/index.js'
+import type { StreamBody } from './validators.js'
 
 // What the AI domain is configured with and what it hands back: every public type
 // of `nuxt-backend/ai` except the token-pricing ones (pricing.ts). Named to
@@ -53,7 +53,6 @@ export interface AiComponents {
   backend: {
     ai: {
       createRequest: FunctionReference<'mutation', 'internal', {
-        streamId: string
         name: string
         entityId: string
         userId: string
@@ -61,8 +60,8 @@ export interface AiComponents {
         meterId?: string
         cost: number
         externalId: string
-        remove?: string
-      }, null>
+        expireAfter?: number
+      }, string>
       getByStream: FunctionReference<'query', 'internal', { streamId: string }, {
         streamId: string
         name: string
@@ -74,13 +73,14 @@ export interface AiComponents {
         externalId: string
         status: 'reserved' | 'streaming' | 'settled' | 'released'
         createdAt: number
+        timer?: string
       } | null>
       claimRequest: FunctionReference<'mutation', 'internal', { streamId: string }, 'claimed' | 'taken' | 'expired'>
-      expireRequest: FunctionReference<'mutation', 'internal', { streamId: string }, null>
-      markSettled: FunctionReference<'mutation', 'internal', { streamId: string }, null>
-      markReleased: FunctionReference<'mutation', 'internal', { streamId: string }, null>
+      appendText: FunctionReference<'mutation', 'internal', { streamId: string, order: number, text: string }, null>
+      readStream: FunctionReference<'query', 'internal', { streamId: string }, StreamBody>
+      finishRequest: FunctionReference<'mutation', 'internal', { streamId: string, credits: 'settled' | 'released', text: 'done' | 'error' }, null>
     }
-    /** The release of a stream nobody finishes: a timer the settle cancels. */
+    /** The release of a chat reply or an embedding nobody finishes: a timer the settle cancels. */
     billing: {
       release: FunctionReference<'mutation', 'internal', { userId: string, externalId: string }, null>
       attachReleaseJob: FunctionReference<'mutation', 'internal', {
@@ -103,11 +103,6 @@ export interface AiComponents {
     /** The auth tables, where `getAdminCosts` reads whether its caller is an administrator now. */
     adapter: { findOne: FunctionReference<'query', 'internal'> }
   }
-  /**
-   * Where `ai.stream` keeps its text. An app that streams mounts it, and
-   * one that does not leaves it out, with the cron it runs every minute.
-   */
-  persistentTextStreaming?: ConstructorParameters<typeof PersistentTextStreaming>[0]
 }
 
 /**

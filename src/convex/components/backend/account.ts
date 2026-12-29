@@ -426,8 +426,8 @@ export const ERASURE_PARTICIPANTS = {
     return budget.spent
   },
 
-  // Its AI streams, and those a workspace that goes with it paid for, with
-  // the text the streaming component keeps.
+  // Its AI streams, and those a workspace that goes with it paid for, each
+  // with its text.
   aiRequests: async (ctx, { userId, deleted }) => {
     const budget = new Budget()
     const drop = (row: Doc<'aiRequests'>) => dropStream(ctx, row)

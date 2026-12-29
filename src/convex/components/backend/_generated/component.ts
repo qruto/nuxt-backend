@@ -3275,6 +3275,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       >;
     };
     ai: {
+      appendText: FunctionReference<
+        "mutation",
+        "internal",
+        { order: number; streamId: string; text: string },
+        null,
+        Name
+      >;
       claimRequest: FunctionReference<
         "mutation",
         "internal",
@@ -3314,14 +3321,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           args: string;
           cost: number;
           entityId: string;
+          expireAfter?: number;
           externalId: string;
           meterId?: string;
           name: string;
-          remove?: string;
-          streamId: string;
           userId: string;
         },
-        null,
+        string,
         Name
       >;
       createThread: FunctionReference<
@@ -3353,10 +3359,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
-      expireRequest: FunctionReference<
+      finishRequest: FunctionReference<
         "mutation",
         "internal",
-        { streamId: string },
+        {
+          credits: "settled" | "released";
+          streamId: string;
+          text: "done" | "error";
+        },
         null,
         Name
       >;
@@ -3372,9 +3382,9 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           externalId: string;
           meterId?: string;
           name: string;
-          remove?: string;
           status: "reserved" | "streaming" | "settled" | "released";
           streamId: string;
+          timer?: string;
           userId: string;
         } | null,
         Name
@@ -3486,18 +3496,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Array<{ threadId: string; title: string; updatedAt: number }>,
         Name
       >;
-      markReleased: FunctionReference<
-        "mutation",
+      readStream: FunctionReference<
+        "query",
         "internal",
         { streamId: string },
-        null,
-        Name
-      >;
-      markSettled: FunctionReference<
-        "mutation",
-        "internal",
-        { streamId: string },
-        null,
+        {
+          status: "pending" | "streaming" | "done" | "error" | "timeout";
+          text: string;
+        },
         Name
       >;
       settleDocument: FunctionReference<

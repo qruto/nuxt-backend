@@ -58,6 +58,7 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'lifecycle.sweep': { idle: 'never', ends: 'at once, while a full batch of steps is due' },
   'account.sweep': { idle: 'never', ends: 'when the erasure is done, or stopped after its attempts' },
   'audit.continueForgetting': { idle: 'never', ends: 'when the account has no trail left' },
+  'ai.dropText': { idle: 'never', ends: 'when no piece of a removed stream\'s text is left' },
   'storage.removeMoreFiles': { idle: 'never', ends: 'when every file a removal names was looked at' },
   'storage.removeMoreCopies': { idle: 'never', ends: 'when no copy of a removed file is left' },
   'ai/reports/index.ts closeReportsRef': { idle: 'never', ends: 'when no report the decision covers is open' },
@@ -90,14 +91,12 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'ai/jobs/queue.ts RUN_QUEUE': { idle: 'never', ends: 'once, for a job that joined, ended or was canceled' },
   'ai/knowledge.ts embedRef': { idle: 'never', ends: 'once, for a document' },
   'ai/metering.ts cache.release': { idle: 'never', ends: 'once, for a reply or a document' },
-  'ai/metering.ts requests.expireRequest': { idle: 'never', ends: 'once, for a stream' },
   'auth/entities.ts makeFunctionReference<\'action\'>(START_FREE_PLAN_FUNCTION)': { idle: 'never', ends: 'once, for a billing entity created' },
   'billing/free-plan.ts fn': { idle: 'never', ends: 'once, for an entity' },
   'billing/free-plan.ts welcomeReference': { idle: 'never', ends: 'once, for an entity, and once to check' },
   'billing/gifts.ts sweepReference': { idle: 'never', ends: 'once, on a gift\'s date' },
   'components/backend/account.ts row.remove': { idle: 'never', ends: 'once, for a thread or a document erased' },
   'components/backend/account.ts row.removeNamespace': { idle: 'never', ends: 'once, for a workspace\'s knowledge erased' },
-  'components/backend/ai.ts row.remove': { idle: 'never', ends: 'once, for a stream erased or past its retention' },
   'components/backend/ai.ts older.remove': { idle: 'never', ends: 'once, for a document replaced' },
   'components/backend/trail.ts forward': { idle: 'never', ends: 'once, for an event' },
   'components/backend/email.ts job': { idle: 'never', ends: 'once, for a cleanup asked for' },
@@ -307,8 +306,8 @@ describe('what runs by itself', () => {
     expect(components.length).toBeGreaterThan(6)
     const withCrons = (dirs: string[]) => dirs.filter(dir => existsSync(join(dir, 'crons.js'))).map(dir => relative(join(root, 'node_modules'), dir))
     expect(withCrons(components)).toEqual([])
-    // The one that does, which is why only an app that streams mounts it.
-    expect(withCrons([join(root, 'node_modules/@convex-dev/persistent-text-streaming/dist/component')])).toHaveLength(1)
+    // One that has a cron, which the check would name: an app mounts it only where it imports it.
+    expect(withCrons([join(root, 'node_modules/@convex-dev/action-cache/dist/component')])).toHaveLength(1)
   })
 
   test(`comes to at most ${BUDGET} function calls a month on an idle app`, () => {

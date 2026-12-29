@@ -7,6 +7,8 @@ export const SCAFFOLD_FINDINGS = {
   'backend-file': { title: 'backend.ts' },
   'config-file': { title: 'Generated config', fixable: true },
   'managed-files': { title: 'Managed files', fixable: true },
+  // For an http.ts of the app's own: the managed one imports every stream file.
+  'stream-imports': { title: 'Stream imports' },
   // `upgrade` rewrites the lock; `doctor --fix` writes it only when it is missing.
   'api-lock': { title: 'API lock' },
   // A public packaged function replaced without the lock saying so is production's to refuse.

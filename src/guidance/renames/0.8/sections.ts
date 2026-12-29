@@ -49,6 +49,8 @@ export const CACHE_WRITES = 'Tokens written to a prompt cache are charged'
 
 export const GENERATED_SVG = 'A generated SVG is stored as a download'
 
+export const STREAM_STORE = 'An AI stream needs no component of its own'
+
 export const STREAM_TEXT = 'An AI stream\'s text is kept for 30 days'
 
 export const MAIL_PICTURES = 'A picture inside a received email is a reference'

@@ -7,8 +7,8 @@ import { requireDemoPasskey, runPackaged } from './writersRoom'
 
 // The writers' room's script: one sentence or two for each of a strip's three
 // panels, written while you watch (`backend.ai.stream`). Convex answers
-// `/ai/stream` from http.ts, which imports this file so that the route knows
-// the stream (scripts/sync-panels.mjs adds the import).
+// `/ai/stream` from http.ts, which the package manages: it imports each file
+// that defines a stream, this one among them, so that the route knows it.
 
 /** The longest idea, in characters: the same as a strip's (strips.create). */
 const IDEA_MAX = 200

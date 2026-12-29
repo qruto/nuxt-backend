@@ -2120,7 +2120,7 @@
           "kept": "Einen Tag nach der letzten Anfrage."
         },
         "aiRequests": {
-          "holds": "Die abgerechneten KI-Streams, die ein Konto gestartet hat: die Argumente, während der Stream läuft, und seinen Text, den die Streaming-Komponente speichert.",
+          "holds": "Die abgerechneten KI-Streams, die ein Konto gestartet hat: die Argumente, während der Stream läuft, und seinen Text.",
           "kept": "30 Tage nach dem Start; eine Woche, wenn er nie fertig wurde."
         },
         "jobs": {

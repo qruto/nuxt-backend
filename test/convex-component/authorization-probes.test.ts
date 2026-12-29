@@ -176,7 +176,7 @@ async function seedOwned(t: App, principal: TestUser, entityId = principal.works
       meters: [{ meterId: 'meter_probe', consumedUnits: 0, creditedUnits: 10, balance: 10 }],
     })
   }
-  const streamId = await run<string>(t, components.persistentTextStreaming!.lib!.createStream!, {})
+  const streamId = await run<string>(t, components.backend!.ai!.createRequest!, { name: 'probe', entityId: entityId ?? '', userId: principal.userId, args: '{}', cost: 0, externalId: `stream-${session._id}` })
   return { userId: principal.userId, workspaceId: entityId ?? '', sessionId: session._id, emailId, giftId, sentGiftId, subscriptionId: 'sub_probe', orderId: 'order_probe', streamId }
 }
 

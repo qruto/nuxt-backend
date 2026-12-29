@@ -34,10 +34,6 @@ export declare function addSiteKeys(text: string): string
 export declare const SITE_QUOTAS: readonly { after: string, line: string }[]
 /** The site's backend/billing.catalog.ts from the template's: {@link SITE_QUOTAS} added. */
 export declare function addNotesQuota(text: string): string
-/** What the site's backend/http.ts imports beside the template's: the writers' room's stream. */
-export declare const SITE_STREAM: string
-/** The site's backend/http.ts from the template's: {@link SITE_STREAM} added, its `managed` line dropped. */
-export declare function addStream(text: string): string
 /** What the menu of the site's layouts/panels.vue links to beside the template's pages. */
 export declare const SITE_LINK: string
 /** The site's layouts/panels.vue from the template's default layout: {@link SITE_LINK} after its menu's first link. */
