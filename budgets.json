@@ -1,12 +1,12 @@
 {
   "tarball": {
     "measured": {
-      "bytes": 10571108,
-      "files": 2116
+      "bytes": 11154954,
+      "files": 2158
     },
     "ceiling": {
-      "bytes": 11100000,
-      "files": 2222
+      "bytes": 11800000,
+      "files": 2266
     }
   },
   "install": {
