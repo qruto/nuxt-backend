@@ -39,7 +39,7 @@ import { type Failure, refusal } from './failure'
 import { type AuthenticatorStore, authenticatorStore, resealAuthenticators } from './reseal'
 
 /** The secrets `env rotate` rotates. */
-export const ROTATED_SECRETS = ['AUTH_SECRET', 'EMAIL_WEBHOOK_SECRET', 'BILLING_WEBHOOK_SECRET'] as const
+const ROTATED_SECRETS = ['AUTH_SECRET', 'EMAIL_WEBHOOK_SECRET', 'BILLING_WEBHOOK_SECRET'] as const
 export type RotatedSecret = (typeof ROTATED_SECRETS)[number]
 
 /** The secrets with steps of their own, and where those steps are. */

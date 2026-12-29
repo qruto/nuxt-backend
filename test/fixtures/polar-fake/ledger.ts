@@ -19,7 +19,7 @@ function counts(state: FakeState, event: EventRecord, meter: MeterRecord, custom
 }
 
 /** The usage a meter aggregates for a customer from `since`: events counted, or a property summed. */
-export function meterUsage(state: FakeState, meter: MeterRecord, customerId: string, since: number): number {
+function meterUsage(state: FakeState, meter: MeterRecord, customerId: string, since: number): number {
   let usage = 0
   for (const event of state.events) {
     if (!counts(state, event, meter, customerId, since)) continue

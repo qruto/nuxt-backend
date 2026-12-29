@@ -60,7 +60,7 @@ function amountsOf(coupon: Raw): Record<string, number> | null {
 }
 
 /** A coupon with its code and the catalog's prices it is for, `null` for one that cannot be read whole. */
-export function stripeDiscountOf(value: unknown, codes: readonly ActiveCode[], prices: readonly KeyedPrice[]): HeldDiscount | null {
+function stripeDiscountOf(value: unknown, codes: readonly ActiveCode[], prices: readonly KeyedPrice[]): HeldDiscount | null {
   const coupon = stripeObject(value)
   const couponId = str(coupon?.id)
   const createdAt = millis(coupon?.created, 'seconds')

@@ -5,7 +5,7 @@ import { takeLocalSignOut } from './local-sign-out'
 import { isAuthGuarded } from './page-rules'
 
 /** What the `backend:session-ended` hook receives. */
-export interface BackendSessionEndedContext {
+interface BackendSessionEndedContext {
   /** The page the person was on when the session ended: one that asks for a sign-in (`definePageMeta({ auth })`). */
   route: RouteLocationNormalized
   /** Where they go next: the sign-in page, with `?redirect=` back to `route`. Set it to send them elsewhere. */

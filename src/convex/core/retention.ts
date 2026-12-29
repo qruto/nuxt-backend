@@ -18,7 +18,7 @@ import { logBackend } from './log.js'
 import type { CronSchedule } from './monitoring/envelope.js'
 
 /** Rows one batch deletes when the rule says nothing. */
-export const DEFAULT_RETENTION_BATCH = 100
+const DEFAULT_RETENTION_BATCH = 100
 
 /** The index every table has, in order of creation, and its field. */
 const CREATION_TIME_INDEX = 'by_creation_time'

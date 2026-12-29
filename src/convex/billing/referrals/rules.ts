@@ -13,9 +13,9 @@ export const DEFAULT_REFERRAL_HOLD_MS = 30 * DAY_MS
 /** The shortest hold: the longest an EU withdrawal period stays open (14 days, a weekend and the time zones: `withdrawalEnds`), 19 days. A shorter one is raised to it. */
 export const MIN_REFERRAL_HOLD_MS = 19 * DAY_MS
 /** The most trial days a program grants the person referred. */
-export const REFERRAL_TRIAL_DAYS_MAX = 30
+const REFERRAL_TRIAL_DAYS_MAX = 30
 /** The most months a program grants a referrer. */
-export const REFERRAL_MONTHS_MAX = 12
+const REFERRAL_MONTHS_MAX = 12
 /** How long after sign-up a code can still be claimed: attribution is for a new account. */
 export const REFERRAL_CLAIM_WINDOW_MS = DAY_MS
 /** Claims on one code in an hour that look like a burst. */
@@ -137,9 +137,7 @@ export function codeFromInput(input: string): string | null {
 export type ReferralState = 'claimed' | 'held' | 'rewarded' | 'voided'
 
 /** Why a referral was flagged for an administrator: it is not refused, its reward waits. */
-export const REFERRAL_FLAGS = ['same_network', 'burst'] as const
-export type ReferralFlag = typeof REFERRAL_FLAGS[number]
+export type ReferralFlag = 'same_network' | 'burst'
 
 /** Why a referral was voided. */
-export const REFERRAL_VOID_REASONS = ['refunded', 'self_referral', 'administrator', 'account_erased'] as const
-export type ReferralVoidReason = typeof REFERRAL_VOID_REASONS[number]
+export type ReferralVoidReason = 'refunded' | 'self_referral' | 'administrator' | 'account_erased'

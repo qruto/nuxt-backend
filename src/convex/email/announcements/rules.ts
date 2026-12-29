@@ -8,7 +8,7 @@ import { v } from 'convex/values'
 export const vAnnouncementLink = v.object({ url: v.string(), label: v.optional(v.string()) })
 
 /** Who a broadcast goes to: the app's accounts under a topic, or the waitlist's launch-news contacts. */
-export const vAnnouncementAudience = v.union(v.literal('accounts'), v.literal('waitlist'))
+const vAnnouncementAudience = v.union(v.literal('accounts'), v.literal('waitlist'))
 
 /** The email an administrator wrote to go with a notice. */
 export const vBroadcastDraft = v.object({

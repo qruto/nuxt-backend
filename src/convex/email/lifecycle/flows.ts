@@ -8,7 +8,7 @@ import { DAY_MS } from '../preferences/rules.js'
 // Runtime-neutral: no Convex runtime, no Vue.
 
 /** How a flow's email counts: transactional email is never capped; lifecycle and marketing email go under a topic and the sending rules. */
-export type LifecycleKind = 'transactional' | 'lifecycle' | 'marketing'
+type LifecycleKind = 'transactional' | 'lifecycle' | 'marketing'
 
 /** One ready-made flow, by its key on `defineBackend({ email: { lifecycle } })`. */
 export type LifecycleFlow = 'welcome' | 'activationNudge' | 'firstResult' | 'creditsLow' | 'trialEnding' | 'checkoutAbandoned' | 'winBack' | 'stalled' | 'annualSwitch' | 'reviewAsk'

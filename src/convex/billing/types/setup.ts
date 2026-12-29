@@ -150,7 +150,7 @@ export interface BillingComponents {
       beginCancel: FunctionReference<'mutation', 'internal', { giftId: string, until: number }, boolean>
       pauseCancel: FunctionReference<'mutation', 'internal', { giftId: string, until: number }, null>
       refuseCancel: FunctionReference<'mutation', 'internal', { giftId: string, until: number }, null>
-      markClaimed: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, claimOrderId?: string }, null>
+      markClaimed: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string }, null>
       markRefunded: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>
       listByEmail: FunctionReference<'query', 'internal', { email: string, status?: 'paid' | 'claimed' }, Gift[]>
       countBought: FunctionReference<'query', 'internal', { purchaserUserId: string, since: number, pendingSince: number, excludeGiftId?: string }, { count: number, oldest: number | null }>

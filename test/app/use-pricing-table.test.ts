@@ -428,7 +428,7 @@ describe('usePricingTable: loading, failures and one action at a time', () => {
 
   it('cancels the plan and takes it back, telling its caller', async () => {
     const backend = buyer(PRICING, subscriptionRead('pro'))
-    backend.stub('backend:cancelSubscription', () => null)
+    backend.stub('backend:cancelSubscription', () => ({ canceled: true, endsAt: null }))
     backend.stub('backend:uncancelSubscription', () => null)
     const onCanceled = vi.fn()
     const onUncanceled = vi.fn()

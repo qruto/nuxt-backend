@@ -61,7 +61,7 @@ const PRODUCT_RECHECK_MS = 24 * 60 * 60_000
  * month's bounds, and for a subscription's month the order that pays for
  * it.
  */
-export type CycleMonth = NonNullable<ReturnType<typeof monthOfPlan>> & { externalId: string, start: number, end: number, paidBy?: { subscriptionId: string, since: number }, pass?: string }
+type CycleMonth = NonNullable<ReturnType<typeof monthOfPlan>> & { externalId: string, start: number, end: number, paidBy?: { subscriptionId: string, since: number }, pass?: string }
 
 /** The ledger grant of one month of the cycle: what it is paid by, and the pass it is for, where it has them. */
 function monthGrant(entityId: string, month: CycleMonth, keep: string[]) {
@@ -86,7 +86,7 @@ function grantsAt(subscription: { status: string, currentPeriodEnd: number | nul
 }
 
 /** A yearly plan whose credits renew monthly: the cycle grants its months, its order grants none. */
-export function monthlyCycleOf(product: CatalogProduct): boolean {
+function monthlyCycleOf(product: CatalogProduct): boolean {
   return product?.kind === 'plan' && product.interval === 'year' && product.plan.meterCycle === 'month' && !!product.plan.credits && !product.plan.credits.once
 }
 

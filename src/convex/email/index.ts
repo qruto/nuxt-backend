@@ -258,7 +258,7 @@ export const EMAIL_EVENTS = [
 export type EmailWebhookEventType = (typeof EMAIL_EVENTS)[number]
 
 /** `email.*` payload data (documented fields + open for provider additions). */
-export interface EmailEventData {
+interface EmailEventData {
   email_id?: string
   from?: string
   to?: string[]
@@ -274,7 +274,7 @@ export interface EmailEventData {
  * provider (the support address), with its thread. The body is fetched with
  * the provider's API.
  */
-export interface InboxEmailEventData {
+interface InboxEmailEventData {
   inbox_id?: string
   thread_id?: string
   email_id?: string
@@ -284,7 +284,7 @@ export interface InboxEmailEventData {
 }
 
 /** `contact.*` payload data. */
-export interface ContactEventData {
+interface ContactEventData {
   id?: string
   /** The segments the contact belongs to. */
   segment_ids?: string[]
@@ -298,14 +298,14 @@ export interface ContactEventData {
 }
 
 /** `contact.topics.updated` payload data: the topics that changed, each with its new subscription. */
-export interface ContactTopicsEventData {
+interface ContactTopicsEventData {
   email?: string
   topics?: Array<{ id: string, subscription: 'opt_in' | 'opt_out' }>
   [key: string]: unknown
 }
 
 /** `suppression.*` payload data: an address the provider will not send to, and why (`bounce`, `complaint`, `manual`). */
-export interface SuppressionEventData {
+interface SuppressionEventData {
   id?: string
   email?: string
   origin?: string
@@ -315,7 +315,7 @@ export interface SuppressionEventData {
 }
 
 /** `topic.*` payload data. */
-export interface TopicEventData {
+interface TopicEventData {
   id?: string
   name?: string
   description?: string | null
@@ -324,7 +324,7 @@ export interface TopicEventData {
 }
 
 /** `domain.*` payload data. */
-export interface DomainEventData {
+interface DomainEventData {
   id?: string
   name?: string
   status?: string

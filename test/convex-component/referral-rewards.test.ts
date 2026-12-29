@@ -226,7 +226,7 @@ describe('the hold', () => {
     await pay((await link(giver, 'credits500')).url)
     await pay((await giver.action(fn<'action'>('billing:createGiftCheckout'), { pack: 'credits500', recipientEmail: 'delivered+friend@resend.dev', origin: SITE, successUrl: SITE }) as { url: string }).url)
     const [received] = await friend.query(fn<'query'>('billing:listGifts'), { direction: 'received' }) as Array<{ id: string }>
-    expect(await friend.action(fn<'action'>('billing:claimGift'), { giftId: received!.id })).toEqual({ url: null })
+    expect(await friend.action(fn<'action'>('billing:claimGift'), { giftId: received!.id })).toBeNull()
     await settle()
     // A gift the friend buys for another: paid, but a gift's order.
     await pay((await friend.action(fn<'action'>('billing:createGiftCheckout'), { pack: 'credits500', recipientEmail: 'delivered+other@resend.dev', origin: SITE, successUrl: SITE }) as { url: string }).url)

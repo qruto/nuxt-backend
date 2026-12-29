@@ -176,7 +176,7 @@ export const UNREAD_COUNT_MAX = 99
  * happens, with details a notice cannot carry (a new device's place and
  * time): the email channel leaves them out, so a person gets one email.
  */
-export const OWN_EMAIL_KINDS: readonly string[] = ['auth.new_device']
+const OWN_EMAIL_KINDS: readonly string[] = ['auth.new_device']
 
 /** The channels a package kind declares, by the names notifications use. */
 const CHANNEL_OF: Record<EventChannel, NotificationChannel> = { 'in-app': 'app', 'email': 'email' }
@@ -267,7 +267,7 @@ export function isTransactional(notify: NotifyOptions, type: string): boolean {
 }
 
 /** The longest link a notification keeps. */
-export const NOTIFICATION_LINK_MAX = 512
+const NOTIFICATION_LINK_MAX = 512
 
 /** A link the inbox may follow: a path of the app, never an address of another site. */
 export function isAppPath(link: string): boolean {

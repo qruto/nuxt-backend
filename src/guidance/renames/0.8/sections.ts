@@ -59,6 +59,8 @@ export const RETENTION_TIME = 'A retention rule\'s time is a number'
 
 export const SPEND_NOTES = 'A spend of credits keeps its `metadata` and its time'
 
+export const GIFT_CLAIM = 'Receiving a gift opens no checkout'
+
 export const DEVTOOLS_4 = 'The backend tab needs Nuxt DevTools 4'
 
 export const OWN_RATE_LIMIT = '`useRateLimit` is the package\'s own'

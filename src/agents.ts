@@ -118,7 +118,7 @@ function placeSection(text: string): SectionPlace {
 }
 
 /** What `init` and `doctor` say about an AGENTS.md whose markers don't pair up. */
-export const MALFORMED_AGENTS_MD = `AGENTS.md has unpaired or repeated nuxt-backend markers, so it was left as it is. Keep exactly one ${AGENTS_START} … ${AGENTS_END} pair around the nuxt-backend section, or delete every marker, then run the command again.`
+const MALFORMED_AGENTS_MD = `AGENTS.md has unpaired or repeated nuxt-backend markers, so it was left as it is. Keep exactly one ${AGENTS_START} … ${AGENTS_END} pair around the nuxt-backend section, or delete every marker, then run the command again.`
 
 /** The version a section names, if it names one. */
 function sectionVersion(section: string): string | undefined {

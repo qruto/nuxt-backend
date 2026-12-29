@@ -40,7 +40,7 @@ export type PlanState = typeof PLAN_STATES[number]
 export type WorkspaceBillingState = 'loading' | 'error' | 'free' | PlanState
 
 /** The lengths of a pause the section offers, in months from the period's end. */
-export const PAUSE_MONTHS = [1, 2, 3] as const
+const PAUSE_MONTHS = [1, 2, 3] as const
 
 /**
  * One thing a billing manager can do with the plan, as the billing section

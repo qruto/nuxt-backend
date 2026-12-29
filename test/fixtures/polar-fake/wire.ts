@@ -71,7 +71,7 @@ const DATA_RECORDS = new Set(['metadata', 'customFieldData', 'customerMetadata',
 const snakeKey = (key: string) => key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)
 
 /** A model as the provider writes it: snake_case keys, ISO dates, no `undefined`. */
-export function snakeCase(value: unknown, record = false): unknown {
+function snakeCase(value: unknown, record = false): unknown {
   if (value instanceof Date) return value.toISOString()
   if (Array.isArray(value)) return value.map(entry => snakeCase(entry))
   if (typeof value !== 'object' || value === null) return value

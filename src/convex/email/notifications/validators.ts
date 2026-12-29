@@ -27,7 +27,7 @@ export const vStoredNotification = v.object({
 })
 
 /** One notification as the inbox reads it, with whose plan, credits or gift a billing kind is about. */
-export const vNotificationEntry = v.object({
+const vNotificationEntry = v.object({
   ...vStoredNotification.fields,
   entity: v.union(v.literal('account'), v.literal('workspace'), v.null()),
 })

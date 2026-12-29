@@ -27,7 +27,7 @@ import type { Audit } from '../../events/index.js'
 export const PROVIDER_UNSUBSCRIBE_URL = '{{{RESEND_UNSUBSCRIBE_URL}}}'
 
 /** The longest a notice's words may be: a sentence or two. */
-export const ANNOUNCEMENT_MESSAGE_MAX = 280
+const ANNOUNCEMENT_MESSAGE_MAX = 280
 /** The longest a broadcast's subject may be. */
 const SUBJECT_MAX = 150
 /** The longest a broadcast's body may be. */
@@ -35,7 +35,7 @@ const BODY_MAX = 20_000
 /** The longest a link's words may be. */
 const LINK_LABEL_MAX = 40
 /** The furthest ahead a notice may expire. */
-export const ANNOUNCEMENT_EXPIRY_MAX_MS = 90 * 24 * 60 * 60_000
+const ANNOUNCEMENT_EXPIRY_MAX_MS = 90 * 24 * 60 * 60_000
 
 /** One live announcement, as the notice shows it. */
 export interface Announcement {

@@ -303,7 +303,7 @@ export interface UseAppShellReturn {
 }
 
 /** One or two capitals for a name: the first letters of its first and last words. */
-export function initialsOf(name: string): string {
+function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean)
   if (words.length === 0) return ''
   const first = [...words[0]!][0] ?? ''

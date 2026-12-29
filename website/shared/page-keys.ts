@@ -9,7 +9,7 @@ export interface PageKeyFields {
 }
 
 /** One key in a page header: Try live, API or Source. */
-export interface PageKey {
+interface PageKey {
   name: 'playground' | 'api' | 'source'
   label: string
   to: string
@@ -17,7 +17,7 @@ export interface PageKey {
 }
 
 /** A repository path on GitHub: a file opens as a blob, a folder as a tree. */
-export function sourceUrl(path: string): string {
+function sourceUrl(path: string): string {
   const kind = /\.\w+$/.test(path) ? 'blob' : 'tree'
   return `${REPOSITORY.url}/${kind}/${REPOSITORY.branch}/${path}`
 }

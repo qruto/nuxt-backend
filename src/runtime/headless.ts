@@ -49,7 +49,7 @@ export type { UseWithdrawalButtonOptions, UseWithdrawalButtonReturn } from './bi
 export { useGiftForm } from './billing/composables/use-gift-form'
 export type { GiftChoice, GiftField, GiftKind, UseGiftFormOptions, UseGiftFormReturn } from './billing/composables/use-gift-form'
 export { useGiftList } from './billing/composables/use-gift-list'
-export type { GiftClaimOutcome, GiftListState, ReceivedGiftView, SentGiftView, UseGiftListOptions, UseGiftListReturn } from './billing/composables/use-gift-list'
+export type { GiftListState, ReceivedGiftView, SentGiftView, UseGiftListOptions, UseGiftListReturn } from './billing/composables/use-gift-list'
 
 // Messages, files and generated content.
 export { useNotificationInbox } from './email/composables/use-notification-inbox'

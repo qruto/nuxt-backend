@@ -332,7 +332,7 @@ export function moderationPolicy(config: ModerationOptions | undefined): { judge
 }
 
 /** The most images one check reads. */
-export const MODERATION_IMAGES_MAX = 8
+const MODERATION_IMAGES_MAX = 8
 
 /** How long a check waits for its classifier: past it, the content is refused as unchecked, and the caller's action goes on. */
 export const MODERATION_TIMEOUT_MS = 30_000

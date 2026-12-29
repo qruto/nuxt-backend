@@ -44,13 +44,6 @@ export interface SentGiftView {
 /** Where the lists stand. */
 export type GiftListState = 'loading' | 'empty' | 'ready' | 'pending' | 'error'
 
-/**
- * How a claim went: `'claimed'`, the server confirmed it (the credits or
- * the plan arrive reactively). `'opened'` never comes back, as a claim opens
- * no checkout.
- */
-export type GiftClaimOutcome = 'claimed' | 'opened'
-
 /** Options for {@link useGiftList}. */
 export interface UseGiftListOptions {
   /** Copy for the list, over `appConfig.backend.labels.gift` and the translations. */
@@ -79,10 +72,10 @@ export interface UseGiftListReturn {
   /**
    * Receive one gift into the workspace in `target` (the personal one by
    * default), announcing it: `claimedPass` for a plan pass, `claimed` for a
-   * pack. Resolves that outcome, or `null` when another action was running or the claim
-   * was refused (in `error`).
+   * pack. Resolves whether it went through: `false` when another action was
+   * running, or the claim was refused (in `error`).
    */
-  claim: (giftId: string) => Promise<GiftClaimOutcome | null>
+  claim: (giftId: string) => Promise<boolean>
   resend: (giftId: string) => Promise<void>
   changeRecipient: (giftId: string, recipientEmail: string) => Promise<boolean>
   /**
@@ -194,21 +187,21 @@ export function useGiftList(options: UseGiftListOptions = {}): UseGiftListReturn
     return received.value.length === 0 && sent.value.length === 0 ? 'empty' : 'ready'
   })
 
-  /** Run one action for one gift: its outcome in words for a polite status (the label `done` names, or picks from the result), its refusal in words for an alert. */
-  async function act<T>(giftId: string, done: string | ((result: T) => string), call: () => Promise<T>): Promise<T | undefined> {
-    if (busy.value !== null) return undefined
+  /** Run one action for one gift: its outcome in words for a polite status (the label `done` names), its refusal in words for an alert. Resolves whether it went through. */
+  async function act(giftId: string, done: string, call: () => Promise<unknown>): Promise<boolean> {
+    if (busy.value !== null) return false
     busy.value = giftId
     failure.value = null
     announcement.value = ''
     try {
-      const result = await call()
+      await call()
       // A claim's words name what the credits count (`{unit}`).
-      announcement.value = t((typeof done === 'function' ? done(result) : done) as never, { unit: unit.word(null) })
-      return result
+      announcement.value = t(done as never, { unit: unit.word(null) })
+      return true
     }
     catch (error) {
       failure.value = labels.errorMessage(error, t('actionFailed'))
-      return undefined
+      return false
     }
     finally {
       busy.value = null
@@ -227,27 +220,18 @@ export function useGiftList(options: UseGiftListOptions = {}): UseGiftListReturn
     announcement,
     busy,
     labels,
-    claim: async (giftId) => {
+    claim: (giftId) => {
       const pass = gifts.received.value?.find(gift => gift.id === giftId)?.plan !== undefined
-      const outcome = await act<GiftClaimOutcome>(
-        giftId,
-        result => (result === 'opened' ? 'claimOpened' : pass ? 'claimedPass' : 'claimed'),
-        async () => (await gifts.claim(giftId, target.value[giftId] ? { workspaceId: target.value[giftId] } : {}) ? 'claimed' : 'opened'),
-      )
-      return outcome ?? null
+      return act(giftId, pass ? 'claimedPass' : 'claimed', () => gifts.claim(giftId, target.value[giftId] ? { workspaceId: target.value[giftId] } : {}))
     },
     resend: async (giftId) => {
       await act(giftId, 'resent', () => gifts.resend(giftId))
     },
-    changeRecipient: async (giftId, recipientEmail) => {
-      const done = await act(giftId, 'recipientChanged', () => gifts.changeRecipient(giftId, recipientEmail.trim()).then(() => true))
-      return done === true
-    },
-    reschedule: async (giftId, deliverAt) => {
+    changeRecipient: (giftId, recipientEmail) => act(giftId, 'recipientChanged', () => gifts.changeRecipient(giftId, recipientEmail.trim())),
+    reschedule: (giftId, deliverAt) => {
       // A day goes out on its morning, the purchaser's time, as a new gift's does; a moment goes out then.
       const at = typeof deliverAt === 'string' && isGiftDay(deliverAt) ? new Date(giftDeliveryTime(deliverAt)) : new Date(deliverAt)
-      const done = await act(giftId, 'rescheduled', () => gifts.reschedule(giftId, at).then(() => true))
-      return done === true
+      return act(giftId, 'rescheduled', () => gifts.reschedule(giftId, at))
     },
     firstDay,
     lastDay,

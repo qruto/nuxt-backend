@@ -30,7 +30,7 @@ export function isSandboxAddress(email: string): boolean {
 }
 
 /** The provider's sandbox inbox: the test address the dev inbox reads (`npx nuxt-backend email inbox`). */
-export const SANDBOX_INBOX = 'delivered@resend.dev'
+const SANDBOX_INBOX = 'delivered@resend.dev'
 
 /**
  * Where the contact form's copy for the team goes, from

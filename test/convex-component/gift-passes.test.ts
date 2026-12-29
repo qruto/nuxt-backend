@@ -208,7 +208,7 @@ describe('a gift dated for later', () => {
     await sweep()
     expect((await sent(ada))![0]).toMatchObject({ status: 'delivered', deliveredAt: expect.any(Number) })
     expect((await received(recipient))!.map(entry => entry.status)).toEqual(['paid'])
-    expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id })).toEqual({ url: null })
+    expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id })).toBeNull()
     await settle()
     expect((await sent(ada))![0]).toMatchObject({ status: 'claimed' })
     expect(await granted(`gift:${bought.id}`)).toBe(recipient.workspaceId)
@@ -241,7 +241,7 @@ describe('a gift dated for later', () => {
     const old = await asUser(t, { email: 'delivered+typo@resend.dev' })
     expect(await refusal(old.action(fn<'action'>('backend:claimGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'not_recipient' } })
     const right = await asUser(t, { email: 'delivered+right@resend.dev' })
-    expect(await right.action(fn<'action'>('backend:claimGift'), { giftId: bought.id })).toEqual({ url: null })
+    expect(await right.action(fn<'action'>('backend:claimGift'), { giftId: bought.id })).toBeNull()
     // A claimed gift can be neither changed nor cancelled.
     expect(await refusal(signedInAgo(ada, 0).action(fn<'action'>('backend:cancelGift'), { giftId: bought.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
   })
@@ -312,7 +312,7 @@ describe('a plan pass', { timeout: 30_000 }, () => {
     expect(await features(recipient)).toEqual([])
     expect((await received(recipient))![0]).toMatchObject({ plan: 'pro', months: 3, status: 'paid' })
     const claimedAt = Date.now()
-    expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id, workspaceId: recipient.workspaceId })).toEqual({ url: null })
+    expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id, workspaceId: recipient.workspaceId })).toBeNull()
     await settle()
     const row = await current(recipient)
     // The plan's product, held by the pass: no subscription at the provider, no card.
@@ -423,7 +423,7 @@ describe('a gift bought on a deployment the provider sends no webhooks to', () =
     const [pass] = (await sent(ada))!
     expect(pass).toMatchObject({ status: 'delivered', plan: 'pro', months: 1 })
     const recipient = await onFree('delivered+offpass@resend.dev')
-    expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId: pass!.id })).toEqual({ url: null })
+    expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId: pass!.id })).toBeNull()
     expect(await current(recipient)).toMatchObject({ pass: { plan: 'pro', months: 1 } })
   })
 

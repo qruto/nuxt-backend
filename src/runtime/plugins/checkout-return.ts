@@ -3,8 +3,8 @@ import { onEveryPage } from '../core/utils/every-page'
 import { CHECKOUT_RETURN_PARAM } from '../../convex/core/constants.js'
 
 /**
- * Finishes a return from checkout. The server sends a plan or pack checkout,
- * a gift's purchase and its claim back with the checkout's id as
+ * Finishes a return from checkout. The server sends a plan or pack checkout
+ * and a gift's purchase back with the checkout's id as
  * `?checkout_return=`; on a page that has it, this takes the parameter off
  * the address, with what the provider adds beside it (Polar's
  * `customer_session_token`, a key to the customer's billing portal; Dodo's

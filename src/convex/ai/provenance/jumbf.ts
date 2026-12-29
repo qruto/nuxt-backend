@@ -25,7 +25,7 @@ export const JUMBF_TYPES = {
 } as const
 
 /** A box: its length (header included), its four-letter type, its payload. */
-export function box(type: string, payload: Uint8Array): Uint8Array {
+function box(type: string, payload: Uint8Array): Uint8Array {
   const out = new Uint8Array(8 + payload.length)
   new DataView(out.buffer).setUint32(0, out.length)
   out.set(encoder.encode(type), 4)

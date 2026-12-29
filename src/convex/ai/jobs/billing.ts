@@ -274,7 +274,7 @@ export function createBilling(core: QueueCore) {
 }
 
 /** The keys the queue adds to every charge's metadata: `userId`, `job` and the meter's amount. */
-export const QUEUE_METADATA_KEYS = 3
+const QUEUE_METADATA_KEYS = 3
 
 /**
  * `job.charge`'s metadata, checked against what a usage event takes: an

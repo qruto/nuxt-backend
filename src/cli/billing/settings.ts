@@ -83,7 +83,7 @@ export function planEndpointChanges(endpoint: ProviderEndpoint, { routeHealthy }
 }
 
 /** The events the package handles that the endpoint is not subscribed to. */
-export function missingEvents(endpoint: Pick<ProviderEndpoint, 'events'>): string[] {
+function missingEvents(endpoint: Pick<ProviderEndpoint, 'events'>): string[] {
   const events = new Set(endpoint.events)
   return BILLING_WEBHOOK_PROVISION_EVENTS.filter(event => !events.has(event))
 }
