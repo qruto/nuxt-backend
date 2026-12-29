@@ -146,18 +146,10 @@ function rowsOf(ctx: QueryCtx, view: View, after: Cursor | null) {
     : view.kind === 'workspace'
       ? events.withIndex('entityId_at', q => range(q.eq('entityId', view.workspaceId) as never) as never)
       : events.withIndex('at', q => range(q as never) as never)
-  // A person's own view leaves out 0.6's `experiment.exposed` rows, which would tell them
-  // which test cohort they were in, until the 0.7.0 migration `exposureEvents` has deleted
-  // them. No index holds the type beside the subject and the time; they are rare (once per
-  // person and experiment), so few rows are skipped. Kept while an app can come from 0.6.
-  const shown = (query: ReturnType<typeof scoped>) => view.kind === 'subject'
-    // eslint-disable-next-line @convex-dev/no-filter-in-query
-    ? query.order('desc').filter(q => q.neq(q.field('type'), 'experiment.exposed'))
-    : query.order('desc')
-  if (!after) return [shown(scoped(q => q))]
+  if (!after) return [scoped(q => q).order('desc')]
   return [
-    shown(scoped(q => q.eq('at', after.at).lt('_creationTime', after.creationTime))),
-    shown(scoped(q => q.lt('at', after.at))),
+    scoped(q => q.eq('at', after.at).lt('_creationTime', after.creationTime)).order('desc'),
+    scoped(q => q.lt('at', after.at)).order('desc'),
   ]
 }
 

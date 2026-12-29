@@ -1,57 +1,116 @@
-/* The playground's look: Panels' own stylesheet
-   (templates/panels/app/assets/main.css), which the sync leaves in the
-   template, under the template's shell (<AppShell>'s `data-shell="root"`),
-   so the docs never meet it. The same rules in the same layers: the element
-   rules in `base`, after Tailwind's reset and with the shell's attribute
-   in front, so they win over it; the packaged components keep theirs, in a
-   later layer. test/unit/panels-sync.test.ts holds the selectors to the
-   template's. */
+/* The playground's look: Panels (templates/panels) on this site's own metal.
+   The pages are the template's, copied byte for byte, so the look is all
+   here: the rules of the template's stylesheet
+   (templates/panels/app/assets/main.css), one for one, written with the
+   site's tokens, and the shell's header under them. Everything stands under
+   the shell (<AppShell>'s `data-shell="root"`), so the docs never meet it.
+   The element rules are in `base`, after Tailwind's reset and with the
+   shell's attribute in front, so they win over it; the packaged components
+   keep theirs, in a later layer, and take the site's palette through the
+   bridge in app.css. test/unit/panels-sync.test.ts holds the selectors to
+   the template's. */
 @layer base {
   [data-shell='root'] {
-    color-scheme: light dark;
-    font-family: system-ui, sans-serif;
     line-height: 1.6;
-    background: Canvas;
-    color: CanvasText;
+    color: var(--ink);
 
-    main { padding: 2.5rem 1.25rem; }
-    nav { display: flex; gap: 1rem; align-items: center; }
-    .page { max-width: 52rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1.5rem; }
+    main { padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1rem, 3vw, 2rem); }
+    nav { display: flex; gap: 0.25rem; align-items: center; }
+    .page { max-width: 60rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1.75rem; }
     nav a { color: inherit; }
-    h1 { font-size: 1.6rem; letter-spacing: -0.02em; margin: 0; }
-    section { border: 1px solid color-mix(in srgb, currentColor 15%, transparent); border-radius: 10px; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; }
-    button { padding: 0.45rem 0.8rem; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); background: none; color: inherit; font: inherit; cursor: pointer; }
-    button.primary { background: CanvasText; border-color: CanvasText; color: Canvas; font-weight: 600; }
-    input, select { padding: 0.45rem 0.6rem; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); background: none; color: inherit; font: inherit; }
-    ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
-    li { display: flex; align-items: center; gap: 0.6rem; }
-    .cards li { display: grid; grid-template-rows: 1fr auto; align-items: stretch; }
+    h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; line-height: 1.06; }
+    h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
+    section { border-radius: var(--r-lg); padding: clamp(1.25rem, 3vw, 1.75rem); display: flex; flex-direction: column; align-items: flex-start; gap: 0.9rem; background: var(--grad-plaque); box-shadow: var(--plaque); }
+    button { padding: 0.5rem 1rem; border-radius: var(--r-sm); border: 1px solid var(--seam); background: var(--key-face); box-shadow: var(--key-shadow); color: var(--key-ink); font: inherit; font-weight: 600; cursor: pointer; }
+    button:active { translate: 0 1px; background: var(--key-down); box-shadow: var(--key-shadow-down); }
+    button.primary { background: linear-gradient(180deg, var(--go-hi), var(--go-lo)); border-color: var(--go-seam); color: var(--go-ink); font-weight: 600; }
+    a.primary { display: inline-block; padding: 0.8rem 1.4rem; border-radius: var(--r-sm); border: 1px solid var(--go-seam); background: linear-gradient(180deg, var(--go-hi), var(--go-lo)); box-shadow: var(--key-shadow); color: var(--go-ink); font-weight: 600; text-decoration: none; }
+    input, select { padding: 0.55rem 0.8rem; border-radius: var(--r-sm); border: 0; background: var(--sink); box-shadow: var(--inset-1); color: inherit; font: inherit; }
+    form.row { padding: clamp(1.25rem, 3vw, 1.75rem); border-radius: var(--r-lg); background: var(--grad-plaque); box-shadow: var(--plaque); }
+    form.row > input { flex: 1 1 16rem; }
+    /* In a section, the section is the card. */
+    section form.row { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+    section > :is(form, .panels) { width: 100%; }
+    ul { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+    li { display: flex; align-items: center; gap: 0.6rem; padding-block: 0.6rem; }
+    li + li { border-top: 1px solid var(--edge-hi); }
+    p a, li a { color: var(--ok); text-underline-offset: 4px; }
+    .muted a { color: var(--ok); }
+    p a:hover, li a:hover { text-decoration: underline; }
+    figure { width: 100%; }
+    img { border-radius: var(--r); }
+    .cards li { display: grid; grid-template-rows: 1fr auto; align-items: stretch; padding: 0; border: 0; }
     .page :is(h2, p, figure, figcaption) { margin: 0; }
-    .panels figure { display: grid; gap: 0.4rem; align-content: start; }
+    .panels figure { display: grid; gap: 0.6rem; align-content: start; }
     section > button { align-self: start; }
-    .page h2 { font-size: 1.1rem; }
-    details form { display: grid; gap: 0.75rem; justify-items: start; padding-top: 0.75rem; }
-    details fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
-    details label { display: flex; gap: 0.5rem; align-items: center; }
+    .page h2 { font-size: 1.25rem; }
+    details { width: 100%; }
+    details form { display: grid; gap: 0.9rem; justify-items: start; padding-top: 0.9rem; }
+    details fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+    details label { display: flex; gap: 0.6rem; align-items: center; }
     summary { cursor: pointer; }
     img { max-width: 100%; height: auto; }
   }
 }
 
-[data-shell='root'] .muted { opacity: 0.65; font-size: 0.9rem; }
-[data-shell='root'] .row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+[data-shell='root'] .muted { color: var(--ink-dim); font-size: 0.9rem; }
+[data-shell='root'] .row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
 [data-shell='root'] .spacer { flex: 1; }
 [data-shell='root'] .grow { flex: 1 1 14rem; min-width: 0; }
-/* A list of strips: a card each, with its three frames above the idea. */
-[data-shell='root'] .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; }
+
+/* A list of strips: a raised card each, with its three frames above the idea. */
+[data-shell='root'] .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1.25rem; }
 /* An open "Delete" makes its own card longer, not its neighbours. */
 [data-shell='root'] .cards:has(details[open]) { align-items: start; }
-[data-shell='root'] .card { display: grid; gap: 0.4rem; height: 100%; box-sizing: border-box; padding: 0.75rem; border: 1px solid color-mix(in srgb, currentColor 15%, transparent); border-radius: 10px; color: inherit; text-decoration: none; align-content: start; }
-[data-shell='root'] .card:hover { border-color: color-mix(in srgb, currentColor 45%, transparent); }
+[data-shell='root'] .card { display: grid; gap: 0.6rem; height: 100%; box-sizing: border-box; padding: 0.75rem 0.75rem 1rem; border-radius: var(--r-lg); background: var(--grad-plaque); box-shadow: var(--plaque); color: inherit; text-decoration: none; align-content: start; }
+[data-shell='root'] .card > :not(.frames) { padding-inline: 0.35rem; }
+[data-shell='root'] .card:hover { filter: brightness(1.04); }
 [data-shell='root'] .frames { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
-/* One panel's place: its picture, or a dashed frame until there is one. */
-[data-shell='root'] .frame { display: block; box-sizing: border-box; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; border: 1px dashed color-mix(in srgb, currentColor 35%, transparent); }
-[data-shell='root'] img.frame { border-style: solid; }
+/* One panel's place: its picture, or an empty well until there is one. */
+[data-shell='root'] .frame { display: block; box-sizing: border-box; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r); background: var(--sink); box-shadow: var(--inset-1); }
+[data-shell='root'] img.frame { box-shadow: none; }
 /* A strip on its page: three panels in a row, one under the other on a phone. */
-[data-shell='root'] .panels { display: grid; gap: 0.75rem; }
+[data-shell='root'] .panels { display: grid; gap: 1rem; }
 @media (min-width: 40rem) { [data-shell='root'] .panels { grid-template-columns: repeat(3, 1fr); } }
+
+/* The landing page is a screen, as the homepage's first one is. */
+[data-shell='root'] .cover {
+  @apply lcd;
+
+  max-width: 72rem;
+  min-height: 26rem;
+  padding: clamp(1.5rem, 5vw, 3.5rem);
+  justify-content: center;
+}
+[data-shell='root'] .cover h1 { @apply px; font-size: clamp(4.5rem, 16vw, 11rem); line-height: 0.8; font-stretch: 100%; }
+[data-shell='root'] .cover p { margin: 0; max-width: 52ch; color: var(--lcd-ink); font-size: 1.0625rem; text-wrap: pretty; }
+/* What Panels makes, on the free half of the glass: three frames of the
+   tutorial's own idea, "A cat learns to surf". */
+@media (min-width: 64rem) {
+  [data-shell='root'] .cover { position: relative; padding-inline-end: 50%; }
+  [data-shell='root'] .cover::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: clamp(1.5rem, 4vw, 3.5rem);
+    width: 45%;
+    background: var(--ok-lit);
+    mask: url("../playground/strip.svg") center / contain no-repeat;
+  }
+}
+[data-shell='root'] .cover a:not(.primary) { color: var(--ok-lit); text-decoration: underline; }
+
+[data-shell='root'] [data-shell='main'] { padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1rem, 3vw, 2rem); }
+
+/* The shell's header is the site's bar, with the app's name on a small
+   screen of its own and its places as lettering. */
+[data-shell='root'] [data-shell='header'] { @apply bar; position: relative; padding: 0.7rem clamp(1rem, 3vw, 2rem); border: 0; }
+[data-shell='root'] [data-shell='brand'] a { @apply lcd px; display: block; padding: 0.3rem 0.75rem 0.35rem; --lcd-r: var(--r-sm); font-size: 1.4rem; line-height: 1; }
+[data-shell='root'] [data-shell='nav'] { gap: 0; }
+[data-shell='root'] [data-shell='nav'] a { @apply k k-nav k-flat; }
+[data-shell='root'] :is([data-shell='account-button'], [data-shell='switcher-button']) { border-color: var(--seam); background: var(--key-face); }
+[data-shell='root'] :is([data-shell='brand'] a, a.primary, button):hover { filter: brightness(1.08); }
+[data-shell='root'] :is([data-shell='brand'] a, a.primary, button):active { filter: brightness(0.9); }
+
+/* A menu floats over the page on the site's own raised face. */
+[data-shell='root'] [data-shell$='-panel'] { background: var(--surface-hi); box-shadow: var(--elev-4); color: var(--ink); }

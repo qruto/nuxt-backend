@@ -28,7 +28,7 @@ function capabilitySection(name) {
     list([
       `**Built on:** ${capability.providers.map(provider => `${provider.name}, for ${provider.gives}`).join('; ')}.`,
       `**In development:** ${capability.development}.`,
-      `**Env:** ${capability.env.length ? capability.env.map(env => link(code(env), `${PAGES.envVars}#every-variable`)).join(', ') : 'none of its own'}.`,
+      `**Env:** ${capability.env.length ? capability.env.map(env => link(code(env), `${PAGES.envVars}#the-registry`)).join(', ') : 'none of its own'}.`,
       `**Findings:** ${findings.length ? `${findings.map(diagnosticsLink).join(', ')}; \`doctor --only ${name}\` runs them` : 'none of its own'}.`,
       `**Docs:** ${link(capability.title, capability.docs)}.`,
       `**DevTools:** the ${tabLabel(capability.devtools)} tab.`,

@@ -2095,7 +2095,7 @@
           "kept": "As long as the account."
         },
         "billing": {
-          "holds": "The plans, features and credit balances of the account's billing entities, how much of each plan quota they hold, and their scheduled plan changes; their customer ids at the provider, subscriptions, checkouts, paid orders and refunds (amounts, tax, currency, who opened or asked for each, never a card), and the invoice files kept for them; the save offers the cancel flow made them, the trial the account used, and the last month its personal workspace got the free plan's credits. On Stripe, Dodo or Creem also the credit grants those orders made and the credits they spent. Until the 0.7.0 data migrations delete them, also the customer ids and orders 0.6's adapters kept.",
+          "holds": "The plans, features and credit balances of the account's billing entities, how much of each plan quota they hold, and their scheduled plan changes; their customer ids at the provider, subscriptions, checkouts, paid orders and refunds (amounts, tax, currency, who opened or asked for each, never a card), and the invoice files kept for them; the save offers the cancel flow made them, the trial the account used, and the last month its personal workspace got the free plan's credits. On Stripe, Dodo or Creem also the credit grants those orders made and the credits they spent.",
           "kept": "As long as the entity; a deletion mark 30 days."
         },
         "welcomeCredits": {
@@ -2183,7 +2183,7 @@
           "kept": "Until an administrator changes the flag."
         },
         "funnel": {
-          "holds": "How the growth funnel counts the account: its sign-up week, the invite, first campaign, referral code and promotion it came with, its answer to \"How did you hear about us?\" (with what it wrote under \"Somewhere else\"), the steps it reached and its last active week; and, until a 0.7.0 data migration deletes them, the variants of 0.6's A/B experiments it saw first.",
+          "holds": "How the growth funnel counts the account: its sign-up week, the invite, first campaign, referral code and promotion it came with, its answer to \"How did you hear about us?\" (with what it wrote under \"Somewhere else\"), the steps it reached and its last active week.",
           "kept": "Until the account is erased."
         },
         "email": {

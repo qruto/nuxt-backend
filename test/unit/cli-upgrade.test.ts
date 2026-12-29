@@ -1,47 +1,34 @@
 import { randomBytes } from 'node:crypto'
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand } from 'citty'
 import { main } from '../../src/cli/main'
+import { AGENTS_END, AGENTS_START } from '../../src/agents'
 import { DEPLOY_COMMAND } from '../../src/cli/deploy/host'
 import type { UpgradeEnvelope, UpgradeReport } from '../../src/cli/upgrade'
 import { migrateData } from '../../src/cli/upgrade/data'
-import { moveManagedFiles } from '../../src/cli/upgrade/layout'
 import { repairProjectFiles } from '../../src/cli/repair'
 import { scaffoldFindings } from '../../src/diagnostics/checks/data'
 import { appConfigLoader } from '../../src/diagnostics/context'
-import { backfillPools, POOL_BACKFILL } from '../../src/cli/upgrade/pools'
-import { loadGenerated } from '../../src/cli/billing/generated'
 import { ConvexCliError, runConvex } from '#hub/convex-cli'
 import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../src/convex/core/package-migrations'
 import { packagedFunctions } from '../../src/api-lock'
 import { dependencyRange, packageVersion } from '../../src/dirs'
-import { MANAGED_FILES } from '../../src/managed-files'
-import { BACKEND_FILE_TEMPLATES, MANAGED_FILE_TEMPLATES } from '../../src/templates'
+import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { schemaErrors } from '../helpers/json-schema'
 import { checkoutBaseStarter, checkoutDriftedStarter, CUSTOM, customizeStarter, DRIFT, removeFixture } from '../helpers/upgrade-fixture'
 
 // `nuxt-backend upgrade` on the upgrade fixture (test/fixtures/upgrade/): the
-// starter as the last release shipped it, on the 0.6 layout, which upgrade
-// moves to backend.ts — with a mount taken out of its convex.config.ts
-// (DRIFT) where the scaffold's repair is under test, so a file of the app's
-// own has something to repair. It writes the 0.7 files, replaces the files
-// that still hold 0.6's scaffold text, deletes nothing, rewrites the lock and
-// runs the package's data migrations. A dry run shows each change as a diff
-// and writes nothing, the run writes what the dry run showed, and a second
-// run changes nothing. The deployment is a stub of `convex run`; the
-// migrations themselves run in test/convex-component/package-migrations.test.ts.
-
-/** The files the move writes beside the 0.6 ones, in the order it reports them. */
-const NEW_FILES = ['backend.ts', 'config.generated.ts', 'api.lock.json']
-
-/** The 0.6 starter's own files that 0.7 replaces, in the order the report lists them. */
-const WIRING_0_6 = ['account.ts', 'admin.ts', 'ai.ts', 'audit.ts', 'auth.ts', 'billing.ts', 'brand.generated.ts', 'email.ts', 'flags.ts', 'functions.ts', 'labels.generated.ts', 'notifications.ts', 'paths.generated.ts', 'rateLimiter.ts', 'webhooks.ts', 'workflows.ts']
-
-/** The line of the edits among the next steps. */
-const EDITS = '# Make the edits: https://nuxt-backend.dev/docs/operate/releases/upgrade#from-06-to-070'
+// starter as the last release shipped it, with a mount taken out of its
+// convex.config.ts (DRIFT) where the scaffold's repair is under test, so a
+// file of the app's own has something to repair. It repairs the scaffold,
+// rewrites the lock and runs the package's data migrations. A dry run shows
+// each change as a diff and writes nothing, the run writes what the dry run
+// showed, and a second run changes nothing. The deployment is a stub of
+// `convex run`; the migrations themselves run in
+// test/convex-component/package-migrations.test.ts.
 
 /** Every public packaged function as the report lists what the lock gained. */
 const PUBLIC_API = packagedFunctions().filter(fn => fn.visibility === 'public').map(({ name, kind, domain }) => ({ name, kind, domain })).sort((a, b) => a.name < b.name ? -1 : 1)
@@ -107,14 +94,8 @@ function deployKey(type: string): string {
 const statuses = (state: PackageMigrationStatus['state'], extra: Partial<PackageMigrationStatus> = {}): PackageMigrationStatus[] =>
   PACKAGE_MIGRATIONS.map(({ name, since, does }) => ({ name, since, does, state, processed: state === 'done' ? 3 : 0, ...extra }))
 
-/** The probe that has the deployment list its component paths. */
-const LISTING = ['run', '--component', '__nuxt_backend_component_listing__', '--inline-query', 'return null']
-
 /** The count of the account deletions and retries that lost their call. */
 const LOST = ['run', '--component', 'backend', 'erasures:lost', '{"timer":"backend:runErasure"}']
-
-/** The Convex CLI's refusal of an unknown component path, which lists the ones mounted. */
-const listed = (components: string[]) => new ConvexCliError('convex run exited with code 1', { code: 1, signal: null, timedOut: false, stderrTail: 'Omit `--component` to target the app root.', components })
 
 /** `convex run` naming a function the component does not have. */
 const absent = () => new ConvexCliError('convex run exited with code 1', { code: 1, signal: null, timedOut: false, stderrTail: '• lib:get', missingFunction: true })
@@ -128,183 +109,25 @@ function deployment(...answers: Array<PackageMigrationStatus[] | Error>) {
   }
 }
 
-describe('a 0.6 starter, which upgrade moves to backend.ts', () => {
+describe('the starter of the last release', () => {
   beforeEach(() => {
     dir = checkoutBaseStarter(parent)
   })
 
-  it('writes the 0.7 files, replaces the 0.6 scaffold text, deletes nothing, and then does nothing', async () => {
+  it('takes the files a new app has, every other file as it was, and then does nothing', async () => {
     const before = snapshot()
     const envelope = await upgradeEnvelope()
     expect(envelope).toMatchObject({ schema: 'https://nuxt-backend.dev/schemas/upgrade.json', ok: true, command: 'upgrade', dryRun: false, deployment: { kind: 'none' }, errors: [] })
-    expect(Object.keys(envelope.data).sort()).toEqual(['api', 'ejected', 'erasures', 'from', 'layout', 'migrations', 'pools', 'scaffold', 'to'])
-    const report = { ...envelope.data, dryRun: envelope.dryRun, next: envelope.next }
-    // No dev deployment: the workpools are not asked either.
-    expect(report.pools).toMatchObject({ state: 'skipped', pools: [] })
+    expect(Object.keys(envelope.data).sort()).toEqual(['api', 'ejected', 'erasures', 'from', 'migrations', 'scaffold', 'to'])
     const after = snapshot()
-    expect(Object.keys(after).filter(path => !path.startsWith('backend/') && after[path] !== before[path])).toEqual([])
-    expect(report.scaffold.written).toEqual(NEW_FILES.map(file => `backend/${file}`))
-    for (const file of NEW_FILES) expect(after[`backend/${file}`], file).toBe(BACKEND_FILE_TEMPLATES[file])
-    const managed = MANAGED_FILES.map(file => `backend/${file}`)
-    expect(report.layout).toEqual({
-      moved: true,
-      replaced: managed,
-      kept: [],
-      delete: WIRING_0_6.map(file => `backend/${file}`),
-    })
-    for (const file of MANAGED_FILES) expect(after[`backend/${file}`], file).toBe(MANAGED_FILE_TEMPLATES[file])
-    // Nothing is deleted, and every other file of the app is as it was.
-    for (const path of Object.keys(before).filter(path => ![...managed, 'backend/billing.generated.ts'].includes(path))) expect(after[path], path).toBe(before[path])
-    expect(report.api).toEqual({ added: PUBLIC_API, removed: [], changed: [] })
-    expect(report.scaffold.changes).toEqual([
-      'backend/billing.generated.ts → `products`, the ids by provider (0.6\'s `catalog`, reshaped; no provider was asked)',
-      ...managed.map(file => `${file} → the managed file (it held 0.6's scaffold text)`),
-      `backend/api.lock.json → ${PUBLIC_API.length} added`,
-    ])
+    for (const [file, text] of Object.entries(BACKEND_FILE_TEMPLATES)) expect(after[`backend/${file}`], file).toBe(text)
+    for (const path of Object.keys(before).filter(path => !path.startsWith('backend/'))) expect(after[path], path).toBe(before[path])
+    expect(Object.keys(before).filter(path => !(path in after))).toEqual([])
 
     const again = await upgradeJson()
     expect(again.scaffold).toEqual({ written: [], changes: [] })
-    expect(again.layout).toEqual({ ...report.layout, moved: false, replaced: [] })
     expect(again.api).toEqual({ added: [], removed: [], changed: [] })
     expect(snapshot()).toEqual(after)
-  })
-
-  /** `backend/billing.generated.ts` as 0.6's `billing sync` wrote it: one entry an environment, Polar's ids. */
-  const IDS_0_6 = `/* Generated by \`npx nuxt-backend billing sync\` — do not edit. */
-import type { BillingCatalogIds } from 'nuxt-backend/billing'
-
-export const catalog: Partial<Record<'sandbox' | 'production', BillingCatalogIds>> = {
-  sandbox: {
-    products: {
-      'pro': 'prod_month',
-      'pro:year': 'prod_year',
-      'credits500': 'prod_pack',
-    },
-    meters: {
-      credits: {
-        meterId: 'meter_1',
-        eventName: 'credits',
-        property: 'amount',
-      },
-    },
-    currency: 'usd',
-    plans: {
-      pro: {
-        month: 'prod_month',
-        year: 'prod_year',
-      },
-    },
-    welcome: {
-      meter: 'credits',
-      units: 8,
-    },
-    gifts: {
-      credits500: 'prod_gift',
-    },
-    passes: {
-      pro: {
-        pass: 'prod_pass',
-        trialDays: 14,
-        months: {
-          '3': 'prod_pass_3',
-        },
-      },
-    },
-    packs: ['credits500'],
-  },
-}
-`
-
-  it('reshapes 0.6\'s billing.generated.ts without asking the provider: keyed by provider, every id 0.7 reads kept', async () => {
-    const file = join(dir, 'backend/billing.generated.ts')
-    writeFileSync(file, IDS_0_6)
-    const line = 'backend/billing.generated.ts → `products`, the ids by provider (0.6\'s `catalog`, reshaped; no provider was asked)'
-    const planned = await upgradeJson('--dry-run')
-    expect(planned.scaffold.changes).toContain(line)
-    expect(readFileSync(file, 'utf-8')).toBe(IDS_0_6)
-    expect((await upgradeJson()).scaffold.changes).toContain(line)
-    const reshaped = readFileSync(file, 'utf-8')
-    expect(reshaped).not.toContain('catalog')
-    expect(await loadGenerated(dir)).toEqual({ sandbox: { polar: {
-      products: { 'pro': 'prod_month', 'pro:year': 'prod_year', 'credits500': 'prod_pack' },
-      meters: { credits: { meterId: 'meter_1', eventName: 'credits', property: 'amount' } },
-      currency: 'usd',
-      plans: { pro: { month: 'prod_month', year: 'prod_year' } },
-      welcome: { meter: 'credits', units: 8 },
-      // The gift and trial products are gone: the backend grants both itself.
-      passes: { pro: { months: { 3: 'prod_pass_3' } } },
-      packs: ['credits500'],
-    } } })
-    expect((await upgradeJson()).scaffold.changes).toEqual([])
-    expect(readFileSync(file, 'utf-8')).toBe(reshaped)
-  })
-
-  it('writes nothing while billing.generated.ts does not load', async () => {
-    writeFileSync(join(dir, 'backend/billing.generated.ts'), 'export const catalog = {\n<<<<<<< ours\n')
-    const before = snapshot()
-    const envelope = await upgradeEnvelope()
-    expect(envelope.ok).toBe(false)
-    expect(envelope.errors[0]!.message).toContain('backend/billing.generated.ts does not load')
-    expect(snapshot()).toEqual(before)
-  })
-
-  it('keeps the streaming component mounted in an app that streams, and takes it from one that does not', async () => {
-    const config = () => readFileSync(join(dir, 'backend/convex.config.ts'), 'utf-8')
-    expect(config()).toContain('app.use(persistentTextStreaming)')
-    writeFileSync(join(dir, 'backend/echo.ts'), 'import { ai } from \'./ai\'\nexport const { start, body } = ai.stream({ name: \'echo\', args: {}, handler: async () => {} })\n')
-    expect((await upgradeJson()).layout).toMatchObject({ moved: true, kept: [] })
-    expect(config()).toContain('app.use(persistentTextStreaming)\n')
-    expect(config()).toMatch(/^\/\/ nuxt-backend: managed /)
-    rmSync(join(dir, 'backend/echo.ts'))
-    await upgradeJson()
-    expect(config()).toBe(MANAGED_FILE_TEMPLATES['convex.config.ts'])
-  })
-
-  it('lists every file that calls a 0.6 setup function, whatever its name, and none that stopped calling one', async () => {
-    const own = {
-      'access.ts': 'import { setupAccess } from \'nuxt-backend/access\'\n',
-      'jobs.ts': 'import {\n  defineJobQueue,\n} from \'nuxt-backend/ai\'\n',
-      'referrals.ts': 'import { setupReferrals } from "nuxt-backend/billing"\n',
-      'storage.ts': 'import { setupStorage } from \'nuxt-backend/storage\'\n',
-      'waitlist.ts': 'import { setupWaitlist } from \'nuxt-backend/access\'\n',
-    }
-    for (const [file, text] of Object.entries(own)) writeFileSync(join(dir, 'backend', file), text)
-    expect((await upgradeJson()).layout.delete).toEqual([...WIRING_0_6, ...Object.keys(own)].sort().map(file => `backend/${file}`))
-    // 0.7's own `account.ts` and `jobs.ts` import from the package too.
-    for (const file of WIRING_0_6) rmSync(join(dir, 'backend', file))
-    for (const file of ['access.ts', 'referrals.ts', 'storage.ts', 'waitlist.ts']) rmSync(join(dir, 'backend', file))
-    writeFileSync(join(dir, 'backend/account.ts'), 'import { backendError } from \'nuxt-backend/server\'\n')
-    writeFileSync(join(dir, 'backend/jobs.ts'), 'import { MINUTE } from \'nuxt-backend/server\'\nimport { jobs } from \'./backend\'\n')
-    expect((await upgradeJson()).layout.delete).toEqual([])
-  })
-
-  it('keeps a file of the app\'s own that both layouts name, and says what it still reads', async () => {
-    const http = `${readFileSync(join(dir, 'backend/http.ts'), 'utf-8')}// routes of our own\n`
-    writeFileSync(join(dir, 'backend/http.ts'), http)
-    const report = await upgradeJson()
-    expect(report.layout.replaced).toEqual(['backend/convex.config.ts', 'backend/auth.config.ts'])
-    expect(report.layout.kept).toEqual([{ file: 'backend/http.ts', reads: expect.stringContaining('import \'./backend\'') }])
-    expect(readFileSync(join(dir, 'backend/http.ts'), 'utf-8')).toBe(http)
-  })
-
-  it('keeps a config.generated.ts that is already there, and creates only the backend.ts it lacks', () => {
-    const config = '// written by a build a moment ago\n'
-    writeFileSync(join(dir, 'backend/config.generated.ts'), config)
-    expect(moveManagedFiles(dir).created).toEqual(['backend/backend.ts'])
-    expect(readFileSync(join(dir, 'backend/config.generated.ts'), 'utf-8')).toBe(config)
-  })
-
-  // Windows ignores a directory's mode, so nothing there refuses the write.
-  it.skipIf(process.platform === 'win32')('fails, and replaces nothing, when the functions directory refuses a new file', () => {
-    const http = readFileSync(join(dir, 'backend/http.ts'), 'utf-8')
-    chmodSync(join(dir, 'backend'), 0o555)
-    try {
-      expect(() => moveManagedFiles(dir)).toThrow(/EACCES/)
-    }
-    finally {
-      chmodSync(join(dir, 'backend'), 0o755)
-    }
-    expect(readFileSync(join(dir, 'backend/http.ts'), 'utf-8')).toBe(http)
   })
 
   it('names what the lock gains, loses and sees change since the one the app committed', async () => {
@@ -360,14 +183,13 @@ describe('a monorepo root whose convex.json points into the app', () => {
   })
 })
 
-describe('a 0.6 starter whose convex.config.ts lacks a mount', () => {
+describe('a starter whose own convex.config.ts lacks a mount', () => {
   beforeEach(() => {
     dir = checkoutDriftedStarter(parent)
   })
 
   it('keeps the file as the app\'s own, and mounts what it lacks', async () => {
     const report = await upgradeJson()
-    expect(report.layout.kept).toEqual([{ file: 'backend/convex.config.ts', reads: expect.any(String) }])
     expect(report.scaffold.changes).toContain(`backend/convex.config.ts: mounted ${DRIFT.mount}`)
     const config = readFileSync(join(dir, 'backend/convex.config.ts'), 'utf-8')
     expect(config).toContain(`app.use(${DRIFT.mount})`)
@@ -400,7 +222,7 @@ describe('a 0.6 starter whose convex.config.ts lacks a mount', () => {
     try {
       const before = snapshot(functions)
       const report = await upgradeJson('--dry-run')
-      expect(report.scaffold.written).toEqual(NEW_FILES.map(file => `../${name}/${file}`))
+      expect(report.scaffold.changes).toContain(`../${name}/convex.config.ts: mounted ${DRIFT.mount}`)
       expect(snapshot(functions)).toEqual(before)
       // Before the fix, the scratch copy's `../<name>` was a folder of the temporary directory itself.
       expect(existsSync(join(tmpdir(), name))).toBe(false)
@@ -411,11 +233,12 @@ describe('a 0.6 starter whose convex.config.ts lacks a mount', () => {
   })
 
   it('shows the repairs as diffs in a dry run, and lists each new file by name', async () => {
+    rmSync(join(dir, 'backend/http.ts'))
     const before = snapshot()
     const report = await upgradeJson('--dry-run')
     expect(snapshot()).toEqual(before)
-    expect(report.scaffold.written).toEqual(NEW_FILES.map(file => `backend/${file}`))
-    expect(report.scaffold.diffs?.map(diff => diff.split('\n')[0])).toEqual(['--- a/backend/auth.config.ts', '--- a/backend/billing.generated.ts', '--- a/backend/convex.config.ts', '--- a/backend/http.ts'])
+    expect(report.scaffold.written).toEqual(['backend/http.ts'])
+    expect(report.scaffold.diffs?.map(diff => diff.split('\n')[0])).toEqual(['--- a/backend/api.lock.json', '--- a/backend/convex.config.ts'])
     const diff = report.scaffold.diffs?.find(text => text.startsWith('--- a/backend/convex.config.ts\n')) ?? ''
     expect(diff.split('\n').filter(line => /^[+-](?![+-]{2} )/.test(line)).sort()).toEqual([
       `+app.use(${DRIFT.mount})`,
@@ -430,10 +253,9 @@ describe('a starter of the installed version', () => {
     cpSync(join(__dirname, '../../templates/starter'), dir, { recursive: true, filter: source => !/[/\\](?:node_modules|\.nuxt|\.output|\.env\.local)(?:[/\\]|$)/.test(source) })
   })
 
-  it('needs nothing repaired, moves nothing, and finds its lock current', async () => {
+  it('needs nothing repaired, and finds its lock current', async () => {
     const report = await upgradeJson('--dry-run')
     expect(report.scaffold).toMatchObject({ written: [], changes: [] })
-    expect(report.layout).toEqual({ moved: false, replaced: [], kept: [], delete: [] })
     expect(report.api).toEqual({ added: [], removed: [], changed: [] })
   })
 })
@@ -444,14 +266,12 @@ describe('a Convex Auth app (test/fixtures/convex-auth)', () => {
     cpSync(join(__dirname, '../../test/fixtures/convex-auth'), dir, { recursive: true, filter: source => !/[/\\](?:node_modules|\.nuxt|\.output|\.env\.local)(?:[/\\]|$)/.test(source) })
   })
 
-  it('is not taken for a 0.6 app: upgrade writes none of the package\'s files, moves nothing and locks nothing', async () => {
+  it('gets none of the package\'s files from upgrade, and no lock', async () => {
     const before = snapshot()
     const planned = await upgradeJson('--dry-run')
     expect(planned.scaffold).toMatchObject({ written: [], changes: [] })
-    expect(planned.layout).toEqual({ moved: false, replaced: [], kept: [], delete: [] })
     const report = await upgradeJson()
     expect(report.scaffold).toMatchObject({ written: [], changes: [] })
-    expect(report.layout).toMatchObject({ moved: false, replaced: [] })
     expect(snapshot()).toEqual(before)
   })
 
@@ -484,7 +304,7 @@ describe('a Convex app with a functions.ts of its own', () => {
     writeFileSync(join(dir, 'backend/functions.ts'), 'import { query } from \'./_generated/server\'\n\nexport const ping = query({ handler: async () => \'pong\' })\n')
   })
 
-  it('gets the 0.7 files from doctor --fix, its own file kept', async () => {
+  it('gets the scaffold\'s files from doctor --fix, its own file kept', async () => {
     const repair = await repairProjectFiles(dir)
     expect(repair.written).toContain('backend/backend.ts')
     expect(readFileSync(join(dir, 'backend/functions.ts'), 'utf-8')).toContain('export const ping')
@@ -496,13 +316,17 @@ describe('the data migrations', () => {
     dir = checkoutBaseStarter(parent)
   })
 
+  /** Give the app a catalog, which is what makes it bill. */
+  function bills() {
+    writeFileSync(join(dir, 'backend/billing.catalog.ts'), 'export default { plans: {} }\n')
+  }
+
   it('start on the dev deployment and are followed until done', async () => {
     deployment(statuses('pending'), statuses('done'))
     const report = await upgradeJson()
     expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args)).toEqual([
       ['run', '--component', 'backend', 'migrations:status', '{}'],
       ['run', '--component', 'backend', 'migrations:run', '{}'],
-      LISTING,
       LOST,
     ])
     expect(report.migrations).toEqual({ deployment: 'dev', state: 'done', migrations: statuses('done') })
@@ -514,55 +338,45 @@ describe('the data migrations', () => {
     expect((await upgradeJson('--dry-run')).migrations.state).toBe('pending')
     deployment(statuses('done'))
     expect((await upgradeJson()).migrations.state).toBe('done')
-    // A dry run lists no component: the backfill is pending.
-    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.at(-2))).toEqual(['migrations:status', 'erasures:lost', 'migrations:status', '--inline-query', 'erasures:lost'])
+    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.at(-2))).toEqual(['migrations:status', 'erasures:lost', 'migrations:status', 'erasures:lost'])
   })
 
   it('name billing resync next for an app that bills, once the deployment is migrated, and never run it', async () => {
-    // The 0.6 starter bills: its catalog is backend/billing.catalog.ts.
+    bills()
     deployment(statuses('pending'), statuses('done'))
     const report = await upgradeJson()
     expect(report.next).toContain('npx nuxt-backend billing resync')
     expect(vi.mocked(runConvex).mock.calls.flatMap(([, args]) => args).join(' ')).not.toMatch(/resync/i)
   })
 
-  it('come after the install in a preview from a newer CLI, which names every step of the move in order', async () => {
+  it('come after the install in a preview from a newer CLI, which names every step in order', async () => {
+    bills()
     mkdirSync(join(dir, 'node_modules/nuxt-backend'), { recursive: true })
-    writeFileSync(join(dir, 'node_modules/nuxt-backend/package.json'), '{ "name": "nuxt-backend", "version": "0.5.0" }')
+    writeFileSync(join(dir, 'node_modules/nuxt-backend/package.json'), '{ "name": "nuxt-backend", "version": "0.7.0" }')
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf-8')) as { dependencies: Record<string, string> }
     // Two optional packages under the version this one takes, the first by its installed copy; a third is on it.
     Object.assign(manifest.dependencies, { 'convex-test': '>=0.0.54', '@convex-dev/bundle-analyzer': '^0.1.0', 'ai': '^7.0.129' })
     mkdirSync(join(dir, 'node_modules/convex-test'), { recursive: true })
     writeFileSync(join(dir, 'node_modules/convex-test/package.json'), '{ "name": "convex-test", "version": "0.0.66" }')
-    // Two components the app lists itself at 0.6's line; the third is on the package's, and an aggregate is the app's own.
-    Object.assign(manifest.dependencies, { '@convex-dev/workflow': '^0.4.10', '@convex-dev/workpool': '~0.4.15', '@convex-dev/rate-limiter': dependencyRange('@convex-dev/rate-limiter'), '@convex-dev/aggregate': '^0.3.0' })
+    // A component the app lists itself on the line 0.7.0 took; another is on the package's, and an aggregate is the app's own.
+    Object.assign(manifest.dependencies, { '@convex-dev/rate-limiter': '^0.4.3', '@convex-dev/workpool': dependencyRange('@convex-dev/workpool'), '@convex-dev/aggregate': '^0.3.0' })
     writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest))
     deployment(absent())
     const report = await upgradeJson('--dry-run')
     expect(report.to).toBe(packageVersion())
     expect(report.next).toEqual([
-      `npm install nuxt-backend@${packageVersion()} convex@latest @convex-dev/workflow@0.5 @convex-dev/workpool@0.5 @convex-dev/bundle-analyzer@0.1.2 convex-test@latest`,
+      `npm install nuxt-backend@${packageVersion()} convex@latest @convex-dev/rate-limiter@0.5 @convex-dev/bundle-analyzer@0.1.2 convex-test@latest`,
       'npx nuxt-backend upgrade',
       'npx nuxt-backend init --agents',
-      EDITS,
       'npx nuxt typecheck',
       'npx nuxt-backend dev',
       'npx nuxt-backend upgrade',
       'npx nuxt-backend billing resync',
-      'npx nuxt-backend billing sync',
       'npx nuxt-backend doctor',
     ])
   })
 
-  it('sync before the push on another provider than Polar, whose ids the pushed backend reads', async () => {
-    deployment(absent())
-    vi.stubEnv('BILLING_PROVIDER', 'stripe')
-    const { next } = await upgradeJson()
-    expect(next.filter(command => command.includes('billing') || command.endsWith('dev'))).toEqual(['npx nuxt-backend billing sync', 'npx nuxt-backend dev', 'npx nuxt-backend billing resync'])
-  })
-
   it('name no billing resync for an app that does not bill', async () => {
-    rmSync(join(dir, 'backend/billing.catalog.ts'))
     deployment(statuses('pending'), statuses('done'))
     expect((await upgradeJson()).next.some(command => command.includes('billing resync'))).toBe(false)
   })
@@ -574,28 +388,26 @@ describe('the data migrations', () => {
   })
 
   it('wait for a push when the deployment knows only an earlier version\'s migrations, and start none of those', async () => {
-    const old = statuses('pending').slice(0, 2)
-    old[0] = { ...old[0]!, state: 'done', processed: 3 }
-    deployment(old)
+    // 0.7.2's own, done: none of them is this version's.
+    deployment([{ ...statuses('done')[0]!, name: 'billingLedger' as PackageMigrationStatus['name'], since: '0.7.0' }])
     const report = await upgradeJson()
     expect(report.migrations).toMatchObject({ state: 'needs-push', reason: expect.stringContaining('push it first') })
-    expect(report.migrations.migrations).toEqual([old[0], ...statuses('pending').slice(1)])
+    expect(report.migrations.migrations).toEqual(statuses('pending'))
     expect(vi.mocked(runConvex).mock.calls.flatMap(([, args]) => args)).not.toContain('migrations:run')
   })
 
   it('wait for a push when the deployment runs an older backend', async () => {
+    bills()
     // What the CLI's error keeps of its output: the end of the component's function list.
     deployment(new ConvexCliError('convex run failed', { code: 1, signal: null, timedOut: false, stderrTail: '• webhooks:trim • webhooks:find • webhooks:listRecent' }))
     const report = await upgradeJson()
     expect(report.migrations).toMatchObject({ state: 'needs-push', reason: 'the dev deployment runs a backend older than this version: push it first' })
     expect(report.next).toEqual([
       'npx nuxt-backend init --agents',
-      EDITS,
       'npx nuxt typecheck',
       'npx nuxt-backend dev',
       'npx nuxt-backend upgrade',
       'npx nuxt-backend billing resync',
-      'npx nuxt-backend billing sync',
       'npx nuxt-backend doctor',
     ])
     expect(process.exitCode).toBeUndefined()
@@ -604,7 +416,7 @@ describe('the data migrations', () => {
   it('start one that failed again, and fail the command when it fails again', async () => {
     deployment(statuses('failed', { error: 'boom' }), statuses('failed', { error: 'boom' }))
     expect((await upgradeJson()).migrations.state).toBe('failed')
-    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.at(-2))).toEqual(['migrations:status', 'migrations:run', '--inline-query', 'erasures:lost'])
+    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.at(-2))).toEqual(['migrations:status', 'migrations:run', 'erasures:lost'])
     expect(process.exitCode).toBe(1)
   })
 
@@ -615,6 +427,7 @@ describe('the data migrations', () => {
   })
 
   it('run on production with --prod --yes and a production key', async () => {
+    bills()
     vi.stubEnv('CONVEX_DEPLOY_KEY', deployKey('prod'))
     deployment(statuses('pending'), statuses('done'))
     const report = await upgradeJson('--prod', '--yes')
@@ -623,7 +436,6 @@ describe('the data migrations', () => {
     expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args)).toEqual([
       ['run', '--component', 'backend', '--prod', 'migrations:status', '{}'],
       ['run', '--component', 'backend', '--prod', 'migrations:run', '{}'],
-      ['run', '--prod', ...LISTING.slice(1)],
       ['run', '--prod', ...LOST.slice(1)],
     ])
   })
@@ -634,7 +446,6 @@ describe('the data migrations', () => {
     deployment()
     vi.mocked(runConvex).mockImplementation(async (_root, args) => {
       if (args.includes('migrations:status')) return { stdout: JSON.stringify(statuses('done')), stderr: '' }
-      if (args.includes('__nuxt_backend_component_listing__')) throw listed([])
       if (args.includes('erasures:lost')) {
         if (lost instanceof Error) throw lost
         return { stdout: JSON.stringify(ran.length > 0 ? { deletions: 0, due: 0, retries: 0 } : lost), stderr: '' }
@@ -646,7 +457,7 @@ describe('the data migrations', () => {
     return ran
   }
 
-  it('are followed by the account deletions 0.6 scheduled, counted on a dry run and then scheduled again', async () => {
+  it('are followed by the account deletions an earlier release scheduled, counted on a dry run and then scheduled again', async () => {
     const ran = losing({ deletions: 3, due: 1, retries: 0 })
     expect((await upgradeJson('--dry-run')).erasures).toEqual({ state: 'pending', deletions: 3, due: 1, retries: 0, sweeps: [] })
     expect(ran).toEqual([])
@@ -672,12 +483,13 @@ describe('the data migrations', () => {
   })
 
   it('fail --prod when production runs an older backend', async () => {
+    bills()
     vi.stubEnv('CONVEX_DEPLOY_KEY', deployKey('prod'))
     deployment(new ConvexCliError('convex run failed', { code: 1, signal: null, timedOut: false, stderrTail: 'Could not find function for \'migrations:status\' in \'backend\'. Did you forget to run `npx convex dev`?' }))
     const report = await upgradeJson('--prod', '--yes')
     expect(report.migrations.state).toBe('needs-push')
     // Production's deploy first: the same command again would meet the same backend.
-    expect(report.next.slice(-5)).toEqual([DEPLOY_COMMAND, 'npx nuxt-backend upgrade --prod --yes', 'npx nuxt-backend billing resync --prod --yes', 'npx nuxt-backend billing sync --prod --yes', 'npx nuxt-backend doctor --prod'])
+    expect(report.next.slice(-4)).toEqual([DEPLOY_COMMAND, 'npx nuxt-backend upgrade --prod --yes', 'npx nuxt-backend billing resync --prod --yes', 'npx nuxt-backend doctor --prod'])
     expect(process.exitCode).toBe(1)
   })
 
@@ -688,72 +500,6 @@ describe('the data migrations', () => {
     expect(lines).toEqual(Array.from({ length: 2 }, () => `[nuxt-backend] upgrade: 0 of ${PACKAGE_MIGRATIONS.length} package migrations done…`))
     deployment(statuses('pending'), statuses('running'))
     expect(await migrateData(dir, { prod: false, dryRun: false, wait: 0 })).toMatchObject({ state: 'running' })
-  })
-})
-
-describe('the workpool backfill', () => {
-  beforeEach(() => {
-    dir = checkoutBaseStarter(parent)
-  })
-
-  /** The deployment's answers: the migrations done, then the listing, then each pool's in turn. */
-  function pools(components: string[], ...answers: Array<'started' | Error>) {
-    deployment(statuses('done'), listed(components))
-    for (const answer of answers) {
-      if (answer instanceof Error) vi.mocked(runConvex).mockRejectedValueOnce(answer)
-      else vi.mocked(runConvex).mockResolvedValueOnce({ stdout: '', stderr: '' })
-    }
-  }
-
-  it('starts on every pool the deployment mounts, nested ones included, and asks no batch worker', async () => {
-    pools(['backend', 'backend/resend/emailWorkpool', 'backend/resend/emailWorkpool/batchWorker', 'workpool', 'workpool/batchWorker'], absent(), 'started', 'started')
-    const report = await upgradeJson()
-    expect(report.pools).toEqual({ state: 'started', pools: ['backend/resend/emailWorkpool', 'workpool'], failed: [] })
-    expect(vi.mocked(runConvex).mock.calls.slice(1).map(([, args]) => args)).toEqual([
-      LISTING,
-      ['run', '--component', 'backend', POOL_BACKFILL, '{}'],
-      ['run', '--component', 'backend/resend/emailWorkpool', POOL_BACKFILL, '{}'],
-      ['run', '--component', 'workpool', POOL_BACKFILL, '{}'],
-      LOST,
-    ])
-    expect(process.exitCode).toBeUndefined()
-  })
-
-  it('says none when no pool has the backfill yet, and does not fail', async () => {
-    pools(['workpool', 'workpool/batchWorker'], absent())
-    expect((await upgradeJson()).pools).toEqual({ state: 'none', pools: [], failed: [] })
-    expect(process.exitCode).toBeUndefined()
-  })
-
-  it('fails the command when a pool refuses it, and still starts the rest', async () => {
-    pools(['workflow/workpool', 'workpool'], new ConvexCliError('convex run exited with code 1', { code: 1, signal: null, timedOut: false, stderrTail: 'Server Error' }), 'started')
-    const report = await upgradeJson()
-    expect(report.pools).toEqual({ state: 'failed', pools: ['workpool'], failed: [{ component: 'workflow/workpool', reason: 'convex run exited with code 1' }] })
-    expect(process.exitCode).toBe(1)
-  })
-
-  it('is skipped when the deployment lists no components', async () => {
-    deployment(statuses('done'), new Error('network down'))
-    expect((await upgradeJson()).pools).toEqual({ state: 'skipped', pools: [], failed: [], reason: 'the deployment did not list its components: network down' })
-  })
-
-  it('asks one pool at a time, as each call starts a stopped local deployment, and a dry run asks none', async () => {
-    const paths = Array.from({ length: 6 }, (_, index) => `pool${index}`)
-    let open = 0
-    let most = 0
-    const run = vi.fn(async (_root: string, args: string[]) => {
-      if (args.includes('--inline-query')) throw listed(paths)
-      open++
-      most = Math.max(most, open)
-      await new Promise(resolve => setTimeout(resolve, 1))
-      open--
-      return { stdout: '', stderr: '' }
-    })
-    expect((await backfillPools(dir, { prod: false, dryRun: false }, run)).pools).toEqual(paths)
-    expect(most).toBe(1)
-    run.mockClear()
-    expect(await backfillPools(dir, { prod: false, dryRun: true }, run)).toMatchObject({ state: 'pending', pools: [] })
-    expect(run).not.toHaveBeenCalled()
   })
 })
 
@@ -775,5 +521,30 @@ describe('what it refuses, before it reads or writes anything', () => {
     expect(process.exitCode).toBe(2)
     expect(snapshot()).toEqual(before)
     expect(runConvex).not.toHaveBeenCalled()
+  })
+
+  /** An AGENTS.md whose section names the version the app was set up with, as `init --agents` writes it. */
+  function setUpWith(version: string) {
+    writeFileSync(join(dir, 'AGENTS.md'), `# My app\n\n${AGENTS_START}\nThis app runs on [nuxt-backend](https://nuxt-backend.dev) \`${version}\`.\n${AGENTS_END}\n`)
+  }
+
+  it.each<{ args: string[] }>([{ args: [] }, { args: ['--dry-run'] }, { args: ['--prod', '--yes'] }])('an app set up before 0.7, and names the version to upgrade it with first: $args', async ({ args }) => {
+    vi.stubEnv('CONVEX_DEPLOY_KEY', args.includes('--prod') ? deployKey('prod') : undefined)
+    setUpWith('0.6.0')
+    const before = snapshot()
+    const envelope = await upgradeEnvelope(...args)
+    expect(envelope).toMatchObject({ ok: false, errors: [{ code: 'version-too-old', message: expect.stringMatching(/AGENTS\.md says the app was set up with nuxt-backend 0\.6\.0.*`billing sync` and `billing resync` if the app bills/), fix: 'npx nuxt-backend@0.7.2 upgrade' }] })
+    expect(process.exitCode).toBe(2)
+    expect(snapshot()).toEqual(before)
+    expect(runConvex).not.toHaveBeenCalled()
+  })
+
+  it('no app set up with 0.7 or later, and none whose AGENTS.md names no version', async () => {
+    for (const version of ['0.7.0', '0.7.2', '0.10.0']) {
+      setUpWith(version)
+      expect(await upgradeEnvelope('--dry-run'), version).toMatchObject({ ok: true, data: { from: version } })
+    }
+    writeFileSync(join(dir, 'AGENTS.md'), '# My app\n')
+    expect(await upgradeEnvelope('--dry-run')).toMatchObject({ ok: true, data: { from: null } })
   })
 })

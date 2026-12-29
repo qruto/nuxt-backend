@@ -128,27 +128,6 @@ describe('syncBillingCatalog', () => {
     expect(result.ids.products).not.toHaveProperty('pro-gift-3')
   })
 
-  it('reports a pack\'s gift twin and a plan\'s pass product the package made before as drift that sells nothing, archiving neither', async () => {
-    vi.mocked(metersList).mockResolvedValue(page([{ id: 'mtr_1', metadata: { managedBy: 'nuxt-backend', key: 'credits' } }]) as never)
-    vi.mocked(benefitsList).mockResolvedValue(page([{ id: 'ben_f', metadata: { managedBy: 'nuxt-backend', key: 'priority_support' } }]) as never)
-    vi.mocked(productsList).mockResolvedValue(page([
-      { id: 'prod_pro', recurringInterval: 'month', benefits: [{ id: 'ben_f' }], metadata: { managedBy: 'nuxt-backend', key: 'pro', interval: 'month' } },
-      { id: 'prod_pack', benefits: [], metadata: { managedBy: 'nuxt-backend', key: 'credits500' } },
-      { id: 'prod_pack_gift', metadata: { managedBy: 'nuxt-backend', key: 'credits500-gift', giftOf: 'credits500' } },
-      { id: 'prod_pro_pass', recurringInterval: 'month', metadata: { managedBy: 'nuxt-backend', key: 'pro-pass', passOf: 'pro' } },
-    ]) as never)
-
-    const result = await syncBillingCatalog(catalog, options)
-
-    const note = 'a plan pass and a gift are the backend\'s own records now, so this product sells nothing: archive it in the provider dashboard (never archived automatically)'
-    expect(result.log.filter(entry => entry.action === 'drift')).toEqual([
-      { action: 'drift', kind: 'product', key: 'credits500-gift', id: 'prod_pack_gift', note },
-      { action: 'drift', kind: 'product', key: 'pro-pass', id: 'prod_pro_pass', note },
-    ])
-    expect(productsUpdate).not.toHaveBeenCalled()
-    expect(productsCreate).not.toHaveBeenCalled()
-  })
-
   it('a failed list request surfaces as the adapter\'s refusal, with what the provider said', async () => {
     metersList.mockResolvedValue({ ok: false, error: { statusCode: 401, message: 'invalid token' } })
     const failure = await syncBillingCatalog(catalog, options).catch((cause: unknown) => cause)
@@ -924,12 +903,12 @@ describe('collectBillingFindings', () => {
     expect(collectBillingFindings({ meters: { credits: { property: 'amount' } }, plans: { free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 5, once: true } } } }, healthyState, { tokenPresent: true }).some(entry => entry.id === 'billing-plan-features')).toBe(false)
   })
 
-  it('warns about a product that still carries a credit benefit the package attached, which billing sync detaches', () => {
+  it('warns about a product that still carries a credit benefit the package made, which billing sync detaches', () => {
     const carrying = collectBillingFindings(catalog, {
       ...healthyState,
       productByKey: { ...healthyState.productByKey, pro: { benefits: 2, benefitKeys: ['pro-credits', 'priority_support'], creditBenefits: 1 }, credits500: { benefits: 1, benefitKeys: ['credits500-credits'], creditBenefits: 1 } },
     }, { tokenPresent: true }).find(entry => entry.id === 'billing-credit-features')
-    expect(carrying).toMatchObject({ status: 'warn', message: expect.stringMatching(/^credits500, pro still carry a credit benefit the package attached/), fixHint: expect.stringContaining('npx nuxt-backend billing sync') })
+    expect(carrying).toMatchObject({ status: 'warn', message: expect.stringMatching(/^credits500, pro still carry a credit benefit the package made/), fixHint: expect.stringContaining('npx nuxt-backend billing sync') })
     // None left: no finding.
     expect(collectBillingFindings(catalog, healthyState, { tokenPresent: true }).some(entry => entry.id === 'billing-credit-features')).toBe(false)
   })

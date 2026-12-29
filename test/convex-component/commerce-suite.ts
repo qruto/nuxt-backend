@@ -13,7 +13,7 @@ import type { BillingEvent, SetupBillingConfig } from '../../src/convex/billing/
 import type { BillingDomain } from '../../src/convex/billing/types/surface'
 import type { Billing } from '#hub/billing-records'
 import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
-import { seedLegacyRow, seedSubscription } from '../helpers/billing-records'
+import { seedRecordCustomer, seedSubscription } from '../helpers/billing-records'
 import { registrationBackend } from '../helpers/registration-backend'
 
 // The flows every adapter provider must carry the same way, through the
@@ -44,8 +44,8 @@ export const CATALOG: Catalog = {
   quotas: { projects: { description: 'Projects' } },
 }
 
-/** Polar's own id of the catalog's `credits` meter, which 0.6 kept its balances under. */
-export const LEGACY_METER = '7d1e5b0c-6f4a-4b3d-9c2e-a1b2c3d4e5f6'
+/** Polar's own id of the catalog's `credits` meter. */
+export const POLAR_METER = '7d1e5b0c-6f4a-4b3d-9c2e-a1b2c3d4e5f6'
 
 /** One call the fake API took. */
 /** One request to a fake API: `key` is its idempotency key, where it sent one. */
@@ -940,7 +940,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
     test('`billing resync` reads a subscription the records lack back from the provider, so the plan holds; the app hears nothing again', async () => {
       const ada = await freeAda()
       const subscription = events.subscription(ada.workspaceId!)
-      // At the provider alone, as 0.6's adapters left it: no row of it in the records, nor of its customer.
+      // At the provider alone: no row of it in the records, nor of its customer.
       api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
       built.heard?.splice(0)
       for (let run = 0; run < 2; run++) {
@@ -953,31 +953,21 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
     })
 
     if (fixture.name !== 'polar') {
-      test('an upgrade from 0.6 keeps its subscriber: the data migration carries the customer link over, and `billing resync` reads the subscription and its order back', async () => {
+      test('`billing resync` reads a subscription and its order back by the customer the records link, where the provider finds none for the entity', async () => {
         const ada = await freeAda()
         const subscription = events.subscription(ada.workspaceId!)
-        const charge = events.charge(subscription, 'order_06')
         fixture.hold(events.created(subscription), api)
-        fixture.hold(charge, api)
-        // 0.6 wrote the entity on the subscription, never on the customer its checkout made: the provider's lookup finds none.
-        api.objects.legacy = { id: 'made by 0.6' }
+        fixture.hold(events.charge(subscription, 'order_lost'), api)
+        api.objects.linkedOnly = { id: 'a customer that names no entity' }
         const { customer } = subscription as { customer: string | { customer_id?: string, id?: string } }
-        await seedLegacyRow(t, 'billingCommerceCustomers', { entityId: ada.workspaceId!, provider: fixture.name, customerId: typeof customer === 'string' ? customer : customer.customer_id ?? customer.id })
+        await seedRecordCustomer(t, ada.workspaceId!, (typeof customer === 'string' ? customer : customer.customer_id ?? customer.id)!, fixture.name)
         const held = await credits(ada)
-        vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.now() })
-        try {
-          await t.mutation((components.backend as unknown as { migrations: { run: FunctionReference<'mutation', 'internal'> } }).migrations.run, {})
-          await t.finishAllScheduledFunctions(() => vi.runOnlyPendingTimers())
-        }
-        finally {
-          vi.useRealTimers()
-        }
 
         expect(await t.action(internalFn('backend:resyncEntitlements'), { entityId: ada.workspaceId! })).toBe('synced')
         expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'month', status: 'active' })
         const { items } = await ada.action(fn<'action'>('backend:listOrders'), {}) as { items: Order[] }
-        expect(items).toMatchObject([{ id: 'order_06', amount: 1200 }])
-        // Read back as history: 0.6 granted the order's credits already.
+        expect(items).toMatchObject([{ id: 'order_lost', amount: 1200 }])
+        // Read back as history: an order's credits are granted when it is delivered.
         expect(await credits(ada)).toBe(held)
       })
     }
@@ -1233,29 +1223,21 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           expect(vi.mocked(console.info).mock.calls.map(call => String(call[0])).filter(line => line.includes('billing.customer_kept'))).toEqual([expect.stringContaining('sold outside this app')])
         })
 
-        test('an upgrade from 0.6 links each workspace to the customer they share, and `billing resync` gives each its own subscription and orders', async () => {
+        test('`billing resync` gives each workspace of the customer they share its own subscription and orders', async () => {
           const { first, second } = await workspaces()
-          api.objects.legacy = { id: 'made by 0.6' }
+          api.objects.linkedOnly = { id: 'a customer that names no entity' }
           const monthly = events.subscription(first.workspaceId!, { [idKey]: 'sub_first' })
           const yearly: Record<string, unknown> = { ...events.yearly(second.workspaceId!), [idKey]: 'sub_second' }
           for (const [subscription, orderId] of [[monthly, 'order_first'], [yearly, 'order_second']] as const) {
             fixture.hold(events.created(subscription), api)
             fixture.hold(events.charge(subscription, orderId), api)
           }
-          // A pack of the second one's, whose credits 0.6 granted; and one nothing says whose it is, where the provider names no entity on it.
+          // A pack of the second one's, whose credits it holds though the records lack the order; and one nothing says whose it is, where the provider names no entity on it.
           fixture.hold(events.pack(second.workspaceId!, 'order_pack_second'), api)
           const { customer } = monthly as { customer: { customer_id?: string, id?: string } }
-          for (const { workspaceId } of [first, second]) await seedLegacyRow(t, 'billingCommerceCustomers', { entityId: workspaceId!, provider: fixture.name, customerId: customer.customer_id ?? customer.id })
+          for (const { workspaceId } of [first, second]) await seedRecordCustomer(t, workspaceId!, (customer.customer_id ?? customer.id)!, fixture.name)
           await t.mutation(components.backend.ledger.grantCredits, { userId: second.workspaceId!, meterId: 'credits', amount: 100, externalId: 'order:order_pack_second', source: 'pack', rollover: true, orderId: 'order_pack_second' })
           if (fixture.name === 'creem') fixture.hold(events.pack(second.workspaceId!, 'order_pack_unknown'), api)
-          vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.now() })
-          try {
-            await t.mutation((components.backend as unknown as { migrations: { run: FunctionReference<'mutation', 'internal'> } }).migrations.run, {})
-            await t.finishAllScheduledFunctions(() => vi.runOnlyPendingTimers())
-          }
-          finally {
-            vi.useRealTimers()
-          }
           vi.mocked(console.warn).mockClear()
           const resync = (caller: Caller) => t.action(internalFn('backend:resyncEntitlements'), { entityId: caller.workspaceId! })
           expect(await resync(first)).toBe('synced')
@@ -1281,174 +1263,12 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
     }
 
     if (fixture.name === 'polar') {
-      describe('credits 0.6 kept under Polar\'s own meter id', () => {
-        const START = Date.UTC(2027, 2, 10, 12)
-        beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: START }))
-        afterEach(() => void vi.useRealTimers())
-
-        /** Ada's workspace as 0.6 left it: her balance under Polar's meter id, beside a meter of an older product, and no grant behind either. */
-        const legacyAda = async (meter: { balance: number, consumedUnits: number, creditedUnits: number }, row: Record<string, unknown> = {}) => {
-          const ada = await signUp({ email: 'ada@example.com' })
-          await seedLegacyRow(t, 'billingEntitlements', {
-            userId: ada.workspaceId!,
-            activeProductIds: [fixture.ids.pro],
-            benefits: [],
-            meters: [{ meterId: LEGACY_METER, ...meter }, { meterId: '00000000-dead-4000-8000-000000000000', balance: 0, consumedUnits: 0, creditedUnits: 0 }],
-            pendingSpends: [],
-            updatedAt: START - 3600_000,
-            ...row,
-          })
-          return ada
-        }
-        /** Every meter of the row, as the credits read lists them. */
-        const meters = async (caller: Caller) => ((await caller.query(fn<'query'>('backend:getCredits'), {})) as { meters: Array<{ meterId: string, balance: number }> }).meters.map(meter => [meter.meterId, meter.balance])
-        const resync = (caller: Caller) => t.action(internalFn('backend:resyncEntitlements'), { entityId: caller.workspaceId! })
-        const spendOf = (caller: Caller, value: number) => t.run(ctx => built.billing!.spendCredits(ctx as never, { userId: caller.workspaceId!, meter: 'credits', value }))
-        /** What the resync reads back: Ada's monthly plan and its order, and a pack she bought. */
-        const bought = (caller: Caller) => {
-          const subscription = events.subscription(caller.workspaceId!)
-          fixture.hold(events.created(subscription), api)
-          fixture.hold(events.charge(subscription, 'order_06'), api)
-          fixture.hold(events.pack(caller.workspaceId!, 'order_pack_06'), api)
-          return subscription
-        }
-
-        test('come back as the balance 0.6 showed, spendable, the plan\'s part lapsing at its next renewal and the pack\'s staying', async () => {
-          // 400 of the plan and 100 of a pack, 70 spent.
-          const ada = await legacyAda({ balance: 430, consumedUnits: 70, creditedUnits: 500 })
-          const subscription = bought(ada)
-          expect(await refusal(spendOf(ada, 5))).toMatchObject({ code: 'not_ready' })
-          expect(await resync(ada)).toBe('synced')
-          expect(await meters(ada)).toEqual([['credits', 430]])
-          expect(await resync(ada)).toBe('synced')
-          expect(await meters(ada)).toEqual([['credits', 430]])
-          await spendOf(ada, 5)
-          expect(await credits(ada)).toBe(425)
-          // The month 0.6 granted is never granted again, its order delivered once more.
-          await deliver(events.charge(subscription, 'order_06'))
-          expect(await credits(ada)).toBe(425)
-          // The renewal: what is left of the plan's 400 lapses, and the pack's 100 carries.
-          vi.setSystemTime(START + 31 * 24 * 3600_000)
-          const renewed = events.renewed(subscription, START + 61 * 24 * 3600_000)
-          await deliver(events.updated(renewed))
-          await deliver(events.charge(renewed, 'order_07'))
-          expect(await credits(ada)).toBe(500)
-          await deliver(events.charge(renewed, 'order_07'))
-          expect(await credits(ada)).toBe(500)
-          // A refund of the pack takes its credits back, as of any other order.
-          await deliver(events.refund('order_pack_06', 'refund_06'))
-          expect(await credits(ada)).toBe(400)
-        })
-
-        test('keep what no pack explains: only the plan\'s own units lapse', async () => {
-          const ada = await legacyAda({ balance: 650, consumedUnits: 0, creditedUnits: 650 })
-          const subscription = bought(ada)
-          await resync(ada)
-          expect(await credits(ada)).toBe(650)
-          vi.setSystemTime(START + 31 * 24 * 3600_000)
-          const renewed = events.renewed(subscription, START + 61 * 24 * 3600_000)
-          await deliver(events.updated(renewed))
-          await deliver(events.charge(renewed, 'order_07'))
-          // The pack's 100, and 150 given some other way.
-          expect(await credits(ada)).toBe(650)
-        })
-
-        test('are the free plan\'s month of a free workspace, which the cycle grants again only next month', async () => {
-          const ada = await legacyAda({ balance: 10, consumedUnits: 20, creditedUnits: 30 }, { activeProductIds: [] })
-          await resync(ada)
-          expect(await meters(ada)).toEqual([['credits', 10]])
-          await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
-          expect(await credits(ada)).toBe(10)
-          // April, on the run the resync asked for: a month of its own, March's rest lapsing.
-          vi.advanceTimersByTime(Date.UTC(2027, 3, 1) - Date.now() + 1)
-          await t.finishInProgressScheduledFunctions()
-          expect(await credits(ada)).toBe(30)
-        })
-
-        test('keep what 0.6 credited back without a benefit, as its welcome credits and refunds: Polar counts those as units not consumed', async () => {
-          const ada = await legacyAda({ balance: 8, consumedUnits: -8, creditedUnits: 0 }, { activeProductIds: [] })
-          await resync(ada)
-          expect(await meters(ada)).toEqual([['credits', 8]])
-          await resync(ada)
-          expect(await meters(ada)).toEqual([['credits', 8]])
-          await spendOf(ada, 3)
-          expect(await credits(ada)).toBe(5)
-          // They are nobody's month: the free plan's is still to grant, and they stay beside it.
-          await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
-          expect(await credits(ada)).toBe(35)
-        })
-
-        test('keep what 0.6 credited back beside a plan and a pack, past the plan\'s next renewal', async () => {
-          const ada = await legacyAda({ balance: 508, consumedUnits: -8, creditedUnits: 500 })
-          const subscription = bought(ada)
-          await resync(ada)
-          expect(await meters(ada)).toEqual([['credits', 508]])
-          vi.setSystemTime(START + 31 * 24 * 3600_000)
-          const renewed = events.renewed(subscription, START + 61 * 24 * 3600_000)
-          await deliver(events.updated(renewed))
-          await deliver(events.charge(renewed, 'order_07'))
-          // The plan's 400 lapsed for the new 400; the pack's 100 and the 8 carry.
-          expect(await credits(ada)).toBe(508)
-        })
-
-        test('are the open month of a yearly plan, the next one granted as it starts', async () => {
-          const ada = await legacyAda({ balance: 250, consumedUnits: 150, creditedUnits: 400 })
-          const subscription = events.yearly(ada.workspaceId!)
-          fixture.hold(events.created(subscription), api)
-          fixture.hold(events.charge(subscription, 'order_year_06'), api)
-          await resync(ada)
-          await runScheduledNow()
-          expect(await meters(ada)).toEqual([['credits', 250]])
-          // The next month's run was asked for, as the month counts as granted and no run of this one carries the chain on. (A timer more than 24 days away fires at once here, so the run is made by hand.)
-          const runs = await t.run(ctx => ctx.db.system.query('_scheduled_functions').collect())
-          expect(runs.filter(run => run.state.kind !== 'canceled').map(run => run.scheduledTime)).toContain(Date.UTC(2027, 3, 10, 11, 59))
-          vi.setSystemTime(Date.UTC(2027, 3, 10, 12))
-          await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
-          expect(await credits(ada)).toBe(400)
-        })
-
-        test('give way to a month the backend granted before they were carried, a pack\'s part added to it', async () => {
-          const ada = await freeAda()
-          fixture.hold(events.pack(ada.workspaceId!, 'order_pack_06'), api)
-          fixture.hold(events.ended(events.subscription(ada.workspaceId!)), api)
-          const free = { meterId: 'credits', balance: 30, consumedUnits: 0, creditedUnits: 30 }
-          // 110 left of 130: the 20 spent came out of the free month's 30.
-          await t.mutation(components.backend.billing.upsert, { userId: ada.workspaceId!, activeProductIds: [], benefits: [], meters: [{ meterId: LEGACY_METER, balance: 110, consumedUnits: 20, creditedUnits: 130 }, free] })
-          await resync(ada)
-          expect(await meters(ada)).toEqual([['credits', 130]])
-          await resync(ada)
-          expect(await meters(ada)).toEqual([['credits', 130]])
-        })
-
-        test('take an open hold with them, and start at zero where 0.6 billed an overage', async () => {
-          const hold = { meterId: LEGACY_METER, amount: 30, externalId: 'job_06', at: START - 1000, until: START + 24 * 3600_000 }
-          const ada = await legacyAda({ balance: -50, consumedUnits: 450, creditedUnits: 400 }, { pendingSpends: [hold] })
-          bought(ada)
-          await resync(ada)
-          // The 20 past the credits were Polar's to invoice; the 30 held come back when the job gives them up.
-          expect(await credits(ada)).toBe(-30)
-          await t.run(ctx => built.billing!.releaseSpend(ctx as never, { entityId: ada.workspaceId!, externalId: 'job_06', reserved: true, meter: 'credits', meterId: LEGACY_METER, value: 30 }))
-          expect(await credits(ada)).toBe(0)
-        })
-
-        test('are settled on the catalog\'s meter by a reservation made before they moved', async () => {
-          const hold = { meterId: LEGACY_METER, amount: 30, externalId: 'job_06', at: START - 1000, until: START + 24 * 3600_000 }
-          const ada = await legacyAda({ balance: 370, consumedUnits: 30, creditedUnits: 400 }, { pendingSpends: [hold] })
-          bought(ada)
-          await resync(ada)
-          await t.run(ctx => built.billing!.settleSpend(ctx as never, { entityId: ada.workspaceId!, externalId: 'job_06', reserved: true, meterId: LEGACY_METER, value: 30 }, { finalAmount: 10 }))
-          expect(await credits(ada)).toBe(390)
-          const history = await ada.action(fn<'action'>('backend:listUsageEvents'), { meter: 'credits' }) as { items: Array<{ units: number }> }
-          expect(history.items).toMatchObject([{ units: 10 }])
-        })
-
-        test('are not granted for a period 0.6 never credited', async () => {
-          const ada = await legacyAda({ balance: 0, consumedUnits: 0, creditedUnits: 0 }, { activeProductIds: [] })
-          await resync(ada)
-          expect(await meters(ada)).toEqual([])
-          await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
-          expect(await credits(ada)).toBe(30)
-        })
+      test('a spend that names Polar\'s own id of a meter spends the catalog\'s', async () => {
+        const ada = await freeAda()
+        await t.run(ctx => built.billing!.spendCredits(ctx as never, { userId: ada.workspaceId!, meterId: POLAR_METER, value: 5 }))
+        expect(await credits(ada)).toBe(25)
+        const history = await ada.action(fn<'action'>('backend:listUsageEvents'), { meter: 'credits' }) as { items: Array<{ units: number }> }
+        expect(history.items).toMatchObject([{ units: 5 }])
       })
     }
 
@@ -2885,129 +2705,6 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       }
     })
 
-    test('takes over the month 0.6 granted a yearly plan by the calendar: no second grant for it, and the next month on time', async () => {
-      const now = Date.UTC(2027, 0, 10, 12)
-      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now })
-      try {
-        const ada = await freeAda()
-        // 0.6's adapter granted the plan's calendar month under `cycle:<entity>:<plan>:<YYYY-MM>`, and 3 credits were spent of it.
-        await t.mutation(components.backend.ledger.grantCredits, { userId: ada.workspaceId!, meterId: 'credits', amount: 400, externalId: `cycle:${ada.workspaceId!}:pro:2027-01`, source: 'plan', rollover: false })
-        await spend(ada, 3)
-        expect(await credits(ada)).toBe(397)
-        // `billing resync` reads the subscription back: its cycle starts, and finds the month granted.
-        const subscription = events.yearly(ada.workspaceId!)
-        api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
-        expect((await deliver(events.created(subscription))).status).toBe(200)
-        await runScheduledNow()
-        expect(await credits(ada)).toBe(397)
-        expect(await t.query(components.backend.ledger.grantedTo, { externalId: `cycle:${ada.workspaceId!}:pro:2027-01` })).toBeNull()
-        // The cycle that took it over still wakes at the month's end, for the period's next month.
-        const wakes = await t.run(ctx => ctx.db.system.query('_scheduled_functions').collect())
-        const next = wakes.filter(wake => wake.state.kind === 'pending' && (wake.args[0] as { entityId?: string }).entityId === ada.workspaceId!).map(wake => wake.scheduledTime)
-        // (The free plan's wake, on the 1st, finds nothing new: it is the period's month that renews, a month from its start.)
-        const wake = Math.max(...next)
-        expect(wake).toBeGreaterThan(now + 28 * 24 * 3600_000)
-        vi.setSystemTime(wake)
-        await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
-        expect(await credits(ada)).toBe(400)
-      }
-      finally {
-        vi.useRealTimers()
-      }
-    })
-
-    /** 0.6's grant of a yearly plan's calendar month, as its adapter keyed it, with `spent` of it gone. */
-    const legacyGrant = async (ada: Caller, month: string, spent: number) => {
-      await t.mutation(components.backend.ledger.grantCredits, { userId: ada.workspaceId!, meterId: 'credits', amount: 400, externalId: `cycle:${ada.workspaceId!}:pro:${month}`, source: 'plan', rollover: false })
-      await spend(ada, spent)
-    }
-    /** `billing resync` reading the subscription back: its cycle starts. */
-    const resynced = async (subscription: Record<string, unknown>) => {
-      api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
-      expect((await deliver(events.created(subscription))).status).toBe(200)
-      await runScheduledNow()
-    }
-
-    test('takes over 0.6\'s month only where it landed in the period\'s month: a period from the 25th, resynced on the 27th', async () => {
-      // The yearly period started on 25 December; 0.6 granted January's calendar month on 1 January.
-      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2026, 11, 25, 12) })
-      try {
-        const ada = await freeAda()
-        const subscription = events.yearly(ada.workspaceId!)
-        vi.setSystemTime(Date.UTC(2027, 0, 1, 0, 5))
-        await legacyGrant(ada, '2027-01', 3)
-        // Resync on 27 January: the period's month from 25 January is a new one, granted whole; 0.6's January lapses.
-        vi.setSystemTime(Date.UTC(2027, 0, 27, 12))
-        await resynced(subscription)
-        expect(await credits(ada)).toBe(400)
-      }
-      finally {
-        vi.useRealTimers()
-      }
-    })
-
-    test('lapses an old month of 0.6\'s rather than taking it over, when resync runs late', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2026, 10, 5, 12) })
-      try {
-        const ada = await freeAda()
-        const subscription = events.yearly(ada.workspaceId!)
-        await legacyGrant(ada, '2026-11', 390)
-        expect(await credits(ada)).toBe(10)
-        // The first 0.7 cycle runs on 20 February: November's leftover is no February.
-        vi.setSystemTime(Date.UTC(2027, 1, 20, 12))
-        await resynced(subscription)
-        expect(await credits(ada)).toBe(400)
-      }
-      finally {
-        vi.useRealTimers()
-      }
-    })
-
-    test('grants a past-due plan recovering after the upgrade its month, not 0.6\'s from before it', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
-      try {
-        const ada = await freeAda()
-        const subscription = events.yearly(ada.workspaceId!)
-        await legacyGrant(ada, '2027-01', 3)
-        // Resynced past due: its cycle grants nothing, and takes 0.6's month over as it stands.
-        await resynced({ ...subscription, status: 'past_due' })
-        expect(await credits(ada)).toBe(397)
-        // Paid again in the period's second month: that month lands whole, January's leftover lapsing.
-        vi.setSystemTime(Date.UTC(2027, 1, 12, 12))
-        expect((await deliver(events.updated(subscription))).status).toBe(200)
-        await runScheduledNow()
-        expect(await credits(ada)).toBe(400)
-      }
-      finally {
-        vi.useRealTimers()
-      }
-    })
-
-    test.runIf(pauses)('lapses a paused plan\'s credits when its paid period ends, though the free plan grants nothing new that month', async () => {
-      // On 1 January: the free plan's January lands, the plan's month replaces it, and the period ends on 31 January.
-      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 1, 0, 30) })
-      try {
-        const { ada, subscription } = await subscribedAda()
-        expect(await credits(ada)).toBe(400)
-        const id = String(subscription.id ?? subscription.subscription_id)
-        await ada.action(fn<'action'>('backend:pauseSubscription'), pause())
-        expect((await deliver(events.updated(api.subscriptions[id]!))).status).toBe(200)
-        // Past the paid period, still in January: the free plan's January was granted already, so only the lapse can end the plan's credits.
-        vi.setSystemTime(Date.UTC(2027, 0, 31, 12))
-        await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
-        expect(await credits(ada)).toBe(0)
-        await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
-        expect(await credits(ada)).toBe(0)
-        // February: the free plan's month.
-        vi.setSystemTime(Date.UTC(2027, 1, 1, 0, 30))
-        await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
-        expect(await credits(ada)).toBe(30)
-      }
-      finally {
-        vi.useRealTimers()
-      }
-    })
-
     test('leaves the month as it is on a change down from Pro that keeps the period, and the next month is Basic\'s', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
       try {
@@ -3152,7 +2849,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await customerOf()).toBeNull()
     })
 
-    // A3c1 review: an entity whose Polar customer a 0.6 checkout made has no record linking it, and the erasure left that customer at Polar.
+    // A3c1 review: an entity whose Polar customer no record links, and the erasure left that customer at Polar.
     test.runIf(fixture.name === 'polar')('deletes by the entity\'s id a customer no record links, anonymized, before forgetting the entity; one Polar does not know is already gone', async () => {
       const ada = await freeAda()
       const entityId = ada.workspaceId!
@@ -3160,7 +2857,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       const actionCtx = { runQuery: (ref: FunctionReference<'query'>, args: Record<string, unknown>) => t.query(ref, args), runMutation: (ref: FunctionReference<'mutation'>, args: Record<string, unknown>) => t.mutation(ref, args), runAction: (ref: FunctionReference<'action'>, args: Record<string, unknown>) => t.action(ref, args) }
       const forget = () => built.billing!.forgetAccount(actionCtx as never, { userId: ada.userId, deleted: [entityId], left: [] })
       const erased = (from: number) => api.calls.slice(from).filter(call => call.method === 'DELETE').map(call => `${call.method} ${call.path}?${call.query}`)
-      api.objects[`external:${entityId}`] = { id: 'cus_legacy' }
+      api.objects[`external:${entityId}`] = { id: 'cus_unlinked' }
       let before = api.calls.length
       await forget()
       expect(erased(before)).toEqual([`DELETE customers/external/${entityId}?anonymize=true`])

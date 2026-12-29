@@ -17,7 +17,7 @@ import type { RunWriteCtx } from './types/base.js'
 // and every pack's come with their paid order, which the billing pipeline
 // grants from the catalog this module hands it.
 
-export const DAY_MS = 24 * 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
 
 /** The month an instant falls in, `YYYY-MM` in UTC: the free plan's key. */
 function monthOf(at: number): string {
@@ -53,17 +53,17 @@ export function monthOfPeriod(periodStart: number, periodEnd: number | null, at:
   return { start: addMonths(periodStart, months), end: periodEnd - end < DAY_MS ? periodEnd : Math.min(end, periodEnd) }
 }
 
-/**
- * One month the cycle grants: the plan's credits, the grant's key and the
- * month's bounds, and for a subscription's month the order that pays for
- * it and the key 0.6 granted the same plan's month under (`adopts`).
- */
 /** How often the cycle looks again for the product of a pass's plan the catalog lost. */
 const PRODUCT_RECHECK_MS = 24 * 60 * 60_000
 
-export type CycleMonth = NonNullable<ReturnType<typeof monthOfPlan>> & { externalId: string, start: number, end: number, paidBy?: { subscriptionId: string, since: number }, adopts?: string, pass?: string }
+/**
+ * One month the cycle grants: the plan's credits, the grant's key and the
+ * month's bounds, and for a subscription's month the order that pays for
+ * it.
+ */
+export type CycleMonth = NonNullable<ReturnType<typeof monthOfPlan>> & { externalId: string, start: number, end: number, paidBy?: { subscriptionId: string, since: number }, pass?: string }
 
-/** The ledger grant of one month of the cycle: what it pays by, the 0.6 grant it adopts, and the pass it is for, where it has them. */
+/** The ledger grant of one month of the cycle: what it is paid by, and the pass it is for, where it has them. */
 function monthGrant(entityId: string, month: CycleMonth, keep: string[]) {
   return {
     userId: entityId,
@@ -76,13 +76,12 @@ function monthGrant(entityId: string, month: CycleMonth, keep: string[]) {
     cycleEnd: month.end,
     keep,
     ...(month.paidBy ? { paidBy: month.paidBy } : {}),
-    ...(month.adopts ? { adopts: month.adopts } : {}),
     ...(month.pass ? { pass: month.pass } : {}),
   }
 }
 
 /** Whether a subscription grants its plan's credits at `now`: a paused one only until the period it paid for ends, when its features drop to the free plan's, and none with no paid period (an unpaid one on Stripe): the features' own rule (`keepsPlan`). */
-export function grantsAt(subscription: { status: string, currentPeriodEnd: number | null }, now: number): boolean {
+function grantsAt(subscription: { status: string, currentPeriodEnd: number | null }, now: number): boolean {
   return subscription.status !== 'paused' || (subscription.currentPeriodEnd !== null && subscription.currentPeriodEnd > now)
 }
 
@@ -188,7 +187,7 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
       // Keyed by the subscription, the plan and the month's start: the same month whenever the cycle runs, a new one where the period moved,
       // and one per plan of a period, so a plan change adds the new plan's difference once (a price change keeps Stripe's period start).
       return month && window
-        ? [{ ...month, ...window, externalId: `cycle:${subscription.id}:${month.key}:${window.start}`, paidBy: { subscriptionId: subscription.id, since: periodStart - DAY_MS }, adopts: `cycle:${entityId}:${month.key}:` }]
+        ? [{ ...month, ...window, externalId: `cycle:${subscription.id}:${month.key}:${window.start}`, paidBy: { subscriptionId: subscription.id, since: periodStart - DAY_MS } }]
         : []
     })
   }
@@ -196,11 +195,9 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
   /**
    * One month of the cycle for one entity, once per month by its key: the
    * free plan's calendar month, or a yearly plan's month of its own period
-   * (`cycle:<subscriptionId>:<plan>:<month start>`); 0.6's grant of the
-   * plan's month, keyed by the calendar month, is taken over under that key
-   * rather than granted again, and carries the chain on as a grant would.
-   * The next month is scheduled
-   * before the grants, at the earliest month's end, so a run that stops
+   * (`cycle:<subscriptionId>:<plan>:<month start>`). A plan's open grant
+   * that takes a new month's key carries the chain on as a grant would.
+   * The next month is scheduled before the grants, at the earliest month's end, so a run that stops
    * between them still has a successor; a run that grants nothing new (a
    * second chain for the same entity meets the same keys) takes its
    * successor back. Answers what the free plan's start answers: `started` the first
@@ -240,5 +237,5 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
     if (at > Date.now()) await ctx.scheduler.runAt(at, cycleReference, { entityId })
   }
 
-  return { cycle, startCycle, wakeAt, monthlyCredits }
+  return { cycle, startCycle, wakeAt }
 }

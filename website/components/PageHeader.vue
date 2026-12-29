@@ -2,7 +2,7 @@
 /**
  * A playground page's header: the API it shows in a `slot slot-xs` chip,
  * the amber Experimental chip and the breathing live light, then the title
- * engraved into the metal (`cut`, with its lighter floor) and the lead
+ * raised off the metal (`emb`) and the lead
  * in the slot.
  */
 const props = withDefaults(defineProps<{
@@ -38,11 +38,9 @@ const props = withDefaults(defineProps<{
         Live
       </span>
     </div>
-    <EngravedTitle
-      as="h1"
-      :text="props.title"
-      class="mt-0 mb-1.5 font-display text-[2.05rem] leading-[1.08] font-semibold tracking-[-0.005em]"
-    />
+    <h1 class="emb mt-0 mb-1.5 font-display text-[2.05rem] leading-[1.08] font-semibold tracking-[-0.005em]">
+      {{ props.title }}
+    </h1>
     <p class="m-0 max-w-[64ch] text-[0.88rem] leading-normal text-(--ink-dim) [&_code]:text-[0.82em] [&_code]:text-(--ok)">
       <slot />
     </p>

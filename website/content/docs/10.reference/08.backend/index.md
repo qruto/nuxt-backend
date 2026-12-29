@@ -46,7 +46,7 @@ A packaged function has one path, whatever it is about:
 
 The star deploys every function, even of a part you didn't turn on. Such a function refuses with [`unavailable`](/docs/reference/backend/errors#unavailable), reason `unconfigured`, and so does `backend.billing`, `backend.ai` or `backend.referrals` in your own code.
 
-A wrong limit, a wrong flag, or `ai` without `billing` fails the push and says what is wrong.
+A limit or a flag that isn't valid, or `ai` without `billing`, makes the push fail with an error that says what is wrong.
 
 ## Access tiers
 
@@ -68,7 +68,7 @@ A function may ask for more than its level:
 | `entity` | `'user'` | Set by the package on billing functions: `'read'` for anyone in the workspace that pays, `'manage'` for someone who manages its billing |
 | `feature` | `'user'`, `'member'` | A feature of the caller's plan, else `feature_required` |
 | `sensitive` | any | The person themselves, never an administrator on a visit |
-| `recentSignIn` | a mutation or an action | A sign-in from the last ten minutes with `true`, or from the last that many milliseconds, else `reauthentication_required` |
+| `recentSignIn` | a mutation or an action | A recent sign-in, else `reauthentication_required`. `true` means the last ten minutes, and a number that many milliseconds |
 
 In a function of yours these sit beside `args`, with `limit` for the rate limit it counts against ([Protect backend functions](/docs/build/auth/access#ask-more-of-one-function)). A query can't take `recentSignIn`: it doesn't run again as time passes.
 
@@ -84,7 +84,7 @@ Every function declares `args` and `returns`. Convex checks the arguments before
 
 ## The administrator's functions
 
-An administrator's function has the `'admin'` level. In `api.lock.json` its access starts with `admin`. Its writes ask for a recent sign-in too. It refuses anyone else as `forbidden`, with the role read again on each call.
+An administrator's function has the `'admin'` level. It refuses anyone else as `forbidden`, and reads the role again on each call. A function that writes also asks for a recent sign-in. In `api.lock.json`, the access of all of them starts with `admin`.
 
 The internal `setUserRole` makes the first administrator:
 
@@ -98,11 +98,11 @@ npx convex run backend:setUserRole '{"email":"you@example.com","role":"admin"}'
 - **A write** is a verb and a noun: `createCheckout`, `changePlan`, `cancelSubscription`.
 - **What the package calls itself** is internal, and most often `run<Job>` or `sync<Thing>`.
 
-A name is unique across the package. The [Upgrade page](/docs/operate/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does) has the names from before 0.7.
+A name is unique across the package.
 
 ## Errors
 
-A refusal carries a `code`, the fields of that code in `data`, and a `message`. Checking `code` tells TypeScript which fields there are:
+A refusal has a `code`, the fields of that code in `data`, and a `message`. Checking `code` tells TypeScript which fields there are:
 
 ```ts
 const error = getBackendError(caught)

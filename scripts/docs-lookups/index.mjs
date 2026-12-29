@@ -7,7 +7,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { appRoutesTable, backendEventsTable, billingEventsTable, componentFunctionsTable, componentTablesTable, browserStorageTable, dataInventoryTable, deploymentRoutesTable, emailEventsTable, legalPurposesTable, limitsTable, noPersonalDataTable, retentionTable, subprocessorsTable } from './backend.mjs'
+import { appRoutesTable, backendEventsTable, billingEventsTable, componentFunctionsTable, componentTablesTable, browserStorageTable, dataInventory, deploymentRoutesTable, emailEventsTable, legalPurposesTable, limitsTable, noPersonalDataTable, retentionTable, subprocessorsTable } from './backend.mjs'
 import { billingProvidersTable } from './billing-providers.mjs'
 import { cheatSheet } from './cheat-sheet.mjs'
 import { commandPaths, contractLine, contractRegion, diagnostics, findingIdsSource, reportSchema } from './cli.mjs'
@@ -16,12 +16,11 @@ import { DOCS_MCP_LOOKUPS_FILE, DOCS_MCP_PAGE_FILE, docsMcpLookups, docsMcpTools
 import { agentSkillsTable, appConfigTable, catalogIds, catalogTypes, envExample, envTable, labelGroups, projectFilesTable } from './configuration.mjs'
 import { errorCodes } from './errors.mjs'
 import { FEATURE_MAP_FILE, featureMap } from './feature-map.mjs'
-import { HOME_FACTS_FILE, HOME_PAGE_FILE, homeFacts, homeWiring, WIRING_FILE } from './home.mjs'
+import { HOME_FACTS_FILE, HOME_PAGE_FILE, homeFacts, homeWiring, STARTER_BACKEND } from './home.mjs'
 import { hooksSections } from './hooks.mjs'
 import { capabilitiesPage } from './capabilities.mjs'
 import { baseComposablesList, bindingsTable, composablesTable, conventionsTable, entrypointsTable, headlessTable } from './nuxt.mjs'
 import { writeRegion } from './regions.mjs'
-import { RENAME_REGIONS, renamesTable, RENAMES_PAGE_FILE } from './renames.mjs'
 import { sectionsOf } from './sections.mjs'
 import { sensitiveActionsTable } from './sensitive-actions.mjs'
 import { root } from './source.mjs'
@@ -75,8 +74,8 @@ const ALL = [
   { file: `${COMPONENTS}/index.md`, region: 'contract', source: 'test/nuxt/component-contract.ts', render: contractTable },
   { file: `${COMPONENTS}/index.md`, region: 'families', source: 'src/nuxt/registry/', render: familyTable },
   ...Object.keys(FAMILY_PAGES).map((family, index) => ({ file: `${COMPONENTS}/${index + 1}.${family}.md`, region: `family-${family}`, source: 'src/runtime', render: () => familySections(family) })),
-  { file: `${COMPONENTS}/5.theme-tokens.md`, region: 'tokens', source: 'src/runtime/core/components/tokens.css', render: tokensTable },
-  { file: `${COMPONENTS}/5.theme-tokens.md`, region: 'families', source: 'test/nuxt/component-contract.ts', render: familiesTable },
+  { file: `${COMPONENTS}/6.theme-tokens.md`, region: 'tokens', source: 'src/runtime/core/components/tokens.css', render: tokensTable },
+  { file: `${COMPONENTS}/6.theme-tokens.md`, region: 'families', source: 'test/nuxt/component-contract.ts', render: familiesTable },
   // Backend
   { file: `${BACKEND}/1.component.md`, region: 'component-functions', source: 'src/convex/components/backend/_generated/component.ts', render: componentFunctionsTable },
   { file: `${BACKEND}/1.component.md`, region: 'component-tables', source: 'src/convex/components/backend/schema/*.tables.ts', render: componentTablesTable },
@@ -91,8 +90,8 @@ const ALL = [
   { file: `${BACKEND}/7.limits.md`, region: 'retention', source: 'the constants it names', render: retentionTable },
   // Ship
   { file: 'website/content/docs/06.ship/3.security/1.guarantees.md', region: 'invariants', source: 'src/guidance/invariants.ts', render: invariantsTable, next: true },
-  { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'data-inventory', source: 'src/convex/auth/account/data.ts', render: dataInventoryTable },
-  { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'no-personal-data', source: 'src/convex/auth/account/data.ts', render: noPersonalDataTable },
+  { file: 'website/content/docs/06.ship/4.compliance/2.personal-data.md', region: 'data-inventory', source: 'src/convex/auth/account/data.ts', render: dataInventory },
+  { file: 'website/content/docs/06.ship/4.compliance/2.personal-data.md', region: 'no-personal-data', source: 'src/convex/auth/account/data.ts', render: noPersonalDataTable },
   { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'subprocessors', source: 'src/convex/auth/account/legal.ts', render: subprocessorsTable },
   { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'browser-storage', source: 'src/convex/auth/account/legal.ts', render: browserStorageTable },
   { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'legal-purposes', source: 'src/convex/auth/account/legal.ts', render: legalPurposesTable },
@@ -103,14 +102,13 @@ const ALL = [
   { file: 'website/shared/docs-routes.ts', region: 'finding-ids', source: 'src/diagnostics/findings/index.ts', render: findingIdsSource },
   { file: 'website/shared/docs-routes.ts', region: 'generated-sections', source: 'scripts/docs-lookups/sections.mjs', render: () => generatedSectionsSource() },
   // Operate
-  ...RENAME_REGIONS.map(([region, section]) => ({ file: RENAMES_PAGE_FILE, region, source: 'src/guidance/renames/', render: () => renamesTable(section), next: true })),
   // Agents
   { file: 'website/content/docs/01.start/07.agents/index.md', region: 'agent-skills', source: 'src/guidance/skills.ts', render: agentSkillsTable },
   { file: DOCS_MCP_PAGE_FILE, region: 'docs-mcp-tools', source: 'website/shared/docs-mcp.ts', render: docsMcpToolsTable },
   { file: DOCS_MCP_LOOKUPS_FILE, source: 'the registries', render: docsMcpLookups },
   // The homepage, and every tab landing
   { file: HOME_FACTS_FILE, source: 'the registries', render: homeFacts },
-  { file: HOME_PAGE_FILE, region: 'wiring', source: WIRING_FILE, render: homeWiring },
+  { file: HOME_PAGE_FILE, region: 'wiring', source: `${STARTER_BACKEND}/`, render: homeWiring },
   { file: WHAT_YOU_GET_FILE, source: 'scripts/docs-lookups/areas.mjs', render: whatYouGet },
 ]
 

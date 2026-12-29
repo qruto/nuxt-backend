@@ -40,7 +40,7 @@ export function docsMcpLookups() {
   }]))
   const env = Object.fromEntries(Object.keys(BACKEND_ENV).map(name => [name, {
     ...envFacts(name),
-    url: `${PAGES.envVars}#every-variable`,
+    url: `${PAGES.envVars}#the-registry`,
   }]))
   const composables = Object.fromEntries(allComposables().map(composable => [composable.name, {
     ...composableFacts(composable),

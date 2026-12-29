@@ -2,9 +2,9 @@ import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { headingAnchor } from '../../scripts/agent-guidance.mjs'
-import { sentenceCase, styled, styledFiles } from '../../scripts/docs-style.mjs'
+import { sentenceCase, styled, styledFiles, wordy } from '../../scripts/docs-style.mjs'
 import { LABELS } from '#hub/labels'
-import { aheadOfCode, at, contentFile, contentRoute, frontmatter, GENERATED_REFERENCE, read, readModuleSources, walk, withoutOldNames } from './helpers'
+import { aheadOfCode, at, contentFile, contentRoute, frontmatter, GENERATED_REFERENCE, read, readModuleSources, walk } from './helpers'
 
 // The page contract: what every docs page owes a reader whatever it covers —
 // the house style, a kind, a stability chip where the surface is experimental,
@@ -24,6 +24,24 @@ describe('house style', () => {
     const text = read(file)
     expect(styled(file, text), `run pnpm docs:style`).toBe(text)
     expect(text, 'a NUL byte: a placeholder the restyle never restored').not.toContain('\0')
+  })
+
+  it.each(handWritten)('%s can be read a piece at a time: sentences, paragraphs and samples within the limits (pnpm docs:style)', (file) => {
+    expect(wordy(file, read(file))).toEqual([])
+  })
+
+  it('measures the prose and the samples, not the code spans, the links, the tables or what is generated', () => {
+    const page = (...body: string[]) => ['---', 'title: A page', '---', ...body].join('\n')
+    const words = (count: number) => `${'word '.repeat(count - 1)}end.`
+    const fence = (lines: number) => ['```ts', ...Array.from({ length: lines }, () => 'x()'), '```']
+    expect(wordy('a.md', page(words(30), `One [link](/docs/a-long-route) and \`a very quick span\`.`, `| ${words(40)} |`))).toEqual([])
+    expect(wordy('a.md', page(words(31)))).toEqual(['4: a sentence of 31 words'])
+    expect(wordy('a.md', page('One. '.repeat(6).trim(), `- ${'One. '.repeat(6).trim()}`))).toEqual(['4: a paragraph of 6 sentences'])
+    expect(wordy('a.md', page('It is very fast, and the law says "simple means".'))).toEqual(['4: "very"'])
+    expect(wordy('a.md', page(...fence(35), ...fence(36)))).toEqual(['41: a sample of 36 lines'])
+    expect(wordy('a.md', page('```ts', 'x()', '````', words(31)))).toEqual(['7: a sentence of 31 words'])
+    expect(wordy('a.md', page('````md', '```', words(31)))).toEqual(['4: a sample that never closes'])
+    expect(wordy('a.md', page('<!-- generated:x (y) -->', words(31), ...fence(36), '<!-- /generated:x -->'))).toEqual([])
   })
 
   it('restores a code span inside a quote', () => {
@@ -191,15 +209,14 @@ const NUXT_NAMES = new Set(['NuxtPage', 'NuxtLayout', 'NuxtLink', 'NuxtWelcome',
 const AUTH_CLIENT_HOOKS = new Set(['useListOrganizations', 'useActiveOrganization', 'useActiveMember'])
 
 /** Pages that name what no longer exists, or what an upstream package exports, on purpose. */
-const NAME_EXEMPT = ['/docs/operate/releases/upgrade', '/docs/operate/releases/renames', '/docs/operate/releases/changelog', '/docs/operate/releases/stability', '/docs/reference/ecosystem']
+const NAME_EXEMPT = ['/docs/operate/releases/upgrade', '/docs/operate/releases/changelog', '/docs/operate/releases/stability', '/docs/reference/ecosystem']
 
 /**
  * A page's text as the name pins read it: the Feature map's generated rows
  * left out, since each repeats another page's description, and that page is
- * held to the code where it is written (or skipped, while ahead of it). So are
- * the old names of a "0.6 | 0.7" table.
+ * held to the code where it is written (or skipped, while ahead of it).
  */
-const pinnedText = (file: string) => withoutOldNames(read(file)).replace(/<!-- generated:feature-map [\s\S]*?<!-- \/generated:feature-map -->/, '')
+const pinnedText = (file: string) => read(file).replace(/<!-- generated:feature-map [\s\S]*?<!-- \/generated:feature-map -->/, '')
 
 /** The members of the `defineBackend` instance under a name that is a label group too. */
 const INSTANCE_MEMBERS = new Set(['ai.defineQueue', 'ai.meteredAction'])
@@ -257,8 +274,6 @@ describe('API names', () => {
         if (scope === 'backend' && !Object.hasOwn(LABELS, path!.split('.')[0]!)) continue
         // A member of the instance whose domain shares a label group's name, as `backend.ai` does.
         if (scope === 'backend' && INSTANCE_MEMBERS.has(path!)) continue
-        // `labels.generated.ts` is the file the module writes, not a key.
-        if (scope === 'labels' && path!.split('.')[0] === 'generated') continue
         if (!exists(path!)) unknown.add(`${scope}.${path}`)
       }
     }

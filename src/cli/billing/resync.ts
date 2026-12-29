@@ -45,7 +45,7 @@ const RESYNC_TIMEOUT_MS = 120_000
 const ENTITY_TIMEOUT_MS = 360_000
 
 /** The most entities `--entity` names in one run: each is a `convex run` of its own. */
-export const RESYNC_ENTITY_MAX = 100
+const RESYNC_ENTITY_MAX = 100
 
 /** What a deployment without the function is missing. */
 function missingNote(rootDir: string): string {

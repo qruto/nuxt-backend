@@ -344,9 +344,6 @@ export const ERASURE_PARTICIPANTS = {
         await ctx.db.patch('billingFreeMonths', row._id, { entityId: '' })
         budget.left--
       }
-      // What 0.6's adapters kept, until the 0.7.0 data migrations delete it.
-      await budget.remove(ctx, 'billingCommerceCustomers', () => ctx.db.query('billingCommerceCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId)).take(budget.left))
-      await budget.remove(ctx, 'billingCommerceOrders', () => ctx.db.query('billingCommerceOrders').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(budget.left))
     }
     const { userId } = erasure
     if (userId) await budget.remove(ctx, 'billingTrials', () => ctx.db.query('billingTrials').withIndex('ownerUserId', q => q.eq('ownerUserId', userId)).take(budget.left))
@@ -581,13 +578,16 @@ export const ERASURE_PARTICIPANTS = {
   },
 
   // Who the funnel counted, never the counts: they are keyed by step, value and week (funnel.ts).
-  funnel: async (ctx, { userId }) => userId ? await forgetFunnel(ctx, userId, ERASURE_BATCH) : false,
+  funnel: async (ctx, { userId }) => {
+    if (userId) await forgetFunnel(ctx, userId)
+    return false
+  },
 
   // Mail held for the address: a code waiting for the provider, and a send the quiet hours hold.
   email: async (ctx, { email }) => {
     if (!email) return false
     const budget = new Budget()
-    // A code email for the address alone, by its index; one for several addresses (or from before 0.2) is read among the few without one.
+    // A code email for the address alone, by its index; one for several addresses is read among the few without one.
     await budget.remove(ctx, 'secretOutbox', async () => ctx.db.query('secretOutbox').withIndex('recipient', q => q.eq('recipient', email)).take(budget.left))
     await budget.remove(ctx, 'secretOutbox', async () => (await ctx.db.query('secretOutbox').withIndex('recipient', q => q.eq('recipient', undefined)).take(ERASURE_BATCH))
       .filter(row => (Array.isArray(row.message.to) ? row.message.to : [row.message.to]).some(to => to.trim().toLowerCase() === email))

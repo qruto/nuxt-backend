@@ -3,7 +3,6 @@ import { useAction } from 'nuxt-convex-module/client'
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, ref, shallowRef, toValue, watch } from 'vue'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
-import { warnSubjectFirst } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { findCode } from '../utils/sandbox-code'
 
@@ -74,7 +73,6 @@ const POLL_MS = 10_000
  * ```
  */
 export function useSandboxInbox(address: MaybeRefOrGetter<string | null | undefined>, options: UseSandboxInboxOptions = {}): UseSandboxInboxReturn {
-  warnSubjectFirst('useSandboxInbox', address, 'address', 'useSandboxInbox(address, options)')
   const email = useBackendNamespace<SandboxInboxApi>('email', 'useSandboxInbox', options.api)
   const current = computed(() => {
     const value = toValue(address)

@@ -1,55 +1,73 @@
 <script setup lang="ts">
+import { SHIP } from '~~/shared/pixels'
 import { SITE } from '~~/shared/site'
 
 /**
- * The closing plate: one wide `plaque` with the send-off cut into it in two
- * lines (shared/site.ts), as the hero's title is, the install line milled
- * below and two keys. The hero holds the page's one GO key, so these two are
- * metal: the strip beside the stamp is the plate's only light.
+ * The closing: one screen from edge to edge, the send-off in lit letters
+ * (shared/site.ts) with the cursor waiting after it, the install line, and
+ * at the foot of the glass a container ship that sails across, over and over,
+ * a dot at a time. It moves for as long as it is in sight, so a press on the
+ * water drops its anchor and stills the sea. The hero holds the page's one GO key, so the key here is of the glass.
  */
-const TITLE = SITE.closing
+const anchored = ref(false)
 </script>
 
 <template>
-  <section class="mx-auto w-full max-w-(--ui-container) px-4 pt-12 pb-20 sm:px-6 lg:px-8 lg:pb-28">
-    <div class="plaque mx-auto grid max-w-4xl justify-items-center gap-6 px-4 py-12 text-center sm:px-12 sm:py-16">
-      <p class="flex items-center gap-3">
-        <Strip class="h-1.5 w-10" />
-        <span class="stamp">Ready in one command</span>
-      </p>
-      <h2 class="grid justify-items-center gap-1 font-display text-[clamp(1.5rem,6.4vw,2.9rem)] leading-[1.12] font-bold [font-stretch:112%]">
-        <span
-          v-for="line in TITLE"
-          :key="line"
-          class="cut"
-          :data-text="line"
-        >{{ line }}</span>
-      </h2>
-      <p class="max-w-xl text-(--ink-dim) text-pretty">
-        Add <code>nuxt-backend</code> to your modules. The first
-        <code>nuxt-backend dev</code> writes the backend's files and fills in
-        the environment for you. Open the app and sign in with the code in
-        your terminal.
-      </p>
-      <HomeCommandSlot />
-      <div class="flex flex-wrap justify-center gap-3">
-        <Key to="/docs/start/quickstart">
-          <UIcon
-            name="i-lucide-arrow-right"
-            class="size-3.5"
+  <section class="w-full">
+    <div class="lcd lcd-bare">
+      <div class="relative mx-auto grid max-w-(--ui-container) justify-items-center gap-(--space-part) px-4 pt-(--space-bay) text-center sm:px-6 lg:px-8">
+        <h2 class="px-big text-[clamp(2.5rem,7vw,5.75rem)] leading-[0.86] text-balance">
+          <span
+            v-for="(line, index) in SITE.closing"
+            :key="line"
+            class="px block"
+          >{{ line }}<span
+            v-if="index === SITE.closing.length - 1"
+            class="caret"
+          /></span>
+        </h2>
+        <p class="max-w-[58ch] font-sans text-base text-(--lcd-ink) text-pretty sm:text-lg">
+          <code>nuxt-backend dev</code> writes the backend's files and sets up the environment. Open the app, and sign
+          in with the code from your terminal.
+        </p>
+        <div class="mt-4 grid max-w-full justify-items-center gap-(--space-part)">
+          <HomeCommandLine
+            :command="SITE.install"
+            name="install command"
+            class="text-2xl sm:text-3xl"
+            large
           />
-          Get started
-        </Key>
-        <Key
-          to="/playground"
-          prefetch-on="interaction"
+          <Key
+            to="/docs/start/quickstart"
+            class="[--k-h:46px] [--k-px:22px] [--k-r:var(--r-sm)]"
+          >
+            Get started
+          </Key>
+        </div>
+      </div>
+
+      <div class="@container relative pt-(--space-item) [--dot:clamp(5px,0.72vw,10px)]">
+        <!-- Over the whole strip, which stays where it is as the ship goes by. -->
+        <button
+          type="button"
+          class="absolute inset-0 z-1 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-(--ok-lit) motion-reduce:hidden"
+          aria-label="Stop the ship"
+          :aria-pressed="anchored"
+          @click="anchored = !anchored"
+        />
+        <HomePixels
+          :icon="SHIP"
+          class="sail block w-[calc(var(--dot)*44)]"
+        />
+        <!-- The sea: rows of the ship's own pixels, thinner as it deepens, each running back at its own pace. -->
+        <div
+          class="grid gap-[calc(var(--dot)*0.6)] pb-10 [&>*]:h-[calc(var(--dot)*0.9)]"
+          aria-hidden="true"
         >
-          <UIcon
-            name="i-lucide-flask-conical"
-            class="size-3.5"
-          />
-          Explore the playground
-        </Key>
+          <div class="bg-[repeating-linear-gradient(90deg,var(--ok-lit)_0_calc(var(--dot)*0.9),transparent_0_var(--dot))]" />
+          <div class="swell bg-[linear-gradient(90deg,transparent_calc(var(--dot)*4),var(--ok-lit)_0_calc(var(--dot)*4.9),transparent_0)] bg-[length:var(--run)_100%] opacity-60 [--run:calc(var(--dot)*7)]" />
+          <div class="swell bg-[linear-gradient(90deg,var(--ok-lit)_calc(var(--dot)*0.9),transparent_0)] bg-[length:var(--run)_100%] opacity-40 [--dots:11] [--run:calc(var(--dot)*11)] [--swell:8s]" />
+        </div>
       </div>
     </div>
   </section>

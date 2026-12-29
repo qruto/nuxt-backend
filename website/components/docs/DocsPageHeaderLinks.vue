@@ -3,7 +3,8 @@ import { joinURL } from 'ufo'
 import { docsMcpUrl } from '#shared/docs-mcp'
 
 // Docus 5.15.0's DocsPageHeaderLinks (test/docs/docus-copies.test.ts pins
-// the source), changed: the buttons are keys, and the two MCP items, which
+// the source), changed: the buttons are one key in two parts, down while the page
+// is copied, and the two MCP items, which
 // point at this site's /mcp, give way to one that copies the docs MCP's URL
 // (shared/docs-mcp.ts), for the site this deploy names, as the server card
 // and llms.txt give it.
@@ -14,19 +15,12 @@ const appBaseURL = runtimeConfig.app?.baseURL || '/'
 const rawPrefix = (runtimeConfig.public.agentDiscovery as { rawPrefix?: string } | undefined)?.rawPrefix || '/raw'
 
 const { t } = useDocusI18n()
-const copied = ref(false)
+const { state, copy } = useCopy(2000)
+const copied = computed(() => state.value === 'copied')
 
 const rawPath = computed(() => `${joinURL(rawPrefix, route.path)}.md`)
 const markdownLink = computed(() => import.meta.client ? `${window.location.origin}${joinURL(appBaseURL, rawPath.value)}` : rawPath.value)
 const prompt = computed(() => encodeURIComponent(`Read ${markdownLink.value} so I can ask questions about it.`))
-
-async function copy(text: string) {
-  await navigator.clipboard.writeText(text)
-  copied.value = true
-  setTimeout(() => {
-    copied.value = false
-  }, 2000)
-}
 
 const items = computed(() => [
   { label: t('docs.copy.link'), icon: 'i-lucide-link', onSelect: () => void copy(markdownLink.value) },
@@ -36,16 +30,20 @@ const items = computed(() => [
   { label: 'Copy docs MCP URL', icon: 'i-lucide-plug', onSelect: () => void copy(docsMcpUrl(site.url)) },
 ])
 
+// Under its tick the key has just done it, and cannot be pressed.
 async function copyPage() {
+  if (copied.value) return
   await copy(await $fetch<string>(rawPath.value))
 }
 </script>
 
 <template>
-  <span class="flex items-center gap-1.5">
+  <span class="flex items-center">
     <button
       type="button"
-      class="k k-xs"
+      class="k k-xs rounded-e-none"
+      :class="{ 'k-down pointer-events-none text-(--ok)': copied }"
+      :aria-disabled="copied || undefined"
       @click="copyPage"
     >
       <UIcon
@@ -60,7 +58,7 @@ async function copyPage() {
     >
       <button
         type="button"
-        class="k k-xs"
+        class="k k-xs -ms-px rounded-s-none px-2"
         aria-label="More ways to read this page"
       >
         <UIcon

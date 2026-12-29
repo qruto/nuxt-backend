@@ -7,11 +7,11 @@ playground: /playground/pricing
 api: /docs/reference/api/billing
 source: src/convex/billing/catalog.ts
 navigation:
-  title: Promotions and links
+  title: Promotions
   icon: i-lucide-badge-percent
 ---
 
-Write the offer in your catalog:
+A promotion is a discount with its own terms: how much, for how long, on which plans, and until when people can take it. Write it in your [catalog](/docs/build/billing/catalog):
 
 ```ts [backend/billing.catalog.ts]
 import { defineCatalog } from 'nuxt-backend/billing'
@@ -50,12 +50,14 @@ Discounts from the catalog need [Polar](/docs/build/billing/providers/polar) or 
 
 ## Declare it
 
+These fields set the terms:
+
 | Field | What it means |
 |---|---|
 | `percentOff` or `amountOff` | 20 for 20%, or an amount in cents. With several currencies, give an amount for each: `{ usd: 500, eur: 450 }` |
 | `duration` | `'once'` for the first payment, `{ months: 3 }`, or `'forever'` |
-| `products` | The plans and packs it is for. It never counts for anything else |
-| `code` | 3 to 64 letters and digits. With a code anyone can use it. Without one only your server can |
+| `products` | The plans and packs it is for. It can't be used on anything else |
+| `code` | 3 to 64 letters and digits. Anyone who has the code can use it. Without a code, only your server can apply the discount |
 | `maxRedemptions`, `perCustomer` | How often it can be used, in all and by one customer |
 | `startsAt`, `endsAt` | When people can take it. Those who did keep it for its whole duration |
 
@@ -103,7 +105,9 @@ Someone who follows it sees the offer, signs in and pays with the discount. The 
 
 ### What the link carries
 
-- **`discount`** is the code of a promotion. Leave it out if you only want to count.
+Each part after the `?` is optional:
+
+- **`discount`** is the code of a promotion. Leave it out if you only want to see where people came from.
 - **`utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`** say where the link was. Other tools use the same names. Describe the campaign in them, never the person.
 
 An old link keeps working. When the code has ended, people see and pay the normal price, and nothing tells them a discount failed.
@@ -132,6 +136,8 @@ Here a code that no longer works refuses the checkout, as `invalid_input` on `di
 
 ### Read the results
 
+You find the campaign in three places:
+
 - **In your admin console**, [Measure growth](/docs/build/growth/measure#see-where-they-came-from) shows how many people each campaign brought, up to the first payment.
 - **At the provider**, each order has the `utm_` values.
 - **In your own code**, the [billing hook](/docs/build/billing/events#run-your-code-on-an-event) has them:
@@ -147,6 +153,8 @@ hooks: {
 ```
 
 ### Test a campaign link
+
+This test checks that the campaign is still in the address after a click on the sign-in button:
 
 ```ts [tests/campaign.spec.ts]
 import { expect, test } from '@playwright/test'
@@ -211,12 +219,14 @@ To make an offer when someone cancels, use the [cancel flow](/docs/build/growth/
 
 ## List and remove
 
+Your provider can also have discounts that someone made by hand in its dashboard. Clean them up from a server function:
+
 ```ts
 const page = await backend.billing.discounts.list({ query: 'LAUNCH20', limit: 20 })
 await backend.billing.discounts.remove(discountId)
 ```
 
-Use these from a server function to clean up discounts made by hand in the provider's dashboard. For one in your catalog, use `retired: true`. Removing a discount doesn't take it from those who already have it.
+For a discount in your catalog, use `retired: true` instead. Removing a discount doesn't take it from those who already have it.
 
 ## Keep it honest
 

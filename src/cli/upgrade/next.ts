@@ -1,13 +1,10 @@
 /**
  * The commands `nuxt-backend upgrade` names next, in the order they run:
  * what the rest of the upgrade takes from here, by what the report found.
- * A step that is no command is a comment line.
  */
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { installedVersion } from '../../agents'
-import { billingProviderName } from '../../convex/billing/providers/index'
-import { readEnvFiles } from '../../deployment'
 import { dependencyRange, peerRanges } from '../../dirs'
 import { resolveFunctionsDir } from '../../functions-dir'
 import { readTextIfPresent } from '../../source-text'
@@ -15,9 +12,6 @@ import { MANAGED_FILE_TEMPLATES } from '../../templates'
 import { DEPLOY_COMMAND } from '../deploy/host'
 import { packageManagerOf } from '../deploy/package-manager'
 import type { UpgradeReport } from '../upgrade'
-
-/** The edits of the move from 0.6, as a line of the list. */
-const EDITS = '# Make the edits: https://nuxt-backend.dev/docs/operate/releases/upgrade#from-06-to-070'
 
 /** The release line a caret range stays on: `0.5` of `^0.5.1`, `2` of `^2.7.0`. */
 function lineOf(range: string): string | undefined {
@@ -74,45 +68,20 @@ function installStep(rootDir: string, to: string): string[] {
   return packages.length > 0 ? [`${manager} ${manager === 'npm' ? 'install' : 'add'} ${packages.join(' ')}`] : []
 }
 
-/** Whether the app sells through Polar: its env names no other provider. */
-function sellsThroughPolar(rootDir: string): boolean {
-  try {
-    return billingProviderName({ ...readEnvFiles(rootDir), ...process.env }.BILLING_PROVIDER || undefined) === 'polar'
-  }
-  catch {
-    return false
-  }
-}
-
-/**
- * The billing commands around the push. Polar's sync comes last: it detaches
- * the credit benefits 0.6 made, and Polar takes their credits back at once,
- * so the resync carries the balances over first. On another provider, the
- * backend being pushed reads the ids the sync adopts, so it comes before.
- */
-function billingSteps(rootDir: string, moving: boolean, prod: boolean): { before: string[], after: string[] } {
-  if (!existsSync(join(rootDir, resolveFunctionsDir(rootDir), 'billing.catalog.ts'))) return { before: [], after: [] }
-  const sync = `npx nuxt-backend billing sync${prod ? ' --prod --yes' : ''}`
-  const resync = `npx nuxt-backend billing resync${prod ? ' --prod --yes' : ''}`
-  return sellsThroughPolar(rootDir) ? { before: [], after: [resync, sync] } : { before: moving ? [sync] : [], after: [resync] }
-}
-
 /** The steps left after this run, in order. */
 export function nextCommands(rootDir: string, report: Omit<UpgradeReport, 'next'>, prod: boolean): string[] {
   const upgrade = `npx nuxt-backend upgrade${prod ? ' --prod --yes' : ''}`
-  const moving = report.layout.moved || report.layout.delete.length > 0
   // Either half may be the one that says the deployment runs an older backend.
   const state = report.erasures.state === 'needs-push' ? 'needs-push' : report.migrations.state
   const push = state === 'needs-push' || state === 'skipped'
-  const { before, after } = billingSteps(rootDir, moving, prod)
+  const bills = existsSync(join(rootDir, resolveFunctionsDir(rootDir), 'billing.catalog.ts'))
   return [
     ...installStep(rootDir, report.to),
     ...report.dryRun ? [upgrade] : [],
     ...report.from === report.to ? [] : ['npx nuxt-backend init --agents'],
-    ...moving ? [EDITS] : [],
     'npx nuxt typecheck',
-    ...push ? [...before, prod ? DEPLOY_COMMAND : 'npx nuxt-backend dev', upgrade] : [],
-    ...state === 'failed' ? [] : after,
+    ...push ? [prod ? DEPLOY_COMMAND : 'npx nuxt-backend dev', upgrade] : [],
+    ...bills && state !== 'failed' ? [`npx nuxt-backend billing resync${prod ? ' --prod --yes' : ''}`] : [],
     `npx nuxt-backend doctor${prod ? ' --prod' : ''}`,
   ]
 }

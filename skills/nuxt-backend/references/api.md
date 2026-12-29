@@ -651,7 +651,7 @@ Rotate AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET with no downt
 
 ### `npx nuxt-backend billing sync`
 
-Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (the package's credit benefits detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog's currency, retired plans archived, the products 0.6's billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint's secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Without --prod it writes the deployment .env.local names.
+Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (a credit benefit the package made is detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog's currency, retired plans archived — then store the webhook endpoint's secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Without --prod it writes the deployment .env.local names.
 
 - `--cwd`: Project directory
 - `--prod`: Sync the live catalog to the provider's production, and write the production deployment
@@ -740,7 +740,7 @@ Print the sign-in codes a dev deployment sent to a sandbox address (default deli
 
 ### `npx nuxt-backend upgrade`
 
-Move the app to the installed version: repair the scaffold as doctor --fix does, move a 0.6 app to backend.ts (writing the new files, reshaping billing.generated.ts, deleting none), rewrite api.lock.json, run the package's data migrations, start the workpool backfill on every pool, and schedule again the account deletions an earlier release left without a call. It rewrites none of the app's code, and names the steps left in order, billing resync among them, without running them.
+Move the app to the installed version: repair the scaffold as doctor --fix does, rewrite api.lock.json, run the package's data migrations, and schedule again the account deletions an earlier release left without a call. It rewrites none of the app's code, and names the steps left in order, billing resync among them, without running them.
 
 - `--cwd`: Project directory
 - `--dry-run`: Show what the scaffold repairs would change, as diffs, and where the data migrations stand; write nothing
@@ -750,7 +750,7 @@ Move the app to the installed version: repair the scaffold as doctor --fix does,
 - `--yes`: Confirm the write to production: the production data is migrated, and the accounts whose deletion an earlier release left past its date are erased
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ from, to, scaffold: { written, changes, diffs }, layout: { moved, replaced, kept: [{ file, reads }], delete }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason }, erasures: { state, deletions, due, retries, sweeps, reason } }`: `migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`, and it counts accounts, never names one (0 until the deployment is read); `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `{ ejected: [{ target, file, from, to, changes, diff }] }`.
+`--json`: the envelope, whose `data` is `{ from, to, scaffold: { written, changes, diffs }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, erasures: { state, deletions, due, retries, sweeps, reason } }`: `migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`, and it counts accounts, never names one (0 until the deployment is read); `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `{ ejected: [{ target, file, from, to, changes, diff }] }`.
 
 ### `npx nuxt-backend eject`
 
@@ -865,7 +865,6 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `backend-site-url` | data | Backend site URL |
 | `deployment-env` | data | Deployment env |
 | `deployment-backend-environment` | data | Deployment BACKEND_ENVIRONMENT |
-| `deployment-removed-env` | data | Removed variables |
 | `env-defaults` | data | Preview env defaults |
 | `convex-codegen` | data | Convex codegen |
 | `backend-file` | data | backend.ts |

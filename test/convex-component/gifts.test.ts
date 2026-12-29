@@ -38,7 +38,7 @@ async function createGift(overrides: Record<string, unknown> = {}) {
 }
 
 describe('gift lifecycle (component)', () => {
-  test('create stores the gift pending with a lowercased recipient email, and no recipient customer', async () => {
+  test('create stores the gift pending with a lowercased recipient email', async () => {
     const giftId = await createGift()
     const gift = await t.query(api.gifts.get, { giftId })
     expect(gift).toMatchObject({
@@ -49,7 +49,6 @@ describe('gift lifecycle (component)', () => {
       giftProductId: 'prod_credits_gift',
       productIds: ['prod_credits'],
     })
-    expect(gift?.billingCustomerId).toBeUndefined()
   })
 
   test('markPaid transitions pending → paid once, with what the order charged', async () => {

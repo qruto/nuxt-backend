@@ -966,12 +966,10 @@ interface Gift {
   id: string
   recipientEmail: string
   purchaserUserId: string
-  purchaserEmail?: string // Before 0.2 only
   purchaserName?: string
   productIds: string[] // The credit pack's provider product
   message?: string
   status: string // `'pending'` → `'paid'` → `'claimed'`
-  billingCustomerId?: string // Before 0.2 only
   billingOrderId?: string // The purchase order, on the purchaser's own customer
   purchaserEntityId?: string // The billing entity that paid
   pack?: string // The pack's catalog key
@@ -984,7 +982,6 @@ interface Gift {
   }
   amount?: number // What the purchase charged, in the currency's smallest unit
   currency?: string
-  discountId?: string // The single-use 100% discount the recipient claims the pack with
   claimingEntityId?: string
   claimingUserId?: string
   claimOrderId?: string

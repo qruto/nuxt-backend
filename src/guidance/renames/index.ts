@@ -9,10 +9,8 @@
  * new one in the installed package.
  *
  * The entries live in fragments, a folder per release and a file per domain
- * (`0.8/access.ts`, `0.8/ai.ts`, `0.8/auth.ts`, `0.8/billing.ts`, `0.8/credits.ts`, `0.8/email.ts`, `0.8/headless.ts`, `0.8/limits.ts`, `0.8/data.ts`, `0.8/devtools.ts`, `0.8/server.ts`, `0.8/cli.ts`; `0.7/billing.ts`, `0.7/auth.ts`, `0.7/client.ts`, `0.7/cli.ts`, `0.7/mcp.ts`,
- * `0.7/config.ts`, `0.7/env.ts`, `0.7/data.ts`, `0.7/labels.ts`), each a `readonly Rename[]`,
- * with the release's section headings in its `sections.ts`. This file
- * composes them into {@link RENAMES}, and `map.ts` has the shape
+ * (`0.8/billing.ts`), each a `readonly Rename[]`, with the release's
+ * section headings in its `sections.ts`. This file composes them into {@link RENAMES}, and `map.ts` has the shape
  * `renames.json` holds them in.
  *
  * It is reference data. `nuxt-backend upgrade` rewrites none of an app's
@@ -24,28 +22,15 @@
  * test/docs/agent-guidance.test.ts fails while a section has none, while an
  * entry names something its section does not, and while a Gone column lists
  * a removed API name no entry carries. Older releases' entries left with
- * their sections, which the page keeps as headings that link the page as a
- * release tag published it: the previews of `main` before 0.2.0 at v0.2.1
- * ({@link PREVIEW_UPGRADE_PAGE}), and 0.3.0 to 0.6.0 at v0.6.0
+ * their sections: 0.7.0's are on the page as 0.7.2 published it
  * ({@link ARCHIVED_UPGRADE_PAGE}), whose `renames.json` still holds them.
  */
-import { AUTH_RENAMES } from './0.7/auth'
-import { BILLING_RENAMES } from './0.7/billing'
-import { CLI_RENAMES } from './0.7/cli'
-import { CLIENT_RENAMES } from './0.7/client'
-import { CONFIG_RENAMES, MODULE_RENAMES, TEST_RENAMES } from './0.7/config'
-import { DATA_RENAMES } from './0.7/data'
-import { ENV_RENAMES } from './0.7/env'
-import { LABEL_RENAMES } from './0.7/labels'
-import { MCP_RENAMES } from './0.7/mcp'
-import * as SECTIONS from './0.7/sections'
-import { SAFETY_RENAMES } from './0.7/safety'
 import { AI_RENAMES } from './0.8/ai'
 import { INBOUND_RENAMES, SEQUENCE_RENAMES } from './0.8/email'
 import { JOIN_RENAMES, REAUTHENTICATION_RENAMES, SESSION_RENAMES, SLUG_RENAMES } from './0.8/auth'
 import { ACCESS_RENAMES } from './0.8/access'
 import { BILLING_KEY_RENAMES, WITHDRAWAL_RENAMES, PLAN_CHANGE_RENAMES, STRIPE_CATALOG_RENAMES } from './0.8/billing'
-import { TARGET_RENAMES } from './0.8/cli'
+import { LAST_OF_0_6_RENAMES, TARGET_RENAMES } from './0.8/cli'
 import { RETENTION_RENAMES } from './0.8/data'
 import { DEVTOOLS_RENAMES } from './0.8/devtools'
 import { HEADLESS_RENAMES } from './0.8/headless'
@@ -118,11 +103,8 @@ export interface Rename {
 /** The Upgrade page, which explains every entry in one of its sections. */
 export const UPGRADE_PAGE = 'https://nuxt-backend.dev/docs/operate/releases/upgrade'
 
-/** The Upgrade page as 0.2.1 published it: every change between the previews of `main`, before 0.2.0. */
-export const PREVIEW_UPGRADE_PAGE = 'https://github.com/qruto/nuxt-backend/blob/v0.2.1/website/content/docs/05.ship/6.releases/4.upgrade.md'
-
-/** The Upgrade page as 0.6.0 published it: every change from 0.3.0 to 0.6.0, before 0.7.0. */
-export const ARCHIVED_UPGRADE_PAGE = 'https://github.com/qruto/nuxt-backend/blob/v0.6.0/website/content/docs/05.ship/6.releases/4.upgrade.md'
+/** The Upgrade page as 0.7.2 published it: every change up to 0.7.2, before 0.8.0. */
+export const ARCHIVED_UPGRADE_PAGE = 'https://github.com/qruto/nuxt-backend/blob/v0.7.2/website/content/docs/07.operate/9.releases/3.upgrade.md'
 
 /** A heading's anchor on the docs site: lowercase words joined by `-`, punctuation and code ticks dropped, `_` kept. */
 export function headingAnchor(heading: string): string {
@@ -134,42 +116,5 @@ export function sectionUrl(section: string): string {
   return `${UPGRADE_PAGE}#${headingAnchor(section)}`
 }
 
-/**
- * 0.7.0's sections in the order of the Upgrade page, newest first, whichever
- * fragment an entry is in (test/docs/agent-guidance.test.ts checks it).
- */
-const ORDER_0_7: readonly string[] = [
-  SECTIONS.CONVEX_FLOOR,
-  SECTIONS.WIRING,
-  SECTIONS.IMPORT_PATHS,
-  SECTIONS.NAMES,
-  SECTIONS.BILLING_PIPELINE,
-  SECTIONS.FUNCTION_NAMES,
-  SECTIONS.COMPOSABLE_SHAPE,
-  SECTIONS.COMPONENT_EVENTS,
-  SECTIONS.SAFETY_CHECKS,
-  SECTIONS.DOCTOR_ABSORBS_STATUS,
-  SECTIONS.MODULE_DROPS_AUTH,
-  SECTIONS.SITE_URL_VARIABLE,
-]
-
-/** A release's entries, section by section in the page's order, each section's as the fragments list them. */
-function inPageOrder(order: readonly string[], entries: readonly Rename[]): Rename[] {
-  return [...entries].sort((left, right) => order.indexOf(left.section) - order.indexOf(right.section))
-}
-
 /** Every rename, newest release first, and a release's sections in the order of the Upgrade page. */
-export const RENAMES: readonly Rename[] = [...JOIN_RENAMES, ...WITHDRAWAL_RENAMES, ...STRIPE_CATALOG_RENAMES, ...PLAN_CHANGE_RENAMES, ...SEQUENCE_RENAMES, ...REAUTHENTICATION_RENAMES, ...ACCESS_RENAMES, ...BILLING_KEY_RENAMES, ...SLUG_RENAMES, ...AI_RENAMES, ...INBOUND_RENAMES, ...SPEND_RENAMES, ...HEADLESS_RENAMES, ...LIMITS_RENAMES, ...SESSION_RENAMES, ...RETENTION_RENAMES, ...DEVTOOLS_RENAMES, ...SERVER_RENAMES, ...TARGET_RENAMES, ...inPageOrder(ORDER_0_7, [
-  ...CONFIG_RENAMES,
-  ...DATA_RENAMES,
-  ...BILLING_RENAMES,
-  ...AUTH_RENAMES,
-  ...CLIENT_RENAMES,
-  ...SAFETY_RENAMES,
-  ...CLI_RENAMES,
-  ...MCP_RENAMES,
-  ...MODULE_RENAMES,
-  ...ENV_RENAMES,
-  ...LABEL_RENAMES,
-  ...TEST_RENAMES,
-])]
+export const RENAMES: readonly Rename[] = [...JOIN_RENAMES, ...WITHDRAWAL_RENAMES, ...STRIPE_CATALOG_RENAMES, ...PLAN_CHANGE_RENAMES, ...SEQUENCE_RENAMES, ...REAUTHENTICATION_RENAMES, ...ACCESS_RENAMES, ...BILLING_KEY_RENAMES, ...SLUG_RENAMES, ...AI_RENAMES, ...INBOUND_RENAMES, ...SPEND_RENAMES, ...HEADLESS_RENAMES, ...LIMITS_RENAMES, ...SESSION_RENAMES, ...RETENTION_RENAMES, ...DEVTOOLS_RENAMES, ...SERVER_RENAMES, ...TARGET_RENAMES, ...LAST_OF_0_6_RENAMES]

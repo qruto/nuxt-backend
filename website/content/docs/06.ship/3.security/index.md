@@ -12,7 +12,7 @@ navigation:
   icon: i-lucide-shield-check
 ---
 
-Every part of your app that an outsider can reach is guarded where it runs, with nothing to switch on. This page shows what stops each threat, and what production still needs from you.
+The package guards every part it adds to your app that an outsider can reach. The checks are on from the start, except the bot check, which you [set up](/docs/build/auth/sign-in/bots). This page shows what stops each threat, and what production still needs from you.
 
 | Threat | What stops it | More |
 |---|---|---|
@@ -68,7 +68,7 @@ A route rule that sets a directive replaces it for those paths. It doesn't add t
 
 ### Scripts
 
-`nuxt-security` puts a fresh nonce on every script and style the server renders, and the policy trusts only those and what they load. A production build also requires [Trusted Types](https://developer.mozilla.org/en-US/docs/Web/API/Trusted_Types_API): a string can't reach a place that runs it as a script unless a named policy passed it. The package names three: `vue`, `nuxt-backend` and a narrow `default`, which passes plain text, JSON and scripts from your own origin.
+`nuxt-security` puts a nonce, a random value made for each page, on every script and style the server renders. The policy trusts only those and what they load. A production build also requires [Trusted Types](https://developer.mozilla.org/en-US/docs/Web/API/Trusted_Types_API): a string can't reach a place that runs it as a script unless a named policy passed it. The package names three: `vue`, `nuxt-backend` and a narrow `default`, which passes plain text, JSON and scripts from your own origin.
 
 A library that writes HTML or scripts itself, such as a rich-text editor, needs its own policy on the list:
 
@@ -109,7 +109,9 @@ The package adds one inline script of its own. It reloads the page once when a f
 
 ### In development
 
-`nuxt dev` turns four protections off, because they break a local page: Trusted Types, the request limiter of `nuxt-security`, `upgrade-insecure-requests` and HSTS, the header that keeps browsers on HTTPS. A production build keeps all four. A value you set for the last three is for production. To try one locally, set it under `$development`:
+`nuxt dev` turns four protections off, because they break a local page: Trusted Types, the request limiter of `nuxt-security`, `upgrade-insecure-requests` and HSTS, the header that keeps browsers on HTTPS. A production build keeps all four.
+
+A value you set for the last three is for production. To try one locally, set it under `$development`:
 
 ```ts [nuxt.config.ts]
 export default defineNuxtConfig({

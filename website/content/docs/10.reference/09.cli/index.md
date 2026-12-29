@@ -9,7 +9,7 @@ navigation:
   icon: i-lucide-terminal
 ---
 
-`npx nuxt-backend <command>` ships with the package and covers an app's life from the terminal. The rules every command keeps come first: flags, the `--json` envelope, exit codes and modes. Then each command's section gives its own flags and its contract: what it may change, what its `data` holds, and what an exit code means there beyond [the table](#exit-codes).
+`npx nuxt-backend <command>` ships with the package. It sets up, runs, checks, deploys and upgrades your app from the terminal. This page has every command. The rules they all follow come first: flags, the `--json` envelope, exit codes and modes. Then each command has a section with its own flags, what it may change, what its `data` holds, and what an exit code means there beyond [the table](#exit-codes).
 
 ```text
 nuxt-backend
@@ -41,11 +41,11 @@ It is built on `citty` and `std-env`, and a subcommand loads only when it runs.
 | `--prod` | Act on production, not the dev deployment |
 | `--yes` | Confirm what the command would ask about. Writing production always takes it |
 
-A command takes the ones its section needs, and refuses a flag or an argument it does not have. Write flags after the command, with no `--` before them: `npx nuxt-backend deploy --dry-run`. A deployment's env is read by name, and a value is never printed.
+A command takes only the global flags it has a use for, and refuses a flag or an argument it does not have. Write flags after the command, with no `--` before them: `npx nuxt-backend deploy --dry-run`. A deployment's env is read by name, and a value is never printed.
 
 ## The JSON envelope
 
-Under `--json` every command prints one document of one shape, when it fails too. This is `doctor --prod --only billing`, each entry shortened:
+Under `--json`, every command but `dev` and `mcp` prints one document of the same shape, when it fails too. This is `doctor --prod --only billing`, each entry shortened:
 
 ```json
 {
@@ -82,20 +82,24 @@ The shapes are stable ([Stability](/docs/operate/releases/stability)); the wordi
 |---|---|
 | `0` | Done. Warnings are allowed |
 | `1` | A check or a run failed |
-| `2` | Usage, or a refusal: an unknown flag, an argument the command does not take, a missing input, `--prod` without `--yes`, a deployment the flags do not name |
+| `2` | The command was called wrongly or refused to run: an unknown flag, an argument the command does not take, a missing input, `--prod` without `--yes`, a deployment the flags do not name |
 | `3` | It needs a person: a sign-in, or a step in a provider's dashboard. `errors[].fix` says what |
 | `4` | A provider or the deployment did not answer. Run it again |
 | `130` | Interrupted |
 
 ## Modes
 
-No command needs an answer: every input is a flag. At a terminal a command may ask before a change you did not spell out. Without a terminal, in CI or under a coding agent (`std-env`'s `detectAgent`) it never prompts, and `--yes` is implied. `--json` implies neither: at a terminal a command under it asks nothing, and without `--yes` it lists the changes it would have asked about and makes none. Production is the exception: writing it takes `--prod --yes`, and only a person at a terminal is asked in place of `--yes`. `deploy` needs neither: production is all it writes. Reading production (`doctor --prod`, any `--dry-run`) needs no `--yes`. `NO_COLOR` is honoured.
+No command needs an answer: every input is a flag. At a terminal, a command may ask before a change that no flag names. Without a terminal, in CI or under a coding agent (`std-env`'s `detectAgent`) it never prompts, and `--yes` is implied.
+
+`--json` does not imply `--yes`. At a terminal, a command with `--json` asks nothing: without `--yes` it lists the changes it would have asked about, and makes none.
+
+A write to production always takes `--prod --yes`, except that a person at a terminal may leave out `--yes` and is asked instead. `deploy` needs neither flag, because it writes only production. Reading production (`doctor --prod`, any `--dry-run`) needs no `--yes`. `NO_COLOR` is honored.
 
 Without `--prod`, a command that writes a deployment writes a dev one alone. The Convex CLI picks the deployment: from `CONVEX_DEPLOY_KEY`, else `CONVEX_SELF_HOSTED_URL`, else `CONVEX_DEPLOYMENT`, each read from the shell, `.env.local` or `.env`. When that is production, a preview, or one that doesn't say what it is, the command exits `2`, changes nothing and says how to point it at your dev deployment. A self-hosted backend counts as a dev one when its `BACKEND_ENVIRONMENT` is `development`.
 
 ## `init`
 
-First setup. It writes the five files of `backend/`: the managed `convex.config.ts`, `auth.config.ts` and `http.ts`, the generated `config.generated.ts`, and `backend.ts`, written once, which re-exports the packaged functions, called as `api.backend.*`. You write none by hand. A managed file opens with a marker line, and `dev`, `deploy`, `upgrade` and `doctor --fix` refresh it; delete the marker and the file is yours.
+Set the app up for the first time. It writes the five files of `backend/`: the managed `convex.config.ts`, `auth.config.ts` and `http.ts`, the generated `config.generated.ts`, and `backend.ts`. `backend.ts` is written once, and re-exports the packaged functions, which you call as `api.backend.*`. A managed file opens with a marker line, and `dev`, `deploy`, `upgrade` and `doctor --fix` refresh it; delete the marker and the file is yours.
 
 Beside them it writes `backend/api.lock.json`, the committed list of your public functions, `.env.example`, the module in `nuxt.config`, and the agent files: `AGENTS.md`, `.mcp.json` and the skills ([Project files](/docs/reference/configuration/project-files)). Run it again to restore what is missing: it touches no file you own without `--force`.
 
@@ -112,7 +116,9 @@ Beside them it writes `backend/api.lock.json`, the committed list of your public
 
 ## `add`
 
-Turn one of the twelve [capabilities](/docs/reference/capabilities) on: `add <capability>` writes its config, its env names and the files it cannot do without, then runs `doctor --only <capability>`. Run it again and it changes nothing. A value a flag does not know exits `2`. A secret is never a flag: `add` looks for it in the environment, `.env` and `.env.local`, and while it is unset it exits `3` and names it.
+Turn one of the twelve [capabilities](/docs/reference/capabilities) on: `add <capability>` writes its config, its env names and the files it cannot do without, then runs `doctor --only <capability>`. Run it again and it changes nothing.
+
+A flag's value that `add` doesn't know exits `2`. A secret is never a flag: `add` looks for it in the environment, `.env` and `.env.local`, and while it is unset it exits `3` and names it.
 
 ```bash
 npx nuxt-backend add billing
@@ -138,7 +144,9 @@ npx nuxt-backend add email --from "Acme <hello@example.com>"
 
 ## `dev`
 
-Run Convex and Nuxt together, on the dev deployment and the providers' sandboxes. Arguments after `dev` go to `nuxt dev`. It refreshes the managed files and runs the preflight. The first run hands the terminal to `convex dev` for the Convex login, then provisions the new deployment's env as `env push` does. Where nobody is at a terminal that run exits `3`: sign in, or pass `--anonymous`. It runs until stopped, and prints no envelope.
+Run Convex and Nuxt together, on the dev deployment and the providers' sandboxes. Arguments after `dev` go to `nuxt dev`. It refreshes the managed files, and the dev server checks its env as it starts (the preflight).
+
+The first run hands the terminal to `convex dev` for the Convex login, then provisions the new deployment's env as `env push` does. Where nobody is at a terminal, that run exits `3`: sign in, or pass `--anonymous`. `dev` runs until you stop it, and prints no envelope.
 
 It refuses to start when `CONVEX_DEPLOY_KEY` or `CONVEX_DEPLOYMENT` selects production, or a deployment that may be, because every file you save would go there.
 
@@ -154,7 +162,7 @@ It refuses to start when `CONVEX_DEPLOY_KEY` or `CONVEX_DEPLOYMENT` selects prod
 
 ## `doctor`
 
-Check the project, the deployment and the providers, and print each capability's state above its findings. There is no `info` command: the versions are in the report. `add`, `deploy`, the dev preflight, the DevTools tab and the MCP server render the same engine's result, so they never disagree. A check is one object, `{ id, capability, run, fix? }`, and reads a provider through the provider interface, never its SDK.
+Check the project, the deployment and the providers, and print each capability's state above its findings. There is no `info` command: the versions are in the report. `add`, `deploy`, the dev preflight, the DevTools tab and the MCP server show the same results, so they never disagree. A check is one object, `{ id, capability, run, fix? }`, and reads a provider through the provider interface, never its SDK.
 
 | Flag | Effect |
 |---|---|
@@ -202,15 +210,17 @@ Each capability reads `live`, `test`, `missing` or `failing`, in green, amber, g
 
 ### Under `--prod`
 
-Env names say what is set, not to what, so `--prod` also reads `BACKEND_ENVIRONMENT`, on every run whatever `--only` names, since it settles each capability's state, and the origin of `SITE_URL` (compared, never printed), what production reports of its own email, the catalog's production ids, and the live site, unless `SITE_URL` is unset, local or plain HTTP.
+The names of the deployment's variables say which are set, but not their values. So `--prod` also reads:
 
-## `status`
-
-0.7.0 folds `status` into [`doctor`](#doctor): run `npx nuxt-backend doctor`, and read `data.capabilities` where a script read `status --json`.
+- `BACKEND_ENVIRONMENT`, on every run whatever `--only` names, since it settles each capability's state
+- the origin of `SITE_URL`, compared and never printed
+- what production reports of its own email
+- the catalog's production ids
+- the live site, unless `SITE_URL` is unset, local or plain HTTP
 
 ## `deploy`
 
-Take production from nothing to a passing `doctor --prod`, the managed files and the data migrations included. A second run changes nothing already right.
+Take production from nothing to a passing `doctor --prod`, the managed files and the data migrations included. A second run leaves what is already right as it is.
 
 | Flag | Effect |
 |---|---|
@@ -225,7 +235,11 @@ Take production from nothing to a passing `doctor --prod`, the managed files and
 
 ## `upgrade`
 
-Move the app to the version installed. It writes the zero-scaffold files the app lacks and refreshes the managed ones, rewrites `backend/api.lock.json` and prints each function the version adds to your API, runs the package's data migrations, and backfills every workpool. It rewrites none of your code: the [Upgrade page](/docs/operate/releases/upgrade) names each edit. `next` lists the steps left, in order, with the edits and the billing commands, which it leaves to you.
+Move the app to the version installed. It writes the files of `backend/` the app lacks and refreshes the managed ones. It rewrites `backend/api.lock.json` and prints each function the version adds to your API. Then it runs the package's data migrations.
+
+It upgrades an app from 0.7 on. When `AGENTS.md` names an older version, it exits `2` with the error code `version-too-old` and changes nothing. Its `fix` is `npx nuxt-backend@0.7.2 upgrade`, and the [Upgrade page](/docs/operate/releases/upgrade#from-06-or-earlier) has the steps.
+
+It rewrites none of your code: the [Upgrade page](/docs/operate/releases/upgrade) names each edit. `next` lists the steps left, in order, which it leaves to you.
 
 ```bash
 npx nuxt-backend upgrade --dry-run       # report, write nothing
@@ -237,28 +251,28 @@ npx nuxt-backend upgrade --prod --yes    # production's data
 |---|---|
 | `--diff [name]` | Only print the upstream changes to each ejected file, or to the one named, as `data.ejected` |
 
-`--dry-run` writes nothing and reports what `upgrade` will do (`scaffold`, `api`, `migrations`, `pools`, `erasures`). A real `upgrade` prints the same `data`, with what it did.
+`--dry-run` writes nothing and reports what `upgrade` will do (`scaffold`, `api`, `migrations`, `erasures`). A real `upgrade` prints the same `data`, with what it did.
 
 ```json
 {
-  "from": "0.6.3",
-  "to": "0.7.0",
-  "scaffold": { "written": ["backend/backend.ts"], "changes": [] },
-  "layout": { "moved": true, "replaced": [], "kept": [], "delete": ["backend/auth.ts"] },
-  "api": { "added": [{ "name": "createCheckout", "kind": "action", "domain": "billing" }], "removed": [], "changed": [] },
+  "from": "0.7.2",
+  "to": "0.8.0",
+  "scaffold": { "written": ["backend/api.lock.json"], "changes": [] },
+  "api": { "added": [{ "name": "getRateLimit", "kind": "query", "domain": "limits" }], "removed": [], "changed": [] },
   "ejected": [],
   "migrations": { "deployment": "dev", "state": "done", "migrations": [] },
-  "pools": { "state": "started", "pools": ["workpool"], "failed": [] },
   "erasures": { "state": "rescheduled", "deletions": 3, "due": 1, "retries": 0, "sweeps": ["gift"] }
 }
 ```
 
 - **`from`** is the version your `AGENTS.md` section names, `null` when it names none; **`to`** the one installed.
-- **`scaffold`** lists the files written and a line per change, with `diffs` under `--dry-run`; **`layout`** the move from 0.6's file per domain to `backend.ts`, which deletes nothing; **`api`** the functions added to the lock, removed from it and changed; **`ejected`** the ejected files stamped with an older version.
-- **`migrations`** is the data migrations, and **`pools`** the workpool backfill.
-- **`erasures`** is the account deletions an earlier release scheduled under a function name this one moved, scheduled again: how many (`deletions`), how many of them are past their date and so erased at once (`due`), how many erasures a provider refused are tried again (`retries`), and the gift and referral `sweeps` registered again. It counts accounts and names none. A cancelled deletion stays cancelled, and running `upgrade` again schedules nothing twice.
+- **`scaffold`** lists the files written and a line per change, with `diffs` under `--dry-run`.
+- **`api`** lists the functions added to the lock, removed from it and changed.
+- **`ejected`** lists the ejected files stamped with an older version.
+- **`migrations`** is the data migrations.
+- **`erasures`** is about the account deletions whose scheduled call was lost. `upgrade` schedules them again. `deletions` counts them, and `due` counts those past their date, which are erased at once. `retries` counts the erasures a provider had refused, which are tried again. `sweeps` lists the gift and referral clean-ups registered again. It names no account. A canceled deletion stays canceled, and running `upgrade` again schedules nothing twice.
 
-[Its JSON Schema](https://nuxt-backend.dev/schemas/upgrade.json) describes the envelope:
+[Its JSON Schema](https://nuxt-backend.dev/schemas/upgrade.json) describes the envelope. The two `state` fields take these values:
 
 | `migrations.state` | Means |
 |---|---|
@@ -269,14 +283,6 @@ npx nuxt-backend upgrade --prod --yes    # production's data
 | `skipped` | No dev deployment, no answer from it, or a file could not be written. |
 | `needs-push` | The deployment's backend is older than this version. |
 | `failed` | A migration stopped on an error (`migrations[].error`). |
-
-| `pools.state` | Means |
-|---|---|
-| `started` | The backfill started on every pool in `pools`. |
-| `none` | No pool has the backfill. |
-| `pending` | A dry run: nothing started. |
-| `skipped` | The deployment was not reached (`reason`). |
-| `failed` | A pool refused it (`failed[]`); the others still started. |
 
 | `erasures.state` | Means |
 |---|---|
@@ -289,13 +295,13 @@ npx nuxt-backend upgrade --prod --yes    # production's data
 
 <!-- generated:cli-upgrade (pnpm docs:lookups, from src/cli/contract.ts) -->
 
-**Side effects:** writes project files; writes the dev deployment; --diff: reads only; --prod --yes: writes project files, writes production. **`--json`:** `data` is `{ from, to, scaffold: { written, changes, diffs }, layout: { moved, replaced, kept: [{ file, reads }], delete }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason }, erasures: { state, deletions, due, retries, sweeps, reason } }`: `migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`, and it counts accounts, never names one (0 until the deployment is read); `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `{ ejected: [{ target, file, from, to, changes, diff }] }`. **Exit codes:** `0` done: the scaffold repaired; the data migrated, still migrating, waiting for a push, or skipped with no dev deployment; the workpool backfill started on every pool, or none needs it; the account deletions an earlier release left without a call scheduled again; `1` a data migration or a pool's backfill failed, an account deletion could not be scheduled again, or with `--prod`, production could not be migrated.
+**Side effects:** writes project files; writes the dev deployment; --diff: reads only; --prod --yes: writes project files, writes production. **`--json`:** `data` is `{ from, to, scaffold: { written, changes, diffs }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, erasures: { state, deletions, due, retries, sweeps, reason } }`: `migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`, and it counts accounts, never names one (0 until the deployment is read); `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `{ ejected: [{ target, file, from, to, changes, diff }] }`. **Exit codes:** `0` done: the scaffold repaired; the data migrated, still migrating, waiting for a push, or skipped with no dev deployment; the account deletions an earlier release left without a call scheduled again; `1` a data migration failed, an account deletion could not be scheduled again, or with `--prod`, production could not be migrated; `2` the app was set up before 0.7 (`version-too-old`): 0.7.2 upgrades it first.
 
 <!-- /generated:cli-upgrade -->
 
 ## `env push`
 
-Sync the backend's env from `.env` and `.env.local` onto the deployment. On a dev deployment it also fills the required gaps.
+Sync the backend's env from `.env` and `.env.local` onto the deployment. On a dev deployment it also sets the required variables that are missing.
 
 | Flag | Effect |
 |---|---|
@@ -317,9 +323,9 @@ Sync the backend's env from `.env` and `.env.local` onto the deployment. On a de
 
 ## `env rotate`
 
-Rotate a secret, `<name>`, with no sign-out and no refused webhook: the new value goes in beside the old, both are accepted for a window, then the old one is retired. A webhook secret is rotated at the provider too, through the adapter's `rotateSecret` for `BILLING_WEBHOOK_SECRET`. Where a provider makes one only in its dashboard (Stripe, Dodo, Creem), the command changes nothing, reports a `manual` step and exits `3`.
+Rotate a secret, `<name>`, with no sign-out and no refused webhook. The new value goes in beside the old, both are accepted for a window, then the old one is retired. A webhook secret is rotated at the provider too, through the adapter's `rotateSecret` for `BILLING_WEBHOOK_SECRET`. Where a provider makes one only in its dashboard (Stripe, Dodo, Creem), the command changes nothing, reports a `manual` step and exits `3`.
 
-`AUTH_SECRET` takes the session signing key with it: every version of the secret has its own, and Convex reads the new one at once. After an upgrade, push your backend before you rotate: until then, Convex can refuse new sessions for up to ten minutes after the command.
+Rotating `AUTH_SECRET` also changes the key that signs sessions: every version of the secret has its own, and Convex reads the new one at once. After an upgrade, push your backend before you rotate: until then, Convex can refuse new sessions for up to ten minutes after the command.
 
 | Flag | Effect |
 |---|---|
@@ -345,19 +351,19 @@ Push `billing.catalog.ts` to the provider, archive the plans it [retires](/docs/
 
 <!-- generated:cli-billing-sync (pnpm docs:lookups, from src/cli/contract.ts) -->
 
-**Side effects:** writes provider accounts; writes project files; writes the dev deployment; --prod --yes: writes provider accounts, writes project files, writes production. **`--json`:** `data` is `{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`: `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`, and `webhook.secret` `stored`, `kept`, `not-stored` or `none`, never the value. **Exit codes:** `0` synced, or nothing to do; a webhook endpoint it skipped is reported, not fatal; `1` a product was refused, a discount's per-customer limit did not take, or the webhook's secret could not be stored; `2` on Polar, the deployment still keeps credit balances as 0.6 cached them, which this sync would empty: run `billing resync` first; `3` no `BILLING_ACCESS_TOKEN` here; `4` the provider did not answer, or, on Polar, the deployment whose credit balances are checked first.
+**Side effects:** writes provider accounts; writes project files; writes the dev deployment; --prod --yes: writes provider accounts, writes project files, writes production. **`--json`:** `data` is `{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`: `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`, and `webhook.secret` `stored`, `kept`, `not-stored` or `none`, never the value. **Exit codes:** `0` synced, or nothing to do; a webhook endpoint it skipped is reported, not fatal; `1` a product was refused, a discount's per-customer limit did not take, or the webhook's secret could not be stored; `3` no `BILLING_ACCESS_TOKEN` here; `4` the provider did not answer.
 
 <!-- /generated:cli-billing-sync -->
 
 ## `billing check`
 
-Compare the provider's catalog and webhook with `billing.catalog.ts` and `billing.generated.ts`: a missing or changed product, an id the provider does not have, a webhook that misses an event, a capability the provider lacks. It runs doctor's billing checks and `billing sync --dry-run` on whichever provider `BILLING_PROVIDER` names, reads only, and exits `1` when anything differs.
+Compare the provider's catalog and webhook with `billing.catalog.ts` and `billing.generated.ts`. It finds a missing or changed product, an id the provider does not have, a webhook that misses an event, and a capability the provider lacks. It runs doctor's billing checks and `billing sync --dry-run` on whichever provider `BILLING_PROVIDER` names, reads only, and exits `1` when anything differs.
 
 | Flag | Effect |
 |---|---|
 | `--prod` | Check production's provider environment, deployment and webhook endpoint |
 
-A failing finding is an error under its own id, any difference one `billing-differs` whose `fix` is the `billing sync` to run, and a plan that could not be made one `billing-unplanned`. The developer MCP server's `billing_check` tool answers the same envelope.
+A failing finding is an error under its own id. Any difference is one `billing-differs`, whose `fix` is the `billing sync` to run. A plan that could not be made is one `billing-unplanned`. The developer MCP server's `billing_check` tool answers the same envelope.
 
 <!-- generated:cli-billing-check (pnpm docs:lookups, from src/cli/contract.ts) -->
 
@@ -377,7 +383,7 @@ Start the dev deployment's billing over after `BILLING_ACCESS_TOKEN` moved to an
 
 ## `billing resync`
 
-Rebuild the billing records from the provider: each billing entity's subscriptions, then the entitlements and credit grants they imply. Run it once after the upgrade to 0.7.0. Each subscription keeps the day it started at the provider, so a long-standing customer's [withdrawal period](/docs/ship/compliance/subscriptions#how-the-period-is-counted) does not start again.
+Rebuild the billing records from the provider: each billing entity's subscriptions, then the entitlements and credit grants they imply. Run it after your webhooks were off for a while, or after you restored a backup. Each subscription keeps the day it started at the provider, so a long-standing customer's [withdrawal period](/docs/ship/compliance/subscriptions#how-the-period-is-counted) does not start again.
 
 | Flag | Effect |
 |---|---|
@@ -412,10 +418,6 @@ Print the newest messages the dev deployment sent to `<address>`, such as a sign
 **Side effects:** reads only. **`--json`:** `data` is `{ address, messages: [{ from, subject, receivedAt, code }], code }`: newest first, `code` the newest message's; bodies are never printed. **Exit codes:** `0` the inbox was read; it may be empty (`code` null); `2` `--prod`, a deployment that is not a dev one, or an address with no dev inbox.
 
 <!-- /generated:cli-email-inbox -->
-
-## `inbox`
-
-0.7.0 moves `inbox` under `email`: run [`npx nuxt-backend email inbox <address>`](#email-inbox).
 
 ## `access admit`
 
@@ -466,7 +468,9 @@ Measure the Convex bundle and the Nuxt client and server bundles, with the share
 
 ## `open`
 
-Open a dashboard in the browser: `convex` (the default), `vercel`, `billing` or `email`. `billing` and `email` open the app's provider, on its sandbox; `--prod` opens production's side. Where it would not prompt, or with `--json`, it only prints the URL. It is the `fix` of most errors that exit `3`.
+Open a dashboard in the browser: `convex` (the default), `vercel`, `billing` or `email`. `billing` and `email` open the app's provider, on its sandbox; `--prod` opens production's side.
+
+Where no command prompts ([Modes](#modes)), or with `--json`, it only prints the URL. It is the `fix` of most errors that exit `3`.
 
 <!-- generated:cli-open (pnpm docs:lookups, from src/cli/contract.ts) -->
 
@@ -492,6 +496,8 @@ After you update the package, restart the server. Until then it runs the old ver
 <!-- /generated:cli-mcp -->
 
 ## Not here
+
+The CLI leaves these out on purpose:
 
 - **No `listen`.** A Convex dev deployment has a public URL, so a provider's webhooks reach it directly.
 - **No `logs`.** Use `npx convex logs`; a finding prints the exact command.

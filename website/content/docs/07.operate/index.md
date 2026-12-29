@@ -19,7 +19,7 @@ Two things are worth setting up before your first real visitor: [error reports a
 | Is the app up? | An uptime check on [`/api/backend/health`](/docs/operate/monitoring#the-health-endpoint) |
 | What failed, and for how many people? | [Error reports](/docs/operate/monitoring#what-gets-reported) in Sentry |
 | Is everything set up right? | `npx nuxt-backend doctor --prod` |
-| What did the backend log? | **Logs** in the Convex dashboard. Search for a [log code](/docs/operate/troubleshooting#log-codes) |
+| What did the backend log? | **Logs** in the Convex dashboard. Search for a [log code](/docs/reference/backend/log-codes) |
 | Did a payment or an email event arrive? | The **Webhooks** tab of the [admin console](/docs/build/auth/admin) |
 | Who did what? | The **Activity** tab, the [activity trail](/docs/build/auth/admin/audit-log) |
 | What does AI cost? | The **Costs** tab ([AI cost per person](/docs/operate/monitoring#ai-cost-per-person)) |
@@ -28,6 +28,8 @@ Two things are worth setting up before your first real visitor: [error reports a
 Run `doctor --prod` after every change to production's variables. It reads the deployment and opens the live site ([Check production](/docs/test/doctor#check-production)).
 
 ## When something is wrong
+
+Work in this order, so the damage stops before you look for the cause:
 
 1. **Stop the damage.** An administrator can [pause sign-ups, checkout or AI](/docs/operate/flags#kill-switches), or put up a maintenance notice, without a deploy.
 2. **Find your case** in [Respond to incidents](/docs/operate/runbooks). Each one is a short list of steps.

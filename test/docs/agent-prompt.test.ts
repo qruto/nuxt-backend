@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { expandForAgents } from '../../website/shared/agent-markdown'
-import { AGENT_PROMPT, AGENT_PROVIDERS } from '../../website/shared/agent-prompt'
+import { AGENT_PROVIDERS } from '../../website/shared/agent-links'
+import { AGENT_PROMPT } from '../../website/shared/agent-prompt'
 import { contentFile, read } from './helpers'
 
 // The one-paste install prompt (website/shared/agent-prompt.ts), the links

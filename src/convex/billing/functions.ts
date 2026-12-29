@@ -58,8 +58,8 @@ export function createBillingFunctions(
 ) {
   /**
    * Subscription rows marked `free: true` when on a free plan's product
-   * (the catalog's, or a retired one at $0), which 0.6 held at the
-   * provider: one still running reads as free, not as a paid plan.
+   * (the catalog's, or a retired one at $0): one still running at the
+   * provider reads as free, not as a paid plan.
    */
   const markFree = async <Row extends { id?: string, productId: string }>(ctx: GenericQueryCtx<GenericDataModel>, rows: Row[]): Promise<Array<Row & { free?: true }>> =>
     Promise.all(rows.map(async row => await freePlan.isFreeProduct(ctx, row.productId) ? { ...row, free: true as const } : row))

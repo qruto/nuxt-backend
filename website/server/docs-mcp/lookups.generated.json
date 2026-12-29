@@ -59,7 +59,7 @@
       "capability": "auth",
       "title": "Account deletions",
       "url": "/docs/reference/cli/diagnostics#account-deletions",
-      "entry": "### `account-deletions`\n\nThe accounts people asked to delete that are still there more than a day past their date: one or more warns. They are counted on the deployment (`convex run --component backend --inline-query`, which answers the count and reads out no account). A deletion put off because the account is the only owner of a workspace others belong to has a new date, and is not counted. No finding when the deployment cannot be read.\n\n**Account deletions**. In dev: warns. Under `--prod`: a warning fails. `--fix` applies the fix.\n\n**Why it matters:** The call that erases an account was scheduled when the deletion was asked for, under the function name of that release. 0.7 moved every function, so a deletion 0.6 scheduled never runs unless `upgrade` scheduled it again: the account and its data stay, though its owner was told they would go. **Fix:** `npx nuxt-backend doctor --fix`, confirmed first, or `npx nuxt-backend upgrade` (`--prod --yes` for production): both schedule them again, and an account past its date is erased at once, for good. A cancelled deletion stays cancelled."
+      "entry": "### `account-deletions`\n\nThe accounts people asked to delete that are still there more than a day past their date: one or more warns. They are counted on the deployment (`convex run --component backend --inline-query`, which answers the count and reads out no account). A deletion put off because the account is the only owner of a workspace others belong to has a new date, and is not counted. No finding when the deployment cannot be read.\n\n**Account deletions**. In dev: warns. Under `--prod`: a warning fails. `--fix` applies the fix.\n\n**Why it matters:** The call that erases an account is scheduled when the deletion is asked for. If that call is lost, the account and its data stay, though its owner was told they would go. **Fix:** `npx nuxt-backend doctor --fix`, confirmed first, or `npx nuxt-backend upgrade` (`--prod --yes` for production): both schedule them again, and an account past its date is erased at once, for good. A cancelled deletion stays cancelled."
     },
     "page-paths": {
       "capability": "auth",
@@ -71,7 +71,7 @@
       "capability": "data",
       "title": "Backend site URL",
       "url": "/docs/reference/cli/diagnostics#backend-site-url",
-      "entry": "### `backend-site-url`\n\nA backend site URL is configured: the site origin derived from `NUXT_PUBLIC_BACKEND_URL` (or the `url` module option, or `CONVEX_DEPLOYMENT`), or `NUXT_PUBLIC_BACKEND_SITE_URL` for a custom domain; and that 0.6's `NUXT_PUBLIC_CONVEX_SITE_URL` is not set without it, since nothing reads that name any more.\n\n**Backend site URL**. In dev: warns.\n\n**Why it matters:** Without it the `/api/auth` proxy has no target, so nobody can sign in. **Fix:** Normally derived for you; set `NUXT_PUBLIC_BACKEND_URL` to point at another deployment, or `NUXT_PUBLIC_BACKEND_SITE_URL` for a custom domain or a self-hosted backend. Rename `NUXT_PUBLIC_CONVEX_SITE_URL` to it, with the same value."
+      "entry": "### `backend-site-url`\n\nA backend site URL is configured: the site origin derived from `NUXT_PUBLIC_BACKEND_URL` (or the `url` module option, or `CONVEX_DEPLOYMENT`), or `NUXT_PUBLIC_BACKEND_SITE_URL` for a custom domain.\n\n**Backend site URL**. In dev: warns.\n\n**Why it matters:** Without it the `/api/auth` proxy has no target, so nobody can sign in. **Fix:** Normally derived for you; set `NUXT_PUBLIC_BACKEND_URL` to point at another deployment, or `NUXT_PUBLIC_BACKEND_SITE_URL` for a custom domain or a self-hosted backend."
     },
     "deployment-env": {
       "capability": "data",
@@ -84,12 +84,6 @@
       "title": "Deployment BACKEND_ENVIRONMENT",
       "url": "/docs/reference/cli/diagnostics#deployment-backend-environment",
       "entry": "### `deployment-backend-environment`\n\n`BACKEND_ENVIRONMENT` is set on the deployment: the kind of deployment, which decides email's test mode, the billing sandbox, the local origins auth trusts, the sign-in codes in the logs and the environment reports name. Under `--prod` its value is read (`convex env get`, compared and never printed): `production` passes; unset, `development` and `preview` fail; `sandbox`, a demo or staging app on purpose, warns, and so does a value that is none of the four.\n\n**Deployment BACKEND_ENVIRONMENT**. In dev: warns. Under `--prod`: fails when it is not set, or says `development` or `preview`; otherwise warns. `--fix` applies the fix.\n\n**Why it matters:** Without it every provider stays in its test mode: mail reaches only the email provider's test addresses, checkout takes test cards, and nobody pays. A `development` value on production also trusts local origins and logs sign-in codes. **Fix:** Run `npx nuxt-backend env push` (`--prod` for production): it derives the value from the deployment's kind, and `doctor --fix` does the same. A demo or staging app sets `sandbox` by hand (`npx convex env set --prod BACKEND_ENVIRONMENT sandbox`)."
-    },
-    "deployment-removed-env": {
-      "capability": "data",
-      "title": "Removed variables",
-      "url": "/docs/reference/cli/diagnostics#deployment-removed-env",
-      "entry": "### `deployment-removed-env`\n\nNone of the variables that 0.2.0 removed is still set on the deployment: `EMAIL_TEST_MODE`, `BILLING_ENVIRONMENT`, `MONITORING_ENVIRONMENT`, `AUTH_TRUST_LOCAL_ORIGINS`, `NUXT_BACKEND_LOG_OTP`, `BILLING_SIMULATOR_URL` and `NUXT_BACKEND_SIMULATE_MODELS`. It warns and names each one it finds.\n\n**Removed variables**. In dev: warns.\n\n**Why it matters:** Nothing reads them any more, and they still say something the deployment no longer does: `BACKEND_ENVIRONMENT` decides the modes they once set. **Fix:** Remove each one: `npx convex env remove NAME` (`--prod` for production)."
     },
     "env-defaults": {
       "capability": "data",
@@ -107,7 +101,7 @@
       "capability": "data",
       "title": "backend.ts",
       "url": "/docs/reference/cli/diagnostics#backend-file",
-      "entry": "### `backend-file`\n\n`<functions dir>/backend.ts` exists, calls `defineBackend`, and exports the packaged functions (`export * from 'nuxt-backend/api'`, or a list of them), read from the source without running it; and no file of the 0.6 layout (`auth.ts`, `billing.ts`, `functions.ts`, the three `*.generated.ts` and the rest) is left beside it. No finding before there is a functions directory, or in Convex Auth mode. An app still laid out as 0.6 laid it out has no `backend.ts`, and the finding names `npx nuxt-backend upgrade`.\n\n**backend.ts**. In dev: fails when the file is missing, calls no `defineBackend`, or exports no packaged function; otherwise warns.\n\n**Why it matters:** Without the call every packaged function refuses with `unavailable`, and without the export the deployment has none of them. A 0.6 file left beside it deploys its functions a second time and builds its domain again. **Fix:** Run `npx nuxt-backend init` for a missing file. Move each 0.6 file's options into `defineBackend`, then delete the file ([Where the 0.6 files went](/docs/operate/releases/upgrade#where-the-06-files-went))."
+      "entry": "### `backend-file`\n\n`<functions dir>/backend.ts` exists, calls `defineBackend`, and exports the packaged functions (`export * from 'nuxt-backend/api'`, or a list of them), read from the source without running it. No finding before there is a functions directory, or in Convex Auth mode.\n\n**backend.ts**. In dev: fails when the file is missing, calls no `defineBackend`, or exports no packaged function; otherwise warns.\n\n**Why it matters:** Without the call every packaged function refuses with `unavailable`, and without the export the deployment has none of them. **Fix:** Run `npx nuxt-backend init` for a missing file."
     },
     "config-file": {
       "capability": "data",
@@ -149,7 +143,7 @@
       "capability": "data",
       "title": "Mounts and routes",
       "url": "/docs/reference/cli/diagnostics#convex-config",
-      "entry": "### `convex-config`\n\n`convex.config.ts` mounts every component the scaffold's own mounts, plus each component the scaffold leaves out once a file of the functions directory imports it directly (the action cache, an aggregate, migrations, or `Crons` from `@convex-dev/crons`), and, when the `backend` mount forwards an `env` object of its own, forwards every name the component declares (`MONITORING_DSN` among them) and none of the names `0.2.0` removed (`EMAIL_TEST_MODE`, `MONITORING_ENVIRONMENT` and the rest). The list is read from the managed `convex.config.ts` of the installed version. A mount anywhere in the file counts, a branch included; a component marked `// nuxt-backend-unmounted: <name>` is left out on purpose. A file that does not parse warns.\n\n**Mounts and routes**. In dev: fails when a missing component is already needed by a backend file (`components.<name>`, an option of `defineBackend` that reads it, or a direct import of one the scaffold leaves out), or the mount forwards a name `0.2.0` removed, which the deployment no longer declares, so the push fails; otherwise warns. `--fix` applies the fix.\n\n**Why it matters:** A project scaffolded by an earlier release lacks what later ones added, and the features that need it stay off; a component the code needs but nothing mounts fails the push. **Fix:** `doctor --fix` adds each missing import and `app.use(…)` after the ones the managed file lists before it, and each missing forwarded name after the one the component declares before it, and deletes a forward `0.2.0` removed when it is the scaffold's own line (`NAME: app.env.NAME`, a comment ending the line going with it; one written another way stays, and it says so), keeping a BOM, CRLF line ends and comments. It mounts only on a top-level `defineApp()` variable, re-parses the result before writing it, and leaves alone, saying why: a file that does not parse, an app built in a function, an import it cannot match to a mount, a scaffold name mounted from another file, and an optional mount while its package is not installed."
+      "entry": "### `convex-config`\n\n`convex.config.ts` mounts every component the scaffold's own mounts, plus each component the scaffold leaves out once a file of the functions directory imports it directly (the action cache, an aggregate, migrations, or `Crons` from `@convex-dev/crons`), and, when the `backend` mount forwards an `env` object of its own, forwards every name the component declares (`MONITORING_DSN` among them). The list is read from the managed `convex.config.ts` of the installed version. A mount anywhere in the file counts, a branch included; a component marked `// nuxt-backend-unmounted: <name>` is left out on purpose. A file that does not parse warns.\n\n**Mounts and routes**. In dev: fails when a missing component is already needed by a backend file (`components.<name>`, an option of `defineBackend` that reads it, or a direct import of one the scaffold leaves out); otherwise warns. `--fix` applies the fix.\n\n**Why it matters:** A project scaffolded by an earlier release lacks what later ones added, and the features that need it stay off; a component the code needs but nothing mounts fails the push. **Fix:** `doctor --fix` adds each missing import and `app.use(…)` after the ones the managed file lists before it, and each missing forwarded name after the one the component declares before it, keeping a BOM, CRLF line ends and comments. It mounts only on a top-level `defineApp()` variable, re-parses the result before writing it, and leaves alone, saying why: a file that does not parse, an app built in a function, an import it cannot match to a mount, a scaffold name mounted from another file, and an optional mount while its package is not installed."
     },
     "function-contract": {
       "capability": "data",
@@ -734,7 +728,7 @@
         "deployment-auth-secret",
         "env-defaults"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "SITE_URL": {
       "capability": "auth",
@@ -748,7 +742,7 @@
         "deployment-site-url",
         "env-defaults"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "BACKEND_ENVIRONMENT": {
       "capability": "data",
@@ -760,7 +754,7 @@
       "checkedBy": [
         "deployment-backend-environment"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_API_KEY": {
       "capability": "email",
@@ -772,7 +766,7 @@
         "email-transport",
         "deployment-email-api-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_FROM": {
       "capability": "email",
@@ -784,7 +778,7 @@
       "checkedBy": [
         "deployment-email-from"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_MARKETING_FROM": {
       "capability": "email",
@@ -794,7 +788,7 @@
       "example": "Acme News <news@news.acme.com>",
       "without": "marketing mail goes from EMAIL_FROM",
       "checkedBy": [],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_REGION": {
       "capability": "email",
@@ -804,7 +798,7 @@
       "example": "eu-west-1",
       "without": "the provider's default region",
       "checkedBy": [],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_WEBHOOK_SECRET": {
       "capability": "email",
@@ -817,7 +811,7 @@
         "deployment-email-webhook-secret",
         "email-webhook-route"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_DEV_INBOX": {
       "capability": "email",
@@ -829,7 +823,7 @@
       "checkedBy": [
         "deployment-email-dev-inbox"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "BILLING_PROVIDER": {
       "capability": "billing",
@@ -839,7 +833,7 @@
       "example": "polar",
       "without": "billing sells through Polar, on the Convex component the package builds billing on",
       "checkedBy": [],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "BILLING_ACCESS_TOKEN": {
       "capability": "billing",
@@ -852,7 +846,7 @@
         "deployment-billing-access-token",
         "billing-organization"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "BILLING_WEBHOOK_SECRET": {
       "capability": "billing",
@@ -865,7 +859,7 @@
         "deployment-billing-webhook-secret",
         "billing-webhook-route"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "AI_GATEWAY_API_KEY": {
       "capability": "ai",
@@ -876,7 +870,7 @@
       "checkedBy": [
         "deployment-ai-gateway-api-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "CONTENT_SAFETY_ENDPOINT": {
       "capability": "ai",
@@ -887,7 +881,7 @@
       "checkedBy": [
         "deployment-content-safety-endpoint"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "CONTENT_SAFETY_KEY": {
       "capability": "ai",
@@ -898,7 +892,7 @@
       "checkedBy": [
         "deployment-content-safety-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "SECOND_OPINION_KEY": {
       "capability": "ai",
@@ -909,7 +903,7 @@
       "checkedBy": [
         "deployment-second-opinion-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "KNOWN_ABUSE_KEY": {
       "capability": "ai",
@@ -920,7 +914,7 @@
       "checkedBy": [
         "deployment-known-abuse-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PROVENANCE_PRIVATE_KEY": {
       "capability": "ai",
@@ -931,7 +925,7 @@
       "checkedBy": [
         "deployment-provenance-private-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PROVENANCE_CERTIFICATE": {
       "capability": "ai",
@@ -942,7 +936,7 @@
       "checkedBy": [
         "deployment-provenance-certificate"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PUSH_PUBLIC_KEY": {
       "capability": "notifications",
@@ -953,7 +947,7 @@
       "checkedBy": [
         "deployment-push-public-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PUSH_PRIVATE_KEY": {
       "capability": "notifications",
@@ -964,7 +958,7 @@
       "checkedBy": [
         "deployment-push-private-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PROTECTION_PROOF_SECRET": {
       "capability": "protection",
@@ -977,7 +971,7 @@
         "protection-proof",
         "bot-protection"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PROTECTION_CLIENT_IP_HEADER": {
       "capability": "protection",
@@ -987,7 +981,7 @@
       "example": "cf-connecting-ip",
       "without": "the app's server takes a visitor's address from the connection, or behind a proxy on a private network from the last public entry of `x-forwarded-for`: behind a CDN, that is the CDN's address, so visitors share one rate limit per address. On Vercel, Cloudflare, Netlify, Deno Deploy and AWS Lambda it reads the header the host writes. A server built with Nitro's `bun` or `deno-server` preset is not told who connects, so it reads no address, and visitors share that limit too",
       "checkedBy": [],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PROTECTION_CHALLENGE_SECRET_KEY": {
       "capability": "protection",
@@ -1000,7 +994,7 @@
         "protection-challenge-keys",
         "bot-protection"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "MONITORING_DSN": {
       "capability": "monitoring",
@@ -1013,7 +1007,7 @@
         "deployment-monitoring-dsn",
         "monitoring-app"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "NUXT_PUBLIC_BACKEND_URL": {
       "capability": "data",
@@ -1025,7 +1019,7 @@
       "checkedBy": [
         "backend-site-url"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "NUXT_PUBLIC_BACKEND_SITE_URL": {
       "capability": "data",
@@ -1038,7 +1032,7 @@
         "backend-site-url",
         "site-auth-proxy"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY": {
       "capability": "protection",
@@ -1050,7 +1044,7 @@
       "checkedBy": [
         "protection-challenge-keys"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     }
   },
   "composables": {
@@ -1997,42 +1991,42 @@
       "tab": "Ship",
       "tier": "stable",
       "summary": "The processors an app on the package hands personal data to, as a table: who, what each handles, where, and its agreement.",
-      "url": "/docs/reference/components/shell#legalprocessors",
+      "url": "/docs/reference/components/legal#legalprocessors",
       "entry": "## `<LegalProcessors>`\n\nThe processors an app on the package hands personal data to, as a table: who, what each handles, where, and its agreement. The ones of the capabilities the app uses come from src/convex/auth/account/legal.ts, each where `appConfig.backend.legal.locations` says, then the app's own (`appConfig.backend.legal.processors`). The privacy and subprocessors pages show it; a Content page of your own does too, globally registered for Markdown, so your policy lists what the app runs. The logic is `useLegalProcessors`, so markup of your own can do the same.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/shell/components/LegalProcessors.vue` |\n| Rendered by | the `/legal/accessibility` page (`pages.accessibility`) and the `/legal/privacy` page (`pages.privacy`) and the `/legal/subprocessors` page (`pages.subprocessors`) and the `/legal/terms` page (`pages.terms`), inside their components |\n| Family | `data-legal` |\n| Labels | [`legal`](/docs/reference/configuration/labels#legal) |\n| Slots | none |\n| Events | none |\n| States | ready |\n| Parts | none: swap the whole component |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `labels` | `LabelGroupOverrides<'legal'>` | none | Copy for this table, over `appConfig.backend.labels.legal` and the translations. |\n\n**Accessibility:** A table whose column headers and row headers (each processor's name) are `th` cells with their scope, so a screen reader names the column and the processor of every cell; it scrolls sideways inside its own box on a narrow screen rather than squeezing; each agreement is a link that says it is one, described by its processor's name, so a column of them reads apart."
     },
     "LegalStorage": {
       "tab": "Ship",
       "tier": "stable",
       "summary": "Every cookie and storage key the package writes for the capabilities the app uses, then the app's own (`appConfig.backend.legal.storage`), as a table: its name, where it lives, what it is for, how long it lasts, and whether it waits for the person's permission.",
-      "url": "/docs/reference/components/shell#legalstorage",
+      "url": "/docs/reference/components/legal#legalstorage",
       "entry": "## `<LegalStorage>`\n\nEvery cookie and storage key the package writes for the capabilities the app uses, then the app's own (`appConfig.backend.legal.storage`), as a table: its name, where it lives, what it is for, how long it lasts, and whether it waits for the person's permission. The privacy page shows it; a Content page of your own does too, globally registered for Markdown, so your cookie policy lists what the app writes. The logic is `useLegalStorage`, so markup of your own can do the same.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/shell/components/LegalStorage.vue` |\n| Rendered by | the `/legal/accessibility` page (`pages.accessibility`) and the `/legal/privacy` page (`pages.privacy`) and the `/legal/subprocessors` page (`pages.subprocessors`) and the `/legal/terms` page (`pages.terms`), inside their components |\n| Family | `data-legal` |\n| Labels | [`legal`](/docs/reference/configuration/labels#legal) |\n| Slots | none |\n| Events | none |\n| States | ready |\n| Parts | none: swap the whole component |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `labels` | `LabelGroupOverrides<'legal'>` | none | Copy for this table, over `appConfig.backend.labels.legal` and the translations. |\n\n**Accessibility:** A table whose column headers and row headers (each cookie's or key's name, as code) are `th` cells with their scope; whether an item waits for permission is a word in its own column, never a colour."
     },
     "LegalDetail": {
       "tab": "Ship",
       "tier": "stable",
       "summary": "One of the company details `appConfig.backend.legal` holds, inside a sentence of yours: the company, its address and phone, the contact, the data protection officer, the registration number, the share capital, the VAT line, the publication director, the host or the consumer mediator.",
-      "url": "/docs/reference/components/shell#legaldetail",
+      "url": "/docs/reference/components/legal#legaldetail",
       "entry": "## `<LegalDetail>`\n\nOne of the company details `appConfig.backend.legal` holds, inside a sentence of yours: the company, its address and phone, the contact, the data protection officer, the registration number, the share capital, the VAT line, the publication director, the host or the consumer mediator. The contact and the officer are links when they are an address or a URL, the phone a `tel:` link, and the mediator links its site. Write a detail once in app config, and every page that names it says the same, a Content page included: it is globally registered for Markdown. Unset, it renders nothing; in development it marks the gap, so an unfinished page never passes for a finished one. The logic is `useLegalDetail`, so markup of your own can do the same.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/shell/components/LegalDetail.vue` |\n| Rendered by | no ready-made page: place it yourself |\n| Family | `data-legal` |\n| Labels | [`legal`](/docs/reference/configuration/labels#legal) |\n| Slots | none |\n| Events | none |\n| States | ready, missing |\n| Parts | none: swap the whole component |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `field` | `LegalDetailField` | required | Which detail: `company`, `address`, `contact`, `dpo`, `phone`, `registration`, `capital`, `vat`, `director`, `host` or `mediator`. |\n| `labels` | `LabelGroupOverrides<'legal'>` | none | Copy for the development mark, over `appConfig.backend.labels.legal` and the translations. |\n\n**Accessibility:** Inline text inside the sentence it completes; a contact is a link whose name is the address itself, and a link that leaves the site opens apart; an unset detail renders nothing, and in development a marked note naming the key."
     },
     "LegalVersion": {
       "tab": "Ship",
       "tier": "stable",
       "summary": "The version of one of your documents, as `defineBackend({ account: { consents } })` declares it in `backend/backend.ts`: the version the consent ledger records when someone agrees, so the page and the record never disagree.",
-      "url": "/docs/reference/components/shell#legalversion",
+      "url": "/docs/reference/components/legal#legalversion",
       "entry": "## `<LegalVersion>`\n\nThe version of one of your documents, as `defineBackend({ account: { consents } })` declares it in `backend/backend.ts`: the version the consent ledger records when someone agrees, so the page and the record never disagree. Raise it there, and every page that prints it follows, a Content page included: it is globally registered for Markdown. Until the deployment answers, and for a kind it does not declare, it renders nothing; in development it marks a kind it does not declare. The logic is `useLegalVersion`, so markup of your own can do the same.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/shell/components/LegalVersion.vue` |\n| Rendered by | no ready-made page: place it yourself |\n| Family | `data-legal` |\n| Labels | [`legal`](/docs/reference/configuration/labels#legal) |\n| Slots | none |\n| Events | none |\n| States | ready, empty |\n| Parts | none: swap the whole component |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `kind` | `string` | required | The consent kind whose version to print: `privacy`, `terms`, or a kind of yours. |\n| `labels` | `LabelGroupOverrides<'legal'>` | none | Copy for the development mark, over `appConfig.backend.labels.legal` and the translations. |\n\n**Accessibility:** Inline text inside the sentence it completes, rendered only once the deployment answers, so it never reads a placeholder; in development a marked note names a kind the backend does not declare."
     },
     "LegalContactPoints": {
       "tab": "Ship",
       "tier": "stable",
       "summary": "The single points of contact the EU Digital Services Act asks every host to name: one for the authorities of the member states, the Commission and the Board (Art. 11), one for the people who use the app (Art. 12, `legal.contact` unless you name another), and the languages you answer in, from `appConfig.backend.legal.contactPoints`.",
-      "url": "/docs/reference/components/shell#legalcontactpoints",
+      "url": "/docs/reference/components/legal#legalcontactpoints",
       "entry": "## `<LegalContactPoints>`\n\nThe single points of contact the EU Digital Services Act asks every host to name: one for the authorities of the member states, the Commission and the Board (Art. 11), one for the people who use the app (Art. 12, `legal.contact` unless you name another), and the languages you answer in, from `appConfig.backend.legal.contactPoints`. The terms page shows it; a Content page of your own does too, globally registered for Markdown. With no contact set, it renders nothing. The logic is `useLegalContactPoints`, so markup of your own can do the same.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/shell/components/LegalContactPoints.vue` |\n| Rendered by | the `/legal/accessibility` page (`pages.accessibility`) and the `/legal/privacy` page (`pages.privacy`) and the `/legal/subprocessors` page (`pages.subprocessors`) and the `/legal/terms` page (`pages.terms`), inside their components |\n| Family | `data-legal` |\n| Labels | [`legal`](/docs/reference/configuration/labels#legal) |\n| Slots | none |\n| Events | none |\n| States | ready, empty |\n| Parts | none: swap the whole component |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `labels` | `LabelGroupOverrides<'legal'>` | none | Copy for this list, over `appConfig.backend.labels.legal` and the translations. |\n| `except` | `ReadonlyArray<'authorities' \\| 'users'>` | none | Points to leave out, for a page that names them already: the terms page leaves out the users' point when it is `legal.contact`, which it names in a sentence. |\n\n**Accessibility:** A description list whose terms say who each contact is for and whose details hold the contact, a link whose name is the address itself; the languages are words in the reader's language, never flags; with no contact set it renders nothing."
     },
     "LegalModeration": {
       "tab": "Ship",
       "tier": "stable",
       "summary": "How content is moderated, as the EU Digital Services Act asks a host's terms to say (Art. 14): a person on your team decides every report, every notice and every appeal, through the admin console's Reports tab; and the automated tools that check content (`appConfig.backend.legal.moderation`), each with what it checks and whether its verdict takes effect on its own or waits for a person.",
-      "url": "/docs/reference/components/shell#legalmoderation",
+      "url": "/docs/reference/components/legal#legalmoderation",
       "entry": "## `<LegalModeration>`\n\nHow content is moderated, as the EU Digital Services Act asks a host's terms to say (Art. 14): a person on your team decides every report, every notice and every appeal, through the admin console's Reports tab; and the automated tools that check content (`appConfig.backend.legal.moderation`), each with what it checks and whether its verdict takes effect on its own or waits for a person. The terms page shows it; a Content page of your own does too, globally registered for Markdown. The logic is `useLegalModeration`, so markup of your own can do the same.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/shell/components/LegalModeration.vue` |\n| Rendered by | the `/legal/accessibility` page (`pages.accessibility`) and the `/legal/privacy` page (`pages.privacy`) and the `/legal/subprocessors` page (`pages.subprocessors`) and the `/legal/terms` page (`pages.terms`), inside their components |\n| Family | `data-legal` |\n| Labels | [`legal`](/docs/reference/configuration/labels#legal) |\n| Slots | none |\n| Events | none |\n| States | ready |\n| Parts | none: swap the whole component |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `labels` | `LabelGroupOverrides<'legal'>` | none | Copy for this statement, over `appConfig.backend.labels.legal` and the translations. |\n\n**Accessibility:** Plain sentences, then a table whose column headers and row headers (each tool's name) are `th` cells with their scope; how a tool decides is a word in its own column, never a colour."
     }
   }

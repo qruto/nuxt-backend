@@ -13,9 +13,9 @@ import { generateSecret, migrationsOutcome, migrationsUnanswered, productionOrig
 // first, then the app against it, with the project's own package manager.
 // A preview sells from the catalog and billing.generated.ts the push
 // carries, so it needs no step of its own for products; production runs the
-// package's data migrations and the workpool backfill on the backend it
-// pushed, as `upgrade --prod --yes` does, and fails the build only on a
-// migration that failed.
+// package's data migrations on the backend it pushed, as
+// `upgrade --prod --yes` does, and fails the build only on a migration that
+// failed.
 
 export interface BuildDeps {
   backend: Pick<DeployBackend, 'envNames' | 'setEnv'>
@@ -24,7 +24,7 @@ export interface BuildDeps {
   env: Readonly<Record<string, string | undefined>>
   /** The project's package manager: what runs the app's build and the package's CLI. */
   packageManager: PackageManager
-  /** Production's data migrations and workpool backfill, once the push is up. Absent: not run. */
+  /** Production's data migrations, once the push is up. Absent: not run. */
   migrate?: () => Promise<DeploymentMigrations>
   print: (line: string) => void
 }
@@ -104,8 +104,8 @@ export async function runBuild(deps: BuildDeps): Promise<number> {
  * that runs them and built the app against it. The new backend is live by
  * now whatever they answer, so a failed build holds back only the app: the
  * host keeps the previous one, against the new backend. A production that
- * did not answer, or a pool that refused the backfill, is a warning, then:
- * the build passes and `upgrade --prod --yes` finishes them. A migration
+ * did not answer is a warning, then: the build passes and
+ * `upgrade --prod --yes` finishes them. A migration
  * that reports it failed still fails the build, as it needs a person, and a
  * failed build is where the host shows one.
  */

@@ -64,3 +64,5 @@ export const HEADLESS_IMPORTS = 'A component\'s own composable is imported from 
 export const VISITOR_ADDRESS = 'A Bun or Deno server names the header with the visitor\'s address'
 
 export const PRODUCTION_FLAG = 'A command writes production only with `--prod`'
+
+export const LAST_OF_0_6 = 'The last of the move from 0.6 is gone'

@@ -8,7 +8,6 @@ import { loadCommandTree } from '../../src/cli/contract'
 import { main } from '../../src/cli/main'
 import { diagnose } from '../../src/diagnostics/engine'
 import { formatCapabilities, terminalShowsColor, type StatusReport } from '../../src/diagnostics/status'
-import { REQUIRED_FUNCTION_EXPORTS } from '../../src/contract'
 import { runConvex } from '#hub/convex-cli'
 import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities'
 import { scaffoldBackendFiles } from '../../src/scaffold'
@@ -31,9 +30,7 @@ vi.mock('#hub/convex-cli', () => ({
       // Every public function the app's lock lists, each under backend.js: a deployment that took the push.
       const { readLock } = await import('../../src/api-lock')
       const lock = readLock(rootDir)
-      // A 0.6 app's contract besides, by file.
-      const scaffolded = Object.entries(REQUIRED_FUNCTION_EXPORTS).flatMap(([module, names]) => names.map(name => `${module}.js:${name}`))
-      const functions = [...Object.keys(lock && 'functions' in lock ? lock.functions : {}).map(name => `backend.js:${name}`), ...scaffolded].map(identifier => ({ identifier }))
+      const functions = Object.keys(lock && 'functions' in lock ? lock.functions : {}).map(name => ({ identifier: `backend.js:${name}` }))
       return { stdout: JSON.stringify({ url: 'https://happy-otter-123.convex.cloud', functions }), stderr: '' }
     }
     if (args[0] === 'run') return { stdout: '{}', stderr: '' }

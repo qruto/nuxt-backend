@@ -8,7 +8,7 @@ import { bundleDuplicatesFindings } from '../../bundle-duplicates'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectEnvDefaultNames } from '../../env-defaults'
-import { BACKEND_ENV, OPTIONAL_DEPLOYMENT_ENV, REMOVED_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from '../../convex/core/env-registry'
+import { BACKEND_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from '../../convex/core/env-registry'
 import { deploymentEnvId, finding, type PreflightFinding } from '../findings'
 import { billingWebhookSecretHint } from '../preflight'
 import { resolveFunctionsDir } from '../../functions-dir'
@@ -96,23 +96,6 @@ function optionalDeploymentEnvFinding(name: string, degradation: string, isSet: 
 }
 
 /**
- * Variables an earlier preview read that `0.2.0` removed, still set on the
- * deployment: nothing reads them, and they say what no longer decides the
- * mode. The ones `BACKEND_ENVIRONMENT` replaced are the point; the rest are
- * leftovers.
- */
-function removedEnvFinding(deployed: readonly string[], { prod }: { prod: boolean }): PreflightFinding {
-  const left = REMOVED_DEPLOYMENT_ENV.filter(name => deployed.includes(name))
-  if (left.length === 0) return finding('deployment-removed-env', 'pass', 'No variable that 0.2.0 removed is still set on the deployment.')
-  return finding(
-    'deployment-removed-env',
-    'warn',
-    `${left.join(', ')} ${left.length === 1 ? 'is' : 'are'} still set on the deployment, and nothing reads ${left.length === 1 ? 'it' : 'them'} any more: BACKEND_ENVIRONMENT decides the modes they once set.`,
-    left.map(name => `npx convex env remove${prod ? ' --prod' : ''} ${name}`).join('; '),
-  )
-}
-
-/**
  * Deployment-side env presence (names only — values never read). Two tiers:
  * AUTH_SECRET + SITE_URL are required (fail); the rest are optional and
  * report the designed degradation (warn). The gateway key is needed only
@@ -144,7 +127,6 @@ export function deploymentEnvFindings(rootDir: string, deployed: string[] | null
       if (valued) return valued
       return optionalDeploymentEnvFinding(name, degradation, deployed.includes(name), { prod })
     }),
-    removedEnvFinding(deployed, { prod }),
     moderationImagesFinding(rootDir),
     moderationProvidersFinding(rootDir),
   ]

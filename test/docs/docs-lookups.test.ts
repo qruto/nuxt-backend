@@ -33,6 +33,13 @@ describe('the generated lookups', () => {
     expect(currentText(file), 'run pnpm docs:lookups').toBe(expectedText(file))
   }, 30_000)
 
+  it('every composable has a section with its signature, or with the members it returns', () => {
+    const page = read(contentFile('/docs/reference/nuxt/composables'))
+    const names = ['composables', 'headless'].flatMap(name => [...region('/docs/reference/nuxt/composables', name).matchAll(/^\| \[?`(use\w+)`/gm)].map(match => match[1]!))
+    expect(names.length).toBeGreaterThan(80)
+    for (const name of names) expect(page.split(`\n### \`${name}\`\n`)[1]?.split('\n#')[0], name).toMatch(new RegExp(`function ${name}[(<]|Returns \`\\{ `))
+  })
+
   it('own every region a file marks, and nothing else', () => {
     const files = [...walk('website/content', ['.md']).map(file => file.slice(file.indexOf('website/content/'))), 'README.md', 'website/shared/docs-routes.ts']
     const marked = files.flatMap(file => regionNames(file, read(file)).map(name => `${file}#${name}`))

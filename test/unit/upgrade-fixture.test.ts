@@ -1,26 +1,22 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { packagedFunctions } from '../../src/api-lock'
 import { repairProjectFiles } from '../../src/cli/repair'
-import { leftoverFiles, onLayout06 } from '../../src/layout'
 import { convexConfigFinding, readConvexConfigDrift } from '../../src/convex-config'
-import { MANAGED_FILES } from '../../src/managed-files'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { ADDED_SINCE_BASE, checkoutBaseStarter, removeFixture, UPGRADE_BASE } from '../helpers/upgrade-fixture'
 
-// The upgrade fixture: the starter as it shipped at UPGRADE_BASE, on the
-// 0.6 layout. `doctor --fix` (its file half; the env push needs a
-// deployment) leaves it on that layout and adds exactly what 0.6's scaffold
-// gained since; `upgrade` moves it to backend.ts, and leaves it what a new
-// app is today beside the 0.6 files it lists to delete.
+// The upgrade fixture: the starter as it shipped at UPGRADE_BASE. `doctor
+// --fix` (its file half; the env push needs a deployment) adds exactly what
+// the scaffold gained since and leaves the lock; `upgrade` rewrites the lock
+// too, and leaves the starter what a new app is today.
 // test/e2e/upgrade.test.ts typechecks and builds the result.
 
 let dir: string
 let repair: Awaited<ReturnType<typeof repairProjectFiles>>
 let before: string[]
-let texts: Record<string, string>
+let lockBefore: string
 let driftBefore: Awaited<ReturnType<typeof readConvexConfigDrift>>
 
 /** Every file of the functions directory and its text. */
@@ -31,7 +27,7 @@ function backendFiles(root: string): Record<string, string> {
 beforeAll(async () => {
   dir = checkoutBaseStarter(join(tmpdir(), 'nuxt-backend-upgrade'))
   before = readdirSync(join(dir, 'backend')).sort()
-  texts = backendFiles(dir)
+  lockBefore = readFileSync(join(dir, 'backend/api.lock.json'), 'utf-8')
   driftBefore = await readConvexConfigDrift(dir)
   repair = await repairProjectFiles(dir)
 }, 60_000)
@@ -58,9 +54,8 @@ describe(`the ${UPGRADE_BASE} starter, after doctor --fix`, () => {
     expect(forwarded?.replace('backend/convex.config.ts: forwarded ', '').split(', ') ?? []).toEqual(ADDED_SINCE_BASE.forwards)
   })
 
-  it('stays on the 0.6 layout: nothing of 0.7 is written beside its files, and no file changes', () => {
-    expect(onLayout06(dir)).toBe(true)
-    expect(backendFiles(dir)).toEqual(texts)
+  it('holds every file a new app has, and its own lock, which only upgrade rewrites', () => {
+    expect(backendFiles(dir)).toEqual({ ...BACKEND_FILE_TEMPLATES, 'api.lock.json': lockBefore })
   })
 
   it('then passes the convex-config check', async () => {
@@ -73,48 +68,33 @@ describe(`the ${UPGRADE_BASE} starter, after doctor --fix`, () => {
 })
 
 describe(`the ${UPGRADE_BASE} starter, after upgrade`, () => {
-  let moved: string
-  let move: Awaited<ReturnType<typeof repairProjectFiles>>
+  let upgraded: string
+  let upgrade: Awaited<ReturnType<typeof repairProjectFiles>>
 
   beforeAll(async () => {
-    moved = checkoutBaseStarter(join(tmpdir(), 'nuxt-backend-upgrade'))
-    move = await repairProjectFiles(moved, undefined, { move: true, lock: true })
+    upgraded = checkoutBaseStarter(join(tmpdir(), 'nuxt-backend-upgrade'))
+    upgrade = await repairProjectFiles(upgraded, undefined, { lock: true })
   }, 60_000)
 
   afterAll(() => {
-    if (moved) removeFixture(moved)
+    if (upgraded) removeFixture(upgraded)
   })
 
-  it('writes backend.ts, the generated config and the lock, as a new app has them', () => {
-    expect(move.written).toEqual(['backend/backend.ts', 'backend/config.generated.ts', 'backend/api.lock.json'])
-    for (const file of ['backend.ts', 'config.generated.ts', 'api.lock.json']) expect(readFileSync(join(moved, 'backend', file), 'utf-8'), file).toBe(BACKEND_FILE_TEMPLATES[file])
-    expect(onLayout06(moved)).toBe(false)
+  it('has the backend files a new app has, the lock included', () => {
+    expect(backendFiles(upgraded)).toEqual(BACKEND_FILE_TEMPLATES)
   })
 
-  it('replaces the three files that held 0.6\'s scaffold text with the managed files', () => {
-    expect(move.layout).toEqual({ moved: true, replaced: MANAGED_FILES.map(file => `backend/${file}`), kept: [] })
-    for (const file of MANAGED_FILES) expect(readFileSync(join(moved, 'backend', file), 'utf-8'), file).toBe(BACKEND_FILE_TEMPLATES[file])
-  })
-
-  it('deletes nothing, changes no other file but the billing ids, and lists the 0.6 files to delete by hand', () => {
-    const after = backendFiles(moved)
-    const rewritten: readonly string[] = [...MANAGED_FILES, 'billing.generated.ts']
-    for (const file of before) expect(existsSync(join(moved, 'backend', file)), file).toBe(true)
-    for (const file of before.filter(file => !rewritten.includes(file))) expect(after[file], file).toBe(texts[file])
-    expect(leftoverFiles(moved)).toEqual(before.filter(file => ![...rewritten, 'billing.catalog.ts'].includes(file)).sort().map(file => `backend/${file}`))
-  })
-
-  it('locks every public function the package deploys, each one added', () => {
-    const publicNames = packagedFunctions().filter(fn => fn.visibility === 'public').map(fn => fn.name)
-    expect(move.lock?.added.slice().sort()).toEqual(publicNames.slice().sort())
-    expect(move.lock).toMatchObject({ removed: [], changed: [] })
-  })
-
-  it('then passes the convex-config check, against the managed files', async () => {
-    expect(await convexConfigFinding(moved)).toMatchObject({ id: 'convex-config', status: 'pass' })
+  it('names how the lock moved: each function the package gained, lost or changed since', () => {
+    const functionsOf = (lock: string) => (JSON.parse(lock) as { functions: Record<string, string> }).functions
+    const [was, is] = [functionsOf(lockBefore), functionsOf(BACKEND_FILE_TEMPLATES['api.lock.json']!)]
+    expect(upgrade.lock).toEqual({
+      added: Object.keys(is).filter(name => !(name in was)).sort(),
+      removed: Object.keys(was).filter(name => !(name in is)).sort(),
+      changed: Object.keys(is).filter(name => name in was && was[name] !== is[name]).sort(),
+    })
   })
 
   it('changes nothing on a second run, and finds the lock current', async () => {
-    expect(await repairProjectFiles(moved, undefined, { move: true, lock: true })).toEqual({ written: [], changes: [], layout: { moved: false, replaced: [], kept: [] }, lock: { added: [], removed: [], changed: [] } })
+    expect(await repairProjectFiles(upgraded, undefined, { lock: true })).toEqual({ written: [], changes: [], lock: { added: [], removed: [], changed: [] } })
   })
 })

@@ -5,7 +5,8 @@ import type { DocsCollectionItem } from '@nuxt/content'
 // source), changed: Docus draws the aside's bottom block only under a table
 // of contents, so on a page without headings the related pages, "Was this
 // helpful?" and the last-updated date never showed. There the block stands
-// alone, in the same place.
+// alone, in the same place. Docus shows the column from `lg`, where its
+// headings had room for five letters: here it starts at `xl`.
 const props = defineProps<{
   page?: DocsCollectionItem | null
 }>()
@@ -29,7 +30,7 @@ const contentTocVariants = useUIConfig('contentToc')
       :color="contentTocVariants.color"
       :title="appConfig.toc?.title || t('docs.toc')"
       :links="links"
-      :class="{ 'hidden lg:block': subNavigationMode }"
+      :class="{ 'hidden xl:block': subNavigationMode }"
     >
       <template #bottom>
         <DocsAsideRightBottom />
@@ -38,7 +39,7 @@ const contentTocVariants = useUIConfig('contentToc')
 
     <div
       v-else
-      class="sticky top-(--ui-header-height) hidden max-h-[calc(100vh-var(--ui-header-height))] overflow-y-auto py-8 lg:block"
+      class="sticky top-(--ui-header-height) hidden max-h-[calc(100vh-var(--ui-header-height))] overflow-y-auto -mx-4 px-4 py-8 xl:block"
     >
       <DocsAsideRightBottom standalone />
     </div>

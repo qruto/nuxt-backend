@@ -4,19 +4,21 @@ description: "What the module adds to your Nuxt app beside its composables: the 
 kind: reference
 capability: tools
 navigation:
-  title: Server, client and aliases
+  title: Overview
   icon: i-lucide-terminal
 ---
 
-The module adds four things to your app. Two have pages of their own: every [composable](/docs/reference/nuxt/composables) with its signature, and the [conventions](/docs/reference/nuxt/conventions) they all follow. The other two are on this page: what your server and your one-off calls use, and the `#backend` import aliases.
+The module adds four things to your app. Two have pages of their own: every [composable](/docs/reference/nuxt/composables) with its signature, and the [conventions](/docs/reference/nuxt/conventions) they all follow. This page covers the other two: the calls your server code and your one-off code make, and the `#backend` import aliases.
 
 ## Server utilities
 
-The module auto-imports a few helpers in `server/` and in your server routes, so the app's server can call the backend for a request. The fetch and preload helpers are the base module's, and mirror the official `convex/nextjs` surface. `backendAuth` is the package's: the same calls, made as the signed-in person.
+The module auto-imports a few helpers in `server/` and in your server routes, so the app's server can call the backend for a request. The fetch and preload helpers are the base module's, and have the same names as those of the official `convex/nextjs`. `backendAuth` is the package's: the same calls, made as the signed-in person.
 
-There are no agent-tool utilities: the end-user MCP endpoint, and with it the helpers that wrote its tools, waits for a later release ([Roadmap](/docs/start/roadmap)).
+There are no helpers for writing agent tools yet. They come in a later release, with the MCP (Model Context Protocol) endpoint for the people who use your app ([Roadmap](/docs/start/roadmap)).
 
 ### Fetch and preload
+
+The first three run one function and return its result. `preloadQuery` reads a query for a page to keep live, and `preloadedQueryResult` gives the value it read:
 
 ```ts
 function fetchQuery<Q extends FunctionReference<'query'>>(
@@ -45,7 +47,7 @@ interface NuxtConvexOptions {
 
 ### `backendAuth(event)`
 
-The signed-in caller's backend client for one request: the base module's `convexAuth(event)`, whose calls are [reported](/docs/operate/monitoring#what-gets-reported) with the function they ran when they fail with a crash or an `unavailable` refusal. It takes the event that `defineEventHandler` passes, from `nuxt/server` or the auto-imported one, or `useRequestEvent()` during server rendering:
+The signed-in caller's backend client for one request. It is the base module's `convexAuth(event)`, with error reports: a call that fails with a crash or an `unavailable` refusal is [reported](/docs/operate/monitoring#what-gets-reported) with the function it ran. It takes the event that `defineEventHandler` passes, from `nuxt/server` or the auto-imported one, or `useRequestEvent()` during server rendering:
 
 ```ts [server/api/stories.get.ts]
 import { defineEventHandler } from 'nuxt/server'
@@ -56,6 +58,8 @@ export default defineEventHandler(async (event) => {
   return fetchAuthQuery(api.stories.list)
 })
 ```
+
+It returns these calls:
 
 ```ts
 function backendAuth(event: ConvexBetterAuthEvent, opts?: GetTokenOptions & { convexSiteUrl?: string }): AuthedCalls
@@ -80,7 +84,7 @@ For server rendering and preloading, see Render data on the server.
 
 ## Backend client
 
-Returned by `useBackendClient()` and injected as `useNuxtApp().$convex`. Its class is the base module's `ConvexVueClient`. Most app code should prefer the composables; reach for the client for imperative one-off calls.
+`useBackendClient()` returns the backend client, which is also `useNuxtApp().$convex`. Its class is the base module's `ConvexVueClient`. Use the composables in most of your code, and the client for a one-off call, such as one in an event handler.
 
 ```ts
 class ConvexVueClient {
@@ -120,16 +124,16 @@ import type { Doc, Id } from '#backend/dataModel'
 
 | Alias | Resolves to | Exports |
 |---|---|---|
-| `#backend` | your Convex functions dir (`backend/` or `convex/`) | — |
+| `#backend` | your Convex functions dir (`backend/` or `convex/`) | your function files, by path |
 | `#backend/api` | `_generated/api` | `api`, `internal`, `components` |
 | `#backend/server` | `_generated/server` | `query`, `mutation`, `action`, `*Ctx`, … |
 | `#backend/dataModel` | `_generated/dataModel` | `DataModel`, `Doc`, `Id`, `TableNames` |
 | `#backend/_generated` | `_generated` (long form) | any generated file |
 
-The short aliases of `_generated` resolve to the same files as `#backend/_generated/*`, so use whichever you prefer.
+The short aliases of `_generated` resolve to the same files as `#backend/_generated/*`, so you can use either.
 
 ::warning
-Because `#backend/api`, `#backend/server`, and `#backend/dataModel` map straight to the generated modules, they **shadow** any function file you happen to name `api.ts` / `server.ts` / `dataModel.ts`. Import those via a different name (or `#backend/_generated/...`).
+`#backend/api`, `#backend/server` and `#backend/dataModel` always resolve to the generated files. They hide a function file of yours named `api.ts`, `server.ts` or `dataModel.ts`, so give such a file another name.
 ::
 
 ### Files of the package

@@ -15,9 +15,8 @@ import { MANAGED_FILE_TEMPLATES } from '../../src/templates'
 
 // What an app nobody visits spends. Every scheduled run is a billed function
 // call, found something to do or not, and every app that installs the
-// package pays for these around the clock: 0.6 spent about 200,000 a month,
-// a fifth of the free plan's million. So each thing that runs by itself is
-// listed here, with how often it runs on an idle app:
+// package pays for these around the clock, out of the free plan's million a
+// month. So each thing that runs by itself is listed here, with how often it runs on an idle app:
 //
 // - CRONS: the component's crons, each with the functions one idle run calls.
 // - CHAINS: the functions that schedule themselves again, and the app's

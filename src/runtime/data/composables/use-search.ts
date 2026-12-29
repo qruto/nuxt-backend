@@ -1,7 +1,7 @@
 import type { FunctionArgs, FunctionReference, FunctionReference_future, FunctionReturnType } from 'convex/server'
 import { computed, onScopeDispose, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import type { BackendError } from '../../core/utils/backend-error'
-import { useLiveQuery, warnSubjectFirst } from '../../core/utils/live-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 
 export interface UseSearchOptions<Query extends FunctionReference<'query'> | FunctionReference_future<'query'>> {
   /** Debounce, in milliseconds, before the term is sent to the server (a value, ref or getter; default 200). */
@@ -47,7 +47,6 @@ export function useSearch<Query extends FunctionReference<'query'> | FunctionRef
   term: MaybeRefOrGetter<string | null | undefined>,
   options: UseSearchOptions<Query> = {},
 ): UseSearchReturn<Query> {
-  warnSubjectFirst('useSearch', term, 'term', 'useSearch(query, term, options)')
   const termOf = () => {
     const value = toValue(term)
     return typeof value === 'string' ? value : ''

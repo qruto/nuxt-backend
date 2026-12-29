@@ -2,7 +2,6 @@ import { computed, ref, toValue, useId, type ComputedRef, type MaybeRefOrGetter,
 import { type GenerateUploadUrl, type UploadQueueItem, useUploadQueue } from 'nuxt-convex-module/client'
 import { type BackendError, failureOf, isTransient } from '../../core/utils/backend-error'
 import { defineBindings } from '../../core/utils/bindings'
-import { warnSubjectFirst } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { missingFunction } from '../../core/utils/missing-function'
@@ -120,7 +119,6 @@ export interface UseUploadFieldReturn {
  * ```
  */
 export function useUploadField(claim: UploadClaim, options: UseUploadFieldOptions = {}): UseUploadFieldReturn {
-  warnSubjectFirst('useUploadField', claim, 'claim', 'useUploadField(claim, options)')
   const labels = useLabels('upload', () => toValue(options.labels))
   const generateUploadUrl = options.generateUploadUrl
     ?? useBackendNamespace<{ generateUploadUrl?: GenerateUploadUrl }>('storage', 'UploadField').generateUploadUrl

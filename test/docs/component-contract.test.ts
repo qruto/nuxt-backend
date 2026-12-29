@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest'
+import { FAMILY_PAGES, familyPageOf } from '../../scripts/docs-lookups/components.mjs'
 import { UI_INTERNALS, UI_PARTS, uiPath, type UiEntry } from '../../src/ui/registry'
 import { COMPONENT_CONTRACT, CONTRACT_EXEMPT } from '../nuxt/component-contract'
 import { contentFile, read } from './helpers'
 
 // The component contract's rows (test/nuxt/component-contract.ts) are what
 // the docs promise: the Components reference lists each component's family,
-// label group, slots, events and states, and the Accessibility page its
+// label group, slots, events and states, and the component's own section its
 // guarantee word for word. A row that changes changes both pages.
 
 const components = read(contentFile('/docs/reference/components'))
-const accessibility = read('website/content/docs/04.build/7.ui/5.accessibility.md')
+const accessibility = read(contentFile('/docs/build/ui/accessibility'))
 const rows = Object.entries(COMPONENT_CONTRACT)
 
 /** The table row a page gives a component: the line that starts with its tag. */
@@ -43,13 +44,19 @@ describe('the Components reference', () => {
   })
 })
 
-describe('the Accessibility page', () => {
-  it('has a row for exactly the contracted components', () => {
-    expect(rowNames(accessibility, '## What each component guarantees').sort()).toEqual(Object.keys(COMPONENT_CONTRACT).sort())
+describe('the accessibility guarantees', () => {
+  const families = Object.keys(FAMILY_PAGES)
+  const page = (family: string) => read(contentFile(`/docs/reference/components/${family}`))
+
+  it('are on every family page the Accessibility page links', () => {
+    for (const family of families) expect(accessibility, family).toContain(`(/docs/reference/components/${family})`)
   })
 
-  it.each(rows)('gives <%s>\'s guarantee as its row says it', (name, row) => {
-    expect(rowOf(accessibility, name), name).toBe(`| \`<${name}>\` | ${row.a11y} |`)
+  it.each(rows)('give <%s>\'s own section what its row says', (name, row) => {
+    const text = page(familyPageOf(name))
+    const from = text.indexOf(`\n## \`<${name}>\`\n`)
+    expect(from, name).toBeGreaterThan(-1)
+    expect(text.slice(from + 1).split('\n## ')[0], name).toContain(`**Accessibility:** ${row.a11y}`)
   })
 })
 

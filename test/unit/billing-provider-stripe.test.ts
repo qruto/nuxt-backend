@@ -443,10 +443,8 @@ const fixtures: ProviderFixtures = {
 
 describeProvider('stripe', createStripeProvider, fixtures)
 
-// What the suite cannot ask of every provider: Stripe's own cases, the
-// 0.6 adapter's cases carried over (test/unit/billing-providers.test.ts,
-// test/convex-component/billing-commerce.test.ts), and the decisions of
-// this adapter, each against the same fake API.
+// What the suite cannot ask of every provider: Stripe's own cases
+// and the decisions of this adapter, each against the same fake API.
 
 const NOW = Date.UTC(2026, 11, 1, 12)
 const P2 = subscriptionState().currentPeriodEnd!
@@ -1070,14 +1068,14 @@ describe('stripe, the tax code Managed Payments asks of each product', () => {
   })
 })
 
-describe('stripe, adopting a price 0.6 sold (review of A3b1)', () => {
+describe('stripe, adopting a price sold before (review of A3b1)', () => {
   it('gives the price the catalog key as its lookup key, and makes no new price when nothing else differs', async () => {
     const { adapter, world, routes } = harness()
-    world.products.push({ id: 'price_studio06', key: null, name: 'Studio', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null })
-    const adopted = await adapter.catalog.upsert({ id: 'price_studio06', key: 'studio', name: 'Studio', interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null })
-    expect(adopted).toMatchObject({ id: 'price_studio06', key: 'studio' })
+    world.products.push({ id: 'price_studio', key: null, name: 'Studio', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null })
+    const adopted = await adapter.catalog.upsert({ id: 'price_studio', key: 'studio', name: 'Studio', interval: 'month', prices: [{ currency: 'usd', amount: 1200 }], trialDays: null })
+    expect(adopted).toMatchObject({ id: 'price_studio', key: 'studio' })
     expect(routes()).not.toContain('POST prices')
-    expect((await adapter.catalog.list()).find(product => product.id === 'price_studio06')?.key).toBe('studio')
+    expect((await adapter.catalog.list()).find(product => product.id === 'price_studio')?.key).toBe('studio')
   })
 
   it('finds a product a run made whose price then failed by its key, and prices it instead of making a second', async () => {

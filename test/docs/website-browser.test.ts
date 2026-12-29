@@ -18,6 +18,11 @@ describe('the browser check', () => {
     expect(pageFailures('/', { started: true, blocked: [], policy: 'script-src \'self\' \'strict-dynamic\' \'sha256-abc=\'' })).toHaveLength(1)
   })
 
+  it('leaves no icon out of the bundle that only the navigation names', () => {
+    const [, patterns] = /scan: \{ globInclude: (\[.*\]) \}/.exec(read('website/nuxt.config.ts'))!
+    expect(patterns).toContain('**/.navigation.yml')
+  })
+
   it('runs in CI on the built site', () => {
     const ci = read('.github/workflows/ci.yml')
     expect(ci.indexOf('run: node scripts/check-website-browser.mjs')).toBeGreaterThan(ci.indexOf('run: ./node_modules/.bin/nuxt build website'))

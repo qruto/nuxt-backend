@@ -1,8 +1,8 @@
 /**
- * `doctor`'s checks of the 0.7 functions directory, on local files only:
+ * `doctor`'s checks of the functions directory, on local files only:
  *
  * - `backend-file`: `backend.ts` calls `defineBackend` and exports the
- *   packaged functions, and no 0.6 file is left beside it.
+ *   packaged functions.
  * - `managed-files`: the three managed files (src/managed-files.ts).
  * - `api-lock`: the installed package deploys what `api.lock.json` lists.
  * - `api-overrides`: what `backend.ts` exports under a packaged function's
@@ -17,7 +17,6 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { type ApiLock, deployedFunctions, lockDifference, lockLocation, lockOf, type PackagedFunction, packagedFunctions, readLock, sameLock } from './api-lock'
 import { BACKEND_MODULE, type BackendFile, backendFileName, PACKAGED_API, readBackendFile, setsOption } from './backend-file'
-import { leftoverFiles } from './layout'
 import { runConvex } from './convex-cli'
 import { ACCESS_INVITATION_FUNCTION, CLOSE_REPORTS_FUNCTION, ERASE_ACCOUNT_FUNCTION, NOTIFICATION_DELIVERY_FUNCTION, RESYNC_ENTITLEMENTS_FUNCTION, RUN_GIFT_SWEEP_FUNCTION, RUN_HOOKS_FUNCTION, RUN_REFERRAL_SWEEP_FUNCTION, SEND_SEQUENCE_EMAIL_FUNCTION, START_FREE_PLAN_FUNCTION, SWEEP_SEQUENCE_FUNCTION } from './convex/core/function-names'
 import { deploymentFlags } from './env-push'
@@ -49,21 +48,16 @@ function listed(names: readonly string[]): string {
 
 /**
  * `backend-file`: the file is there, calls `defineBackend`, and exports
- * the packaged functions; and the 0.6 files it replaces are gone. Nothing
- * before there is a functions directory.
+ * the packaged functions. Nothing before there is a functions directory.
  */
 function backendFileFinding(rootDir: string, file: Awaited<ReturnType<typeof readBackendFile>>): PreflightFinding[] {
   const functionsDir = resolveFunctionsDir(rootDir)
   if (!existsSync(join(rootDir, functionsDir))) return []
   const name = backendFileName(rootDir)
-  const leftover = leftoverFiles(rootDir)
-  if (!file) return [finding('backend-file', 'fail', `${name} is missing: it calls defineBackend and exports every packaged function, so without it the deployment has none of them.`, leftover.length > 0 ? `The app is laid out as 0.6 laid it out (${leftover.join(', ')}). Run: npx nuxt-backend upgrade` : 'Run: npx nuxt-backend init')]
+  if (!file) return [finding('backend-file', 'fail', `${name} is missing: it calls defineBackend and exports every packaged function, so without it the deployment has none of them.`, 'Run: npx nuxt-backend init')]
   if ('unreadable' in file) return [finding('backend-file', 'warn', `Could not read ${name}: ${file.unreadable}.`, 'Fix the syntax error, then run doctor again.')]
   if (!file.defines) return [finding('backend-file', 'fail', `${name} does not call defineBackend: every packaged function refuses with \`unavailable\`, reason \`unconfigured\`.`, 'Export `const backend = defineBackend(config)` from it, as `npx nuxt-backend init` writes it in a new app.')]
   if (!file.star && file.listed.length === 0) return [finding('backend-file', 'fail', `${name} exports no packaged function, so the pages and the CLI find none on the deployment.`, `Add \`export * from '${PACKAGED_API}'\` to it.`)]
-  if (leftover.length > 0) {
-    return [finding('backend-file', 'warn', `0.6 files remain beside ${name}: ${leftover.join(', ')}. Their functions deploy beside the packaged ones, and each still builds its domain a second time.`, 'Move each file\'s options into defineBackend (https://nuxt-backend.dev/docs/operate/releases/upgrade#where-the-06-files-went), then delete it.')]
-  }
   return [finding('backend-file', 'pass', `${name} calls defineBackend and exports ${file.star ? 'every packaged function' : `${file.listed.length} packaged functions by name`}.`)]
 }
 
@@ -190,7 +184,7 @@ export function overrideFindings(file: BackendFile, lockName: string, accepted: 
   return [...apiOverridesFinding(file, found, lockName), ...apiExportsFinding(file, found, lockName)]
 }
 
-/** Every check of the 0.7 functions directory that reads local files only. */
+/** Every check of the functions directory that reads local files only. */
 export async function backendLayoutFindings(rootDir: string): Promise<PreflightFinding[]> {
   const read = await readBackendFile(rootDir)
   const file = read && !('unreadable' in read) ? read : null

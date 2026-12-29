@@ -2095,7 +2095,7 @@
           "kept": "So lange wie das Konto."
         },
         "billing": {
-          "holds": "Die Tarife, Funktionen und Credit-Guthaben der Abrechnungseinheiten des Kontos, wie viel von jedem Tarifkontingent sie belegen, und ihre geplanten Tarifwechsel; ihre Kunden-IDs beim Anbieter, Abonnements, Bezahlvorgänge, bezahlten Bestellungen und Erstattungen (Beträge, Steuern, Währung, wer sie geöffnet oder angefordert hat, nie eine Karte) und die dafür aufbewahrten Rechnungsdateien; die Halteangebote, die der Kündigungsablauf ihnen gemacht hat, die Testphase, die das Konto genutzt hat, und der letzte Monat, in dem sein persönlicher Workspace die Credits des kostenlosen Tarifs bekam. Bei Stripe, Dodo oder Creem auch die Credits, die diese Bestellungen gutgeschrieben haben, und die verbrauchten Credits. Bis die Datenmigrationen von 0.7.0 sie löschen, auch die Kunden-IDs und Bestellungen, die die Adapter von 0.6 gespeichert haben.",
+          "holds": "Die Tarife, Funktionen und Credit-Guthaben der Abrechnungseinheiten des Kontos, wie viel von jedem Tarifkontingent sie belegen, und ihre geplanten Tarifwechsel; ihre Kunden-IDs beim Anbieter, Abonnements, Bezahlvorgänge, bezahlten Bestellungen und Erstattungen (Beträge, Steuern, Währung, wer sie geöffnet oder angefordert hat, nie eine Karte) und die dafür aufbewahrten Rechnungsdateien; die Halteangebote, die der Kündigungsablauf ihnen gemacht hat, die Testphase, die das Konto genutzt hat, und der letzte Monat, in dem sein persönlicher Workspace die Credits des kostenlosen Tarifs bekam. Bei Stripe, Dodo oder Creem auch die Credits, die diese Bestellungen gutgeschrieben haben, und die verbrauchten Credits.",
           "kept": "So lange wie die Einheit; eine Löschmarkierung 30 Tage."
         },
         "welcomeCredits": {
@@ -2183,7 +2183,7 @@
           "kept": "Bis ein Administrator das Flag ändert."
         },
         "funnel": {
-          "holds": "Wie der Wachstumstrichter das Konto zählt: seine Registrierungswoche, die Einladung, die erste Kampagne, der Empfehlungscode und die Aktion, mit denen es kam, seine Antwort auf „Wie haben Sie von uns erfahren?“ (bei „Anderswo“ mit dem eigenen Wortlaut), die erreichten Schritte und seine letzte aktive Woche; sowie, bis eine Datenmigration von 0.7.0 sie löscht, die Varianten der A/B-Experimente von 0.6, die es zuerst gesehen hat.",
+          "holds": "Wie der Wachstumstrichter das Konto zählt: seine Registrierungswoche, die Einladung, die erste Kampagne, der Empfehlungscode und die Aktion, mit denen es kam, seine Antwort auf „Wie haben Sie von uns erfahren?“ (bei „Anderswo“ mit dem eigenen Wortlaut), die erreichten Schritte und seine letzte aktive Woche.",
           "kept": "Bis das Konto gelöscht wird."
         },
         "email": {

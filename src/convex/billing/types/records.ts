@@ -284,8 +284,6 @@ export interface Gift {
   id: string
   recipientEmail: string
   purchaserUserId: string
-  /** Before 0.2 only: gifts no longer keep the purchaser's email. */
-  purchaserEmail?: string
   purchaserName?: string
   /** The credit pack's provider product: what the recipient's claim grants. */
   productIds: string[]
@@ -296,8 +294,6 @@ export interface Gift {
    * was refunded before the claim.
    */
   status: string
-  /** Before 0.2 only: the customer keyed by the recipient's email that the purchase was billed to. */
-  billingCustomerId?: string
   /** The purchase order, on the purchaser's own customer. */
   billingOrderId?: string
   /** The billing entity that paid. */
@@ -311,8 +307,6 @@ export interface Gift {
   /** What the purchase charged, in the currency's smallest unit. */
   amount?: number
   currency?: string
-  /** The single-use 100% discount the recipient claims the pack with. */
-  discountId?: string
   claimingEntityId?: string
   claimingUserId?: string
   claimOrderId?: string
@@ -587,7 +581,7 @@ export interface Pricing {
    * deployment with no provider token or no production catalog, where a
    * pricing page reads "Plans open soon" and every checkout is refused
    * (`unavailable`, reason `not_launched`). `getPricing` always answers
-   * it; a backend older than 0.3 leaves it out, which reads as launched.
+   * it; left out, it reads as launched.
    */
   launched?: boolean
   /**

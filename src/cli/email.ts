@@ -73,7 +73,7 @@ export function noEmailSync(rootDir: string): string {
   return `The deployment has no ${BACKEND_MODULE}:syncEmail: ${keepTheStar(rootDir)}.`
 }
 
-/** Run the deployment's email sync: `null` when it has no `backend:syncEmail` (nothing pushed yet, or a push from before 0.7.0). */
+/** Run the deployment's email sync: `null` when it has no `backend:syncEmail` (nothing pushed yet, or a `backend.ts` that does not export it). */
 export async function runEmailSync(rootDir: string, { prod = false, dryRun = false, webhook, enableWebhook, rotateWebhookSecret }: EmailSyncCommandOptions = {}, run: typeof runConvex = runConvex): Promise<EmailSyncReport | null> {
   let stdout: string
   try {

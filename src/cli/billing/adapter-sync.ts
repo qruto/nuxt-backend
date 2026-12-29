@@ -87,7 +87,7 @@ function priceDrift({ prices: held }: ProviderProduct, { prices: wanted }: Wante
 /** What a held product no longer matches of the catalog's, or `undefined`. */
 function driftOf(held: ProviderProduct, wanted: Wanted, provider: AdapterName): string | undefined {
   const drift = [
-    // A product adopted by id (0.6's billing.products.ts, or --adopt) takes the catalog key, so the next run finds it by key.
+    // A product adopted by id (--adopt) takes the catalog key, so the next run finds it by key.
     held.key !== wanted.key ? `key ${held.key ?? 'none'}` : null,
     held.archived ? 'archived' : null,
     held.name !== wanted.name ? `name "${held.name}"` : null,
@@ -100,11 +100,10 @@ function driftOf(held: ProviderProduct, wanted: Wanted, provider: AdapterName): 
 }
 
 /**
- * The provider's product of each catalog key: the one `--adopt` or 0.6's
- * `billing.products.ts` names (with its own key, so the sync writes the
- * catalog's), else the first listed still sold that carries the key, the
- * last sync's own listed first, else the first archived one (brought back
- * by the upsert).
+ * The provider's product of each catalog key: the one `--adopt` names (with
+ * its own key, so the sync writes the catalog's), else the first listed
+ * still sold that carries the key, the last sync's own listed first, else
+ * the first archived one (brought back by the upsert).
  */
 function heldByKey(listed: readonly ProviderProduct[], adopt: Readonly<Record<string, string>>): Map<string, ProviderProduct> {
   const held = new Map<string, ProviderProduct>()
@@ -125,7 +124,7 @@ function refuseUnlistedAdopt(wanted: readonly Wanted[], adopt: Readonly<Record<s
   const known = new Set(listed.map(product => product.id))
   const unlisted = wanted.flatMap(({ key }) => adopt[key] && !known.has(adopt[key]) ? [`${key}=${adopt[key]}`] : [])
   if (unlisted.length === 0) return
-  throw new Error(`[nuxt-backend] billing sync: ${provider} lists no product to adopt for ${unlisted.join(', ')}, so nothing was written. It takes ${ID_SHAPE[provider].what} of the account and mode BILLING_ACCESS_TOKEN is for, on sale there. Correct the id in --adopt or billing.products.ts, or leave the key out to have a new product made.`)
+  throw new Error(`[nuxt-backend] billing sync: ${provider} lists no product to adopt for ${unlisted.join(', ')}, so nothing was written. It takes ${ID_SHAPE[provider].what} of the account and mode BILLING_ACCESS_TOKEN is for, on sale there. Correct the id in --adopt, or leave the key out to have a new product made.`)
 }
 
 /**

@@ -152,19 +152,12 @@ function keyProblem(key: string): string | null {
   return null
 }
 
-/** The fields 0.6's experiments added to a flag, which 0.7.0 removed. */
-const EXPERIMENT_FIELDS = ['variants', 'weights', 'goal', 'guardrails', 'discounts'] as const
-
 /** What is wrong with a flag's definition, or `null`. */
 function definitionProblem(definition: FlagDefinition): string | null {
   if (typeof definition?.default !== 'boolean') return 'needs a `default`, true or false'
   if (typeof definition.description !== 'string' || !definition.description.trim()) return 'needs a `description`: the admin console shows it'
   if (definition.by !== undefined && definition.by !== 'user' && definition.by !== 'workspace') return 'rolls out `by` `user` or `workspace`'
-  const cut = EXPERIMENT_FIELDS.filter(field => Object.hasOwn(definition, field))
-  if (!cut.length) return null
-  const fields = cut.map(field => `\`${field}\``)
-  const named = fields.length > 1 ? `${fields.slice(0, -1).join(', ')} and ${fields.at(-1)}` : fields[0]
-  return `declares ${named}: A/B experiments were removed in 0.7.0, so a flag takes \`default\`, \`description\` and \`by\` only. Ship the variant you chose, and read the flag with \`useFlag(key)\` in the app or \`flags.isEnabled(ctx, key)\` on the server`
+  return null
 }
 
 /**

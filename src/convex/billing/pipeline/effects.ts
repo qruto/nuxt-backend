@@ -133,7 +133,7 @@ async function attempt(effect: PendingEffect, steps: Array<[string, EffectHandle
 }
 
 /**
- * The activity trail's event for an effect: the 0.6 names, where the trail
+ * The activity trail's event for an effect, where the trail
  * has one. A plan change is `subscription_updated`: `billing.plan_changed`
  * is the billing manager's own call, recorded where it is made.
  */

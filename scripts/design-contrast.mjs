@@ -30,7 +30,6 @@ import { fileURLToPath } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const APP_CSS = 'website/app.css'
 const TOKENS_CSS = 'website/assets/css/tokens.css'
-const DEPTH_CSS = 'website/assets/css/depth.css'
 const DESIGN_MD = 'website/design.md'
 const START = '<!-- contrast:start -->'
 const END = '<!-- contrast:end -->'
@@ -54,22 +53,20 @@ const SCOPES = {
 }
 
 const TEXT = 4.5
+/** WCAG 1.4.3: text from 24px up. */
 const LARGE = 3
 /** WCAG 1.4.11: a focus ring is a UI component, 3:1 against what is next to it. */
 const UI = 3
 
-/** The `cut` part's lighter floor, as depth.css declares it (see `readTokens`). */
-export const FLOOR = 'the `cut` floor'
-
-/** The LCD's glyphs: on the glass at its darkest and where the backlight peaks, under the sheen that lies over the text too. */
-const LCD = { grounds: ['--lcd-ground', '--lcd-lit'], overlay: ['--lcd-sheen'], min: TEXT }
+/** The LCD's glyphs: on the glass from its lit top to its foot, under the sheen that lies over the text too. */
+const LCD = { grounds: ['--lcd-lit', '--lcd-ground', '--lcd-foot'], overlay: ['--lcd-sheen'], min: TEXT }
+/** The amber screen's. */
+const AMBER = { ...LCD, grounds: ['--lcd-amber-lit', '--lcd-amber-ground', '--lcd-amber-foot'] }
 
 /** The pairs the design relies on: an ink, the scopes or grounds it is read on, its bar. */
 export const PAIRS = [
   ...['--ink', '--ink-dim', '--ink-faint', '--ok', '--warn', '--err', '--engrave-ink-sm'].map(ink => ({ ink, scopes: ['ground', 'raised', 'well'], min: TEXT })),
-  { ink: '--engrave-ink', scopes: ['ground', 'raised', 'well'], min: LARGE, note: '24px and up' },
-  { ink: FLOOR, scopes: ['ground', 'raised', 'well'], min: LARGE, note: '24px and up' },
-  { ink: '--emb-ink', scopes: ['ground', 'raised'], min: TEXT, note: 'embossed titles' },
+  ...['--emb-ink', '--emb-hi', '--emb-lo'].map(ink => ({ ink, scopes: ['ground', 'raised'], min: TEXT, note: 'raised titles' })),
   { ink: '--focus', scopes: ['ground', 'raised', 'well'], min: UI, note: 'focus ring' },
   { ink: '--key-ink', grounds: ['--key-hi', '--key-mid', '--key-lo'], min: TEXT, note: 'key lettering' },
   { ink: '--key-ink', grounds: ['--key-down-hi', '--key-down-lo'], min: TEXT, note: 'a pressed key' },
@@ -81,10 +78,23 @@ export const PAIRS = [
   { ink: '--on-ok', grounds: ['--ok'], min: TEXT, note: 'on a green fill' },
   { ink: '--on-warn', grounds: ['--warn'], min: TEXT, note: 'on a yellow fill' },
   { ink: '--on-err', grounds: ['--err'], min: TEXT, note: 'on a red fill' },
-  ...['--ok-lit', '--warn-lit', '--err-glyph'].map(ink => ({ ink, ...LCD, note: 'LCD glyphs' })),
+  ...['--lcd-ok', '--lcd-warn', '--lcd-err'].map(ink => ({ ink, ...LCD, note: 'LCD glyphs' })),
+  { ink: '--lcd-ok-big', ...LCD, min: LARGE, note: 'large glyphs' },
+  { ink: '--lcd-ok-soft', ...LCD, min: LARGE, note: 'a command under a title' },
+  { ink: '--lcd-ink', ...LCD, note: 'reading text on the LCD' },
+  { ink: '--lcd-warn', ...AMBER, note: 'glyphs on the amber LCD' },
+  { ink: '--lcd-amber-ink', ...AMBER, note: 'reading text on the amber LCD' },
+  ...['cyan', 'orange', 'pink', 'red'].flatMap((hue) => {
+    const glass = { ...LCD, grounds: ['lit', 'ground', 'foot'].map(part => `--lcd-${hue}-${part}`) }
+    return [
+      { ink: hue === 'red' ? '--lcd-err' : `--lcd-${hue}`, ...glass, note: `glyphs on the ${hue} LCD` },
+      { ink: `--lcd-${hue}-ink`, ...glass, note: `reading text on the ${hue} LCD` },
+    ]
+  }),
+  { ink: '--lcd-on', grounds: ['--lcd-ok', '--lcd-warn'], overlay: ['--lcd-sheen'], min: TEXT, note: 'a lit row of the LCD' },
   // A P3 screen shows the wide-gamut lit values, and the green and yellow
   // glyphs read them.
-  ...['--ok-lit', '--warn-lit'].map(ink => ({ ink, ...LCD, gamut: 'p3', note: 'LCD glyphs on a P3 screen' })),
+  ...['--lcd-ok', '--lcd-warn'].map(ink => ({ ink, ...LCD, gamut: 'p3', note: 'LCD glyphs on a P3 screen' })),
 ]
 
 /** Splits a list on its top-level commas. */
@@ -153,14 +163,12 @@ function closingBrace(text, open) {
 const selectors = prelude => prelude.split(',').map(part => part.trim())
 
 /**
- * Every token, per scope: `{ ramps, root, scopes: { raised, well }, p3,
- * bridges, floor }`, each a Map but the floor, the colour depth.css gives
- * the `cut` part's floor.
+ * Every token, per scope: `{ ramps, root, scopes: { raised, well },
+ * p3, bridges }`, each a Map.
  */
 export function readTokens() {
   const app = readFileSync(join(root, APP_CSS), 'utf8')
   const tokens = readFileSync(join(root, TOKENS_CSS), 'utf8')
-  const depth = readFileSync(join(root, DEPTH_CSS), 'utf8')
   const ramps = declarations(ruleBody(app, selector => selector === '@theme static'))
   const rootTokens = declarations(ruleBody(tokens, selector => selector === ':root'))
   const scopes = {}
@@ -170,10 +178,7 @@ export function readTokens() {
   const p3 = declarations(ruleBody(ruleBody(tokens, prelude => prelude === '@media (color-gamut: p3)'), prelude => prelude === ':root'))
   // The properties app.css declares on `:root` (the Nuxt UI bridges among them).
   const bridges = new Map(blocks(app).filter(block => block.prelude === ':root').flatMap(block => [...declarations(block.body)]))
-  const cut = ruleBody(depth, prelude => prelude === '@utility cut')
-  const floor = ruleBody(cut, prelude => prelude === '&::after').match(/(?:^|[;\s])color\s*:([^;]+);/)
-  if (!floor) throw new Error(`${DEPTH_CSS}: the \`cut\` part's floor declares no colour`)
-  return { ramps, root: rootTokens, scopes, p3, bridges, floor: floor[1].replace(/\s+/g, ' ').trim() }
+  return { ramps, root: rootTokens, scopes, p3, bridges }
 }
 
 /* ── Colour ─────────────────────────────────────────────────────────
@@ -296,12 +301,6 @@ function groundColor(tokens, ground, theme, scope) {
   return ground.layers.reduce((base, layer) => over(base, resolveColor(tokens, layer, theme, scope)), resolveColor(tokens, ground.base, theme, scope))
 }
 
-/** An ink's colour: a token, or the `cut` floor depth.css declares (FLOOR). */
-export function inkColor(tokens, ink, theme, scope = 'ground', gamut = 'srgb') {
-  if (ink === FLOOR) return resolveValue(tokens, tokens.floor, theme, scope, gamut)
-  return resolveColor(tokens, ink, theme, scope, gamut)
-}
-
 /** The WCAG contrast ratio of two colours: sRGB hex strings or resolved colours. */
 export function contrast(a, b) {
   const [high, low] = [a, b].map(colour => luminance(typeof colour === 'string' ? parseHex(colour) : colour)).sort((x, y) => y - x)
@@ -321,7 +320,7 @@ export function measure(tokens = readTokens()) {
     for (const { scope, grounds } of cases) {
       const worst = theme => Math.min(...grounds.map((ground) => {
         const overlay = colour => (pair.overlay ?? []).reduce((base, layer) => over(base, resolveColor(tokens, layer, theme, scope)), colour)
-        return contrast(overlay(inkColor(tokens, pair.ink, theme, scope, pair.gamut)), overlay(groundColor(tokens, ground, theme, scope)))
+        return contrast(overlay(resolveColor(tokens, pair.ink, theme, scope, pair.gamut)), overlay(groundColor(tokens, ground, theme, scope)))
       }))
       rows.push({
         ink: pair.ink,

@@ -319,7 +319,7 @@ describe('the free plan, end to end', () => {
   test('deletes a customer an earlier release never keyed by the id the app mapped it to', async () => {
     const ada = await onFree()
     await subscribePro(ada)
-    // A 0.1-era customer: mapped to the workspace, its external id never set at the provider.
+    // A customer made without the app's id: mapped to the workspace, its external id never set at the provider.
     const customer = Object.values(fake.state.customers)[0]!
     customer.externalId = null
     const plan = await t.mutation(components.backend.account.forget, { userId: ada.userId })

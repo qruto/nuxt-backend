@@ -214,7 +214,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
       return { key: event.meter, ...found }
     }
     if (event.meterId) {
-      // Or by the provider's own id of it: what a reservation 0.6 made names.
+      // Or by the provider's own id of it, as an app may name the meter.
       const key = meterNameById.get(event.meterId) ?? adapter.meterKeys.get(event.meterId)
       return key ? { key, ...creditMeters[key]! } : { meterId: event.meterId }
     }
@@ -388,10 +388,6 @@ export function createBillingContext(components: BillingComponents, config: Setu
     await throttle(ctx, subject, what)
   }
 
-  // 0.6's own gate would be ignored now: refuse it when the backend is defined, so no one runs on a gate they think holds.
-  if ((config as { requireAdmin?: unknown }).requireAdmin !== undefined) {
-    throw new TypeError('[nuxt-backend] billing: `requireAdmin` is gone in 0.7.0. Name your administrators once, with `defineBackend({ admin: { adminRoles, adminUserIds } })`: billing\'s administrator functions read that list (the Upgrade page has the steps).')
-  }
   const administrators: Administrators = { roles: config.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: config.adminUserIds ?? [] }
   const fn = packagedBuilders({
     components: components as never,

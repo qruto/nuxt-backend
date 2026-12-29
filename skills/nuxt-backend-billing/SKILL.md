@@ -33,7 +33,8 @@ holds the rules every change follows. Gifts, promotions, plan passes and the can
 - Stop selling a plan with `retired: true`. Never delete it: people may still be on it.
 - A plan's features and limits are read from the deployed catalog: a change, a lower limit too, counts for every subscriber
   from the next deploy. A changed credit amount starts with the next period.
-- A price can't change in place. `billing sync` reports drift and says what to do.
+- A changed price differs by provider. Polar: `billing sync` reports the drift and says what to do. Stripe: a new price id, and
+  people who pay already keep the old one. Dodo and Creem: the sync updates the product itself, so check their dashboard first.
 - Never a quota on members, seats, users, teammates, collaborators, guests or people. The sync refuses it.
 - To replace the provider's account, run `npx nuxt-backend billing reset` on a dev deployment. Never clear tables by hand.
 
@@ -99,7 +100,7 @@ holds the rules every change follows. Gifts, promotions, plan passes and the can
 
 <!-- generated:tasks -->
 - [Set up billing](https://nuxt-backend.dev/docs/build/billing/setup): Turn billing on with one key in defineBackend, decide who pays and who may buy, bill each person instead of each workspace, and go live. Reach for `nuxt-backend/billing`.
-- [Define and sync your catalog](https://nuxt-backend.dev/docs/build/billing/catalog): Write your plans, credit packs, features and limits in billing.catalog.ts, and push them to your payment provider with one command. Nothing you sold is ever deleted or repriced. Reach for `nuxt-backend/billing`.
+- [Define and sync your catalog](https://nuxt-backend.dev/docs/build/billing/catalog): Write your plans, credit packs, features and limits in billing.catalog.ts, and push them to your payment provider with one command. Change them later, or retire a plan without taking it from the people who have it. Reach for `nuxt-backend/billing`.
 - [Customize the pricing page](https://nuxt-backend.dev/docs/build/billing/pricing-page): Your app has a pricing page at /pricing as soon as the catalog is synced. Change its words, its currencies and its order, or build a page of your own on the same data. Reach for `usePricing()`.
 - [Open checkout and the portal](https://nuxt-backend.dev/docs/build/billing/subscriptions/checkout): Send someone to the provider's payment page for a plan or a pack, bring them back, and open the customer portal. The server decides what may be sold, so a changed request can't buy something else. Reach for `useBilling()`.
 - [Gate features and limits by plan](https://nuxt-backend.dev/docs/build/billing/subscriptions/feature-gating): Keep a feature for the people who pay for it: check it in the function that does the work, hide it in the page, and show which plan has it. Limit how many projects or stories each plan allows. Reach for `useFeatures()`.

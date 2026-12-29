@@ -56,7 +56,7 @@ On each page load, `isSignedIn` turns `true` a moment before `isAuthenticated`. 
 
 ## Drive the flow from your own page
 
-To restyle the ready-made form, start with [Build a custom sign-in page](/docs/build/auth/sign-in/custom-page). When you want all the markup to be yours, `useLoginFlow()` holds the current step, the fields and the error. You show the step and call its action:
+To restyle the ready-made form, start with [Build a custom sign-in page](/docs/build/auth/sign-in/custom-page). When you want all the markup to be yours, `useLoginFlow()` gives you the current step, the fields and the error. You show the step and call its action:
 
 ```vue [app/pages/login.vue]
 <script setup lang="ts">
@@ -86,6 +86,8 @@ This example covers `choose`, `request-code`, `verify-code` and `passkey-offer`.
 
 ### The steps
 
+`step` holds one of these names. An action that succeeds moves the flow to the next step:
+
 | Step | What the person does | Action | Next |
 |---|---|---|---|
 | `choose` | Picks a passkey or a code. | `signInWithPasskey()`, `goTo('request-code')` | `request-code`, or done |
@@ -96,12 +98,14 @@ This example covers `choose`, `request-code`, `verify-code` and `passkey-offer`.
 | `recover` | Types their address and recovery code, after losing a passkey. | `recover()` | `passkey-offer`, which they can't skip |
 | `age` | Types their age, once, if you set a [minimum age](/docs/build/auth/accounts/consents#set-a-minimum-age). | `submitAge()` | `passkey-offer` |
 | `invite-code` | Types an invite code, while the app is [invite only](/docs/build/growth/launch). | `redeemInviteCode()` | `passkey-offer` |
-| `waitlisted` | Reads their place, while the app has a [waitlist](/docs/build/growth/launch/waitlist). | | `invite-code`, if they have one |
+| `waitlisted` | Reads their place, while the app has a [waitlist](/docs/build/growth/launch/waitlist). | `goTo('invite-code')` | `invite-code`, if they have one |
 | `undeliverable` | Reads that their address [can't receive email](/docs/build/email/delivery#addresses-that-stopped). | `goTo('request-code')` | `request-code` |
 
 `two-factor` appears for an account that added an [authenticator app](/docs/build/auth/accounts#an-authenticator-app). The person has ten minutes to finish it. After that, `verifyTwoFactor()` fails with reason `two_factor_expired`, and `goTo('request-code')` starts again.
 
 ### Options and fields
+
+`useLoginFlow()` takes these options, and none is required:
 
 | Option | Default | What it does |
 |---|---|---|
@@ -109,6 +113,8 @@ This example covers `choose`, `request-code`, `verify-code` and `passkey-offer`.
 | `validateEmail` | a basic check | `(email) => boolean \| string` runs before a code is sent. Return a string to show your own message. |
 | `autofill` | `false` | Offers saved passkeys inside the email field ([below](#passkey-autofill)). |
 | `preferLastMethod` | `false` | Opens on the way this browser last signed in. |
+
+Beside the actions above, it returns:
 
 | Returned | What it holds |
 |---|---|
@@ -126,9 +132,11 @@ This example covers `choose`, `request-code`, `verify-code` and `passkey-offer`.
 
 ## Passkeys
 
+A passkey is a key that the person's device or password manager keeps for your app. Signing in with it needs no emailed code.
+
 ### The passkey offer
 
-After a code sign-in, the flow asks once whether to save a passkey. "Not now" signs the person in, and the next code sign-in asks again. The flow skips the offer in a browser that can't save one.
+After a code sign-in, the flow offers to save a passkey. "Not now" finishes the sign-in without one, and the next code sign-in offers again. A browser that can't save a passkey never shows the offer.
 
 Every passkey checks the person as well as the device, with a fingerprint, a face or the device's PIN. It does so when the passkey is saved and at each sign-in. A security key without a PIN is refused until it has one.
 
@@ -146,7 +154,7 @@ When someone removes a passkey on `/security`, or changes their name or address,
 
 A person with a passkey can turn email codes off for their account, so someone who gets into their mailbox can't sign in. They do it on `/security`, and [Manage passkeys and sessions](/docs/build/auth/accounts#passkey-only) covers that side. At sign-in:
 
-- **A code request looks normal but sends no code.** The email says that this account uses a passkey. The page shows strangers the same answer as always, so it never reveals how an account signs in.
+- **A code request sends an email without a code.** It says that this account signs in with a passkey, and how to recover without one. The page shows the same answer as for any address, so it never reveals how an account signs in.
 - **"Lost your passkey?" starts a recovery.** The person types their address and the recovery code they saved. They must then save a new passkey within fifteen minutes. Until they do, the session can save that passkey or sign out, and nothing else.
 - **Each recovery code works once.** A new one replaces it, shown next to the passkey offer. The package emails the person that a recovery happened, with the device, place and time.
 
@@ -156,9 +164,11 @@ A person who loses every passkey and the recovery code can only get back in thro
 
 ## Codes work only where they were asked for
 
-- **In the same browser.** A code typed anywhere else is refused, so a code read over someone's shoulder or typed into a fake page is useless. The person sees "This code works only in the browser where you asked for it."
-- **For five minutes and three guesses.** An address can also check at most ten codes an hour.
-- **With a note of who asked.** The email names the browser, the approximate place and the time, so people can ignore a request that wasn't theirs. On Vercel, the place is the country, and the city too once you set [`PROTECTION_PROOF_SECRET`](/docs/build/auth/sign-in/bots): your server's signature proves that nobody made the city up. Other hosts provide no place, so the email leaves it out.
+Three things protect an emailed code:
+
+- **It works in one browser.** A code typed in any other than the one that asked for it is refused, so a code read over someone's shoulder or typed into a fake page is useless. The person sees "This code works only in the browser where you asked for it."
+- **It lasts five minutes and three guesses.** An address can also check at most ten codes an hour.
+- **The email says who asked.** It names the browser, the approximate place and the time, so people can ignore a request that wasn't theirs. On Vercel, the place is the country. It is the city too once you set [`PROTECTION_PROOF_SECRET`](/docs/build/auth/sign-in/bots): your server's signature proves that nobody made the city up. Other hosts provide no place, so the email leaves it out.
 
 The package sends codes and never links. Mail scanners open the links in a message, and would use up a sign-in link before the person sees it.
 
@@ -169,7 +179,7 @@ An action never throws. The flow stays on its step with the reason in `error`, s
 | `error.code` | When |
 |---|---|
 | [`rate_limited`](/docs/reference/backend/errors#rate_limited) | Too many tries. `retryAfter` says how long to wait. |
-| [`invalid_input`](/docs/reference/backend/errors#invalid_input) | A wrong or expired code, a malformed address, a wrong recovery or invite code. `error.data.field` names the field. Reason `other_browser` means the code was asked for elsewhere. |
+| [`invalid_input`](/docs/reference/backend/errors#invalid_input) | A wrong or expired code, a malformed address, a wrong recovery or invite code. `error.data.field` names the field. Reason `other_browser` means the code was asked for in another browser. |
 | [`forbidden`](/docs/reference/backend/errors#forbidden), reason `banned` | The account is banned. `until` says when a temporary ban ends. |
 | `forbidden`, reason `sign_in_refused` | Your [`canSignIn`](/docs/build/auth/setup#gate-who-signs-in) refused. |
 | `forbidden`, reason `bot_check` | The [bot check](/docs/build/auth/sign-in/bots) failed. |
@@ -178,9 +188,11 @@ An action never throws. The flow stays on its step with the reason in `error`, s
 
 ## Limits
 
-- **Codes sent:** five a minute per address, 300 an hour for the whole app. Each one is an email on your provider's bill. [Tune rate limits](/docs/ship/security/rate-limits) changes the numbers.
-- **Passkey attempts:** 30 a minute per client.
-- **Recovery:** one code per account. Its limits apply per client and to the whole app, never per address, so nobody can lock a person out of their own recovery.
+These are the defaults, and [Tune rate limits](/docs/ship/security/rate-limits) shows how to change them:
+
+- **Codes sent:** five a minute per address. The whole app sends 300 an hour to people with an account, and 200 to new addresses. Each one is an email on your provider's bill.
+- **Passkey attempts:** 30 a minute per network address.
+- **Recovery:** one code per account. Its limits apply per network address and to the whole app, never per email address, so nobody can lock a person out of their own recovery.
 
 ## Test it
 

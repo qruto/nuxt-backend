@@ -39,7 +39,7 @@ const groups = computed(() => {
           :key="item.name"
           :to="item.to"
           :aria-label="item.label"
-          class="font-mono text-sm text-highlighted underline decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+          class="font-mono text-sm text-highlighted underline decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 hover:decoration-solid"
         >
           {{ item.name }}
         </NuxtLink>

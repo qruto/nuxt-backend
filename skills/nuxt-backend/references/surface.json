@@ -1090,7 +1090,6 @@
     "backend-site-url": "data",
     "deployment-env": "data",
     "deployment-backend-environment": "data",
-    "deployment-removed-env": "data",
     "env-defaults": "data",
     "convex-codegen": "data",
     "backend-file": "data",

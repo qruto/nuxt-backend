@@ -118,7 +118,7 @@ OUTPUT: the component's tab, tier, summary, entry (Markdown) and URL; for a name
 const getUpgradeGuide = defineMcpTool({
   description: `The rename map: every public name a release renamed, reshaped or removed, each with what replaced it and the section of the Upgrade page that explains it.
 
-WHEN TO USE: a name from an older release (in code, a tutorial or your memory) is not in the current docs. Pass it to find what it became; pass nothing to list the Upgrade page's sections. It starts at 0.7.0: the renames of 0.3.0 to 0.6.0 are on the Upgrade page as 0.6.0 published it, and those of the previews of main before 0.2.0 on the page as 0.2.1 published it.
+WHEN TO USE: a name from an older release (in code, a tutorial or your memory) is not in the current docs. Pass it to find what it became; pass nothing to list the Upgrade page's sections. It starts at 0.8.0: the renames up to 0.7.2 are on the Upgrade page as 0.7.2 published it.
 
 OUTPUT: with a name, every entry it is the old or new side of (\`from\`, \`to\`, \`change\`, \`section\`, \`note\`, \`url\`); without one, the sections and how many names each one moves.`,
   annotations: READ_ONLY,

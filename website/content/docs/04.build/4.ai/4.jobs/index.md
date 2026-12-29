@@ -9,7 +9,9 @@ navigation:
   icon: i-lucide-list-ordered
 ---
 
-Drawing a comic strip takes several model calls and a few minutes. That is too long for one request. A job does the work in steps, in the background. It waits its turn in a line, shows its progress, and goes on where it was after a deploy. If it fails, the person gets their credits back.
+Drawing a comic strip takes several model calls and a few minutes. That is too long for one request.
+
+A job does the work in steps, in the background. It waits its turn in a line, shows its progress, and goes on where it was after a deploy. If it fails, the person gets their credits back.
 
 ## Set up the queue
 
@@ -37,7 +39,7 @@ It needs the [`ai` key](/docs/build/ai#turn-it-on) in `defineBackend`. Keep the 
 
 ## Define a job
 
-A job is a list of steps. Each step makes one model call:
+A job is a list of steps. This one draws a strip, one panel at a time:
 
 ```ts [backend/strips.ts]
 import { generateText } from 'ai'
@@ -59,7 +61,11 @@ export const render = jobs.define({
     }
   },
 })
+```
 
+A step makes one model call. `ctx.storeImage` keeps the picture and [marks it as AI-made](/docs/build/ai/provenance), so it needs `provenance` in the `ai` key:
+
+```ts [backend/strips.ts]
 export const drawPanel = jobs.step({
   model: 'google/gemini-2.5-flash-image',
   args: { stripId: v.id('strips'), idea: v.string(), panel: v.number() },
@@ -75,7 +81,11 @@ export const drawPanel = jobs.step({
     await ctx.runMutation(internal.strips.savePanel, { stripId, panel, imageId })
   },
 })
+```
 
+`savePanel` writes to a table of yours. A step can run more than once, so it replaces a panel instead of adding a second one:
+
+```ts [backend/strips.ts]
 export const savePanel = internalMutation({
   args: { stripId: v.id('strips'), panel: v.number(), imageId: v.string() },
   returns: v.null(),
@@ -95,8 +105,6 @@ export const savePanel = internalMutation({
 })
 ```
 
-`savePanel` writes to a table of yours. A step can run more than once, so it replaces a panel instead of adding a second one. `ctx.storeImage` keeps the picture and [marks it as AI-made](/docs/build/ai/provenance), so it needs `provenance` in the `ai` key.
-
 **In the job:**
 
 - `job.run(step, args)` runs a step and gives you its result. A step that fails for a passing reason is [tried again](/docs/build/ai/jobs/operate#when-a-step-is-tried-again).
@@ -104,7 +112,7 @@ export const savePanel = internalMutation({
 - What you return is the job's `result`. Keep it small, such as an id.
 
 ::warning
-In the job itself, only start steps and report progress. Read data and call models in the steps. After a restart, the job's code runs again from the top and skips the steps that are done, so it must always ask for the same steps in the same order. If you change the steps and deploy, jobs of that kind that are running fail. To avoid that, add the new version under a new name, such as `renderV2`.
+In the job itself, only start steps and report progress. Read data and call models in the steps. After a restart, the job's code runs again from the top and skips the finished steps, so it must always ask for the same steps in the same order. If you change the steps and deploy, the jobs of that kind that are running fail. To avoid that, add the new version under a new name, such as `renderV2`.
 ::
 
 **In a step:**
@@ -131,13 +139,13 @@ export const create = member.mutation({
 })
 ```
 
-`enqueue` checks the same things as a [metered action](/docs/build/ai/metered-actions#what-happens-on-each-call), and then the plan's [daily budget](/docs/build/ai/jobs/priority#cap-what-an-owner-spends-per-day). If it refuses, the whole mutation is undone: there is no strip, no job, and nothing is spent. A long line never refuses a job. It waits.
+`enqueue` checks the same things as a [metered action](/docs/build/ai/metered-actions#what-happens-on-each-call), and then the plan's [daily budget](/docs/build/ai/jobs/priority#cap-what-an-owner-spends-per-day). If it refuses, the whole mutation is undone: there is no strip, no job, and nothing is spent. A job is never refused because the line is long: it waits.
 
 A job carries at most 64 KiB of arguments, about ten thousand words. Past that, `enqueue` throws `invalid_input` with `reason: 'oversized'`. Save a longer text or a file first, pass its id, and read it in a step.
 
 ### Jobs the app pays for
 
-For content that belongs to everyone, such as examples on a demo page, add `{ billTo: 'app' }` as the last argument. The job must be one with `meter: false`. It needs nobody signed in, so your mutation decides who may start it. Its pictures belong to the app, not to a person.
+For content that belongs to everyone, such as examples on a demo page, add `{ billTo: 'app' }` as the last argument of `jobs.enqueue`. The job must be one with `meter: false`. Nobody has to be signed in, so your mutation decides who may start it. Its pictures belong to the app, not to a person.
 
 ## Follow it in the page
 
@@ -178,6 +186,8 @@ Every member of the workspace can see its jobs. The person who started one, and 
 
 ## What happens to a job
 
+Each change of `status` decides what happens to the credits:
+
 | The job | `status` | Credits |
 |---|---|---|
 | Waits | `queued` | Reserved |
@@ -191,7 +201,7 @@ Every member of the workspace can see its jobs. The person who started one, and 
 
 | `code` | Reason | Why |
 |---|---|---|
-| `unavailable` | `provider_refused` | The model didn't answer, after several tries |
+| `unavailable` | `provider_refused` | The model didn't answer after [up to 4 tries](/docs/build/ai/jobs/operate#when-a-step-is-tried-again), or a spending limit refused the call |
 | `unavailable` | `stalled` | No sign of life for `stallAfter` |
 | `unavailable` | `job_failed` | Your code threw |
 | `invalid_input` | `content_blocked` | The model, or your [check](/docs/build/ai/content-safety#check-prompts), refused the content |
@@ -226,11 +236,13 @@ From your own functions, `jobs.get(ctx, jobId)` reads a job and `jobs.cancel(ctx
 
 ## Good to know
 
-- A step runs as a Convex action, so it has the same time limit.
+- A step runs as a Convex action, so Convex stops it after 30 minutes, or after 10 in a file with `"use node"`.
 - Image models are alpha on Convex's gateway, so they may change (checked on 2026-10-25).
 - Jobs share Convex's workflow component with [email sequences](/docs/build/growth/engage/lifecycle-emails). To separate them, mount a second one and pass it as `workflow`.
 
 ## Before you launch
+
+Check that all of this is true:
 
 - The price covers what a job costs you. Compare it with the [Costs tab](/docs/build/ai/jobs/credits#what-each-job-cost-you) after a few test runs.
 - `models` lists every model your steps call, with a rate below your provider's limit.

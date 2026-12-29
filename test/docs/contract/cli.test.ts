@@ -48,7 +48,7 @@ describe('doctor --prod\'s thresholds', () => {
   const complaint = percent(EMAIL_LIMITS.complaint)
 
   it('states the provider\'s bounce and complaint limits as the check applies them', () => {
-    const pages = ['website/content/docs/04.build/3.email/3.delivery/index.md', 'website/content/docs/06.ship/index.md']
+    const pages = ['website/content/docs/04.build/3.email/3.delivery.md', 'website/content/docs/06.ship/index.md']
     for (const text of [...pages.map(read), FINDING_DOCS['email-reputation']!.checks]) {
       expect(text).toContain(bounce)
       expect(text).toContain(complaint)
@@ -83,14 +83,6 @@ describe('nuxt-backend upgrade', () => {
     const states = [...union.matchAll(/'([a-z-]+)'/g)].map(match => match[1]!)
     expect(states.length).toBeGreaterThan(5)
     expect(tableRows('migrations.state')).toEqual(states)
-  })
-
-  it('names every state of the workpool step, and only those', () => {
-    const source = read('src/cli/upgrade/pools.ts')
-    const line = source.slice(source.indexOf('  state: \'started\''), source.indexOf('\n', source.indexOf('  state: \'started\'')))
-    const states = [...line.matchAll(/'([a-z-]+)'/g)].map(match => match[1]!)
-    expect(states).toEqual(['started', 'none', 'pending', 'skipped', 'failed'])
-    expect(tableRows('pools.state')).toEqual(states)
   })
 
   it('lists every package migration, with its release, where the migrations page lists them', () => {

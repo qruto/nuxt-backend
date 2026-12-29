@@ -2,10 +2,10 @@
  * The `convex-config` doctor check and its `--fix`: whether the app's
  * `convex.config.ts` mounts every component the managed file mounts (and
  * the optional ones its backend code calls for), and, where it lists the
- * `backend` mount's env by name, forwards every name the component declares
- * and none 0.2.0 removed. What "every" means is read from the managed
- * file, so a component a release adds to it is checked — and added by
- * `--fix` — without a list kept here.
+ * `backend` mount's env by name, forwards every name the component
+ * declares. What "every" means is read from the managed file, so a component
+ * a release adds to it is checked — and added by `--fix` — without a list
+ * kept here.
  *
  * An app that predates a mount keeps working without it, until code uses the
  * component: so a missing mount warns, and fails only once a backend file
@@ -21,7 +21,6 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { definesStream, sourceFiles } from './backend-sources'
 import { FORWARDED_ENV } from './convex/core/forwarded-env'
-import { REMOVED_ENV } from './convex/core/env-registry'
 import { finding, type PreflightFinding } from './diagnostics/findings'
 import { definedOptions } from './backend-file'
 import { resolveFunctionsDir } from './functions-dir'
@@ -109,14 +108,6 @@ export interface ConvexConfigDrift {
    * them all.
    */
   missingForwards: string[]
-  /**
-   * Forwarded names the app's mount still carries that 0.2.0 removed
-   * (`EMAIL_TEST_MODE`, `MONITORING_ENVIRONMENT`): the deployment declares
-   * none of them any more, so the push fails on the line. `--fix` deletes
-   * the scaffold's own line (`NAME: app.env.NAME`); one written another way
-   * goes by hand.
-   */
-  staleForwards: string[]
   /** Files that could not be read as TypeScript, each with the parser's message. */
   unreadable: string[]
 }
@@ -356,13 +347,6 @@ function forwardDrift(program: Node | undefined): string[] {
   return FORWARDED_ENV.filter(name => !present.has(name))
 }
 
-/** The forwarded names the app's mount carries that a release removed; none when it forwards no `env` object. */
-function staleDrift(program: Node | undefined): string[] {
-  const forwards = program ? backendForwards(program) : undefined
-  if (!forwards) return []
-  return (forwards.env.properties as Node[]).map(keyOf).filter((key): key is string => key !== undefined && key in REMOVED_ENV)
-}
-
 /** What `convex.config.ts` mounts against what it should, or why it could not be read. */
 type MountDrift
   = | { unreadable: string }
@@ -402,10 +386,10 @@ export async function readConvexConfigDrift(rootDir: string): Promise<ConvexConf
   const configPath = join(rootDir, functionsDir, 'convex.config.ts')
   const code = existsSync(configPath) ? readSource(configPath).code : undefined
   const mounts = mountDrift(magicast, code, backendUsage(magicast, rootDir, functionsDir), rootDir)
-  if (mounts.unreadable !== undefined) return { functionsDir, ...mountFields(mounts), missingForwards: [], staleForwards: [], unreadable: [`${functionsDir}/convex.config.ts: ${mounts.unreadable}`] }
+  if (mounts.unreadable !== undefined) return { functionsDir, ...mountFields(mounts), missingForwards: [], unreadable: [`${functionsDir}/convex.config.ts: ${mounts.unreadable}`] }
   const parsed = code === undefined ? undefined : parse(magicast, code)
   const program = typeof parsed === 'string' ? undefined : parsed
-  return { functionsDir, ...mountFields(mounts), missingForwards: forwardDrift(program), staleForwards: staleDrift(program), unreadable: [] }
+  return { functionsDir, ...mountFields(mounts), missingForwards: forwardDrift(program), unreadable: [] }
 }
 
 /** The drift's mount fields: none for a `convex.config.ts` that does not parse. */
@@ -419,20 +403,6 @@ function passing(drift: ConvexConfigDrift): PreflightFinding {
   return finding('convex-config', 'pass', `Every component the managed ${drift.functionsDir}/convex.config.ts mounts is mounted.`)
 }
 
-/**
- * What to do about a drift: `--fix` adds what is missing, and deletes a
- * forward 0.2.0 removed when it is the scaffold's own line
- * (`NAME: app.env.NAME`); one the app wrote another way goes by hand.
- */
-function convexConfigFixHint(drift: ConvexConfigDrift, { fixable, onlyStale }: { fixable: boolean, onlyStale: boolean }): string {
-  const stale = drift.staleForwards.join(', ')
-  if (fixable) {
-    return `Run \`npx nuxt-backend doctor --fix\` to add them${stale ? ` and delete the forwarded ${stale}` : ''}; mark a component you left out on purpose with \`// ${UNMOUNTED_MARKER} <name>\`.`
-  }
-  if (stale && onlyStale) return `Run \`npx nuxt-backend doctor --fix\` to delete the ${stale} line${drift.staleForwards.length > 1 ? 's' : ''} from the backend mount; a forward written another way than \`NAME: app.env.NAME\` is yours to delete.`
-  return 'Resolve it by hand: doctor --fix will not guess.'
-}
-
 /** The `convex-config` finding for the app in `rootDir`. */
 export async function convexConfigFinding(rootDir: string): Promise<PreflightFinding> {
   const drift = await readConvexConfigDrift(rootDir)
@@ -444,16 +414,14 @@ export async function convexConfigFinding(rootDir: string): Promise<PreflightFin
   const gaps = [
     ...missing.length ? [`${functionsDir}/convex.config.ts does not mount ${missing.join(', ')}`] : [],
     ...drift.missingForwards.length ? [`${functionsDir}/convex.config.ts does not forward ${drift.missingForwards.join(', ')} to the backend component`] : [],
-    ...drift.staleForwards.length ? [`${functionsDir}/convex.config.ts still forwards ${drift.staleForwards.join(', ')}, which 0.2.0 removed (BACKEND_ENVIRONMENT replaces them)`] : [],
     ...drift.blocked.map(entry => `${entry.name} is left alone: ${functionsDir}/convex.config.ts ${entry.reason}`),
   ]
   if (gaps.length === 0) return passing(drift)
-  const fixHint = convexConfigFixHint(drift, { fixable: missing.length + drift.missingForwards.length > 0, onlyStale: gaps.length === 1 })
+  const fixHint = missing.length + drift.missingForwards.length > 0
+    ? `Run \`npx nuxt-backend doctor --fix\` to add them; mark a component you left out on purpose with \`// ${UNMOUNTED_MARKER} <name>\`.`
+    : 'Resolve it by hand: doctor --fix will not guess.'
   if (drift.usedButUnmounted.length > 0) {
     return finding('convex-config', 'fail', `${gaps.join('; ')} — and ${drift.usedButUnmounted.join(', ')} is needed by a backend file, so the push fails.`, fixHint)
-  }
-  if (drift.staleForwards.length > 0) {
-    return finding('convex-config', 'fail', `${gaps.join('; ')}: the push fails on a name the deployment no longer declares.`, fixHint)
   }
   return finding('convex-config', 'warn', `${gaps.join('; ')}: the features that need them stay off until they are added.`, fixHint)
 }
@@ -655,58 +623,9 @@ function propertyInsertions(code: string, object: Node, earlier: Set<string>, pr
 }
 
 /**
- * The span a deleted property takes: its whole line when it is alone on it
- * (a comment that ends the line goes with it), else the property and the
- * comma beside it.
- */
-function propertySpan(code: string, property: Node): { start: number, end: number } {
-  const start = property.start as number
-  const end = property.end as number
-  const lineStart = code.lastIndexOf('\n', start - 1) + 1
-  const lineEnd = lineEndAt(code, end)
-  const after = code.slice(end, lineEnd)
-  if (/^\s*$/.test(code.slice(lineStart, start)) && /^\s*(?:,\s*)?(?:\/\/.*)?$/.test(after)) {
-    const newline = code.indexOf('\n', lineEnd)
-    return { start: lineStart, end: newline < 0 ? code.length : newline + 1 }
-  }
-  const comma = /^\s*,\s*/.exec(after)
-  if (comma) return { start, end: end + comma[0].length }
-  const before = /,\s*$/.exec(code.slice(0, start))
-  return { start: before ? start - before[0].length : start, end }
-}
-
-/**
- * Delete the forwards 0.2.0 removed from the `backend` mount, each only when
- * it is the scaffold's own line (`NAME: app.env.NAME`, on the app's name): a
- * forward the app wrote another way is its owner's. Re-parses the edit and
- * leaves the file alone when it does not come out without them.
- */
-function fixStaleForwards(magicast: Magicast, path: string, label: string): string[] {
-  const read = readForwards(magicast, path)
-  if (!read?.forwards) return []
-  const { source, program, forwards } = read
-  const exact = (forwards.env.properties as Node[]).filter((property) => {
-    const key = keyOf(property)
-    return key !== undefined && key in REMOVED_ENV
-      && textOf(source.code, property.value as Node).replace(/\s+/g, '') === `${forwards.app}.env.${key}`
-  })
-  const removed = exact.map(property => keyOf(property)!)
-  const kept = staleDrift(program).filter(key => !removed.includes(key))
-  const leftNote = kept.length > 0 ? [`${label}: left the forwarded ${kept.join(', ')} as it is — written another way than NAME: app.env.NAME; delete it by hand`] : []
-  if (removed.length === 0) return leftNote
-  const code = applyEdits(source, exact.map(property => ({ ...propertySpan(source.code, property), text: '' })))
-  const edited = parse(magicast, code.replace(/\r\n/g, '\n'))
-  const left = typeof edited === 'string' ? removed : staleDrift(edited).filter(key => removed.includes(key))
-  if (left.length > 0) return [`${label}: left as it is — the edit did not come out without ${removed.join(', ')}; delete them by hand`]
-  writeSource(path, source, code)
-  return [`${label}: deleted the forwarded ${removed.join(', ')}, which 0.2.0 removed`, ...leftNote]
-}
-
-/**
  * `doctor --fix` for `convex-config`: add the missing mounts and forwarded
- * env names to `convex.config.ts`, and delete the forwards 0.2.0 removed
- * where they are the scaffold's own lines. Run it after the scaffold restored any missing
- * file, so every import it adds resolves.
+ * env names to `convex.config.ts`. Run it after the scaffold restored any
+ * missing file, so every import it adds resolves.
  * A file that does not parse, or whose edit does not re-parse to what was
  * intended, is left as it is. Returns a line per change or refusal, for the
  * repair's progress output.
@@ -724,6 +643,5 @@ export async function fixConvexConfig(rootDir: string): Promise<string[]> {
     ...mounted,
     // Read again: the mounts' edit, if any, is on disk now.
     ...drift.missingForwards.length > 0 && existsSync(configPath) ? fixForwards(magicast, configPath, `${functionsDir}/convex.config.ts`) : [],
-    ...drift.staleForwards.length > 0 && existsSync(configPath) ? fixStaleForwards(magicast, configPath, `${functionsDir}/convex.config.ts`) : [],
   ]
 }

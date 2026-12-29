@@ -11,7 +11,6 @@ import { CommandFailure, type Failure, failureOf } from '../failure'
 import type { EmailSyncReport } from '../email'
 import { countOf, describeLost, type ErasuresReport } from '../erasures'
 import type { DataReport, DeploymentMigrations } from '../upgrade/data'
-import type { PoolsReport } from '../upgrade/pools'
 import type { DeployAsk } from '../ask'
 import type { EmailWebhookResult } from './email-webhook'
 import { BUILD_COMMAND, DEPLOY_COMMAND, type DeployHost } from './host'
@@ -76,7 +75,7 @@ export interface DeployDeps {
   emailWebhook: (apiKey: string, url: string, options: { dryRun: boolean }) => Promise<EmailWebhookResult>
   /** Production's own `email sync` (`backend:syncEmail`, with its key): the topics, segments, contact properties and flows. `null` when production has no `backend:syncEmail`. Absent: the step is skipped. */
   emailSync?: (options: { dryRun: boolean }) => Promise<EmailSyncReport | null>
-  /** Production's data migrations, its workpool backfill and the account deletions an earlier release scheduled, as `upgrade --prod --yes` runs them (a dry run reads where they stand). Absent: the step is skipped. */
+  /** Production's data migrations and the account deletions an earlier release scheduled, as `upgrade --prod --yes` runs them (a dry run reads where they stand). Absent: the step is skipped. */
   migrate?: (options: { dryRun: boolean }) => Promise<DeploymentMigrations>
   /** `doctor --prod`'s findings. */
   doctor: () => Promise<PreflightFinding[]>
@@ -385,11 +384,6 @@ async function billingStep(state: DeployState): Promise<string | null> {
   }
   catch (error) {
     const said = providerFailure(error, state.billingToken)
-    const { code, fix } = failureOf(error)
-    if (code === 'credits-not-carried') {
-      record(state, { ...base, outcome: 'skipped', detail: said }, { kind: 'person', fix: fix ?? 'npx nuxt-backend billing resync --prod --yes' })
-      return null
-    }
     record(state, { ...base, outcome: 'failed', detail: error instanceof CommandFailure ? said : `${said}: check the billing access token and the network, and run deploy again` }, kindOf(error))
     return null
   }
@@ -422,24 +416,25 @@ async function catalogIdsStep(state: DeployState, generated: string | null): Pro
 const MIGRATE_BY_HAND = 'npx nuxt-backend upgrade --prod --yes'
 
 /**
- * What production's data migrations, its workpool backfill and the account
- * deletions scheduled again came to, as a step's outcome: `deploy`'s and `deploy --build`'s. Migrations that go on
- * on the deployment's scheduler are done for the deploy. Only a migration
- * that reports it failed fails the step: it needs a person. A production
- * that did not answer, or that refused the backfill or a deletion, skips it with
- * the command that finishes it, since the backend was pushed already and
- * failing would hold back nothing but the app (`deploy --build`'s build).
+ * What production's data migrations and the account deletions scheduled
+ * again came to, as a step's outcome: `deploy`'s and `deploy --build`'s.
+ * Migrations that go on on the deployment's scheduler are done for the
+ * deploy. Only a migration that reports it failed fails the step: it needs a
+ * person. A production that did not answer, or that refused a deletion,
+ * skips it with the command that finishes it, since the backend was pushed
+ * already and failing would hold back nothing but the app (`deploy --build`'s
+ * build).
  */
-export function migrationsOutcome({ data, pools, erasures }: DeploymentMigrations, dryRun: boolean): Pick<DeployStep, 'outcome' | 'detail'> {
-  if (dryRun) return { outcome: 'planned', detail: `${plannedMigrations(data)}, then start the workpool backfill on every pool${plannedErasures(erasures)}` }
+export function migrationsOutcome({ data, erasures }: DeploymentMigrations, dryRun: boolean): Pick<DeployStep, 'outcome' | 'detail'> {
+  if (dryRun) return { outcome: 'planned', detail: `${plannedMigrations(data)}${plannedErasures(erasures)}` }
   const failed = failedMigrations(data)
   if (failed) return { outcome: 'failed', detail: `${failed}: fix it, then run ${MIGRATE_BY_HAND}` }
-  const unfinished = unfinishedMigrations({ data, pools, erasures })
+  const unfinished = unfinishedMigrations({ data, erasures })
   if (unfinished) return migrationsUnanswered(unfinished)
-  return { outcome: 'done', detail: `${migratedDetail(data)}; ${backfillDetail(pools)}; ${erasuresDetail(erasures)}` }
+  return { outcome: 'done', detail: `${migratedDetail(data)}; ${erasuresDetail(erasures)}` }
 }
 
-/** The step when production did not answer the migrations, or refused the backfill or a deletion: skipped, with what to run. */
+/** The step when production did not answer the migrations, or refused a deletion: skipped, with what to run. */
 export function migrationsUnanswered(reason: string): Pick<DeployStep, 'outcome' | 'detail'> {
   return { outcome: 'skipped', detail: `${reason}: the deploy goes on; run ${MIGRATE_BY_HAND} to finish them` }
 }
@@ -467,10 +462,9 @@ function failedMigrations(data: DataReport): string | undefined {
   return failed.map(migration => `${migration.name} failed${migration.error ? ` (${migration.error})` : ''}`).join(', ')
 }
 
-/** Why the migrations, the backfill or the account deletions did not finish though no migration failed, or undefined: production did not answer, or refused one. */
-function unfinishedMigrations({ data, pools, erasures }: DeploymentMigrations): string | undefined {
+/** Why the migrations or the account deletions did not finish though no migration failed, or undefined: production did not answer, or refused one. */
+function unfinishedMigrations({ data, erasures }: DeploymentMigrations): string | undefined {
   if (data.state === 'failed' || data.state === 'needs-push' || data.state === 'skipped') return data.reason ?? 'production did not answer the data migrations'
-  if (pools.state === 'failed') return `the workpool backfill was refused by ${pools.failed.map(pool => `${pool.component} (${pool.reason})`).join(', ')}`
   if (erasures.state === 'failed' || erasures.state === 'needs-push') return `the account deletions an earlier release scheduled were not all scheduled again (${erasures.reason})`
   return undefined
 }
@@ -482,13 +476,6 @@ function migratedDetail(data: DataReport): string {
   return 'every data migration done'
 }
 
-/** Where the workpool backfill ended. */
-function backfillDetail(pools: PoolsReport): string {
-  if (pools.state === 'started') return `the workpool backfill started on ${pools.pools.join(', ')}`
-  if (pools.state === 'skipped') return `the workpool backfill not asked: ${pools.reason ?? 'production did not list its components'}`
-  return 'no pool needs the workpool backfill'
-}
-
 /** Where the account deletions ended. */
 function erasuresDetail(erasures: ErasuresReport): string {
   if (erasures.state === 'rescheduled') return `${countOf(erasures.deletions, 'account deletion')} and ${countOf(erasures.retries, 'erasure retry', 'erasure retries')} scheduled again`
@@ -496,9 +483,10 @@ function erasuresDetail(erasures: ErasuresReport): string {
 }
 
 /**
- * 9b. Production's data migrations, the workpool backfill and the account
- * deletions an earlier release scheduled, after the last push: what a new version asks of a deployment that holds data, so
- * the deploy leaves no `upgrade --prod --yes` to remember.
+ * 9b. Production's data migrations and the account deletions an earlier
+ * release scheduled, after the last push: what a new version asks of a
+ * deployment that holds data, so the deploy leaves no
+ * `upgrade --prod --yes` to remember.
  */
 async function migrationsStep(state: DeployState): Promise<void> {
   if (!state.deps.migrate) return

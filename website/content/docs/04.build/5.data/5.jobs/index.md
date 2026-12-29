@@ -40,6 +40,8 @@ If the mutation fails, nothing is scheduled. `runAt` takes a date instead of a d
 
 ## Which tool to use
 
+`ctx.scheduler` runs one function, once. The other tools are for work that repeats, has several parts, or is too much at once:
+
 | You want to | Use |
 |---|---|
 | Run one function later | `ctx.scheduler`, as above |
@@ -97,13 +99,13 @@ export const setHour = user.mutation({
 })
 ```
 
-Ask people for an hour or a day, as here, and never for the text of a schedule: one that is too long uses up the memory.
+Ask people for an hour or a day, as here, and never for the text of a schedule: a text that is too long uses up the memory.
 
 Delete a person's schedule when their account is deleted, in the [`user:deleted`](/docs/reference/backend/hooks) hook.
 
 ## Many jobs, a few at a time
 
-Twenty scheduled calls all start together. If the service you call allows only three at once, put them in a workpool. It runs a few at a time, and can try again when one fails. It is Convex's [workpool component](https://www.convex.dev/components/workpool).
+Twenty scheduled calls all start together. If the service you call allows only three at once, put them in a workpool, with Convex's [workpool component](https://www.convex.dev/components/workpool). It runs a few at a time, and can try again when one fails.
 
 The package uses one pool itself. Give your work its own, so that neither waits for the other: install `@convex-dev/workpool`, and [mount it](/docs/build/data/convex#add-a-component) a second time, with a name:
 

@@ -1,14 +1,14 @@
 <script setup lang="ts">
 /**
- * The site's top-level keys: Docs, Playground with its status LED, Agents
- * and GitHub. A key is down (`aria-current`) while the reader is anywhere
- * in its section, not only on the page it links to. The Playground key
- * prefetches on intent (hover, focus, touch), not as soon as it is shown:
- * the playground's chunks carry the backend client, which a page that does
- * not use it never downloads (modules/deferred-backend-client).
+ * The two places of the site: the docs and the playground, with its status
+ * LED. Lettering on the plate (`k-flat`), not keys: they lead somewhere, a
+ * key does something. The one the reader is in, anywhere in its section, is
+ * underlit (`aria-current`). The playground prefetches on intent (hover,
+ * focus, touch), not as soon as it is shown: its chunks carry the backend
+ * client, which a page that does not use it never downloads
+ * (modules/deferred-backend-client).
  */
 const route = useRoute()
-const { github } = useAppConfig()
 const status = usePlaygroundStatus()
 
 const within = (prefix: string) => route.path === prefix || route.path.startsWith(`${prefix}/`)
@@ -21,18 +21,20 @@ const SPOKEN = { live: ', live', down: ', unreachable', unknown: '' } as const
 <template>
   <nav
     aria-label="Site"
-    class="flex flex-wrap items-center gap-2 lg:flex-nowrap"
+    class="flex items-center gap-1"
   >
     <Key
       to="/docs/start"
       size="nav"
-      v-bind="current(within('/docs') && !within('/docs/start/agents'))"
+      class="k-flat"
+      v-bind="current(within('/docs'))"
     >
       Docs
     </Key>
     <Key
       to="/playground"
       size="nav"
+      class="k-flat"
       prefetch-on="interaction"
       v-bind="current(within('/playground'))"
     >
@@ -41,24 +43,6 @@ const SPOKEN = { live: ', live', down: ', unreachable', unknown: '' } as const
         :pulse="status === 'live'"
       />
       Playground<span class="sr-only">{{ SPOKEN[status] }}</span>
-    </Key>
-    <Key
-      to="/docs/start/agents"
-      size="nav"
-      v-bind="current(within('/docs/start/agents'))"
-    >
-      Agents
-    </Key>
-    <Key
-      :to="github ? github.url : undefined"
-      size="nav"
-      target="_blank"
-    >
-      <UIcon
-        name="i-simple-icons-github"
-        class="size-3.5"
-      />
-      GitHub
     </Key>
   </nav>
 </template>

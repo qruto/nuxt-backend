@@ -15,7 +15,7 @@
  * and delete the old snapshot:
  *
  *   node scripts/upgrade-fixture.mjs <ref> <label>
- *   node scripts/upgrade-fixture.mjs v0.3.0 0.3.0
+ *   node scripts/upgrade-fixture.mjs v0.7.2 0.7.2
  */
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'

@@ -1,9 +1,9 @@
 <!-- Under the agent install prompt, embeddable from markdown:
      :agent-prompt-links
      A tab per agent and, under the chosen one, a key for every app that opens
-     it with the prompt typed in. The links come from shared/agent-prompt.ts. -->
+     it with the prompt typed in. The links come from shared/agent-links.ts. -->
 <script setup lang="ts">
-import { AGENT_PROVIDERS } from '#shared/agent-prompt'
+import { AGENT_PROVIDERS } from '#shared/agent-links'
 
 // The reader's agent is kept in localStorage: SSR renders the first one, the
 // stored one is applied on mount.
@@ -62,7 +62,7 @@ const items = computed(() => AGENT_PROVIDERS.map(provider => ({
         root: 'gap-3',
         list: 'slot rounded-full',
         indicator: 'plaque rounded-full',
-        trigger: 'rounded-full data-[state=active]:text-highlighted',
+        trigger: 'rounded-full font-semibold data-[state=active]:text-(--ok)',
       }"
       @update:model-value="choose"
     >
@@ -76,11 +76,11 @@ const items = computed(() => AGENT_PROVIDERS.map(provider => ({
             <a
               :href="link.href"
               :aria-label="`Open the prompt in ${item.provider.agent}, ${link.app}`"
-              class="plaque flex h-9 items-center gap-2 rounded-full px-3.5 text-sm font-medium text-highlighted no-underline focus-visible:outline-2 focus-visible:outline-offset-2"
+              class="k k-nav no-underline"
             >
               <UIcon
                 :name="link.icon"
-                class="size-4 shrink-0 text-toned"
+                class="size-4 shrink-0"
               />
               {{ link.app }}
             </a>

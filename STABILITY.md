@@ -118,8 +118,6 @@ These are tagged `@experimental` in the source and the API reference. A minor re
 
 A public name is never removed in the release that replaces it. It is marked `@deprecated`, naming its replacement, and both names work for at least one minor release. The removal comes in a later breaking release, with a changelog entry and a line in the rename map. Configuration keys, aliases and the names the module registers follow the same cycle.
 
-0.7.0 is the one exception. It changed many names at once, and no old name keeps working. The cycle holds from 0.7.0 on.
-
 ## Upstream versions
 
 `nuxt-backend` builds on `nuxt-convex-module`, Better Auth and the `@convex-dev/*` components. Most are before their 1.0 and ship breaking changes in minor releases. This is how their versions become ours:
@@ -159,7 +157,7 @@ Nuxt `^4.7.0` and Node `>=24.11.0`. Nuxt 5 is not supported yet: the package's s
 
 ## Not covered
 
-- **Wording**: the module's warnings, `doctor`'s messages, the deployment's log lines and the CLI's output. Each log line starts with a code ([Troubleshooting](https://nuxt-backend.dev/docs/operate/troubleshooting)).
+- **Wording**: the module's warnings, `doctor`'s messages, the deployment's log lines and the CLI's output. Each log line starts with a code ([Log codes](https://nuxt-backend.dev/docs/reference/backend/log-codes)).
 - **The DevTools panel**: its interface and what it reads from the page.
 - **Emails' markup**: the layout and its colours. A test that pins an email renders it with `renderEmail`.
 - **Files**: the layout of `dist/` beyond the `exports` map, what is behind `#backend/runtime`, and the names of generated templates. An ejected file imports from there, and `npx nuxt-backend upgrade --diff` shows what changed.

@@ -225,7 +225,7 @@ describe('the twins', () => {
   // what they stand for, written out.
   it('write the homepage out: every block of content/index.md stands for text', () => {
     const blocks = [...read('website/content/index.md').matchAll(/^::([a-z-]+)$/gm)].map(([, name]) => name!)
-    expect(blocks).toEqual(['home-hero', 'home-capabilities', 'home-wiring', 'home-providers', 'home-console', 'home-agents', 'home-closing-cta'])
+    expect(blocks).toEqual(['home-hero', 'home-features', 'home-capabilities', 'home-wiring', 'home-console', 'home-providers', 'home-agents', 'home-closing-cta'])
     // The wiring holds the starter's backend file, which its text introduces.
     const page = body(...blocks.map((name): Node => name === 'home-wiring' ? [name, {}, ['pre', {}, 'defineBackend(config)']] : [name, {}]))
     openTwin(page, { path: '/' })
@@ -234,11 +234,12 @@ describe('the twins', () => {
     const words = text(nodes)
     expect(words).toContain('npx nuxt module add nuxt-backend')
     expect(words).toContain('npx nuxt-backend doctor --only billing')
-    expect(words).toContain('Everything behind a client app')
-    expect(words).toMatch(/One file wires it all[\s\S]*as the starter has it:[\s\S]*defineBackend\(config\)[\s\S]*Choose who sells for you/)
+    expect(words).toContain('Ready on day one')
+    expect(words).toContain('Twelve services, one API')
+    expect(words).toMatch(/One file wires it all[\s\S]*as the starter has it:[\s\S]*defineBackend\(config\)[\s\S]*Pick your billing provider/)
     expect(words).toContain('Your agent knows the way')
     expect(words).toContain(skillsAddCommand(SITE_COPY.url))
-    expect(words).toContain(SITE_COPY.closing.join(' ').replaceAll('⁠', ''))
+    for (const line of SITE_COPY.closing) expect(words.toLowerCase()).toContain(line.replaceAll('\u2060', '').toLowerCase())
     for (const { name } of TASK_SKILLS) expect(words, name).toContain(name)
     expect(JSON.stringify(nodes)).toContain(`{"href":"${DOCS_FOR_AGENTS}"}`)
     // The first page an agent reads names the docs MCP, and links its page.
@@ -455,7 +456,7 @@ describe('the build-output check', () => {
   it('expects llms.txt\'s sections as the site builds them', () => {
     expect(LLMS_HEADINGS).toEqual(['Overview', 'Documentation Sets', ...sections.map(section => section.title), 'Live playground', 'Agent skills', 'Notes'])
     // Docs for agents describes the same layout.
-    expect(read(contentFile(DOCS_FOR_AGENTS))).toContain('Then a link to the homepage\'s twin and one to `/llms-full.txt`. Then one section per tab')
+    expect(read(contentFile(DOCS_FOR_AGENTS))).toContain('links to the homepage\'s twin, to `/llms-full.txt`, to every page by tab, and to the skills')
   })
 
   it('reads llms.txt and a twin back', () => {

@@ -1153,26 +1153,16 @@ describe('page route rules', () => {
   })
 })
 
-describe('a removed option', () => {
-  // Refused in `moduleDependencies`, inline or under the `backend` key, before the base module is configured.
-  it('stops the boot with a named error that says what replaces it', async () => {
-    for (const config of [{ backend: { auth: 'convex-auth' } }, { modules: [['nuxt-backend', { auth: 'convex-auth' }]] }, { backend: { authRoute: '/auth' } }]) {
-      const error = await bootError(config)
-      expect(error.name, JSON.stringify(config)).toBe('BackendOptionsError')
-      expect(error.message).toContain('was removed in 0.7.0')
-    }
-  })
-})
-
 describe('a pages value that is no path', () => {
-  // Refused in `moduleDependencies`, which Nuxt runs before any module's
+  // Refused in `moduleDependencies`, inline or under the `backend` key, which Nuxt runs before any module's
   // setup: nothing reads it, and nothing is written.
   it.each([
-    ['pages turned off', { pages: false }, '`backend.pages` is `false`.'],
-    ['a page turned on', { pages: { pricing: true } }, '`backend.pages.pricing` is `true`.'],
-  ])('stops the boot with a named error: %s', async (_name, backend, problem) => {
+    ['pages turned off', { backend: { pages: false } }, '`backend.pages` is `false`.'],
+    ['pages turned off inline', { modules: [['nuxt-backend', { pages: false }]] }, '`backend.pages` is `false`.'],
+    ['a page turned on', { backend: { pages: { pricing: true } } }, '`backend.pages.pricing` is `true`.'],
+  ])('stops the boot with a named error: %s', async (_name, config, problem) => {
     const before = snapshotFixture()
-    const error = await bootError({ backend })
+    const error = await bootError(config)
     expect(error.name).toBe('BackendOptionsError')
     expect(error.message).toContain(problem)
     expect(error.message).toContain('https://nuxt-backend.dev/docs/reference/configuration/module-options#page-keys')
@@ -1530,9 +1520,8 @@ describe('an app on the backend.ts layout', () => {
     rmSync(appDir, { recursive: true, force: true })
   })
 
-  it('carries the paths, the brand and the labels into one config.generated.ts, not the three files of 0.6', () => {
+  it('carries the paths, the brand and the labels into one config.generated.ts', () => {
     expect(existsSync(join(appDir, 'backend/config.generated.ts'))).toBe(true)
-    for (const file of ['paths.generated.ts', 'brand.generated.ts', 'labels.generated.ts']) expect(existsSync(join(appDir, 'backend', file)), file).toBe(false)
   })
 
   it('maps the namespaces backend.ts turns on onto api.backend, and leaves the app\'s own modules and the domains it leaves off', async () => {

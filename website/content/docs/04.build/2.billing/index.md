@@ -37,10 +37,12 @@ The provider is the merchant of record: it sells to your customer in its own nam
 
 ## Turn it on
 
+Four steps take you to a first test payment:
+
 1. Run `npx nuxt-backend add billing`. It writes a first catalog and turns billing on in `backend/backend.ts` ([Set up billing](/docs/build/billing/setup)).
 2. Put your provider's test token in `.env.local` as `BILLING_ACCESS_TOKEN` ([Polar](/docs/build/billing/providers/polar#link-it)).
 3. Run `npx nuxt-backend env push`, then `npx nuxt-backend billing sync`.
-4. Open `/pricing` and pay with the card `4242 4242 4242 4242`.
+4. Open `/pricing` and pay with the test card `4242 4242 4242 4242`. On Creem it is `4111 1111 1111 1111`.
 
 ## Choose how you charge
 
@@ -51,16 +53,18 @@ Decide this before you write the catalog. You can mix them.
 | Access, every month or year | A plan with `prices` | Features people use every day |
 | Use, paid up front | `packs` of credits | Work that costs you money each time, such as AI |
 | Both | A plan with `credits` | An allowance each month, and packs for those who need more |
-| Use past the allowance, paid after | A plan with `usage` | Work that can't stop at zero ([Usage past the balance](/docs/build/billing/credits#usage-past-the-balance)) |
+| Use past the allowance, paid after | A plan with `usage`. Polar only | Work that can't stop at zero ([Usage past the balance](/docs/build/billing/credits#usage-past-the-balance)) |
 | Nothing yet | A plan with `prices: { month: 0 }` | Letting people try before they pay ([The free plan](/docs/build/billing/catalog#the-free-plan)) |
 
 If you can't decide, start like the example above: a free plan with a few credits, one paid plan with more, and a pack. A yearly price beside the monthly one needs no extra work, because the pricing page shows the switch and what the year saves.
 
 ## Who pays
 
-The workspace pays. Its members share one plan and one balance, and only its owner and admins can buy. For an app people buy for themselves, let [each person pay](/docs/build/billing/setup#bill-each-person) instead. You never charge by the number of members.
+The workspace pays. Its members share one plan and one balance, and only its owner and admins can buy. For an app people buy for themselves, let [each person pay](/docs/build/billing/setup#bill-each-person) instead. The price never depends on the number of members.
 
 ## How it works
+
+Your catalog goes out to the provider, and each payment comes back to your deployment:
 
 ```text
 billing.catalog.ts ── billing sync ──▶ products at the provider
@@ -89,8 +93,8 @@ When something is late or broken:
 - **Test and live are separate.** Every deployment uses the provider's test mode unless `BACKEND_ENVIRONMENT` is `production`, so a preview never takes real money.
 - **You can open before you sell.** Until production has its token and its catalog, the pricing page says "Plans open soon" ([Before billing launches](/docs/build/billing/setup#before-billing-launches)).
 - **Credits are not money.** They pay for your service. Nobody can withdraw or transfer them.
-- **Cards are never charged on their own.** A balance grows when someone buys, not because it ran low.
-- **Prices people already pay never change by themselves.** The sync reports a difference and leaves it to you.
+- **A low balance never charges a card.** Credits come with a plan's period or from a pack someone buys. There is no automatic top-up.
+- **On Polar and Stripe, people keep the price they already pay** when you change it in the catalog. On Dodo and Creem, the sync changes the product itself ([Sync](/docs/build/billing/catalog#sync)).
 
 ## What you get
 

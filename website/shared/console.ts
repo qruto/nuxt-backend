@@ -1,10 +1,9 @@
 /**
- * The homepage console: what each detent of the dial runs and what the LCD
- * prints, as `npx nuxt-backend doctor --only <capability>` prints it for a
- * configured app (src/cli/main.ts): every line, in the order the doctor
- * reports them. test/docs/homepage.test.ts runs the doctor against such an
+ * The homepage's doctor (components/home/Doctor.vue): what
+ * `npx nuxt-backend doctor --only <capability>` finds for a configured
+ * app (src/cli/main.ts): every line, in the order the doctor reports them. test/docs/homepage.test.ts runs the doctor against such an
  * app (a dev deployment with the env set, its routes mounted, a billing
- * catalog and a readable provider) and holds each detent's lines, their
+ * catalog and a readable provider) and holds each run's lines, their
  * order and its summary to what it reports.
  */
 
@@ -17,20 +16,23 @@ export interface ConsoleLine {
   fixHint?: string
 }
 
-/** One position of the dial. */
-export interface ConsoleDetent {
+/** What one key runs. */
+export interface ConsoleRun {
   /** The capability it checks: the name `doctor --only` takes. */
   capability: string
   label: string
   /** Where the docs of that capability start. */
   docs: string
   lines: ConsoleLine[]
+  /** What a clean run says, for a reader. */
+  clear?: string
 }
 
-export const CONSOLE_DETENTS: ConsoleDetent[] = [
+export const CONSOLE_RUNS: ConsoleRun[] = [
   {
     capability: 'auth',
     label: 'Auth',
+    clear: 'The keys, the addresses and the page paths agree.',
     docs: '/docs/build/auth',
     lines: [
       { id: 'auth-secret', status: 'pass', title: 'Auth secret', message: 'AUTH_SECRET is set on the deployment (its value is not visible here).' },
@@ -61,6 +63,7 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
   {
     capability: 'email',
     label: 'Email',
+    clear: 'The key, the sender and the webhooks are set.',
     docs: '/docs/build/email',
     lines: [
       { id: 'email-transport', status: 'pass', title: 'Email transport', message: 'EMAIL_API_KEY set on the deployment — transactional email is on.' },
@@ -74,6 +77,7 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
   {
     capability: 'ai',
     label: 'AI',
+    clear: 'The model access, the moderation and the stream are ready.',
     docs: '/docs/build/ai',
     lines: [
       { id: 'deployment-ai-gateway-api-key', status: 'pass', title: 'Deployment AI_GATEWAY_API_KEY', message: 'AI_GATEWAY_API_KEY is not set, and no backend file names a provider/model id that needs a model route.' },
@@ -92,6 +96,7 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
   {
     capability: 'protection',
     label: 'Protection',
+    clear: 'Ready for development. Before a launch, --prod asks for a bot check.',
     docs: '/docs/build/auth/sign-in/bots',
     lines: [
       { id: 'bot-protection', status: 'pass', title: 'Bot protection', message: 'No bot check on this development deployment; production needs one (doctor --prod says so).' },
@@ -102,6 +107,7 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
   {
     capability: 'monitoring',
     label: 'Monitoring',
+    clear: 'In development, errors go to a log on your machine.',
     docs: '/docs/operate/monitoring',
     lines: [
       { id: 'deployment-monitoring-dsn', status: 'pass', title: 'Deployment MONITORING_DSN', message: 'MONITORING_DSN is not set on this dev deployment: the backend reports nothing, and the dev server\'s local error log stands in.' },
@@ -110,62 +116,5 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
   },
 ]
 
-/** The command a detent runs. */
-export const consoleCommand = (detent: ConsoleDetent) => `npx nuxt-backend doctor --only ${detent.capability}`
-
-/** The line under the findings, as the CLI prints it (formatPreflightSummary). */
-export function consoleSummary(lines: readonly ConsoleLine[]): string {
-  const problems = lines.filter(line => line.status !== 'pass')
-  if (lines.length === 0) return 'no checks ran'
-  if (problems.length === 0) return `${lines.length} check${lines.length === 1 ? '' : 's'} ✓`
-  return `${problems.length} finding${problems.length === 1 ? '' : 's'}: ${problems.map(line => line.id).join(', ')}`
-}
-
-/** How the CLI marks a finding's line. */
-export const CONSOLE_GLYPH = { pass: '✓', warn: '⚠', fail: '✗' } as const
-
-/**
- * What the terminal shows under the command, line by line, as the CLI
- * prints it: each finding, its fix indented under a warning, a blank line
- * and the summary.
- */
-export function consoleTranscript(detent: ConsoleDetent): string[] {
-  return [
-    ...detent.lines.flatMap(line => [
-      `${CONSOLE_GLYPH[line.status]} ${line.title}: ${line.message}`,
-      ...(line.fixHint ? [`    ↳ ${line.fixHint}`] : []),
-    ]),
-    '',
-    consoleSummary(detent.lines),
-  ]
-}
-
-/**
- * The rows of a transcript typed up to `typed` characters, each split into
- * what shows and the rest. The console keeps the rest in place, invisible,
- * so typing only repaints: the LCD keeps its size and nothing around it
- * moves.
- */
-export function typedRows(texts: readonly string[], typed: number): Array<{ shown: string, rest: string }> {
-  let left = typed
-  return texts.map((text) => {
-    const shown = text.slice(0, Math.max(0, left))
-    left -= text.length
-    return { shown, rest: text.slice(shown.length) }
-  })
-}
-
-/** How many rows a phone shows above the summary until the reader asks for all of them. */
-export const CONSOLE_PHONE_ROWS = 6
-
-/**
- * Whether a phone folds row `index` of a transcript of `count` rows away
- * while the LCD is folded: every row past the first six but the last, the
- * summary, which always shows. A transcript that fits has nothing to fold.
- */
-export function foldsOnPhone(index: number, count: number): boolean {
-  return index >= CONSOLE_PHONE_ROWS && index < count - 1
-}
-
-/** The install line the hero and the closing show: the Quickstart's first command. */
-export const INSTALL_COMMAND = 'npx nuxt module add nuxt-backend'
+/** The command a key runs. */
+export const consoleCommand = (run: ConsoleRun) => `npx nuxt-backend doctor --only ${run.capability}`
