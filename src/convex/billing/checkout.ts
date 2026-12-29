@@ -303,7 +303,7 @@ export function createCheckoutFunctions(
     const mode = adapter
     const { id: userId } = entity
     const { productId } = options
-    // One provider product per catalog product, priced in one currency there: a second one can't be picked here.
+    // Where a product sells in one currency, a second one can't be picked.
     if (options.currency && pricesManyCurrencies(mode.catalog)) requireCapability('currencies', 'choose the currency at checkout')
     const product = catalogProductOf(mode.catalog, mode.ids, productId)
     if (!product) throw outsideCatalog(options.pack === undefined ? 'plan' : 'pack')
@@ -324,7 +324,7 @@ export function createCheckoutFunctions(
       const session = await createSession({ ...input, metadata: { ...input.metadata, ...(consent ? consentMetadata(Date.now(), consent) : {}) }, successUrl: withCheckoutReturn(options.successUrl, returnId), idempotencyKey: returnId })
       const runEffects = await createFunctionHandle(makeFunctionReference<'action'>(RUN_BILLING_EFFECTS_FUNCTION)).catch(() => undefined)
       await ctx.runMutation(components.backend.records.recordCheckout, { provider: mode.name, entityId: userId, productId, key: returnId, checkoutId: session.id, url: session.url, expiresAt: session.expiresAt, ...(openedBy ? { openedBy } : {}), ...(runEffects ? { runEffects } : {}) })
-      await recordConsent(ctx, userId, consentOf(session.id, productId, product))
+      await recordConsent(ctx, userId, consentOf(session.id, productId, product, options.currency))
       return { url: session.url }
     }
     catch (error) {
@@ -395,10 +395,11 @@ export function createCheckoutFunctions(
     throw backendError('rate_limited', { limit: 'checkout', retryAfter: 1000 }, '[nuxt-backend] Billing: this checkout is being opened already — try again in a moment.')
   }
 
-  /** A plan checkout's terms as its renewal consent keeps them: the price and interval the catalog sells it at. A pack's is `null`. */
-  const consentOf = (checkoutId: string, productId: string, product: NonNullable<CatalogProduct>): Parameters<typeof recordConsent>[2] => {
+  /** A plan checkout's terms as its renewal consent keeps them: the price, in the currency chosen, and the interval the catalog sells it at. A pack's is `null`. */
+  const consentOf = (checkoutId: string, productId: string, product: NonNullable<CatalogProduct>, chosen: string | undefined): Parameters<typeof recordConsent>[2] => {
     if (product.kind !== 'plan') return { id: checkoutId }
-    const [currency, prices] = planPricesByCurrency(product.plan, adapter.catalog.currency)[0] ?? []
+    const priced = planPricesByCurrency(product.plan, adapter.catalog.currency)
+    const [currency, prices] = priced.find(([code]) => code === (chosen ?? adapter.catalog.currency?.toLowerCase())) ?? priced[0] ?? []
     return { id: checkoutId, productId, amount: prices?.[product.interval] ?? null, currency: currency ?? null, interval: product.interval }
   }
 

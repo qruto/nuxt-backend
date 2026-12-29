@@ -186,15 +186,16 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
     if (!target.value) return null
     const { plan, interval } = target.value
     const price = plans.value?.find(entry => entry.key === plan)?.prices[interval]
+    const paid = priceAt(plan, interval)
     // The price's own trial decides whether a running one carries over; a price not listed leaves it open.
-    return billing.changeOf({ plan, interval, ...(price ? { trial: price.trial ?? null } : {}) })
+    return billing.changeOf({ plan, interval, ...(price ? { trial: price.trial ?? null } : {}), ...(paid ? { amount: paid.amount, currency: paid.currency } : {}) })
   })
   const applies = computed<PlanChangeApplies | null>(() => (target.value === null ? null : gifted.value ? 'checkout' : preview.value?.applies ?? null))
   const paysNow = computed(() => {
     if (preview.value?.proration !== 'now') return false
     const from = held.value?.amount
     const to = targets.value?.find(entry => samePrice(entry, target.value))?.amount
-    // A cheaper price credits the difference; one that can't be compared counts as a charge.
+    // A cheaper price taken at once credits the difference; one that can't be compared counts as a charge.
     return preview.value.trial || from == null || to === undefined || to > from
   })
   const actions = useActions()

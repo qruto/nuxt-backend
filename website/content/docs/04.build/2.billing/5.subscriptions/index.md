@@ -75,7 +75,8 @@ Changing a plan costs money, so the section says what will happen and waits for 
 
 | The switch | When | What is paid |
 |---|---|---|
-| To another plan, or from monthly to yearly | Now | The difference for this period, now |
+| To a plan that costs more, or from monthly to yearly | Now | The difference for this period, now |
+| To a plan that costs less. On [Creem](/docs/build/billing/providers/creem#what-differs), now | When the paid period ends | The new price from then on |
 | From yearly to monthly. Not on [Creem](/docs/build/billing/providers/creem#what-differs) | When the paid year ends | The new price from then on |
 | During a trial, to a plan with a trial | Now | Nothing until the trial ends |
 | During a trial, to a plan without one | Now | The first period, now |
@@ -117,9 +118,11 @@ await changePlan({ plan: 'studio', interval: 'year' }, { proration: 'invoice' })
 await cancelPlanChange() // take back a change that waits for the period's end
 ```
 
-`invoice` settles the difference now. `prorate` puts it on the next bill. A change from yearly to monthly always waits for the paid year to end, because the year is already paid for.
+`invoice` settles the difference now. `prorate` puts it on the next bill. A change to a cheaper price waits for the paid period to end, and so does one from yearly to monthly. In a trial nothing is paid yet, so a cheaper price starts at once there.
 
-Creem can't keep a change for later. There, a change from yearly to monthly is refused as `unavailable` with the reason `provider_unsupported`, and the ready-made pages don't offer it. People cancel, and subscribe again when the year is over. In a page of yours, ask `useBilling().capabilities.scheduledChanges`.
+People keep the plan they paid for, and its credits, until the period ends. Until then `cancelPlanChange()` takes the change back.
+
+Creem can't keep a change for later. There, a change from yearly to monthly is refused as `unavailable` with the reason `provider_unsupported`, and the ready-made pages don't offer it. People cancel, and subscribe again when the year is over. A change to a cheaper plan happens at once there. In a page of yours, ask `useBilling().capabilities.scheduledChanges`.
 
 Say what will happen before you call it. `useWorkspaceBilling()`, from `#backend/headless`, is the ready-made section without its markup, confirmation included:
 
@@ -146,7 +149,7 @@ const { change } = useWorkspaceBilling()
 </template>
 ```
 
-`change.targets` has every price this person can switch to. `change.when` says what the switch does, in their language. To write your own words, call `changeOf({ plan, interval })`. It returns the facts: whether it applies now, and what is paid.
+`change.targets` has every price this person can switch to. `change.when` says what the switch does, in their language. To write your own words, call `changeOf({ plan, interval, amount, currency })` with a price from `usePricing()`. It returns the facts: whether it applies now, and what is paid.
 
 ## Cancel and keep
 
