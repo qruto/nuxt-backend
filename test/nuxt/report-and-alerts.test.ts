@@ -180,6 +180,9 @@ describe('useReportForm: a notice (DSA Art. 16)', () => {
     expect(withComposable(() => useReportForm(null, { api })).url.value).toBe('https://panels.example/s/strip_9')
     Object.assign(route, { path: '/report', fullPath: '/report?table=strips&id=strip_9', query: { table: 'strips', id: 'strip_9' } })
     expect(withComposable(() => useReportForm(null, { api })).url.value).toBe('')
+    // On an item's own page, a `?url=` in the link someone shared names nothing.
+    Object.assign(route, { path: '/s/strip_1', fullPath: '/s/strip_1?url=https%3A%2F%2Fpanels.example%2Fs%2Fstrip_9', query: { url: 'https://panels.example/s/strip_9' } })
+    expect(withComposable(() => useReportForm(strip, { api })).url.value).toMatch(/^https:\/\/panels\.example\/s\/strip_1\b/)
   })
 
   it('follows the page, and the item an app names, as they change', async () => {
@@ -194,6 +197,32 @@ describe('useReportForm: a notice (DSA Art. 16)', () => {
     id.value = 'strip_3'
     await nextTick()
     expect(feed.url.value).toBe('https://panels.example/s/strip_3')
+  })
+
+  it('says nothing on the next item\'s form of a report sent for the last one', async () => {
+    for (const refused of [false, true]) {
+      const id = ref('strip_1')
+      const onSent = vi.fn()
+      const onError = vi.fn()
+      let answer!: () => void
+      notice.mockImplementationOnce(() => new Promise((resolve, reject) => {
+        answer = () => (refused ? reject(new Error('down')) : resolve(null))
+      }))
+      const form = withComposable(() => useReportForm(() => ({ table: 'strips', id: id.value }), { api, onSent, onError }))
+      form.reason.value = 'child_abuse'
+      form.details.value = 'It is abuse.'
+      form.goodFaith.value = true
+      const sent = form.send()
+      await flush()
+      id.value = 'strip_2'
+      await nextTick()
+      answer()
+      await expect(sent).resolves.toBe(!refused)
+      expect(notice).toHaveBeenLastCalledWith(expect.objectContaining({ subject: strip }))
+      expect([form.state.value, form.error.value, form.announcement.value]).toEqual(['ready', null, ''])
+      expect(onSent).not.toHaveBeenCalled()
+      expect(onError).not.toHaveBeenCalled()
+    }
   })
 
   it('holds the limit\'s wait in seconds after a rate_limited failure, which is no refusal of the report', async () => {
