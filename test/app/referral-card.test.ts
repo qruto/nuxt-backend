@@ -57,6 +57,21 @@ describe('<ReferralCard>', () => {
     expect(card.emitted('copied')).toHaveLength(1)
   })
 
+  it.each([
+    ['both sides', program, 'you both get a reward', 'says you earn a reward'],
+    ['the friend alone', { ...program, referrer: null }, 'they get a reward', 'links to your invitation link.'],
+    ['the sharer alone', { ...program, referred: null }, 'you get a reward', 'says you earn a reward'],
+    ['nobody', { ...program, referred: null, referrer: null }, 'see how many friends join', 'links to your invitation link.'],
+  ])('promises a reward to %s, as the program does', async (_who, rewards, intro, note) => {
+    const backend = mockBackend({ user: {} })
+    backend.stub('backend:ensureReferralCode', () => ({ code: 'ADA123', sharePages: true, program: rewards }))
+    backend.stub('backend:getReferrals', () => ({ claimed: 0, held: 0, rewarded: 0, referrals: [] }))
+    const card = await mountSuspended(ReferralCard)
+    await flushPromises()
+    expect(card.find('[data-referral="intro"]').text()).toContain(intro)
+    expect(card.find('[data-referral="sharing-note"]').text()).toContain(note)
+  })
+
   it('keeps the link on screen when the share-pages choice is refused, and puts the box back', async () => {
     const backend = mockBackend({ user: {} })
     backend.stub('backend:ensureReferralCode', () => ({ code: 'ADA123', sharePages: true, program }))

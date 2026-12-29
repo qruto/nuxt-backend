@@ -1591,6 +1591,9 @@
     "referral": {
       "title": "Invite friends",
       "intro": "Share your link. When a friend signs up and pays, you both get a reward.",
+      "introFriend": "Share your link. When a friend signs up and pays, they get a reward.",
+      "introSharer": "Share your link. When a friend signs up and pays, you get a reward.",
+      "introNoReward": "Share your link, and see how many friends join through it.",
       "shareLead": "Try this app with my link.",
       "friendDiscount": "You get {name} on your first payment.",
       "friendTrial": "You get {days} days free.",
@@ -1608,6 +1611,7 @@
       "rewarded": "{count} friend rewarded | {count} friends rewarded",
       "sharePages": "Show my code on the pages I share",
       "sharePagesNote": "A badge on a shared page links to your invitation link, and says you earn a reward when someone joins.",
+      "sharePagesNoteNoReward": "A badge on a shared page links to your invitation link.",
       "loading": "Getting your link…",
       "signedOut": "Sign in to get your link.",
       "failed": "Your link could not be read. Try again.",

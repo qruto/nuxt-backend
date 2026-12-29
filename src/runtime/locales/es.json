@@ -1591,6 +1591,9 @@
     "referral": {
       "title": "Invita a tus amigos",
       "intro": "Comparte tu enlace. Cuando un amigo se registre y pague, ambos recibirán una recompensa.",
+      "introFriend": "Comparte tu enlace. Cuando un amigo se registre y pague, recibirá una recompensa.",
+      "introSharer": "Comparte tu enlace. Cuando un amigo se registre y pague, recibirás una recompensa.",
+      "introNoReward": "Comparte tu enlace y mira cuántos amigos llegan por él.",
       "shareLead": "Prueba esta aplicación con mi enlace.",
       "friendDiscount": "Obtienes {name} en tu primer pago.",
       "friendTrial": "Obtienes {days} días gratis.",
@@ -1608,6 +1611,7 @@
       "rewarded": "{count} amigo recompensado | {count} amigos recompensados",
       "sharePages": "Mostrar mi código en las páginas que comparto",
       "sharePagesNote": "Una insignia en una página compartida enlaza a tu enlace de invitación e indica que ganas una recompensa cuando alguien se une.",
+      "sharePagesNoteNoReward": "Una insignia en una página compartida enlaza a tu enlace de invitación.",
       "loading": "Obteniendo tu enlace…",
       "signedOut": "Inicia sesión para obtener tu enlace.",
       "failed": "No se pudo leer tu enlace. Inténtalo de nuevo.",

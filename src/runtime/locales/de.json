@@ -1591,6 +1591,9 @@
     "referral": {
       "title": "Freunde einladen",
       "intro": "Teilen Sie Ihren Link. Wenn sich jemand registriert und bezahlt, erhalten Sie beide eine Prämie.",
+      "introFriend": "Teilen Sie Ihren Link. Wenn sich jemand registriert und bezahlt, erhält diese Person eine Prämie.",
+      "introSharer": "Teilen Sie Ihren Link. Wenn sich jemand registriert und bezahlt, erhalten Sie eine Prämie.",
+      "introNoReward": "Teilen Sie Ihren Link und sehen Sie, wie viele darüber dazukommen.",
       "shareLead": "Probier diese App über meinen Link aus.",
       "friendDiscount": "Du erhältst {name} auf deine erste Zahlung.",
       "friendTrial": "Du erhältst {days} Tage gratis.",
@@ -1608,6 +1611,7 @@
       "rewarded": "{count} Person belohnt | {count} Personen belohnt",
       "sharePages": "Meinen Code auf den Seiten zeigen, die ich teile",
       "sharePagesNote": "Ein Abzeichen auf einer geteilten Seite verweist auf Ihren Einladungslink und weist darauf hin, dass Sie eine Prämie erhalten, wenn sich jemand registriert.",
+      "sharePagesNoteNoReward": "Ein Abzeichen auf einer geteilten Seite verweist auf Ihren Einladungslink.",
       "loading": "Ihr Link wird abgerufen…",
       "signedOut": "Melden Sie sich an, um Ihren Link zu erhalten.",
       "failed": "Ihr Link konnte nicht gelesen werden. Versuchen Sie es erneut.",

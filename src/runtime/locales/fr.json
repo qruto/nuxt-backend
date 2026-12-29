@@ -1591,6 +1591,9 @@
     "referral": {
       "title": "Inviter des amis",
       "intro": "Partagez votre lien. Quand un ami s’inscrit et paie, vous recevez tous les deux une récompense.",
+      "introFriend": "Partagez votre lien. Quand un ami s’inscrit et paie, il reçoit une récompense.",
+      "introSharer": "Partagez votre lien. Quand un ami s’inscrit et paie, vous recevez une récompense.",
+      "introNoReward": "Partagez votre lien et voyez combien d’amis arrivent par lui.",
       "shareLead": "Essayez cette application avec mon lien.",
       "friendDiscount": "Vous bénéficiez de {name} sur votre premier paiement.",
       "friendTrial": "Vous bénéficiez de {days} jours gratuits.",
@@ -1608,6 +1611,7 @@
       "rewarded": "{count} ami récompensé | Amis récompensés : {count}",
       "sharePages": "Afficher mon code sur les pages que je partage",
       "sharePagesNote": "Un badge sur une page partagée renvoie vers votre lien d’invitation et indique que vous recevez une récompense quand quelqu’un s’inscrit.",
+      "sharePagesNoteNoReward": "Un badge sur une page partagée renvoie vers votre lien d’invitation.",
       "loading": "Récupération de votre lien…",
       "signedOut": "Connectez-vous pour obtenir votre lien.",
       "failed": "Impossible de récupérer votre lien. Réessayez.",
