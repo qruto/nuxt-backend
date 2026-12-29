@@ -102,7 +102,8 @@ export const backend = defineBackend({
       return isMember(ctx, strip.workspaceId, userId)
     },
   },
-  // The Reports tab: how to describe a reported strip, and how to hide one.
+  // The Reports tab: how to describe a reported strip, how to hide one, and
+  // how to show it again when an appeal reverses the decision.
   // `files` are what a removed intimate image takes with it: the photo and
   // the panels drawn from it, but not the demo's own, which every copy of a
   // canned idea shows.
@@ -123,6 +124,9 @@ export const backend = defineBackend({
         await ctx.db.patch('strips', id, { hidden: true })
         // Nobody may open a hidden strip, so nobody is still looking at it.
         await backend.presence.removeRoom(ctx, `strip:${id}`)
+      },
+      restore: async (ctx, { table, id }) => {
+        if (table === 'strips') await ctx.db.patch('strips', id, { hidden: undefined })
       },
     },
   },

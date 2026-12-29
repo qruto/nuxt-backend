@@ -198,6 +198,10 @@ async function withCredits(email: string, options: Parameters<typeof asUser>[1] 
   return caller
 }
 
+/** An administrator signed in just now, by the deployment's clock: running scheduled work to its end moved that ahead of the test's. */
+const administrator = async (options: Parameters<typeof asUser>[1] = {}) =>
+  asUser(t, { role: 'admin', signInMethod: 'passkey', ...options, signedInAt: await t.run(async () => Date.now()) })
+
 const refusal = async (call: Promise<unknown>) => getBackendError(await call.then(() => null, (error: unknown) => error))
 const strip = (caller: Caller, id: string) => caller.query(fn<'query'>('strips:get'), { id }) as Promise<Strip | null>
 
@@ -381,6 +385,15 @@ describe('templates/panels/backend', () => {
     answers.captions = null
     await ada.mutation(fn<'mutation'>('strips:retry'), { id })
     expect(await strip(ada, id)).toMatchObject({ status: 'draft' })
+    // The strip let go of that job: an administrator who puts it back in line draws nothing, and it costs nothing.
+    const calls = answers.calls
+    holdTheClock()
+    const root = await administrator()
+    await root.mutation(fn<'mutation'>('jobs:retryJob'), { jobId })
+    await drain()
+    expect(await ada.query(fn<'query'>('jobs:getJob'), { jobId })).toMatchObject({ status: 'failed' })
+    expect(answers.calls).toBe(calls)
+    expect(await balance(ada)).toBe(before)
     holdTheClock()
     await ada.mutation(fn<'mutation'>('strips:generate'), { id })
     await drain()
@@ -458,6 +471,52 @@ describe('templates/panels/backend', () => {
     await t.mutation(adapter().deleteOne, { input: { model: 'member', where: [{ field: 'userId', value: ada.userId }] } } as never)
     expect(await read()).toBeNull()
     expect(await refusal(enable())).toMatchObject({ code: 'forbidden', data: { reason: 'cannot_share' } })
+  })
+
+  test('a shared strip\'s pictures have addresses that end, so a link turned off takes them along', async () => {
+    const ada = await asUser(t)
+    const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    const imageId = await storeImage(ada.workspaceId)
+    await t.run(async ctx => ctx.db.patch(id as never, { status: 'ready', panels: [{ imageId, caption: 'Surf' }] } as never))
+    const { url } = await ada.mutation(fn<'mutation'>('backend:enableShareLink'), { table: 'strips', id }) as { url: string }
+    const read = () => t.query(fn<'query'>('strips:shared'), { token: url.split('/').pop()! }) as Promise<{ panels: Array<{ url: string }> } | null>
+    const address = new URL((await read())!.panels[0]!.url)
+    // The route streams the file from the deployment's storage.
+    const network = fetch
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => input === await t.query(backend().storage.url, { storageId: imageId }) ? new Response(TEST_IMAGE_PNG.slice()) : network(input, init))
+    const open = async () => (await t.fetch(`${address.pathname}${address.search}`)).status
+    expect(await open()).toBe(200)
+    await ada.mutation(fn<'mutation'>('backend:revokeShareLink'), { table: 'strips', id })
+    expect(await read()).toBeNull()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'Date'], now: Date.now() + 3 * 3600_000 + 1000 })
+    expect(await open()).toBe(404)
+    // The picture itself is still there for the workspace.
+    expect(await stored(imageId)).toBe(true)
+  })
+
+  test('a decision reversed on appeal shows the strip again, to its workspace and by its link', async () => {
+    const ada = await asUser(t, { email: 'delivered+appeal@resend.dev' })
+    const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    await t.run(async ctx => ctx.db.patch(id as never, { status: 'ready' } as never))
+    const { url } = await ada.mutation(fn<'mutation'>('backend:enableShareLink'), { table: 'strips', id }) as { url: string }
+    const seen = async () => [
+      await strip(ada, id) !== null,
+      (await ada.query(fn<'query'>('strips:find'), { query: 'surf' }) as unknown[]).length === 1,
+      await t.query(fn<'query'>('strips:shared'), { token: url.split('/').pop()! }) !== null,
+    ]
+    expect(await seen()).toEqual([true, true, true])
+    holdTheClock()
+    await (await asUser(t)).mutation(fn<'mutation'>('backend:reportContent'), { subject: { table: 'strips', id }, reason: 'abuse' })
+    const root = await asUser(t, { role: 'admin', signInMethod: 'passkey' })
+    await root.mutation(fn<'mutation'>('backend:decideReport'), { subject: { table: 'strips', id }, action: 'hide', reason: 'Looks like harassment.' })
+    await drain()
+    expect(await seen()).toEqual([false, false, false])
+    const token = /#appeal=([\w-]+)/.exec(JSON.stringify(mail))![1]!
+    await t.mutation(fn<'mutation'>('backend:appealDecision'), { token, text: 'The cat is my own.' })
+    const again = await asUser(t, { role: 'admin', signInMethod: 'passkey' })
+    const { appeals } = await again.query(fn<'query'>('backend:getAdminReports'), {}) as { appeals: Array<{ id: string }> }
+    expect(await again.mutation(fn<'mutation'>('backend:decideAppeal'), { appealId: appeals[0]!.id, outcome: 'reverse', reason: 'It is their own.' })).toEqual({ restored: true })
+    expect(await seen()).toEqual([true, true, true])
   })
 
   test('a queued strip with no job at all can be drawn again', async () => {
@@ -647,6 +706,35 @@ describe('templates/panels/backend', () => {
     expect((await t.run(async ctx => ctx.db.get(id as never)) as { photoId?: string }).photoId).toBeUndefined()
   })
 
+  test('a full quota still lets a new photo take the old one\'s place', async () => {
+    const photoId = await upload(TEST_IMAGE_PNG)
+    const ada = await asUser(t)
+    const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    // 200 files, the most a workspace may hold: the photo the strip has, and panels.
+    const old = await storeImage(ada.workspaceId)
+    for (let n = 1; n < 200; n++) await storeImage(ada.workspaceId)
+    await t.run(async ctx => ctx.db.patch(id as never, { photoId: old } as never))
+    holdTheClock()
+    await t.mutation(internalFn<'mutation'>('strips:keepPhoto'), { id, photoId, userId: ada.userId, workspaceId: ada.workspaceId! })
+    await drain()
+    expect(await strip(ada, id)).toMatchObject({ photoId })
+    expect([await stored(old), await stored(photoId)]).toEqual([false, true])
+  })
+
+  test('checks of a photo spend the AI limit, and past it the classifier reads nothing', async () => {
+    const photoId = await upload(TEST_IMAGE_PNG)
+    const ada = await asUser(t)
+    const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    await t.run(async ctx => ctx.db.patch(id as never, { status: 'ready' } as never))
+    // Refused as the strip is drawn already, each try takes a turn all the same: ten at once is the most.
+    const attach = () => refusal(ada.action(fn<'action'>('strips:attachPhoto'), { id, photoId }))
+    for (let n = 0; n < 10; n++) expect(await attach()).toMatchObject({ code: 'invalid_input' })
+    const calls = answers.calls
+    await t.run(async ctx => ctx.db.patch(id as never, { status: 'draft' } as never))
+    expect(await attach()).toMatchObject({ code: 'rate_limited' })
+    expect(answers.calls).toBe(calls)
+  })
+
   test('a photo is kept once moderation passed, and its owner\'s workspace sees it', async () => {
     // Registering the test-only module starts the component afresh: upload before anyone signs in.
     const photoId = await upload(TEST_IMAGE_PNG)
@@ -685,7 +773,11 @@ describe('templates/panels/backend', () => {
     const theirs = await alan.mutation(fn<'mutation'>('strips:create'), { idea: 'A dog learns to ski' }) as string
     const join = async (caller: Caller, id: string) => (await caller.mutation(fn<'mutation'>('backend:sendHeartbeat'), { roomId: `strip:${id}`, userId: caller.userId, sessionId: `tab-${caller.userId}`, interval: 10_000 }) as { roomToken: string }).roomToken
     const people = async (caller: Caller, roomToken: string) => (await caller.query(fn<'query'>('backend:listRoomMembers'), { roomToken }) as Array<{ userId: string }>).map(person => person.userId).sort()
-    const leave = (workspaceId: string, userId: string) => t.mutation(makeFunctionReference<'mutation'>('presence:leaveWorkspace') as unknown as FunctionReference<'mutation', 'internal'>, { workspaceId, userId })
+    const leave = async (workspaceId: string, userId: string) => {
+      holdTheClock()
+      await t.mutation(internalFn<'mutation'>('presence:leaveWorkspace'), { workspaceId, userId })
+      await drain()
+    }
     expect(await refusal(join(alan, own))).toMatchObject({ code: 'forbidden' })
     const room = await join(ada, own)
     await join(grace, own)
@@ -702,6 +794,39 @@ describe('templates/panels/backend', () => {
     // Leaving one workspace leaves another workspace's rooms alone.
     await leave(ada.workspaceId!, alan.userId)
     expect(await people(alan, alans)).toEqual([alan.userId])
+  })
+
+  test('a removed member leaves every room of the workspace, however many other rooms they are in', async () => {
+    const ada = await asUser(t)
+    const grace = await asUser(t, { workspace: ada.workspaceId! })
+    const ids: string[] = []
+    // More strips than one call goes through.
+    for (let n = 0; n < 60; n++) ids.push(await ada.mutation(fn<'mutation'>('strips:create'), { idea: `Strip ${n}` }) as string)
+    const join = async (id: string) => (await grace.mutation(fn<'mutation'>('backend:sendHeartbeat'), { roomId: `strip:${id}`, userId: grace.userId, sessionId: `tab-${id}`, interval: 10_000 }) as { roomToken: string }).roomToken
+    const tokens = [await join(ids[0]!), await join(ids[59]!)]
+    // Rooms of other places, enough to fill any list of the rooms they are in.
+    const presence = (componentsGeneric() as unknown as { presence: { public: { heartbeat: FunctionReference<'mutation', 'internal'> } } }).presence
+    for (let n = 0; n < 1000; n++) await t.mutation(presence.public.heartbeat, { roomId: `board:${n}`, userId: grace.userId, sessionId: `other-${n}`, interval: 10_000 })
+    await t.mutation(adapter().deleteOne, { input: { model: 'member', where: [{ field: 'organizationId', value: ada.workspaceId! }, { field: 'userId', value: grace.userId }] } })
+    holdTheClock()
+    await t.mutation(internalFn<'mutation'>('presence:leaveWorkspace'), { workspaceId: ada.workspaceId!, userId: grace.userId })
+    await t.finishInProgressScheduledFunctions()
+    vi.advanceTimersByTime(1)
+    await drain()
+    for (const roomToken of tokens) await expect(grace.query(fn<'query'>('backend:listRoomMembers'), { roomToken })).rejects.toThrow(/not in this room/)
+  }, 60_000)
+
+  test('a deleted strip\'s room goes with it: who was in it is forgotten, and its token lists nobody', async () => {
+    const ada = await asUser(t)
+    const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    const { roomToken } = await ada.mutation(fn<'mutation'>('backend:sendHeartbeat'), { roomId: `strip:${id}`, userId: ada.userId, sessionId: 'tab', interval: 10_000 }) as { roomToken: string }
+    expect(await ada.query(fn<'query'>('backend:listRoomMembers'), { roomToken })).toHaveLength(1)
+    holdTheClock()
+    await t.mutation(internalFn<'mutation'>('strips:eraseFor'), { workspaceId: ada.workspaceId! })
+    await drain()
+    await expect(ada.query(fn<'query'>('backend:listRoomMembers'), { roomToken })).rejects.toThrow(/not in this room/)
+    const presence = (componentsGeneric() as unknown as { presence: { public: { listUser: FunctionReference<'query', 'internal'> } } }).presence
+    expect(await t.query(presence.public.listUser, { userId: ada.userId })).toEqual([])
   })
 
   test('a drawn strip ends ready: its panels stored, the author notified, the email queued', async () => {
@@ -943,6 +1068,26 @@ describe('templates/panels/backend as the public demo', () => {
     expect(await root.mutation(fn<'mutation'>('demo:seed'), {})).toEqual({ queued: 4 })
     await drain()
     expect((await t.query(fn<'query'>('demo:status'), {}) as { ideas: Array<{ ready: boolean }> }).ideas.every(idea => idea.ready)).toBe(true)
+  })
+
+  test('a seed job an administrator retries tells one story: the panels of its first run go', async () => {
+    const root = await asUser(t, { role: 'admin', signInMethod: 'passkey', passkeyOnly: true })
+    answers.captions = 'First\nSecond'
+    answers.refused = 'Second'
+    holdTheClock()
+    await root.mutation(fn<'mutation'>('demo:seed'), {})
+    await drain()
+    const row = () => t.run(async ctx => ctx.db.query('cannedStrips').first()) as unknown as Promise<{ jobId: string, ready: boolean, panels: Array<{ caption: string, imageId: string }> }>
+    const first = await row()
+    expect(first).toMatchObject({ ready: false, panels: [{ caption: 'First' }] })
+    answers.captions = 'Third\nFourth'
+    answers.refused = null
+    holdTheClock()
+    const again = await administrator({ passkeyOnly: true })
+    await again.mutation(fn<'mutation'>('jobs:retryJob'), { jobId: first.jobId })
+    await drain()
+    expect(await row()).toMatchObject({ jobId: first.jobId, ready: true, panels: [{ caption: 'Third' }, { caption: 'Fourth' }] })
+    expect(await stored(first.panels[0]!.imageId)).toBe(false)
   })
 
   test('the day\'s spend limit turns pause_ai on', async () => {
