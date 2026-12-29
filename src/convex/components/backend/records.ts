@@ -162,6 +162,9 @@ export const REFUND_WAIT_MS = 15 * 60_000
  * `refundAsked`). An order takes one ask at a time, checked here in the one
  * transaction that keeps it, so two quick presses never both pass:
  *
+ * - `asked`: the ask is kept, under the `key` to send the provider: the
+ *   request's, with how many refunds the order had before it, as the
+ *   provider would answer one it already has under the same key;
  * - `waiting`: another ask waits for its delivery, `until` then; or a refund
  *   the provider holds as pending leaves less than `amount`, with no `until`,
  *   as only the provider knows when that one ends;
@@ -173,7 +176,8 @@ export const REFUND_WAIT_MS = 15 * 60_000
 export const askRefund = mutation({
   args: { provider: vBillingProvider, orderId: v.string(), key: v.string(), amount: v.number(), reason: vNullableString, requestedBy: v.string() },
   returns: v.union(
-    v.object({ state: v.union(v.literal('asked'), v.literal('nothing_left')) }),
+    v.object({ state: v.literal('nothing_left') }),
+    v.object({ state: v.literal('asked'), key: v.string() }),
     v.object({ state: v.literal('waiting'), until: v.optional(v.number()) }),
     v.object({ state: v.literal('unknown'), key: v.string(), amount: v.number() }),
   ),
@@ -187,8 +191,10 @@ export const askRefund = mutation({
     const pending = reversals.filter(row => row.kind === 'refund' && row.status === 'pending' && row.providerUpdatedAt !== NOT_DELIVERED).reduce((sum, row) => sum + row.amount, 0)
     if (pending > 0 && order.refundedAmount + pending + amount > order.amount) return { state: 'waiting' as const }
     if (asked) return { state: 'unknown' as const, key: asked.refundId, amount: asked.amount }
-    await ctx.db.insert('billingReversals', { provider, refundId: key, kind: 'refund', orderId, status: 'pending', amount, currency: order.currency, reason, createdAt: now, providerUpdatedAt: NOT_DELIVERED, entityId: order.entityId, counted: 0, requestedBy })
-    return { state: 'asked' as const }
+    const earlier = reversals.filter(row => row.kind === 'refund').length
+    const refundId = earlier === 0 ? key : `${key}:${earlier}`
+    await ctx.db.insert('billingReversals', { provider, refundId, kind: 'refund', orderId, status: 'pending', amount, currency: order.currency, reason, createdAt: now, providerUpdatedAt: NOT_DELIVERED, entityId: order.entityId, counted: 0, requestedBy })
+    return { state: 'asked' as const, key: refundId }
   },
 })
 

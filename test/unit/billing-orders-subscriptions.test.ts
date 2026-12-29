@@ -683,7 +683,7 @@ describe('refunds', () => {
 
   beforeEach(() => {
     records.answers['records.orderOf'] = order
-    records.answers['records.askRefund'] = { state: 'asked' }
+    records.answers['records.askRefund'] = { state: 'asked', key: 'refund:order_1' }
   })
 
   it('refunds the whole refundable amount by default', async () => {

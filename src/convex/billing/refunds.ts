@@ -83,7 +83,7 @@ export function createRefunds(context: BillingContext, adapter: BillingAdapter):
     // One key per request: one whose answer was lost is the same refund, however late. The request after it, or after a refusal, is a new one.
     const key = `refund:${order.orderId}:${amount}:${order.refundedAmount}:${order.refundsRefused ?? 0}`
     const answer = await ctx.runMutation(records.askRefund, { provider, orderId: order.orderId, key, amount, reason: reason ?? null, requestedBy })
-    return { order, amount, key, answer }
+    return { order, amount, answer }
   }
 
   /**
@@ -99,7 +99,7 @@ export function createRefunds(context: BillingContext, adapter: BillingAdapter):
       await notMade(ctx, ask.orderId, kept.answer.key, true)
       kept = await keepAsk(ctx, ask)
     }
-    if (kept.answer.state === 'asked') return { kept }
+    if (kept.answer.state === 'asked') return { kept: { order: kept.order, amount: kept.amount, key: kept.answer.key } }
     if (kept.answer.state === 'nothing_left') throw backendError('invalid_input', { field: 'amount' }, `[nuxt-backend] refundOrder: order ${ask.orderId} has nothing left to refund.`)
     const until = kept.answer.state === 'waiting' ? kept.answer.until : undefined
     throw backendError('not_ready', { reason: 'refund_pending', ...(until === undefined ? {} : { until }) }, `[nuxt-backend] refundOrder: a refund of order ${ask.orderId} is on its way, and its delivery settles it. Ask again ${until === undefined ? 'once it is settled' : `after ${new Date(until).toISOString()}`}.`)

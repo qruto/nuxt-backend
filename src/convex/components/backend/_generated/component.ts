@@ -6820,7 +6820,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           reason: null | string;
           requestedBy: string;
         },
-        | { state: "asked" | "nothing_left" }
+        | { state: "nothing_left" }
+        | { key: string; state: "asked" }
         | { state: "waiting"; until?: number }
         | { amount: number; key: string; state: "unknown" },
         Name
