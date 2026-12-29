@@ -374,7 +374,7 @@ export function createBillingSection(context: BillingSectionContext): BillingSec
   }
   function switchPlan(price: { plan: string, interval: PricingInterval }): Promise<void> {
     const option = switchOptions.value.find(entry => samePrice(entry, price))
-    const preview = billing.changeOf(price)
+    const preview = billing.changeOf({ ...price, ...plan.change.targetFor(price.plan, price.interval) })
     const name = option?.name ?? context.planName(price.plan) ?? t('unknownPlan')
     return run('switch', () => t('switchingPlan'), async () => {
       await plan.change.switchTo(price.plan, price.interval)

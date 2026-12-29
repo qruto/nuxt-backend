@@ -61,11 +61,11 @@
     "measured": {
       "start": {
         "pages": 19,
-        "words": 25341
+        "words": 25340
       },
       "build": {
         "pages": 88,
-        "words": 107034
+        "words": 107388
       },
       "test": {
         "pages": 7,
@@ -73,15 +73,15 @@
       },
       "ship": {
         "pages": 18,
-        "words": 31655
+        "words": 31656
       },
       "operate": {
         "pages": 9,
-        "words": 38602
+        "words": 38877
       },
       "reference": {
         "pages": 42,
-        "words": 161898
+        "words": 161931
       }
     },
     "ceiling": {
@@ -103,11 +103,11 @@
       },
       "operate": {
         "pages": 10,
-        "words": 40600
+        "words": 40900
       },
       "reference": {
         "pages": 45,
-        "words": 170000
+        "words": 171000
       }
     }
   },

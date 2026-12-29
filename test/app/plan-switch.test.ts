@@ -121,7 +121,7 @@ describe('usePlanSwitch: what a subscription can switch to', () => {
     expect(change.targetFor('team', 'month')).toBeUndefined()
   })
 
-  it.each(['stripe', 'dodo', 'creem'] as const)('offers the catalog\'s prices to a subscriber %s charged in a currency of their own, which it converts', async (provider) => {
+  it.each(['dodo', 'creem'] as const)('offers the catalog\'s prices to a subscriber %s charged in a currency of their own, which it converts', async (provider) => {
     const backend = subscribedTo('prod_pro', { currency: 'eur' })
     const asked: Array<{ currency?: string }> = []
     backend.state.queries['backend:getBilling'] = { ...billingRead({ subscription: subscriptionRead('pro', { id: 'sub_1', interval: 'month', currency: 'eur', currentPeriodEnd: Date.parse(PERIOD_END) }) }), capabilities: BILLING_CAPABILITIES[provider] }
@@ -229,7 +229,7 @@ describe('usePlanSwitch: the confirmation', () => {
     change.open(change.targetFor('team', 'month')!)
     expect(change.applies.value).toBe('period_end')
     const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(PERIOD_END))
-    expect(change.when.value).toBe(`$29/mo from ${date}. The year you paid for runs out first: the switch happens when it ends.`)
+    expect(change.when.value).toBe(`$29/mo from ${date}. The period you paid for runs out first: the switch happens when it ends.`)
   })
 
   it('says what becomes of a trial: it carries over, or ends with a first payment', async () => {

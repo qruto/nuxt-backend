@@ -2,10 +2,11 @@ import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { everyPage, type Listing, listedItems } from '../listing.js'
 import { ENTITY_METADATA_KEY, idOf, millis, num, pathSegment, providerClient, providerUrl, sameUrl, str, strs, stripeForm } from '../http.js'
 import type { ProviderCall } from '../http.js'
-import { type BillingProvider, type BillingProviderOptions, type CheckoutInput, type ProviderPage, solePrice } from '../provider.js'
+import type { BillingProvider, BillingProviderOptions, CheckoutInput, ProviderPage } from '../provider.js'
 import type { Invoice, ProviderOrder, Refund, ProviderSubscription } from '../records.js'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../types.js'
-import { stripeCancellationDetails, stripeChangePhases, stripeCheckoutForm } from './forms.js'
+import { stripeDiscounts } from './discounts.js'
+import { heldPriceChange, stripeCancellationDetails, stripeChangePhases, stripeCheckoutForm, stripePriceForm } from './forms.js'
 import { stripeEvent } from './events.js'
 import { stripeDisputeOf, stripeInvoiceOfSubscription, stripeInvoicePayment, stripeListed, stripeObject, stripeOrderOfInvoice, stripeOrderOfSession, stripeProductOf, stripeRefundOf, stripeSubscriptionOf } from './read.js'
 import { stripeSignedAt } from './webhook.js'
@@ -87,16 +88,36 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
     return endpoints.find(endpoint => sameUrl(endpoint.url, url))
   }
 
+  const { discounts, refuseUsedUp } = stripeDiscounts({
+    get,
+    post,
+    remove: (operation, path) => call(operation, { method: 'DELETE', path }),
+    all: listing => everyStripePage(call, listing),
+  })
+
+  /**
+   * The account's own tax code, for a product without one: Managed
+   * Payments refuses to sell a product that names none, and never falls
+   * back to this setting itself (seen in a sandbox, 2026-12-28).
+   */
+  const accountTaxCode = async (): Promise<string> => {
+    const code = idOf(stripeObject((await get('tax settings read', 'tax/settings'))?.defaults)?.tax_code)
+    if (!code) throw new Error('[nuxt-backend] billing sync: your Stripe account has no default tax code, and Managed Payments sells no product without one. Choose it at https://dashboard.stripe.com/settings/tax, then sync again.')
+    return code
+  }
+
   /**
    * The Stripe product a catalog product's price goes on, by its key: the
    * held price's (renamed, active again), else one a run made whose price
    * then failed (it sells nothing and lists no price, so the search finds
-   * it), else a new one.
+   * it), else a new one. A tax code it has stays.
    */
-  const catalogProduct = async (product: { key: string | null, name: string }, heldProduct: string | undefined): Promise<string> => {
-    const productId = heldProduct ?? (product.key === null ? undefined : str(stripeListed(await get('product search', 'products/search', { query: `metadata['key']:${searchValue(product.key)} AND active:'true'`, limit: 1 }))[0]?.id) ?? undefined)
-    if (!productId) return readAs('product creation', str((await post('product creation', 'products', { name: product.name, metadata: { key: product.key } }))?.id))
-    await post('product update', `products/${id(productId)}`, { name: product.name, active: true, metadata: { key: product.key } })
+  const catalogProduct = async (product: { key: string | null, name: string }, heldProduct: Raw | null): Promise<string> => {
+    const held = heldProduct ?? (product.key === null ? undefined : stripeListed(await get('product search', 'products/search', { query: `metadata['key']:${searchValue(product.key)} AND active:'true'`, limit: 1 }))[0])
+    const productId = str(held?.id)
+    const tag = { name: product.name, metadata: { key: product.key }, tax_code: idOf(held?.tax_code) ? undefined : await accountTaxCode() }
+    if (!productId) return readAs('product creation', str((await post('product creation', 'products', tag))?.id))
+    await post('product update', `products/${id(productId)}`, { ...tag, active: true })
     return productId
   }
 
@@ -131,14 +152,27 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
     await post('plan change', `subscription_schedules/${id(scheduleId)}`, { end_behavior: 'release', proration_behavior: 'none', phases })
   }
 
-  /** A promotion code or a coupon for the checkout: Checkout takes ids, so a code a buyer typed is looked up first. */
+  /**
+   * A promotion code or a coupon for the checkout: Checkout takes ids, so a
+   * code a buyer typed is looked up first. Refused where the customer
+   * redeemed it as often as the catalog lets one.
+   */
   const discountOf = async (input: CheckoutInput): Promise<Raw | undefined> => {
-    if (input.discountId) return input.discountId.startsWith('promo_') ? { promotion_code: input.discountId } : { coupon: input.discountId }
+    if (input.discountId?.startsWith('promo_')) {
+      const held = await get('promotion code read', `promotion_codes/${id(input.discountId)}`, { expand: ['promotion.coupon'] })
+      await refuseUsedUp(stripeObject(stripeObject(held?.promotion)?.coupon) ?? undefined, input.customerId)
+      return { promotion_code: input.discountId }
+    }
+    if (input.discountId) {
+      await refuseUsedUp(await get('coupon read', `coupons/${id(input.discountId)}`), input.customerId)
+      return { coupon: input.discountId }
+    }
     if (!input.discountCode) return undefined
-    const found = await get('promotion code lookup', 'promotion_codes', { code: input.discountCode, active: true, limit: 1 })
-    const promotion = str(stripeListed(found)[0]?.id)
+    const found = stripeListed(await get('promotion code lookup', 'promotion_codes', { code: input.discountCode, active: true, limit: 1, expand: ['data.promotion.coupon'] }))[0]
+    const promotion = str(found?.id)
     // A code Stripe does not hold is a refusal of the checkout, and no retry changes it.
     if (!promotion) throw new BillingHttpError('stripe', 'promotion code lookup', 404, 'promotion_code_not_found')
+    await refuseUsedUp(stripeObject(stripeObject(found?.promotion)?.coupon) ?? undefined, input.customerId)
     return { promotion_code: promotion }
   }
 
@@ -297,6 +331,14 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
     resumeSubscription: async () => {
       throw new BillingUnsupportedError('stripe', 'resume a Managed Payments subscription', 'one that ended is bought again through a checkout.')
     },
+    // In place of any the subscription had. A schedule holds the discounts of each of its phases, so a change it waits to make is written again with this one.
+    applyDiscount: async (subscriptionId, couponId) => {
+      const updated = await updateSubscription('discount change', subscriptionId, { discounts: couponId === null ? '' : [{ coupon: couponId }] })
+      const subscription = subscriptionOf('discount change', updated)
+      if (!subscription.pendingChange) return subscription
+      await scheduleChange(updated, subscription.pendingChange.productId)
+      return getSubscription(subscriptionId)
+    },
     refundOrder: async ({ orderId, amount, reason, idempotencyKey }) => {
       const paymentIntent = await paymentOfOrder(orderId)
       // Nothing was charged: a refusal of the refund itself, which no retry changes.
@@ -336,31 +378,30 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
       list: () => everyStripePage(call, { operation: 'price list', path: 'prices', query: { expand: ['data.product', 'data.currency_options'] }, read: stripeProductOf }),
       // A product and its price, the catalog key as the price's lookup key. A price cannot change its amount: a new one takes the key over, and the old one still sells until `archive`.
       upsert: async (product) => {
-        const price = solePrice('Stripe', product)
-        const read = product.id ? await get('price read', `prices/${id(product.id)}`, { expand: ['product'] }) : undefined
+        const read = product.id ? await get('price read', `prices/${id(product.id)}`, { expand: ['product', 'currency_options'] }) : undefined
         const held = read ? stripeProductOf(read) : null
-        const productId = await catalogProduct(product, str((read?.product as Raw | undefined)?.id) ?? undefined)
-        const same = held && !held.archived && held.interval === product.interval && held.prices[0]?.currency === price.currency && held.prices[0]?.amount === price.amount
-        if (same) {
+        const productId = await catalogProduct(product, stripeObject(read?.product))
+        const tag = { lookup_key: product.key, transfer_lookup_key: true, metadata: { key: product.key } }
+        const written = (operation: string, price: Raw | undefined) => readAs(operation, stripeProductOf({ ...price, product: { name: product.name, active: true } }))
+        const change = held && heldPriceChange(held, product)
+        if (held && change) {
           // An adopted price takes the catalog key as its lookup key: the next sync finds it by key.
-          if (held.key !== product.key) await post('price update', `prices/${id(held.id)}`, { lookup_key: product.key, transfer_lookup_key: true, metadata: { key: product.key } })
-          return { ...held, name: product.name, key: product.key }
+          if (held.key === product.key && Object.keys(change).length === 0) return { ...held, name: product.name }
+          return written('price update', await post('price update', `prices/${id(held.id)}`, { ...change, ...tag, expand: ['currency_options'] }))
         }
-        const created = await post('price creation', 'prices', {
+        return written('price creation', await post('price creation', 'prices', {
           product: productId,
-          unit_amount: price.amount,
-          currency: price.currency,
+          ...stripePriceForm(product),
           ...(product.interval ? { recurring: { interval: product.interval } } : {}),
-          lookup_key: product.key,
-          transfer_lookup_key: true,
-          metadata: { key: product.key },
-        })
-        return readAs('price creation', stripeProductOf({ ...created, product: { name: product.name, active: true } }))
+          ...tag,
+          expand: ['currency_options'],
+        }))
       },
       archive: async (priceId) => {
         await post('price archive', `prices/${id(priceId)}`, { active: false })
       },
     },
+    discounts,
     webhooks: {
       find: async (url) => {
         const endpoint = await endpointAt(url)
