@@ -272,6 +272,24 @@ describe('what the room keeps', () => {
     expect(left.page).toEqual([])
   })
 
+  test('goes with a deleted workspace, for everyone in it, and no other', async () => {
+    const workspace = await seedWorkspace(t)
+    const owner = await onFree({ workspace, workspaceRole: 'owner' })
+    const member = await asUser(t, { workspace })
+    const other = await onFree()
+    for (const caller of [owner, member, other]) await add(caller)
+    await member.mutation(fn<'mutation'>('helper:send'), { text: 'Plan a strip' })
+    await drain()
+    expect(await listed(owner)).toHaveLength(2)
+    expect(await member.query(fn<'query'>('helper:threads'), {})).toHaveLength(1)
+    // What `/organization/delete` starts once the workspace is gone.
+    await t.mutation(backend.account.forget as unknown as FunctionReference<'mutation'>, { workspaceId: owner.workspaceId })
+    await drain()
+    expect(await listed(owner)).toEqual([])
+    expect(await member.query(fn<'query'>('helper:threads'), {})).toEqual([])
+    expect(await listed(other)).toHaveLength(1)
+  })
+
   test('a note added to a workspace that stays keeps its place in the count', async () => {
     const workspace = await seedWorkspace(t)
     const owner = await onFree({ workspace, workspaceRole: 'owner' })
