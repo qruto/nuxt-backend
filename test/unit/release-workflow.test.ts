@@ -100,8 +100,13 @@ describe.skipIf(process.platform === 'win32')('the publish job of the release', 
     for (const file of HANDED_OVER) write(join(workspace, file))
     write(join(root, 'bundle.json'))
     for (const tool of ['pnpm', 'gh']) {
-      // `gh release view` finds no release yet.
-      write(join(root, 'bin', tool), `#!/bin/sh\necho "$PWD|$(ls -A | tr '\\n' ' ')|$*" >> "$CALLS/${tool}"\n[ "$2" != view ]\n`)
+      // `gh release view` finds no release, unless a test put one in `released`; `refused` has no attestation.
+      write(join(root, 'bin', tool), `#!/bin/sh
+echo "$PWD|$(ls -A | tr '\\n' ' ')|$*" >> "$CALLS/${tool}"
+[ ! -e "$CALLS/refused" ] || [ "$1" != attestation ] || exit 1
+[ "$2" != download ] || { mkdir -p released && cp "$CALLS/released" "released/nuxt-backend-${VERSION}.tgz"; }
+[ "$2" != view ] || { [ -e "$CALLS/released" ] && echo false; }
+`)
       chmodSync(join(root, 'bin', tool), 0o755)
     }
   })
@@ -112,7 +117,7 @@ describe.skipIf(process.platform === 'win32')('the publish job of the release', 
     const { status, stdout } = spawnSync('bash', ['-e', '-c', steps.find(step => step.name === name)!.run!], {
       cwd: workspace,
       encoding: 'utf8',
-      env: { PATH: `${join(root, 'bin')}:/usr/bin:/bin`, CALLS: root, VERSION, BUNDLE: join(root, 'bundle.json'), GITHUB_REPOSITORY: 'qruto/nuxt-backend', GITHUB_WORKSPACE: workspace, RUNNER_TEMP: join(root, 'temp') },
+      env: { PATH: `${join(root, 'bin')}:/usr/bin:/bin`, CALLS: root, VERSION, BUNDLE: join(root, 'bundle.json'), GITHUB_REPOSITORY: 'qruto/nuxt-backend', GITHUB_WORKSPACE: workspace, GITHUB_SHA: 'abc', GITHUB_OUTPUT: join(root, 'output'), RUNNER_TEMP: join(root, 'temp') },
     })
     return { status, stdout }
   }
@@ -132,6 +137,7 @@ describe.skipIf(process.platform === 'win32')('the publish job of the release', 
       'Download the release assets',
       'Download the release notes',
       'Check what was downloaded',
+      'Take the tarball of a Release that is already out',
       'Attest the tarball and the SBOM',
       'Verify the attestation',
       'Create the GitHub Release',
@@ -177,5 +183,39 @@ describe.skipIf(process.platform === 'win32')('the publish job of the release', 
     expect(args.slice(0, 2)).toEqual(HANDED_OVER.slice(0, 2).map(file => `attestation verify ${file} --repo qruto/nuxt-backend`))
     expect(args.at(-1)).toBe(`release create v${VERSION} --repo qruto/nuxt-backend --verify-tag --title v${VERSION} --notes-file notes/release-notes.md ${HANDED_OVER[0]} ${HANDED_OVER[0]}.sigstore.json ${HANDED_OVER[1]}`)
     expect(existsSync(join(workspace, `${HANDED_OVER[0]}.sigstore.json`))).toBe(true)
+  })
+
+  const TAKE = 'Take the tarball of a Release that is already out'
+  const tarball = () => readFileSync(join(workspace, HANDED_OVER[0]!), 'utf8')
+
+  it('stages its own build while the version has no Release', () => {
+    write(join(workspace, HANDED_OVER[0]!), 'built now')
+    expect(run(TAKE).status).toBe(0)
+    expect(tarball()).toBe('built now')
+    expect(existsSync(join(root, 'output'))).toBe(false)
+  })
+
+  it('stages the tarball of a Release that is out, proven to be this workflow\'s own for this commit', () => {
+    write(join(workspace, HANDED_OVER[0]!), 'built now')
+    write(join(root, 'released'), 'built then')
+    expect(run(TAKE).status).toBe(0)
+    expect(tarball()).toBe('built then')
+    expect(readFileSync(join(root, 'output'), 'utf8')).toBe('tarball=true\n')
+    expect(calls('gh').at(-1)![2]).toBe(`attestation verify released/nuxt-backend-${VERSION}.tgz --repo qruto/nuxt-backend --signer-workflow qruto/nuxt-backend/.github/workflows/release.yml --source-digest abc`)
+    // The Release and its proof are made once: every step that makes them asks whether they are there.
+    for (const name of ['Attest the tarball and the SBOM', 'Verify the attestation', 'Create the GitHub Release']) {
+      expect(steps.find(step => step.name === name)!.if, name).toBe('env.DRY_RUN != \'true\' && steps.released.outputs.tarball != \'true\'')
+    }
+  })
+
+  it('stages nothing when the released tarball has no such proof, or the Release shows up late', () => {
+    write(join(workspace, HANDED_OVER[0]!), 'built now')
+    write(join(root, 'released'), 'built then')
+    write(join(root, 'refused'))
+    expect(run(TAKE).status).not.toBe(0)
+    expect(tarball()).toBe('built now')
+    const late = run('Create the GitHub Release')
+    expect(late.status).toBe(1)
+    expect(late.stdout).toContain('is out already')
   })
 })

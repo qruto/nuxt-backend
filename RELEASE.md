@@ -195,8 +195,9 @@ Every check runs again, and the tag has to be on `main`'s current commit: npm's 
 commit the run is on, so a tag `main` has moved past is refused. Past that day and that commit,
 release the next patch.
 
-`re-stage` also creates the GitHub Release if it is missing, and leaves it alone if it is not — so
-the narrower case where the tag landed and the Release step then failed repairs itself too.
+`re-stage` also creates the GitHub Release if it is missing, so the narrower case where the tag
+landed and the Release step then failed repairs itself too. If the Release is out, it stays as it is
+and npm gets its tarball, not a new build: the two places never hold different files of one version.
 
 **`Verify the attestation` fails with `connection refused`.** The attestation was signed and
 stored; `gh attestation verify` could not fetch it back because the host it was redirected to is
