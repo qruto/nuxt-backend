@@ -83,7 +83,8 @@ describe('this repository', () => {
     const entries = await rootConfig as Linter.Config[]
     const convex = entries.find(entry => entry.name === 'nuxt-backend:convex')
     expect(convex?.files).toEqual(['src/convex/**/*.ts'])
-    expect(convex?.rules).toEqual(BACKEND_ESLINT_RULES)
+    // The first one reports nothing: it only makes the preset's own rules fast here.
+    expect(convex?.rules).toEqual({ 'print-types-once/on': 'error', ...BACKEND_ESLINT_RULES })
   })
 
   it('lints every file of src that is not generated, the components with the type-aware rules', async () => {
