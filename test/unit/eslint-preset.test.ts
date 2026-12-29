@@ -93,7 +93,7 @@ describe('this repository', () => {
     for (const name of MANAGED_FILES) if (existsSync(new URL(`../../src/convex/${name}`, import.meta.url))) expect(await eslint.isPathIgnored(`src/convex/${name}`), name).toBe(false)
     expect(await eslint.isPathIgnored('src/convex/components/backend/_generated/api.ts')).toBe(true)
     for (const file of ['src/module.ts', 'src/convex/http.ts', 'src/runtime/auth/components/AuthForm.vue']) {
-      expect((await eslint.calculateConfigForFile(file) as Linter.Config).rules, file).toMatchObject({ '@typescript-eslint/no-floating-promises': [2] })
+      expect((await eslint.calculateConfigForFile(file))?.rules, file).toMatchObject({ '@typescript-eslint/no-floating-promises': [2] })
     }
   })
 

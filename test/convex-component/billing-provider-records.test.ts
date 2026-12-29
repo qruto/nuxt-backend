@@ -45,7 +45,7 @@ vi.stubEnv('BILLING_WEBHOOK_SECRET', SECRET)
 vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'provider-records-secret-0123456789abcdefghijkl')
 
-const components = componentsGeneric() as unknown as { backend: { records: { subscriptionsOf: FunctionReference<'query', 'internal', { entityId: string }, Array<Record<string, unknown>>> } } }
+const components = componentsGeneric() as unknown as { backend: { records: { subscriptionsOf: FunctionReference<'query', 'internal', { entityId: string }, Array<Record<string, unknown>>> }, audit: { list: FunctionReference<'query', 'internal', Record<string, unknown>, { page: Array<{ type: string, data: unknown }> }> } } }
 const billing = setupBilling(components as never, { email: setupEmail(components as never), catalog: CATALOG, products: { sandbox: { polar: GENERATED } } })
 
 const http = httpRouter()

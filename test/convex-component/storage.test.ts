@@ -886,7 +886,7 @@ describe('share links', () => {
     // Convex reads an id's older spelling too; convex-test does not, so the spelling is taught here.
     const { Convex } = globalThis as unknown as { Convex: { syscall: (op: string, args: string) => string } }
     const syscall = Object.getOwnPropertyDescriptor(Convex, 'syscall')!.get! as () => typeof Convex.syscall
-    vi.spyOn(Convex, 'syscall', 'get').mockImplementation(() => (op, args) => syscall()(op, op === '1.0/db/normalizeId' ? args.replace('older:', '') : args))
+    vi.spyOn(Convex as { syscall: unknown }, 'syscall', 'get').mockImplementation(() => (op: string, args: string) => syscall()(op, op === '1.0/db/normalizeId' ? args.replace('older:', '') : args))
     const older = `older:${id}`
 
     const { token } = await author.mutation(ref.enableShareLink, { table: 'strips', id: older })
