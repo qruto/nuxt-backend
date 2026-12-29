@@ -193,7 +193,7 @@
    seam, in a row unless its grid says otherwise. It lies in a `socket` beside
    the screen it works, as high as the glass and rounded as the glass is: its
    foot is as crisp as its top edge (`--raised`), and it has no wall or cast,
-   which would lift it over the screen. A key of it sinks where it is pressed.
+   which would lift it over the screen. Alone, it is a control like any key. A key of it sinks where it is pressed.
    What is no key in it (a fader, a list) has its face. */
 @utility bank {
   display: grid;
@@ -202,7 +202,7 @@
   gap: 1px;
   overflow: clip;
   border: 1px solid var(--seam);
-  border-radius: var(--bank-r, calc(var(--r-lg) - var(--gap, 8px)));
+  border-radius: var(--bank-r, var(--r-sm));
   background: var(--seam);
 
   & > :not(.k) {
@@ -331,14 +331,15 @@
 /* A display in its socket, lit in both themes (tokens.css), under the page's
    one light, which comes from above.
 
-   The socket is its border: a recess in whatever the screen is set in, whose
-   floor is one even tone with a breath of the screen's own light on it. A
-   crisp dark edge over it and a lit lip under it are all that says "cut in":
-   a gradient or a blur in so narrow a band reads as dirt. By day the light
-   stays in the recess, because a glow on a pale page is a stain; at night it
-   leaves it too, as wide on every side.
+   The socket is its border: a recess cut in the page, of the page's own metal
+   in shade (`--recess`): darkest under its upper wall, with a lit lip under its
+   lower one. The screen's colour never tints it, or it is a frame round the
+   screen and no longer a hole in the page. At night the light of the screen
+   shows past it on the page, wide and faint; by day it doesn't, because a glow
+   on a pale page is a stain.
    The glass stands in it and is convex, the other way round: lit along its
-   top edge, and its own colour deeper where it curves away at the foot.
+   top edge, and its own colour deeper where it curves away at the foot. No
+   line is lit at the foot, by day or by night: it would turn the light round.
    Its corner follows the face it is in (`--gap`, tokens.css).
 
    It gives what is on it the glass's own signals in place of the lamps', so
@@ -353,29 +354,27 @@
   overflow: hidden;
   border: var(--lcd-rim, 6px) solid transparent;
   border-radius: var(--lcd-r, max(10px, calc(var(--r-lg) - var(--gap, 0px))));
-  --floor: light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) var(--floor-light, 20%), var(--socket-floor)), color-mix(in oklab, var(--bloom, var(--ok-bloom)) var(--floor-light, 7%), var(--socket-floor)));
   /* Every glass is two layers, and the socket one. */
   background:
     var(--lcd-face, var(--lcd-glass)),
-    linear-gradient(var(--floor) 0 0);
+    var(--recess);
   background-clip: padding-box, padding-box, border-box;
   background-origin: padding-box, padding-box, border-box;
   color: var(--c, var(--ok-lit));
   box-shadow:
     var(--lcd-relief,
-      inset 0 -1px 0 light-dark(transparent, color-mix(in oklch, var(--c, var(--ok-lit)) 27%, transparent)),
-      inset 0 0 0 1px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 34%, transparent), color-mix(in srgb, var(--c, var(--ok-lit)) 4%, rgb(0 0 0 / 0.82))),
-      inset 0 2px 0 light-dark(rgb(255 255 255 / 0.90), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 22%, rgb(255 255 255 / 0.22))),
+      inset 0 0 0 1px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 34%, transparent), transparent),
+      inset 0 1px 0 light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 24%, rgb(255 255 255 / 0.26))),
+      inset 0 2px 0 light-dark(rgb(255 255 255 / 0.90), transparent),
       inset 0 5px 9px light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.045)),
-      inset 0 -2px 1px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 20%, transparent), rgb(0 0 0 / 0.40)),
-      inset 0 -14px 20px -10px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 13%, transparent), rgb(0 0 0 / 0.26))),
-    var(--lcd-frame, 0 1px 0 light-dark(#fff, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 11%, transparent)), 0 -1px 0 var(--socket-edge)),
+      inset 0 -2px 1px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 20%, transparent), rgb(2 12 7 / 0.38)),
+      inset 0 -14px 20px -10px light-dark(color-mix(in srgb, var(--c, var(--ok-lit)) 13%, transparent), rgb(2 12 7 / 0.18))),
+    var(--lcd-frame, var(--recess-lip)),
     var(--lcd-cast, 0 0 26px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 7%, transparent)));
 
   /* A screen that is a link answers the pointer with more of its light. */
   &:is(a):hover {
-    --floor-light: 44%;
-    --lcd-cast: 0 0 32px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 24%, transparent));
+    --lcd-cast: 0 0 32px light-dark(color-mix(in srgb, var(--bloom, var(--ok-bloom)) 34%, transparent), color-mix(in srgb, var(--bloom, var(--ok-bloom)) 24%, transparent));
   }
 
   /* A well in the glass: its own light, deeper. */
@@ -421,9 +420,10 @@
 
 /* One socket for a screen and what belongs to it: the recess an `lcd` stands
    in, cut long enough to take the keys that work the screen (a `bank`), or a
-   second glass. The pieces in it are level with each other, and its floor,
-   `--socket` wide, shows around them and between them, so a corner of theirs
-   is the socket's less that width. Where two pieces meet, their corners are
+   second glass. The pieces in it are level with each other. Its floor shows
+   around them, `--socket` wide, so a corner of theirs is the socket's less
+   that width, and between them, half as wide (`--split`): a screen is nearer
+   to its keys than to the edge, because the two are one instrument. Where two pieces meet, their corners are
    all but square (`--joint`), so they read as one device cut in two. They
    meet one above the other; pieces that stand side by side say so on
    themselves, with `--top`, `--end`, `--bottom` and `--start`, each
@@ -432,6 +432,7 @@
    is set here for both, and a signal (`lcd-warn`, `led-ok`) on each. */
 @utility socket {
   --gap: var(--socket, 8px);
+  --split: calc(var(--gap) / 2);
   --lcd-rim: 0px;
   --lcd-frame: 0 0 #0000;
   --lcd-cast: 0 0 #0000;
@@ -451,13 +452,12 @@
   & > :where(:has(+ :not(.sr-only))) { --bottom: var(--joint); }
 
   display: grid;
-  gap: var(--gap);
+  gap: var(--split);
   padding: var(--gap);
   border-radius: var(--r-lg);
-  background: light-dark(color-mix(in oklab, var(--bloom, var(--ok-bloom)) 20%, var(--socket-floor)), color-mix(in oklab, var(--bloom, var(--ok-bloom)) 7%, var(--socket-floor)));
+  background: var(--recess);
   box-shadow:
-    0 1px 0 light-dark(#fff, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 11%, transparent)),
-    0 -1px 0 var(--socket-edge),
+    var(--recess-lip),
     0 0 26px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 7%, transparent));
 }
 
@@ -558,7 +558,7 @@
    its rows in variants, after any slot class, so they are named here. */
 @utility menu {
   --lcd-rim: 1px;
-  --floor: light-dark(#bccac1, #2b3a31);
+  --recess: linear-gradient(light-dark(#bccac1, #2b3a31) 0 0);
   --lcd-frame: 0 0 #0000;
 
   [data-slot='item'] {
@@ -640,7 +640,7 @@
 /* A number on a small screen of its own: a step of a walkthrough. */
 @utility digit {
   border: 2px solid var(--lcd-bezel);
-  border-radius: 9px;
+  border-radius: var(--r-sm);
   background: var(--lcd-glass);
   color: var(--lcd-ok);
   font-family: var(--font-lcd);
@@ -771,8 +771,10 @@
 
 /* ── The fader ──────────────────────────────────────────────────── */
 
-/* A range input as a mixer's fader: a key that slides along a slot, lit
-   behind it up to `--level` (0 to 1) in the signal of its LED class. Each
+/* A range input as a mixer's fader: a cap that slides along a slot, lit
+   behind it up to `--level` (0 to 1) in the signal of its LED class. It is
+   held and moved, never pressed, so it doesn't sink as a key does: in the hand
+   it stays as convex as it was, and stands a little higher. Each
    engine needs its own rules: one selector it does not know drops a list. */
 @utility fader {
   appearance: none;
@@ -786,7 +788,7 @@
   &:hover { --fader-shadow: var(--key-shadow), 0 0 0 4px color-mix(in srgb, var(--c, var(--ok-lit)) 22%, transparent); }
 
   &:active {
-    --fader-shadow: var(--key-shadow-down), 0 0 0 7px color-mix(in srgb, var(--c, var(--ok-lit)) 26%, transparent);
+    --fader-shadow: var(--raised), 0 2px 0 var(--key-wall), 0 7px 10px var(--cast), 0 0 0 7px color-mix(in srgb, var(--c, var(--ok-lit)) 26%, transparent);
     cursor: grabbing;
   }
 
@@ -870,7 +872,7 @@
    other (tokens.css §Space). */
 @utility bay {
   display: grid;
-  gap: var(--space-item);
+  gap: var(--space-head);
   width: 100%;
   max-width: var(--ui-container);
   margin-inline: auto;

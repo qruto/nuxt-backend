@@ -28,14 +28,14 @@ follows from it:
 - **engraving** is subtractive: a cut's upper wall is in shadow and its lower
   lip catches light; embossing flips the two.
 
-A screen is the one other light, and it spills on the face around it in both
-themes, in the colour of its own glass. The spill is one layer of the signal's
-bloom, faint and **as wide on every side**: it has no offset, and it never
-fills the socket. Light that gathers under a screen says the screen hangs over
-the page, and the recess is gone. The first screen has the most of it
-(`lcd-cast`). By night two hairlines at the foot, the glass's own edge and the
-socket's lip, part the screen from the page. They are barely lit, and always in
-the glass's colour: green light under an amber screen has no source.
+A screen is the one other light. At night it spills on the page round it, in the
+colour of its own glass: one layer of the signal's bloom, faint and **as wide on
+every side**. It has no offset, and it never tints the socket. Light that
+gathers under a screen says the screen hangs over the page, and a socket in the
+screen's colour is a frame round it: either way the recess is gone. The first
+screen has the most of it (`lcd-cast`). **No line is lit at the glass's foot.**
+A screen lit at both ends has no light above it, and its foot looks flat where
+its top looks round.
 
 ## 2. Materials
 
@@ -53,7 +53,7 @@ shines. What carries it differs:
 | A glyph is | the light | the dark segment in front of the light, with a little shade under it |
 | A part is raised by | a lit rim over deep shade | a hairline and a contact line; the cast is barely there |
 | A well is | near-black | one step under the ground, never a mid grey |
-| A screen lights | its recess, and a breath of the page round it | its recess alone |
+| A screen lights | a breath of the page round it | nothing: its colour is enough |
 | Dirt looks like | a pale sheet or a grey haze | mid greys, wide soft shadows, a glow on the page, a colour laid over a grey |
 
 
@@ -184,12 +184,12 @@ rewrites the table):
 | `--engrave-ink-sm` | ground | 5.45:1 | 5.72:1 | 4.5:1 |
 | `--engrave-ink-sm` | raised | 5.51:1 | 5.81:1 | 4.5:1 |
 | `--engrave-ink-sm` | well | 5.21:1 | 6.46:1 | 4.5:1 |
-| `--emb-ink` | ground | 10.25:1 | 14.42:1 | 4.5:1 (raised titles) |
-| `--emb-ink` | raised | 10.36:1 | 12.85:1 | 4.5:1 (raised titles) |
-| `--emb-hi` | ground | 6.96:1 | 16.19:1 | 4.5:1 (raised titles) |
-| `--emb-hi` | raised | 7.03:1 | 14.43:1 | 4.5:1 (raised titles) |
-| `--emb-lo` | ground | 12.23:1 | 11.63:1 | 4.5:1 (raised titles) |
-| `--emb-lo` | raised | 12.36:1 | 10.36:1 | 4.5:1 (raised titles) |
+| `--emb-ink` | ground | 12.41:1 | 14.42:1 | 4.5:1 (raised titles) |
+| `--emb-ink` | raised | 12.54:1 | 12.85:1 | 4.5:1 (raised titles) |
+| `--emb-hi` | ground | 5.98:1 | 16.19:1 | 4.5:1 (raised titles) |
+| `--emb-hi` | raised | 6.04:1 | 14.43:1 | 4.5:1 (raised titles) |
+| `--emb-lo` | ground | 14.35:1 | 10.15:1 | 4.5:1 (raised titles) |
+| `--emb-lo` | raised | 14.51:1 | 9.05:1 | 4.5:1 (raised titles) |
 | `--focus` | ground | 5.20:1 | 9.29:1 | 3:1 (focus ring) |
 | `--focus` | raised | 5.25:1 | 8.28:1 | 3:1 (focus ring) |
 | `--focus` | well | 4.66:1 | 10.90:1 | 3:1 (focus ring) |
@@ -295,7 +295,7 @@ of what it does:
 | --- | --- | --- |
 | **−1** a well | what a reader fills or has chosen, and what a value sits in: `slot`, `field`, the chosen row | a deeper tint of the very face it is cut in, shade under its top edge, a lit lip below |
 | **0** the ground | the page, a place to go | nothing |
-| **1** a plate, a screen, and what works a screen | `unit`, `plaque`, `lcd`, `bank` | a plate has a lit rim and a soft cast. A screen stands in a **socket** cut in the face around it: its floor one even tone all the way round, a pale tint of the screen's own light, with a crisp dark edge over it and a lit lip under it. The glass in it is convex, so it is drawn the other way round: lit along the top, deeper in its own colour at the foot. A menu floats, so it has no socket |
+| **1** a plate, a screen, and what works a screen | `unit`, `plaque`, `lcd`, `bank` | a plate has a lit rim and a soft cast. A screen stands in a **socket** cut in the face around it, of that face's own metal in shade and never of the screen's colour: darkest for a few pixels under its upper wall, even below that, with a crisp dark edge over it and a lit lip under it. The glass in it is convex, so it is drawn the other way round: lit along the top, deeper in its own colour at the foot. A menu floats, so it has no socket |
 | **2** a key | what a reader presses: `k`, `cap`, the keys of a list | a 2px wall under its face, whatever its size |
 
 **A material has six colours, and a level has one recipe.** What a part is made
@@ -330,9 +330,12 @@ Never give a nested part the radius of its parent. **Where two pieces of a
 `socket` meet, their corners are 3px** (`--joint`), on both sides of the gap: a
 screen and its keys then have one outline, and read as one instrument cut in
 two. The corners on the outside stay concentric. The whole site has one
-ladder: 26px (`--r-lg`) for a screen or a plate, 18px for what stands 8px
-inside it, 14px (`--r`) for a well or a lit row, 10px (`--r-sm`) for a key and
-6px (`--r-xs`) for a chip.
+ladder: 26px (`--r-lg`) for a screen or a plate, 14px (`--r`) for a well or a
+menu that holds lines, 10px (`--r-sm`) for a control one line high (a key, a
+`bank`, a field) and 6px (`--r-xs`) for a chip. Any other radius is worked out
+from one of these and a gap: 18px is a piece in a socket (26 less 8), and also a
+one-line well round a key (10 plus 8). A part that stands alone never keeps the
+corner it had inside another.
 
 **Nothing nests three deep.** A plate holds screens and wells, a screen holds
 wells and keys, and that is the end of it. What needs one more box needs a
@@ -343,8 +346,9 @@ cut longer (`socket`) and takes the screen and, beside it, the keys that work it
 (`bank`), the list it is chosen from, or a second glass that reads it out. The
 pieces stand at one height: a strip of keys has no wall and no cast there, only
 the lit top edge and the shaded foot the glass has, and a key of it goes down
-when it is pressed. The socket's floor is one width around them and between
-them. The words under a socket start 12px in: where the screen starts, and
+when it is pressed. The socket's floor is one width around them (`--socket`,
+8px) and half that between them (`--split`): a screen is nearer to its keys than
+to the edge, because the two are one instrument. The words under a socket start 12px in: where the screen starts, and
 4px more for its round corner. Two things stay out: those words, and a control that
 changes one line on the glass, which stands on the glass beside that line.
 
@@ -419,7 +423,7 @@ properties its part reads, so parts and modifiers compose in any order
 | `slot` | a milled well: inputs, readouts, code; rings green on focus (a code block that scrolls takes focus) | `slot-pill` (fully round), `slot-xs` (shallow, small radius) |
 | `carved` | the slot's shadow alone, for a tinted well | — |
 | `field` | a text field: a shallow well with room for its text, on an input, a textarea or a select; a faint placeholder, and a green ring on focus | — |
-| `bar` | the header: opaque, a lit top edge, a seam below | — |
+| `bar` | the header: opaque, with a seam below and, from `lg`, a lit top edge. Its ground goes on above it, so that nothing shows behind a phone's status bar | — |
 | `seam` | the footer's cut | — |
 | `rule-carved` | a machined groove under a heading: a hairline with a lit lip below (the prose h2) | — |
 | `code-plate` | a code block's filename plate | — |
@@ -427,7 +431,7 @@ properties its part reads, so parts and modifiers compose in any order
 | `led` | an LED | `led-ok`, `led-warn`, `led-err`, `led-off`, `led-lg`, `led-pulse`, `led-square` (a second meaning's shape) |
 | `strip` | a tritium strip, lying flat | `strip-v` (standing), `strip-ok`, `strip-warn`, `strip-err` |
 | `lcd` | a display in a socket cut in the face around it, its glass convex and scanned, lit by night and by day; its corner follows the face's `--gap`; anything on it that is not a glyph is lit green, or takes `--lcd-ink` when it is a sentence to read | `lcd-warn` (the amber glass, for what waits for a person), `lcd-page` (read line by line: near-white glass by day), `lcd-cast` (the widest glow at night, on the first screen only), `lcd-bare` (no socket, edge to edge) |
-| `socket` | one recess for a screen and what belongs to it: an `lcd` and a `bank`, or two of either, level, with `--socket` (8px) of its floor around and between them. The corners where they meet are `--joint`; pieces side by side say which side meets (`--top`, `--end`, `--bottom`, `--start`). A hue is set on it, and a signal on it and on the glass | — |
+| `socket` | one recess for a screen and what belongs to it: an `lcd` and a `bank`, or two of either, level, with `--socket` (8px) of its floor around them and `--split` (half of it) between them. The corners where they meet are `--joint`; pieces side by side say which side meets (`--top`, `--end`, `--bottom`, `--start`). A hue is set on it, and a signal on it and on the glass | — |
 | `lcd-row` | one line of the LCD | — |
 | `dots` | the unlit dots of a matrix display, `--dot` apart | — |
 | `px` | Handjet glyphs in each signal's `--glyph`, which glow. Never code or a small figure: its zero reads as an eight | the LED signals (`px led-warn`), `px-big` (from 24px up, in the brighter green), `px-soft` (large too, a tone lighter: a command under a title), `px-ghost` (a segment that is not lit, never words) |
@@ -436,7 +440,7 @@ properties its part reads, so parts and modifiers compose in any order
 | `caret` | a prompt's cursor: five blinks, then lit | — |
 | `power-on` | a screen's content coming on, once, `--on` after the load | — |
 | `flip` | a checkbox (`role="switch"`) as a metal switch, lit while on | the LED signals |
-| `fader` | a range input as a mixer's fader, lit behind the key up to `--level` (0 to 1) | the LED signals |
+| `fader` | a range input as a mixer's fader, lit behind its cap up to `--level` (0 to 1). The cap is held, not pressed: it never sinks | the LED signals |
 | `lines` | around a code block: its lines numbered, and the one marked `data-lit` lit | — |
 | `cap` | a maker's logo as a key cap in its own colour (`--cap`), in a socket, as high as any key | — |
 | `hue-green` | the light of a group of services, set as an LED class sets a signal's | `hue-cyan`, `hue-orange`, `hue-pink`, and `hue-red` for what went wrong |
@@ -489,8 +493,8 @@ Tailwind's scan finds every part it must emit.
 
 | Part | Use | Ink |
 | --- | --- | --- |
-| `emb` | a page's or a section's title, raised off the metal: a face that darkens toward its foot, a wall about a twelfth of an em deep and one soft cast, all in `em`. By day it is what a glyph on the glass is: a deep grey letter, never black, over one wall far paler than itself, with no cast. A black letter on a black wall is one shape, and shows neither | `--emb-hi` to `--emb-lo` |
-| `emb-sm` | a small title: one ink, with a wall a pixel deep | `--emb-ink` |
+| `emb` | a page's or a section's title, raised off the metal: a face that darkens toward its foot, a wall about a fifteenth of an em deep and one soft cast, all in `em`. From the face to the page each step is nearer to the page's tone, and the wall is one tone: a pale line and a dark one read as two shadows. A black letter on a black wall is one shape, and a wall near the page's tone is none | `--emb-hi` to `--emb-lo` |
+| `emb-sm` | a small title: one ink, on the same wall and cast | `--emb-ink` |
 | `engr` | an engraved label at any size | `--engrave-ink-sm` (4.5:1) |
 | `engr-lt` | the same cut in a brighter ink | `--ink-dim` |
 | `stamp` | the uppercase mono label | `--ink-dim` |
@@ -509,14 +513,14 @@ Tailwind's scan finds every part it must emit.
 ## 8. Space
 
 How far apart two things stand says how much they have to do with each other.
-There are four distances (tokens.css), each about twice the one before, and
-nothing in between:
+There are five distances (tokens.css), and nothing in between:
 
 | Token | On a phone, on a desktop | Parts |
 | --- | --- | --- |
 | `--space-near` | 12px | a title and its line, a control and its label |
 | `--space-part` | 24px, 36px | the parts of one thing: a demo and the words about it, a table and its note |
-| `--space-item` | 52px, 88px | two things in one section, and its heading and the rest |
+| `--space-head` | 32px, 68px | a section's heading and what it heads |
+| `--space-item` | 52px, 88px | two things in one section |
 | `--space-bay` | 80px, 136px | a section's own edge, over and under the line of light |
 
 Side by side there are two, and they are kept close, so a row of screens is as
@@ -527,7 +531,9 @@ far from the edge of a tablet as from its neighbour:
 | `--gutter` | 16px, 37px, 32px and the window's own margin | the page's margin: the header, the hero, a `bay`, its `groove` |
 | `--space-col` | 24px, 37px, 64px | two columns |
 
-- Inside a thing the gaps are always smaller than the gap to the next one.
+- Inside a thing the gaps are always smaller than the gap to the next one. A
+  heading is the first test of it: on a phone it stands 32px over its own
+  content and 160px under the section before.
   When a block feels dense, move its neighbours away before shrinking it.
 - Distance comes before a frame. A border, a card or a `socket` is for the
   parts of one device, never for telling two features apart.
@@ -646,8 +652,8 @@ key.
 ## 11. Motion
 
 - Everything a reader can press answers the pointer and the press. What has no
-  press of its own sinks a pixel and dims (app.css); a switch's knob stretches,
-  and a fader's lights a ring.
+  press of its own sinks a pixel and dims (app.css); a switch's knob stretches.
+  A fader's cap is taken hold of, so it rises a little and lights a ring.
 - Presses are fast: 120–130ms, transform and shadow only (`--press`).
 - Transitions use `--transition` (180ms, an ease-out curve).
 - A live LED breathes (`led-pulse`); nothing else moves at rest.

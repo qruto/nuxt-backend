@@ -35,7 +35,7 @@ const arc = (index: number, count: number) => ({ 'pathLength': count * 10, 'stro
 
 <template>
   <section class="groove bay">
-    <div class="grid grid-cols-[minmax(0,1fr)] items-center gap-x-(--space-col) gap-y-(--space-item) lg:grid-cols-2 xl:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
+    <div class="grid grid-cols-[minmax(0,1fr)] items-center gap-x-(--space-col) gap-y-(--space-head) lg:grid-cols-2 xl:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
       <div class="grid gap-(--space-part) lg:order-last">
         <HomeSectionHead title="One command checks it all">
           <code>doctor</code> reads your project, your deployment and your providers, and

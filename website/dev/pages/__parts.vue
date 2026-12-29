@@ -15,6 +15,12 @@ const level = ref(40)
 /** The greys, light to dark by day: one hue, so any two can stand side by side. */
 const GREYS = ['--surface', '--bg', '--sink', '--key-wall', '--seam', '--trim', '--ink-faint', '--ink-dim', '--emb-ink', '--ink']
 /** What a part can be made of. Each has its own six colours of relief, and the recipes are the same. */
+const RADII = [
+  { token: '--r-xs', of: 'chip, inline code' },
+  { token: '--r-sm', of: 'key, bank, field' },
+  { token: '--r', of: 'well, menu' },
+  { token: '--r-lg', of: 'screen, plate' },
+]
 const MATERIALS = [
   { name: 'Metal', face: 'bg-(--bg)' },
   { name: 'Green glass', face: 'lcd lcd-bare' },
@@ -64,7 +70,7 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
             <p class="text-sm">
               {{ material.name }}
             </p>
-            <span class="slot p-3 font-mono text-sm">−1 · slot</span>
+            <span class="slot p-3 font-mono text-sm [--slot-r:var(--r-sm)]">−1 · slot</span>
             <div class="bank">
               <span class="p-3 text-center font-mono text-sm">1 · bank</span>
             </div>
@@ -95,6 +101,16 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
             </div>
           </div>
         </div>
+        <ul class="grid grid-cols-2 gap-5 lg:grid-cols-4">
+          <li
+            v-for="radius in RADII"
+            :key="radius.token"
+            class="grid h-20 content-center border border-(--seam) bg-(--surface) px-5 font-mono text-[11px]"
+            :style="{ borderRadius: `var(${radius.token})` }"
+          >
+            <span>{{ radius.token }}</span><span class="text-(--ink-dim)">{{ radius.of }}</span>
+          </li>
+        </ul>
         <div class="flex flex-wrap items-baseline gap-x-10 gap-y-4">
           <span class="emb font-display text-5xl font-bold">Title</span>
           <span class="emb-sm font-display text-2xl font-bold">Small title</span>
@@ -379,7 +395,7 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
             <p class="px text-4xl leading-none">
               experimental
             </p>
-            <div class="slot flex items-center justify-between p-(--gap) ps-5 font-mono text-xl [--gap:8px] [--slot-r:18px]">
+            <div class="slot flex items-center justify-between p-(--gap) ps-5 font-mono text-xl [--gap:8px] [--slot-r:calc(var(--r-sm)+var(--gap))]">
               npx a-command
               <CopyKey
                 text="npx a-command"

@@ -27,7 +27,7 @@ const lamps = computed(() => HOME_PROVIDER_ROWS.map(row => ({ short: row.short, 
 
 <template>
   <section class="groove bay">
-    <div class="grid grid-cols-[minmax(0,1fr)] items-center gap-x-(--space-col) gap-y-(--space-item) lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <div class="grid grid-cols-[minmax(0,1fr)] items-center gap-x-(--space-col) gap-y-(--space-head) lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <HomeSectionHead title="Pick your billing provider">
         <DocsLink
           to="/docs/build/billing/providers"

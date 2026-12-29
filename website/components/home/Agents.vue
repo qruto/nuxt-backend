@@ -12,8 +12,8 @@ import { HOME_AGENT_TOOLS, HOME_AGENTS } from '~~/shared/home'
 </script>
 
 <template>
-  <section class="groove bay">
-    <div class="grid grid-cols-[minmax(0,1fr)] items-center gap-x-(--space-col) gap-y-(--space-item) lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+  <section class="groove bay gap-(--space-item)">
+    <div class="grid grid-cols-[minmax(0,1fr)] items-center gap-x-(--space-col) gap-y-(--space-head) lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--space-part)">
         <HomeSectionHead title="Your agent knows the way">
           Give it the install prompt. It <DocsLink
@@ -24,7 +24,7 @@ import { HOME_AGENT_TOOLS, HOME_AGENTS } from '~~/shared/home'
         </HomeSectionHead>
 
         <div class="grid grid-cols-[minmax(0,1fr)] gap-5">
-          <div class="slot flex items-center gap-4 p-(--gap) ps-5 [--gap:8px] [--k-h:40px] [--slot-r:18px]">
+          <div class="slot flex items-center gap-4 p-(--gap) ps-5 [--gap:8px] [--k-h:40px] [--slot-r:calc(var(--r-sm)+var(--gap))]">
             <p class="line-clamp-2 min-w-0 font-mono text-xs leading-relaxed text-(--ink-dim) sm:text-sm">
               {{ AGENT_PROMPT }}
             </p>

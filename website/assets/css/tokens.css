@@ -98,7 +98,7 @@
      the glass are drawn with the same classes as anywhere else. */
   --lcd-lit:    light-dark(#eaffee, #26382c);
   --lcd-ground: light-dark(#c0ffcf, #17231b);
-  --lcd-foot:   light-dark(#8bfaac, #101913);
+  --lcd-foot:   light-dark(#8bfaac, #131d16);
   --lcd-glass:
     radial-gradient(125% 125% at 50% 6%,
       light-dark(var(--lcd-lit), transparent),
@@ -113,12 +113,18 @@
   --lcd-sheen:  light-dark(rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.05));
   --lcd-scan:   light-dark(rgb(0 90 40 / 0.045), rgb(2 12 7 / 0.20));
   --lcd-bezel:  light-dark(#d9e0db, #203328);
-  /* The socket a screen sits in: its floor, one even tone all the way round,
-     and the crisp edge over it. The screen's light lies on the floor, and the
-     `lcd` and `socket` parts mix it in: by day it is a pale tint of that
-     light, since a colour over a grey is mud. */
-  --socket-floor: light-dark(#e9edea, #080f0b);
-  --socket-edge:  light-dark(rgb(16 37 26 / 0.15), rgb(2 12 7 / 0.70));
+  /* The socket a screen sits in: a cut in the page, so it is of the page's own
+     metal, in shade, and never of the screen's colour. The floor is darkest
+     right under its upper wall, for a few pixels, and even below that. The
+     edge over it is dark, and the lip under it catches the light. */
+  --recess:
+    linear-gradient(180deg,
+      light-dark(#bcc5bf, #010302),
+      light-dark(#d9dfdb, #050906) 4px,
+      light-dark(#dde3df, #080e0a));
+  --recess-lip:
+    0 1px 0 light-dark(#fff, rgb(200 255 220 / 0.13)),
+    0 -1px 0 light-dark(rgb(16 37 26 / 0.16), rgb(2 12 7 / 0.90));
   --lcd-ok:     light-dark(#015e28, #4ade80);
   --lcd-warn:   light-dark(#a03c00, #facc15);
   --lcd-err:    light-dark(#ac0311, var(--color-red-300));
@@ -239,21 +245,28 @@
      well and the row a pointer lights, a key, a chip. What is set in a face
      runs parallel to its edge: its radius is the face's less the gap between
      them (`--gap`, which the face declares, 8px), so the band between the two
-     is one width all the way round. */
+     is one width all the way round. What stands alone has a step of the ladder:
+       --r-xs  a chip, inline code
+       --r-sm  a control, one line high: a key, a bank of them, a field
+       --r     a well or a menu, which holds lines
+       --r-lg  a screen or a plate, which holds the rest */
   --r-xs: 6px;
   --r-sm: 10px;
 
   /* ── Space ────────────────────────────────────────────────────
      How far apart two things stand says how much they have to do with each
-     other, so there are four distances, each about twice the one before, and
-     nothing in between. Two neighbours are never as far apart as the group
+     other, so there are five distances, and nothing in between. Two neighbours are never as far apart as the group
      they are in is from the next one.
        --space-near  a title and its line, a control and its label
        --space-part  the parts of one thing: a demo and the words about it
-       --space-item  two things in one section, and its heading and the rest
+       --space-head  a section's heading and what it heads: always well
+                     under the way to the section before it, so that nobody
+                     has to ask which one the heading belongs to
+       --space-item  two things in one section
        --space-bay   a section's own edge, over and under the line of light */
   --space-near: 0.75rem;
   --space-part: clamp(1.5rem, 1.25rem + 1vw, 2.25rem);
+  --space-head: clamp(2rem, 1rem + 3.6vw, 4.5rem);
   --space-item: clamp(3.25rem, 2.25rem + 3.6vw, 5.5rem);
   --space-bay:  clamp(5rem, 3.25rem + 6vw, 8.5rem);
   /* The page's own margin, and the gap between two columns: one is never much
@@ -328,21 +341,23 @@
     0 0.8px 0.4px light-dark(rgb(16 37 26 / 0.26), rgb(2 12 7 / 0.60));
   /* The parts' relief (depth.css): `engr` cuts a label. `emb` stands a title
      on the metal: a face lit from above (`--emb-hi` to `--emb-lo`), the wall
-     under it and its cast, all in `em`, so a larger title stands higher. By
-     day the ink is a deep grey and the wall far paler than it, as a glyph's is
-     on the glass: a black wall under black letters is one black shape.
-     `emb-sm` is a small title's: one ink, with a wall a pixel deep. */
-  --emb-ink:  light-dark(#353f39, #eef3ef);
-  --emb-hi:   light-dark(#4d5851, #ffffff);
-  --emb-lo:   light-dark(#2a332d, #d3ddd6);
+     under it, a little darker at its foot, and its cast, all in `em`, so a larger
+     title stands higher. From the face to the page every step is nearer to the
+     page's own tone, and the wall is one tone: a pale line and a dark one
+     under the same letter read as two shadows, not as a side. A wall as dark as
+     the face is one black shape with it, and one near the page's tone is none.
+     `emb-sm` is a small title's: one ink, on the same wall. */
+  --emb-ink:  light-dark(#29322c, #eef3ef);
+  --emb-hi:   light-dark(#56625b, #ffffff);
+  --emb-lo:   light-dark(#1f2722, #c3d0c7);
   --emb-rim:  light-dark(transparent, #ffffff);
-  --emb-wall: light-dark(#a9b4ad, #84958a);
-  --emb-foot: light-dark(transparent, #4a584f);
-  --emb-cast: light-dark(transparent, rgb(2 12 7 / 0.85));
+  --emb-wall: light-dark(#85928a, #6b7c72);
+  --emb-foot: light-dark(#7c8981, #5d6d64);
+  --emb-cast: light-dark(rgb(16 37 26 / 0.24), rgb(2 12 7 / 0.90));
   --emb-sm:
-    0 -0.5px 0 light-dark(transparent, #ffffff),
-    0 1px 0 light-dark(#b4beb8, #47524b),
-    0 2px 2px light-dark(transparent, rgb(2 12 7 / 0.55));
+    0 0.035em 0 var(--emb-wall),
+    0 0.07em 0 var(--emb-foot),
+    0 0.11em 0.12em var(--emb-cast);
   --engr:
     0 1px 0 light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.08)),
     0 -1px 0 light-dark(rgb(16 37 26 / 0.18), rgb(2 12 7 / 0.70));

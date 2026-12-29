@@ -22,10 +22,10 @@ const words = computed(() => props.command.split(' '))
 
 <template>
   <div
-    class="slot flex max-w-full items-center justify-between gap-4 p-(--gap)"
+    class="slot flex max-w-full items-center justify-between gap-4 p-(--gap) [--slot-r:calc(var(--r-sm)+var(--gap))]"
     :class="props.large
-      ? 'ps-5 [--gap:10px] [--k-h:46px] [--slot-r:20px] sm:ps-7 sm:[--gap:12px] sm:[--k-h:50px] sm:[--slot-r:22px]'
-      : 'ps-4 [--gap:6px] [--k-h:34px] [--slot-r:14px]'"
+      ? 'ps-5 [--gap:10px] [--k-h:46px] sm:ps-7 sm:[--gap:12px] sm:[--k-h:50px]'
+      : 'ps-4 [--gap:6px] [--k-h:34px]'"
   >
     <code
       class="min-w-0 text-start wrap-anywhere"
