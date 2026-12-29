@@ -500,5 +500,3 @@ async function readCaps(limiter: CapsLimiter | undefined, ctx: Pick<AccessCtx, '
   }
   return { codes, emails }
 }
-
-export { LAUNCH_NEWS_TEXT }

@@ -44,7 +44,7 @@ export function pausedData(service: PausableService): { service: PausableService
 }
 
 /** The refusal of a call a kill switch pauses. */
-export function pausedRefusal(service: PausableService): ConvexError<BackendErrorPayload<'unavailable'>> {
+function pausedRefusal(service: PausableService): ConvexError<BackendErrorPayload<'unavailable'>> {
   return backendError('unavailable', pausedData(service), `[nuxt-backend] ${PAUSED[service]}`)
 }
 

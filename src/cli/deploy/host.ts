@@ -27,7 +27,7 @@ export const BUILD_COMMAND = 'npx nuxt-backend deploy --build'
 export const DEPLOY_COMMAND = 'npx nuxt-backend deploy'
 
 /** Whether `vercel link` linked this folder to a Vercel project. */
-export function isVercelLinked(rootDir: string): boolean {
+function isVercelLinked(rootDir: string): boolean {
   return existsSync(join(rootDir, '.vercel', 'project.json'))
 }
 

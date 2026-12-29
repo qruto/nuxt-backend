@@ -126,9 +126,9 @@ const vGiftRow = v.object({
   productIds: v.array(v.string()),
   // Plain text, shown only inside the app once the recipient signs in.
   message: v.optional(v.string()),
-  // 'pending' (checkout created) → 'paid' (the purchase order is paid and
-  // its claim discount minted) → 'claimed' (the recipient's $0 order is
-  // paid), or 'refunded' (the purchase was refunded before the claim).
+  // 'pending' (checkout created) → 'paid' (the purchase order is paid) →
+  // 'claimed' (the recipient received it), or 'refunded' (the purchase was
+  // refunded before the claim).
   status: v.string(),
   // The provider customer an old gift was billed to, keyed by the
   // recipient's email. Written by nothing: a gift is billed to its purchaser.
@@ -147,7 +147,7 @@ const vGiftRow = v.object({
   currency: v.optional(v.string()),
   // The single-use discount an old gift was claimed with. Written by nothing: the claim grants the pack itself.
   discountId: v.optional(v.string()),
-  // The claim checkout in flight: who opened it, for which entity. A plan
+  // The claim in flight: who started it, for which entity. A plan
   // pass's claim holds the gift until `claimingUntil`, while it switches the
   // workspace at the provider.
   claimingEntityId: v.optional(v.string()),
@@ -155,6 +155,7 @@ const vGiftRow = v.object({
   claimingUntil: v.optional(v.number()),
   // The purchaser's cancellation, while it is set: no claim starts until its refund's outcome is known. Until then no second one runs.
   cancelingUntil: v.optional(v.number()),
+  // The $0 order an old gift was claimed with. Written by nothing: a claim opens no checkout.
   claimOrderId: v.optional(v.string()),
   claimedByUserId: v.optional(v.string()),
   // The entity the credits landed on: workspace id or user id.
@@ -213,7 +214,7 @@ const vGiftRow = v.object({
 })
 
 /** A gift as the component's reads return it: its id, without the claim and cancel holds, the reward it came from or the fields only old rows have. */
-export const vGift = vGiftRow.omit('claimingUntil', 'cancelingUntil', 'purchaserEmail', 'billingCustomerId', 'discountId', 'passSubscriptionId', 'passReturnFrom', 'passReturnScheduledAt', 'rewardId').extend({ id: v.string() })
+export const vGift = vGiftRow.omit('claimingUntil', 'cancelingUntil', 'purchaserEmail', 'billingCustomerId', 'discountId', 'claimOrderId', 'passSubscriptionId', 'passReturnFrom', 'passReturnScheduledAt', 'rewardId').extend({ id: v.string() })
 
 /** A save offer's terms, as the cancel flow made it. */
 export const vSaveOfferTerms = v.object({

@@ -14,7 +14,7 @@ export const vAccessPhase = v.union(...ACCESS_PHASES.map(name => v.literal(name)
 export const vAccessPhaseState = v.object({ phase: vAccessPhase, phases: v.array(vAccessPhase) })
 
 /** One invite code or access link as the Access tab lists it: never the code itself. */
-export const vConsoleInvite = v.object({
+const vConsoleInvite = v.object({
   id: v.string(),
   kind: v.union(v.literal('code'), v.literal('link')),
   label: v.string(),
@@ -26,7 +26,7 @@ export const vConsoleInvite = v.object({
 })
 
 /** One member's ticket as the Access tab lists it: never its token. */
-export const vConsoleMemberTicket = v.object({
+const vConsoleMemberTicket = v.object({
   id: v.string(),
   holder: v.string(),
   /** The member's address, for the administrator to know whose it is; `null` once the account is gone. */
@@ -39,7 +39,7 @@ export const vConsoleMemberTicket = v.object({
 })
 
 /** One invitation by address as the Access tab lists it. */
-export const vConsoleAdmission = v.object({
+const vConsoleAdmission = v.object({
   id: v.string(),
   email: v.string(),
   source: v.union(v.literal('invitation'), v.literal('waitlist')),

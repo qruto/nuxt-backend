@@ -68,7 +68,7 @@ export type DeployedAuthConfig = Partial<BackendPaths>
  * The deployment's view of the auth config (`backend:authConfig`): the paths
  * it links to and serves on. Null when unreadable.
  */
-export async function deployedAuthConfig(rootDir: string, prod: boolean): Promise<DeployedAuthConfig | null> {
+async function deployedAuthConfig(rootDir: string, prod: boolean): Promise<DeployedAuthConfig | null> {
   try {
     const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), `${BACKEND_MODULE}:authConfig`])
     const parsed = JSON.parse(stdout) as { paths?: Record<string, unknown> }

@@ -728,7 +728,7 @@ const APP_TYPE = /^app(?:\.[a-z][a-z0-9_]*)+$/
 export const EVENT_VALUE_MAX = 128
 
 /** The most fields an app's own event carries in its `data`. */
-export const EVENT_DATA_FIELDS_MAX = 16
+const EVENT_DATA_FIELDS_MAX = 16
 
 /** The most strings a list in an event's `data` holds. */
 export const EVENT_LIST_MAX = 32

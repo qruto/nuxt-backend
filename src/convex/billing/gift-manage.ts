@@ -31,7 +31,7 @@ const CANCEL_HOLD_MS = 5 * 60 * 1000
 const SWEEP_AGAIN_MS = 60 * 1000
 
 /** What the sent list says of a gift. */
-export type SentGiftStatus = 'scheduled' | 'delivered' | 'claimed' | 'refunded'
+type SentGiftStatus = 'scheduled' | 'delivered' | 'claimed' | 'refunded'
 
 /** What the pieces of the gift flow hand the purchaser's actions. */
 export interface GiftKit {

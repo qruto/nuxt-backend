@@ -72,7 +72,7 @@ function exportedNames(path: string): string[] {
 }
 
 /** The app's component and composable names, where Nuxt finds them: `app/` (Nuxt 4) or the root. */
-export function appNames(rootDir: string): { components: Map<string, string>, composables: Map<string, string> } {
+function appNames(rootDir: string): { components: Map<string, string>, composables: Map<string, string> } {
   const components = new Map<string, string>()
   const composables = new Map<string, string>()
   const add = (names: Map<string, string>, name: string, file: string) => {

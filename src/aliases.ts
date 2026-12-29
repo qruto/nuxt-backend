@@ -50,7 +50,7 @@ export function generatedModules(rootDir: string, functionsDir: string = resolve
  * Order is significant: alias resolution is first-match-wins and `#backend`
  * is a prefix of `#backend/api`, so the specific entries must come first.
  */
-export function getBackendAliases(rootDir: string, runtimeDir?: string): Record<string, string> {
+function getBackendAliases(rootDir: string, runtimeDir?: string): Record<string, string> {
   const functionsDir = resolveFunctionsDir(rootDir)
   const backendDir = join(rootDir, functionsDir)
   const generatedDir = join(backendDir, '_generated')

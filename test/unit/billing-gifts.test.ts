@@ -630,9 +630,9 @@ describe('claiming a gift', () => {
   it('grants the pack\'s credits from the ledger into the recipient\'s own entity, once, under the gift\'s key, with no checkout', async () => {
     const { gift, ctx, called } = world(paid, { claims: recipient })
 
-    const result = await claimGift()(ctx, { giftId: 'gift-1', successUrl: 'https://app/gifts' })
+    const result = await claimGift()(ctx, { giftId: 'gift-1' })
 
-    expect(result).toStrictEqual({ url: null })
+    expect(result).toBeNull()
     expect(called('runMutation', 'gifts.startClaim')).toMatchObject([{ giftId: 'gift-1', userId: 'u-r', entityId: 'org-personal' }])
     expect(called('runMutation', 'ledger.grantCredits')).toEqual([{ userId: 'org-personal', meterId: 'credits', amount: 500, externalId: 'gift:gift-1', source: 'pack', rollover: true }])
     expect(gift).toMatchObject({ status: 'claimed', claimedEntityId: 'org-personal' })

@@ -20,7 +20,7 @@ import { type DisputeStatus, emptyState, type EndpointRecord, type FakeState, ne
 // provider's own sandbox.
 
 /** The host the provider SDK reaches for its sandbox server: a suite routes requests to it into the fake. */
-export const SANDBOX_API_HOST = 'sandbox-api.polar.sh'
+const SANDBOX_API_HOST = 'sandbox-api.polar.sh'
 
 export interface FakeOptions {
   /** The origin checkout, portal and invoice URLs start with. */

@@ -3,7 +3,7 @@
 // same way.
 
 /** A host on this machine: `localhost` and its subdomains, `::1`, and all of 127.0.0.0/8. */
-export function isLoopbackHost(hostname: string): boolean {
+function isLoopbackHost(hostname: string): boolean {
   const host = hostname.toLowerCase()
   return host === 'localhost' || host.endsWith('.localhost') || host === '[::1]' || host === '::1' || /^127(?:\.\d{1,3}){3}$/.test(host)
 }

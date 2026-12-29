@@ -83,7 +83,7 @@ const HELPER_MOUNTS: Record<string, readonly string[]> = {
  * scaffold's name for them: `// nuxt-backend-unmounted: aggregate`. Doctor
  * neither reports nor restores them.
  */
-export const UNMOUNTED_MARKER = 'nuxt-backend-unmounted:'
+const UNMOUNTED_MARKER = 'nuxt-backend-unmounted:'
 
 /** What the app's two files lack, by the scaffold's measure. */
 export interface ConvexConfigDrift {

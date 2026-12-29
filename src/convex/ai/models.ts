@@ -42,10 +42,10 @@ import type { TokenUsage } from './pricing.js'
 // fallback, or a refusal that says what to install.
 
 /** The env name the gateway's key is read from: the gateway's own, read as it is. */
-export const GATEWAY_KEY_ENV = 'AI_GATEWAY_API_KEY'
+const GATEWAY_KEY_ENV = 'AI_GATEWAY_API_KEY'
 
 /** The provider package the Convex AI Gateway is called through. */
-export const CONVEX_GATEWAY_PROVIDER = '@convex-dev/ai-sdk-provider'
+const CONVEX_GATEWAY_PROVIDER = '@convex-dev/ai-sdk-provider'
 
 /** A model object: a language model by default, an embedding model for a knowledge store. */
 type ModelObject = Exclude<AiModel, string>
@@ -90,7 +90,7 @@ export interface ModelRouting {
 }
 
 /** The order an id goes through when the AI domain names none: the Convex AI Gateway, then the Vercel AI Gateway. */
-export const DEFAULT_GATEWAYS: readonly AiGateway[] = ['convex', 'vercel']
+const DEFAULT_GATEWAYS: readonly AiGateway[] = ['convex', 'vercel']
 
 const DEFAULT_ROUTING: ModelRouting = { gateways: DEFAULT_GATEWAYS }
 
@@ -410,7 +410,7 @@ export async function loadSdk(): Promise<Sdk> {
 /** One gateway provider per key: the key is the only setting it takes. */
 const gateways = new Map<string, ReturnType<Sdk['createGateway']>>()
 
-export function gatewayFor(sdk: Sdk, apiKey: string): ReturnType<Sdk['createGateway']> {
+function gatewayFor(sdk: Sdk, apiKey: string): ReturnType<Sdk['createGateway']> {
   let gateway = gateways.get(apiKey)
   if (!gateway) {
     // The key is passed, never left for the provider to find: without one it
@@ -564,7 +564,7 @@ const emptyCall = (model: string, state: ModelCall['state'], error?: unknown): M
   ({ model, state, usage: { model, input: 0, output: 0 }, ...(error === undefined ? {} : { error }) })
 
 /** The gateway's own option that pins a call to a region (Vercel AI Gateway, regional inference). */
-export function regionOptions(region: InferenceRegion) {
+function regionOptions(region: InferenceRegion) {
   return { gateway: { inferenceRegion: { scope: 'zone', geoRegion: region } } } as const
 }
 
@@ -580,7 +580,7 @@ export function pinProviderOptions<T extends Record<string, unknown> | undefined
  * The regions a call reports it ran in: each successful provider attempt's
  * `inferenceEndpoint.geoRegion` under `providerMetadata.gateway.routing`.
  */
-export function reportedRegions(metadata: unknown): string[] {
+function reportedRegions(metadata: unknown): string[] {
   const routing = (metadata as { gateway?: { routing?: { modelAttempts?: unknown } } } | undefined)?.gateway?.routing
   const attempts = Array.isArray(routing?.modelAttempts) ? routing.modelAttempts as Array<{ providerAttempts?: unknown }> : []
   return attempts.flatMap(attempt => Array.isArray(attempt.providerAttempts) ? attempt.providerAttempts as Array<{ success?: unknown, inferenceEndpoint?: { geoRegion?: unknown } | null }> : [])

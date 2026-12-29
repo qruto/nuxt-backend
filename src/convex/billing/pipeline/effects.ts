@@ -92,7 +92,7 @@ export async function runEffects(outbox: EffectOutbox, handlers: EffectHandlers,
 }
 
 /** Why an effect's run failed, as the outbox stores it: a refusal's code, with its reason (`unavailable/provider_refused`), `timed_out` for a step that did not end in time, else `unexpected`. Never the message, which can name a person or the provider's internals. */
-export function effectErrorCode(error: unknown): string {
+function effectErrorCode(error: unknown): string {
   if (error instanceof StepTimeout) return 'timed_out'
   const refusal = getBackendError(error)
   if (!refusal) return 'unexpected'

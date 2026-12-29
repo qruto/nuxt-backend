@@ -12,7 +12,7 @@ import { type CheckoutRecord, type CustomerRecord, type DiscountRecord, type Dis
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** A time plus `count` intervals, calendar months and years as the provider counts them. */
-export function addInterval(time: number, interval: 'day' | 'week' | 'month' | 'year', count = 1): number {
+function addInterval(time: number, interval: 'day' | 'week' | 'month' | 'year', count = 1): number {
   if (interval === 'day') return time + count * DAY_MS
   if (interval === 'week') return time + count * 7 * DAY_MS
   const next = new Date(time)

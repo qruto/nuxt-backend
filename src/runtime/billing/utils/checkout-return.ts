@@ -38,7 +38,7 @@ export const failedCheckout = shallowRef(false)
  * to that customer's billing portal. Nothing in the package reads it, and a
  * key has no place in an address that is bookmarked, shared and logged.
  */
-export const CUSTOMER_SESSION_PARAM = 'customer_session_token'
+const CUSTOMER_SESSION_PARAM = 'customer_session_token'
 
 /**
  * What Dodo appends to a success URL, after the package's parameter: the

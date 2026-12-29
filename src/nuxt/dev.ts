@@ -19,7 +19,7 @@ import { logger } from './logger'
 // `nuxt-backend dev` provisions the dev deployment's env.
 
 /** Whether the Nuxt DevTools UI itself is enabled for this app. */
-export function isDevtoolsUiEnabled(nuxt: Nuxt): boolean {
+function isDevtoolsUiEnabled(nuxt: Nuxt): boolean {
   const devtools = nuxt.options.devtools as boolean | { enabled?: boolean } | undefined
   return typeof devtools === 'boolean' ? devtools : devtools?.enabled !== false
 }
@@ -30,7 +30,7 @@ export function isDevtoolsUiEnabled(nuxt: Nuxt): boolean {
  * backend URL or the deployment slug.
  * Shared by the preflight run and the DevTools `getInfo()` builder.
  */
-export function isSiteUrlConfigured(options: ModuleOptions, nuxt: Nuxt): boolean {
+function isSiteUrlConfigured(options: ModuleOptions, nuxt: Nuxt): boolean {
   return Boolean(
     ((nuxt.options as unknown as Record<string, unknown>).convex as { siteUrl?: string } | undefined)?.siteUrl
     ?? resolveSiteUrl({ url: options.url, env: process.env, derived: deriveDeploymentUrls(nuxt.options.rootDir) }),

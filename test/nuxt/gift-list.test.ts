@@ -22,7 +22,7 @@ const gifts = {
   isLoading: computed(() => loading.value),
   isPending: computed(() => false),
   error: computed(() => null),
-  claim: vi.fn(async (_id: string, _options?: unknown) => true),
+  claim: vi.fn(async (_id: string, _options?: unknown) => {}),
   resend: vi.fn(async (_id: string) => {}),
   changeRecipient: vi.fn(async (_id: string, _email: string) => {}),
   reschedule: vi.fn(async (_id: string, _at: unknown) => {}),
@@ -123,15 +123,6 @@ describe('<GiftList>', () => {
     expect(wrapper.find('[data-gift="status"]').text()).toBe('Gift received. Your plan starts now.')
   })
 
-  it('says the last step opened in a new tab when a pack\'s claim opened the provider\'s checkout', async () => {
-    received.value = [waiting]
-    gifts.claim.mockResolvedValueOnce(false)
-    const wrapper = mount(GiftList)
-    await wrapper.find('[data-gift="entry-claim"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.find('[data-gift="status"]').text()).toBe('One last step opened in a new tab. Finish there to receive the gift.')
-  })
-
   it('offers the purchaser only what each state allows', () => {
     sent.value = [scheduled, delivered, claimed]
     const wrapper = mount(GiftList)
@@ -206,10 +197,7 @@ describe('<GiftList>', () => {
       if (when === 'before') update()
       else setTimeout(update, 5)
     }
-    gifts.claim.mockImplementationOnce(async () => {
-      await answer(() => (received.value = [{ ...waiting, status: 'claimed' }]))
-      return true
-    })
+    gifts.claim.mockImplementationOnce(() => answer(() => (received.value = [{ ...waiting, status: 'claimed' }])))
     gifts.cancel.mockImplementationOnce(() => answer(() => (sent.value = [{ ...delivered, status: 'refunded' }])))
     const wrapper = mount(GiftList, { attachTo: document.body })
     const status = wrapper.find<HTMLElement>('[data-gift="status"]').element
@@ -243,16 +231,13 @@ describe('<GiftList>', () => {
     expect(wrapper.find('[data-gift="list-error"]').text()).not.toBe('')
   })
 
-  it('resolves how a claim went: claimed, opened in a new tab, or null when refused', async () => {
+  it('resolves whether a claim went through, false when refused', async () => {
     received.value = [waiting]
     const list = giftList()
-    await expect(list.claim('in-1')).resolves.toBe('claimed')
+    await expect(list.claim('in-1')).resolves.toBe(true)
     expect(list.announcement.value).toBe('Gift received. The credits arrive in a moment.')
-    gifts.claim.mockResolvedValueOnce(false)
-    await expect(list.claim('in-1')).resolves.toBe('opened')
-    expect(list.announcement.value).toBe('One last step opened in a new tab. Finish there to receive the gift.')
     gifts.claim.mockRejectedValueOnce(new ConvexError({ code: 'forbidden', reason: 'gift_claimed' }))
-    await expect(list.claim('in-1')).resolves.toBeNull()
+    await expect(list.claim('in-1')).resolves.toBe(false)
     expect(list.announcement.value).toBe('')
     expect(list.error.value).not.toBeNull()
   })

@@ -177,7 +177,7 @@ export interface PickState {
 }
 
 /** The running jobs one owner may have, by the tier of the job about to start. */
-export function perOwnerOf(state: Pick<PickState, 'tiers' | 'perOwner'>, job: PickJob): number {
+function perOwnerOf(state: Pick<PickState, 'tiers' | 'perOwner'>, job: PickJob): number {
   return job.guest ? state.perOwner : (state.tiers[job.rank]?.perOwner ?? state.perOwner)
 }
 

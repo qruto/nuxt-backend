@@ -7,13 +7,13 @@ import { isBackendEventType } from './catalog.js'
 // the person (or for their workspace); nothing here reads the events.
 
 /** The fewest tasks a checklist holds: fewer is not a path to a first result. */
-export const ACTIVATION_TASKS_MIN = 3
+const ACTIVATION_TASKS_MIN = 3
 
 /** The most tasks a checklist holds: each extra one lowers how many people finish. */
-export const ACTIVATION_TASKS_MAX = 7
+const ACTIVATION_TASKS_MAX = 7
 
 /** The longest label a task carries, in characters. */
-export const ACTIVATION_LABEL_MAX = 120
+const ACTIVATION_LABEL_MAX = 120
 
 /** Whose events tick a task off: the person's own, or any member's in the workspace they are in. */
 export type ActivationScope = 'person' | 'workspace'
@@ -44,7 +44,7 @@ const KEY = /^[A-Z0-9][\w-]{0,39}$/i
 const APP_KIND = /^app\.[a-z][a-z0-9_]{0,63}$/
 
 /** A path of the app (never `//host`), or an `https:` address; `javascript:` and the rest are refused. */
-export function isTaskTarget(to: string): boolean {
+function isTaskTarget(to: string): boolean {
   if (to.startsWith('/')) return !to.startsWith('//') && !/[\s\\]/.test(to)
   try {
     return new URL(to).protocol === 'https:'

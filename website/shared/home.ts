@@ -23,7 +23,7 @@ export const inWordsCapitalized = (count: number): string => inWords(count).repl
 export const HOME_TALLY = `One module · ${inWords(FACTS.capabilities)} capabilities · ${inWords(FACTS.providers.length)} billing providers`
 
 /** A service the package runs on: its name, and its own mark. */
-export interface HomeProvider {
+interface HomeProvider {
   name: string
   icon: string
 }
@@ -59,7 +59,7 @@ export const HOME_GROUPS = ['Access', 'Data and AI', 'Customers', 'Operations'] 
 export const GROUP_HUES: Record<typeof HOME_GROUPS[number], string> = { 'Access': 'hue-green', 'Data and AI': 'hue-cyan', 'Customers': 'hue-orange', 'Operations': 'hue-pink' }
 
 /** One capability on the homepage: the service an app gets, and who runs it. */
-export interface HomeCapability {
+interface HomeCapability {
   /** Its name, as the registry and `doctor --only` have it. */
   capability: string
   /** The service it is, as a reader would ask for it. */
@@ -151,7 +151,7 @@ export const HOME_CALLS: Readonly<Record<HomeFeature['capability'], string>> = {
 export const isExperimental = (capability: string): boolean => HOME_CAPABILITIES.find(entry => entry.capability === capability)?.status === 'experimental'
 
 /** The backend folder `init` writes, by who writes each file after that. */
-export interface HomeFiles {
+interface HomeFiles {
   owner: 'Yours' | 'Managed' | 'Generated'
   files: readonly string[]
 }
@@ -185,7 +185,7 @@ export const FUNCTION_GROUPS: ReadonlyArray<{ name: string, domains: ReadonlyArr
 export const HOME_FUNCTIONS = Object.values(FACTS.functions).reduce((sum, count) => sum + count, 0)
 
 /** One line of `backend.ts` at work: what the screen beside the file shows while the line is lit, and its parts for the Markdown. */
-export interface HomeWire {
+interface HomeWire {
   /** The line of code, as the file has it. */
   line: string
   /** What the line is about, in a word. */
@@ -249,7 +249,7 @@ export const HOME_WIRES: readonly HomeWire[] = [
 export const HOME_PROVIDERS: ReadonlyArray<HomeProvider & { id: string, standard: boolean }> = FACTS.providers.map(({ id, name }, index) => ({ id, ...service(name), standard: index === 0 }))
 
 /** One row of the provider table: what is compared, and each provider's answer. */
-export interface HomeProviderRow {
+interface HomeProviderRow {
   name: string
   /** The same in a word or two, beside its lamp. */
   short: string
@@ -300,7 +300,7 @@ export const HOME_AGENTS: readonly HomeProvider[] = [
 export const HOME_SKILLS = ['auth', 'billing', 'growth', 'email', 'ai', 'data', 'ui', 'ship', 'upgrade'] as const
 
 /** One part of the agent kit. */
-export interface HomeAgentTool {
+interface HomeAgentTool {
   title: string
   body: string
   /** What it is made of, by name. */

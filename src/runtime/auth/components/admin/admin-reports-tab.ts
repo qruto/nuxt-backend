@@ -38,7 +38,7 @@ export function offersCopyRemoval({ described, notices }: Pick<ReportedSubject, 
 }
 
 /** One entry of the queue: a reported thing, or an intimate-image request the app could not place, which keeps its own deadline. */
-export type ReportsQueueItem = { subject: ReportedSubject, notice?: undefined } | { notice: ReportNotice, subject?: undefined }
+type ReportsQueueItem = { subject: ReportedSubject, notice?: undefined } | { notice: ReportNotice, subject?: undefined }
 
 /**
  * The reported things with the intimate-image requests the app could not
@@ -46,7 +46,7 @@ export type ReportsQueueItem = { subject: ReportedSubject, notice?: undefined } 
  * first, then the rest of the things as the console orders them (the most
  * reported first). The notices without a deadline stay on their own.
  */
-export function reportsQueue(data: Pick<AdminReports, 'subjects' | 'notices'>): { queue: ReportsQueueItem[], unplaced: ReportNotice[] } {
+function reportsQueue(data: Pick<AdminReports, 'subjects' | 'notices'>): { queue: ReportsQueueItem[], unplaced: ReportNotice[] } {
   const items: ReportsQueueItem[] = [
     ...data.subjects.map(subject => ({ subject })),
     ...data.notices.filter(notice => notice.deadline !== null).map(notice => ({ notice })),

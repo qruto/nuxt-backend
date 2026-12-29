@@ -4,7 +4,7 @@
  * visitor's runtime default, which a server render and the browser read
  * apart.
  */
-export const PACKAGE_LOCALE = 'en'
+const PACKAGE_LOCALE = 'en'
 
 /**
  * A language tag `Intl` accepts, or `undefined` for one it would throw on.

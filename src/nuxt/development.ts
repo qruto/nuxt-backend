@@ -38,7 +38,7 @@ export function setForDevelopment(nuxt: Pick<Nuxt, 'options'>, path: readonly st
 const NUXT_BUILD_ASSETS_DIR = '/_nuxt/'
 
 /** Where a dev server serves the app's modules: away from `/_nuxt/`, whose old copies a browser may still hold. */
-export const DEV_BUILD_ASSETS_DIR = '/_dev/'
+const DEV_BUILD_ASSETS_DIR = '/_dev/'
 
 /**
  * What every dev module says: keep a copy, but ask before each use. Vite

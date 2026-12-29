@@ -32,10 +32,10 @@ const ALLOWED_ATTEMPTS = 3
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** The body field an invite code or an access link's token rides in, on the code check. */
-export const INVITE_FIELD = 'inviteCode'
+const INVITE_FIELD = 'inviteCode'
 
 /** The body field a code check names its waitlist join by: the key `joinWaitlist` answered. */
-export const WAITLIST_JOIN_FIELD = 'waitlistJoin'
+const WAITLIST_JOIN_FIELD = 'waitlistJoin'
 
 /** The waitlist join a code check carries, if any. */
 function waitlistJoinOf(ctx: unknown): string | undefined {

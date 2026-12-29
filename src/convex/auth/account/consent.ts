@@ -33,10 +33,10 @@ export const LAUNCH_NEWS_KIND = 'launch-news'
 export const LAUNCH_NEWS_VERSION = 'waitlist'
 
 /** The kinds the package keeps for its own: an app's `consents` may not declare them. */
-export const RESERVED_CONSENT_KINDS: readonly string[] = [STORAGE_KIND, AGE_KIND, LAUNCH_NEWS_KIND]
+const RESERVED_CONSENT_KINDS: readonly string[] = [STORAGE_KIND, AGE_KIND, LAUNCH_NEWS_KIND]
 
 /** The longest kind, in characters. */
-export const CONSENT_KIND_MAX = 40
+const CONSENT_KIND_MAX = 40
 
 /** What a kind looks like: lower-case words joined by `-` or `_`. */
 const KIND_SHAPE = /^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$/
@@ -45,7 +45,7 @@ const KIND_SHAPE = /^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$/
 const VERSION_SHAPE = /^[\w.:+-]{1,40}$/
 
 /** Why a declaration is refused, or `null`. */
-export function declarationProblem(kind: string, declaration: ConsentDeclaration): string | null {
+function declarationProblem(kind: string, declaration: ConsentDeclaration): string | null {
   if (!KIND_SHAPE.test(kind) || kind.length > CONSENT_KIND_MAX) return `\`${kind}\` is no kind name: use lower-case words joined by - or _, at most ${CONSENT_KIND_MAX} characters.`
   if (RESERVED_CONSENT_KINDS.includes(kind)) return `\`${kind}\` is a kind the package keeps for its own (${RESERVED_CONSENT_KINDS.join(', ')}): name yours otherwise.`
   if (typeof declaration?.version !== 'string' || !VERSION_SHAPE.test(declaration.version)) return `\`${kind}\` needs a \`version\`: a short string such as '2026-10-01'.`
@@ -96,7 +96,7 @@ export const STORAGE_COOKIE = 'backend.storage'
 export const STORAGE_COOKIE_MAX_AGE = 60 * 60 * 24 * 182
 
 /** What a choice that allows nothing reads as, in the cookie and the ledger's `version`: asked, and declined. */
-export const STORAGE_NONE = 'none'
+const STORAGE_NONE = 'none'
 
 /** What parts the choice in the cookie from whose it is: `preferences,replay@visitor`. */
 const OWNER_SIGN = '@'
@@ -190,7 +190,7 @@ export function storageFromCookieHeader(header: string | null | undefined): stri
 export const AGE_FIELD = 'age'
 
 /** The oldest age the question accepts: a typo above it is asked again. */
-export const AGE_MAX = 120
+const AGE_MAX = 120
 
 /** How long a browser that answered under the minimum stays refused, in seconds. */
 export const UNDER_AGE_SECONDS = 24 * 60 * 60

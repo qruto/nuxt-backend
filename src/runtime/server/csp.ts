@@ -34,7 +34,7 @@ function sourcesOf(value: unknown): string[] | null {
  * back to it, so a source only workers need stays out of frames. A chain
  * the policy never sets already allows it.
  */
-export function allowOrigin(policy: Record<string, unknown>, chain: readonly string[], origin: string, { ownDirective = false }: { ownDirective?: boolean } = {}): void {
+function allowOrigin(policy: Record<string, unknown>, chain: readonly string[], origin: string, { ownDirective = false }: { ownDirective?: boolean } = {}): void {
   const [own] = chain
   for (const name of chain) {
     const sources = sourcesOf(policy[name])
@@ -113,7 +113,7 @@ export const WASM_SOURCE = '\'wasm-unsafe-eval\''
 export const BLOB_WORKER_SOURCE = 'blob:'
 
 /** Where the challenge's script and frame come from. */
-export const CHALLENGE_ORIGIN = 'https://challenges.cloudflare.com'
+const CHALLENGE_ORIGIN = 'https://challenges.cloudflare.com'
 
 /** A URL's origin, and nothing else of it (a DSN holds a public key); `null` for a value that is no URL. */
 export function urlOrigin(url: string | undefined): string | null {

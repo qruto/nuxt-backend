@@ -18,7 +18,7 @@ interface ImageContext {
 }
 
 /** This provider's name, as the module registers it. */
-export const BACKEND_IMAGE_PROVIDER = 'backend'
+const BACKEND_IMAGE_PROVIDER = 'backend'
 
 /** The provider: a factory @nuxt/image calls once. */
 export default () => ({

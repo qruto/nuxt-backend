@@ -99,8 +99,6 @@
   // and `nuxt-backend open` runs Windows' own URL opener.
   "ignoreBinaries": ["tailscale", "rundll32"],
 
-  "ignoreExportsUsedInFile": true,
-
   // Every finding fails, in a pull request's audit too. fallow 4 lowers most
   // of these to a warning, and an audit passes on warnings.
   "rules": {

@@ -10,7 +10,7 @@ const once = encodeURIComponent(AGENT_PROMPT)
 const twice = encodeURIComponent(once)
 
 /** A link that opens an agent in one app with the prompt typed in. It never sends it. */
-export interface AgentLink {
+interface AgentLink {
   /** The app that opens, under its own mark, so VS Code Insiders is just `Insiders`. */
   app: string
   icon: string
@@ -18,7 +18,7 @@ export interface AgentLink {
 }
 
 /** One agent, and every app that takes the prompt for it from a link. */
-export interface AgentProvider {
+interface AgentProvider {
   agent: string
   maker: string
   icon: string

@@ -28,7 +28,7 @@ export interface PlannedChange {
  * one Creem charges the first month at the change itself and starts it then,
  * so the person loses at most that hour of the year they paid for.
  */
-export const PLANNED_LEAD_MS = 60 * 60_000
+const PLANNED_LEAD_MS = 60 * 60_000
 
 /** How close to the period's end no change is made any more: the renewal may be under way, and a change made after it would drop the plan that renewal paid for. */
 const PLANNED_STOP_MS = 5 * 60_000

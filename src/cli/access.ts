@@ -30,7 +30,7 @@ function admitLines({ admitted, skipped, expiresAt }: AccessAdmitReport, { prod,
   ]
 }
 
-export const accessAdmit = withContract('access admit', {
+const accessAdmit = withContract('access admit', {
   sideEffects: ['writes the dev deployment'],
   byFlag: { '--prod --yes': ['writes production'] },
   data: '`{ admitted, skipped: [{ email, reason }], expiresAt }`: `reason` is `malformed`, `reserved` or `account`, and `expiresAt` epoch ms',

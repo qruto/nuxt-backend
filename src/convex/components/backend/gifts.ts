@@ -48,7 +48,6 @@ function toWire(row: Doc<'billingGifts'>) {
     currency: row.currency,
     claimingEntityId: row.claimingEntityId,
     claimingUserId: row.claimingUserId,
-    claimOrderId: row.claimOrderId,
     claimedByUserId: row.claimedByUserId,
     claimedEntityId: row.claimedEntityId,
     createdAt: row.createdAt,
@@ -213,10 +212,10 @@ async function claimable(ctx: QueryCtx, gift: Doc<'billingGifts'>, { email, prov
 }
 
 /**
- * Record the claim checkout the recipient opened: who, and for which
- * billing entity. A later claim of the same gift replaces it — the discount
- * is single-use, so only one claim order can ever be paid. Refused while
- * the purchaser's cancellation holds the gift, and as {@link claimable} says.
+ * Record the claim the recipient started: who, and for which billing
+ * entity. A later claim of the same gift replaces it — the ledger grants a
+ * gift's credits once, under the gift's own key. Refused while the
+ * purchaser's cancellation holds the gift, and as {@link claimable} says.
  */
 export const startClaim = mutation({
   args: { giftId: v.id('billingGifts'), userId: v.string(), entityId: v.string(), ...vClaimant },
@@ -229,18 +228,17 @@ export const startClaim = mutation({
   },
 })
 
-/** Mark a gift claimed once its $0 claim order is paid. Idempotent. */
+/** Mark a gift claimed once its credits are granted. Idempotent. */
 export const markClaimed = mutation({
-  args: { giftId: v.id('billingGifts'), userId: v.string(), entityId: v.string(), claimOrderId: v.optional(v.string()) },
+  args: { giftId: v.id('billingGifts'), userId: v.string(), entityId: v.string() },
   returns: v.null(),
-  handler: async (ctx, { giftId, userId, entityId, claimOrderId }) => {
+  handler: async (ctx, { giftId, userId, entityId }) => {
     const gift = await ctx.db.get('billingGifts', giftId)
     if (!gift || gift.status !== 'paid') return null
     await ctx.db.patch('billingGifts', giftId, {
       status: 'claimed',
       claimedByUserId: userId,
       claimedEntityId: entityId,
-      claimOrderId,
       claimedAt: Date.now(),
     })
     return null

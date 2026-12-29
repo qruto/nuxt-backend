@@ -67,7 +67,7 @@ function lastUserContent(prompt: Parameters<MeteredModel['doGenerate']>[0]['prom
 }
 
 /** How the mock classifier answers, as Llama Guard does: `safe`, or `unsafe` and the codes a marker asks for (`S1` for `[[unsafe]]`). */
-export function classifierAnswer(content: string): string {
+function classifierAnswer(content: string): string {
   const marker = CLASSIFIER_MARKER.exec(content)
   if (!marker) return 'safe'
   return `unsafe\n${marker[1] ?? 'S1'}`
@@ -128,14 +128,14 @@ export function testModel(modelId: string): MeteredModel {
 }
 
 /** What embedding one text through the mock costs, in US dollars. */
-export const TEST_EMBEDDING_USD = 0.00001
+const TEST_EMBEDDING_USD = 0.00001
 
 /**
  * The same text's vector, every time: each word lands in a bucket by its
  * hash, so texts that share words point the same way and a test's search
  * finds the document it added. Unit length, as embedding models answer.
  */
-export function testEmbedding(text: string, dimension: number): number[] {
+function testEmbedding(text: string, dimension: number): number[] {
   const vector = Array.from({ length: dimension }, () => 0)
   for (const word of text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []) {
     let hash = 2166136261
@@ -164,13 +164,13 @@ export function testEmbeddingModel(modelId: string, dimension = 1536) {
 }
 
 /** What one image through the mock image model costs, in US dollars. */
-export const TEST_IMAGE_USD = 0.04
+const TEST_IMAGE_USD = 0.04
 
 /**
  * The mock image model for an id (`ctx.image()`): {@link TEST_IMAGE_PNG} for
  * each image asked for, with its tokens and a fixed cost per image.
  */
-export function testImageModel(modelId: string) {
+function testImageModel(modelId: string) {
   if (!sdk) throw new Error('[nuxt-backend/test] An image model under test needs the AI SDK: install it with `pnpm add ai`.')
   return new sdk.MockImageModelV4({
     provider: 'test',

@@ -92,7 +92,7 @@ function namespaceOf(namespace: string): Record<string, AnyReference | undefined
 }
 
 /** The app's function tree (`api`), as the packaged plugin provides it: the names the composables read, and the app's own modules. */
-export const mockApi = new Proxy({} as Record<string, unknown>, {
+const mockApi = new Proxy({} as Record<string, unknown>, {
   get: (target, property) => {
     if (typeof property !== 'string' || property === 'then' || property.startsWith('__v_')) return undefined
     return (target[property] ??= namespaceOf(property))
@@ -100,7 +100,7 @@ export const mockApi = new Proxy({} as Record<string, unknown>, {
 })
 
 /** The auth state `useConvexAuth()` and `<Authenticated>` read: signed out too while the session read fails, as `useAuth()` is. */
-export const mockAuthState = {
+const mockAuthState = {
   isLoading: computed(() => activeBackendMock().state.isLoading),
   isAuthenticated: computed(() => {
     const mock = activeBackendMock()

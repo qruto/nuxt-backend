@@ -41,7 +41,7 @@ export const NuxtLink = vue.defineComponent({
 })
 
 /** A Nuxt UI icon as the name it draws. */
-export const UIcon = vue.defineComponent({
+const UIcon = vue.defineComponent({
   props: { name: { type: String, required: true } },
   setup: props => () => vue.h('span', { 'data-icon': props.name }),
 })

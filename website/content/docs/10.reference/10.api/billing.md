@@ -988,7 +988,6 @@ interface Gift {
   currency?: string
   claimingEntityId?: string
   claimingUserId?: string
-  claimOrderId?: string
   claimedByUserId?: string
   claimedEntityId?: string
   createdAt: number

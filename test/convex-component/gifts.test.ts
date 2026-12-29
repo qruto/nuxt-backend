@@ -99,12 +99,11 @@ describe('gift lifecycle (component)', () => {
     expect(await t.mutation(api.gifts.startClaim, { giftId, userId: 'user-recipient', entityId: 'org-1', ...recipient })).toBe(true)
     expect(await t.query(api.gifts.get, { giftId })).toMatchObject({ status: 'paid', claimingUserId: 'user-recipient', claimingEntityId: 'org-1' })
 
-    await t.mutation(api.gifts.markClaimed, { giftId, userId: 'user-recipient', entityId: 'org-1', claimOrderId: 'order_claim' })
+    await t.mutation(api.gifts.markClaimed, { giftId, userId: 'user-recipient', entityId: 'org-1' })
     expect(await t.query(api.gifts.get, { giftId })).toMatchObject({
       status: 'claimed',
       claimedByUserId: 'user-recipient',
       claimedEntityId: 'org-1',
-      claimOrderId: 'order_claim',
     })
 
     // Idempotent: a second claim leaves the first attribution in place.

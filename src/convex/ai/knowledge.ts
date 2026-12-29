@@ -112,7 +112,7 @@ export interface Knowledge {
 }
 
 /** The longest document text, in characters. */
-export const KNOWLEDGE_TEXT_MAX = 500_000
+const KNOWLEDGE_TEXT_MAX = 500_000
 
 /** The longest title, in characters. */
 const TITLE_MAX = 200

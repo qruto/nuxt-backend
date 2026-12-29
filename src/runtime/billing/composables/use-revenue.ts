@@ -43,7 +43,7 @@ export interface UseRevenueReturn {
 }
 
 /** The interval that suits a window: days for a month, weeks for a quarter, months for a year. */
-export function revenueInterval(days: RevenueWindow): RevenueInterval {
+function revenueInterval(days: RevenueWindow): RevenueInterval {
   return days <= 30 ? 'day' : days <= 90 ? 'week' : 'month'
 }
 

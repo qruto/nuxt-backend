@@ -178,7 +178,7 @@ const UNSUPPORTED: CategoryScore = { score: 0, supported: false }
 const AZURE = 'azure-content-safety'
 
 /** The most an image Azure AI Content Safety reads may weigh, and its longest side. */
-export const AZURE_IMAGE_LIMITS = { bytes: 4 * 1024 * 1024, side: 7200, minSide: 50 } as const
+const AZURE_IMAGE_LIMITS = { bytes: 4 * 1024 * 1024, side: 7200, minSide: 50 } as const
 
 /** The categories Azure AI Content Safety is asked for: an answer without one of them is no answer. */
 const AZURE_CATEGORIES = ['Hate', 'SelfHarm', 'Sexual', 'Violence'] as const

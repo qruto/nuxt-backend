@@ -3,7 +3,7 @@
 // and Escape closes the group without reaching a dialog around it.
 
 /** The `data-<family>` hook of one element of a group: `{ 'data-settings': 'confirm-cancel' }`. */
-export function familyHook(family: string, value: string): Record<string, string> {
+function familyHook(family: string, value: string): Record<string, string> {
   return { [`data-${family}`]: value }
 }
 

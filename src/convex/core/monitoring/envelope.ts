@@ -199,7 +199,7 @@ const TEXT_LIMIT = 8192
 const CUT_WORD = /\S{1,256}$/
 
 /** What stands in for a value the scrubbing removed. */
-export const FILTERED = '[Filtered]'
+const FILTERED = '[Filtered]'
 
 /**
  * An address, also percent-encoded once or twice (`a%40b.com`,

@@ -78,7 +78,7 @@ export const BUILD_GROUPS: Array<{ title: string, path: string }> = [
   { title: 'UI', path: '/docs/build/ui' },
 ]
 
-export interface DocsRedirect {
+interface DocsRedirect {
   from: string
   /** The page it lands on, with an optional `#anchor`. */
   to: string
@@ -1266,7 +1266,7 @@ export const DOCS_SHORT_LINKS: Array<{ from: string, to: string, pending?: strin
 const twins = (route: string): [string, string] => [`${route}.md`, `/raw${route}.md`]
 
 /** Where a redirect sends a request, and with which status. */
-export interface DocsRedirectTarget { to: string, statusCode: 301 | 302 }
+interface DocsRedirectTarget { to: string, statusCode: 301 | 302 }
 
 /** Every redirect, alias and short link, for the HTML route and both twins (a twin drops the anchor, which means nothing in raw Markdown). */
 function docsRedirects(): { pages: Record<string, DocsRedirectTarget>, twins: Record<string, DocsRedirectTarget> } {
