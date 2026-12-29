@@ -465,6 +465,19 @@ export const closeDecided = mutation({
   },
 })
 
+/**
+ * Whether a report of a subject waits for a decision: one someone sent, or a
+ * notice of the public form that names it. An app asks before it lets
+ * someone delete the thing, since the decision, and an appeal against it,
+ * rest on it.
+ */
+export const isReported = query({
+  args: { subject: vSubject },
+  returns: v.boolean(),
+  handler: async (ctx, { subject }) =>
+    (await subjectOf(ctx, subject))?.status === 'open' || await hintedNotices(ctx, { table: subject.table, subjectId: subject.id }).first() !== null,
+})
+
 /** Flag a subject or a notice as a suspected crime that threatens someone's life or safety (DSA Art. 18). Answers whether one was found. */
 export const flagCrime = mutation({
   args: { subject: v.optional(vSubject), notice: v.optional(v.string()), by: v.string(), note: v.optional(v.string()) },

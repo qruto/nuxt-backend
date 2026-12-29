@@ -21,7 +21,7 @@
   input, select { padding: 0.45rem 0.6rem; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); background: none; color: inherit; font: inherit; }
   ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
   li { display: flex; align-items: center; gap: 0.6rem; }
-  .cards li { display: block; }
+  .cards li { display: grid; grid-template-rows: 1fr auto; align-items: stretch; }
   .page :is(h2, p, figure, figcaption) { margin: 0; }
   .panels figure { display: grid; gap: 0.4rem; align-content: start; }
   section > button { align-self: start; }
