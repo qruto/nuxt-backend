@@ -926,6 +926,9 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 | Feature | Try it | As | Expected |
 |---|---|---|---|
 | Canned ideas | `/playground/admin/demo` | Admin, then Free user | Once the canned ideas' jobs finish, the Demo tab reads "4 of 4 canned ideas drawn." As the free user, each idea under "Start from an idea" on the strips page then reads "(free)", and a strip started from one is copied ready at once, with no model call and no credits. |
+| Story helper | `/playground/writers-room` | Owner on Studio | Send "Plan a strip about Pip and Coo": the answer arrives word by word, keeps to the note "Pip and Coo", and takes one credit. After a reload it is under **Earlier chats**. |
+| Notes | `/playground/writers-room` | Owner on Studio | Ask "Who runs the café?" under **Ask your notes**: the closest passages show with their note and how close they are. The head reads "2 of 3" on the free plan; a third note fills it, and the form gives way to a link to Studio, which keeps as many as you like. |
+| Script | `/playground/writers-room` | Free user | **Write the script** for an idea of your own: the three frames fill as the lines are written, for one credit. **Start this strip** then opens a new strip from the idea. |
 | Photo upload | `/playground/strips` | Free user | On the page of a strip not drawn yet, a JPEG, PNG or WebP photo under 8 MB is checked, stripped of its location data and shown; another type is refused. The drawing uses it. |
 | Reports | `/playground/admin` › **Reports** | Admin, then Free user, then Member | "A snail enters a marathon" with Olive's open report; hiding it takes it off the free user's list. As the member, **Report this strip** on "Two pigeons open a café" opens the reasons, and sending one thanks the reporter and adds a report here. A strip of one's own has no such line. |
 | Report form | `/playground/report` | Anyone | The public notice form, for people without an account too: a link, a reason and why. |
@@ -935,6 +938,7 @@ Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). *
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
+| Human vote | `/playground/writers-room` | Anyone | Signed out too: press an idea under "What should Panels draw next?", and its count goes up at once in every open browser. Each vote carries a proof that `verifyHuman` reads. |
 | Bot protection | `/playground/admin` › **System** | Admin | The kit sets no protection secret, so the System tab reads protection as taking nothing, with why. |
 
 #### Monitoring

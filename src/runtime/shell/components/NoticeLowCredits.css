@@ -63,6 +63,11 @@
     line-height: 1;
   }
 
+  /* A sign, not text: some of an app's fonts draw it too small to see. */
+  [data-credits='dismiss-icon'] {
+    font: 400 1.35rem/1 system-ui, sans-serif;
+  }
+
   /* Focus rests here only after a dismissal (`tabindex="-1"`): a place, not a control. */
   [data-credits='region']:focus {
     outline: none;

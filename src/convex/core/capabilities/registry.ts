@@ -108,7 +108,7 @@ export const CAPABILITIES = {
     findings: ['ai'],
     docs: '/docs/build/ai',
     devtools: 'billing',
-    playground: ['/playground/strips', '/playground/admin/demo'],
+    playground: ['/playground/strips', '/playground/writers-room', '/playground/admin/demo'],
     detect(context) {
       const failing = failingFinding(context, 'ai')
       if (failing) return failing
@@ -134,7 +134,7 @@ export const CAPABILITIES = {
     findings: ['protection'],
     docs: '/docs/build/auth/sign-in/bots',
     devtools: 'overview',
-    playground: ['/playground/admin'],
+    playground: ['/playground/writers-room', '/playground/admin'],
     detect: context => failingFinding(context, 'protection') ?? protectionMode(context),
   },
   monitoring: {

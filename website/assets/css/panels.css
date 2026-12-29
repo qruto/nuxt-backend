@@ -320,10 +320,9 @@
 
 /* The chat: what the person said is a well on their side, what the helper
    answers is plain text on the plate. */
-[data-shell='root'] .room-chat { align-self: stretch; }
 [data-shell='root'] .room-log { display: flex; flex: 1 1 auto; flex-direction: column; gap: 1rem; width: 100%; min-height: 18rem; max-height: 30rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 [data-shell='root'] .room-log:focus-visible { outline: 2px solid var(--focus); outline-offset: 6px; border-radius: var(--r-sm); }
-[data-shell='root'] .room-line { max-width: 46ch; white-space: pre-line; text-wrap: pretty; }
+[data-shell='root'] .room-line { max-width: 62ch; white-space: pre-line; text-wrap: pretty; }
 [data-shell='root'] .room-line[data-role='user'] { align-self: flex-end; max-width: 85%; padding: 0.6rem 0.9rem; border-radius: var(--r) var(--r) var(--r-xs, 6px) var(--r); background: var(--well); box-shadow: var(--slot); }
 [data-shell='root'] .room-start { display: grid; gap: 0.6rem; justify-items: start; margin-block: auto; }
 [data-shell='root'] .room-start button { height: auto; text-align: start; }

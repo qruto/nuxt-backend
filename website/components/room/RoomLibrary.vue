@@ -49,7 +49,7 @@ const question = ref('')
 const passages = ref<Awaited<ReturnType<typeof search>>['passages'] | null>(null)
 const find = () => run(async () => {
   passages.value = null
-  passages.value = (await search({ query: question.value, limit: 3 })).passages
+  passages.value = (await search({ query: question.value, limit: 2 })).passages
 })
 </script>
 
