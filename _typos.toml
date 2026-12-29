@@ -18,6 +18,8 @@ extend-exclude = [
   # Hashes of each packaged function's validators: hex, not words.
   "src/convex/api.manifest.json",
   "**/api.lock.json",
+  # A released starter as `upgrade` meets it: its api.lock.json is one string in there.
+  "test/fixtures/upgrade/*/starter.json",
   "skills-lock.json",
   # Scanner workspaces (gitignored) and vendored AI tooling: .agents/ and
   # .claude/ hold third-party skills committed as-is, whose wording is theirs.
