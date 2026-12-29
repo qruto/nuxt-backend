@@ -35,7 +35,8 @@ import type { AppLabels } from '../labels/index.js'
 import { normalizeLocale } from '../core/locale.js'
 import { logBackend } from '../core/log.js'
 import { normalizeEmail } from '../core/tokens.js'
-import { type Audit, type AuditCtx, setupAudit } from '../events/index.js'
+import type { LateRecord } from '../events/catalog.js'
+import { type Audit, type AuditCtx, type BackendEventInput, setupAudit } from '../events/index.js'
 import { createEmailPreferences, type EmailPreferences, type EmailPreferencesApi } from './preferences/index.js'
 import { type AnnouncementsApi, createAnnouncements } from './announcements/index.js'
 import { packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
@@ -960,16 +961,19 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
   /**
    * Record `email.bounced` for each account a bounced email went to, the app
    * acting; an address no account holds records nothing, and nothing of
-   * the address is kept. Never the delivery's failure.
+   * the address is kept. A delivery that comes again, as when the app's hook
+   * threw, records nothing twice: a bounce is told by its account and the
+   * time the provider gives it. Never the delivery's failure.
    */
-  const recordBounce = async (ctx: AnyActionCtx, payload: unknown): Promise<void> => {
+  const recordBounce = async (ctx: AnyActionCtx, payload: unknown, at: number | undefined): Promise<void> => {
     if (!trail || !findUser) return
+    const record = trail.recordBackendEvent as (ctx: AuditCtx, event: BackendEventInput<'email.bounced'>, late?: LateRecord) => Promise<unknown>
     const to = (payload as { data?: { to?: unknown } } | null)?.data?.to
     const addresses = (Array.isArray(to) ? to : [to]).filter((address): address is string => typeof address === 'string').slice(0, BOUNCE_RECIPIENTS_MAX)
     for (const address of addresses) {
       try {
         const user = await ctx.runQuery(findUser, { model: 'user', where: [{ field: 'email', value: normalizeEmail(address) }] }) as { _id?: string } | null
-        if (user?._id) await trail.recordBackendEvent(ctx as unknown as AuditCtx, { type: 'email.bounced', actor: null, subjectId: user._id })
+        if (user?._id) await record(ctx as unknown as AuditCtx, { type: 'email.bounced', actor: null, subjectId: user._id }, at === undefined ? undefined : { at, overtaken: false, once: true })
       }
       catch (error) {
         logBackend('warn', 'audit.record_failed', 'An email.bounced event was not recorded; the delivery went through.', error)
@@ -992,7 +996,7 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
     const at = Number.isFinite(madeAt) ? madeAt : undefined
     // The provider's suppression list, mirrored: what sign-in reads before it sends a code.
     await followSuppressionEvent(ctx as never, suppressionRefs, type, payload)
-    if (type === 'email.bounced') await recordBounce(ctx, payload)
+    if (type === 'email.bounced') await recordBounce(ctx, payload, at)
     else if (type === 'contact.topics.updated') await preferences.providerTopics(ctx, data, at)
     else if (type === 'contact.updated') await preferences.providerContact(ctx, data, at)
     else if (type === 'email.clicked') {

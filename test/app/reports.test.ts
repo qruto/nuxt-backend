@@ -274,6 +274,17 @@ describe('useReportAppeal', () => {
     expect(await decided.send()).toBe(false)
   })
 
+  it('says a decision that could not be read, rather than check the link for good', async () => {
+    mockBackend().fail('backend:getAppeal', backendError('not_ready', { reason: 'disabled' }))
+    const appeal = await mounted('e'.repeat(43))
+    expect([appeal.state.value, appeal.error.value?.code]).toEqual(['error', 'not_ready'])
+    expect(await appeal.send()).toBe(false)
+    const page = await mountSuspended(ReportAppeal, { props: { token: 'e'.repeat(43) } })
+    await flushPromises()
+    expect(page.find('[role="alert"]').text()).toBe('We couldn\'t open your appeal. Try again later.')
+    expect(page.find('[data-report="appeal"]').attributes('aria-busy')).toBeUndefined()
+  })
+
   it('hands a refusal over as a backend error, and never rejects', async () => {
     const backend = mockBackend()
     backend.stub('backend:getAppeal', () => decision)

@@ -5,7 +5,7 @@ import { componentsGeneric, createFunctionHandle, defineSchema, type FunctionRef
 import { v } from 'convex/values'
 import { generateText, streamText } from 'ai'
 import { MockEmbeddingModelV4, MockLanguageModelV4 } from 'ai/test'
-import { asUser, backendTest } from 'nuxt-backend/test'
+import { asUser, backendTest, fixtures } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { IMPERSONATED_BY_CLAIM } from '#hub/constants'
 import { backendError, getBackendError } from '#hub/errors'
@@ -87,7 +87,7 @@ const billing = {
 
 const rateLimiter = setupRateLimiter(components as never)
 // No release timer: draining the scheduler runs every timer at once, the reservation's backstop included.
-const ai = setupAi(components as never, { billing, rateLimiter, model: 'anthropic/claude-sonnet-5.6', streamTimeout: false })
+const ai = setupAi(components as never, { billing, rateLimiter, model: 'anthropic/claude-sonnet-5.6', streamTimeout: false, provenance: true })
 
 const knowledge = ai.knowledge({
   model: 'openai/text-embedding-3-small',
@@ -144,6 +144,17 @@ const unpricedStory = ai.stream({
   args: {},
   handler: async (_ctx, _args, { append }) => append('Once upon a time'),
 })
+// A stream that takes what plain JSON cannot hold, and keeps a picture beside its text.
+const illustrated = ai.stream({
+  name: 'illustrated',
+  meter: 'credits',
+  cost: 5,
+  args: { pages: v.int64(), sketch: v.bytes() },
+  handler: async (ctx, { pages, sketch }, { append }) => {
+    const imageId = await ctx.storeImage(new Uint8Array(sketch))
+    await append(`${pages + 1n} ${imageId}`)
+  },
+})
 const http = httpRouter()
 http.route({ path: '/ai/stream', method: 'POST', handler: ai.httpHandler })
 
@@ -168,7 +179,7 @@ const testApp = backendTest(defineSchema({}), {
   './unpriced.js': () => Promise.resolve(unpricedChat),
   './knowledge.js': () => Promise.resolve(knowledge),
   './help.js': () => Promise.resolve({ publishArticle }),
-  './writing.js': () => Promise.resolve({ summarize, startStory: story.start, readStory: story.body, startUnpriced: unpricedStory.start }),
+  './writing.js': () => Promise.resolve({ summarize, startStory: story.start, readStory: story.body, startUnpriced: unpricedStory.start, startIllustrated: illustrated.start }),
   './http.js': () => Promise.resolve({ default: http }),
   './down.js': () => Promise.resolve({ failingDelete }),
 })
@@ -223,6 +234,7 @@ const writing = {
   startStory: makeFunctionReference<'action', { prompt: string }, { streamId: string }>('writing:startStory'),
   readStory: makeFunctionReference<'query', { streamId: string }, { text: string, status: string }>('writing:readStory'),
   startUnpriced: makeFunctionReference<'action', Record<string, never>, { streamId: string }>('writing:startUnpriced'),
+  startIllustrated: makeFunctionReference<'action', { pages: bigint, sketch: ArrayBuffer }, { streamId: string }>('writing:startIllustrated'),
 }
 
 async function refusal(call: Promise<unknown>) {
@@ -484,6 +496,19 @@ describe('a chat the workspace pays for', () => {
 
     expect(provider.charges.map(charge => charge.finalAmount)).toEqual([20, 20])
     expect(error.mock.calls.filter(([line]) => String(line).includes('ai.cost_finalize_failed'))).toHaveLength(2)
+  })
+
+  test('a stream reads an int64 and bytes as they were sent, and keeps a generated image', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { streamId } = await ada.action(writing.startIllustrated, { pages: 9_007_199_254_740_993n, sketch: fixtures.png.slice().buffer })
+    const response = await t.fetch('/ai/stream', { method: 'POST', body: JSON.stringify({ streamId }) })
+    const [pages, imageId] = (await response.text()).split(' ')
+    expect(pages).toBe('9007199254740994')
+    expect(await t.query(backend.ai.getProvenance as unknown as FunctionReference<'query'>, { storageId: imageId! })).toMatchObject({ models: ['anthropic/claude-sonnet-5.6'] })
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(95)
   })
 
   test('forgets what a stream was asked once it is over', async () => {
@@ -945,6 +970,25 @@ describe('knowledge search', () => {
     expect(provider.charges.at(-1)).toMatchObject({ finalAmount: 2, metadata: { chat: 'helper' } })
   })
 
+  test('searches with the start of a long message, never all of it', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    await ada.mutation(library.add, { title: 'Weather', text: 'In the strip it always rains on Tuesdays.' })
+    await drain(t)
+    const searched: string[] = []
+    await withEmbedding((options, doEmbed) => {
+      searched.push(...options.values)
+      return doEmbed(options)
+    }, async () => {
+      // The last unit the search may have falls inside the fox.
+      await ada.mutation(chat.send, { text: `${'a'.repeat(1_999)}🦊${' and more'.repeat(1_000)}` })
+      await drain(t)
+    })
+    expect(searched).toEqual(['a'.repeat(1_999)])
+    expect(provider.charges.at(-1)).toMatchObject({ metadata: { chat: 'helper' } })
+  })
+
   test('a document cannot close the quotes its passages are put in', async () => {
     const t = testApp()
     const ada = await asUser(t)
@@ -1002,7 +1046,7 @@ describe('knowledge search', () => {
     expect((await ada.query(library.documents, { paginationOpts: firstPage })).page).toEqual([])
   })
 
-  test('a document removed while it was embedded leaves no passages, and costs nothing', async () => {
+  test('a document removed while it was embedded leaves no passages, and is charged as the work it was', async () => {
     const t = testApp()
     const ada = await asUser(t)
     await fund(t, ada.workspaceId!, 100)
@@ -1018,8 +1062,8 @@ describe('knowledge search', () => {
     })
 
     expect((await ada.query(library.documents, { paginationOpts: firstPage })).page).toEqual([])
-    expect(provider.charges).toEqual([])
-    expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
+    expect(provider.charges).toMatchObject([{ metadata: { knowledge: 'add' } }])
+    expect(await balanceOf(t, ada.workspaceId!)).toBeLessThan(100)
     expect((await ada.action(library.search, { query: 'the secret plan of the fox' })).passages).toEqual([])
   })
 

@@ -7,7 +7,7 @@ import type { RecordCost } from './costs.js'
 import { upstreamErrorOf } from './job-errors.js'
 import { DEFAULT_MODERATION_MODEL } from './model-id.js'
 import { convexGatewayModel, FALLBACK_NAME, loadSdk, meteredModel, modelIdOf, type ModelCall, modelRefusal, type ModelRoute, type ModelRouting, noticeConvexGateway, requireModelId, routeModel } from './models.js'
-import { type ContentSafety, type KnownAbuse, type KnownAbuseProvider, type ModerationImage, type ModerationProvider, moderationProvidersOf, providerRefused, type SecondOpinion } from './moderation-providers.js'
+import { askProvider, type ContentSafety, type KnownAbuse, type KnownAbuseProvider, type ModerationImage, type ModerationProvider, moderationProvidersOf, providerRefused, type SecondOpinion } from './moderation-providers.js'
 import { quoted } from './quoting.js'
 import { type CategoryScore, classifierReading, combineReadings, flaggedCategories, inGrayBand, llamaGuardCategory, llamaGuardCode, MODERATION_CATEGORIES, type ModerationCategory, type ProviderReading, requireThresholds, thresholdsFor } from './moderation-taxonomy.js'
 
@@ -668,10 +668,10 @@ export function createModeration(config: { moderation?: ModerationOptions, routi
     const read = text || classifierImages.length > 0 ? await askClassifier(ctx, text, classifierImages, chosen) : undefined
     if (read) readings.push(classifierReading(read.model, read.codes))
     if (images.length > 0 && imageProviders.length > 0) {
-      for (const provider of imageProviders) readings.push(await provider.check({ images, stage }, runtimeEnv()))
+      for (const provider of imageProviders) readings.push(await askProvider(provider, { images, stage }, runtimeEnv()))
       const minors = await minorsReading(ctx, images)
       if (minors) readings.push(minors)
-      if (secondOpinion && !read?.flagged && undecided(readings, thresholds)) readings.push(await secondOpinion.check({ images, stage }, runtimeEnv()))
+      if (secondOpinion && !read?.flagged && undecided(readings, thresholds)) readings.push(await askProvider(secondOpinion, { images, stage }, runtimeEnv()))
     }
     return { readings, unsafe: read?.flagged ?? false, model: read?.model ?? modelIdOf(named) ?? DEFAULT_MODERATION_MODEL }
   }

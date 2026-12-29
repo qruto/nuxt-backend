@@ -19,6 +19,7 @@ import type { AiContext } from './context.js'
 import { type AiEmbeddingModel, embeddingModelId, embeddingReachable, meteredEmbeddingModel, requireEmbeddingModel } from './embeddings.js'
 import type { AiMetering } from './metering.js'
 import { type ModelCall, modelRefusal, refusalRouting } from './models.js'
+import { clip } from '../core/text.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { vKnowledgeDocumentPage, vKnowledgeSearch } from './validators.js'
@@ -299,13 +300,12 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
 
     /**
      * Embed one document's text into its namespace, and mark it ready (or
-     * failed). Returns whether it is ready: one removed or replaced while it
-     * was embedded is not, and its passages go too. The entry carries no
-     * `key`: the component would drop the older document's passages before
+     * failed). One removed or replaced while it was embedded comes back
+     * `removed`, and its passages go too. The entry carries no `key`: the component would drop the older document's passages before
      * anyone knows that this one still stands, and `settleDocument` replaces
      * them once it does.
      */
-    const embedDocument = async (ctx: EmbedCtx, row: { documentId: string, owner: string, title: string }, text: string, calls: ModelCall[]): Promise<boolean> => {
+    const embedDocument = async (ctx: EmbedCtx, row: { documentId: string, owner: string, title: string }, text: string, calls: ModelCall[]): Promise<'ready' | 'removed' | 'failed'> => {
       let rag: Awaited<ReturnType<typeof ragFor>> | undefined
       try {
         rag = await ragFor(calls)
@@ -315,15 +315,15 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
           text,
           metadata: { documentId: row.documentId },
         })
-        if (await ctx.runMutation(rows.settleDocument, { documentId: row.documentId, status: 'ready', entryId })) return true
+        if (await ctx.runMutation(rows.settleDocument, { documentId: row.documentId, status: 'ready', entryId })) return 'ready'
         await ctx.runMutation(ragRefs.entries.deleteAsync, { entryId, startOrder: 0 })
-        return false
+        return 'removed'
       }
       catch (error) {
         logBackend('warn', 'ai.knowledge_embed_failed', 'A knowledge document could not be embedded; it reads failed and its reservation was released.', error)
         if (rag) await dropPartial(ctx, rag, row)
         await ctx.runMutation(rows.settleDocument, { documentId: row.documentId, status: 'failed' })
-        return false
+        return 'failed'
       }
     }
 
@@ -404,13 +404,14 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
         if ('refused' in read) return fail(read.refused)
         const { text } = read
         const calls: ModelCall[] = []
-        const ready = await embedDocument(ctx, { documentId: args.documentId, owner: row.owner, title: row.title }, text, calls)
+        const outcome = await embedDocument(ctx, { documentId: args.documentId, owner: row.owner, title: row.title }, text, calls)
         // What the embedding cost, ready or failed, against who added it: it was paid for either way.
         await recordCost(ctx, { userId: usage.userId, owner: usage.entityId }, calls)
-        if (!ready) {
+        if (outcome === 'failed') {
           if (metered) await releaseMetered(ctx as never, reservation)
           return null
         }
+        // One removed while it was embedded is charged too: the model did the work, and whoever removed it chose to.
         if (metered) await closeSpend(ctx as never, usage, reservation, { finalAmount: creditsOf(definition.cost?.add, text.length), metadata: { knowledge: 'add' } })
         return null
       },
@@ -421,7 +422,8 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
       const rag = await ragFor(calls)
       // A namespace no document was added to yet: nothing to find, and no question to embed (or pay for).
       if (!await rag.getNamespace(ctx as never, { namespace })) return []
-      const found = await rag.search(ctx as never, { namespace, query, limit, vectorScoreThreshold: 0 })
+      // A chat searches with the whole message; the question is embedded up to the length a search may have.
+      const found = await rag.search(ctx as never, { namespace, query: clip(query, KNOWLEDGE_QUERY_MAX), limit, vectorScoreThreshold: 0 })
       const titles = new Map(found.entries.map((entry) => {
         const documentId = (entry.metadata as { documentId?: unknown } | undefined)?.documentId
         return [entry.entryId as string, { id: typeof documentId === 'string' ? documentId : entry.entryId as string, title: entry.title ?? '' }]
@@ -487,10 +489,10 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
       const namespace = document.namespace || APP_NAMESPACE
       const documentId = await createRow(ctx, { owner: namespace, addedBy: '', title, ...(document.key === undefined ? {} : { key: document.key }), characters: text.length })
       const calls: ModelCall[] = []
-      const ready = await embedDocument(ctx, { documentId, owner: namespace, title }, text, calls)
+      const outcome = await embedDocument(ctx, { documentId, owner: namespace, title }, text, calls)
       // The app's own document: its cost counts against the namespace it went to.
       await recordCost(ctx, { owner: namespace }, calls)
-      if (!ready) throw backendError('unavailable', { service: 'ai', reason: 'provider_refused' }, '[nuxt-backend] knowledge.addDocument: the document could not be embedded; it reads failed.')
+      if (outcome !== 'ready') throw backendError('unavailable', { service: 'ai', reason: 'provider_refused' }, '[nuxt-backend] knowledge.addDocument: the document could not be embedded; it reads failed.')
       return { documentId }
     }
 

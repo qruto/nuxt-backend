@@ -2,6 +2,7 @@ import { RateLimiter } from '@convex-dev/rate-limiter'
 import type { FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
 import { v } from 'convex/values'
 import { Resend } from 'resend'
+import { clip } from '../../core/text.js'
 import { backendEnvironment, contactMailbox, readEnv } from '../../core/delivery.js'
 import { isLive } from '../../core/environment.js'
 import { backendError } from '../../core/errors.js'
@@ -13,7 +14,7 @@ import {
   defined,
   CONTACT_MESSAGE_MAX,
   type InboundRejection,
-  INBOUND_ATTACHMENTS_MAX,
+  INBOUND_ATTACHMENTS_MAX, INBOUND_RECIPIENTS_MAX,
   INBOUND_TEXT_MAX,
   type ContactInput,
   type InboundAuthentication,
@@ -55,6 +56,7 @@ export interface InboundMessage {
   to: string
   subject: string
   text: string | null
+  /** The HTML part. An image inside the mail stays the `cid:` reference it came as: its bytes are an attachment's. */
   html: string | null
   /** Each attachment's name and size; its content is one more call to the provider. */
   attachments: Array<{ name: string, size: number | null }>
@@ -227,6 +229,9 @@ interface StoredInbound {
   inboxEmailId?: string
 }
 
+/** Inline images stay references: written into the HTML, those of one large mail would not fit in an HTTP action's memory. */
+const READ_OPTIONS = { html_format: 'cid' } as const
+
 /** A received email as the provider returns it: what the file reads of it. `authentication` is in its API and not in the SDK's type. */
 type ReceivedMail = { authentication?: InboundAuthentication | null, text?: string | null, html?: string | null, subject?: string | null, reply_to?: string[] | null, created_at: string, headers?: Record<string, string> | null, attachments?: Array<{ id?: string, filename?: string | null, size?: number | null }> }
 
@@ -300,7 +305,7 @@ function authentic(mail: ReceivedMail, options: { strict: boolean }): boolean {
 /** Each attachment as the hooks and the console see it. */
 function attachmentsOf(list: ReceivedData['attachments']): Array<{ name: string, size?: number }> {
   return (list ?? []).slice(0, INBOUND_ATTACHMENTS_MAX).map(item => ({
-    name: (item.filename ?? 'attachment').slice(0, 255),
+    name: clip(item.filename ?? 'attachment', 255),
     ...(typeof item.size === 'number' ? { size: item.size } : {}),
   }))
 }
@@ -430,10 +435,9 @@ export function createInbound(deps: InboundDeps) {
     logBackend('warn', 'email.inbound_rejected', `Inbound mail was dropped (reason ${reason}).`)
   }
 
-  /** A dropped message that leaves nothing to carry on with. */
-  function drop(reason: InboundRejection): null {
-    reject(reason)
-    return null
+  /** What each recipient of one message was dropped for: a line for each reason, however many addresses it names. */
+  function rejectAll(reasons: Array<InboundRejection | null>): void {
+    for (const reason of new Set(reasons)) if (reason) reject(reason)
   }
 
   /**
@@ -500,21 +504,21 @@ export function createInbound(deps: InboundDeps) {
     return new Map((await ctx.runQuery(component().storedInbound, { emailId })).map(({ to, handled }) => [to, handled]))
   }
 
-  /** What a reply address leads to: its token's owner, when the sender is that person and the account may still post. */
+  /** What a reply address leads to: its token's owner, when the sender is that person and the account may still post; else why not. */
   async function acceptReply(ctx: HookCtx, token: string, sender: string) {
     const owner = await ctx.runQuery(component().replyOf, { token })
-    if (!owner) return drop('unknown_recipient')
+    if (!owner) return 'unknown_recipient' as const
     const person = await findUser(ctx, '_id', owner.userId)
-    if (!person?.email || normalizeEmail(person.email) !== sender) return drop('sender_mismatch')
+    if (!person?.email || normalizeEmail(person.email) !== sender) return 'sender_mismatch' as const
     // A banned account is refused everywhere else: its old reply addresses carry no voice either.
-    if (person.banned === true) return drop('sender_mismatch')
+    if (person.banned === true) return 'sender_mismatch' as const
     return { kind: 'reply' as const, userId: owner.userId, thread: owner.thread }
   }
 
   /** The workspace a slug leads to: the one that has it, or had it last. */
   async function acceptWorkspace(ctx: HookCtx, slug: string) {
     const workspace = refs.slugs ? await ctx.runQuery(refs.slugs.resolve, { slug }) : null
-    return workspace ? { kind: 'workspace' as const, ...workspace } : drop('unknown_recipient')
+    return workspace ? { kind: 'workspace' as const, ...workspace } : 'unknown_recipient' as const
   }
 
   /** What a recipient's route leads to: a reply address's owner or a workspace; `null` for anything else. */
@@ -525,10 +529,10 @@ export function createInbound(deps: InboundDeps) {
   }
 
   /** Whether the event's recipients on the receiving domain are claimed by nothing: reported once, unless the support inbox has them. */
-  function unclaimed(recipients: ParsedAddress[], routes: Array<{ route: InboundRoute | null }>): boolean {
+  function unclaimed(routes: Array<{ route: InboundRoute | null }>, forSupport: boolean): boolean {
     if (routes.some(entry => entry.route && entry.route.kind !== 'support')) return false
     // The support inbox hands its own mail to its own event; anything else on the domain leads nowhere.
-    if (!routes.some(entry => entry.route?.kind === 'support') && recipients.some(recipient => recipient.domain === domain)) reject('unknown_recipient')
+    if (!forSupport && routes.length) reject('unknown_recipient')
     return true
   }
 
@@ -537,32 +541,39 @@ export function createInbound(deps: InboundDeps) {
    * the receiving domain that a reply address or a workspace claims, checked
    * as far as the event allows (what costs nothing goes first), with each
    * one's own limit spent. A recipient an earlier delivery
-   * finished with is left out, and one it stored spends no limit again.
+   * finished with is left out, and one it stored spends no limit again. Each
+   * costs reads of its own, so one message reaches at most
+   * {@link INBOUND_RECIPIENTS_MAX}, the ones it was delivered for first.
    * `null` when there is nothing to do.
    */
   async function claim(ctx: HookCtx, emailId: string, data: ReceivedData): Promise<{ sender: ParsedAddress, accepted: Accepted[] } | null> {
-    const recipients = addressesOf(data.to, data.cc, data.received_for)
-    const routes = recipients.map(recipient => ({ recipient: recipient.address, route: routeOf(recipient.address, defined({ domain: domain!, support }) as { domain: string, support?: string }) }))
-    if (unclaimed(recipients, routes)) return null
+    const named = addressesOf(data.received_for, data.to, data.cc)
+    const routes = named.filter(recipient => recipient.domain === domain).slice(0, INBOUND_RECIPIENTS_MAX).map(recipient => ({ recipient: recipient.address, route: routeOf(recipient.address, defined({ domain: domain!, support }) as { domain: string, support?: string }) }))
+    if (unclaimed(routes, named.some(recipient => recipient.address === support))) return null
     const sender = parseAddress(data.from)
-    if (!sender) return drop('dmarc')
+    if (!sender) {
+      reject('dmarc')
+      return null
+    }
     const known = await storedFor(ctx, emailId)
     const accepted: Accepted[] = []
+    const dropped: Array<InboundRejection | null> = []
     for (const { recipient, route } of routes) {
       if (known.get(recipient)) continue
       const target = await accept(ctx, route, sender.address)
-      if (!target) continue
       const stored = known.has(recipient)
-      if (stored || await withinRecipient(ctx, recipientKey(target))) accepted.push({ recipient, stored, ...target })
-      else reject('rate_limited')
+      if (target === null || typeof target === 'string') dropped.push(target)
+      else if (stored || await withinRecipient(ctx, recipientKey(target))) accepted.push({ recipient, stored, ...target })
+      else dropped.push('rate_limited')
     }
+    rejectAll(dropped)
     return accepted.length ? { sender, accepted } : null
   }
 
   /** What the hooks receive and what is stored, for one recipient of a received email. */
   function received(emailId: string, sender: ParsedAddress, target: Accepted, mail: ReceivedMail): { message: InboundMessage, stored: StoredInbound } {
     const name = parseAddress(mail.headers?.from)?.name ?? sender.name
-    const text = typeof mail.text === 'string' ? mail.text.slice(0, INBOUND_TEXT_MAX) : null
+    const text = typeof mail.text === 'string' ? clip(mail.text, INBOUND_TEXT_MAX) : null
     const attachments = attachmentsOf(mail.attachments)
     const receivedAt = Date.parse(mail.created_at) || Date.now()
     const subject = mail.subject ?? ''
@@ -573,9 +584,9 @@ export function createInbound(deps: InboundDeps) {
         route: target.kind,
         to: target.recipient,
         from: sender.address,
-        ...defined({ fromName: name?.slice(0, 200), text: text ?? undefined, dmarc: mail.authentication?.dmarc ?? undefined }),
+        ...defined({ fromName: name === undefined ? undefined : clip(name, 200), text: text ?? undefined, dmarc: mail.authentication?.dmarc ?? undefined }),
         replyTo: replyRecipients(mail.reply_to, sender.address),
-        subject: subject.slice(0, 500),
+        subject: clip(subject, 500),
         attachments,
         receivedAt,
         ...(target.kind === 'reply' ? { userId: target.userId, thread: target.thread } : { workspaceId: target.workspaceId }),
@@ -583,15 +594,16 @@ export function createInbound(deps: InboundDeps) {
     }
   }
 
-  /** One recipient's part of a received email: its sender checked, the message stored and its hook run. */
-  async function receiveFor(ctx: HookCtx, emailId: string, sender: ParsedAddress, target: Accepted, mail: ReceivedMail): Promise<void> {
-    if (!authentic(mail, { strict: target.kind === 'reply' })) return reject('dmarc')
-    if (!target.stored && !await withinLimits(ctx, target.kind, sender.address, mail.authentication)) return reject('rate_limited')
+  /** One recipient's part of a received email: its sender checked, the message stored and its hook run; or why it was dropped. */
+  async function receiveFor(ctx: HookCtx, emailId: string, sender: ParsedAddress, target: Accepted, mail: ReceivedMail): Promise<InboundRejection | null> {
+    if (!authentic(mail, { strict: target.kind === 'reply' })) return 'dmarc'
+    if (!target.stored && !await withinLimits(ctx, target.kind, sender.address, mail.authentication)) return 'rate_limited'
     const { message, stored } = received(emailId, sender, target, mail)
     const hook = target.kind === 'reply'
       ? inbound?.onReply && (() => inbound.onReply!(ctx, { userId: target.userId, thread: target.thread, message }))
       : inbound?.onWorkspaceMail && (() => inbound.onWorkspaceMail!(ctx, { workspaceId: target.workspaceId, slug: target.slug, message }))
     await deliver(ctx, stored, hook || undefined)
+    return null
   }
 
   /**
@@ -605,17 +617,19 @@ export function createInbound(deps: InboundDeps) {
     const claimed = emailId ? await claim(ctx, emailId, data) : null
     if (!emailId || !claimed) return
     // Now the message itself, with the results of the provider's own checks.
-    const mail = readOr(await providerClient().emails.receiving.get(emailId), 'A received email')
+    const mail = readOr(await providerClient().emails.receiving.get(emailId, READ_OPTIONS), 'A received email')
     if (!mail) return
     const failures: unknown[] = []
+    const dropped: Array<InboundRejection | null> = []
     for (const target of claimed.accepted) {
       try {
-        await receiveFor(ctx, emailId, claimed.sender, target, mail)
+        dropped.push(await receiveFor(ctx, emailId, claimed.sender, target, mail))
       }
       catch (error) {
         failures.push(error)
       }
     }
+    rejectAll(dropped)
     if (failures.length) throw failures[0]
   }
 
@@ -643,7 +657,7 @@ export function createInbound(deps: InboundDeps) {
    * `rejected`, and only an authenticated sender is tied to its account.
    */
   async function senderAccount(ctx: HookCtx, client: Resend, emailId: string, sender: string): Promise<{ rejected: boolean, authentication?: InboundAuthentication, userId?: string }> {
-    const received = await client.emails.receiving.get(emailId)
+    const received = await client.emails.receiving.get(emailId, READ_OPTIONS)
     if (!received.data && !isNotFound(received.error)) readOr(received, 'A support inbox email')
     const mail: ReceivedMail | null = received.data
     if (mail && !authentic(mail, { strict: false })) return { rejected: true }
@@ -660,9 +674,9 @@ export function createInbound(deps: InboundDeps) {
       route: 'support',
       to: support!,
       from: sender.address,
-      ...defined({ fromName: sender.name?.slice(0, 200), text: body.text ?? undefined, userId: checked.userId, dmarc: checked.authentication?.dmarc ?? undefined }),
+      ...defined({ fromName: sender.name === undefined ? undefined : clip(sender.name, 200), text: body.text ?? undefined, userId: checked.userId, dmarc: checked.authentication?.dmarc ?? undefined }),
       replyTo: replyRecipients(body.reply_to ?? email.reply_to, sender.address),
-      subject: (data.thread?.subject ?? email.subject ?? '').slice(0, 500),
+      subject: clip(data.thread?.subject ?? email.subject ?? '', 500),
       attachments: attachmentsOf(email.attachments),
       receivedAt: Date.parse(email.received_at ?? '') || Date.now(),
       threadId: data.thread_id,
@@ -691,7 +705,7 @@ export function createInbound(deps: InboundDeps) {
     const { email, thread_id: threadId } = data
     const body = readOr(await client.inboxes.threads.emails.get({ emailAddress: support!, threadId, emailId: email.id }), 'A support inbox email')
     if (!body) return
-    const text = typeof body.text === 'string' ? body.text.slice(0, INBOUND_TEXT_MAX) : null
+    const text = typeof body.text === 'string' ? clip(body.text, INBOUND_TEXT_MAX) : null
     const checked = await senderAccount(ctx, client, email.id, sender.address)
     if (checked.rejected) return reject('dmarc')
     // The copy of a contact message this deployment sent: its thread goes to its row in the Inbox tab, which the reference line at its foot finds. A row takes one thread, so a forged copy moves none.

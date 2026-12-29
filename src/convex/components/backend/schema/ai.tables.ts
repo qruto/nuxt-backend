@@ -339,7 +339,7 @@ export const reportTables = {
     .index('status', ['status'])
     .index('by', ['by']),
   blockedFiles: defineTable({
-    /** The SHA-256 of a removed image's bytes, hex. */
+    /** The SHA-256 a removed image's record held, hex. */
     sha256: v.string(),
     decision: v.optional(v.id('reportDecisions')),
     at: v.number(),
@@ -470,6 +470,8 @@ export const jobTables = {
     .index('by_status_and_score', ['status', 'score'])
     // Each owner's waiting jobs in score order: the line read owner by owner past one owner's backlog.
     .index('by_status_and_owner_and_score', ['status', 'owner', 'score'])
+    // Each tier's waiting jobs in score order: the ones its dedicated slots are kept for, however long the line ahead of them.
+    .index('by_status_and_rank_and_score', ['status', 'rank', 'score'])
     .index('by_owner_and_status', ['owner', 'status'])
     .index('by_userId', ['userId'])
     .index('by_visitor_and_status', ['visitor', 'status'])

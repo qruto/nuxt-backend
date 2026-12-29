@@ -646,6 +646,19 @@ describe('cancelJob', () => {
     expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
   })
 
+  test('is for a manager who holds several roles too', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    const bob = await asUser(t, { workspace: ada.workspaceId })
+    const manager = await asUser(t, { workspace: ada.workspaceId, workspaceRole: 'editor,admin' })
+    await fund(t, ada.workspaceId!, 100)
+    await pause(t, true)
+    const { jobId } = await bob.mutation(ref.create, { idea: 'Bob\'s strip', panels: 1 })
+    expect(await manager.query(ref.getJob, { jobId })).toMatchObject({ canCancel: true })
+    await manager.mutation(ref.cancelJob, { jobId })
+    expect((await bob.query(ref.getJob, { jobId }))?.status).toBe('canceled')
+  })
+
   test('leaves a job that ended as it ended', async () => {
     const t = testApp()
     const ada = await asUser(t)

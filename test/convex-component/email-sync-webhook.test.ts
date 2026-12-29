@@ -4,7 +4,8 @@ import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference }
 import { v } from 'convex/values'
 import { backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { setupEmail } from '#hub/email'
+import { EMAIL_EVENTS, setupEmail } from '#hub/email'
+import { followSuppressionEvent } from '../../src/convex/email/suppressions'
 import { dmarcPolicy, type EmailSyncReport, REQUIRED_EMAIL_WEBHOOK_EVENTS } from '../../src/convex/email/sync'
 
 // `email sync`, `doctor --fix` and `env rotate EMAIL_WEBHOOK_SECRET` at the
@@ -126,6 +127,16 @@ afterEach(() => {
 })
 
 describe('the webhook', () => {
+  test('asks for every event that changes the deployment\'s copy of the suppression list', async () => {
+    const read: string[] = []
+    for (const type of EMAIL_EVENTS) {
+      const ctx = { runMutation: async () => read.push(type) }
+      await followSuppressionEvent(ctx as never, { record: 'record', lift: 'lift' } as never, type, { data: { email: 'ada@example.com', to: ['ada@example.com'] } })
+    }
+    expect(read).toHaveLength(3)
+    expect(EVENTS).toEqual(expect.arrayContaining(read))
+  })
+
   test('is made with every event the deployment reads, its signing secret handed back; a dry run makes none', async () => {
     expect((await t.action(syncRef, { dryRun: true, webhook: HOOK })).webhook).toEqual({ url: HOOK, action: 'would-create', missingEvents: EVENTS })
     expect(changes()).toEqual([])

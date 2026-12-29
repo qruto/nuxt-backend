@@ -117,6 +117,13 @@ export interface ModelPrice {
    * separately. Omit and cached tokens are billed as ordinary input.
    */
   cachedInput?: number
+  /**
+   * Credits per block of input tokens written to the prompt cache, when the
+   * model prices them separately (Claude: 1.25 times `input` for the
+   * 5-minute cache, twice `input` for the 1-hour one). Omit and they are
+   * billed as ordinary input.
+   */
+  cacheWrite?: number
   /** Tokens each rate covers. Default 1; use `1_000_000` for per-million rates. */
   per?: number
 }
@@ -134,6 +141,8 @@ export interface TokenUsage {
   output: number
   /** Cache-read input tokens, when the model reports them separately. */
   cachedInput?: number
+  /** Input tokens written to the prompt cache, when the model reports them separately. */
+  cacheWrite?: number
 }
 
 /**
@@ -149,7 +158,7 @@ export interface TokenUsage {
  * ```ts
  * const prices = {
  *   'fast-1': { input: 3, output: 15, per: 1_000_000 },
- *   'deep-1': { input: 15, output: 75, cachedInput: 1.5, per: 1_000_000 },
+ *   'deep-1': { input: 15, output: 75, cachedInput: 1.5, cacheWrite: 18.75, per: 1_000_000 },
  * }
  * priceTokens({ model: 'fast-1', input: 12_000, output: 800 }, prices) // → 0.048
  * ```
@@ -170,13 +179,12 @@ export function priceTokens(
   if (!(per > 0)) {
     throw new Error(`[nuxt-backend] priceTokens: 'per' must be a positive number of tokens (got ${per}).`)
   }
-  // Cached input is priced separately when the entry says so; otherwise those
-  // tokens are ordinary input (the model just billed them cheaper upstream).
-  const cached = usage.cachedInput ?? 0
-  const input = price.cachedInput === undefined ? usage.input + cached : usage.input
-  const cost = (input * price.input
+  // Cache reads and writes are priced separately when the entry says so;
+  // otherwise those tokens are ordinary input.
+  const cost = (usage.input * price.input
     + (usage.output ?? 0) * price.output
-    + cached * (price.cachedInput ?? 0)) / per
+    + (usage.cachedInput ?? 0) * (price.cachedInput ?? price.input)
+    + (usage.cacheWrite ?? 0) * (price.cacheWrite ?? price.input)) / per
   const rounded = options.round === 'up'
     ? Math.ceil(cost)
     : options.round === 'nearest' ? Math.round(cost) : cost

@@ -329,7 +329,8 @@ describe('receiving', () => {
     readAs(PASS)
     const data = mail([address], 'ana@example.com')
     accepted(await post('email.received', data))
-    expect(sdk.received).toHaveBeenCalledWith(data.email_id)
+    // An inline image stays a reference: in the HTML itself, the images of one large mail would fill the action's memory.
+    expect(sdk.received).toHaveBeenCalledWith(data.email_id, { html_format: 'cid' })
     expect(hooks.onReply).toHaveBeenCalledTimes(1)
     const [, event] = hooks.onReply.mock.calls[0] as [unknown, { userId: string, thread: string, message: InboundMessage }]
     expect(event).toMatchObject({ userId: ana.userId, thread: 'strip:1' })
@@ -403,6 +404,20 @@ describe('receiving', () => {
     const heard = hooks.onWorkspaceMail.mock.calls.map(call => (call[1] as { workspaceId: string }).workspaceId)
     // The one that failed is asked again, and the one that did not is done.
     expect(heard).toEqual([addresses[0]!.workspaceId, addresses[1]!.workspaceId, addresses[0]!.workspaceId])
+  })
+
+  test('reaches at most twenty addresses of one message, and says each reason once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const workspaceId = await seedWorkspace(t, { name: 'Panels' })
+    const { slug } = await t.query(components.backend.adapter.findOne, { model: 'organization', where: [{ field: '_id', value: workspaceId }] }) as { slug: string }
+    const strangers = Array.from({ length: 30 }, (_, index) => `nobody${index}@in.panels.example`)
+    readAs(PASS)
+    // The address the provider took the mail for counts first, wherever the message names it.
+    accepted(await post('email.received', mail([...strangers, `${slug}@in.panels.example`], 'receipts@vendor.example', { received_for: [`${slug}@in.panels.example`] })))
+    expect(hooks.onWorkspaceMail).toHaveBeenCalledOnce()
+    expect(logged(warn, 'email.inbound_rejected')).toEqual([expect.stringContaining('unknown_recipient')])
+    accepted(await post('email.received', mail([...strangers, `${slug}@in.panels.example`], 'receipts@vendor.example')))
+    expect(hooks.onWorkspaceMail).toHaveBeenCalledOnce()
   })
 
   test('drops a reply answered by someone else, a leaked address gives no one the person\'s voice', async () => {

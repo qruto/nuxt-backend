@@ -3,6 +3,7 @@ import type { GenericId } from 'convex/values'
 import { DIGITAL_SOURCE_TYPES, FORMAT_WRITERS, sniffFormat } from './formats.js'
 import { type CredentialsProblem, readCredentials, type SigningCredentials, writeManifest } from './manifest.js'
 import { logBackend } from '../../core/log.js'
+import { isRasterImage, sniffContentType } from '../../data/files.js'
 import type { ModelCall } from '../models.js'
 
 // Content credentials on what a model made (`defineBackend({ ai: { provenance } })`, EU AI
@@ -122,10 +123,10 @@ function checkedInputs(inputs: unknown): string[] {
   return inputs as string[]
 }
 
-async function bytesOf(file: GeneratedImage): Promise<{ bytes: Uint8Array, declared?: string }> {
-  if (file instanceof Uint8Array) return { bytes: file }
-  if (file instanceof Blob) return { bytes: new Uint8Array(await file.arrayBuffer()), declared: file.type || undefined }
-  if (file && file.uint8Array instanceof Uint8Array) return { bytes: file.uint8Array, declared: file.mediaType }
+async function bytesOf(file: GeneratedImage): Promise<Uint8Array> {
+  if (file instanceof Uint8Array) return file
+  if (file instanceof Blob) return new Uint8Array(await file.arrayBuffer())
+  if (file && file.uint8Array instanceof Uint8Array) return file.uint8Array
   throw new TypeError('[nuxt-backend] ctx.storeImage takes the file the AI SDK returned, a Blob, or its bytes.')
 }
 
@@ -156,13 +157,17 @@ function markSource(writer: (typeof FORMAT_WRITERS)[keyof typeof FORMAT_WRITERS]
  * The image with its credentials: the source type in its XMP, and a signed
  * manifest when the deployment has a key. A format C2PA writing here does
  * not take, or a file that carries credentials of its own, is kept as it is.
+ * The type is read from the bytes, never taken from the model's word: a file
+ * that is no raster image (an SVG can carry script) is stored with none, so a
+ * browser downloads it and never opens it as a page.
  */
-async function withCredentials(bytes: Uint8Array, facts: { generator: string, model?: string, sourceType: keyof typeof DIGITAL_SOURCE_TYPES }, declared: string | undefined) {
+async function withCredentials(bytes: Uint8Array, facts: { generator: string, model?: string, sourceType: keyof typeof DIGITAL_SOURCE_TYPES }) {
   const format = sniffFormat(bytes)
   if (!format) {
-    const message = `A generated ${declared ?? 'file of an unknown type'} was stored without content credentials: JPEG, PNG and WebP carry them. Its provenance record was written.`
+    const type = sniffContentType(bytes)
+    const message = `A generated ${type ?? 'file of an unknown type'} was stored without content credentials: JPEG, PNG and WebP carry them. Its provenance record was written.`
     if (firstTime(message)) logBackend('warn', 'ai.provenance_skipped', message)
-    return { bytes, type: declared }
+    return { bytes, type: isRasterImage(type) ? type! : undefined }
   }
   const writer = FORMAT_WRITERS[format]
   if (writer.hasManifest(bytes)) {
@@ -199,13 +204,13 @@ export function imageStore(ctx: Pick<GenericActionCtx<GenericDataModel>, 'runAct
       throw new TypeError('[nuxt-backend] ctx.storeImage: `sourceType` is \'generated\' or \'composite\'.')
     }
     const sourceType = options.sourceType === 'composite' ? 'compositeWithTrainedAlgorithmicMedia' : 'trainedAlgorithmicMedia'
-    const { bytes, declared } = await bytesOf(file)
+    const bytes = await bytesOf(file)
     const called = [...new Set(scope.calls.filter(call => call.state === 'finished').map(call => call.model))]
     const models = called.length > 0 ? called : scope.model ? [scope.model] : []
     // The generator: the model the call names, else the last image model called, else the last model called.
     const imageModel = scope.calls.filter(call => call.state === 'finished' && call.kind === 'image').at(-1)?.model
     const generator = options.model ?? imageModel ?? models.at(-1)
-    const stored = await withCredentials(bytes, { generator: generatorName(config), model: generator, sourceType }, declared)
+    const stored = await withCredentials(bytes, { generator: generatorName(config), model: generator, sourceType })
     // The component's action stores the bytes; only the id reaches its owner-record mutation.
     const storageId = await ctx.runAction(rows.storeGeneratedImage, {
       bytes: bufferOf(stored.bytes),

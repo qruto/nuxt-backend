@@ -1,4 +1,4 @@
-import { runConvex } from '../convex-cli'
+import { ConvexCliError, runConvex } from '../convex-cli'
 import { forceColorScheme } from '../convex/email/scheme'
 import { normalizeLocale } from '../convex/core/locale'
 import type { DevtoolsEmailPreview, DevtoolsEmailPreviews, DevtoolsEmailPreviewSend } from './rpc-types'
@@ -19,12 +19,11 @@ interface PreviewAnswer {
 
 /**
  * What a failed `convex run` means here: the export missing (the deployment
- * has no such function, in the words the CLI passes on), or anything else, a
+ * has no such function, as `runConvex` read it off the CLI's whole answer), or anything else, a
  * deployment or a project the CLI cannot find included.
  */
 function failure(rootDir: string, error: unknown): { status: 'missing' | 'unavailable', reason: string } {
-  const text = `${error instanceof Error ? error.message : String(error)}\n${(error as { stderrTail?: string }).stderrTail ?? ''}`
-  if (/could not find (?:public |internal )?function|no such function/i.test(text)) {
+  if (error instanceof ConvexCliError && error.missingFunction) {
     return { status: 'missing', reason: `The deployment has no preview functions: ${keepTheStar(rootDir)}.` }
   }
   return { status: 'unavailable', reason: `The Convex CLI could not run backend:previewEmails (is the dev deployment running this version?).` }
@@ -86,7 +85,9 @@ export async function sendEmailPreview(rootDir: string, options: { key: string, 
   const to = 'delivered@resend.dev'
   try {
     const { stdout } = await runConvex(rootDir, ['run', 'backend:sendEmailPreview', JSON.stringify({ key: options.key, to, ...(locale ? { locale } : {}) })], { timeout: 60_000 })
-    const emailId = JSON.parse(stdout) as unknown
+    // The CLI prints nothing for a function that answered `null`: an email the deployment did not send.
+    const emailId = JSON.parse(stdout || 'null') as unknown
+    if (emailId === null) return { status: 'unavailable', reason: 'The preview was not sent: the deployment has no EMAIL_API_KEY. Add it to `.env.local` and run `npx nuxt-backend env push`.' }
     return { status: 'sent', to, ...(typeof emailId === 'string' ? { emailId } : {}) }
   }
   catch (error) {

@@ -807,6 +807,20 @@ describe('setupAi().stream', () => {
     expect(untimedCtx.scheduler.runAfter).not.toHaveBeenCalled()
   })
 
+  it('gives the credits back when the stream cannot be created', async () => {
+    const billing = makeBilling()
+    const ai = setupAi(components, { billing })
+    const ctx = identityCtx()
+    const run = ctx.runMutation.getMockImplementation() as (ref: unknown, ...rest: unknown[]) => Promise<unknown>
+    ctx.runMutation.mockImplementation((async (ref: unknown, ...rest: unknown[]) => {
+      if (ref === 'ref:ai.createRequest') throw new Error('write conflict')
+      return run(ref, ...rest)
+    }) as never)
+
+    await expect(invoke(ai.stream({ name: 'uncreated', meter: 'credits', args: {}, handler: async () => {} }).start, ctx, {})).rejects.toThrow('write conflict')
+    expect(billing.releaseSpend).toHaveBeenCalledOnce()
+  })
+
   it('still starts the stream when the timer cannot be armed', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const ai = setupAi(components, { billing: makeBilling() })
@@ -856,6 +870,13 @@ describe('priceTokens', () => {
     expect(priceTokens({ model: 'deep-1', input: 0, output: 0, cachedInput: 1_000_000 }, prices)).toBe(1.5)
     // fast-1 has no cached rate — those tokens are ordinary input.
     expect(priceTokens({ model: 'fast-1', input: 500_000, output: 0, cachedInput: 500_000 }, prices)).toBe(3)
+  })
+
+  it('bills input written to the cache at its own rate, or as plain input when unpriced', () => {
+    const usage = { input: 100_000, output: 0, cachedInput: 200_000, cacheWrite: 400_000 }
+    const cached = { ...prices, 'deep-1': { ...prices['deep-1'], cacheWrite: 18.75 } }
+    expect(priceTokens({ model: 'deep-1', ...usage }, cached)).toBeCloseTo(1.5 + 0.3 + 7.5, 9)
+    expect(priceTokens({ model: 'deep-1', ...usage }, prices)).toBeCloseTo(1.5 + 0.3 + 6, 9)
   })
 
   it('takes a table-wide `per` and lets an entry override it', () => {

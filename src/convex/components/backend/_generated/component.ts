@@ -3756,7 +3756,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             type: string;
           };
           forward?: string;
-          late?: { at: number; overtaken: boolean };
+          late?: { at: number; once?: boolean; overtaken: boolean };
           notify?: { channels: Array<"app" | "email" | "push">; link?: string };
         },
         { deliveries: { email: boolean; inApp: boolean }; id: string },

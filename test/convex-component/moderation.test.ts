@@ -9,7 +9,7 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
 import { defineJobQueue, setupAi } from '#hub/ai'
 import { MODERATION_TIMEOUT_MS, moderationPolicy, readVerdict } from '../../src/convex/ai/moderation'
-import { azureReading } from '../../src/convex/ai/moderation-providers'
+import { azureReading, type ModerationProvider } from '../../src/convex/ai/moderation-providers'
 import { flaggedCategories, type ProviderReading, thresholdsFor } from '../../src/convex/ai/moderation-taxonomy'
 import { MAINTENANCE_TASKS } from '../../src/convex/components/backend/maintenance'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
@@ -162,6 +162,13 @@ const checkUnmatched = actionGeneric({
   args: { images: v.array(v.string()) },
   handler: async (ctx, { images }) => unmatched.moderate(ctx, { images }, { subject: 'upload-1', stage: 'upload' }),
 })
+/** Two image providers of the app's own: the first answers a score that is no number, the second finds violence. */
+const ownProvider = (id: string, score: number): ModerationProvider => ({ kind: 'classifier', id, reads: ['image'], imageCategories: ['violence'], env: [], check: async () => ({ provider: id, scores: { violence: { score, supported: true } }, codes: [] }) })
+const unscored = setupAi(components as never, { billing, rateLimiter, moderation: { model: classifier, contentSafety: [ownProvider('own-broken', Number.NaN), ownProvider('own-working', 1)] } })
+const checkUnscored = actionGeneric({
+  args: { images: v.array(v.string()) },
+  handler: async (ctx, { images }) => unscored.moderate(ctx, { images }, { subject: 'upload-1', stage: 'upload' }),
+})
 /** The code list the docs show, beside an image provider that answers in shared names. */
 const coded = setupAi(components as never, { billing, rateLimiter, moderation: { model: classifier, contentSafety: { provider: 'azure', region: 'francecentral' }, block: ['S1', 'S3', 'S4', 'S9', 'S10', 'S11', 'S12'] } })
 const checkCoded = actionGeneric({
@@ -260,7 +267,7 @@ const savePanel = mutationGeneric({
 const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './jobs.js': () => Promise.resolve(jobs),
-  './safety.js': () => Promise.resolve({ check, checkTextOnly, checkById, checkAlone, caption, upload, readBytes, checkPoliced, checkUnlogged, checkProvided, checkUnmatched, checkCoded, uploadMarked }),
+  './safety.js': () => Promise.resolve({ check, checkTextOnly, checkById, checkAlone, caption, upload, readBytes, checkPoliced, checkUnlogged, checkProvided, checkUnmatched, checkUnscored, checkCoded, uploadMarked }),
   './ai.js': () => Promise.resolve(policed.api),
   './strips.js': () => Promise.resolve({ render, drawPanel, create, savePanel }),
 })
@@ -269,6 +276,7 @@ type App = ReturnType<typeof testApp>
 const ref = {
   checkProvided: makeFunctionReference<'action', { images: string[], stage?: string, text?: string }, Record<string, unknown>>('safety:checkProvided'),
   checkUnmatched: makeFunctionReference<'action', { images: string[] }, Record<string, unknown>>('safety:checkUnmatched'),
+  checkUnscored: makeFunctionReference<'action', { images: string[] }, Record<string, unknown>>('safety:checkUnscored'),
   checkCoded: makeFunctionReference<'action', { images: string[] }, null>('safety:checkCoded'),
   uploadMarked: makeFunctionReference<'mutation', { marker: string, wide?: boolean }, string>('safety:uploadMarked'),
   getModerationStatement: makeFunctionReference<'query', { flagId: string }, Record<string, unknown> | null>('ai:getModerationStatement'),
@@ -761,6 +769,13 @@ describe('moderation providers', () => {
     const photo = await ada.mutation(ref.uploadMarked, { marker: '' })
     expect(await refusal(ada.action(ref.checkUnmatched, { images: [photo] }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
     expect(asked).toEqual([])
+  })
+
+  test('refuses an image as unchecked when a provider of the app\'s own answers a score that is no number', async () => {
+    const t = appUnderTest()
+    const ada = await asUser(t)
+    const photo = await ada.mutation(ref.uploadMarked, { marker: '' })
+    expect(await refusal(ada.action(ref.checkUnscored, { images: [photo] }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
   })
 
   test('flags any sexual signal on a model\'s output that an upload would let through', async () => {

@@ -461,6 +461,20 @@ describe('removing an intimate image\'s copies', () => {
     expect(await stored(t)).toBe(0)
   })
 
+  test('an image a model made is refused when someone uploads it, and its uploaded copies go with it', async () => {
+    const t = appUnderTest()
+    const author = await asUser(t)
+    const other = await asUser(t)
+    // Kept as the model's step keeps it: with a description of its source no upload keeps.
+    const generated = await t.action(backend.ai!.storeGeneratedImage as unknown as FunctionReference<'action', 'internal'>, { bytes: exifJpeg().slice().buffer, contentType: 'image/jpeg', owner: author.workspaceId!, userId: author.userId, models: ['test/image'], inputs: [], sourceType: 'trainedAlgorithmicMedia' }) as string
+    await checkedPhoto(t, other)
+    expect(await records(t)).toHaveLength(2)
+    await removeCopies(t, [generated])
+    expect(await records(t)).toEqual([])
+    await checkedPhoto(t, other)
+    expect(await records(t)).toEqual([])
+  })
+
   test('an upload still checked is removed by its check, with the copies of its stripped bytes', async () => {
     const t = appUnderTest()
     const author = await asUser(t)

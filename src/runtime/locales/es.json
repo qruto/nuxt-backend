@@ -1844,6 +1844,7 @@
         "title": "Recurrir una decisión",
         "checking": "Comprobando el enlace…",
         "unknown": "Este enlace de recurso no funciona. Comprueba que lo copiaste completo.",
+        "error": "No pudimos abrir tu recurso. Inténtalo más tarde.",
         "hidden": "El {date} retiramos «{title}».",
         "dismissed": "El {date} decidimos mantener «{title}».",
         "untitled": "tu contenido",

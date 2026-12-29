@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getBackendError } from '#hub/errors'
 import { arachnidShield, azureContentSafety, azureReading, imageSize, type ModerationProvider, openaiModeration, openAiReading } from '../../src/convex/ai/moderation-providers'
 import { classifierReading, combineReadings, DEFAULT_THRESHOLDS, flaggedCategories, inGrayBand, requireThresholds, thresholdsFor } from '../../src/convex/ai/moderation-taxonomy'
 import { installTestDoubles } from '../../src/convex/ai/doubles'
+import { TEST_IMAGE_PNG } from '../../src/convex/ai/test-models'
+import { installTestModerationProviders, KNOWN_ABUSE_MARKER, unsafeMarker } from '../../src/convex/ai/test-moderation'
 
 // The providers' answers in the shared categories: each scale normalised to
 // 0–1, and a category a provider cannot judge kept apart from one it judged
@@ -281,5 +283,31 @@ describe('a provider that fails', () => {
       expect(refused).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
       if (at === 0) await expect(arachnidShield().match(IMAGE, KEY)).rejects.toThrow(/did not answer within 30 s/)
     }
+  })
+})
+
+describe('the test kit\'s image and fakes', () => {
+  const ENV = { CONTENT_SAFETY_ENDPOINT: 'https://x.cognitiveservices.azure.com', CONTENT_SAFETY_KEY: 'key', SECOND_OPINION_KEY: 'key', KNOWN_ABUSE_KEY: 'user:key' }
+
+  beforeEach(() => installTestModerationProviders())
+  afterEach(() => installTestDoubles({ moderation: undefined }))
+
+  it('pass every provider with the picture a test draws and uploads', async () => {
+    const image = { bytes: TEST_IMAGE_PNG, mediaType: 'image/png' }
+    expect(imageSize(TEST_IMAGE_PNG)).toEqual({ width: 64, height: 64 })
+    for (const provider of [azureContentSafety({ region: 'francecentral' }), openaiModeration()]) {
+      expect((await provider.check({ images: [image], stage: 'output' }, ENV)).scores.violence).toMatchObject({ supported: true })
+    }
+    expect(await arachnidShield().match(image, ENV)).toMatchObject({ matched: false })
+  })
+
+  it('find a marker in a picture as large as a camera\'s', async () => {
+    const bytes = new Uint8Array(1_000_000)
+    bytes.set(TEST_IMAGE_PNG)
+    bytes.set(new TextEncoder().encode(`${unsafeMarker('violence')}${KNOWN_ABUSE_MARKER}`), bytes.length - 100)
+    const image = { bytes, mediaType: 'image/png' }
+    expect((await azureContentSafety({ region: 'francecentral' }).check({ images: [image] }, ENV)).scores.violence?.score).toBe(1)
+    expect((await openaiModeration().check({ images: [image] }, ENV)).scores.violence?.score).toBe(0.98)
+    expect(await arachnidShield().match(image, ENV)).toMatchObject({ matched: true })
   })
 })

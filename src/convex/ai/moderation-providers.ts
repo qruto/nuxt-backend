@@ -121,6 +121,19 @@ function scoreIn(provider: string, what: string, value: unknown): number {
   return value
 }
 
+/**
+ * Ask a provider, the package's own or the app's, and hold its answer to
+ * {@link scoreIn}: a score that is no number compares as neither over nor
+ * under a threshold, and would hide what another provider found.
+ */
+export async function askProvider(provider: ModerationProvider, input: ProviderInput, env: Env): Promise<ProviderReading> {
+  const reading = await provider.check(input, env)
+  for (const [category, value] of Object.entries(reading.scores)) {
+    if (value.supported) scoreIn(provider.id, category, value.score)
+  }
+  return reading
+}
+
 /** How long a check waits for a provider: past it, the content is refused as unchecked. */
 const PROVIDER_TIMEOUT_MS = 30_000
 

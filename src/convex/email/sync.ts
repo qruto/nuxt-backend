@@ -16,7 +16,7 @@ import { flowAutomationName, type FlowSettings, flowTemplateAlias, type Lifecycl
 // reads; and the senders' domains are read for their region and DMARC. It
 // never deletes anything, and changes nothing that is right already.
 
-/** The events the deployment's webhook must send: delivery status, clicks for the sunset rule, and every change of a contact (its topics, an unsubscribe from everything) or suppression. */
+/** The events the deployment's webhook must send: delivery status, clicks for the sunset rule, and every change of a contact (its topics, an unsubscribe from everything) or suppression, a send it dropped for one included. */
 export const REQUIRED_EMAIL_WEBHOOK_EVENTS = [
   'email.sent',
   'email.delivered',
@@ -25,6 +25,7 @@ export const REQUIRED_EMAIL_WEBHOOK_EVENTS = [
   'email.bounced',
   'email.clicked',
   'email.failed',
+  'email.suppressed',
   'contact.updated',
   'contact.topics.updated',
   'suppression.added',
@@ -280,7 +281,7 @@ async function createTopic(run: SyncRun, key: string, topic: EmailTopic, version
 /** A topic the provider has: its words brought up to date, a different default reported as drift (the provider cannot change it). */
 async function updateTopic(run: SyncRun, found: Topic, key: string, topic: EmailTopic): Promise<void> {
   if (found.default_subscription !== (topic.subscribedByDefault ? 'opt_in' : 'opt_out')) {
-    return void run.log.push({ action: 'drift', kind: 'topic', key, id: found.id, note: `subscribes by ${found.default_subscription} at the provider, which cannot change it: rename the topic to make a new one` })
+    return void run.log.push({ action: 'drift', kind: 'topic', key, id: found.id, note: `subscribes by ${found.default_subscription} at the provider, which cannot change it: give the topic a new key and a new name to make a new one` })
   }
   const stale = found.name !== topic.name || (found.description ?? '') !== topic.description
   if (stale && !run.dryRun) {
@@ -425,13 +426,22 @@ export interface LifecycleSyncDeclared {
   from: (flow: LifecycleFlow) => string | undefined
 }
 
-/** One flow's template at the provider, by its alias: found, or made and published. Answers its id. */
+/** Publish a flow's template: a draft sends nothing. */
+async function publishTemplate(run: SyncRun, flow: LifecycleFlow, id: string): Promise<void> {
+  const published = await run.resend.templates.publish(id)
+  if (published.error) throw refused(`publish the ${flow} template`, published.error)
+}
+
+/** One flow's template at the provider, by its alias: found (and published, when an earlier sync got no further than making it), or made and published. Answers its id. */
 async function syncFlowTemplate(run: SyncRun, flow: LifecycleFlow, declared: LifecycleSyncDeclared): Promise<string | null> {
   const alias = flowTemplateAlias(flow)
   const found = await run.resend.templates.get(alias)
   if (found.data) {
-    run.log.push({ action: 'exists', kind: 'template', key: flow, id: found.data.id })
-    return found.data.id
+    const { id, status } = found.data
+    const draft = status === 'draft'
+    if (draft && !run.dryRun) await publishTemplate(run, flow, id)
+    run.log.push({ action: draft ? (run.dryRun ? 'would-update' : 'updated') : 'exists', kind: 'template', key: flow, id })
+    return id
   }
   if (found.error && found.error.statusCode !== 404 && found.error.name !== 'not_found') throw refused(`read the ${flow} template`, found.error)
   if (run.dryRun) {
@@ -443,8 +453,7 @@ async function syncFlowTemplate(run: SyncRun, flow: LifecycleFlow, declared: Lif
   // Made once: an edit in the provider's editor stays, and a later sync leaves it.
   const made = await run.resend.templates.create({ name: `nuxt-backend: ${flow}`, alias, subject: email.subject, html: email.html, text: email.text, ...(from ? { from } : {}) })
   if (made.error || !made.data) throw refused(`create the ${flow} template`, made.error)
-  const published = await run.resend.templates.publish(made.data.id)
-  if (published.error) throw refused(`publish the ${flow} template`, published.error)
+  await publishTemplate(run, flow, made.data.id)
   run.log.push({ action: 'created', kind: 'template', key: flow, id: made.data.id })
   return made.data.id
 }

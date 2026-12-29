@@ -83,7 +83,7 @@ email: {
 
 You can trust `userId` and `thread`. The package lets a reply through only if it comes from that person's own address, and their account isn't banned. If they forward the reply address, nobody else can use it. An address works for a year after its last use.
 
-`message` has the sender, the subject, the text, the results of the sender checks (`authentication`), and the names and sizes of attachments. To read an attachment, ask Resend for it with the message's id.
+`message` has the sender, the subject, the text, the results of the sender checks (`authentication`), and the names and sizes of attachments. To read an attachment, ask Resend for it with the message's id. A picture inside the mail is an attachment too: `message.html` refers to it as `cid:…`, the attachment's `content_id`.
 
 ## Give a workspace an address
 
@@ -126,6 +126,7 @@ The text of an email can hold anything, including instructions meant for an AI. 
 
 - Messages are personal data. They are deleted after 90 days, or earlier with the account that sent them.
 - The deployment keeps up to 20,000 characters of text and never the HTML.
+- One mail reaches at most 20 of the addresses on your domain, however many it names.
 - If your function throws, Resend delivers the mail again, for about a day. No limit drops it then, and a mail to several addresses still reaches the others. Write the function so that running twice does no harm.
 
 - Mail has [limits](/docs/reference/backend/limits): 30 an hour from one sender, 1,000 to one address, and 3,000 each for replies, workspace mail and support mail. Mail whose sender isn't proven is counted apart, so a flood of it never takes the place of real mail. If a proven sender's mail comes past the last limit, it isn't lost: Resend delivers it again later.

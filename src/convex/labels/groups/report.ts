@@ -49,6 +49,7 @@ const REPORT_LABELS = {
     title: 'Appeal a decision',
     checking: 'Checking the link…',
     unknown: 'This appeal link doesn\'t work. Check that you copied all of it.',
+    error: 'We couldn\'t open your appeal. Try again later.',
     hidden: 'On {date} we removed "{title}".',
     dismissed: 'On {date} we decided to keep "{title}".',
     untitled: 'your content',
