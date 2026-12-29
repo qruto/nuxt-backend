@@ -197,6 +197,8 @@ describe('usePricing', () => {
     const backend = mockBackend()
     const pricing = await read()
     expect([pricing.plans.value, pricing.isLoading.value, pricing.error.value]).toEqual([undefined, true, null])
+    expect([pricing.packs.value, pricing.currency.value, pricing.promotion.value, pricing.capabilities.value, pricing.launched.value]).toEqual(Array.from({ length: 5 }))
+    expect([pricing.currencies.value, pricing.packFor(30)]).toEqual([[], undefined])
 
     backend.state.queries['backend:getPricing'] = PRICING
     await flushPromises()
