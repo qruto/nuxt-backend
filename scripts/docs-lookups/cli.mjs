@@ -552,9 +552,9 @@ export const FINDING_DOCS = {
     fix: 'Put the key of the environment billed in `.env.local` and run `npx nuxt-backend env push` (`--prod` for production).',
   },
   'billing-adapter-promotions': {
-    checks: 'On Stripe, Dodo or Creem, the catalog declares promotions (`discounts`) still running. Those are Polar\'s: a checkout that names one is refused there, and the pricing page offers none. No finding without one.',
+    checks: 'The catalog declares promotions (`discounts`) still running that the provider can\'t apply: on Dodo and Creem, which take none from the catalog, or on Stripe before `billing sync` made them. A checkout that names one is refused, and the pricing page offers none. No finding without one.',
     why: 'A promotion the app advertises would be refused at checkout.',
-    fix: 'Create the codes in the provider\'s dashboard: a checkout takes one as `discountCode`.',
+    fix: 'On Stripe, run `npx nuxt-backend billing sync`. On Dodo and Creem, create the codes in the provider\'s dashboard: a checkout takes one as `discountCode`.',
   },
   'billing-adapter-usage': {
     checks: 'On Stripe, Dodo or Creem, a plan still sold prices usage past its credits (`usage`). Only Polar bills that. No finding without one.',
