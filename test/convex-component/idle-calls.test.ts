@@ -59,6 +59,8 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'lifecycle.sweep': { idle: 'never', ends: 'at once, while a full batch of steps is due' },
   'account.sweep': { idle: 'never', ends: 'when the erasure is done, or stopped after its attempts' },
   'audit.continueForgetting': { idle: 'never', ends: 'when the account has no trail left' },
+  'storage.removeMoreFiles': { idle: 'never', ends: 'when every file a removal names was looked at' },
+  'storage.removeMoreCopies': { idle: 'never', ends: 'when no copy of a removed file is left' },
   'ai/reports/index.ts closeReportsRef': { idle: 'never', ends: 'when no report the decision covers is open' },
   'email/sequences.ts sweepReference': { idle: 'never', ends: 'a day after nobody is in the email sequence any more: once a day until then' },
   'core/retention.ts next': { idle: 'never', ends: 'when no row is past the rule' },
