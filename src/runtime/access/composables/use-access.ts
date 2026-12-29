@@ -1,6 +1,6 @@
 import type { DefaultFunctionArgs, FunctionReference } from 'convex/server'
 import { computed, inject, ref, watch, type ComputedRef, type Ref } from 'vue'
-import { useRoute } from '#imports'
+import { useRoute, useRouter } from '#imports'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import type { AdminAccess, AccessPhaseState, AdmitResult, MemberTicket } from '../../../convex/access/index'
 import type { AccessPhase, InviteKind, InviteStatus } from '../../../convex/access/tickets'
@@ -166,6 +166,7 @@ export interface UseInviteReturn {
 export function useInvite(options: UseInviteOptions = {}): UseInviteReturn {
   const api = useBackendNamespace<AccessApiRefs>('access', 'useInvite', options.api)
   const route = useRoute()
+  const router = useRouter()
   const loginPath = usePagePath('login')
   const landing = usePagePath('referral')
   // A referral is only carried back to a page that can claim it: the referral page, over the app's claim.
@@ -188,7 +189,7 @@ export function useInvite(options: UseInviteOptions = {}): UseInviteReturn {
     // A link's token leaves the address at once, so it is kept first: a check
     // that fails (a limit, the network) loses nothing, and a reload checks
     // the kept one again.
-    const code = (codeOrToken ?? takeInviteFromAddress() ?? keptInvite() ?? '').trim()
+    const code = (codeOrToken ?? takeInviteFromAddress(router) ?? keptInvite() ?? '').trim()
     if (!code) {
       status.value = 'unknown'
       return status.value
@@ -221,7 +222,7 @@ export function useInvite(options: UseInviteOptions = {}): UseInviteReturn {
     const auth = inject(ConvexAuthStateKey, null)
     const open = () => {
       // The link's token leaves the address at once, kept for the tab, so a reload while the session settles still has it.
-      const taken = takeInviteFromAddress()
+      const taken = takeInviteFromAddress(router)
       if (taken) {
         keepInvite(taken)
         kept.value = true

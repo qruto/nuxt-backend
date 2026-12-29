@@ -5,6 +5,8 @@
 // it, and reaches no server until a call sends it. A browser that refuses
 // storage keeps it in memory for the page instead.
 
+import type { Router } from 'vue-router'
+
 /** One value a tab keeps under its storage key. */
 export interface TabKeep {
   /** The value this tab keeps, or `null`. */
@@ -63,8 +65,12 @@ export function tabKeep(key: string): TabKeep {
  * is no valid encoding is read as it stands. `null` without one, and for
  * one that names an element of the page: an in-page link (`#how-it-works`),
  * left for the browser to scroll to.
+ *
+ * The router forgets it too: it keeps the full address in its own route and
+ * in the history entry's state, and writes the one in the state back to the
+ * address bar as the page is left.
  */
-export function takeFragment(): string | null {
+export function takeFragment(router: Router): string | null {
   if (typeof window === 'undefined') return null
   const hash = window.location.hash.replace(/^#/, '')
   let token: string
@@ -75,6 +81,10 @@ export function takeFragment(): string | null {
     token = hash.trim()
   }
   if (!token || document.getElementById(token) !== null) return null
-  window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+  const state = window.history.state as { current?: unknown } | null
+  const without = typeof state?.current === 'string' ? { ...state, current: state.current.replace(/#.*$/s, '') } : state
+  window.history.replaceState(without, '', window.location.pathname + window.location.search)
+  const { path, query, hash: routed } = router.currentRoute.value
+  if (routed) router.replace({ path, query, hash: '' }).catch(() => {})
   return token
 }

@@ -1,6 +1,6 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, reactive, ref, type Ref, shallowRef, toValue, watch } from 'vue'
-import { useRoute } from '#imports'
+import { useRoute, useRouter } from '#imports'
 import { useAction, useMutation } from 'nuxt-convex-module/client'
 import type { WaitlistCaps, AdminWaitlist, WaitlistPlace } from '../../../convex/access/waitlist/index'
 import { SOURCE_FORM, WAITLIST_SOURCE_MAX, type WaitlistQuestions, type WaitlistStatus } from '../../../convex/access/waitlist/rules'
@@ -229,6 +229,7 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
 export function waitlistSteps(options: UseWaitlistOptions, labels?: MaybeRefOrGetter<LabelGroupOverrides<'waitlist'> | undefined>): UseWaitlistReturn {
   const api = useBackendNamespace<WaitlistApiRefs>('waitlist', 'useWaitlist', options.api)
   const route = useRoute()
+  const router = useRouter()
   const auth = useAuthSession()
   const activeLocale = useActiveLocale()
   const human = useHumanCheck()
@@ -360,7 +361,7 @@ export function waitlistSteps(options: UseWaitlistOptions, labels?: MaybeRefOrGe
   if (options.statusLink) {
     // A status link's token leaves the address at once; a reload reads the one the tab keeps.
     const open = () => {
-      const found = takeFragment() ?? kept?.read()
+      const found = takeFragment(router) ?? kept?.read()
       if (found) status(found)
       linkChecked.value = true
     }
