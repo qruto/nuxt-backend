@@ -192,9 +192,9 @@ export function twinRedirects() {
 /** The query each HTML redirect is asked with, which it must keep. */
 const REDIRECT_QUERY = 'ref=agents-check'
 
-/** The redirects every moved route, alias and short link must answer: each straight to its target, the query kept. */
+/** The redirects every moved route, alias and short link must answer: each straight to its target, the query kept, and one of them with a slash at its end. */
 export function pageRedirects() {
-  return Object.keys(docsPageRedirects()).map((from) => {
+  return [...Object.keys(docsPageRedirects()), '/docs/'].map((from) => {
     const { to, statusCode } = docsRedirect(`${from}?${REDIRECT_QUERY}`)
     return { from: `${from}?${REDIRECT_QUERY}`, to, status: statusCode }
   })
