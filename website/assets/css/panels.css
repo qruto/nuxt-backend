@@ -292,14 +292,26 @@
 /* A name that is still being read holds its place. */
 [data-shell='root'] [data-shell='switcher-name']:empty { display: inline-block; width: 5ch; height: 1lh; }
 
-/* On a phone the header is two rows: the app and the person's own controls,
-   then the places, on one line that scrolls sideways. */
-@media (max-width: 48rem) {
+/* A long workspace name gives way before the header breaks into two rows. */
+[data-shell='root'] [data-shell='switcher-name'] { display: block; max-width: 7.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 90rem) { [data-shell='root'] [data-shell='nav'] a { padding-inline: 0.55rem; } }
+
+/* Where one row is too short, the header is two: the app and the person's own
+   controls, then the places, on one line that scrolls sideways. */
+@media (max-width: 75rem) {
   [data-shell='root'] [data-shell='header'] { gap: 0.5rem; padding-block: 0.6rem 0.2rem; }
   [data-shell='root'] [data-shell='end'] { flex: 1 1 0; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; gap: 0.4rem; }
   [data-shell='root'] [data-shell='nav'] { order: 1; flex: 1 0 100%; flex-wrap: nowrap; margin-inline: -0.75rem; overflow-x: auto; scrollbar-width: none; mask: linear-gradient(90deg, transparent, #000 0.75rem calc(100% - 1.5rem), transparent); }
   [data-shell='root'] [data-shell='nav'] a { flex: none; }
-  [data-shell='root'] [data-shell='switcher-name'] { display: block; max-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+/* On a phone the name takes what the other controls leave. */
+@media (max-width: 30rem) {
+  [data-shell='root'] [data-shell='brand'] a { padding-inline: 0.55rem; font-size: 1.25rem; }
+  [data-shell='root'] [data-shell='end'] { gap: 0.3rem; }
+  [data-shell='root'] [data-shell='end'] > a:not([data-shell]) { padding-inline: 0.55rem; }
+  [data-shell='root'] [data-shell='switcher'] { flex: 0 1 auto; min-width: 0; }
+  [data-shell='root'] [data-shell='switcher-button'] { max-width: 100%; padding-inline: 0.6rem; }
+  [data-shell='root'] [data-shell='switcher-name'] { max-width: 9ch; }
 }
 
 /* ── The writers' room ──────────────────────────────────────────────────────
