@@ -13,6 +13,7 @@ import {
   type ProviderChange,
 } from './billing/settings'
 import type { InboundSyncReport } from '../convex/email/inbound/index'
+import { Interrupted } from './failure'
 import { emailSyncLines, inboundSyncLines, runEmailSync, runEmailSyncCommand, runInboundSync, type EmailSyncReport } from './email'
 
 /**
@@ -32,6 +33,8 @@ export interface ProviderFixReport {
   skipped: string[]
   /** An endpoint turned back on: deliveries the provider held back may be replayed. */
   reenabled: Array<'billing' | 'email'>
+  /** The providers that refused a change: its line says why. */
+  failed: Array<'billing' | 'email'>
 }
 
 /** Where deliveries held back while an endpoint was off are replayed from. */
@@ -90,11 +93,14 @@ async function fixBilling(rootDir: string, { prod, confirm, print, report, probe
     ...endpoint ? planEndpointChanges(endpoint, { routeHealthy }) : [],
   ]
   const accepted = await confirmed(changes, confirm, report)
-  if (accepted.length === 0) return
-  await applyProviderChanges(provider, endpoint, accepted)
-  for (const change of accepted) {
-    report.applied.push(change.key)
-    print(`[nuxt-backend] doctor --fix: billing provider: ${change.description}`)
+  const ofEndpoint = (change: ProviderChange) => change.key === 'webhook-enabled' || change.key === 'webhook-events'
+  // Two writes at the provider, each named once it is made: the second may be refused.
+  for (const made of [accepted.filter(change => !ofEndpoint(change)), accepted.filter(ofEndpoint)]) {
+    await applyProviderChanges(provider, endpoint, made)
+    for (const change of made) {
+      report.applied.push(change.key)
+      print(`[nuxt-backend] doctor --fix: billing provider: ${change.description}`)
+    }
   }
   if (accepted.some(change => change.key === 'webhook-enabled')) {
     report.reenabled.push('billing')
@@ -125,7 +131,8 @@ async function fixEmail(rootDir: string, { prod, confirm, print, report, probe, 
     report.skipped.push('email-webhook-enabled')
     return
   }
-  await emailSync(rootDir, { prod, enableWebhook: true })
+  const switched = await emailSync(rootDir, { prod, enableWebhook: true })
+  if (switched?.webhook.changed !== 'enabled') throw new Error(`the webhook ${url} was not turned back on: it is gone, or was changed since it was read.`)
   report.applied.push('email-webhook-enabled')
   report.reenabled.push('email')
   print(`[nuxt-backend] doctor --fix: email provider: ${change.description}`)
@@ -135,21 +142,23 @@ async function fixEmail(rootDir: string, { prod, confirm, print, report, probe, 
 /**
  * Apply, after confirmation, what the provider findings recommend. A
  * provider that cannot be read is left alone; a write the provider refuses
- * is printed and the rest goes on.
+ * is printed, counted as failed, and the rest goes on. Ctrl-C at a question
+ * ends the run.
  */
 export async function fixProviderSettings(rootDir: string, { prod, confirm, print, billing = true, email = true }: { prod: boolean, confirm: ConfirmChange, print: (line: string) => void, billing?: boolean, email?: boolean }, deps: ProviderFixDeps = {}): Promise<ProviderFixReport> {
-  const report: ProviderFixReport = { applied: [], skipped: [], reenabled: [] }
+  const report: ProviderFixReport = { applied: [], skipped: [], reenabled: [], failed: [] }
   const probe = deps.probe ?? probeWebhookRoute
   const emailSync = deps.emailSync ?? runEmailSync
-  const steps: Array<[string, () => Promise<void>]> = [
-    ...billing ? [['billing', () => fixBilling(rootDir, { prod, confirm, print, report, probe })] as [string, () => Promise<void>]] : [],
-    ...email ? [['email', () => fixEmail(rootDir, { prod, confirm, print, report, probe, emailSync })] as [string, () => Promise<void>]] : [],
-  ]
+  const steps: Array<['billing' | 'email', () => Promise<void>]> = []
+  if (billing) steps.push(['billing', () => fixBilling(rootDir, { prod, confirm, print, report, probe })])
+  if (email) steps.push(['email', () => fixEmail(rootDir, { prod, confirm, print, report, probe, emailSync })])
   for (const [provider, step] of steps) {
     try {
       await step()
     }
     catch (error) {
+      if (error instanceof Interrupted) throw error
+      report.failed.push(provider)
       print(`[nuxt-backend] doctor --fix: the ${provider} provider refused a change: ${error instanceof Error ? error.message : String(error)}`)
     }
   }

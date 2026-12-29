@@ -31,7 +31,7 @@ export interface ProtectionDoctorInput {
   contact?: boolean
 }
 
-/** How the deployment answered a proof signed with the secret here. */
+/** How the deployment answered a proof signed with the secret here; `unreachable` when nothing says that its route read it. */
 export type ProofProbe = 'accepted' | 'refused' | 'unreachable'
 
 /**
@@ -39,7 +39,9 @@ export type ProofProbe = 'accepted' | 'refused' | 'unreachable'
  * empty code request (it sends nothing, and spends no limit), signed for its
  * method and path, no address, and the deployment at `siteUrl`. A proof
  * that does not pass is refused before anything else (`forbidden`, reason
- * `bot_check`); any other answer means it passed.
+ * `bot_check`); one that passes reaches the route, whose own answer to a
+ * request without an address is a 400 in JSON. Any other answer, such as a
+ * 5xx, a redirect or another site's page, says nothing of the proof.
  */
 export async function probeProof(siteUrl: string, secret: string, basePath = DEFAULT_AUTH_ROUTE): Promise<ProofProbe> {
   const path = `${basePath.replace(/\/+$/, '')}${PROTECTED_AUTH_ROUTES[0]}`
@@ -49,11 +51,12 @@ export async function probeProof(siteUrl: string, secret: string, basePath = DEF
       method: 'POST',
       headers: { 'content-type': 'application/json', [PROOF_HEADER]: await signProof(secret, { method: 'POST', path, audience: proofAudience(siteUrl) }) },
       body: '{}',
+      redirect: 'manual',
       signal: AbortSignal.timeout(5000),
     })
-    if (response.status === 404) return 'unreachable'
     const body = await response.json().catch(() => null) as { reason?: unknown } | null
-    return response.status === 403 && body?.reason === 'bot_check' ? 'refused' : 'accepted'
+    if (response.status === 403 && body?.reason === 'bot_check') return 'refused'
+    return response.status === 400 && body !== null ? 'accepted' : 'unreachable'
   }
   catch {
     return 'unreachable'
@@ -70,7 +73,7 @@ const pushHint = (name: string, prod: boolean) => prod
   : `Add ${name} to .env.local and run \`npx nuxt-backend env push\`.`
 
 /** Production's own proof secret, on both of its sides, never development's. */
-const PROD_SECRET_HINT = 'Generate production\'s own with `openssl rand -base64 32`, then set it on the deployment (`npx convex env set --prod PROTECTION_PROOF_SECRET`, which asks for it) and in the app host\'s production env (`vercel env add PROTECTION_PROOF_SECRET production`).'
+export const PROD_SECRET_HINT = 'Generate production\'s own with `openssl rand -base64 32`, then set it on the deployment (`npx convex env set --prod PROTECTION_PROOF_SECRET`, which asks for it) and in the app host\'s production env (`vercel env add PROTECTION_PROOF_SECRET production`).'
 
 /** Whether a name is set on the deployment, as its listing reads. */
 const onDeployment = (input: ProtectionDoctorInput, name: string) => input.deployed?.includes(name) === true
@@ -145,7 +148,7 @@ async function probedProofFinding(input: ProtectionDoctorInput, secret: string):
       ? PROD_SECRET_HINT
       : 'Set one value on both sides: in .env.local and with `npx nuxt-backend env push --force PROTECTION_PROOF_SECRET`. With a custom domain, make it the deployment\'s own site URL in the Convex dashboard.')]
   }
-  return [finding('protection-proof', 'warn', 'The deployment\'s auth routes did not answer the proof probe (offline, not running, or a custom auth base path).', 'Run `npx convex dev` (or deploy), then re-run doctor.')]
+  return [finding('protection-proof', 'warn', 'The deployment\'s auth routes did not answer the proof probe (offline, not running, failing, a site URL that is not the deployment\'s, or a custom auth base path).', 'Run `npx convex dev` (or deploy), check NUXT_PUBLIC_BACKEND_SITE_URL if you set it, then re-run doctor.')]
 }
 
 /** The proof secret both sides hold: present on each, of a useful length, and the same. */
