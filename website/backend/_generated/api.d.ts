@@ -23,6 +23,7 @@ import type * as presence from "../presence.js";
 import type * as routes from "../routes.js";
 import type * as script from "../script.js";
 import type * as strips from "../strips.js";
+import type * as tryLocal from "../tryLocal.js";
 import type * as tryModels from "../tryModels.js";
 import type * as votes from "../votes.js";
 import type * as writersRoom from "../writersRoom.js";
@@ -49,6 +50,7 @@ declare const fullApi: ApiFromModules<{
   routes: typeof routes;
   script: typeof script;
   strips: typeof strips;
+  tryLocal: typeof tryLocal;
   tryModels: typeof tryModels;
   votes: typeof votes;
   writersRoom: typeof writersRoom;

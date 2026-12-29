@@ -12,7 +12,6 @@ export declare function convexRun(fn: string, args?: Record<string, unknown>): P
 export declare function portless(args: string[], env?: NodeJS.ProcessEnv): { status: number, stdout: string, stderr: string }
 export declare function localPorts(env: Record<string, string | undefined>): { cloud: number, site: number } | null
 export declare const TRY_FLAGS: readonly string[]
-export declare function sandboxCatalog(): Promise<{ products?: Record<string, string>, gifts?: Record<string, string> } | undefined>
 export declare function proxyDeployment(app: string, name: string, ports: { cloud: number, site: number }, env: NodeJS.ProcessEnv, cleanup: Array<() => unknown>): { api: string, site: string }
 export declare function parseTryArgs(argv: string[]): { mode: 'localhost' | 'lan' | 'tailscale', name: string }
 export declare function siblingOrigin(origin: string, label: string): string

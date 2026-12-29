@@ -44,7 +44,7 @@ describe('the sync', () => {
   })
 
   it('keeps the site\'s own files in place, and writes none of them', () => {
-    const own = ['nuxt.config.ts', 'app.config.ts', 'pages/login.vue', 'pages/playground/offline.vue', 'middleware/playground-offline.global.ts', 'backend/counter.ts', 'backend/helper.ts', 'backend/library.ts', 'backend/script.ts', 'backend/votes.ts', 'backend/writersRoom.ts', 'backend/personas.ts', 'backend/tryModels.ts', 'backend/billing.generated.ts', 'backend/config.generated.ts', 'backend/_generated/api.d.ts']
+    const own = ['nuxt.config.ts', 'app.config.ts', 'pages/login.vue', 'pages/playground/offline.vue', 'middleware/playground-offline.global.ts', 'backend/counter.ts', 'backend/helper.ts', 'backend/library.ts', 'backend/script.ts', 'backend/votes.ts', 'backend/writersRoom.ts', 'backend/personas.ts', 'backend/tryLocal.ts', 'backend/tryModels.ts', 'backend/billing.generated.ts', 'backend/config.generated.ts', 'backend/_generated/api.d.ts']
     for (const file of own) {
       expect(existsSync(join(TARGET, file)), file).toBe(true)
       expect(OWNED.some(pattern => pattern.test(file)), file).toBe(true)

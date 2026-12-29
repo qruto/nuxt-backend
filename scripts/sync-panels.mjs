@@ -109,6 +109,7 @@ export const OWNED = [
   /^backend\/counter\.ts$/,
   /^backend\/(helper|library|script|votes|writersRoom)\.ts$/,
   /^backend\/personas\.ts$/,
+  /^backend\/tryLocal\.ts$/,
   /^backend\/tryModels\.ts$/,
   /^backend\/billing\.generated\.ts$/,
   /^backend\/config\.generated\.ts$/,

@@ -4,8 +4,8 @@
  * runs over the personas that have them, in this order. Accounts go through
  * the website's `personas:*` functions. A workspace with no plan of its own
  * is put on the catalog's free plan by the package itself, through the
- * backfill's function: a subscription made without a checkout, at the
- * billing provider's sandbox.
+ * backfill's function: it takes no checkout and no provider, so a persona
+ * has the plan's credits and quotas with no billing key set.
  *
  * What costs a payment (a paid plan, a credit pack, the payment of a gift)
  * is never faked: Polar's sandbox takes a payment only at its checkout, so
@@ -71,11 +71,10 @@ async function seedAccounts(personas, context, accounts) {
  * `backend:startFreePlan`, the package's own start (the backfill's
  * function): the seeded accounts are written outside the auth routes, so
  * nothing queued it. It makes the workspace's customer as the package
- * does, leaves one on a plan as it is, and starts none without a free plan
- * in the catalog (or without the sandbox's catalog synced).
+ * does and leaves one on a plan as it is. The plan is the app's own, never
+ * the provider's, so it starts with no billing key too.
  */
 async function startFreePlans(personas, context, accounts) {
-  if (!context.catalog?.free) return
   for (const persona of personas) {
     const account = accounts.get(persona.key)
     const started = await context.convexRun('backend:startFreePlan', { entityId: account.workspaceId })
@@ -121,6 +120,13 @@ async function seedStrips(personas, context, accounts) {
   for (const idea of created) context.log(`Strip "${idea}" seeded`)
 }
 
+/** Put each persona's notes in the library of its workspace, counted in its quota; a note already there, by its title, stays as it is. */
+async function seedNotes(personas, context, accounts) {
+  const notes = personas.flatMap(persona => persona.notes.map(note => ({ workspaceId: accounts.get(persona.key).workspaceId, ...note })))
+  const added = await context.convexRun('personas:seedNotes', { notes })
+  for (const title of added) context.log(`Note "${title}" seeded`)
+}
+
 /** Keep each persona's answer to "How did you hear about us?"; an earlier answer stays. */
 async function answerSource(personas, context, accounts) {
   for (const persona of personas) {
@@ -140,6 +146,8 @@ export const SEEDS = [
   { name: 'free plan', fields: [], applies: persona => !persona.joins, run: startFreePlans },
   { name: 'purchases', fields: ['plan', 'pack', 'gift'], applies: persona => Boolean(persona.plan || persona.pack || persona.gift), run: listPurchases },
   { name: 'strips', fields: ['strips'], applies: persona => Boolean(persona.strips?.length), run: seedStrips },
+  // After the free plan, whose quota they count against.
+  { name: 'notes', fields: ['notes'], applies: persona => Boolean(persona.notes?.length), run: seedNotes },
   { name: 'source', fields: ['source'], applies: persona => Boolean(persona.source), run: answerSource },
 ]
 
@@ -168,9 +176,8 @@ async function fillCannedCache(context) {
 /**
  * Seed every persona: each step over the personas it applies to, in
  * registry order, then the canned-idea cache. `context` gives
- * `convexRun(fn, args)`, the sandbox `catalog` ids (`billing.generated.ts`,
- * absent while billing is missing), `ai` (the deployment holds an AI gateway
- * key), the fixture `panels` (read from `fixtures/` when absent) and `log`.
+ * `convexRun(fn, args)`, `ai` (the deployment holds an AI gateway key), the
+ * fixture `panels` (read from `fixtures/` when absent) and `log`.
  * Resolves with the seeded accounts by persona key.
  */
 export async function seedPersonas(context, personas = PERSONAS) {
