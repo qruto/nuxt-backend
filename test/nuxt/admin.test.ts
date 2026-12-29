@@ -130,9 +130,9 @@ const { default: AdminModeration } = await import('../../src/runtime/auth/compon
 const { default: AdminWebhooks } = await import('../../src/runtime/auth/components/admin/AdminWebhooks.vue')
 const { default: AdminSuppressions } = await import('../../src/runtime/auth/components/admin/AdminSuppressions.vue')
 const { default: AdminBilling } = await import('../../src/runtime/auth/components/admin/AdminBilling.vue')
-const { costWindowStart, useAiCosts } = await import('../../src/runtime/ai/composables/use-ai-costs')
+const { useAiCosts } = await import('../../src/runtime/ai/composables/use-ai-costs')
 const { default: AdminAnalytics } = await import('../../src/runtime/auth/components/admin/AdminAnalytics.vue')
-const { revenueWindowStart } = await import('../../src/runtime/billing/composables/use-revenue')
+const { windowStart } = await import('../../src/runtime/core/utils/windowed-read')
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
 const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
 
@@ -1444,10 +1444,10 @@ describe('the Moderation tab', () => {
 
 describe('the Costs tab', () => {
   const costs = (fields: Partial<AdminCosts> = {}): AdminCosts => ({
-    since: costWindowStart(30),
+    since: windowStart(30),
     usd: 12.5,
     runs: 9,
-    days: [{ day: costWindowStart(1), usd: 12.5, runs: 9 }],
+    days: [{ day: windowStart(1), usd: 12.5, runs: 9 }],
     people: [
       { who: 'u1', name: 'Ada', email: 'ada@example.com', usd: 10, input: 12000, output: 3400, runs: 6 },
       { who: 'guest', usd: 2.25, input: 900, output: 100, runs: 2 },
@@ -1458,7 +1458,7 @@ describe('the Costs tab', () => {
   })
 
   function costsTab(answer: AdminCosts | Error, days = 30) {
-    answers.set(key('ai:getAdminCosts', { since: costWindowStart(days) }), answer)
+    answers.set(key('ai:getAdminCosts', { since: windowStart(days) }), answer)
     return mount(AdminCosts as never, {
       attachTo: document.body,
       global: { provide: { ...provide, [BackendApiKey as symbol]: { ai: { getAdminCosts: 'ai:getAdminCosts' } } } },
@@ -1480,7 +1480,7 @@ describe('the Costs tab', () => {
   })
 
   it('reads another window when the administrator picks one', async () => {
-    answers.set(key('ai:getAdminCosts', { since: costWindowStart(7) }), costs({ usd: 0, runs: 0, days: [], people: [] }))
+    answers.set(key('ai:getAdminCosts', { since: windowStart(7) }), costs({ usd: 0, runs: 0, days: [], people: [] }))
     const wrapper = costsTab(costs())
     await flushPromises()
     await wrapper.find('[data-admin="costs-window"] select').setValue('7')
@@ -1495,7 +1495,7 @@ describe('the Costs tab', () => {
     const reads = () => asked.filter(read => read.query === 'ai:getAdminCosts').length
     const before = reads()
     // A run that ends changes nothing on screen until the administrator asks.
-    answers.set(key('ai:getAdminCosts', { since: costWindowStart(30) }), costs({ usd: 13, runs: 10 }))
+    answers.set(key('ai:getAdminCosts', { since: windowStart(30) }), costs({ usd: 13, runs: 10 }))
     await flushPromises()
     expect(wrapper.find('[data-admin="costs-total"]').text()).toBe('$12.50 for 9 runs')
     await wrapper.find('[data-admin="refresh"]').trigger('click')
@@ -1510,7 +1510,7 @@ describe('the Costs tab', () => {
     const wrapper = costsTab(new Promise<AdminCosts>(resolve => (land = resolve)) as never)
     await loadsFirst(wrapper, () => land(costs()), '[data-admin="costs-total"]')
     let again!: (value: AdminCosts) => void
-    answers.set(key('ai:getAdminCosts', { since: costWindowStart(30) }), new Promise<AdminCosts>(resolve => (again = resolve)))
+    answers.set(key('ai:getAdminCosts', { since: windowStart(30) }), new Promise<AdminCosts>(resolve => (again = resolve)))
     await wrapper.find('[data-admin="refresh"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-admin="costs"]').attributes('aria-busy')).toBe('true')
@@ -1524,7 +1524,7 @@ describe('the Costs tab', () => {
   })
 
   it('reads a caller who is no administrator as forbidden, with no costs, not ready', async () => {
-    answers.set(key('ai:getAdminCosts', { since: costWindowStart(30) }), REFUSED)
+    answers.set(key('ai:getAdminCosts', { since: windowStart(30) }), REFUSED)
     let result!: ReturnType<typeof useAiCosts>
     const wrapper = mount(defineComponent({
       setup() {
@@ -1708,7 +1708,7 @@ describe('the Analytics tab', () => {
     costs: 0, costPerUser: 0, grossMargin: 0, grossMarginPercentage: 0, ...fields,
   })
   const report = (fields: Partial<AdminRevenue> = {}): AdminRevenue => {
-    const since = revenueWindowStart(30)
+    const since = windowStart(30)
     return {
       since,
       until: since + 30 * DAY,
@@ -1729,7 +1729,7 @@ describe('the Analytics tab', () => {
   }
 
   async function analyticsTab(answer: AdminRevenue | Error, billing: Record<string, unknown> = { getAdminRevenue: 'billing:getAdminRevenue' }) {
-    answers.set(key('billing:getAdminRevenue', { since: revenueWindowStart(30), interval: 'day' }), answer)
+    answers.set(key('billing:getAdminRevenue', { since: windowStart(30), interval: 'day' }), answer)
     const wrapper = mount(AdminAnalytics as never, {
       attachTo: document.body,
       global: { provide: { ...provide, [BackendApiKey as symbol]: { billing } } },
@@ -1800,11 +1800,11 @@ describe('the Analytics tab', () => {
   })
 
   it('reads a year by month when the administrator picks it', async () => {
-    answers.set(key('billing:getAdminRevenue', { since: revenueWindowStart(365), interval: 'month' }), report({ interval: 'month' }))
+    answers.set(key('billing:getAdminRevenue', { since: windowStart(365), interval: 'month' }), report({ interval: 'month' }))
     const wrapper = await analyticsTab(report())
     await wrapper.find('[data-admin="revenue-window"] select').setValue('365')
     await flushPromises()
-    expect(asked.at(-1)).toEqual({ query: 'billing:getAdminRevenue', args: { since: revenueWindowStart(365), interval: 'month' } })
+    expect(asked.at(-1)).toEqual({ query: 'billing:getAdminRevenue', args: { since: windowStart(365), interval: 'month' } })
     expect((wrapper.find('[data-admin="revenue-interval"] select').element as HTMLSelectElement).value).toBe('month')
     wrapper.unmount()
   })

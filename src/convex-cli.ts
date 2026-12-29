@@ -179,7 +179,7 @@ export function spawnConvex(rootDir: string, args: string[], options: { env?: No
   const cli = resolveConvexCli(rootDir)
   if (!cli) return Promise.reject(new Error('The `convex` package is not installed in this project.'))
   return new Promise((resolve, reject) => {
-    // fallow-ignore-next-line security-sink -- the command is this Node binary running the project's own convex CLI, no shell; the arguments come from the developer's own nuxt-backend invocation on their machine; verified 2026-09-27
+    // fallow-ignore-next-line security-sinks -- the command is this Node binary running the project's own convex CLI, no shell; the arguments come from the developer's own nuxt-backend invocation on their machine; verified 2026-09-27
     const child = spawn(process.execPath, [cli, ...args], { cwd: rootDir, stdio: [options.stdin ?? 'inherit', 'inherit', 'inherit'], env: options.env ?? shellEnv() })
     const stopForwarding = forwardStopSignals(child)
     child.on('error', (error) => {
@@ -226,7 +226,7 @@ export function runConvex(rootDir: string, args: string[], options: RunConvexOpt
   const command = commandName(args)
   const timeout = options.timeout ?? 30_000 + localStartupTime(rootDir)
   return new Promise((resolve, reject) => {
-    // fallow-ignore-next-line security-sink -- the command is this Node binary running the project's own convex CLI, no shell; the arguments are fixed subcommands and env names, and values travel on stdin; verified 2026-10-16
+    // fallow-ignore-next-line security-sinks -- the command is this Node binary running the project's own convex CLI, no shell; the arguments are fixed subcommands and env names, and values travel on stdin; verified 2026-10-16
     const child = endWithProcess(spawn(process.execPath, [cli, ...argsFor(rootDir, args)], { cwd: rootDir, env: shellEnv(), stdio: 'pipe', windowsHide: true, ...OWN_GROUP }))
     let stdout = ''
     let stderr = ''

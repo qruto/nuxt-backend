@@ -1,12 +1,10 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, type ComputedRef, inject } from 'vue'
-import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
+import type { ComputedRef } from 'vue'
+import { useAction } from 'nuxt-convex-module/client'
 import type { AdminInbox, InboxRow } from '../../../convex/email/inbound/index.js'
-import { useActions } from '../../core/utils/actions'
+import { useAdminRead } from '../../core/utils/admin-read'
 import type { BackendError } from '../../core/utils/backend-error'
-import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
-import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 export type { AdminInbox, InboxRow } from '../../../convex/email/inbound/index.js'
@@ -49,25 +47,12 @@ export interface UseAdminInboxReturn {
  */
 export function useAdminInbox(options: UseAdminInboxOptions = {}): UseAdminInboxReturn {
   const api = useBackendNamespace<InboxApiRefs>('email', 'useAdminInbox', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
-  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api.getAdminInbox, () => (signedOut.value ? 'skip' : {}))
+  const { data, state, run } = useAdminRead(api.getAdminInbox, () => ({}))
   const send = api.replyToInbox ? useAction(api.replyToInbox) : null
-  const actions = useActions({ signedOut: () => signedOut.value })
-  const { isPending, run } = actions
 
-  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
-    console: computed(() => {
-      if (authLoading.value) return undefined
-      if (signedOut.value || read.error.value?.code === 'forbidden') return null
-      return read.data.value
-    }),
-    isLoading: state.isLoading,
-    isReady: state.isReady,
-    isPending,
-    error: state.error,
+    console: data,
+    ...state,
     reply: async (row, text) => {
       await run(async () => {
         if (!send) throw missingFunction('replyToInbox', 'useAdminInbox()')

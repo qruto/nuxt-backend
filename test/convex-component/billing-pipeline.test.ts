@@ -11,7 +11,7 @@ import { activityOf, type EffectOutbox, runEffects } from '../../src/convex/bill
 import { backendError } from '#hub/errors'
 import { hookEventOf } from '../../src/convex/billing/ledger-events'
 import type { ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
-import { readUnreadableDeliveries, type RunComponentQuery } from '../../src/convex/billing/pipeline/unreadable'
+import { UNREADABLE_READ, UNREADABLE_WINDOW_MS, unreadableDeliveriesOf } from '../../src/cli/billing/unreadable'
 
 // The one mutation of the billing pipeline (components/backend/pipeline.ts)
 // through convex-test: the claim, the order of states, the two-phase read,
@@ -336,6 +336,16 @@ describe('applyDelivery: what could not be read (rule 18)', () => {
     ])
   })
 
+  test('one sent again is handled in full, and the doctor lists it no more', async () => {
+    const lost = () => apply('wh_1', [], { unreadable: [{ providerType: 'subscription.updated', objectId: 'sub_9' }] })
+    await lost()
+    // Sent again and still unreadable: one delivery, listed once.
+    await lost()
+    expect(await t.query(api.pipeline.unreadableDeliveries, { since: 0 })).toHaveLength(1)
+    expect(await known('wh_1', subscription(), T0)).toMatchObject({ duplicate: false, outcomes: ['applied'], claimed: true })
+    expect(await t.query(api.pipeline.unreadableDeliveries, { since: 0 })).toEqual([])
+  })
+
   test('the doctor\'s list reads only unreadable billing rows: a log full of other services and outcomes stays out of its reads', async () => {
     const limited = convexTest({ schema, modules: component.modules, transactionLimits: { documentsRead: 50 } })
     await limited.run(async (ctx) => {
@@ -356,16 +366,10 @@ describe('applyDelivery: what could not be read (rule 18)', () => {
       await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'wh_a', type: 'subscription.updated', outcome: 'unreadable', note: 'unreadable_object', objects: 'subscription.updated sub_9', receivedAt: now - 2 * DAY })
       await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'wh_b', outcome: 'unreadable', note: 'unreadable_object', objects: 'subscription.updated sub_9, order.paid ord_2', receivedAt: now - DAY })
     })
-    const run: RunComponentQuery = (_path, args) => t.query(api.pipeline.unreadableDeliveries, args)
-    expect(await readUnreadableDeliveries(run, now)).toEqual({
-      count: 2,
-      since: now - 30 * DAY,
-      latestAt: now - DAY,
-      deliveries: [expect.objectContaining({ deliveryId: 'wh_b' }), expect.objectContaining({ deliveryId: 'wh_a', type: 'subscription.updated' })],
-      objects: ['subscription.updated sub_9', 'order.paid ord_2'],
-    })
+    const read = async (now: number) => unreadableDeliveriesOf(await t.query(api.pipeline.unreadableDeliveries, { since: now - UNREADABLE_WINDOW_MS, limit: UNREADABLE_READ }))
+    expect(await read(now)).toEqual({ count: 2, latestAt: now - DAY, objects: ['subscription.updated sub_9', 'order.paid ord_2'] })
     // None in the window: the finding passes.
-    expect(await readUnreadableDeliveries(run, now + 30 * DAY)).toBeNull()
+    expect((await read(now + 30 * DAY)).count).toBe(0)
   })
 })
 

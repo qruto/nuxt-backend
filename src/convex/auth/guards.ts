@@ -229,8 +229,8 @@ async function spendAttempt<DM extends GenericDataModel>(
   guarded: Pick<Guarded<DM>, 'runtime' | 'ctx' | 'request'>,
   address: unknown,
   identifier: (address: string) => string,
-  limit = routeLimit(guarded.request.path).address,
 ): Promise<void> {
+  const limit = routeLimit(guarded.request.path).address
   if (typeof address !== 'string' || !guarded.runtime.rateLimiter || !limit) return
   await waitingCode(guarded.request, identifier(address.toLowerCase()))
   await spend(guarded, limit, await hashKey(address))

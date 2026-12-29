@@ -210,7 +210,7 @@ async function each(items, task) {
 
 /** Ask the site under check: redirects reported rather than followed unless `init` says so, as this check. */
 function askSite(origin, path, init) {
-  // fallow-ignore-next-line security-sink -- the site under check: the built site on 127.0.0.1, or the --origin the weekly workflow names (nuxt-backend.dev); paths come from this file and the site's own documents, re-rooted on that origin; verified 2026-10-19
+  // fallow-ignore-next-line security-sinks -- the site under check: the built site on 127.0.0.1, or the --origin the weekly workflow names (nuxt-backend.dev); paths come from this file and the site's own documents, re-rooted on that origin; verified 2026-10-19
   return fetch(new URL(path, origin), { redirect: 'manual', ...init, headers: { 'user-agent': 'nuxt-backend-agent-surfaces-check', ...init?.headers } })
 }
 

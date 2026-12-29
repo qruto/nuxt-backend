@@ -1,12 +1,12 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
-import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
+import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import type { AuditEntry, AuditPage } from '../../../convex/events/index'
 import { backendError } from '../../../convex/core/errors.js'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { useCursorPages } from '../../core/utils/cursor-pages'
 import { type LiveQuery, useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
+import { useSessionGate } from '../../core/utils/session-gate'
 import { useReaderKey } from '../../core/utils/reader'
 
 export type { AuditEntry, AuditParty } from '../../../convex/events/index'
@@ -115,9 +115,7 @@ const NULL_REFUSALS: Partial<Record<AuditScope, () => BackendError>> = {
  */
 export function useAuditLog(options: UseAuditLogOptions = {}): UseAuditLogReturn {
   const api = useBackendNamespace<AuditLogApi>('audit', 'useAuditLog', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
-  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const authLoading = computed(() => auth != null && auth.isLoading.value)
+  const { signedOut, authLoading } = useSessionGate()
   const scope = computed<AuditScope>(() => toValue(options.scope) ?? 'mine')
   const limit = computed(() => Math.max(1, Math.min(Math.floor(toValue(options.limit) ?? DEFAULT_LIMIT), MAX_LIMIT)))
 

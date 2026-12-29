@@ -90,7 +90,7 @@ async function send(provider: string, request: ProviderRequest): Promise<unknown
   const raw = request.body instanceof Uint8Array
   let response: Response
   try {
-    // fallow-ignore-next-line security-sink -- the URL is an adapter's literal, or Azure's built from CONTENT_SAFETY_ENDPOINT, which only the deployment's owner sets; no request input reaches it; verified 2026-11-08
+    // fallow-ignore-next-line security-sinks -- the URL is an adapter's literal, or Azure's built from CONTENT_SAFETY_ENDPOINT, which only the deployment's owner sets; no request input reaches it; verified 2026-11-08
     response = await fetch(request.url, {
       method: 'POST',
       headers: { ...(raw ? {} : { 'content-type': 'application/json' }), ...request.headers },

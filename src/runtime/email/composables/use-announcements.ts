@@ -9,11 +9,11 @@ import type {
 } from '../../../convex/email/announcements/index'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import { useActions } from '../../core/utils/actions'
+import { useAdminRead } from '../../core/utils/admin-read'
 import type { BackendError } from '../../core/utils/backend-error'
 import { diagnostics } from '../../core/utils/diagnostics'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
-import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 import { useNowPast } from '../../core/utils/tick'
 
@@ -157,12 +157,7 @@ export interface UseAdminAnnouncementsReturn {
  */
 export function useAdminAnnouncements(options: UseAdminAnnouncementsOptions = {}): UseAdminAnnouncementsReturn {
   const api = useBackendNamespace<AnnouncementsApiRefs>('email', 'useAdminAnnouncements', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
-  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api.getAdminAnnouncements, () => (signedOut.value ? 'skip' : {}))
-  const actions = useActions({ signedOut: () => signedOut.value })
-  const { isPending, run } = actions
+  const { data, state, run } = useAdminRead(api.getAdminAnnouncements, () => ({}))
   const missing = (name: string): never => {
     throw missingFunction(name, 'useAdminAnnouncements()')
   }
@@ -176,19 +171,10 @@ export function useAdminAnnouncements(options: UseAdminAnnouncementsOptions = {}
   const send = api.sendAnnouncement ? useAction(api.sendAnnouncement) : null
   const cancel = api.cancelAnnouncement ? useAction(api.cancelAnnouncement) : null
 
-  const data = computed(() => {
-    if (authLoading.value) return undefined
-    if (signedOut.value || read.error.value?.code === 'forbidden') return null
-    return read.data.value
-  })
-  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
     console: data,
     announcements: computed(() => data.value?.announcements ?? []),
-    isLoading: state.isLoading,
-    isReady: state.isReady,
-    isPending,
-    error: state.error,
+    ...state,
     publish: input => run(async () => (publish ?? missing('publishAnnouncement'))(input).then(result => result.id)),
     end: id => run(async () => (end ?? missing('endAnnouncement'))({ id }).then(result => result.ended)),
     preview: id => run(async () => (preview ?? missing('previewAnnouncement'))({ id }).then(result => result.emailId)),

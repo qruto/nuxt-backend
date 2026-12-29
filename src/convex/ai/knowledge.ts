@@ -203,9 +203,9 @@ function requireTitle(title: string): string {
 }
 
 /** A document's text, checked: non-empty, at most {@link KNOWLEDGE_TEXT_MAX} characters. */
-function requireText(text: string, field: 'text' | 'storageId'): string {
-  if (!text.trim()) throw backendError('invalid_input', { field, reason: 'empty' }, '[nuxt-backend] A document needs some text.')
-  if (text.length > KNOWLEDGE_TEXT_MAX) throw backendError('invalid_input', { field, reason: 'too_long' }, `[nuxt-backend] A document is at most ${KNOWLEDGE_TEXT_MAX} characters.`)
+function requireText(text: string): string {
+  if (!text.trim()) throw backendError('invalid_input', { field: 'text', reason: 'empty' }, '[nuxt-backend] A document needs some text.')
+  if (text.length > KNOWLEDGE_TEXT_MAX) throw backendError('invalid_input', { field: 'text', reason: 'too_long' }, `[nuxt-backend] A document is at most ${KNOWLEDGE_TEXT_MAX} characters.`)
   return text
 }
 
@@ -219,7 +219,7 @@ function isText(contentType: string | null): boolean {
 async function uploadText(ctx: ActionCtx, storage: StorageRefs, storageId: string): Promise<{ text: string } | { refused: string }> {
   try {
     const url = await ctx.runQuery(storage.url, { storageId })
-    // fallow-ignore-next-line security-sink -- the URL is the deployment's own file storage URL for an upload the component holds (storage.url), never request input; verified 2026-10-28
+    // fallow-ignore-next-line security-sinks -- the URL is the deployment's own file storage URL for an upload the component holds (storage.url), never request input; verified 2026-10-28
     const response = url ? await fetch(url) : null
     if (!response?.ok || !isText(response.headers.get('content-type'))) return { refused: 'the upload is no plain text or Markdown file' }
     const text = await response.text()
@@ -359,7 +359,7 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
       handler: async (ctx, args): Promise<string> => {
         const title = requireTitle(args.title)
         if ((args.text === undefined) === (args.storageId === undefined)) throw backendError('invalid_input', { field: 'text' }, '[nuxt-backend] Add a document from `text` or from an upload\'s `storageId`, one of them.')
-        const text = args.text === undefined ? undefined : requireText(args.text, 'text')
+        const text = args.text === undefined ? undefined : requireText(args.text)
         const caller = (await entityFor(ctx, 'write'))!
         if (args.key !== undefined) {
           const authors = await ctx.runQuery(rows.keyAuthors, { store, owner: caller.owner, key: args.key })
@@ -485,7 +485,7 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
 
     const addFromServer: Knowledge['addDocument'] = async (ctx, document) => {
       const title = requireTitle(document.title)
-      const text = requireText(document.text, 'text')
+      const text = requireText(document.text)
       const namespace = document.namespace || APP_NAMESPACE
       const documentId = await createRow(ctx, { owner: namespace, addedBy: '', title, ...(document.key === undefined ? {} : { key: document.key }), characters: text.length })
       const calls: ModelCall[] = []

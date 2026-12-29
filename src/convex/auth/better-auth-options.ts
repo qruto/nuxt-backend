@@ -131,6 +131,19 @@ function openedSession(session: Record<string, unknown>, activeOrganizationId: s
 }
 
 /**
+ * The auth library's secret options, and the secret sign-in codes are hashed
+ * under. A versioned AUTH_SECRET (`nuxt-backend env rotate`) becomes the
+ * library's `secrets`, current first, with the plain secret it replaced as
+ * the fallback for what was encrypted before; an app's own `secret` wins.
+ * Codes use the oldest live secret: a rotation leaves one in flight working.
+ */
+function secretsFor(own: string | undefined) {
+  if (own) return { secretOptions: { secret: own }, codeSecret: own }
+  const deployed = authSecrets(readEnv('AUTH_SECRET'))
+  return { secretOptions: authLibrarySecretOptions(deployed), codeSecret: deployed ? oldestSecret(deployed) : undefined }
+}
+
+/**
  * The one place the auth options are assembled: the auth domain builds every
  * auth instance through it, per request ctx. Tests call it with a memory
  * adapter to run real flows.
@@ -152,13 +165,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
   const siteUrl = resolvedAuthOptions.baseURL
     ?? readEnv('SITE_URL')
     ?? readEnv('CONVEX_SITE_URL')
-  // A versioned AUTH_SECRET (`nuxt-backend env rotate`) becomes the auth
-  // library's `secrets`, current first, with the plain secret it replaced as
-  // the fallback for what was encrypted before; an app's own `secret` wins.
-  const deployed = authSecrets(readEnv('AUTH_SECRET'))
-  const secretOptions = resolvedAuthOptions.secret ? { secret: resolvedAuthOptions.secret } : authLibrarySecretOptions(deployed)
-  // Sign-in codes are hashed under the oldest live secret: a rotation leaves a code in flight working.
-  const codeSecret = resolvedAuthOptions.secret ?? (deployed ? oldestSecret(deployed) : undefined)
+  const { secretOptions, codeSecret } = secretsFor(resolvedAuthOptions.secret)
   // The app's name where Better Auth shows one (a passkey prompt names its
   // relying party after it): the name the emails sign with.
   const appName = resolvedAuthOptions.appName ?? (brandName(runtime?.email) || undefined)

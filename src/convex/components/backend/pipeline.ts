@@ -768,8 +768,9 @@ function deliveryNote(outcomes: string[], writes: DeliveryWrites): { outcome: 'o
 
 /**
  * The billing deliveries the adapter could not read since `since`, newest
- * first, with the objects they named: the doctor's finding (rule 18). The
- * log keeps 30 days.
+ * first, with the objects they named: the doctor's finding (rule 18). One
+ * sent again and read since is left out, and one that failed twice is
+ * listed once. The log keeps 30 days.
  */
 export const unreadableDeliveries = query({
   args: { since: v.number(), limit: v.optional(v.number()) },
@@ -780,7 +781,8 @@ export const unreadableDeliveries = query({
       .withIndex('service_outcome_receivedAt', q => q.eq('service', 'billing').eq('outcome', 'unreadable').gte('receivedAt', since))
       .order('desc')
       .take(Math.min(Math.max(Math.trunc(limit), 1), 200))
-    return rows.map(row => ({ deliveryId: row.deliveryId, ...(row.type === undefined ? {} : { type: row.type }), objects: row.objects ?? '', receivedAt: row.receivedAt }))
+    const open = await Promise.all(rows.map(async (row, index) => rows.findIndex(({ deliveryId }) => deliveryId === row.deliveryId) === index && await claimOf(ctx, 'billing', row.deliveryId) === null))
+    return rows.filter((_row, index) => open[index]).map(row => ({ deliveryId: row.deliveryId, ...(row.type === undefined ? {} : { type: row.type }), objects: row.objects ?? '', receivedAt: row.receivedAt }))
   },
 })
 

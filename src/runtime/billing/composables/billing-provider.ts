@@ -32,7 +32,7 @@ export function notConfigured(action: string): never {
 async function visitorIp(): Promise<string | undefined> {
   if (typeof window === 'undefined' || typeof fetch !== 'function') return undefined
   try {
-    // fallow-ignore-next-line security-sink -- VISITOR_IP_ROUTE is the module's own same-origin path, a constant; verified 2026-10-28
+    // fallow-ignore-next-line security-sinks -- VISITOR_IP_ROUTE is the module's own same-origin path, a constant; verified 2026-10-28
     const response = await fetch(VISITOR_IP_ROUTE, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(2000) })
     if (!response.ok) return undefined
     const { ip } = await response.json() as { ip?: unknown }

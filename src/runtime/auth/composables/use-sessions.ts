@@ -1,6 +1,6 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, inject, watch, type ComputedRef } from 'vue'
-import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
+import { computed, watch, type ComputedRef } from 'vue'
+import { useMutation } from 'nuxt-convex-module/client'
 import { useAuthSession } from '../utils/auth-session'
 import { unwrapAuth } from '../utils/auth-result'
 import { useActions } from '../../core/utils/actions'
@@ -8,6 +8,7 @@ import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
+import { useSessionGate } from '../../core/utils/session-gate'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { parseUserAgent } from '../../../convex/core/user-agent'
 
@@ -93,13 +94,7 @@ export function useSessions(options: UseSessionsOptions = {}): UseSessionsReturn
   const { client } = useAuthSession()
   const authApi = useBackendNamespace<SessionsApi>('auth', 'useSessions', options.api)
 
-  // Gate the query on auth state, read via `inject` so the composable still
-  // works without the auth integration. While the session is still being
-  // read (server rendering included) nobody is signed in yet, but nobody is
-  // signed out either: the list is unknown, not empty.
-  const auth = inject(ConvexAuthStateKey, null)
-  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const authLoading = computed(() => auth != null && auth.isLoading.value)
+  const { signedOut, authLoading } = useSessionGate()
 
   const read = useLiveQuery(authApi.listSessions, () => (signedOut.value ? 'skip' : {}))
   // A query can't read the clock, so the server returns expired rows too.

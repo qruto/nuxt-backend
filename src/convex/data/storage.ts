@@ -751,7 +751,7 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
     if (!await firstVerified(urlSecrets(), secret => verifyFileUrl(secret, storageId, expires, signature))) return gone()
     const file = await ctx.runQuery(refs.storage.served, { storageId })
     if (!file) return gone()
-    // fallow-ignore-next-line security-sink -- file.url is the deployment storage URL the component read with ctx.storage.getUrl for a record it owns, never a request value; verified 2026-10-27
+    // fallow-ignore-next-line security-sinks -- file.url is the deployment storage URL the component read with ctx.storage.getUrl for a record it owns, never a request value; verified 2026-10-27
     const upstream = await fetch(file.url)
     if (!upstream.ok || !upstream.body) return gone()
     const image = isRasterImage(file.contentType)

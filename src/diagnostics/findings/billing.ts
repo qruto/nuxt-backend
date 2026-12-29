@@ -16,6 +16,8 @@ export const BILLING_FINDINGS = {
   'billing-meter-mirror': { title: 'Meter mirror' },
   // What a billing delivery owed the rest of the app that ran out of tries: the component's outbox keeps it until `doctor --fix` runs it again.
   'billing-effects': { title: 'Billing effects', fixable: true },
+  // A billing delivery whose event the adapter could not read: answered 2xx, so the provider never sends it again.
+  'billing-unreadable': { title: 'Unreadable billing deliveries' },
   // A sweep the component still wakes after backend.ts dropped its domain; the row goes by hand.
   'billing-sweep-handle': { title: 'Sweep handles' },
   'billing-organization': { title: 'Billing organization' },

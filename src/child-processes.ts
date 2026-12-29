@@ -19,7 +19,7 @@ export const OWN_GROUP = { detached: process.platform !== 'win32' } as const
 function signalAll(child: ChildProcess, signal: 'SIGTERM' | 'SIGKILL'): void {
   if (child.pid === undefined) return
   if (process.platform === 'win32') {
-    // fallow-ignore-next-line security-sink -- a fixed system command on the pid of a child this process started, no shell; verified 2026-12-29
+    // fallow-ignore-next-line security-sinks -- a fixed system command on the pid of a child this process started, no shell; verified 2026-12-29
     spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true })
     return
   }

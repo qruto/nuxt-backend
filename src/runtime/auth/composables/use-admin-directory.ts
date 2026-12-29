@@ -1,6 +1,5 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
-import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
+import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import type { AdminUser, AdminUserDetail, AdminUserPage, AdminWorkspace, AdminWorkspaceDetail, AdminWorkspacePage } from '../../../convex/auth/admin/index'
 import { useActions } from '../../core/utils/actions'
 import { unwrapAuth } from '../utils/auth-result'
@@ -9,6 +8,7 @@ import { backendError } from '../../../convex/core/errors.js'
 import { useCursorPages } from '../../core/utils/cursor-pages'
 import { type LiveQuery, useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
+import { useSessionGate } from '../../core/utils/session-gate'
 import { useAuthSession } from '../utils/auth-session'
 
 export type { AdminSession, AdminUser, AdminUserDetail, AdminWorkspace, AdminWorkspaceDetail, AdminWorkspaceMember } from '../../../convex/auth/admin/index'
@@ -162,9 +162,7 @@ const MAX_LIMIT = 100
  */
 export function useAdminDirectory(options: UseAdminDirectoryOptions = {}): UseAdminDirectoryReturn {
   const api = useBackendNamespace<AdminApiRefs>('admin', 'useAdminDirectory', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
-  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const authLoading = computed(() => auth != null && auth.isLoading.value)
+  const { signedOut, authLoading } = useSessionGate()
   const { client, session } = useAuthSession()
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions

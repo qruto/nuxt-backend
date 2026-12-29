@@ -142,7 +142,7 @@ function routeRefusal(status: number, body: unknown): Error {
 /** A proof from the app's server for one call (`null` when it signs none), or its refusal. */
 async function serverProof(action: string, subject: string | undefined): Promise<string | null> {
   await botCheckStarted()
-  // fallow-ignore-next-line security-sink -- a constant path on the page's own origin (the app's proof route); nothing a caller sends picks the destination; verified 2026-10-19
+  // fallow-ignore-next-line security-sinks -- a constant path on the page's own origin (the app's proof route); nothing a caller sends picks the destination; verified 2026-10-19
   const response = await fetch(HUMAN_PROOF_ROUTE, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

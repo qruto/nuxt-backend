@@ -84,7 +84,7 @@ export function passkeyClient(): PasskeyClientPlugin {
       const guarded = ((path: string, options?: object) => {
         if (startingAutofill && openPrompts > 0) return Promise.resolve(SUPERSEDED)
         const asking = startingAutofill ? new AbortController() : undefined
-        // fallow-ignore-next-line security-sink -- the auth client's own $fetch, passed through: Better Auth's passkey actions call it with their literal route paths (`/passkey/...`), resolved against the client's base URL; verified 2026-10-19
+        // fallow-ignore-next-line security-sinks -- the auth client's own $fetch, passed through: Better Auth's passkey actions call it with their literal route paths (`/passkey/...`), resolved against the client's base URL; verified 2026-10-19
         const answer = request(path, asking ? { ...options, signal: asking.signal } : options)
         if (!asking) return answer
         autofillsAsking.add(asking)

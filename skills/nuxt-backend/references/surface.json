@@ -1115,6 +1115,7 @@
     "billing-meter-usage": "billing",
     "billing-meter-mirror": "billing",
     "billing-effects": "billing",
+    "billing-unreadable": "billing",
     "billing-sweep-handle": "billing",
     "billing-organization": "billing",
     "billing-customer-mapping": "billing",

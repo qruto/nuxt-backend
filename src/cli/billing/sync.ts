@@ -164,6 +164,16 @@ function orphanNote(kind: 'meter' | 'product' | 'feature' | 'checkout-field', it
   return 'managed remotely but no longer in the catalog (never deleted automatically)'
 }
 
+type OrphanKind = Parameters<typeof orphanNote>[0]
+
+/** One drift line for each managed object at the provider whose key the catalog no longer has. */
+function orphans(held: Record<OrphanKind, ReadonlyArray<{ id: string, key?: string | null, managed?: boolean }>>, knownKeys: ReadonlySet<string>, droppedQuotas: ReadonlySet<string>): SyncLogEntry[] {
+  return (Object.keys(held) as OrphanKind[]).flatMap(kind => held[kind].flatMap(({ managed = false, ...item }): SyncLogEntry[] =>
+    managed && item.key && !knownKeys.has(item.key)
+      ? [{ action: 'drift', kind, key: item.key, id: item.id, note: orphanNote(kind, { managed, ...item }, droppedQuotas.has(item.key)) }]
+      : []))
+}
+
 /**
  * The whole provider reconciliation behind `nuxt-backend billing sync`
  * on Polar, through its adapter. Exported for tests (the adapter is
@@ -527,17 +537,11 @@ export async function syncBillingCatalog(
     ...planQuotasKeys(catalog),
     ...derivedPassKeys(catalog),
   ])
-  const droppedQuotas = new Set(droppedQuotasKeys(catalog))
   const unpriced = unpricedPlanProducts(catalog, managedProducts)
   log.push(...unpriced)
   keepSoldIds(ids, previous, Object.fromEntries(unpriced.map(({ id, key }) => [id!, key])))
-  for (const [kind, items] of [['meter', heldMeters], ['product', managedProducts], ['feature', heldFeatures], ['checkout-field', heldCheckoutFields]] as const) {
-    for (const { managed = false, ...item } of items) {
-      if (managed && item.key && !knownKeys.has(item.key)) {
-        log.push({ action: 'drift', kind, key: item.key, id: item.id, note: orphanNote(kind, { managed, ...item }, droppedQuotas.has(item.key)) })
-      }
-    }
-  }
+  const held = { 'meter': heldMeters, 'product': managedProducts, 'feature': heldFeatures, 'checkout-field': heldCheckoutFields }
+  log.push(...orphans(held, knownKeys, new Set(droppedQuotasKeys(catalog))))
 
   // --- Webhook endpoint ---
   const webhook = options.webhookUrl ? await syncWebhookEndpoint(provider, 'polar', { url: options.webhookUrl, dryRun, blocked: options.webhookBlocked }, log) : undefined

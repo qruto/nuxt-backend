@@ -73,7 +73,7 @@ export async function readAppHealth(event: RequestEvent): Promise<AppHealth> {
   const signal = AbortSignal.timeout(BACKEND_TIMEOUT_MS)
   try {
     const token = await Promise.race([sessionToken(event), aborted(signal)])
-    // fallow-ignore-next-line security-sink -- destination is the deployment site URL from runtime config and the fixed health path, never the request; verified 2026-10-19
+    // fallow-ignore-next-line security-sinks -- destination is the deployment site URL from runtime config and the fixed health path, never the request; verified 2026-10-19
     const response = await fetch(`${siteUrl}${DEFAULT_HEALTH_PATH}?${query}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       signal,

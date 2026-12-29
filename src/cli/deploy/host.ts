@@ -85,7 +85,7 @@ export class VercelCliError extends Error {}
 function runVercel(rootDir: string, args: string[], input?: string): Promise<string> {
   const windows = process.platform === 'win32'
   return new Promise((resolve, reject) => {
-    // fallow-ignore-next-line security-sink -- the developer's own Vercel CLI, run with fixed subcommands and env names; a value travels on stdin, never as an argument; verified 2026-10-27
+    // fallow-ignore-next-line security-sinks -- the developer's own Vercel CLI, run with fixed subcommands and env names; a value travels on stdin, never as an argument; verified 2026-10-27
     const child = endWithProcess(spawn(windows ? 'vercel.cmd' : 'vercel', args, { cwd: rootDir, stdio: 'pipe', shell: windows, windowsHide: true }))
     let output = ''
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {

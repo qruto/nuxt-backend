@@ -31,7 +31,7 @@ function timeOf(key: string, field: string, value: string | Date | undefined): n
   return time
 }
 
-const isWhole = (value: unknown, min = 1): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= min
+const isWhole = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 
 /** A plan or pack named by a discount's scope, refused when the catalog has no such one or does not sell it. */
 function requireScope(key: string, discount: CatalogDiscount, catalog: Catalog): void {

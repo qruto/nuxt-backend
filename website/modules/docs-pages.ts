@@ -41,49 +41,50 @@ import { wrapPmBlocks } from '../shared/pm-blocks'
 // date, never a wrong one; without git at all, no page gets one. The build
 // logs how many pages went without.
 
+/**
+ * The files a NUL-separated `git log --name-only` names, each with the date
+ * of its newest commit, by absolute path: none for a file whose newest
+ * commit is a shallow clone's boundary.
+ */
+function newestDates(log: string, boundaries: ReadonlySet<string>, dir: string): Map<string, string> {
+  const dates = new Map<string, string>()
+  const seen = new Set<string>()
+  // Newest first: a file's first entry is its last change.
+  for (const commit of log.replace(/^\0/, '').split('\0\0')) {
+    const [header, ...names] = commit.split('\0')
+    const [hash, committed] = header!.split(' ')
+    for (const name of names) {
+      // The first name after a header comes after the newline that ends it.
+      const file = resolve(dir, name.replace(/^\n/, ''))
+      if (!name || seen.has(file)) continue
+      seen.add(file)
+      // The commit time as seconds, written in UTC: `%cI` prints a UTC offset
+      // as `Z` or as `+00:00`, depending on the git version.
+      if (!boundaries.has(hash!)) dates.set(file, new Date(Number(committed) * 1000).toISOString().replace('.000Z', 'Z'))
+    }
+  }
+  return dates
+}
+
 /** Every file under `dir` with the date of its last commit, by absolute path. */
 export function lastCommitDates(dir: string): Map<string, string> {
-  const dates = new Map<string, string>()
   let log: string
   let shallow: string
   // The repository that holds `dir`, whatever GIT_DIR a hook has exported.
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
   try {
     // NUL-separated and unquoted, so any file name reads back as written. A
-    // header starts with a NUL of its own, so it follows an empty field,
-    // which no file name can be.
+    // header starts with a NUL of its own, so two of them part the commits.
     log = execFileSync('git', ['-c', 'core.quotePath=false', 'log', '-z', '--format=%x00%H %ct', '--name-only', '--relative', '--', '.'], { cwd: dir, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     // Where the clone records its boundary: the common git dir, which a
     // linked worktree shares, not the worktree's own.
     shallow = resolve(dir, execFileSync('git', ['rev-parse', '--git-path', 'shallow'], { cwd: dir, env, encoding: 'utf8' }).trim())
   }
   catch {
-    return dates
+    return new Map()
   }
   const boundaries = new Set(existsSync(shallow) ? readFileSync(shallow, 'utf8').split('\n').filter(Boolean) : [])
-  const fields = log.split('\0')
-  let date: string | undefined
-  let first = false
-  for (let i = 0; i < fields.length; i++) {
-    if (fields[i] === '') {
-      const header = fields[++i]
-      if (!header) continue
-      // The commit time as seconds, written in UTC: `%cI` prints a UTC offset
-      // as `Z` or as `+00:00`, depending on the git version.
-      const [hash, committed] = header.split(' ')
-      date = boundaries.has(hash!) ? undefined : new Date(Number(committed) * 1000).toISOString().replace('.000Z', 'Z')
-      first = true
-      continue
-    }
-    // The first name after a header comes after the newline that ends it.
-    const name = first ? fields[i]!.replace(/^\n/, '') : fields[i]!
-    first = false
-    const file = resolve(dir, name)
-    // Newest first: a file's first entry is its last change.
-    if (name && !dates.has(file)) dates.set(file, date ?? '')
-  }
-  for (const [file, value] of dates) if (!value) dates.delete(file)
-  return dates
+  return newestDates(log, boundaries, dir)
 }
 
 /** Date a parsed page: the column the page reads, and the meta Docus's sitemap reads. */

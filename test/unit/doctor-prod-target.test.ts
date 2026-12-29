@@ -263,8 +263,8 @@ describe('the page paths', () => {
     deployed.authConfig = paths('/join')
     const report = await doctor(['--only', 'billing'])
 
-    // Billing's own reads of the deployment, the meter mirror's lag and the failed effects, are the only runs.
-    expect(vi.mocked(runConvex).mock.calls.filter(([, args]) => args[0] === 'run' && !args.some(arg => arg === 'records:mirrorDrift' || arg.includes('billingEffects')))).toEqual([])
+    // Billing's own reads of the deployment, the meter mirror's lag, the failed effects and the unreadable deliveries, are the only runs.
+    expect(vi.mocked(runConvex).mock.calls.filter(([, args]) => args[0] === 'run' && !args.some(arg => arg === 'records:mirrorDrift' || arg === 'pipeline:unreadableDeliveries' || arg.includes('billingEffects')))).toEqual([])
     expect(report.data.findings.some(finding => finding.id === 'page-paths')).toBe(false)
   })
 })

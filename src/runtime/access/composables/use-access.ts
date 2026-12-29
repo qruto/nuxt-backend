@@ -1,4 +1,4 @@
-import type { DefaultFunctionArgs, FunctionReference } from 'convex/server'
+import type { FunctionReference } from 'convex/server'
 import { computed, inject, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { useRoute, useRouter } from '#imports'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
@@ -6,11 +6,13 @@ import type { AdminAccess, AccessPhaseState, AdmitResult, MemberTicket } from '.
 import type { AccessPhase, InviteKind, InviteStatus } from '../../../convex/access/tickets'
 import { normalizeShareCode } from '../../../convex/billing/referrals/rules'
 import { useActions } from '../../core/utils/actions'
+import { adminCalls, useAdminRead } from '../../core/utils/admin-read'
 import type { BackendError } from '../../core/utils/backend-error'
 import { forgetInvite, keepInvite, keptInvite, takeInviteFromAddress } from '../utils/kept-invite'
 import { onPageOpen } from '../../core/utils/page-open'
 import { diagnostics } from '../../core/utils/diagnostics'
 import { awaitable, useLiveQuery } from '../../core/utils/live-query'
+import { useSessionGate } from '../../core/utils/session-gate'
 import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 import { usePageOrigin } from '../../core/utils/page-origin'
@@ -297,36 +299,16 @@ export interface UseAdminAccessReturn {
  */
 export function useAdminAccess(options: UseAdminAccessOptions = {}): UseAdminAccessReturn {
   const api = useBackendNamespace<AccessApiRefs>('access', 'useAdminAccess', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
-  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api.getAdminAccess, () => (signedOut.value ? 'skip' : {}))
-  const actions = useActions({ signedOut: () => signedOut.value })
-  const { isPending, run } = actions
-  const call = <A extends DefaultFunctionArgs, R>(ref: FunctionReference<'mutation', 'public', A, R> | undefined, name: string) => {
-    if (!ref && diagnostics.enabled) console.warn(missingFunction(name, 'useAdminAccess()').message)
-    const mutate = ref ? useMutation(ref) : null
-    return (args: A) => run(async () => {
-      if (!mutate) throw missingFunction(name, 'useAdminAccess()')
-      return await mutate(args as never) as R
-    })
-  }
+  const { data, state, run } = useAdminRead(api.getAdminAccess, () => ({}))
+  const call = adminCalls(run, 'useAdminAccess()')
   const setPhase = call(api.setAccessPhase, 'setAccessPhase')
   const createInvite = call(api.createInvite, 'createInvite')
   const revoke = call(api.revokeInvite, 'revokeInvite')
   const admit = call(api.admitEmails, 'admitEmails')
 
-  const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
-    console: computed(() => {
-      if (authLoading.value) return undefined
-      if (signedOut.value || read.error.value?.code === 'forbidden') return null
-      return read.data.value
-    }),
-    isLoading: combined.isLoading,
-    isReady: combined.isReady,
-    isPending,
-    error: combined.error,
+    console: data,
+    ...state,
     setPhase: async (phase) => {
       await setPhase({ phase })
     },
@@ -394,9 +376,7 @@ const missingTickets = (name: string) => missingFunction(name, 'useMemberTicket(
  */
 export function useMemberTicket(options: UseMemberTicketOptions = {}): UseMemberTicketReturn {
   const api = useBackendNamespace<AccessApiRefs>('access', 'useMemberTicket', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
-  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const authLoading = computed(() => auth != null && auth.isLoading.value)
+  const { signedOut, authLoading } = useSessionGate()
   if (!api.getMemberTicket && diagnostics.enabled) console.warn(missingTickets('getMemberTicket').message)
   const read = useLiveQuery(api.getMemberTicket, () => (signedOut.value ? 'skip' : {}))
   const runIssue = api.issueMemberTicket ? useMutation(api.issueMemberTicket) : null

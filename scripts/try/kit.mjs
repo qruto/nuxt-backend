@@ -114,7 +114,7 @@ export async function sandboxCatalog() {
 
 /** `portless <args>`, synchronously; `{ status, stdout, stderr }`. */
 export function portless(args, env = childEnv()) {
-  // fallow-ignore-next-line security-sink -- the repository's own portless binary, no shell, with subcommands and names the kit builds itself; verified 2026-10-19
+  // fallow-ignore-next-line security-sinks -- the repository's own portless binary, no shell, with subcommands and names the kit builds itself; verified 2026-10-19
   const result = spawnSync(bin('portless'), args, { cwd: root, env, encoding: 'utf8' })
   return { status: result.status ?? 1, stdout: (result.stdout ?? '').trim(), stderr: (result.stderr ?? '').trim() }
 }
@@ -225,7 +225,7 @@ export async function portHolder(env, key = localAdminKey(env.CONVEX_DEPLOYMENT 
   const ports = localPorts(env)
   let response
   try {
-    // fallow-ignore-next-line security-sink -- a loopback URL on the local deployment's own port, from website/.env.local; verified 2026-10-19
+    // fallow-ignore-next-line security-sinks -- a loopback URL on the local deployment's own port, from website/.env.local; verified 2026-10-19
     response = await fetch(`http://127.0.0.1:${ports.cloud}/api/check_admin_key`, { headers: key ? { authorization: `Convex ${key}` } : {}, signal: AbortSignal.timeout(2_000) })
   }
   catch {
@@ -243,7 +243,7 @@ export function foreignPortsMessage(env) {
 
 /** `GET` one of Better Auth's routes on a local deployment's site URL. */
 function authRoute(siteUrl, path, timeoutMs) {
-  // fallow-ignore-next-line security-sink -- the local deployment's own loopback site URL, from the ports website/.env.local names; verified 2026-10-19
+  // fallow-ignore-next-line security-sinks -- the local deployment's own loopback site URL, from the ports website/.env.local names; verified 2026-10-19
   return fetch(new URL(`/api/auth${path}`, siteUrl), { signal: AbortSignal.timeout(timeoutMs) })
 }
 
@@ -301,7 +301,7 @@ export function createSession() {
     end,
     /** Start a child printing to the terminal, in its own process group. */
     start(command, args, options) {
-      // fallow-ignore-next-line security-sink -- the repository's own installed tools (convex, portless, nuxt) and this Node binary, no shell, with arguments the kit builds itself; verified 2026-10-19
+      // fallow-ignore-next-line security-sinks -- the repository's own installed tools (convex, portless, nuxt) and this Node binary, no shell, with arguments the kit builds itself; verified 2026-10-19
       const child = spawn(command, args, { stdio: ['ignore', 'inherit', 'inherit'], detached: true, ...options })
       const exited = new Promise(done => child.on('exit', (code, signal) => done(code ?? (signal ? 130 : 1))))
       children.push({ child, exited })

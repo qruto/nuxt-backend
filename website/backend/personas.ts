@@ -128,6 +128,35 @@ async function ensureMember(ctx: MutationCtx, organizationId: string, userId: st
   return members.page.length === 0 ? await create(ctx, 'member', { organizationId, userId, role, createdAt: now }) : null
 }
 
+type Seeded = typeof vSeeded.type
+
+/** The seeded persona whose workspace this one joins. */
+function hostOf(persona: Persona, seeded: ReadonlyMap<string, Seeded>): Seeded {
+  const host = persona.joins && seeded.get(persona.joins.persona)
+  if (!host) throw new Error(`Persona ${persona.key} joins ${persona.joins?.persona}, which is not seeded before it.`)
+  return host
+}
+
+/** Make an account a member of its host's workspace, with the activity a real invitation leaves on the workspace's trail. */
+async function joinHost(ctx: MutationCtx, userId: string, { role }: NonNullable<Persona['joins']>, host: Seeded, now: number): Promise<string> {
+  const { workspaceId } = host
+  if (await ensureMember(ctx, workspaceId, userId, role, now)) {
+    await audit.recordBackendEvent(ctx, { type: 'workspace.member_invited', actor: { userId: host.userId }, entityId: workspaceId, data: { role } })
+    await audit.recordBackendEvent(ctx, { type: 'workspace.invitation_accepted', actor: { userId }, entityId: workspaceId, data: { role } })
+  }
+  return workspaceId
+}
+
+/** An account's own workspace: a team one by the persona's key, or the personal one a sign-up gets. */
+async function ownWorkspace(ctx: MutationCtx, userId: string, persona: Persona, now: number): Promise<string> {
+  const { workspaceId, created } = persona.workspace
+    ? await ensureWorkspace(ctx, `try-${persona.key}`, persona.workspace, now)
+    : await ensureWorkspace(ctx, `personal-${userId.toLowerCase()}`, `${persona.name}'s workspace`, now)
+  await ensureMember(ctx, workspaceId, userId, 'owner', now)
+  if (created && persona.workspace) await audit.recordBackendEvent(ctx, { type: 'workspace.created', actor: { userId }, entityId: workspaceId })
+  return workspaceId
+}
+
 /**
  * Seed the personas' accounts, in order: a persona that joins another's
  * workspace comes after it. Each gets the workspace a sign-up would (a
@@ -146,27 +175,9 @@ export const seed = internalMutation({
     const seeded = new Map<string, typeof vSeeded.type>()
     for (const persona of personas) {
       const { userId, created } = await ensureUser(ctx, persona, now)
-      let workspaceId: string
-      if (persona.joins) {
-        const host = seeded.get(persona.joins.persona)
-        if (!host) throw new Error(`Persona ${persona.key} joins ${persona.joins.persona}, which is not seeded before it.`)
-        workspaceId = host.workspaceId
-        const memberId = await ensureMember(ctx, workspaceId, userId, persona.joins.role, now)
-        // The activity a real invitation leaves on the workspace's trail.
-        if (memberId) {
-          await audit.recordBackendEvent(ctx, { type: 'workspace.member_invited', actor: { userId: host.userId }, entityId: workspaceId, data: { role: persona.joins.role } })
-          await audit.recordBackendEvent(ctx, { type: 'workspace.invitation_accepted', actor: { userId }, entityId: workspaceId, data: { role: persona.joins.role } })
-        }
-      }
-      else {
-        // A team workspace by the persona's key, or the personal one a sign-up gets.
-        const workspace = persona.workspace
-          ? await ensureWorkspace(ctx, `try-${persona.key}`, persona.workspace, now)
-          : await ensureWorkspace(ctx, `personal-${userId.toLowerCase()}`, `${persona.name}'s workspace`, now)
-        workspaceId = workspace.workspaceId
-        await ensureMember(ctx, workspaceId, userId, 'owner', now)
-        if (workspace.created && persona.workspace) await audit.recordBackendEvent(ctx, { type: 'workspace.created', actor: { userId }, entityId: workspaceId })
-      }
+      const workspaceId = persona.joins
+        ? await joinHost(ctx, userId, persona.joins, hostOf(persona, seeded), now)
+        : await ownWorkspace(ctx, userId, persona, now)
       seeded.set(persona.key, { key: persona.key, userId, workspaceId, created })
     }
     return [...seeded.values()]

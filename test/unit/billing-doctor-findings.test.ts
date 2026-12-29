@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runConvex } from '#hub/convex-cli'
-import { failedEffectFindings } from '../../src/diagnostics/checks/billing'
+import { failedEffectFindings, unreadableDeliveryFindings } from '../../src/diagnostics/checks/billing'
 import { collectBillingFindings, productionCatalogFindings, type BillingOrganizationState } from '../../src/cli/billing/doctor'
 import type { Catalog } from '#hub/catalog'
 
@@ -165,5 +165,40 @@ describe('doctor\'s failed billing effects', () => {
     expect(await failedEffectFindings(root, { prod: false })).toEqual([])
     vi.mocked(runConvex).mockRejectedValue(new Error('offline'))
     expect(await failedEffectFindings(root, { prod: false })).toEqual([])
+  })
+})
+
+describe('the billing deliveries nothing could read', () => {
+  const root = '/app'
+  const row = (index: number, objects = `order.paid ord_${index}`) => ({ deliveryId: `wh_${index}`, objects, receivedAt: Date.UTC(2026, 11, 20, 12) - index })
+  const log = (rows: unknown) => vi.mocked(runConvex).mockResolvedValue({ stdout: JSON.stringify(rows), stderr: '' } as never)
+
+  it('counts them, dates the last, names each object once and says how to have it sent again', async () => {
+    log([row(1, 'subscription.updated sub_9'), row(2, 'subscription.updated sub_9, order.paid ord_2')])
+    const [found] = await unreadableDeliveryFindings(root, { prod: false })
+    expect(found).toMatchObject({ id: 'billing-unreadable', status: 'warn', message: expect.stringContaining('2 billing deliveries of the last 30 days could not be read, the last on 2026-12-20: subscription.updated sub_9, order.paid ord_2. ') })
+    expect(found!.fixHint).toMatch(/^Send each one again from the webhook log .*npx nuxt-backend billing resync; an order/)
+    const args = vi.mocked(runConvex).mock.lastCall![1]
+    expect(args.slice(0, -1)).toEqual(['run', '--component', 'backend', 'pipeline:unreadableDeliveries'])
+    const { since, limit } = JSON.parse(args.at(-1)!) as { since: number, limit: number }
+    expect(limit).toBe(200)
+    expect(Date.now() - since).toBeGreaterThanOrEqual(30 * 24 * 60 * 60 * 1000)
+  })
+
+  it('names ten objects at most, says "or more" at the most it reads, and asks production', async () => {
+    log(Array.from({ length: 200 }, (_, index) => row(index)))
+    const [found] = await unreadableDeliveryFindings(root, { prod: true })
+    expect(found!.message).toMatch(/^200 or more billing deliveries .*order\.paid ord_9 and 190 more\. /)
+    expect(found!.fixHint).toContain('npx nuxt-backend billing resync --prod --yes;')
+    expect(vi.mocked(runConvex).mock.lastCall![1]).toContain('--prod')
+  })
+
+  it('passes with none, and says nothing when the deployment cannot be read or has no such function', async () => {
+    log([])
+    expect((await unreadableDeliveryFindings(root, { prod: false }))[0]).toMatchObject({ id: 'billing-unreadable', status: 'pass' })
+    log({})
+    expect(await unreadableDeliveryFindings(root, { prod: false })).toEqual([])
+    vi.mocked(runConvex).mockRejectedValue(new Error('Could not find function for pipeline:unreadableDeliveries'))
+    expect(await unreadableDeliveryFindings(root, { prod: false })).toEqual([])
   })
 })

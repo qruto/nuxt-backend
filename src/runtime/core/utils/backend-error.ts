@@ -95,3 +95,15 @@ export function isUnworded(failure: BackendError): boolean {
 export function isTransient(failure: BackendError): boolean {
   return failure.code === 'unavailable' || failure.code === 'not_ready' || failure.code === 'rate_limited'
 }
+
+/**
+ * The seconds a rate-limited failure says to wait, rounded up so a countdown
+ * never lets the user retry early; `null` for any other failure, or a limit
+ * that gave no wait. The package's own limits send it; Better Auth's built-in
+ * limiter (off unless an app turns it on) puts it in a header the client
+ * drops, so its refusals have none.
+ */
+export function secondsToWait(failure: BackendError | null): number | null {
+  if (failure?.code !== 'rate_limited' || typeof failure.data.retryAfter !== 'number') return null
+  return Math.max(1, Math.ceil(failure.data.retryAfter / 1000))
+}
