@@ -98,6 +98,10 @@ const PRICING_LABELS = {
   finishingPurchase: 'Finishing your purchase…',
   // Back from a checkout whose payment the provider says failed.
   paymentFailed: 'Your payment didn\'t go through. You weren\'t charged, and you can try again.',
+  // A plan the app's earlier payment provider still bills, which a plan bought here does not end. {plan} is its name, or `formerPlan` where the app no longer knows it.
+  formerPlan: 'Your earlier plan',
+  formerBilled: '{plan} is still paid through {provider}, our previous payment provider, and buying a plan here doesn\'t end it. To cancel it, use the link in the receipts {provider} emailed you.',
+  formerContact: 'Can\'t find it? Contact us',
   // Cancelling takes one step: what ends when, and the one button that cancels.
   confirmTitle: 'Cancel the plan',
   confirmEnds: 'The plan ends on {date}. Everything it includes stays until then.',

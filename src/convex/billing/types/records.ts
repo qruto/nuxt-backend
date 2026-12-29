@@ -673,6 +673,15 @@ export interface CreditBalance {
   rollover?: boolean
 }
 
+/** A plan that still runs at the provider the app billed with before it changed `BILLING_PROVIDER`. Only that provider can change or cancel it. */
+export interface FormerPlan {
+  provider: BillingProviderName
+  /** The plan's catalog key; `null` where `billing.generated.ts` no longer holds that provider's ids. */
+  plan: string | null
+  /** When it ends, epoch ms, for one set to end before the app changed its provider; `null` for one that renews there. */
+  endsAt: number | null
+}
+
 /** The checkout the billing entity has open: what a second `createCheckout` returns. */
 export interface OpenCheckout {
   /** The plan's catalog key, for a plan; absent for a pack. */
@@ -715,6 +724,8 @@ export interface Billing {
   subscriptions: Subscription[]
   /** The plan pass the entity holds, `null` for none. */
   pass: PlanPass | null
+  /** The paid plan the entity still has at a former provider, `null` for none. Neither `plan` nor `subscription` reads it. */
+  former: FormerPlan | null
   credits: CreditBalance[]
   /**
    * The newest checkout the caller opened and can still pay through, as a

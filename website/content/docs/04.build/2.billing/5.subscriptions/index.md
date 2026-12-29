@@ -101,6 +101,7 @@ Only your catalog counts. Something you add in the provider's dashboard, such as
 | `isPastDue` | The last payment failed |
 | `isPaused`, `resumesAt` | Paused, and until when |
 | `cancelAtPeriodEnd` | Set to end |
+| `former` | A paid plan still at [the provider you billed with before](/docs/build/billing/providers#change-provider-later): `{ provider, plan, endsAt }` |
 | `pendingChange` | A change that waits: `{ plan, interval, appliesAt }` |
 | `canManage` | This person may change the plan |
 | `canPause` | The provider can pause |

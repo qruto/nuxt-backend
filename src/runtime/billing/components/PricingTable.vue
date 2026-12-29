@@ -5,8 +5,10 @@ import type { PricingInterval } from '../composables/use-pricing'
 import { usePricingTable, type PricingSuccessUrls } from '../composables/use-pricing-table'
 import { busyAttributes } from '../../core/a11y'
 import { returnFocus } from '../../core/utils/focus-return'
+import { useFormerPlanNote } from '../utils/former-plan'
 import { useMeterUnit } from '../utils/meter-unit'
 import type { CreditPack, PricingContact, PricingPlan } from '../../config'
+import FormerPlanNote from './FormerPlanNote.vue'
 import { providePricingTableContext, type PlanAction, type PricingSlotContext, type PricingTableSlots, type ResolvedPlan } from './pricing-table'
 import type { BackendError } from '../../core/utils/backend-error'
 
@@ -214,6 +216,9 @@ onMounted(() => {
   })
 })
 
+// Someone the provider before this one still bills can buy a second plan here: the table says so first.
+const { note: formerNote, contact: formerContact } = useFormerPlanNote(billing, plan => resolvedPlans.value.find(card => card.key === plan)?.name, () => t('formerPlan'))
+const formerText = computed(() => (onSale.value && !billing.isSubscribed.value && formerNote.value?.endsAt === null ? t('formerBilled', formerNote.value.words) : null))
 const listsPacks = computed(() => onSale.value && props.showPacks && resolvedPacks.value.length > 0)
 const busy = table.isLoading
 </script>
@@ -250,6 +255,12 @@ const busy = table.isLoading
     >
       {{ t('paymentFailed') }}
     </p>
+    <FormerPlanNote
+      area="pricing"
+      :text="formerText"
+      :contact="formerContact"
+      :contact-text="t('formerContact')"
+    />
     <template v-if="switchesInterval">
       <slot
         name="interval"

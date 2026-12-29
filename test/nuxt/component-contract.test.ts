@@ -185,6 +185,7 @@ const billing = {
   isPending: computed(() => false),
   canManage: computed(() => world.canManage.value),
   canTrial: computed(() => world.subscription.value === null),
+  former: computed(() => null),
   error: computed(() => world.billingError.value),
   status: computed(() => (world.subscription.value?.status as string | undefined) ?? null),
   cancelAtPeriodEnd: computed(() => world.subscription.value?.cancelAtPeriodEnd === true),

@@ -1328,6 +1328,29 @@ describe('multipleSubscriptions', () => {
     expect(result.plan).toBe('a')
   })
 
+  it.each(['stripe', 'dodo', 'creem'] as const)('names the paid plan %s still bills after the app changed its provider, and reads it as no plan of this one', async (provider) => {
+    const former = { ...first, provider, subscriptionId: 'sub_former', productId: 'price_b_year' }
+    const billing = make({ products: { sandbox: { polar: { products: IDS, meters: {} }, [provider]: { products: { 'b:year': 'price_b_year' }, superseded: { price_a_old: 'a' }, meters: {} } } } } as never)
+    expect(await readBilling(billing, [former])).toMatchObject({ subscription: null, subscriptions: [], former: { provider, plan: 'b', endsAt: null } })
+    // Beside a plan bought here since: both are paid.
+    expect(await readBilling(billing, [former, first])).toMatchObject({ subscription: { id: 'sub_1' }, former: { provider, plan: 'b' } })
+    // By an id the catalog replaced there, or one the app holds no more.
+    expect((await readBilling(billing, [{ ...former, productId: 'price_a_old' }])).former).toMatchObject({ plan: 'a' })
+    expect((await readBilling(billing, [{ ...former, productId: 'price_gone' }])).former).toMatchObject({ plan: null })
+    // One set to end is over once its date passes; a trial past its end went on there.
+    const endsAt = Date.now() + DAY
+    expect((await readBilling(billing, [{ ...former, cancelAtPeriodEnd: true, currentPeriodEnd: endsAt }])).former).toEqual({ provider, plan: 'b', endsAt })
+    expect((await readBilling(billing, [{ ...former, status: 'trialing', trialEnd: Date.now() - DAY }])).former).toMatchObject({ plan: 'b' })
+  })
+
+  it('names no former plan where none is paid: over, unpaid, free or this provider\'s own', async () => {
+    const billing = make()
+    const former = { ...first, provider: 'stripe', subscriptionId: 'sub_former', productId: 'price_a' }
+    for (const row of [first, { ...former, status: 'ended', endedAt: Date.now() - DAY }, { ...former, status: 'incomplete' }, { ...former, amount: 0 }, { ...former, extra: true }, { ...former, cancelAtPeriodEnd: true, currentPeriodEnd: Date.now() - DAY }]) {
+      expect((await readBilling(billing, [row])).former).toBeNull()
+    }
+  })
+
   it('lists every live one, the current one first and readable on its own', async () => {
     const billing = make({ multipleSubscriptions: true })
 

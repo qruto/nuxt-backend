@@ -4,7 +4,9 @@ import { busyAttributes } from '../../core/a11y'
 import { valueLabel } from '../../core/composables/use-labels'
 import type { EntitlementBenefit } from '../../../convex/billing/types/records.js'
 import type { WorkspaceBillingProps } from '../../parts'
+import { useFormerPlanNote } from '../utils/former-plan'
 import CancelConfirmGroup from './CancelConfirmGroup.vue'
+import FormerPlanNote from './FormerPlanNote.vue'
 import type { PlanState, WorkspaceBillingAction } from './workspace-billing'
 import WorkspaceBillingPause from './WorkspaceBillingPause.vue'
 import WorkspaceBillingSwitch from './WorkspaceBillingSwitch.vue'
@@ -70,6 +72,14 @@ const finishing = computed(() => props.billing.isFinishingCheckout.value)
 const loading = section.plan.isLoading
 const failed = computed(() => section.plan.state.value === 'error')
 const managing = computed(() => props.billing.canManage.value)
+
+// A plan the provider before this one still bills: no button here can change it, so the section says where to.
+const { note: former, contact } = useFormerPlanNote(props.billing, view.planName, () => t('formerPlan'))
+const formerText = computed(() => {
+  if (!former.value) return null
+  const date = section.date(former.value.endsAt)
+  return date ? t('formerEnds', { ...former.value.words, date }) : t('formerBilled', former.value.words)
+})
 
 /** A button of the section: busy while its own action runs, and keeping focus through it. */
 const pending = (key: string) => view.context.value.pending === key
@@ -180,6 +190,12 @@ const benefitsTitle = view.partId('benefits', 'title')
         {{ t('pastDueHint') }}
       </p>
     </template>
+    <FormerPlanNote
+      area="settings"
+      :text="formerText"
+      :contact="contact"
+      :contact-text="t('formerContact')"
+    />
     <div
       v-if="section.benefits.value.length > 0"
       data-settings="benefits"

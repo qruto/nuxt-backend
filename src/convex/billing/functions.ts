@@ -12,7 +12,7 @@ import type { BillingQuotas } from './quotas.js'
 import type { BillingRevenue } from './revenue.js'
 import { REVENUE_INTERVALS } from './types/revenue.js'
 import type { BillingSubscriptions } from './subscriptions.js'
-import type { Billing, CreditBalance, EntitlementMeter, PlanPass, OpenCheckout } from './types/records.js'
+import type { Billing, CreditBalance, EntitlementMeter, FormerPlan, PlanPass, OpenCheckout } from './types/records.js'
 import { type HeldSubscription, planOfProduct, subscriptionOf } from './catalog-keys.js'
 import type { RunWriteCtx } from './types/base.js'
 import { vBilling, vAdminBilling, vCancellationReason as vReason, vCredits, vFeatures, vInterval, vOrdersPage, vRefund, vAdminRevenue, vUsagePage, vWithdrawal } from './validators.js'
@@ -134,6 +134,24 @@ export function createBillingFunctions(
     return pass ? [pass] : []
   }
 
+  /**
+   * The paid plan the entity still has at a provider the app billed with
+   * before. The records no longer hear from that provider, so one set to
+   * end is over once its date passes, and any other counts as running, a
+   * trial past its end too: it was charged there, as far as we know.
+   */
+  const formerPlan = async (ctx: GenericQueryCtx<GenericDataModel>, entityId: string): Promise<FormerPlan | null> => {
+    const now = Date.now()
+    for (const row of await reads.subscriptions(ctx, entityId)) {
+      if (row.provider === adapter.name || row.endedAt != null || !LIVE_SUBSCRIPTION_STATUSES.has(row.status) || row.amount === 0) continue
+      const endsAt = row.cancelAtPeriodEnd ? row.currentPeriodEnd : null
+      const plan = adapter.planAt(row.provider, row.productId)
+      if ((endsAt !== null && endsAt <= now) || (plan !== null && plan === catalogIds?.free)) continue
+      return { provider: row.provider, plan, endsAt }
+    }
+    return null
+  }
+
   /** The entity's balances on the meters the catalog names, by name. */
   const creditBalances = (meters: EntitlementMeter[]): CreditBalance[] => meters.flatMap((meter) => {
     const name = meterNameById.get(meter.meterId)
@@ -195,6 +213,7 @@ export function createBillingFunctions(
         subscription,
         subscriptions,
         pass: subscription?.pass ?? null,
+        former: await formerPlan(ctx, userId),
         credits: creditBalances(row?.meters ?? []),
         checkout: caller ? await openCheckout(ctx, userId, caller) : null,
       }

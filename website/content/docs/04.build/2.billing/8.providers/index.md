@@ -95,7 +95,9 @@ Your code doesn't change, but your customers do. People who already pay stay wit
 After the change, your app works with the new provider only:
 
 - **A plan at the old provider** can't be changed, paused or cancelled in your app. The call is refused as [`invalid_input` with `former_provider`](/docs/reference/backend/errors#invalid_input), and the message sends the person to the old provider's receipt email. You can also cancel it for them in that provider's dashboard.
-- **People can subscribe again at once.** A plan at the old provider doesn't stand in the way of a new checkout. It isn't cancelled by it either, so ask them to cancel the old one, or do it for them.
+- **The billing section says so.** It names the plan and the old provider, and sends people to the link in its receipts. With [`legal.contactPoints.users`](/docs/ship/compliance/moderation), or else `legal.contact`, set, it links to you too. There is no link to the old provider's portal, because your backend no longer has its key. In a page of yours, read `useBilling().former`.
+- **People can subscribe again at once.** A plan at the old provider doesn't stand in the way of a new checkout. It isn't cancelled by it either, and `<PricingTable>` says that above the plans. Ask them to cancel the old one, or do it for them.
+- **Your app doesn't hear when the old plan ends.** The old provider's events no longer arrive, so the note stays after someone cancels there. Only a plan that was already set to end before the change loses its note by itself, on that date.
 
 ## Good to know
 
