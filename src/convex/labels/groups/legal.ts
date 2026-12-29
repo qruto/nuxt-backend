@@ -24,6 +24,8 @@ const LEGAL_LABELS = {
   thisApp: 'this app',
   // Where the merchant of record keeps a buyer's data, on Stripe, Dodo or Creem ({merchant}, its name); appConfig.backend.legal.locations.billing names it instead.
   merchantLocation: 'Where {merchant}\'s privacy notice says; it may keep them outside the EEA and the UK.',
+  // The merchant of record while the backend cannot say which one it is; it starts the terms' sentence about it.
+  merchantUnnamed: 'Our payment provider',
   // The links between the legal pages.
   nav: 'Legal pages',
   pages: {

@@ -1863,6 +1863,7 @@
       "unset": "Fill in appConfig.backend.legal: {fields}.",
       "thisApp": "this app",
       "merchantLocation": "Where {merchant}'s privacy notice says; it may keep them outside the EEA and the UK.",
+      "merchantUnnamed": "Our payment provider",
       "nav": "Legal pages",
       "pages": {
         "privacy": "Privacy policy",

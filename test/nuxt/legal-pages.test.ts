@@ -25,7 +25,10 @@ import { registerComponents } from '../helpers/register-components'
 await registerComponents('LegalProcessors', 'LegalStorage', 'LegalDetail', 'LegalVersion', 'LegalContactPoints', 'LegalModeration')
 
 let health: { status: string, capabilities: Record<string, string>, merchant?: string, withdrawal?: true, moderation?: string[], uses?: string[] } | null = null
-registerEndpoint(HEALTH_ROUTE, () => health ?? { status: 'failing', capabilities: { data: 'failing' } })
+registerEndpoint(HEALTH_ROUTE, () => {
+  const answer = health ?? { status: 'failing', capabilities: { data: 'failing' } }
+  return new Response(JSON.stringify(answer), { status: answer.status === 'failing' ? 503 : 200, headers: { 'content-type': 'application/json' } })
+})
 
 const { appConfig } = vi.hoisted(() => ({ appConfig: { backend: {} as Record<string, unknown> } }))
 mockNuxtImport('useAppConfig', () => () => appConfig)
@@ -146,6 +149,7 @@ describe('the other legal pages', () => {
 
   it('terms name the merchant of record while billing is in use', async () => {
     health!.capabilities.billing = 'live'
+    health!.merchant = 'polar'
     const wrapper = await mountSuspended(LegalDocument, { props: { page: 'terms' } })
     expect(wrapper.text()).toContain('Polar sells our plans and credits to you as merchant of record')
     expect(wrapper.find('a[href="https://polar.sh/legal/checkout-buyer-terms"]').exists()).toBe(true)
@@ -184,6 +188,28 @@ describe('the other legal pages', () => {
     clearNuxtData('backend-legal-health')
     const dodo = await mountSuspended(LegalDocument, { props: { page: 'terms' } })
     expect(dodo.find('a[href="https://dodopayments.com/legal/buyer-terms"]').exists()).toBe(true)
+  })
+
+  it('reads what a failing app still says: its merchant, its withdrawal button and what it leaves out', async () => {
+    Object.assign(health!, { status: 'failing', merchant: 'stripe', withdrawal: true })
+    Object.assign(health!.capabilities, { billing: 'live', monitoring: 'failing' })
+    const terms = await mountSuspended(LegalDocument, { props: { page: 'terms' } })
+    expect(terms.text()).toContain('Stripe sells our plans and credits to you as merchant of record')
+    expect(terms.find('[data-legal="withdrawal"]').exists()).toBe(true)
+    expect(terms.text()).not.toContain(LABELS.legal.terms.aiTitle)
+    const processors = await mountSuspended(LegalDocument, { props: { page: 'subprocessors' } })
+    expect(processors.find('[data-processor="billing"] th').text()).toBe('Stripe')
+    expect(processors.find('[data-processor="aiGateway"]').exists()).toBe(false)
+  })
+
+  it('names no merchant when the backend could not say which', async () => {
+    health = null
+    const terms = await mountSuspended(LegalDocument, { props: { page: 'terms' } })
+    expect(terms.text()).toContain('Our payment provider sells our plans and credits to you as merchant of record')
+    expect(terms.text()).not.toContain('Polar')
+    const processors = await mountSuspended(LegalDocument, { props: { page: 'subprocessors' } })
+    expect(processors.find('[data-processor="billing"] th').text()).toBe(LABELS.legal.merchantUnnamed)
+    expect(processors.text()).not.toContain('Polar')
   })
 
   it('the subprocessor list links each agreement it has', async () => {
