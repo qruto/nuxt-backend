@@ -4,6 +4,8 @@
  * entries' `section`.
  */
 
+export const JOINED_WORKSPACE = 'Accepting an invitation switches workspaces only when asked'
+
 export const PACK_WITHDRAWAL = 'Credit packs can be withdrawn from'
 
 export const SEQUENCE_RUNS = 'An email series\' finished runs are removed'

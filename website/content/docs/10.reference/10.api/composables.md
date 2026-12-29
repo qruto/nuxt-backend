@@ -369,6 +369,7 @@ interface UsePasskeysReturn {
 interface Passkey {
   id: string
   credentialID?: string
+  userId?: string
   name?: string | null
   deviceType?: string
   backedUp?: boolean

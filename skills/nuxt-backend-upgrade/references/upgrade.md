@@ -170,6 +170,12 @@ agent files and skills.
 | `LegalDetailView` | `UseLegalDetailReturn` |
 | `NUXT_PUBLIC_CONVEX_SITE_URL` | `NUXT_PUBLIC_BACKEND_SITE_URL` |
 
+## [Accepting an invitation switches workspaces only when asked](https://nuxt-backend.dev/docs/operate/releases/upgrade#accepting-an-invitation-switches-workspaces-only-when-asked)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `acceptInvitation(id)` | `acceptInvitation(id, { activate: true })` | reshaped | only on a page of your own that should open the joined workspace: without `activate: true` the person stays in the one they were in |
+
 ## [Credit packs can be withdrawn from](https://nuxt-backend.dev/docs/operate/releases/upgrade#credit-packs-can-be-withdrawn-from)
 
 | Was | Now | Change | Note |
