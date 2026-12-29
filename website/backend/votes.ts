@@ -1,5 +1,5 @@
 import { ShardedCounter } from '@convex-dev/sharded-counter'
-import { backendError, MINUTE, verifyHuman } from 'nuxt-backend/server'
+import { backendError, verifyHuman } from 'nuxt-backend/server'
 import { v } from 'convex/values'
 import { components, internal } from './_generated/api'
 import { action, internalMutation, query } from './_generated/server'
@@ -17,9 +17,6 @@ export const VOTE_IDEAS = [
   { id: 'library-ghost', idea: 'A ghost asks for a library card' },
   { id: 'lonely-cactus', idea: 'A cactus looks for a hug' },
 ] as const
-
-/** Votes one idea takes from everyone together. It is not kept by visitor: that would mean keeping something about them. */
-const PER_MINUTE = { kind: 'token bucket', rate: 60, period: MINUTE } as const
 
 // The counter the docs demos count with (counter.ts), whose names start with
 // a person's id. A few shards an idea are enough for the votes it takes.
@@ -47,7 +44,8 @@ export const record = internalMutation({
   args: { ideaId: v.string() },
   returns: v.null(),
   handler: async (ctx, { ideaId }) => {
-    await backend.limits.limit(ctx, 'vote', { key: ideaId, config: PER_MINUTE, throws: true })
+    // By idea, not by visitor: that would mean keeping something about them. The rate is in backend.ts.
+    await backend.limits.limit(ctx, 'vote', { key: ideaId, throws: true })
     await counter.inc(ctx, keyOf(ideaId))
     return null
   },

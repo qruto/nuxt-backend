@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { addNotesQuota, addSiteSource, addStream, addTryModels, BASE, BASE_LINE, drift, expected, mountRoutes, mountSiteComponents, OWNED, SITE_MODELS, SITE_MOUNTS, SITE_QUOTAS, SITE_SOURCE, SITE_STREAM, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
+import { addNotesQuota, addSiteKeys, addStream, addTryModels, BASE, BASE_LINE, drift, expected, mountRoutes, mountSiteComponents, OWNED, SITE_LIMIT, SITE_MODELS, SITE_MOUNTS, SITE_QUOTAS, SITE_SOURCE, SITE_STREAM, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
 import { routes as templateRoutes } from '../../templates/panels/backend/routes'
 import siteCatalog from '../../website/backend/billing.catalog'
 import { routes as siteRoutes } from '../../website/backend/routes'
@@ -117,12 +117,16 @@ describe('the mount', () => {
     expect(addTryModels(template)).toContain(SITE_MODELS)
   })
 
-  it('names the docs demos\' counters among an account\'s data, which the template has none of', () => {
+  it('names the docs demos\' counters among an account\'s data, and limits the vote, which the template has none of', () => {
     const template = read('templates/panels/backend/backend.ts')
     expect(template).not.toContain('counters')
-    expect(read('website/backend/backend.ts')).toBe(addSiteSource(template))
-    expect(addSiteSource(template)).toContain(`    sources: {\n${SITE_SOURCE}\n      strips: {`)
-    expect(() => addSiteSource('export default 1\n')).toThrow(/sources/)
+    expect(template).not.toContain('limits:')
+    const site = read('website/backend/backend.ts')
+    expect(site).toBe(addSiteKeys(template))
+    expect(site).toContain(`    sources: {\n${SITE_SOURCE}\n      strips: {`)
+    expect(site).toContain(`  ...config,\n${SITE_LIMIT}\n`)
+    expect(() => addSiteKeys('export default 1\n')).toThrow(/config/)
+    expect(() => addSiteKeys('  ...config,\n')).toThrow(/sources/)
   })
 
   it('moves Panels\' pages and leaves the site\'s own where they are', () => {

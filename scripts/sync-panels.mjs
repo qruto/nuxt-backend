@@ -33,7 +33,8 @@
 //   (`backend/tryModels.ts`, the site's own), which draw on its local
 //   deployment when that has no AI gateway key;
 // - `backend/backend.ts` also names those counters among an account's data,
-//   so its export lists them and its erasure deletes them.
+//   so its export lists them and its erasure deletes them, and says how many
+//   votes an idea takes (`backend/votes.ts`).
 //
 // What only the template has (its config, its root component, its
 // stylesheet, its tests) is never copied; what only the site has (its
@@ -198,9 +199,14 @@ export const SITE_SOURCE = `      counters: {
         forget: internal.counter.forgetFor,
       },`
 
-/** The site's backend/backend.ts: the template's, with {@link SITE_SOURCE} first among the account's sources. */
-export function addSiteSource(text) {
+/** The rate limit the site's backend/backend.ts adds: how many votes one idea takes from everyone together (backend/votes.ts). */
+export const SITE_LIMIT = `  // How many votes one idea takes from everyone together (votes.ts).
+  limits: { vote: { kind: 'token bucket', rate: 60, period: 60 * 1000 } },`
+
+/** The site's backend/backend.ts: the template's, with {@link SITE_LIMIT} after its generated config and {@link SITE_SOURCE} first among the account's sources. */
+export function addSiteKeys(text) {
   const lines = text.split('\n')
+  lines.splice(lineAt(lines, '  ...config,', 'backend/backend.ts') + 1, 0, SITE_LIMIT)
   lines.splice(lineAt(lines, '    sources: {', 'backend/backend.ts') + 1, 0, SITE_SOURCE)
   return lines.join('\n')
 }
@@ -232,7 +238,7 @@ export function addStream(text) {
 
 /** The template files the site's copy changes, each with how. */
 const SITE_EDITS = {
-  'backend/backend.ts': addSiteSource,
+  'backend/backend.ts': addSiteKeys,
   'backend/routes.ts': mountRoutes,
   'backend/convex.config.ts': mountSiteComponents,
   'backend/billing.catalog.ts': addNotesQuota,

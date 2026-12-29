@@ -42,6 +42,8 @@ function admitsAddress(email: string): boolean {
 // domain on or changes one.
 export const backend = defineBackend({
   ...config,
+  // How many votes one idea takes from everyone together (votes.ts).
+  limits: { vote: { kind: 'token bucket', rate: 60, period: 60 * 1000 } },
   // Panels' brand: the package's own emails, sign-in codes and receipts
   // included, use the same layout. The logo is public/email-logo.png.
   brand: { ...config.brand, name: 'Panels', logo: '/email-logo.png', address: 'Panels, 1 Example Street, 10115 Berlin, Germany' },
