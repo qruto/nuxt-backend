@@ -12,7 +12,7 @@ For one provider or one flow, do steps 1 to 3, then only its cells.
 ## Rules
 
 - **Test data only.** Sandbox keys, the providers' published test cards, made-up names. Every address is `delivered+<label>@resend.dev`.
-- **A cloud dev deployment only**: `CONVEX_DEPLOYMENT=dev:…` in the root `.env.local`. Never a production deployment, never `--prod`, and no `CONVEX_DEPLOY_KEY` in the shell.
+- **A development deployment only**: a cloud one (`CONVEX_DEPLOYMENT=dev:…` in the root `.env.local`), or the one on this machine that `pnpm try` makes (`website/.env.local`). Never a production deployment, never `--prod`, and no `CONVEX_DEPLOY_KEY` in the shell.
 - **Keys stay unseen.** Go through `scripts/provider.mjs`, which reads them from `.env.sandbox` and prints names alone. Never `cat` an env file, and never run `convex env list` or `convex env get` on a key.
 - **Refund only through the playground's `backend:refundOrder`** (flow 8), never in a provider's dashboard or API: the app's own path is what is tested.
 - **Type the test card into the card fields.** On Creem, never press Google Pay: it offers the person's real card.
@@ -20,7 +20,12 @@ For one provider or one flow, do steps 1 to 3, then only its cells.
 
 ## 1. Start the playground
 
-Needs `.env.local` and `.env.sandbox` at the root of this checkout, and a deployment nobody else is pushing to.
+Choose where to run:
+
+- **On this machine**, when the cloud deployment is busy, close to its plan's limits, or older than the code. `PORTLESS=0 pnpm try` in a tab of its own, then browse the `http://localhost:<port>` it prints. It needs `.env.sandbox`, and nobody pushes to it but you. Every `provider.mjs` command takes `--local`, and `npx convex` runs in `website/`. No provider can reach this machine, so `listen` brings the events (step 3).
+- **On the cloud dev deployment**, for the mails and the provider's own delivery and retries. It needs `.env.local` and `.env.sandbox` at the root of this checkout, and a deployment nobody else is pushing to.
+
+For the cloud deployment:
 
 1. `git status --short website/backend` prints nothing: step 5 restores these files.
 2. `pnpm dev`, in the background. It pushes `website/backend` and serves the site.
@@ -32,6 +37,8 @@ Needs `.env.local` and `.env.sandbox` at the root of this checkout, and a deploy
    ```
 
 A push that fails on rows from an older schema needs `pnpm db:reset`: ask first.
+
+The catalog has a 14-day trial on Studio, and a person's first checkout would start it. For flows 1 to 9, take `trial` out of `website/backend/billing.catalog.ts`.
 
 **Done when** `<origin>/playground` draws Panels and the terminal says that the Convex functions are ready.
 
@@ -48,7 +55,7 @@ Make the first four anew for each provider. A trial is given once per person, an
 | admin, one for the whole run | refunds, the webhook log |
 
 1. Open `<origin>/login` and sign in with `delivered+<label>@resend.dev`. The label is 16 or more lowercase letters and digits, random: whoever knows it can read the codes.
-2. Read the code: `pnpm cli email inbox <address> --json`, field `data.code`.
+2. Read the code: `pnpm cli email inbox <address> --json`, field `data.code`. On this machine no mail goes out: the terminal of `pnpm try` prints the code.
 3. Give the admin the role, after the first sign-in: `npx convex run backend:setUserRole '{"email":"<address>","role":"admin"}'`. If your permissions refuse `convex run`, hand this line to the person.
 
 Keep each person in a browser session of their own (`agent-browser --session <person>`).
@@ -67,9 +74,17 @@ node $P stripe cli doctor
 
 `.env.sandbox` holds `<PROVIDER>_ACCESS_TOKEN`, and `<PROVIDER>_WEBHOOK_SECRET` for Stripe and Creem. Creem test stores expire: `node $P creem store` makes a new one (ask first).
 
+On this machine, add `--local` to each, and hand the events over from a terminal of its own, after the switch:
+
+```sh
+node $P stripe listen --local      # until Ctrl-C, which puts the provider's side back
+```
+
+Stop it before the next switch. Dodo has no `listen`: its events reach this machine only through its own CLI.
+
 The sync writes product ids to `website/backend/billing.generated.ts`, and the running `pnpm dev` pushes them. Read the provider's part of `references/providers.md` before you go on: its webhook, its cards, its limits.
 
-**Done when** `billing check` finds nothing missing, `doctor` reports no billing error, and flow 1 leaves a `webhookDeliveries` row with outcome `ok`. Without that row, fix the endpoint or its secret: `webhookTallies` says whether requests arrive and fail (`invalid_signature`, `missing_secret`).
+**Done when** `billing check` finds nothing missing, `doctor` reports no billing error (run from the root, it may fail "Page paths": that is not about billing), and flow 1 leaves a `webhookDeliveries` row with outcome `ok`. Without that row, fix the endpoint or its secret: `webhookTallies` says whether requests arrive and fail (`invalid_signature`, `missing_secret`).
 
 ## 4. Run the flows
 

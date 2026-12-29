@@ -4,8 +4,11 @@ Ran on 0.7 on 2026-12-16: every flow on Polar, Stripe and Dodo but the dashboard
 
 On every provider:
 
-- **A card form** is an iframe: click a field by its position on a screenshot, then type with the keyboard. Typing by element reference does not reach it, and select-all does not clear it: reload to enter another card.
+- **A card form** is an iframe: click a field by its position on a screenshot, then type with the keyboard. Stripe's takes a click by element reference too. Select-all does not clear a field: reload to enter another card.
 - **A refund** has no button and goes through `backend:refundOrder`, as an administrator who signed in within the last minutes (`reauthentication_required` otherwise). It needs a `reason` from the action's own list, such as `customer_request`.
+- **Referrals:** all `delivered+…` addresses are one mailbox to the app, so none can invite another. Take the referrer's link from a persona of `pnpm try`.
+- **`stay30`** is offered to someone who cancels, and only with `withdrawal` off in `website/backend/backend.ts`.
+- **`billing check`** sends a delivery with a false signature on purpose: the `invalid_signature` tally it leaves is its own.
 - **A dispute**: buy a pack with the provider's dispute card. The order reads `disputed` within seconds and the pack's credits leave.
 
 ## The grid
@@ -50,9 +53,11 @@ A thing the capability table lacks is refused as `unavailable`, reason `provider
 - **Webhook:** the secret is shown once, when the endpoint is made. With `STRIPE_WEBHOOK_SECRET` in `.env.sandbox` the script sets it. Without it, `billing sync` makes the endpoint and stores the secret, unless an endpoint for this URL exists already: then roll its secret in the dashboard.
 - **The renewal card** is the plan's own: in the portal, **Change payment method** on the plan. The wallet's default does not change it, and the API refuses `default_payment_method` under Managed Payments.
 - **Force a renewal** (the API call is proven, and adds a `subscription_update` order of 0): in the dashboard, the subscription, **Run simulation**, advance past the period's end. Or `api POST /v1/subscriptions/<sub> '{"trial_end":"<unix seconds, five minutes ahead>","proration_behavior":"none"}'`: the row reads `trialing` until then. A renewal invoice waits about an hour as a draft: `api POST /v1/invoices/<in>/finalize`, then `/pay`.
+- **A whole month or year** (proven): a test clock. Make the clock and a customer on it with `api`, append one `billingCustomers` row for the workspace with `npx convex import --append` (this machine only), check out, then `api POST /v1/test_helpers/test_clocks/<clock>/advance`.
 - **Recover** (proven): the portal shows **Pay now** first. Paying there keeps the old card on the plan.
 - **Trial:** `'{"trial_end":"<unix seconds>"}'`, or `'{"trial_end":"now"}'`.
-- **Resend:** dashboard, the event, **Resend** (15 days). Same event id, so `duplicate`.
+- **Resend:** dashboard, the event, **Resend** (15 days). Same event id, so `duplicate`. With `listen` (proven): a temporary wrapper in `website/backend/http.ts` that answers 503 once the backend has handled the event makes the listener post the same one again.
+- **Tax** is added by the country Stripe sees the buyer in. From France, Studio's order reads 1440 for the catalog's 1200, and a pack's 600 for 500.
 - **Mails:** a sandbox sends no receipt by itself.
 
 ## Dodo

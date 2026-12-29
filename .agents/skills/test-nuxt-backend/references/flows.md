@@ -57,7 +57,7 @@ Every flow also leaves no `handler_error`, `unreadable` or `refused` delivery. A
 
 ## 5. Cancel and reactivate
 
-Settings, **Cancel plan**, **Confirm cancellation**. Then **Keep plan**.
+Settings, **Cancel plan**, **Cancel my plan**, **Confirm cancellation**. Then **Keep plan**.
 
 **Proof:** `cancelAtPeriodEnd` turns true, then false. `status` stays `active`, and the balance does not move. Settings reads "Cancels at period end" in between. Notice "A subscription was canceled". The provider's own subscription agrees (`api GET`).
 
@@ -104,7 +104,7 @@ Pick the delivery of the pack's payment in `/playground/admin`, tab **Webhooks**
 
 ## 10. Trial start and trial to paid
 
-The catalog has no trial. Add one, and let `pnpm dev` push it:
+Put the trial back, one day long, and let the dev server push it:
 
 ```ts
 // website/backend/billing.catalog.ts, in `studio`

@@ -7,17 +7,24 @@
  *   provider.mjs <provider> switch [--dry-run]
  *   provider.mjs <provider> cli <nuxt-backend arguments…>
  *   provider.mjs <provider> api <METHOD> <path> [json]
+ *   provider.mjs <polar|stripe|creem> listen --local
  *   provider.mjs creem store [--replace]
  *
- * It acts on a cloud dev deployment in `development` only, and refuses a live
- * key. `api` makes no refund: a refund goes through `backend:refundOrder`.
+ * It acts on the cloud dev deployment of the root `.env.local`, or with
+ * `--local` on the deployment on this machine that `pnpm try` made
+ * (`website/.env.local`). Either has to be in `development`, and a live key
+ * is refused. No provider reaches this machine, so `listen` hands the local
+ * deployment the provider's events as they come, signed as the provider
+ * signs them, until Ctrl-C. `api` makes no refund: a refund goes through `backend:refundOrder`.
  * `store` makes a Creem test store without an account and keeps its key in
  * `.env.sandbox`; on Creem, `switch` makes the webhook endpoint too, which
  * `billing sync` does not.
  */
 import { spawnSync } from 'node:child_process'
+import { createHmac, randomBytes } from 'node:crypto'
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
 
@@ -43,14 +50,18 @@ function readEnv(name) {
   return existsSync(path) ? parseEnv(readFileSync(path, 'utf8')) : stop(`No ${name} in ${root}.`)
 }
 
-const [name, command, ...rest] = process.argv.slice(2)
+const onThisMachine = process.argv.includes('--local')
+const [name, command, ...rest] = process.argv.slice(2).filter(arg => arg !== '--local')
 const provider = Object.hasOwn(PROVIDERS, name ?? '') ? PROVIDERS[name] : undefined
-if (!provider || !['switch', 'cli', 'api', 'store'].includes(command) || (command === 'store' && name !== 'creem')) stop('Usage: provider.mjs <polar|stripe|dodo|creem> switch [--dry-run] | cli <arguments…> | api <METHOD> <path> [json] | store [--replace] (creem)')
+if (!provider || !['switch', 'cli', 'api', 'listen', 'store'].includes(command) || (command === 'store' && name !== 'creem') || (command === 'listen' && !(onThisMachine && ['polar', 'stripe', 'creem'].includes(name)))) stop('Usage: provider.mjs <polar|stripe|dodo|creem> [--local] switch [--dry-run] | cli <arguments…> | api <METHOD> <path> [json] | store [--replace] (creem)')
 
-const local = readEnv('.env.local')
-if (!local.CONVEX_DEPLOYMENT?.startsWith('dev:')) stop('The root .env.local names no cloud dev deployment (CONVEX_DEPLOYMENT=dev:…).')
+/** Where the Convex CLI finds the deployment: the site keeps the one on this machine. */
+const home = onThisMachine ? join(root, 'website') : root
+const envFile = onThisMachine ? 'website/.env.local' : '.env.local'
+const local = readEnv(envFile)
+if (!(onThisMachine ? /^(?:local|anonymous):/ : /^dev:/).test(local.CONVEX_DEPLOYMENT ?? '')) stop(onThisMachine ? 'website/.env.local names no deployment on this machine: run `pnpm try` once.' : 'The root .env.local names no cloud dev deployment (CONVEX_DEPLOYMENT=dev:…).')
 const override = OVERRIDES.find(key => key.includes('KEY') || key.includes('TOKEN') || key.includes('SELF_HOSTED') ? local[key] : false)
-if (override) stop(`The root .env.local holds ${override}, which the Convex CLI would follow to another deployment. Remove it first.`)
+if (override) stop(`${envFile} holds ${override}, which the Convex CLI would follow to another deployment. Remove it first.`)
 
 /** Keep values in `.env.sandbox`, in place of the ones it holds; `undefined` drops one. */
 function keep(values) {
@@ -90,14 +101,14 @@ const shell = Object.fromEntries(Object.entries(process.env).filter(([key]) => !
 
 /** One Convex command on the dev deployment: a value goes in on stdin, and a failure never echoes it. */
 function convex(args, input) {
-  const run = spawnSync(join(root, 'node_modules/.bin/convex'), args, { cwd: root, env: shell, input, encoding: 'utf8' })
+  const run = spawnSync(join(root, 'node_modules/.bin/convex'), args, { cwd: home, env: shell, input, encoding: 'utf8' })
   if (run.status !== 0) stop(`convex ${args.join(' ')} failed.`)
   return run.stdout.trim()
 }
 
 /** The repository's own CLI, told whose key it holds. */
 function cli(args) {
-  return spawnSync(process.execPath, [join(root, 'dist/cli.mjs'), ...args], { cwd: root, env: { ...shell, BILLING_PROVIDER: name, BILLING_ACCESS_TOKEN: accessToken }, stdio: 'inherit' }).status ?? 1
+  return spawnSync(process.execPath, [join(root, 'dist/cli.mjs'), ...args], { cwd: home, env: { ...shell, BILLING_PROVIDER: name, BILLING_ACCESS_TOKEN: accessToken }, stdio: 'inherit' }).status ?? 1
 }
 
 /** A provider's answer, without what it keeps secret. */
@@ -125,10 +136,150 @@ async function api([method = 'GET', path = '', json]) {
   process.exitCode = answer.ok ? 0 : 1
 }
 
+/** The seconds before a refused event goes again, as a provider would; after the last it is given up. */
+const RETRIES = [5, 20, 60, 120]
+
+/** Call the provider and answer its JSON; what failed is named by its status alone. */
+async function ask(path, { method = 'GET', body, signal } = {}) {
+  const answer = await fetch(new URL(path, provider.host), { method, signal, headers: { ...provider.headers(accessToken), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) })
+  if (!answer.ok) throw new Error(`${name} answered ${answer.status} to ${method} ${path.split('?')[0]}`)
+  return answer
+}
+
+/** A secret made here, for a provider whose events are signed here: `whsec_` and the base64 of its bytes. */
+const madeSecret = () => `whsec_${randomBytes(32).toString('base64')}`
+
+/**
+ * How each provider's events reach this machine: `open` answers the signing
+ * secret, `next` the events since the last call, `sign` the headers of one
+ * (made at each try, as a signature is good for five minutes), `settled` is
+ * told the last answer to one, and `close` takes down what `open` made.
+ */
+const SOURCES = {
+  // Read back from the API: the types its real endpoint takes, oldest first.
+  stripe: () => {
+    const secret = madeSecret()
+    const since = Math.floor(Date.now() / 1000)
+    const seen = new Set()
+    let types = []
+    return {
+      async open() {
+        const endpoints = (await (await ask('/v1/webhook_endpoints?limit=100')).json()).data
+        types = [...new Set(endpoints.filter(({ url }) => url.endsWith('/billing/events')).flatMap(endpoint => endpoint.enabled_events))]
+        if (types.length === 0) stop('Stripe has no endpoint of this package to copy the event types from: run `switch` on the cloud deployment once.')
+        return secret
+      },
+      async next() {
+        const events = []
+        // Stripe takes at most 20 types a request. An event can show up a little after the second it was made in.
+        const from = Math.max(since, Math.floor(Date.now() / 1000) - 600)
+        for (let at = 0; at < types.length; at += 20) {
+          const query = new URLSearchParams([['limit', '100'], ['created[gte]', String(from)], ...types.slice(at, at + 20).map(type => ['types[]', type])])
+          events.push(...(await (await ask(`/v1/events?${query}`)).json()).data)
+        }
+        const fresh = events.filter(({ id }) => !seen.has(id)).sort((a, b) => a.created - b.created)
+        for (const { id } of fresh) seen.add(id)
+        return fresh.map(event => ({ id: event.id, type: event.type, body: JSON.stringify(event) }))
+      },
+      sign: ({ body }, time) => ({ 'stripe-signature': `t=${time},v1=${createHmac('sha256', secret).update(`${time}.${body}`).digest('hex')}` }),
+    }
+  },
+  // Polar's own stream, which its CLI listens on too. The key it signs with is no Standard Webhooks secret, so they are signed again here.
+  polar: () => {
+    const secret = madeSecret()
+    const key = Buffer.from(secret.slice('whsec_'.length), 'base64')
+    const arrived = []
+    const closing = new AbortController()
+    const read = async () => {
+      const { items: [product] } = await (await ask('/v1/products/?limit=1')).json()
+      const stream = (await ask(`/v1/cli/listen/${product.organization_id}`, { signal: closing.signal })).body.pipeThrough(new TextDecoderStream())
+      let held = ''
+      for await (const chunk of stream) {
+        const lines = `${held}${chunk}`.split('\n')
+        held = lines.pop()
+        for (const line of lines.filter(line => line.startsWith('data:'))) {
+          const { payload, headers = {} } = JSON.parse(line.slice('data:'.length))
+          const body = payload?.payload ?? payload
+          if (!body) continue
+          const text = typeof body === 'string' ? body : JSON.stringify(body)
+          arrived.push({ id: headers['webhook-id'] ?? payload.webhook_event_id, type: JSON.parse(text).type, body: text })
+        }
+      }
+    }
+    return {
+      async open() {
+        void (async () => {
+          while (!closing.signal.aborted) {
+            await read().catch(error => closing.signal.aborted || console.log(`The stream closed (${error.message}); opening it again.`))
+            await sleep(2000)
+          }
+        })()
+        return secret
+      },
+      next: async () => arrived.splice(0),
+      sign: ({ id, body }, time) => ({ 'webhook-id': id, 'webhook-timestamp': String(time), 'webhook-signature': `v1,${createHmac('sha256', key).update(`${id}.${time}.${body}`).digest('base64')}` }),
+      close: async () => closing.abort(),
+    }
+  },
+  // An endpoint in Creem's `cli` mode holds its events until they are fetched and acknowledged; they come signed.
+  creem: () => {
+    let endpoint
+    const seen = new Set()
+    return {
+      async open() {
+        endpoint = await (await ask('/v1/webhooks', { method: 'POST', body: { name: 'nuxt-backend on this machine', delivery_mode: 'cli', events: [] } })).json()
+        return endpoint.secret
+      },
+      async next() {
+        const { items } = await (await ask(`/v1/webhooks/${endpoint.id}/events/pending?limit=100`)).json()
+        const fresh = items.filter(({ id }) => !seen.has(id)).sort((a, b) => a.created_at.localeCompare(b.created_at))
+        for (const { id } of fresh) seen.add(id)
+        return fresh.map(({ id, event_type: type, body, headers }) => ({ id, type, body, headers }))
+      },
+      sign: ({ headers }) => headers,
+      settled: ({ id }, status) => ask(`/v1/webhooks/${endpoint.id}/events/${id}/ack`, { method: 'POST', body: { status_code: status || 599 } }),
+      close: () => ask(`/v1/webhooks/${endpoint.id}`, { method: 'DELETE' }),
+    }
+  },
+}
+
+/** Hand the provider's events to the deployment on this machine until Ctrl-C, and again when it refuses one. */
+async function listen() {
+  const source = SOURCES[name]()
+  const secret = await source.open()
+  if (!secret) stop(`${name} answered without a signing secret.`)
+  convex(['env', 'set', 'BILLING_WEBHOOK_SECRET', '--force'], secret)
+  const target = new URL('/billing/events', local.CONVEX_SITE_URL)
+  let open = true
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, () => { open = false })
+  console.log(`Handing ${name}'s events to ${target}. Ctrl-C stops.`)
+  let waiting = []
+  while (open) {
+    const events = await source.next().catch(error => console.log(`Could not read the events: ${error.message}`)) ?? []
+    waiting.push(...events.map(event => ({ event, tries: 0, at: 0 })))
+    const due = waiting.filter(({ at }) => at <= Date.now())
+    waiting = waiting.filter(({ at }) => at > Date.now())
+    for (const { event, tries } of due) {
+      const headers = { 'content-type': 'application/json', ...source.sign(event, Math.floor(Date.now() / 1000)) }
+      const status = await fetch(target, { method: 'POST', body: event.body, headers }).then(answer => answer.status, () => 0)
+      const wait = status >= 200 && status < 300 ? undefined : RETRIES[tries]
+      console.log(`${new Date().toISOString().slice(11, 19)} ${status} ${event.type} ${event.id}${wait ? `, again in ${wait} s` : ''}`)
+      if (wait) waiting.push({ event, tries: tries + 1, at: Date.now() + wait * 1000 })
+      else await source.settled?.(event, status).catch(error => console.log(error.message))
+    }
+    await sleep(3000)
+  }
+  await source.close?.().catch(error => console.log(error.message))
+  process.exit(0)
+}
+
 if (convex(['env', 'get', 'BACKEND_ENVIRONMENT']) !== 'development') stop('BACKEND_ENVIRONMENT is not `development` on the deployment.')
 
 if (command === 'api') {
   await api(rest)
+}
+else if (command === 'listen') {
+  await listen()
 }
 else if (command === 'cli') {
   if (rest.some(arg => arg.startsWith('--prod') || arg === 'production' || arg === '--env=production') || rest[0] === 'deploy') stop('This script never reaches production.')
@@ -137,7 +288,7 @@ else if (command === 'cli') {
 else {
   // Stripe shows an endpoint's secret once and Creem's is set by hand, so
   // theirs come from .env.sandbox. Polar and Dodo tell the sync theirs.
-  const makesEndpoint = name === 'creem' && !webhookSecret
+  const makesEndpoint = name === 'creem' && !webhookSecret && !onThisMachine
   if (makesEndpoint && !rest.includes('--dry-run')) {
     const url = `${local.CONVEX_SITE_URL ?? `https://${local.CONVEX_DEPLOYMENT.slice('dev:'.length)}.convex.site`}/billing/events`
     // An empty list is every event. The answer is the one time that Creem shows the secret.
@@ -147,7 +298,7 @@ else {
     keep({ CREEM_WEBHOOK_SECRET: webhookSecret })
     console.log(`Creem endpoint ${endpoint.id}: ${url}`)
   }
-  const kept = provider.keepsSecret && webhookSecret
+  const kept = provider.keepsSecret && webhookSecret && !onThisMachine
   console.log(`${local.CONVEX_DEPLOYMENT} → ${name}: BILLING_PROVIDER, BILLING_ACCESS_TOKEN, BILLING_WEBHOOK_SECRET (${kept ? 'from .env.sandbox' : makesEndpoint ? 'from a new Creem endpoint' : 'removed, for billing sync to store'})`)
   if (rest.includes('--dry-run')) {
     process.exitCode = cli(['billing', 'sync', '--env', 'sandbox', '--dry-run'])
