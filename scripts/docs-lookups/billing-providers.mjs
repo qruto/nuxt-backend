@@ -15,7 +15,7 @@ const YES_NO = { true: 'Yes', false: 'No' }
 const WORDS = {
   trials: { says: 'Trials', values: YES_NO },
   pause: { says: 'Pause a plan', values: { 'until-date': 'Until a date', 'until-resumed': 'Until resumed', 'none': 'No' } },
-  endsTrial: { says: 'A plan change that ends a trial with a first payment', values: YES_NO },
+  trialChanges: { says: 'Change a plan during its trial', values: YES_NO },
   scheduledChanges: { says: 'Who keeps a plan change that waits for the period to end', values: { true: 'The provider', false: 'Your backend' } },
   refunds: { says: 'Refund from your app', values: { partial: 'All or a part', full: 'All of it', none: 'No' } },
   invoices: { says: 'Open an invoice from your app', values: { link: 'Yes', pdf: 'Yes', none: 'No, sent by email' } },
