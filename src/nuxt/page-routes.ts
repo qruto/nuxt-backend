@@ -1,5 +1,5 @@
 import type { NuxtPage } from '@nuxt/schema'
-import { keyOf, type Magicast, type Node, parse, readTextIfPresent, walk } from '../source-text'
+import { keyOf, type Magicast, type Node, parse, readTextIfPresent, scriptsOf, walk } from '../source-text'
 
 // The app's resolved pages as the router serves them: every address a page
 // answers at, and whether `auth` rules hold there. Route rules, cache
@@ -22,11 +22,6 @@ type ReadKey = typeof READ_KEYS[number]
 
 /** Whether a page's `auth` meta asks for anything, the way the page guard reads it. */
 const hasAccessRules = (auth: unknown): boolean => auth !== undefined && auth !== null && auth !== false
-
-/** The scripts of a page file: a `.vue` file's `<script>` blocks, or the file itself. */
-function scriptsOf(file: string, text: string): string[] {
-  return file.endsWith('.vue') ? [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(match => match[1]!) : [text]
-}
 
 /** The {@link READ_KEYS} that the `definePageMeta` calls of a page's script set, `undefined` aside. */
 function metaKeys(magicast: Magicast, code: string): ReadKey[] {

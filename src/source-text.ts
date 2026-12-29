@@ -30,6 +30,11 @@ export function readTextIfPresent(path: string): string | undefined {
   }
 }
 
+/** The scripts of a page or component file: a `.vue` file's `<script>` blocks, or the file itself. */
+export function scriptsOf(file: string, text: string): string[] {
+  return file.endsWith('.vue') ? [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map(match => match[1]!) : [text]
+}
+
 /**
  * A file's text: `raw` as it is (its BOM aside), and `code`, the same with
  * LF line ends, which the parser's offsets count in. An edit is planned on

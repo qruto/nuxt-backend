@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, watch, writeFileSync, type Dirent } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
-import { readTextIfPresent } from './source-text'
+import { readTextIfPresent, scriptsOf } from './source-text'
 import { LOCK_FILE } from './api-lock'
 import { CONFIG_FILE } from './config-file'
 import { resolveFunctionsDir, STANDARD_FUNCTIONS_DIR } from './functions-dir'
@@ -349,9 +349,7 @@ const withoutStrings = (code: string) =>
  * comment does not count.
  */
 function declaresRootPath(path: string): boolean {
-  const source = readTextIfPresent(path) ?? ''
-  const script = path.endsWith('.vue') ? [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map(match => match[1]).join('\n') : source
-  const code = withoutComments(script)
+  const code = withoutComments(scriptsOf(path, readTextIfPresent(path) ?? '').join('\n'))
   const call = /\bdefinePageMeta\s*\(\s*\{/.exec(withoutStrings(code))
   return call !== null && stringValue(objectProperties(code, call.index + call[0].length - 1).get('path')) === '/'
 }
