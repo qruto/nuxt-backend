@@ -582,8 +582,8 @@ export function collectBillingFindings(
     ? finding(
         'billing-portal',
         'warn',
-        `The customer portal cannot change plan while the catalog offers ${offered} plan prices — upgrades, downgrades and a switch to yearly have to go through a fresh checkout (${pause}).`,
-        'Enable plan updates in the provider\'s customer portal settings, or drive upgrades through your own checkout.',
+        `The customer portal cannot change plan while the catalog offers ${offered} plan prices — people can switch plan only in your app (${pause}).`,
+        'Enable plan updates in the provider\'s customer portal settings, or keep a page that switches plans: `<PricingTable>`, or `useBilling().changePlan`.',
       )
     : finding('billing-portal', 'pass', state.portal.updatePlan
         ? `The customer portal offers plan changes (${pause}).`

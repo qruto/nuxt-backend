@@ -13,7 +13,7 @@ export const STRIPE_CATALOG = 'Stripe sells in every currency you price, and tak
 
 export const CHEAPER_WAITS = 'A cheaper plan starts when the paid period ends'
 
-export const LOW_CREDITS_EMAIL = 'The low-credits email needs a threshold'
+export const EMAIL_STARTS = 'Two lifecycle emails name what starts them'
 
 export const SEQUENCE_RUNS = 'An email series\' finished runs are removed'
 

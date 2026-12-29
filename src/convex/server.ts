@@ -523,10 +523,15 @@ function checkedHooks(options: BackendOptions): BackendHooks {
   return hooks
 }
 
-/** Refuse a `creditsLow` email with no balance to be sent at: the low balance is recorded nowhere without one. */
-function checkLifecycleEmails({ ai, email }: BackendOptions): void {
-  if (email?.lifecycle?.creditsLow === undefined || ai?.credits?.lowBalanceThreshold !== undefined) return
-  throw new TypeError('[nuxt-backend] defineBackend: the `creditsLow` lifecycle email needs `ai.credits.lowBalanceThreshold`: the balance it is sent at.')
+/** Refuse a lifecycle email whose starting event is recorded only with another option on: it could never be sent. */
+function checkLifecycleEmails({ ai, billing, email }: BackendOptions): void {
+  const { creditsLow, checkoutAbandoned } = email?.lifecycle ?? {}
+  if (creditsLow !== undefined && ai?.credits?.lowBalanceThreshold === undefined) {
+    throw new TypeError('[nuxt-backend] defineBackend: the `creditsLow` lifecycle email needs `ai.credits.lowBalanceThreshold`: the balance it is sent at.')
+  }
+  if (checkoutAbandoned !== undefined && !billing?.lifecycle?.abandonedCheckout) {
+    throw new TypeError('[nuxt-backend] defineBackend: the `checkoutAbandoned` lifecycle email needs `billing.lifecycle.abandonedCheckout: true`: the event it starts from.')
+  }
 }
 
 /**

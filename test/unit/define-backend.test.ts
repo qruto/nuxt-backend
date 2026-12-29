@@ -449,6 +449,16 @@ describe('the hooks', () => {
     expect(() => defineBackend({ billing: {} as never, ai: { credits: { lowBalanceThreshold: 10 } } as never, email: { lifecycle: { creditsLow: true } } })).not.toThrow()
   })
 
+  it('a `checkoutAbandoned` email fails the push while no abandoned checkout is recorded', async () => {
+    const { defineBackend, resetBackend } = await fresh()
+    const email = { topics: { offers: { name: 'Offers', description: 'Discounts.', subscribedByDefault: false } }, lifecycle: { checkoutAbandoned: { topic: 'offers' } } } as never
+    for (const billing of [undefined, {}, { lifecycle: {} }, { lifecycle: { abandonedCheckout: false } }]) {
+      expect(() => defineBackend({ ...(billing ? { billing: billing as never } : {}), email })).toThrow('the `checkoutAbandoned` lifecycle email needs `billing.lifecycle.abandonedCheckout: true`')
+    }
+    resetBackend()
+    expect(() => defineBackend({ billing: { lifecycle: { abandonedCheckout: true } } as never, email })).not.toThrow()
+  })
+
   it('no hook leaves auth its own default, and auth is handed access and account', async () => {
     const options = await authOptionsFor(undefined)
     expect(options).not.toHaveProperty('onUserCreated')
