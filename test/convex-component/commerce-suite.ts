@@ -541,7 +541,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       const switched = async (price: { plan: string, interval: 'month' | 'year' }) => {
         const held = structuredClone(trial)
         const before = api.calls.length
-        expect(await refusal(ada.action(fn<'action'>('backend:changePlan'), { ...price, proration: 'invoice' }))).toBeNull()
+        expect(await refusal(ada.action(fn<'action'>('backend:changePlan'), price))).toBeNull()
         // The trial as it was, for the next switch.
         Object.assign(trial, held)
         return api.calls.slice(before).find(call => call.method !== 'GET')!.body
@@ -1458,7 +1458,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       const subscription = events.yearly(ada.workspaceId!)
       api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
       expect((await deliver(events.created(subscription))).status).toBe(200)
-      await ada.action(fn<'action'>('backend:changePlan'), { plan: 'basic', proration: 'invoice' })
+      await ada.action(fn<'action'>('backend:changePlan'), { plan: 'basic' })
       expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: { plan: 'basic', interval: 'year' } })
     })
 

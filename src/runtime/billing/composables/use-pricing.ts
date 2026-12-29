@@ -255,28 +255,31 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn & 
   }
   // A browser-only read keeps a key of its own: one payload entry per way of reading.
   const read = useLiveQuery(billing.getPricing, args, { server: options.server === false ? { server: false, lazy: true, key: 'backend:pricing:client' } : true })
-  const plans = computed(() => read.data.value?.plans)
+  // New arguments empty the read until their prices land. The last ones stay meanwhile, so a
+  // currency switch keeps the switch itself on the page, and the focus in it.
+  const pricing = computed<Pricing | undefined>(last => read.data.value ?? (read.isLoading.value ? last : undefined))
+  const plans = computed(() => pricing.value?.plans)
   const intervals = computed(() => CATALOG_INTERVALS.filter(interval => (plans.value ?? []).some(plan => !plan.retired && plan.prices[interval] && !plan.prices[interval].archived)))
   const state = intervalState(intervals, () => route.query.interval)
   // The page's clock: the server's while hydrating, then the browser's.
   const now = usePageClock()
-  const promotion = computed(() => read.data.value?.promotion)
+  const promotion = computed(() => pricing.value?.promotion)
   const activePromotion = computed(() => (promotion.value && promotionRuns(promotion.value, now.value) ? promotion.value : undefined))
-  const packs = computed(() => read.data.value?.packs)
+  const packs = computed(() => pricing.value?.packs)
   return awaitable({
     plans,
     packs,
-    currency: computed(() => read.data.value?.currency),
-    currencies: computed(() => read.data.value?.currencies ?? []),
+    currency: computed(() => pricing.value?.currency),
+    currencies: computed(() => pricing.value?.currencies ?? []),
     promotion,
     activePromotion,
     requested: computed(() => {
       const key = route.query.plan
       return typeof key === 'string' && (plans.value ?? []).some(plan => plan.key === key) ? key : undefined
     }),
-    launched: computed(() => (read.data.value ? read.data.value.launched !== false : undefined)),
+    launched: computed(() => (pricing.value ? pricing.value.launched !== false : undefined)),
     welcome: computed(() => plans.value?.find(plan => plan.free)?.welcome),
-    capabilities: computed(() => read.data.value?.capabilities),
+    capabilities: computed(() => pricing.value?.capabilities),
     setCurrency: (currency) => {
       const code = currencyCode(currency)
       if (code) picked.value = code
@@ -285,9 +288,9 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn & 
     isLoading: read.isLoading,
     isReady: read.isReady,
     error: read.error,
-    packFor: (units, meter) => smallestCovering(read.data.value?.packs ?? [], units, meter),
+    packFor: (units, meter) => smallestCovering(packs.value ?? [], units, meter),
     refresh: () => read.refresh(),
-    structuredData: computed(() => (read.data.value ? pricingStructuredData(read.data.value) : undefined)),
+    structuredData: computed(() => (pricing.value ? pricingStructuredData(pricing.value) : undefined)),
     ...state,
   }, read)
 }

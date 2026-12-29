@@ -143,7 +143,7 @@
       "domain": "billing",
       "kind": "action",
       "visibility": "public",
-      "args": "2b3cfa15b8d476be",
+      "args": "1b71d9d7fbd1134a",
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "user",

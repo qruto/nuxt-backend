@@ -30,11 +30,10 @@ import type { BackendError } from '../../core/utils/backend-error'
  * A subscriber's switch to another plan or billing period asks first, in
  * one step: the price it moves to, when the switch happens (a yearly price
  * left for a monthly one, or a dearer price for a cheaper one, waits for the paid period's end) and how the
- * period's difference is settled (`useBilling().changeOf`), then switches
- * settling it at once (`proration: 'invoice'`), whatever the provider's
- * default. The price it states is in the subscription's own currency,
- * which the provider keeps on a switch, and a plan with no price in it is
- * offered no switch. A gifted plan's holder is asked too: their switch is
+ * period's difference is settled (`useBilling().changeOf`), then switches,
+ * whatever the provider's default. The price it states is in the
+ * subscription's own currency, which the provider keeps on a switch, and a
+ * plan with no price in it is offered no switch. A gifted plan's holder is asked too: their switch is
  * a checkout of the new plan, which ends the gift in its place. The address
  * picks what shows: `?interval=year` the yearly prices, `?plan=<key>`
  * the card it marks and scrolls into view. A promotion runs by the

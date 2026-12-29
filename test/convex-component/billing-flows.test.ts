@@ -135,11 +135,11 @@ const testApp = backendTest(defineSchema({}), {
       } }),
     }
   },
-  // A plan change the app's server schedules for the period's end: a client may not pick that proration.
+  // A plan change the app's server schedules for the period's end: a client may not ask for that.
   [`${SCAFFOLD}plans.ts`]: async () => {
-    const { billing } = await registrationBackend<{ billing: { changePlan: (ctx: unknown, options: { plan: string, interval: 'month' | 'year', proration: 'next_period' }) => Promise<unknown> } }>()
+    const { billing } = await registrationBackend<{ billing: { changePlan: (ctx: unknown, options: { plan: string, interval: 'month' | 'year', atPeriodEnd: true }) => Promise<unknown> } }>()
     return { changeAtPeriodEnd: actionGeneric({ args: { plan: v.string(), interval: v.union(v.literal('month'), v.literal('year')) }, handler: async (ctx, args) => {
-      await billing.changePlan(ctx, { ...args, proration: 'next_period' })
+      await billing.changePlan(ctx, { ...args, atPeriodEnd: true })
       return null
     } }) }
   },
@@ -357,6 +357,17 @@ describe('the billing section\'s states, on the fake provider', () => {
     expect(none).toMatchObject({ code: 'invalid_input', data: { field: 'subscriptionId', reason: 'no_cancel_scheduled' } })
   })
 
+  test('refuses a client that says when its switch is settled, before the provider is asked', async () => {
+    const ada = await subscribed()
+    const calls = vi.fn(globalThis.fetch)
+    vi.stubGlobal('fetch', calls)
+    for (const settled of [{ atPeriodEnd: true }, { proration: 'next_period' }, { proration: 'invoice' }]) {
+      await expect(ada.action(fn<'action'>('backend:changePlan'), { plan: 'team', ...settled })).rejects.toThrow(`Unexpected field \`${Object.keys(settled)[0]}\``)
+    }
+    expect(calls).not.toHaveBeenCalled()
+    expect(await current(ada)).toMatchObject({ plan: 'pro', pendingChange: null })
+  })
+
   test('a plan change scheduled for the period\'s end reads back, and cancelling it keeps the plan', async () => {
     const ada = await subscribed()
     await ada.action(fn<'action'>('plans:changeAtPeriodEnd'), { plan: 'team', interval: 'month' })
@@ -537,7 +548,7 @@ describe('plan quotas, on the fake provider', () => {
     // Its other quota is still a number.
     expect(await refusal(ada.mutation(fn<'mutation'>('projects:create'), { quota: 'exports', amount: 6 }))).toMatchObject({ code: 'quota_exceeded', data: { limit: 5, plans: [] } })
     // Back down below what is held: the paid period keeps its limit, then nothing more fits until enough is released.
-    await ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro', proration: 'invoice' })
+    await ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro' })
     await settle()
     expect(await quotas(ada)).toMatchObject({ projects: { limit: 'unlimited', used: 510 } })
     await clock('renew')

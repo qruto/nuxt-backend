@@ -5,7 +5,7 @@
  */
 // The types live in billing/types/, one file per concern. TypeDoc lists a
 // page's symbols by declaring file, then position.
-export type { Proration, CancellationReason, RefundReason } from '../billing/types/base.js'
+export type { CancellationReason, RefundReason } from '../billing/types/base.js'
 export type { ChangePlanOptions, CancelSubscriptionOptions, PauseSubscriptionOptions, OrdersOptions, Order, BillingPage, UsageOptions, UsageEvent, RefundOrderOptions, DiscountListOptions, ApplyDiscountOptions, CheckoutOptions, FeatureCheckOptions } from '../billing/types/options.js'
 export type { Entitlements, CatalogIds, Discount, SpendCreditsOptions, Reservation, RefundCreditsOptions, Gift, Price, Plan, Pack, Pricing, Quota, Billing, Subscription, PlanChange, PlanPass, CreditBalance, OpenCheckout } from '../billing/types/records.js'
 export type { BillingEntity, BillingEvent } from '../billing/types/setup.js'

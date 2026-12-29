@@ -15,13 +15,11 @@ const { default: PricingTable } = await import('../../src/runtime/billing/compon
 const { default: WorkspaceSettings } = await import('../../src/runtime/auth/components/workspaces/WorkspaceSettings.vue')
 
 // A plan change, previewed and confirmed, over the backend mock: what
-// `useBilling().changeOf` says a switch made with `proration: 'invoice'`
-// does (a yearly price left for a monthly one waits for the paid year's
+// `useBilling().changeOf` says a switch does (a yearly price left for a monthly one waits for the paid year's
 // end and a cheaper price for the paid period's, anything else applies at once and settles the period now; during a
 // trial the trial carries over, or ends with a first payment), the one
 // confirmation <PricingTable> and the plan section of <WorkspaceSettings>
-// ask before `changePlan`, which then passes that proration whatever the
-// organization's default, plus the section's pause of one to three months.
+// ask before `changePlan`, plus the section's pause of one to three months.
 
 enableAutoUnmount(afterEach)
 // A checkout opens in a new tab: a blank one of the test's own, so nothing loads.
@@ -210,7 +208,7 @@ describe('<PricingTable>\'s switch confirmation', () => {
     await part(wrapper, 'pricing', 'confirm-change').trigger('click')
     await flushPromises()
     // The difference is charged now, as the confirmation says, whatever the organization's default.
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'team', interval: 'month', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'team', interval: 'month' }])
     expect(wrapper.emitted('plan-changed')).toEqual([['team']])
     expect(part(wrapper, 'pricing', 'change-confirm').exists()).toBe(false)
   })
@@ -245,7 +243,7 @@ describe('<PricingTable>\'s switch confirmation', () => {
     expect(part(wrapper, 'pricing', 'change-when').text()).toBe('$29/mo from now on. The switch happens at once and your trial carries over: nothing is charged until it ends.')
     await part(wrapper, 'pricing', 'confirm-change').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'team', interval: 'month', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'team', interval: 'month' }])
     wrapper.unmount()
     subscribedTo('prod_pro', trialing(3))
     const ends = await table()
@@ -336,7 +334,7 @@ describe('the plan section\'s switch and pause', () => {
     expect(part(wrapper, 'settings', 'change-when').text()).toContain('The switch happens at once')
     await part(wrapper, 'settings', 'confirm-change').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'pro', interval: 'year', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'pro', interval: 'year' }])
     expect(wrapper.emitted('plan-changed')).toEqual([['pro', 'year']])
     expect(part(wrapper, 'settings', 'message').text()).toBe('The plan is now Pro, billed yearly.')
     expect(part(wrapper, 'settings', 'switch-picker').exists()).toBe(false)

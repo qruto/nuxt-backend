@@ -78,7 +78,7 @@ describe('useWorkspaceSettings', () => {
     const onPlanChanged = vi.fn()
     const settings = await read({ onPlanChanged })
     await settings.context.value.switchPlan({ plan: 'team', interval: 'month' })
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_pro', plan: 'team', interval: 'month', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_pro', plan: 'team', interval: 'month' }])
     expect(onPlanChanged).toHaveBeenCalledExactlyOnceWith('team', 'month')
     expect(settings.message.value).toEqual({ ok: true, text: 'The plan is now Team, billed monthly.' })
   })

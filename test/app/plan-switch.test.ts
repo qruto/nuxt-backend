@@ -218,7 +218,7 @@ describe('usePlanSwitch: the confirmation', () => {
     expect(backend.callsTo('backend:changePlan')).toEqual([])
     await change.confirm()
     // The difference is charged now, as the words say, whatever the organization's default.
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'team', interval: 'month', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'team', interval: 'month' }])
     expect(change.target.value).toBeNull()
   })
 
@@ -342,7 +342,7 @@ describe('usePlanSwitch: the confirmation', () => {
     const backend = subscribedTo('prod_pro')
     backend.stub('backend:changePlan', () => null)
     await (await planChange()).switchTo('pro', 'year')
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'pro', interval: 'year', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'pro', interval: 'year' }])
   })
 
   it('takes its words from the labels it is given', async () => {
