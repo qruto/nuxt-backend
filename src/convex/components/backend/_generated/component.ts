@@ -5580,6 +5580,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         any,
         Name
       >;
+      retakeRefunds: FunctionReference<
+        "mutation",
+        "internal",
+        {},
+        Array<string>,
+        Name
+      >;
       setQueue: FunctionReference<
         "mutation",
         "internal",
@@ -5602,7 +5609,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
-      retakeRefunds: FunctionReference<"mutation", "internal", {}, Array<string>, Name>;
       stalled: FunctionReference<
         "query",
         "internal",
@@ -7439,6 +7445,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         Name
       >;
+      holdOffer: FunctionReference<
+        "mutation",
+        "internal",
+        { entityId: string; holdMs: number; userId: string },
+        boolean,
+        Name
+      >;
       mine: FunctionReference<
         "query",
         "internal",
@@ -7464,13 +7477,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           id: string;
         },
         null,
-        Name
-      >;
-      holdOffer: FunctionReference<
-        "mutation",
-        "internal",
-        { entityId: string; holdMs: number; userId: string },
-        boolean,
         Name
       >;
       offerFor: FunctionReference<
