@@ -162,15 +162,6 @@ export const HOME_FILES: readonly HomeFiles[] = [
   { owner: 'Generated', files: FACTS.files.generated },
 ]
 
-/** What each file the package writes is for, beside it on the page's screen. `backend.ts` has its three lines (HOME_WIRES). */
-export const HOME_FILE_USES: Readonly<Record<string, { what: string, how: string }>> = {
-  'convex.config.ts': { what: 'Mounts the components your backend runs on: the package\'s own, the rate limiter, workflows and the work queue.', how: 'To mount one of yours, delete the first line and the file is yours.' },
-  'auth.config.ts': { what: 'Tells the database which sign-in to trust, so every function knows who is calling.', how: 'It reads your paths and keeps itself up to date.' },
-  'http.ts': { what: 'Serves the routes other services call: sign-in, billing and email webhooks, the AI stream and files.', how: 'It is two lines. The routes are in the package.' },
-  'config.generated.ts': { what: 'Your paths, brand and labels, copied from nuxt.config and app.config, and the types of your tables.', how: 'Change the config, and the module rewrites it.' },
-  'api.lock.json': { what: 'Every public function you deploy, with a hash of what it takes and returns, and who may call it.', how: 'You commit it, so a change to your API is a line in a pull request.' },
-}
-
 /** What each owner's files hold: for the Markdown, since the page has the files open. */
 export const HOME_FILE_NOTES: Readonly<Record<HomeFiles['owner'], string>> = {
   Yours: 'export * deploys the package\'s functions, and defineBackend configures them.',
@@ -179,21 +170,21 @@ export const HOME_FILE_NOTES: Readonly<Record<HomeFiles['owner'], string>> = {
 }
 
 /** What the star export's functions are for, each group with the manifest's domains in it. */
-export const FUNCTION_GROUPS: ReadonlyArray<{ name: string, short: string, domains: ReadonlyArray<keyof typeof FACTS.functions> }> = [
-  { name: 'Billing and credits', short: 'Billing', domains: ['billing'] },
-  { name: 'Email and notifications', short: 'Email', domains: ['email', 'notifications'] },
-  { name: 'Access and waitlist', short: 'Access', domains: ['access', 'waitlist'] },
-  { name: 'Sign-in and accounts', short: 'Sign-in', domains: ['auth', 'account'] },
-  { name: 'Activity and referrals', short: 'Activity', domains: ['events', 'referrals'] },
-  { name: 'Admin console', short: 'Admin', domains: ['admin'] },
-  { name: 'AI, flags and limits', short: 'AI and flags', domains: ['ai', 'flags', 'limits', 'webhooks'] },
-  { name: 'Files and presence', short: 'Files', domains: ['storage', 'presence'] },
+export const FUNCTION_GROUPS: ReadonlyArray<{ name: string, domains: ReadonlyArray<keyof typeof FACTS.functions> }> = [
+  { name: 'Billing and credits', domains: ['billing'] },
+  { name: 'Email and notifications', domains: ['email', 'notifications'] },
+  { name: 'Access and waitlist', domains: ['access', 'waitlist'] },
+  { name: 'Sign-in and accounts', domains: ['auth', 'account'] },
+  { name: 'Activity and referrals', domains: ['events', 'referrals'] },
+  { name: 'Admin console', domains: ['admin'] },
+  { name: 'AI, flags and limits', domains: ['ai', 'flags', 'limits', 'webhooks'] },
+  { name: 'Files and presence', domains: ['storage', 'presence'] },
 ]
 
 /** How many public functions the star export deploys. */
 export const HOME_FUNCTIONS = Object.values(FACTS.functions).reduce((sum, count) => sum + count, 0)
 
-/** One line of `backend.ts` at work: what the screen beside the file shows while the line is lit. */
+/** One line of `backend.ts` at work: what the screen beside the file shows while the line is lit, and its parts for the Markdown. */
 export interface HomeWire {
   /** The line of code, as the file has it. */
   line: string
@@ -213,7 +204,7 @@ export const HOME_WIRES: readonly HomeWire[] = [
     tab: 'Functions',
     count: HOME_FUNCTIONS,
     unit: 'functions',
-    what: 'Written for you and deployed with your app. Pages call them for the person signed in, and a line says who else may.',
+    what: 'Written for you and deployed with your app: sign-in, billing, email, files and the admin console.',
     parts: FUNCTION_GROUPS.map(({ name, domains }) => ({ name, count: domains.reduce((sum, domain) => sum + FACTS.functions[domain], 0) })),
   },
   {
@@ -251,20 +242,23 @@ export const HOME_PROVIDERS: ReadonlyArray<HomeProvider & { id: string, standard
 /** One row of the provider table: what is compared, and each provider's answer. */
 export interface HomeProviderRow {
   name: string
+  /** The same in a word or two, beside its lamp. */
+  short: string
   cells: ReadonlyArray<{ provider: string, text: string, supported: boolean }>
 }
 
 /** What a value of the capability registry says to a reader, by row. A value without its words fails the build. */
 const PROVIDER_WORDS = {
-  pause: { name: 'Pause a subscription', words: { 'until-date': 'Until a date', 'until-resumed': 'Until resumed', 'none': 'No' } },
-  refunds: { name: 'Refunds', words: { partial: 'Any amount', full: 'Whole orders', none: 'No' } },
-  invoices: { name: 'Invoices', words: { link: 'Hosted page', pdf: 'PDF', none: 'By email' } },
-  meters: { name: 'Usage billing past the credits', words: { true: 'Yes', false: 'No' } },
-  currencies: { name: 'Several currencies', words: { true: 'Yes', false: 'No' } },
-} as const satisfies Record<string, { name: string, words: Record<string, string> }>
+  pause: { name: 'Pause a subscription', short: 'Pause', words: { 'until-date': 'Until a date', 'until-resumed': 'Until resumed', 'none': 'No' } },
+  refunds: { name: 'Refunds', short: 'Refunds', words: { partial: 'Any amount', full: 'Whole orders', none: 'No' } },
+  invoices: { name: 'Invoices', short: 'Invoices in the app', words: { link: 'Hosted page', pdf: 'PDF', none: 'By email' } },
+  meters: { name: 'Usage billing past the credits', short: 'Usage billing', words: { true: 'Yes', false: 'No' } },
+  currencies: { name: 'Several currencies', short: 'Currencies', words: { true: 'Yes', false: 'No' } },
+} as const satisfies Record<string, { name: string, short: string, words: Record<string, string> }>
 
-export const HOME_PROVIDER_ROWS: readonly HomeProviderRow[] = Object.entries(PROVIDER_WORDS).map(([row, { name, words }]) => ({
+export const HOME_PROVIDER_ROWS: readonly HomeProviderRow[] = Object.entries(PROVIDER_WORDS).map(([row, { name, short, words }]) => ({
   name,
+  short,
   cells: FACTS.providers.map((provider) => {
     const value = String(provider[row as keyof typeof PROVIDER_WORDS])
     const text = (words as Record<string, string>)[value]
@@ -308,19 +302,19 @@ export interface HomeAgentTool {
 export const HOME_AGENT_TOOLS: readonly HomeAgentTool[] = [
   {
     title: 'Skills that match your version',
-    body: `One core skill and ${inWords(FACTS.taskSkills)} task skills. They ship inside the package, so they fit the version you run.`,
+    body: `One core skill and ${inWords(FACTS.taskSkills)} task skills ship inside the package.`,
     parts: [{ label: 'A skill for each part of your app', items: HOME_SKILLS }],
     link: { to: '/docs/start/agents#skills', label: 'Agent skills' },
   },
   {
     title: 'An MCP server for your project',
-    body: 'It runs on your machine, shows you the plan, and writes once you agree.',
+    body: 'It shows you the plan, and writes once you agree.',
     parts: [{ label: 'Reads', items: HOME_MCP_TOOLS.reads }, { label: 'Asks first', items: HOME_MCP_TOOLS.writes }],
     link: { to: '/docs/start/agents#the-developer-mcp-server', label: 'Developer MCP server' },
   },
   {
     title: 'Docs an agent can read',
-    body: 'Every page comes as Markdown. llms.txt lists them all, and an open MCP server searches them.',
+    body: 'Every page comes as Markdown too, and an open MCP server searches them.',
     parts: [{ label: 'On this site', items: ['/llms.txt', '/llms-full.txt', '/sitemap.md'] }],
     link: { to: '/docs/start/agents/docs-for-agents', label: 'Docs for agents' },
   },

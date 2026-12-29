@@ -545,6 +545,8 @@ interface EmailTemplates {
   waitlistAdmitted: (data: WaitlistAdmittedEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   // A double opt-in's confirmation
   topicConfirmation: (data: TopicConfirmationEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
+  // Tells the addresses `admin.reports.notify` names that something was reported
+  reportReceived: (data: ReportReceivedEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   // Confirms to a notifier that their notice through the `report` page arrived (DSA Art
   noticeReceived: (data: NoticeReceivedEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   // Tells a notifier the decision on their notice and where they may take it (DSA Art

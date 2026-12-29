@@ -18,6 +18,7 @@ import { notification } from './emails/notification.js'
 import { topicConfirmation } from './emails/topic-confirmation.js'
 import { renewalReminder } from './emails/renewal-reminder.js'
 import { waitlistAdmitted } from './emails/waitlist-admitted.js'
+import { reportReceived } from './emails/report-received.js'
 import { noticeReceived } from './emails/notice-received.js'
 import { noticeDecided } from './emails/notice-decided.js'
 import { contentRestricted } from './emails/content-restricted.js'
@@ -30,6 +31,7 @@ import { purchaseConfirmation } from './emails/purchase-confirmation.js'
 import { TRANSLATED_LOCALES } from '../labels/format.js'
 import { type AppLabels, findLabel, formatLabel, LABELS, type LabelParams, type LabelTree, type Translate } from '../labels/index.js'
 import { LABEL_TRANSLATIONS } from '../labels/translations.js'
+import type { ReportReason } from '../ai/reports/rules.js'
 import { baseLanguage, matchLocale, normalizeLocale, textDirection } from '../core/locale.js'
 
 // The one registry of every email the package sends on the app's behalf:
@@ -374,6 +376,22 @@ export interface WaitlistAdmittedEmailData {
   signInUrl: string
 }
 
+/** Data for the `reportReceived` template. */
+export interface ReportReceivedEmailData {
+  /** An address `admin.reports.notify` names. */
+  email: string
+  /** Why it was reported. */
+  reason: ReportReason
+  /** Child sexual abuse or an intimate image: to decide on now. */
+  urgent: boolean
+  /** What `describe` calls the reported thing; absent for a notice the app could not place. */
+  title?: string
+  /** It is hidden until an administrator decides (`admin.reports.holdFor`). */
+  held: boolean
+  /** The app's address. */
+  siteUrl: string
+}
+
 /** Data for the `noticeReceived` template. */
 export interface NoticeReceivedEmailData {
   /** The notifier's address. */
@@ -519,6 +537,8 @@ export interface EmailTemplates {
   waitlistAdmitted: (data: WaitlistAdmittedEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   /** A double opt-in's confirmation: one button that joins the topic the person asked for. */
   topicConfirmation: (data: TopicConfirmationEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
+  /** Tells the addresses `admin.reports.notify` names that something was reported, and when it is urgent. */
+  reportReceived: (data: ReportReceivedEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   /** Confirms to a notifier that their notice through the `report` page arrived (DSA Art. 16(4)). */
   noticeReceived: (data: NoticeReceivedEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   /** Tells a notifier the decision on their notice and where they may take it (DSA Art. 16(5)). */
@@ -785,6 +805,7 @@ export const PACKAGED_EMAIL_TEMPLATES: { [Name in EmailTemplateName]: (data: Ema
   waitlistFriendJoined: inLayout(waitlistFriendJoined),
   waitlistAdmitted: inLayout(waitlistAdmitted),
   topicConfirmation: inLayout(topicConfirmation),
+  reportReceived: inLayout(reportReceived),
   noticeReceived: inLayout(noticeReceived),
   noticeDecided: inLayout(noticeDecided),
   contentRestricted: inLayout(contentRestricted),
@@ -1065,6 +1086,7 @@ export const EMAIL_PREVIEW_SAMPLES: readonly PreviewSample[] = [
   { key: 'waitlistFriendJoined', template: 'waitlistFriendJoined', note: 'At most once a day, to a waiting person whose link a friend joined with, when the waitlist tells sharers.', data: site => ({ email: SAMPLE_EMAIL, statusUrl: `${site}/waitlist#sample`, friends: 3, days: 3 }) } satisfies PreviewSample<'waitlistFriendJoined'>,
   { key: 'waitlistAdmitted', template: 'waitlistAdmitted', note: 'Once, when an administrator admits a waitlist entry.', data: site => ({ email: SAMPLE_EMAIL, signInUrl: `${site}/login` }) } satisfies PreviewSample<'waitlistAdmitted'>,
   { key: 'topicConfirmation', template: 'topicConfirmation', note: 'When a person asks to join a topic with double opt-in.', data: site => ({ email: SAMPLE_EMAIL, topic: 'Product news', confirmUrl: `${site}/unsubscribe?confirm=c1.sample` }) } satisfies PreviewSample<'topicConfirmation'>,
+  { key: 'reportReceived', template: 'reportReceived', note: 'To the addresses `admin.reports.notify` names, as a report arrives.', data: site => ({ email: SAMPLE_EMAIL, reason: 'intimate', urgent: true, title: 'A fox who wants to fly', held: true, siteUrl: site }) } satisfies PreviewSample<'reportReceived'>,
   { key: 'noticeReceived', template: 'noticeReceived', note: 'To a person who sent a notice through the report page, as it arrives.', data: site => ({ email: SAMPLE_EMAIL, url: `${site}/strips/sample`, intimate: false }) } satisfies PreviewSample<'noticeReceived'>,
   { key: 'noticeDecided', template: 'noticeDecided', note: 'To that person once an administrator decided their notice.', data: site => ({ email: SAMPLE_EMAIL, url: `${site}/strips/sample`, outcome: 'removed', reason: 'The strip shows a real person\'s address, which our terms forbid.' }) } satisfies PreviewSample<'noticeDecided'>,
   { key: 'contentRestricted', template: 'contentRestricted', note: 'The statement of reasons, to the author of content an administrator hid.', data: site => ({ email: SAMPLE_EMAIL, title: 'A fox who wants to fly', reason: 'The strip shows a real person\'s address, which section 4 of our terms forbids.', ground: 'terms', notice: true, appealUrl: `${site}/report#appeal=sample`, appealUntil: Date.UTC(2027, 3, 27) }) } satisfies PreviewSample<'contentRestricted'>,

@@ -567,7 +567,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "e718f0e7362c3426",
+      "returns": "acd10ca85596ffa3",
       "policy": {
         "access": "admin"
       },
@@ -1339,6 +1339,18 @@
         "access": "admin",
         "recentSignIn": true
       }
+    },
+    {
+      "name": "receiveNotice",
+      "domain": "admin",
+      "kind": "mutation",
+      "visibility": "internal",
+      "args": "c3732f0d1cfd41df",
+      "returns": "00404e686415370f",
+      "policy": {
+        "access": "internal"
+      },
+      "needs": "admin.reports"
     },
     {
       "name": "recordSource",

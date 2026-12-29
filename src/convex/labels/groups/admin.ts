@@ -670,6 +670,7 @@ const ADMIN_LABELS = {
     deadline: 'Decide by {date}',
     overdue: 'Overdue since {date}',
     crime: 'Flagged for the authorities on {date}',
+    held: 'Hidden since {date}, until you decide',
     reasons: {
       illegal: 'Illegal',
       intimate: 'Intimate image without consent',

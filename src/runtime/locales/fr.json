@@ -1280,6 +1280,7 @@
         "deadline": "À décider avant le {date}",
         "overdue": "En retard depuis le {date}",
         "crime": "Marqué pour les autorités le {date}",
+        "held": "Masqué depuis le {date}, jusqu’à votre décision",
         "reasons": {
           "illegal": "Illégal",
           "intimate": "Image intime sans consentement",
@@ -3114,6 +3115,17 @@
         "subject": "C’est votre tour",
         "intro": "Vous êtes admis. Inscrivez-vous sous 30 jours avec l’adresse e-mail utilisée pour rejoindre la liste.",
         "action": "S’inscrire"
+      },
+      "reportReceived": {
+        "subject": "Nouveau signalement à examiner",
+        "urgent": "Urgent : un signalement à trancher maintenant",
+        "intro": "Quelqu’un a signalé un contenu de votre application.",
+        "childAbuse": "Quelqu’un a signalé un contenu de votre application comme abus sexuel sur mineur. Ne le téléchargez pas, ne le copiez pas et ne le transférez pas.",
+        "intimate": "Quelqu’un a signalé une image intime partagée sans consentement. Décidez dans les 48 heures.",
+        "title": "Le contenu : {title}.",
+        "unplaced": "Le lien du signalement ne correspond à rien dans votre application.",
+        "held": "Il est masqué jusqu’à votre décision.",
+        "next": "Pour décider, ouvrez l’onglet Signalements de la console d’administration sur {site}."
       },
       "noticeReceived": {
         "subject": "Nous avons reçu votre signalement",

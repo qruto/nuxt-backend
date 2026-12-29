@@ -65,16 +65,26 @@ describe('callouts', () => {
 })
 
 describe('blocks', () => {
+  /** The fence a line leaves open: a sample ends at its own character, as many times or more, alone on the line. */
+  const fenceAfter = (line: string, fence: string) => {
+    const text = line.trim()
+    const [marks = ''] = /^(?:`{3,}|~{3,})/.exec(text) ?? []
+    const info = text.slice(marks.length)
+    if (!fence) return marks.startsWith('`') && info.includes('`') ? '' : marks
+    return marks.startsWith(fence) && !info ? '' : fence
+  }
+
   /** The blocks (`::demo-credits`, `:::card`) a page opens and never closes, by line. */
   const unclosed = (page: string) => {
     const open: { line: number, colons: string, name: string }[] = []
-    let fenced = false
+    let fence = ''
     for (const [index, text] of page.split('\n').entries()) {
-      if (/^\s*```/.test(text)) fenced = !fenced
-      const [, colons, name] = (!fenced && /^\s*(:{2,})([a-z][\w-]*)?/.exec(text)) || []
-      if (!colons) continue
-      if (name) open.push({ line: index + 1, colons, name })
-      else if (open.at(-1)?.colons === colons) open.pop()
+      const sample = fence
+      fence = fenceAfter(text, fence)
+      if (sample || fence) continue
+      const [, colons, name] = /^\s*(:{2,})(?:([a-z][\w-]*)|\s*$)/.exec(text) ?? []
+      if (colons && name) open.push({ line: index + 1, colons, name })
+      else if (colons && open.at(-1)?.colons === colons) open.pop()
     }
     return open.map(({ line, colons, name }) => `${line}: ${colons}${name}`)
   }
@@ -87,6 +97,17 @@ describe('blocks', () => {
     expect(unclosed('::demo-credits\n\n## After')).toEqual(['1: ::demo-credits'])
     expect(unclosed('::card-group\n  :::card{title="A"}\n  Text.\n  :::\n::')).toEqual([])
     expect(unclosed('```md\n::note\n```')).toEqual([])
+    expect(unclosed('~~~md\n::note\n~~~')).toEqual([])
+  })
+
+  it('ends a sample at its own fence only', () => {
+    expect(unclosed('````md\n```\n::note\n````\n\n::demo-credits\n\n## After')).toEqual(['6: ::demo-credits'])
+    expect(unclosed('```md\n~~~\n::note\n``` md\n```')).toEqual([])
+  })
+
+  it('closes a block only with colons alone on their line', () => {
+    expect(unclosed('::demo-credits\n:: text\n\n## After')).toEqual(['1: ::demo-credits'])
+    expect(unclosed('::demo-credits\n::  \n\n## After')).toEqual([])
   })
 })
 

@@ -3,7 +3,7 @@ import type { Doc, Id } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { APPEAL_WINDOW_MS } from '../../core/constants.js'
 import { readWithin } from '../../core/read-within.js'
-import { vReportView } from '../../ai/reports/validators.js'
+import { vReportView, vSubjectState } from '../../ai/reports/validators.js'
 import { ERASED_PREFIX } from './parties.js'
 import { vDecisionAction, vDecisionGround, vReportReason } from './schema.js'
 
@@ -44,7 +44,6 @@ const DECISIONS_LIFTED = 20
 
 const vSubject = v.object({ table: v.string(), id: v.string() })
 const vNotifier = v.object({ name: v.optional(v.string()), email: v.optional(v.string()), locale: v.optional(v.string()) })
-const vCrime = v.object({ at: v.number(), by: v.string(), note: v.optional(v.string()) })
 
 /** A decision's author, or `null` for none or one since erased: nobody to write to. */
 function authorOf(decision: Doc<'reportDecisions'>): string | null {
@@ -113,9 +112,9 @@ export const fileReport = mutation({
 
 /**
  * A notice from the public form. The subject it names comes from anyone, so
- * it is not trusted to make a subject: the notice joins one someone reported
- * before (checked then), and otherwise waits on its own with the subject as
- * its hint, for the app's `describe` to place. Returns its id.
+ * it makes a subject only when the app's `describe` knows it (`placed`).
+ * Without that, the notice joins one someone reported before (checked then),
+ * and otherwise waits on its own with the subject as its hint. Returns its id.
  */
 export const fileNotice = mutation({
   args: {
@@ -125,11 +124,13 @@ export const fileNotice = mutation({
     details: v.string(),
     notifier: vNotifier,
     signature: v.optional(v.string()),
+    /** The app's `describe` knows the subject. */
+    placed: v.optional(v.boolean()),
   },
   returns: v.string(),
-  handler: async (ctx, { subject, url, reason, details, notifier, signature }) => {
+  handler: async (ctx, { subject, url, reason, details, notifier, signature, placed }) => {
     const now = Date.now()
-    const row = subject && await subjectOf(ctx, subject) ? await openSubject(ctx, subject) : null
+    const row = subject && (placed || await subjectOf(ctx, subject)) ? await openSubject(ctx, subject) : null
     const id = await ctx.db.insert('reports', {
       ...(row ? { subject: row._id } : subject ? { hint: subject } : {}),
       kind: 'notice',
@@ -143,6 +144,22 @@ export const fileNotice = mutation({
     })
     if (row) await countReport(ctx, row, reason, now)
     return id
+  },
+})
+
+/**
+ * Mark a reported subject hidden until someone decides on it, or no longer.
+ * Answers whether it is held now: one a person decided on before is not, so
+ * nobody hides it again by reporting it again.
+ */
+export const hold = mutation({
+  args: { subject: vSubject, held: v.boolean() },
+  returns: v.boolean(),
+  handler: async (ctx, { subject, held }) => {
+    const row = await subjectOf(ctx, subject)
+    if (!row || (held && row.decisionId)) return false
+    if (!held || row.heldAt === undefined) await ctx.db.patch('reportSubjects', row._id, { heldAt: held ? Date.now() : undefined })
+    return held
   },
 })
 
@@ -223,16 +240,12 @@ const bytesOf = (rows: Doc<'reports'>[]): number => rows.reduce((sum, row) => su
 export const reportsConsole = query({
   args: {},
   returns: v.object({
-    subjects: v.array(v.object({
+    subjects: v.array(vSubjectState.extend({
       table: v.string(),
       id: v.string(),
-      open: v.number(),
-      reasons: v.record(v.string(), v.number()),
       notices: v.array(vReportView),
       more: v.boolean(),
       intimateAt: v.union(v.number(), v.null()),
-      crime: v.union(vCrime, v.null()),
-      updatedAt: v.number(),
     })),
     notices: v.array(vUnplacedView),
     appeals: v.array(v.object({
@@ -253,7 +266,7 @@ export const reportsConsole = query({
       // An even share of what is left, so one flooded subject leaves room for the others, and a small one leaves them its rest.
       const { view, read } = await subjectReports(ctx, row, Math.max(bytes / (rows.length - index), 1))
       bytes -= read
-      subjects.push({ table: row.table, id: row.subjectId, open: row.open, ...view, intimateAt: row.intimateAt ?? null, crime: row.crime ?? null, updatedAt: row.updatedAt })
+      subjects.push({ table: row.table, id: row.subjectId, open: row.open, ...view, intimateAt: row.intimateAt ?? null, crime: row.crime ?? null, heldAt: row.heldAt ?? null, updatedAt: row.updatedAt })
     }
     const unplaced = await unplacedRows(ctx)
     const appeals = []
@@ -362,7 +375,7 @@ async function decideSubject(ctx: MutationCtx, subject: { table: string, id: str
   const { rows, more } = await coveredReports(ctx, row, placed, Infinity)
   const decisionId = await ctx.db.insert('reportDecisions', { subject: row._id, ...decision })
   await closeReports(ctx, rows, { subject: row._id, ...decision })
-  await ctx.db.patch('reportSubjects', row._id, { status: decision.action, open: 0, intimateAt: undefined, decisionId, updatedAt: decision.at })
+  await ctx.db.patch('reportSubjects', row._id, { status: decision.action, open: 0, intimateAt: undefined, heldAt: undefined, decisionId, updatedAt: decision.at })
   return {
     decisionId: decisionId as string,
     reports: Math.max(rows.length, row.open),
@@ -371,7 +384,8 @@ async function decideSubject(ctx: MutationCtx, subject: { table: string, id: str
     removal: rows.some(isRemovalRequest) || (more && await waitsForRemoval(ctx, row, placed, since)),
     notice: rows.some(row => row.kind === 'notice'),
     more,
-    restore: decision.action === 'dismissed' && await releaseWithheld(ctx, row),
+    // Its report alone hid it (`hold`), or these reports kept it hidden after an appeal.
+    restore: decision.action === 'dismissed' && (await releaseWithheld(ctx, row) || row.heldAt !== undefined),
   }
 }
 

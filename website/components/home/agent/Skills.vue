@@ -1,20 +1,16 @@
 <script setup lang="ts">
-import LISTS from '~~/shared/home-lists.json'
+import { HOME_SKILLS } from '~~/shared/home'
 import { CAPABILITY_ICONS, SKILL_ICONS } from '~~/shared/pixels'
 
 /**
  * The skills as a game draws them, a tree: the core one at its root, a wire
  * from it to each task's, and the wire to the one picked lit all the way.
- * Point at a task, or press it, and the signal runs out to it; the glass
- * under it, in the same socket, says what an agent knows once it has read
- * that skill.
+ * Point at a task, or press it, and the signal runs out to it.
  */
 const NEAR = 4
-const skills = LISTS.skills.map((skill, index) => {
-  const label = skill.name.replace('nuxt-backend-', '')
+const skills = HOME_SKILLS.map((label, index) => {
   const near = index < NEAR
   return {
-    ...skill,
     label,
     near,
     icon: (CAPABILITY_ICONS[label] ?? SKILL_ICONS[label])!,
@@ -29,9 +25,9 @@ const picked = computed(() => skills[at.value]!)
 </script>
 
 <template>
-  <div class="socket h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr]">
+  <div class="lcd grid h-full min-h-72 content-center px-2">
     <div
-      class="lcd relative h-60"
+      class="relative h-[232px]"
       role="group"
       aria-label="Task skills"
     >
@@ -46,7 +42,7 @@ const picked = computed(() => skills[at.value]!)
       >
         <path
           v-for="skill in skills"
-          :key="skill.name"
+          :key="skill.label"
           :d="wire(skill)"
           vector-effect="non-scaling-stroke"
           class="opacity-25"
@@ -67,7 +63,7 @@ const picked = computed(() => skills[at.value]!)
       </svg>
       <button
         v-for="(skill, index) in skills"
-        :key="skill.name"
+        :key="skill.label"
         type="button"
         class="absolute grid w-[19%] -translate-x-1/2 cursor-pointer justify-items-center gap-1 rounded-lg outline-offset-1 focus-visible:outline-2 focus-visible:outline-(--ok-lit)"
         :class="skill.near ? 'top-[98px]' : 'top-[10px]'"
@@ -86,14 +82,6 @@ const picked = computed(() => skills[at.value]!)
         <span class="px rounded bg-(--lcd-ground) px-1 text-base leading-none">{{ skill.label }}</span>
       </button>
       <span class="px absolute inset-x-0 bottom-2.5 mx-auto w-fit rounded-lg bg-linear-to-b from-(--go-hi) to-(--go-lo) px-3.5 py-1.5 text-lg leading-none shadow-[inset_0_1px_0_var(--go-rim),0_2px_0_var(--go-wall)] [--glyph:var(--go-ink)] [--px-glow:none]">nuxt-backend</span>
-    </div>
-    <div class="lcd grid content-start gap-1.5 p-5">
-      <p class="font-mono text-sm font-semibold wrap-anywhere">
-        {{ picked.name }}
-      </p>
-      <p class="line-clamp-4 min-h-[4lh] text-sm leading-snug text-(--lcd-ink) first-letter:uppercase">
-        {{ picked.covers }}.
-      </p>
     </div>
   </div>
 </template>

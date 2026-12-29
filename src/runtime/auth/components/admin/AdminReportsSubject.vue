@@ -64,6 +64,12 @@ const { t } = props.tab
     >
       {{ t('reports.crime', { date: tab.date(subject.crime.at) }) }}
     </p>
+    <p
+      v-if="subject.heldAt !== null"
+      data-admin="reports-held"
+    >
+      {{ t('reports.held', { date: tab.date(subject.heldAt) }) }}
+    </p>
     <ul
       v-if="subject.notices.length"
       data-admin="reports-notices"

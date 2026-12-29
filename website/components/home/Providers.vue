@@ -1,19 +1,15 @@
 <script setup lang="ts">
-import { HOME_PROVIDER_ROWS, HOME_PROVIDERS, inWordsCapitalized } from '~~/shared/home'
+import { HOME_PROVIDERS, HOME_PROVIDER_ROWS, inWordsCapitalized } from '~~/shared/home'
+import { COPY_ICONS } from '~~/shared/pixels'
 
 /**
- * The billing providers side by side: their marks, each a cap in its maker's
- * own colour set in a socket, over one screen with a row per question. Caps
- * and answers stand centred in the same four columns, on one sheet of glass
- * with a lit rim, and a line of light that dies away at its ends parts the
- * rows. What a provider does is lit and what it does not is dark, so
- * two compare across a row and one reads down its column; the four stand on
- * one level. The answers are the capability matrix's, read from the
- * registry the server checks before it calls a provider, and every one is
- * said in words. On a phone each question stands over its answers; the
- * roles keep it a table to a screen reader.
+ * The billing providers as a choice: four marks, each a cap in its maker's
+ * own colour, over the one thing a choice changes, a variable. Under it a
+ * lamp for each thing the provider's adapter supports, lit or dark, and said
+ * in words to a screen reader. The answers are the capability matrix's, read
+ * from the registry the server checks before it calls a provider; the docs
+ * have the matrix whole.
  */
-const COLUMNS = 'grid grid-cols-4 sm:grid-cols-[minmax(0,1.2fr)_repeat(4,minmax(0,1fr))]'
 /** Each maker's own ground and ink: Polar's is black on white or the reverse. */
 const BRAND: Record<string, string> = {
   polar: '[--cap:light-dark(#26292b,#f1f4f2)] text-[light-dark(#fff,#0b0d0c)]',
@@ -21,97 +17,72 @@ const BRAND: Record<string, string> = {
   dodo: '[--cap:#c6fe1e] text-[#0d0d0d]',
   creem: '[--cap:#ffbe98] text-[#1a0f08]',
 }
-const standard = HOME_PROVIDERS.find(provider => provider.standard)!.name
-const others = HOME_PROVIDERS.filter(provider => !provider.standard).map(provider => provider.name)
+const id = ref(HOME_PROVIDERS[0]!.id)
+const picked = computed(() => HOME_PROVIDERS.find(provider => provider.id === id.value)!)
+const lamps = computed(() => HOME_PROVIDER_ROWS.map(row => ({ short: row.short, ...row.cells.find(cell => cell.provider === id.value)! })))
 </script>
 
 <template>
   <section class="groove bay">
-    <HomeSectionHead title="Pick your billing provider.">
-      {{ inWordsCapitalized(HOME_PROVIDERS.length) }} merchants of record: each sells in its own name and remits the
-      sales tax. Choose with <code>BILLING_PROVIDER</code>. Your code stays the same.
-    </HomeSectionHead>
-
-    <div class="grid gap-(--space-part)">
-      <table
-        role="table"
-        class="rise lcd grid gap-4 p-5 sm:gap-8 sm:p-10"
+    <div class="grid grid-cols-[minmax(0,1fr)] items-center gap-(--space-item) lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <HomeSectionHead
+        title="Pick your billing provider"
+        to="/docs/build/billing/providers"
       >
-        <caption class="sr-only">
-          What each billing provider's adapter supports
-        </caption>
-        <thead
-          role="rowgroup"
-          class="block"
-        >
-          <tr
-            role="row"
-            :class="COLUMNS"
-          >
-            <td
-              role="cell"
-              class="max-sm:hidden"
-            />
-            <th
-              v-for="provider in HOME_PROVIDERS"
-              :key="provider.id"
-              role="columnheader"
-              scope="col"
-              class="grid content-start justify-items-center gap-4 text-center sm:gap-5"
-            >
-              <span
-                class="cap mt-1 size-12 [--cap-r:var(--r)] sm:size-18 sm:[--cap-r:18px]"
-                :class="BRAND[provider.id]"
-              ><UIcon
-                :name="provider.icon"
-                class="size-7 sm:size-10"
-              /></span>
-              <span class="font-display text-xs leading-tight font-bold text-(--lcd-ink) sm:text-base lg:text-xl [font-stretch:104%]">{{ provider.name }}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody
-          role="rowgroup"
-          class="grid"
-        >
-          <tr
-            v-for="row in HOME_PROVIDER_ROWS"
-            :key="row.name"
-            role="row"
-            class="bg-[linear-gradient(90deg,transparent,color-mix(in_srgb,var(--ok-lit)_26%,transparent)_18%_82%,transparent)] bg-[length:100%_1px] bg-no-repeat last:*:pb-0"
-            :class="COLUMNS"
-          >
-            <th
-              role="rowheader"
-              scope="row"
-              class="self-center font-sans text-sm leading-snug font-medium text-(--lcd-ink) text-start text-pretty max-sm:col-span-4 max-sm:pt-3 max-sm:text-center lg:text-base"
-            >
-              {{ row.name }}
-            </th>
-            <td
-              v-for="cell in row.cells"
-              :key="cell.provider"
-              role="cell"
-              class="grid min-h-12 content-center px-1 py-2.5 text-center sm:min-h-16"
-            >
-              <span
-                class="px text-lg leading-[0.95] sm:text-xl lg:text-2xl"
-                :class="{ 'opacity-85 [--px-glow:none]': !cell.supported }"
-              >{{ cell.text }}</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+        {{ inWordsCapitalized(HOME_PROVIDERS.length) }} merchants of record: each sells in its own name and remits the
+        sales tax. One variable picks yours. Your code stays the same.
+      </HomeSectionHead>
 
-      <div class="grid items-center gap-x-8 gap-y-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <p class="max-w-[80ch] text-sm text-(--ink-dim) text-pretty">
-          This is what each adapter supports in code. {{ standard }} is the default.
-          {{ others.slice(0, -1).join(', ') }} and {{ others.at(-1) }} are experimental.
-        </p>
-        <DocsLink
-          to="/docs/build/billing/providers"
-          about="billing providers"
-        />
+      <div class="rise lcd p-2">
+        <fieldset class="grid min-w-0 grid-cols-4 gap-1">
+          <legend class="sr-only">
+            Billing provider
+          </legend>
+          <label
+            v-for="provider in HOME_PROVIDERS"
+            :key="provider.id"
+            class="grid cursor-pointer content-start justify-items-center gap-3 rounded-[18px] px-1 pt-5 pb-4 text-center has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-(--c)"
+            :class="provider.id === id ? 'bg-(--sink) shadow-(--slot)' : 'hover:bg-(--sink)/50'"
+          >
+            <input
+              v-model="id"
+              type="radio"
+              name="provider"
+              class="sr-only"
+              :value="provider.id"
+            >
+            <span
+              class="cap size-12 [--cap-r:var(--r)] sm:size-16 sm:[--cap-r:16px]"
+              :class="BRAND[provider.id]"
+            ><UIcon
+              :name="provider.icon"
+              class="size-7 sm:size-9"
+            /></span>
+            <span class="px text-lg leading-[0.9] sm:text-xl">{{ provider.name }}</span>
+          </label>
+        </fieldset>
+        <div
+          class="grid gap-9 p-5 pt-9 sm:p-7 sm:pt-11"
+          role="status"
+        >
+          <p class="grid gap-3">
+            <span class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-sm text-(--lcd-ink)">BILLING_PROVIDER=<span>{{ picked.standard ? 'Default' : 'Experimental' }}</span></span>
+            <span class="px px-big text-[clamp(5rem,10vw,8.5rem)] leading-[0.76]">{{ picked.id }}</span>
+          </p>
+          <ul class="flex flex-wrap gap-x-6 gap-y-3">
+            <li
+              v-for="lamp in lamps"
+              :key="lamp.short"
+              class="flex items-center gap-2 text-sm text-(--lcd-ink)"
+            >
+              <HomePixels
+                :icon="lamp.supported ? COPY_ICONS.copied : COPY_ICONS.failed"
+                class="size-3.5"
+                :class="{ 'opacity-45': !lamp.supported }"
+              /><span>{{ lamp.short }}<span class="sr-only">: {{ lamp.text }}</span></span>
+            </li>
+          </ul>
+        </div>
       </div>
     </div>
   </section>

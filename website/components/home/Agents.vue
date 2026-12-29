@@ -1,26 +1,30 @@
 <script setup lang="ts">
 import { AGENT_PROMPT } from '~~/shared/agent-prompt'
-import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_AGENTS } from '~~/shared/home'
+import { HOME_AGENT_TOOLS, HOME_AGENTS } from '~~/shared/home'
 
 /**
  * For coding agents: the prompt that hands one the install, beside a session
- * on the glass in which an agent builds a feature with the package. Under
- * them, what the agent gets, each shown as what it is: a tree of skills, a
- * tool that asks before it writes, a page that turns into Markdown.
+ * on the glass in which an agent builds a feature with the package. The
+ * prompt shows its first lines and copies whole. Under them, what the agent
+ * gets, each as one thing to look at: a tree of skills, a question before a
+ * write, a page that turns into Markdown.
  */
 </script>
 
 <template>
   <section class="groove bay">
-    <div class="grid items-center gap-(--space-item) lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <div class="grid gap-(--space-part)">
-        <HomeSectionHead title="Your agent knows the way.">
+    <div class="grid grid-cols-[minmax(0,1fr)] items-center gap-(--space-item) lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--space-part)">
+        <HomeSectionHead
+          title="Your agent knows the way"
+          to="/docs/start/agents"
+        >
           Give it the install prompt. It learns the package's rules and names, and checks its own work.
         </HomeSectionHead>
 
-        <div class="grid gap-4">
-          <div class="slot flex items-start gap-4 p-(--gap) ps-5 [--gap:8px] [--k-h:40px] [--slot-r:18px]">
-            <p class="min-w-0 py-3 font-mono text-xs leading-relaxed text-(--ink-dim) wrap-anywhere sm:text-sm">
+        <div class="grid grid-cols-[minmax(0,1fr)] gap-5">
+          <div class="slot flex items-center gap-4 p-(--gap) ps-5 [--gap:8px] [--k-h:40px] [--slot-r:18px]">
+            <p class="line-clamp-2 min-w-0 font-mono text-xs leading-relaxed text-(--ink-dim) sm:text-sm">
               {{ AGENT_PROMPT }}
             </p>
             <CopyKey
@@ -65,30 +69,18 @@ import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_AGENTS } from '~~/shared/ho
           v-else
           :hydrate-on-visible="{ rootMargin: '300px' }"
         />
-        <div class="grid content-start justify-items-start gap-(--space-near) px-3">
+        <div class="grid content-start gap-(--space-near) px-3">
           <h3 class="emb-sm font-display text-xl leading-tight font-bold [font-stretch:112%]">
-            {{ tool.title }}
+            <DocsLink
+              :to="tool.link.to"
+              :title="tool.title"
+            />
           </h3>
           <p class="leading-relaxed text-(--ink-dim) text-pretty">
             {{ tool.body }}
           </p>
-          <DocsLink
-            :to="tool.link.to"
-            :about="tool.link.label"
-            class="mt-3"
-          />
         </div>
       </li>
     </ul>
-
-    <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
-      <p class="text-(--ink-dim)">
-        Have the package already? Add all of it with
-      </p>
-      <HomeCommandLine
-        :command="AGENT_FILES_COMMAND"
-        name="agent files command"
-      />
-    </div>
   </section>
 </template>

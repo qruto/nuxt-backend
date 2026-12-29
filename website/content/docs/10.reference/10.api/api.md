@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/api"
-description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, admitEmails, admitWaitlist and 154 more."
+description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, admitEmails, admitWaitlist and 155 more."
 kind: reference
 navigation:
   title: "nuxt-backend/api"
@@ -124,6 +124,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `previewAnnouncement`: a public mutation of email.
 - `previewEmails`: an internal query of email.
 - `publishAnnouncement`: a public mutation of email.
+- `receiveNotice`: an internal mutation of admin, with the `admin.reports` key.
 - `recordSource`: a public mutation of events.
 - `recordTimeZone`: a public mutation of email.
 - `refundOrder`: a public action of billing, with the `billing` key.

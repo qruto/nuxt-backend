@@ -19,7 +19,7 @@ const panels = ORDER.map(capability => ({
 
 <template>
   <section class="bay">
-    <HomeSectionHead title="Ready on day one.">
+    <HomeSectionHead title="Ready on day one">
       Each screen is a feature to try. The <NuxtLink
         to="/playground"
         prefetch-on="interaction"
@@ -37,9 +37,12 @@ const panels = ORDER.map(capability => ({
           :capability="panel.capability"
           :class="panel.hue"
         />
-        <div class="grid content-start justify-items-start gap-(--space-near) px-3">
+        <div class="grid content-start gap-(--space-near) px-3">
           <h3 class="emb-sm flex flex-wrap items-center gap-x-4 gap-y-2 font-display text-2xl leading-tight font-bold [font-stretch:112%]">
-            {{ panel.title }}
+            <DocsLink
+              :to="panel.docs"
+              :title="panel.title"
+            />
             <span
               v-if="isExperimental(panel.capability)"
               class="flex items-center gap-2"
@@ -48,11 +51,6 @@ const panels = ORDER.map(capability => ({
           <p class="max-w-[52ch] leading-relaxed text-(--ink-dim) text-pretty">
             {{ panel.body }}
           </p>
-          <DocsLink
-            :to="panel.docs"
-            :about="panel.title"
-            class="mt-3"
-          />
         </div>
       </article>
     </div>
