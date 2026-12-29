@@ -106,6 +106,15 @@ describe('the suppression copy', () => {
     await t.mutation(followRef, { type: 'suppression.removed', payload: removed('bounced@example.com', '2026-10-28T11:00:00Z') })
     expect(await t.query(suppressedRef, { email: 'bounced@example.com' })).toBe(false)
 
+    // An address the copy never had, lifted: the event that suppressed it arrives after, and changes nothing.
+    await t.mutation(followRef, { type: 'suppression.removed', payload: removed('unseen@example.com', '2026-10-28T11:00:00Z') })
+    await t.mutation(followRef, { type: 'suppression.added', payload: added('unseen@example.com', 'bounce', '2026-10-28T10:30:00Z') })
+    expect(await t.query(suppressedRef, { email: 'unseen@example.com' })).toBe(false)
+    // Nor one between two lifts, once the second is known.
+    await t.mutation(followRef, { type: 'suppression.removed', payload: removed('unseen@example.com', '2026-10-28T11:30:00Z') })
+    await t.mutation(followRef, { type: 'suppression.added', payload: added('unseen@example.com', 'bounce', '2026-10-28T11:15:00Z') })
+    expect(await t.query(suppressedRef, { email: 'unseen@example.com' })).toBe(false)
+
     // A late event from before the lift changes nothing.
     await t.mutation(followRef, { type: 'suppression.added', payload: added('bounced@example.com', 'bounce', '2026-10-28T10:30:00Z') })
     expect(await t.query(suppressedRef, { email: 'bounced@example.com' })).toBe(false)
