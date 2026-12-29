@@ -191,11 +191,11 @@ export function overrideFindings(file: BackendFile, lockName: string, accepted: 
  * `stream-imports`: whether an `http.ts` the app owns, or edited, loads
  * each file that defines an `ai.stream`. The managed one imports them all.
  */
-function streamImportsFinding(rootDir: string): PreflightFinding[] {
+async function streamImportsFinding(rootDir: string): Promise<PreflightFinding[]> {
   const http = managedFiles(rootDir, managedTemplates(rootDir)).find(({ file }) => file === 'http.ts')!
   const streams = streamFiles(rootDir)
   if (streams.length === 0 || (http.state !== 'own' && http.state !== 'edited')) return []
-  const loaded = loadedFiles(http.path)
+  const loaded = await loadedFiles(http.path)
   const missing = streams.filter(({ path }) => !loaded.has(path)).map(({ specifier }) => `import '${specifier}'`)
   if (missing.length === 0) return [finding('stream-imports', 'pass', `${http.name} loads each file that defines an ai.stream.`)]
   return [finding('stream-imports', 'warn', `${http.name} ${missing.length === streams.length ? 'loads no' : 'does not load every'} file that defines an ai.stream, so /ai/stream answers "Unknown stream handler" for the streams it misses.`, `Add to ${http.name}: ${missing.join('; ')}`)]
@@ -209,7 +209,7 @@ export async function backendLayoutFindings(rootDir: string): Promise<PreflightF
   return [
     ...backendFileFinding(rootDir, read),
     ...managedFilesFinding(rootDir, managedTemplates(rootDir)),
-    ...streamImportsFinding(rootDir),
+    ...await streamImportsFinding(rootDir),
     ...apiLockFinding(rootDir, file),
     ...file ? overrideFindings(file, lockLocation(rootDir).name, held && !('unreadable' in held) ? held.overrides : []) : [],
   ]

@@ -59,6 +59,7 @@ describe('the files that define an ai.stream', () => {
     // Convex leaves out a file with a second dot in its name, and a Node file holds no stream.
     write('story.test.ts', STREAM)
     write('node.ts', `'use node'\n${STREAM}`)
+    write('strict.ts', `'use strict';\n"use node";\n${STREAM}`)
     write('_generated/api.ts', STREAM)
     write('backend.ts', `${read('backend.ts')}\nexport const { start, body } = backend.ai.stream({ name: 'echo' })\n`)
     write('http.ts', `${STREAM}export { default } from 'nuxt-backend/http'\n`)
@@ -163,8 +164,20 @@ describe('stream-imports', () => {
     write('ai/index.ts', 'export * from \'./story\'\n')
     write('http.ts', `import { start } from "./echo.js"\nimport './ai'\nvoid start\n${OWN}`)
     expect(await finding()).toEqual([expect.objectContaining({ status: 'pass', message: 'backend/http.ts loads each file that defines an ai.stream.' })])
-    // A type loads nothing, and neither does a comment.
-    write('http.ts', `import type { start } from './echo'\n// import './echo'\nimport './ai'\n${OWN}`)
+    // An import after a type is one all the same.
+    write('http.ts', `export type Output = { id: number }\nimport './echo'\nimport './ai'\n${OWN}`)
+    expect(await finding()).toEqual([expect.objectContaining({ status: 'pass' })])
+  })
+
+  it.each([
+    ['an import of types', 'import type { start } from \'./echo\'\n'],
+    ['an import whose names are all types', 'import { type start } from \'./echo\'\n'],
+    ['a re-export of types', 'export type * from \'./echo\'\nexport { type start } from \'./echo\'\n'],
+    ['a comment', '// import \'./echo\'\n'],
+    ['a string', 'export const help = "import \'./echo\'"\n'],
+  ])('takes no file as loaded by %s', async (_, code) => {
+    write('echo.ts', STREAM)
+    write('http.ts', `${code}${OWN}`)
     expect(await finding()).toEqual([expect.objectContaining({ status: 'warn', fixHint: 'Add to backend/http.ts: import \'./echo\'' })])
   })
 

@@ -40,10 +40,14 @@ export function streamText(ctx: RunCtx, requests: AiContext['requests'], streamI
   return {
     readable,
     save,
-    append: async (text: string): Promise<void> => {
+    append: (text: string): Promise<void> => {
       page.write(encoder.encode(text)).catch(ignore)
       unsaved += text
-      if (Date.now() - savedAt >= SAVE_EVERY_MS || unsaved.length >= 1000) await save()
+      if (Date.now() - savedAt < SAVE_EVERY_MS && unsaved.length < 1000) return Promise.resolve()
+      const saved = save()
+      // A handler that doesn't wait learns of a failed save from the last one, not from a rejection nobody handles.
+      saved.catch(ignore)
+      return saved
     },
     /** End the page's response: the last thing a run does. */
     close: () => void page.close().catch(ignore),

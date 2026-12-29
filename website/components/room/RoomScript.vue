@@ -16,8 +16,10 @@ const script = useAiStream(
 )
 const create = useMutation(api.strips.create)
 const idea = ref('')
-/** The idea the script on screen is for: the field may hold the next one. This tab keeps it, never the address. */
-const written = useSessionStorage('room-script-idea', '', { initOnMounted: true })
+/** The idea of each script, by the script's id. This tab keeps them, never the address. */
+const ideas = useSessionStorage<Record<string, string>>('room-script-ideas', {}, { initOnMounted: true })
+/** The idea the script on screen is for: the field may hold the next one. */
+const written = computed(() => ideas.value[script.streamId.value ?? ''] ?? '')
 const refusal = ref<string | null>(null)
 
 /** One line a panel, without its number: the last one still grows. */
@@ -37,7 +39,7 @@ async function write() {
   const asked = idea.value.trim()
   try {
     const id = await script.start({ idea: asked })
-    written.value = asked
+    ideas.value = { ...ideas.value, [id]: asked }
     await navigateTo({ query: { ...route.query, script: id } }, { replace: true })
   }
   catch (error) {

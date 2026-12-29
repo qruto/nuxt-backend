@@ -53,6 +53,22 @@ test('tokens are saved together, twice a second, whether or not the handler wait
   }
 })
 
+test('a save that fails in an append nobody waits for reaches the handler\'s last save, and nothing else', async () => {
+  vi.useRealTimers()
+  const unhandled = vi.fn()
+  process.on('unhandledRejection', unhandled)
+  try {
+    const text = streamText({ runMutation: () => Promise.reject(new Error('the stream ended')) } as never, {} as never, 'stream-1')
+    void text.append('one')
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(unhandled).not.toHaveBeenCalled()
+    await expect(text.save()).rejects.toThrow('the stream ended')
+  }
+  finally {
+    process.off('unhandledRejection', unhandled)
+  }
+})
+
 test('a save that fails stops the run: nothing after it is saved', async () => {
   const runMutation = vi.fn(() => Promise.reject(new Error('the stream ended')))
   const text = streamText({ runMutation } as never, {} as never, 'stream-1')

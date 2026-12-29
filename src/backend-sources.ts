@@ -5,9 +5,9 @@
  */
 import { existsSync, readdirSync } from 'node:fs'
 import { basename, dirname, join, relative, sep } from 'node:path'
-import { sourceAt } from './backend-file'
+import { programOf, sourceAt } from './backend-file'
 import { resolveFunctionsDir } from './functions-dir'
-import { readTextIfPresent } from './source-text'
+import { type Node, parse, readTextIfPresent } from './source-text'
 
 /** Every source file under `dir`, generated code and dependencies aside. */
 export function sourceFiles(dir: string): string[] {
@@ -47,6 +47,9 @@ export const definesWithAi = (code: string, call: keyof typeof AI_FORMS): boolea
 /** The code of a source file, its comments blanked out; empty for one that went since it was listed (a checkout, a rebase). */
 const codeOf = (path: string) => withoutComments(readTextIfPresent(path) ?? '')
 
+/** A `"use node"` file, whichever directives stand before that one. */
+const USE_NODE = /^\s*(?:(?:'[^'\n]*'|"[^"\n]*")[\s;]*)*?['"]use node['"]/
+
 /** A file that defines an `ai.stream`, and how `http.ts` imports it: `./ai/story`. */
 export interface StreamFile {
   path: string
@@ -68,19 +71,30 @@ export function streamFiles(rootDir: string): StreamFile[] {
     .filter(({ path, specifier }) => {
       if (specifier === './backend' || specifier === './http') return false
       const code = codeOf(path)
-      return definesWithAi(code, 'stream') && !/^\s*['"]use node['"]/.test(code)
+      return definesWithAi(code, 'stream') && !USE_NODE.test(code)
     })
     .sort((left, right) => left.specifier < right.specifier ? -1 : 1)
 }
 
+/** The module an import or a re-export loads when the file runs: none for one of types alone, which leaves nothing in the code. */
+function loadedModule(statement: Node): string | undefined {
+  const isType = ({ importKind, exportKind }: Node) => importKind === 'type' || exportKind === 'type'
+  const names = statement.specifiers as Node[] | undefined
+  if (isType(statement) || (names?.length && names.every(isType))) return undefined
+  return (statement.source as Node | null | undefined)?.value as string | undefined
+}
+
 /** Every file `entry` loads: itself, and those its relative imports and re-exports lead to. */
-export function loadedFiles(entry: string): ReadonlySet<string> {
+export async function loadedFiles(entry: string): Promise<ReadonlySet<string>> {
+  const magicast = await import('magicast')
   const loaded = new Set([entry])
   // A set is walked in the order it is filled, the files added on the way included.
   for (const path of loaded) {
-    const code = codeOf(path).replace(/\b(?:im|ex)port\s+type\b[^'"]*/g, '')
-    for (const [, specifier] of code.matchAll(/\b(?:from|import)\s*['"](\.[^'"]+)['"]/g)) {
-      const file = sourceAt(dirname(path), specifier!)
+    const parsed = parse(magicast, readTextIfPresent(path) ?? '')
+    // A file that doesn't parse stops the push, which says where.
+    if (typeof parsed === 'string') continue
+    for (const statement of programOf(parsed).body as Node[]) {
+      const file = sourceAt(dirname(path), loadedModule(statement) ?? '')
       if (file) loaded.add(file)
     }
   }
