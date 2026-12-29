@@ -10,7 +10,9 @@ useSeoMeta({ title: () => strip.value?.idea ?? 'Strip' })
 const { errorMessage } = useLabels('errors')
 // Only the author shares a strip (backend/backend.ts), and nobody reports one of
 // their own: they can leave it undrawn or unshared. An administrator reads a
-// strip of any workspace, with none of their own open too.
+// strip of any workspace, with none of their own open too. The session comes a
+// moment after the page: until it does, `user` is null, and the page can't tell
+// a missing strip from one it shows an administrator.
 const { user, isAdmin } = useAuth()
 // On the demo a canned idea is a copy of panels drawn once (backend/demo.ts).
 const demo = useQuery(api.demo.status, {})
@@ -46,6 +48,15 @@ const demo = useQuery(api.demo.status, {})
       v-else-if="isAdmin"
       :strip-id="String(route.params.id)"
     />
+    <template v-else-if="!user">
+      <h1>Strip</h1>
+      <p
+        class="muted"
+        role="status"
+      >
+        Loading…
+      </p>
+    </template>
     <template v-else-if="error">
       <h1>Strip</h1>
       <p role="alert">

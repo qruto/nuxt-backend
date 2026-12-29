@@ -35,4 +35,13 @@ const { errorMessage } = useLabels('errors')
   <h1 v-else-if="strip === null">
     No strip here
   </h1>
+  <template v-else>
+    <h1>Strip</h1>
+    <p
+      class="muted"
+      role="status"
+    >
+      Loading…
+    </p>
+  </template>
 </template>
