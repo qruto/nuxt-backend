@@ -205,7 +205,8 @@ describe('a marked page, as the site builds it', () => {
     const page = (path: string, badge?: object) => ({ title: path, path, ...(badge ? { badge } : {}) })
     const [group, mixed, changing] = hoistBadges([
       { title: 'Notifications', path: '/docs/build/email/notifications', children: [page('/docs/build/email/notifications', PLANNED_BADGE), page('/docs/email/notifications/push', PLANNED_BADGE)] },
-      { title: 'AI', path: '/docs/build/ai', children: [page('/docs/build/ai', EXPERIMENTAL_BADGE), page('/docs/build/ai/chat', PLANNED_BADGE)] },
+      // A group carries its index page's badge, as Nuxt Content builds the navigation.
+      { title: 'AI', path: '/docs/build/ai', badge: EXPERIMENTAL_BADGE, children: [page('/docs/build/ai', EXPERIMENTAL_BADGE), page('/docs/build/ai/chat', PLANNED_BADGE)] },
       { title: 'Workspaces', path: '/docs/build/auth/workspaces', children: [page('/docs/build/auth/workspaces', CHANGING_BADGE), page('/docs/build/auth/workspaces/members', CHANGING_BADGE)] },
     ])
     expect(group!.badge).toEqual(PLANNED_BADGE)
