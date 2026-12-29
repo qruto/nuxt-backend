@@ -28,31 +28,24 @@ vi.mock('nuxt-convex-module/client', async original => ({
   }),
 }))
 
-/** Each server read sent, in order: its arguments, and how to land its answer. */
-const fetches: Array<{ args: unknown, land: (value: unknown) => void }> = []
+/** What a server read has for each arguments, by their JSON. */
+const landed = reactive(new Map<string, unknown>())
+/** How often a server read was asked to read again. */
+const refresh = vi.fn(async () => {})
 
-// The base module's server read, as it behaves without its live
-// subscription: the payload holds what was read for the arguments it was
-// read with, and only a refresh reads again.
+// The base module's server read: the answer for the current arguments,
+// pending with no data until it lands, and idle while skipped.
 vi.mock('nuxt-convex-module/app', async original => ({
   ...await original<Record<string, unknown>>(),
   useAsyncQuery: (_query: unknown, args: MaybeRefOrGetter<unknown>) => {
-    const data = shallowRef<unknown>(undefined)
-    const status = shallowRef<'idle' | 'pending' | 'success' | 'error'>('idle')
-    const error = shallowRef<Error | null>(null)
-    const read = () => new Promise<void>((resolve) => {
-      status.value = 'pending'
-      fetches.push({
-        args: toValue(args),
-        land: (value) => {
-          data.value = value
-          status.value = 'success'
-          resolve()
-        },
-      })
-    })
-    const result = { data, status, error, refresh: read }
-    return Object.assign(read().then(() => result), result)
+    const key = () => JSON.stringify(toValue(args))
+    const result = {
+      data: computed(() => landed.get(key())),
+      status: computed(() => (toValue(args) === 'skip' ? 'idle' : landed.has(key()) ? 'success' : 'pending')),
+      error: shallowRef<Error | null>(null),
+      refresh,
+    }
+    return Object.assign(Promise.resolve(result), result)
   },
 }))
 
@@ -91,7 +84,8 @@ const query = 'things:list' as unknown as FunctionReference<'query', 'public', R
 beforeEach(() => {
   answers.clear()
   asked.length = 0
-  fetches.length = 0
+  landed.clear()
+  refresh.mockClear()
 })
 
 describe('useLiveQuery', () => {
@@ -139,20 +133,20 @@ describe('useLiveQuery', () => {
     expect([read.isLoading.value, read.isReady.value]).toEqual([true, false])
   })
 
-  it('reads on the server: not ready for new arguments until their read lands, the last data kept meanwhile', async () => {
+  it('reads on the server: new arguments have no data, and are not ready, until their live read lands; nothing is read twice', async () => {
     const id = ref(1)
     const read = inSetup(() => useLiveQuery(query, () => ({ id: id.value }), { server: true }))
     expect([read.isLoading.value, read.isReady.value]).toEqual([true, false])
-    fetches.at(-1)!.land(['one'])
-    await read
+    landed.set('{"id":1}', ['one'])
     expect([read.isLoading.value, read.isReady.value, read.data.value]).toEqual([false, true, ['one']])
 
     id.value = 2
-    // The payload still holds the first read: shown, but not as the answer for these arguments.
-    expect([read.isLoading.value, read.isReady.value, read.data.value]).toEqual([true, false, ['one']])
-    expect(fetches.map(fetch => fetch.args)).toEqual([{ id: 1 }, { id: 2 }])
-    fetches.at(-1)!.land(['two'])
+    expect([read.isLoading.value, read.isReady.value, read.data.value]).toEqual([true, false, undefined])
+    landed.set('{"id":2}', ['two'])
     expect([read.isLoading.value, read.isReady.value, read.data.value]).toEqual([false, true, ['two']])
+    expect(refresh).not.toHaveBeenCalled()
+    await read.refresh()
+    expect(refresh).toHaveBeenCalledTimes(1)
   })
 
   it('reads on the server as ready with nothing while paused, and reads once arguments arrive', async () => {
@@ -161,7 +155,7 @@ describe('useLiveQuery', () => {
     expect([read.isLoading.value, read.isReady.value]).toEqual([false, true])
     id.value = 3
     expect([read.isLoading.value, read.isReady.value]).toEqual([true, false])
-    fetches.at(-1)!.land(['three'])
+    landed.set('{"id":3}', ['three'])
     expect([read.isLoading.value, read.isReady.value, read.data.value]).toEqual([false, true, ['three']])
   })
 

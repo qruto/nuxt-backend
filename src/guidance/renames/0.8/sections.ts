@@ -53,6 +53,8 @@ export const STREAM_TEXT = 'An AI stream\'s text is kept for 30 days'
 
 export const MAIL_PICTURES = 'A picture inside a received email is a reference'
 
+export const EMPTY_START = 'A cached page and a changed query start empty'
+
 export const RETENTION_TIME = 'A retention rule\'s time is a number'
 
 export const SPEND_NOTES = 'A spend of credits keeps its `metadata` and its time'

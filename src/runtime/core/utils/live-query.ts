@@ -1,7 +1,6 @@
 import type { FunctionArgs, FunctionReference, FunctionReference_future, FunctionReturnType } from 'convex/server'
-import { computed, hasInjectionContext, inject, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue'
+import { computed, hasInjectionContext, inject, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { ConvexAuthStateKey, useQuery_experimental } from 'nuxt-convex-module/client'
-import { convexToJson, type Value } from 'convex/values'
 import { type AsyncQueryOptions, useAsyncQuery } from 'nuxt-convex-module/app'
 import { type BackendError, failureOf, isUnexpected } from './backend-error'
 import { diagnostics, logOriginal } from './diagnostics'
@@ -35,10 +34,10 @@ export interface LiveQueryOptions {
    * `useAsyncQuery`: the page arrives with the data, and the return can be
    * awaited until that read settles. An object is handed to `useAsyncQuery`
    * as its options (`{ server: false, lazy: true, key }` for a browser-only
-   * read with a payload entry of its own). Without it the read starts in
-   * the browser, and an `await` resolves at once.
+   * read with a payload entry of its own). It always goes live after. Without
+   * it the read starts in the browser, and an `await` resolves at once.
    */
-  server?: boolean | AsyncQueryOptions
+  server?: boolean | Omit<AsyncQueryOptions, 'live'>
 }
 
 type AnyQuery = FunctionReference<'query'> | FunctionReference_future<'query'>
@@ -93,9 +92,6 @@ function useSessionUnknown(): () => boolean {
   return () => auth?.isLoading.value === true
 }
 
-/** The arguments as one string, to tell the read a result came from. */
-const keyOf = (args: Record<string, unknown>): string => JSON.stringify(convexToJson(args as Value))
-
 /**
  * Subscribe to a query the way every data composable reads: the result, the
  * loading and ready flags and the failure as refs, so a refused or crashed
@@ -123,21 +119,8 @@ export function useLiveQuery<Query extends AnyQuery>(
 
   if (options.server) {
     const read = useAsyncQuery(query, input, options.server === true ? {} : options.server)
-    // The page's payload holds the read for the arguments it was rendered
-    // with, and stays the data while a live read for new ones has not
-    // landed: it is read again for the new ones, and is not ready until it
-    // is. The live read itself always follows the current arguments.
-    const current = () => {
-      const value = toValue(input)
-      return value === 'skip' ? null : keyOf(value as Record<string, unknown>)
-    }
-    const readFor = shallowRef(current())
-    watch(current, (key) => {
-      if (key === null || key === readFor.value) return
-      readFor.value = key
-      void read.refresh()
-    }, { flush: 'sync' })
-    const landed = computed(() => readFor.value === current() && read.status.value === 'success')
+    // Data and status are always the current arguments': new ones empty the data until their live read lands.
+    const landed = computed(() => read.status.value === 'success')
     const error = computed(() => (read.error.value ? failureOf(read.error.value) : null))
     logUnexpected(error)
     return awaitable<LiveQuery<Result>>({
