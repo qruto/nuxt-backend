@@ -27,6 +27,15 @@ async function send(text: string) {
   }
 }
 
+/** What the log says beside a message's own text: it is on its way, or why nothing more comes. */
+function noteOn({ role, status, text }: { role: string, status: string, text: string }) {
+  if (status === 'streaming') return text ? '' : 'Thinking…'
+  if (status !== 'failed') return ''
+  return role === 'user'
+    ? 'The helper leaves this one unanswered, and it used no credits. Try other words.'
+    : 'This answer stopped halfway, and used no credits. Send your message again.'
+}
+
 // The log follows the reply being written, unless the reader has scrolled up.
 const log = useTemplateRef<HTMLElement>('log')
 const { arrivedState } = useScroll(log, { offset: { bottom: 48 } })
@@ -74,16 +83,11 @@ watch(() => chat.messages.value.map(({ text }) => text.length).join(), () => {
             {{ message.text }}
           </p>
           <p
-            v-else-if="message.status === 'streaming'"
-            class="muted motion-safe:animate-pulse"
-          >
-            Thinking…
-          </p>
-          <p
-            v-if="message.status === 'failed'"
+            v-if="noteOn(message)"
             class="muted"
+            :class="{ 'motion-safe:animate-pulse': message.status === 'streaming' }"
           >
-            This answer stopped halfway, and used no credits. Send your message again.
+            {{ noteOn(message) }}
           </p>
         </article>
       </template>
