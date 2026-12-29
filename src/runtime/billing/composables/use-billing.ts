@@ -255,7 +255,7 @@ export interface BillingApi {
 /** Args of the `listOrders` action: `cursor` is the `nextCursor` of the page before; `page` counts from 1, for a function that pages by number. */
 export type OrdersArgs = { page?: number, limit?: number, cursor?: string }
 
-/** Args of the `listUsageEvents` action (provider event history for one meter). */
+/** Args of the `listUsageEvents` action (the credit ledger's spends, on one meter or on all). */
 export type UsageArgs = {
   /** A configured credit-meter name, or a raw meter id. */
   meter?: string
@@ -477,7 +477,7 @@ export interface UseBillingReturn {
    * (`plan` names it), with no plan at all, or signed out.
    */
   subscription: ComputedRef<Subscription | null | undefined>
-  /** Every subscription for the billing entity (incl. ended ones and expired trials), or `undefined` while loading. */
+  /** Every live subscription of the billing entity, or `undefined` while loading: more than one only with `multipleSubscriptions`. Ended ones and expired trials are left out. */
   subscriptions: ComputedRef<Subscription[] | undefined>
   /**
    * The catalog key of the current plan (`'pro'`), the free plan's when
@@ -511,7 +511,7 @@ export interface UseBillingReturn {
   /** `true` while an action (checkout, portal, a lifecycle change, …) runs. */
   isPending: ComputedRef<boolean>
   /**
-   * What the provider supports (`pausesUntil`, `prefillName`, …), as the
+   * What the provider supports (`pause`, `prefillName`, …), as the
    * server reports it; `null` until known.
    */
   capabilities: ComputedRef<BillingCapabilities | null>
@@ -626,7 +626,8 @@ export interface UseBillingReturn {
    * currency, and a yearly price left for a monthly one, wait for the end
    * of the period paid for; any other change applies at once, settling the
    * period's difference then, or during a trial carrying the trial over
-   * when the new plan has one. `null` without a
+   * when the new plan has one. During a trial, a cheaper price applies at
+   * once too: nothing was paid yet. `null` without a
    * paid subscription to change (none, the free plan, a gifted pass, still
    * loading), for the price it is already on, and during a trial where the
    * provider changes no plan then (`capabilities.trialChanges`: Creem). Reactive: call it inside
@@ -646,7 +647,8 @@ export interface UseBillingReturn {
    * (`{ plan: 'team', interval: 'year' }`). To a cheaper price, or from a
    * yearly one to a monthly one, the switch waits for the end of the period
    * paid for, whatever
-   * `proration` says: it reads back as `pendingChange`. Any other
+   * `proration` says: it reads back as `pendingChange`. During a
+   * trial, a cheaper price applies at once. Any other
    * settles the difference now, with `proration` or without it.
    * `changeOf` describes the switch.
    */

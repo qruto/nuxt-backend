@@ -39,7 +39,7 @@ export interface UseNotificationInboxReturn {
   bind: {
     /** The wrapper: `data-notifications="root"`, `data-state`, busy while it loads or marks. */
     readonly root: Record<string, unknown>
-    /** The button that opens the list: `popovertarget`, and its name with the unread count. */
+    /** The button that opens the list: `popovertarget`, and whether the list is open. Put `bellName` in it as its name. */
     readonly bell: Record<string, unknown>
     /** The count on the button, hidden from assistive technology: the name already says it. */
     readonly count: Record<string, unknown>
@@ -74,6 +74,8 @@ export interface UseNotificationInboxReturn {
  * @example
  * ```vue
  * <script setup lang="ts">
+ * import { useNotificationInbox } from '#backend/headless'
+ *
  * const inbox = useNotificationInbox()
  * </script>
  * <template>

@@ -46,6 +46,8 @@ export interface UseAcceptInvitationReturn {
  *
  * @example
  * ```ts
+ * import { useAcceptInvitation } from '#backend/headless'
+ *
  * const { state, invitation, accept } = useAcceptInvitation()
  * ```
  */

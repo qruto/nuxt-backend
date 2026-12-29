@@ -125,6 +125,8 @@ export interface UseWorkspaceBillingReturn {
  * @example
  * ```vue
  * <script setup lang="ts">
+ * import { useWorkspaceBilling } from '#backend/headless'
+ *
  * const section = useWorkspaceBilling()
  * // The app's language, not the visitor's, so the server's HTML and the browser's agree.
  * const { locale } = useLabels('settings')

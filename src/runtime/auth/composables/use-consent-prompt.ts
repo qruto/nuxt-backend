@@ -49,7 +49,7 @@ export interface UseConsentPromptReturn {
   error: ComputedRef<BackendError | null>
   /** `error` as a sentence in the reader's language, or `null`. */
   errorText: ComputedRef<string | null>
-  /** Whether the age was refused. */
+  /** Whether the age typed is not a valid one. An age under the minimum leaves it `false`: `error` is then `forbidden`, reason `under_age`. */
   isAgeInvalid: ComputedRef<boolean>
   /** Accept the ticked kinds, then the age. Resolves `false` when it may not go or while an answer is on its way; rejects when one fails. */
   submit: () => Promise<boolean>
@@ -68,6 +68,8 @@ export interface UseConsentPromptReturn {
  *
  * @example
  * ```ts
+ * import { useConsentPrompt } from '#backend/headless'
+ *
  * const { isShown, asks, ticked, submit } = useConsentPrompt()
  * ```
  */

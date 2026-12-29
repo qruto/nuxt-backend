@@ -106,6 +106,8 @@ export interface UseUploadFieldReturn {
  * @example
  * ```vue
  * <script setup lang="ts">
+ * import { useUploadField } from '#backend/headless'
+ *
  * const attach = useMutation(api.strips.attachFile)
  * const field = useUploadField(fileId => attach({ id: props.stripId, fileId }))
  * </script>

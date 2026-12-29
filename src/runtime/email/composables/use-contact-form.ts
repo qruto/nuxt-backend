@@ -99,10 +99,16 @@ export interface UseContactFormReturn {
  * @example
  * ```vue
  * <script setup lang="ts">
+ * import { useContactForm } from '#backend/headless'
+ *
  * const form = useContactForm()
  * </script>
  * <template>
  *   <form v-bind="form.bind.root">
+ *     <template v-if="!form.isSignedIn.value">
+ *       <input v-bind="form.bind.nameInput" aria-label="Name">
+ *       <input v-bind="form.bind.emailInput" aria-label="Email">
+ *     </template>
  *     <textarea v-model="form.message.value" v-bind="form.bind.messageInput" />
  *     <button v-bind="form.bind.submit">Send</button>
  *     <p v-bind="form.bind.status">{{ form.announcement.value }}</p>

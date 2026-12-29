@@ -33,7 +33,7 @@ export interface AdminBanOptions {
   reason?: string
   /** Keep the reason from the person, only when they must not learn it, as in a fraud investigation. The email then says that it is withheld. */
   withholdReason?: boolean
-  /** How long until the ban lifts by itself, in milliseconds. Left out, it lasts until lifted. */
+  /** How long until the ban lifts by itself, in milliseconds. Left out, the app's `admin.defaultBanExpiresIn` applies, else it lasts until lifted. */
   expiresIn?: number
 }
 
@@ -80,7 +80,7 @@ export interface UseAdminDirectoryReturn {
   isReady: ComputedRef<boolean>
   /** `true` while an action runs. */
   isPending: ComputedRef<boolean>
-  /** Why the last action failed, else why a read failed (`forbidden` for a caller who is no administrator), else `null`. Reads never reject. */
+  /** `forbidden` for a caller who is no administrator, else why the last action failed, else why a read failed, else `null`. Reads never reject. */
   error: ComputedRef<BackendError | null>
   /** Show the next page once it is read (no-op on the last). */
   next: () => Promise<void>

@@ -52,7 +52,7 @@ export interface UseAdminUsersOptions extends AdminListOptions {
   roles?: MaybeRefOrGetter<string[] | undefined>
   /** Open this account in the drawer, and again when it names another. */
   userId?: MaybeRefOrGetter<string | undefined>
-  /** Confirm a ban; return `false` to abort. Default: the question waits in `confirmation`, for a dialog to answer. */
+  /** Confirm a ban, or turning sign-in codes back on; return `false` to abort. Default: the question waits in `confirmation`, for a dialog to answer. */
   confirm?: ConfirmFn
   /** Called once an impersonation began, with the account acted as, before the app reloads at `landing`. */
   onImpersonated?: (userId: string) => void
@@ -69,7 +69,7 @@ export interface UseAdminUsersReturn extends AdminListReturn<AdminUser> {
   withholdReason: Ref<boolean>
   /** How long the ban lasts. */
   banFor: Ref<BanLength>
-  /** The question a ban waits on, for a dialog to answer. */
+  /** The question a ban, or turning sign-in codes back on, waits on, for a dialog to answer. */
   confirmation: Confirmation
   /** Give the account `role`, behind a recent sign-in. `false` until `admin.user` has read the account. */
   saveRole: (user: AdminUser) => Promise<boolean>
@@ -141,12 +141,14 @@ function reloadAs(options: AdminListOptions, heard: () => void): void {
  * search, the account open in the drawer, and what an administrator does
  * to it (its role, a ban, its sessions, acting as it), one at a time,
  * behind a recent sign-in where it needs one. That sign-in is asked for
- * through `<ReauthenticateDialog>`: markup of your own mounts one beside it,
- * or setting a role, a ban and impersonating wait on a dialog that never
- * opens.
+ * through `<ReauthenticateDialog>`, which `<AppShell>` brings. Without either
+ * on the page, an action that needs one rejects at once with
+ * `reauthentication_required`.
  *
  * @example
  * ```ts
+ * import { useAdminUsers } from '#backend/headless'
+ *
  * const { items, query, type, open, drawn, ban } = useAdminUsers()
  * ```
  */
@@ -238,6 +240,8 @@ export function useAdminUsers(options: UseAdminUsersOptions = {}): UseAdminUsers
  *
  * @example
  * ```ts
+ * import { useAdminWorkspaces } from '#backend/headless'
+ *
  * const { items, open, drawn, impersonate } = useAdminWorkspaces()
  * ```
  */

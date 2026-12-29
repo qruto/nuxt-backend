@@ -46,13 +46,13 @@ export interface UseProfileSettingsReturn {
   selectLanguage: (code: string) => Promise<void>
   /** What the last action left, in the reader's language: good news, or why it failed. */
   message: ComputedRef<SettingsMessage | null>
-  /** Whether the email change refused `field` (`email`, `code`): mark it invalid. */
+  /** Whether the email change refused `field` (`email`, `otp`): mark it invalid. */
   invalid: (field: string) => boolean
   /** `true` while the account, its workspace or its email topics are read. */
   isLoading: ComputedRef<boolean>
   /** `true` once all of them have been read. */
   isReady: ComputedRef<boolean>
-  /** Whether an action runs. */
+  /** Whether the name is being saved, or a step of the email change runs. */
   isPending: ComputedRef<boolean>
   /** Why the last action failed, the address change's steps included, or `null`. */
   error: ComputedRef<BackendError | null>
@@ -69,6 +69,8 @@ export interface UseProfileSettingsReturn {
  *
  * @example
  * ```ts
+ * import { useProfileSettings } from '#backend/headless'
+ *
  * const { name, saveName, emailChange, message } = useProfileSettings()
  * ```
  */
