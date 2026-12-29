@@ -351,6 +351,7 @@ interface ProviderSubscription {
   productId: string
   status: SubscriptionStatus
   cancelAtPeriodEnd: boolean // Whether it ends at the period's end instead of renewing
+  cancellationReason?: string // Why the customer cancelled, where the provider's object says
   startedAt?: number // When it started
   currentPeriodStart: number // When the current period started
   currentPeriodEnd: number | null // When the period ends and the next charge falls

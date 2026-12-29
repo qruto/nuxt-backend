@@ -94,6 +94,18 @@ describe('env rotate AUTH_SECRET', () => {
     expect(calls).toContain(`keys:rotate ${ahead + 1}`)
   })
 
+  it('refuses to put a new secret beside one with a comma, which the deployment could not read back, and replaces it with --retire', async () => {
+    const chosen = 'a passphrase, chosen by hand, long enough'
+    const d = deployment({ AUTH_SECRET: chosen })
+    expect((await rotate(rootDir, 'AUTH_SECRET', {}, d.print, d.deps)).exitCode).toBe(2)
+    expect(d.lines.join('\n')).toContain('--retire')
+    expect(d.lines.join('\n')).not.toContain(chosen)
+    expect(d.calls).toEqual([])
+    expect((await rotate(rootDir, 'AUTH_SECRET', { retire: true }, d.print, d.deps)).exitCode).toBe(0)
+    // Never a value the deployment would misread, between the writes either.
+    expect(d.writes.map(([, value]) => value)).toEqual([`${NOW / 1000}:${NEW}`, `${NOW / 1000}:${NEW}`])
+  })
+
   it('refuses a second rotation inside the window, and retires the old secret after it', async () => {
     const rotating = `${NOW / 1000}:${NEW},0:${OLD}`
     const early = deployment({ AUTH_SECRET: rotating })

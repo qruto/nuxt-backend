@@ -1,10 +1,10 @@
 /// <reference types="vite/client" />
 import { beforeEach, describe, expect, test } from 'vitest'
-import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
+import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import presenceTest from '@convex-dev/presence/test'
 import { asUser, backendTest } from 'nuxt-backend/test'
-import { setupPresence } from '#hub/presence'
+import { leaveRooms, setupPresence } from '#hub/presence'
 
 // Who is here, behind the backend's sign-in: a heartbeat counts the signed-in
 // account, the room may refuse it, and the room lists its people by name.
@@ -28,6 +28,7 @@ const testApp = backendTest(defineSchema({}), {
     note: mutationGeneric({ args: { roomId: v.string(), userId: v.string() }, handler: (ctx, { roomId, userId }) => open.updateRoomUser(ctx, roomId, userId, { cursor: 3 }) }),
     people: queryGeneric({ args: { roomId: v.string(), onlineOnly: v.optional(v.boolean()) }, handler: (ctx, { roomId, onlineOnly }) => open.listRoom(ctx, roomId, onlineOnly) }),
     rooms: queryGeneric({ args: { userId: v.string() }, handler: (ctx, { userId }) => open.listUser(ctx, userId) }),
+    erase: actionGeneric({ args: { userId: v.string(), deleted: v.array(v.string()) }, handler: (ctx, erased) => leaveRooms(open, ctx, erased) }),
     remove: mutationGeneric({ args: { roomId: v.string(), userId: v.string() }, handler: (ctx, { roomId, userId }) => open.removeRoomUser(ctx, roomId, userId) }),
   }),
 }, { mounts: { presence: presenceTest } })
@@ -38,6 +39,7 @@ const refs = {
   disconnect: makeFunctionReference<'mutation', { sessionToken: string }>('presence:leaveRoom'),
   small: makeFunctionReference<'query', { roomToken: string }, Array<{ userId: string }>>('small:listRoomMembers'),
   remove: makeFunctionReference<'mutation', { roomId: string, userId: string }>('rooms:remove'),
+  erase: makeFunctionReference<'action', { userId: string, deleted: string[] }>('rooms:erase'),
   clear: makeFunctionReference<'mutation', { roomId: string }>('rooms:clear'),
   note: makeFunctionReference<'mutation', { roomId: string, userId: string }>('rooms:note'),
   people: makeFunctionReference<'query', { roomId: string, onlineOnly?: boolean }, Array<{ userId: string, online: boolean }>>('rooms:people'),
@@ -49,6 +51,7 @@ const refs = {
 const unmountedApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './presence.js': () => Promise.resolve(open.api),
+  './rooms.js': () => Promise.resolve({ erase: actionGeneric({ args: { userId: v.string(), deleted: v.array(v.string()) }, handler: (ctx, erased) => leaveRooms(open, ctx, erased) }) }),
 })
 
 let t: ReturnType<typeof testApp>
@@ -168,6 +171,25 @@ describe('presence behind the sign-in', () => {
     await t.mutation(refs.clear, { roomId: 'doc:3' })
     expect(await t.query(refs.people, { roomId: 'doc:3' })).toEqual([])
     await expect(ada.query(refs.list, { roomToken })).rejects.toThrow(/not in this room/)
+  })
+
+  test('an erased account leaves every room, online or not, and the rooms of its deleted workspaces empty', async () => {
+    const ada = await asUser(t)
+    const grace = await asUser(t)
+    const join = (person: typeof ada, roomId: string) => person.mutation(refs.heartbeat, { roomId, userId: person.userId, sessionId: `${person.userId}-${roomId}`, interval: 10_000 })
+    const rooms = Array.from({ length: 101 }, (_, n) => `doc:${n}`)
+    for (const room of rooms) await join(ada, room)
+    const left = await join(ada, `workspace:${ada.workspaceId}`)
+    await ada.mutation(refs.disconnect, { sessionToken: left.sessionToken })
+    await join(grace, 'doc:1')
+    await t.action(refs.erase, { userId: ada.userId, deleted: [ada.workspaceId!] })
+    expect(await t.query(refs.rooms, { userId: ada.userId })).toEqual([])
+    expect((await t.query(refs.people, { roomId: 'doc:1' })).map(person => person.userId)).toEqual([grace.userId])
+    expect(await t.query(refs.people, { roomId: `workspace:${ada.workspaceId}` })).toEqual([])
+  })
+
+  test('an erasure in an app that never mounted the component goes on', async () => {
+    await expect(unmountedApp().action(refs.erase, { userId: 'someone', deleted: ['w1'] })).resolves.toBeNull()
   })
 
   test('says what to install and mount when the component is not mounted', async () => {

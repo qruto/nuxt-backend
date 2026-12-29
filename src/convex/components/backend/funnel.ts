@@ -7,6 +7,7 @@ import { onLifecycleSignal } from './lifecycle.js'
 import { writeEvent } from './trail.js'
 import { vCampaignTouch, vSourceView as vSource } from './schema.js'
 import { logBackend } from '../../core/log.js'
+import { clip } from '../../core/text.js'
 import { vFunnelReport } from '../../auth/admin/validators.js'
 import {
   campaignOf,
@@ -295,7 +296,7 @@ export async function attributeReferral(ctx: MutationCtx, userId: string, code: 
 async function keepAnswer(ctx: MutationCtx, person: Person, answer: string | null, detail: string | undefined, now: number): Promise<Person> {
   const named = answer !== null && isSourceAnswer(answer) ? answer : null
   const answered = named ? await attribute(ctx, person, 'answer', named) : person
-  const words = named === 'other' ? detail?.trim().slice(0, SOURCE_DETAIL_MAX) : undefined
+  const words = named === 'other' ? clip(detail?.trim() ?? '', SOURCE_DETAIL_MAX) : undefined
   await ctx.db.patch('funnelPeople', answered._id, { answeredAt: now, ...(words ? { detail: words } : {}) })
   return { ...answered, answeredAt: now }
 }

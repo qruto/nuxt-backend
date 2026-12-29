@@ -161,12 +161,12 @@ const ROWS = {
   '/two-factor/disable': STEP_UP,
   '/two-factor/get-totp-uri': STEP_UP,
   '/two-factor/generate-backup-codes': STEP_UP,
-  // The step after a code: the challenge it holds is the code's own, and the plugin locks the account after wrong codes.
-  '/two-factor/verify-totp': { ...OWN, limit: CHECKS_CODE },
-  '/two-factor/verify-backup-code': { ...OWN, limit: CHECKS_CODE },
+  // The step after a code: the plugin gives a challenge five tries, and locks the account after ten wrong codes.
+  '/two-factor/verify-totp': OWN,
+  '/two-factor/verify-backup-code': OWN,
   // An emailed second code: off, since the first factor is one already; the routes answer that.
   '/two-factor/send-otp': OWN,
-  '/two-factor/verify-otp': { ...OWN, limit: CHECKS_CODE },
+  '/two-factor/verify-otp': OWN,
 
   // ── Workspaces ─────────────────────────────────────────────────────────
   '/organization/list': VISIT,

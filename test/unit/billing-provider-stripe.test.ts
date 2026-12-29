@@ -460,6 +460,12 @@ describe('stripe, beyond the suite', () => {
       expect(rows.effects()).toEqual(['subscription.created', 'subscription.change_scheduled'])
     })
 
+    it('reads why the customer cancelled, when they said', () => {
+      const cancelled = (feedback: string | null) => stripeSubscriptionOf({ ...subscriptionObject(subscriptionState()), cancellation_details: { feedback } })
+      expect(cancelled('unused')).toMatchObject({ cancellationReason: 'unused' })
+      expect(cancelled(null)).not.toHaveProperty('cancellationReason')
+    })
+
     it('reads unpaid as paused with no period end: no plan, and never ended, as it becomes active again once paid', async () => {
       const event = await readEvent('customer.subscription.updated', subscriptionObject(subscriptionState(), { status: 'unpaid' }))
       if (event?.type !== 'subscription.updated') throw new Error('Not a subscription.')

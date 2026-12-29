@@ -49,7 +49,7 @@ describe('a DSN', () => {
     expect(envelopeUrl(dsn!)).toBe(ENDPOINT)
     // A path before the project id is kept, a self-hosted service's prefix.
     expect(parseMonitoringDsn('https://k@monitor.example.com/prefix/9')?.origin).toBe('https://monitor.example.com/prefix')
-    for (const value of [undefined, '', 'not a url', 'https://monitor.test/42', 'https://k@monitor.test/project', 'ftp://k@monitor.test/1']) {
+    for (const value of [undefined, '', 'not a url', 'https://monitor.test/42', 'https://k@monitor.test/project', 'ftp://k@monitor.test/1', 'https://%MONITORING_KEY%@monitor.test/1']) {
       expect(parseMonitoringDsn(value), String(value)).toBeNull()
     }
   })

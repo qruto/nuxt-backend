@@ -842,11 +842,13 @@ describe('the app\'s half', () => {
   const email = { forgetContact: vi.fn(async (_email: string) => {}), forgetSequences: vi.fn(async (_ctx: unknown, _person: unknown) => {}), sendTemplate: vi.fn(async (_ctx: unknown, _name: string, _data: unknown, _options?: unknown) => null as string | null) }
   const notesFor = vi.fn((_userId: string) => [{ text: 'a note' }])
   const onUserDeleted = vi.fn(async (_ctx: unknown, _user: unknown) => {})
+  const leaveRooms = vi.fn(async (_ctx: unknown, _erased: unknown) => {})
   const account = setupAccount(components as never, {
     grace: 7 * 24 * 60 * 60 * 1000,
     audit,
     billing,
     email,
+    leaveRooms,
     onUserDeleted,
     sources: {
       notes: {
@@ -947,6 +949,8 @@ describe('the app\'s half', () => {
     expect(onUserDeleted).not.toHaveBeenCalled()
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     expect(onUserDeleted).toHaveBeenCalledExactlyOnceWith(expect.anything(), { id: ada.userId, email: 'ada@example.com', name: expect.any(String) })
+    // Out of the presence rooms first, its own workspace's with it.
+    expect(leaveRooms).toHaveBeenCalledExactlyOnceWith(expect.anything(), { userId: ada.userId, deleted: [ada.workspaceId] })
     // Server code, or an administrator: the hook that throws runs again, and holds back nothing else.
     const bob = await asUser(t, { email: 'bob@example.com' })
     vi.spyOn(console, 'warn').mockImplementation(() => {})

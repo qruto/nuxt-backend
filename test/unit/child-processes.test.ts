@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { endWithProcess, stopChild } from '../../src/child-processes'
+import { type ConvexCliError, runConvex } from '../../src/convex-cli'
 
 // A child the package starts ends with it. Convex CLI runs outlived the
 // process that started them for days: the timer that would have ended them
@@ -26,6 +27,13 @@ require(jiti).createJiti(source).import(source).then(({ runConvex }) => {
   runConvex(rootDir, ['env', 'list', pidFile]).catch(() => {})
   if (then === 'exit') setInterval(() => require('node:fs').existsSync(pidFile) && process.exit(0), 20)
 })
+`
+
+/** A CLI that starts a backend of its own and waits, as the Convex CLI does for one command on a local deployment. The pid it writes is the backend's. */
+const CLI_WITH_BACKEND = `
+const backend = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)'], { stdio: 'ignore' })
+backend.on('spawn', () => require('node:fs').writeFileSync(process.argv.at(-1), String(backend.pid)))
+setTimeout(() => {}, 60_000)
 `
 
 let rootDir: string
@@ -87,6 +95,30 @@ describe('a Convex CLI run', () => {
     expect(alive(cliPid())).toBe(true)
     parent.kill(signal)
     expect(await ended).toBe(signal)
+    await vi.waitFor(() => expect(alive(cliPid())).toBe(false), { timeout: 5_000 })
+  })
+})
+
+describe('the local backend a Convex CLI run started', () => {
+  beforeEach(() => writeFileSync(join(rootDir, 'node_modules/convex/bin/main.js'), CLI_WITH_BACKEND))
+
+  it('ends with the run when the process that started it exits', { timeout: 20_000 }, async () => {
+    const { ended } = await startParent('exit')
+    expect(await ended).toBe(0)
+    await vi.waitFor(() => expect(alive(cliPid())).toBe(false), { timeout: 5_000 })
+  })
+
+  it.skipIf(process.platform === 'win32')('ends with the run when a signal stops that process alone', { timeout: 20_000 }, async () => {
+    const { parent, ended } = await startParent('wait')
+    parent.kill('SIGTERM')
+    expect(await ended).toBe('SIGTERM')
+    await vi.waitFor(() => expect(alive(cliPid())).toBe(false), { timeout: 5_000 })
+  })
+
+  it('ends with the run when the run times out', { timeout: 20_000 }, async () => {
+    const run = runConvex(rootDir, ['env', 'list', pidFile], { timeout: 1_500 }).catch((error: ConvexCliError) => error)
+    await vi.waitFor(() => expect(existsSync(pidFile) && cliPid() > 0).toBe(true), { timeout: 10_000 })
+    expect(await run).toMatchObject({ timedOut: true })
     await vi.waitFor(() => expect(alive(cliPid())).toBe(false), { timeout: 5_000 })
   })
 })

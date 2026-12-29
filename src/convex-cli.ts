@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { endWithProcess, stopChild } from './child-processes'
+import { endWithProcess, OWN_GROUP, stopChild } from './child-processes'
 import { deployKeyType, readEnvFiles } from './deployment'
 import { shellEnv } from './shell-env'
 
@@ -35,7 +35,7 @@ export function resolveConvexCli(rootDir: string): string | undefined {
 }
 
 export interface RunConvexOptions {
-  /** Milliseconds before the child is stopped. */
+  /** Milliseconds before the child is stopped: 30 seconds by default, and on a local deployment the time Convex gives its backend to start on top. */
   timeout?: number
   /**
    * Written to the child's stdin, which is then closed: how a value reaches
@@ -205,6 +205,13 @@ function argsFor(rootDir: string, args: string[]): string[] {
   return selfHosted ? args.filter(arg => arg !== '--prod') : args
 }
 
+/** The milliseconds a one-off command may spend starting the backend of a `local:` or `anonymous:` deployment: Convex's 30 seconds, or what a large local database was given. */
+function localStartupTime(rootDir: string): number {
+  const env: Record<string, string | undefined> = { ...readEnvFiles(rootDir), ...shellEnv() }
+  if (deployKeyType(env) !== null || !/^(?:local|anonymous):/.test(env.CONVEX_DEPLOYMENT ?? '')) return 0
+  return (Number(shellEnv().CONVEX_LOCAL_BACKEND_STARTUP_TIMEOUT_SECS) || 30) * 1000
+}
+
 /**
  * Run `convex <args>` in the project with the current Node — no shell, so the
  * arguments reach the CLI verbatim on every platform. `input`, when given, is
@@ -217,10 +224,10 @@ export function runConvex(rootDir: string, args: string[], options: RunConvexOpt
   const cli = resolveConvexCli(rootDir)
   if (!cli) return Promise.reject(new Error('The `convex` package is not installed in this project.'))
   const command = commandName(args)
-  const timeout = options.timeout ?? 30_000
+  const timeout = options.timeout ?? 30_000 + localStartupTime(rootDir)
   return new Promise((resolve, reject) => {
     // fallow-ignore-next-line security-sink -- the command is this Node binary running the project's own convex CLI, no shell; the arguments are fixed subcommands and env names, and values travel on stdin; verified 2026-10-16
-    const child = endWithProcess(spawn(process.execPath, [cli, ...argsFor(rootDir, args)], { cwd: rootDir, env: shellEnv(), stdio: 'pipe', windowsHide: true }))
+    const child = endWithProcess(spawn(process.execPath, [cli, ...argsFor(rootDir, args)], { cwd: rootDir, env: shellEnv(), stdio: 'pipe', windowsHide: true, ...OWN_GROUP }))
     let stdout = ''
     let stderr = ''
     let timedOut = false

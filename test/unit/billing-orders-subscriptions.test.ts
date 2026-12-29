@@ -683,7 +683,7 @@ describe('refunds', () => {
 
   beforeEach(() => {
     records.answers['records.orderOf'] = order
-    records.answers['records.askRefund'] = { state: 'asked' }
+    records.answers['records.askRefund'] = { state: 'asked', key: 'refund:order_1' }
   })
 
   it('refunds the whole refundable amount by default', async () => {
@@ -1083,7 +1083,7 @@ describe('server-authoritative checkout', () => {
     await invoke(billing.api.createCheckout)(makeCtx(), {
       ...sent,
       metadata: { plan_page: 'pricing' },
-      utm: { source: '  newsletter ', medium: '', campaign: 'c'.repeat(150), content: 'hero' },
+      utm: { source: '  newsletter ', medium: '', campaign: 'c'.repeat(150), content: 'hero', term: `${'t'.repeat(99)}🎨` },
     })
 
     expect(opened()[0]!.metadata).toStrictEqual({
@@ -1093,6 +1093,7 @@ describe('server-authoritative checkout', () => {
       utm_source: 'newsletter',
       utm_campaign: 'c'.repeat(100),
       utm_content: 'hero',
+      utm_term: 't'.repeat(99),
       // The entity every delivery of the order carries back.
       entity_id: 'u1',
     })

@@ -300,6 +300,10 @@ describe('the meter mirror\'s records', () => {
   // A spend mirrored is one past its credits: the overage is the part the mirror sends.
   const spend = (externalId: string, userId = 'w1', amount = 2) =>
     t.mutation(api.billing.finalize, { userId, externalId, finalAmount: amount, spend: { meterId: 'credits', name: 'credits', amount, mirror: { provider: 'polar', runner } } })
+  const mirrored = async (externalId: string, refused?: boolean) => {
+    const ids = (await t.query(records.unmirroredUsage, { limit: 10 })).filter(row => row.externalId === externalId).map(row => row.id)
+    await t.mutation(records.markMirrored, { ids: ids as never, ...(refused ? { refused } : {}) })
+  }
   const waiting = () => t.run(async ctx => (await ctx.db.system.query('_scheduled_functions').collect()).filter(job => job.state.kind === 'pending').length)
 
   test('queues a spend for the mirror under the entity\'s customer, one run waiting however many spends, and marks what the provider took', async () => {
@@ -311,11 +315,22 @@ describe('the meter mirror\'s records', () => {
     await spend('s1')
     expect(await waiting()).toBe(1)
     expect((await t.query(records.unmirroredUsage, { limit: 10 })).map(row => [row.externalId, row.customerId, row.amount])).toEqual([['s1', 'cus_1', 2], ['s2', 'cus_1', 2]])
-    await t.mutation(records.markMirrored, { externalIds: ['s1'] })
+    await mirrored('s1')
     expect((await t.query(records.unmirroredUsage, { limit: 10 })).map(row => row.externalId)).toEqual(['s2'])
     // The usage history reads every spend, mirrored or not.
     expect((await t.query(records.usageOf, { userId: 'w1', paginationOpts: { numItems: 10, cursor: null } })).page).toHaveLength(2)
     expect((await t.query(records.usageOf, { userId: 'w2', paginationOpts: { numItems: 10, cursor: null } })).page).toHaveLength(1)
+  })
+
+  test('marks the spend it is given, though another entity has one of the same id', async () => {
+    // Two entities may name their spends alike: the first one's stays here, as the provider does not know it.
+    await spend('strip:1', 'w2')
+    await spend('strip:1')
+    const [row, ...rest] = await t.query(records.unmirroredUsage, { limit: 10 })
+    expect(rest).toEqual([])
+    expect(row).toMatchObject({ entityId: 'w1', externalId: 'strip:1' })
+    await t.mutation(records.markMirrored, { ids: [row!.id] as never })
+    expect(await t.query(records.unmirroredUsage, { limit: 10 })).toEqual([])
   })
 
   test('counts the spends left pending or refused past a moment as the drift, with the oldest one\'s time', async () => {
@@ -331,10 +346,10 @@ describe('the meter mirror\'s records', () => {
     expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 2, oldestAt: at, mirrored: true })
     expect(await t.query(records.mirrorDrift, { before: at })).toEqual({ pending: 0, oldestAt: null, mirrored: true })
     // A3c: one the provider refused for good is out of the mirror's way, and still drift.
-    await t.mutation(records.markMirrored, { externalIds: ['s1'], refused: true })
+    await mirrored('s1', true)
     expect((await t.query(records.unmirroredUsage, { limit: 10 })).map(row => row.externalId)).toEqual(['s2'])
     expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 2, oldestAt: at, mirrored: true })
-    await t.mutation(records.markMirrored, { externalIds: ['s2'] })
+    await mirrored('s2')
     expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 1, oldestAt: at, mirrored: true })
   })
 

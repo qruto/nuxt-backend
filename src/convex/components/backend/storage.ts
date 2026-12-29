@@ -499,31 +499,49 @@ export const bytes = action({
   },
 })
 
+/** How many of the files a removal names one transaction takes, and how many copies of one it deletes: the rest go in the next ones. */
+const REMOVAL_FILES = 20
+const REMOVAL_COPIES = 100
+
 /**
  * Remove the identical copies of removed intimate images (the TAKE IT DOWN
  * Act): block each file's hash, so the same bytes are never kept again, and
  * delete every file that has it. A claimed upload still checked is marked,
  * and its check removes it once it has the stripped bytes' hash; a file kept
  * before hashes were (0.1) is hashed in the background from the copy it
- * serves. Answers how many files went now.
+ * serves. What one transaction does not reach goes in the next, right
+ * after. Answers how many files went now.
  */
 export const removeCopies = mutation({
   args: { storageIds: v.array(v.string()), decision: v.optional(v.string()) },
   returns: v.number(),
   handler: async (ctx, { storageIds, decision: decisionId }) => {
-    const decision = decisionId ? ctx.db.normalizeId('reportDecisions', decisionId) ?? undefined : undefined
-    let removed = 0
-    for (const id of storageIds.slice(0, 20)) {
-      const record = await recordById(ctx, id)
-      if (!record) {
-        logBackend('warn', 'reports.copies_unmatched', 'A removed intimate image names a file the storage domain does not keep: its identical copies were not looked for.')
-        continue
-      }
-      removed += await removeNamed(ctx, record, decision)
-    }
-    return removed
+    return removeFiles(ctx, storageIds, decisionId ? ctx.db.normalizeId('reportDecisions', decisionId) ?? undefined : undefined)
   },
 })
+
+/** The next files a removal names ({@link removeCopies}). */
+export const removeMoreFiles = internalMutation({
+  args: { storageIds: v.array(v.string()), decision: v.optional(v.id('reportDecisions')) },
+  returns: v.null(),
+  handler: async (ctx, { storageIds, decision }) => {
+    await removeFiles(ctx, storageIds, decision)
+    return null
+  },
+})
+
+/** Remove the first files a removal names, with their copies, and leave the rest to the next transaction. Answers how many went now. */
+async function removeFiles(ctx: MutationCtx, storageIds: string[], decision: Id<'reportDecisions'> | undefined): Promise<number> {
+  let removed = 0
+  for (const id of storageIds.slice(0, REMOVAL_FILES)) {
+    const record = await recordById(ctx, id)
+    if (record) removed += await removeNamed(ctx, record, decision)
+    else logBackend('warn', 'reports.copies_unmatched', 'A removed intimate image names a file the storage domain does not keep: its identical copies were not looked for.')
+  }
+  const rest = storageIds.slice(REMOVAL_FILES)
+  if (rest.length) await ctx.scheduler.runAfter(0, internal.storage.removeMoreFiles, { storageIds: rest, ...(decision ? { decision } : {}) })
+  return removed
+}
 
 /** Remove a file a removal names, with its copies: now when its hash is known, else by its check, or once its served bytes are hashed. Answers how many went now. */
 async function removeNamed(ctx: MutationCtx, record: Doc<'files'>, decision: Id<'reportDecisions'> | undefined): Promise<number> {
@@ -533,13 +551,29 @@ async function removeNamed(ctx: MutationCtx, record: Doc<'files'>, decision: Id<
   return 0
 }
 
-/** Block a hash and delete every file that has it; answers how many went. */
+/** Block a hash and delete every file that has it, a batch now and the rest right after; answers how many went now. */
 async function blockAndRemove(ctx: MutationCtx, sha256: string, decision: Id<'reportDecisions'> | undefined): Promise<number> {
   if (!await isBlocked(ctx, sha256)) await ctx.db.insert('blockedFiles', { sha256, ...(decision ? { decision } : {}), at: Date.now() })
-  const copies = await ctx.db.query('files').withIndex('sha256', q => q.eq('sha256', sha256)).take(500)
+  return deleteCopies(ctx, sha256)
+}
+
+/** Delete a batch of the files with a hash, and leave the rest to the next transaction. */
+async function deleteCopies(ctx: MutationCtx, sha256: string): Promise<number> {
+  const copies = await ctx.db.query('files').withIndex('sha256', q => q.eq('sha256', sha256)).take(REMOVAL_COPIES)
   for (const copy of copies) await deleteFile(ctx, copy)
+  if (copies.length === REMOVAL_COPIES) await ctx.scheduler.runAfter(0, internal.storage.removeMoreCopies, { sha256 })
   return copies.length
 }
+
+/** The next copies of a removed file, while its hash is blocked: a decision reversed meanwhile keeps what is left. */
+export const removeMoreCopies = internalMutation({
+  args: { sha256: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { sha256 }) => {
+    if (await isBlocked(ctx, sha256)) await deleteCopies(ctx, sha256)
+    return null
+  },
+})
 
 /** Hash a file whose hash is not known yet, from the copy it serves (the stripped bytes its copies share), then remove it and its copies. */
 export const hashForRemoval = internalAction({

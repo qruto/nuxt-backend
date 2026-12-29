@@ -57,14 +57,16 @@ export interface MonitoringDsn {
 export function parseMonitoringDsn(value: string | undefined | null): MonitoringDsn | null {
   if (!value?.trim()) return null
   let url: URL
+  let publicKey: string
   try {
     url = new URL(value.trim())
+    // Throws on a stray `%`, as in a placeholder nobody filled in.
+    publicKey = decodeURIComponent(url.username)
   }
   catch {
     return null
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
-  const publicKey = decodeURIComponent(url.username)
   const segments = url.pathname.split('/').filter(Boolean)
   const projectId = segments.pop()
   if (!publicKey || !projectId || !/^\d+$/.test(projectId)) return null

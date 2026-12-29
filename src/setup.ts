@@ -11,6 +11,7 @@ import { backendFileName } from './backend-file'
 import { onLayout06, runsConvexAuth } from './layout'
 import { recordPnpmSkillsDenial, pnpmWorkspaceMessage, type PnpmWorkspaceAction } from './pnpm-workspace'
 import { ensureDefaultLayout, ensureIndexPage, mountPagesInAppComponent, scaffoldBackendFiles } from './scaffold'
+import { jsonLike } from './source-text'
 
 // A project's setup, in one place: what `npx nuxt-backend init` writes, and
 // what the module's install step (`onInstall`, run by `npx nuxt module add
@@ -121,9 +122,7 @@ function declarePeer(rootDir: string, name: string, field: 'dependencies' | 'dev
   const entries = Object.fromEntries(
     Object.entries({ ...manifest[field], [name]: range }).sort(([a], [b]) => a.localeCompare(b)),
   )
-  const indent = /^(\s+)"/m.exec(source)?.[1] ?? '  '
-  const eol = source.endsWith('\n') ? '\n' : ''
-  writeFileSync(manifestPath, JSON.stringify({ ...manifest, [field]: entries }, null, indent) + eol)
+  writeFileSync(manifestPath, jsonLike(source, { ...manifest, [field]: entries }))
   return range
 }
 

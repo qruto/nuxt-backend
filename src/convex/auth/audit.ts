@@ -3,6 +3,7 @@ import type { AppEventType, BackendEventInput } from '../events/index.js'
 import type { DatabaseHooks } from './hooks.js'
 import { type BackendEventType, eventRole } from '../events/catalog.js'
 import { logBackend } from '../core/log.js'
+import { clip } from '../core/text.js'
 import { targetOf } from './admin-routes.js'
 import { type AuthHookCtx, requestSession } from './request-session.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter } from './runtime.js'
@@ -37,7 +38,7 @@ async function record<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | un
  * fails the sign-up.
  */
 export async function recordSignedUp<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, user: { id: string }, invite: string | undefined): Promise<void> {
-  await record(runtime, { type: 'account.created', actor: { userId: user.id }, subjectId: user.id, data: invite ? { invite: invite.slice(0, 64) } : {} })
+  await record(runtime, { type: 'account.created', actor: { userId: user.id }, subjectId: user.id, data: invite ? { invite: clip(invite, 64) } : {} })
 }
 
 /** What a hook's context carries of its request: the route's path, its request, its session. */

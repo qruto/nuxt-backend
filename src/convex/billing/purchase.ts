@@ -10,6 +10,7 @@ import { backendError } from '../core/errors.js'
 import { trustsLocalOrigins } from '../core/environment.js'
 import { isLocalOrigin } from '../core/local-origins.js'
 import { logBackend } from '../core/log.js'
+import { clip } from '../core/text.js'
 
 // What a buyer may choose and what only the server decides. A client picks
 // from the app's catalog, lands back on the app's own site, and attaches its
@@ -239,7 +240,7 @@ export function createPurchaseRules({ config, catalogIds: generated, products, f
 export function campaignMetadata(utm: Campaign | undefined): Record<string, string> {
   const flat: Record<string, string> = {}
   for (const field of CAMPAIGN_FIELDS) {
-    const value = utm?.[field]?.trim().slice(0, CAMPAIGN_VALUE_LENGTH)
+    const value = clip(utm?.[field]?.trim() ?? '', CAMPAIGN_VALUE_LENGTH)
     if (value) flat[`${CAMPAIGN_METADATA_PREFIX}${field}`] = value
   }
   return flat

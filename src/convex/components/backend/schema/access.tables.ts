@@ -154,6 +154,14 @@ export const waitlistTables = {
   })
     .index('email', ['email'])
     .index('createdAt', ['createdAt']),
+  /** A person who left the list whose launch-news contact the provider still has: kept until it is removed there. */
+  waitlistRemovals: defineTable({
+    email: v.string(),
+    /** When its removal was last asked for. */
+    at: v.number(),
+  })
+    .index('email', ['email'])
+    .index('at', ['at']),
   waitlistStats: defineTable({
     status: v.string(),
     count: v.number(),
@@ -162,6 +170,8 @@ export const waitlistTables = {
     /** The provider's segment and topic for launch news, found or made on the first mirror. */
     segmentId: v.optional(v.string()),
     topicId: v.optional(v.string()),
+    /** The entry whose job is making them, and since when: any other waits for it. */
+    audienceClaim: v.optional(v.object({ entryId: v.string(), at: v.number() })),
     /**
      * The next wave an administrator planned: how many people it takes from
      * the front of the line, and when it opens if a date is set. Each

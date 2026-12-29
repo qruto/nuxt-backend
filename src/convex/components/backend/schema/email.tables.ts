@@ -318,13 +318,15 @@ export const lifecycleTables = {
     email: v.string(),
     /** The flow's key (`winBack`). */
     flow: v.string(),
+    /** The billing entity whose event started the run, for a flow a billing event starts: another workspace of the same owner leaves the run alone. Absent on a run started before it was kept. */
+    entityId: v.optional(v.string()),
     /** Which of the flow's emails, from 0. */
     step: v.number(),
     /** When the step is due, epoch ms; a step the quiet hours hold, when they end. */
     dueAt: v.number(),
     /** `waiting` for its time; `held` by the quiet hours or the provider's rate limit, counted already; `sending` while its event waits in the queue; then `sent` (the provider took it), `skipped` or `stopped`. */
     state: v.union(v.literal('waiting'), v.literal('held'), v.literal('sending'), v.literal('sent'), v.literal('skipped'), v.literal('stopped')),
-    /** Why it was skipped or stopped: a sending rule, the event that made it moot, `flow_off` or `no_account`; `undeliverable`, or `unsent` for an event the provider did not take. */
+    /** Why it was skipped or stopped: a sending rule, the event that made it moot, `no_trial` for a trial cancelled or over, `flow_off` or `no_account`; `undeliverable`, or `unsent` for an event the provider did not take. */
     reason: v.optional(v.string()),
     /** When the provider's rate limit first put the step back: a day later it is given up. */
     limitedAt: v.optional(v.number()),

@@ -611,8 +611,9 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
 
   const signedUrl: Storage<DM>['signedUrl'] = async (ctx, storageId, { ttl } = {}) => {
     if (!storageId || !await ctx.runQuery(refs.storage.isReady, { storageId })) return null
-    const tickedAt = readsUrlClock(ttl) ? await ctx.runQuery(refs.storage.urlClock, {}) : null
-    const expires = signedUrlExpiry(now(), ttl, tickedAt)
+    // Read for its change alone: each tick runs a live query again, before the URL it answered expires.
+    if (readsUrlClock(ttl)) await ctx.runQuery(refs.storage.urlClock, {})
+    const expires = signedUrlExpiry(now(), ttl)
     const signature = await signFileUrl(urlSecret(), storageId, expires)
     return `${siteOrigin()}${SIGNED_URL_PATH}${encodeURIComponent(storageId)}?expires=${expires}&signature=${signature}`
   }
@@ -645,7 +646,7 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
   }
 
   const revokeShareLink: Storage<DM>['revokeShareLink'] = async (ctx, table, id) => {
-    await ctx.runMutation(refs.storage.revokeShare, { table, rowId: id })
+    await ctx.runMutation(refs.storage.revokeShare, { table, rowId: 'db' in ctx ? rowIdOf(ctx as unknown as GenericQueryCtx<DM>, table, id) : id })
   }
 
   /** May the caller share the row: what `canShare` says, given the row and the caller. */
@@ -685,8 +686,9 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
     policy: { access: 'user' },
     args: { table: v.string(), id: v.string() },
     returns: v.union(v.object({ sharedAt: v.number() }), v.null()),
-    handler: async (ctx, { table, id }) => {
+    handler: async (ctx, { table, id: given }) => {
       if (!shareables.has(table)) return null
+      const id = rowIdOf(ctx as unknown as GenericQueryCtx<DM>, table, given)
       const link = await ctx.runQuery(refs.storage.getShare, { table, rowId: id })
       if (!link) return null
       const userId = await callerId(ctx)
@@ -700,9 +702,10 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
     policy: { access: 'user', sensitive: true },
     args: { table: v.string(), id: v.string() },
     returns: v.object({ token: v.string(), url: v.string() }),
-    handler: async (ctx, { table, id }) => {
+    handler: async (ctx, { table, id: given }) => {
       const userId = await callerId(ctx)
       const { path, onEnable } = shareableOf(table)
+      const id = rowIdOf(ctx as unknown as GenericMutationCtx<DM>, table, given)
       if (!await mayShare(ctx as unknown as GenericMutationCtx<DM>, table, id, userId)) throw backendError('forbidden', { reason: 'cannot_share' }, `[nuxt-backend] enableShareLink: canShare refused this caller for this row of '${table}'.`)
       const rotated = Boolean(onEnable && await ctx.runQuery(refs.storage.getShare, { table, rowId: id }))
       const token = randomToken()
@@ -723,9 +726,10 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
     limit: false,
     args: { table: v.string(), id: v.string() },
     returns: v.null(),
-    handler: async (ctx, { table, id }) => {
+    handler: async (ctx, { table, id: given }) => {
       const userId = await callerId(ctx)
       shareableOf(table)
+      const id = rowIdOf(ctx as unknown as GenericMutationCtx<DM>, table, given)
       const link = await ctx.runQuery(refs.storage.getShare, { table, rowId: id })
       if (!link) return null
       // The one who turned it on may always take it offline, even after the row changed.
@@ -739,7 +743,7 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
 
   const fileRoute = httpActionGeneric(async (ctx, request) => {
     const url = new URL(request.url)
-    const storageId = decodeURIComponent(url.pathname.slice(url.pathname.indexOf(SIGNED_URL_PATH) + SIGNED_URL_PATH.length))
+    const storageId = decoded(url.pathname.slice(url.pathname.indexOf(SIGNED_URL_PATH) + SIGNED_URL_PATH.length))
     const expires = Number(url.searchParams.get('expires'))
     const signature = url.searchParams.get('signature') ?? ''
     const gone = () => new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } })
@@ -785,10 +789,29 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
   }
 }
 
+/** A path segment decoded; empty for one with a broken percent sequence, which names no file. */
+function decoded(segment: string): string {
+  try {
+    return decodeURIComponent(segment)
+  }
+  catch {
+    return ''
+  }
+}
+
 /** The owner as the component stores it: the workspace only when there is one. */
 function ownerOf(owner: FileOwner): FileOwner {
   if (!owner || typeof owner.userId !== 'string' || !owner.userId) throw new TypeError('[nuxt-backend] storage: the owner names the account, `{ userId }`, and the workspace when the file is the workspace\'s, `{ userId, workspaceId }`.')
   return { userId: owner.userId, ...(owner.workspaceId ? { workspaceId: owner.workspaceId } : {}) }
+}
+
+/**
+ * The id a share link is kept under: Convex reads an id in more than one
+ * spelling, and a link kept under another one would answer to no later look
+ * or revoke. An id of another table stays as it is, and finds nothing.
+ */
+function rowIdOf<DM extends GenericDataModel>(ctx: GenericQueryCtx<DM>, table: string, id: string): string {
+  return ctx.db.normalizeId(table as TableNamesInDataModel<DM>, id) ?? id
 }
 
 /** A row of the app's table by its id as a string; `null` for an id of another table, or a row that is gone. */

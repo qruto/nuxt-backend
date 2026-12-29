@@ -30,6 +30,7 @@ import { configuredDeployment, isEnvProvisioned, markEnvProvisioned, runEnvPush,
 import { finding, type PreflightFinding } from '../diagnostics/findings'
 import { keepManagedFiles, scaffoldBackendFiles, watchManagedFiles } from '../scaffold'
 import { resolveFunctionsDir } from '../functions-dir'
+import { jsonLike } from '../source-text'
 import { canPrompt, withContract } from './contract'
 import { CommandFailure, refusal } from './failure'
 
@@ -143,9 +144,7 @@ export function adoptBackendDevScript(rootDir: string, { onlyCombined = false } 
   if (onlyCombined && !isCombinedDevScript(current)) return null
   const script = backendDevScript(current)
   if (!script) return null
-  const indent = /^(\s+)"/m.exec(source)?.[1] ?? '  '
-  const eol = source.endsWith('\n') ? '\n' : ''
-  writeFileSync(join(rootDir, 'package.json'), JSON.stringify({ ...manifest, scripts: { ...manifest.scripts, dev: script } }, null, indent) + eol)
+  writeFileSync(join(rootDir, 'package.json'), jsonLike(source, { ...manifest, scripts: { ...manifest.scripts, dev: script } }))
   return { script, changed: true }
 }
 

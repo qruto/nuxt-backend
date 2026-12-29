@@ -321,6 +321,9 @@ export function num(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
+/** Why the customer cancelled, for a subscription read; nothing when the provider names no reason. */
+export const cancelReasonOf = (value: unknown): { cancellationReason?: string } => (typeof value === 'string' && value ? { cancellationReason: value } : {})
+
 /** A subscription's `startedAt`: the first of these times the provider names, left out when it names none. */
 export function startOf(...times: Array<number | null>): { startedAt?: number } {
   const startedAt = times.find(time => time !== null)

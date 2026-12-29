@@ -227,6 +227,9 @@ async function leftWithoutOwner(ctx: QueryCtx, organizationId: string, userId: s
   return others
 }
 
+/** A consent proof kept past its three years, to be reviewed afresh. */
+const reviewed = (row: object) => ('keepUntil' in row ? { keepUntil: undefined } : {})
+
 /**
  * The participants that run in the component, by their key in the
  * registry, in the order an erasure runs them. The provider's (the billing
@@ -397,14 +400,16 @@ export const ERASURE_PARTICIPANTS = {
   // The proof of a renewal's consent and of a withdrawal is a record the
   // law asks for, kept its three years: the account that gave it becomes
   // the pseudonym, and so does a billing entity that goes with it. A
-  // rewritten row leaves the index, so each batch reads from the start.
+  // rewritten row leaves the index, so each batch reads from the start. The
+  // subscription goes with its entity, so a proof kept while that ran is
+  // reviewed afresh, which keeps it the year after the contract's end.
   billingProofs: async (ctx, erasure) => {
     const { userId, alias } = erasure
     const budget = new Budget()
     const gone = new Set(entitiesOf(erasure))
     const forget = (row: { userId?: string, entityId: string }) => ({
       ...(userId && row.userId === userId ? { userId: alias } : {}),
-      ...(gone.has(row.entityId) ? { entityId: alias } : {}),
+      ...(gone.has(row.entityId) ? { entityId: alias, ...reviewed(row) } : {}),
     })
     for (const table of ['billingRenewalConsents', 'billingWithdrawals'] as const) {
       // The account's rows, then the rows of each entity that goes.

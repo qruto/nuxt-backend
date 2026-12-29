@@ -162,6 +162,9 @@ export const REFUND_WAIT_MS = 15 * 60_000
  * `refundAsked`). An order takes one ask at a time, checked here in the one
  * transaction that keeps it, so two quick presses never both pass:
  *
+ * - `asked`: the ask is kept, under the `key` to send the provider: the
+ *   request's, with how many refunds the order had before it, as the
+ *   provider would answer one it already has under the same key;
  * - `waiting`: another ask waits for its delivery, `until` then; or a refund
  *   the provider holds as pending leaves less than `amount`, with no `until`,
  *   as only the provider knows when that one ends;
@@ -173,7 +176,8 @@ export const REFUND_WAIT_MS = 15 * 60_000
 export const askRefund = mutation({
   args: { provider: vBillingProvider, orderId: v.string(), key: v.string(), amount: v.number(), reason: vNullableString, requestedBy: v.string() },
   returns: v.union(
-    v.object({ state: v.union(v.literal('asked'), v.literal('nothing_left')) }),
+    v.object({ state: v.literal('nothing_left') }),
+    v.object({ state: v.literal('asked'), key: v.string() }),
     v.object({ state: v.literal('waiting'), until: v.optional(v.number()) }),
     v.object({ state: v.literal('unknown'), key: v.string(), amount: v.number() }),
   ),
@@ -187,8 +191,10 @@ export const askRefund = mutation({
     const pending = reversals.filter(row => row.kind === 'refund' && row.status === 'pending' && row.providerUpdatedAt !== NOT_DELIVERED).reduce((sum, row) => sum + row.amount, 0)
     if (pending > 0 && order.refundedAmount + pending + amount > order.amount) return { state: 'waiting' as const }
     if (asked) return { state: 'unknown' as const, key: asked.refundId, amount: asked.amount }
-    await ctx.db.insert('billingReversals', { provider, refundId: key, kind: 'refund', orderId, status: 'pending', amount, currency: order.currency, reason, createdAt: now, providerUpdatedAt: NOT_DELIVERED, entityId: order.entityId, counted: 0, requestedBy })
-    return { state: 'asked' as const }
+    const earlier = reversals.filter(row => row.kind === 'refund').length
+    const refundId = earlier === 0 ? key : `${key}:${earlier}`
+    await ctx.db.insert('billingReversals', { provider, refundId, kind: 'refund', orderId, status: 'pending', amount, currency: order.currency, reason, createdAt: now, providerUpdatedAt: NOT_DELIVERED, entityId: order.entityId, counted: 0, requestedBy })
+    return { state: 'asked' as const, key: refundId }
   },
 })
 
@@ -397,7 +403,8 @@ export const invoiceFilesOf = query({
   },
 })
 
-const vMirrored = v.object({ externalId: v.string(), customerId: v.string(), meterId: v.string(), name: v.string(), amount: v.number(), at: v.number(), metadata: v.optional(vUsageMetadata) })
+/** A spend the meter mirror has not sent: its row, the entity that spent, and what the provider's meter is told. */
+const vMirrored = v.object({ id: v.string(), entityId: v.string(), externalId: v.string(), customerId: v.string(), meterId: v.string(), name: v.string(), amount: v.number(), at: v.number(), metadata: v.optional(vUsageMetadata) })
 
 /** The spends the meter mirror has yet to send, oldest first. */
 export const unmirroredUsage = query({
@@ -406,17 +413,17 @@ export const unmirroredUsage = query({
   handler: async (ctx, { limit }) => {
     const rows = await ctx.db.query('billingUsage').withIndex('mirror_at', q => q.eq('mirror', 'pending')).take(Math.min(Math.max(1, limit), 500))
     // The overage alone; a row from before the mirror sent overage alone sends what it was queued with.
-    return rows.map(({ externalId, customerId, meterId, name, amount, overage, at, metadata }) => ({ externalId, customerId: customerId ?? '', meterId, name, amount: overage ?? amount, at, ...(metadata ? { metadata } : {}) }))
+    return rows.map(({ _id, userId, externalId, customerId, meterId, name, amount, overage, at, metadata }) => ({ id: _id, entityId: userId, externalId, customerId: customerId ?? '', meterId, name, amount: overage ?? amount, at, ...(metadata ? { metadata } : {}) }))
   },
 })
 
 /** Mark spends the provider's meter took, or with `refused` the ones it refused for good: set aside, out of the mirror's way. */
 export const markMirrored = mutation({
-  args: { externalIds: v.array(v.string()), refused: v.optional(v.boolean()) },
+  args: { ids: v.array(v.id('billingUsage')), refused: v.optional(v.boolean()) },
   returns: v.null(),
-  handler: async (ctx, { externalIds, refused }) => {
-    for (const externalId of externalIds) {
-      const row = await ctx.db.query('billingUsage').withIndex('externalId', q => q.eq('externalId', externalId)).first()
+  handler: async (ctx, { ids, refused }) => {
+    for (const id of ids) {
+      const row = await ctx.db.get('billingUsage', id)
       if (row?.mirror === 'pending') await ctx.db.patch('billingUsage', row._id, { mirror: refused ? 'refused' : 'sent' })
     }
     return null

@@ -16,6 +16,8 @@ describe('weeks and values', () => {
     expect(funnelValue('')).toBe('direct')
     expect(funnelValue(undefined)).toBe('direct')
     expect(funnelValue('x'.repeat(100))).toHaveLength(64)
+    // Never half an emoji, which Convex refuses to store.
+    expect(funnelValue(`${'x'.repeat(63)}🎨 autumn`)).toBe('x'.repeat(63))
   })
 
   test('a campaign is the UTM campaign, else its source', () => {

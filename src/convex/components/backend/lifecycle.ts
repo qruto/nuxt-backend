@@ -125,9 +125,18 @@ async function recipientsOf(ctx: MutationCtx, signal: LifecycleSignal): Promise<
   return email ? [{ userId: signal.userId, email: normalizeEmail(email) }] : []
 }
 
-/** Stop a person's runs of a flow that have not gone yet. */
-async function stopRuns(ctx: MutationCtx, userId: string, flow: string, reason: string): Promise<void> {
-  for (const run of await ctx.db.query('lifecycleRuns').withIndex('userId_flow', q => q.eq('userId', userId).eq('flow', flow)).take(20)) {
+/** The newest runs of a flow that are looked through for the ones to stop. */
+const RUNS_READ = 100
+
+/**
+ * Stop a person's runs of a flow that have not gone yet: for a billing
+ * event, the ones of its entity. A cancellation leaves a trial's run
+ * waiting, as the person may take it back: the run asks the subscription
+ * when it is due ({@link trialStanding}).
+ */
+async function stopRuns(ctx: MutationCtx, userId: string, flow: string, reason: string, entityId: string | undefined): Promise<void> {
+  for (const run of await ctx.db.query('lifecycleRuns').withIndex('userId_flow', q => q.eq('userId', userId).eq('flow', flow)).order('desc').take(RUNS_READ)) {
+    if (run.entityId !== undefined && (run.entityId !== entityId || reason === 'billing.subscription_canceled')) continue
     if (run.state === 'waiting' || run.state === 'held' || run.state === 'sending') await ctx.db.patch('lifecycleRuns', run._id, { state: 'stopped', reason })
   }
 }
@@ -146,8 +155,10 @@ async function dueTimes(ctx: MutationCtx, flow: FlowSettings, signal: LifecycleS
     const { entityId } = signal
     const isAccount = ctx.db.normalizeId('user', entityId) !== null
     const trail = ctx.db.query('auditEvents')
-    const paid = await (isAccount ? trail.withIndex('subjectId_at', q => q.eq('subjectId', entityId)) : trail.withIndex('entityId_at', q => q.eq('entityId', entityId))).order('desc').take(200)
-    const monthly = paid.filter(row => row.type === 'billing.order_paid' && row.data?.interval === 'month').length
+    const paid = isAccount
+      ? trail.withIndex('type_subjectId', q => q.eq('type', 'billing.order_paid').eq('subjectId', entityId))
+      : trail.withIndex('type_entityId', q => q.eq('type', 'billing.order_paid').eq('entityId', entityId))
+    const monthly = (await paid.order('desc').take(200)).filter(row => row.data?.interval === 'month').length
     if (monthly !== ANNUAL_SWITCH_AFTER_PAYMENTS) return null
   }
   return flow.delays.map(delay => now + delay)
@@ -174,13 +185,13 @@ async function eventData(ctx: MutationCtx, flow: FlowSettings, signal: Lifecycle
 }
 
 /** Start one person's run of a flow: a step per email, the due ones fired at once. A flow sent once starts once; another run of the flow takes the place of a waiting one. */
-async function startRun(ctx: MutationCtx, flow: FlowSettings, recipient: { userId: string, email: string }, times: number[], data: Record<string, string> | undefined): Promise<void> {
+async function startRun(ctx: MutationCtx, flow: FlowSettings, recipient: { userId: string, email: string }, times: number[], data: Record<string, string> | undefined, entityId: string | undefined): Promise<void> {
   const earlier = await ctx.db.query('lifecycleRuns').withIndex('userId_flow', q => q.eq('userId', recipient.userId).eq('flow', flow.flow)).first()
   if (earlier && flow.once) return
-  if (earlier) await stopRuns(ctx, recipient.userId, flow.flow, 'restarted')
+  if (earlier) await stopRuns(ctx, recipient.userId, flow.flow, 'restarted', entityId)
   const now = Date.now()
   for (const [step, dueAt] of times.entries()) {
-    const id = await ctx.db.insert('lifecycleRuns', { userId: recipient.userId, email: recipient.email, flow: flow.flow, step, dueAt, state: 'waiting', once: flow.once, ...(data ? { data } : {}) })
+    const id = await ctx.db.insert('lifecycleRuns', { userId: recipient.userId, email: recipient.email, flow: flow.flow, step, dueAt, state: 'waiting', once: flow.once, ...(entityId ? { entityId } : {}), ...(data ? { data } : {}) })
     if (dueAt <= now) await ctx.scheduler.runAfter(0, internal.lifecycle.fire, { runId: id })
   }
 }
@@ -198,12 +209,13 @@ export async function onLifecycleSignal(ctx: MutationCtx, signal: LifecycleSigna
   if (relevant.length === 0) return { welcome: false }
   const now = Date.now()
   let welcome = false
+  const entityId = signal.type.startsWith('billing.') ? signal.entityId : undefined
   for (const recipient of await recipientsOf(ctx, signal)) {
-    for (const flow of relevant.filter(flow => flow.stopOn.includes(signal.type))) await stopRuns(ctx, recipient.userId, flow.flow, signal.type)
+    for (const flow of relevant.filter(flow => flow.stopOn.includes(signal.type))) await stopRuns(ctx, recipient.userId, flow.flow, signal.type, entityId)
     for (const flow of relevant.filter(flow => flow.start === signal.type)) {
       const times = await dueTimes(ctx, flow, signal, now)
       if (!times) continue
-      await startRun(ctx, flow, recipient, times, await eventData(ctx, flow, signal))
+      await startRun(ctx, flow, recipient, times, await eventData(ctx, flow, signal), entityId)
       if (flow.flow === 'welcome') welcome = true
     }
   }
@@ -303,9 +315,24 @@ async function endStep(ctx: MutationCtx, run: Run, fields: Partial<Run>): Promis
 }
 
 /**
+ * What the subscription makes of a trial's notice as it comes due: stopped
+ * when no trial of the entity runs on into a paid plan, put off when the
+ * trial's end has moved, or `null` when it goes.
+ */
+async function trialStanding(ctx: MutationCtx, run: Run, flow: FlowSettings): Promise<Partial<Run> | null> {
+  const { entityId } = run
+  if (flow.flow !== 'trialEnding' || entityId === undefined) return null
+  const running = await ctx.db.query('billingSubscriptions').withIndex('entityId_endedAt', q => q.eq('entityId', entityId).eq('endedAt', null)).take(20)
+  const trial = running.find(subscription => subscription.status === 'trialing' && !subscription.cancelAtPeriodEnd)
+  if (!trial) return { state: 'stopped', reason: 'no_trial' }
+  const dueAt = (trial.trialEnd ?? 0) - flow.delays[0]!
+  return dueAt > Date.now() ? { state: 'waiting', dueAt } : null
+}
+
+/**
  * The event of a step that may go, as everything stands now, or `null`
  * when it may not, with the reason kept on its row: transactional email
- * goes; lifecycle and marketing email passes the person's topic, the sunset
+ * goes, a trial's notice while the trial stands; lifecycle and marketing email passes the person's topic, the sunset
  * rule, the weekly cap and the quiet hours first.
  */
 async function eventOf(ctx: MutationCtx, run: Run, row: Settings | null): Promise<{ event: string, email: string } | null> {
@@ -316,7 +343,7 @@ async function eventOf(ctx: MutationCtx, run: Run, row: Settings | null): Promis
   const user = userId ? await ctx.db.get('user', userId) : null
   if (!user) return endStep(ctx, run, { state: 'stopped', reason: 'no_account' })
   const email = normalizeEmail(user.email)
-  const held = await holdOrSkip(ctx, run, flow, row.caps, email)
+  const held = await trialStanding(ctx, run, flow) ?? await holdOrSkip(ctx, run, flow, row.caps, email)
   return held ? endStep(ctx, run, held) : { event: flow.eventName, email }
 }
 

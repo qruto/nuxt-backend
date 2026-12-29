@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runDoctorChecks } from '../../src/diagnostics/engine'
 import { devInboxFinding } from '../../src/cli/posture'
-import { aiFeatures, mountsComponent } from '../../src/named-models'
+import { aiFeatures, mountsComponent, usesProvenance } from '../../src/named-models'
 
 // The doctor findings that read what the backend declares against what the
 // deployment and convex.config.ts provide: chats and knowledge stores need
@@ -81,6 +81,24 @@ describe('ai-components', () => {
     app({ 'chat.ts': CHAT })
     const found = (await runDoctorChecks(rootDir, { prod: true, only: ['ai'], deployedNames: ['AUTH_SECRET', 'SITE_URL'] })).find(entry => entry.id === 'ai-components')
     expect(found?.status).toBe('fail')
+  })
+})
+
+describe('names of the app\'s own', () => {
+  it('are no AI option: a column, an object, or another SDK\'s call', () => {
+    app({
+      'backend.ts': 'export const backend = defineBackend({ ...config, ai: { model: \'openai/gpt-5-mini\' } })\n',
+      'schema.ts': 'export default defineSchema({ teams: defineTable({ spendLimit: v.number(), provenance: v.string(), guest: { nested: true } }) })\n',
+      'call.ts': 'const seat = { guest: true }\nconst reply = await cohere.chat({ message, seat })\nawait search.knowledge({ query })\n',
+    })
+    expect(aiFeatures(rootDir)).toEqual({ chat: false, knowledge: false, guestJobs: false, ai: true, spendLimit: false })
+    expect(usesProvenance(rootDir)).toBe(false)
+  })
+
+  it('and an option given as a variable is set', () => {
+    app({ 'backend.ts': 'export const backend = defineBackend({ ...config, ai: { spendLimit, provenance } })\n' })
+    expect(aiFeatures(rootDir)).toMatchObject({ ai: true, spendLimit: true })
+    expect(usesProvenance(rootDir)).toBe(true)
   })
 })
 

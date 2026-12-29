@@ -3142,6 +3142,17 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           expect(await order()).toMatchObject({ status: 'refunded', refundedAmount: 500 })
           expect(asks()).toBe(2)
         })
+
+        test('asks for a second refund of the same amount under a key of its own, while the provider still works on the first', async () => {
+          const { refund } = await paidPack()
+          await (await refund(200)).answer
+          const event = events.refund('pi_pack_1', 'refund_1')
+          await deliver({ ...event, object: { ...event.object, amount: 200, status: 'pending' } })
+          expect(await refusal((await refund(200)).answer)).toBeNull()
+          const keys = api.calls.filter(call => call.path === 'refunds' && call.method === 'POST').map(call => call.key)
+          expect(keys).toHaveLength(2)
+          if (keys[0]) expect(keys[1]).not.toBe(keys[0])
+        })
       }
     })
 

@@ -12,8 +12,8 @@
  */
 import type { Presence } from '@convex-dev/presence'
 import { v } from 'convex/values'
-import type { FunctionReference, GenericMutationCtx, RegisteredMutation, RegisteredQuery } from 'convex/server'
-import { backendError } from '../core/errors.js'
+import type { FunctionReference, GenericActionCtx, GenericDataModel, GenericMutationCtx, RegisteredMutation, RegisteredQuery } from 'convex/server'
+import { backendError, getBackendError } from '../core/errors.js'
 import { fromMounted } from '../core/mounted.js'
 import { callerId, packagedBuilders } from '../core/packaged.js'
 import { createAccessReads } from '../core/policy.js'
@@ -127,6 +127,29 @@ function presenceClient({ public: fn }: PresenceComponent): Presence {
   }
   // The class keeps its component handle private, the one thing the methods above leave out.
   return client as Presence
+}
+
+/** The rooms `leaveRooms` reads at a time. */
+const ROOMS_READ = 100
+
+/**
+ * Take an erased account out of every room it was in, online or not, and
+ * empty the rooms of the workspaces deleted with it. Running it again does
+ * no harm. A presence component the app never mounted holds nothing.
+ *
+ * @internal
+ */
+export async function leaveRooms(presence: BackendPresence, ctx: GenericActionCtx<GenericDataModel>, { userId, deleted }: { userId: string | undefined, deleted: readonly string[] }): Promise<void> {
+  try {
+    for (const id of deleted) await presence.removeRoom(ctx, `workspace:${id}`)
+    if (!userId) return
+    for (let rooms = await presence.listUser(ctx, userId, false, ROOMS_READ); rooms.length > 0; rooms = await presence.listUser(ctx, userId, false, ROOMS_READ)) {
+      for (const { roomId } of rooms) await presence.removeRoomUser(ctx, roomId, userId)
+    }
+  }
+  catch (error) {
+    if ((getBackendError(error)?.data as { reason?: string } | undefined)?.reason !== 'not_configured') throw error
+  }
 }
 
 /** One person in a room, as `listRoomMembers` answers it ({@link RoomMember}). */

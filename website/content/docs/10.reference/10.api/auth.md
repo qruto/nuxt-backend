@@ -273,7 +273,7 @@ Uses [`WorkspaceOptions`](#workspaceoptions).
 Account data, the `account` key of `defineBackend`.
 
 ```ts
-type AccountOptions = Omit<SetupAccountOptions, 'audit' | 'billing' | 'email' | 'paths' | 'rateLimiter' | 'onUserDeleted'>
+type AccountOptions = Omit<SetupAccountOptions, 'audit' | 'billing' | 'email' | 'paths' | 'rateLimiter' | 'leaveRooms' | 'onUserDeleted'>
 ```
 
 ### AdminOptions

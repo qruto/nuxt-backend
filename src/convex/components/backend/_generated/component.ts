@@ -6142,6 +6142,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 subscription: {
                   amount: null | number;
                   cancelAtPeriodEnd: boolean;
+                  cancellationReason?: string;
                   checkoutKey?: string;
                   currency: null | string;
                   currentPeriodEnd: null | number;
@@ -6207,6 +6208,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   subscription: {
                     amount: null | number;
                     cancelAtPeriodEnd: boolean;
+                    cancellationReason?: string;
                     checkoutKey?: string;
                     currency: null | string;
                     currentPeriodEnd: null | number;
@@ -6292,6 +6294,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 subscription: {
                   amount: null | number;
                   cancelAtPeriodEnd: boolean;
+                  cancellationReason?: string;
                   checkoutKey?: string;
                   currency: null | string;
                   currentPeriodEnd: null | number;
@@ -6357,6 +6360,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   subscription: {
                     amount: null | number;
                     cancelAtPeriodEnd: boolean;
+                    cancellationReason?: string;
                     checkoutKey?: string;
                     currency: null | string;
                     currentPeriodEnd: null | number;
@@ -6821,7 +6825,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           reason: null | string;
           requestedBy: string;
         },
-        | { state: "asked" | "nothing_left" }
+        | { state: "nothing_left" }
+        | { key: string; state: "asked" }
         | { state: "waiting"; until?: number }
         | { amount: number; key: string; state: "unknown" },
         Name
@@ -6994,7 +6999,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       markMirrored: FunctionReference<
         "mutation",
         "internal",
-        { externalIds: Array<string>; refused?: boolean },
+        { ids: Array<string>; refused?: boolean },
         null,
         Name
       >;
@@ -7241,7 +7246,9 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           amount: number;
           at: number;
           customerId: string;
+          entityId: string;
           externalId: string;
+          id: string;
           metadata?: Record<string, string | number | boolean>;
           meterId: string;
           name: string;

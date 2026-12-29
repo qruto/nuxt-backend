@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runDoctorChecks } from '../../src/diagnostics/engine'
 import { CAPABILITIES, capabilityStatus } from '../../src/convex/core/capabilities'
 import { MODEL_ID, NAMED_MODEL } from '../../src/convex/ai/model-id'
-import { chosenGateways, chosenRoutes, modelIdsIn, namedModels } from '../../src/named-models'
+import { chosenGateways, chosenRoutes, modelIdsIn, moderationProviders, namedModels } from '../../src/named-models'
 
 // The gateway key is needed once the backend names a `provider/model` id, and
 // only then: doctor reads the ids from the backend's source and reports the
@@ -493,6 +493,30 @@ describe('doctor\'s moderation providers', () => {
     deployed.names = 'AUTH_SECRET\nSITE_URL\nCONTENT_SAFETY_ENDPOINT\nCONTENT_SAFETY_KEY\n'
     app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: { provider: 'azure', region: 'francecentral' } }`) })
     expect(await providersFinding()).toMatchObject({ status: 'warn', message: expect.stringContaining('no known-abuse match'), fixHint: expect.stringContaining('arachnid-shield') })
+  })
+
+  it('takes a provider the app wrote as one, however it is given', async () => {
+    for (const knownAbuse of ['knownAbuse: hashList', 'knownAbuse', 'knownAbuse: { id: \'photodna\', match: async () => ({}) }']) {
+      app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: ownClassifier, ${knownAbuse} }`, `, inferenceRegion: 'eu'`) })
+      expect(await providersFinding(), knownAbuse).toMatchObject({ status: 'pass', message: expect.stringContaining('its own contentSafety and its own knownAbuse, a known-abuse match first') })
+      expect((await runDoctorChecks(rootDir, { prod: false, only: ['ai'] })).find(found => found.id === 'ai-moderation-images')).toMatchObject({ status: 'pass', message: expect.stringContaining('the provider it names') })
+    }
+    // Left out by a literal, or a name of the app's own elsewhere: none.
+    app({ deployment: 'dev:happy-otter-123', backend: { ...withProviders(`{ contentSafety: ownClassifier, knownAbuse: undefined }`), 'schema.ts': 'export default defineTable({ knownAbuse: v.boolean() })\n' } })
+    expect(await providersFinding()).toMatchObject({ status: 'warn', message: expect.stringContaining('no known-abuse match') })
+  })
+
+  it('reads every entry of a contentSafety list, and options written in another place', async () => {
+    const list = `[ownClassifier, { limits: { hate: 4 }, provider: 'azure', region: 'eastus' }]`
+    app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: ${list}, knownAbuse: { provider: 'arachnid-shield' } }`, `, inferenceRegion: 'eu'`) })
+    expect(moderationProviders(rootDir)).toEqual([
+      { id: 'own', role: 'contentSafety', env: [] },
+      { id: 'azure-content-safety', role: 'contentSafety', env: ['CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY'], region: 'eastus' },
+      { id: 'arachnid-shield', role: 'knownAbuse', env: ['KNOWN_ABUSE_KEY'] },
+    ])
+    expect(await providersFinding()).toMatchObject({ status: 'warn', message: expect.stringContaining('\'eastus\', which is no EU region') })
+    app({ deployment: 'dev:happy-otter-123', backend: { 'backend.ts': 'export const backend = defineBackend({ ...config, ai })\n', 'ai.ts': `export const ai = { moderation: { contentSafety: ${list} } }\n` } })
+    expect(moderationProviders(rootDir).map(provider => provider.id)).toEqual(['own', 'azure-content-safety'])
   })
 
   it('warns when an app that pins its processing to the EU checks images outside it', async () => {

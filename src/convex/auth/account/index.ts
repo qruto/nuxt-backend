@@ -124,6 +124,8 @@ export interface SetupAccountOptions {
   audit?: EventTrail
   /** Your own tables, by a key of yours: what each holds, and how it is exported and erased. */
   sources?: Record<string, AccountDataSource>
+  /** The app's presence rooms: the account leaves every one, and the rooms of the workspaces deleted with it empty. @internal */
+  leaveRooms?: (ctx: GenericActionCtx<GenericDataModel>, erased: { userId: string | undefined, deleted: readonly string[] }) => Promise<void>
   /** The app's `'user:deleted'` hook: the last participant of an account's erasure. @internal */
   onUserDeleted?: (ctx: GenericActionCtx<GenericDataModel>, user: { id: string, email: string, name: string }) => Promise<void>
   /**
@@ -616,21 +618,12 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
   }
   // The scaffold's `runErasure`, by the module name every account function goes by.
   const eraseByName = makeFunctionReference<'action', ErasureArgs>(ERASE_ACCOUNT_FUNCTION) as unknown as FunctionReference<'action', 'internal', ErasureArgs>
-  const { onUserDeleted } = options
-  const appPart = Boolean(options.billing || options.email || onUserDeleted || sources.some(([, source]) => source.forget))
+  const { onUserDeleted, leaveRooms } = options
+  const appPart = Boolean(options.billing || options.email || onUserDeleted || leaveRooms || sources.some(([, source]) => source.forget))
 
-  /** The app's participants of one erasure, by name, in the order they run. */
-  const participantsOf = (args: ErasureArgs): Participant[] => {
-    const { userId, email } = args
-    const deleted = args.deleted ?? []
-    const left = args.left ?? []
+  /** The app's own sources that erase, as participants: each runs until it says it is done. */
+  const sourceParticipants = ({ userId, email }: ErasureArgs): Participant[] => {
     const participants: Participant[] = []
-    const { billing, email: mail } = options
-    if (billing && (userId || deleted.length > 0)) participants.push(['billingCustomer', ctx => billing.forgetAccount(ctx, { ...(userId ? { userId } : {}), deleted, left })])
-    if (mail && email) participants.push(['emailContact', () => mail.forgetContact(email)])
-    if (mail?.forgetSequences && !args.workspaceId) participants.push(['emailSequences', ctx => mail.forgetSequences!(ctx, { ...(userId ? { userId } : {}), ...(email ? { email } : {}) })])
-    // The app's own sources are a person's: its `'workspace:deleted'` hook erases a workspace's.
-    if (args.workspaceId) return participants
     for (const [key, source] of sources) {
       const forgetSource = source.forget
       if (!forgetSource) continue
@@ -642,6 +635,23 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
         throw new Error(`the ${key} source answered "not done" ${SOURCE_BATCHES_MAX} times in a row`)
       }])
     }
+    return participants
+  }
+
+  /** The app's participants of one erasure, by name, in the order they run. */
+  const participantsOf = (args: ErasureArgs): Participant[] => {
+    const { userId, email } = args
+    const deleted = args.deleted ?? []
+    const left = args.left ?? []
+    const participants: Participant[] = []
+    const { billing, email: mail } = options
+    if (billing && (userId || deleted.length > 0)) participants.push(['billingCustomer', ctx => billing.forgetAccount(ctx, { ...(userId ? { userId } : {}), deleted, left })])
+    if (mail && email) participants.push(['emailContact', () => mail.forgetContact(email)])
+    if (mail?.forgetSequences && !args.workspaceId) participants.push(['emailSequences', ctx => mail.forgetSequences!(ctx, { ...(userId ? { userId } : {}), ...(email ? { email } : {}) })])
+    if (leaveRooms) participants.push(['presence', ctx => leaveRooms(ctx, { userId, deleted })])
+    // The app's own sources are a person's: its `'workspace:deleted'` hook erases a workspace's.
+    if (args.workspaceId) return participants
+    participants.push(...sourceParticipants(args))
     // Last: a hook that throws holds back nothing the package erases.
     if (onUserDeleted && userId) participants.push(['user:deleted', ctx => onUserDeleted(ctx, { id: userId, email: email ?? '', name: args.name ?? '' })])
     return participants
