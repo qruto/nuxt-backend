@@ -482,7 +482,8 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     const runEffectsHandle = await runnerHandle()
     const receivedAt = Date.now()
     const loop = { provider, now: Date.now, apply: (args: Parameters<Parameters<typeof readAndApply>[0]['apply']>[0]) => ctx.runMutation(pipeline.applyDelivery, { ...args, type, catalog, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }) }
-    await readAndApply(loop, { provider: adapter.name, deliveryId: `return:${checkout.key}`, sentAt: receivedAt, ordering: 'refetch', events: [{ type: 'ignored', providerType: type, refetch: { kind: 'order', id: paid } }] }, receivedAt)
+    const applied = await readAndApply(loop, { provider: adapter.name, deliveryId: `return:${checkout.key}`, sentAt: receivedAt, ordering: 'refetch', events: [{ type: 'ignored', providerType: type, refetch: { kind: 'order', id: paid } }] }, receivedAt)
+    if (applied === 'retry') throw new Error(`[nuxt-backend] ${adapter.name} did not answer a read the checkout's order needs, so nothing of it was applied.`)
     return true
   }
 

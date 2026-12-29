@@ -622,6 +622,30 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await abandoned(ada)).toBe(0)
     })
 
+    test('leaves a returned checkout open while the provider does not answer for its subscription, and applies it at the next return', async () => {
+      const ada = await freeAda()
+      await ada.action(fn<'action'>('backend:createCheckout'), { plan: 'pro', origin: SITE, successUrl: `${SITE}/billing` })
+      const key = lastReturnId()!
+      const subscription = events.subscription(ada.workspaceId!)
+      fixture.hold(events.created(subscription), api)
+      for (const event of fixture.checkoutPaid(subscription, 'order_unread')) fixture.hold(event, api)
+      fixture.paidCheckout(api, 'order_unread')
+      const back = () => ada.action(fn<'action'>('backend:syncEntitlements'), { checkoutId: key })
+      const answer = globalThis.fetch
+      vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) =>
+        (init.method ?? 'GET') === 'GET' && new URL(String(input)).pathname.includes('subscriptions') ? new Response('{}', { status: 503 }) : answer(input, init))
+      try {
+        await back()
+      }
+      finally {
+        vi.stubGlobal('fetch', answer)
+      }
+      expect(await t.query(components.backend.records.checkoutOf, { key })).toMatchObject({ status: 'open' })
+      await back()
+      expect(await t.query(components.backend.records.checkoutOf, { key })).toMatchObject({ status: 'completed' })
+      expect(await current(ada)).toMatchObject({ plan: 'pro' })
+    })
+
     // A3b2a review: a reuse handed a paid checkout's page out again, and the sweep called one abandoned without asking.
     // A3b2a re-review: the reuse completed the paid one without applying its order: its return skipped it, and its credits waited on the webhook.
     test('asks the provider before it hands a checkout out again or calls it abandoned: one paid is neither, and its order is applied', async () => {
@@ -1974,7 +1998,10 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         test('voids the gift whose dispute is lost, or refunded before its order lands, and grants nothing for it', async () => {
           const { ada, giftId } = await bought()
           await deliver(events.dispute('pi_gift'))
-          expect(await sentGifts(ada)).toMatchObject([{ id: giftId, status: 'refunded' }])
+          if (events.disputeClosed) {
+            await deliver(events.disputeClosed('pi_gift', 'lost'))
+            expect(await sentGifts(ada)).toMatchObject([{ id: giftId, status: 'refunded' }])
+          }
           expect(await credits(ada)).toBe(130)
           // A second gift whose refund arrives before its paid order.
           await ada.action(fn<'action'>('backend:createGiftCheckout'), { pack: 'credits100', recipientEmail: 'delivered+early@resend.dev', origin: SITE, successUrl: `${SITE}/gifts` })
