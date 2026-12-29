@@ -60,7 +60,8 @@ const unexpected = (): BackendError => getBackendError(backendError('unavailable
  *
  * Never `null`, so a failed read or action always shows in `error`. The
  * original error rides along as `cause`, kept out of enumeration so the
- * value still compares and serializes as `{ code, data, message }`.
+ * value still compares and serializes as `{ code, data, message }`, and
+ * writable, so a deep ref may hand out its reactive copy of a plain object.
  */
 export function failureOf(error: unknown): BackendError {
   let failure = getBackendError(error)
@@ -68,7 +69,7 @@ export function failureOf(error: unknown): BackendError {
     const text = convexText(error) ?? (diagnostics.enabled ? authText(error) ?? packageText(error) : undefined)
     failure = text ? { ...unexpected(), message: text } : unexpected()
   }
-  return Object.defineProperty(failure, 'cause', { value: error, enumerable: false })
+  return Object.defineProperty(failure, 'cause', { value: error, enumerable: false, configurable: true, writable: true })
 }
 
 /** Whether a failure carries no catalog code: a crash or an app's own error, which a developer should see. */
