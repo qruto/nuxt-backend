@@ -178,7 +178,7 @@ const { t, data, entity, id } = tab
             <thead>
               <tr>
                 <th
-                  v-for="column in ['consentedAt', 'entity', 'plan', 'price', 'terms', 'account'] as const"
+                  v-for="column in ['consentedAt', 'entity', 'plan', 'price', 'terms', 'startConsent', 'account'] as const"
                   :key="column"
                   scope="col"
                 >
@@ -200,6 +200,7 @@ const { t, data, entity, id } = tab
                 <td>{{ row.plan }}</td>
                 <td>{{ tab.priceText(row) }}</td>
                 <td>{{ row.termsVersion ?? t('billing.noTerms') }}</td>
+                <td>{{ row.startConsent ?? t('billing.noTerms') }}</td>
                 <td data-admin="billing-id">
                   <a
                     v-if="row.userId"

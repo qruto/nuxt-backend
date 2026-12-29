@@ -196,6 +196,14 @@ export function providePricingTableContext(view: PricingTableContext): void {
   provide(PRICING_TABLE_CONTEXT, view)
 }
 
+/**
+ * The labels of the `<PricingTable>` a part stands in, its `labels` prop
+ * included; `null` for a part that stands elsewhere.
+ *
+ * @internal
+ */
+export const injectPricingTableLabels = (): PricingTableContext['labels'] | null => inject(PRICING_TABLE_CONTEXT, null)?.labels ?? null
+
 /** @internal */
 export function injectPricingTableContext(part: string): PricingTableContext {
   const view = inject(PRICING_TABLE_CONTEXT, null)

@@ -4,7 +4,7 @@ import { setupBilling } from '#hub/billing'
 import type { SetupBillingConfig } from '../../src/convex/billing/types/setup'
 import type { Catalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
-import { CONSENT_METADATA_KEYS, consentOfOrder, DIGITAL_CONSENT } from '../../src/convex/billing/consent'
+import { CONSENT_METADATA_KEYS, consentOfOrder, DIGITAL_CONSENT, PLAN_CONSENT } from '../../src/convex/billing/consent'
 import { CANCELLATION_COMMENT_MAX } from '../../src/convex/billing/subscriptions'
 import type { Billing as BillingRead } from '#hub/billing-records'
 
@@ -1097,10 +1097,9 @@ describe('server-authoritative checkout', () => {
     for (const name of ['trial', 'discountId', 'productIds', 'subscriptionId']) expect(args).not.toContain(name)
   })
 
-  it('records the digital-content consent of a pack by the server\'s clock, and refuses an unticked box and a plan\'s', async () => {
+  it('records the digital-content consent of a pack by the server\'s clock, and refuses an unticked box', async () => {
     const pack = { plan: undefined, pack: 'pack' }
     expect(await refusal({ ...pack, digitalConsent: false })).toEqual({ code: 'invalid_input', field: 'digitalConsent' })
-    expect(await refusal({ digitalConsent: true })).toEqual({ code: 'invalid_input', field: 'digitalConsent' })
     // The proof's keys are the server's: a client that writes its own is refused.
     for (const key of Object.values(CONSENT_METADATA_KEYS)) expect(await refusal({ ...pack, metadata: { [key]: '2020-01-01' } })).toEqual({ code: 'invalid_input', field: 'metadata' })
 
@@ -1116,6 +1115,19 @@ describe('server-authoritative checkout', () => {
     // Left out, the checkout carries none.
     await invoke(make().api.createCheckout)(makeCtx(), { ...sent, ...pack })
     expect(consentOfOrder(opened().at(-1)!.metadata as Record<string, string>)).toBeNull()
+  })
+
+  it('records a plan\'s consent with the checkout and its renewal proof, and refuses an unticked box and digital content\'s', async () => {
+    for (const digitalConsent of [false, 'content']) expect(await refusal({ digitalConsent }), String(digitalConsent)).toEqual({ code: 'invalid_input', field: 'digitalConsent' })
+    const proofs = (ctx: ReturnType<typeof makeCtx>) => ctx.runMutation.mock.calls.filter(([name]) => name === 'ref:lifecycle.recordConsent').map(([, args]) => args)
+    const asked = makeCtx()
+    await invoke(make().api.createCheckout)(asked, { ...sent, digitalConsent: true })
+    expect(consentOfOrder(opened()[0]!.metadata as Record<string, string>)).toMatchObject({ version: PLAN_CONSENT.version, endsWithdrawal: false })
+    expect(proofs(asked)).toEqual([expect.objectContaining({ startConsent: PLAN_CONSENT.version })])
+
+    const plain = makeCtx()
+    await invoke(make().api.createCheckout)(plain, sent)
+    expect(proofs(plain)).toEqual([expect.not.objectContaining({ startConsent: expect.anything() })])
   })
 
   it('keeps the app\'s own metadata and flattens campaign attribution into utm_* keys', async () => {

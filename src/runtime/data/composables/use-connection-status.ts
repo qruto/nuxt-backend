@@ -30,6 +30,8 @@ export interface UseConnectionStatusReturn {
  *
  * @example
  * ```ts
+ * import { useConnectionStatus } from '#backend/headless'
+ *
  * const { status, pendingChanges } = useConnectionStatus({ delay: 3000 })
  * ```
  */

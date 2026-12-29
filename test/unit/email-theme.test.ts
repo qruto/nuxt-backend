@@ -186,6 +186,24 @@ describe('an email of blocks', () => {
     expect(await themed.render('gift', { recipientEmail: 'a@b.com', item: 'x', claimUrl: 'https://app.example.com/' })).toEqual({ to: 'a@b.com', subject: 'Gift', html: '<p>mine</p>', text: 'mine' })
   })
 
+  it('says what goes back for a plan withdrawn from, by what its buyer agreed to at checkout', async () => {
+    const themed = renderer({ theme })
+    const refund = { paid: 2900, due: 2175 as number | null, currency: 'usd', credits: { total: 100, used: 25 }, asked: true }
+    const text = async (settled: typeof refund | 'unknown' | null) => (await themed.render('withdrawalReceived', { email: 'a@b.com', plan: 'Pro', withdrawnAt: 0, subscriptionId: 'sub_1', refund: settled })).text
+    expect(await text(refund)).toContain('They used 25 of 100 credits, so $21.75 goes back.')
+    expect(await text({ ...refund, due: null, credits: { total: 0, used: 0 } })).toContain('work out the share from the days it ran')
+    const whole = await text({ ...refund, due: 2900, asked: false })
+    expect(whole).toContain('so everything goes back: $29.')
+    expect(whole).not.toContain('25 of 100')
+    expect(await text('unknown')).toContain('Otherwise, refund everything.')
+    expect(await text(null)).toContain('No payment for it is on record.')
+  })
+
+  it('confirms to a plan\'s buyer what they agreed to, and until when they may withdraw', async () => {
+    const { text } = await renderer({ theme }).render('purchaseConfirmation', { email: 'a@b.com', item: 'Pro', paidAt: 0, plan: true, withdrawal: { until: Date.UTC(2027, 0, 20, 12) } })
+    expect(text).toContain('You can withdraw from it until January 19, 2027 and get your money back, minus a share for what you used by then.')
+  })
+
   it('is what every packaged email is made of, in the theme', async () => {
     const themed = renderer({ theme })
     for (const preview of await themed.previews()) {

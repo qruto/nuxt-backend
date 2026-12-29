@@ -1,7 +1,9 @@
 // What a buyer in the EU agrees to before a one-time purchase starts within
 // their 14 days to withdraw (Consumer Rights Directive, 2011/83/EU, as
-// amended by 2019/2161 and 2023/2673). Two things sell once, and the law
-// treats them apart:
+// amended by 2019/2161 and 2023/2673).
+//
+// A plan is a service that runs from the payment on: `PLAN_CONSENT`. The
+// rules are those of credits, below.
 //
 // Credits pay for a service, such as making images. The buyer keeps the
 // right to withdraw until the service is fully performed (Art. 16(a)). They
@@ -50,8 +52,23 @@ export const DIGITAL_CONTENT_CONSENT = {
   version: '2026-11-24',
 } as const
 
-/** What a checkout's `digitalConsent` names: the credits' wording, or digital content's. */
-export type DigitalConsent = true | 'content'
+/**
+ * The checkbox for a plan, which starts as soon as it is paid: the buyer
+ * keeps their 14 days, and pays for what they used by then. For a plan's
+ * checkout with `digitalConsent: true`. Without it, a buyer in the EU who
+ * withdraws gets everything back.
+ *
+ * @experimental
+ */
+export const PLAN_CONSENT = {
+  text: 'I want my plan to start as soon as I pay. If I change my mind within 14 days, I can withdraw and get my money back, minus a share for what I\'ve used.',
+  version: '2026-12-29',
+} as const
+
+const CONSENTS = { credits: DIGITAL_CONSENT, content: DIGITAL_CONTENT_CONSENT, plan: PLAN_CONSENT }
+
+/** What a buyer agreed to: the credits' wording, digital content's, or a plan's. */
+export type DigitalConsent = keyof typeof CONSENTS
 
 /** The metadata keys the proof travels under: the package's own, so a checkout's metadata may not set them. */
 export const CONSENT_METADATA_KEYS = { at: 'digitalConsentAt', version: 'digitalConsentVersion' } as const
@@ -60,17 +77,24 @@ export const CONSENT_METADATA_KEYS = { at: 'digitalConsentAt', version: 'digital
 export interface DigitalConsentProof {
   /** When the checkout they ticked it for opened, epoch ms. */
   at: number
-  /** The wording: {@link DIGITAL_CONSENT}'s or {@link DIGITAL_CONTENT_CONSENT}'s version then. */
+  /** The wording: {@link DIGITAL_CONSENT}'s, {@link DIGITAL_CONTENT_CONSENT}'s or {@link PLAN_CONSENT}'s version then. */
   version: string
   /** Whether the purchase can no longer be withdrawn from: digital content's wording. */
   endsWithdrawal: boolean
 }
 
+/** What the checkout of a product says its buyer ticked: a plan has a wording of its own. An unticked box was refused already. */
+export function consentGiven(kind: 'plan' | 'pack', digitalConsent: boolean | 'content' | undefined): DigitalConsent | undefined {
+  if (!digitalConsent) return undefined
+  if (kind === 'plan') return 'plan'
+  return digitalConsent === 'content' ? 'content' : 'credits'
+}
+
 /** The version of the wording the buyer ticked. */
-export const consentVersion = (consent: DigitalConsent): string => (consent === 'content' ? DIGITAL_CONTENT_CONSENT : DIGITAL_CONSENT).version
+export const consentVersion = (consent: DigitalConsent): string => CONSENTS[consent].version
 
 /** The proof of a consent given now, as checkout metadata. */
-export function consentMetadata(now: number, consent: DigitalConsent = true): Record<string, string> {
+export function consentMetadata(now: number, consent: DigitalConsent = 'credits'): Record<string, string> {
   return { [CONSENT_METADATA_KEYS.at]: new Date(now).toISOString(), [CONSENT_METADATA_KEYS.version]: consentVersion(consent) }
 }
 

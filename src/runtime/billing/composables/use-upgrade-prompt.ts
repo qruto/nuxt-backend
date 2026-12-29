@@ -11,7 +11,7 @@ export interface UseUpgradePromptOptions {
   feature?: MaybeRefOrGetter<string | undefined>
   /** The plans to offer instead, by catalog key, such as a `feature_required` refusal's `data.plans`. */
   plans?: MaybeRefOrGetter<readonly string[] | undefined>
-  /** How long the prompt stays hidden after `dismiss`, in milliseconds, per feature (or plans) for the signed-in person. Without one, nothing to dismiss. */
+  /** How long the prompt stays hidden after `dismiss`, in milliseconds, per feature (or plans) for the signed-in person. Without one, a dismissal lasts while the prompt is on the page. */
   cooldown?: MaybeRefOrGetter<number | undefined>
   /** Copy, over `appConfig.backend.labels.upgrade` and the translations. */
   labels?: MaybeRefOrGetter<LabelOverrides<BackendLabels['upgrade']> | undefined>
@@ -49,6 +49,8 @@ export interface UseUpgradePromptReturn {
  *
  * @example
  * ```ts
+ * import { useUpgradePrompt } from '#backend/headless'
+ *
  * const { plan, href, canManage } = useUpgradePrompt({ feature: 'illustrations' })
  * ```
  */

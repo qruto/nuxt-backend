@@ -36,7 +36,7 @@ export interface UseAdminWaitlistReturn {
   isReady: ComputedRef<boolean>
   /** `true` while a change is saved. */
   isPending: ComputedRef<boolean>
-  /** Why the last change failed, else why the read failed (`forbidden` for a caller who is no administrator), else `null`. */
+  /** `forbidden` for a caller who is no administrator, else why the last change failed, else why the read failed, else `null`. */
   error: ComputedRef<BackendError | null>
   /** Admit entries by id, or the next `next` in line; each gets one "You're in" email. Takes a recent sign-in. Rejects on failure. */
   admit: (input: { ids: string[] } | { next: number }) => Promise<number>
@@ -44,7 +44,7 @@ export interface UseAdminWaitlistReturn {
   decline: (ids: string[], options?: { abuse?: boolean }) => Promise<number>
   /** Keep a note on an entry. Takes a recent sign-in. Rejects on failure. */
   note: (id: string, note: string) => Promise<void>
-  /** The room a wave has: the sign-in codes left this hour and the email plan's quota today. `null` for no administrator. Rejects on failure. */
+  /** The room a wave has: the sign-in codes left this hour and the email plan's quota today. `null` when the app's backend does not export `getAdminWaitlistCaps`. Rejects on failure, `forbidden` for a caller who is no administrator. */
   caps: () => Promise<WaitlistCaps | null>
   /** Plan the next wave (`size` from the front of the line, opening at `opensAt`), or clear it with `null`. Takes a recent sign-in. Rejects on failure. */
   plan: (wave: { size: number, opensAt?: number | null } | null) => Promise<void>

@@ -17,9 +17,9 @@ export interface UseGiftsOptions {
 
 /** Per-call options for {@link UseGiftsReturn.claim}. */
 export interface ClaimGiftOptions {
-  /** Where the provider's $0 checkout returns to, when the pack needs one. Defaults to the current URL. */
+  /** Has no effect: a claim opens no checkout. */
   successUrl?: string
-  /** Open that checkout in the same tab instead of a new one. */
+  /** Has no effect: a claim opens no checkout. */
   redirect?: boolean
   /**
    * The workspace to receive the gift into, one the person manages (an owner
@@ -64,8 +64,7 @@ export interface UseGiftsReturn {
    * Claim one gift into a workspace the signed-in user manages (their
    * personal one by default). The session's email must be verified. Resolves
    * `true` when the server confirmed the claim: the credits or the plan
-   * arrive a moment later, reactively. Resolves `false` after opening the
-   * provider's $0 checkout, for a pack that asks for checkout fields. Rejects
+   * arrive a moment later, reactively. A claim opens no checkout. Rejects
    * with the refusal on failure, which `error` also holds.
    */
   claim: (giftId: string, options?: ClaimGiftOptions) => Promise<boolean>

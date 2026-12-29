@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useLabels } from '../../core/composables/use-labels'
+import { injectPricingTableLabels } from './pricing-table'
 
 /**
  * The EU soft opt-in at checkout: one line under the checkout buttons of
@@ -11,7 +12,7 @@ import { useLabels } from '../../core/composables/use-labels'
  */
 defineOptions({ name: 'PricingEmailOptOut' })
 const optOut = defineModel<boolean>({ required: true })
-const { t } = useLabels('pricing')
+const { t } = injectPricingTableLabels() ?? useLabels('pricing')
 </script>
 
 <template>

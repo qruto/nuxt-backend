@@ -7942,6 +7942,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           interval: string;
           intervalCount: number;
           productId: string;
+          startConsent?: string;
           subscriptionId?: string;
           termsVersion?: string;
           userId?: string;
@@ -7982,6 +7983,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             interval: string;
             intervalCount: number;
             productId: string;
+            startConsent?: string;
             subscriptionId?: string;
             termsVersion?: string;
             userId?: string;
@@ -8046,6 +8048,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           interval: string;
           intervalCount: number;
           productId: string;
+          startConsent?: string;
           termsVersion?: string;
           userId?: string;
         },
@@ -8101,6 +8104,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           subscriptionId: string;
         },
         null | {
+          asked: boolean;
           credits: { total: number; used: number };
           currency: string;
           due: number | null;

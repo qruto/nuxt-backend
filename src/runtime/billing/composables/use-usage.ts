@@ -24,9 +24,9 @@ export interface UseUsageReturn {
   events: Ref<UsageEvent[] | undefined>
   /** The page being shown, counted from 1. */
   page: Ref<number>
-  /** The count the last read reported: the ledger counts the events of the page in view. */
+  /** Total events across all pages, once it is known: at the last page, or from the start where the function pages by number. */
   total: ComputedRef<number | undefined>
-  /** Pages as the last read reported them: the ledger counts one more while there is one. */
+  /** Number of pages, once it is known: at the last page, or from the start where the function pages by number. */
   pageCount: ComputedRef<number | undefined>
   /** Units consumed on the page in view, when the events carry them. */
   units: ComputedRef<number | undefined>
@@ -53,8 +53,8 @@ export interface UseUsageReturn {
 /**
  * Consumption history for a credit meter, read from the deployment's credit
  * ledger — each spend your server settled, on every provider. The ledger is
- * the record (`useCredits()` reads its balance; this reads its spends), and
- * the provider's meter gets a one-way mirror of it.
+ * the record (`useCredits()` reads its balance; this reads its spends). Where
+ * the provider has meters, only the units past the balance are reported to it.
  *
  * Degrades all the way down: signed-out visitors and backends without
  * `listUsageEvents` get an empty list rather than an error, and a failed load

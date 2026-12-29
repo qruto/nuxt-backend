@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/billing"
-description: "The exports of nuxt-backend/billing, as TypeScript: defineCatalog, BillingUnsupportedError, BillingHttpError and 63 more."
+description: "The exports of nuxt-backend/billing, as TypeScript: defineCatalog, BillingUnsupportedError, BillingHttpError and 64 more."
 kind: reference
 navigation:
   title: "nuxt-backend/billing"
@@ -76,6 +76,17 @@ const DIGITAL_CONSENT: {
 const DIGITAL_CONTENT_CONSENT: {
   text: 'I want access to start right away, and I understand that I lose my right to withdraw from this purchase once it starts.'
   version: '2026-11-24'
+}
+```
+
+### PLAN_CONSENT
+
+**Experimental.** The checkbox for a plan.
+
+```ts
+const PLAN_CONSENT: {
+  text: 'I want my plan to start as soon as I pay. If I change my mind within 14 days, I can withdraw and get my money back, minus a share for what I\'ve used.'
+  version: '2026-12-29'
 }
 ```
 
@@ -681,6 +692,7 @@ interface AdminBilling {
     interval: string
     intervalCount: number
     termsVersion: string | null
+    startConsent: string | null
     consentedAt: number
   }[]
 }

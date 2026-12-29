@@ -220,7 +220,7 @@ commerceSuite({
   // The charge names its checkout session: that completes the checkout.
   checkoutPaid(subscription, orderId) {
     const charge = this.events.charge(subscription, orderId)
-    return [{ ...charge, object: { ...charge.object, checkout_session_id: 'cks_1' } }]
+    return [{ ...charge, object: { ...charge.object, checkout_session_id: 'cks_1', charge_type: 'new' } }]
   },
   paidCheckout: (api, orderId) => {
     api.objects.checkout = { session_id: 'cks_1', payment_status: 'succeeded', payment_id: orderId }
