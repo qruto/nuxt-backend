@@ -24,6 +24,6 @@ export const STRIPE_CATALOG_RENAMES: readonly Rename[] = [
 
 /** When a switch to a cheaper price happens from 0.8.0 on: at the end of the period paid for. */
 export const PLAN_CHANGE_RENAMES: readonly Rename[] = [
-  { release: '0.8.0', kind: 'function', from: 'changePlan(price, { proration })', to: 'changePlan(price, { proration }), at the end of the paid period for a cheaper plan', change: 'reshaped', section: CHEAPER_WAITS, note: 'a move to a cheaper price made at once is now a `pendingChange`, but on Creem, which keeps no change for later', scope: ANYWHERE, match: '\\bchangePlan\\(' },
+  { release: '0.8.0', kind: 'function', from: 'changePlan(price, { proration })', to: 'changePlan(price, { proration }), at the end of the paid period for a cheaper plan', change: 'reshaped', section: CHEAPER_WAITS, note: 'a move to a cheaper price made at once is now a `pendingChange`, on every provider: on Creem, which keeps none, the backend keeps it, and a change from yearly to monthly works there too', scope: ANYWHERE, match: '\\bchangePlan\\(' },
   { release: '0.8.0', kind: 'function', from: 'changeOf({ plan, interval })', to: 'changeOf({ plan, interval, amount, currency })', change: 'reshaped', section: CHEAPER_WAITS, note: 'a cheaper price waits for the end of the period paid for (`rule: \'cheaper\'`): without the price\'s `amount` and `currency` it reads as a switch made now', scope: ANYWHERE, match: '\\bchangeOf\\(' },
 ]

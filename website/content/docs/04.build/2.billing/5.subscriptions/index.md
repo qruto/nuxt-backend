@@ -74,8 +74,8 @@ Changing a plan costs money, so the section says what will happen and waits for 
 | The switch | When | What is paid |
 |---|---|---|
 | To a plan that costs more, or from monthly to yearly | Now | The difference for this period, now |
-| To a plan that costs less. On [Creem](/docs/build/billing/providers/creem#what-differs), now | When the paid period ends | The new price from then on |
-| From yearly to monthly. Not on [Creem](/docs/build/billing/providers/creem#what-differs) | When the paid year ends | The new price from then on |
+| To a plan that costs less | When the paid period ends | The new price from then on |
+| From yearly to monthly | When the paid year ends | The new price from then on |
 | During a trial, to a plan with a trial | Now | Nothing until the trial ends |
 | During a trial, to a plan without one | Now | The first period, now. On [Creem](/docs/build/billing/providers/creem#what-differs), nothing until the trial ends |
 | From a gifted plan | At checkout | The new plan. The rest of the gift is lost |
@@ -118,7 +118,7 @@ await cancelPlanChange() // take back a change that waits for the period's end
 
 The difference is settled now, with `invoice`, with `prorate` or with neither. A change to a cheaper price waits for the paid period to end, and so does one from yearly to monthly. People keep the plan they paid for, and its credits, until then, and `cancelPlanChange()` takes the change back. In a trial nothing is paid yet, so a cheaper price starts at once there.
 
-Creem can't keep a change for later. There, a change from yearly to monthly is refused as `unavailable` with the reason `provider_unsupported`, and the ready-made pages don't offer it. People cancel, and subscribe again when the year is over. A change to a cheaper plan happens at once there. In a page of yours, ask `useBilling().capabilities.scheduledChanges`.
+This is the same with every provider. Creem can't keep a change for later, so [your backend keeps it](/docs/build/billing/providers/creem#good-to-know) there.
 
 Say what will happen before you call it. `useWorkspaceBilling()`, from `#backend/headless`, is the ready-made section without its markup, confirmation included:
 

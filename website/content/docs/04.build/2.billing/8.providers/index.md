@@ -30,7 +30,7 @@ Start with [Polar](/docs/build/billing/providers/polar) unless you have a reason
 | [Polar](/docs/build/billing/providers/polar) | You want pay-as-you-go, pauses until a date, or the provider that covers the most |
 | [Stripe](/docs/build/billing/providers/stripe) | Your company already uses Stripe, or you want several currencies and promotions without Polar. Digital products only, and no pause |
 | [Dodo](/docs/build/billing/providers/dodo) | You can't use Polar, and want pauses and part refunds |
-| [Creem](/docs/build/billing/providers/creem) | You need no gifts, no part refunds and no switch to a cheaper plan |
+| [Creem](/docs/build/billing/providers/creem) | You need no gifts and no part refunds |
 
 Compare their fees and the countries they pay out to on their own sites, as these change.
 
@@ -45,7 +45,7 @@ What each can do here, from the code:
 | Trials (`trials`) | Yes | Yes | Yes | Yes |
 | Pause a plan (`pause`) | Until a date | No | Until resumed | Until resumed |
 | A plan change that ends a trial with a first payment (`endsTrial`) | Yes | Yes | Yes | No |
-| A plan change that waits, as to a cheaper plan (`scheduledChanges`) | Yes | Yes | Yes | No |
+| Who keeps a plan change that waits for the period to end (`scheduledChanges`) | The provider | The provider | The provider | Your backend |
 | Refund from your app (`refunds`) | All or a part | All or a part | All or a part | All of it |
 | Open an invoice from your app (`invoices`) | Yes | Yes | Yes | No, sent by email |
 | Discounts (`discounts`) | From your catalog, and codes | From your catalog, and codes | Codes made in its dashboard | Codes made in its dashboard |
