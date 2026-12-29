@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { endWithProcess, stopChild } from '../../src/child-processes'
-import { type ConvexCliError, runConvex } from '../../src/convex-cli'
+import { type ConvexCliError, runConvex } from '#hub/convex-cli'
 
 // A child the package starts ends with it. Convex CLI runs outlived the
 // process that started them for days: the timer that would have ended them
