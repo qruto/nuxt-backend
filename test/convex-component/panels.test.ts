@@ -1025,6 +1025,21 @@ async function seedCache(ideaId = 'surfing-cat'): Promise<string> {
   return imageId
 }
 
+describe('templates/panels/backend and who may sign up', () => {
+  test('starts open to everyone, and an administrator closes and opens it again', async () => {
+    const phase = () => t.query(fn<'query'>('backend:getAccessPhase'), {})
+    // Nothing is stored yet, as on a deployment from before the phases: the first one listed holds.
+    expect(await phase()).toEqual({ phase: 'public', phases: ['public', 'invite-only', 'early-access'] })
+    const root = await administrator()
+    for (const next of ['invite-only', 'early-access', 'public']) {
+      await root.mutation(fn<'mutation'>('backend:setAccessPhase'), { phase: next })
+      expect(await phase()).toMatchObject({ phase: next })
+    }
+    const ada = await asUser(t)
+    expect(await refusal(ada.mutation(fn<'mutation'>('backend:setAccessPhase'), { phase: 'invite-only' }))).toMatchObject({ code: 'forbidden' })
+  })
+})
+
 describe('templates/panels/backend as the public demo', () => {
   beforeEach(() => {
     vi.stubEnv('BACKEND_ENVIRONMENT', 'sandbox')
