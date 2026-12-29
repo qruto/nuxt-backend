@@ -196,6 +196,7 @@
       "keep": "Conserver mon compte",
       "keeping": "Conservation de votre compte…",
       "kept": "Votre compte est conservé.",
+      "nothingToCancel": "Il n’y a rien à annuler : la suppression a déjà été annulée ou a déjà commencé.",
       "filesPart": "Vos fichiers, partie {part} sur {count}",
       "impersonating": "Un administrateur qui agit au nom de ce compte ne peut ni exporter ses données ni le supprimer."
     },
@@ -1192,6 +1193,7 @@
         "preview": "M’envoyer un aperçu",
         "previewing": "Envoi…",
         "previewed": "Un aperçu est en route vers votre adresse.",
+        "notPreviewed": "Aucun aperçu n’a été envoyé. Vérifiez que ce déploiement peut envoyer des e-mails à votre adresse.",
         "sendAt": "Envoyer le",
         "sendAtHint": "Laissez vide pour envoyer maintenant.",
         "send": "Envoyer l’e-mail",
@@ -1199,10 +1201,12 @@
         "sendConfirm": "Envoyer cet e-mail maintenant à toutes les personnes de son audience qui l’ont accepté ? Il part une seule fois et ne peut pas être rappelé.",
         "scheduleConfirm": "Envoyer cet e-mail le {date} à toutes les personnes de son audience qui l’ont accepté ? Il part une seule fois. Vous pouvez l’annuler jusque-là.",
         "sent": "L’e-mail est en route.",
+        "notSent": "Rien n’a été envoyé : l’e-mail a été annulé entre-temps.",
         "scheduled": "L’e-mail est programmé.",
         "cancel": "Annuler l’e-mail",
         "cancelling": "Annulation…",
         "cancelled": "L’e-mail est annulé.",
+        "notCancelled": "Rien n’a été annulé : l’e-mail est déjà parti ou avait déjà été annulé.",
         "testMode": "Les e-mails ne partent qu’en production. Ici, envoyez-vous un aperçu.",
         "noAddress": "Ajoutez votre adresse postale (`backend.brand.address` dans app.config) avant d’envoyer : chaque e-mail marketing la contient.",
         "notSynced": "Exécutez d’abord npx nuxt-backend email sync : l’audience n’est pas encore chez le prestataire d’e-mail."

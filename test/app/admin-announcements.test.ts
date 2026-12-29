@@ -242,7 +242,9 @@ describe('the Announcements tab', () => {
     expect(controls('created')).toEqual(['preview', 'send', 'cancel'])
     // A scheduled email can still be called back, until it goes out.
     expect(controls('scheduled')).toEqual(['cancel'])
-    for (const id of ['creating', 'sent', 'unsent', 'cancelled']) expect(controls(id), id).toEqual([])
+    // One a send died on is taken over by the next; the server refuses it while the first still runs.
+    expect(controls('creating')).toEqual(['preview', 'send', 'cancel'])
+    for (const id of ['sent', 'unsent', 'cancelled']) expect(controls(id), id).toEqual([])
   })
 
   it('previews an email to the administrator, sends it now, or schedules it for the time typed', async () => {
@@ -296,6 +298,26 @@ describe('the Announcements tab', () => {
     expect(asked).toHaveLength(2)
     expect(backend.callsTo('backend:cancelAnnouncement')).toEqual([{ id: 'a1' }])
     expect(message(wrapper).text()).toBe('The email is canceled.')
+  })
+
+  it('says so when the server did nothing: a preview not sent, a send of a cancelled email, a cancel that came too late', async () => {
+    const backend = administrator({ announcements: [announcement('a1', { broadcast: { audience: 'accounts', subject: 'Launch', body: 'Hi', state: 'created' } })] })
+    backend.stub('backend:previewAnnouncement', () => ({ emailId: null }))
+    backend.stub('backend:sendAnnouncement', () => ({ sendAt: null }))
+    backend.stub('backend:cancelAnnouncement', () => ({ cancelled: false }))
+    const wrapper = await tab()
+    const said: string[] = []
+    for (const action of ['preview', 'send', 'cancel']) {
+      await item(wrapper, 'a1').find(`[data-admin="announcement-${action}"]`).trigger('click')
+      await flushPromises()
+      expect(message(wrapper).attributes('role'), action).toBe('alert')
+      said.push(message(wrapper).text())
+    }
+    expect(said).toEqual([
+      'No preview was sent. Check that this deployment can send email to your address.',
+      'Nothing was sent: the email was canceled in the meantime.',
+      'Nothing was canceled: the email has already gone out, or was canceled before.',
+    ])
   })
 
   it('sends nothing while the time is half filled in, and points at the field', async () => {

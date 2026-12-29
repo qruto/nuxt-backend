@@ -20,14 +20,23 @@ export function useAdminChanges(confirm?: () => ConfirmFn | undefined) {
   const running = ref<string | null>(null)
   const confirmation = useConfirmation(confirm)
 
-  /** Run one change at a time; `done` words its outcome. A refusal lands in the message too. */
-  async function change<T>(key: string, action: () => Promise<T>, done?: (result: T) => string): Promise<T | undefined> {
+  /** What a change's answer says, as the tab's message. */
+  const outcome = (words: () => string | { failed: string }) => ({
+    ok: typeof words() === 'string',
+    text: () => {
+      const said = words()
+      return typeof said === 'string' ? said : said.failed
+    },
+  })
+
+  /** Run one change at a time; `done` words its outcome, `{ failed }` for an answer that says nothing was done. A refusal lands in the message too. */
+  async function change<T>(key: string, action: () => Promise<T>, done?: (result: T) => string | { failed: string }): Promise<T | undefined> {
     if (running.value) return undefined
     note.value = null
     running.value = key
     try {
       const result = await withReauthentication(action)
-      if (done) note.value = { ok: true, text: () => done(result) }
+      if (done) note.value = outcome(() => done(result))
       return result
     }
     catch (cause) {

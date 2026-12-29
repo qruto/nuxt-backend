@@ -196,6 +196,7 @@
       "keep": "Mein Konto behalten",
       "keeping": "Ihr Konto wird behalten…",
       "kept": "Ihr Konto bleibt bestehen.",
+      "nothingToCancel": "Es gibt nichts abzubrechen: Die Löschung wurde bereits abgebrochen oder hat schon begonnen.",
       "filesPart": "Ihre Dateien, Teil {part} von {count}",
       "impersonating": "Ein Administrator, der für dieses Konto handelt, kann dessen Daten weder exportieren noch das Konto löschen."
     },
@@ -1192,6 +1193,7 @@
         "preview": "Vorschau an mich senden",
         "previewing": "Wird gesendet…",
         "previewed": "Eine Vorschau ist unterwegs an Ihre Adresse.",
+        "notPreviewed": "Es wurde keine Vorschau gesendet. Prüfen Sie, ob dieses Deployment E-Mails an Ihre Adresse senden kann.",
         "sendAt": "Senden am",
         "sendAtHint": "Leer lassen, um sofort zu senden.",
         "send": "E-Mail senden",
@@ -1199,10 +1201,12 @@
         "sendConfirm": "Diese E-Mail jetzt an alle in der Zielgruppe senden, die eingewilligt haben? Sie wird einmal gesendet und kann nicht zurückgerufen werden.",
         "scheduleConfirm": "Diese E-Mail am {date} an alle in der Zielgruppe senden, die eingewilligt haben? Sie wird einmal gesendet. Bis dahin können Sie den Versand abbrechen.",
         "sent": "Die E-Mail ist unterwegs.",
+        "notSent": "Es wurde nichts gesendet: Die E-Mail wurde inzwischen abgebrochen.",
         "scheduled": "Die E-Mail ist geplant.",
         "cancel": "E-Mail-Versand abbrechen",
         "cancelling": "Wird abgebrochen…",
         "cancelled": "Der Versand der E-Mail wurde abgebrochen.",
+        "notCancelled": "Es wurde nichts abgebrochen: Die E-Mail ist bereits gesendet oder wurde schon vorher abgebrochen.",
         "testMode": "E-Mails werden nur aus der Produktion gesendet. Senden Sie sich hier eine Vorschau.",
         "noAddress": "Fügen Sie vor dem Senden Ihre Postanschrift hinzu (`backend.brand.address` in app.config): Jede Marketing-E-Mail enthält sie.",
         "notSynced": "Führen Sie zuerst npx nuxt-backend email sync aus: Die Zielgruppe ist noch nicht beim E-Mail-Anbieter."

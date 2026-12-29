@@ -222,6 +222,18 @@ describe('<AccountData>', () => {
     wrapper.unmount()
   })
 
+  it('says there was nothing to cancel once the deletion has begun, never that the account is kept', async () => {
+    scheduled.value = { requestedAt: 1, deletesAt: 2 }
+    runKeep.mockResolvedValue(false)
+    const wrapper = mountIt()
+    await flushPromises()
+    await wrapper.find('[data-account="keep"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('kept')).toBeUndefined()
+    expect(wrapper.find('[data-account="status"]').text()).toBe('There is nothing to cancel: the deletion was canceled already, or it has already started.')
+    wrapper.unmount()
+  })
+
   it('moves focus to the download once the file is ready', async () => {
     const wrapper = mountIt()
     const button = wrapper.find('[data-account="export"]')

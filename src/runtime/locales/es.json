@@ -196,6 +196,7 @@
       "keep": "Conservar mi cuenta",
       "keeping": "Conservando tu cuenta…",
       "kept": "Tu cuenta se conserva.",
+      "nothingToCancel": "No hay nada que cancelar: la eliminación ya se canceló o ya ha empezado.",
       "filesPart": "Tus archivos, parte {part} de {count}",
       "impersonating": "Un administrador que actúa en nombre de esta cuenta no puede exportar sus datos ni eliminarla."
     },
@@ -1192,6 +1193,7 @@
         "preview": "Enviarme una vista previa",
         "previewing": "Enviando…",
         "previewed": "Hay una vista previa de camino a tu dirección.",
+        "notPreviewed": "No se envió ninguna vista previa. Comprueba que este despliegue pueda enviar correos a tu dirección.",
         "sendAt": "Enviar el",
         "sendAtHint": "Déjalo vacío para enviar ahora.",
         "send": "Enviar correo",
@@ -1199,10 +1201,12 @@
         "sendConfirm": "¿Enviar este correo ahora a todas las personas de su audiencia que se suscribieron? Se envía una sola vez y no se puede retirar.",
         "scheduleConfirm": "¿Enviar este correo el {date} a todas las personas de su audiencia que se suscribieron? Se envía una sola vez. Puedes cancelarlo hasta entonces.",
         "sent": "El correo está de camino.",
+        "notSent": "No se envió nada: mientras tanto, el correo se canceló.",
         "scheduled": "El correo está programado.",
         "cancel": "Cancelar correo",
         "cancelling": "Cancelando…",
         "cancelled": "Se canceló el correo.",
+        "notCancelled": "No se canceló nada: el correo ya se ha enviado o ya se había cancelado.",
         "testMode": "Los correos solo se envían desde producción. Aquí, envíate una vista previa.",
         "noAddress": "Añade tu dirección postal (`backend.brand.address` en app.config) antes de enviar: todos los correos de marketing la incluyen.",
         "notSynced": "Ejecuta primero npx nuxt-backend email sync: la audiencia aún no está en el proveedor de correo."
