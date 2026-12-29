@@ -147,11 +147,14 @@ describe('endWithProcess', () => {
 describe('stopChild', () => {
   const closed = (child: ChildProcess) => new Promise<NodeJS.Signals | null>(resolve => child.on('close', (_code, signal) => resolve(signal)))
 
-  it('ends a child that takes SIGTERM by it', async () => {
+  it('ends a child that takes SIGTERM by it, well before it is forced to', async () => {
     const child = start('-e', ['console.log(1); setTimeout(() => {}, 60_000)'])
     await new Promise(resolve => child.stdout!.once('data', resolve))
+    const from = Date.now()
     stopChild(child)
-    expect(await closed(child)).toBe('SIGTERM')
+    // Windows has no signals: the child is ended with its tree, by none.
+    expect(await closed(child)).toBe(process.platform === 'win32' ? null : 'SIGTERM')
+    expect(Date.now() - from).toBeLessThan(4_000)
   })
 
   it.skipIf(process.platform === 'win32')('ends one that ignores SIGTERM, even while a process of its own holds its output', async () => {
