@@ -111,6 +111,15 @@ describe('env push --preview', () => {
     expect(printed.join('\n')).toContain('--site-url')
   })
 
+  it('never takes NUXT_SITE_URL either, often production\'s origin', async () => {
+    writeFileSync(join(rootDir, '.env'), 'NUXT_SITE_URL=https://app.example.com\n')
+    writeFileSync(join(rootDir, '.env.local'), `EMAIL_API_KEY=${EMAIL_KEY}\n`)
+    await push(['--preview', 'feat-login'])
+
+    expect(process.exitCode).toBe(1)
+    expect(sets().SITE_URL).toBeUndefined()
+  })
+
   it('replaces a SITE_URL the preview already holds when one is given', async () => {
     vi.stubEnv('FAKE_CONVEX_NAMES', 'AUTH_SECRET,SITE_URL')
     await push(['--site-url', 'https://feat-login.example.app', '--preview', 'feat-login'])
