@@ -150,7 +150,7 @@ When the work was paid for but the person rejects it:
 await backend.billing.refundCredits(ctx, { meter: 'credits', value: 5, externalId: `strip:${stripId}:refund` })
 ```
 
-Here too, a second call with the same `externalId` does nothing.
+Here too, a second call with the same `externalId` does nothing. Credits that came out of the plan's month still end with that month.
 
 ### Sum meters vs count meters
 

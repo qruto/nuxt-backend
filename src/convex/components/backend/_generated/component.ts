@@ -5709,6 +5709,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           provider?: "polar" | "stripe" | "dodo" | "creem";
           rollover: boolean;
           source: "plan" | "pack" | "grant";
+          unspends?: boolean;
           userId: string;
         },
         { adopted?: boolean; balance: number; granted: boolean },

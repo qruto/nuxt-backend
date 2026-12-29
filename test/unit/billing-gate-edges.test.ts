@@ -163,7 +163,7 @@ describe('credit calls with something missing', () => {
     const ctx = makeCtx()
     await billing.refundCredits(ctx as never, { meter: 'credits', value: 2, externalId: 'gen_1' })
     // A grant of the ledger under the refund's key, so a retried refund credits once; the provider hears nothing.
-    expect(ctx.runMutation).toHaveBeenCalledWith('ref:ledger.grantCredits', { userId: 'u1', meterId: 'm_sum', amount: 2, externalId: 'refund:gen_1', source: 'grant', rollover: true })
+    expect(ctx.runMutation).toHaveBeenCalledWith('ref:ledger.grantCredits', { userId: 'u1', meterId: 'm_sum', amount: 2, externalId: 'refund:gen_1', source: 'grant', rollover: true, unspends: true })
     expect(providerFetch).not.toHaveBeenCalled()
 
     const nobody = makeCtx(null)

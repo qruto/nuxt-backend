@@ -339,7 +339,7 @@ describe('spendCredits', () => {
 
     await named.refundCredits(ctx as never, { userId: 'u1', meter: 'credits', value: 3, externalId: 'gen-1' })
 
-    expect(called(ctx.runMutation, 'ledger.grantCredits')).toEqual([{ userId: 'u1', meterId: 'm_sum', amount: 3, externalId: 'refund:gen-1', source: 'grant', rollover: true }])
+    expect(called(ctx.runMutation, 'ledger.grantCredits')).toEqual([{ userId: 'u1', meterId: 'm_sum', amount: 3, externalId: 'refund:gen-1', source: 'grant', rollover: true, unspends: true }])
     expect(polar).toEqual([])
 
     await expect(

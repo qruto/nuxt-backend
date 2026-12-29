@@ -1,6 +1,7 @@
-import { type ObjectType, v } from 'convex/values'
+import { type GenericId, type ObjectType, v } from 'convex/values'
 import { addMonths } from '../../billing/catalog.js'
-import type { Doc } from './_generated/dataModel.js'
+import { api } from './_generated/api.js'
+import type { Doc, TableNames } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
 import { retierOwner } from './jobs.js'
 import { vBillingProvider, vEntitlementBenefit } from './schema.js'
@@ -214,6 +215,12 @@ const vGrantCredits = {
    * paid plan that started, the sweep on its end date) grants nothing.
    */
   pass: v.optional(v.string()),
+  /**
+   * Credits given back after a spend: as many as were spent since the
+   * meter's last plan grant count as unspent again, so what came of the
+   * plan's month ends with it, as it would have.
+   */
+  unspends: v.optional(v.boolean()),
 }
 
 /** Whether the pass a month is granted for still runs: not ended, and before its end date. */
@@ -240,7 +247,7 @@ async function legacyMonth(ctx: MutationCtx, userId: string, meterId: string, pr
 
 /** The stored order a grant is paid by: a yearly plan's month's, or the one named; `null` for none. */
 async function payerOf(ctx: MutationCtx, { paidBy, provider, orderId }: Pick<GrantCreditsArgs, 'paidBy' | 'provider' | 'orderId'>): Promise<Doc<'billingOrders'> | null> {
-  if (paidBy) return payingOrder(ctx, paidBy)
+  if (paidBy) return await payingOrder(ctx, paidBy)
   if (provider === undefined || orderId === undefined) return null
   return ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).unique()
 }
@@ -440,10 +447,10 @@ type GrantCreditsArgs = ObjectType<typeof vGrantCredits> & { subscriptionId?: st
 /** A grant as it lands: `takenBack` is what refunds had already taken of a month that reopens, which never reaches the balance; `basis`, the credits that one was made with. */
 type LandingGrant = GrantCreditsArgs & { takenBack: number, basis?: number }
 
-/** Whether nothing pays for a month any more: its pass is over, or a yearly plan's order was taken back whole. */
-async function isUnpaid(ctx: MutationCtx, { pass, paidBy }: GrantCreditsArgs, order: Doc<'billingOrders'> | null): Promise<boolean> {
+/** Whether nothing pays for a month any more: its pass is over, or all that was paid for a yearly plan's period was taken back. */
+async function isUnpaid(ctx: MutationCtx, { pass, paidBy }: GrantCreditsArgs): Promise<boolean> {
   if (pass !== undefined && !await passRuns(ctx, pass, Date.now())) return true
-  return paidBy !== undefined && (order?.status === 'refunded' || order?.status === 'disputed')
+  return paidBy !== undefined && (await periodReversed(ctx, paidBy)).whole
 }
 
 /** {@link grantCredits} in the caller's transaction: the billing pipeline's `order.grant`. `adopted`: a grant 0.6 made of the month took the key instead. */
@@ -456,13 +463,13 @@ export async function grantCreditsIn(ctx: MutationCtx, args: GrantCreditsArgs): 
   const made = await grantMade(ctx, { userId, meterId, externalId, paidBy, adopts, cycleStart })
   if (typeof made === 'string') return { granted: false, balance: meter.balance, ...(made === 'adopted' ? { adopted: true } : {}) }
   const order = await payerOf(ctx, args)
-  if (await isUnpaid(ctx, args, order)) return { granted: false, balance: meter.balance }
+  if (await isUnpaid(ctx, args)) return { granted: false, balance: meter.balance }
   const returnsTo = args.returnsTo ?? (made ? null : await planMonthLeft(ctx, args, order))
   if (returnsTo && returnsTo.grant.closed === undefined) return { granted: false, balance: await renewMonth(ctx, returnsTo.grant, args, order), adopted: true }
   // A month reopened: its lapsed row keeps its history under an archived key, and what was left of it lands again.
   if (made) await ctx.db.patch('billingCreditGrants', made.reopens._id, { externalId: `${externalId}~${made.reopens.at}` })
   const landed = await landGrant(ctx, { row, index, meter }, { ...args, ...landingOf(made?.reopens, returnsTo, amount) }, order?.orderId ?? orderId)
-  return { granted: true, balance: landed.balance - await takenAtLanding(ctx, landed.grant, order) }
+  return { granted: true, balance: landed.balance - await takenAtLanding(ctx, landed.grant, order, args.paidBy) }
 }
 
 /** Carry a plan's open month on as the one it returns to in a new period: under the new key, paid for by the new charge, or by the one that lands next ({@link payingOrder}). Answers the balance. */
@@ -470,7 +477,7 @@ async function renewMonth(ctx: MutationCtx, open: Doc<'billingCreditGrants'>, ar
   await ctx.db.patch('billingCreditGrants', open._id, { externalId: args.externalId, orderId: charge?.orderId, at: Date.now() })
   const renewed = (await ctx.db.get('billingCreditGrants', open._id))!
   await resumePlanGrant(ctx, renewed, args)
-  await takenAtLanding(ctx, renewed, charge)
+  await takenAtLanding(ctx, renewed, charge, args.paidBy)
   return (await entitlementRow(ctx, open.userId)).meters.find(meter => meter.meterId === open.meterId)?.balance ?? 0
 }
 
@@ -492,19 +499,29 @@ const unspentOf = (grant: Doc<'billingCreditGrants'>): { amount: number, takenBa
 const landingOf = (reopened: Doc<'billingCreditGrants'> | undefined, returnsTo: PlanReturn | null, amount: number): { amount: number, takenBack: number, basis?: number } =>
   returnsTo?.anew ? unspentOf(returnsTo.grant) : leftOf(reopened ?? returnsTo?.grant, amount)
 
-/** Take back, of a grant that just landed, the share its order's refunds held before it did. Answers how many left the balance. */
-async function takenAtLanding(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>, order: Doc<'billingOrders'> | null): Promise<number> {
-  return order ? takeBack(ctx, grant, await reversedOf(ctx, order)) : 0
+/** Take back, of a grant that just landed, the share its order's refunds held before it did, or those of a yearly plan's period (`paidBy`). Answers how many left the balance. */
+async function takenAtLanding(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>, order: Doc<'billingOrders'> | null, paidBy?: GrantCreditsArgs['paidBy']): Promise<number> {
+  return order ? takeBack(ctx, grant, paidBy ? await periodReversed(ctx, paidBy) : await reversedOf(ctx, order)) : 0
+}
+
+/** How many of `amount` credits, `unspends` when given back after a spend, were spent since the meter's last plan grant landed. What open reservations hold is not spent yet. */
+async function unspendable(ctx: MutationCtx, row: Doc<'billingEntitlements'>, meter: MeterState, amount: number, unspends = false): Promise<number> {
+  if (!unspends) return 0
+  const plans = await planGrants(ctx, row.userId, meter, true)
+  const held = sum(holdsOn(row, meter.meterId).map(heldOf))
+  return Math.min(amount, Math.max(0, meter.consumedUnits - held - (plans.at(-1)?.consumedAtGrant ?? 0)))
 }
 
 /** Insert a grant and move its meter by it, after lapsing the meter's earlier plan grants where it is a plan's. */
-async function landGrant(ctx: MutationCtx, { row, index, meter }: { row: Doc<'billingEntitlements'>, index: number, meter: Doc<'billingEntitlements'>['meters'][number] }, { userId, meterId, amount, takenBack, basis, externalId, source, rollover, cycleStart, cycleEnd, keep, paidBy, subscriptionId, trial }: LandingGrant, orderId: string | undefined): Promise<{ grant: Doc<'billingCreditGrants'>, balance: number }> {
+async function landGrant(ctx: MutationCtx, { row, index, meter }: { row: Doc<'billingEntitlements'>, index: number, meter: Doc<'billingEntitlements'>['meters'][number] }, { userId, meterId, amount, takenBack, basis, externalId, source, rollover, cycleStart, cycleEnd, keep, paidBy, subscriptionId, trial, unspends }: LandingGrant, orderId: string | undefined): Promise<{ grant: Doc<'billingCreditGrants'>, balance: number }> {
   const lapsed = source === 'plan' ? await lapsePlanGrants(ctx, userId, meter, keep) : 0
   const now = Date.now()
   const forSubscription = paidBy?.subscriptionId ?? subscriptionId
   const id = await ctx.db.insert('billingCreditGrants', { userId, meterId, externalId, amount, ...(takenBack > 0 ? { takenBack } : {}), ...(basis !== undefined && basis !== amount ? { basis } : {}), source, rollover, consumedAtGrant: meter.consumedUnits, ...(orderId ? { orderId } : {}), ...(forSubscription ? { subscriptionId: forSubscription } : {}), ...(trial ? { trial } : {}), at: now })
   const credited = amount - takenBack
   const balance = meter.balance - lapsed + credited
+  const unspent = await unspendable(ctx, row, meter, credited, unspends)
+  const consumedUnits = meter.consumedUnits - unspent
   // The meter rolls over when any of what it holds does: a pack on top of a
   // plan whose month lapses keeps `rollover`, so only the plan's part reads
   // as expiring at the cycle's end. A meter no plan grants has no cycle.
@@ -512,9 +529,10 @@ async function landGrant(ctx: MutationCtx, { row, index, meter }: { row: Doc<'bi
   const next = {
     ...meter,
     balance,
-    creditedUnits: meter.creditedUnits - lapsed + credited,
+    consumedUnits,
+    creditedUnits: meter.creditedUnits - lapsed + credited - unspent,
     ...(source === 'plan' ? pick({ cycleStart, cycleEnd }) : {}),
-    ...(planned ? { rollover: rollover && source === 'plan' ? true : await carriesOver(ctx, userId, { ...meter, balance }) } : {}),
+    ...(planned ? { rollover: rollover && source === 'plan' ? true : await carriesOver(ctx, userId, { ...meter, balance, consumedUnits }) } : {}),
   }
   const meters = index === -1 ? [...row.meters, next] : row.meters.map((entry, at) => at === index ? next : entry)
   await ctx.db.patch('billingEntitlements', row._id, { meters, updatedAt: now })
@@ -703,6 +721,28 @@ export const carryMeters = mutation({
   },
 })
 
+/**
+ * What is taken back of everything paid for a yearly plan's period: a plan
+ * change inside it adds an order for the difference, and a refund of that
+ * one leaves the year's own standing. An order a later one paid anew
+ * ({@link isPaidAnew}), or whose period a change replaced, pays for nothing.
+ */
+async function periodReversed(ctx: MutationCtx, { subscriptionId, since }: { subscriptionId: string, since: number }): Promise<OrderReversed> {
+  const orders = await ctx.db.query('billingOrders').withIndex('subscriptionId_paidAt', q => q.eq('subscriptionId', subscriptionId).gte('paidAt', since)).collect()
+  let paid = 0
+  let refunded = 0
+  for (const [at, order] of orders.entries()) {
+    if (await replacedAt(ctx, order) !== null) continue
+    let anew = false
+    for (const later of orders.slice(at + 1)) anew ||= await isPaidAnew(ctx, order, later)
+    if (anew) continue
+    const reversed = await reversedOf(ctx, order)
+    paid += order.amount
+    refunded += reversed.whole ? order.amount : reversed.refunded
+  }
+  return { whole: refunded > 0 && refunded >= paid, refunded, paid }
+}
+
 /** The latest order of a subscription recorded since `since` that pays for its period, `null` before it arrives: never one of the period a change replaced, however soon after it. */
 async function payingOrder(ctx: { db: QueryCtx['db'] }, { subscriptionId, since }: { subscriptionId: string, since: number }): Promise<Doc<'billingOrders'> | null> {
   const orders = ctx.db.query('billingOrders').withIndex('subscriptionId_paidAt', q => q.eq('subscriptionId', subscriptionId).gte('paidAt', since)).order('desc')
@@ -887,47 +927,48 @@ export const grantedTo = query({
     (await ctx.db.query('billingCreditGrants').withIndex('externalId', q => q.eq('externalId', externalId)).first())?.userId ?? null,
 })
 
+/** How many rows of an entity one transaction of {@link forgetEntity} deletes. */
+const FORGET_BATCH = 500
+
+/** Delete the rows, and answer how many they were. */
+async function dropRows<Table extends TableNames>(ctx: MutationCtx, table: Table, rows: Array<{ _id: GenericId<Table> }>): Promise<number> {
+  for (const row of rows) await ctx.db.delete(table, row._id)
+  return rows.length
+}
+
+/** What deletes everything kept of an entity here, each at most `count` rows of a table. */
+const ENTITY_ROWS: ReadonlyArray<(ctx: MutationCtx, entityId: string, count: number) => Promise<number>> = [
+  async (ctx, entityId, count) => dropRows(ctx, 'billingCustomers', await ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId)).take(count)),
+  async (ctx, entityId, count) => dropRows(ctx, 'billingSubscriptions', await ctx.db.query('billingSubscriptions').withIndex('entityId_endedAt', q => q.eq('entityId', entityId)).take(count)),
+  async (ctx, entityId, count) => dropRows(ctx, 'billingOrders', await ctx.db.query('billingOrders').withIndex('entityId_paidAt', q => q.eq('entityId', entityId)).take(count)),
+  async (ctx, entityId, count) => dropRows(ctx, 'billingReversals', await ctx.db.query('billingReversals').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(count)),
+  async (ctx, entityId, count) => dropRows(ctx, 'billingCreditGrants', await ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', entityId)).take(count)),
+  async (ctx, entityId, count) => dropRows(ctx, 'billingCheckouts', await ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', entityId)).take(count)),
+  async (ctx, entityId, count) => dropRows(ctx, 'billingEffects', await ctx.db.query('billingEffects').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(count)),
+  async (ctx, entityId, count) => dropRows(ctx, 'billingCommerceCustomers', await ctx.db.query('billingCommerceCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId)).take(count)),
+  async (ctx, entityId, count) => dropRows(ctx, 'billingCommerceOrders', await ctx.db.query('billingCommerceOrders').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(count)),
+  // Last: a row for each spend, far more than of anything else.
+  async (ctx, entityId, count) => dropRows(ctx, 'billingUsage', await ctx.db.query('billingUsage').withIndex('userId_at', q => q.eq('userId', entityId)).take(count)),
+]
+
 /**
  * Forget a billing entity's records here (an account's erasure): its
  * customers, subscriptions, orders, refunds, grants, usage, checkouts and
  * the outbox's effects, and what 0.6's adapters kept of it until their
- * migration ran. The provider, the merchant of record, keeps what tax law
- * has it keep.
+ * migration ran. {@link FORGET_BATCH} rows at a time: what is left goes in
+ * transactions of its own right after. The provider, the merchant of
+ * record, keeps what tax law has it keep.
  */
 export const forgetEntity = mutation({
   args: { entityId: v.string() },
   returns: v.null(),
-  handler: async (ctx, { entityId }) => {
-    for await (const row of ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId))) {
-      await ctx.db.delete('billingCustomers', row._id)
+  handler: async (ctx, { entityId }): Promise<null> => {
+    let left = FORGET_BATCH
+    for (const drop of ENTITY_ROWS) {
+      if (left === 0) break
+      left -= await drop(ctx, entityId, left)
     }
-    for await (const row of ctx.db.query('billingSubscriptions').withIndex('entityId_endedAt', q => q.eq('entityId', entityId))) {
-      await ctx.db.delete('billingSubscriptions', row._id)
-    }
-    for await (const row of ctx.db.query('billingOrders').withIndex('entityId_paidAt', q => q.eq('entityId', entityId))) {
-      await ctx.db.delete('billingOrders', row._id)
-    }
-    for await (const row of ctx.db.query('billingReversals').withIndex('entityId_createdAt', q => q.eq('entityId', entityId))) {
-      await ctx.db.delete('billingReversals', row._id)
-    }
-    for await (const row of ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', entityId))) {
-      await ctx.db.delete('billingCreditGrants', row._id)
-    }
-    for await (const row of ctx.db.query('billingUsage').withIndex('userId_at', q => q.eq('userId', entityId))) {
-      await ctx.db.delete('billingUsage', row._id)
-    }
-    for await (const row of ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', entityId))) {
-      await ctx.db.delete('billingCheckouts', row._id)
-    }
-    for await (const row of ctx.db.query('billingEffects').withIndex('entityId_createdAt', q => q.eq('entityId', entityId))) {
-      await ctx.db.delete('billingEffects', row._id)
-    }
-    for await (const row of ctx.db.query('billingCommerceCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId))) {
-      await ctx.db.delete('billingCommerceCustomers', row._id)
-    }
-    for await (const row of ctx.db.query('billingCommerceOrders').withIndex('entityId_createdAt', q => q.eq('entityId', entityId))) {
-      await ctx.db.delete('billingCommerceOrders', row._id)
-    }
+    if (left === 0) await ctx.scheduler.runAfter(0, api.ledger.forgetEntity, { entityId })
     return null
   },
 })

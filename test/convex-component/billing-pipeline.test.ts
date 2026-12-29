@@ -391,6 +391,43 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
     expect(await balance()).toBe(100)
   })
 
+  describe('a yearly plan\'s next month, after a change inside the year charged the difference', () => {
+    const YEAR = 365 * DAY
+    const provider = 'stripe' as const
+    const none = { ...catalog, credits: [] }
+    const month = (start: number) => t.mutation(api.ledger.grantCredits, {
+      userId: entity, meterId: 'credits', amount: 100, externalId: `cycle:sub_1:pro:${start}`, source: 'plan', rollover: false, cycleStart: start, cycleEnd: start + 30 * DAY,
+      keep: [`cycle:sub_1:pro:${start}`], paidBy: { subscriptionId: 'sub_1', since: T0 - DAY },
+    })
+    const back = (orderId: string, amount: number) => {
+      const at = Date.now()
+      return apply(`wh_${orderId}_back`, [{ ...refunded(refund({ id: `re_${orderId}`, orderId, amount, createdAt: at, updatedAt: at }), at), provider } as Event], { catalog: none, provider })
+    }
+    beforeEach(async () => {
+      await link(provider, entity)
+      const state = subscription({ productId: 'prod_pro_year', currentPeriodEnd: T0 + YEAR, amount: 12_000 })
+      await apply('wh_year', [updated(state, T0, provider), paid(order({ id: 'ord_year', productId: 'prod_basic_year', amount: 9_600, periodEnd: T0 + YEAR }), T0, provider)], { catalog: none, provider, reads: [asRead(updated(state, T0, provider))] })
+      vi.setSystemTime(T0 + 10 * DAY)
+      await apply('wh_change', [paid(order({ id: 'ord_change', productId: 'prod_pro_year', reason: 'subscription_update', amount: 2_400, periodEnd: T0 + YEAR, paidAt: T0 + 10 * DAY }), T0 + 10 * DAY, provider)], { catalog: none, provider })
+      vi.setSystemTime(T0 + 31 * DAY)
+    })
+
+    test('comes less the difference\'s share, once that alone was refunded', async () => {
+      await back('ord_change', 2_400)
+      await month(T0 + 30 * DAY)
+      expect(await balance()).toBe(80)
+    })
+
+    test('comes less the year\'s share once the year\'s charge was refunded, and not at all once both were', async () => {
+      await back('ord_year', 9_600)
+      await month(T0 + 30 * DAY)
+      expect(await balance()).toBe(20)
+      await back('ord_change', 2_400)
+      vi.setSystemTime(T0 + 61 * DAY)
+      expect(await month(T0 + 60 * DAY)).toMatchObject({ granted: false })
+    })
+  })
+
   describe('a plan left and taken again while its paid time runs', () => {
     const plans = { ...catalog, credits: [...catalog.credits, { productId: 'prod_basic', meterId: 'credits', units: 20, source: 'plan' as const, rollover: false }] }
     const spend = (units: number) => t.run(async (ctx) => {
