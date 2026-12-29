@@ -57,7 +57,7 @@ export interface BillingAdapter {
   ids: CatalogIds
   /** The catalog key of the plan a product is at any provider `billing.generated.ts` holds the ids of, in the same environment; `null` for one it does not. */
   planAt: (provider: BillingProviderName, productId: string) => string | null
-  /** The provider's own id of each catalog meter it holds (Polar), with its key: what 0.6 kept balances under. */
+  /** The provider's own id of each catalog meter it holds (Polar), with its key: what a spend may name the meter by. */
   meterKeys: ReadonlyMap<string, string>
   /** The catalog's products, by the ids in force. */
   products: ProductView[]

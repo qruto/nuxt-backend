@@ -10,10 +10,8 @@ import {
   docsTwinRedirects,
 } from '../../website/shared/docs-routes'
 import { DOCS_FRAGMENT_MOVES } from '../../website/shared/docs-fragment-moves'
-import { ARCHIVED_UPGRADE_PAGE, PREVIEW_UPGRADE_PAGE } from '../../src/guidance/renames'
 import { contentRoute, read, walk } from './helpers'
 import published from './links-0.2.1.json'
-import archived from './upgrade-links-0.6.0.json'
 import snapshot from './routes-0.1.json'
 import released from './routes-0.6.0.json'
 
@@ -68,6 +66,8 @@ function lands(link: string): boolean {
   const to = redirects.get(route)
   const at = to === undefined || to.includes('#') || !anchor ? to ?? link : `${to}#${anchor}`
   const moved = DOCS_FRAGMENT_MOVES[at]
+  // The Upgrade page keeps the sections of the next move only: a link to an older one opens the page, which says where that move is.
+  if (at.startsWith('/docs/operate/releases/upgrade#')) return true
   return resolves(at) || (moved !== undefined && resolves(moved))
 }
 
@@ -98,23 +98,6 @@ describe('the route table', () => {
     // An installed 0.2.1 keeps these in its errors, warnings and skills after the site moves on.
     expect(published.links.length).toBeGreaterThan(200)
     expect(published.links.filter(link => !lands(link))).toEqual([])
-  })
-
-  it('opens each Upgrade section 0.2.1 links on the page as 0.2.1 published it', () => {
-    // The page keeps a heading for each, under "Before 0.2.0", with its link.
-    const upgrade = read(pages.get('/docs/operate/releases/upgrade')!)
-    const anchors = published.links.filter(link => link.startsWith('/docs/ship/releases/upgrade#')).map(link => link.split('#')[1]!)
-    expect(anchors.length).toBeGreaterThan(30)
-    expect(anchors.filter(anchor => !upgrade.includes(`](${PREVIEW_UPGRADE_PAGE}#${anchor})`))).toEqual([])
-  })
-
-  it('keeps each Upgrade section 0.3.0 to 0.6.0 link, and opens it on the page as 0.6.0 published it', () => {
-    // The page keeps a heading for each, under "Before 0.7.0", with its link.
-    const upgrade = read(pages.get('/docs/operate/releases/upgrade')!)
-    expect(archived.links.length).toBeGreaterThan(20)
-    expect(archived.links.filter(link => !lands(link))).toEqual([])
-    const anchors = archived.links.map(link => link.split('#')[1]!)
-    expect(anchors.filter(anchor => !upgrade.includes(`](${ARCHIVED_UPGRADE_PAGE}#${anchor})`))).toEqual([])
   })
 
   it('points every redirect, alias and short link at a page and a heading that exist', () => {

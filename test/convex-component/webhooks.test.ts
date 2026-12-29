@@ -110,9 +110,8 @@ describe('webhook delivery log (component)', () => {
     expect(await pendingTrims()).toBe(0)
   })
 
-  test('an email claim is kept 30 days, however many deliveries come after it: the 0.6 ring of 200 no longer pushes it out', async () => {
+  test('an email claim is kept 30 days, however many deliveries come after it', async () => {
     await record({ service: 'email', deliveryId: 'wh_first', type: 'email.delivered', outcome: 'ok' })
-    // Just past the 0.6 ring's 200 rows.
     for (let i = 0; i < 250; i++) await record({ service: 'email', deliveryId: `d_${i}`, outcome: 'ok' })
     await t.mutation(internal.webhooks.trim, {})
     expect(await rowCount()).toBe(251)
@@ -129,14 +128,13 @@ describe('webhook delivery log (component)', () => {
     expect(await rowCount()).toBe(0)
   })
 
-  test('the prune deletes a row written before 0.7, with no expiry, only past 30 days, oldest first, a batch per transaction', async () => {
+  test('the prune deletes a row with no expiry only past 30 days, oldest first, a batch per transaction', async () => {
     const cut = Date.now() - 30 * DAY
     // 1300 rows the last 1300 ms before the cut, and two the prune keeps: one at the cut, one a minute after it.
     await seedRing(1300, index => cut - 1300 + index)
     await t.run(async (ctx) => {
       await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'at_cut', outcome: 'ok', receivedAt: cut })
       await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'after_cut', outcome: 'ok', receivedAt: cut + 60_000 })
-      await ctx.db.insert('webhookTrims', { dueAt: 0 })
     })
 
     await t.mutation(internal.webhooks.trim, {})
@@ -151,7 +149,6 @@ describe('webhook delivery log (component)', () => {
     // Every row before the cut went, the newest of them too; the one after it stays.
     expect(await held('billing', 'r_1299')).toBeNull()
     expect(await t.run(async ctx => (await ctx.db.query('webhookDeliveries').collect()).map(row => row.deliveryId).filter(id => id !== 'at_cut'))).toEqual(['after_cut'])
-    expect(await t.run(async ctx => (await ctx.db.query('webhookTrims').collect()).length)).toBe(0)
   })
 
   // S8: by age, per provider, never by a count.

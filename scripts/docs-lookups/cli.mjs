@@ -61,9 +61,9 @@ export const contractRegion = path => `cli-${path.replace(/ /g, '-')}`
  */
 export const FINDING_DOCS = {
   'backend-site-url': {
-    checks: 'A backend site URL is configured: the site origin derived from `NUXT_PUBLIC_BACKEND_URL` (or the `url` module option, or `CONVEX_DEPLOYMENT`), or `NUXT_PUBLIC_BACKEND_SITE_URL` for a custom domain; and that 0.6\'s `NUXT_PUBLIC_CONVEX_SITE_URL` is not set without it, since nothing reads that name any more.',
+    checks: 'A backend site URL is configured: the site origin derived from `NUXT_PUBLIC_BACKEND_URL` (or the `url` module option, or `CONVEX_DEPLOYMENT`), or `NUXT_PUBLIC_BACKEND_SITE_URL` for a custom domain.',
     why: 'Without it the `/api/auth` proxy has no target, so nobody can sign in.',
-    fix: 'Normally derived for you; set `NUXT_PUBLIC_BACKEND_URL` to point at another deployment, or `NUXT_PUBLIC_BACKEND_SITE_URL` for a custom domain or a self-hosted backend. Rename `NUXT_PUBLIC_CONVEX_SITE_URL` to it, with the same value.',
+    fix: 'Normally derived for you; set `NUXT_PUBLIC_BACKEND_URL` to point at another deployment, or `NUXT_PUBLIC_BACKEND_SITE_URL` for a custom domain or a self-hosted backend.',
   },
   'deployment-env': {
     checks: 'The deployment env could be read at all (`npx convex env list`).',
@@ -75,11 +75,6 @@ export const FINDING_DOCS = {
     prodFails: 'it is not set, or says `development` or `preview`',
     why: 'Without it every provider stays in its test mode: mail reaches only the email provider\'s test addresses, checkout takes test cards, and nobody pays. A `development` value on production also trusts local origins and logs sign-in codes.',
     fix: 'Run `npx nuxt-backend env push` (`--prod` for production): it derives the value from the deployment\'s kind, and `doctor --fix` does the same. A demo or staging app sets `sandbox` by hand (`npx convex env set --prod BACKEND_ENVIRONMENT sandbox`).',
-  },
-  'deployment-removed-env': {
-    checks: 'None of the variables that 0.2.0 removed is still set on the deployment: `EMAIL_TEST_MODE`, `BILLING_ENVIRONMENT`, `MONITORING_ENVIRONMENT`, `AUTH_TRUST_LOCAL_ORIGINS`, `NUXT_BACKEND_LOG_OTP`, `BILLING_SIMULATOR_URL` and `NUXT_BACKEND_SIMULATE_MODELS`. It warns and names each one it finds.',
-    why: 'Nothing reads them any more, and they still say something the deployment no longer does: `BACKEND_ENVIRONMENT` decides the modes they once set.',
-    fix: 'Remove each one: `npx convex env remove NAME` (`--prod` for production).',
   },
   'env-defaults': {
     checks: 'The project\'s preview env defaults hold `AUTH_SECRET` and `SITE_URL`, so a new preview deployment\'s first push goes through. Not checked with `--prod`, or when the defaults cannot be read.',
@@ -467,7 +462,7 @@ export const FINDING_DOCS = {
   },
   'account-deletions': {
     checks: 'The accounts people asked to delete that are still there more than a day past their date: one or more warns. They are counted on the deployment (`convex run --component backend --inline-query`, which answers the count and reads out no account). A deletion put off because the account is the only owner of a workspace others belong to has a new date, and is not counted. No finding when the deployment cannot be read.',
-    why: 'The call that erases an account was scheduled when the deletion was asked for, under the function name of that release. 0.7 moved every function, so a deletion 0.6 scheduled never runs unless `upgrade` scheduled it again: the account and its data stay, though its owner was told they would go.',
+    why: 'The call that erases an account is scheduled when the deletion is asked for. If that call is lost, the account and its data stay, though its owner was told they would go.',
     fix: '`npx nuxt-backend doctor --fix`, confirmed first, or `npx nuxt-backend upgrade` (`--prod --yes` for production): both schedule them again, and an account past its date is erased at once, for good. A cancelled deletion stays cancelled.',
   },
   'admin-bootstrap': {
@@ -611,10 +606,10 @@ export const FINDING_DOCS = {
     fix: 'Run `npx convex dev` (or `npx nuxt-backend dev`).',
   },
   'backend-file': {
-    checks: '`<functions dir>/backend.ts` exists, calls `defineBackend`, and exports the packaged functions (`export * from \'nuxt-backend/api\'`, or a list of them), read from the source without running it; and no file of the 0.6 layout (`auth.ts`, `billing.ts`, `functions.ts`, the three `*.generated.ts` and the rest) is left beside it. No finding before there is a functions directory, or in Convex Auth mode. An app still laid out as 0.6 laid it out has no `backend.ts`, and the finding names `npx nuxt-backend upgrade`.',
+    checks: '`<functions dir>/backend.ts` exists, calls `defineBackend`, and exports the packaged functions (`export * from \'nuxt-backend/api\'`, or a list of them), read from the source without running it. No finding before there is a functions directory, or in Convex Auth mode.',
     fails: 'the file is missing, calls no `defineBackend`, or exports no packaged function',
-    why: 'Without the call every packaged function refuses with `unavailable`, and without the export the deployment has none of them. A 0.6 file left beside it deploys its functions a second time and builds its domain again.',
-    fix: 'Run `npx nuxt-backend init` for a missing file. Move each 0.6 file\'s options into `defineBackend`, then delete the file ([Where the 0.6 files went](/docs/operate/releases/upgrade#where-the-06-files-went)).',
+    why: 'Without the call every packaged function refuses with `unavailable`, and without the export the deployment has none of them.',
+    fix: 'Run `npx nuxt-backend init` for a missing file.',
   },
   'config-file': {
     checks: '`<functions dir>/config.generated.ts` exists and holds the paths `nuxt.config` declares (`backend.pages`, `auth` included) and the brand and labels `app.config` sets (`backend.brand`, `backend.labels`), read as the module reads them. Missing or out of date warns. No finding before there is a functions directory, in Convex Auth mode, or when `nuxt.config` cannot be loaded.',
@@ -652,10 +647,10 @@ export const FINDING_DOCS = {
     fix: '`doctor --fix` points it at `nuxt-backend dev`.',
   },
   'convex-config': {
-    checks: '`convex.config.ts` mounts every component the scaffold\'s own mounts, plus each component the scaffold leaves out once a file of the functions directory imports it directly (the action cache, an aggregate, migrations, or `Crons` from `@convex-dev/crons`), and, when the `backend` mount forwards an `env` object of its own, forwards every name the component declares (`MONITORING_DSN` among them) and none of the names `0.2.0` removed (`EMAIL_TEST_MODE`, `MONITORING_ENVIRONMENT` and the rest). The list is read from the managed `convex.config.ts` of the installed version. A mount anywhere in the file counts, a branch included; a component marked `// nuxt-backend-unmounted: <name>` is left out on purpose. A file that does not parse warns.',
-    fails: 'a missing component is already needed by a backend file (`components.<name>`, an option of `defineBackend` that reads it, or a direct import of one the scaffold leaves out), or the mount forwards a name `0.2.0` removed, which the deployment no longer declares, so the push fails',
+    checks: '`convex.config.ts` mounts every component the scaffold\'s own mounts, plus each component the scaffold leaves out once a file of the functions directory imports it directly (the action cache, an aggregate, migrations, or `Crons` from `@convex-dev/crons`), and, when the `backend` mount forwards an `env` object of its own, forwards every name the component declares (`MONITORING_DSN` among them). The list is read from the managed `convex.config.ts` of the installed version. A mount anywhere in the file counts, a branch included; a component marked `// nuxt-backend-unmounted: <name>` is left out on purpose. A file that does not parse warns.',
+    fails: 'a missing component is already needed by a backend file (`components.<name>`, an option of `defineBackend` that reads it, or a direct import of one the scaffold leaves out)',
     why: 'A project scaffolded by an earlier release lacks what later ones added, and the features that need it stay off; a component the code needs but nothing mounts fails the push.',
-    fix: '`doctor --fix` adds each missing import and `app.use(…)` after the ones the managed file lists before it, and each missing forwarded name after the one the component declares before it, and deletes a forward `0.2.0` removed when it is the scaffold\'s own line (`NAME: app.env.NAME`, a comment ending the line going with it; one written another way stays, and it says so), keeping a BOM, CRLF line ends and comments. It mounts only on a top-level `defineApp()` variable, re-parses the result before writing it, and leaves alone, saying why: a file that does not parse, an app built in a function, an import it cannot match to a mount, a scaffold name mounted from another file, and an optional mount while its package is not installed.',
+    fix: '`doctor --fix` adds each missing import and `app.use(…)` after the ones the managed file lists before it, and each missing forwarded name after the one the component declares before it, keeping a BOM, CRLF line ends and comments. It mounts only on a top-level `defineApp()` variable, re-parses the result before writing it, and leaves alone, saying why: a file that does not parse, an app built in a function, an import it cannot match to a mount, a scaffold name mounted from another file, and an optional mount while its package is not installed.',
   },
   'function-contract': {
     checks: 'Every public function `api.lock.json` lists exists in `npx convex function-spec` as `backend:<name>`.',

@@ -518,7 +518,7 @@ describe('polar, as the sandbox recorded it', () => {
     expect(requests).toHaveLength(1)
   })
 
-  it('the free plan\'s subscription of 0.6 is no paid plan: nothing stored, no effect, no request (ruling 4)', async () => {
+  it('a subscription of the catalog\'s free product is no paid plan: nothing stored, no effect, no request (ruling 4)', async () => {
     const rows = run(pick(free, 'subscription.updated').payload.data.product_id)
     const arrived: string[] = []
     for (const event of free) arrived.push(await rows.arrive(event))

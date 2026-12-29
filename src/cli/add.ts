@@ -8,7 +8,6 @@ import { readEnvFiles } from '../deployment'
 import { diagnose, doctorOutcome } from '../diagnostics/engine'
 import { listedEnvNames } from '../env-example'
 import { resolveFunctionsDir } from '../functions-dir'
-import { onLayout06 } from '../layout'
 import { readTextIfPresent } from '../source-text'
 import { renderGenerated } from './billing/generated'
 import { type Outcome, withContract } from './contract'
@@ -146,7 +145,7 @@ export const add = withContract('add', {
     const given = givenValue(capability, args)
     const functionsDir = resolveFunctionsDir(rootDir)
     if (!existsSync(join(rootDir, functionsDir, BACKEND_FILE))) {
-      throw new CommandFailure({ code: 'not-set-up', message: `there is no ${functionsDir}/${BACKEND_FILE} to add ${capability} to.`, fix: onLayout06(rootDir) ? 'npx nuxt-backend upgrade' : 'npx nuxt-backend init', kind: 'refused' })
+      throw new CommandFailure({ code: 'not-set-up', message: `there is no ${functionsDir}/${BACKEND_FILE} to add ${capability} to.`, fix: 'npx nuxt-backend init', kind: 'refused' })
     }
 
     const files: string[] = []

@@ -288,7 +288,6 @@ describe('a line no command takes', () => {
     ['an unknown command', ['lunch'], 'nuxt-backend', 'usage', 'lunch'],
     ['a group without its command', ['billing'], 'nuxt-backend', 'usage', 'No command'],
     ['a command without its input', ['add'], 'add', 'usage', 'CAPABILITY'],
-    ['a command a release took away', ['status'], 'nuxt-backend', 'removed-command', 'npx nuxt-backend doctor'],
   ])('%s is usage: exit 2, in the envelope under --json', async (_name, args, command, code, message) => {
     await runCli([...args, '--json'])
     expect(printed()).toMatchObject({ ok: false, command, data: null, errors: [{ code, message: expect.stringContaining(message), docs: `https://nuxt-backend.dev/docs/reference/cli${command === 'add' ? '#add' : ''}` }] })

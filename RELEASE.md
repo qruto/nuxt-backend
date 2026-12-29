@@ -55,7 +55,7 @@ publishes only from it. The next release is built on its own line, `release/<lin
 2. **Read that pull request, then squash-merge it** — squash is the only method `main` allows. Its
    body is the changelog the GitHub Release will carry. Edit `CHANGELOG.md` on the release branch
    first if a line needs rewording — the notes are read from the tag, so the edit ships. Give that
-   edit a Conventional Commit message (`docs(changelog): curate v0.2.0`): CI lints every commit on
+   edit a Conventional Commit message (`docs(changelog): curate v0.8.0`): CI lints every commit on
    the pull request, and the web editor's default "Update CHANGELOG.md" fails it. Keep the
    squash title as it is, `chore(release): vX.Y.Z`: `Release` checks it.
 
@@ -154,12 +154,6 @@ When GitHub moves a host that `gh attestation` or `gh release` talks to, the fir
 after the move is what finds out — see below.
 
 ## Version numbers
-
-The first real release is **0.2.0**, cut with `version: 0.2.0` (npm holds a throwaway `0.1.0`
-from a test publish, and a version can never be reused — after `0.2.0` is live, run
-`npm deprecate nuxt-backend@0.1.0 "Test publish — use >=0.2.0"` so nobody installs it). Its
-changelog section is the whole pre-public history since the `v0.1.0` tag: **curate it by hand on
-the release branch** into what a first-time reader needs before merging the release pull request.
 
 With `release-type: auto`, the bump comes from the
 [Conventional Commits](https://www.conventionalcommits.org/) since the last tag:
@@ -386,8 +380,7 @@ Two more checks live outside this repo's workflow files:
 
 ## One-time setup
 
-npm only lets you configure Trusted Publishing after a package exists; the throwaway `0.1.0` from
-the June test publish satisfies that, so nothing has to be published by hand.
+npm only lets you configure Trusted Publishing after a package exists, which it does.
 
 1. **Set up the trusted publisher** at
    <https://www.npmjs.com/package/nuxt-backend/access> → **Trusted Publisher** →
@@ -434,13 +427,8 @@ the June test publish satisfies that, so nothing has to be published by hand.
 - **The upgrade fixture.** Snapshot the starter this release shipped, so the next release's
   `doctor --fix` is tested against it: `node scripts/upgrade-fixture.mjs <tag> <version>`, point
   `UPGRADE_BASE` in `test/helpers/upgrade-fixture.ts` at the new label, empty `ADDED_SINCE_BASE`
-  there, and delete the old snapshot's `starter.json` (`0.6.0/surface.json` stays: 0.7's rename map
-  is checked against it). The repair tests in `test/unit/cli-upgrade.test.ts` need nothing: they
+  there, and delete the old snapshot. The repair tests in `test/unit/cli-upgrade.test.ts` need nothing: they
   take a file, a mount and a forward out of their own copy (`DRIFT` there).
-- **Deprecate the test publish.** `npm deprecate nuxt-backend@0.1.0 "Test publish — use >=0.2.0"`
-  (see *Version numbers* above), then close the issues the release fixes. Only after the 0.2.0
-  publish: the templates depend on `nuxt-backend: latest`, and until then `latest` is 0.1.0.
-  Then drop the pre-release note from the [templates page](./website/content/docs/01.start/04.templates.md).
 - **Registry.** The package is listed on [nuxt.com/modules](https://nuxt.com/modules) through
   [nuxt/modules](https://github.com/nuxt/modules): `modules/backend.yml` there, kept in sync weekly
   from this repository's `package.json` and the published `dist/module.json` (its `docs` field is

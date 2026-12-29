@@ -295,25 +295,7 @@
       ],
       "properties": {
         "name": {
-          "enum": [
-            "activeWorkspaces",
-            "adapterCustomers",
-            "adapterOrders",
-            "adapterReversals",
-            "adapterSubscriptionStates",
-            "benefitMetadata",
-            "creditHolds",
-            "experimentExposures",
-            "experimentKinds",
-            "experiments",
-            "exposureEvents",
-            "flagWinners",
-            "jobHolds",
-            "personalWorkspaces",
-            "polarCustomers",
-            "quotaCounters",
-            "workspaceSlugs"
-          ]
+          "const": "workspaceSlugs"
         },
         "since": {
           "type": "string"
@@ -340,59 +322,6 @@
       },
       "additionalProperties": false
     },
-    "PoolsReport": {
-      "description": "Where the workpool half ended.",
-      "type": "object",
-      "required": [
-        "state",
-        "pools",
-        "failed"
-      ],
-      "properties": {
-        "state": {
-          "description": "`started`: the backfill runs on every pool in `pools`; `none`: the deployment mounts no pool that has it (one from before it, or none at all); `pending`: a dry run; `skipped`: the deployment did not answer, or was not reached; `failed`: a pool refused it.",
-          "enum": [
-            "failed",
-            "none",
-            "pending",
-            "skipped",
-            "started"
-          ]
-        },
-        "pools": {
-          "description": "The component paths the backfill started on.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "failed": {
-          "description": "The pools that refused it, and why.",
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [
-              "component",
-              "reason"
-            ],
-            "properties": {
-              "component": {
-                "type": "string"
-              },
-              "reason": {
-                "type": "string"
-              }
-            },
-            "additionalProperties": false
-          }
-        },
-        "reason": {
-          "description": "Why it was skipped or pending.",
-          "type": "string"
-        }
-      },
-      "additionalProperties": false
-    },
     "UpgradeData": {
       "description": "What `upgrade` did, or under `--dry-run` would do: the `data` of its envelope.",
       "type": "object",
@@ -400,11 +329,9 @@
         "from",
         "to",
         "scaffold",
-        "layout",
         "api",
         "ejected",
         "migrations",
-        "pools",
         "erasures"
       ],
       "properties": {
@@ -440,56 +367,6 @@
               }
             },
             "diffs": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          "additionalProperties": false
-        },
-        "layout": {
-          "description": "The move from 0.6's layout: what became of the three files both layouts name, and the 0.6 files left to delete by hand.",
-          "type": "object",
-          "required": [
-            "moved",
-            "replaced",
-            "kept",
-            "delete"
-          ],
-          "properties": {
-            "moved": {
-              "description": "Whether the app was on the 0.6 layout when the command started.",
-              "type": "boolean"
-            },
-            "replaced": {
-              "description": "Files that held 0.6's scaffold text and now hold the managed file.",
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "kept": {
-              "description": "Files of the app's own, left as they are, each with what it still reads.",
-              "type": "array",
-              "items": {
-                "type": "object",
-                "required": [
-                  "file",
-                  "reads"
-                ],
-                "properties": {
-                  "file": {
-                    "type": "string"
-                  },
-                  "reads": {
-                    "type": "string"
-                  }
-                },
-                "additionalProperties": false
-              }
-            },
-            "delete": {
               "type": "array",
               "items": {
                 "type": "string"
@@ -555,10 +432,6 @@
         "migrations": {
           "description": "The package's data migrations on the deployment.",
           "$ref": "#/$defs/DataReport"
-        },
-        "pools": {
-          "description": "The workpool backfill, on every pool the deployment mounts.",
-          "$ref": "#/$defs/PoolsReport"
         },
         "erasures": {
           "description": "The account deletions and sweeps an earlier release scheduled under names this one moved, scheduled again.",

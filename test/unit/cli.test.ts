@@ -87,36 +87,17 @@ describe('scaffoldBackendFiles options', () => {
     expect(readFileSync(join(rootDir, 'backend/auth.config.ts'), 'utf-8')).toBe(MANAGED_FILE_TEMPLATES['auth.config.ts'])
   })
 
-  it('leaves an app on the 0.6 layout as it is, unless it is moving it', () => {
-    const auth = 'import { setupAuth } from \'nuxt-backend/auth\'\n'
-    mkdirSync(join(rootDir, 'backend'))
-    writeFileSync(join(rootDir, 'backend/auth.ts'), auth)
-
-    expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
-    expect(readdirSync(join(rootDir, 'backend'))).toEqual(['auth.ts'])
-
-    expect(scaffoldBackendFiles(rootDir, { move: true, log: () => {} })).toContain('backend/backend.ts')
-    expect(readFileSync(join(rootDir, 'backend/auth.ts'), 'utf-8')).toBe(auth)
-  })
-
-  it('takes a file only 0.6 generated for the 0.6 layout, with no import to read', () => {
-    mkdirSync(join(rootDir, 'backend'))
-    writeFileSync(join(rootDir, 'backend/paths.generated.ts'), 'export const paths = {}\n')
-    expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
-  })
-
-  it('scaffolds a Convex app whose own files carry 0.6\'s names but import nothing of the package', () => {
+  it('scaffolds a Convex app that has files of its own', () => {
     mkdirSync(join(rootDir, 'backend'))
     writeFileSync(join(rootDir, 'backend/functions.ts'), 'import { query } from \'./_generated/server\'\nexport const ping = query({ handler: async () => \'pong\' })\n')
     writeFileSync(join(rootDir, 'backend/auth.ts'), 'export const owner = \'me\'\n')
     expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toContain('backend/backend.ts')
   })
 
-  it('writes nothing into a Convex Auth backend, its auth.ts included, even when moving', () => {
+  it('writes nothing into a Convex Auth backend, its auth.ts included', () => {
     cpSync(join(__dirname, '../../test/fixtures/convex-auth/backend'), join(rootDir, 'backend'), { recursive: true })
     const before = readdirSync(join(rootDir, 'backend')).sort()
     expect(scaffoldBackendFiles(rootDir, { log: () => {} })).toEqual([])
-    expect(scaffoldBackendFiles(rootDir, { move: true, log: () => {} })).toEqual([])
     expect(readdirSync(join(rootDir, 'backend')).sort()).toEqual(before)
   })
 

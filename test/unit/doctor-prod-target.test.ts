@@ -19,7 +19,7 @@ vi.mock('#hub/convex-cli', () => ({
       if (deployed.previewDefaults === null) throw new Error('convex env exited with code 1')
       return { stdout: deployed.previewDefaults, stderr: '' }
     }
-    if (args[0] === 'env') return { stdout: 'AUTH_SECRET\nSITE_URL\nAUTH_TRUST_LOCAL_ORIGINS\n', stderr: '' }
+    if (args[0] === 'env') return { stdout: 'AUTH_SECRET\nSITE_URL\n', stderr: '' }
     if (args[0] === 'function-spec') {
       return { stdout: JSON.stringify({ url: 'https://prod-slug-42.convex.cloud', functions: [{ identifier: 'auth.js:getAuthUser' }] }), stderr: '' }
     }
@@ -189,10 +189,9 @@ describe('doctor --prod target', () => {
     expect(process.env.FROM_THE_SHELL).toBe('kept')
   })
 
-  it('treats production as non-dev: no BACKEND_ENVIRONMENT there fails, and a variable 0.2.0 removed is named', async () => {
+  it('treats production as non-dev: no BACKEND_ENVIRONMENT there fails', async () => {
     const report = await doctor(['--prod'])
     expect(report.data.findings.find(finding => finding.id === 'deployment-backend-environment')?.status).toBe('fail')
-    expect(report.data.findings.find(finding => finding.id === 'deployment-removed-env')).toMatchObject({ status: 'warn', message: expect.stringContaining('AUTH_TRUST_LOCAL_ORIGINS'), fix: 'npx convex env remove --prod AUTH_TRUST_LOCAL_ORIGINS' })
   })
 
   it('without --prod checks the deployment .env.local names', async () => {
@@ -202,9 +201,8 @@ describe('doctor --prod target', () => {
     expect(calls.some(args => args.includes('--prod'))).toBe(false)
     expect(probed.length).toBeGreaterThan(0)
     expect(probed.every(url => url.startsWith('https://happy-otter-123.convex.site/'))).toBe(true)
-    // A dev deployment without its kind warns (env push derives it), and a removed variable is named there too.
+    // A dev deployment without its kind warns (env push derives it).
     expect(report.data.findings.find(finding => finding.id === 'deployment-backend-environment')).toMatchObject({ status: 'warn', fix: expect.stringContaining('npx nuxt-backend env push') })
-    expect(report.data.findings.find(finding => finding.id === 'deployment-removed-env')).toMatchObject({ status: 'warn', fix: 'npx convex env remove AUTH_TRUST_LOCAL_ORIGINS' })
   })
 
   // `billing sync` makes the endpoint and stores its secret on the deployment,
@@ -276,7 +274,7 @@ describe('the preview env defaults', () => {
   const envDefaults = (report: Awaited<ReturnType<typeof doctor>>) => report.data.findings.find(finding => finding.id === 'env-defaults')
 
   it('warns when new previews would start without the required pair, and says how to set it', async () => {
-    deployed.previewDefaults = 'EMAIL_TEST_MODE\n'
+    deployed.previewDefaults = 'EMAIL_FROM\n'
     const reported = envDefaults(await doctor([]))
 
     expect(reported).toMatchObject({ status: 'warn', fix: expect.stringContaining('env push --defaults preview --site-url') })

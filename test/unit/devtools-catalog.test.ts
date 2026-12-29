@@ -36,12 +36,6 @@ describe('readCatalogSummary', () => {
     })
   })
 
-  it('reads a 0.6 map, exported as `catalog`, until billing sync writes `products`', async () => {
-    writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), 'export default { plans: { pro: {} } }\n')
-    writeFileSync(join(rootDir, 'backend/billing.generated.ts'), `export const catalog = { sandbox: {}, production: { plans: { pro: 'prod_1' } } }\n`)
-    expect((await readCatalogSummary(rootDir)).synced).toEqual(['production'])
-  })
-
   it('reads a file it read before afresh', async () => {
     const path = join(rootDir, 'backend/billing.catalog.ts')
     writeFileSync(path, 'export default { plans: { pro: {} } }\n')

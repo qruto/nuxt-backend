@@ -15,26 +15,12 @@ import { attachPlanQuotas, attachRetiredPlanQuotas, droppedQuotasKeys, ensurePla
 
 // The provider reconciliation behind `nuxt-backend billing sync` — its
 // contract (find-or-create, drift reported, nothing deleted; the trial
-// pushed, a retired plan archived, a gift twin kept in line, the package's
-// credit grants detached, the catalog's discounts patched in place) is on
-// the command, in ../billing.ts.
+// pushed, a retired plan archived, the package's credit grants detached, the
+// catalog's discounts patched in place) is on the command, in ../billing.ts.
 
-/** Whether a feature a product grants is a credit grant the package made: `billing sync` attached them before the credit ledger granted credits. */
+/** Whether a feature a product grants is a credit grant the package made. */
 function isPackageCredits(feature: ProviderFeature): boolean {
   return feature.kind === 'credits' && feature.managed
-}
-
-/** The drift note of a pass product or a pack's gift twin the package made before 0.7. */
-const RETIRED_GIFT_PRODUCT = 'a plan pass and a gift are the backend\'s own records now, so this product sells nothing: archive it in the provider dashboard (never archived automatically)'
-
-/**
- * Whether a managed product is one 0.7 no longer makes: a plan's pass
- * product (`<plan>-pass`, marked `passOf`), or a pack's gift twin
- * (`<pack>-gift`, marked `giftOf` with no `giftMonths`). A plan's gift
- * product for a length is still made.
- */
-function isRetiredGiftProduct(metadata: Record<string, unknown>): boolean {
-  return metadata.passOf !== undefined || (metadata.giftOf !== undefined && metadata.giftMonths === undefined)
 }
 
 /** Every key the catalog declares itself, of every kind. */
@@ -134,13 +120,12 @@ function soldProducts(catalog: Catalog, products: ProviderProduct[], own: Readon
 }
 
 /**
- * Detach from a product this app sells the credit grants the package
- * attached there before the credit ledger granted credits: the ledger
- * grants them now, and the provider would grant them a second time. Only
- * one the package marked goes (`managedBy` in its metadata), never one of
- * the merchant's own, and never from another app's product: an app still on
- * 0.6 grants its credits with them. Each detach is listed, as
- * `would-detach` on a dry run, which changes nothing.
+ * Detach from a product this app sells the credit grants the package made:
+ * the credit ledger grants those credits, and the provider would grant them
+ * a second time. Only one the package marked goes (`managedBy` in its
+ * metadata), never one of the merchant's own, and never from another app's
+ * product. Each detach is listed, as `would-detach` on a dry run, which
+ * changes nothing.
  */
 async function detachCredits(provider: PolarProvider, product: ProviderProduct, { dryRun, log }: { dryRun: boolean, log: SyncLogEntry[] }): Promise<void> {
   const granted = product.features ?? []
@@ -157,20 +142,19 @@ async function detachCredits(provider: PolarProvider, product: ProviderProduct, 
 }
 
 /** What `billing sync` says of a managed object whose key left the catalog. */
-function orphanNote(kind: 'meter' | 'product' | 'feature' | 'checkout-field', item: { managed: boolean, kind?: ProviderFeature['kind'], metadata?: ProviderProduct['metadata'] }, quotasDropped: boolean): string {
+function orphanNote(item: { kind?: ProviderFeature['kind'] }, quotasDropped: boolean): string {
   if (quotasDropped) return 'its plan sets no quotas now: emptied above, and still attached to the plan\'s products until you detach it in the provider dashboard'
-  if (kind === 'product' && isRetiredGiftProduct(item.metadata ?? {})) return RETIRED_GIFT_PRODUCT
   if (item.kind === 'credits') return 'a credit grant of the package\'s, on none of the products this app sells: the credit ledger grants their credits now (never deleted automatically; delete it in the provider dashboard once no product there carries it)'
   return 'managed remotely but no longer in the catalog (never deleted automatically)'
 }
 
-type OrphanKind = Parameters<typeof orphanNote>[0]
+type OrphanKind = 'meter' | 'product' | 'feature' | 'checkout-field'
 
 /** One drift line for each managed object at the provider whose key the catalog no longer has. */
-function orphans(held: Record<OrphanKind, ReadonlyArray<{ id: string, key?: string | null, managed?: boolean }>>, knownKeys: ReadonlySet<string>, droppedQuotas: ReadonlySet<string>): SyncLogEntry[] {
+function orphans(held: Record<OrphanKind, ReadonlyArray<{ id: string, key?: string | null, managed?: boolean, kind?: ProviderFeature['kind'] }>>, knownKeys: ReadonlySet<string>, droppedQuotas: ReadonlySet<string>): SyncLogEntry[] {
   return (Object.keys(held) as OrphanKind[]).flatMap(kind => held[kind].flatMap(({ managed = false, ...item }): SyncLogEntry[] =>
     managed && item.key && !knownKeys.has(item.key)
-      ? [{ action: 'drift', kind, key: item.key, id: item.id, note: orphanNote(kind, { managed, ...item }, droppedQuotas.has(item.key)) }]
+      ? [{ action: 'drift', kind, key: item.key, id: item.id, note: orphanNote(item, droppedQuotas.has(item.key)) }]
       : []))
 }
 

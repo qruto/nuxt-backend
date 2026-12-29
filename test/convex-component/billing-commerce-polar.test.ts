@@ -53,14 +53,14 @@ vi.mock('#hub/built-billing', async () => {
   // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
   const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
   nameFunctionsUnderBackend()
-  const { CATALOG, LEGACY_METER, recordEmails, trip } = await import('./commerce-suite')
+  const { CATALOG, POLAR_METER, recordEmails, trip } = await import('./commerce-suite')
   const setupBilling: typeof source.setupBilling = (components, config) => {
     // The app's `billing:event` hook, as `defineBackend({ hooks })` hands it to billing.
     const hooks = { 'billing:event': (_ctx: unknown, event: BillingEvent) => {
       fixture.heard.push(event)
       trip('hook')
     } }
-    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: true, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { polar: { products: fixture.ids, meters: { credits: { meterId: LEGACY_METER, eventName: 'credits', property: 'amount' } } } } }, hooks })
+    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: true, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { polar: { products: fixture.ids, meters: { credits: { meterId: POLAR_METER, eventName: 'credits', property: 'amount' } } } } }, hooks })
     return fixture.billing
   }
   return { ...source, setupBilling }
@@ -151,7 +151,7 @@ commerceSuite({
       // `billing resync`'s reads: the customer by the entity's id, then its subscriptions.
       const holding = Object.values(state.subscriptions)
       const [, external] = /^customers\/external\/(.+)$/.exec(call.path) ?? []
-      // A customer a 0.6 checkout made, which no record links: a test holds `objects['external:<entityId>']`. One Polar does not know is a 404.
+      // A customer no record links: a test holds `objects['external:<entityId>']`. One Polar does not know is a 404.
       if (external && call.method === 'DELETE') return state.objects[`external:${decodeURIComponent(external)}`] ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ error: 'ResourceNotFound' }), { status: 404, headers: { 'content-type': 'application/json' } })
       if (external) return holding.some(subscription => (subscription.customer as { external_id: string }).external_id === decodeURIComponent(external)) ? json({ id: CUSTOMER }) : undefined
       if (call.path === 'subscriptions') return page(holding.filter(subscription => subscription.customer_id === call.query.get('customer_id')))

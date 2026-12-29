@@ -10,7 +10,7 @@ import type { TestConvex } from 'convex-test'
 type Refs = {
   testKit: {
     linkCustomer: FunctionReference<'mutation', 'internal', { provider: string, entityId: string, customerId: string }, null>
-    putRecord: FunctionReference<'mutation', 'internal', { table: 'billingSubscriptions' | 'billingOrders' | 'billingEntitlements' | 'billingGifts' | 'billingCommerceCustomers', row: Record<string, unknown> }, string>
+    putRecord: FunctionReference<'mutation', 'internal', { table: 'billingSubscriptions' | 'billingOrders' | 'billingEntitlements', row: Record<string, unknown> }, string>
   }
 }
 
@@ -19,9 +19,9 @@ type AnyTest = TestConvex<ReturnType<typeof defineSchema>>
 const refs = (): Refs => (componentsGeneric() as unknown as Record<string, Refs>).backend!
 const provider = (): string => process.env.BILLING_PROVIDER || 'polar'
 
-/** A row as 0.6 left it: an entity's cached entitlements, a gift, or an adapter's customer. Its id. */
-export async function seedLegacyRow(t: AnyTest, table: 'billingEntitlements' | 'billingGifts' | 'billingCommerceCustomers', row: Record<string, unknown>): Promise<string> {
-  return await t.mutation(refs().testKit.putRecord, { table, row })
+/** An entity's cached entitlements, as a sync from the provider writes them. */
+export async function seedEntitlements(t: AnyTest, row: Record<string, unknown>): Promise<void> {
+  await t.mutation(refs().testKit.putRecord, { table: 'billingEntitlements', row })
 }
 
 /** Link `customerId` to `entityId`, as the first delivery for the entity does, at the provider the app sells through or the one `at` names. */

@@ -49,7 +49,7 @@ export interface ProviderIds {
   discounts?: Record<string, Discount>
 }
 
-/** Every provider id a map holds, in whichever of its fields: 0.6's map had some this release's has not. */
+/** Every provider id a map holds, in whichever of its fields. */
 function idsIn(ids: ProviderIds | undefined): Set<string> {
   const leaves = (value: unknown): string[] => typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(leaves) : []
   return new Set(leaves(ids))

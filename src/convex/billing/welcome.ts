@@ -62,7 +62,7 @@ export function createWelcomeCredits(
     // An owner with no address is no person to count once, as the reverse trial skips one.
     if (!grant || !owner.email) return
     try {
-      // Under every live secret, so a grant made before a rotation is still found after it, and as 0.6 hashed it, without one.
+      // Under every live secret, so a grant made before a rotation is still found after it, and as an old grant was kept, hashed without one: a grant is remembered for a year.
       const person = trialAddress(owner.email)
       const [address, ...previous] = await Promise.all(liveSecrets(authSecrets()).map(secret => keyedHash(secret, `welcome:${person}`)))
       if (!address) throw new Error('[nuxt-backend] Welcome credits need AUTH_SECRET: the address they went to is kept under it.')

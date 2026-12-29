@@ -182,7 +182,7 @@ const testing = {
   exists: queryGeneric({ args: { id: v.string() }, handler: async (ctx, { id }) => (await ctx.db.system.get('_storage', id as never)) !== null }),
   stored: queryGeneric({ args: {}, handler: async ctx => (await ctx.db.system.query('_storage').collect()).length }),
   type: queryGeneric({ args: { id: v.string() }, handler: async (ctx, { id }) => (await ctx.db.system.get('_storage', id as never))?.contentType ?? null }),
-  /** A record as 0.1 kept it, before hashes were. */
+  /** A record kept without a hash. */
   forgetHash: mutationGeneric({
     args: { id: v.string() },
     handler: async (ctx, { id }) => {

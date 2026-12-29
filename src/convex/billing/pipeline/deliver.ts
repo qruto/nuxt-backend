@@ -28,7 +28,7 @@ export interface DeliveryStore {
   linked: (customerId: string) => Promise<string[]>
   /** The entity the app opened the checkout of this key for (`billingCheckouts`), `null` for none of its own. */
   opened: (checkoutKey: string) => Promise<string | null>
-  /** Which of the entities holds credits granted for the order: 0.6 recorded no more of an order than that. */
+  /** Which of the entities holds credits granted for the order: the one an order no record holds is for. */
   credited: (orderId: string, entityIds: readonly string[]) => Promise<string | null>
   /** Whether the app's own records hold the entity a delivery names (S15). */
   holds: (entityId: string) => Promise<boolean>

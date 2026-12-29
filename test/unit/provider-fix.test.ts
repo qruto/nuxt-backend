@@ -137,17 +137,8 @@ describe('fixProviderSettings', () => {
     expect(lines.join('\n')).toContain('replay')
   })
 
-  it('names what an older backend\'s sync would make with the switch, which its read logs', async () => {
-    // A backend from before enableWebhook changed the switch alone runs the whole sync with it.
-    const older = { ...disabled, log: [{ action: 'exists', kind: 'segment', key: 'accounts' }, { action: 'would-create', kind: 'topic', key: 'tips' }], webhook: { ...disabled.webhook, action: 'would-update', missingEvents: ['email.clicked'] } } as unknown as EmailSyncReport
+  it('asks about the switch alone, whatever the flows', async () => {
     const asked: string[] = []
-    await fixProviderSettings('/nowhere', { prod: false, confirm: async (change) => {
-      asked.push(change.description)
-      return false
-    }, print: () => {}, billing: false }, { probe: async () => ({ state: 'mounted' }), emailSync: vi.fn(async () => older) })
-    expect(asked).toEqual([`Turn the email webhook ${disabled.webhook.url} back on: its route answers the probe now. The deployment runs an older backend, whose sync makes the rest with it: create the topic tips, give the webhook email.clicked, configure the flow welcome.`])
-    // The switch's own read logs nothing: the question is the switch's alone, whatever the flows.
-    asked.length = 0
     await fixProviderSettings('/nowhere', { prod: false, confirm: async (change) => {
       asked.push(change.description)
       return false

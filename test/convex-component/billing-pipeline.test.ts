@@ -141,7 +141,7 @@ describe('applyDelivery: the claim', () => {
     expect(await effects()).toEqual(written)
   })
 
-  test('the claim outlives the 0.6 ring: a redelivery after a thousand other deliveries is still a duplicate', async () => {
+  test('a claim is kept by its age, not by a count: a redelivery after a thousand other deliveries is still a duplicate', async () => {
     await known('wh_old', subscription(), T0)
     await t.run(async (ctx) => {
       for (let i = 0; i < 1000; i++) await ctx.db.insert('webhookDeliveries', { service: 'email', deliveryId: `m_${i}`, outcome: 'ok', receivedAt: Date.now() })

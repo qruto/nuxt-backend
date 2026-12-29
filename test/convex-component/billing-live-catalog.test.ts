@@ -10,7 +10,7 @@ import { setupBilling } from '#hub/billing'
 import { getBackendError } from '#hub/errors'
 import { setupRateLimiter } from '#hub/rate-limit'
 import { asUser, backendTest } from 'nuxt-backend/test'
-import { seedLegacyRow, seedSubscription } from '../helpers/billing-records'
+import { seedEntitlements, seedSubscription } from '../helpers/billing-records'
 
 // The catalog in code says what a plan gives. A deploy that changes it holds
 // for everyone on the plan at once: no delivery, no sync and no resync runs
@@ -205,10 +205,10 @@ describe('a plan beside the one that changed', () => {
     expect(await on('gone', ada).has('export')).toBe(true)
   })
 
-  test('a 0.6 row: the plan\'s benefits are the catalog\'s, not the copy cached from Polar, and one made by hand stays', async () => {
+  test('the plan\'s benefits are the catalog\'s, not the copy cached from Polar, and one made by hand stays', async () => {
     const ada = await asUser(t)
     const benefit = (benefitId: string, metadata: Record<string, string | number>) => ({ id: `grant_${benefitId}`, benefitId, type: 'feature_flag', metadata })
-    await seedLegacyRow(t, 'billingEntitlements', {
+    await seedEntitlements(t, {
       userId: ada.workspaceId!, activeProductIds: ['prod_pro'], meters: [], updatedAt: 0,
       benefits: [
         benefit('ben_export', { managedBy: 'nuxt-backend', key: 'export' }),

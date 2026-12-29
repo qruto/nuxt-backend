@@ -673,9 +673,8 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
 
   /**
    * Schedule again every erasure whose call was scheduled under a name the
-   * app no longer deploys, as a deletion asked for on 0.6 was: each
-   * deletion at its date and each kept plan at its next round, or now, a
-   * second apart, when that has passed. Each is noted as it is scheduled, so
+   * app no longer deploys: each deletion at its date and each kept plan at
+   * its next round, or now, a second apart, when that has passed. Each is noted as it is scheduled, so
    * running this again schedules nothing twice; a call that was not lost
    * after all finds its account erased, or erases nothing before its date.
    */

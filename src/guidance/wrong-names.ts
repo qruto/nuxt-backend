@@ -2,7 +2,7 @@
  * Names a coding agent writes by habit or by analogy with other stacks, none
  * of which exists in a nuxt-backend app, each with the name that does. The
  * skill's wrong-name list is generated from this and from the rename map's
- * plain renames (the names 0.1 used), so an agent can check a name before it
+ * plain renames, so an agent can check a name before it
  * writes one.
  *
  * test/docs/agent-guidance.test.ts holds both columns to the public-surface

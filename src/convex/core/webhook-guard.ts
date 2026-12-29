@@ -68,7 +68,7 @@ export interface LoggedDelivery {
   deliveryId: string
   type?: string
   outcome: WebhookOutcome
-  /** Why it did not run whole: a code such as `handler_threw`, or free text on a row written before 0.7. */
+  /** Why it did not run whole: a code such as `handler_threw`, or free text on an old row. */
   note?: string
   /** The objects an `unreadable` billing delivery named, as `<type> <id>`, comma-separated. */
   objects?: string

@@ -51,12 +51,6 @@ export const storageTables = {
     bytes: v.number(),
   })
     .index('holder', ['holder']),
-  /** @deprecated Read by nothing since 0.7: storage registers its quota keys in `billingQuotaKeys`, and a 0.7.0 package migration moves these there. Kept while an app can come from 0.6. */
-  quotaCounters: defineTable({
-    key: v.string(),
-    source: v.union(v.literal('files'), v.literal('bytes')),
-  })
-    .index('key', ['key']),
   /**
    * The URL clock: one row its cron moves every half hour. A query that
    * signs a URL shorter than a day reads it and counts the expiry from it,

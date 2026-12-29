@@ -59,8 +59,8 @@ import type { BillingProviderName } from '../providers/types.js'
 // between: trialing → past_due → active owes `recovered` and `activated`.
 //
 // The free plan is no subscription: it is what an entity has with no paid
-// one, on every provider. A subscription of the catalog's free product (a
-// Polar store on 0.6 made one per entity) that the records do not hold is
+// one, on every provider. A subscription of the catalog's free product (one
+// made in the provider's dashboard, say) that the records do not hold is
 // never stored, never canceled at the provider, and owes nothing (`free`).
 // One the records hold as a paid plan that moves to the free product keeps
 // its row, marked `free`: the paid plan ended, the provider's subscription

@@ -7,8 +7,7 @@ import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 
 // One path source: nuxt.config declares every path, and the module carries
 // the ones the backend needs into the functions directory: config.generated.ts,
-// which backend.ts and auth.config.ts pass on; paths.generated.ts in an app
-// laid out as 0.6 scaffolded it, which its files pass to the backend's helpers.
+// which backend.ts and auth.config.ts pass on.
 
 describe('the paths nuxt.config declares', () => {
   it('are each page\'s default path, and the default auth route, when it moves none', () => {

@@ -9,11 +9,10 @@ import type { ConfirmChange } from './provider-fix'
 // The calls Convex scheduled under a function name the app no longer
 // deploys. It keeps the name a call was scheduled with, so the one that
 // erases an account at the end of its grace period, up to 30 days ahead by
-// default, never runs once a release moves the function: 0.7 moved every
-// one. `upgrade` schedules them again after each push, and hands the
-// component the handles its sweeps wake the app by; `doctor` finds the
-// deletions nobody scheduled again (`account-deletions`), and
-// `doctor --fix` schedules them. Safe however often it runs: the component
+// default, never runs once the function is at another path. `upgrade`
+// schedules them again after each push, and hands the component the handles
+// its sweeps wake the app by; `doctor` finds the deletions nobody scheduled
+// again (`account-deletions`), and `doctor --fix` schedules them. Safe however often it runs: the component
 // notes each call, and a deletion cancelled meanwhile has no row.
 
 /** The app's function the erasures wait on, by its path on the deployment. */

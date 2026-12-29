@@ -344,8 +344,8 @@ export interface BillingProvider {
     deleteByEntity?: (entityId: string) => Promise<void>
     /**
      * Whether the provider knows a customer by its id: Polar
-     * `GET /v1/customers/{id}`, `false` on a 404. What `billing resync`
-     * checks a link 0.6's cache carried over with. Absent elsewhere.
+     * `GET /v1/customers/{id}`, `false` on a 404. What `doctor`
+     * checks the linked customers with. Absent elsewhere.
      */
     known?: (customerId: string) => Promise<boolean>
     /**

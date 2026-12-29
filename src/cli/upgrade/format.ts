@@ -21,21 +21,6 @@ function scaffold(report: UpgradeReport): string[] {
   return [...lines, ...diffs.flatMap(indented)]
 }
 
-/** The move from 0.6's layout: the files both layouts name, and the 0.6 files left for the app's author to delete. */
-function layout(report: UpgradeReport): string[] {
-  const { moved, replaced, kept, delete: leftover } = report.layout
-  if (!moved && leftover.length === 0) return []
-  const lines = ['Layout (0.6\'s file per domain → backend.ts)']
-  lines.push(...replaced.map(file => `  ${report.dryRun ? 'would replace' : '✓ replaced'} ${file} with the managed file`))
-  lines.push(...kept.map(({ file, reads }) => `  · ${file} is yours and stays: ${reads}`))
-  if (leftover.length > 0) {
-    lines.push('  Nothing is deleted. Move each file\'s options into defineBackend in backend.ts, then delete:')
-    lines.push(...leftover.map(file => `    ${file}`))
-    lines.push('  Until they are gone, their functions deploy beside the packaged ones.')
-  }
-  return [...lines, '']
-}
-
 /** What the lock gained, lost and saw change: the app's public API, as this version moves it. */
 function lock(report: UpgradeReport): string[] {
   const { added, removed, changed } = report.api
@@ -63,17 +48,6 @@ function data(report: UpgradeReport): string[] {
   return lines
 }
 
-/** Where the workpool backfill stands on the deployment's pools. */
-function pools(report: UpgradeReport): string[] {
-  const { state, pools: started, failed, reason } = report.pools
-  const lines = ['Workpools (the backfill each pool runs before workpool 0.5)']
-  if (reason) return [...lines, `  · ${state}: ${reason}`]
-  if (state === 'none') lines.push('  · no pool on the deployment has the backfill')
-  lines.push(...started.map(component => `  ✓ ${component}: started; it goes on in the deployment`))
-  lines.push(...failed.map(({ component, reason }) => `  ✗ ${component}: ${reason}`))
-  return lines
-}
-
 /** The account deletions and sweeps an earlier release scheduled under names this one moved. */
 function erasures(report: UpgradeReport): string[] {
   const { state, deletions, due, retries, sweeps, reason } = report.erasures
@@ -97,12 +71,9 @@ export function formatUpgrade(report: UpgradeReport): string[] {
     '',
     ...scaffold(report),
     '',
-    ...layout(report),
     ...lock(report),
     ...(report.ejected.length ? [...formatEjected(report.ejected), ''] : []),
     ...data(report),
-    '',
-    ...pools(report),
     '',
     ...erasures(report),
     '',

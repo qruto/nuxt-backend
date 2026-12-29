@@ -508,7 +508,7 @@ export const DOCS_REDIRECTS: DocsRedirect[] = [
   // 0.7.0 cut A/B experiments: their page goes to the flags they were built on.
   { from: '/docs/build/growth/measure/experiments', to: '/docs/operate/flags' },
   // 0.7.0 removed Convex Auth mode: its page goes to the Upgrade note on what replaces it.
-  { from: '/docs/build/auth/convex-auth', to: '/docs/operate/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages' },
+  { from: '/docs/build/auth/convex-auth', to: '/docs/operate/releases/upgrade' },
 
   // 0.7.0: Auth says each thing on one page, so these became sections of the page they belong to.
   { from: '/docs/build/auth/sign-in/hooks', to: '/docs/build/auth/setup#hooks' },
@@ -553,6 +553,7 @@ export const DOCS_REDIRECTS: DocsRedirect[] = [
   { from: '/docs/ship/deploy/template', to: '/docs/ship/deploy/vercel#start-from-the-template' },
   { from: '/docs/ship/compliance/moderation/csam-playbook', to: '/docs/ship/compliance/moderation#known-abuse-material' },
   // 0.7.0: checking a release is part of keeping the supply chain safe.
+  { from: '/docs/operate/releases/renames', to: '/docs/operate/releases/upgrade' },
   { from: '/docs/operate/releases/verify', to: '/docs/ship/security/supply-chain#verify-a-release' },
   // 0.7.0: Test and Operate rewritten: the rules of your own lint run beside the other CI checks, and where to ask sits at the end of Troubleshooting.
   { from: '/docs/test/linting', to: '/docs/test/ci#lint' },
@@ -744,10 +745,6 @@ export const ERROR_CODES = [
 export const GENERATED_SECTIONS: readonly string[] = [
   '/docs/build/auth/access/step-up#which-actions-ask',
   '/docs/build/billing/providers#capabilities',
-  '/docs/operate/releases/renames#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline',
-  '/docs/operate/releases/renames#every-function-is-apibackendname-named-for-what-it-does',
-  '/docs/operate/releases/renames#exports-take-plainer-names-and-a-define-takes-the-thing-itself',
-  '/docs/operate/releases/renames#one-file-backendts-wires-the-backend',
   '/docs/reference/backend/component#functions',
   '/docs/reference/backend/component#tables',
   '/docs/reference/backend/errors#feature_required',
@@ -896,7 +893,6 @@ export const GENERATED_SECTIONS: readonly string[] = [
   '/docs/reference/cli/diagnostics#deployment-provenance-private-key',
   '/docs/reference/cli/diagnostics#deployment-push-private-key',
   '/docs/reference/cli/diagnostics#deployment-push-public-key',
-  '/docs/reference/cli/diagnostics#deployment-removed-env',
   '/docs/reference/cli/diagnostics#deployment-second-opinion-key',
   '/docs/reference/cli/diagnostics#deployment-site-url',
   '/docs/reference/cli/diagnostics#dev-script',
@@ -1146,7 +1142,6 @@ export const FINDING_IDS = [
   'backend-site-url',
   'deployment-env',
   'deployment-backend-environment',
-  'deployment-removed-env',
   'env-defaults',
   'convex-codegen',
   'backend-file',

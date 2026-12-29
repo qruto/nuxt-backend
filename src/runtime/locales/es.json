@@ -2094,7 +2094,7 @@
           "kept": "Mientras exista la cuenta."
         },
         "billing": {
-          "holds": "Los planes, funciones y saldos de créditos de las entidades de facturación de la cuenta, cuánto ocupan de cada cuota del plan y sus cambios de plan programados; sus identificadores de cliente en el proveedor, suscripciones, pagos iniciados, pedidos pagados y reembolsos (importes, impuestos, moneda, quién inició o pidió cada uno, nunca una tarjeta), y los archivos de factura guardados para ellos; las ofertas de retención que les hizo el proceso de cancelación, la prueba que usó la cuenta y el último mes en que su espacio de trabajo personal recibió los créditos del plan gratuito. Con Stripe, Dodo o Creem, también los créditos que concedieron esos pedidos y los créditos gastados. Hasta que las migraciones de datos de 0.7.0 los eliminen, también los identificadores de cliente y pedidos que guardaban los adaptadores de 0.6.",
+          "holds": "Los planes, funciones y saldos de créditos de las entidades de facturación de la cuenta, cuánto ocupan de cada cuota del plan y sus cambios de plan programados; sus identificadores de cliente en el proveedor, suscripciones, pagos iniciados, pedidos pagados y reembolsos (importes, impuestos, moneda, quién inició o pidió cada uno, nunca una tarjeta), y los archivos de factura guardados para ellos; las ofertas de retención que les hizo el proceso de cancelación, la prueba que usó la cuenta y el último mes en que su espacio de trabajo personal recibió los créditos del plan gratuito. Con Stripe, Dodo o Creem, también los créditos que concedieron esos pedidos y los créditos gastados.",
           "kept": "Mientras exista la entidad; una marca de eliminación, 30 días."
         },
         "welcomeCredits": {
@@ -2182,7 +2182,7 @@
           "kept": "Hasta que un administrador cambie el indicador."
         },
         "funnel": {
-          "holds": "Cómo cuenta el embudo de crecimiento a la cuenta: su semana de registro, la invitación, la primera campaña, el código de recomendación y la promoción con los que llegó, su respuesta a «¿Cómo nos conociste?» (con las palabras exactas de una respuesta «En otro sitio»), los pasos que alcanzó y su última semana activa; y, hasta que una migración de datos de 0.7.0 las elimine, las variantes de los experimentos A/B de 0.6 que vio primero.",
+          "holds": "Cómo cuenta el embudo de crecimiento a la cuenta: su semana de registro, la invitación, la primera campaña, el código de recomendación y la promoción con los que llegó, su respuesta a «¿Cómo nos conociste?» (con las palabras exactas de una respuesta «En otro sitio»), los pasos que alcanzó y su última semana activa.",
           "kept": "Hasta que se suprima la cuenta."
         },
         "email": {

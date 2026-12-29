@@ -43,8 +43,8 @@ export const HUBS = {
   '#hub/billing-sync': 'src/cli/billing/sync.ts',
   '#hub/convex-cli': 'src/convex-cli.ts',
   '#hub/auth-session': 'src/runtime/auth/utils/auth-session.ts',
-  // The modules behind the 0.6 import paths, which a test still reads whole:
-  // the setup* entry points, the builders and the helpers 0.7 keeps internal.
+  // Internal modules a test reads whole: the setup* functions, the builders
+  // and the helpers behind the public entry points.
   '#hub/functions': 'src/convex/core/functions.ts',
   '#hub/rate-limit': 'src/convex/core/rate-limit.ts',
   '#hub/monitoring': 'src/convex/core/monitoring/index.ts',

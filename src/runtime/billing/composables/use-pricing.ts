@@ -104,7 +104,7 @@ export interface UsePricingReturn {
    * production catalog), where `<PricingTable>` reads "Plans open soon"
    * and every checkout is refused (`unavailable`, reason `not_launched`).
    * Hide your own pricing and gift links on it. `undefined` until the
-   * pricing loads; a backend older than 0.3 reads as launched.
+   * pricing loads; an answer without it reads as launched.
    */
   launched: ComputedRef<boolean | undefined>
   /**
@@ -116,7 +116,7 @@ export interface UsePricingReturn {
   /**
    * What the provider can do, for anyone, signed in or not: a pricing page
    * hides what it cannot (`pause`, `trials`). `undefined` until the
-   * pricing loads.
+   * pricing loads; an answer without it reads as launched.
    */
   capabilities: ComputedRef<BillingCapabilities | undefined>
   /** Show the prices in another currency, for this visit; a checkout from the pricing table pays in it. */

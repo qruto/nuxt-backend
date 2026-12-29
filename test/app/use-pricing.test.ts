@@ -82,14 +82,11 @@ describe('usePricing', () => {
     expect([pricing.isLoading.value, pricing.isReady.value, pricing.currency.value]).toEqual([false, true, 'eur'])
   })
 
-  it('says whether billing sells on the deployment yet, and reads an older backend as launched', async () => {
+  it('says whether billing sells on the deployment yet, and nothing until the pricing loads', async () => {
     backendWith(undefined, { ...PRICING, launched: false })
     expect((await read()).launched.value).toBe(false)
     clearNuxtData()
     backendWith(undefined, { ...PRICING, launched: true })
-    expect((await read()).launched.value).toBe(true)
-    clearNuxtData()
-    backendWith()
     expect((await read()).launched.value).toBe(true)
   })
 

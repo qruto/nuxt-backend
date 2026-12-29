@@ -288,12 +288,11 @@ describe('how people heard about the app', () => {
     const ada = await asUser(t)
     await ada.mutation(recordSource, { touch: { campaign: 'Autumn' }, answer: 'other', detail: 'A zine at the library' })
     await recordAs(ada, { type: 'app.strip_published' })
-    const data = await exportedAccount(t, components.backend, ada.userId) as { funnel: Record<string, unknown>, experiments: unknown[] }
+    const data = await exportedAccount(t, components.backend, ada.userId) as { funnel: Record<string, unknown> }
     expect(data.funnel).toMatchObject({ userId: ada.userId, campaign: 'autumn', answer: 'other', detail: 'A zine at the library', activatedAt: expect.any(Number), week: expect.any(Number) })
     expect(data.funnel).not.toHaveProperty('_id')
-    expect(data.experiments).toEqual([])
     const grace = await asUser(t)
-    expect(await exportedAccount(t, components.backend, grace.userId)).toMatchObject({ funnel: null, experiments: [] })
+    expect(await exportedAccount(t, components.backend, grace.userId)).toMatchObject({ funnel: null })
   })
 
   test('is the person\'s own: refused signed out and to a visit', async () => {

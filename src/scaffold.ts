@@ -4,7 +4,7 @@ import { readTextIfPresent, scriptsOf } from './source-text'
 import { LOCK_FILE } from './api-lock'
 import { CONFIG_FILE } from './config-file'
 import { resolveFunctionsDir, STANDARD_FUNCTIONS_DIR } from './functions-dir'
-import { onLayout06, runsConvexAuth } from './layout'
+import { runsConvexAuth } from './convex-auth'
 import { MANAGED_MARKER, managedFiles, type ManagedState, syncManagedFiles } from './managed-files'
 import { BACKEND_FILE } from './backend-file'
 import { definesStream, withoutComments } from './backend-sources'
@@ -19,13 +19,6 @@ export interface ScaffoldOptions {
    * package wrote aside.
    */
   force?: boolean
-  /**
-   * Write the files into an app still on the 0.6 layout, which is what
-   * moves it: only `upgrade` does. Without it such an app is left as it
-   * is, since a `backend.ts` beside the 0.6 files deploys every function
-   * twice.
-   */
-  move?: boolean
   /** Log sink for created-file messages. Default `console.log`. */
   log?: (message: string) => void
 }
@@ -40,7 +33,7 @@ export interface ScaffoldOptions {
  */
 export function scaffoldBackendFiles(rootDir: string, options: ScaffoldOptions = {}): string[] {
   const log = options.log ?? console.log
-  if (runsConvexAuth(rootDir) || (!options.move && onLayout06(rootDir))) return []
+  if (runsConvexAuth(rootDir)) return []
   const functionsDir = resolveFunctionsDir(rootDir)
   const functionsDirPath = join(rootDir, functionsDir)
   if (!existsSync(functionsDirPath)) {

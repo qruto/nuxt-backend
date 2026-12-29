@@ -6,7 +6,6 @@ import { LOCK_FILE } from '../../src/api-lock'
 import { BACKEND_FILE } from '../../src/backend-file'
 import { CONFIG_FILE, configFileFinding, configPartsOf } from '../../src/config-file'
 import { readConvexConfigDrift } from '../../src/convex-config'
-import { leftoverFiles } from '../../src/layout'
 import { MANAGED_FILES, MANAGED_MARKER, stamped } from '../../src/managed-files'
 import { ENV_EXAMPLE } from '../../src/setup'
 import { BACKEND_FILE_TEMPLATES, DEFAULT_INDEX_PAGE_TEMPLATE, DEFAULT_LAYOUT_TEMPLATE, MANAGED_FILE_TEMPLATES } from '../../src/templates'
@@ -76,9 +75,8 @@ describe.each([
   const backendDir = join(appDir, 'backend')
   const read = (file: string) => readFileSync(join(backendDir, file), 'utf-8')
 
-  it('holds backend.ts, the managed files, the generated config, the lock and its own modules, and no file of the 0.6 layout', () => {
+  it('holds backend.ts, the managed files, the generated config, the lock and its own modules, and nothing else', () => {
     expect(listFiles(backendDir)).toEqual([BACKEND_FILE, ...MANAGED_FILES, CONFIG_FILE, LOCK_FILE, ...extras].sort())
-    expect(leftoverFiles(appDir)).toEqual([])
   })
 
   it('keeps each managed file it does not own byte for byte, and owns the rest without the marker', () => {

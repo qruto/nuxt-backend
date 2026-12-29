@@ -8,8 +8,8 @@
 export const BACKEND_MODULE = 'backend'
 
 /**
- * The packaged namespaces, each a module of its own until 0.7, all one
- * module since: whether an app serves it without asking (`true`), or the key
+ * The packaged namespaces, all deployed from one module: whether an app
+ * serves it without asking (`true`), or the key
  * of `defineBackend` that turns it on. A composable reads one of these names
  * as the packaged functions whatever files the app has; any other name is a
  * module of the app's own (`jobs`, or one it adds).

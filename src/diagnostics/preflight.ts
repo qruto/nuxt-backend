@@ -46,17 +46,7 @@ const SET_AUTH_SECRET = 'openssl rand -base64 32 | npx convex env set AUTH_SECRE
 /** Whether a name is set on the deployment but not visible to this process. */
 type OnDeployment = (name: string) => boolean
 
-/**
- * The backend site URL. 0.6's `NUXT_PUBLIC_CONVEX_SITE_URL` without the new
- * name is a warning of its own: nothing reads it any more, so the build, the
- * auth proxy and the webhooks fall back to the derived origin, and a custom
- * domain or a self-hosted backend is lost without a word.
- */
-function backendSiteUrlFinding(siteUrlConfigured: boolean, env: Record<string, string | undefined>): PreflightFinding {
-  const renamed = env.NUXT_PUBLIC_CONVEX_SITE_URL?.trim()
-  if (renamed && !env.NUXT_PUBLIC_BACKEND_SITE_URL?.trim()) {
-    return finding('backend-site-url', 'warn', `NUXT_PUBLIC_CONVEX_SITE_URL is set (${renamed}), and 0.7.0 renamed it: nothing reads it, so the site URL falls back to the one derived from NUXT_PUBLIC_BACKEND_URL.`, 'Rename NUXT_PUBLIC_CONVEX_SITE_URL to NUXT_PUBLIC_BACKEND_SITE_URL, with the same value, in .env, .env.local, the host\'s env and CI.')
-  }
+function backendSiteUrlFinding(siteUrlConfigured: boolean): PreflightFinding {
   return siteUrlConfigured
     ? finding('backend-site-url', 'pass', 'Backend site URL configured — the auth proxy can reach the backend HTTP routes.')
     : finding('backend-site-url', 'warn', 'No backend site URL configured; the /api/auth proxy has no target.', 'Set NUXT_PUBLIC_BACKEND_URL (the site origin derives from it); a custom domain in front of the HTTP routes goes in NUXT_PUBLIC_BACKEND_SITE_URL — normally derived for you.')
@@ -180,7 +170,7 @@ function deploymentSide(env: PreflightInput['env'], deployedNames: ReadonlySet<s
 
 /** The env checks, per capability: what the dev server says at startup, and `doctor` opens its checks with. */
 export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
-  { id: 'data.backend-url', capability: 'data', run: ({ env, siteUrlConfigured }) => [backendSiteUrlFinding(siteUrlConfigured, env)] },
+  { id: 'data.backend-url', capability: 'data', run: ({ siteUrlConfigured }) => [backendSiteUrlFinding(siteUrlConfigured)] },
   {
     id: 'auth.env',
     capability: 'auth',

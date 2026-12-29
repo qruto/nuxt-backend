@@ -52,15 +52,15 @@ export interface BillingOrganizationState {
   portal: { updatePlan: boolean, pause: boolean }
   /** The organization's default presentment currency, lower-cased: every product the provider makes needs a price in it. */
   defaultCurrency?: string
-  /** Managed catalog key → the kind of its feature (`note` is the legacy shape). */
+  /** Managed catalog key → the kind of its feature (`note`: the generic custom type, not a feature flag). */
   featureKindByKey: Record<string, ProviderFeatureKind>
   /**
    * Managed catalog key → the product's visibility, its live fixed prices
    * (currency → amount; absent when it
-   * has none), how many benefits it carries, for the gift twin checks, the
-   * catalog keys of the managed ones among them, for the plan benefit check,
-   * and how many of them are credit benefits the package attached before
-   * the credit ledger granted credits, which `billing sync` detaches.
+   * has none), how many benefits it carries, for the gift product checks,
+   * the catalog keys of the managed ones among them, for the plan benefit
+   * check, and how many of them are credit benefits the package made, which
+   * `billing sync` detaches.
    * `archived`: the provider sells it to nobody new, and holds none under
    * that key that it does.
    */
@@ -176,9 +176,9 @@ export interface MeterIngested { total: number, counts: boolean }
  * The usage each of the given meters at the provider ingested from its
  * `since` (a UTC midnight, that meter's own) to `until`'s, by the name the
  * ledger has for it: the provider's side of the meter mirror's totals. That
- * is its catalog key, matched as `billing sync` matches it, or the
- * provider's id for a credit hold 0.6 made. A meter the provider no longer
- * has is left out. `null` when the provider cannot be read.
+ * is its catalog key, matched as `billing sync` matches it. A meter the
+ * provider no longer has is left out. `null` when the provider cannot be
+ * read.
  *
  * @internal
  */
@@ -192,7 +192,7 @@ export async function readMeterUsage(
     const ingested: Record<string, MeterIngested> = {}
     const held = await provider.meters.list()
     for (const [name, from] of Object.entries(since)) {
-      const meter = held.find(item => isManaged(item, name)) ?? held.find(item => item.id === name)
+      const meter = held.find(item => isManaged(item, name))
       if (meter) ingested[name] = { total: await provider.meters.total(meter.id, { from, until }), counts: meter.aggregation === 'count' }
     }
     return ingested
@@ -409,10 +409,9 @@ function catalogDriftFinding(catalog: Catalog, state: BillingOrganizationState):
 }
 
 /**
- * The credit benefits the package attached to its products before the
- * credit ledger granted credits: the ledger grants them now, so a product
- * that still carries one has the provider grant its credits a second time
- * on its meter, a balance nothing in the app reads or spends. Only the
+ * The credit benefits of the package's own that a product still carries:
+ * the credit ledger grants those credits, so the provider grants them a
+ * second time on its meter, a balance nothing in the app reads or spends. Only the
  * products the catalog sells: another app's on the organization are its own.
  */
 function creditFeaturesFinding(catalog: Catalog, state: BillingOrganizationState): PreflightFinding[] {
@@ -422,7 +421,7 @@ function creditFeaturesFinding(catalog: Catalog, state: BillingOrganizationState
   return [finding(
     'billing-credit-features',
     'warn',
-    `${carrying.join(', ')} still ${carrying.length === 1 ? 'carries' : 'carry'} a credit benefit the package attached before the credit ledger granted credits: the provider grants those credits too, on its meter, beside the ledger's balance the app spends.`,
+    `${carrying.join(', ')} still ${carrying.length === 1 ? 'carries' : 'carry'} a credit benefit the package made: the provider grants those credits too, on its meter, beside the ledger's balance the app spends.`,
     'Run `npx nuxt-backend billing sync`: it detaches the package\'s credit benefits from the products this app sells (`--dry-run` lists each one first), and never a benefit of your own.',
   )]
 }
@@ -588,13 +587,13 @@ export function collectBillingFindings(
   findings.push(...giftFindings(catalog, state))
 
   if (features.length > 0) {
-    const legacy = features.filter(key => state.featureKindByKey[key] === 'note')
-    findings.push(legacy.length === 0
+    const notes = features.filter(key => state.featureKindByKey[key] === 'note')
+    findings.push(notes.length === 0
       ? finding('billing-feature-flags', 'pass', 'Every catalog feature is the provider\'s native feature flag.')
       : finding(
           'billing-feature-flags',
           'warn',
-          `Feature${legacy.length === 1 ? '' : 's'} ${legacy.join(', ')} still ${legacy.length === 1 ? 'is' : 'are'} the generic custom type — the customer portal lists ${legacy.length === 1 ? 'it' : 'them'} as a note rather than a feature.`,
+          `Feature${notes.length === 1 ? '' : 's'} ${notes.join(', ')} still ${notes.length === 1 ? 'is' : 'are'} the generic custom type — the customer portal lists ${notes.length === 1 ? 'it' : 'them'} as a note rather than a feature.`,
           'Delete them in the provider dashboard (or drop their managed tag) and re-run `npx nuxt-backend billing sync` to recreate them as feature flags — gating reads your catalog either way, so useFeatures() keeps working meanwhile.',
         ))
   }

@@ -29,7 +29,7 @@ export const emailTables = {
     expiresAt: v.number(),
     /** The caller's idempotency key, deduplicating a send while one waits. */
     idempotencyKey: v.optional(v.string()),
-    /** The one address it goes to, lowercased, so an erasure finds it by its index. Unset for several, and on a row from before 0.2. */
+    /** The one address it goes to, lowercased, so an erasure finds it by its index. Unset for several. */
     recipient: v.optional(v.string()),
   })
     .index('idempotencyKey', ['idempotencyKey'])

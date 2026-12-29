@@ -1167,10 +1167,6 @@ export const requeue = mutation({
       price: carried ? job.price : undefined,
       refundOwed: undefined,
       refundAt: undefined,
-      // Fields nothing writes since 0.7, cleared on rows a 0.6 owed charge left.
-      chargeOwed: undefined,
-      chargeAt: undefined,
-      chargeMetadata: undefined,
       error: undefined,
       deadLetter: undefined,
       cancel: undefined,

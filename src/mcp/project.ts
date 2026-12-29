@@ -44,7 +44,7 @@ export function projectTools(): DevTool[] {
     defineTool({
       name: 'upgrade_plan',
       title: 'Upgrade plan',
-      description: 'What `npx nuxt-backend upgrade` would do, as `upgrade --dry-run --json` prints it: the scaffold files it would write, with their diffs, the layout move, the functions the lock gains and loses, the ejected files an older version wrote, and where the package\'s data migrations stand. Writes nothing.',
+      description: 'What `npx nuxt-backend upgrade` would do, as `upgrade --dry-run --json` prints it: the scaffold files it would write, with their diffs, the functions the lock gains and loses, the ejected files an older version wrote, and where the package\'s data migrations stand. Writes nothing.',
       input: z.object({}),
       run: async (_args, { rootDir, prod }) => upgradeEnvelope(rootDir, await runUpgrade(rootDir, { dryRun: true, prod, print: toStderr }), prod),
     }),

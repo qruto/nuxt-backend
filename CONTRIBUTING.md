@@ -575,11 +575,11 @@ built, so a page says when the code is not there yet. Two frontmatter pairs do i
 the unit of the release plan that closes the gap:
 
 - `status: planned` and `plannedBy: <UNIT>`: the feature is not built yet. The page gets an
-  unlit Planned chip and a callout first in its body ("Arrives in 0.2.0: described here so you
+  unlit Planned chip and a callout first in its body ("Arrives in 0.8.0: described here so you
   can see the whole package, and not in the playground yet").
 - `status: changing` and `changedBy: <UNIT>`: the feature is built, and the page shows its API
   as the release reshapes it (renamed, simplified, moved). The page gets an amber Changing chip
-  and a callout ("Describes the 0.2.0 API. The code still has the previous one until RENAME
+  and a callout ("Describes the 0.8.0 API. The code still has the previous one until RENAME
   lands").
 
 ```md
@@ -746,13 +746,12 @@ on a public name, command, doctor finding or how-to page no skill covers. Agents
 **The rename map is reference data for the names a release renamed.** While a section of the
 [Upgrade page](./website/content/docs/07.operate/9.releases/3.upgrade.md) lists the names it renamed,
 reshaped or removed, [`src/guidance/renames/`](./src/guidance/renames/index.ts) has an entry for each,
-naming the section, in the fragment of its release and domain (`0.7/billing.ts`, `0.7/auth.ts`,
+naming the section, in the fragment of its release and domain (`0.8/billing.ts`, `0.8/auth.ts`,
 …); `pnpm generate` writes the entries to `renames.json` and `upgrade.md`. The test fails while a
 section of the page has no entry, while an entry names something its section does not, and while a
 Gone column lists a removed composable, component, factory, type or constant that no entry carries. `nuxt-backend upgrade` reads none of it: it rewrites no code, so a breaking change
 goes in the changelog and on the Upgrade page, with the edit to make, and not in a codemod. The
-entries of the previews before 0.2.0 left with their sections: the Upgrade page at the `v0.2.1` tag
-keeps them, and the one at the `v0.6.0` tag keeps those of 0.3.0 to 0.6.0.
+entries up to 0.7.2 left with their sections: the Upgrade page at the `v0.7.2` tag keeps them.
 
 A change that needs the data an earlier release wrote changed
 adds a package migration: an entry in

@@ -13,8 +13,8 @@ import { ended } from '../helpers/cli-outcome'
 // and its JSON. An app that does not re-export the inbound sync is told so in
 // one line, and the rest of the sync stands.
 
-/** A sync function's path, on either layout: `backend:syncEmail`, or `email:syncEmail` in an app scaffolded by 0.6. */
-const SYNC = vi.hoisted(() => /^(?:backend|email):sync(?:Email|Inbound)$/)
+/** A sync function's path: `backend:syncEmail` or `backend:syncInbound`. */
+const SYNC = vi.hoisted(() => /^backend:sync(?:Email|Inbound)$/)
 const deployment = vi.hoisted(() => ({ functions: {} as Record<string, unknown> }))
 vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {

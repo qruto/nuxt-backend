@@ -82,13 +82,6 @@ describe('doctor\'s plan gift products', () => {
     expect(giftFinding(catalog, organization({}))).toMatchObject({ status: 'warn', message: expect.stringContaining('pro has no plan product') })
     expect(giftFinding(catalog, organization({ pro: planProduct }))).toMatchObject({ status: 'pass' })
   })
-
-  it('no longer checks a pack\'s gift twin or a plan\'s pass product', () => {
-    const catalog = { ...giftCatalog, packs: { credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } } } } as unknown as Catalog
-    const ids = collectBillingFindings(catalog, organization({ 'pro-gift-3': purchase, 'pro-gift-12': purchase }), { tokenPresent: true }).map(entry => entry.id as string)
-    expect(ids).not.toContain('billing-gift-twins')
-    expect(ids).not.toContain('billing-pass-products')
-  })
 })
 
 describe('doctor\'s production catalog check', () => {
@@ -98,7 +91,7 @@ describe('doctor\'s production catalog check', () => {
   })
 
   it('names each price and meter production has no id for: a warning while it bills elsewhere, a failure once it bills in production', async () => {
-    writeFileSync(join(root, 'backend/billing.generated.ts'), 'export const catalog = { production: { products: { pro: \'prod_month\' }, meters: {} } }\n')
+    writeFileSync(join(root, 'backend/billing.generated.ts'), 'export const products = { production: { polar: { products: { pro: \'prod_month\' }, meters: {} } } }\n')
     const [sandbox] = await productionCatalogFindings(root, 'sandbox')
     expect(sandbox).toMatchObject({ id: 'billing-catalog-production', status: 'warn', message: 'The catalog has no production id for pro:year, meter credits: once production bills in the production environment, their checkout is refused.' })
     const [live] = await productionCatalogFindings(root, 'production')
@@ -106,12 +99,12 @@ describe('doctor\'s production catalog check', () => {
   })
 
   it('passes once every price and meter has its production id', async () => {
-    writeFileSync(join(root, 'backend/billing.generated.ts'), 'export const catalog = { production: { products: { \'pro\': \'prod_month\', \'pro:year\': \'prod_year\' }, meters: { credits: \'meter_1\' } } }\n')
+    writeFileSync(join(root, 'backend/billing.generated.ts'), 'export const products = { production: { polar: { products: { \'pro\': \'prod_month\', \'pro:year\': \'prod_year\' }, meters: { credits: \'meter_1\' } } } }\n')
     expect(await productionCatalogFindings(root, 'production')).toEqual([expect.objectContaining({ status: 'pass' })])
   })
 
   it('says nothing of an id map that does not load, which billing sync reports, nor without a catalog', async () => {
-    writeFileSync(join(root, 'backend/billing.generated.ts'), '<<<<<<< HEAD\nexport const catalog = {}\n')
+    writeFileSync(join(root, 'backend/billing.generated.ts'), '<<<<<<< HEAD\nexport const products = {}\n')
     expect(await productionCatalogFindings(root, 'production')).toEqual([])
     rmSync(join(root, 'backend/billing.catalog.ts'))
     expect(await productionCatalogFindings(root, 'production')).toEqual([])

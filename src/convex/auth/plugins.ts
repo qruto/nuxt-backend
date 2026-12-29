@@ -122,8 +122,8 @@ export const PASSKEY_ONLY_PLUGIN = {
  * at every sign-in, `useReauthentication().withPasskey` included. A
  * security key with no PIN set cannot be saved.
  *
- * A passkey saved under 0.2 (which asked for verification as `preferred`)
- * by a security key with no PIN was stored without it, and is now refused.
+ * A passkey saved without verification, by a security key with no PIN, is
+ * refused.
  * Chrome offers to set a PIN on such a key; a U2F-only key can never
  * verify. The passkey row keeps no verification flag, so those accounts
  * can't be found in advance: the refusal reads as `invalid_input` on

@@ -118,8 +118,6 @@ These are tagged `@experimental` in the source and the API reference. A minor re
 
 A public name is never removed in the release that replaces it. It is marked `@deprecated`, naming its replacement, and both names work for at least one minor release. The removal comes in a later breaking release, with a changelog entry and a line in the rename map. Configuration keys, aliases and the names the module registers follow the same cycle.
 
-0.7.0 is the one exception. It changed many names at once, and no old name keeps working. The cycle holds from 0.7.0 on.
-
 ## Upstream versions
 
 `nuxt-backend` builds on `nuxt-convex-module`, Better Auth and the `@convex-dev/*` components. Most are before their 1.0 and ship breaking changes in minor releases. This is how their versions become ours:

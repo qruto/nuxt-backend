@@ -6,8 +6,8 @@ import * as magicast from 'magicast'
 import { brandOfAppConfig, brandSourceDirs, readAppBrand } from '../../src/brand-file'
 
 // The one brand: app.config's `backend.brand` (name, logo, postal address)
-// carried into the functions directory as brand.generated.ts, which the
-// scaffold's email.ts passes to setupEmail.
+// carried into the functions directory in config.generated.ts, which
+// backend.ts passes to defineBackend.
 
 describe('reading the brand from app.config', () => {
   it('reads the literals of defineAppConfig, and leaves an expression out', () => {

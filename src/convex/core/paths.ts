@@ -59,8 +59,7 @@ export const BACKEND_PATH_KEYS = Object.keys(DEFAULT_BACKEND_PATHS) as ReadonlyA
 /**
  * The paths a helper uses: the generated file's, each key it lacks at its
  * default. A value that is no absolute path stops the setup, since every link
- * built from it would be broken, and so does 0.6's `authRoute`, which would
- * otherwise leave the auth route at its default unseen. Any other key it does not know is dropped: the paths
+ * built from it would be broken. A key it does not know is dropped: the paths
  * are answered to every client (`authConfig`), whose validator lists the
  * known keys only.
  *
@@ -68,9 +67,6 @@ export const BACKEND_PATH_KEYS = Object.keys(DEFAULT_BACKEND_PATHS) as ReadonlyA
  */
 export function resolveBackendPaths(paths: Partial<BackendPaths> | undefined, helper = 'defineBackend'): BackendPaths {
   const given: Partial<Record<keyof BackendPaths, unknown>> = paths ?? {}
-  if ('authRoute' in given) {
-    throw new TypeError(`[nuxt-backend] ${helper}: paths.authRoute is 0.6's key, and 0.7.0 renamed it paths.auth. Set \`backend.pages.auth\` in nuxt.config, which the module writes to config.generated.ts, and rename the key in a \`paths\` object of your own.`)
-  }
   const resolved = Object.fromEntries(BACKEND_PATH_KEYS.map(key => [key, given[key] ?? DEFAULT_BACKEND_PATHS[key]])) as unknown as BackendPaths
   for (const key of BACKEND_PATH_KEYS) {
     const value: unknown = resolved[key]

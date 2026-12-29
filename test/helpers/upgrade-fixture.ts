@@ -2,30 +2,29 @@ import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync }
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { type RenameMap, unpackRenames } from '../../src/guidance/renames/map'
+import { MANAGED_MARKER } from '../../src/managed-files'
 
 // The upgrade fixture. templates/starter as the last release shipped it, a
 // committed snapshot that scripts/upgrade-fixture.mjs writes from git history
 // (no network, no history needed at test time): the unit test asserts what
-// `doctor --fix` adds to it and how `upgrade` moves it to the 0.7 layout,
-// the e2e test also typechecks and builds the result. The repair machinery
+// `doctor --fix` adds to it and what `upgrade` rewrites, the e2e test also
+// typechecks and builds the result. The repair machinery
 // itself (test/unit/cli-upgrade.test.ts) also runs on a drifted copy of it,
 // {@link checkoutDriftedStarter}, so a file of the app's own has something
 // to repair whatever the snapshot lacks.
 
 /**
  * The snapshot the fixture upgrades from, by its label under
- * test/fixtures/upgrade/: the starter 0.6.0 shipped. At each release, write
+ * test/fixtures/upgrade/: the starter 0.7.2 shipped. At each release, write
  * the starter it shipped there (`node scripts/upgrade-fixture.mjs <tag>
  * <version>`), point this at it, empty {@link ADDED_SINCE_BASE} and delete
- * the old `starter.json` (the `surface.json` beside 0.6.0's stays: 0.7's
- * rename map is checked against it, test/unit/upgrade-surface.test.ts).
+ * the old `starter.json`.
  */
-export const UPGRADE_BASE = '0.6.0'
+export const UPGRADE_BASE = '0.7.2'
 
 /**
  * What the scaffold gained after {@link UPGRADE_BASE}, which `doctor --fix`
- * must add to the old starter while it is still on the 0.6 layout:
- * backend files, `convex.config.ts` mounts (by component name) and the
+ * must add to the old starter: backend files, `convex.config.ts` mounts (by component name) and the
  * env names the `backend` component declares since. A change that is not
  * an addition (a file, mount or forward the scaffold drops) is edited into
  * the snapshot by hand instead:
@@ -40,9 +39,9 @@ export const ADDED_SINCE_BASE = {
 
 /**
  * What {@link checkoutDriftedStarter} takes out of the {@link UPGRADE_BASE}
- * starter's `convex.config.ts`: a mount (its import and its `app.use`).
- * The file no longer holds 0.6's scaffold text, so `upgrade` keeps it as the
- * app's own and puts the mount back, measured against the managed file. Not
+ * starter's `convex.config.ts`: a mount (its import and its `app.use`),
+ * beside the managed marker. Without the marker the file is the app's own,
+ * so `upgrade` keeps it and puts the mount back. Not
  * a value to keep up: a scaffold change touches it only when it drops the
  * mount, and then the checkout throws and names it.
  */
@@ -76,6 +75,8 @@ export function checkoutDriftedStarter(parent: string): string {
   const dir = checkoutBaseStarter(parent)
   const config = join(dir, 'backend/convex.config.ts')
   let source = readFileSync(config, 'utf-8')
+  if (!source.startsWith(MANAGED_MARKER)) throw new Error(`The ${UPGRADE_BASE} starter's convex.config.ts is not a managed file: update checkoutDriftedStarter in test/helpers/upgrade-fixture.ts.`)
+  source = source.slice(source.indexOf('\n') + 1)
   for (const line of [
     `import ${DRIFT.mount} from '@convex-dev/${DRIFT.mount}/convex.config'\n`,
     `app.use(${DRIFT.mount})\n`,
@@ -90,8 +91,7 @@ export function checkoutDriftedStarter(parent: string): string {
 /**
  * What {@link customizeStarter} gives a starter: a brand and a label in
  * app.config, and a packaged page moved in nuxt.config, so the generated
- * config (or, on the 0.6 layout, the brand, labels and paths files) has
- * something of the app's own to carry.
+ * config has something of the app's own to carry.
  */
 export const CUSTOM = { brand: 'Panels', label: 'Your strip is ready', login: '/sign-in' } as const
 
