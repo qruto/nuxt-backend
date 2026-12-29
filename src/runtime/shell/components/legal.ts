@@ -62,7 +62,7 @@ export interface LegalStoredItem {
 }
 
 /** A link to another legal page. */
-export interface LegalLink {
+interface LegalLink {
   key: LegalPageKey
   to: string
 }

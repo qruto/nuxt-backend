@@ -296,14 +296,14 @@ export function createGifts(
    * Claim one gift addressed to the caller's verified email, into a billing
    * entity they manage (`workspaceId`, else their own), with no checkout: a
    * pack's credits are granted to it once, and a plan pass starts there,
-   * for an entity on the free plan. `url` is always `null`. A gift dated
-   * for later can't be claimed before its date.
+   * for an entity on the free plan. A gift dated for later can't be
+   * claimed before its date.
    */
   const claimGift = fn.action('claimGift', {
     policy: { access: 'user', sensitive: true },
-    args: { giftId: v.string(), successUrl: v.optional(v.string()), workspaceId: v.optional(v.string()) },
-    returns: v.object({ url: v.union(v.string(), v.null()) }),
-    handler: async (ctx, { giftId, successUrl, workspaceId }): Promise<{ url: string | null }> => {
+    args: { giftId: v.string(), workspaceId: v.optional(v.string()) },
+    returns: v.null(),
+    handler: async (ctx, { giftId, workspaceId }): Promise<null> => {
       const recipient = await giftCaller(ctx, 'claimGift', GIFT_ACCESS.claim, caller)
       if (!recipient.email || !recipient.emailVerified) {
         throw backendError('forbidden', { reason: 'no_email' }, '[nuxt-backend] claimGift: the signed-in identity has no verified email.')
@@ -318,22 +318,21 @@ export function createGifts(
       if (gift.status === 'refunded') {
         throw backendError('forbidden', { reason: 'gift_refunded' }, '[nuxt-backend] claimGift: this gift was refunded, so it can\'t be received.')
       }
-      if (gift.status === 'claimed') return { url: null }
+      if (gift.status === 'claimed') return null
       if (gift.status !== 'paid') throw notPaid()
       // Dated for later: not the recipient's before its notice goes out.
       if (!delivered(gift)) {
         throw backendError('not_ready', { reason: 'not_delivered' }, '[nuxt-backend] claimGift: this gift arrives on a later date.')
       }
       requireProviderAccess('gift claim')
-      requireTrustedUrl(successUrl, 'successUrl')
       await throttle(ctx, recipient.userId, 'gift claims')
       const entityId = await claimEntity(ctx, recipient.userId, workspaceId, 'claimGift')
       if (gift.plan) {
         await passes.claimPass(ctx, gift, recipient, entityId)
         await recordClaimed(ctx, gift, entityId, recipient.userId)
-        return { url: null }
       }
-      return await ledgerGifts.claim(ctx, gift, recipient, entityId)
+      else await ledgerGifts.claim(ctx, gift, recipient, entityId)
+      return null
     },
   })
 

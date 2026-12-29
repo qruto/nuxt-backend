@@ -382,7 +382,7 @@ describe('useBilling', () => {
     const { result } = await mountWithConvex(client, () => useBilling({ api }))
 
     await result.changePlan({ plan: 'pro', interval: 'year' })
-    expect(actionSpy).toHaveBeenLastCalledWith(changePlanRef, { subscriptionId: undefined, plan: 'pro', interval: 'year', proration: undefined })
+    expect(actionSpy).toHaveBeenLastCalledWith(changePlanRef, { subscriptionId: undefined, plan: 'pro', interval: 'year' })
   })
 })
 
@@ -479,7 +479,7 @@ describe('useBilling — subscription lifecycle', () => {
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(null)
     const { result } = await mountWithConvex(client, () => useBilling({ api: lifecycleApi }), { provide: authedProvide })
 
-    await result.changePlan({ plan: 'max', interval: 'month' }, { proration: 'prorate' })
+    await result.changePlan({ plan: 'max', interval: 'month' })
     await result.cancel({ reason: 'too_expensive', comment: 'Out of budget' })
     await result.cancel({ atPeriodEnd: false })
     await result.uncancel()
@@ -487,7 +487,7 @@ describe('useBilling — subscription lifecycle', () => {
     await result.pause({ resumesAt: new Date('2099-03-01T00:00:00.000Z') })
     await result.resume()
 
-    expect(actionSpy).toHaveBeenCalledWith(changePlanRef, { subscriptionId: undefined, plan: 'max', interval: 'month', proration: 'prorate' })
+    expect(actionSpy).toHaveBeenCalledWith(changePlanRef, { subscriptionId: undefined, plan: 'max', interval: 'month' })
     // Cancelling keeps the paid period by default.
     expect(actionSpy).toHaveBeenCalledWith(cancelSubscriptionRef, { subscriptionId: undefined, atPeriodEnd: true, reason: 'too_expensive', comment: 'Out of budget' })
     expect(actionSpy).toHaveBeenCalledWith(cancelSubscriptionRef, { subscriptionId: undefined, atPeriodEnd: false, reason: undefined, comment: undefined })
@@ -507,7 +507,7 @@ describe('useBilling — subscription lifecycle', () => {
     await result.cancel()
     await result.cancel({ atPeriodEnd: false })
 
-    expect(actionSpy).toHaveBeenCalledWith(changePlanRef, { subscriptionId: 'sub_2', plan: 'max', interval: 'month', proration: undefined })
+    expect(actionSpy).toHaveBeenCalledWith(changePlanRef, { subscriptionId: 'sub_2', plan: 'max', interval: 'month' })
     expect(actionSpy).toHaveBeenCalledWith(cancelSubscriptionRef, { subscriptionId: undefined, atPeriodEnd: true, reason: undefined, comment: undefined })
     expect(actionSpy).toHaveBeenCalledWith(cancelSubscriptionRef, { subscriptionId: undefined, atPeriodEnd: false, reason: undefined, comment: undefined })
   })
@@ -889,7 +889,7 @@ describe('useGifts', () => {
   })
 
   it('never claims a gift its recipient did not ask for', async () => {
-    const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: null })
+    const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(null)
     seed(store => store.setQuery(listGiftsRef, { direction: 'received' }, [paidGift]))
     await mountWithConvex(
       client,
@@ -901,41 +901,29 @@ describe('useGifts', () => {
     expect(actionSpy).not.toHaveBeenCalled()
   })
 
-  it('claim(giftId) claims one gift, returning to this page; true when the server confirmed it', async () => {
-    const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: null })
+  it('claim(giftId) claims one gift, and opens nothing', async () => {
+    const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(null)
     const openSpy = stubNewTab()
     const { result } = await mountWithConvex(
       client,
       () => useGifts({ api: giftsApi }),
       { provide: authedProvide },
     )
-    expect(await result.claim('gift-1')).toBe(true)
-    expect(actionSpy).toHaveBeenCalledWith(claimGiftRef, { giftId: 'gift-1', successUrl: window.location.href })
+    await result.claim('gift-1')
+    expect(actionSpy).toHaveBeenCalledWith(claimGiftRef, { giftId: 'gift-1' })
     expect(openSpy).not.toHaveBeenCalled()
   })
 
-  it('claim(giftId) opens the provider\'s $0 checkout when the pack needs one, and resolves false', async () => {
-    vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://checkout.test/claim' })
-    const openSpy = stubNewTab()
-    const { result } = await mountWithConvex(
-      client,
-      () => useGifts({ api: giftsApi }),
-      { provide: authedProvide },
-    )
-    expect(await result.claim('gift-1')).toBe(false)
-    expectOpenedInNewTab(openSpy, 'https://checkout.test/claim')
-  })
-
   it('counts a claim toward isPending; a failed one rejects and lands in error', async () => {
-    let settle!: (value: { url: null }) => void
+    let settle!: (value: null) => void
     const actionSpy = vi.spyOn(client, 'action').mockImplementationOnce(() => new Promise((resolve) => {
       settle = resolve as never
     }))
     const { result } = await mountWithConvex(client, () => useGifts({ api: giftsApi }), { provide: authedProvide })
     const claiming = result.claim('gift-1')
     expect(result.isPending.value).toBe(true)
-    settle({ url: null })
-    expect(await claiming).toBe(true)
+    settle(null)
+    await claiming
     expect(result.isPending.value).toBe(false)
     expect(result).not.toHaveProperty('isClaiming')
 
@@ -1011,10 +999,10 @@ describe('useGifts', () => {
   })
 
   it('claims into the workspace it is told, and into none by default', async () => {
-    const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: null })
+    const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(null)
     const { result } = await mountWithConvex(client, () => useGifts({ api: giftsApi }), { provide: authedProvide })
     await result.claim('gift-1', { workspaceId: 'org-team' })
-    expect(actionSpy).toHaveBeenLastCalledWith(claimGiftRef, { giftId: 'gift-1', successUrl: window.location.href, workspaceId: 'org-team' })
+    expect(actionSpy).toHaveBeenLastCalledWith(claimGiftRef, { giftId: 'gift-1', workspaceId: 'org-team' })
   })
 })
 

@@ -88,7 +88,7 @@ export function lastCommitDates(dir: string): Map<string, string> {
 }
 
 /** Date a parsed page: the column the page reads, and the meta Docus's sitemap reads. */
-export function stampModifiedAt(page: Record<string, unknown>, date: string): void {
+function stampModifiedAt(page: Record<string, unknown>, date: string): void {
   page.modifiedAt = date
   page.meta = { ...(page.meta as Record<string, unknown> | undefined), modifiedAt: date }
 }
@@ -108,14 +108,14 @@ export const PLANNED_CALLOUT = ['callout', { icon: 'i-lucide-hammer', color: 'ne
 export const changingCallout = (unit: string) => ['callout', { icon: 'i-lucide-git-compare-arrows', color: 'warning' }, ['p', {}, ['strong', {}, 'Changing.'], ` ${changingNote(unit)} The `, ['a', { href: FEATURE_MAP }, 'Feature map'], ' shows what each unit changes.']] as const
 
 /** The callout a page's release marker opens it with, if it has one. */
-export function markerCallout(page: { status?: unknown, changedBy?: unknown }): readonly unknown[] | undefined {
+function markerCallout(page: { status?: unknown, changedBy?: unknown }): readonly unknown[] | undefined {
   if (isPlanned(page)) return PLANNED_CALLOUT
   if (isChanging(page)) return changingCallout(typeof page.changedBy === 'string' ? page.changedBy : 'its unit')
   return undefined
 }
 
 /** Open a planned or changing page's body with its callout, in place. Safe to run twice. */
-export function noteMarker(page: Record<string, unknown> & { body?: unknown }): void {
+function noteMarker(page: Record<string, unknown> & { body?: unknown }): void {
   const callout = markerCallout({ status: page.status, changedBy: page.changedBy })
   if (!callout) return
   const body = page.body as { type?: unknown, value?: unknown } | undefined
@@ -147,7 +147,7 @@ export function readDocsPages(content: string): AgentPage[] {
 }
 
 /** Wrap the bash blocks of a parsed page body that convert to every package manager, in place. */
-export function wrapCommands(body: unknown): void {
+function wrapCommands(body: unknown): void {
   const { type, value } = (body ?? {}) as { type?: unknown, value?: unknown }
   if (type === 'minimark' && Array.isArray(value)) wrapPmBlocks(value)
 }

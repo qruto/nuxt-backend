@@ -59,7 +59,7 @@ const page = paginationResultValidator
 export const vChatThread = v.object({ id: v.string(), title: v.string(), updatedAt: v.number() })
 
 /** One message of a thread (`ChatMessage`). */
-export const vChatMessage = v.object({
+const vChatMessage = v.object({
   id: v.string(),
   role: v.union(v.literal('user'), v.literal('assistant')),
   text: v.string(),
@@ -76,7 +76,7 @@ export const vChatMessagePage = v.object({
 })
 
 /** A document of a knowledge store, as its page lists it (`KnowledgeDocument`). */
-export const vKnowledgeDocument = v.object({
+const vKnowledgeDocument = v.object({
   id: v.string(),
   title: v.string(),
   status: v.union(v.literal('pending'), v.literal('ready'), v.literal('failed')),
@@ -122,7 +122,7 @@ export const vJobView = v.object({
 })
 
 /** A job as the admin console lists it (`AdminJob`). */
-export const vAdminJobView = v.object({
+const vAdminJobView = v.object({
   id: v.string(),
   kind: v.string(),
   owner: v.string(),

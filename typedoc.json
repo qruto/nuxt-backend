@@ -289,7 +289,6 @@
     "src/convex/labels/index.ts:AppNotificationLabels",
     "src/convex/server.ts:BackendHookCtx",
     "src/runtime/test-utils/mock.ts:BackendMockName",
-    "src/convex/billing/types/base.ts:ClientProrationBehavior",
     "src/convex/email/inbound/rules.ts:InboundAuthentication",
     "src/convex/ai/moderation-providers.ts:ContentSafety",
     "src/convex/ai/moderation-providers.ts:SecondOpinion",

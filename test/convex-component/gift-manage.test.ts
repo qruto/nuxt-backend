@@ -452,7 +452,7 @@ describe('cancelling a gift', () => {
     expect(Object.values(fake.state.refunds)).toEqual([])
     expect((await sent(ada))![0]).toMatchObject({ status: 'delivered' })
     const recipient = await asUser(t, { email: 'delivered+friend@resend.dev' })
-    expect(await recipient.action(fn<'action'>('billing:claimGift'), { giftId: gift.id })).toEqual({ url: null })
+    expect(await recipient.action(fn<'action'>('billing:claimGift'), { giftId: gift.id })).toBeNull()
     await settle()
     expect((await sent(ada))![0]).toMatchObject({ status: 'claimed' })
   })
@@ -610,14 +610,14 @@ describe('claiming into a workspace', () => {
     expect(await refusal(claim(elsewhere))).toMatchObject({ code: 'forbidden', data: { reason: 'not_member' } })
     // With billTo: user there is no workspace to name.
     expect(await refusal(rita.action(fn<'action'>('perUser:claimGift'), { giftId: gift.id, workspaceId: managed }))).toMatchObject({ code: 'invalid_input', data: { field: 'workspaceId' } })
-    expect(await claim(managed)).toEqual({ url: null })
+    expect(await claim(managed)).toBeNull()
     await settle()
     // The pack's credits land on the managed workspace, through the ledger: no claim checkout.
     expect(await balanceOf(managed)).toBe(500)
     expect(await stored(gift.id)).toMatchObject({ status: 'claimed', claimedEntityId: managed })
     // Claimed once: claiming again opens no checkout and grants nothing more.
     const checkouts = Object.keys(fake.state.checkouts).length
-    expect(await claim(managed)).toEqual({ url: null })
+    expect(await claim(managed)).toBeNull()
     expect(Object.keys(fake.state.checkouts)).toHaveLength(checkouts)
     expect(await balanceOf(managed)).toBe(500)
   })

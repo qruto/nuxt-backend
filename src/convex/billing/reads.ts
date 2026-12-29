@@ -82,7 +82,7 @@ interface SubscriptionRecord {
 }
 
 /** A stored subscription as the reads answer it, its product joined on. */
-export function subscriptionRead(row: SubscriptionRecord, product: ProductView | null): BillingSubscription {
+function subscriptionRead(row: SubscriptionRecord, product: ProductView | null): BillingSubscription {
   return {
     id: row.subscriptionId,
     provider: row.provider,
@@ -109,7 +109,7 @@ export function subscriptionRead(row: SubscriptionRecord, product: ProductView |
 export const LIVE_STATUSES: ReadonlySet<string> = new Set(['active', 'trialing', 'past_due', 'paused'])
 
 /** A trial past its end, which the stored row may not have caught up with yet. */
-export function trialOver(subscription: { status: string, trialEnd: number | null }, now: number): boolean {
+function trialOver(subscription: { status: string, trialEnd: number | null }, now: number): boolean {
   return subscription.status === 'trialing' && subscription.trialEnd != null && subscription.trialEnd <= now
 }
 

@@ -96,7 +96,7 @@ const FAKES: Readonly<Record<string, (request: ProviderRequest) => unknown>> = {
 }
 
 /** Answer as the provider would, or refuse a provider with no fake as the real one would refuse a call that cannot reach it. */
-export function testModerationProvider(provider: string, request: ProviderRequest): unknown {
+function testModerationProvider(provider: string, request: ProviderRequest): unknown {
   const fake = FAKES[provider]
   if (!fake) throw new Error(`[nuxt-backend/test] No fake answers the moderation provider ${provider}.`)
   return fake(request)

@@ -243,7 +243,7 @@ export const CLIENT_ADDRESS_HEADER = 'x-backend-client'
 export const CLIENT_IP_HEADER = 'x-backend-client-ip'
 
 /** The method a client address is signed with, so no other proof passes for one. */
-export const CLIENT_METHOD = 'CLIENT'
+const CLIENT_METHOD = 'CLIENT'
 
 /** An IPv4 or IPv6 address as a header carries it: nothing a list or a second value could hide in. */
 const ADDRESS_FORMAT = /^[\da-f.:]{2,45}$/i
@@ -308,7 +308,7 @@ export async function readVisitor(secret: string, value: string | null | undefin
 }
 
 /** A cookie's value in a `Cookie` header, by name; `undefined` when the header names none. */
-export function cookieValue(header: string | null | undefined, name: string): string | undefined {
+function cookieValue(header: string | null | undefined, name: string): string | undefined {
   for (const pair of (header ?? '').split(';')) {
     const at = pair.indexOf('=')
     if (at !== -1 && pair.slice(0, at).trim() === name) return pair.slice(at + 1).trim()

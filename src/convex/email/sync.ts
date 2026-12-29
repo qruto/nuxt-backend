@@ -33,7 +33,7 @@ export const REQUIRED_EMAIL_WEBHOOK_EVENTS = [
 ] as const
 
 /** The segment every account is a contact of. */
-export const ACCOUNTS_SEGMENT_NAME = 'Accounts'
+const ACCOUNTS_SEGMENT_NAME = 'Accounts'
 
 /** One contact property the app keeps on each contact: a value lifecycle email and broadcasts can read. */
 export interface EmailContactProperty {

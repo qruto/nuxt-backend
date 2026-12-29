@@ -149,7 +149,7 @@
     box-shadow: var(--_bk-press-shadow, var(--bk-shadow-control));
     translate: var(--_bk-press-offset);
     border-radius: var(--bk-radius-control);
-    background: var(--bk-surface);
+    background: var(--bk-background-control, var(--bk-surface));
     color: inherit;
     font: inherit;
     font-family: var(--bk-font-control, var(--bk-font));
@@ -159,7 +159,7 @@
 
   [data-consent='submit'] {
     border-color: transparent;
-    background: var(--bk-accent);
+    background: var(--bk-background-accent, var(--bk-accent));
     color: var(--bk-on-accent);
   }
 

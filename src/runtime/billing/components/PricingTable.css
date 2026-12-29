@@ -27,7 +27,7 @@
   [data-pricing='plan-action'][data-intent='upgrade'],
   [data-pricing='plan-action'][data-intent='uncancel'],
   [data-pricing='plan-action'][data-intent='sign-in'] {
-    background: var(--bk-accent);
+    background: var(--bk-background-accent, var(--bk-accent));
     border: var(--bk-border-width-control, var(--bk-border-width)) solid var(--bk-accent);
     border-radius: var(--bk-radius-control);
     padding: 0.55rem 0.9rem;

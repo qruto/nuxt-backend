@@ -108,7 +108,7 @@ interface Overrides {
 }
 
 /** The overrides of one `backend.ts`, against the package's functions and the lock's `overrides`. */
-export function overridesOf(file: BackendFile, functions: readonly PackagedFunction[], accepted: readonly string[]): Overrides {
+function overridesOf(file: BackendFile, functions: readonly PackagedFunction[], accepted: readonly string[]): Overrides {
   const deployed = deployedFunctions(functions, file)
   const own = new Set(file.exports)
   // A name the file lists from the package is exported by name too: it wins over every star.

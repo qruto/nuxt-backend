@@ -26,7 +26,7 @@ export function syncGeneratedFile(rootDir: string, file: string, text: string): 
 }
 
 /** Whether a generated file is missing (`missing`), holds other text (`stale`) or this text (`current`); `null` before there is a functions directory. */
-export function generatedFileState(rootDir: string, file: string, text: string): 'missing' | 'stale' | 'current' | null {
+function generatedFileState(rootDir: string, file: string, text: string): 'missing' | 'stale' | 'current' | null {
   const { path } = generatedFileLocation(rootDir, file)
   if (!existsSync(join(path, '..'))) return null
   const found = readTextIfPresent(path)

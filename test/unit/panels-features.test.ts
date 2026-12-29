@@ -29,8 +29,8 @@ const REASONS: Record<string, string[]> = {
     'routes.ai', 'builders.query', 'builders.mutation', 'builders.action', 'builders.internalMutation',
   ],
   'The public demo asks for no age and no consent: its accounts are generated addresses.': ['account.consents', 'account.minimumAge'],
-  'Anyone may sign up, so there is no phase, no waitlist and no invited newcomer.': [
-    'access.waitlist', 'access.phases', 'access.domains', 'access.workspaceInvitations', 'access.memberTickets',
+  'Panels starts open to everyone. An administrator who closes it gets the packaged waitlist and invitations, by their defaults.': [
+    'access.waitlist', 'access.domains', 'access.workspaceInvitations', 'access.memberTickets',
   ],
   'The packaged emails go out as they are, in the languages the package has.': [
     'email.templates', 'email.messages', 'email.defaultLocale', 'email.localePaths',

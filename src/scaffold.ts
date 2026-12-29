@@ -249,7 +249,7 @@ function layoutsDir(dir: string, config = readSourceConfig(dir)): string {
  * laid out for Nuxt 3, or the `srcDir` that `nuxt.config` sets). `name` is
  * the posix-relative form for messages; `path` is the file.
  */
-export function resolveAppComponent(rootDir: string): { name: string, path: string } | undefined {
+function resolveAppComponent(rootDir: string): { name: string, path: string } | undefined {
   const folder = sourceDir(rootDir)
   return ['app.vue', 'App.vue']
     .map(file => join(folder, file))

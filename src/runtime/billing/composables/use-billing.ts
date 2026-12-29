@@ -10,7 +10,7 @@ import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import type { CatalogInterval, MeterUnit } from '../../../convex/billing/catalog.js'
 import type { Billing, EntitlementBenefit, EntitlementMeter, FormerPlan, PricedTrial, Pricing, Quota, Subscription } from '../../../convex/billing/types/records.js'
-import type { CancellationReason, ClientProrationBehavior } from '../../../convex/billing/types/base.js'
+import type { CancellationReason } from '../../../convex/billing/types/base.js'
 import type { Order } from '../../../convex/billing/types/options.js'
 import type { Campaign } from '../../../convex/events/funnel.js'
 import type { SubscriptionStatus } from '../../../convex/billing/providers/records.js'
@@ -102,11 +102,8 @@ export type PlanChangeInterval = CatalogInterval
  * What a plan change would do, before it is made ({@link UseBillingReturn.changeOf}):
  * when it takes effect, how the current period's difference is settled,
  * and the rule that decided it. The same rule the server applies
- * (`backend.billing.changePlan`), for a switch made with
- * `changePlan(price, { proration: 'invoice' })`, the one the packaged
- * confirmations make, so a confirmation of your own that switches the same
- * way says what the switch will do. So does a `changePlan` without
- * `proration`.
+ * (`backend.billing.changePlan`), so a confirmation of your own says what
+ * `changePlan(price)` will do.
  */
 export interface PlanChangePreview {
   /** The plan the subscription would switch to, by its catalog key. */
@@ -227,8 +224,8 @@ export interface BillingApi {
   // Every lifecycle action takes an optional `subscriptionId`: the server
   // resolves the caller's own single live subscription without it, and needs
   // it once `multipleSubscriptions` lets one account hold several.
-  changePlan?: FunctionReference<'action', 'public', { subscriptionId?: string, plan: string, interval?: CatalogInterval, proration?: ClientProrationBehavior }, null>
-  cancelSubscription?: FunctionReference<'action', 'public', { subscriptionId?: string, atPeriodEnd?: boolean, reason?: CancellationReason, comment?: string, offer?: false }, CancelOutcome | null>
+  changePlan?: FunctionReference<'action', 'public', { subscriptionId?: string, plan: string, interval?: CatalogInterval }, null>
+  cancelSubscription?: FunctionReference<'action', 'public', { subscriptionId?: string, atPeriodEnd?: boolean, reason?: CancellationReason, comment?: string, offer?: false }, CancelOutcome>
   getCancelFlow?: FunctionReference<'query', 'public', { subscriptionId?: string }, CancelFlow | null>
   acceptSaveOffer?: FunctionReference<'action', 'public', { offerId: string }, null>
   getWithdrawal?: Query<{ periods: Withdrawal[] } | null>
@@ -245,7 +242,7 @@ export interface BillingApi {
   syncEntitlements?: FunctionReference<'action', 'public', { checkoutId?: string }, null>
   createGiftCheckout?: FunctionReference<'action', 'public', GiftCheckoutArgs, { url: string }>
   listGifts?: FunctionReference<'query', 'public', { direction: 'received' | 'sent' }, ReceivedGift[] | SentGift[] | null>
-  claimGift?: FunctionReference<'action', 'public', { giftId: string, successUrl?: string, workspaceId?: string }, { url: string | null }>
+  claimGift?: FunctionReference<'action', 'public', { giftId: string, workspaceId?: string }, null>
   resendGift?: FunctionReference<'action', 'public', { giftId: string }, null>
   changeGiftRecipient?: FunctionReference<'action', 'public', { giftId: string, recipientEmail: string }, null>
   rescheduleGift?: FunctionReference<'action', 'public', { giftId: string, deliverAt: number }, null>
@@ -431,15 +428,6 @@ export interface SubscriptionTargetOptions {
   subscriptionId?: string
 }
 
-/** Per-call options for {@link UseBillingReturn.changePlan}. */
-export interface ChangePlanOptions extends SubscriptionTargetOptions {
-  /**
-   * Both settle the mid-period difference now, as leaving it out does.
-   * Client-selectable behaviours only — `Proration` in `nuxt-backend/billing` has the server's own too.
-   */
-  proration?: ClientProrationBehavior
-}
-
 /** Per-call options for {@link UseBillingReturn.cancel}. */
 export interface CancelOptions extends SubscriptionTargetOptions {
   /**
@@ -616,9 +604,8 @@ export interface UseBillingReturn {
   /**
    * What switching the subscription to `price` would do — when it takes
    * effect, how the period's difference is settled, and why — before
-   * `changePlan(price, { proration: 'invoice' })` makes it: what a
-   * confirmation step says. Name the `interval`: this reads no catalog, so
-   * it cannot tell a plan's only price. Pass the price's `trial`, `amount`
+   * `changePlan(price)` makes it: what a confirmation step says. Name the
+   * `interval`: this reads no catalog, so it cannot tell a plan's only price. Pass the price's `trial`, `amount`
    * and `currency` as `usePricing()` lists them, so a trial carried over is
    * told from one that ends, and a cheaper price from a dearer one; without
    * them a running trial reads as carried over, and a cheaper price as one
@@ -646,13 +633,11 @@ export interface UseBillingReturn {
    * Switch the active subscription to another plan or interval
    * (`{ plan: 'team', interval: 'year' }`). To a cheaper price, or from a
    * yearly one to a monthly one, the switch waits for the end of the period
-   * paid for, whatever
-   * `proration` says: it reads back as `pendingChange`. During a
-   * trial, a cheaper price applies at once. Any other
-   * settles the difference now, with `proration` or without it.
-   * `changeOf` describes the switch.
+   * paid for, and reads back as `pendingChange`. During a trial, a cheaper
+   * price applies at once. Any other starts now and settles the difference at
+   * once. `changeOf` describes the switch.
    */
-  changePlan: (price: PlanPrice, options?: ChangePlanOptions) => Promise<void>
+  changePlan: (price: PlanPrice, options?: SubscriptionTargetOptions) => Promise<void>
   /**
    * Cancel the active subscription — at period end by default, with the
    * customer's optional reason and comment, which go with the cancellation
@@ -884,19 +869,17 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     }),
     changePlan: (price, opts = {}) => run(async () => {
       if (!runChangePlan) notConfigured('changePlan')
-      await runChangePlan({ subscriptionId: opts.subscriptionId, plan: price.plan, ...(price.interval ? { interval: price.interval } : {}), proration: opts.proration })
+      await runChangePlan({ subscriptionId: opts.subscriptionId, plan: price.plan, ...(price.interval ? { interval: price.interval } : {}) })
     }),
     cancel: opts => run(async () => {
       if (!runCancelSubscription) notConfigured('cancel')
-      const outcome = await runCancelSubscription({
+      return await runCancelSubscription({
         subscriptionId: opts?.subscriptionId,
         atPeriodEnd: opts?.atPeriodEnd ?? true,
         reason: opts?.reason,
         comment: opts?.comment,
         ...(opts?.offer === false ? { offer: false as const } : {}),
       })
-      // A backend from before save offers answers nothing: it cancelled.
-      return outcome ?? { canceled: true as const, endsAt: null }
     }),
     acceptOffer: offer => run(async () => {
       if (!runAcceptOffer) notConfigured('acceptOffer')

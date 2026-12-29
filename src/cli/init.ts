@@ -32,7 +32,7 @@ async function addModuleToNuxtConfig(rootDir: string): Promise<'added' | 'listed
 }
 
 /** What `init --agents` did: what happened to each agent file. */
-export interface AgentFilesReport {
+interface AgentFilesReport {
   agentsMd: AgentsMdAction
   mcpJson: McpJsonAction
   /** What happened to the agent skills, by name: installed, refreshed, removed, and stale ones left. */
@@ -59,7 +59,7 @@ function refreshAgentFiles(rootDir: string, print: (line: string) => void): Agen
 }
 
 /** What `init` did: the setup (agent fields null with `--no-agents`), plus the module's place in `nuxt.config`. */
-export interface InitReport extends Omit<ProjectSetup, 'start' | 'packageManager'> {
+interface InitReport extends Omit<ProjectSetup, 'start' | 'packageManager'> {
   /** `listed`: `nuxt.config`'s modules hold `'nuxt-backend'`; `manual`: add it by hand. */
   nuxtConfig: 'listed' | 'manual'
 }

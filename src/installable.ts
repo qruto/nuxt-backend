@@ -13,7 +13,7 @@ import { finding, type PreflightFinding } from './diagnostics/findings'
 export const MANIFEST_ROUTE = '/manifest.webmanifest'
 
 /** The two sizes Chromium-based browsers require. */
-export const INSTALL_SIZES = [192, 512] as const
+const INSTALL_SIZES = [192, 512] as const
 
 /** An icon size the manifest lists. */
 export type InstallSize = (typeof INSTALL_SIZES)[number]
@@ -22,13 +22,13 @@ export type InstallSize = (typeof INSTALL_SIZES)[number]
 export type InstallIcons = Readonly<Record<InstallSize, string>>
 
 /** The icon pairs the module looks for in `public/`, in order: its own names, then the ones RealFaviconGenerator writes. */
-export const ICON_SETS: readonly InstallIcons[] = [
+const ICON_SETS: readonly InstallIcons[] = [
   { 192: '/icon-192.png', 512: '/icon-512.png' },
   { 192: '/web-app-manifest-192x192.png', 512: '/web-app-manifest-512x512.png' },
 ]
 
 /** The maskable pair the module looks for in `public/`. */
-export const MASKABLE_ICONS: InstallIcons = { 192: '/icon-maskable-192.png', 512: '/icon-maskable-512.png' }
+const MASKABLE_ICONS: InstallIcons = { 192: '/icon-maskable-192.png', 512: '/icon-maskable-512.png' }
 
 /** The Apple touch icon the module links when `public/` holds it; else the 192 px icon. */
 export const APPLE_TOUCH_ICON = '/apple-touch-icon.png'
@@ -92,7 +92,7 @@ export interface InstallableOptions {
 }
 
 /** The orientations a manifest takes: the Screen Orientation API's lock types. */
-export const INSTALL_ORIENTATIONS = ['any', 'natural', 'landscape', 'landscape-primary', 'landscape-secondary', 'portrait', 'portrait-primary', 'portrait-secondary'] as const
+const INSTALL_ORIENTATIONS = ['any', 'natural', 'landscape', 'landscape-primary', 'landscape-secondary', 'portrait', 'portrait-primary', 'portrait-secondary'] as const
 
 /** An orientation the installed app opens in. */
 export type InstallOrientation = (typeof INSTALL_ORIENTATIONS)[number]

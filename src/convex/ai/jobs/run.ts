@@ -419,10 +419,10 @@ export function createRun(core: QueueCore, { billStep, chargeMade, requireRefund
 // ── What the queue's functions read and write, as plain data ──────────────
 
 /** How a workflow ended, as its onComplete hands it over. */
-export type WorkflowResult = { kind: 'success', returnValue: unknown } | { kind: 'failed', error: string } | { kind: 'canceled' }
+type WorkflowResult = { kind: 'success', returnValue: unknown } | { kind: 'failed', error: string } | { kind: 'canceled' }
 
 /** A job's end, from its workflow's: done with its result, failed with the catalog error it carried, or canceled. */
-export function endOf(jobId: string, result: WorkflowResult): { outcome: 'done' | 'failed' | 'canceled', result?: unknown, error?: Record<string, unknown> } {
+function endOf(jobId: string, result: WorkflowResult): { outcome: 'done' | 'failed' | 'canceled', result?: unknown, error?: Record<string, unknown> } {
   if (result.kind === 'success') return defined({ outcome: 'done' as const, result: result.returnValue })
   if (result.kind === 'canceled') return { outcome: 'canceled' }
   const carried = payloadOfMessage(result.error)
@@ -431,7 +431,7 @@ export function endOf(jobId: string, result: WorkflowResult): { outcome: 'done' 
 }
 
 /** `job.progress` as the job row keeps it, checked. */
-export function checkedProgress(progress: JobProgress | undefined): JobProgress {
+function checkedProgress(progress: JobProgress | undefined): JobProgress {
   const { done, total } = progress ?? { done: Number.NaN, total: Number.NaN }
   if (Number.isFinite(done) && Number.isFinite(total) && done >= 0 && total >= 0) return progress!
   throw new TypeError('[nuxt-backend] job.progress: `done` and `total` are numbers of 0 or more.')

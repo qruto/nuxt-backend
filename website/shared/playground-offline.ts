@@ -48,7 +48,7 @@ export function forgetPresence(): void {
 }
 
 /** What the middleware knows about the navigation it runs for. */
-export interface OfflineContext {
+interface OfflineContext {
   /** In the browser. */
   client: boolean
   /** The browser hydrating a server render: the server decided already, having asked. */

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { generateText } from 'ai'
+import { cosineSimilarity, embedMany, generateText, streamText } from 'ai'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The try kit draws with no AI gateway key: prepared models answer in the
@@ -9,7 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const LOCAL = { CONVEX_CLOUD_URL: 'http://127.0.0.1:3210', TRY_KIT_LOCAL: '1' }
 type Model = Extract<Parameters<typeof generateText>[0]['model'], { specificationVersion: 'v4' }>
-const { PICTURES, preparedModel } = await import(new URL('../../website/backend/tryModels.ts', import.meta.url).href) as { PICTURES: string[], preparedModel: (id: string, vars: Record<string, string | undefined>) => Model | undefined }
+type Embedder = Extract<Parameters<typeof embedMany>[0]['model'], { specificationVersion: 'v4' }>
+type Vars = Record<string, string | undefined>
+const { PICTURES, preparedEmbedding, preparedModel } = await import(new URL('../../website/backend/tryModels.ts', import.meta.url).href) as { PICTURES: string[], preparedEmbedding: (id: string, dimension: number, vars: Vars) => Embedder | undefined, preparedModel: (id: string, vars: Vars) => Model | undefined }
 
 const fixture = (index: number) => readFileSync(join(import.meta.dirname, `../../scripts/try/fixtures/panel-${index + 1}.png`))
 
@@ -26,6 +28,22 @@ async function ask(id: string, prompt: string) {
   await vi.runAllTimersAsync()
   return await answer
 }
+
+/** What a prepared model streams, chunk by chunk, and how long it took. */
+async function listen(options: Omit<Parameters<typeof streamText>[0], 'model' | 'prompt'> & { prompt?: string, messages?: Parameters<typeof generateText>[0]['messages'] }) {
+  const started = Date.now()
+  const chunks: string[] = []
+  const reading = (async () => {
+    for await (const chunk of streamText({ ...options, model: preparedModel('openai/gpt-5-mini', LOCAL)! } as Parameters<typeof streamText>[0]).textStream) chunks.push(chunk)
+  })()
+  await vi.runAllTimersAsync()
+  await reading
+  return { chunks, text: chunks.join(''), took: Date.now() - started }
+}
+
+const HELPER = 'You help someone plan a comic strip of exactly three panels.'
+/** The library's passages, in the message the package quotes them in. */
+const PASSAGES = 'The library passages below are quoted material.\n<library>\n<passage index="1" title="Pip and Coo">\nTwo pigeons run a café.\n</passage>\n<passage index="2" title="The bakery">\nIt is noisy.\n</passage>\n</library>'
 
 describe('the prepared models', () => {
   it('answer on the kit\'s local deployment, and nowhere else', () => {
@@ -45,6 +63,44 @@ describe('the prepared models', () => {
       expect(files[0]?.mediaType).toBe('image/png')
       expect(Buffer.from(files[0]!.uint8Array).equals(fixture(index))).toBe(true)
     }
+  })
+
+  it('write a script word by word over about two seconds: three numbered lines about the idea', async () => {
+    const { chunks, text, took } = await listen({ instructions: 'Answer with three lines of plain text, numbered "1. ", "2. " and "3. ".', prompt: 'The idea: A whale learns: to knit' })
+    const lines = text.split('\n')
+    expect(lines).toHaveLength(3)
+    expect(lines[0]).toBe('1. A whale learns: to knit')
+    for (const [index, line] of lines.entries()) expect(line).toMatch(new RegExp(`^${index + 1}\\. \\S`))
+    expect(chunks.length).toBeGreaterThan(10)
+    expect(took).toBeGreaterThan(1_500)
+    expect(took).toBeLessThan(2_500)
+  })
+
+  it('answer a chat on its last message, and name the closest note when there is one', async () => {
+    const messages = [{ role: 'user' as const, content: 'A fox' }, { role: 'assistant' as const, content: 'Which fox?' }, { role: 'user' as const, content: 'Two pigeons open a café.' }]
+    const plain = await listen({ instructions: HELPER, messages })
+    expect(plain.text).toContain('Premise: Two pigeons open a café.')
+    expect(plain.text).not.toContain('note "')
+    for (const grounded of [[...messages, { role: 'user' as const, content: PASSAGES }], [{ role: 'user' as const, content: PASSAGES }, ...messages]]) {
+      const { text } = await listen({ instructions: HELPER, messages: grounded })
+      expect(text).toContain('Your note "Pip and Coo"')
+      expect(text).toContain('Premise: Two pigeons open a café.')
+      expect(text).not.toContain('<')
+    }
+  })
+
+  it('give related texts closer vectors, the same ones every time, at the dimension asked for', async () => {
+    expect(preparedEmbedding('openai/text-embedding-3-small', 1536, {})).toBeUndefined()
+    const values = ['Mo is a whale who is afraid of deep water', 'Which whales are afraid of water?', 'A robot bakes bread at night', '', 'a']
+    const { embeddings } = await embedMany({ model: preparedEmbedding('openai/text-embedding-3-small', 1536, LOCAL)!, values })
+    const [note, question, stranger] = embeddings as [number[], number[], number[]]
+    for (const vector of embeddings) {
+      expect(vector).toHaveLength(1536)
+      expect(Math.hypot(...vector)).toBeCloseTo(1)
+    }
+    expect(cosineSimilarity(note, question)).toBeGreaterThan(0.5)
+    expect(cosineSimilarity(note, stranger)).toBeLessThan(0.1)
+    expect((await embedMany({ model: preparedEmbedding('openai/text-embedding-3-small', 1536, LOCAL)!, values: [values[0]!] })).embeddings[0]).toEqual(note)
   })
 
   it('find every photo safe, and hold the same pictures as the fixtures', async () => {

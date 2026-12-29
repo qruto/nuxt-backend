@@ -144,7 +144,7 @@ When a page of yours [replaces a private one](/docs/build/ui/customize/parts#rep
 
 A page rendered for a signed-in person contains their session. So the package turns every cache off for private pages, packaged and yours, and sends `cache-control: private, no-store`. Translated copies such as `/fr/settings` are covered too, and every `alias` of your page.
 
-Give cache rules only to the public pages they are for, and never to the whole app:
+The server renders a cached page signed out, for everyone, and the browser loads the session afterwards. A page that needs sign-in would send everyone to the sign-in page. So give cache rules only to the public pages they are for, and never to the whole app:
 
 ```ts [nuxt.config.ts]
 export default defineNuxtConfig({

@@ -22,4 +22,5 @@ export const LAST_OF_0_6_RENAMES: readonly Rename[] = [
   { release: '0.8.0', kind: 'export', from: 'purchaserEmail', to: 'purchaserUserId', change: 'removed', section: LAST_OF_0_6, note: 'an optional field of `Gift` that 0.7 never wrote', scope: GIFT_READERS, match: '\\bpurchaserEmail\\b' },
   { release: '0.8.0', kind: 'export', from: 'billingCustomerId', to: 'purchaserEntityId', change: 'removed', section: LAST_OF_0_6, note: 'an optional field of `Gift` that 0.7 never wrote', scope: GIFT_READERS, match: '\\bbillingCustomerId\\b' },
   { release: '0.8.0', kind: 'export', from: 'discountId', to: null, change: 'removed', section: LAST_OF_0_6, note: 'an optional field of `Gift` that 0.7 never wrote; the `discountId` of a checkout stays', scope: GIFT_READERS, match: '\\bgift\\??\\.discountId\\b' },
+  { release: '0.8.0', kind: 'export', from: 'claimOrderId', to: null, change: 'removed', section: LAST_OF_0_6, note: 'an optional field of `Gift` that 0.7 never wrote', scope: GIFT_READERS, match: '\\bclaimOrderId\\b' },
 ]

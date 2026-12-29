@@ -72,7 +72,7 @@ export const DEFAULT_EMAIL_COLORS: Readonly<EmailColors> = {
 }
 
 /** The package's default fonts: the system's own, in both stacks. */
-export const DEFAULT_EMAIL_FONTS: Readonly<EmailFonts> = { heading: SYSTEM_STACK, body: SYSTEM_STACK }
+const DEFAULT_EMAIL_FONTS: Readonly<EmailFonts> = { heading: SYSTEM_STACK, body: SYSTEM_STACK }
 
 const COLOR_KEYS = ['background', 'card', 'text', 'accent', 'accentText'] as const
 const FONT_KEYS = ['heading', 'body'] as const

@@ -345,11 +345,7 @@ export function createBillingFunctions(
       ...subscriptionTargetArgs,
       plan: v.string(),
       interval: v.optional(vInterval),
-      // Deliberately narrower than `Proration`: see
-      // {@link ClientProrationBehavior}. `next_period` / `reset` would let any
-      // signed-in customer take an immediate upgrade that is not invoiced
-      // until the next cycle, so they never come off the wire.
-      proration: v.optional(v.union(v.literal('invoice'), v.literal('prorate'))),
+      // No `atPeriodEnd`: only app code puts off a switch to a dearer plan, never the customer who would pay for it.
     },
     handler: async (ctx, args) => {
       await switchPlan(ctx, args)

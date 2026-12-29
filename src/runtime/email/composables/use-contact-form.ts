@@ -6,6 +6,7 @@ import { CONTACT_MESSAGE_MAX, CONTACT_MESSAGE_MIN, contactProblem } from '../../
 import { useActiveLocale } from '../../core/utils/active-locale'
 import { type BackendError, failureOf, isTransient, secondsToWait } from '../../core/utils/backend-error'
 import { defineBindings } from '../../core/utils/bindings'
+import { useHydrated } from '../../core/utils/hydrated'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useHumanCheck } from '../../protection/composables/use-human-check'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
@@ -133,7 +134,9 @@ export function useContactForm(options: UseContactFormOptions = {}): UseContactF
   const phase = ref<ContactFormState>('ready')
   const error = ref<BackendError | null>(null)
 
-  const isSignedIn = computed(() => auth?.isAuthenticated.value === true)
+  // The server renders the visitor's fields, so the browser's first render does too.
+  const hydrated = useHydrated()
+  const isSignedIn = computed(() => hydrated.value && auth?.isAuthenticated.value === true)
   const count = computed(() => message.value.trim().length)
   const errorField = computed<ContactField | null>(() => {
     const field = error.value?.code === 'invalid_input' ? error.value.data.field : null

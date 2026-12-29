@@ -13,7 +13,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url))
 const DOM_EVENTS = new Set(['click', 'dblclick', 'keydown', 'keyup', 'focus', 'blur', 'focusin', 'focusout', 'input', 'change', 'submit', 'mouseenter', 'mouseleave', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'pointerenter', 'pointerleave', 'scroll', 'wheel', 'touchstart', 'touchend', 'contextmenu'])
 
 /** `signed-in`, `signedIn` and `onSignedIn` read the same, as Vue matches them. */
-export function eventKey(name: string): string {
+function eventKey(name: string): string {
   return name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase())
 }
 

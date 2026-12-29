@@ -8,7 +8,10 @@
     "build": "nuxt build"
   },
   "dependencies": {
+    "@convex-dev/agent": "^0.7.9",
+    "@convex-dev/persistent-text-streaming": "^0.3.5",
     "@convex-dev/presence": "^0.4.1",
+    "@convex-dev/rag": "^0.7.8",
     "@convex-dev/rate-limiter": "^0.5.0",
     "@convex-dev/sharded-counter": "^0.2.3",
     "@convex-dev/workflow": "^0.5.1",
@@ -27,7 +30,7 @@
     "docus": "^5.15.0",
     "nuxt": "catalog:",
     "nuxt-backend": "workspace:*",
-    "nuxt-convex-module": "^0.17.0",
+    "nuxt-convex-module": "^0.17.1",
     "vue": "^3.5.46",
     "vue-router": "^5.3.1",
     "zod": "^4.6.7"

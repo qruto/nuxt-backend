@@ -19,7 +19,7 @@ import { loadCatalog } from './doctor'
 // billing entity back on the free plan, in the new organization.
 
 /** What the reset clears: the customer links, the subscriptions and the plan changes the backend keeps, then the entitlements with their balances, and the grants that filled those: one left would keep its month's credits from being granted again. */
-export const RESET_TABLES = [
+const RESET_TABLES = [
   { component: 'backend', table: 'billingCustomers' },
   { component: 'backend', table: 'billingSubscriptions' },
   { component: 'backend', table: 'billingPlannedChanges' },

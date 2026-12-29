@@ -49,8 +49,17 @@ agent files and skills.
 
 | Was | Now | Change | Note |
 |---|---|---|---|
-| `changePlan(price, { proration })` | `changePlan(price, { proration }), at the end of the paid period for a cheaper plan` | reshaped | a move to a cheaper price made at once is now a `pendingChange`, on every provider: on Creem, which keeps none, the backend keeps it, and a change from yearly to monthly works there too |
+| `changePlan(price, { proration })` | `changePlan(price)` | reshaped | `proration` is refused: a dearer price settles the difference at once, as it did with any value a page could send. A cheaper price made at once is now a `pendingChange`, on every provider: on Creem, which keeps none, the backend keeps it, and a change from yearly to monthly works there too |
+| `proration: 'next_period'` | `atPeriodEnd: true` | renamed | of `backend.billing.changePlan`, in server code only. The other values did nothing: delete them |
+| `Proration` | — | removed | the type, from `nuxt-backend/billing`: its one value that did something is `atPeriodEnd: true` |
 | `changeOf({ plan, interval })` | `changeOf({ plan, interval, amount, currency })` | reshaped | a cheaper price waits for the end of the period paid for (`rule: 'cheaper'`): without the price's `amount` and `currency` it reads as a switch made now |
+
+## [Two lifecycle emails name what starts them](https://nuxt-backend.dev/docs/operate/releases/upgrade#two-lifecycle-emails-name-what-starts-them)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `creditsLow` | `creditsLow, with ai.credits.lowBalanceThreshold` | reshaped | without the threshold the push fails: 0.7 took the flow and never sent it |
+| `checkoutAbandoned` | `checkoutAbandoned, with billing.lifecycle.abandonedCheckout` | reshaped | without that option the push fails: 0.7 took the flow and never sent it |
 
 ## [An email series' finished runs are removed](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-email-series-finished-runs-are-removed)
 
@@ -169,6 +178,16 @@ agent files and skills.
 | `spendCredits({ name })` | `spendCredits({ meter })` | reshaped | a spend that names no `meter` (nor `meterId`) throws, where 0.7 charged and recorded nothing |
 | `refundCredits({ metadata })` | — | removed | it was never stored: delete it |
 
+## [Receiving a gift opens no checkout](https://nuxt-backend.dev/docs/operate/releases/upgrade#receiving-a-gift-opens-no-checkout)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `useGifts().claim(giftId, { successUrl, redirect })` | `useGifts().claim(giftId)` | reshaped | delete both options, which did nothing (`workspaceId` stays), and any test of the answer: it resolves with nothing once the gift is received, and rejects when it is refused |
+| `useGiftList().claim(giftId)` | `useGiftList().claim(giftId)` | reshaped | it resolves `true` when the gift was received and `false` when not, where 0.7 gave `'claimed'` and `null`; `'opened'` never came |
+| `GiftClaimOutcome` | — | removed | `useGiftList().claim()` resolves a boolean |
+| `api.backend.claimGift` | `api.backend.claimGift` | reshaped | it refuses `successUrl` and answers `null`, where 0.7 answered `{ url: null }` |
+| `backend.gift.claimOpened` | — | removed | nothing showed it: delete your wording or translation of it |
+
 ## [A component's own composable is imported from `#backend/headless`](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-components-own-composable-is-imported-from-backendheadless)
 
 | Was | Now | Change | Note |
@@ -222,6 +241,13 @@ agent files and skills.
 |---|---|---|---|
 | `t.withIdentity({ subject })` | `asUser(t)` | reshaped | in tests: a write, and every `member` and `admin` function, refuses an identity with no live session as `unauthenticated`; `asUser` from `nuxt-backend/test` makes the account and the session |
 
+## [A cached page and a changed query start empty](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-cached-page-and-a-changed-query-start-empty)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `useAsyncQuery` | `useAsyncQuery` | reshaped | only where its arguments change: `data` is `undefined` and `status` is `'pending'` until the new arguments have an answer, where it showed the first result again |
+| `nuxt-convex-module` | `^0.17.1` | reshaped | only an app that lists it itself: an older range can install a second copy |
+
 ## [A retention rule's time is a number](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-retention-rules-time-is-a-number)
 
 | Was | Now | Change | Note |
@@ -259,3 +285,4 @@ agent files and skills.
 | `purchaserEmail` | `purchaserUserId` | removed | an optional field of `Gift` that 0.7 never wrote |
 | `billingCustomerId` | `purchaserEntityId` | removed | an optional field of `Gift` that 0.7 never wrote |
 | `discountId` | — | removed | an optional field of `Gift` that 0.7 never wrote; the `discountId` of a checkout stays |
+| `claimOrderId` | — | removed | an optional field of `Gift` that 0.7 never wrote |

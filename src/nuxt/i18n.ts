@@ -60,7 +60,7 @@ export function appLocales(nuxt: Nuxt): AppLocale[] {
 }
 
 /** The languages the package has messages in: `runtime/locales/<language>.json`. */
-export const PACKAGED_LANGUAGES: readonly string[] = ['en', ...TRANSLATED_LOCALES]
+const PACKAGED_LANGUAGES: readonly string[] = ['en', ...TRANSLATED_LOCALES]
 
 /**
  * The language of the package's messages a locale reads: its code's

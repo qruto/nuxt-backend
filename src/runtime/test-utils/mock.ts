@@ -204,7 +204,7 @@ export const registry: Registry = {
 }
 
 /** A function or method name as the mock keys it. */
-export function nameOf(name: BackendMockName): string {
+function nameOf(name: BackendMockName): string {
   return typeof name === 'string' ? name : getFunctionName(name)
 }
 

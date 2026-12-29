@@ -17,7 +17,7 @@
 const PROVIDER_API = 'https://api.resend.com'
 
 /** How far back the inbox reads: long enough to read a code. */
-export const SANDBOX_INBOX_WINDOW_MS = 60 * 60 * 1000
+const SANDBOX_INBOX_WINDOW_MS = 60 * 60 * 1000
 
 /** The most messages the inbox returns for one address, newest first. */
 export const SANDBOX_INBOX_LIMIT = 10

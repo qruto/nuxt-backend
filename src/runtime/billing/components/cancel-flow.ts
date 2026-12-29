@@ -16,7 +16,7 @@ import { type BackendError, failureOf } from '../../core/utils/backend-error'
  * The provider's eight cancellation reasons, in the order `<CancelFlow>`
  * asks them: the ones a save offer most often answers first.
  */
-export const CANCELLATION_REASONS: readonly CancellationReason[] = ['too_expensive', 'unused', 'missing_features', 'switched_service', 'too_complex', 'low_quality', 'customer_service', 'other']
+const CANCELLATION_REASONS: readonly CancellationReason[] = ['too_expensive', 'unused', 'missing_features', 'switched_service', 'too_complex', 'low_quality', 'customer_service', 'other']
 
 /**
  * Where `<CancelFlow>` stands: the optional question, the one offer, the

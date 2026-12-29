@@ -1,7 +1,9 @@
 import { v } from 'convex/values'
-import { components } from './_generated/api'
-import { env, internalMutation, type MutationCtx } from './_generated/server'
+import { components, internal } from './_generated/api'
+import { env, internalAction, internalMutation, type MutationCtx } from './_generated/server'
 import { backend } from './backend'
+import { NOTES_STORE, notes as library } from './library'
+import { localDeploymentRefusal } from './tryLocal'
 
 const { events: audit } = backend
 
@@ -24,27 +26,6 @@ const { events: audit } = backend
  * deployment may hold. This file is the site's own (scripts/sync-panels.mjs
  * never writes it): Panels, the template, knows nothing of the kit.
  */
-
-/** The marker the try kit (`pnpm try`) sets on the local deployment it seeds, and on no other. */
-const LOCAL_MARKER = 'TRY_KIT_LOCAL'
-
-/**
- * Why these functions refuse to run here, or `null` on a local deployment:
- * one serving from a loopback address that the kit marked local. A
- * loopback URL alone is no proof (a self-hosted backend serves from
- * `127.0.0.1` unless its operator says otherwise), so the marker must be
- * there too.
- */
-export function localDeploymentRefusal(vars: Readonly<Record<string, string | undefined>>): string | null {
-  let host = ''
-  try {
-    host = new URL(vars.CONVEX_CLOUD_URL ?? '').hostname
-  }
-  catch { /* no URL: refused below */ }
-  if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) return 'The try kit seeds local deployments only: this one does not serve from a loopback address.'
-  if (vars[LOCAL_MARKER] !== '1') return `The try kit seeds local deployments only: this one lacks the ${LOCAL_MARKER} marker the try kit sets on its local deployment.`
-  return null
-}
 
 // The deployment's env, typed (`./_generated/server`). The marker is not
 // declared in convex.config.ts, which is Panels' own file: the kit sets it
@@ -250,6 +231,46 @@ export const seedStrips = internalMutation({
       created.push(strip.idea)
     }
     return created
+  },
+})
+
+/**
+ * Take a place in the workspace's `notes` quota for a note of the kit's, as
+ * `library.add` takes one; `false` when a note of that title is there
+ * already, or no place is left.
+ */
+export const claimNote = internalMutation({
+  args: { workspaceId: v.string(), title: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, { workspaceId, title }): Promise<boolean> => {
+    requireLocalDeployment()
+    const { page } = await ctx.runQuery(components.backend.ai.listDocuments, { store: NOTES_STORE, owner: workspaceId, paginationOpts: { numItems: 100, cursor: null } })
+    if (page.some(note => note.title === title)) return false
+    const { limit, used } = await backend.billing.getQuota(ctx, 'notes', { userId: workspaceId })
+    if (limit !== 'unlimited' && used >= limit) return false
+    await backend.billing.requireQuota(ctx, 'notes', 1, { userId: workspaceId })
+    return true
+  },
+})
+
+/**
+ * Put notes in the library of the writers' room, each in the workspace it
+ * is for, counted in its quota and embedded as the app's own (`addDocument`):
+ * by the prepared model with no AI gateway key (tryModels.ts). Idempotent: a
+ * note already there, by its title, is kept. Returns the titles it added.
+ */
+export const seedNotes = internalAction({
+  args: { notes: v.array(v.object({ workspaceId: v.string(), title: v.string(), text: v.string() })) },
+  returns: v.array(v.string()),
+  handler: async (ctx, { notes }): Promise<string[]> => {
+    requireLocalDeployment()
+    const added: string[] = []
+    for (const { workspaceId, title, text } of notes) {
+      if (!await ctx.runMutation(internal.personas.claimNote, { workspaceId, title })) continue
+      await library.addDocument(ctx, { namespace: workspaceId, title, text })
+      added.push(title)
+    }
+    return added
   },
 })
 

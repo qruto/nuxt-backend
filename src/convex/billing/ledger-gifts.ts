@@ -192,7 +192,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
    * cancellation, then the pack's credits granted to the entity once,
    * under the gift's key, and the gift marked claimed.
    */
-  const claim = async (ctx: RunWriteCtx, gift: Gift, recipient: { userId: string, email: string }, entityId: string): Promise<{ url: null }> => {
+  const claim = async (ctx: RunWriteCtx, gift: Gift, recipient: { userId: string, email: string }, entityId: string): Promise<void> => {
     // The terms bought; a gift from before they were kept reads the catalog.
     const credits = gift.packCredits ?? packCredits(gift.pack)
     if (!credits) {
@@ -208,7 +208,6 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
     const credited = granted ? entityId : (await ctx.runQuery(ledger.grantedTo, { externalId }) ?? entityId)
     await ctx.runMutation(gifts.markClaimed, { giftId: gift.id, userId: recipient.userId, entityId: credited })
     await kit.recordClaimed(ctx, gift, credited, recipient.userId)
-    return { url: null }
   }
 
   /** End an unclaimed gift whose purchase was refunded, or its dispute lost. */

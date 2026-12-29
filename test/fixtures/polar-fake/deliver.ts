@@ -59,7 +59,7 @@ const DELIVERY_LOG = 100
 const REDELIVERABLE = 200
 
 /** Add a delivery to the log the home page lists, newest first, the oldest dropped past its length. */
-export function logDelivery(state: FakeState, entry: DeliveryRecord): void {
+function logDelivery(state: FakeState, entry: DeliveryRecord): void {
   state.deliveries.unshift(entry)
   state.deliveries.length = Math.min(state.deliveries.length, DELIVERY_LOG)
 }

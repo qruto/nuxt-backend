@@ -15,7 +15,7 @@
 
   [data-security='add-passkey'] {
     align-self: flex-start;
-    background: var(--bk-accent);
+    background: var(--bk-background-accent, var(--bk-accent));
     border-color: var(--bk-accent);
     color: var(--bk-on-accent);
   }
@@ -52,7 +52,7 @@
   }
 
   [data-security='passkey-only-on'] {
-    background: var(--bk-accent);
+    background: var(--bk-background-accent, var(--bk-accent));
     border-color: var(--bk-accent);
     color: var(--bk-on-accent);
   }

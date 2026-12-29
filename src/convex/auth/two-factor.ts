@@ -25,10 +25,10 @@ export const TWO_FACTOR_STEP_PLUGIN_ID = 'two-factor-after-code'
 export const REAUTHENTICATION_PLUGIN_ID = 'reauthentication-second-step'
 
 /** How long the second step waits for the app's code, in seconds. */
-export const TWO_FACTOR_CHALLENGE_SECONDS = 600
+const TWO_FACTOR_CHALLENGE_SECONDS = 600
 
 /** How long a device the person trusted skips the second step, in seconds (thirty days). */
-export const TRUSTED_DEVICE_SECONDS = 30 * 24 * 60 * 60
+const TRUSTED_DEVICE_SECONDS = 30 * 24 * 60 * 60
 
 type TwoFactorPlugin = ReturnType<typeof twoFactor>
 type AfterHook = NonNullable<NonNullable<BetterAuthPlugin['hooks']>['after']>[number]

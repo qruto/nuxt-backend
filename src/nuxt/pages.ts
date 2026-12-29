@@ -19,7 +19,8 @@ const CACHES_DOCS_URL = 'https://nuxt-backend.dev/docs/build/ui#caches'
  * private page. The page's own rules keep its exact path out of every cache,
  * and the exact path is all they cover: Nitro matches paths case-sensitively
  * where the router does not, so `/SETTINGS` renders the settings page under
- * the wildcard's cache, and a signed-in render carries the session's token.
+ * the wildcard's cache. A page stored for everyone renders signed out (the
+ * base module reads no session for it), so there it sends everyone to sign in.
  * Read when Nitro starts, with every module's rules in and normalized (`swr`
  * then also shows as `cache`, so only `swr` is named).
  */
@@ -39,7 +40,7 @@ function cachedPrivatePagesWarning(routeRules: Record<string, unknown>, paths: r
     return `\`routeRules['${pattern}']\` (${named.join(', ')}) covers ${covered.join(', ')}`
   })
   const sample = covering[0]!.paths[0]!
-  return `A wildcard cache rule covers the private pages: ${rules.join('; ')}. Their own rules keep those exact paths out of every cache, but Nitro matches paths case-sensitively and the router does not: ${sample.toUpperCase()} renders the page at ${sample} under the wildcard's cache, and a signed-in render carries the session's token.`
+  return `A wildcard cache rule covers the private pages: ${rules.join('; ')}. Their own rules keep those exact paths out of every cache, but Nitro matches paths case-sensitively and the router does not: ${sample.toUpperCase()} renders the page at ${sample} under the wildcard's cache. A cached page renders signed out for everyone, so there it sends signed-in people to the sign-in page too.`
     + `\n  ↳ Scope \`swr\`, \`isr\` and \`cache\` rules to the public pages they are for (\`'/blog/**'\`, \`'/'\`): ${CACHES_DOCS_URL}`
 }
 

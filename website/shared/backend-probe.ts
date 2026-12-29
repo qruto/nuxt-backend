@@ -21,7 +21,7 @@ export type ProbeFetch = (path: string, options: { baseURL: string, timeout: num
  *   elsewhere may be slow or failing for a moment, and its pages handle that
  *   themselves.
  */
-export type BackendProbe = 'live' | 'absent' | 'unsure'
+type BackendProbe = 'live' | 'absent' | 'unsure'
 
 /** Connection errors that mean nothing listens there, or there is no such host. */
 const NOTHING_THERE = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', 'EADDRNOTAVAIL'])

@@ -191,8 +191,7 @@ function eventProblem(name: string): string | null {
 }
 
 /** A mutation's or an action's ctx: what tracking an event needs. */
-export type EmailRunCtx = Pick<GenericActionCtx<GenericDataModel>, 'runMutation'> & Partial<Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>>
-type RunCtx = EmailRunCtx
+type RunCtx = Pick<GenericActionCtx<GenericDataModel>, 'runMutation'> & Partial<Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>>
 
 /** What `email.automations` and `email.lifecycle` need from the email domain. */
 interface LifecycleDeps {

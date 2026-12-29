@@ -33,7 +33,7 @@ export const SIGNED_URL_REFRESH_MS = 30 * 60 * 1000
  * Signed URLs working this long or longer do not read the URL clock: a page
  * holds one for less than its life (a share page's 7-day preview card).
  */
-export const SIGNED_URL_CLOCK_MAX_MS = 24 * 60 * 60 * 1000
+const SIGNED_URL_CLOCK_MAX_MS = 24 * 60 * 60 * 1000
 
 /** The longest a signed URL works: seven days. */
 export const MAX_SIGNED_URL_TTL = 7 * 24 * 60 * 60 * 1000

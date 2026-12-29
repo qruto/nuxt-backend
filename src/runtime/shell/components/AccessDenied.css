@@ -54,6 +54,7 @@
     align-items: center;
     padding: 0.55rem 0.9rem;
     border: var(--bk-border-width-control, var(--bk-border-width)) solid var(--bk-edge);
+    background: var(--bk-background-control, transparent);
     box-shadow: var(--_bk-press-shadow, var(--bk-shadow-control));
     translate: var(--_bk-press-offset);
     font: inherit;
@@ -67,7 +68,7 @@
 
   [data-access='home'] {
     border-color: var(--bk-accent);
-    background: var(--bk-accent);
+    background: var(--bk-background-accent, var(--bk-accent));
     color: var(--bk-on-accent);
   }
 

@@ -9,7 +9,7 @@ const { errorMessage } = useLabels('errors')
 </script>
 
 <template>
-  <!-- The error first: after a refusal, `strip` still holds the answer before it. -->
+  <!-- The error first: after a refusal, `strip` is empty, as it is while it loads. -->
   <template v-if="error">
     <h1>Strip</h1>
     <p role="alert">

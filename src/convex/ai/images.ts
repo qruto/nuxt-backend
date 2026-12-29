@@ -35,7 +35,7 @@ type Env = Readonly<Record<string, string | undefined>>
 const runtimeEnv = (): Env => (typeof process === 'undefined' ? {} : process.env)
 
 /** The id an image model is known by. */
-export function imageModelId(model: AiImageModel): string {
+function imageModelId(model: AiImageModel): string {
   return typeof model === 'string' ? model : model.modelId
 }
 

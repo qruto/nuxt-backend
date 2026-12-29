@@ -32,7 +32,7 @@ export type { JobTier } from '../jobs-policy.js'
 // end) and `jobs:billJob` (the charge, the refund and the cost report).
 
 /** The module `backend.ai.defineQueue` lives in: the queue schedules its own functions there, by name. */
-export const MODULE = 'jobs'
+const MODULE = 'jobs'
 export const RUN_QUEUE = makeFunctionReference<'mutation'>(`${MODULE}:runQueue`) as unknown as FunctionReference<'mutation', 'internal'>
 export const BILL_JOB = makeFunctionReference<'action'>(`${MODULE}:billJob`) as unknown as FunctionReference<'action', 'internal'>
 

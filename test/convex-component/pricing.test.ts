@@ -195,8 +195,8 @@ describe('pricing on the fake provider, end to end', () => {
     expect(await balance(ada)).toBe(6000)
     const orders = Object.keys(fake.state.orders).length
 
-    // Asked to settle the difference now, it is scheduled all the same.
-    await ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro', interval: 'month', proration: 'prorate' })
+    // Not asked to wait, it is scheduled all the same.
+    await ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro', interval: 'month' })
     await fake.idle()
 
     expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: { plan: 'pro', interval: 'month' } })

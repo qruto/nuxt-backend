@@ -15,7 +15,7 @@ export interface StatusReport {
 }
 
 /** Each state's light: on, half lit, off, and the failure mark doctor prints. */
-export const STATE_GLYPH: Record<CapabilityState, string> = { live: '●', test: '◐', missing: '○', failing: '✗' }
+const STATE_GLYPH: Record<CapabilityState, string> = { live: '●', test: '◐', missing: '○', failing: '✗' }
 
 /**
  * Whether stdout shows colour: a terminal that has colours, as the terminal

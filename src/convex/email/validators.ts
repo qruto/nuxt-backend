@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
 
 /** One address or a list — every recipient field of a transactional email. */
-export const vRecipient = v.union(v.string(), v.array(v.string()))
+const vRecipient = v.union(v.string(), v.array(v.string()))
 
 /**
  * The argument validators of a transactional send, shared verbatim by the

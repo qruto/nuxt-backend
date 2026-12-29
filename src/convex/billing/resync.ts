@@ -32,7 +32,7 @@ import type { RunWriteCtx } from './types/base.js'
  * entity read again, gone or given up on, or `custom_entities` for a sweep
  * of an app whose entities are its own, which only it can name.
  */
-export type ResyncOutcome = { queued: number, more: boolean } | 'synced' | 'gone' | 'failed' | 'custom_entities'
+type ResyncOutcome = { queued: number, more: boolean } | 'synced' | 'gone' | 'failed' | 'custom_entities'
 
 /** The least time between two entities' reads: at most sixty a minute, under the sandbox's hundred requests. */
 const RESYNC_SPACING_MS = 1000

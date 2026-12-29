@@ -51,8 +51,8 @@ export interface EmailCaps {
 export const PER_WEEK_MAX = 50
 
 /** The provider's limits on a topic's words. */
-export const TOPIC_NAME_MAX = 50
-export const TOPIC_DESCRIPTION_MAX = 200
+const TOPIC_NAME_MAX = 50
+const TOPIC_DESCRIPTION_MAX = 200
 
 /** How long a double opt-in confirmation link works. */
 export const CONFIRMATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
@@ -88,7 +88,7 @@ export function topicConsentKind(key: string): string {
 const TOPIC_KEY = /^[a-z][A-Za-z0-9]{0,39}$/
 
 /** A time of day as minutes since midnight, or `null` for anything that is no `HH:MM`. */
-export function clockMinutes(value: string): number | null {
+function clockMinutes(value: string): number | null {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value)
   return match ? Number(match[1]) * 60 + Number(match[2]) : null
 }
@@ -169,7 +169,7 @@ export function isTimeZone(value: string): boolean {
 }
 
 /** The minutes since midnight at `at` in a time zone; UTC when the zone is unknown. */
-export function localMinutes(at: number, timeZone: string | undefined): number {
+function localMinutes(at: number, timeZone: string | undefined): number {
   const zone = timeZone && isTimeZone(timeZone) ? timeZone : 'UTC'
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at)
   const hour = Number(parts.find(part => part.type === 'hour')?.value ?? 0)

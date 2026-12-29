@@ -61,7 +61,7 @@ export function canAsk(state: Coordinator): boolean {
 }
 
 /** The refusal a cancelled sign-in rejects with. */
-export function cancelled(): Error {
+function cancelled(): Error {
   return backendError('reauthentication_required', {}, '[nuxt-backend] The person cancelled the sign-in this action needed.')
 }
 

@@ -143,7 +143,7 @@
       "domain": "billing",
       "kind": "action",
       "visibility": "public",
-      "args": "2b3cfa15b8d476be",
+      "args": "1b71d9d7fbd1134a",
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "user",
@@ -180,8 +180,8 @@
       "domain": "billing",
       "kind": "action",
       "visibility": "public",
-      "args": "b53e13e238394180",
-      "returns": "1ef1ca902aead000",
+      "args": "af05ac0a44e3c16c",
+      "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "user",
         "sensitive": true

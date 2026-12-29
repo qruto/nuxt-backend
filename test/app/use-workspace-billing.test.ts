@@ -222,6 +222,6 @@ describe('useWorkspaceBilling: the pause and a gifted plan', () => {
     const read = await section()
     expect(read.change.targets.value?.map(target => `${target.name} · ${target.price}`)).toEqual(['Team · $29/mo'])
     await read.change.switchTo('team', 'month')
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'team', interval: 'month', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'team', interval: 'month' }])
   })
 })

@@ -52,17 +52,17 @@ export function withdrawalEnds(purchasedAt: number): number {
 }
 
 /** One save offer per billing entity in this window: someone who cancels again within the year cancels in one step. */
-export const SAVE_OFFER_WINDOW_MS = 365 * DAY_MS
+const SAVE_OFFER_WINDOW_MS = 365 * DAY_MS
 
 /**
  * How long after the last renewal reminder (and the subscription's start)
  * the next is due: about eleven months, so each lands once a year at a
  * monthly renewal close to the anniversary.
  */
-export const RENEWAL_REMINDER_EVERY_MS = 330 * DAY_MS
+const RENEWAL_REMINDER_EVERY_MS = 330 * DAY_MS
 
 /** The provider's eight cancellation reasons: the keys `saveOffers` takes. */
-export const CANCELLATION_REASONS: readonly CancellationReason[] = ['customer_service', 'low_quality', 'missing_features', 'switched_service', 'too_complex', 'too_expensive', 'unused', 'other']
+const CANCELLATION_REASONS: readonly CancellationReason[] = ['customer_service', 'low_quality', 'missing_features', 'switched_service', 'too_complex', 'too_expensive', 'unused', 'other']
 
 /** Statuses of a subscription that is held: what a withdrawal can end. */
 const HELD_STATUSES = new Set(['active', 'trialing', 'past_due'])
@@ -268,7 +268,7 @@ export function createLifecycle(
     const { subscriptionId, offer } = taken
     try {
       if (offer.kind === 'pause') await subscriptions.pauseSubscription(ctx, { subscriptionId, resumesAt: new Date(offer.resumesAt!) })
-      else if (offer.kind === 'downgrade') await subscriptions.changePlan(ctx, { subscriptionId, ...planOf(offer.productId!)!, proration: 'next_period' })
+      else if (offer.kind === 'downgrade') await subscriptions.changePlan(ctx, { subscriptionId, ...planOf(offer.productId!)!, atPeriodEnd: true })
       else await subscriptions.applyDiscount(ctx, { entityId: userId, discount: offer.discount!, subscriptionId })
     }
     catch (error) {

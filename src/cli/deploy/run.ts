@@ -112,7 +112,7 @@ export function productionOrigin(value: string | undefined): string | null {
 const LIGHT: Record<DeployOutcome, string> = { done: '✓', unchanged: '·', planned: '→', skipped: '–', failed: '✗' }
 
 /** One step as the terminal prints it. */
-export function formatStep(step: DeployStep): string {
+function formatStep(step: DeployStep): string {
   return `${LIGHT[step.outcome]} ${step.capability.padEnd(10)} ${step.title}: ${step.detail}`
 }
 

@@ -7,7 +7,7 @@ import { at, read, walk } from './helpers'
  * `.`, before an uppercase letter after a lowercase one, and before the last
  * capital of a run that a lowercase letter follows (`HTMLElement`).
  */
-export function splitByCase(text: string): string[] {
+function splitByCase(text: string): string[] {
   const parts: string[] = []
   if (!text) return parts
   const isUpper = (char: string) => /\d/.test(char) ? undefined : char !== char.toLowerCase()

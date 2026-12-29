@@ -133,7 +133,7 @@ export function buildConvexReport({ components, packages, insights }: AnalyzerOu
 export const BUNDLE_ANALYZER = '@convex-dev/bundle-analyzer@0.1.2'
 
 /** The command that installs the analyzer, for the refusal when it is missing. */
-export const INSTALL_BUNDLE_ANALYZER = `npm install -D ${BUNDLE_ANALYZER}`
+const INSTALL_BUNDLE_ANALYZER = `npm install -D ${BUNDLE_ANALYZER}`
 
 /**
  * The analyzer's entry file, resolved from this package (where a package
