@@ -319,6 +319,9 @@ describe('scrubbing', () => {
     expect(scrubText(`GET /s/${TOKEN}/_payload.json?x=1 failed`)).toBe('GET /s/[Filtered]/_payload.json?x=1 failed')
     expect(scrubText(`Not found: /s/${TOKEN}.`)).toBe('Not found: /s/[Filtered].')
     expect(scrubText(`/welcome?redirect=%2Fs%2F${TOKEN}%3Fa%3D1`)).toBe('/welcome?redirect=%2Fs%2F[Filtered]%3Fa%3D1')
+    // In a fragment, bare or named, and as a parameter's value.
+    expect(scrubText(`/waitlist#${TOKEN}`)).toBe('/waitlist#[Filtered]')
+    expect(scrubText(`/report#appeal=${TOKEN}`)).toBe('/report#appeal=[Filtered]')
     // A short-lived link's token, as the auth library makes one.
     expect(scrubText('/reset-password/fK2mZq81LxPv07RtYbNc3WdA')).toBe('/reset-password/[Filtered]')
     for (const kept of [
@@ -435,12 +438,16 @@ describe('scrubbing', () => {
     expect(SCRUBBING.beforeSend({ request: { url: 'https://app.test/', headers } })).toEqual({ request: { url: 'https://app.test/', headers: KEPT } })
   })
 
-  it('scrubs a feedback report, which skips beforeSend, once every event processor is done with it', () => {
+  it('scrubs a feedback report and a replay, which skip beforeSend, once every event processor is done with it', () => {
     let hook: ((event: Record<string, unknown>) => void) | undefined
     scrubbingIntegration().setup({ on: (_name, callback) => (hook = callback as typeof hook) })
     const feedback = { type: 'feedback', contexts: { feedback: { message: 'stuck', url: 'https://app.test/verify?code=1' } }, request: { url: 'https://app.test/verify?code=1' } }
     hook!(feedback)
     expect(feedback).toEqual({ type: 'feedback', contexts: { feedback: { message: 'stuck', url: 'https://app.test/verify?code=[Filtered]' } }, request: { url: 'https://app.test/verify?code=[Filtered]' } })
+    // The event a replay travels with names every page of the visit.
+    const replay = { type: 'replay_event', urls: ['https://app.test/', 'https://app.test/account/keep?token=abc'], request: { url: 'https://app.test/account/keep?token=abc' } }
+    hook!(replay)
+    expect(replay).toEqual({ type: 'replay_event', urls: ['https://app.test/', 'https://app.test/account/keep?token=[Filtered]'], request: { url: 'https://app.test/account/keep?token=[Filtered]' } })
     // An error event went through beforeSend already: the hook leaves it.
     const error = { message: 'code=1' }
     hook!(error)

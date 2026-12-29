@@ -4,6 +4,7 @@
 // as long as the tab and never reaches a server until the code check sends
 // it.
 
+import type { Router } from 'vue-router'
 import { takeFragment, tabKeep } from '../../core/utils/tab-keep'
 
 const kept = tabKeep('nuxt-backend:invite')
@@ -28,6 +29,6 @@ export function forgetInvite(): void {
  * stripped from the address so it is neither bookmarked nor shared on.
  * `null` without one.
  */
-export function takeInviteFromAddress(): string | null {
-  return takeFragment()
+export function takeInviteFromAddress(router: Router): string | null {
+  return takeFragment(router)
 }

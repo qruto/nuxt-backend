@@ -14,7 +14,7 @@ import { localEntry, tagBackendEvent } from '../../src/runtime/monitoring/report
 // route over the backend's own, the server's capture of failed backend
 // calls, the dev server's local error log, and doctor's findings.
 
-const runtime = vi.hoisted(() => ({ config: {} as Record<string, unknown>, token: undefined as string | undefined, event: undefined as unknown }))
+const runtime = vi.hoisted(() => ({ config: {} as Record<string, unknown>, token: undefined as string | undefined, stalled: false, event: undefined as unknown }))
 vi.mock('nitropack/runtime', () => ({
   useRuntimeConfig: () => runtime.config,
   useEvent: () => runtime.event,
@@ -22,7 +22,7 @@ vi.mock('nitropack/runtime', () => ({
 }))
 const auth = vi.hoisted(() => ({ fetchAuthQuery: vi.fn(), fetchAuthMutation: vi.fn(), fetchAuthAction: vi.fn(), preloadAuthQuery: vi.fn() }))
 vi.mock('nuxt-convex-module/better-auth/server', () => ({
-  convexBetterAuthNuxt: () => ({ getToken: async () => runtime.token, isAuthenticated: async () => Boolean(runtime.token), ...auth }),
+  convexBetterAuthNuxt: () => ({ getToken: async () => runtime.stalled ? new Promise(() => {}) : runtime.token, isAuthenticated: async () => Boolean(runtime.token), ...auth }),
 }))
 const fetchers = vi.hoisted(() => ({ fetchQuery: vi.fn(), fetchMutation: vi.fn(), fetchAction: vi.fn() }))
 vi.mock('nuxt-convex-module/server', () => fetchers)
@@ -37,6 +37,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   runtime.config = { public: { convex: { siteUrl: 'https://deployment.test.site' }, backend: { monitoring: { dsn: '' } } }, backendHealth: { deployment: 'production' } }
   runtime.token = undefined
+  runtime.stalled = false
   for (const name of ['MONITORING_DSN', 'NEXT_PUBLIC_SENTRY_DSN']) vi.stubEnv(name, '')
 })
 
@@ -296,6 +297,20 @@ describe('/api/backend/health', () => {
     const [url, init] = fetchMock.mock.calls[0]!
     expect(url).toContain('monitoring=1')
     expect((init as RequestInit).headers).toEqual({ Authorization: 'Bearer session-jwt' })
+  })
+
+  it('answers 503 in five seconds when the backend stalls on the caller\'s token', async () => {
+    const deadline = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+    runtime.stalled = true
+    const waiting = health({ cookie: 'better-auth.session_token=abc' })
+    await vi.waitFor(() => expect(timeout).toHaveBeenCalledWith(5000))
+    deadline.abort(new Error('timeout'))
+    const response = await waiting
+    expect(response.status).toBe(503)
+    expect(await response.json()).toEqual({ status: 'failing', capabilities: { data: 'failing' } })
+    expect(fetchMock).not.toHaveBeenCalled()
+    timeout.mockRestore()
   })
 
   it('answers 503 with the data capability failing when the backend cannot be reached, or answers something else', async () => {

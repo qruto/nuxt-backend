@@ -32,6 +32,8 @@ const files = (readdirSync(runtime, { recursive: true }) as string[]).map(file =
 const ENGLISH_BY_CONTRACT: Record<string, string[]> = {
   // `describeUserAgent` is the English reading; <SecuritySettings> words a device through its labels.
   'auth/composables/use-sessions.ts': ['"Browser · value"'],
+  // A hidden page answers as the router does for a path without a page, word for word.
+  'auth/utils/page-access.ts': ['"Page not found: value"'],
 }
 
 /** Attributes whose value a person reads or hears. */

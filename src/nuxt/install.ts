@@ -4,7 +4,7 @@ import { relative, isAbsolute } from 'node:path'
 import { isCI } from 'std-env'
 import { execBinary, packageManagerOf } from '../cli/deploy/package-manager'
 import { packageDir } from '../dirs'
-import { addedDependencies, formatNextSteps, installDeclaredDependencies, setUpProject } from '../setup'
+import { addedDependencies, formatNextSteps, installDeclaredDependencies, SETUP_RUNNING, setUpProject } from '../setup'
 import { logger } from './logger'
 
 // The module's install step: `npx nuxt module add nuxt-backend` installs the
@@ -52,6 +52,8 @@ export async function installProject(nuxt: Nuxt, given: Partial<InstallSurroundi
   // The apps inside this package's own repository (the website, the
   // examples, the test fixtures) use it from source: there is nothing to set up.
   if (isInside(nuxt.options.rootDir, packageDir)) return
+  // Inside the install a setup runs: that setup asks, writes and names the next steps.
+  if (process.env[SETUP_RUNNING]) return
   const surroundings = { ...defaultSurroundings(nuxt), ...given }
   const { terminal, log } = surroundings
   const prepareOrDev = nuxt.options.dev || nuxt.options._prepare

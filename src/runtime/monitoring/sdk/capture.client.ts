@@ -12,7 +12,11 @@ import { withSdk } from './handoff'
  * page's initial JavaScript.
  */
 let reading: Promise<typeof import('../report')> | undefined
-const report = () => reading ??= import('../report')
+const report = () => reading ??= import('../report').catch((cause: unknown) => {
+  // Offline, or a deploy replaced the file: the next failure asks again.
+  reading = undefined
+  throw cause
+})
 
 /**
  * The browser's reports about the backend: every event about a failed
@@ -26,10 +30,15 @@ const report = () => reading ??= import('../report')
 export default defineNuxtPlugin({
   name: 'nuxt-backend:monitoring',
   setup(nuxtApp) {
-    withSdk(sdk => sdk.addEventProcessor(async (event, hint) => (await report()).tagBackendEvent(event, hint.originalException, 'browser')))
+    // Without its reader an event goes as it is, untagged: the SDK drops one whose processor throws.
+    withSdk(sdk => sdk.addEventProcessor(async (event, hint) => {
+      const reader = await report().catch(() => null)
+      return reader ? reader.tagBackendEvent(event, hint.originalException, 'browser') : event
+    }))
     nuxtApp.hook('backend:error', async ({ cause }: BackendErrorContext) => {
-      const { isReportable, monitoringTags } = await report()
-      if (isReportable(cause)) withSdk(sdk => sdk.captureException(cause, { tags: monitoringTags(cause, { source: 'browser' }) }))
+      const reader = await report().catch(() => null)
+      if (!reader) return withSdk(sdk => void sdk.captureException(cause))
+      if (reader.isReportable(cause)) withSdk(sdk => sdk.captureException(cause, { tags: reader.monitoringTags(cause, { source: 'browser' }) }))
     })
   },
 })

@@ -472,6 +472,19 @@ describe('on the app\'s server', () => {
       }
     })
 
+    it('comes without the port, the brackets or the zone written around it', async () => {
+      expect(await addressFrom('vercel', undefined, { 'x-forwarded-for': '[2001:db8::1]:50124' })).toBe('2001:db8::1')
+      expect(await addressFrom('vercel', undefined, { 'x-forwarded-for': '203.0.113.9, [fd00::4]:8080' })).toBe('203.0.113.9')
+      expect(await addressFrom('node-server', 'fe80::1%en0', {})).toBe('fe80::1')
+      expect(await addressFrom('node-server', '[2001:db8::2]', {})).toBe('2001:db8::2')
+    })
+
+    it('is none when what stands there is no address, and never the entry before it, which the visitor may have written', async () => {
+      expect(await addressFrom('vercel', undefined, { 'x-forwarded-for': '198.51.100.1, unknown' })).toBeUndefined()
+      vi.stubEnv('PROTECTION_CLIENT_IP_HEADER', 'x-client')
+      expect(await addressFrom('vercel', undefined, { 'x-client': '203.0.113.9;proto=https', 'x-forwarded-for': '203.0.113.9' })).toBeUndefined()
+    })
+
     it('is none where the host left its header out, whatever else a visitor wrote', async () => {
       expect(await addressFrom('netlify', undefined, { 'x-forwarded-for': '203.0.113.1' })).toBeUndefined()
       expect(await addressFrom('cloudflare-module', undefined, { 'x-forwarded-for': '203.0.113.1' })).toBeUndefined()

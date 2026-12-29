@@ -70,14 +70,25 @@ export interface LegalLink {
 /**
  * The capabilities the app uses, as its health route states them: awaited
  * in the page's setup, so the server render and a client navigation both
- * show the page once it is known.
+ * show the page once it is known. An app whose backend did not answer names
+ * its data capability alone: that is an error here, not a health.
  *
  * @internal
  */
 export function useLegalHealth() {
-  // Only what the pages print reaches the payload: an administrator's render also gets `detail`, and a
-  // cached public page must not carry it.
-  return useFetch<Health | null>(HEALTH_ROUTE, { key: 'backend-legal-health', pick: ['capabilities', 'merchant', 'withdrawal', 'moderation', 'uses'], default: () => null })
+  return useFetch<Health | null>(HEALTH_ROUTE, {
+    key: 'backend-legal-health',
+    // A failing capability answers 503 with the same health as any other: the body is read either way.
+    ignoreResponseError: true,
+    transform: (answer) => {
+      if (!answer?.capabilities?.auth) throw new Error('[nuxt-backend] The backend did not say which capabilities the app uses.')
+      return answer
+    },
+    // Only what the pages print reaches the payload: an administrator's render also gets `detail`, and a
+    // cached public page must not carry it.
+    pick: ['capabilities', 'merchant', 'withdrawal', 'moderation', 'uses'],
+    default: () => null,
+  })
 }
 
 /**
@@ -120,10 +131,10 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
   })
   /** The host as a legal notice names it: its name, address and phone, once the app gives an address or a phone. */
   const hostLine = computed(() => hostLineOf(config.legal?.host))
-  /** The merchant of record billing sells through, as the backend states it: Polar when it says none. */
+  /** The merchant of record billing sells through, as the backend states it; `null` when it could not say. */
   const seller = computed(() => {
     const name = health.value?.merchant
-    return isMerchantName(name) ? name : 'polar'
+    return isMerchantName(name) ? name : null
   })
   // A health that says nothing of AI (the backend could not be reached) names no checker either: all of them count.
   const checkers = computed(() => (health.value?.capabilities?.ai ? health.value.moderation ?? [] : undefined))
@@ -132,8 +143,9 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
       const processes = labels.t(`processors.${key}.processes`)
       if (key === 'host' && host.value) return { key, ...host.value, processes }
       if (key === 'billing' && seller.value !== 'polar') {
-        const merchant: { name: string, agreement?: string } = MERCHANTS[seller.value]
-        return { key, name: merchant.name, agreement: merchant.agreement ?? null, processes, location: config.legal?.locations?.billing?.trim() || labels.t('merchantLocation', { merchant: merchant.name }) }
+        const merchant: { name: string, agreement?: string } | null = seller.value && MERCHANTS[seller.value]
+        const location = merchant ? labels.t('merchantLocation', { merchant: merchant.name }) : labels.t('processors.billing.location')
+        return { key, name: merchant?.name ?? labels.t('merchantUnnamed'), agreement: merchant?.agreement ?? null, processes, location: config.legal?.locations?.billing?.trim() || location }
       }
       const processor: { name: string, agreement?: string } = SUBPROCESSORS[key]
       return { key, name: processor.name, agreement: processor.agreement ?? null, processes, location: config.legal?.locations?.[key]?.trim() || labels.t(`processors.${key}.location`) }
@@ -201,11 +213,11 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
     hostLine,
     /** The version of this page's document, as `defineBackend({ account: { consents } })` declares it; null without one. */
     version: computed(() => (page === 'privacy' || page === 'terms' ? versions.version(page) : null)),
-    /** The merchant of record's name and its terms for buyers, while billing is in use. */
+    /** The merchant of record's name and its terms for buyers, while billing is in use; "Our payment provider" when the backend could not say which. */
     merchant: computed(() => {
       if (!billing.value) return null
-      const merchant: { name: string, agreement?: string } = MERCHANTS[seller.value]
-      return { name: merchant.name, terms: merchant.agreement ?? null }
+      const merchant: { name: string, agreement?: string } | null = seller.value && MERCHANTS[seller.value]
+      return { name: merchant?.name ?? labels.t('merchantUnnamed'), terms: merchant?.agreement ?? null }
     }),
     paths,
     links,

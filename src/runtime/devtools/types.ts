@@ -267,6 +267,12 @@ export type DevtoolsPatchableSection = Exclude<keyof BackendDevtoolsSnapshot, 'a
 export interface BackendDevtoolsBridgeHost extends BackendDevtoolsBridge {
   /** Replace one section of the snapshot (plugin-side, from `watchEffect`s). */
   patch<K extends DevtoolsPatchableSection>(key: K, value: BackendDevtoolsSnapshot[K]): void
+  /**
+   * Whose data the page reads now: the account and its active workspace. The
+   * billing, features and credits that arrive in the seconds after a change
+   * are the new reader's own, and no activity.
+   */
+  readFor(reader: string): void
   /** Called with every activity entry kept so far, then with each new one (the Vue DevTools timeline listens). */
   onActivity(callback: (event: DevtoolsActivityEvent) => void): () => void
 }

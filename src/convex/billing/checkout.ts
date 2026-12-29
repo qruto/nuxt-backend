@@ -20,6 +20,7 @@ import type { CheckoutOptions, CheckoutTrial } from './types/options.js'
 import type { BillingEntity, EntityProfile } from './types/setup.js'
 import { backendError } from '../core/errors.js'
 import { CHECKOUT_RETURN_PARAM, RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
+import { isIpAddress } from '../core/ip.js'
 import { logBackend } from '../core/log.js'
 import { pauseCheck, refusePaused } from '../flags/pauses.js'
 
@@ -82,36 +83,6 @@ function decodedName(name: string): string {
   catch {
     return name
   }
-}
-
-/**
- * An IP address as a request names it: IPv4 dotted, or IPv6 in hex groups
- * (an embedded IPv4 tail included). Anything else is refused rather than
- * sent to the provider.
- */
-export function isIpAddress(value: string): boolean {
-  return IPV4.test(value) || isIpv6(value)
-}
-
-const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/
-const HEX_GROUP = /^[\da-f]{1,4}$/i
-
-/**
- * An IPv6 address: eight groups of one to four hex digits, or fewer around
- * one `::`, the last two of them an IPv4 address where it ends in one.
- */
-function isIpv6(value: string): boolean {
-  if (value.length > 45) return false
-  const halves = value.split('::')
-  if (halves.length > 2) return false
-  const groups = halves.map(half => (half === '' ? [] : half.split(':')))
-  const last = groups.at(-1)!
-  // An embedded IPv4 tail counts as two groups, and only at the very end.
-  const tail = last.at(-1)?.includes('.') ? last.pop()! : null
-  if (tail !== null && !IPV4.test(tail)) return false
-  if (!groups.flat().every(group => HEX_GROUP.test(group))) return false
-  const count = groups.flat().length + (tail === null ? 0 : 2)
-  return halves.length === 2 ? count <= 7 : count === 8
 }
 
 /** What a checkout carries beside the app's own metadata: the campaign, who opened it, the soft opt-in's box. */

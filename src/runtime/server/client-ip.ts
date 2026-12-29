@@ -1,10 +1,14 @@
 import { getRequestIP, type RequestEvent } from 'nuxt/server'
+import { isIpAddress } from '../../convex/core/ip.js'
 
 /** An address of this machine or a private network, IPv4 (mapped into IPv6 too) or IPv6: a proxy's, never a visitor's from the internet. */
 const PRIVATE = /^(?:::ffff:)?(?:127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)|^(?:::1$|f[cd][\da-f]{2}:|fe[89ab][\da-f]:)/i
 
-/** A forwarding header's entries, in the order the hops wrote them, each without the port some proxies add to an IPv4 address. */
-const entriesOf = (header: string | null): string[] => (header ?? '').split(',').map(entry => entry.trim().replace(/^([\d.]+):\d+$/, '$1')).filter(Boolean)
+/** An address without what some proxies and sockets write around it: a port (`203.0.113.9:443`, `[2001:db8::1]:443`), brackets, a zone (`fe80::1%en0`). */
+const bare = (address: string): string => address.trim().replace(/^([\d.]+):\d+$/, '$1').replace(/^\[([^\]]*)\](?::\d+)?$/, '$1').replace(/%.*$/, '')
+
+/** A forwarding header's entries, in the order the hops wrote them, each {@link bare}. */
+const entriesOf = (header: string | null): string[] => (header ?? '').split(',').filter(entry => entry.trim()).map(bare)
 
 const FORWARDED = 'x-forwarded-for'
 
@@ -51,11 +55,20 @@ function warnUnknown(preset: string): void {
  * - with `PROTECTION_CLIENT_IP_HEADER`, the header the host writes the
  *   address to is the only one read, for a proxy with a public address of
  *   its own (a CDN), which reads as the visitor otherwise.
+ *
+ * `undefined` when what stands there is no IP address: the entry before it is
+ * never read instead, as the visitor may have written that one.
  */
 export function clientIp(event: RequestEvent, preset: string = import.meta.preset ?? ''): string | undefined {
+  const found = addressOf(event, preset)
+  return found && isIpAddress(found) ? found : undefined
+}
+
+/** What stands where {@link clientIp} reads the address. */
+function addressOf(event: RequestEvent, preset: string): string | undefined {
   const named = process.env.PROTECTION_CLIENT_IP_HEADER
   if (named) return entriesOf(event.req.headers.get(named)).at(-1)
-  const peer = getRequestIP(event)
+  const peer = bare(getRequestIP(event) ?? '')
   if (peer && !PRIVATE.test(peer)) return peer
   const header = peer ? FORWARDED : hostHeader(preset)
   if (!header) {

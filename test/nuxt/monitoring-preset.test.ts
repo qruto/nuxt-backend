@@ -25,12 +25,14 @@ const sdk = vi.hoisted(() => {
     replay,
     added: [] as Array<{ name: string, options: Record<string, unknown> }>,
     installed: false,
+    /** Where the SDK keeps its recorder's options. */
+    recorder: { _recordingOptions: {} } as object,
   }
 })
 
 vi.mock('@sentry/nuxt', () => ({
-  getClient: () => ({ getIntegrationByName: (name: string) => (name === 'Replay' && sdk.installed ? sdk.replay : undefined) }),
-  replayIntegration: (options: Record<string, unknown>) => ({ name: 'Replay', options }),
+  getClient: () => ({ emit: () => {}, getIntegrationByName: (name: string) => (name === 'Replay' && sdk.installed ? sdk.replay : undefined) }),
+  replayIntegration: (options: Record<string, unknown>) => ({ name: 'Replay', options, ...sdk.recorder }),
   feedbackIntegration: (options: Record<string, unknown>) => ({ name: 'Feedback', options }),
   addIntegration: (integration: { name: string, options: Record<string, unknown> }) => {
     sdk.added.push(integration)
@@ -95,7 +97,7 @@ describe('session replay', () => {
     const app = await install()
     expect(sdk.added).toEqual([])
     app.payload.state[`$s${STORAGE_CHOICE_STATE}`] = encodeChoice(['preferences', 'replay'], null)
-    await vi.waitFor(() => expect(sdk.added).toEqual([{ name: 'Replay', options: { maskAllText: true, maskAllInputs: true, blockAllMedia: true } }]))
+    await vi.waitFor(() => expect(sdk.added).toMatchObject([{ name: 'Replay', options: { maskAllText: true, maskAllInputs: true, blockAllMedia: true } }]))
     app.payload.state[`$s${STORAGE_CHOICE_STATE}`] = encodeChoice(['preferences'], null)
     await nextTick()
     expect(sdk.replay.stop).toHaveBeenCalledWith({ flush: false })
@@ -132,8 +134,18 @@ describe('session replay', () => {
     expect(sdk.added).toEqual([])
   })
 
+  it('records nothing with an SDK whose recorder it can\'t scrub', async () => {
+    const recorder = sdk.recorder
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    sdk.recorder = {}
+    await applyReplay(true, replayControls(await import('@sentry/nuxt'), () => true))
+    expect(sdk.added).toEqual([])
+    sdk.recorder = recorder
+    error.mockRestore()
+  })
+
   it('does nothing to stop when it never ran', async () => {
-    await applyReplay(false, replayControls(await import('@sentry/nuxt')))
+    await applyReplay(false, replayControls(await import('@sentry/nuxt'), () => true))
     expect(sdk.replay.stop).not.toHaveBeenCalled()
   })
 

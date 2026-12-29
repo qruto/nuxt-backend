@@ -10,6 +10,12 @@ import type {
 /** How many activity entries the bridge keeps, oldest dropped first. */
 const ACTIVITY_LIMIT = 200
 
+/** The sections that belong to an account or a workspace and do not say to which. */
+const READERS_OWN = new Set<DevtoolsPatchableSection>(['billing', 'entitlements', 'credits'])
+
+/** How long after a change of account or workspace the new reader's data still arrives. */
+const ARRIVAL_MS = 5000
+
 /** Whether a section's value is a loading placeholder rather than an answer. */
 function isLoading(value: unknown): boolean {
   return typeof value === 'object' && value !== null && (value as { isLoading?: unknown }).isLoading === true
@@ -47,6 +53,8 @@ export function createBackendDevtoolsBridge(requests: Partial<DevtoolsBridgeRequ
   // it would never be told. The first settled value is the baseline.
   const settled = new Map<DevtoolsPatchableSection, BackendDevtoolsSnapshot>()
   let lastId = 0
+  let reader: string | undefined
+  let readerSince = 0
 
   let emitScheduled = false
   const scheduleEmit = () => {
@@ -63,8 +71,9 @@ export function createBackendDevtoolsBridge(requests: Partial<DevtoolsBridgeRequ
     getSnapshot: () => snapshot,
     activate() {
       if (snapshot.active) return
-      snapshot = { ...snapshot, active: true }
+      // Active once it started: a start that failed runs again on the next visit.
       requests.activate?.()
+      snapshot = { ...snapshot, active: true }
       scheduleEmit()
     },
     request: section => requests.request?.(section),
@@ -85,9 +94,14 @@ export function createBackendDevtoolsBridge(requests: Partial<DevtoolsBridgeRequ
         activityHandlers.delete(callback)
       }
     },
+    readFor(next) {
+      if (reader !== undefined && reader !== next) readerSince = Date.now()
+      reader = next
+    },
     patch(key, value) {
       const next = { ...snapshot, [key]: value } as BackendDevtoolsSnapshot
-      const previous = isLoading(value) ? undefined : settled.get(key)
+      const arriving = READERS_OWN.has(key) && Date.now() - readerSince < ARRIVAL_MS
+      const previous = isLoading(value) || arriving ? undefined : settled.get(key)
       if (!isLoading(value)) settled.set(key, next)
       const events: DevtoolsActivityEvent[] = previous
         ? diffSection(key, previous, next).map(draft => ({ id: ++lastId, at: Date.now(), ...draft }))

@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
-import { type App, computed, effectScope, watchEffect } from 'vue'
+import { type App, effectScope, watchEffect } from 'vue'
 import { defineNuxtPlugin, useAppConfig } from '#app'
-import { useConvex, useQuery } from 'nuxt-convex-module/client'
+import { useConvex } from 'nuxt-convex-module/client'
 import { featureKeyOf } from '../../convex/billing/catalog.js'
 import { useAuthSession } from '../auth/utils/auth-session'
 import { useBilling, type BillingApi } from '../billing/composables/use-billing'
@@ -138,6 +138,12 @@ export default defineNuxtPlugin({
           const appConfig = useAppConfig() as { backend?: BackendAppConfigInput }
           bridge.patch('missingNamespaces', PACKAGED_NAMESPACES.filter(name => useApiNamespace(name) === undefined))
 
+          // Before the sections it dates: a sign-out or a switch is known when their data changes.
+          watchEffect(() => {
+            const session = auth.session.value?.data?.session as { activeOrganizationId?: string | null } | undefined
+            bridge.readFor(`${auth.user.value?.id ?? ''}:${session?.activeOrganizationId ?? ''}`)
+          })
+
           // Every read is optional-chained: a missing namespace or a signed-out
           // session degrades a section, never the plugin.
           watchEffect(() => {
@@ -229,9 +235,7 @@ function watchActiveSections(patch: BackendDevtoolsBridgeHost['patch']): void {
   // injected billing namespace, and the delivery feed from the webhooks one —
   // resolved the same way the composables resolve them.
   const namespace = useApiNamespace<BillingApi>('billing')
-  const credits = namespace?.getCredits
-    ? useQuery(namespace.getCredits)
-    : computed(() => undefined)
+  const credits = useLiveQuery(namespace?.getCredits, {})
   const webhooks = useApiNamespace<DevtoolsWebhooksNamespace>('webhooks')
   const deliveries = webhooks?.listAdminWebhooks
     ? useLiveQuery(webhooks.listAdminWebhooks, { limit: DELIVERY_LIMIT })
@@ -262,7 +266,7 @@ function watchActiveSections(patch: BackendDevtoolsBridgeHost['patch']): void {
   })
 
   watchEffect(() => {
-    patch('credits', (credits.value?.meters ?? []).map(meter => ({
+    patch('credits', (credits.data.value?.meters ?? []).map(meter => ({
       meterId: meter.meterId,
       name: meter.name,
       balance: meter.balance,

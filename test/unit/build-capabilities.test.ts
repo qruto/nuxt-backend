@@ -54,19 +54,52 @@ describe('the build\'s capabilities', () => {
 })
 
 describe('a dev server', () => {
+  /** A running dev server over the app, with the hooks its watcher called. */
+  const serve = async () => {
+    const closers: Array<() => void> = []
+    const callHook = vi.fn(async (_name: string, _options?: { filter: (template: { filename: string }) => boolean }) => {})
+    const nuxt = { options: { rootDir: root!, dev: true, test: false, runtimeConfig: { public: {} } }, callHook, hook: (_name: string, run: () => void) => closers.push(run) } as unknown as Nuxt
+    await buildCapabilities(nuxt)
+    await vi.waitFor(() => expect(closers).toHaveLength(1))
+    return { callHook, called: () => callHook.mock.calls.map(([name]) => name), close: () => closers[0]!() }
+  }
+
   it('restarts when backend.ts turns billing on, and not on any other edit', async () => {
     app()
     backend('config')
-    const closers: Array<() => void> = []
-    const callHook = vi.fn(async () => {})
-    const nuxt = { options: { rootDir: root!, dev: true, test: false, runtimeConfig: { public: {} } }, callHook, hook: (_name: string, run: () => void) => closers.push(run) } as unknown as Nuxt
-    expect((await buildCapabilities(nuxt)).billing).toBe(false)
-    await vi.waitFor(() => expect(closers).toHaveLength(1))
+    const { callHook, called, close } = await serve()
     backend('{ ...config, email: { from: \'a@example.com\' } }')
     await new Promise(resolve => setTimeout(resolve, 600))
-    expect(callHook).not.toHaveBeenCalled()
+    expect(called()).not.toContain('restart')
+    callHook.mockClear()
     backend('{ ...config, billing: { plans } }')
     await vi.waitFor(() => expect(callHook).toHaveBeenCalledExactlyOnceWith('restart'), { timeout: 5000 })
-    closers[0]!()
+    close()
+  })
+
+  it('renders the api plugin again when backend.ts turns a keyed namespace on', async () => {
+    app()
+    backend('config')
+    const { callHook, called, close } = await serve()
+    backend('{ ...config, referrals: {} }')
+    await vi.waitFor(() => expect(called()).toContain('builder:generateApp'), { timeout: 5000 })
+    expect(called()).not.toContain('restart')
+    const { filter } = callHook.mock.calls[0]![1]!
+    expect(filter({ filename: 'nuxt-backend-provide-api.mjs' })).toBe(true)
+    expect(filter({ filename: 'routes.mjs' })).toBe(false)
+    close()
+  })
+
+  it('waits for the next save while backend.ts does not parse', async () => {
+    app()
+    backend('config')
+    const { callHook, called, close } = await serve()
+    backend('{ ...config, email: { from: ')
+    await new Promise(resolve => setTimeout(resolve, 600))
+    expect(callHook).not.toHaveBeenCalled()
+    backend('{ ...config, email: {} }')
+    await vi.waitFor(() => expect(called()).toContain('builder:generateApp'), { timeout: 5000 })
+    expect(called()).not.toContain('restart')
+    close()
   })
 })

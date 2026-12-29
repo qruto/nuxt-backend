@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, h, nextTick, ref, toValue, type MaybeRefOrGetter } from 'vue'
+import { computed, defineComponent, h, nextTick, ref, shallowRef, toValue, type MaybeRefOrGetter } from 'vue'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { backendError } from '#hub/errors'
 
 // useRoomPresence over a stand-in for the base module's usePresence: it
 // runs only while someone is signed in and a room is named, for the
@@ -8,6 +9,9 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 
 const userId = ref<string | null>('u_ada')
 const sessionLoading = ref(false)
+const visiting = ref(false)
+/** What the room's read throws, as the base composable's does once it is refused. */
+const refusal = shallowRef<unknown>(null)
 interface Started { roomId: MaybeRefOrGetter<string>, userId: string, interval: unknown, stopped: boolean }
 const started: Started[] = []
 const rooms = new Map<string, Array<{ userId: string, online: boolean, lastDisconnected: number, name?: string }>>()
@@ -15,6 +19,7 @@ const rooms = new Map<string, Array<{ userId: string, online: boolean, lastDisco
 vi.mock('#hub/auth-session', () => ({ useAuthSession: () => ({
   user: computed(() => (userId.value ? { id: userId.value } : null)),
   isLoading: computed(() => sessionLoading.value),
+  isImpersonating: computed(() => visiting.value),
 }),
 }))
 vi.mock('nuxt-convex-module/presence/client', async () => {
@@ -26,7 +31,10 @@ vi.mock('nuxt-convex-module/presence/client', async () => {
       onScopeDispose(() => {
         entry.stopped = true
       })
-      return derived(() => rooms.get(read(roomId)))
+      return derived(() => {
+        if (refusal.value) throw refusal.value
+        return rooms.get(read(roomId))
+      })
     },
   }
 })
@@ -51,6 +59,8 @@ enableAutoUnmount(afterEach)
 beforeEach(() => {
   userId.value = 'u_ada'
   sessionLoading.value = false
+  visiting.value = false
+  refusal.value = null
   started.length = 0
   rooms.clear()
 })
@@ -117,6 +127,25 @@ describe('useRoomPresence', () => {
     const { wrapper } = host('doc:1')
     wrapper.unmount()
     expect(started[0]!.stopped).toBe(true)
+  })
+
+  it('empties the list and says why once the person is taken out of the room, and the page keeps rendering', async () => {
+    rooms.set('doc:1', [{ userId: 'u_grace', online: true, lastDisconnected: 0, name: 'Grace' }])
+    const { wrapper, result } = host('doc:1')
+    expect([wrapper.text(), result().error.value]).toEqual(['Grace', null])
+    refusal.value = backendError('forbidden', { reason: 'presence_room' })
+    await nextTick()
+    expect(wrapper.find('p').exists()).toBe(true)
+    expect(wrapper.text()).toBe('')
+    expect([result().members.value, result().isReady.value]).toEqual([[], false])
+    expect(result().error.value).toMatchObject({ code: 'forbidden', data: { reason: 'presence_room' } })
+  })
+
+  it('sends nothing while an administrator visits the account', () => {
+    visiting.value = true
+    const { result } = host('doc:1')
+    expect(started).toHaveLength(0)
+    expect([result().isReady.value, result().members.value]).toEqual([true, []])
   })
 
   it('does nothing without the `presence` key', () => {

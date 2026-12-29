@@ -8,7 +8,7 @@ import { resetBetterAuthState } from 'nuxt-convex-module/testing'
 import { LAST_SIGN_IN_STATE } from '../auth/utils/last-sign-in.js'
 import { BackendApiKey, beforeApiRead } from '../core/utils/namespace.js'
 import { BACKEND_MODULE, PACKAGED_NAMESPACES } from '../core/utils/packaged-namespaces.js'
-import { activeBackendMock, callFunction, readQuery, registry } from './mock.js'
+import { activeBackendMock, callFunction, internalsOf, readQuery, registry } from './mock.js'
 
 // Where the mock meets the base module: a client and an auth state under the
 // base module's own keys, and a function tree under this package's, so its
@@ -99,10 +99,13 @@ export const mockApi = new Proxy({} as Record<string, unknown>, {
   },
 })
 
-/** The auth state `useConvexAuth()` and `<Authenticated>` read. */
+/** The auth state `useConvexAuth()` and `<Authenticated>` read: signed out too while the session read fails, as `useAuth()` is. */
 export const mockAuthState = {
   isLoading: computed(() => activeBackendMock().state.isLoading),
-  isAuthenticated: computed(() => !activeBackendMock().state.isLoading && activeBackendMock().state.user !== null),
+  isAuthenticated: computed(() => {
+    const mock = activeBackendMock()
+    return !mock.state.isLoading && mock.state.user !== null && !internalsOf(mock).failures.has('useSession')
+  }),
   isRefreshing: computed(() => false),
 }
 

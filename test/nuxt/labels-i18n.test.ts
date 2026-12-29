@@ -203,6 +203,32 @@ describe('the override order', () => {
     })
     expect(mount(Units).text()).toBe('1 crédit / 3 crédits')
   })
+
+  it('takes the form for many for a count that is no whole number, whatever the message\'s forms', () => {
+    i18n.global.mergeLocaleMessage('fr', { backend: { usage: { units: 'aucun crédit | {count} crédit | {count} crédits' } } })
+    const Units = defineComponent({
+      setup() {
+        const { t } = useLabels('usage')
+        return () => h('span', [0, 1, 0.5, 1.5, -1.5].map(count => t('units', { count })).join(' / '))
+      },
+    })
+    try {
+      expect(mount(Units).text()).toBe('aucun crédit / 1 crédit / 0.5 crédits / 1.5 crédits / -1.5 crédits')
+    }
+    finally {
+      i18n.global.setLocaleMessage('fr', french)
+    }
+  })
+
+  it('looks a key up through the component\'s own labels when it is of its group', () => {
+    const Lookup = defineComponent({
+      setup() {
+        const { lookup } = useLabels('invitation', { accept: 'Join from the prop' })
+        return () => h('span', [lookup('invitation.accept'), lookup('invitation.decline'), lookup('profile.title')].join(' / '))
+      },
+    })
+    expect(mount(Lookup).text()).toBe('Join from the prop / Refuser / Profil')
+  })
 })
 
 describe('errors and dates', () => {
@@ -315,6 +341,23 @@ describe('localized module pages', () => {
 })
 
 describe('the backend:error hook', () => {
+  it('words a failure whose cause is a plain object, as an auth client\'s answer is', async () => {
+    const { useActions } = await import('../../src/runtime/core/utils/actions')
+    const cause = { status: 500, statusText: 'Internal Server Error' }
+    let run!: ReturnType<typeof useActions>['run']
+    const wrapper = mount(defineComponent({
+      setup() {
+        const actions = useActions()
+        run = actions.run
+        const { errorMessage } = useLabels('errors')
+        return () => h('p', actions.error.value ? errorMessage(actions.error.value) : '')
+      },
+    }))
+    await expect(run(() => Promise.reject(cause))).rejects.toBe(cause)
+    await nextTick()
+    expect(wrapper.text()).toBe(english.backend.errors.unavailable_unexpected)
+  })
+
   it('hears every failed action, with the failure and what the call threw', async () => {
     const { useActions } = await import('../../src/runtime/core/utils/actions')
     const heard = vi.fn()

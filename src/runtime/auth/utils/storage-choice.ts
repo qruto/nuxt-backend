@@ -1,13 +1,13 @@
 import { ref, type Ref } from 'vue'
 import { tryUseNuxtApp, useState } from '#imports'
 import { LAST_SIGN_IN_COOKIE, type SignInMethod, UPGRADE_DISMISSED_KEY } from '../../../convex/core/constants.js'
-import { encodeChoice, STORAGE_COOKIE, STORAGE_COOKIE_MAX_AGE, storageFromCookieHeader, type StoragePurpose } from '../../../convex/auth/account/consent.js'
+import { encodeChoice, narrowChoice, STORAGE_COOKIE, STORAGE_COOKIE_MAX_AGE, storageFromCookieHeader, type StoragePurpose } from '../../../convex/auth/account/consent.js'
 import { authRoute } from '../../core/utils/auth-route'
 
 // What this browser chose for optional storage (the consent manager): a
 // first-party cookie the page and the auth route both read. The browser reads
 // `document.cookie` once; `writeStorageChoice` then updates both the cookie
-// and the shared state. The server render never reads it: a page may be kept
+// and the shared state, and tells the browser's other tabs. The server render never reads it: a page may be kept
 // in a cache and served to other people, so it carries nobody's choice. The
 // cookie is not strictly necessary itself, and it is exempt only because it
 // stores the choice the person made about the rest.
@@ -16,8 +16,24 @@ import { authRoute } from '../../core/utils/auth-route'
 export const STORAGE_CHOICE_STATE = 'backend:storage-choice'
 
 /** The cookie's value in the browser, or `undefined` without one. */
-function browserCookie(): string | undefined {
+export function browserCookie(): string | undefined {
   return typeof document === 'undefined' ? undefined : storageFromCookieHeader(document.cookie)
+}
+
+/** What carries a choice to the browser's other tabs, each of which reads the cookie once. */
+let tabs: BroadcastChannel | undefined
+
+/**
+ * Hear the choices other tabs make, and take away here what was taken away
+ * there. One that allows more waits for the next page: the ledger this tab
+ * read may still hold the choice before, and would undo it.
+ */
+function followTabs(choice: Ref<string | undefined>): void {
+  if (tabs || typeof document === 'undefined' || typeof BroadcastChannel === 'undefined') return
+  tabs = new BroadcastChannel(STORAGE_CHOICE_STATE)
+  tabs.onmessage = ({ data }: MessageEvent<string>) => {
+    choice.value = narrowChoice(choice.value, data)
+  }
 }
 
 /** Outside a Nuxt app's context (a unit test): a plain ref over the browser's cookie. */
@@ -38,7 +54,9 @@ export function useStorageChoice(): Ref<string | undefined> {
     }
     return detached
   }
-  return useState<string | undefined>(STORAGE_CHOICE_STATE, browserCookie)
+  const choice = useState<string | undefined>(STORAGE_CHOICE_STATE, browserCookie)
+  followTabs(choice)
+  return choice
 }
 
 /** How many choices made on this page the ledger has not answered yet: until then it still says the choice before. */
@@ -87,6 +105,7 @@ export function writeStorageChoice(choice: Ref<string | undefined>, allowed: rea
   if (typeof document === 'undefined') return
   const secure = typeof location !== 'undefined' && location.protocol === 'https:'
   document.cookie = serialize(STORAGE_COOKIE, value, { 'Max-Age': STORAGE_COOKIE_MAX_AGE, 'Path': '/', 'SameSite': 'Lax', ...(secure ? { Secure: true as const } : {}) })
+  tabs?.postMessage(value)
   if (!allowed.includes('preferences')) {
     deleteBrowserCookie(LAST_SIGN_IN_COOKIE)
     if (lastMethod) lastMethod.value = null

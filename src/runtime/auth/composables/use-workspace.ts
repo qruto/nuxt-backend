@@ -209,6 +209,7 @@ export function useWorkspace(): UseWorkspaceReturn {
     // A refusal with no catalog code reads as the unexpected one: never the auth library's own sentence.
     throw new Error(errorMessage(getBackendError(cause) ? cause : null), { cause })
   })
+  const isPendingRead = () => [list, active, activeMember].some(read => read.value.isPending)
   const readFailure = computed(() => {
     const cause = list.value.error ?? active.value.error ?? activeMember.value.error
     return cause ? failureOf(cause) : null
@@ -251,8 +252,8 @@ export function useWorkspace(): UseWorkspaceReturn {
     role: computed(() => own(activeMember.value)?.role ?? null),
     members: computed(() => [...(current.value?.members ?? [])]),
     invitations: computed(() => (current.value?.invitations ?? []).filter(invitation => invitation.status === 'pending')),
-    isLoading: computed(() => isReading() || list.value.isPending || active.value.isPending),
-    isReady: computed(() => signedOut.value || (!auth.isLoading.value && !isReading() && !list.value.isPending && !active.value.isPending && readFailure.value === null)),
+    isLoading: computed(() => isReading() || isPendingRead()),
+    isReady: computed(() => signedOut.value || (!auth.isLoading.value && !isReading() && !isPendingRead() && readFailure.value === null)),
     isPending,
     error: computed(() => (signedOut.value ? null : failure.value ?? readFailure.value)),
     setActive: workspaceId => run(() => switchTo(workspaceId)),

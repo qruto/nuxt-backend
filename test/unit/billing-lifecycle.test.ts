@@ -3,7 +3,7 @@ import { setupBilling } from '#hub/billing'
 import type { SetupBillingConfig } from '../../src/convex/billing/types/setup'
 import type { Catalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
-import { isIpAddress } from '../../src/convex/billing/checkout'
+import { isIpAddress } from '../../src/convex/core/ip'
 import { type BillingLifecycleOps, refuseInvalidLifecycle, remindsItself, withdrawalEnds } from '../../src/convex/billing/lifecycle'
 import { trialAddress } from '../../src/convex/billing/welcome'
 

@@ -1864,6 +1864,7 @@
       "unset": "Ergänzen Sie appConfig.backend.legal: {fields}.",
       "thisApp": "diese App",
       "merchantLocation": "Wo es die Datenschutzerklärung von {merchant} angibt; die Daten können auch außerhalb des EWR und des Vereinigten Königreichs gespeichert werden.",
+      "merchantUnnamed": "Unser Zahlungsanbieter",
       "nav": "Rechtliches",
       "pages": {
         "privacy": "Datenschutzerklärung",

@@ -14,9 +14,9 @@ import GateQuota from './GateQuota.vue'
  * a sign-in, so a signed-out visitor gets the `fallback`. Exactly one slot
  * renders: the content, `fallback` when a check fails, `loading` while
  * they load (the server render, and the browser until it has hydrated), and
- * `error` when the plan's features or quotas could not be read: never the
- * content, and never the `fallback`, which would tell a subscriber to buy
- * what they have.
+ * `error` when the workspace, the plan's features or its quotas could not be
+ * read: never the content, and never the `fallback`, which would tell a
+ * subscriber to buy what they have.
  * The logic is `useGate`, so markup of your own can do the same.
  *
  * Without a `fallback`, a failed check renders nothing, except `quota`: it
