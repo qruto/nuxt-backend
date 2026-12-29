@@ -198,7 +198,7 @@ nuxt-backend 0.7.2 installed
 1 live · 7 test · 4 missing
 ```
 
-Each capability reads `live`, `test`, `missing` or `failing`, in green, amber, gray and red on a terminal; one on a provider's test mode, or off production, reads `test`. Each finding that warns or fails links its entry on [Diagnostics](/docs/reference/cli/diagnostics). `doctor --json` prints the `data` of [the envelope above](#the-json-envelope), which its [JSON Schema](https://nuxt-backend.dev/schemas/doctor.json) describes:
+Each capability reads `live`, `test`, `missing` or `failing`, in green, amber, grey and red on a terminal; one on a provider's test mode, or off production, reads `test`. Each finding that warns or fails links its entry on [Diagnostics](/docs/reference/cli/diagnostics). `doctor --json` prints the `data` of [the envelope above](#the-json-envelope), which its [JSON Schema](https://nuxt-backend.dev/schemas/doctor.json) describes:
 
 - **`project`** holds the versions: the range `package.json` asks for, the one installed, and the one the deployment's backend runs.
 - **`status`** is `ok` while every capability is live or test, `degraded` once one is missing, `failing` once one fails.
