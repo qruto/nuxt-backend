@@ -122,6 +122,42 @@ describe('useChat', () => {
     expect(result.threadId.value).toBeUndefined()
   })
 
+  it('leaves the thread opened meanwhile alone when a send is answered late', async () => {
+    const answers: Array<{ resolve: (id: string) => void, reject: (error: unknown) => void }> = []
+    vi.spyOn(client, 'mutation').mockImplementation(() => new Promise((resolve, reject) => answers.push({ resolve, reject })) as never)
+    const { result: chat } = await mount(() => useChat(api, { threadId: 't1' }))
+
+    const answered = chat.send('A fox')
+    chat.threadId.value = 't2'
+    expect(chat.status.value).toBe('idle')
+    answers[0]!.resolve('t1')
+    expect(await answered).toBe('t1')
+    expect(chat.threadId.value).toBe('t2')
+
+    const refused = chat.send('A hare')
+    chat.newThread()
+    answers[1]!.reject(new ConvexError({ code: 'insufficient_credits', message: 'x', need: 1, balance: 0 }))
+    await expect(refused).rejects.toThrow()
+    expect([chat.threadId.value, chat.error.value]).toEqual([undefined, null])
+  })
+
+  it('takes what was shown as refused away with the thread it was refused in', async () => {
+    vi.spyOn(client, 'mutation').mockRejectedValue(new ConvexError({ code: 'insufficient_credits', message: 'x', need: 1, balance: 0 }))
+    const { result: chat } = await mount(() => useChat(api, { threadId: 't1' }))
+    await expect(chat.send('A fox')).rejects.toThrow()
+    expect(chat.status.value).toBe('error')
+    chat.threadId.value = 't2'
+    expect([chat.status.value, chat.error.value]).toEqual(['idle', null])
+  })
+
+  it('sends two messages of a new chat to one thread', async () => {
+    const mutation = vi.spyOn(client, 'mutation').mockResolvedValue('t9')
+    const { result: chat } = await mount(() => useChat(api))
+    await Promise.all([chat.send('A fox'), chat.send('And a hare')])
+    expect(mutation.mock.calls.map(([, args]) => args)).toEqual([{ text: 'A fox' }, { text: 'And a hare', threadId: 't9' }])
+    expect([chat.threadId.value, chat.status.value]).toEqual(['t9', 'idle'])
+  })
+
   it('rejects a refused send with what the server threw, and shows it in error', async () => {
     const refusal = new ConvexError({ code: 'insufficient_credits', meter: 'credits', balance: 5, need: 20 })
     vi.spyOn(client, 'mutation').mockRejectedValue(refusal)

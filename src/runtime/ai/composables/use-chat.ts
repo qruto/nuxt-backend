@@ -140,8 +140,24 @@ export function useChat(chat: ChatApiRefs, options: UseChatOptions = {}): UseCha
   const read = useLiveQuery(chat.messages, () => (threadId.value && signedIn() ? { threadId: threadId.value, paginationOpts: { numItems: size.value, cursor: null } } : 'skip'))
   const runSend = useMutation(chat.send)
   const runRemove = useMutation(chat.remove)
-  const sending = ref(false)
+  const sending = ref(0)
   const refused = shallowRef<BackendError | null>(null)
+
+  // What a send says belongs to the chat it was sent from: once another one
+  // is open, a late answer neither opens its thread nor shows its refusal.
+  let visit = 0
+  /** The thread the first message of a new chat makes: one sent before it is answered goes there too. */
+  let making: Promise<string | undefined> | undefined
+  let adopting = false
+  const leave = () => {
+    visit++
+    making = undefined
+    sending.value = 0
+    refused.value = null
+  }
+  watch(threadId, () => {
+    if (!adopting) leave()
+  }, { flush: 'sync' })
 
   // The last page that landed for the open thread: shown while a larger one
   // loads, so the list grows instead of blanking.
@@ -159,7 +175,7 @@ export function useChat(chat: ChatApiRefs, options: UseChatOptions = {}): UseCha
   watch(account, (id) => {
     if (person && id !== person) {
       landed.value = null
-      refused.value = null
+      leave()
       if (id && options.threadId === undefined) threadId.value = undefined
     }
     person = id ?? person
@@ -185,23 +201,35 @@ export function useChat(chat: ChatApiRefs, options: UseChatOptions = {}): UseCha
     threadId,
     messages,
     send: async (text) => {
+      const from = visit
+      const open = threadId.value
+      const first = open ? undefined : making
       refused.value = null
-      sending.value = true
+      sending.value++
+      const sent = (async () => {
+        const thread = open ?? (first && await first)
+        return runSend({ text, ...(thread ? { threadId: thread } : {}) })
+      })()
+      if (!open) making = sent.catch(() => first)
       try {
-        const id = await runSend({ text, ...(threadId.value ? { threadId: threadId.value } : {}) })
-        threadId.value = id
+        const id = await sent
+        if (from === visit) {
+          adopting = true
+          threadId.value = id
+          adopting = false
+        }
         return id
       }
       catch (caught) {
-        refused.value = getBackendError(caught) ?? getBackendError({ name: 'ConvexError', data: { code: 'unavailable', service: 'backend', reason: 'unexpected' } })
+        if (from === visit) refused.value = getBackendError(caught) ?? getBackendError({ name: 'ConvexError', data: { code: 'unavailable', service: 'backend', reason: 'unexpected' } })
         throw caught
       }
       finally {
-        sending.value = false
+        if (from === visit) sending.value--
       }
     },
     newThread: () => {
-      refused.value = null
+      leave()
       threadId.value = undefined
     },
     remove: async (id) => {
@@ -214,7 +242,7 @@ export function useChat(chat: ChatApiRefs, options: UseChatOptions = {}): UseCha
     hasMore: computed(() => shown.value?.isDone === false),
     isLoadingMore: computed(() => size.value > PAGE && read.isLoading.value),
     status: computed(() => {
-      if (sending.value) return 'sending'
+      if (sending.value > 0) return 'sending'
       if (messageError.value) return 'error'
       // A message waiting for its reply, or a reply being written.
       if (last.value?.role === 'user' || last.value?.status === 'streaming') return 'streaming'
