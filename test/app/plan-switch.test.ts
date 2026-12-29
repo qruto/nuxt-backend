@@ -229,7 +229,7 @@ describe('usePlanSwitch: the confirmation', () => {
     change.open(change.targetFor('team', 'month')!)
     expect(change.applies.value).toBe('period_end')
     const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(PERIOD_END))
-    expect(change.when.value).toBe(`$29/mo from ${date}. The year you paid for runs out first: the switch happens when it ends.`)
+    expect(change.when.value).toBe(`$29/mo from ${date}. The period you paid for runs out first: the switch happens when it ends.`)
   })
 
   it('says what becomes of a trial: it carries over, or ends with a first payment', async () => {

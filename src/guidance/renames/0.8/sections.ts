@@ -8,6 +8,8 @@ export const PACK_WITHDRAWAL = 'Credit packs can be withdrawn from'
 
 export const STRIPE_CATALOG = 'Stripe sells in every currency you price, and takes your promotions'
 
+export const CHEAPER_WAITS = 'A cheaper plan starts when the paid period ends'
+
 export const CONFIRM_TWO_FACTOR = 'Confirming it\'s you asks for the authenticator app\'s code'
 
 export const CHAT_LENGTH = 'A chat\'s reply can take 4,000 tokens, and Vercel\'s gateway checks images'

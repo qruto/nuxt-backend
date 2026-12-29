@@ -183,6 +183,12 @@ agent files and skills.
 |---|---|---|---|
 | `npx nuxt-backend billing sync` | `npx nuxt-backend billing sync` | reshaped | on Stripe it also writes each currency the catalog prices, its promotions and `taxBehavior`: run it before the deploy, and turn off a promotion code made by hand first |
 
+## [A cheaper plan starts when the paid period ends](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-cheaper-plan-starts-when-the-paid-period-ends)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `changeOf({ plan, interval })` | `changeOf({ plan, interval, amount, currency })` | reshaped | a cheaper price waits for the end of the period paid for (`rule: 'cheaper'`): without the price's `amount` and `currency` it reads as a switch made now |
+
 ## [Confirming it's you asks for the authenticator app's code](https://nuxt-backend.dev/docs/operate/releases/upgrade#confirming-its-you-asks-for-the-authenticator-apps-code)
 
 | Was | Now | Change | Note |
