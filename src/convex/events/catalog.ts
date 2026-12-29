@@ -491,7 +491,7 @@ export const BACKEND_EVENTS = {
     scope: 'entity',
     data: { amount: NUMBER, currency: STRING },
     channels: ['in-app'],
-    description: 'An order was refunded at the provider: `amount` is what it refunded so far, in the currency\'s smallest unit. The actor is the administrator who asked with `backend:refundOrder`, and nobody for a refund made at the provider. `targetId` is the order.',
+    description: 'An order was refunded at the provider: `amount` is what this refund gave back, a part or the whole, in the currency\'s smallest unit. The actor is the administrator who asked with `backend:refundOrder`, and nobody for a refund made at the provider. `targetId` is the order.',
     recordedBy: BY_WEBHOOK,
   },
   'billing.refund_issued': {
