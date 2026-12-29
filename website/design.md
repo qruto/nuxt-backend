@@ -271,9 +271,13 @@ missing.
 - Prose: Anybody 400/500, sentence case, about 68 characters to a line.
 - Headings h1–h3: sentence case (`pnpm docs:style`), Anybody wide, and no full
   stop: a title is a name.
-- **The way into the docs is the title itself** (`<DocsLink>`): a small arrow of
-  lit pixels stands after its last word, dim until the title is pointed at. A
-  block has no "read more" of its own.
+- **The way into the docs belongs to the block it is in**, and no block has a
+  "read more" of its own. Words under a screen are one link, title and text
+  (`<HomeWords>`): a strip of light beside the title grows along them under the
+  pointer, and an arrow follows the title where there is none. An opening
+  paragraph links its key phrase (`<DocsLink>`), in the sentence's ink over a
+  thin green line. A screen with a choice on it has a book key in its lower
+  corner (`<HomeManual>`), which opens the page about what is chosen.
 - **Uppercase is for labels only**: `stamp`, keys, LCD lines. One recipe, the
   `stamp` part, so a label never gets hand-rolled tracking.
 - Inline code may break anywhere: Martian Mono is wide enough that a long name

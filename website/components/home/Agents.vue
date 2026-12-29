@@ -15,11 +15,12 @@ import { HOME_AGENT_TOOLS, HOME_AGENTS } from '~~/shared/home'
   <section class="groove bay">
     <div class="grid grid-cols-[minmax(0,1fr)] items-center gap-(--space-item) lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--space-part)">
-        <HomeSectionHead
-          title="Your agent knows the way"
-          to="/docs/start/agents"
-        >
-          Give it the install prompt. It learns the package's rules and names, and checks its own work.
+        <HomeSectionHead title="Your agent knows the way">
+          Give it the install prompt. It <DocsLink
+            to="/docs/start/agents"
+            words="learns the package's rules"
+          />
+          and names, and checks its own work.
         </HomeSectionHead>
 
         <div class="grid grid-cols-[minmax(0,1fr)] gap-5">
@@ -69,17 +70,13 @@ import { HOME_AGENT_TOOLS, HOME_AGENTS } from '~~/shared/home'
           v-else
           :hydrate-on-visible="{ rootMargin: '300px' }"
         />
-        <div class="grid content-start gap-(--space-near) px-3">
-          <h3 class="emb-sm font-display text-xl leading-tight font-bold [font-stretch:112%]">
-            <DocsLink
-              :to="tool.link.to"
-              :title="tool.title"
-            />
-          </h3>
-          <p class="leading-relaxed text-(--ink-dim) text-pretty">
-            {{ tool.body }}
-          </p>
-        </div>
+        <HomeWords
+          :to="tool.link.to"
+          :title="tool.title"
+          class="text-xl"
+        >
+          {{ tool.body }}
+        </HomeWords>
       </li>
     </ul>
   </section>

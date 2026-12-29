@@ -4,7 +4,8 @@ import { HOME_WIRES, inWordsCapitalized } from '~~/shared/home'
 /**
  * The one file a reader writes, and what each line of it brings: the code at
  * a size that reads across a room, a screen that says one thing in one large
- * figure, and under them a key per line. Pick a line by its key or in the
+ * figure with a book that opens the page about it (Manual.vue), and under
+ * them a key per line. Pick a line by its key or in the
  * code. The rest of the folder, and every function by name, are the docs'.
  * A phone shows the three lines alone, without the imports over them.
  * The code is the block's slot: the starter's `backend.ts` without its
@@ -33,11 +34,12 @@ watch(at, light, { flush: 'post' })
 
 <template>
   <section class="groove bay">
-    <HomeSectionHead
-      title="One file wires it all"
-      to="/docs/reference/configuration/project-files"
-    >
-      {{ inWordsCapitalized(HOME_WIRES.length) }} lines bring the whole backend. Pick one to see what it does.
+    <HomeSectionHead title="One file wires it all">
+      {{ inWordsCapitalized(HOME_WIRES.length) }} lines bring <DocsLink
+        to="/docs/reference/configuration/project-files"
+        words="the whole backend"
+      />.
+      Pick one to see what it does.
     </HomeSectionHead>
 
     <div class="rise socket lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
@@ -63,9 +65,15 @@ watch(at, light, { flush: 'post' })
             <span class="px px-big text-[clamp(6.5rem,13vw,10.5rem)] leading-[0.76]">{{ entry.count }}</span>
             <span class="px text-4xl leading-none">{{ entry.unit }}</span>
           </p>
-          <p class="max-w-[34ch] text-base leading-snug text-(--lcd-ink) text-pretty">
-            {{ entry.what }}
-          </p>
+          <div class="flex items-end justify-between gap-6">
+            <p class="max-w-[34ch] text-base leading-snug text-(--lcd-ink) text-pretty">
+              {{ entry.what }}
+            </p>
+            <HomeManual
+              :to="entry.docs"
+              :about="entry.about"
+            />
+          </div>
         </div>
       </div>
 

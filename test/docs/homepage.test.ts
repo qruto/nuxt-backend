@@ -406,10 +406,19 @@ describe('the figures and the commands', () => {
     const links = [
       ...HOME_AGENT_TOOLS.map(tool => tool.link.to),
       ...HOME_FEATURES.map(feature => feature.docs),
+      ...HOME_WIRES.map(wire => wire.docs),
       ...walk('website/components/home', ['.vue']).flatMap(file => [...read(file).matchAll(/\sto="(\/docs\/[^"]+)"/g)].map(([, to]) => to!)),
     ]
     expect(links.length).toBeGreaterThan(8)
     for (const to of links) expect(() => contentFile(to.split('#')[0]!), to).not.toThrow()
+  })
+
+  // The words under a screen, a phrase of a paragraph, or the book on a
+  // screen: never the same green "read more" under every block.
+  it('lead to the docs from every block that has a page, without a "read more"', () => {
+    const way = { Features: '<HomeWords', Agents: '<HomeWords', Doctor: '<DocsLink', Wiring: '<HomeManual', Providers: '<HomeManual' }
+    for (const [name, part] of Object.entries(way)) expect(read(`website/components/home/${name}.vue`), name).toContain(part)
+    for (const file of walk('website/components/home', ['.vue'])) expect(read(file), file).not.toMatch(/read more/i)
   })
 })
 
@@ -476,7 +485,9 @@ describe('the backend client', () => {
     const files = walk('website/components', ['.vue']).filter(file => /\/components\/(?:app|docs|home)\//.test(file))
     const links = files.flatMap(file => (read(file).match(/<(?:Key|NuxtLink|ULink)\b[^>]*>/g) ?? []).map(tag => [file, tag] as const))
     const intoPlayground = links.filter(([file, tag]) => /\sto="\/(?:playground|login)\b/.test(tag) || file.endsWith('/DocsPageKeys.vue'))
-    expect(intoPlayground.length).toBeGreaterThanOrEqual(4)
+    expect(intoPlayground.length).toBeGreaterThanOrEqual(3)
+    // A phrase that links (DocsLink) carries it for every place it is used in.
+    expect(read('website/components/DocsLink.vue')).toContain('prefetch-on="interaction"')
     for (const [file, tag] of intoPlayground) expect(tag, file).toContain('prefetch-on="interaction"')
   })
 })

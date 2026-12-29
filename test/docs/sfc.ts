@@ -66,7 +66,7 @@ export function homeConsole(capability: string, from: readonly shared.ConsoleRun
   const runs = from.filter(run => run.capability === capability || quiet(run))
     .sort((a, b) => Number(b.capability === capability) - Number(a.capability === capability))
   const root = component('website/components/home/Doctor.vue', { ...npm.modules, '~~/shared/console': { ...shared, CONSOLE_RUNS: runs }, '~~/shared/home': home, '~~/shared/pixels': pixels }, npm.globals)
-  return { root, components: { ...parts(), HomeSectionHead: component('website/components/home/SectionHead.vue'), DocsLink: vue.defineComponent({ props: { title: String }, setup: props => () => props.title }), HomePixels: vue.defineComponent(() => () => vue.h('svg')), HomeCommandLine: vue.defineComponent({ props: { command: String }, setup: props => () => vue.h('code', props.command) }) } }
+  return { root, components: { ...parts(), HomeSectionHead: component('website/components/home/SectionHead.vue'), DocsLink: vue.defineComponent({ props: { words: String }, setup: props => () => props.words }), HomePixels: vue.defineComponent(() => () => vue.h('svg')), HomeCommandLine: vue.defineComponent({ props: { command: String }, setup: props => () => vue.h('code', props.command) }) } }
 }
 
 /** `root` rendered on the server, with `components` registered by name. */

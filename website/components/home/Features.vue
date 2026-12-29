@@ -5,7 +5,8 @@ import { GROUP_HUES, HOME_CAPABILITIES, HOME_FEATURES, isExperimental } from '~~
  * The features at work. Each stands free on the ground, and only distance
  * parts them: its screen and the keys that work it, level in one socket
  * (components/home/instrument), are one device, the words about it stand
- * close by, and the next feature is three times as far away. Every one is
+ * close by and lead to its docs (Words.vue), and the next feature is three
+ * times as far away. Every one is
  * built the same way, so two of a row share every line. A screen is lit in
  * the colour of its group, as its icon is on the first screen and its
  * service in the next section (Capabilities.vue).
@@ -20,11 +21,10 @@ const panels = ORDER.map(capability => ({
 <template>
   <section class="bay">
     <HomeSectionHead title="Ready on day one">
-      Each screen is a feature to try. The <NuxtLink
+      Each screen is a feature to try. The <DocsLink
         to="/playground"
-        prefetch-on="interaction"
-        class="text-(--ok) underline decoration-1 underline-offset-4 hover:decoration-2"
-      >playground</NuxtLink> runs the real ones.
+        words="playground"
+      /> runs the real ones.
     </HomeSectionHead>
 
     <div class="grid gap-x-(--space-item) gap-y-[calc(var(--space-item)*1.35)] lg:grid-cols-2">
@@ -37,21 +37,19 @@ const panels = ORDER.map(capability => ({
           :capability="panel.capability"
           :class="panel.hue"
         />
-        <div class="grid content-start gap-(--space-near) px-3">
-          <h3 class="emb-sm flex flex-wrap items-center gap-x-4 gap-y-2 font-display text-2xl leading-tight font-bold [font-stretch:112%]">
-            <DocsLink
-              :to="panel.docs"
-              :title="panel.title"
-            />
-            <span
-              v-if="isExperimental(panel.capability)"
-              class="flex items-center gap-2"
-            ><Led tone="warn" /><span class="stamp">Experimental</span></span>
-          </h3>
-          <p class="max-w-[52ch] leading-relaxed text-(--ink-dim) text-pretty">
-            {{ panel.body }}
-          </p>
-        </div>
+        <HomeWords
+          :to="panel.docs"
+          :title="panel.title"
+          class="text-2xl"
+        >
+          <template
+            v-if="isExperimental(panel.capability)"
+            #beside
+          >
+            <span class="flex items-center gap-2"><Led tone="warn" /><span class="stamp">Experimental</span></span>
+          </template>
+          {{ panel.body }}
+        </HomeWords>
       </article>
     </div>
   </section>
