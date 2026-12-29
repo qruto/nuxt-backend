@@ -627,7 +627,11 @@ export interface UseBillingReturn {
    * (`{ pack: 'credits500' }`) — and return its URL.
    */
   checkout: (item: CheckoutItem, options?: CheckoutOptions) => Promise<string>
-  /** Open the billing customer portal (returns the URL). */
+  /**
+   * Open the billing customer portal (returns the URL). Its back link
+   * returns to `returnUrl` (a path or a URL on the site), by default the
+   * current page.
+   */
   portal: (options?: { returnUrl?: string, redirect?: boolean }) => Promise<string>
   /**
    * Switch the active subscription to another plan or interval
@@ -863,7 +867,8 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     checkout: (item, opts) => run(() => checkout(item, opts)),
     portal: (opts = {}) => run(async () => {
       if (!runPortal) notConfigured('portal')
-      const { url } = await runPortal({ returnUrl: opts.returnUrl === undefined ? undefined : onSite(opts.returnUrl) })
+      const here = typeof window === 'undefined' ? undefined : window.location.href
+      const { url } = await runPortal({ returnUrl: opts.returnUrl === undefined ? here : onSite(opts.returnUrl) })
       openUrl(url, { redirect: opts.redirect })
       return url
     }),

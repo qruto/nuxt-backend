@@ -278,6 +278,18 @@ describe('useBilling', () => {
     expect(actionSpy).toHaveBeenCalledWith(portalRef, { returnUrl: 'https://app.test/billing' })
   })
 
+  it('portal comes back to the current page by default, and to a path on the site', async () => {
+    const api = { createPortal: portalRef } as unknown as BillingApi
+    const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://billing.test/portal' })
+    stubNewTab()
+    const { result } = await mountWithConvex(client, () => useBilling({ api }))
+
+    await result.portal()
+    expect(actionSpy).toHaveBeenLastCalledWith(portalRef, { returnUrl: window.location.href })
+    await result.portal({ returnUrl: '/settings' })
+    expect(actionSpy).toHaveBeenLastCalledWith(portalRef, { returnUrl: `${window.location.origin}/settings` })
+  })
+
   it('throws a helpful error when actions are not configured', async () => {
     const { result } = await mountWithConvex(client, () => useBilling({ api: {} as BillingApi }))
     await expect(result.checkout({ plan: 'p' })).rejects.toThrow(/Billing checkout is unavailable/)
