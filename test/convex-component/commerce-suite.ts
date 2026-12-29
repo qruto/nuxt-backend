@@ -2353,11 +2353,14 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(await current(ada)).toMatchObject({ status: 'active', trialEnd: Date.parse(paidFrom) })
       })
 
-      test('refuses an admin\'s refund of part of an order, which Creem makes in its dashboard alone', async () => {
-        await subscribedAda()
+      test('refuses an admin\'s refund of part of an order, which Creem makes in its dashboard alone, and takes its full price as the whole', async () => {
+        const { ada } = await subscribedAda()
         const admin = await signUp({ email: 'admin@example.com', role: 'admin' })
+        const [order] = (await ada.action(fn<'action'>('backend:listOrders'), {}) as { items: Array<{ amount: number }> }).items
         expect(await refusal(admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'order_plan_1', amount: 100, reason: 'customer_request' }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
         expect(api.calls.some(call => call.path === 'refunds')).toBe(false)
+        expect(await refusal(admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'order_plan_1', amount: order!.amount, reason: 'customer_request' }))).toBeNull()
+        expect(api.calls.filter(call => call.path === 'refunds')).toHaveLength(1)
       })
     }
 

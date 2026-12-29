@@ -4,6 +4,7 @@ import { backendError, getBackendError } from '../core/errors.js'
 import { adapterCall, adapterFailure, type BillingAdapter } from './adapter.js'
 import type { BillingContext } from './context.js'
 import { deliveryCatalogOf } from './ledger-cycle.js'
+import { BILLING_CAPABILITIES } from './providers/capabilities.js'
 import type { Refund } from './providers/records.js'
 import { BillingHttpError, BillingUnsupportedError, ProviderAnswerError } from './providers/types.js'
 import type { RunWriteCtx } from './types/base.js'
@@ -119,9 +120,18 @@ export function createRefunds(context: BillingContext, adapter: BillingAdapter):
   const mayArrive = async (ctx: RunWriteCtx, orderId: string, error: unknown): Promise<boolean> =>
     getBackendError(error)?.code === 'not_ready' || await ctx.runQuery(records.askedRefund, { provider, orderId }) !== null
 
-  const refund = async (ctx: RunWriteCtx, options: Ask): Promise<Refund> => {
-    const { requestedBy } = options
+  /** The ask as the provider takes it: where it refunds no part of an order (Creem), the full price of one with nothing refunded is the whole. */
+  const askedOf = async (ctx: RunWriteCtx, { amount, ...ask }: Ask): Promise<Ask> => {
+    if (amount === undefined) return ask
+    if (BILLING_CAPABILITIES[provider].refunds !== 'full') return { ...ask, amount }
+    const order = await orderToRefund(ctx, ask.orderId)
+    return order.refundedAmount === 0 && order.amount === amount ? ask : { ...ask, amount }
+  }
+
+  const refund = async (ctx: RunWriteCtx, ask: Ask): Promise<Refund> => {
     requireCapability('refunds', 'refund an order')
+    const options = await askedOf(ctx, ask)
+    const { requestedBy } = options
     if (options.amount !== undefined) requireCapability('refunds', 'refund part of an order (refund it in the provider\'s dashboard)', ['partial'])
     requireProviderAccess('refund')
     const reason = options.reason ? String(options.reason) : undefined
