@@ -1,11 +1,16 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { mockBackend } from 'nuxt-backend/test-utils'
 import { afterEach, expect, test } from 'vitest'
+import { clearNuxtData } from '#imports'
 import StripPage from '~/pages/strips/[id].vue'
 
 // Sharing is the author's, reporting everyone else's: the page offers each only
 // where the backend takes it.
-afterEach(() => mockBackend().reset())
+afterEach(() => {
+  mockBackend().reset()
+  // The read of one test is not the next one's: Nuxt keeps it by the query and its arguments.
+  clearNuxtData()
+})
 
 test.each([
   { reader: 'its author', authorId: 'user_ada', share: true, report: false },
@@ -38,6 +43,17 @@ test.each([
   const page = await mountSuspended(StripPage)
   await expect.poll(() => page.text()).toContain(text)
   expect(page.text().includes('A cat learns to surf')).toBe(role === 'admin')
+})
+
+test('an administrator with no workspace open reads a reported strip too', async () => {
+  const backend = mockBackend({
+    user: { id: 'user_ada', name: 'Ada', role: 'admin' },
+    queries: { 'strips:review': { idea: 'A cat learns to surf', hidden: false, photoUrl: null, panels: [] }, 'demo:status': { demo: false, sharing: true } },
+  })
+  backend.fail('strips:get', { code: 'no_workspace' })
+  const page = await mountSuspended(StripPage)
+  await expect.poll(() => page.text()).toContain('A cat learns to surf')
+  expect(page.find('[role="alert"]').exists()).toBe(false)
 })
 
 test('an administrator the backend refuses reads why, not an empty page', async () => {
