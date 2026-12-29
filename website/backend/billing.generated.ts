@@ -29,6 +29,9 @@ export const products: Partial<Record<'sandbox' | 'production', Partial<Record<B
         },
       },
       free: 'free',
+      quotas: {
+        notes: 'notes',
+      },
       packs: ['credits100', 'credits500'],
       discounts: {
         launch: {
