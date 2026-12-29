@@ -9,7 +9,14 @@ const { errorMessage } = useLabels('errors')
 </script>
 
 <template>
-  <template v-if="strip">
+  <!-- The error first: after a refusal, `strip` still holds the answer before it. -->
+  <template v-if="error">
+    <h1>Strip</h1>
+    <p role="alert">
+      {{ errorMessage(error) }}
+    </p>
+  </template>
+  <template v-else-if="strip">
     <h1>{{ strip.idea }}</h1>
     <p class="muted">
       You see this strip as an administrator.
@@ -24,12 +31,6 @@ const { errorMessage } = useLabels('errors')
       width="320"
     >
     <StripPanels :panels="strip.panels" />
-  </template>
-  <template v-else-if="error">
-    <h1>Strip</h1>
-    <p role="alert">
-      {{ errorMessage(error) }}
-    </p>
   </template>
   <h1 v-else-if="strip === null">
     No strip here

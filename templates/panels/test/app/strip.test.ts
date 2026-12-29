@@ -63,3 +63,19 @@ test('an administrator the backend refuses reads why, not an empty page', async 
   await expect.poll(() => page.find('[role="alert"]').exists()).toBe(true)
   expect(page.find('[role="alert"]').text()).not.toBe('')
 })
+
+test('an administrator the backend stops answering reads why, not the strip it answered before', async () => {
+  const backend = mockBackend({
+    user: { id: 'user_ada', name: 'Ada', role: 'admin' },
+    queries: {
+      'strips:get': null,
+      'strips:review': { idea: 'A cat learns to surf', hidden: true, photoUrl: null, panels: [] },
+      'demo:status': { demo: false, sharing: true },
+    },
+  })
+  const page = await mountSuspended(StripPage)
+  await expect.poll(() => page.text()).toContain('A cat learns to surf')
+  backend.fail('strips:review', { code: 'forbidden' })
+  await expect.poll(() => page.find('[role="alert"]').exists()).toBe(true)
+  expect(page.text()).not.toContain('A cat learns to surf')
+})
