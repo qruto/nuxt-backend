@@ -1,6 +1,6 @@
 import { ref, type Ref } from 'vue'
 import { tryUseNuxtApp, useState } from '#imports'
-import { LAST_SIGN_IN_COOKIE, type SignInMethod } from '../../../convex/core/constants.js'
+import { LAST_SIGN_IN_COOKIE, type SignInMethod, UPGRADE_DISMISSED_KEY } from '../../../convex/core/constants.js'
 import { encodeChoice, STORAGE_COOKIE, STORAGE_COOKIE_MAX_AGE, storageFromCookieHeader, type StoragePurpose } from '../../../convex/auth/account/consent.js'
 import { authRoute } from '../../core/utils/auth-route'
 
@@ -77,8 +77,9 @@ export function deleteBrowserCookie(name: string): void {
  * the page and by the auth route (never HttpOnly), for six months, and the
  * state `choice` holds (read in setup: a call after an `await` has no app to
  * find it in).
- * Withdrawing a purpose deletes what it stored: the last-sign-in-method
- * cookie, for `preferences`, which `lastMethod` holds the state of.
+ * Withdrawing a purpose deletes what it stored: for `preferences`, the
+ * last-sign-in-method cookie, which `lastMethod` holds the state of, and
+ * when upgrade prompts were dismissed.
  */
 export function writeStorageChoice(choice: Ref<string | undefined>, allowed: readonly StoragePurpose[], userId: string | null, lastMethod?: Ref<SignInMethod | null>): void {
   const value = encodeChoice(allowed, userId)
@@ -89,5 +90,11 @@ export function writeStorageChoice(choice: Ref<string | undefined>, allowed: rea
   if (!allowed.includes('preferences')) {
     deleteBrowserCookie(LAST_SIGN_IN_COOKIE)
     if (lastMethod) lastMethod.value = null
+    try {
+      globalThis.localStorage?.removeItem(UPGRADE_DISMISSED_KEY)
+    }
+    catch {
+      // A browser that refuses storage kept nothing.
+    }
   }
 }

@@ -7,6 +7,7 @@ import { LABELS } from '#hub/labels'
 import { BROWSER_STORAGE } from '../../src/convex/auth/account/legal'
 import { encodeChoice } from '../../src/convex/auth/account/consent'
 import { coolDown, coolingDown } from '../../src/runtime/billing/components/upgrade-prompt'
+import { writeStorageChoice } from '../../src/runtime/auth/utils/storage-choice'
 import LegalContactPoints from '../../src/runtime/shell/components/LegalContactPoints.vue'
 import LegalDetail from '../../src/runtime/shell/components/LegalDetail.vue'
 import LegalDocument from '../../src/runtime/shell/components/LegalDocument.vue'
@@ -369,5 +370,16 @@ describe('a dismissed upgrade prompt', () => {
     expect(localStorage.getItem(BROWSER_STORAGE.upgradeDismissed.name)).toContain('ai_video')
     expect(coolingDown('ai_video', 5000, 2000)).toBe(true)
     expect(coolingDown('ai_video', 500, 2000)).toBe(false)
+  })
+
+  it('goes by the last dismissal of the two stores, and leaves local storage once preferences are withdrawn', () => {
+    const { name } = BROWSER_STORAGE.upgradeDismissed
+    localStorage.setItem(name, JSON.stringify({ hd_export: 1000 }))
+    coolDown('hd_export', 'u1', 9000)
+    expect(coolingDown('hd_export', 5000, 10_000)).toBe(true)
+    writeStorageChoice(ref<string | undefined>(), ['preferences'], 'u1')
+    expect(localStorage.getItem(name)).not.toBeNull()
+    writeStorageChoice(ref<string | undefined>(), [], 'u1')
+    expect(localStorage.getItem(name)).toBeNull()
   })
 })
