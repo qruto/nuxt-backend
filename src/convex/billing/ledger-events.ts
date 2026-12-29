@@ -164,8 +164,9 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     'billing.order_paid': (_effect, { subscription, order }) => order && order.amount > 0
       ? { targetId: order.orderId, data: { amount: order.amount, currency: order.currency, ...intervalOf(subscription?.productId) } }
       : null,
-    'billing.order_refunded': (_effect, { order, refund }) => order && refund
-      ? { targetId: order.orderId, data: { amount: order.refundedAmount, currency: order.currency }, ...(refund.requestedBy === undefined ? {} : { actor: { userId: refund.requestedBy } }) }
+    // What this refund took back: the order's `refundedAmount` counts every other part too.
+    'billing.order_refunded': (effect, { order, refund }) => order && refund
+      ? { targetId: order.orderId, data: { amount: effect.data.amount, currency: order.currency }, ...(refund.requestedBy === undefined ? {} : { actor: { userId: refund.requestedBy } }) }
       : null,
     // A trial runs from its first period's start, which the provider dates: the row itself may be stored later.
     'billing.subscription_created': (effect, { subscription }, productId) => ({ targetId: effect.subscriptionId ?? '', data: { productId, ...intervalOf(productId), ...trialOf(subscription) } }),

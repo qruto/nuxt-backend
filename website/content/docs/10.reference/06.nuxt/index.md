@@ -78,8 +78,8 @@ interface AuthedCalls { // a name for this page only
 
 The token is fetched once per request: every `backendAuth(event)` for the same request shares it through `event.context`. With the `jwtCache` option, the token comes from a cookie instead, and `isAuthenticated()` makes one request to check it before it answers `true`.
 
-::tip{to="/docs/build/data/read-write/server-rendering"}
-For server rendering and preloading, see Render data on the server.
+::tip
+For server rendering and preloading, see [Render data on the server](/docs/build/data/read-write/server-rendering).
 ::
 
 ## Backend client

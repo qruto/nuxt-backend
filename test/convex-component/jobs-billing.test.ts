@@ -6,6 +6,7 @@ import { generateText } from 'ai'
 import { asUser, backendTest, drain, fixtures, seedBilling, stubBilling } from 'nuxt-backend/test'
 import type { TestBillingProvider } from '../../src/convex/billing/test-billing'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import type { CreditsBalanceEvent } from '../../src/convex/ai/config'
 import type { JobEnd, StepJob } from '../../src/convex/ai/jobs/queue'
 import { defineJobQueue, setupAi } from '#hub/ai'
 import { setupBilling } from '#hub/billing'
@@ -27,7 +28,17 @@ const billing = setupBilling(components as never, {
   accessToken: 'test-billing-token',
 })
 const rateLimiter = setupRateLimiter(components as never)
-const ai = setupAi(components as never, { billing, rateLimiter })
+/** The balance hooks that ran, by name, with what each was told. */
+const crossings: Array<[hook: string, event: CreditsBalanceEvent]> = []
+const ai = setupAi(components as never, {
+  billing,
+  rateLimiter,
+  credits: { lowBalanceThreshold: 5 },
+  hooks: {
+    'credits:low': (_ctx, event) => void crossings.push(['low', event]),
+    'credits:exhausted': (_ctx, event) => void crossings.push(['exhausted', event]),
+  },
+})
 const ends: JobEnd[] = []
 const jobs = defineJobQueue(components as never, { ai, onJobEnd: (_ctx, end) => void ends.push(end) })
 
@@ -165,6 +176,7 @@ beforeEach(() => {
   check.page = false
   whileDrawing = undefined
   ends.length = 0
+  crossings.length = 0
 })
 
 afterEach(() => {
@@ -222,6 +234,42 @@ describe('a step', () => {
   })
 })
 
+/** What the workspace's activity says of its balance, oldest first. */
+const balanceEvents = async (t: App, workspaceId: string) => {
+  const { page } = await t.query(backend.audit.list as unknown as FunctionReference<'query'>, { view: { kind: 'workspace', workspaceId, viewerId: 'reader' }, paginationOpts: { numItems: 50, cursor: null } }) as { page: Array<{ type: string }> }
+  return page.filter(event => event.type.startsWith('billing.credits_')).reverse()
+}
+
+describe('a balance a job\'s charge takes down', () => {
+  test('is told once as it crosses the low mark, with the member who started the job', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await seedBilling(t, ada.workspaceId!, { customer: true, credits: { [METER_ID]: 10 } })
+
+    await ada.mutation(ref.start, { kind: 'print', comicId: 'comic-1', pages: 4 })
+    await drain(t, vi)
+    // Six left: above the mark.
+    expect(crossings).toEqual([])
+
+    await ada.mutation(ref.start, { kind: 'print', comicId: 'comic-2', pages: 2 })
+    await drain(t, vi)
+    expect(crossings).toEqual([['low', { entityId: ada.workspaceId, userId: ada.userId, meter: 'credits', meterId: METER_ID, balance: 4, previousBalance: 6, spent: 2, threshold: 5 }]])
+
+    // Below the mark already: nothing new to tell until the last credit goes.
+    await ada.mutation(ref.start, { kind: 'print', comicId: 'comic-3', pages: 1 })
+    await drain(t, vi)
+    expect(crossings).toHaveLength(1)
+    await ada.mutation(ref.start, { kind: 'print', comicId: 'comic-4', pages: 3 })
+    await drain(t, vi)
+    expect(crossings.map(([hook]) => hook)).toEqual(['low', 'exhausted'])
+
+    expect(await balanceEvents(t, ada.workspaceId!)).toEqual([
+      expect.objectContaining({ type: 'billing.credits_low', data: { balance: 4, threshold: 5, meter: 'credits' } }),
+      expect.objectContaining({ type: 'billing.credits_exhausted', data: { balance: 0, meter: 'credits' } }),
+    ])
+  })
+})
+
 describe('a cancel before `job.charge`', () => {
   /** A comic put in line on ten credits, canceled while `at` is drawn: what it was charged, and the balance left. */
   const canceledAt = async (kind: 'print' | 'serial' | 'sheet', pages: number, at: number, options: { refund?: boolean, broken?: boolean } = {}) => {
@@ -246,6 +294,8 @@ describe('a cancel before `job.charge`', () => {
     expect(drawn).toBe(2)
     expect(job).toMatchObject({ status: 'canceled', charged: 6 })
     expect(balance).toBe(4)
+    // What it paid took the balance under its low mark, which is told as for any charge.
+    expect(crossings).toEqual([['low', expect.objectContaining({ balance: 4, previousBalance: 10, spent: 6 })]])
   })
 
   test('pays in full while its last page is made', async () => {
@@ -279,6 +329,7 @@ describe('a cancel before `job.charge`', () => {
     const { job, balance } = await canceledAt('serial', 3, 3, { refund: true })
     expect(job).toMatchObject({ status: 'canceled', charged: 0 })
     expect(balance).toBe(10)
+    expect(crossings).toEqual([])
   })
 
   test('costs nothing while the job waits', async () => {

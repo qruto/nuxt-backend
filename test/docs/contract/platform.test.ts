@@ -10,7 +10,7 @@ import { AI_COST_RETENTION_MS } from '../../../src/convex/components/backend/cos
 import { LOG_LEVELS, REPLAY, tracesSampleRate } from '../../../src/runtime/monitoring/sdk/preset'
 import { LOCAL_LOG_LIMIT } from '../../../src/runtime/monitoring/report'
 import { repositoryFiles } from '../../helpers/repository-files'
-import { aheadOfCode, at, contentFile, documentedKeys, interfaceKeys, read, walk } from '../helpers'
+import { aheadOfCode, at, contentFile, documentedKeys, headingAnchors, interfaceKeys, read, walk } from '../helpers'
 import { handWritten, prose } from './shared'
 
 // The docs contract (shared.ts says what it holds) for the platform: module
@@ -24,15 +24,6 @@ const STABILITY = read('STABILITY.md')
 const CONTRIBUTING = read('CONTRIBUTING.md')
 const manifest = JSON.parse(read('package.json')) as { engines: { node: string }, peerDependencies: Record<string, string> }
 
-/** The anchors a page's headings get, the way the site writes them. */
-const anchors = (markdown: string) => [...markdown.matchAll(/^#{1,6} (.+)$/gm)].map(([, text]) => text!
-  .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-  .toLowerCase()
-  .replace(/[^\w\s-]/g, '')
-  .trim()
-  .replace(/\s+/g, '-')
-  .replace(/^(\d)/, '_$1'))
-
 /** Why a docs route with an optional `#anchor` lands nowhere: the page or the heading it misses; `undefined` when it lands. */
 function pageMisses(target: string): string | undefined {
   const [route, anchor] = target.split('#') as [string, string | undefined]
@@ -43,7 +34,7 @@ function pageMisses(target: string): string | undefined {
   catch {
     return `${target}: no page`
   }
-  return anchor && !anchors(page).includes(anchor) ? `${target}: no heading #${anchor}` : undefined
+  return anchor && !headingAnchors(page).includes(anchor) ? `${target}: no heading #${anchor}` : undefined
 }
 
 /** Every file git would commit: what a link to a file on main may name. */

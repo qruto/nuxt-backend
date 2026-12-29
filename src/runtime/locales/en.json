@@ -2120,7 +2120,7 @@
           "kept": "A day after its last request."
         },
         "aiRequests": {
-          "holds": "The metered AI streams an account started: the arguments of each while it runs, and its text, which the streaming component keeps.",
+          "holds": "The metered AI streams an account started: the arguments of each while it runs, and its text.",
           "kept": "30 days after it started; a week if it never finished."
         },
         "jobs": {

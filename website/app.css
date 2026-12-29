@@ -270,9 +270,10 @@ html.light { color-scheme: light; }
   :where(a, button).plaque:active { translate: 0 1px; }
 
   h1, h2, h3 { text-wrap: balance; }
-  /* A long name in a heading breaks on a phone instead of widening the page. */
-  :where(h1, h2, h3) code { overflow-wrap: anywhere; }
   p, li { text-wrap: pretty; }
+  /* A long name, in code or not, breaks on a phone instead of widening the page. */
+  :where(h1, h2, h3, p, li, dd) { overflow-wrap: break-word; }
+  :where(h1, h2, h3) code { overflow-wrap: anywhere; }
 
   input, code, pre, time, .font-mono { font-variant-numeric: tabular-nums; }
 
@@ -289,7 +290,8 @@ html.light { color-scheme: light; }
   /* Martian Mono is wide: a long name (`runtimeConfig.public.backend.authRoute`)
      is wider than a phone's column, so inline code may break anywhere rather
      than push the page sideways. */
-  :where(p, li, td, th, dd) > code { overflow-wrap: anywhere; }
+  :where(p, li, td, th, dd) > code,
+  :where(p, li, td, th, dd) > a > code { overflow-wrap: anywhere; }
   /* A linked name looks like a plain one without this: the well replaces the
      border Nuxt UI marks it with. */
   :where(p, li, td, dd) > a > code { text-decoration: underline dotted; text-underline-offset: 0.25em; }
@@ -303,7 +305,8 @@ html.light { color-scheme: light; }
      keeps its column as wide as itself, and the table scrolls in its own box.
      On a phone only the first column does, and only up to 26 characters. */
   @media (width >= 40rem) {
-    :where(td, th) > code { overflow-wrap: break-word; }
+    :where(td, th) > code,
+    :where(td, th) > a > code { overflow-wrap: break-word; }
   }
   @media (width < 40rem) {
     :where(td:first-child) > code { display: inline-block; max-width: 26ch; overflow-wrap: break-word; }

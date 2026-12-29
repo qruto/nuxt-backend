@@ -27,7 +27,7 @@ import { exportedAccount } from '../helpers/account-export'
 // erasure deletes it, and another workspace never reads it. The manifest's
 // own structure is held by test/unit/content-credentials.test.ts.
 
-const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'>, rateLimiter: never, workflow: never, persistentTextStreaming: never }
+const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'>, rateLimiter: never, workflow: never }
 
 /** A 1×1 PNG, as an image model's file would arrive. */
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), char => char.charCodeAt(0))

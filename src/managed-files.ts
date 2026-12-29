@@ -40,7 +40,7 @@ export type ManagedFile = typeof MANAGED_FILES[number]
  * - `missing`: no such file.
  * - `current`: the package's text for this version.
  * - `stale`: another text of the package's, untouched: an earlier version's,
- *   or the one for an app that streams (or does not, `managedTemplates`).
+ *   or an `http.ts` for other stream files than the app has (`managedTemplates`).
  * - `edited`: the marker, over text a person changed.
  * - `own`: no marker, so the app's own file.
  */

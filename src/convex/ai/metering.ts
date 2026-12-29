@@ -2,9 +2,10 @@ import type { Auth, GenericActionCtx, GenericDataModel } from 'convex/server'
 import type { GenericId } from 'convex/values'
 import { validate } from 'convex-helpers/validators'
 import type { Reservation, SettleOutcome } from '../billing/types/records.js'
-import { BILLING_ACCESS, BILLING_SETTLE } from '../billing/context.js'
+import { BILLING_ACCESS } from '../billing/context.js'
 import { requireCreditAmount } from '../billing/credits.js'
-import type { Ai, AiModel, CreditsBalanceEvent, MeteredModel, MeteredUsage, RunCtx } from './config.js'
+import { createBalance } from './balance.js'
+import type { Ai, AiModel, MeteredModel, MeteredUsage, RunCtx } from './config.js'
 import type { AiContext } from './context.js'
 import { failedRun, meteredModel, modelIdOf, modelRefusal, requireModelId, routeModel, type ModelCall } from './models.js'
 import type { ModerationInput, ModerationSubject } from './moderation.js'
@@ -64,11 +65,8 @@ function limitRefusal(limit: string, retryAfter: number | undefined, detail: str
  * hooks once a settle lands.
  */
 export function createMetering({ config, billing, rateLimiter, cache, refuseAi, streamTimeout, requests, moderation, recordCost, routing, fn }: AiContext) {
-  /** The billing instance's settle, with what it did to the balance: nothing to tell from one the package did not make. */
-  const settle = BILLING_SETTLE.get(billing) ?? (async (...args: Parameters<typeof billing.settleSpend>): Promise<SettleOutcome | undefined> => {
-    await billing.settleSpend(...args)
-    return undefined
-  })
+  const balance = createBalance({ config, billing })
+
   /**
    * Check a metered definition where it is made, so a bad model id or rate
    * fails the push rather than a call.
@@ -240,58 +238,6 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
   }
 
   /**
-   * Fire the balance hooks on the *crossing*, not the level: `balanceBefore`
-   * is what the balance would be without this spend, so a threshold fires
-   * exactly once — the next spend starts below the line and stays quiet until
-   * a top-up lifts it back over. A hook that throws must not fail a spend the
-   * provider has already recorded.
-   *
-   * The one exception is a burst of *concurrent* spends: each computes its own
-   * counterfactual, so two settling across the line together can both report
-   * the crossing. Dedupe on the receiving side if that matters — this is a
-   * notification signal, not a ledger entry.
-   *
-   * Each crossing is recorded on the shared event path as well, for the
-   * entity whose balance it is (`billing.credits_low`, once the app sets a
-   * threshold, and `billing.credits_exhausted`), hooks or not.
-   */
-  const fireBalanceHooks = async (
-    ctx: GenericActionCtx<GenericDataModel>,
-    usage: MeteredUsage,
-    reservation: Reservation,
-    outcome: { balance: number, balanceBefore: number },
-  ): Promise<void> => {
-    const threshold = config.credits?.lowBalanceThreshold
-    const event: CreditsBalanceEvent = {
-      entityId: reservation.entityId,
-      userId: usage.userId,
-      meter: reservation.meter,
-      meterId: reservation.meterId,
-      balance: outcome.balance,
-      previousBalance: outcome.balanceBefore,
-      spent: outcome.balanceBefore - outcome.balance,
-      threshold,
-    }
-    const crossedLow = threshold !== undefined && outcome.balanceBefore > threshold && outcome.balance <= threshold
-    const crossedZero = outcome.balanceBefore > 0 && outcome.balance <= 0
-    const meter = reservation.meter ? { meter: reservation.meter } : {}
-    if (crossedLow) await billing.recordEvent(ctx, reservation.entityId, { type: 'billing.credits_low', data: { balance: outcome.balance, threshold, ...meter } })
-    if (crossedZero) await billing.recordEvent(ctx, reservation.entityId, { type: 'billing.credits_exhausted', data: { balance: outcome.balance, ...meter } })
-    for (const hook of [
-      crossedLow ? config.hooks?.['credits:low'] : undefined,
-      crossedZero ? config.hooks?.['credits:exhausted'] : undefined,
-    ]) {
-      if (!hook) continue
-      try {
-        await hook(ctx, event)
-      }
-      catch (error) {
-        logBackend('error', 'ai.balance_hook_failed', 'Credit balance hook failed (the spend still settled).', error)
-      }
-    }
-  }
-
-  /**
    * Close a run's spend at the amount it used: the rest of the estimate goes
    * back, and the usage is recorded, in one transaction. A settle that fails
    * charges nothing and releases the whole reservation. One that comes after
@@ -308,7 +254,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
     try {
       // Member attribution: the acting user rides on every event, so
       // provider-side usage can be grouped per member of a workspace.
-      outcome = await settle(ctx, reservation, { finalAmount: final, metadata: { ...options.metadata, userId: usage.userId } })
+      outcome = await balance.settle(ctx, reservation, { finalAmount: final, metadata: { ...options.metadata, userId: usage.userId } })
     }
     catch (error) {
       await releaseMetered(ctx, reservation)
@@ -319,9 +265,9 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
     // The spend is charged whatever happens next, so nothing below may throw:
     // a caller that caught it would release what was spent.
     try {
-      // The stream's abandon timer has nothing left to release.
+      // The run's release timer has nothing left to release.
       if (outcome.releaseJobId) await ctx.scheduler.cancel(outcome.releaseJobId as GenericId<'_scheduled_functions'>)
-      await fireBalanceHooks(ctx, usage, reservation, outcome)
+      await balance.tell(ctx, { ...reservation, userId: usage.userId }, outcome)
     }
     catch (error) {
       logBackend('error', 'ai.balance_hook_failed', 'A spend settled, but its low-balance events could not be recorded.', error)
@@ -330,24 +276,21 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
 
   /**
    * Arm the release of a reservation that settles in another function than
-   * the one that reserved it (a stream, a chat reply): if that function never
-   * runs or dies mid-flight, the credits come back after `streamTimeout`,
-   * while the reservation is still live. The settle cancels it. A stream's
-   * (`streamId`) come back only while nobody has opened it: from then on
-   * they are held for its run.
+   * the one that reserved it (a chat reply, a document to embed): if that
+   * function never runs or dies mid-flight, the credits come back after
+   * `streamTimeout`, while the reservation is still live. The settle cancels
+   * it. A stream's request has a timer of its own.
    */
-  const armRelease = async (ctx: Pick<ActionRunCtx, 'scheduler' | 'runMutation'>, reservation: Reservation, streamId?: string): Promise<void> => {
+  const armRelease = async (ctx: Pick<ActionRunCtx, 'scheduler' | 'runMutation'>, reservation: Reservation): Promise<void> => {
     if (!reservation.reserved || streamTimeout === false) return
     try {
-      const jobId = streamId === undefined
-        ? await ctx.scheduler.runAfter(streamTimeout, cache.release, { userId: reservation.entityId, externalId: reservation.externalId })
-        : await ctx.scheduler.runAfter(streamTimeout, requests.expireRequest, { streamId })
+      const jobId = await ctx.scheduler.runAfter(streamTimeout, cache.release, { userId: reservation.entityId, externalId: reservation.externalId })
       await ctx.runMutation(cache.attachReleaseJob, { userId: reservation.entityId, externalId: reservation.externalId, jobId })
     }
     catch (error) {
       // The timer is a safety net, never a precondition: the work must not
       // fail because it could not be armed.
-      logBackend('warn', 'ai.stream_release_unscheduled', 'Could not schedule the reservation release: the credits of a stream that never finishes come back once its hold lapses.', error)
+      logBackend('warn', 'ai.stream_release_unscheduled', 'Could not schedule the reservation release: the credits of a run that never finishes come back once its hold lapses.', error)
     }
   }
 

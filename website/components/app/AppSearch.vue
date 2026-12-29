@@ -9,9 +9,11 @@
 // theme: the scheme is the operating system's. It opens as a screen that
 // comes down out of the header's field (assets/css/flights.css), in place of
 // Nuxt UI's own transition: it moves by itself, so the page behind it is not
-// drawn again, which Safari takes a second for.
+// drawn again, which Safari takes a second for. The dialog takes a moment to
+// open, longer the first time, when its code loads: what the reader types in it
+// goes into the field all the same.
 import type { ContentNavigationItem, PageCollections } from '@nuxt/content'
-import { useTimeoutFn } from '@vueuse/core'
+import { useEventListener, useTimeoutFn } from '@vueuse/core'
 
 const props = defineProps<{
   navigation?: ContentNavigationItem[]
@@ -51,6 +53,29 @@ const search: Search | undefined = searchSections && (async (query, options) => 
 
 const { open } = useContentSearch()
 
+// What the reader types between asking for the search and its field taking the
+// focus: each key goes into the term, which the field then shows.
+const term = ref('')
+let stopCatching = () => {}
+function catchTyping() {
+  stopCatching()
+  const keys = useEventListener(window, 'keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
+    if (event.key === 'Backspace') term.value = term.value.slice(0, -1)
+    else if (event.key.length === 1) term.value += event.key
+    else return
+    event.preventDefault()
+  }, { capture: true })
+  const focus = useEventListener(window, 'focusin', ({ target }) => {
+    if ((target as Element).matches('.search-screen input')) stopCatching()
+  })
+  stopCatching = () => {
+    keys()
+    focus()
+  }
+}
+watch(open, value => value ? catchTyping() : stopCatching(), { flush: 'sync' })
+
 if (useFts) {
   // Once the screen has come on: opening the index is work for the main
   // thread, and the first frames are the animation's.
@@ -72,6 +97,7 @@ const links = computed(() => useFts
 
 <template>
   <LazyUContentSearch
+    v-model:search-term="term"
     :files="files"
     :search="search"
     :search-status="searchStatus"

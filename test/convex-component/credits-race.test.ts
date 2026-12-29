@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest, type TestConvex } from 'convex-test'
 import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
-import { api } from '#hub/component-api'
+import { api, internal } from '#hub/component-api'
 import { MAINTENANCE_TASKS } from '../../src/convex/components/backend/maintenance'
 
 // The reserve → settle / release protocol of the entitlement cache, driven as
@@ -395,27 +395,28 @@ describe('cycle + rollover ride along with the meter', () => {
 })
 
 describe('a metered stream\'s request is claimed by one dispatch', () => {
-  const request = { streamId: 's1', name: 'answer', entityId: USER, userId: USER, args: '{}', meterId: METER, cost: 5, externalId: 'stream-1' }
-  const status = async () => (await t.query(api.ai.getByStream, { streamId: 's1' }))?.status
+  const request = { name: 'answer', entityId: USER, userId: USER, args: '{}', meterId: METER, cost: 5, externalId: 'stream-1' }
+  let streamId: string
+  const status = async () => (await t.query(api.ai.getByStream, { streamId }))?.status
+  const text = async () => (await t.query(api.ai.readStream, { streamId })).status
 
   beforeEach(async () => {
     await seed(100)
     await debit('stream-1', 5)
-    await t.mutation(api.ai.createRequest, request)
+    streamId = await t.mutation(api.ai.createRequest, request)
   })
 
   test('its timer gives the credits back while nobody opened it, and it can\'t be opened then', async () => {
-    await t.mutation(api.ai.expireRequest, { streamId: 's1' })
+    await t.mutation(internal.ai.expireRequest, { streamId })
     expect(await meter()).toMatchObject({ balance: 100 })
     expect(await status()).toBe('released')
-    expect(await t.mutation(api.ai.claimRequest, { streamId: 's1' })).toBe('taken')
+    expect(await text()).toBe('timeout')
+    expect(await t.mutation(api.ai.claimRequest, { streamId })).toBe('taken')
   })
 
   test('its credits stay held for the whole run once it is opened, however late', async () => {
     advanceClock(9 * 60 * 1000)
-    expect(await t.mutation(api.ai.claimRequest, { streamId: 's1' })).toBe('claimed')
-    // The timer that comes now finds it running.
-    await t.mutation(api.ai.expireRequest, { streamId: 's1' })
+    expect(await t.mutation(api.ai.claimRequest, { streamId })).toBe('claimed')
     advanceClock(9 * 60 * 1000)
     expect(await pendingIds()).toStrictEqual(['stream-1'])
     await debit('another', 1)
@@ -427,22 +428,23 @@ describe('a metered stream\'s request is claimed by one dispatch', () => {
   })
 
   test('one whose hold lapsed expires, and one that holds nothing never does', async () => {
-    await t.mutation(api.ai.createRequest, { ...request, streamId: 'free', meterId: undefined, externalId: 'free-1' })
+    const free = await t.mutation(api.ai.createRequest, { ...request, meterId: undefined, externalId: 'free-1' })
     advanceClock(PENDING_SPEND_TTL_MS)
-    expect(await t.mutation(api.ai.claimRequest, { streamId: 's1' })).toBe('expired')
+    expect(await t.mutation(api.ai.claimRequest, { streamId })).toBe('expired')
     expect(await status()).toBe('released')
-    expect(await t.mutation(api.ai.claimRequest, { streamId: 'free' })).toBe('claimed')
+    expect(await text()).toBe('timeout')
+    expect(await t.mutation(api.ai.claimRequest, { streamId: free })).toBe('claimed')
   })
 
   test('the first claim wins, every other loses, and the run still settles', async () => {
-    const claims = await Promise.all([1, 2, 3].map(() => t.mutation(api.ai.claimRequest, { streamId: 's1' })))
+    const claims = await Promise.all([1, 2, 3].map(() => t.mutation(api.ai.claimRequest, { streamId })))
     expect(claims.sort()).toEqual(['claimed', 'taken', 'taken'])
     expect(await status()).toBe('streaming')
     expect(await t.mutation(api.ai.claimRequest, { streamId: 'unknown' })).toBe('taken')
-    await t.mutation(api.ai.markSettled, { streamId: 's1' })
+    await t.mutation(api.ai.finishRequest, { streamId, credits: 'settled', text: 'done' })
     expect(await status()).toBe('settled')
     // A finished request is claimed by no one.
-    expect(await t.mutation(api.ai.claimRequest, { streamId: 's1' })).toBe('taken')
+    expect(await t.mutation(api.ai.claimRequest, { streamId })).toBe('taken')
   })
 })
 

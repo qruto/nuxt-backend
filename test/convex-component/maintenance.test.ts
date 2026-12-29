@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
-import { componentsGeneric, createFunctionHandle, defineSchema, type FunctionReference } from 'convex/server'
+import { componentsGeneric, defineSchema, type FunctionReference } from 'convex/server'
 import resendComponent from '@convex-dev/resend/test'
 import component from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
@@ -41,7 +41,7 @@ async function runPass() {
 }
 
 /** Every row of a table. */
-function rows(table: 'session' | 'verification' | 'rateLimit' | 'aiRequests' | 'invitation' | 'secretOutbox') {
+function rows(table: 'session' | 'verification' | 'rateLimit' | 'aiRequests' | 'aiStreams' | 'aiStreamText' | 'invitation' | 'secretOutbox') {
   return t.run(ctx => ctx.db.query(table).collect())
 }
 
@@ -128,18 +128,22 @@ describe('maintenance', () => {
     const request = (streamId: string, status: 'reserved' | 'settled' | 'released', createdAt: number) => ({
       streamId, name: 'echo', entityId: 'e', userId: 'u', args: '{}', cost: 1, externalId: streamId, status, createdAt,
     })
-    await t.run(async (ctx) => {
-      await ctx.db.insert('aiRequests', { ...request('settled-old', 'settled', now - 31 * DAY), remove: await createFunctionHandle(api.ai.markReleased) })
-      await ctx.db.insert('aiRequests', request('released-old', 'released', now - 31 * DAY))
-      await ctx.db.insert('aiRequests', request('reserved-old', 'reserved', now - 2 * DAY))
-      await ctx.db.insert('aiRequests', request('reserved-stuck', 'reserved', now - 8 * DAY))
-      await ctx.db.insert('aiRequests', request('settled-new', 'settled', now - 29 * DAY))
+    /** A stream with its text, and the request that made it. */
+    const stream = (status: 'reserved' | 'settled', createdAt: number, text: string) => t.run(async (ctx) => {
+      const streamId = await ctx.db.insert('aiStreams', { status: status === 'settled' ? 'done' : 'pending' })
+      await ctx.db.insert('aiStreamText', { streamId, order: 0, text })
+      await ctx.db.insert('aiRequests', request(streamId, status, createdAt))
+      return streamId as string
     })
+    await stream('settled', now - 31 * DAY, 'old')
+    await stream('reserved', now - 8 * DAY, 'stuck')
+    const kept = [await stream('reserved', now - 2 * DAY, 'waiting'), await stream('settled', now - 29 * DAY, 'new')]
+    // One from before 0.8, whose text is not here.
+    await t.run(ctx => ctx.db.insert('aiRequests', request('released-old', 'released', now - 31 * DAY)))
     await runPass()
-    expect((await rows('aiRequests')).map(row => row.streamId).sort()).toEqual(['reserved-old', 'settled-new'])
-    // The streaming component's delete, which the row carries, for the one that has it.
-    const scheduled = await t.run(ctx => ctx.db.system.query('_scheduled_functions').collect())
-    expect(scheduled.filter(job => job.name.includes('markReleased')).map(job => job.args)).toEqual([[{ streamId: 'settled-old' }]])
+    expect((await rows('aiRequests')).map(row => row.streamId)).toEqual(kept)
+    expect((await rows('aiStreams')).map(row => row._id)).toEqual(kept)
+    expect((await rows('aiStreamText')).map(row => row.text)).toEqual(['waiting', 'new'])
   })
 
   test('keeps an invitation for 30 days past its expiry, answered or not', async () => {

@@ -1,8 +1,12 @@
 import { defineTable } from 'convex/server'
 import { v } from 'convex/values'
 
+/** Where a stream is, as `ai.stream`'s `body` answers it. */
+export const vAiStreamStatus = v.union(v.literal('pending'), v.literal('streaming'), v.literal('done'), v.literal('error'), v.literal('timeout'))
+
 /** A metered stream's request, as the `aiRequests` table stores it. */
 export const vAiRequest = v.object({
+  /** Its row in `aiStreams`; the id of a stream from before 0.8 names none. */
   streamId: v.string(),
   /** Which `ai.stream({ name })` definition drives this request. */
   name: v.string(),
@@ -17,8 +21,8 @@ export const vAiRequest = v.object({
   externalId: v.string(),
   status: v.union(v.literal('reserved'), v.literal('streaming'), v.literal('settled'), v.literal('released')),
   createdAt: v.number(),
-  /** Deletes the stream's text in the app's streaming component, once this row goes; a row from before 0.8 has none. */
-  remove: v.optional(v.string()),
+  /** What ends the request if nobody does: until it is opened, the wait `streamTimeout` sets; from then on, the longest its run can take. */
+  timer: v.optional(v.id('_scheduled_functions')),
 })
 
 /** A knowledge document, as the `aiDocuments` table stores it. */
@@ -84,7 +88,7 @@ export const vAiFlag = {
  * one dispatch that claimed it runs the model) → `settled` (event
  * ingested) or `released` (failed — nothing charged). Rows are plumbing, not
  * a usage ledger — the provider event is the durable record; they are safe to
- * prune.
+ * prune, and take their stream with them.
  */
 export const aiTables = {
   aiRequests: defineTable(vAiRequest)
@@ -94,6 +98,18 @@ export const aiTables = {
     // An account's erasure, and a workspace's.
     .index('userId', ['userId'])
     .index('entityId', ['entityId']),
+  /**
+   * Where each stream is. Its id is the one `start` hands out, and the key
+   * to the text: a row of its own, so a page that follows the text reads
+   * nothing of the request, whose arguments may be large.
+   */
+  aiStreams: defineTable({ status: vAiStreamStatus }),
+  /**
+   * A stream's text, in the pieces its writer saved: `order` counts them
+   * from 0. A stream has at most `TEXT_PIECES` of them (`ai.ts`).
+   */
+  aiStreamText: defineTable({ streamId: v.id('aiStreams'), order: v.number(), text: v.string() })
+    .index('streamId_order', ['streamId', 'order']),
   /**
    * Who owns each chat thread (`ai.chat`): the thread lives in the app's
    * Agent component, this row says which chat, billing entity (or `app`)

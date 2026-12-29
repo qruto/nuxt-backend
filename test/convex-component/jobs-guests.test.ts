@@ -33,7 +33,7 @@ const SITE = 'https://happy-otter-123.convex.site'
 const AUDIENCE = new URL(SITE).host
 const SECRET = 'a-proof-secret-of-at-least-thirty-two-characters'
 const METER_ID = 'm1'
-const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'>, rateLimiter: never, workflow: never, persistentTextStreaming: never }
+const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'>, rateLimiter: never, workflow: never }
 const backend = components.backend
 
 /** What the fake billing provider was asked to do. */

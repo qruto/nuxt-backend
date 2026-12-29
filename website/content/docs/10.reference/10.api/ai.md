@@ -456,7 +456,7 @@ interface JobQueue {
   discardJob: RegisteredMutation<'public', { … }, Promise<null>>
   // Internal: the pick, the stall sweep, a job's progress and each job's end
   runQueue: RegisteredMutation<'internal', Record<string, unknown>, Promise<null>>
-  // Internal: a job's charge, refund and cost report
+  // Internal: a job's charge, refund, cost report and low-balance notice
   billJob: RegisteredAction<'internal', { … }, Promise<{ … } | { … } | null>>
 }
 ```

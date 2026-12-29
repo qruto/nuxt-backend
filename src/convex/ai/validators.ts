@@ -1,6 +1,6 @@
 import { paginationResultValidator } from 'convex/server'
-import { v } from 'convex/values'
-import { vAiFlag, vJobProgress, vJobStatus } from '../components/backend/schema.js'
+import { type Infer, v } from 'convex/values'
+import { vAiFlag, vAiStreamStatus, vJobProgress, vJobStatus } from '../components/backend/schema.js'
 
 // The shapes AI's console functions answer, shared by the component that
 // reads the rows and the functions that hand them on.
@@ -93,10 +93,8 @@ export const vKnowledgeSearch = v.object({
 })
 
 /** A stream's text so far, and where it stands. */
-export const vStreamBody = v.object({
-  text: v.string(),
-  status: v.union(v.literal('pending'), v.literal('streaming'), v.literal('done'), v.literal('error'), v.literal('timeout')),
-})
+export const vStreamBody = v.object({ text: v.string(), status: vAiStreamStatus })
+export type StreamBody = Infer<typeof vStreamBody>
 
 /** A catalog error's payload: `{ code, ...fields }`. */
 const vErrorPayload = v.record(v.string(), v.any())

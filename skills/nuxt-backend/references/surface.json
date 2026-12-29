@@ -1095,6 +1095,7 @@
     "backend-file": "data",
     "config-file": "data",
     "managed-files": "data",
+    "stream-imports": "data",
     "api-lock": "data",
     "api-overrides": "data",
     "api-exports": "data",

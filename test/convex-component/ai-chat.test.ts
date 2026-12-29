@@ -1,7 +1,6 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import type { StreamId, StreamWriter } from '@convex-dev/persistent-text-streaming'
-import { componentsGeneric, createFunctionHandle, defineSchema, type FunctionReference, type GenericActionCtx, type GenericDataModel, httpRouter, internalActionGeneric, internalMutationGeneric, makeFunctionReference } from 'convex/server'
+import { componentsGeneric, createFunctionHandle, defineSchema, type FunctionReference, httpRouter, internalActionGeneric, internalMutationGeneric, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import { generateText, streamText } from 'ai'
 import { MockEmbeddingModelV4, MockLanguageModelV4 } from 'ai/test'
@@ -28,30 +27,8 @@ import { exportedAccount } from '../helpers/account-export'
 // The first test loads the Agent and RAG components' modules.
 vi.setConfig({ testTimeout: 30_000 })
 
-// The streaming component's writer, run to its end before the response goes
-// back, so a test reads what a metered stream did: the real one runs it
-// behind the response, unawaited.
-vi.mock('@convex-dev/persistent-text-streaming', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@convex-dev/persistent-text-streaming')>()
-  class Awaited extends original.PersistentTextStreaming {
-    override async stream<A extends GenericActionCtx<GenericDataModel>>(ctx: A, request: Request, streamId: StreamId, writer: StreamWriter<A>) {
-      const appended: string[] = []
-      try {
-        await writer(ctx, request, streamId, async (text) => {
-          appended.push(text)
-        })
-      }
-      catch (error) {
-        return new Response(getBackendError(error)?.code ?? 'error', { status: 500 })
-      }
-      return new Response(appended.join(''))
-    }
-  }
-  return { ...original, PersistentTextStreaming: Awaited }
-})
-
 const METER_ID = 'm1'
-const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'>, agent: never, rag: never, rateLimiter: never, persistentTextStreaming: never }
+const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'>, agent: never, rag: never, rateLimiter: never }
 const backend = components.backend
 
 /** What the fake billing provider was asked to do. */
@@ -144,6 +121,21 @@ const unpricedStory = ai.stream({
   args: {},
   handler: async (_ctx, _args, { append }) => append('Once upon a time'),
 })
+// A stream that waits half way, so a test can look at one being written.
+let halfway: { reached: () => void, resume: Promise<void> }
+const paused = ai.stream({
+  name: 'paused',
+  meter: 'credits',
+  cost: 5,
+  args: { fail: v.optional(v.boolean()) },
+  handler: async (_ctx, { fail }, { append }) => {
+    await append('A whale ')
+    halfway.reached()
+    await halfway.resume
+    if (fail) throw new Error('The pen ran dry.')
+    await append('learns to knit.')
+  },
+})
 // A stream that takes what plain JSON cannot hold, and keeps a picture beside its text.
 const illustrated = ai.stream({
   name: 'illustrated',
@@ -179,7 +171,7 @@ const testApp = backendTest(defineSchema({}), {
   './unpriced.js': () => Promise.resolve(unpricedChat),
   './knowledge.js': () => Promise.resolve(knowledge),
   './help.js': () => Promise.resolve({ publishArticle }),
-  './writing.js': () => Promise.resolve({ summarize, startStory: story.start, readStory: story.body, startUnpriced: unpricedStory.start, startIllustrated: illustrated.start }),
+  './writing.js': () => Promise.resolve({ summarize, startStory: story.start, readStory: story.body, startUnpriced: unpricedStory.start, startIllustrated: illustrated.start, startPaused: paused.start }),
   './http.js': () => Promise.resolve({ default: http }),
   './down.js': () => Promise.resolve({ failingDelete }),
 })
@@ -234,6 +226,7 @@ const writing = {
   startStory: makeFunctionReference<'action', { prompt: string }, { streamId: string }>('writing:startStory'),
   readStory: makeFunctionReference<'query', { streamId: string }, { text: string, status: string }>('writing:readStory'),
   startUnpriced: makeFunctionReference<'action', Record<string, never>, { streamId: string }>('writing:startUnpriced'),
+  startPaused: makeFunctionReference<'action', { fail?: boolean }, { streamId: string }>('writing:startPaused'),
   startIllustrated: makeFunctionReference<'action', { pages: bigint, sketch: ArrayBuffer }, { streamId: string }>('writing:startIllustrated'),
 }
 
@@ -518,11 +511,100 @@ describe('a chat the workspace pays for', () => {
     const { streamId } = await ada.action(writing.startStory, { prompt: 'A private question' })
     const request = async () => await t.query(backend.ai.getByStream as unknown as FunctionReference<'query'>, { streamId }) as { args: string, status: string }
     expect((await request()).args).toContain('A private question')
-    await t.fetch('/ai/stream', { method: 'POST', body: JSON.stringify({ streamId }) })
+    await (await t.fetch('/ai/stream', { method: 'POST', body: JSON.stringify({ streamId }) })).text()
     expect(await request()).toMatchObject({ args: '', status: 'settled' })
   })
 
-  test('a stream opened after its credits went back calls no model, and reads failed', async () => {
+  describe('a stream being written', () => {
+    /** A stream that waits half way: its page's response, and what lets it go on. */
+    const opened = async (t: App, ada: Awaited<ReturnType<typeof asUser>>, args: { fail?: boolean } = {}) => {
+      let resume = () => {}
+      const reached = new Promise<void>((resolve) => {
+        halfway = { reached: resolve, resume: new Promise<void>(release => resume = release) }
+      })
+      const { streamId } = await ada.action(writing.startPaused, args)
+      const response = await post(t, streamId)
+      await reached
+      return { streamId, response, resume }
+    }
+    const post = (t: App, streamId: string) => t.fetch('/ai/stream', { method: 'POST', body: JSON.stringify({ streamId }) })
+    const read = (t: App, streamId: string) => t.query(writing.readStory, { streamId })
+    const ended = (t: App, streamId: string) => vi.waitFor(async () => {
+      const body = await read(t, streamId)
+      expect(body.status).not.toBe('streaming')
+      return body
+    })
+    const funded = async () => {
+      const t = testApp()
+      const ada = await asUser(t)
+      await fund(t, ada.workspaceId!, 100)
+      return { t, ada }
+    }
+
+    test('reads as far as it is for a page that reloaded, and is written once however often it is asked for', async () => {
+      const { t, ada } = await funded()
+      const { streamId, response, resume } = await opened(t, ada)
+      expect(await read(t, streamId)).toEqual({ text: 'A whale ', status: 'streaming' })
+      const again = await post(t, streamId)
+      expect([again.status, await again.text()]).toEqual([404, 'Unknown or finished stream'])
+      resume()
+      expect(await response.text()).toBe('A whale learns to knit.')
+      expect(await read(t, streamId)).toEqual({ text: 'A whale learns to knit.', status: 'done' })
+      expect((await post(t, streamId)).status).toBe(404)
+      expect(await read(t, streamId)).toEqual({ text: 'A whale learns to knit.', status: 'done' })
+      expect(provider.charges).toHaveLength(1)
+      expect(await balanceOf(t, ada.workspaceId!)).toBe(95)
+    })
+
+    test('is finished, saved and charged in full when its page stops reading', async () => {
+      const { t, ada } = await funded()
+      const { streamId, response, resume } = await opened(t, ada)
+      await response.body!.cancel()
+      resume()
+      expect(await ended(t, streamId)).toEqual({ text: 'A whale learns to knit.', status: 'done' })
+      expect(await balanceOf(t, ada.workspaceId!)).toBe(95)
+    })
+
+    test('keeps what was written when its run fails, reads failed and costs nothing', async () => {
+      const { t, ada } = await funded()
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { streamId, response, resume } = await opened(t, ada, { fail: true })
+      resume()
+      // The page's response ends as a finished one does: only the stream says which it was.
+      expect(await response.text()).toBe('A whale ')
+      expect(await read(t, streamId)).toEqual({ text: 'A whale ', status: 'error' })
+      expect(provider.charges).toEqual([])
+      expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
+      expect(error.mock.calls.map(([line]) => String(line))).toEqual([expect.stringContaining('ai.stream_failed: A run of the \'paused\' stream failed')])
+    })
+
+    test('stops at its next piece once its workspace is deleted, and leaves no text', async () => {
+      const { t, ada } = await funded()
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { streamId, response, resume } = await opened(t, ada)
+      await t.mutation(backend.account.forget as unknown as FunctionReference<'mutation'>, { workspaceId: ada.workspaceId! })
+      await drain(t)
+      expect(await read(t, streamId)).toEqual({ text: '', status: 'error' })
+      resume()
+      await response.text()
+      expect(await read(t, streamId)).toEqual({ text: '', status: 'error' })
+      expect(provider.charges).toEqual([])
+      expect(String(error.mock.calls[0]?.[1])).toContain('the stream ended before its text did')
+    })
+  })
+
+  test('a stream whose file http.ts does not load answers so, and logs which import it needs', async () => {
+    const t = testApp()
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const streamId = await t.mutation(backend.ai.createRequest as unknown as FunctionReference<'mutation'>, { name: 'elsewhere', entityId: 'org_1', userId: 'user_1', args: '{}', cost: 0, externalId: 'x' }) as string
+    const response = await t.fetch('/ai/stream', { method: 'POST', body: JSON.stringify({ streamId }) })
+    expect([response.status, await response.text()]).toEqual([404, 'Unknown stream handler'])
+    expect(error.mock.calls.map(([line]) => String(line))).toEqual([expect.stringMatching(/ai\.stream_unknown: No ai\.stream named 'elsewhere' is loaded .*npx nuxt-backend doctor/)])
+    // It was not claimed, so it still opens once the file is loaded.
+    expect(await t.query(writing.readStory, { streamId })).toEqual({ text: '', status: 'pending' })
+  })
+
+  test('a stream opened after its credits went back calls no model, and reads as out of time', async () => {
     const t = testApp()
     const ada = await asUser(t)
     await fund(t, ada.workspaceId!, 100)
@@ -536,7 +618,9 @@ describe('a chat the workspace pays for', () => {
     expect(provider.charges).toEqual([])
     expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
     expect(await costsToday(t)).toMatchObject({ runs: 0 })
-    expect(await t.query(writing.readStory, { streamId })).toEqual({ text: '', status: 'error' })
+    expect(await t.query(writing.readStory, { streamId })).toEqual({ text: '', status: 'timeout' })
+    // Again, by a page that reloads: the same answer.
+    expect((await t.fetch('/ai/stream', { method: 'POST', body: JSON.stringify({ streamId }) })).status).toBe(410)
   })
 
   test('a stream opened while AI is paused calls no model and gives its credits back', async () => {
@@ -1298,27 +1382,29 @@ describe('export and erasure', () => {
     expect(await ragNamespaces(t, ada.workspaceId!)).toEqual([])
   })
 
-  test('an erasure deletes the text of the account\'s streams, whichever workspace paid, and nobody else\'s', async () => {
+  test('an erasure deletes the text of the account\'s streams, whichever workspace paid, and nobody else\'s; an export leaves it out', async () => {
     const t = testApp()
-    const { lib } = components.persistentTextStreaming as unknown as { lib: Record<'addChunk', FunctionReference<'mutation'>> }
     const ada = await asUser(t)
     const bob = await asUser(t, { email: 'bob@example.com' })
     const streams: string[] = []
     for (const person of [ada, bob]) {
       await fund(t, person.workspaceId!, 100)
-      const { streamId } = await person.action(writing.startStory, { prompt: 'Once' })
-      await t.mutation(lib.addChunk, { streamId, text: 'A private answer.', final: true })
+      const { streamId } = await person.action(writing.startStory, { prompt: 'A private question' })
+      await (await t.fetch('/ai/stream', { method: 'POST', body: JSON.stringify({ streamId }) })).text()
       streams.push(streamId)
     }
     const [adas, bobs] = streams as [string, string]
-    expect(await t.query(writing.readStory, { streamId: adas })).toEqual({ text: 'A private answer.', status: 'done' })
+    const answered = { text: 'Test reply to: A private question', status: 'done' }
+    expect(await t.query(writing.readStory, { streamId: adas })).toEqual(answered)
+    // It is gone within 30 days, so an export leaves it out (`ACCOUNT_DATA_SOURCES.aiRequests` says so).
+    expect(JSON.stringify(await exportedAccount(t, backend, ada.userId))).not.toContain('A private question')
 
     await t.mutation(backend.account.forget as unknown as FunctionReference<'mutation'>, { userId: ada.userId })
     await drain(t)
 
     // The id still sits in someone's address bar: it reads as a stream that failed, never as a crash.
     expect(await t.query(writing.readStory, { streamId: adas })).toEqual({ text: '', status: 'error' })
-    expect(await t.query(writing.readStory, { streamId: bobs })).toEqual({ text: 'A private answer.', status: 'done' })
+    expect(await t.query(writing.readStory, { streamId: bobs })).toEqual(answered)
   })
 
   test('an erasure schedules the Agent and RAG deletes, so one that fails never stops it', async () => {

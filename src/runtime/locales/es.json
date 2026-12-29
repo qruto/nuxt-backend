@@ -2120,7 +2120,7 @@
           "kept": "Un día después de su última solicitud."
         },
         "aiRequests": {
-          "holds": "Los flujos de IA medidos que inició una cuenta: los argumentos de cada uno mientras se ejecuta y su texto, que guarda el componente de streaming.",
+          "holds": "Los flujos de IA medidos que inició una cuenta: los argumentos de cada uno mientras se ejecuta y su texto.",
           "kept": "30 días después de iniciarse; una semana si nunca terminó."
         },
         "jobs": {

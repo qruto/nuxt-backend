@@ -41,9 +41,6 @@ importers:
       '@convex-dev/migrations':
         specifier: ^0.3.7
         version: 0.3.9(convex-helpers@0.1.140(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7))(convex@1.52.0(react@19.3.0))
-      '@convex-dev/persistent-text-streaming':
-        specifier: ^0.3.5
-        version: 0.3.5(convex@1.52.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@convex-dev/rate-limiter':
         specifier: ^0.5.0
         version: 0.5.0(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
@@ -315,9 +312,6 @@ importers:
       '@convex-dev/agent':
         specifier: ^0.7.9
         version: 0.7.14(@ai-sdk/provider-utils@5.0.94(zod@4.6.7))(@ai-sdk/provider@4.0.42)(ai@7.1.9(zod@4.6.7))(convex-helpers@0.1.140(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7))(convex@1.52.0(react@19.3.0))(react@19.3.0)
-      '@convex-dev/persistent-text-streaming':
-        specifier: ^0.3.5
-        version: 0.3.5(convex@1.52.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@convex-dev/presence':
         specifier: ^0.4.1
         version: 0.4.1(convex@1.52.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -976,24 +970,6 @@ packages:
     peerDependencies:
       convex: ^1.42.0
       convex-helpers: ^0.1.115
-
-  '@convex-dev/persistent-text-streaming@0.3.5':
-    resolution: {integrity: sha512-cbwMQ/FO0LYT8EmRr6HgGOMt3FUICrnKcd1PHfMV53ALl7JjrKJl2qGWCSsz4t8JZnLUKrJrPMjQSRzCuy0cqg==}
-    peerDependencies:
-      convex: ^1.32.0
-      convex-svelte: '>=0.0.12 <0.16.0'
-      react: ~18.3.1 || ^19.0.0
-      react-dom: ~18.3.1 || ^19.0.0
-      svelte: ^5.0.0
-    peerDependenciesMeta:
-      convex-svelte:
-        optional: true
-      react:
-        optional: true
-      react-dom:
-        optional: true
-      svelte:
-        optional: true
 
   '@convex-dev/presence@0.4.1':
     resolution: {integrity: sha512-BXcDnMMFM0+8AZ0H8Tkdvu1/oOOaPcmE3HCgd2naPpTgPllqZRZA6fUdYjHII4/z1rzxtCsq4XN78eyPJyTxoQ==}
@@ -11893,13 +11869,6 @@ snapshots:
       convex: 1.52.0(react@19.3.0)
       convex-helpers: 0.1.140(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
 
-  '@convex-dev/persistent-text-streaming@0.3.5(convex@1.52.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      convex: 1.52.0(react@19.3.0)
-    optionalDependencies:
-      react: 19.3.0
-      react-dom: 19.3.0(react@19.3.0)
-
   '@convex-dev/presence@0.4.1(convex@1.52.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@convex-dev/batch-worker': 0.2.2(convex@1.52.0(react@19.3.0))(react@19.3.0)
@@ -22006,7 +21975,6 @@ snapshots:
     optionalDependencies:
       '@convex-dev/auth': 2.1.0(@convex-dev/resend@0.2.10(@standard-schema/spec@1.1.0)(convex-helpers@0.1.140(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7))(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7))(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
       '@convex-dev/better-auth': 0.13.1(@standard-schema/spec@1.1.0)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.2)(vue@3.5.48(typescript@6.0.3)))(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)
-      '@convex-dev/persistent-text-streaming': 0.3.5(convex@1.52.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@convex-dev/presence': 0.4.1(convex@1.52.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@convex-dev/rate-limiter': 0.5.0(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
       '@polar-sh/checkout': 0.6.0(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@stripe/stripe-js@8.11.0)(react@19.3.0)
@@ -22035,7 +22003,6 @@ snapshots:
     optionalDependencies:
       '@convex-dev/auth': 2.1.0(@convex-dev/resend@0.2.10(@standard-schema/spec@1.1.0)(convex-helpers@0.1.140(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7))(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7))(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
       '@convex-dev/better-auth': 0.13.1(@standard-schema/spec@1.1.0)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.2)(vue@3.5.48(typescript@6.0.3)))(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)
-      '@convex-dev/persistent-text-streaming': 0.3.5(convex@1.52.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@convex-dev/presence': 0.4.1(convex@1.52.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@convex-dev/rate-limiter': 0.5.0(@standard-schema/spec@1.1.0)(convex@1.52.0(react@19.3.0))(hono@4.13.27)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
       '@polar-sh/checkout': 0.6.0(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@stripe/stripe-js@8.11.0)(react@19.3.0)

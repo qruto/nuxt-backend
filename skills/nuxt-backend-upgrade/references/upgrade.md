@@ -95,7 +95,7 @@ agent files and skills.
 
 | Was | Now | Change | Note |
 |---|---|---|---|
-| `<BillingPortalLink>` | `:redirect="false"` | reshaped | only to keep opening the portal in a new tab: it opens in the same one now |
+| `useBillingPortalLink()` | `redirect: false` | reshaped | only to keep opening the portal in a new tab: it opens in the same one now |
 
 ## [On Dodo and Creem, a customer belongs to a confirmed address](https://nuxt-backend.dev/docs/operate/releases/upgrade#on-dodo-and-creem-a-customer-belongs-to-a-confirmed-address)
 
@@ -157,6 +157,14 @@ agent files and skills.
 | Was | Now | Change | Note |
 |---|---|---|---|
 | `ctx.storeImage()` | `ctx.storeImage() with a bitmap` | reshaped | an SVG a model drew is stored as `application/octet-stream`, which a browser downloads: turn it into a PNG first |
+
+## [An AI stream needs no component of its own](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-ai-stream-needs-no-component-of-its-own)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `@convex-dev/persistent-text-streaming/convex.config` | — | removed | the `backend` component keeps a stream's text: in a `convex.config.ts` of your own, delete the import, which the package no longer installs |
+| `app.use(persistentTextStreaming)` | — | removed | the managed `convex.config.ts` leaves it out by itself: delete the line from one of your own |
+| `http.ts` | `http.ts with an import for each file that calls ai.stream` | reshaped | the managed file does it by itself; in one of your own, `npx nuxt-backend doctor` names each missing import |
 
 ## [An AI stream's text is kept for 30 days](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-ai-streams-text-is-kept-for-30-days)
 
@@ -266,7 +274,7 @@ agent files and skills.
 |---|---|---|---|
 | `x-forwarded-for` | `PROTECTION_CLIENT_IP_HEADER=x-forwarded-for` | reshaped | only for a server built with Nitro's `bun` or `deno-server` preset: name the header the proxy in front of it writes, or all visitors share one rate limit per address |
 
-## [A command writes production only with `--prod`](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-command-writes-production-only-with---prod)
+## [A command writes production only with `--prod`](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-command-writes-production-only-with-prod)
 
 | Was | Now | Change | Note |
 |---|---|---|---|

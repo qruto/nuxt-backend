@@ -10,7 +10,7 @@ import {
   docsTwinRedirects,
 } from '../../website/shared/docs-routes'
 import { DOCS_FRAGMENT_MOVES } from '../../website/shared/docs-fragment-moves'
-import { contentRoute, read, walk } from './helpers'
+import { contentRoute, headingAnchors, read, walk } from './helpers'
 import published from './links-0.2.1.json'
 import snapshot from './routes-0.1.json'
 import released from './routes-0.6.0.json'
@@ -28,20 +28,8 @@ function frontmatterOf(file: string): Record<string, unknown> {
   return block === undefined ? {} : parse(block) as Record<string, unknown>
 }
 
-/**
- * The anchors a page's headings get: lower-cased text, markup and punctuation
- * dropped, spaces as `-`, and a `_` before an id that would start with a digit.
- */
-function anchorsOf(file: string): Set<string> {
-  const headings = [...read(file).matchAll(/^#{1,6} (.+)$/gm)].map(([, text]) => text!)
-  return new Set(headings.map(text => text
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .toLowerCase()
-    .replace(/[^\w\s-]/g, '')
-    .trim()
-    .replace(/\s+/g, '-')
-    .replace(/^(\d)/, '_$1')))
-}
+/** The anchors a page's headings get. */
+const anchorsOf = (file: string): Set<string> => new Set(headingAnchors(read(file)))
 
 /** Whether `target` (a route with an optional `#anchor`) is a page, and the anchor one of its headings. */
 function resolves(target: string): boolean {

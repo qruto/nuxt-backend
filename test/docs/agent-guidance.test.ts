@@ -209,6 +209,9 @@ describe('the rename map', () => {
     expect(headingAnchor('Page paths, the stylesheet and the webhook log')).toBe('page-paths-the-stylesheet-and-the-webhook-log')
     expect(headingAnchor('The surface says backend, never a provider')).toBe('the-surface-says-backend-never-a-provider')
     expect(headingAnchor('The scaffolded `send` is internal')).toBe('the-scaffolded-send-is-internal')
+    // A flag's dashes fold into the one before the word, and a digit never opens an anchor.
+    expect(headingAnchor('A command writes production only with `--prod`')).toBe('a-command-writes-production-only-with-prod')
+    expect(headingAnchor('1. CSS tokens')).toBe('_1-css-tokens')
   })
 
   it('is the rule CONTRIBUTING.md gives a breaking change', () => {

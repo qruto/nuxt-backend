@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, posix, resolve, sep } from 'node:path'
 import ts from 'typescript'
 import { frontmatter } from '../../scripts/lib/frontmatter.mjs'
+import { headingAnchor } from '../../src/guidance/renames'
 import { DOCS_SOURCES, REFERENCE_DIR } from '../../website/shared/docs-routes'
 import { isAheadOfCode } from '../../website/shared/planned'
 
@@ -13,6 +14,10 @@ const root = process.cwd()
 export const GENERATED_REFERENCE = `website/content/${REFERENCE_DIR}/`
 export const at = (file: string) => resolve(root, file)
 export const read = (file: string) => readFileSync(at(file), 'utf8')
+
+/** The anchors the site gives a page's headings, a link in one counted as its text. */
+export const headingAnchors = (markdown: string): string[] =>
+  [...markdown.matchAll(/^#{1,6} (.+)$/gm)].map(([, text]) => headingAnchor(text!.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')))
 
 /**
  * Whether a docs page is ahead of the code (website/shared/planned.ts): it

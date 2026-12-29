@@ -199,7 +199,7 @@ export default defineAppConfig({
       // plate of the same colour with its file's name.
       // The screen is positioned and comes after its copy button, so the button is lifted over it.
       // While the button shows its tick it cannot be pressed.
-      pre: { slots: { base: 'lcd lcd-page [--lcd-r:var(--r)] [--lcd-rim:2px] text-(--lcd-ink)', header: 'code-plate', copy: 'z-1 has-[[class*=copy-check]]:pointer-events-none' } },
+      pre: { slots: { base: 'lcd lcd-page [--lcd-r:var(--r)] [--lcd-rim:2px] text-(--lcd-ink)', header: 'code-plate', filename: 'wrap-anywhere', copy: 'z-1 has-[[class*=copy-check]]:pointer-events-none' } },
       codeGroup: { slots: { list: 'code-plate', indicator: 'slot slot-xs' } },
       // A step's number is a digit on a small screen of its own.
       steps: {
@@ -218,10 +218,18 @@ export default defineAppConfig({
       tr: { base: '[&>td]:transition-colors [&:hover>td]:bg-(--ok-lit)/7 [&:last-child>td]:border-b-0' },
       th: { base: 'border-0 border-b font-display [font-stretch:108%] text-(--ink)' },
       td: { base: 'border-0 border-b' },
-      // On the colour variant, not `base`: tailwind-variants appends the
-      // variant's border and background after a `base` override, so only a
-      // variant entry lets the part replace them.
-      code: { variants: { color: { neutral: 'slot slot-xs' } } },
+      // Inline, where Nuxt UI draws a block: a line may break after a block
+      // whatever follows it, and a comma or a full stop after a name began
+      // the next line. A name cut in two has a whole chip on each line. In a
+      // table's first column on a phone a lone name stays a block, for the
+      // width app.css gives it.
+      // The part is on the colour variant, not `base`: tailwind-variants
+      // appends the variant's border and background after a `base` override,
+      // so only a variant entry lets the part replace them.
+      code: {
+        base: 'inline box-decoration-clone max-sm:[td:first-child>&:only-child]:inline-block',
+        variants: { color: { neutral: 'slot slot-xs' } },
+      },
       card: { slots: { base: 'plaque', title: 'font-display font-semibold emb-sm' } },
       // Shadow-only carve: the callout keeps its tinted ground, a pressed
       // well with a tube at its edge lit in the callout's own signal.
@@ -268,6 +276,9 @@ export default defineAppConfig({
         'nuxt.config.js': 'i-simple-icons-nuxt',
         'nuxt.schema.ts': 'i-simple-icons-nuxt',
         'package.json': 'i-simple-icons-npm',
+        'eslint.config.js': 'i-simple-icons-eslint',
+        'eslint.config.mjs': 'i-simple-icons-eslint',
+        'eslint.config.ts': 'i-simple-icons-eslint',
         'tsconfig.json': 'i-simple-icons-typescript',
         '.npmrc': 'i-lucide-sliders-horizontal',
         '.env': 'i-lucide-file-key',

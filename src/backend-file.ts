@@ -120,16 +120,16 @@ export function programOf(parsed: Node): Node {
   return (parsed as { program?: Node }).program ?? parsed
 }
 
-/** The file a relative specifier names in the functions directory, or `undefined`. */
-function resolved(functionsDir: string, source: string): string | undefined {
+/** The file a relative specifier names from the directory `dir`, or `undefined`. */
+export function sourceAt(dir: string, source: string): string | undefined {
   if (!source.startsWith('.')) return undefined
-  const base = join(functionsDir, source.replace(/\.[cm]?[jt]s$/, ''))
+  const base = join(dir, source.replace(/\.[cm]?[jt]s$/, ''))
   return ['.ts', '.js', '.mts', '.mjs', '/index.ts', '/index.js'].map(extension => `${base}${extension}`).find(path => existsSync(path))
 }
 
 /** Every name a module exports, its own whole re-exports followed three deep; `null` when it cannot be read. */
 function exportedNames(magicast: Magicast, functionsDir: string, source: string, depth = 0): string[] | null {
-  const path = resolved(functionsDir, source)
+  const path = sourceAt(functionsDir, source)
   const text = path === undefined ? undefined : readTextIfPresent(path)
   const parsed = text === undefined ? 'missing' : parse(magicast, text)
   if (typeof parsed === 'string') return null

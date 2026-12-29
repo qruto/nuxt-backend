@@ -100,7 +100,6 @@ export const CAPABILITIES = {
       { name: 'AI SDK', gives: 'model calls and streams, by provider/model id' },
       { name: 'Convex AI Gateway', gives: 'every provider\'s models on a paid Convex plan, billed to the team with no key, and the cost of each call' },
       { name: 'Vercel AI Gateway', gives: 'one key for every provider\'s models, and the cost of each call; defineBackend({ ai: { gateway } }) picks between the two' },
-      { name: 'Convex persistent text streaming', gives: 'streams that persist server-side and resume after a reload' },
       { name: 'Polar', gives: 'the credit meters each call spends' },
     ],
     development: 'the models themselves, through the Convex AI Gateway or a Vercel AI Gateway key, and credits from the billing sandbox',

@@ -20,6 +20,7 @@ import type { AiImageModel, meteredImageModel } from '../images.js'
 import { modelRefusal, requireModelId, routeModel } from '../models.js'
 import { provenVisitor } from '../../core/visitor.js'
 import type { ImageStoreContext, JobProvenance, ProvenanceRefs } from '../provenance/index.js'
+import type { BalanceChange } from '../balance.js'
 
 export type { JobTier } from '../jobs-policy.js'
 
@@ -473,8 +474,8 @@ export interface JobQueue {
   discardJob: RegisteredMutation<'public', { jobId: string }, Promise<null>>
   /** Internal: the pick, the stall sweep, a job's progress and each job's end. */
   runQueue: RegisteredMutation<'internal', Record<string, unknown>, Promise<null>>
-  /** Internal: a job's charge, refund and cost report. */
-  billJob: RegisteredAction<'internal', { op: 'charge' | 'hold' | 'refund' | 'moderate', jobId: string, attempt?: number, amount?: number, metadata?: Record<string, string>, input?: ModerationInput & Pick<ModerationSubject, 'subject' | 'stage'> }, Promise<null | { blocked: Record<string, unknown> } | { wait: number }>>
+  /** Internal: a job's charge, refund, cost report and low-balance notice. */
+  billJob: RegisteredAction<'internal', { op: 'charge' | 'hold' | 'refund' | 'moderate' | 'balance', jobId: string, attempt?: number, amount?: number, change?: { balance: number, balanceBefore: number }, metadata?: Record<string, string>, input?: ModerationInput & Pick<ModerationSubject, 'subject' | 'stage'> }, Promise<null | { blocked: Record<string, unknown> } | { wait: number }>>
 }
 
 export type Ctx = GenericMutationCtx<GenericDataModel>
@@ -634,6 +635,10 @@ export function createQueueCore(components: JobQueueComponents, options: QueueOp
   const scheduleRefund = (ctx: { scheduler: Ctx['scheduler'] }, jobId: string, attempt = 0, delay = 0) =>
     ctx.scheduler.runAfter(delay, BILL_JOB, { op: 'refund', jobId, ...(attempt > 0 ? { attempt } : {}) })
 
+  /** Tell of a balance a charge took down in a mutation, which runs no hook: in an action of its own. */
+  const scheduleBalance = (ctx: { scheduler: Ctx['scheduler'] }, jobId: string, { balance, balanceBefore }: BalanceChange) =>
+    ctx.scheduler.runAfter(0, BILL_JOB, { op: 'balance', jobId, change: { balance, balanceBefore } })
+
   /** A model's starting limit, when the queue lists it: as the component's calls take it. */
   const defaultsOf = (model: string | undefined) => {
     const defaults = model === undefined ? undefined : modelDefaults.get(model)
@@ -649,7 +654,7 @@ export function createQueueCore(components: JobQueueComponents, options: QueueOp
     }
   }
 
-  return { options, context, billing, rateLimiter, paused, refuseAi, aiConfig, routing, workflow, backend, queue, provenanceRows, policy, guest, models, modelDefaults, reads, administrators, fn, record, schedulePick, scheduleRefund, defaultsOf, lease, requireModelRoutes }
+  return { options, context, billing, rateLimiter, paused, refuseAi, aiConfig, routing, workflow, backend, queue, provenanceRows, policy, guest, models, modelDefaults, reads, administrators, fn, record, schedulePick, scheduleRefund, scheduleBalance, defaultsOf, lease, requireModelRoutes }
 }
 
 /** The queue's shared state, as {@link createQueueCore} builds it. */
