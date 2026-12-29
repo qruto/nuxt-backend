@@ -130,6 +130,7 @@ export const backend = defineBackend({
         // Nobody may open a hidden strip, so nobody is still looking at it.
         await backend.presence.removeRoom(ctx, `strip:${id}`)
       },
+      // Unset, not `false`: strips.find searches the strips without the field.
       restore: async (ctx, { table, id }) => {
         if (table === 'strips') await ctx.db.patch('strips', id, { hidden: undefined })
       },

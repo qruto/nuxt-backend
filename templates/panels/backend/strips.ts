@@ -5,7 +5,7 @@ import { api, components, internal } from './_generated/api'
 import type { Doc } from './_generated/dataModel'
 import { internalMutation, internalQuery, type MutationCtx, query, type QueryCtx } from './_generated/server'
 import { cannedIdea, cannedPanels, isDemo } from './demo'
-import { backend, member } from './backend'
+import { admin, backend, member } from './backend'
 import { jobs } from './jobs'
 import { isMember } from './members'
 import schema from './schema'
@@ -400,11 +400,13 @@ export const dropPanels = internalMutation({
 })
 
 // The public page's read: a strip by its share link's token. It runs without
-// a signed-in user, and returns only what the page shows. A strip is its
-// workspace's, so the link reads nothing once its author is no longer a
-// member. Its images' addresses end by themselves, within three hours, so
-// whoever kept one loses it soon after the link is turned off or the strip
-// hidden; the page, while it is open and may read the strip, gets new ones.
+// a signed-in user, and returns only what the page shows, with the id a report
+// names, and whether the reader is the author, who has nothing to report. A
+// strip is its workspace's, so the link reads nothing once its author is no
+// longer a member. Its images' addresses end by themselves, within three
+// hours, so whoever kept one loses it soon after the link is turned off or the
+// strip hidden; the page, while it is open and may read the strip, gets new
+// ones.
 export const shared = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
@@ -414,7 +416,27 @@ export const shared = query({
     if (!strip || strip.status !== 'ready' || strip.hidden) return null
     if (!await isMember(ctx, strip.workspaceId, strip.authorId)) return null
     const panels = strip.panels.map(async ({ caption, imageId }) => ({ caption, url: await storage.signedUrl(ctx, imageId, { ttl: 2 * HOUR }) }))
-    return { idea: strip.idea, panels: await Promise.all(panels) }
+    const reader = await ctx.auth.getUserIdentity()
+    return { id: strip._id, idea: strip.idea, mine: reader?.subject === strip.authorId, panels: await Promise.all(panels) }
+  },
+})
+
+// A strip as an administrator reviews it: the Reports tab links to the
+// strip's own page, and whoever decides is rarely in its workspace. A hidden
+// strip reads too, because an appeal comes after the strip was hidden.
+export const review = admin.query({
+  args: { id: v.string() },
+  returns: v.union(v.object({ idea: v.string(), hidden: v.boolean(), photoUrl: v.union(v.string(), v.null()), panels: stripView.fields.panels }), v.null()),
+  handler: async (ctx, { id }) => {
+    const known = ctx.db.normalizeId('strips', id)
+    const strip = known && await ctx.db.get('strips', known)
+    if (!strip) return null
+    return {
+      idea: strip.idea,
+      hidden: strip.hidden === true,
+      photoUrl: strip.photoId ? await storage.fileUrl(ctx, strip.photoId) : null,
+      panels: await withUrls(ctx, strip),
+    }
   },
 })
 

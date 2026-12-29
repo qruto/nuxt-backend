@@ -467,6 +467,25 @@ describe('appeals', () => {
     expect((await root.query(ref.getAdminReports, {}))!.subjects).toEqual([expect.objectContaining({ subject: { table: 'strips', id }, open: 1, reasons: { intimate: 1 }, deadline: expect.any(Number) })])
   })
 
+  test('reversing a decision on content deleted since still closes the appeal and tells the author', async () => {
+    const t = testApp()
+    const author = await asUser(t, { email: 'ada@example.com' })
+    const ada = await asUser(t)
+    const root = await asUser(t, { role: 'admin' })
+    const id = await author.mutation(ref.createStrip, { idea: 'A fox' })
+    await ada.mutation(ref.reportContent, { subject: { table: 'strips', id }, reason: 'abuse' })
+    await root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'hide', reason: 'Looks like harassment.' })
+    await t.mutation(ref.appealDecision, { token: appealToken(), text: 'It is my own character.' })
+    await t.run(async ctx => ctx.db.delete(id as never))
+
+    const [appeal] = (await root.query(ref.getAdminReports, {}))!.appeals
+    sent.length = 0
+    await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'reverse', reason: 'It is the author\'s own character.' })
+    expect(restored).toEqual([])
+    expect(sent).toEqual([expect.objectContaining({ name: 'appealDecided', data: expect.objectContaining({ email: 'ada@example.com', outcome: 'reversed' }) })])
+    expect((await root.query(ref.getAdminReports, {}))!.appeals).toEqual([])
+  })
+
   test('reversing an intimate-image removal lets the same bytes be uploaded again', async () => {
     const t = testApp()
     const author = await asUser(t)

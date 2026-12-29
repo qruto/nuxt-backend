@@ -40,12 +40,15 @@ const PRICING = {
   packs: [{ key: 'credits100', productId: 'prod_credits100', name: '100 credits', description: null, amount: 500, currency: 'usd', credits: { meter: 'credits', units: 100, rollover: true }, isBestValue: false }],
 }
 
+/** Canned `strips:shared`: a finished strip, its pictures left out. */
+const SHARED = { id: 'kd7strip', idea: 'A cat learns to surf', mine: false, panels: [{ caption: 'The first wave', url: null }] }
+
 const stub = await startConvexStub({
   handlers: {
     'backend:getPricing': () => PRICING,
     'backend:getCredits': () => null,
-    // A token that opens nothing: revoked, rotated or never made.
-    'strips:shared': () => null,
+    // Any other token opens nothing: revoked, rotated or never made.
+    'strips:shared': ({ token }: { token: string }) => token === 'a-secret-token' ? SHARED : null,
   },
 })
 const app = prepareExampleApp(rootDir)
@@ -92,6 +95,19 @@ describe('templates/panels (production build)', { timeout: 60_000 }, () => {
     expect(stub.calls).toContainEqual(expect.objectContaining({ path: 'strips:shared', args: { token: 'not-a-token' }, transport: 'http' }))
   })
 
+  it('lets a signed-out reader report a shared strip, and keeps the link\'s token out of the report', async () => {
+    const page = await createPage('/s/a-secret-token')
+    try {
+      const link = page.getByRole('link', { name: 'Report this strip' })
+      const target = new URL((await link.getAttribute('href'))!, url('/'))
+      expect(target.pathname).toBe('/report')
+      expect(Object.fromEntries(target.searchParams)).toEqual({ table: 'strips', id: 'kd7strip', url: url('/strips/kd7strip') })
+    }
+    finally {
+      await page.close()
+    }
+  })
+
   it('renders the pricing page with Panels\' plan and pack', async () => {
     const html = await $fetch<string>('/pricing')
     expect(html).toContain('data-pricing="plan"')
@@ -114,6 +130,7 @@ describe('templates/panels (production build)', { timeout: 60_000 }, () => {
 const AXE_STEPS = [
   { name: '/', path: '/', ready: 'h1' },
   { name: '/s/[token], a link that no longer works', path: '/s/not-a-token', ready: 'text=This link no longer works' },
+  { name: '/s/[token], a shared strip', path: '/s/a-secret-token', ready: 'text=Report this strip' },
   { name: '/pricing', path: '/pricing', ready: '[data-pricing="plan"]' },
   { name: '/login', path: '/login', ready: '[data-auth="step-choose"]' },
 ]

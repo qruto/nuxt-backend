@@ -204,6 +204,24 @@ const administrator = async (options: Parameters<typeof asUser>[1] = {}) =>
 
 const refusal = async (call: Promise<unknown>) => getBackendError(await call.then(() => null, (error: unknown) => error))
 const strip = (caller: Caller, id: string) => caller.query(fn<'query'>('strips:get'), { id }) as Promise<Strip | null>
+/** A strip as an administrator reviews it, from the Reports tab. */
+const review = (caller: Caller, id: string) => caller.query(fn<'query'>('strips:review'), { id }) as Promise<{ idea: string, hidden: boolean, photoUrl: string | null, panels: Strip['panels'] } | null>
+
+/** A signed-out person's request to remove an intimate image from a strip, and an administrator hiding it, with its copies unless told otherwise. */
+async function removeIntimate(id: string, removeCopies = true): Promise<void> {
+  await t.action(fn<'action'>('backend:sendNotice'), {
+    url: `${SITE}/strips/${id}`,
+    reason: 'intimate',
+    details: 'It shows me, and I never agreed to it.',
+    name: 'Grace Hopper',
+    email: 'delivered+notice@resend.dev',
+    signature: 'Grace Hopper',
+    goodFaith: true,
+    subject: { table: 'strips', id },
+  })
+  const root = await administrator()
+  await root.mutation(fn<'mutation'>('backend:decideReport'), { subject: { table: 'strips', id }, action: 'hide', reason: 'Shared without consent.', ground: 'illegal', removeCopies })
+}
 
 /** The auth tables' adapter in the package's component. */
 const adapter = () => (componentsGeneric() as unknown as { backend: { adapter: { deleteOne: FunctionReference<'mutation', 'internal'>, updateOne: FunctionReference<'mutation', 'internal'> } } }).backend.adapter
@@ -943,8 +961,58 @@ describe('templates/panels/backend', () => {
     // A shared link reads the finished strip for anyone; an unknown token reads nothing.
     const { url: link } = await ada.mutation(fn<'mutation'>('backend:enableShareLink'), { table: 'strips', id }) as { url: string }
     const token = link.split('/').pop()!
-    expect(await t.query(fn<'query'>('strips:shared'), { token })).toMatchObject({ idea: 'A cat learns to surf', panels: [{ url: expect.any(String) }] })
+    expect(await t.query(fn<'query'>('strips:shared'), { token })).toMatchObject({ id, idea: 'A cat learns to surf', mine: false, panels: [{ url: expect.any(String) }] })
+    // Its author has nothing to report.
+    expect(await ada.query(fn<'query'>('strips:shared'), { token })).toMatchObject({ mine: true })
+    // Its reader reports it by that id, from another workspace too.
+    const reader = await asUser(t, { email: 'delivered+reader@resend.dev' })
+    expect(await reader.query(fn<'query'>('strips:shared'), { token })).toMatchObject({ mine: false })
+    expect(await reader.query(fn<'query'>('strips:get'), { id })).toBeNull()
+    expect(await reader.mutation(fn<'mutation'>('backend:reportContent'), { subject: { table: 'strips', id }, reason: 'spam' })).toBeNull()
     expect(await t.query(fn<'query'>('strips:shared'), { token: 'not-a-token' })).toBeNull()
+  })
+
+  test('removing an intimate image takes the drawn panels with it, not the photo alone', async () => {
+    const ada = await asUser(t, { email: 'delivered+removal@resend.dev' })
+    const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    const imageId = await storeImage(ada.workspaceId)
+    await t.run(async ctx => ctx.db.patch(id as never, { status: 'ready', panels: [{ imageId, caption: 'The first wave' }] } as never))
+    expect(await stored(imageId)).toBe(true)
+    holdTheClock()
+    await removeIntimate(id)
+    await drain()
+    expect(await strip(ada, id)).toBeNull()
+    expect(await stored(imageId)).toBe(false)
+  })
+
+  test('an administrator reads a reported strip of any workspace, and a won appeal shows it again', async () => {
+    const ada = await asUser(t, { email: 'delivered+appeals@resend.dev' })
+    const grace = await asUser(t)
+    const root = await asUser(t, { role: 'admin' })
+    const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    await grace.mutation(fn<'mutation'>('backend:reportContent'), { subject: { table: 'strips', id }, reason: 'abuse' })
+
+    // The strip is in no workspace of the administrator's: only `review` reads it, and only for them.
+    expect(await strip(root, id)).toBeNull()
+    expect(await review(root, id)).toEqual({ idea: 'A cat learns to surf', hidden: false, photoUrl: null, panels: [] })
+    expect(await review(root, 'not-a-strip')).toBeNull()
+    expect(await refusal(review(grace, id))).toMatchObject({ code: 'forbidden' })
+    expect(await refusal(review(ada, id))).toMatchObject({ code: 'forbidden' })
+
+    holdTheClock()
+    await root.mutation(fn<'mutation'>('backend:decideReport'), { subject: { table: 'strips', id }, action: 'hide', reason: 'Harassment.' })
+    await drain()
+    expect(await strip(ada, id)).toBeNull()
+    expect(await review(root, id)).toMatchObject({ hidden: true })
+
+    // The author appeals from the link in the email, and is right.
+    const token = /#appeal=([\w-]+)/.exec(JSON.stringify(mail))![1]!
+    await t.mutation(fn<'mutation'>('backend:appealDecision'), { token, text: 'It is a cat.' })
+    const { appeals } = await root.query(fn<'query'>('backend:getAdminReports'), {}) as { appeals: Array<{ id: string }> }
+    await root.mutation(fn<'mutation'>('backend:decideAppeal'), { appealId: appeals[0]!.id, outcome: 'reverse', reason: 'It is a cat.' })
+    expect(await strip(ada, id)).toMatchObject({ idea: 'A cat learns to surf' })
+    // The search finds it too: the field is gone, not `false`.
+    expect(await ada.query(fn<'query'>('strips:find'), { query: 'surf' })).toHaveLength(1)
   })
 })
 
@@ -1016,6 +1084,21 @@ describe('templates/panels/backend as the public demo', () => {
     const ready = mail.filter(message => message.subject === 'Your strip is ready').map(message => JSON.stringify(message.to))
     expect(ready).toHaveLength(2)
     expect(ready.filter(to => to.includes('delivered+copies@resend.dev'))).toHaveLength(1)
+  })
+
+  test('keeps the cache\'s panels when an intimate image is removed from a strip that copied them', async () => {
+    const imageId = await seedCache()
+    const ada = await asUser(t, { email: 'delivered+cannedremoval@resend.dev' })
+    const id = await ada.mutation(fn<'mutation'>('strips:create'), { ideaId: 'surfing-cat' }) as string
+    await ada.mutation(fn<'mutation'>('strips:generate'), { id })
+    // Decided off the demo, where an administrator needs no passkey: the strip is the same.
+    vi.stubEnv('BACKEND_ENVIRONMENT', '')
+    holdTheClock()
+    // Nothing of it is its own, so there are no copies to delete with it.
+    await removeIntimate(id, false)
+    await drain()
+    expect(await strip(ada, id)).toBeNull()
+    expect(await stored(imageId)).toBe(true)
   })
 
   test('refuses to draw a canned idea the cache does not hold yet: no job, no model call', async () => {

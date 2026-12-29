@@ -86,7 +86,7 @@ export interface ReportsOptions<DM extends GenericDataModel = GenericDataModel> 
   /**
    * Show it again, when an appeal reverses the decision that hid it. If it
    * was reported again since, it runs once you dismiss those reports; if it
-   * was hidden again, that decision stands. Without it, reversing records
+   * was hidden again, that decision stands, and one deleted since stays so. Without it, reversing records
    * the outcome and tells the author, and showing the content again is yours.
    */
   restore?: (ctx: GenericMutationCtx<DM>, subject: ReportSubject<DM>) => Promise<unknown> | unknown
