@@ -150,6 +150,7 @@
     "publint",
     "@arethetypeswrong/cli",
     "@convex-dev/bundle-analyzer", // `nuxt-backend analyze` runs its entry file as a child process, resolved by name in src/analyze/convex.ts
+    "@convex-dev/sharded-counter", // website/package.json has it; test/convex-component/website-counter.test.ts mounts it to run the site's counters
     "playwright-core", // the e2e project's browser, which `scripts/check-website-browser.mjs` opens the built site with in CI
     "@iconify-json/carbon", // the DevTools panel's icons; UnoCSS loads the set by name at build time
     // The docs site's Vercel modules, installed by name in a Vercel build

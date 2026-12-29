@@ -82,6 +82,11 @@ export const backend = defineBackend({
   // them (strips.ts says why not anonymise).
   account: {
     sources: {
+      counters: {
+        description: 'The counters the account moved on the docs pages.',
+        export: internal.counter.exportFor,
+        forget: internal.counter.forgetFor,
+      },
       strips: {
         description: 'The strips the account started: each idea, its photo and its drawn panels.',
         export: internal.strips.exportFor,
