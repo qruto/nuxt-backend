@@ -481,6 +481,11 @@ const ADDED: Record<string, string[]> = {
   'nuxt-backend/_generated/component': ['ComponentApi'], // In 0.7.2 too: `surface.json` leaves out what Convex generates.
 }
 
+/** The names dropped since, per import path, with the release. */
+const REMOVED: Record<string, string[]> = {
+  'nuxt-backend/billing': ['Proration'], // 0.8.0
+}
+
 describe('the approved surface', () => {
   const specifier = (key: string) => (key === '.' ? packageJson.name : `${packageJson.name}/${key.slice(2)}`)
   // The functions of `nuxt-backend/api` are frozen by their own snapshot and the lock; the spec lists them as functions.
@@ -495,7 +500,7 @@ describe('the approved surface', () => {
     const path = specifier(key)
     const approved = APPROVED[path]!
     const live = [...values, ...types]
-    const promised = [...approved.values, ...approved.types, ...ADDED[path] ?? []]
+    const promised = [...approved.values, ...approved.types, ...ADDED[path] ?? []].filter(name => !REMOVED[path]?.includes(name))
     expect(live.filter(name => !promised.includes(name)).sort(), 'exported, never approved').toEqual([])
     expect(promised.filter(name => !live.includes(name)).sort(), 'approved, not exported').toEqual([])
     expect(values.filter(name => approved.types.includes(name)), 'a value where a type was approved').toEqual([])

@@ -13,6 +13,8 @@ export const STRIPE_CATALOG = 'Stripe sells in every currency you price, and tak
 
 export const CHEAPER_WAITS = 'A cheaper plan starts when the paid period ends'
 
+export const EMAIL_STARTS = 'Two lifecycle emails name what starts them'
+
 export const SEQUENCE_RUNS = 'An email series\' finished runs are removed'
 
 export const CONFIRM_TWO_FACTOR = 'Confirming it\'s you asks for the authenticator app\'s code'

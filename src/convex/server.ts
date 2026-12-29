@@ -523,6 +523,17 @@ function checkedHooks(options: BackendOptions): BackendHooks {
   return hooks
 }
 
+/** Refuse a lifecycle email whose starting event is recorded only with another option on: it could never be sent. */
+function checkLifecycleEmails({ ai, billing, email }: BackendOptions): void {
+  const { creditsLow, checkoutAbandoned } = email?.lifecycle ?? {}
+  if (creditsLow !== undefined && ai?.credits?.lowBalanceThreshold === undefined) {
+    throw new TypeError('[nuxt-backend] defineBackend: the `creditsLow` lifecycle email needs `ai.credits.lowBalanceThreshold`: the balance it is sent at.')
+  }
+  if (checkoutAbandoned !== undefined && !billing?.lifecycle?.abandonedCheckout) {
+    throw new TypeError('[nuxt-backend] defineBackend: the `checkoutAbandoned` lifecycle email needs `billing.lifecycle.abandonedCheckout: true`: the event it starts from.')
+  }
+}
+
 /**
  * What the access domain is built with. Access is always on here, so its
  * default must not close an app that never asked: no `access` key is the
@@ -606,6 +617,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const { paths, brand, labels } = options
   const configured = configuredDomains(options)
   const hooks = checkedHooks(options)
+  checkLifecycleEmails(options)
   const administrators = administratorsOf(options.admin)
 
   const limits = setupRateLimiter(components, checkedLimits(options.limits))

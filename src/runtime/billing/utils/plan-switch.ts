@@ -8,7 +8,7 @@ import { useLabels, type BackendLabels, type LabelGroupOverrides, type LabelKey 
 import { useBilling, type CheckoutOptions, type PlanChangePreview } from '../composables/use-billing'
 import { useCampaign } from '../composables/use-campaign'
 import { usePricing, type PricingInterval, type UsePricingReturn } from '../composables/use-pricing'
-import { CONFIRMED_PRORATION, planChangeWhen, samePrice, type PlanChangeApplies, type PlanChangeTarget } from './plan-change-confirm'
+import { planChangeWhen, samePrice, type PlanChangeApplies, type PlanChangeTarget } from './plan-change-confirm'
 import { previewPlanChange, trialHoldsPlan } from './plan-change-preview'
 import { pricingCheckout } from './pricing-checkout'
 import { shownSubscription } from './shown-subscription'
@@ -81,14 +81,13 @@ export interface PlanSwitch {
   close: () => void
   /**
    * Make the switch the confirmation is open for, then close it: a
-   * subscriber's `changePlan` with `proration: 'invoice'`, so the
-   * difference settles now as `when` says; a gifted plan's holder's
-   * checkout of the plan, which ends the gift, with the address's campaign
-   * and in the currency its price shows. Rejects with what the call threw,
-   * `error` holds it too, and the confirmation stays open.
+   * subscriber's `changePlan`, which goes as `when` says; a gifted plan's
+   * holder's checkout of the plan, which ends the gift, with the address's
+   * campaign and in the currency its price shows. Rejects with what the
+   * call threw, `error` holds it too, and the confirmation stays open.
    */
   confirm: (options?: CheckoutOptions) => Promise<void>
-  /** Switch to `plan` at `interval` at once, past any confirmation, settling the period's difference now. */
+  /** Switch to `plan` at `interval`, past any confirmation. */
   switchTo: (plan: string, interval: PricingInterval) => Promise<void>
   /** `true` until the switch's prices are known (`false` without a plan to switch from, and once the read failed). */
   isLoading: ComputedRef<boolean>
@@ -102,11 +101,10 @@ export interface PlanSwitch {
  * A subscriber's switch to another plan or billing period: the prices it
  * can move to, in the subscription's own currency, and one confirmation
  * that says what the switch does before it does it, then the switch
- * itself, settling the period's difference at once (`proration:
- * 'invoice'`), so the words stay true whatever the organization's default.
- * A gifted plan's holder is asked too: their switch is a checkout of the
- * new plan, which ends the gift. What `usePricingTable` and
- * `useWorkspaceBilling` confirm.
+ * itself. The server settles it, so the words stay true whatever the
+ * organization's default. A gifted plan's holder is asked too: their
+ * switch is a checkout of the new plan, which ends the gift. What
+ * `usePricingTable` and `useWorkspaceBilling` confirm.
  *
  * @internal
  */
@@ -221,7 +219,7 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
   /** The currency the pricing shows a plan's price in. */
   const currencyOf = (key: string, interval: PricingInterval) => plans.value?.find(entry => entry.key === key)?.prices[interval]?.currency
 
-  const switchTo = (plan: string, interval: PricingInterval) => run(() => billing.changePlan({ plan, interval }, { ...shownSubscription(billing), proration: CONFIRMED_PRORATION }), { silent: true })
+  const switchTo = (plan: string, interval: PricingInterval) => run(() => billing.changePlan({ plan, interval }, shownSubscription(billing)), { silent: true })
 
   return {
     targets,

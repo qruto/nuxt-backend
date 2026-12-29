@@ -237,13 +237,16 @@ afterEach(() => {
 })
 
 describe('subscription lifecycle → the provider\'s subscription update', () => {
-  it('changePlan sends the plan\'s product and the proration as Polar names it', async () => {
+  it.each([
+    ['settled at once', {}, 'invoice'],
+    ['at the end of the period paid for, when the app asks', { atPeriodEnd: true }, 'next_period'],
+  ] as const)('changePlan sends a dearer plan\'s product, %s', async (_, asked, sent) => {
     const billing = make()
     withSubscriptions()
 
-    await billing.changePlan(makeCtx() as never, { plan: 'b', proration: 'prorate' })
+    await billing.changePlan(makeCtx() as never, { plan: 'b', ...asked })
 
-    expect(patched()).toEqual([['sub_1', { product_id: 'prod_b', proration_behavior: 'invoice' }]])
+    expect(patched()).toEqual([['sub_1', { product_id: 'prod_b', proration_behavior: sent }]])
   })
 
   it.each([
@@ -254,7 +257,7 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
   ])('changePlan to a cheaper plan from %s is asked of the provider as it should be', async (_, held, sent) => {
     const billing = make()
     withSubscriptions([{ ...liveSubscription, ...held }])
-    await billing.changePlan(makeCtx() as never, { plan: 'a', proration: 'invoice' })
+    await billing.changePlan(makeCtx() as never, { plan: 'a' })
     expect(patched()).toEqual([['sub_1', { product_id: 'prod_a', proration_behavior: sent }]])
   })
 
