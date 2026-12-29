@@ -1359,6 +1359,7 @@
         "declineConfirm": "Decline {count} entry? Its ticket is withdrawn. | Decline {count} entries? Their tickets are withdrawn.",
         "abuseConfirm": "Remove {count} entry as abuse? What it gave the friend who shared with it is taken back. | Remove {count} entries as abuse? What each gave the friend who shared with it is taken back.",
         "noEntries": "Nobody here yet.",
+        "declinedHint": "A declined person who left the list or had their data erased isn't shown here, and stays declined for a year. To let them in, invite their address on the Access tab.",
         "planTitle": "The next wave",
         "planHint": "People waiting see whether they are in it, and how many friends would put them in it, never its size.",
         "planSize": "People in it",
@@ -2069,6 +2070,10 @@
         "access": {
           "holds": "The invitations by address an administrator made for the address, which ticket admitted the account while the app was closed (the redemption ledger, which names the member whose ticket admitted a friend), the codes and links it made as an administrator, its member tickets (a hash of each link, its uses and its end), and its waitlist entry: the address, its answers, its place, where it came from (the form, followed by the page address's utm_source and utm_campaign, which whoever made the link chose and may carry an identifier) and the state of its launch-news contact (the launch-news consent itself is on the consent ledger).",
           "kept": "An invitation by address until it is used or revoked; the ticket record as long as the account; a member ticket until 30 days after it ended; a waitlist entry until the person leaves or is erased, and a join whose code never checked a day."
+        },
+        "waitlistDeclines": {
+          "holds": "A keyed hash of the address of a person an administrator declined, whose waitlist entry is gone since (they left the list, or their data was erased), made with the auth secret, whether it was declined as abuse, and when: never the address, a name, the answers or the note.",
+          "kept": "A year after the entry was removed, or until an administrator invites the address or it gets an account."
         },
         "consents": {
           "holds": "The consent ledger: one row for each time the account (or, before it signed up, a hash of its address) agreed to a document or an opt-in, withdrew it, or chose optional storage, with the kind, its version, the time and where it came from.",

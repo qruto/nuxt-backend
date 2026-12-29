@@ -17,7 +17,7 @@ The names of sign-in, the account and the admin console: the options of the `aut
 The package's participants.
 
 ```ts
-const ACCOUNT_DATA_SOURCES: { workspaces, auth, knownDevices, access, consents, referrals, billing, welcomeCredits, billingProofs, gifts, billingCustomer, rateLimits, aiRequests, jobs, aiCosts, aiThreads, aiDocuments, aiFlags, aiProvenance, audit, notifications, pushSubscriptions, announcements, lifecycle, emailSequences, inbound, reports, flags, funnel, email, emailRecords, emailPreferences, emailContact, suppressions, files, exports, deletions, erasures, monitoringUser }
+const ACCOUNT_DATA_SOURCES: { workspaces, auth, knownDevices, access, waitlistDeclines, consents, referrals, billing, welcomeCredits, billingProofs, gifts, billingCustomer, rateLimits, aiRequests, jobs, aiCosts, aiThreads, aiDocuments, aiFlags, aiProvenance, audit, notifications, pushSubscriptions, announcements, lifecycle, emailSequences, inbound, reports, flags, funnel, email, emailRecords, emailPreferences, emailContact, suppressions, files, exports, deletions, erasures, monitoringUser }
 ```
 
 ### RECENT_SIGN_IN_TTL

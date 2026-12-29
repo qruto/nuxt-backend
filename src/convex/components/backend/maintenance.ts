@@ -8,7 +8,7 @@ import { lapseHolds, WELCOME_RETENTION_MS } from './billing.js'
 import { dropStream } from './ai.js'
 import { SECRET_OUTBOX_TTL_MS } from './email.js'
 import { checksIn, scheduleHeartbeat } from './monitoring.js'
-import { pruneJoins, retryMirrors, WAITLIST_JOIN_TTL_MS, WAITLIST_MIRROR_RETRY_MS } from './waitlist.js'
+import { pruneJoins, retryMirrors, WAITLIST_DECLINE_RETENTION_MS, WAITLIST_JOIN_TTL_MS, WAITLIST_MIRROR_RETRY_MS } from './waitlist.js'
 import { MEMBER_TICKET_RETENTION_MS } from './access.js'
 import { UNCLAIMED_FILE_MS } from '../../data/files.js'
 import { INBOUND_RETENTION_MS, REPLY_ADDRESS_RETENTION_MS } from '../../email/inbound/rules.js'
@@ -309,6 +309,10 @@ export const MAINTENANCE_TASKS = {
 
   // A waitlist join whose code never checked is dropped after a day.
   waitlistJoins: async (ctx: MutationCtx, startedAt: number): Promise<Batch> => pruneJoins(ctx, startedAt - WAITLIST_JOIN_TTL_MS),
+
+  // A declined person's decision, a year after their entry went.
+  waitlistDeclines: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'waitlistDeclines', [ctx.db.query('waitlistDeclines')
+    .withIndex('by_creation_time', q => q.lt('_creationTime', startedAt - WAITLIST_DECLINE_RETENTION_MS))]),
 
   // A member ticket, 30 days after it ended: its link reads `unknown` from then on.
   memberTickets: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'accessInvites', [ctx.db.query('accessInvites')

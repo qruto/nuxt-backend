@@ -1049,6 +1049,18 @@ describe('the Waitlist tab', () => {
     wrapper.unmount()
   })
 
+  it('says over the declined people how to let in one who left', async () => {
+    answers.set(key('waitlist:getAdminWaitlist', { status: 'declined' }), waitlistConsole({ entries: [] }))
+    const wrapper = waitlistTab({}, { status: 'waiting' })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('stays declined for a year')
+    await wrapper.find('[data-admin="waitlist-filter"] select').setValue('declined')
+    await wrapper.find('[data-admin="waitlist-filter"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('stays declined for a year. To let them in, invite their address on the Access tab.')
+    wrapper.unmount()
+  })
+
   it('approves the ones ticked, and the next N, each behind a recent sign-in', async () => {
     setFlagCall.mockResolvedValueOnce({ admitted: 1 } as never).mockResolvedValueOnce({ admitted: 50 } as never)
     const wrapper = waitlistTab({}, { status: 'waiting' })

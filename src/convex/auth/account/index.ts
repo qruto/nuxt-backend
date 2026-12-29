@@ -8,6 +8,8 @@ import { type BackendPaths, resolveBackendPaths } from '../../core/paths.js'
 import { readEnv } from '../../core/delivery.js'
 import { backendError } from '../../core/errors.js'
 import { logBackend } from '../../core/log.js'
+import { authSecrets, liveSecrets } from '../../core/secrets.js'
+import { type DeclineRefs, keepDeclinesOf } from '../../access/waitlist/declines.js'
 import { normalizeEmail, randomToken, sha256Hex } from '../../core/tokens.js'
 import { expandAiExport } from '../../ai/account-export.js'
 import { type AccountExportRefs, exportReader, readAccountData, writeExport } from './export.js'
@@ -496,7 +498,7 @@ export interface AccountComponents {
   backend: unknown
 }
 
-interface AccountRefs {
+interface AccountRefs extends DeclineRefs {
   exports: AccountExportRefs['exports']
   account: {
     forget: FunctionReference<'mutation', 'internal', ErasureTarget & AppPart, AccountErasurePlan>
@@ -698,9 +700,14 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     return user?.name ?? undefined
   }
 
+  /** What outlives a person's waitlist entry: that an administrator declined it. Kept before the erasure takes the entry, in the app, where the auth secret is. */
+  const keepDeclines = (ctx: AccountWriteCtx, { userId, email }: ErasureTarget): Promise<void> =>
+    keepDeclinesOf(ctx, refs, () => liveSecrets(authSecrets()), { ...(userId ? { userId } : {}), ...(email ? { email } : {}) })
+
   /** The end of a grace period: erase the account unless its deletion was cancelled meanwhile. */
   const finishDue = async (ctx: AccountWriteCtx, userId: string): Promise<null> => {
     const name = await nameOf(ctx, userId)
+    if (await ctx.runQuery(refs.account.deletion, { userId })) await keepDeclines(ctx, { userId })
     const plan = await ctx.runMutation(refs.account.forgetDue, { userId, ...await fromApp() })
     if (plan && 'postponed' in plan) {
       // It became the only owner of a workspace others belong to: erasing it now would leave them without one.
@@ -792,6 +799,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
 
   const forget: Account['forget'] = async (ctx, target) => {
     const name = target.name ?? await nameOf(ctx, target.userId)
+    if (!target.workspaceId) await keepDeclines(ctx, target)
     const plan = await ctx.runMutation(refs.account.forget, { ...targetOf(target), ...await fromApp() })
     // Run again after its app part gave up: what that part was meant to erase, not what is left to work out.
     const kept = appPart ? await ctx.runQuery(refs.erasures.failure, targetOf(target)) : null

@@ -157,6 +157,8 @@ export function useWaitlistTab(confirm?: () => ConfirmFn | undefined) {
     planMax: PLAN_MAX,
     planWave,
     statuses: ['waiting', 'admitted', 'declined', 'joined'] as const,
+    /** The status the list shows now: the applied filter's, not the one being picked. */
+    listed: computed(() => applied.value.status),
   }
 }
 

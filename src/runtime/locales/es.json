@@ -1359,6 +1359,7 @@
         "declineConfirm": "¿Rechazar {count} entrada? Se retira su pase. | ¿Rechazar {count} entradas? Se retiran sus pases.",
         "abuseConfirm": "¿Eliminar {count} entrada por abuso? Se retira lo que le dio a la persona amiga que la compartió. | ¿Eliminar {count} entradas por abuso? Se retira lo que cada una le dio a la persona amiga que la compartió.",
         "noEntries": "Aún no hay nadie aquí.",
+        "declinedHint": "Una persona rechazada que salió de la lista o cuyos datos se suprimieron no aparece aquí y sigue rechazada durante un año. Para darle acceso, invita su dirección en la pestaña «Acceso».",
         "planTitle": "La próxima tanda",
         "planHint": "Quien espera solo ve si está dentro y cuántos amigos le faltan, nunca su tamaño.",
         "planSize": "Personas en ella",
@@ -2069,6 +2070,10 @@
         "access": {
           "holds": "Las invitaciones por dirección que un administrador creó para la dirección, qué pase dio acceso a la cuenta mientras la aplicación estaba cerrada (el registro de canjes, que nombra al miembro cuyo pase dio acceso a un amigo), los códigos y enlaces que creó como administrador, sus pases de miembro (un hash de cada enlace, sus usos y su fin), y su entrada en la lista de espera: la dirección, sus respuestas, su posición, su procedencia (el formulario, seguido del utm_source y el utm_campaign de la dirección de la página, que eligió quien creó el enlace y pueden llevar un identificador) y el estado de su contacto para noticias del lanzamiento (el consentimiento para esas noticias consta en el registro de consentimientos).",
           "kept": "Una invitación por dirección, hasta que se use o se revoque; el registro del pase, mientras exista la cuenta; un pase de miembro, hasta 30 días después de terminar; una entrada en la lista de espera, hasta que la persona salga o se suprima, y una inscripción cuyo código nunca se verificó, un día."
+        },
+        "waitlistDeclines": {
+          "holds": "Un hash de la dirección de una persona que un administrador rechazó y cuya entrada en la lista de espera ya no existe (salió de la lista o se suprimieron sus datos), creado con la clave secreta de la aplicación, si se rechazó por abuso y cuándo: nunca la dirección, un nombre, las respuestas ni la nota.",
+          "kept": "Un año después de eliminarse la entrada, o hasta que un administrador invite la dirección o esta tenga una cuenta."
         },
         "consents": {
           "holds": "El registro de consentimientos: una fila por cada vez que la cuenta (o, antes de registrarse, un hash de su dirección) aceptó un documento o una suscripción voluntaria, la retiró o eligió un almacenamiento opcional, con el tipo, su versión, la hora y su procedencia.",

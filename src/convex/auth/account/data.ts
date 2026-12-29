@@ -101,6 +101,18 @@ export const ACCOUNT_DATA_SOURCES = {
     exported: true,
     leftOut: 'Which member\'s ticket admitted it, who made an invitation, the codes and links it made as an administrator, and an administrator\'s note or reason on its waitlist entry (yours to send when the person asks).',
   },
+  waitlistDeclines: {
+    capability: 'auth',
+    where: 'component',
+    tables: ['waitlistDeclines'],
+    holds: 'A keyed hash of the address of a person an administrator declined, whose waitlist entry is gone since (they left the list, or their data was erased), made with the auth secret, whether it was declined as abuse, and when: never the address, a name, the answers or the note.',
+    keyedBy: ['email'],
+    erasure: 'pseudonymized',
+    erasureNote: 'The hash is made when the declined entry is removed, and stays until its year is over: it keeps an administrator\'s decision, so joining again does not undo it (the app\'s legitimate interest). A person can ask for it to be lifted: inviting the address deletes it. Nobody can compute it from an address without the auth secret, but the app can, so it is still pseudonymous personal data.',
+    retention: 'A year after the entry was removed, or until an administrator invites the address or it gets an account.',
+    exported: false,
+    leftOut: 'That the decision is kept: yours to say when the person asks. The hash says nothing a person could read.',
+  },
   consents: {
     capability: 'auth',
     where: 'component',

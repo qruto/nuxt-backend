@@ -22,6 +22,7 @@ import {
   type WaitlistRule,
   type WaitlistStatus,
 } from './rules.js'
+import { type DeclineRefs, keepDeclinesOf } from './declines.js'
 import type { Email } from '../../email/index.js'
 import { verifyHuman } from '../../core/functions.js'
 import type { Access, AccessComponents, AccessCtx } from '../index.js'
@@ -134,7 +135,7 @@ export interface WaitlistApi {
   joinWaitlist: RegisteredAction<'public', { email: string, answers?: Record<string, string>, launchNews?: boolean, launchNewsText?: string, source?: string, ref?: string, locale?: string, human?: string | null }, Promise<{ join: string }>>
   /** A person's standing, by the signed token of their status link; `null` for a token that was not signed here or an entry that is gone. */
   getWaitlistStatus: RegisteredQuery<'public', { token: string }, Promise<WaitlistPlace | null>>
-  /** Leave the list by the signed token: the entry and the contact are removed. */
+  /** Leave the list by the signed token: the entry and the contact are removed. A declined entry leaves a keyed hash of its address with the decision, for a year. */
   leaveWaitlist: RegisteredMutation<'public', { token: string }, Promise<null>>
   /** The Waitlist tab. Refused (`forbidden`) to anyone who is not an administrator now. */
   getAdminWaitlist: RegisteredQuery<'public', { status?: WaitlistStatus, domain?: string, source?: string, question?: string, answer?: string }, Promise<AdminWaitlist>>
@@ -193,7 +194,7 @@ export interface SetupWaitlistOptions {
 }
 
 interface WaitlistRefs {
-  waitlist: {
+  waitlist: DeclineRefs['waitlist'] & {
     stage: FunctionReference<'mutation', 'internal', { email: string, key: string, answers?: Record<string, string>, launchNews?: { text: string }, source: string, ref?: string, locale?: string }, null>
     place: FunctionReference<'query', 'internal', { id: string, rank?: boolean, perFriend?: number | null }, { status: WaitlistStatus, position: number | null, total: number, boost: number, credit: number, shareCode: string, launchNews: boolean, verifiedAt: number, wave: WaitlistWaveStanding | null } | null>
     planWave: FunctionReference<'mutation', 'internal', { wave: { size: number, opensAt?: number } | null }, null>
@@ -370,6 +371,8 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     handler: async (ctx, { token }) => {
       const id = await entryOf(token)
       if (!id) return null
+      // A declined entry goes like any other; that it was declined stays, under a hash.
+      await keepDeclinesOf(ctx, refs, secrets, { id })
       // A link works once: used again, it finds no entry and records nothing.
       if (!await ctx.runMutation(refs.waitlist.leave, { id })) return null
       await audit.recordBackendEvent(ctx, { type: 'waitlist.left', actor: null })
