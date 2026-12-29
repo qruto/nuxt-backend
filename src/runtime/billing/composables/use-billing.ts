@@ -627,7 +627,8 @@ export interface UseBillingReturn {
    * period's difference then, or during a trial carrying the trial over
    * when the new plan has one. `null` without a
    * paid subscription to change (none, the free plan, a gifted pass, still
-   * loading), and for the price it is already on. Reactive: call it inside
+   * loading), for the price it is already on, and during a trial where the
+   * provider changes no plan then (`capabilities.trialChanges`: Creem). Reactive: call it inside
    * a `computed` or the template.
    */
   changeOf: (price: Required<PlanPrice> & { trial?: PricedTrial | null, amount?: number, currency?: string }) => PlanChangePreview | null

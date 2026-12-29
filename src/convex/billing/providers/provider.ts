@@ -29,8 +29,8 @@ export interface BillingCapabilities {
   redirect: 'plain' | 'signed'
   /** Whether the provider itself keeps a plan change that waits for the period's end. Where it doesn't (Creem changes a subscription at once), the backend keeps the change and makes it shortly before the period ends: the app and the customer see the same. */
   scheduledChanges: boolean
-  /** Whether a plan change made in a trial can end it with the new plan's first payment. Creem ends one early only for the stores it turned that on for, so there every change keeps the trial. */
-  endsTrial: boolean
+  /** Whether a plan can be changed while its trial runs. Creem refuses every change until the trial is over. */
+  trialChanges: boolean
   /** Whether a plan can start with a trial: its days sent with the checkout (`trialDays`), only for an owner whose one trial is unused. */
   trials: boolean
   /**
@@ -126,11 +126,12 @@ export interface ChangePlanInput {
   /**
    * What an immediate change does to a trial that runs: `keep` leaves its
    * end where it is and charges nothing (Stripe `trial_end`, Dodo
-   * `do_not_bill`, Creem `proration-none`), `end` charges the new plan's
-   * first period now (Stripe `trial_end: now`, Dodo `full_immediately`),
-   * where `capabilities.endsTrial`. The adapter reads the subscription first:
-   * one no longer in its trial is settled as `proration` says. Polar's
-   * products hold their trials, and it decides the same by itself.
+   * `do_not_bill`), `end` charges the new plan's first period now (Stripe
+   * `trial_end: now`, Dodo `full_immediately`). The adapter reads the
+   * subscription first: one no longer in its trial is settled as
+   * `proration` says. Polar's products hold their trials, and it decides
+   * the same by itself. Never asked where `capabilities.trialChanges` is
+   * `false` (Creem).
    */
   trial?: 'keep' | 'end'
 }
@@ -374,6 +375,8 @@ export interface BillingProvider {
    * after the change is made, never before.
    */
   changePlan: (input: ChangePlanInput) => Promise<ProviderSubscription>
+  /** Whether a discount on the subscription makes the provider refuse any change of its plan: asked before the backend keeps one for later. Absent where a discount stands in no change's way (all but Creem). */
+  discountHoldsPlan?: (subscriptionId: string) => Promise<boolean>
   /** Take back a plan change scheduled for the period's end; answers the subscription unchanged when none is scheduled. */
   cancelPlanChange: (subscriptionId: string) => Promise<ProviderSubscription>
   /** Cancel at the period's end, or now with `immediately`. */

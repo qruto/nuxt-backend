@@ -658,7 +658,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "2eb082a9e4e3d475",
+      "returns": "775cbe63fd231ae8",
       "policy": {
         "access": "user",
         "entity": "read"
@@ -851,7 +851,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "d79be52005dcce59",
-      "returns": "3529e478d3e85d70",
+      "returns": "d468c694674c28df",
       "policy": {
         "access": "public"
       },

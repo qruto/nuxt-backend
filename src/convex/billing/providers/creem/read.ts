@@ -114,13 +114,38 @@ function reasonOf(subscriptionId: string | null, periodStart: number | null, sub
 }
 
 /**
+ * How far a charge's period and its subscription's may differ and still be
+ * one: the two were the same to the millisecond on every charge of the
+ * sandbox's that changed no interval.
+ */
+const PERIOD_SKEW_MS = 60 * 60_000
+
+/**
+ * Whether a subscription, as it was read, has not caught up with its latest
+ * charge. A change between a monthly and a yearly price starts a new period
+ * and charges it first: Creem sends that `subscription.paid` with the plan and
+ * the period the subscription is leaving, and moves it two to four seconds
+ * later (sandbox, 2026-12-29). The plan it names is then not the one paid for.
+ */
+export function creemBehindCharge(of: unknown, charge: unknown = raw(of)?.last_transaction): boolean {
+  const [subscription, transaction] = [raw(of), raw(charge)]
+  const [start, end] = [creemTime(transaction?.period_start), creemTime(transaction?.period_end)]
+  const [heldStart, heldEnd] = [creemTime(subscription?.current_period_start_date), creemTime(subscription?.current_period_end_date)]
+  if (start === null || heldStart === null) return false
+  if (start > heldStart + PERIOD_SKEW_MS) return true
+  // Changed within the hour it was bought in: the starts are close, and the ends tell. A charge of an earlier period is no news.
+  return start >= heldStart - PERIOD_SKEW_MS && end !== null && heldEnd !== null && Math.abs(end - heldEnd) > PERIOD_SKEW_MS
+}
+
+/**
  * A paid transaction as an order: what Creem charges a subscription with,
  * and what a refund names. `amount_paid` includes the tax, `amount` is
  * before it. `of` is the subscription the transaction paid for, when the
  * caller holds it whole: a transaction names neither a product nor the
  * checkout's metadata, so the entity and the metadata come from the
  * subscription, and the product too when this is its latest charge (an
- * older one may have paid for another plan). A transaction has no
+ * older one may have paid for another plan) and the subscription has caught
+ * up with it ({@link creemBehindCharge}). A transaction has no
  * `updated_at`: its event is versioned by the subscription it comes in.
  */
 export function creemOrder(value: unknown, of: unknown = null): ProviderOrder | null {
@@ -140,7 +165,7 @@ export function creemOrder(value: unknown, of: unknown = null): ProviderOrder | 
     id,
     customerId,
     ...claimOf(subscription?.metadata),
-    productId: latest ? idOf(subscription?.product) : null,
+    productId: latest && !creemBehindCharge(subscription, data) ? idOf(subscription?.product) : null,
     subscriptionId,
     checkoutId: null,
     reason: reasonOf(subscriptionId, periodStart, subscription),
@@ -252,7 +277,8 @@ const subscription: Read = (object) => {
 const paid: Read = (object) => {
   const read = readCreemSubscription(object)
   if (!read) return [unread(object.id, 'subscription')]
-  const order = creemOrder(object.last_transaction, object)
+  // One that names the plan it is leaving says nothing of what was paid for: the charge is read by its id too.
+  const order = creemBehindCharge(object) ? null : creemOrder(object.last_transaction, object)
   if (order) return [{ type: 'order.paid', order, subscription: read, version: read.updatedAt }]
   // The state is whole and the charge is not: the first is applied, the second read by its id.
   return [{ type: 'subscription.updated', subscription: read, version: read.updatedAt }, unread(object.last_transaction_id ?? raw(object.last_transaction)?.id, 'order')]

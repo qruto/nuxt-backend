@@ -44,7 +44,7 @@ What each can do here, from the code:
 |---|---|---|---|---|
 | Trials (`trials`) | Yes | Yes | Yes | Yes |
 | Pause a plan (`pause`) | Until a date | No | Until resumed | Until resumed |
-| A plan change that ends a trial with a first payment (`endsTrial`) | Yes | Yes | Yes | No |
+| Change a plan during its trial (`trialChanges`) | Yes | Yes | Yes | No |
 | Who keeps a plan change that waits for the period to end (`scheduledChanges`) | The provider | The provider | The provider | Your backend |
 | Refund from your app (`refunds`) | All or a part | All or a part | All or a part | All of it |
 | Open an invoice from your app (`invoices`) | Yes | Yes | Yes | No, sent by email |

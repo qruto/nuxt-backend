@@ -361,6 +361,9 @@ const REFUND_REFUSALS: Readonly<Record<string, string>> = {
   charge_disputed: 'the customer disputed it: the dispute settles it.',
 }
 
+/** The refusal of a plan change on a subscription whose discount the provider lets no change past (Creem). */
+export const discountHolds = (): Error => backendError('invalid_input', { field: 'subscriptionId', reason: 'discount_active' }, '[nuxt-backend] changePlan: the provider changes no plan while a discount is on the subscription.')
+
 /**
  * What an adapter's refusal reads as at the package boundary:
  * `unavailable`, reason
@@ -377,6 +380,7 @@ export function adapterFailure(error: unknown, operation: string): Error {
   if (declined && /refund/.test(operation)) {
     return backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${(error as BillingHttpError).provider} declined the ${operation} (${(error as BillingHttpError).code}): ${declined}`)
   }
+  if (operation === 'plan change' && error instanceof BillingHttpError && error.code === 'subscription_has_active_discount') return discountHolds()
   // A discount the provider turns down for good (ended, used up, held already) is the caller's to hear.
   if (operation === 'discount change' && error instanceof BillingHttpError && !error.retryable && error.statusCode >= 400) {
     return backendError('invalid_input', { field: 'discount' }, `[nuxt-backend] applyDiscount: the provider refused the discount — it has ended, is used up, or the subscription holds it already.`)

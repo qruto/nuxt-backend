@@ -2839,6 +2839,8 @@
       "invalid_input_goodFaith": "Bestätigen Sie, dass Ihre Meldung zutreffend ist und in gutem Glauben erfolgt.",
       "invalid_input_cancel_scheduled": "Dieser Tarif ist bereits zum Ende seines Zeitraums gekündigt.",
       "invalid_input_no_cancel_scheduled": "Dieser Tarif ist nicht gekündigt, es gibt also nichts rückgängig zu machen.",
+      "invalid_input_trial_running": "Dieser Tarif lässt sich während der Testphase nicht wechseln. Wechseln Sie ihn, sobald die Testphase endet.",
+      "invalid_input_discount_active": "Dieser Tarif lässt sich nicht wechseln, solange ein Rabatt für ihn gilt.",
       "invalid_input_former_provider": "Diesen Tarif rechnet noch unser früherer Zahlungsanbieter ab. Zum Kündigen oder Ändern nutzen Sie den Link in der Beleg-E-Mail dieses Anbieters.",
       "invalid_input_withdrawal_closed": "Für keinen Kauf läuft noch die Widerrufsfrist, es gibt also nichts zu widerrufen.",
       "invalid_input_retired": "Dieser Tarif wird nicht mehr angeboten. Wählen Sie einen anderen.",

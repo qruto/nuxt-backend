@@ -12,16 +12,21 @@ function carriesTrial(subscription: Subscription, trial: PricedTrial | null | un
   return trial === undefined || trialRunsAt(trial, toDate(subscription.startedAt)?.getTime() ?? null, now)
 }
 
-/** What a provider's capabilities stand at until they are read. */
-const UNREAD = { endsTrial: true }
+/** Whether a subscription is in its trial. */
+const inTrial = (subscription: Subscription, now: number): boolean => subscription.status === 'trialing' || (subscription.trialEnd ?? 0) > now
+
+/** Whether the provider changes no plan now, as the subscription's trial runs (Creem). Until its capabilities are read it is taken to. */
+export function trialHoldsPlan(subscription: Subscription | null | undefined, capabilities: Billing['capabilities'] | null | undefined): boolean {
+  return capabilities?.trialChanges === false && subscription != null && inTrial(subscription, Date.now())
+}
 
 /**
  * What a switch of `subscription` to `price` would do
  * (`useBilling().changeOf`). `from` is what a renewal costs now, the
  * subscription's own amount unless given: where an amount is unknown, or
- * the two are in different currencies, no price reads as cheaper. Of the
- * provider's `capabilities`, one without `endsTrial` keeps a running trial
- * whatever the new price grants.
+ * the two are in different currencies, no price reads as cheaper. `null` for
+ * a switch there is none to make: from the free plan or a pass, to the price
+ * it is on, or in a trial where the provider's `capabilities` take none.
  */
 export function previewPlanChange(
   subscription: Subscription | null | undefined,
@@ -29,23 +34,21 @@ export function previewPlanChange(
   capabilities: Billing['capabilities'] | null | undefined,
   from: { amount?: number | null, currency?: string | null } | null | undefined = subscription,
 ): PlanChangePreview | null {
-  if (!subscription || subscription.free === true || subscription.pass) return null
+  if (!subscription || subscription.free === true || subscription.pass || trialHoldsPlan(subscription, capabilities)) return null
   const { interval } = price
-  const { endsTrial } = { ...UNREAD, ...capabilities }
   if (subscription.plan === price.plan && (subscription.interval ?? 'month') === interval) return null
   const fromInterval = subscription.interval ?? undefined
   const now = Date.now()
-  const trial = subscription.status === 'trialing' || (subscription.trialEnd ?? 0) > now
+  const trial = inTrial(subscription, now)
   const rule = planChangeRule({ ...from, interval: fromInterval }, price, { trial })
   const waits = rule !== null
-  const trialCarries = !endsTrial || carriesTrial(subscription, price.trial, now)
   return {
     plan: price.plan,
     interval,
     ...(fromInterval ? { fromInterval } : {}),
     applies: waits ? 'period_end' : 'now',
     appliesAt: waits ? toDate(subscription.currentPeriodEnd) : null,
-    proration: waits || (trial && trialCarries) ? 'none' : 'now',
+    proration: waits || (trial && carriesTrial(subscription, price.trial, now)) ? 'none' : 'now',
     trial,
     rule,
   }

@@ -531,13 +531,20 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       const trial = runningTrial(ada.workspaceId!)
       api.subscriptions[String(trial.id ?? trial.subscription_id)] = trial
       expect((await deliver(events.created(trial))).status).toBe(200)
+      const asked = api.calls.length
+      if (!BILLING_CAPABILITIES[fixture.name].trialChanges) {
+        // Creem refuses any change until the trial is over: so does the app, before it asks, whichever way the price goes.
+        for (const price of [{ plan: 'pro', interval: 'year' }, { plan: 'basic', interval: 'year' }]) expect(await refusal(ada.action(fn<'action'>('backend:changePlan'), price))).toMatchObject({ data: { field: 'subscriptionId', reason: 'trial_running' } })
+        expect(api.calls).toHaveLength(asked)
+        return
+      }
       const switched = async (price: { plan: string, interval: 'month' | 'year' }) => {
         const held = structuredClone(trial)
-        const asked = api.calls.length
+        const before = api.calls.length
         expect(await refusal(ada.action(fn<'action'>('backend:changePlan'), { ...price, proration: 'invoice' }))).toBeNull()
         // The trial as it was, for the next switch.
         Object.assign(trial, held)
-        return api.calls.slice(asked).find(call => call.method !== 'GET')!.body
+        return api.calls.slice(before).find(call => call.method !== 'GET')!.body
       }
       const [kept, ended] = [await switched({ plan: 'basic', interval: 'year' }), await switched({ plan: 'pro', interval: 'year' })]
       const said = {
@@ -545,9 +552,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         polar: [{ proration_behavior: 'invoice' }, { proration_behavior: 'invoice' }],
         stripe: [{ trial_end: String(trial.trial_end) }, { trial_end: 'now' }],
         dodo: [{ proration_billing_mode: 'do_not_bill', effective_at: 'immediately' }, { proration_billing_mode: 'full_immediately', effective_at: 'immediately' }],
-        // Creem ends no trial for a change, so nothing is charged by either.
-        creem: [{ update_behavior: 'proration-none' }, { update_behavior: 'proration-none' }],
-      }[fixture.name]
+      }[fixture.name as 'polar' | 'stripe' | 'dodo']
       expect([kept, ended]).toMatchObject(said)
     })
     /** A second workspace of a person's own, with them in it. */
@@ -1727,6 +1732,22 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           expect(await refusal(ada.action(fn<'action'>('backend:cancelPlanChange'), {}))).toMatchObject({ data: { reason: 'no_change_scheduled' } })
           await runAt(end - HOUR)
           expect(made()).toEqual([])
+        })
+
+        test('is refused, and none kept, while a discount is on the subscription, which the provider lets no change past', async () => {
+          const { ada, id, end } = await yearlyAda()
+          Object.assign(api.subscriptions[id]!, { discount: { id: 'dis_1', type: 'percentage', amount: 50, duration: 'forever' } })
+          expect(await refusal(change(ada, 'basic'))).toMatchObject({ code: 'invalid_input', data: { field: 'subscriptionId', reason: 'discount_active' } })
+          expect((await current(ada))?.pendingChange).toBeNull()
+          await runAt(end - HOUR)
+          expect(made()).toEqual([])
+        })
+
+        test('says why when the provider refuses a change made now for a discount', async () => {
+          const ada = await freeAda()
+          expect((await deliver(events.created(events.subscription(ada.workspaceId!)))).status).toBe(200)
+          api.objects.upgradeAnswer = { status: 400, code: 'subscription_has_active_discount' }
+          expect(await refusal(change(ada, 'pro', 'year'))).toMatchObject({ code: 'invalid_input', data: { reason: 'discount_active' } })
         })
 
         test('is replaced by the next one asked for', async () => {
