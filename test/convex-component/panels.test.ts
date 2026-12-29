@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { readFileSync } from 'node:fs'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import { actionGeneric, componentsGeneric, queryGeneric, type FunctionReference, makeFunctionReference } from 'convex/server'
+import { actionGeneric, componentsGeneric, queryGeneric, type FunctionReference, type GenericDataModel, type GenericMutationCtx, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
 import presenceTest from '@convex-dev/presence/test'
@@ -76,7 +76,7 @@ const fn = <Kind extends 'query' | 'mutation' | 'action'>(path: string) => makeF
 
 type App = TestConvex<typeof schema>
 type Caller = Awaited<ReturnType<typeof asUser>>
-type Strip = { _id: string, status: string, jobId?: string, photoId?: string, cost: number | null, panels: Array<{ imageId: string, caption: string, url: string | null }> }
+type Strip = { _id: string, status: string, jobId?: string, photoId?: string, cost: number | null, canDelete: boolean, panels: Array<{ imageId: string, caption: string, url: string | null }> }
 
 let t: App
 let fake: PolarFake
@@ -206,7 +206,7 @@ const refusal = async (call: Promise<unknown>) => getBackendError(await call.the
 const strip = (caller: Caller, id: string) => caller.query(fn<'query'>('strips:get'), { id }) as Promise<Strip | null>
 
 /** The auth tables' adapter in the package's component. */
-const adapter = () => (componentsGeneric() as unknown as { backend: { adapter: { deleteOne: FunctionReference<'mutation', 'internal'> } } }).backend.adapter
+const adapter = () => (componentsGeneric() as unknown as { backend: { adapter: { deleteOne: FunctionReference<'mutation', 'internal'>, updateOne: FunctionReference<'mutation', 'internal'> } } }).backend.adapter
 
 /** The package's component, as the suite reaches into it. */
 const backend = () => (componentsGeneric() as unknown as { backend: {
@@ -517,6 +517,86 @@ describe('templates/panels/backend', () => {
     const { appeals } = await again.query(fn<'query'>('backend:getAdminReports'), {}) as { appeals: Array<{ id: string }> }
     expect(await again.mutation(fn<'mutation'>('backend:decideAppeal'), { appealId: appeals[0]!.id, outcome: 'reverse', reason: 'It is their own.' })).toEqual({ restored: true })
     expect(await seen()).toEqual([true, true, true])
+  })
+
+  test('a deleted strip frees its files, and takes its link, its notifications and its room along', async () => {
+    const ada = await withCredits('delivered+delete@resend.dev')
+    const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    const files = [await storeImage(ada.workspaceId), await storeImage(ada.workspaceId, TEST_IMAGE_PNG.map((byte, index) => index === TEST_IMAGE_PNG.length - 20 ? byte ^ 1 : byte))]
+    const usage = () => (t as unknown as { runInComponent: (path: string, run: (ctx: GenericMutationCtx<GenericDataModel>) => Promise<number>) => Promise<number> })
+      .runInComponent('backend', async ctx => (await ctx.db.query('fileUsage').collect()).find(row => row.holder === ada.workspaceId)?.files as number ?? 0)
+    const before = await usage()
+    holdTheClock()
+    await ada.mutation(fn<'mutation'>('strips:generate'), { id })
+    await drain()
+    await t.run(async ctx => ctx.db.patch(id as never, { photoId: files[0] } as never))
+    const drawn = (await strip(ada, id))!
+    expect(drawn).toMatchObject({ status: 'ready', canDelete: true })
+    expect(await usage()).toBe(before + drawn.panels.length)
+    const { url } = await ada.mutation(fn<'mutation'>('backend:enableShareLink'), { table: 'strips', id }) as { url: string }
+    const { roomToken } = await ada.mutation(fn<'mutation'>('backend:sendHeartbeat'), { roomId: `strip:${id}`, userId: ada.userId, sessionId: 'tab', interval: 10_000 }) as { roomToken: string }
+    holdTheClock()
+    await ada.mutation(fn<'mutation'>('strips:remove'), { id })
+    await drain()
+    expect(await strip(ada, id)).toBeNull()
+    for (const file of [files[0]!, ...drawn.panels.map(panel => panel.imageId)]) expect(await stored(file)).toBe(false)
+    // The other file is no strip's.
+    expect([await stored(files[1]!), await usage()]).toEqual([true, before - 1])
+    expect(await t.query(fn<'query'>('strips:shared'), { token: url.split('/').pop()! })).toBeNull()
+    await expect(ada.query(fn<'query'>('backend:listRoomMembers'), { roomToken })).rejects.toThrow(/not in this room/)
+    // A second press finds nothing of the workspace's.
+    expect(await refusal(ada.mutation(fn<'mutation'>('strips:remove'), { id }))).toMatchObject({ code: 'forbidden', data: { reason: 'other_workspace' } })
+  })
+
+  test('its author, an owner and an administrator of the workspace may delete a strip, and nobody else', async () => {
+    const ada = await asUser(t)
+    const grace = await asUser(t, { workspace: ada.workspaceId! })
+    const alan = await asUser(t)
+    const start = async (author: Caller) => await author.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    const remove = (caller: Caller, id: string) => refusal(caller.mutation(fn<'mutation'>('strips:remove'), { id }))
+    const adas = await start(ada)
+    expect(await strip(grace, adas)).toMatchObject({ canDelete: false })
+    expect(await remove(grace, adas)).toMatchObject({ code: 'forbidden', data: { reason: 'not_yours' } })
+    expect(await remove(alan, adas)).toMatchObject({ code: 'forbidden', data: { reason: 'other_workspace' } })
+    expect(await remove(grace, await start(grace))).toBeNull()
+    expect(await remove(ada, await start(grace))).toBeNull()
+    await t.mutation(adapter().updateOne, { input: { model: 'member', where: [{ field: 'organizationId', value: ada.workspaceId! }, { field: 'userId', value: grace.userId }], update: { role: 'admin' } } })
+    expect(await strip(grace, adas)).toMatchObject({ canDelete: true })
+    expect(await remove(grace, adas)).toBeNull()
+  })
+
+  test('a strip that waits or draws is not deleted until its job is canceled', async () => {
+    const ada = await withCredits('delivered+busy@resend.dev')
+    holdTheClock()
+    const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    await ada.mutation(fn<'mutation'>('strips:generate'), { id })
+    const remove = () => refusal(ada.mutation(fn<'mutation'>('strips:remove'), { id }))
+    expect(await remove()).toMatchObject({ code: 'invalid_input', data: { reason: 'still_drawing' } })
+    await ada.mutation(fn<'mutation'>('jobs:cancelJob'), { jobId: (await strip(ada, id))!.jobId! })
+    expect(await remove()).toBeNull()
+    await drain()
+    expect(await strip(ada, id)).toBeNull()
+  })
+
+  test('a reported strip is kept until it is decided, and a hidden one for the appeal', async () => {
+    const ada = await asUser(t, { email: 'delivered+kept@resend.dev' })
+    const start = async () => await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
+    const remove = (id: string) => refusal(ada.mutation(fn<'mutation'>('strips:remove'), { id }))
+    const decide = async (id: string, action: 'hide' | 'dismiss') => (await administrator()).mutation(fn<'mutation'>('backend:decideReport'), { subject: { table: 'strips', id }, action, reason: 'Looked at.' })
+    const reported = { code: 'forbidden', data: { reason: 'reported' } }
+    holdTheClock()
+    const [fine, bad, noticed] = [await start(), await start(), await start()]
+    const reader = await asUser(t)
+    for (const id of [fine, bad]) await reader.mutation(fn<'mutation'>('backend:reportContent'), { subject: { table: 'strips', id }, reason: 'abuse' })
+    // Nobody signed in: the public form's notice names the strip.
+    await t.action(fn<'action'>('backend:sendNotice'), { url: `${SITE}/strips/${noticed}`, subject: { table: 'strips', id: noticed }, reason: 'intimate', details: 'It shows me.', name: 'Grace Hopper', email: 'delivered+notice@resend.dev', goodFaith: true, signature: 'Grace Hopper' })
+    for (const id of [fine, bad, noticed]) expect(await remove(id)).toMatchObject(reported)
+    await decide(fine, 'dismiss')
+    await decide(bad, 'hide')
+    await decide(noticed, 'dismiss')
+    expect([await remove(fine), await remove(noticed)]).toEqual([null, null])
+    expect(await remove(bad)).toMatchObject({ code: 'forbidden', data: { reason: 'hidden' } })
+    await drain()
   })
 
   test('a queued strip with no job at all can be drawn again', async () => {
@@ -929,6 +1009,8 @@ describe('templates/panels/backend as the public demo', () => {
       const id = await author.mutation(fn<'mutation'>('strips:create'), { ideaId: 'surfing-cat' }) as string
       await author.mutation(fn<'mutation'>('strips:generate'), { id })
       expect(await strip(author, id)).toMatchObject({ status: 'ready' })
+      // Deleted, the first one still counts.
+      await author.mutation(fn<'mutation'>('strips:remove'), { id })
     }
     await drain()
     const ready = mail.filter(message => message.subject === 'Your strip is ready').map(message => JSON.stringify(message.to))

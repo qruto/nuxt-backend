@@ -184,6 +184,11 @@ async function start(args: { idea: string } | { ideaId: string }) {
           <strong>{{ strip.idea }}</strong>
           <span class="muted">{{ STATUS[strip.status] }}</span>
         </NuxtLink>
+        <DeleteStrip
+          v-if="strip.canDelete"
+          :strip-id="strip._id"
+          :idea="strip.idea"
+        />
       </li>
     </ul>
   </div>

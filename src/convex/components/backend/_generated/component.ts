@@ -7692,6 +7692,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         boolean,
         Name
       >;
+      isReported: FunctionReference<
+        "query",
+        "internal",
+        { subject: { id: string; table: string } },
+        boolean,
+        Name
+      >;
       reportsConsole: FunctionReference<
         "query",
         "internal",

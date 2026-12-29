@@ -161,8 +161,29 @@ const INTERVAL = { min: 1_000, max: 5 * 60_000 }
 const ROOM_ID_MAX = 256
 /** The most people `listRoomMembers` reads to find the caller in a room fuller than its `limit`. */
 const MEMBER_CHECK_MAX = 1_000
+/**
+ * How many live sessions one person holds in one room at most. Two tabs share
+ * a place once in this many times, and taking a person out of a room deletes
+ * every one of theirs in one mutation, which this keeps far inside its limits.
+ */
+const PLACES = 200
 /** A workspace's own room, by the workspace's id. A longer name, such as `workspace:<id>:board`, is the app's. */
 const WORKSPACE_ROOM = /^workspace:(\w+)$/
+
+/**
+ * The component's session for a tab: one of the person's {@link PLACES} in
+ * the room, by a hash of the id the browser gave the tab (FNV-1a). The
+ * component keeps every session it is told of and lists none, so a count
+ * would cost each heartbeat a read of our own; a place costs nothing. Past
+ * the last one a tab shares the place of another, and the person still shows
+ * as here. When one of two tabs in a place leaves, the other's next heartbeat
+ * takes it again.
+ */
+function sessionPlace(roomId: string, userId: string, sessionId: string): string {
+  let hash = 0x811C9DC5
+  for (let at = 0; at < sessionId.length; at++) hash = Math.imul(hash ^ sessionId.charCodeAt(at), 0x01000193)
+  return JSON.stringify([roomId, userId, (hash >>> 0) % PLACES])
+}
 
 /**
  * Who is here, for a page, a document or a workspace: Convex's presence
@@ -200,7 +221,7 @@ export function setupPresence(components: PresenceComponents, options: PresenceO
         const claims = await ctx.auth.getUserIdentity() as unknown as Record<string, unknown>
         if (!await options.canJoin({ roomId, userId: caller, claims }, ctx as unknown as GenericMutationCtx<RegisteredDataModel>)) throw refused()
       }
-      return presence.heartbeat(ctx, roomId, caller, sessionId, Math.min(INTERVAL.max, Math.max(INTERVAL.min, interval)))
+      return presence.heartbeat(ctx, roomId, caller, sessionPlace(roomId, caller, sessionId), Math.min(INTERVAL.max, Math.max(INTERVAL.min, interval)))
     },
   })
 
