@@ -53,3 +53,34 @@ export function clientOf(address: string): string {
   }
   return `${groups.slice(0, 4).join(':')}::/64`
 }
+
+/**
+ * An IP address as a request names it: IPv4 dotted, or IPv6 in hex groups
+ * (an embedded IPv4 tail included), with no port, brackets or zone.
+ *
+ * @internal
+ */
+export function isIpAddress(value: string): boolean {
+  return IPV4.test(value) || isIpv6(value)
+}
+
+const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/
+const HEX_GROUP = /^[\da-f]{1,4}$/i
+
+/**
+ * An IPv6 address: eight groups of one to four hex digits, or fewer around
+ * one `::`, the last two of them an IPv4 address where it ends in one.
+ */
+function isIpv6(value: string): boolean {
+  if (value.length > 45) return false
+  const halves = value.split('::')
+  if (halves.length > 2) return false
+  const groups = halves.map(half => (half === '' ? [] : half.split(':')))
+  const last = groups.at(-1)!
+  // An embedded IPv4 tail counts as two groups, and only at the very end.
+  const tail = last.at(-1)?.includes('.') ? last.pop()! : null
+  if (tail !== null && !IPV4.test(tail)) return false
+  if (!groups.flat().every(group => HEX_GROUP.test(group))) return false
+  const count = groups.flat().length + (tail === null ? 0 : 2)
+  return halves.length === 2 ? count <= 7 : count === 8
+}
