@@ -72,7 +72,7 @@ const lamps = computed(() => HOME_PROVIDER_ROWS.map(row => ({ short: row.short, 
           <label
             v-for="provider in HOME_PROVIDERS"
             :key="provider.id"
-            class="k k-name has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-(--focus)"
+            class="k k-name has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-current"
             :class="[BRAND[provider.id], { 'k-down': provider.id === id }]"
           >
             <input

@@ -105,7 +105,7 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
           <li
             v-for="radius in RADII"
             :key="radius.token"
-            class="grid h-20 content-center border border-(--seam) bg-(--surface) px-5 font-mono text-[11px]"
+            class="grid min-h-20 content-center border border-(--seam) bg-(--surface) px-5 font-mono text-[11px]"
             :style="{ borderRadius: `var(${radius.token})` }"
           >
             <span>{{ radius.token }}</span><span class="text-(--ink-dim)">{{ radius.of }}</span>
