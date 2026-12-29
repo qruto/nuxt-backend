@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
-import { beforeEach, describe, expect, test } from 'vitest'
-import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { actionGeneric, componentsGeneric, defineSchema, type GenericDataModel, type GenericMutationCtx, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import presenceTest from '@convex-dev/presence/test'
 import { asUser, backendTest } from 'nuxt-backend/test'
@@ -27,11 +27,26 @@ const testApp = backendTest(defineSchema({}), {
     clear: mutationGeneric({ args: { roomId: v.string() }, handler: (ctx, { roomId }) => open.removeRoom(ctx, roomId) }),
     note: mutationGeneric({ args: { roomId: v.string(), userId: v.string() }, handler: (ctx, { roomId, userId }) => open.updateRoomUser(ctx, roomId, userId, { cursor: 3 }) }),
     people: queryGeneric({ args: { roomId: v.string(), onlineOnly: v.optional(v.boolean()) }, handler: (ctx, { roomId, onlineOnly }) => open.listRoom(ctx, roomId, onlineOnly) }),
+    /** A heartbeat past the package's own function: a session as the versions before the places kept it. */
+    beat: mutationGeneric({ args: { roomId: v.string(), userId: v.string(), sessionId: v.string() }, handler: (ctx, { roomId, userId, sessionId }) => open.heartbeat(ctx, roomId, userId, sessionId, 10_000) }),
+    /** What one heartbeat of the package's function reads and writes, in rows. */
+    cost: mutationGeneric({ args: { roomId: v.string(), userId: v.string(), sessionId: v.string() }, handler: async (ctx, beat) => {
+      await ctx.runMutation(refs.heartbeat, { ...beat, interval: 10_000 })
+      const { documentsRead, documentsWritten } = await ctx.meta.getTransactionMetrics()
+      return { read: documentsRead.used, written: documentsWritten.used }
+    } }),
     rooms: queryGeneric({ args: { userId: v.string() }, handler: (ctx, { userId }) => open.listUser(ctx, userId) }),
     erase: actionGeneric({ args: { userId: v.string(), deleted: v.array(v.string()) }, handler: (ctx, erased) => leaveRooms(open, ctx, erased) }),
     remove: mutationGeneric({ args: { roomId: v.string(), userId: v.string() }, handler: (ctx, { roomId, userId }) => open.removeRoomUser(ctx, roomId, userId) }),
   }),
 }, { mounts: { presence: presenceTest } })
+
+/** How many live sessions someone has, read inside the component. */
+const sessions = async (app: ReturnType<typeof testApp>, userId: string) => {
+  type Run = (path: string, run: (ctx: GenericMutationCtx<GenericDataModel>) => Promise<Array<Record<string, unknown>>>) => Promise<Array<Record<string, unknown>>>
+  const rows = await (app as unknown as { runInComponent: Run }).runInComponent('presence', ctx => ctx.db.query('sessions').collect())
+  return rows.filter(row => row.userId === userId).length
+}
 
 const refs = {
   list: makeFunctionReference<'query', { roomToken: string }, Array<{ userId: string, online: boolean, name?: string }>>('presence:listRoomMembers'),
@@ -43,6 +58,8 @@ const refs = {
   clear: makeFunctionReference<'mutation', { roomId: string }>('rooms:clear'),
   note: makeFunctionReference<'mutation', { roomId: string, userId: string }>('rooms:note'),
   people: makeFunctionReference<'query', { roomId: string, onlineOnly?: boolean }, Array<{ userId: string, online: boolean }>>('rooms:people'),
+  beat: makeFunctionReference<'mutation', { roomId: string, userId: string, sessionId: string }>('rooms:beat'),
+  cost: makeFunctionReference<'mutation', { roomId: string, userId: string, sessionId: string }, { read: number, written: number }>('rooms:cost'),
   rooms: makeFunctionReference<'query', { userId: string }, Array<{ roomId: string }>>('rooms:rooms'),
   guarded: makeFunctionReference<'mutation', { roomId: string, userId: string, sessionId: string, interval: number }, { roomToken: string, sessionToken: string }>('guarded:sendHeartbeat'),
 }
@@ -196,6 +213,71 @@ describe('presence behind the sign-in', () => {
     const ada = await asUser(unmountedApp())
     await expect(ada.mutation(refs.heartbeat, { roomId: 'doc:1', userId: ada.userId, sessionId: 's', interval: 10_000 })).rejects.toThrow(/pnpm add @convex-dev\/presence.*mount it in convex\.config\.ts/)
     await expect(ada.query(refs.list, { roomToken: 'any' })).rejects.toThrow(/pnpm add @convex-dev\/presence/)
+  })
+
+  test('a person holds up to 200 live sessions in a room, still shows as here past that, and leaves it in one go', async () => {
+    const ada = await asUser(t)
+    const grace = await asUser(t)
+    const beat = (person: typeof ada, roomId: string, sessionId: string) => person.mutation(refs.heartbeat, { roomId, userId: person.userId, sessionId, interval: 10_000 })
+    const { roomToken } = await beat(grace, 'doc:1', 'g')
+    for (let tab = 0; tab < 1_000; tab++) await beat(ada, 'doc:1', `tab-${tab}`)
+    const held = await sessions(t, ada.userId)
+    expect(held).toBeGreaterThan(100)
+    expect(held).toBeLessThanOrEqual(200)
+    expect((await grace.query(refs.list, { roomToken })).find(person => person.userId === ada.userId)).toMatchObject({ online: true })
+    // The places are the person's own, in each room.
+    await beat(ada, 'doc:2', 'tab-1')
+    expect([await sessions(t, ada.userId), await sessions(t, grace.userId)]).toEqual([held + 1, 1])
+    await t.mutation(refs.remove, { roomId: 'doc:1', userId: ada.userId })
+    expect([await sessions(t, ada.userId), await sessions(t, grace.userId)]).toEqual([1, 1])
+    expect((await grace.query(refs.list, { roomToken })).map(person => person.userId)).toEqual([grace.userId])
+  }, 60_000)
+
+  test('someone whose tabs share a place comes back with the next heartbeat after one of them leaves', async () => {
+    const ada = await asUser(t)
+    const beat = (sessionId: string) => ada.mutation(refs.heartbeat, { roomId: 'doc:1', userId: ada.userId, sessionId, interval: 10_000 })
+    const online = async () => (await t.query(refs.people, { roomId: 'doc:1' })).map(person => person.online)
+    // Two ids of one place: the first tab's session token is the second's too.
+    const { sessionToken } = await beat('tab-0')
+    let twin = 0
+    for (let tab = 1; !twin && tab < 5_000; tab++) if ((await beat(`tab-${tab}`)).sessionToken === sessionToken) twin = tab
+    expect(twin).toBeGreaterThan(0)
+    for (let tab = 1; tab < twin; tab++) await t.mutation(refs.disconnect, { sessionToken: (await beat(`tab-${tab}`)).sessionToken })
+    expect(await online()).toEqual([true])
+    await t.mutation(refs.disconnect, { sessionToken })
+    expect(await online()).toEqual([false])
+    await beat(`tab-${twin}`)
+    expect(await online()).toEqual([true])
+  }, 60_000)
+
+  test('sessions from before the places run out by themselves, however many', async () => {
+    vi.useFakeTimers()
+    try {
+      const ada = await asUser(t)
+      for (let tab = 0; tab < 150; tab++) await t.mutation(refs.beat, { roomId: 'doc:1', userId: ada.userId, sessionId: `tab-${tab}` })
+      const beat = () => ada.mutation(refs.heartbeat, { roomId: 'doc:1', userId: ada.userId, sessionId: 'tab-0', interval: 10_000 })
+      await beat()
+      expect(await sessions(t, ada.userId)).toBe(151)
+      // The open tab keeps beating; the component's worker takes the others out, some at a time.
+      for (let beats = 0; beats < 15; beats++) {
+        vi.advanceTimersByTime(8_000)
+        await t.finishInProgressScheduledFunctions()
+        await beat()
+      }
+      expect(await sessions(t, ada.userId)).toBe(1)
+      expect((await t.query(refs.people, { roomId: 'doc:1' })).map(person => person.online)).toEqual([true])
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('an open tab\'s heartbeat reads seven rows and writes its session alone', async () => {
+    const ada = await asUser(t)
+    const beat = () => ada.mutation(refs.cost, { roomId: 'doc:1', userId: ada.userId, sessionId: 'tab' })
+    await beat()
+    // Every open tab pays this every few seconds, so nothing here may add to it.
+    expect(await beat()).toEqual({ read: 7, written: 1 })
   })
 
   test('hands out its presence client as a plain object, which awaiting does not hold up', async () => {
