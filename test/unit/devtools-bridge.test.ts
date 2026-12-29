@@ -85,6 +85,49 @@ describe('createBackendDevtoolsBridge', () => {
     expect(bridge.getSnapshot().activity.map(event => event.title)).toEqual(['Signed in'])
   })
 
+  it('takes what arrives after a sign-out or a workspace switch as the new reader\'s own, and tells what changes later', () => {
+    vi.useFakeTimers()
+    try {
+      const bridge = createBackendDevtoolsBridge()
+      const titles = () => bridge.getSnapshot().activity.map(event => event.title)
+      const meter = (balance: number) => [{ meterId: 'm1', balance, credited: 100, consumed: 0 }]
+      bridge.readFor('u1:acme')
+      bridge.patch('credits', meter(50))
+      bridge.patch('credits', meter(40))
+      expect(titles()).toEqual(['Credits spent'])
+
+      // Acme's balance stays until Globex's own arrives.
+      bridge.readFor('u1:globex')
+      bridge.patch('credits', meter(40))
+      vi.advanceTimersByTime(800)
+      bridge.patch('credits', meter(7))
+      expect(titles()).toEqual(['Credits spent'])
+      vi.advanceTimersByTime(10_000)
+      bridge.patch('credits', meter(107))
+      expect(titles()).toEqual(['Credits spent', 'Credits added'])
+
+      bridge.patch('billing', { isLoading: false, status: 'active', cancelAtPeriodEnd: false, isPaused: false })
+      bridge.readFor(':')
+      bridge.patch('billing', { isLoading: false, cancelAtPeriodEnd: false, isPaused: false })
+      expect(titles()).toHaveLength(2)
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('starts again on the next visit when the first start failed', () => {
+    const activate = vi.fn().mockImplementationOnce(() => {
+      throw new Error('no client yet')
+    })
+    const bridge = createBackendDevtoolsBridge({ activate })
+    expect(() => bridge.activate()).toThrow('no client yet')
+    expect(bridge.getSnapshot().active).toBe(false)
+    bridge.activate()
+    expect(activate).toHaveBeenCalledTimes(2)
+    expect(bridge.getSnapshot().active).toBe(true)
+  })
+
   it('keeps the last 200 entries', () => {
     const bridge = createBackendDevtoolsBridge()
     bridge.patch('connection', 'connected')
