@@ -609,8 +609,8 @@ describe('templates/panels/backend', () => {
       await drain()
     }
     const canned = await storeImage()
-    // Another picture than the panels: a removal takes every identical file.
-    const photoId = await storeImage(ada.workspaceId, new Uint8Array([...TEST_IMAGE_PNG, 0]))
+    // Another picture than the panels, one byte of its pixels apart: a removal takes every identical file.
+    const photoId = await storeImage(ada.workspaceId, TEST_IMAGE_PNG.map((byte, index) => index === TEST_IMAGE_PNG.length - 20 ? byte ^ 1 : byte))
     await remove(canned, { cached: true, photoId })
     expect([await stored(canned), await stored(photoId)]).toEqual([true, false])
     const drawn = await storeImage(ada.workspaceId)

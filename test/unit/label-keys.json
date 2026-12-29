@@ -1552,6 +1552,7 @@
   "report.appeal.reason": ["reason"],
   "report.appeal.until": ["date"],
   "report.appeal.expired": [],
+  "report.appeal.error": [],
   "report.appeal.text": [],
   "report.appeal.send": [],
   "report.appeal.sending": [],
