@@ -95,7 +95,7 @@ agent files and skills.
 
 | Was | Now | Change | Note |
 |---|---|---|---|
-| `<BillingPortalLink>` | `:redirect="false"` | reshaped | only to keep opening the portal in a new tab: it opens in the same one now |
+| `useBillingPortalLink()` | `redirect: false` | reshaped | only to keep opening the portal in a new tab: it opens in the same one now |
 
 ## [On Dodo and Creem, a customer belongs to a confirmed address](https://nuxt-backend.dev/docs/operate/releases/upgrade#on-dodo-and-creem-a-customer-belongs-to-a-confirmed-address)
 
