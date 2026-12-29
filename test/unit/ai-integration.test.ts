@@ -807,6 +807,20 @@ describe('setupAi().stream', () => {
     expect(untimedCtx.scheduler.runAfter).not.toHaveBeenCalled()
   })
 
+  it('gives the credits back when the stream cannot be created', async () => {
+    const billing = makeBilling()
+    const ai = setupAi(components, { billing })
+    const ctx = identityCtx()
+    const run = ctx.runMutation.getMockImplementation() as (ref: unknown, ...rest: unknown[]) => Promise<unknown>
+    ctx.runMutation.mockImplementation((async (ref: unknown, ...rest: unknown[]) => {
+      if (ref === 'ref:ai.createRequest') throw new Error('write conflict')
+      return run(ref, ...rest)
+    }) as never)
+
+    await expect(invoke(ai.stream({ name: 'uncreated', meter: 'credits', args: {}, handler: async () => {} }).start, ctx, {})).rejects.toThrow('write conflict')
+    expect(billing.releaseSpend).toHaveBeenCalledOnce()
+  })
+
   it('still starts the stream when the timer cannot be armed', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const ai = setupAi(components, { billing: makeBilling() })

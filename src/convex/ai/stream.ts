@@ -1,12 +1,13 @@
 import { createFunctionHandle, httpActionGeneric, type GenericActionCtx, type GenericDataModel } from 'convex/server'
-import { v, type PropertyValidators } from 'convex/values'
+import { convexToJson, type JSONValue, jsonToConvex, v, type PropertyValidators, type Value } from 'convex/values'
 import type { StreamId } from '@convex-dev/persistent-text-streaming'
 import type { Reservation } from '../billing/types/records.js'
 import type { Ai, MeteredStreamOptions, MeteredUsage } from './config.js'
 import type { AiContext } from './context.js'
 import type { AiMetering } from './metering.js'
-import { failedRun, type ModelCall } from './models.js'
+import { failedRun, type ModelCall, modelIdOf } from './models.js'
 import { creditsInUsd, finalizeCost } from './pricing.js'
+import { imageStore, type ProvenanceRefs } from './provenance/index.js'
 import { getBackendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { vStreamBody } from './validators.js'
@@ -17,7 +18,7 @@ import { vStreamBody } from './validators.js'
  * handler, then settles a delivered stream or releases an interrupted one.
  */
 export function createStreams(
-  { pts, requests, refuseAi, corsOrigin, streamRegistry, recordCost, fn }: AiContext,
+  { config, pts, requests, refuseAi, corsOrigin, streamRegistry, recordCost, fn }: AiContext,
   { prepareCall, closeSpend, releaseMetered, armRelease, checkDefinition, modelPicker }: AiMetering,
 ): Pick<Ai, 'stream' | 'httpHandler'> {
   const stream: Ai['stream'] = (definition) => {
@@ -36,19 +37,28 @@ export function createStreams(
       returns: v.object({ streamId: v.string() }),
       handler: (async (ctx: GenericActionCtx<GenericDataModel>, args: Record<string, unknown>) => {
         const { cost, usage, reservation } = await prepareCall(ctx, definition, args)
-        const streamId = await pts.createStream(ctx as never)
-        await ctx.runMutation(requests.createRequest, {
-          streamId,
-          name: definition.name,
-          entityId: reservation.entityId,
-          userId: usage.userId,
-          args: JSON.stringify(args),
-          meterId: reservation.meterId,
-          cost,
-          externalId: reservation.externalId,
-          // The component's own delete: an erasure and the retention period reach the text by it.
-          remove: await createFunctionHandle(pts.component.lib.deleteStream),
-        })
+        let streamId: string
+        try {
+          streamId = await pts.createStream(ctx as never)
+          await ctx.runMutation(requests.createRequest, {
+            streamId,
+            name: definition.name,
+            entityId: reservation.entityId,
+            userId: usage.userId,
+            // Convex's own JSON: an int64 or bytes have no form in plain JSON.
+            args: JSON.stringify(convexToJson(args as Value)),
+            meterId: reservation.meterId,
+            cost,
+            externalId: reservation.externalId,
+            // The component's own delete: an erasure and the retention period reach the text by it.
+            remove: await createFunctionHandle(pts.component.lib.deleteStream),
+          })
+        }
+        catch (error) {
+          // Nobody was handed a stream to open, and no timer is armed yet: the credits go back here.
+          if (definition.meter !== false) await releaseMetered(ctx as never, reservation)
+          throw error
+        }
         // A stream that is started and never opened (the browser closed
         // before the HTTP call) gives its credits back, and can't be opened
         // from then on.
@@ -182,9 +192,10 @@ export function createStreams(
       let result: unknown
       let estimatedUsd: number | undefined
       try {
+        const storeImage = imageStore(ctx, config.provenance, requests as unknown as ProvenanceRefs, { owner: usage.entityId, userId: usage.userId, calls, model: modelIdOf(definition.model ?? config.model) })
         result = await definition.handler(
-          Object.assign(streamCtx, { usage, model: modelPicker(definition.model, calls) }) as never,
-          JSON.parse(row.args) as never,
+          Object.assign(streamCtx, { usage, model: modelPicker(definition.model, calls), storeImage }) as never,
+          jsonToConvex(JSON.parse(row.args) as JSONValue) as never,
           { append },
         )
         // A handler that returned after every model call failed (a
