@@ -113,7 +113,7 @@ const DEFAULT_LIMIT = 20
  * </script>
  * <template>
  *   <p>{{ unreadCount }} unread</p>
- *   <NuxtLink v-for="item in items" :key="item.id" :to="item.link" @click="markRead([item.id])">{{ item.title }}</NuxtLink>
+ *   <NuxtLink v-for="item in items" :key="item.id" :to="item.link ?? undefined" @click="markRead([item.id])">{{ item.title }}</NuxtLink>
  *   <button @click="loadMore()">Older</button>
  * </template>
  * ```

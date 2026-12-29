@@ -1477,7 +1477,7 @@
     "useHumanCheck": {
       "tab": "Auth",
       "tier": "stable",
-      "summary": "Proof that a person makes a call: the client half of `verifyHuman`, for the calls that reach the deployment over the live connection and never pass through the app's server (a waitlist join, a contact form, a referral claim).",
+      "summary": "Proof that a person makes a call: the client half of `verifyHuman`, for the calls that reach the deployment over the live connection and never pass through the app's server (a waitlist join, a contact form, a report).",
       "api": "/docs/reference/api/composables#usehumancheck",
       "url": "/docs/reference/nuxt/composables"
     },

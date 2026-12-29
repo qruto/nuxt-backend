@@ -1424,8 +1424,8 @@ interface SendGiftOptions extends GiftOptions {
 
 // Per-call options for UseGiftsReturn.claim
 interface ClaimGiftOptions {
-  successUrl?: string // Where the provider's $0 checkout returns to, when the pack needs one
-  redirect?: boolean // Open that checkout in the same tab instead of a new one
+  successUrl?: string // Has no effect
+  redirect?: boolean // Has no effect
   workspaceId?: string // The workspace to receive the gift into, one the person manages
 }
 
@@ -1467,7 +1467,7 @@ interface InvoiceOptions {
 
 interface UseOrdersOptions {
   api?: BillingApi
-  limit?: MaybeRefOrGetter<number | undefined> // Orders per page
+  limit?: MaybeRefOrGetter<number | undefined> // Orders per page, from 1 to 100
   immediate?: boolean // Load the first page on mount. Default `true`
 }
 ```

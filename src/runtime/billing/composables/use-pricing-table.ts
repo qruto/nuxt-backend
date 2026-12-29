@@ -92,7 +92,7 @@ export interface UsePricingTableReturn {
   plans: ComputedRef<ResolvedPlan[]>
   /** The credit pack cards. */
   packs: ComputedRef<ResolvedPack[]>
-  /** The card of the plan the subscription is on, else `null`. */
+  /** The card of the current plan, the free plan's included; `null` for a gifted plan, or with no plan. */
   currentPlan: ComputedRef<ResolvedPlan | null>
   /** The contact card's content, or `null` for none. */
   contact: ComputedRef<PricingContact | null>
@@ -104,7 +104,7 @@ export interface UsePricingTableReturn {
   setInterval: (interval: PricingInterval) => void
   /** The currency the prices are in, and the one a checkout pays in. */
   currency: ComputedRef<string | undefined>
-  /** Every currency the catalog prices in. */
+  /** The currencies every product on sale is priced in, the catalog's own first. When they share none, every currency the catalog prices in. */
   currencies: ComputedRef<string[]>
   /** Show the prices, and check out, in another currency. */
   setCurrency: (currency: string) => void
@@ -134,7 +134,7 @@ export interface UsePricingTableReturn {
   error: ComputedRef<BackendError | null>
   /** That failure in the reader's words, else `null`. */
   errorText: ComputedRef<string | null>
-  /** What the running action waits for, else that a purchase is being finished, else `''`. */
+  /** What the running action waits for, else that a purchase is being finished or its payment failed, else `''`. */
   statusText: ComputedRef<string>
   /**
    * Check a plan out, at the price its card shows, with the address's
@@ -192,6 +192,8 @@ export interface UsePricingTableReturn {
  * @example
  * ```vue
  * <script setup lang="ts">
+ * import { usePricingTable } from '#backend/headless'
+ *
  * const table = usePricingTable()
  * </script>
  * <template>

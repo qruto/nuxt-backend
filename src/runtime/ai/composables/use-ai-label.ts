@@ -65,6 +65,8 @@ export interface UseAiLabelReturn {
  * @example
  * ```vue
  * <script setup lang="ts">
+ * import { useAiLabel } from '#backend/headless'
+ *
  * const job = useJob(() => strip.value?.jobId)
  * const label = useAiLabel({ provenance: job.provenance })
  * </script>

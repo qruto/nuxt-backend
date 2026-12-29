@@ -65,7 +65,7 @@ export interface UseAccountReturn {
   deletion: ComputedRef<AccountDeletion | null | undefined>
   /** `true` while `updateProfile`, `exportData`, `deleteAccount` or `cancelDeletion` runs. */
   isPending: ComputedRef<boolean>
-  /** Why the last action failed, else why the export could not be read, else `null`. Reads never reject. */
+  /** Why the last action failed, else why the export or the deletion could not be read, else `null`. Reads never reject. */
   error: ComputedRef<BackendError | null>
   /**
    * Save the account's profile: its name, its avatar and its language. Never

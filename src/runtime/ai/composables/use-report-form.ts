@@ -109,7 +109,7 @@ export interface UseReportFormReturn {
   noticePath: ComputedRef<string | null>
   /** Check and send the report. Resolves `true` once the deployment filed it, `false` otherwise; never rejects. */
   send: () => Promise<boolean>
-  /** Clear what the person wrote and the confirmation, to report again. The address stays. */
+  /** Clear the reason, the details, the signature, the good-faith statement and the confirmation, to report again. The name, the email and the link stay. */
   reset: () => void
   /** What the live region says: the report is on its way, or was received (a notice with an address adds that the decision follows by email; one that filled the honeypot never does). */
   announcement: ComputedRef<string>
@@ -204,7 +204,11 @@ function pageAddress(): string {
  *       </label>
  *     </fieldset>
  *     <label>{{ t('details') }} <textarea v-bind="report.bind.details" /></label>
+ *     <label>{{ t('name') }} <input v-bind="report.bind.nameInput"></label>
+ *     <label>{{ t('email') }} <input v-bind="report.bind.emailInput"></label>
+ *     <label v-if="report.signatureRequired.value">{{ t('signature') }} <input v-bind="report.bind.signatureInput"></label>
  *     <label><input v-bind="report.bind.goodFaithInput"> {{ t('goodFaith') }}</label>
+ *     <p v-if="report.error.value" v-bind="report.bind.errorText">{{ report.labels.errorMessage(report.error.value) }}</p>
  *     <button v-bind="report.bind.submit">{{ t('send') }}</button>
  *     <p v-bind="report.bind.status">{{ report.announcement.value }}</p>
  *   </form>

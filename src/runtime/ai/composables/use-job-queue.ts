@@ -102,7 +102,8 @@ export interface UseJobQueueReturn {
  * The admin console's Queue tab, headless: the queue read live, its jobs a
  * page at a time (or only the dead letters), and the changes an
  * administrator makes, each through `backend/jobs.ts`'s functions, which
- * check the role and a recent sign-in: a change refused as
+ * check the role and a recent sign-in (a cancel asks for one only with
+ * `refund`): a change refused as
  * `reauthentication_required` asks the person to sign in again
  * (`<ReauthenticateDialog>`, which the tab mounts) and runs once more.
  *

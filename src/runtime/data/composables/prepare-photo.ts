@@ -397,6 +397,8 @@ function checked(options: PreparePhotoOptions): Required<Omit<PreparePhotoOption
  * @example
  * ```vue
  * <script setup lang="ts">
+ * import { useUploadField } from '#backend/headless'
+ *
  * const attach = useAction(api.strips.attachPhoto)
  * const field = useUploadField(photoId => attach({ id: props.stripId, photoId }), { prepare: preparePhoto })
  * // Or with options, in the base module's queue:

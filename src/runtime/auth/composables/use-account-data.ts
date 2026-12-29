@@ -53,11 +53,13 @@ export interface UseAccountDataReturn {
  * `<AccountData>` without its markup: the account's export and its
  * deletion, with the typed confirmation, one action at a time, and what
  * each did in words. The deletion asks for a recent sign-in through
- * `<ReauthenticateDialog>`: markup of your own mounts one beside it, or it
- * waits on a dialog that never opens.
+ * `<ReauthenticateDialog>`, which `<AppShell>` brings. Without either on the
+ * page, it rejects at once with `reauthentication_required`.
  *
  * @example
  * ```ts
+ * import { useAccountData } from '#backend/headless'
+ *
  * const { typed, isConfirmed, deleteAccount } = useAccountData()
  * ```
  */

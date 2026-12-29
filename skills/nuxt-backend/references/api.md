@@ -77,7 +77,7 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useAiStream()` | Drive a metered, persisted AI text stream (an `ai.stream(...)` definition from `nuxt-backend/ai`). |
 | `useJob()` | One queued job, live: its status, what holds it and its place in line while it waits, its progress while it runs, and its result or the reason it failed. |
 | `useChat()` | A chat with a model, live: the person's threads, the open thread's messages with the reply streaming into them, and sending. |
-| `useHumanCheck()` | Proof that a person makes a call: the client half of `verifyHuman`, for the calls that reach the deployment over the live connection and never pass through the app's server (a waitlist join, a contact form, a referral claim). |
+| `useHumanCheck()` | Proof that a person makes a call: the client half of `verifyHuman`, for the calls that reach the deployment over the live connection and never pass through the app's server (a waitlist join, a contact form, a report). |
 | `useRateLimit()` | How much of a rate limit the signed-in person has left, live, before they run into it: a button that waits the limit out and counts the seconds, instead of a call that comes back `rate_limited`. |
 
 The base module's, auto-imported under neutral names: `useQuery`, `useQuery_experimental`, `useQueries`, `useMutation`, `useAction`, `useUpload`, `uploadFile`, `useUploadQueue`, `useStorageUrl`, `usePreloadedQuery`, `useAsyncQuery`, `usePaginatedQuery`, `usePaginatedQuery_experimental`, `useAsyncPaginatedQuery`, `loadAuthClient`, `usePreloadedAuthQuery`, `resolveAuthRedirect`. Its

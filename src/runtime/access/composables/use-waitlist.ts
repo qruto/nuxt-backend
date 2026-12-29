@@ -126,7 +126,7 @@ export interface UseWaitlistReturn {
   linkChecked: Readonly<Ref<boolean>>
   /** `true` once the person is off the list (`leave`, or an entry joined here that is gone), until a code checks or a status link is read again. */
   left: Readonly<Ref<boolean>>
-  /** `true` once the code signed the person in instead: they hold a ticket, or the app is no longer in early access. */
+  /** `true` once the code signed the person in instead: they have an account or a ticket, or the app is no longer in early access. */
   isSignedIn: Ref<boolean>
   /**
    * Ask for a code: the answers are checked and kept, the bot check passes,

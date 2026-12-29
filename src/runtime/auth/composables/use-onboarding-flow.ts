@@ -27,6 +27,8 @@ export interface UseOnboardingFlowReturn extends UseOnboardingReturn {
  *
  * @example
  * ```ts
+ * import { useOnboardingFlow } from '#backend/headless'
+ *
  * const { step, next, skip } = useOnboardingFlow({ onDone: () => navigateTo('/') })
  * ```
  */

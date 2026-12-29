@@ -85,6 +85,8 @@ const neededOf = (amount: number) => Math.max(1, Number.isFinite(amount) ? Math.
  *
  * @example
  * ```ts
+ * import { useGate } from '#backend/headless'
+ *
  * const { isOpen } = useGate({ feature: 'illustrations' })
  * ```
  */

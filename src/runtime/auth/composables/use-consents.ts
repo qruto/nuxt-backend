@@ -48,7 +48,7 @@ export interface ConsentState {
 export interface ConsentTerm {
   kind: string
   version: string
-  /** The words that name it: the declaration's `title`, else the `consent.kinds.<kind>` label, else the kind. */
+  /** The words that name it: the declaration's `title`, else the `consent.kinds` label for `terms` and `privacy`, else the kind in words. */
   title: string
   url?: string
 }
@@ -87,8 +87,8 @@ export interface UseConsentsReturn {
    * `age` typed: it is checked against the minimum and never kept. Rejects on
    * failure (`invalid_input` on `kind`; `forbidden`, reason `under_age`;
    * `forbidden`, reason `impersonating` for an administrator acting as the
-   * account). `source` says where it happened, on the ledger: `settings` by
-   * default, `prompt` for a question of your own.
+   * account). `source` says where it happened, on the ledger. Default: `prompt`
+   * for `age`, `settings` for any other kind.
    */
   grant: (kind: string, options?: { age?: number, source?: 'prompt' | 'settings' }) => Promise<void>
   /** Withdraw an opt-in. A required kind can't be withdrawn (`invalid_input` on `kind`, reason `required`). Rejects on failure. */

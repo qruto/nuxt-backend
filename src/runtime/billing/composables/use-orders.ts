@@ -12,7 +12,7 @@ import { notConfigured } from './billing-provider'
 export interface UseOrdersOptions {
   /** Override the injected `api.backend`. */
   api?: BillingApi
-  /** Orders per page (reactive). Defaults to the provider's own page size. */
+  /** Orders per page (reactive), from 1 to 100. Default 10. */
   limit?: MaybeRefOrGetter<number | undefined>
   /** Load the first page on mount. Default `true`. */
   immediate?: boolean
@@ -32,12 +32,11 @@ export interface UseOrdersReturn {
   /** The page being shown; provider page numbers start at 1. */
   page: Ref<number>
   /**
-   * Total orders across all pages, when the provider reported it: the
-   * provider's count, which includes the subscription orders that charged
-   * nothing (a free plan's cycle) the pages leave out.
+   * Total orders across all pages, once it is known: at the last page, or
+   * from the start where the function pages by number.
    */
   total: ComputedRef<number | undefined>
-  /** Number of pages, when the provider reported it (counting those orders too: a page may list fewer than `limit`). */
+  /** Number of pages, once it is known: at the last page, or from the start where the function pages by number. */
   pageCount: ComputedRef<number | undefined>
   /** Whether a further page exists. */
   hasMore: ComputedRef<boolean>
@@ -86,7 +85,7 @@ export interface UseOrdersReturn {
  * </script>
  * <template>
  *   <p v-for="order in orders.orders.value" :key="order.id">
- *     {{ formatDate(order.paidAt) }} — {{ formatMoney(order.amount, order.currency) }}
+ *     {{ new Date(order.paidAt).toLocaleDateString() }} — {{ formatMoney(order.amount, order.currency) }}
  *     <button @click="orders.invoice(order.id)">Invoice</button>
  *   </p>
  * </template>

@@ -36,14 +36,15 @@ export interface UseCreditsReturn {
    * has any.
    */
   balance: ComputedRef<number | undefined>
-  /** Total credits granted for the meter (top-ups + plan grants), or `undefined` while loading. */
+  /** Credits granted for the meter (top-ups + plan grants), less those that lapsed or were taken back, or `undefined` while loading. */
   credited: ComputedRef<number | undefined>
   /** Credits consumed for the meter, or `undefined` while loading. */
   consumed: ComputedRef<number | undefined>
   /**
-   * Units consumed beyond what was credited — what a pay-as-you-go meter has
-   * run up this cycle and the provider will invoice. `0` for a meter that is
-   * still in prepaid credit; `undefined` while loading.
+   * Units consumed beyond what was credited, by spends with `allowOverage`.
+   * Polar invoices them where the plan prices usage; no other provider bills
+   * them. `0` for a meter that is still in prepaid credit; `undefined` while
+   * loading.
    */
   overage: ComputedRef<number | undefined>
   /**
@@ -74,14 +75,14 @@ export interface UseCreditsReturn {
   error: ComputedRef<BackendError | null>
   /** Buy a credit pack, by its catalog key (`'credits500'`), via checkout — returns the URL. Rejects on failure, which `error` also holds. */
   topUp: (pack: string, options?: CheckoutOptions) => Promise<string>
-  /** Work out the plan and its credits again from the billing records your deployment keeps. It reads nothing from the provider: `npx nuxt-backend billing resync` does that for a missed webhook. Rejects on failure, and when the backend does not export `syncEntitlements`. */
+  /** Work out the plan and its features again from the billing records your deployment keeps. The credit balance stays as it is. It reads nothing from the provider: `npx nuxt-backend billing resync` does that for a missed webhook. Rejects on failure, and when the backend does not export `syncEntitlements`. */
   refresh: () => Promise<void>
 }
 
 /**
  * Reactive prepaid-credit balance for the current user, plus a `topUp()` checkout
- * and a `refresh()` re-sync. Credits live in the credit ledger: a plan grants its
- * month of credits, a credit pack is a one-time product whose order tops the
+ * and a `refresh()` re-sync. Credits live in the credit ledger: a plan grants the
+ * credits of its period, a credit pack is a one-time product whose order tops the
  * balance up, and server-side consumption draws it down. Reads the ledger's
  * balance via `getCredits`. Zero-arg via the auto-provided
  * `api.backend`; pass `{ api }` to override.

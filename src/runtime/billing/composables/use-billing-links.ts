@@ -39,7 +39,7 @@ function useSessionOpener(open: () => Promise<unknown>, onError: ((error: Backen
 }
 
 export interface UseBillingCheckoutLinkOptions {
-  /** The checkout's options: the subscription to upgrade, metadata, discounts, where the buyer lands, and whether to open in this tab. */
+  /** The checkout's options: metadata, discounts, the currency, where the buyer lands, and whether to open in this tab. */
   checkout?: MaybeRefOrGetter<BillingCheckoutLinkOptions | undefined>
   /** Override the injected `api.backend`. */
   api?: BillingApi
@@ -50,7 +50,7 @@ export interface UseBillingCheckoutLinkOptions {
 export interface UseBillingCheckoutLinkReturn {
   /** Whether the person may buy for the active workspace: a member who manages no billing gets no link. */
   canManage: ComputedRef<boolean>
-  /** Whether the app asks for the launch-news opt-out beside the link (`billing.emailOptIn: 'soft'`). */
+  /** Whether a paid checkout joins the topics with `softOptIn` (`email.topics`): the link then shows the notice and its opt-out box. */
   softOptIn: ComputedRef<boolean>
   /** The opt-out box's value, sent with the checkout while `softOptIn` is on. */
   emailOptOut: Ref<boolean>
@@ -77,6 +77,8 @@ export interface UseBillingCheckoutLinkReturn {
  *
  * @example
  * ```ts
+ * import { useBillingCheckoutLink } from '#backend/headless'
+ *
  * const { open, isPending } = useBillingCheckoutLink({ plan: 'pro', interval: 'year' })
  * ```
  */
@@ -127,6 +129,8 @@ export interface UseBillingPortalLinkReturn {
  *
  * @example
  * ```ts
+ * import { useBillingPortalLink } from '#backend/headless'
+ *
  * const { open, canManage } = useBillingPortalLink()
  * ```
  */

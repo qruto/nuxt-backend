@@ -39,7 +39,7 @@ export interface GiftChoice {
   kind: GiftKind
   /** The pack's catalog key, or the plan's for a pass. */
   key: string
-  /** The pack's or the plan's name, as the provider lists it. */
+  /** The pack's or the plan's name, as the catalog has it. */
   name: string
   /** For a pass, how many months it holds the plan. */
   months?: number
@@ -127,6 +127,8 @@ export interface UseGiftFormReturn {
  * @example
  * ```vue
  * <script setup lang="ts">
+ * import { useGiftForm } from '#backend/headless'
+ *
  * const gift = useGiftForm()
  * </script>
  * <template>
