@@ -1,8 +1,9 @@
-import { v } from 'convex/values'
+import { type Infer, v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
-import type { AccessTicket, InviteStatus } from '../../access/tickets.js'
+import { type AccessTicket, bringsOthers, type InviteStatus } from '../../access/tickets.js'
 import { vAccessConsoleRows, vInviteStatus } from '../../access/validators.js'
+import { leftAllEmailAt } from './preferences.js'
 import { accountExists, forgetWaitlist, markJoined } from './waitlist.js'
 
 /**
@@ -37,8 +38,24 @@ const inviteByHash = (ctx: QueryCtx, tokenHash: string) =>
 /** How long a member ticket stays after it ended, so a friend opening an old link reads `expired`: then the maintenance sweep removes it. */
 export const MEMBER_TICKET_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
-/** The member-ticket program as a sign-up meets it, from the app: absent while it is off, or the app runs none. */
-const vMembers = v.optional(v.object({ chain: v.boolean() }))
+/** The member rules as a sign-up meets them, from the app: `members` while the member-ticket program runs, `chain` where a person a member brought in may bring in others. */
+const vMemberRules = { members: v.optional(v.boolean()), chain: v.optional(v.boolean()) }
+/** Those rules, and how many new addresses one account's workspace invitations admit. */
+interface MemberRules { members?: boolean, chain?: boolean, workspaceInvitations?: number }
+
+const isBanned = (user: Doc<'user'>, now: number) => user.banned === true && !(typeof user.banExpires === 'number' && user.banExpires <= now)
+
+/** The account an id names, or `null`. */
+async function accountOf(ctx: QueryCtx, userId: string): Promise<Doc<'user'> | null> {
+  const id = ctx.db.normalizeId('user', userId)
+  return id ? await ctx.db.get('user', id) : null
+}
+
+/** Whether an account may bring in others: not one a member brought in, by a link or a workspace invitation, unless the app allows chains. */
+async function mayBring(ctx: QueryCtx, userId: string, chain: boolean | undefined): Promise<boolean> {
+  const own = await ctx.db.query('accessRedemptions').withIndex('userId', q => q.eq('userId', userId)).order('desc').first()
+  return bringsOthers(own?.ticket, chain)
+}
 
 /** The ledger label of the sign-ups a member's tickets admitted, and what it becomes once the member is erased. */
 const memberLabel = (holder: string) => `member:${holder}`
@@ -46,22 +63,18 @@ const ERASED_MEMBER_LABEL = 'member'
 
 /**
  * A code's or link's state as a sign-up meets it: a member's ticket is
- * `revoked` while the program is off (`members` absent), and once its
- * member is banned (a ban that has not lifted), gone, or, without chains,
- * admitted by a member's ticket themselves. Checked here, in the
+ * `revoked` while the program is off (no `members`), and once its member
+ * is banned (a ban that has not lifted), gone, or, without chains, brought
+ * in by a member themselves ({@link mayBring}). Checked here, in the
  * transaction that takes the use, so a ban lands on the next sign-up.
  */
-async function signUpStatus(ctx: QueryCtx, invite: Doc<'accessInvites'> | null, members: { chain: boolean } | undefined, now: number): Promise<InviteStatus> {
+async function signUpStatus(ctx: QueryCtx, invite: Doc<'accessInvites'> | null, { members, chain }: MemberRules, now: number): Promise<InviteStatus> {
   const status = statusOf(invite, now)
   const holder = invite?.holder
   if (status !== 'valid' || holder === undefined) return status
   if (!members) return 'revoked'
-  const id = ctx.db.normalizeId('user', holder)
-  const member = id ? await ctx.db.get('user', id) : null
-  if (!member || (member.banned === true && !(typeof member.banExpires === 'number' && member.banExpires <= now))) return 'revoked'
-  if (members.chain) return status
-  const own = await ctx.db.query('accessRedemptions').withIndex('userId', q => q.eq('userId', holder)).order('desc').first()
-  return own?.ticket === 'member-ticket' ? 'revoked' : status
+  const member = await accountOf(ctx, holder)
+  return member && !isBanned(member, now) && await mayBring(ctx, holder, chain) ? status : 'revoked'
 }
 
 /** The address's unused, unexpired invitation by address, the newest. */
@@ -76,40 +89,43 @@ const WORKSPACE_INVITATIONS_DEFAULT = 10
 /**
  * The inviter of a pending, unexpired workspace invitation to the address
  * that still admits someone, or `null`. An inviter admits at most
- * `perInviter` new addresses, and an account a workspace invitation
- * admitted admits nobody by its own: one admitted account can't open the
- * closed phase to a chain of others.
+ * `workspaceInvitations` new addresses, and none while banned or, without
+ * chains, brought in by a member themselves ({@link mayBring}): one
+ * admitted account can't open the closed phase to a chain of others.
  */
-async function workspaceInviter(ctx: QueryCtx, email: string, now: number, perInviter: number): Promise<string | null> {
+async function workspaceInviter(ctx: QueryCtx, email: string, now: number, { workspaceInvitations: perInviter = WORKSPACE_INVITATIONS_DEFAULT, chain }: MemberRules): Promise<string | null> {
   if (perInviter < 1) return null
   const rows = await ctx.db.query('invitation').withIndex('email', q => q.eq('email', email)).take(50)
   for (const row of rows) {
     if (row.status !== 'pending' || row.expiresAt <= now) continue
-    const own = await ctx.db.query('accessRedemptions').withIndex('userId', q => q.eq('userId', row.inviterId)).order('desc').first()
-    if (own?.ticket === 'workspace-invitation') continue
+    const inviter = await accountOf(ctx, row.inviterId)
+    if ((inviter && isBanned(inviter, now)) || !await mayBring(ctx, row.inviterId, chain)) continue
     const admitted = await ctx.db.query('accessRedemptions').withIndex('inviterId', q => q.eq('inviterId', row.inviterId)).take(perInviter)
     if (admitted.length < perInviter) return row.inviterId
   }
   return null
 }
 
-/** Whether a paid gift waits for the address, unclaimed. */
-async function giftWaiting(ctx: QueryCtx, email: string): Promise<boolean> {
+/** A paid gift that waits for the address, unclaimed, and has admitted nobody yet: a gift is one ticket, however often its address changes. */
+async function giftWaiting(ctx: QueryCtx, email: string): Promise<Id<'billingGifts'> | null> {
   // Only a gift that has been delivered: one the purchaser dated for later admits nobody yet.
   for await (const gift of ctx.db.query('billingGifts').withIndex('recipientEmail_status', q => q.eq('recipientEmail', email).eq('status', 'paid'))) {
-    if (gift.deliveredAt !== undefined || gift.deliverAt === undefined) return true
+    if (gift.admittedAt === undefined && (gift.deliveredAt !== undefined || gift.deliverAt === undefined)) return gift._id
   }
-  return false
+  return null
 }
 
+/** A ticket an address holds, with the row it is taken from. */
+interface HeldTicket { kind: AccessTicket, label?: string, admission?: Doc<'accessAdmissions'>, inviterId?: string, giftId?: Id<'billingGifts'> }
+
 /** A ticket the address holds without typing anything: the order a sign-up takes them in. */
-async function addressTicket(ctx: QueryCtx, email: string, now: number, perInviter: number): Promise<{ kind: AccessTicket, label?: string, admission?: Doc<'accessAdmissions'>, inviterId?: string } | null> {
+async function addressTicket(ctx: QueryCtx, email: string, now: number, rules: MemberRules): Promise<HeldTicket | null> {
   const admission = await liveAdmission(ctx, email, now)
   if (admission) return { kind: admission.source, ...(admission.label ? { label: admission.label } : {}), admission }
-  const inviterId = await workspaceInviter(ctx, email, now, perInviter)
+  const inviterId = await workspaceInviter(ctx, email, now, rules)
   if (inviterId) return { kind: 'workspace-invitation', inviterId }
-  if (await giftWaiting(ctx, email)) return { kind: 'gift' }
-  return null
+  const giftId = await giftWaiting(ctx, email)
+  return giftId ? { kind: 'gift', giftId } : null
 }
 
 /** The phase an administrator stored, or `null` while the app's first phase holds. */
@@ -138,28 +154,35 @@ export const setPhase = mutation({
  * The one read behind a sign-up and an invite check: the stored phase,
  * the ticket the address holds (an invitation by address, an admitted
  * waitlist entry, a workspace invitation, a gift), and the state of the
- * code or link given (a member's ticket as a sign-up meets it, with
- * `members`). Writes nothing.
+ * code or link given (`member` for a member's ticket, checked as a sign-up
+ * meets it, with `members`). Writes nothing.
  */
 export const admission = query({
-  args: { email: v.optional(v.string()), tokenHash: v.optional(v.string()), workspaceInvitations: v.optional(v.number()), members: vMembers },
+  args: { email: v.optional(v.string()), tokenHash: v.optional(v.string()), workspaceInvitations: v.optional(v.number()), ...vMemberRules },
   returns: v.object({
     phase: v.union(v.null(), v.string()),
     ticket: v.union(v.null(), vTicket),
-    invite: v.union(v.null(), v.object({ status: vInviteStatus, kind: v.optional(v.union(v.literal('code'), v.literal('link'))), label: v.optional(v.string()) })),
+    invite: v.union(v.null(), v.object({ status: vInviteStatus, kind: v.optional(v.union(v.literal('code'), v.literal('link'))), label: v.optional(v.string()), member: v.optional(v.boolean()) })),
   }),
-  handler: async (ctx, { email, tokenHash, workspaceInvitations, members }) => {
+  handler: async (ctx, { email, tokenHash, ...rules }) => {
     const now = Date.now()
     const phase = (await ctx.db.query('accessSettings').first())?.phase ?? null
-    const held = email ? await addressTicket(ctx, email, now, workspaceInvitations ?? WORKSPACE_INVITATIONS_DEFAULT) : null
+    const held = email ? await addressTicket(ctx, email, now, rules) : null
     const invite = tokenHash ? await inviteByHash(ctx, tokenHash) : null
     return {
       phase,
       ticket: held ? { kind: held.kind, ...(held.label ? { label: held.label } : {}) } : null,
-      invite: invite ? { status: await signUpStatus(ctx, invite, members, now), kind: invite.kind, label: invite.label } : (tokenHash ? { status: 'unknown' as const } : null),
+      invite: invite ? { status: await signUpStatus(ctx, invite, rules, now), kind: invite.kind, label: invite.label, member: invite.holder !== undefined } : (tokenHash ? { status: 'unknown' as const } : null),
     }
   },
 })
+
+/** Use up the ticket an address holds: its invitation, or its gift; a waiting person has joined. */
+async function useHeld(ctx: MutationCtx, email: string, held: HeldTicket, now: number): Promise<void> {
+  if (held.admission) await ctx.db.patch('accessAdmissions', held.admission._id, { usedAt: now })
+  if (held.giftId) await ctx.db.patch('billingGifts', held.giftId, { admittedAt: now })
+  if (held.kind === 'waitlist') await markJoined(ctx, email)
+}
 
 /**
  * Take a ticket for a new account, in one transaction: the address's own
@@ -167,28 +190,28 @@ export const admission = query({
  * the code or link given, counting its use. Records the ledger row, keyed
  * by the address until `attachUser` names the account. Answers the ticket,
  * or why the code admits nobody (`unknown` when none was given). A
- * member's ticket is checked against its member and `members` here.
+ * member's ticket is checked against its member and the rules here. An
+ * `unproven` address's own tickets stay where they are, for whoever proves it.
  */
 export const redeem = mutation({
-  args: { email: v.string(), tokenHash: v.optional(v.string()), workspaceInvitations: v.optional(v.number()), members: vMembers },
+  args: { email: v.string(), unproven: v.optional(v.boolean()), tokenHash: v.optional(v.string()), workspaceInvitations: v.optional(v.number()), ...vMemberRules },
   returns: v.union(
     v.object({ ticket: v.string(), label: v.optional(v.string()) }),
     v.object({ refused: vInviteStatus }),
   ),
-  handler: async (ctx, { email, tokenHash, workspaceInvitations, members }) => {
+  handler: async (ctx, { email, unproven, tokenHash, ...rules }) => {
     const now = Date.now()
     const record = async (ticket: AccessTicket, label?: string, ids: { inviteId?: Id<'accessInvites'>, inviterId?: string } = {}) => {
       await ctx.db.insert('accessRedemptions', { email, ticket, ...(label ? { label } : {}), ...ids, at: now })
       return { ticket, ...(label ? { label } : {}) }
     }
-    const held = await addressTicket(ctx, email, now, workspaceInvitations ?? WORKSPACE_INVITATIONS_DEFAULT)
+    const held = unproven ? null : await addressTicket(ctx, email, now, rules)
     if (held) {
-      if (held.admission) await ctx.db.patch('accessAdmissions', held.admission._id, { usedAt: now })
-      if (held.kind === 'waitlist') await markJoined(ctx, email)
+      await useHeld(ctx, email, held, now)
       return await record(held.kind, held.label, held.inviterId ? { inviterId: held.inviterId } : {})
     }
     const invite = tokenHash ? await inviteByHash(ctx, tokenHash) : null
-    const status = await signUpStatus(ctx, invite, members, now)
+    const status = await signUpStatus(ctx, invite, rules, now)
     if (!invite || status !== 'valid') return { refused: status }
     await ctx.db.patch('accessInvites', invite._id, { uses: invite.uses + 1 })
     return await record(invite.holder !== undefined ? 'member-ticket' : invite.kind === 'code' ? 'invite-code' : 'access-link', invite.label, { inviteId: invite._id })
@@ -330,11 +353,20 @@ export const revoke = mutation({
   },
 })
 
+/** Why an address is not admitted. */
+const vSkipped = v.union(v.literal('account'), v.literal('unsubscribed'))
+
+async function skipReason(ctx: MutationCtx, email: string, emailed: boolean): Promise<Infer<typeof vSkipped> | null> {
+  if (await accountExists(ctx, email)) return 'account'
+  return emailed && await leftAllEmailAt(ctx, email) ? 'unsubscribed' : null
+}
+
 /**
  * Admit addresses (already cleaned and lower-cased by the app): one
  * invitation by address each, valid until `expiresAt`. An address with an
- * account is skipped (`account`); one already admitted and unused gets the
- * later expiry and counts as admitted.
+ * account is skipped (`account`), and so, when the invitations are emailed
+ * (`emailed`), is one that left all email (`unsubscribed`); one already
+ * admitted and unused gets the later expiry and counts as admitted.
  */
 export const admit = mutation({
   args: {
@@ -343,16 +375,18 @@ export const admit = mutation({
     label: v.optional(v.string()),
     expiresAt: v.number(),
     createdBy: v.optional(v.string()),
+    emailed: v.optional(v.boolean()),
   },
-  returns: v.object({ admitted: v.array(v.string()), ids: v.array(v.string()), skipped: v.array(v.object({ email: v.string(), reason: v.string() })) }),
-  handler: async (ctx, { emails, source, label, expiresAt, createdBy }) => {
+  returns: v.object({ admitted: v.array(v.string()), ids: v.array(v.string()), skipped: v.array(v.object({ email: v.string(), reason: vSkipped })) }),
+  handler: async (ctx, { emails, source, label, expiresAt, createdBy, emailed }) => {
     const now = Date.now()
     const admitted: string[] = []
     const ids: string[] = []
-    const skipped: Array<{ email: string, reason: string }> = []
+    const skipped: Array<{ email: string, reason: Infer<typeof vSkipped> }> = []
     for (const email of new Set(emails)) {
-      if (await accountExists(ctx, email)) {
-        skipped.push({ email, reason: 'account' })
+      const reason = await skipReason(ctx, email, emailed === true)
+      if (reason) {
+        skipped.push({ email, reason })
         continue
       }
       const waiting = await liveAdmission(ctx, email, now)
@@ -461,8 +495,8 @@ const FORGET_BATCH = 200
 /**
  * Launch access's part of an account's erasure: the invitations by address
  * waiting for it, the ledger rows that name it, its member tickets, its
- * name on the ledger rows of the friends those admitted, and its name on
- * the codes and links it made as an administrator. `true` while rows are left.
+ * name on the ledger rows of the people those and its workspace invitations
+ * admitted, and its name on the codes and links it made as an administrator. `true` while rows are left.
  */
 export async function forgetAccess(ctx: MutationCtx, { userId, email }: { userId?: string, email?: string }): Promise<boolean> {
   let left = FORGET_BATCH
@@ -485,6 +519,11 @@ export async function forgetAccess(ctx: MutationCtx, { userId, email }: { userId
     // The friends they admitted keep their ticket, without the member's name.
     for (const row of await ctx.db.query('accessRedemptions').withIndex('label_at', q => q.eq('label', memberLabel(userId))).take(left)) {
       await ctx.db.patch('accessRedemptions', row._id, { label: ERASED_MEMBER_LABEL })
+      left--
+    }
+    // So do the people its workspace invitations admitted.
+    for (const row of await ctx.db.query('accessRedemptions').withIndex('inviterId', q => q.eq('inviterId', userId)).take(left)) {
+      await ctx.db.patch('accessRedemptions', row._id, { inviterId: undefined })
       left--
     }
     for (const row of await ctx.db.query('accessInvites').withIndex('createdBy', q => q.eq('createdBy', userId)).take(left)) {

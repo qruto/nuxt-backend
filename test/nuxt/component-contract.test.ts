@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, h, nextTick, reactive, ref, watch, type Component } from 'vue'
+import { computed, h, nextTick, reactive, ref, shallowRef, watch, type Component } from 'vue'
 import { config as testUtils, flushPromises, mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import type { StorageId, UploadQueueItem, UseUploadQueueOptions } from 'nuxt-convex-module/client'
@@ -185,6 +185,7 @@ const billing = {
   isPending: computed(() => false),
   canManage: computed(() => world.canManage.value),
   canTrial: computed(() => world.subscription.value === null),
+  former: computed(() => null),
   error: computed(() => world.billingError.value),
   status: computed(() => (world.subscription.value?.status as string | undefined) ?? null),
   cancelAtPeriodEnd: computed(() => world.subscription.value?.cancelAtPeriodEnd === true),
@@ -780,7 +781,7 @@ vi.mock('../../src/runtime/billing/composables/use-referrals', () => ({ useRefer
 vi.mock('../../src/runtime/events/composables/use-how-did-you-hear', () => ({ useHowDidYouHear: () => sourceQuestion }))
 vi.mock('../../src/runtime/billing/composables/use-features', () => ({ useFeatures: () => features }))
 vi.mock('../../src/runtime/auth/composables/use-login-flow', () => ({ useLoginFlow: () => loginFlow }))
-vi.mock('../../src/runtime/access/composables/use-waitlist', () => ({ useWaitlist: () => waitlistFlow }))
+vi.mock('../../src/runtime/access/composables/use-waitlist', () => ({ useWaitlist: () => waitlistFlow, waitlistSteps: () => waitlistFlow }))
 vi.mock('../../src/runtime/auth/composables/use-email-change', () => ({ useEmailChange: () => emailChange }))
 vi.mock('../../src/runtime/auth/composables/use-passkeys', () => ({ usePasskeys: () => passkeys }))
 vi.mock('../../src/runtime/auth/composables/use-sessions', async importOriginal => ({
@@ -798,6 +799,7 @@ vi.mock('../../src/runtime/flags/composables/use-flags', async importOriginal =>
   useMaintenanceNotice: () => computed(() => world.maintenance.value),
 }))
 // The billing links' own seams: the namespace, who may manage, the checkout and the portal action.
+vi.mock('../../src/runtime/core/utils/reader', () => ({ claimsRefreshed: shallowRef(0), useReaderKey: () => computed(() => 'u1:') }))
 vi.mock('../../src/runtime/core/utils/namespace', () => ({
   useBackendNamespace: () => ({ createPortal: {}, generateUploadUrl: {}, submitContactMessage: contactRef, getCancelFlow: cancelFlowRef }),
   withoutWarning: <T>(_name: string, setup: () => T) => setup(),

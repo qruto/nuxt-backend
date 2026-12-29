@@ -2,9 +2,11 @@ import { paginationOptsValidator } from 'convex/server'
 import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { mutation, query } from './_generated/server.js'
+import { BILLING_MANAGER_ROLES } from '../../core/constants.js'
+import { hasAnyRole } from '../../core/policy.js'
 import { isOwnerRole } from './billing.js'
 import { CHECKOUT_EXPIRY_GRACE_MS, CHECKOUT_OPENING_MS, NOT_DELIVERED, scheduleRunner } from './pipeline.js'
-import { billingOrderFields, billingReversalFields, billingSubscriptionFields, vBillingProvider, vOrderStatus } from './schema.js'
+import { billingOrderFields, billingReversalFields, billingSubscriptionFields, vBillingProvider, vOrderStatus, vUsageMetadata } from './schema.js'
 import { customerIdOf } from './usage.js'
 
 // The billing records the app reads where the backend keeps them (Stripe,
@@ -20,15 +22,15 @@ import { customerIdOf } from './usage.js'
 
 const vNullableString = v.union(v.null(), v.string())
 
-export const vSubscriptionRecord = v.object({ ...billingSubscriptionFields, createdAt: v.number() })
+export const vSubscriptionRecord = v.object({ ...billingSubscriptionFields, createdAt: v.number(), extra: v.optional(v.literal(true)) })
 export const vOrderRecord = v.object({ ...billingOrderFields, status: vOrderStatus, refundedAmount: v.number(), refundsRefused: v.optional(v.number()), invoiceFile: v.optional(v.string()) })
 export const vRefundRecord = v.object({ ...billingReversalFields, entityId: vNullableString, counted: v.number(), requestedBy: v.optional(v.string()) })
 
 /** The most subscriptions an entity's read returns: a live one and its history. */
 const SUBSCRIPTIONS_READ = 100
 
-/** The most rows of each table a revenue read sums: a window's orders, every subscription. */
-const REVENUE_ROWS = 8000
+/** The most rows of each table a revenue read sums, the usage of every meter together: Convex scans 32,000 in one read, of four tables, and returns arrays of at most 8,192. */
+const REVENUE_ROWS = 7500
 
 function subscriptionRecord({ _id, _creationTime, wakeAt: _wake, ...row }: Doc<'billingSubscriptions'>): typeof vSubscriptionRecord.type {
   return row
@@ -42,7 +44,7 @@ function refundRecord({ _id, _creationTime, ...row }: Doc<'billingReversals'>): 
   return row
 }
 
-/** The entity's subscriptions at every provider, the running ones first. */
+/** The entity's subscriptions at every provider, the running ones first, an `extra` one included. */
 export const subscriptionsOf = query({
   args: { entityId: v.string() },
   returns: v.array(vSubscriptionRecord),
@@ -76,6 +78,30 @@ export const customerEntities = query({
   handler: async (ctx, { provider, customerId }) => {
     const links = await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', customerId)).collect()
     return links.map(({ entityId, kind }) => ({ entityId, kind }))
+  },
+})
+
+/** The orders of an entity read, newest first, to find one a person paid. */
+const PAYER_ORDERS_READ = 200
+
+/**
+ * The person at `email` who manages an entity's billing (themselves for a
+ * user's own, an owner or an admin of a workspace), where they confirmed the
+ * address: `null` for anyone else. `paid` says whether an order of the
+ * entity on this customer came of a checkout they opened, which makes the
+ * customer theirs to bring to it.
+ */
+export const payerAt = query({
+  args: { entityId: v.string(), provider: vBillingProvider, customerId: v.string(), email: v.string() },
+  returns: v.union(v.null(), v.object({ userId: v.string(), paid: v.boolean() })),
+  handler: async (ctx, { entityId, provider, customerId, email }) => {
+    const user = await ctx.db.query('user').withIndex('email_name', q => q.eq('email', email)).first()
+    if (!user?.emailVerified) return null
+    if (user._id === entityId) return { userId: user._id, paid: true }
+    const member = await ctx.db.query('member').withIndex('organizationId_userId', q => q.eq('organizationId', entityId).eq('userId', user._id)).first()
+    if (!member || !hasAnyRole(member.role, BILLING_MANAGER_ROLES)) return null
+    const orders = await ctx.db.query('billingOrders').withIndex('entityId_paidAt', q => q.eq('entityId', entityId)).order('desc').take(PAYER_ORDERS_READ)
+    return { userId: user._id, paid: orders.some(order => order.openedBy === user._id && order.provider === provider && order.customerId === customerId) }
   },
 })
 
@@ -136,6 +162,9 @@ export const REFUND_WAIT_MS = 15 * 60_000
  * `refundAsked`). An order takes one ask at a time, checked here in the one
  * transaction that keeps it, so two quick presses never both pass:
  *
+ * - `asked`: the ask is kept, under the `key` to send the provider: the
+ *   request's, with how many refunds the order had before it, as the
+ *   provider would answer one it already has under the same key;
  * - `waiting`: another ask waits for its delivery, `until` then; or a refund
  *   the provider holds as pending leaves less than `amount`, with no `until`,
  *   as only the provider knows when that one ends;
@@ -145,9 +174,10 @@ export const REFUND_WAIT_MS = 15 * 60_000
  * - `nothing_left`: the order holds no money to give back.
  */
 export const askRefund = mutation({
-  args: { provider: vBillingProvider, orderId: v.string(), key: v.string(), amount: v.number(), reason: vNullableString, requestedBy: v.string() },
+  args: { provider: vBillingProvider, orderId: v.string(), key: v.string(), amount: v.number(), reason: vNullableString, requestedBy: v.optional(v.string()) },
   returns: v.union(
-    v.object({ state: v.union(v.literal('asked'), v.literal('nothing_left')) }),
+    v.object({ state: v.literal('nothing_left') }),
+    v.object({ state: v.literal('asked'), key: v.string() }),
     v.object({ state: v.literal('waiting'), until: v.optional(v.number()) }),
     v.object({ state: v.literal('unknown'), key: v.string(), amount: v.number() }),
   ),
@@ -161,8 +191,10 @@ export const askRefund = mutation({
     const pending = reversals.filter(row => row.kind === 'refund' && row.status === 'pending' && row.providerUpdatedAt !== NOT_DELIVERED).reduce((sum, row) => sum + row.amount, 0)
     if (pending > 0 && order.refundedAmount + pending + amount > order.amount) return { state: 'waiting' as const }
     if (asked) return { state: 'unknown' as const, key: asked.refundId, amount: asked.amount }
-    await ctx.db.insert('billingReversals', { provider, refundId: key, kind: 'refund', orderId, status: 'pending', amount, currency: order.currency, reason, createdAt: now, providerUpdatedAt: NOT_DELIVERED, entityId: order.entityId, counted: 0, requestedBy })
-    return { state: 'asked' as const }
+    const earlier = reversals.filter(row => row.kind === 'refund').length
+    const refundId = earlier === 0 ? key : `${key}:${earlier}`
+    await ctx.db.insert('billingReversals', { provider, refundId, kind: 'refund', orderId, status: 'pending', amount, currency: order.currency, reason, createdAt: now, providerUpdatedAt: NOT_DELIVERED, entityId: order.entityId, counted: 0, ...(requestedBy === undefined ? {} : { requestedBy }) })
+    return { state: 'asked' as const, key: refundId }
   },
 })
 
@@ -218,19 +250,19 @@ export const effectRecords = query({
  */
 export const entityContact = query({
   args: { entityId: v.string() },
-  returns: v.union(v.null(), v.object({ kind: v.union(v.literal('user'), v.literal('workspace')), email: v.string() })),
+  returns: v.union(v.null(), v.object({ kind: v.union(v.literal('user'), v.literal('workspace')), email: v.string(), emailVerified: v.boolean() })),
   handler: async (ctx, { entityId }) => {
     const userId = ctx.db.normalizeId('user', entityId)
     if (userId) {
       const user = await ctx.db.get('user', userId)
-      return user ? { kind: 'user' as const, email: user.email } : null
+      return user ? { kind: 'user' as const, email: user.email, emailVerified: user.emailVerified } : null
     }
     if (!ctx.db.normalizeId('organization', entityId)) return null
     for await (const member of ctx.db.query('member').withIndex('organizationId', q => q.eq('organizationId', entityId))) {
       if (!isOwnerRole(member.role)) continue
       const ownerId = ctx.db.normalizeId('user', member.userId)
       const owner = ownerId ? await ctx.db.get('user', ownerId) : null
-      return owner ? { kind: 'workspace' as const, email: owner.email } : null
+      return owner ? { kind: 'workspace' as const, email: owner.email, emailVerified: owner.emailVerified } : null
     }
     return null
   },
@@ -238,8 +270,8 @@ export const entityContact = query({
 
 /**
  * How long a checkout whose provider gives no expiry is counted open: a
- * day. Dodo's and Creem's say none, and neither's docs give a lifetime: the
- * day is the package's own guess, not the provider's. What stands on it is
+ * day, which is Dodo's by its docs. Creem's give no lifetime: there the
+ * day is the package's own guess. What stands on it is
  * safe either way, as the provider is asked how a checkout stands before
  * one is handed out again or called abandoned.
  */
@@ -371,7 +403,8 @@ export const invoiceFilesOf = query({
   },
 })
 
-const vMirrored = v.object({ externalId: v.string(), customerId: v.string(), meterId: v.string(), name: v.string(), amount: v.number(), at: v.number() })
+/** A spend the meter mirror has not sent: its row, the entity that spent, and what the provider's meter is told. */
+const vMirrored = v.object({ id: v.string(), entityId: v.string(), externalId: v.string(), customerId: v.string(), meterId: v.string(), name: v.string(), amount: v.number(), at: v.number(), metadata: v.optional(vUsageMetadata) })
 
 /** The spends the meter mirror has yet to send, oldest first. */
 export const unmirroredUsage = query({
@@ -380,17 +413,17 @@ export const unmirroredUsage = query({
   handler: async (ctx, { limit }) => {
     const rows = await ctx.db.query('billingUsage').withIndex('mirror_at', q => q.eq('mirror', 'pending')).take(Math.min(Math.max(1, limit), 500))
     // The overage alone; a row from before the mirror sent overage alone sends what it was queued with.
-    return rows.map(({ externalId, customerId, meterId, name, amount, overage, at }) => ({ externalId, customerId: customerId ?? '', meterId, name, amount: overage ?? amount, at }))
+    return rows.map(({ _id, userId, externalId, customerId, meterId, name, amount, overage, at, metadata }) => ({ id: _id, entityId: userId, externalId, customerId: customerId ?? '', meterId, name, amount: overage ?? amount, at, ...(metadata ? { metadata } : {}) }))
   },
 })
 
 /** Mark spends the provider's meter took, or with `refused` the ones it refused for good: set aside, out of the mirror's way. */
 export const markMirrored = mutation({
-  args: { externalIds: v.array(v.string()), refused: v.optional(v.boolean()) },
+  args: { ids: v.array(v.id('billingUsage')), refused: v.optional(v.boolean()) },
   returns: v.null(),
-  handler: async (ctx, { externalIds, refused }) => {
-    for (const externalId of externalIds) {
-      const row = await ctx.db.query('billingUsage').withIndex('externalId', q => q.eq('externalId', externalId)).first()
+  handler: async (ctx, { ids, refused }) => {
+    for (const id of ids) {
+      const row = await ctx.db.get('billingUsage', id)
       if (row?.mirror === 'pending') await ctx.db.patch('billingUsage', row._id, { mirror: refused ? 'refused' : 'sent' })
     }
     return null
@@ -413,7 +446,7 @@ export const mirrorDrift = query({
   },
 })
 
-const vUsage = v.object({ meterId: v.string(), name: v.string(), amount: v.number(), externalId: v.string(), at: v.number() })
+const vUsage = v.object({ meterId: v.string(), name: v.string(), amount: v.number(), externalId: v.string(), at: v.number(), metadata: v.optional(vUsageMetadata) })
 
 /** The entity's settled spends, newest first: of one meter, within `[since, until)`. */
 export const usageOf = query({
@@ -426,7 +459,7 @@ export const usageOf = query({
       ? ctx.db.query('billingUsage').withIndex('userId_at', q => q.eq('userId', userId).gte('at', from).lt('at', to))
       : ctx.db.query('billingUsage').withIndex('userId_meterId_at', q => q.eq('userId', userId).eq('meterId', meterId).gte('at', from).lt('at', to))
     const { page, isDone, continueCursor } = await read.order('desc').paginate(paginationOpts)
-    return { page: page.map(({ meterId, name, amount, externalId, at }) => ({ meterId, name, amount, externalId, at })), isDone, continueCursor }
+    return { page: page.map(({ meterId, name, amount, externalId, at, metadata }) => ({ meterId, name, amount, externalId, at, ...(metadata ? { metadata } : {}) })), isDone, continueCursor }
   },
 })
 
@@ -434,7 +467,7 @@ export const usageOf = query({
  * What the revenue view sums over `[since, until)`: the orders paid in it,
  * with what was refunded of them; every subscription started before it
  * ends, newest first, by when it started and ended; the checkouts opened in it and how many completed; and each
- * meter's settled spends. `truncated` names a table read past its cap.
+ * meter's settled spends. `truncated` names a table read past its cap, and a meter past its share.
  */
 export const revenueRows = query({
   args: { since: v.number(), until: v.number(), meterIds: v.array(v.string()) },
@@ -447,22 +480,25 @@ export const revenueRows = query({
   }),
   handler: async (ctx, { since, until, meterIds }) => {
     const truncated: string[] = []
-    const capped = <T>(table: string, rows: T[]): T[] => {
-      if (rows.length > REVENUE_ROWS) truncated.push(table)
-      return rows.slice(0, REVENUE_ROWS)
+    const capped = <T>(table: string, rows: T[], most = REVENUE_ROWS): T[] => {
+      if (rows.length > most) truncated.push(table)
+      return rows.slice(0, most)
     }
     const orders = capped('billingOrders', await ctx.db.query('billingOrders').withIndex('paidAt', q => q.gte('paidAt', since).lt('paidAt', until)).take(REVENUE_ROWS + 1))
     // Every subscription started before the window ends, newest first: past the cap, the oldest are the ones left out.
     const subscriptions = capped('billingSubscriptions', await ctx.db.query('billingSubscriptions').withIndex('createdAt', q => q.lt('createdAt', until)).order('desc').take(REVENUE_ROWS + 1))
     const checkouts = capped('billingCheckouts', await ctx.db.query('billingCheckouts').withIndex('createdAt', q => q.gte('createdAt', since).lt('createdAt', until)).take(REVENUE_ROWS + 1))
     const usage: Array<{ meterId: string, at: number, amount: number }> = []
-    for (const meterId of meterIds) {
-      const rows = capped(`billingUsage:${meterId}`, await ctx.db.query('billingUsage').withIndex('meterId_at', q => q.eq('meterId', meterId).gte('at', since).lt('at', until)).take(REVENUE_ROWS + 1))
+    for (const [index, meterId] of meterIds.entries()) {
+      // An even share of what is left, so a busy meter leaves the others theirs, and what one doesn't use goes to the next.
+      const share = Math.floor((REVENUE_ROWS - usage.length) / (meterIds.length - index))
+      const rows = capped(`billingUsage:${meterId}`, await ctx.db.query('billingUsage').withIndex('meterId_at', q => q.eq('meterId', meterId).gte('at', since).lt('at', until)).take(share + 1), share)
       usage.push(...rows.map(row => ({ meterId, at: row.at, amount: row.amount })))
     }
     return {
       orders: orders.map(row => ({ paidAt: row.paidAt, amount: row.amount, taxAmount: row.taxAmount, refundedAmount: row.refundedAmount, currency: row.currency, reason: row.reason })),
-      subscriptions: subscriptions.map(row => ({ createdAt: row.createdAt, endedAt: row.endedAt, amount: row.amount, currency: row.currency, productId: row.productId, free: row.free, status: row.status })),
+      // An extra one was refunded whole: never a customer won, nor one lost.
+      subscriptions: subscriptions.filter(row => !row.extra).map(row => ({ createdAt: row.createdAt, endedAt: row.endedAt, amount: row.amount, currency: row.currency, productId: row.productId, free: row.free, status: row.status })),
       // One being opened is no checkout yet.
       checkouts: checkouts.filter(row => row.status !== 'opening').map(row => ({ createdAt: row.createdAt, completed: row.status === 'completed' })),
       usage,

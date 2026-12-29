@@ -80,6 +80,12 @@ export const vPendingSpend = v.object({
    * mirror sends. Absent when the balance covered it all.
    */
   overage: v.optional(v.number()),
+  /**
+   * What of `amount` a plan's period took with it when it ended while the
+   * credits were held: the work may still spend them, and what it does not
+   * spend of them never goes back to the balance.
+   */
+  lapsed: v.optional(v.number()),
   externalId: v.string(),
   at: v.number(),
   /**
@@ -96,6 +102,9 @@ export const vPendingSpend = v.object({
    */
   releaseJobId: v.optional(v.string()),
 })
+
+/** What a spend says of itself, by key. */
+export const vUsageMetadata = v.record(v.string(), v.union(v.string(), v.number(), v.boolean()))
 
 /** A credit pack's grant as a gift keeps it from its purchase: the meter, the units, and whether they roll over. */
 export const vPackCredits = v.object({ meter: v.string(), units: v.number(), rollover: v.boolean() })
@@ -168,11 +177,15 @@ const vGiftRow = v.object({
   // with neither is a gift paid before delivery dates, delivered when paid.
   deliverAt: v.optional(v.number()),
   deliveredAt: v.optional(v.number()),
-  // The last notice sent (the first, a reminder or a resend), and how many.
+  // The last notice sent (the first, a reminder or a resend), and how many, whoever got them.
   noticedAt: v.optional(v.number()),
   noticeCount: v.optional(v.number()),
   // How many times the purchaser changed the address: each address's notices carry their own idempotency keys.
   recipientChanges: v.optional(v.number()),
+  // When the purchaser last changed the address: what the limit per address counts an older gift by.
+  addressedAt: v.optional(v.number()),
+  // When a person signed up with it as their ticket while the app was closed: it admits one.
+  admittedAt: v.optional(v.number()),
   // The one reminder, a week after delivery.
   remindedAt: v.optional(v.number()),
   // A pass once claimed: when it began and ends, the ending notice and the
@@ -267,6 +280,8 @@ export const billingSubscriptionFields = {
   productId: v.string(),
   status: vSubscriptionStatus,
   cancelAtPeriodEnd: v.boolean(),
+  /** When it started, as the provider says. Absent until a state that names it is applied. */
+  startedAt: v.optional(v.number()),
   currentPeriodStart: v.number(),
   currentPeriodEnd: v.union(v.null(), v.number()),
   trialEnd: v.union(v.null(), v.number()),
@@ -409,8 +424,22 @@ export const billingTables = {
     entityId: v.string(),
     used: v.boolean(),
     at: v.number(),
+    /** The subscription whose trial it was. Absent on a hold, and on a trial 0.7 recorded. */
+    subscriptionId: v.optional(v.string()),
   })
     .index('ownerUserId', ['ownerUserId']),
+  // The free plan's month of a person's personal workspace, one row per
+  // person: the last month granted and the workspace that got it. Another
+  // personal workspace made for them in that month gets none.
+  billingFreeMonths: defineTable({
+    userId: v.string(),
+    /** The workspace that got it; empty once that one was deleted. */
+    entityId: v.string(),
+    /** `YYYY-MM`, in UTC. */
+    month: v.string(),
+  })
+    .index('userId', ['userId'])
+    .index('entityId', ['entityId']),
   // Each credit grant on an adapter provider, where no provider meter keeps
   // the balance: once per `externalId` (an order, a free plan's month, a
   // welcome, a refund), so a redelivered event grants once. A plan's grant
@@ -443,6 +472,18 @@ export const billingTables = {
     orderId: v.optional(v.string()),
     /** A yearly plan's month: the subscription it was granted for, whose end lapses it, its order landed or not. */
     subscriptionId: v.optional(v.string()),
+    /** Granted for a trial, before anything was paid: the plan's first payment grants its credits whole, never what was left of these. */
+    trial: v.optional(v.boolean()),
+    /**
+     * Of a plan's grant: the paid period (or the month of it) it was made
+     * for, and the credits the plan gives for a whole one. What a change of
+     * plan inside that period adds is counted from them, so a grant that is
+     * itself such an addition holds fewer credits than its `allowance`.
+     * Absent on a grant of 0.7, whose period is the meter's cycle.
+     */
+    cycleStart: v.optional(v.number()),
+    cycleEnd: v.optional(v.number()),
+    allowance: v.optional(v.number()),
     at: v.number(),
   })
     .index('externalId', ['externalId'])
@@ -508,7 +549,10 @@ export const billingTables = {
     overage: v.optional(v.number()),
     /** The reservation's key: one settle records once. */
     externalId: v.string(),
+    /** When it happened: the spend's own time, or when it settled. */
     at: v.number(),
+    /** What the spend said of itself: who spent it, on which job, the app's own notes. */
+    metadata: v.optional(vUsageMetadata),
     /**
      * The meter mirror, where the provider has `meters`, the entity a
      * customer there, and the spend an overage: `pending` until
@@ -525,7 +569,6 @@ export const billingTables = {
     .index('userId_at', ['userId', 'at'])
     .index('userId_meterId_at', ['userId', 'meterId', 'at'])
     .index('meterId_at', ['meterId', 'at'])
-    .index('externalId', ['externalId'])
     .index('userId_externalId', ['userId', 'externalId'])
     .index('mirror_at', ['mirror', 'at']),
   // What the provider's subscription carries and the synced subscriptions
@@ -585,6 +628,8 @@ export const billingTables = {
     .index('passEndedAt_passEndsAt', ['passEndedAt', 'passEndsAt'])
     .index('passEndedAt_passNoticedAt_reverseTrial_passEndsAt', ['passEndedAt', 'passNoticedAt', 'reverseTrial', 'passEndsAt'])
     .index('claimedEntityId_passEndedAt', ['claimedEntityId', 'passEndedAt'])
+    // The gifts an account claimed, whatever address they were sent to.
+    .index('claimedByUserId', ['claimedByUserId'])
     // The pass a workspace holds: a claimed pack has no end date, so it is out of the range.
     .index('claimedEntityId_passEndedAt_passEndsAt', ['claimedEntityId', 'passEndedAt', 'passEndsAt'])
     // A plan pass's claim in flight, by the workspace it goes to.
@@ -663,7 +708,8 @@ export const billingTables = {
     .index('at', ['at']),
   // The provider's customer of each billing entity, written by the first
   // delivery that names both. Dodo and Creem know a customer by the
-  // address, so one may have a row for each entity a person pays for. What
+  // address, so one may have a row for each entity a person pays for, and a
+  // row there says that it paid once, not that it is the entity's own. What
   // a delivery's claim of an entity is checked against before anything is
   // written by it (S15).
   billingCustomers: defineTable({
@@ -680,13 +726,17 @@ export const billingTables = {
     .index('entityId_provider', ['entityId', 'provider'])
     .index('provider_customerId', ['provider', 'customerId']),
   // Each subscription, on every provider: its plan, state, period, pending
-  // change and resume date. `createdAt` is when the app first saw it;
+  // change and resume date. `createdAt` is when it started: the provider's own
+  // date, or when the app first saw it where the provider names none;
   // `wakeAt` the next time its state changes with no delivery to say so (a
-  // trial's end, a pause's end), for which one write is scheduled.
+  // trial's end, a pause's end), for which one write is scheduled; `extra` a
+  // second plan bought from a checkout opened before the first one was paid:
+  // it gives nothing, and the outbox cancels and refunds it.
   billingSubscriptions: defineTable({
     ...billingSubscriptionFields,
     createdAt: v.number(),
     wakeAt: v.optional(v.number()),
+    extra: v.optional(v.literal(true)),
   })
     .index('provider_subscriptionId', ['provider', 'subscriptionId'])
     .index('entityId_endedAt', ['entityId', 'endedAt'])
@@ -697,6 +747,26 @@ export const billingTables = {
     .index('createdAt', ['createdAt'])
     // The outbox runner's read: the subscriptions due to change on their own.
     .index('provider_wakeAt', ['provider', 'wakeAt']),
+  // A plan change that waits for the end of the paid period, at a provider
+  // that keeps none for later (Creem): the backend keeps it, and the outbox
+  // runner makes it shortly before the period ends (billing/pipeline/planned.ts).
+  // One row per subscription, gone once the change is made, taken back or
+  // overtaken. The subscription's own row carries it as its `pendingChange`.
+  billingPlannedChanges: defineTable({
+    provider: vBillingProvider,
+    subscriptionId: v.string(),
+    entityId: v.string(),
+    /** The product the subscription had when the change was asked for. */
+    fromProductId: v.string(),
+    productId: v.string(),
+    /** The end of the period paid for. */
+    appliesAt: v.number(),
+    /** When the runner looks at it next; absent while the subscription is paused, and once a delivery alone moves it on. */
+    runAt: v.optional(v.number()),
+  })
+    .index('provider_subscriptionId', ['provider', 'subscriptionId'])
+    .index('entityId', ['entityId'])
+    .index('provider_runAt', ['provider', 'runAt']),
   // Each paid order, with what was taken back of it. `refundedAmount` is
   // the sum of the `billingReversals` rows counted into it, never a number a
   // delivery sets: two refunds of one order arriving at once add up.
@@ -763,6 +833,8 @@ export const billingTables = {
     lapsedAt: v.optional(v.number()),
     completedAt: v.optional(v.number()),
     orderId: v.optional(v.string()),
+    /** The first subscription that carried its key: another with the same key took that one's place, and was not bought again. */
+    subscriptionId: v.optional(v.string()),
   })
     .index('entityId_productId_status', ['entityId', 'productId', 'status'])
     // `getBilling`'s open checkout: one member's open checkouts of an entity.
@@ -787,6 +859,7 @@ export const billingTables = {
   billingEffects: defineTable({
     ...billingEffectFields,
     status: vBillingEffectStatus,
+    /** How often a runner took it: a run that died before it settled counts too. */
     attempts: v.number(),
     /** When a runner may take it next: when it was written, past a failed run's backoff, or when a runner's lease runs out. */
     nextAttemptAt: v.number(),
@@ -796,7 +869,7 @@ export const billingTables = {
     doneAt: v.optional(v.number()),
     /** The steps of its handlers that finished, by name: a retry resumes at the first not here, so a step runs once. */
     done: v.optional(v.array(v.string())),
-    /** Why its last run failed: a refusal's code and reason (`unavailable/provider_refused`), or `unexpected`; never the error's message. */
+    /** Why its last run failed: a refusal's code and reason (`unavailable/provider_refused`), `timed_out` for a step that did not end in time, or `unexpected`; never the error's message. */
     errorCode: v.optional(v.string()),
   })
     .index('effectId', ['effectId'])
@@ -852,6 +925,8 @@ export const referralTables = {
     state: v.union(v.literal('claimed'), v.literal('held'), v.literal('rewarded'), v.literal('voided')),
     terms: vReferralTerms,
     claimedAt: v.number(),
+    /** The billing entity whose checkout last opened with the promised discount, and when: another's gets none meanwhile. */
+    offerHeld: v.optional(v.object({ entityId: v.string(), at: v.number() })),
     /** The referred person's first paid order, the billing entity it was paid on, and when. */
     orderId: v.optional(v.string()),
     entityId: v.optional(v.string()),

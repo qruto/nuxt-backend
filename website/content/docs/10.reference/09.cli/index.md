@@ -41,7 +41,7 @@ It is built on `citty` and `std-env`, and a subcommand loads only when it runs.
 | `--prod` | Act on production, not the dev deployment |
 | `--yes` | Confirm what the command would ask about. Writing production always takes it |
 
-A command takes the ones its section needs, and refuses a flag it does not have. Write flags after the command: `npx nuxt-backend deploy --dry-run`. A deployment's env is read by name, and a value is never printed.
+A command takes the ones its section needs, and refuses a flag or an argument it does not have. Write flags after the command, with no `--` before them: `npx nuxt-backend deploy --dry-run`. A deployment's env is read by name, and a value is never printed.
 
 ## The JSON envelope
 
@@ -82,7 +82,7 @@ The shapes are stable ([Stability](/docs/operate/releases/stability)); the wordi
 |---|---|
 | `0` | Done. Warnings are allowed |
 | `1` | A check or a run failed |
-| `2` | Usage, or a refusal: an unknown flag, a missing input, `--prod` without `--yes`, a deploy key for another deployment |
+| `2` | Usage, or a refusal: an unknown flag, an argument the command does not take, a missing input, `--prod` without `--yes`, a deployment the flags do not name |
 | `3` | It needs a person: a sign-in, or a step in a provider's dashboard. `errors[].fix` says what |
 | `4` | A provider or the deployment did not answer. Run it again |
 | `130` | Interrupted |
@@ -90,6 +90,8 @@ The shapes are stable ([Stability](/docs/operate/releases/stability)); the wordi
 ## Modes
 
 No command needs an answer: every input is a flag. At a terminal a command may ask before a change you did not spell out. Without a terminal, in CI or under a coding agent (`std-env`'s `detectAgent`) it never prompts, and `--yes` is implied. `--json` implies neither: at a terminal a command under it asks nothing, and without `--yes` it lists the changes it would have asked about and makes none. Production is the exception: writing it takes `--prod --yes`, and only a person at a terminal is asked in place of `--yes`. `deploy` needs neither: production is all it writes. Reading production (`doctor --prod`, any `--dry-run`) needs no `--yes`. `NO_COLOR` is honoured.
+
+Without `--prod`, a command that writes a deployment writes a dev one alone. The Convex CLI picks the deployment: from `CONVEX_DEPLOY_KEY`, else `CONVEX_SELF_HOSTED_URL`, else `CONVEX_DEPLOYMENT`, each read from the shell, `.env.local` or `.env`. When that is production, a preview, or one that doesn't say what it is, the command exits `2`, changes nothing and says how to point it at your dev deployment. A self-hosted backend counts as a dev one when its `BACKEND_ENVIRONMENT` is `development`.
 
 ## `init`
 
@@ -138,7 +140,7 @@ npx nuxt-backend add email --from "Acme <hello@example.com>"
 
 Run Convex and Nuxt together, on the dev deployment and the providers' sandboxes. Arguments after `dev` go to `nuxt dev`. It refreshes the managed files and runs the preflight. The first run hands the terminal to `convex dev` for the Convex login, then provisions the new deployment's env as `env push` does. Where nobody is at a terminal that run exits `3`: sign in, or pass `--anonymous`. It runs until stopped, and prints no envelope.
 
-It refuses to start when `CONVEX_DEPLOY_KEY` is a production key, because every file you save would go to production.
+It refuses to start when `CONVEX_DEPLOY_KEY` or `CONVEX_DEPLOYMENT` selects production, or a deployment that may be, because every file you save would go there.
 
 | Flag | Effect |
 |---|---|
@@ -156,7 +158,7 @@ Check the project, the deployment and the providers, and print each capability's
 
 | Flag | Effect |
 |---|---|
-| `--only <capabilities>` | Run only these capabilities' checks, comma-separated |
+| `--only <capabilities>` | Run only these capabilities' checks, comma-separated. With `--fix`, make only their repairs, and push only their env |
 | `--prod` | Check production, and fail the degradations it cannot run with ([Under `--prod`](#under---prod)) |
 | `--fix` | Repair what a check's `fix` can: the managed files, env (never with `--force`), the first administrator at a terminal, the provider settings and `email sync`. On production it takes `--prod --yes` |
 
@@ -164,7 +166,7 @@ Check the project, the deployment and the providers, and print each capability's
 
 <!-- generated:cli-doctor (pnpm docs:lookups, from src/cli/contract.ts) -->
 
-**Side effects:** reads only; --fix: writes project files, writes the dev deployment, writes provider accounts; --fix --prod --yes: writes project files, writes production, writes provider accounts. **`--json`:** `data` is `{ project, status, capabilities, findings, summary, repairs? }`: each finding is `{ id, capability, title, status, message, fix, docs, fixable }`; with `--fix`, `repairs` names the repairs made. **Exit codes:** `0` no capability fails: missing and test are allowed; `1` one fails, since one of its findings does, or a repair `--fix` made failed.
+**Side effects:** reads only; --fix --dry-run: reads only; --fix: writes project files, writes the dev deployment, writes provider accounts; --fix --prod --yes: writes project files, writes production, writes provider accounts. **`--json`:** `data` is `{ project, status, capabilities, findings, summary, repairs? }`: each finding is `{ id, capability, title, status, message, fix, docs, fixable }`; with `--fix`, `repairs` names the repairs made. **Exit codes:** `0` no capability fails: missing and test are allowed; `1` one fails, since one of its findings does, or a repair `--fix` made failed.
 
 <!-- /generated:cli-doctor -->
 
@@ -321,7 +323,7 @@ Rotate a secret, `<name>`, with no sign-out and no refused webhook: the new valu
 
 | Flag | Effect |
 |---|---|
-| `--retire` | `AUTH_SECRET` only: retire the old value now, after a leak |
+| `--retire` | `AUTH_SECRET` only, after a leak: make a new value and end every other now |
 
 <!-- generated:cli-env-rotate (pnpm docs:lookups, from src/cli/contract.ts) -->
 
@@ -343,7 +345,7 @@ Push `billing.catalog.ts` to the provider, archive the plans it [retires](/docs/
 
 <!-- generated:cli-billing-sync (pnpm docs:lookups, from src/cli/contract.ts) -->
 
-**Side effects:** writes provider accounts; writes project files; writes the dev deployment; --prod --yes: writes provider accounts, writes project files, writes production. **`--json`:** `data` is `{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`: `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`, and `webhook.secret` `stored`, `kept`, `not-stored` or `none`, never the value. **Exit codes:** `0` synced, or nothing to do; a webhook endpoint it skipped is reported, not fatal; `1` a product was refused, or the webhook's secret could not be stored; `2` on Polar, the deployment still keeps credit balances as 0.6 cached them, which this sync would empty: run `billing resync` first; `3` no `BILLING_ACCESS_TOKEN` here; `4` the provider did not answer, or, on Polar, the deployment whose credit balances are checked first.
+**Side effects:** writes provider accounts; writes project files; writes the dev deployment; --prod --yes: writes provider accounts, writes project files, writes production. **`--json`:** `data` is `{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`: `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`, and `webhook.secret` `stored`, `kept`, `not-stored` or `none`, never the value. **Exit codes:** `0` synced, or nothing to do; a webhook endpoint it skipped is reported, not fatal; `1` a product was refused, a discount's per-customer limit did not take, or the webhook's secret could not be stored; `2` on Polar, the deployment still keeps credit balances as 0.6 cached them, which this sync would empty: run `billing resync` first; `3` no `BILLING_ACCESS_TOKEN` here; `4` the provider did not answer, or, on Polar, the deployment whose credit balances are checked first.
 
 <!-- /generated:cli-billing-sync -->
 
@@ -359,23 +361,23 @@ A failing finding is an error under its own id, any difference one `billing-diff
 
 <!-- generated:cli-billing-check (pnpm docs:lookups, from src/cli/contract.ts) -->
 
-**Side effects:** reads only. **`--json`:** `data` is `{ environment, findings, differences, webhook }`: `findings` are doctor's billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), and `webhook` the endpoint as the sync would leave it. **Exit codes:** `0` the provider matches the catalog, and no billing finding failed; `1` a billing finding failed, the provider differs from the catalog, or the plan could not be made.
+**Side effects:** reads only. **`--json`:** `data` is `{ environment, findings, differences, warnings, webhook }`: `findings` are doctor's billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), `warnings` its `warn` entries, and `webhook` the endpoint as the sync would leave it. **Exit codes:** `0` the provider matches the catalog, and no billing finding failed; `1` a billing finding failed, the provider differs from the catalog or has no webhook endpoint for the deployment, or the plan could not be made.
 
 <!-- /generated:cli-billing-check -->
 
 ## `billing reset`
 
-Start the dev deployment's billing over after `BILLING_ACCESS_TOKEN` moved to another account: it clears each billing entity's customer, syncs the catalog, and starts the free plan again. Dev only: `--prod` exits `2`.
+Start the dev deployment's billing over after `BILLING_ACCESS_TOKEN` moved to another account: it syncs the catalog, clears each billing entity's customer, plan and credits, and starts the free plan again. Dev only: `--prod` exits `2`.
 
 <!-- generated:cli-billing-reset (pnpm docs:lookups, from src/cli/contract.ts) -->
 
-**Side effects:** writes provider accounts; writes project files; writes the dev deployment. **`--json`:** `data` is `{ sync, cleared: [{ component, table, status, note? }], freePlan: { status, note? } }`: `sync` is the `data` of `billing sync`, a table's `status` is `cleared`, `planned`, `failed` or `skipped`, and the free plan's `queued`, `planned`, `skipped` or `failed`. **Exit codes:** `1` a table could not be cleared, or the free plan could not be queued; `2` `--prod`, a deploy key for any deployment but a dev one, or a deployment that bills in production.
+**Side effects:** writes provider accounts; writes project files; writes the dev deployment. **`--json`:** `data` is `{ sync, cleared: [{ component, table, status, note? }], freePlan: { status, note? } }`: `sync` is the `data` of `billing sync`, a table's `status` is `cleared`, `planned`, `failed` or `skipped`, and the free plan's `queued`, `planned`, `skipped` or `failed`. **Exit codes:** `1` a table could not be cleared, or the free plan could not be queued; `2` `--prod`, any deployment but a dev one, or one that bills in production.
 
 <!-- /generated:cli-billing-reset -->
 
 ## `billing resync`
 
-Rebuild the billing records from the provider: each billing entity's subscriptions, then the entitlements and credit grants they imply. Run it once after the upgrade to 0.7.0.
+Rebuild the billing records from the provider: each billing entity's subscriptions, then the entitlements and credit grants they imply. Run it once after the upgrade to 0.7.0. Each subscription keeps the day it started at the provider, so a long-standing customer's [withdrawal period](/docs/ship/compliance/subscriptions#how-the-period-is-counted) does not start again.
 
 | Flag | Effect |
 |---|---|
@@ -389,7 +391,7 @@ Rebuild the billing records from the provider: each billing entity's subscriptio
 
 ## `email sync`
 
-Create the email topics and the webhook at the email provider, from the code.
+Create the email topics and the webhook at the email provider, from the code. When the deployment has no `EMAIL_WEBHOOK_SECRET`, it stores the webhook's.
 
 | Flag | Effect |
 |---|---|
@@ -480,6 +482,8 @@ Run the developer MCP server over stdio: a few tools over `doctor`'s engine, eac
 - **Write:** `fix` (`doctor --fix`), `upgrade` and `env_push`. Each takes `dry_run`, true by default, and writes only with `dry_run: false` and `confirm: true`.
 
 Every tool carries the protocol's read-only and destructive annotations. `--prod` reads production, and lists no tool that writes.
+
+After you update the package, restart the server. Until then it runs the old version: `upgrade_plan` and the write tools are refused, and the others add a note to their answer.
 
 <!-- generated:cli-mcp (pnpm docs:lookups, from src/cli/contract.ts) -->
 

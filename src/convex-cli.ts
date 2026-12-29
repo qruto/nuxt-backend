@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { endWithProcess, stopChild } from './child-processes'
+import { endWithProcess, OWN_GROUP, stopChild } from './child-processes'
+import { deployKeyType, readEnvFiles } from './deployment'
+import { shellEnv } from './shell-env'
 
 /**
  * The project's `convex` CLI entry, resolved from the project root — then from
@@ -33,7 +35,7 @@ export function resolveConvexCli(rootDir: string): string | undefined {
 }
 
 export interface RunConvexOptions {
-  /** Milliseconds before the child is stopped. */
+  /** Milliseconds before the child is stopped: 30 seconds by default, and on a local deployment the time Convex gives its backend to start on top. */
   timeout?: number
   /**
    * Written to the child's stdin, which is then closed: how a value reaches
@@ -170,14 +172,15 @@ export function forwardStopSignals(child: Pick<ChildProcess, 'kill'>, target: Pi
  * commands: the login and project prompts, the `dev` watch. Resolves with the
  * exit code. No shell, like {@link runConvex}. While the child runs, this
  * process waits for it rather than stopping on SIGINT or SIGTERM, and passes
- * either on (see {@link forwardStopSignals}).
+ * either on (see {@link forwardStopSignals}). With `stdin: 'ignore'` a
+ * question ends the child, where nobody is there to answer one.
  */
-export function spawnConvex(rootDir: string, args: string[], options: { env?: NodeJS.ProcessEnv } = {}): Promise<number> {
+export function spawnConvex(rootDir: string, args: string[], options: { env?: NodeJS.ProcessEnv, stdin?: 'ignore' } = {}): Promise<number> {
   const cli = resolveConvexCli(rootDir)
   if (!cli) return Promise.reject(new Error('The `convex` package is not installed in this project.'))
   return new Promise((resolve, reject) => {
-    // fallow-ignore-next-line security-sink -- the command is this Node binary running the project's own convex CLI, no shell; the arguments come from the developer's own nuxt-backend invocation on their machine; verified 2026-09-27
-    const child = spawn(process.execPath, [cli, ...args], { cwd: rootDir, stdio: 'inherit', env: options.env ?? process.env })
+    // fallow-ignore-next-line security-sinks -- the command is this Node binary running the project's own convex CLI, no shell; the arguments come from the developer's own nuxt-backend invocation on their machine; verified 2026-09-27
+    const child = spawn(process.execPath, [cli, ...args], { cwd: rootDir, stdio: [options.stdin ?? 'inherit', 'inherit', 'inherit'], env: options.env ?? shellEnv() })
     const stopForwarding = forwardStopSignals(child)
     child.on('error', (error) => {
       stopForwarding()
@@ -188,6 +191,25 @@ export function spawnConvex(rootDir: string, args: string[], options: { env?: No
       resolve(code ?? (signal === 'SIGINT' ? 130 : 1))
     })
   })
+}
+
+/**
+ * The arguments as the deployment takes them. A self-hosted backend is one
+ * deployment, and the Convex CLI refuses `--prod` there: a command told
+ * `--prod` acts on that one.
+ */
+function argsFor(rootDir: string, args: string[]): string[] {
+  if (!args.includes('--prod')) return args
+  const env: Record<string, string | undefined> = { ...readEnvFiles(rootDir), ...shellEnv() }
+  const selfHosted = env.CONVEX_SELF_HOSTED_URL && env.CONVEX_SELF_HOSTED_ADMIN_KEY && deployKeyType(env) === null
+  return selfHosted ? args.filter(arg => arg !== '--prod') : args
+}
+
+/** The milliseconds a one-off command may spend starting the backend of a `local:` or `anonymous:` deployment: Convex's 30 seconds, or what a large local database was given. */
+function localStartupTime(rootDir: string): number {
+  const env: Record<string, string | undefined> = { ...readEnvFiles(rootDir), ...shellEnv() }
+  if (deployKeyType(env) !== null || !/^(?:local|anonymous):/.test(env.CONVEX_DEPLOYMENT ?? '')) return 0
+  return (Number(shellEnv().CONVEX_LOCAL_BACKEND_STARTUP_TIMEOUT_SECS) || 30) * 1000
 }
 
 /**
@@ -202,10 +224,10 @@ export function runConvex(rootDir: string, args: string[], options: RunConvexOpt
   const cli = resolveConvexCli(rootDir)
   if (!cli) return Promise.reject(new Error('The `convex` package is not installed in this project.'))
   const command = commandName(args)
-  const timeout = options.timeout ?? 30_000
+  const timeout = options.timeout ?? 30_000 + localStartupTime(rootDir)
   return new Promise((resolve, reject) => {
-    // fallow-ignore-next-line security-sink -- the command is this Node binary running the project's own convex CLI, no shell; the arguments are fixed subcommands and env names, and values travel on stdin; verified 2026-10-16
-    const child = endWithProcess(spawn(process.execPath, [cli, ...args], { cwd: rootDir, stdio: 'pipe', windowsHide: true }))
+    // fallow-ignore-next-line security-sinks -- the command is this Node binary running the project's own convex CLI, no shell; the arguments are fixed subcommands and env names, and values travel on stdin; verified 2026-10-16
+    const child = endWithProcess(spawn(process.execPath, [cli, ...argsFor(rootDir, args)], { cwd: rootDir, env: shellEnv(), stdio: 'pipe', windowsHide: true, ...OWN_GROUP }))
     let stdout = ''
     let stderr = ''
     let timedOut = false

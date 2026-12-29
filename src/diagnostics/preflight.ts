@@ -110,7 +110,7 @@ export function billingWebhookSecretHint(prod?: boolean): string {
   const command = prod === undefined
     ? '`npx nuxt-backend billing sync` (with `--prod` for production)'
     : `\`npx nuxt-backend billing sync${prod ? ' --prod --yes' : ''}\``
-  return `Run ${command}: it creates the provider webhook for /billing/events and stores its secret on the deployment, never printed.`
+  return `Run ${command}: it creates the provider webhook for /billing/events and stores its secret on the deployment, never printed. Stripe shows the secret of an endpoint that exists already in its dashboard alone: copy it from there with \`npx convex env set${prod ? ' --prod' : ''} BILLING_WEBHOOK_SECRET\`.`
 }
 
 /**
@@ -130,7 +130,7 @@ const OPTIONAL_GATES = [
     id: 'email-webhook-secret',
     name: 'EMAIL_WEBHOOK_SECRET',
     on: 'delivery events verify',
-    fixHint: 'Create the provider webhook for /email/events, then add EMAIL_WEBHOOK_SECRET to .env.local and `npx nuxt-backend env push`.',
+    fixHint: 'Run `npx nuxt-backend email sync`: it creates or finds the provider\'s webhook for /email/events, and stores its signing secret on the deployment.',
   },
   {
     id: 'billing-access',

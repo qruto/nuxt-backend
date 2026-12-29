@@ -123,10 +123,25 @@ export const drawCanned = jobs.define({
   },
 })
 
+// A job an administrator retries writes new captions, so the panels its first
+// run saved go before it draws again: a canned strip tells one story.
 export const writeCannedCaptions = jobs.step({
   model: 'openai/gpt-5-mini',
   args: { ideaId: v.string() },
-  handler: async (ctx, { ideaId }) => captionsFor(ctx.model(), cannedIdea(ideaId)?.idea ?? ideaId),
+  handler: async (ctx, { ideaId }) => {
+    await ctx.runMutation(internal.demo.dropCanned, { ideaId, jobId: ctx.job.id })
+    return captionsFor(ctx.model(), cannedIdea(ideaId)?.idea ?? ideaId)
+  },
+})
+
+export const dropCanned = internalMutation({
+  args: { ideaId: v.string(), jobId: v.string() },
+  handler: async (ctx, { ideaId, jobId }) => {
+    const row = await cacheRow(ctx, ideaId)
+    if (row?.jobId !== jobId || row.ready) return
+    for (const panel of row.panels) await storage.release(ctx, panel.imageId)
+    await ctx.db.patch('cannedStrips', row._id, { panels: [] })
+  },
 })
 
 export const drawCannedPanel = jobs.step({

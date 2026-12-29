@@ -49,7 +49,8 @@ Install `ai` (the AI SDK) and the gateway's provider first.
   `jobs.step({ model, args, handler })` makes one model call each. The job's code runs again after a
   restart, so read data and call models in steps only. A step may run twice: replace, don't add.
 - Start with `jobs.enqueue(ctx, internal.x.job, args)` in the mutation that writes the row. Follow it
-  with `useJob(id)`. A failed job gives its credits back.
+  with `useJob(id)`. A failed job gives its credits back. With `charge: 'output'`, call
+  `job.progress({ done, total })` after each thing made: a canceled job pays that share, or its whole `cost`.
 - `jobs.get` and `jobs.cancel` don't check who asks. Your function must.
 
 ## Chat and knowledge search

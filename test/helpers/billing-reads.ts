@@ -20,6 +20,7 @@ export function billingRead(fields: Partial<Billing> = {}): Billing {
     plan: subscription?.plan ?? null,
     subscriptions: subscription ? [subscription] : [],
     pass: subscription?.pass ?? null,
+    former: null,
     credits: [],
     checkout: null,
     ...fields,

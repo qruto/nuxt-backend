@@ -268,6 +268,33 @@ describe('a push service\'s answer', () => {
     expect(fetcher).toHaveBeenCalledTimes(2)
   })
 
+  test('no answer in ten seconds is tried again, every device of the notification in one job, no sooner than a minute later', async () => {
+    await withPushKeys()
+    const limits: number[] = []
+    // The runtime's own limit, run out at once.
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      limits.push(ms)
+      return AbortSignal.abort(new DOMException('The operation timed out.', 'TimeoutError'))
+    })
+    const sentAt: number[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      sentAt.push(Date.now())
+      init?.signal?.throwIfAborted()
+      return new Response(null, { status: 503, headers: { 'Retry-After': '0' } })
+    }))
+    const ada = await asUser(t, { workspace: false })
+    for (const name of ['device-1', 'device-2', 'device-3']) await ada.mutation(subscribeRef, await device(`https://fcm.googleapis.com/fcm/send/${name}`))
+    await t.mutation(recordRef, { event: { type: 'app.strip_note', actor: null, subjectId: ada.userId, data: { note: 'Slow.' } } })
+    await settle()
+    expect(new Set(limits)).toEqual(new Set([10_000]))
+    // Five tries of three devices, at five moments.
+    expect(sentAt).toHaveLength(15)
+    const tries = [...new Set(sentAt)]
+    expect(tries).toHaveLength(5)
+    expect(tries[1]! - tries[0]!).toBeGreaterThanOrEqual(60_000)
+    expect(logged('warn', 'notifications.push_failed')).toHaveLength(1)
+  })
+
   test('a push service that stays busy is tried five times, then the push is given up and logged', async () => {
     await withPushKeys()
     const fetcher = pushService(() => 503, { 'Retry-After': '30' })

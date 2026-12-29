@@ -6,7 +6,9 @@ import type { BillingProvider, ProductPriceWrite, ProductWrite, ProviderProduct 
 import type { BillingProviderName } from '../../convex/billing/providers/types'
 import { refuseInvalidDiscounts, refuseUnpricedDiscounts, syncDiscounts } from './discounts'
 import { keepSoldIds, ownFirst, type ProviderIds, quoteRefusal, type SyncLogEntry } from './provider'
+import { ID_SHAPE } from './adapter-doctor'
 import { giftablePlans, refuseInvalidGifts } from './passes'
+import { refuseSharedKeys } from './plans'
 import type { BillingSyncOptions, BillingSyncResult } from './sync'
 import { syncWebhookEndpoint } from './webhook'
 
@@ -118,6 +120,14 @@ function heldByKey(listed: readonly ProviderProduct[], adopt: Readonly<Record<st
   return held
 }
 
+/** Refuse an adopted id the provider does not list, for a key the catalog sells: the sync would make a second product, and leave those who pay for the first behind. */
+function refuseUnlistedAdopt(wanted: readonly Wanted[], adopt: Readonly<Record<string, string>>, listed: readonly ProviderProduct[], provider: AdapterName): void {
+  const known = new Set(listed.map(product => product.id))
+  const unlisted = wanted.flatMap(({ key }) => adopt[key] && !known.has(adopt[key]) ? [`${key}=${adopt[key]}`] : [])
+  if (unlisted.length === 0) return
+  throw new Error(`[nuxt-backend] billing sync: ${provider} lists no product to adopt for ${unlisted.join(', ')}, so nothing was written. It takes ${ID_SHAPE[provider].what} of the account and mode BILLING_ACCESS_TOKEN is for, on sale there. Correct the id in --adopt or billing.products.ts, or leave the key out to have a new product made.`)
+}
+
 /**
  * Whether a changed price makes a new id at the provider: Stripe's prices
  * cannot change, so the sync makes a new one. The old one stays active: the
@@ -165,7 +175,10 @@ export async function syncAdapterCatalog(
 ): Promise<BillingSyncResult> {
   const log: SyncLogEntry[] = []
   const ids: ProviderIds = { products: {}, meters: {} }
+  refuseSharedKeys(catalog)
   refuseInvalidGifts(catalog, new Set([...Object.keys(catalog.plans ?? {}), ...Object.keys(catalog.packs ?? {})]))
+  const products = adapterProducts(catalog, options.provider)
+  const gifts = adapterGiftProducts(catalog, options.provider)
   const currency = (catalog.currency ?? 'usd').toLowerCase()
   const discounts = catalog.discounts ? client.discounts : undefined
   if (discounts) {
@@ -174,17 +187,18 @@ export async function syncAdapterCatalog(
   }
   const dated = discounts ? withCouponDates(catalog, options, log) : catalog
   const { products: listed } = ownFirst(await client.catalog.list(), options.previous)
+  refuseUnlistedAdopt([...products, ...gifts.map(gift => gift.wanted)], options.adopt, listed, options.provider)
   const held = heldByKey(listed, options.adopt)
   /** What each key's product at the provider was before this run. */
   const sellable = sellableKeys(catalog)
   const sold = Object.fromEntries([...held].filter(([key]) => sellable.has(key)).map(([key, { id }]) => [id, key]))
-  for (const wanted of adapterProducts(catalog, options.provider)) {
+  for (const wanted of products) {
     const { entry, id } = await syncProduct(client, wanted, held.get(wanted.key), options.dryRun, options.provider)
     log.push(entry)
     if (id) ids.products[wanted.key] = id
   }
   // A plan's gift products: never sold on their own, so outside `products`, listed under `passes`.
-  for (const { plan, months, wanted } of adapterGiftProducts(catalog, options.provider)) {
+  for (const { plan, months, wanted } of gifts) {
     const { entry, id } = await syncProduct(client, wanted, held.get(wanted.key), options.dryRun, options.provider)
     log.push(entry)
     if (id) ((ids.passes ??= {})[plan] ??= { months: {} }).months[String(months)] = id

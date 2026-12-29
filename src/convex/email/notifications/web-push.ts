@@ -34,6 +34,9 @@ export const PUSH_PAYLOAD_MAX = 3993
 /** How long a push service keeps a message for a device that is offline, in seconds. */
 export const PUSH_TTL_SECONDS = 24 * 60 * 60
 
+/** How long a push service has to answer one message: a person picks the host, so none may hold the delivery open. */
+const PUSH_TIMEOUT_MS = 10_000
+
 /** How long a VAPID token is good for: the push services accept at most 24 hours. */
 const VAPID_TTL_SECONDS = 12 * 60 * 60
 
@@ -208,19 +211,19 @@ function retryAfter(header: string | null, now: number): number | null {
   return Number.isNaN(at) ? null : Math.max(0, at - now)
 }
 
-/** How a push service's answer reads. `fallbackRetryMs` is the wait when a busy service names none. */
+/** How a push service's answer reads. `fallbackRetryMs` is the shortest wait for a busy service: it can ask for a longer one, never a shorter. */
 export function pushOutcome(status: number, retryAfterHeader: string | null, fallbackRetryMs: number, now = Date.now()): PushOutcome {
   if (status >= 200 && status < 300) return { kind: 'sent' }
   if (status === 404 || status === 410) return { kind: 'gone' }
   if (status === 413) return { kind: 'too-large' }
-  if (status === 429 || status >= 500) return { kind: 'retry', retryAfterMs: retryAfter(retryAfterHeader, now) ?? fallbackRetryMs }
+  if (status === 429 || status >= 500) return { kind: 'retry', retryAfterMs: Math.max(retryAfter(retryAfterHeader, now) ?? 0, fallbackRetryMs) }
   return { kind: 'refused', status }
 }
 
 /**
  * Send one message to one device: encrypt it, sign the request, post it.
- * Never throws for an answer: a network failure reads as `retry`, and a
- * device whose key cannot be encrypted to (no point on the curve), or whose
+ * Never throws for an answer: a network failure, or no answer within ten
+ * seconds, reads as `retry`, and a device whose key cannot be encrypted to (no point on the curve), or whose
  * endpoint no push service has, as `gone`. A redirect is not followed: no
  * push service answers one.
  */
@@ -249,6 +252,8 @@ export async function sendPush(target: PushTarget, message: PushMessage, keys: P
         'Urgency': options.urgency ?? 'normal',
       },
       body,
+      // Where the runtime has it, as src/convex/core/functions.ts guards it.
+      ...(typeof AbortSignal.timeout === 'function' ? { signal: AbortSignal.timeout(PUSH_TIMEOUT_MS) } : {}),
     })
     return pushOutcome(response.status, response.headers.get('retry-after'), fallbackRetryMs)
   }

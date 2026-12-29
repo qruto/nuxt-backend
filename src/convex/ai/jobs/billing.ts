@@ -4,10 +4,11 @@ import { getBackendError } from '../../core/errors.js'
 import { logBackend } from '../../core/log.js'
 import type { Reservation } from '../../billing/types/records.js'
 import { BILLING_METERS } from '../../billing/context.js'
+import { usageMetadata } from '../../billing/usage-metadata.js'
 import { catalogPayload } from '../job-errors.js'
 import type { ModerationInput } from '../moderation.js'
 import { settledAmount } from '../metering.js'
-import { BILL_JOB, HOLD_MS, REFUND_ATTEMPTS, billBackoff, BILL_WAITS, billWait, CATALOG_MARK, type ActionCtx, type JobRow, payloadOf, failure, defined, errorText, released, holdData, reservationOf, type QueueCore } from './queue.js'
+import { BILL_JOB, HOLD_MS, REFUND_ATTEMPTS, billBackoff, BILL_WAITS, billWait, CATALOG_MARK, type ActionCtx, type Ctx, type JobRow, payloadOf, failure, defined, errorText, released, holdData, reservationOf, type QueueCore } from './queue.js'
 
 /** The queue's billing: each job's hold, charge, refund and safety check, as its workflow's steps and `billJob`. */
 export function createBilling(core: QueueCore) {
@@ -109,13 +110,15 @@ export function createBilling(core: QueueCore) {
    * credits are taken again, or the job fails short of them, so the
    * provider never bills what the cached balance still shows. Billing not
    * synced yet is waited out with the hold still taken, so the try after
-   * the wait never finds its credits spent elsewhere.
+   * the wait never finds its credits spent elsewhere. A job that ended
+   * after an earlier try claimed its charge left the hold to it: it goes back.
    */
   const charge = async (ctx: ActionCtx, job: JobRow, amount?: number, metadata?: Record<string, string>, attempt = 0): Promise<BillOutcome | undefined> => {
     const hold = reservationOf(job)
     if (job.charged || !hold) return
     const claim = await ctx.runMutation(queue.claimCharge, { jobId: job._id })
     if (claim === 'charged') return
+    if (claim === 'ended' && job.charging !== undefined) await billing.releaseSpend(ctx as never, released(hold))
     if (claim === 'ended') throw new Error(`[nuxt-backend] Job ${job._id} ended before its charge: nothing was billed.`)
     // Charged by output: what it made, never above what it held; the rest goes back with the settle.
     const price = amount === undefined ? undefined : settledAmount(job.cost, amount)
@@ -133,6 +136,27 @@ export function createBilling(core: QueueCore) {
     // A job that ended while its charge was on its way gets it back at once.
     const { refund: owed } = await ctx.runMutation(queue.mark, defined({ jobId: job._id, charged: true as const, price }))
     if (owed) await scheduleRefund(ctx, job._id)
+  }
+
+  /**
+   * Charge a canceled job's hold `price`, in the transaction that settles
+   * it, and answer what was charged. A hold that lapsed is taken again; one
+   * whose credits are gone by then goes back whole, and nothing is charged:
+   * the cancel stands either way.
+   */
+  const chargeMade = async (ctx: Ctx, job: JobRow, hold: Reservation, price: number): Promise<number> => {
+    try {
+      if (price > 0) {
+        const held = await billing.reserveCredits(ctx as never, { userId: job.owner, meter: hold.meter, meterId: hold.meterId, value: price, externalId: hold.externalId, hold: HOLD_MS, allowRefresh: false })
+        await billing.settleSpend(ctx as never, held, { finalAmount: price, metadata: chargeTags(job, undefined) })
+        return price
+      }
+    }
+    catch (error) {
+      logBackend('error', 'ai.job_cancel_uncharged', `Job ${job._id} was canceled after it made something worth ${price} credits, which could not be charged: nothing was.`, error)
+    }
+    await billing.releaseSpend(ctx as never, released(hold))
+    return 0
   }
 
   /**
@@ -168,7 +192,6 @@ export function createBilling(core: QueueCore) {
     catch (error) {
       return await billingRefused(ctx, job, error, attempt)
     }
-    if (hold.reserved) return
     const live = await ctx.runMutation(queue.holdTaken, { jobId: job._id, hold: holdData(held) })
     if (!live) await billing.releaseSpend(ctx as never, held)
   }
@@ -247,21 +270,11 @@ export function createBilling(core: QueueCore) {
     },
   })
 
-  return { billStep, requireRefundableMeter, billJob }
+  return { billStep, chargeMade, requireRefundableMeter, billJob }
 }
-
-/** The billing provider's limits on a usage event's metadata: 50 keys, each of 40 characters at most, and string values of 500. */
-export const EVENT_METADATA = { keys: 50, keyLength: 40, valueLength: 500 }
 
 /** The keys the queue adds to every charge's metadata: `userId`, `job` and the meter's amount. */
 export const QUEUE_METADATA_KEYS = 3
-
-/**
- * A metadata key both a usage event and the job's billing step take: 1 to
- * 40 printable ASCII characters, the first neither `_` (the provider's own
- * keys) nor `$`.
- */
-export const METADATA_KEY = /^[\x20-\x23\x25-\x5E\x60-\x7E][\x20-\x7E]{0,39}$/
 
 /**
  * `job.charge`'s metadata, checked against what a usage event takes: an
@@ -273,21 +286,7 @@ export function checkedMetadata(metadata: Record<string, string>): Record<string
   if (typeof metadata !== 'object' || metadata === null || Array.isArray(metadata) || Object.values(metadata).some(value => typeof value !== 'string')) {
     throw new TypeError('[nuxt-backend] job.charge: `metadata` is an object of string values, such as `{ stripId }`.')
   }
-  const keys = Object.keys(metadata)
-  const most = EVENT_METADATA.keys - QUEUE_METADATA_KEYS
-  if (keys.length > most) {
-    throw new TypeError(`[nuxt-backend] job.charge: \`metadata\` has ${keys.length} keys, over the ${most} of your own a usage event takes: the billing provider takes ${EVENT_METADATA.keys}, and the queue adds \`userId\`, \`job\` and the meter's amount.`)
-  }
-  for (const key of keys) {
-    if (!METADATA_KEY.test(key)) {
-      throw new TypeError(`[nuxt-backend] job.charge: \`metadata\` key ${JSON.stringify(key)} is no key a usage event takes: 1 to ${EVENT_METADATA.keyLength} ASCII characters, not starting with \`_\` (the billing provider's own keys, such as \`_cost\` and \`_llm\`) or \`$\`.`)
-    }
-    const length = [...metadata[key]!].length
-    if (length > EVENT_METADATA.valueLength) {
-      throw new TypeError(`[nuxt-backend] job.charge: \`metadata.${key}\` is ${length} characters, over the ${EVENT_METADATA.valueLength} a usage event takes.`)
-    }
-  }
-  return { ...metadata }
+  return usageMetadata(metadata, 'job.charge', { keys: QUEUE_METADATA_KEYS, names: 'the queue adds `userId`, `job` and the meter\'s amount' })
 }
 
 /** The billing part, as {@link createBilling} builds it. */

@@ -1,5 +1,5 @@
 import { backendError } from '../core/errors.js'
-import { LINK, plainName, readable } from '../email/helpers.js'
+import { plainName, readable } from '../email/helpers.js'
 
 // The text rules of a gift (its sender's name, its message) and its dates:
 // pure, so the gift flow and its manage actions read the same rules.
@@ -9,10 +9,18 @@ export const DELIVER_AHEAD_DAYS = 366
 /** A date this close to now (or past) is no date: the gift is delivered at once. */
 const IMMEDIATE_MS = 60 * 1000
 
+/** The most notices a gift ever sends, whoever it is addressed to: the first, the reminder and a few resends. */
+export const NOTICE_LIMIT = 6
+/** How often a purchaser may change an unclaimed gift's recipient: enough to correct a mistyped address. */
+export const RECIPIENT_CHANGES = 3
+
 /** The longest sender name a gift email shows. */
 const SENDER_NAME_LENGTH = 40
 /** The longest message a purchaser may write; it shows only inside the app. */
 export const MESSAGE_LENGTH = 500
+/** A link, or a bare domain with a top-level domain people link with. */
+const LINK = /(?:[a-z][\w+.-]*:\/\/|www\.)\S*|\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|io|co|app|dev|ai|me|info|biz|xyz|online|site|store|shop|link|click|top|club|live|pro|tech|cloud|page|ly|gg|tv|uk|de|ru|fr|us|ca|au|in|cn|jp|nl|br|es|it|pl|ch|se|eu|cc)(?![\w-])(?:\/\S*)?/i
+
 /**
  * The sender's name as the gift email shows it: at most 40 characters, with
  * every link and bare domain taken out. A name is the purchaser's own text,
@@ -26,8 +34,7 @@ export function giftSenderName(name: string | undefined): string | undefined {
 export function giftMessage(message: string | undefined): string | undefined {
   const trimmed = message?.trim()
   if (!trimmed) return undefined
-  // `search` ignores the shared expression's global position, where `test` would keep it.
-  if (trimmed.length > MESSAGE_LENGTH || readable(trimmed).search(LINK) !== -1) {
+  if (trimmed.length > MESSAGE_LENGTH || LINK.test(readable(trimmed))) {
     throw backendError('invalid_input', { field: 'message' }, `[nuxt-backend] a gift message is plain text of at most ${MESSAGE_LENGTH} characters, with no links.`)
   }
   return trimmed

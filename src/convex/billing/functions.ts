@@ -12,7 +12,7 @@ import type { BillingQuotas } from './quotas.js'
 import type { BillingRevenue } from './revenue.js'
 import { REVENUE_INTERVALS } from './types/revenue.js'
 import type { BillingSubscriptions } from './subscriptions.js'
-import type { Billing, CreditBalance, EntitlementMeter, PlanPass, OpenCheckout } from './types/records.js'
+import type { Billing, CreditBalance, EntitlementMeter, FormerPlan, PlanPass, OpenCheckout } from './types/records.js'
 import { type HeldSubscription, planOfProduct, subscriptionOf } from './catalog-keys.js'
 import type { RunWriteCtx } from './types/base.js'
 import { vBilling, vAdminBilling, vCancellationReason as vReason, vCredits, vFeatures, vInterval, vOrdersPage, vRefund, vAdminRevenue, vUsagePage, vWithdrawal } from './validators.js'
@@ -124,7 +124,7 @@ export function createBillingFunctions(
       const now = Date.now()
       // The records lag the trial-end transition: a trial past its end is
       // not live here either, so both modes agree on what is subscribed.
-      const live = (await reads.subscriptions(ctx, userId)).filter(subscription =>
+      const live = (await reads.ownSubscriptions(ctx, userId)).filter(subscription =>
         subscription.endedAt == null
         && LIVE_SUBSCRIPTION_STATUSES.has(subscription.status)
         && !(subscription.status === 'trialing' && subscription.trialEnd != null && subscription.trialEnd <= now))
@@ -132,6 +132,24 @@ export function createBillingFunctions(
     }
     const pass = await passSubscription(ctx, userId)
     return pass ? [pass] : []
+  }
+
+  /**
+   * The paid plan the entity still has at a provider the app billed with
+   * before. The records no longer hear from that provider, so one set to
+   * end is over once its date passes, and any other counts as running, a
+   * trial past its end too: it was charged there, as far as we know.
+   */
+  const formerPlan = async (ctx: GenericQueryCtx<GenericDataModel>, entityId: string): Promise<FormerPlan | null> => {
+    const now = Date.now()
+    for (const row of await reads.subscriptions(ctx, entityId)) {
+      if (row.provider === adapter.name || row.endedAt != null || !LIVE_SUBSCRIPTION_STATUSES.has(row.status) || row.amount === 0) continue
+      const endsAt = row.cancelAtPeriodEnd ? row.currentPeriodEnd : null
+      const plan = adapter.planAt(row.provider, row.productId)
+      if ((endsAt !== null && endsAt <= now) || (plan !== null && plan === catalogIds?.free)) continue
+      return { provider: row.provider, plan, endsAt }
+    }
+    return null
   }
 
   /** The entity's balances on the meters the catalog names, by name. */
@@ -195,6 +213,7 @@ export function createBillingFunctions(
         subscription,
         subscriptions,
         pass: subscription?.pass ?? null,
+        former: await formerPlan(ctx, userId),
         credits: creditBalances(row?.meters ?? []),
         checkout: caller ? await openCheckout(ctx, userId, caller) : null,
       }
@@ -288,10 +307,10 @@ export function createBillingFunctions(
   const startFreePlan = fn.action('startFreePlan', {
     policy: { access: 'internal' },
     returns: v.union(v.null(), ...(['started', 'subscribed', 'gone', 'not_billed', 'no_plan', 'granted', 'granted_before', 'none'] as const).map(outcome => v.literal(outcome))),
-    args: { entityId: v.optional(v.string()), kind: v.optional(v.union(v.literal('workspace'), v.literal('user'))), cursor: v.optional(v.string()), welcome: v.optional(v.literal(true)) },
-    handler: async (ctx, { entityId, kind, cursor, welcome }) => {
+    args: { entityId: v.optional(v.string()), kind: v.optional(v.union(v.literal('workspace'), v.literal('user'))), cursor: v.optional(v.string()), welcome: v.optional(v.literal(true)), personalOf: v.optional(v.string()) },
+    handler: async (ctx, { entityId, kind, cursor, welcome, personalOf }) => {
       // `welcome`: the entity's welcome credits alone, queued after its first start.
-      if (entityId !== undefined) return welcome ? await freePlan.welcome(ctx, entityId) : await freePlan.start(ctx, entityId, kind)
+      if (entityId !== undefined) return welcome ? await freePlan.welcome(ctx, entityId) : await freePlan.start(ctx, entityId, kind, personalOf)
       await freePlan.backfill(ctx as unknown as QueueCtx, cursor ?? null)
       return null
     },

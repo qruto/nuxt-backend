@@ -9,11 +9,14 @@ import type { SettleOutcome } from '#hub/billing-records'
 import type { Reservation } from 'nuxt-backend/billing'
 import { backendError } from '#hub/errors'
 
+vi.mock('convex/server', async original => ({ ...await original<typeof import('convex/server')>(), createFunctionHandle: async () => 'function://handle' }))
+
 const components = {
   backend: {
     ai: {
       createRequest: 'ref:ai.createRequest',
       getByStream: 'ref:ai.getByStream',
+      expireRequest: 'ref:ai.expireRequest',
       markSettled: 'ref:ai.markSettled',
       markReleased: 'ref:ai.markReleased',
     },
@@ -58,15 +61,15 @@ type FinalizeOutcome = {
 }
 
 const identityCtx = (finalizeOutcome: Partial<FinalizeOutcome> = {}) => ({
-  auth: { getUserIdentity: async () => ({ subject: 'user_1', email: 'a@b.co' }) },
+  auth: { getUserIdentity: async () => ({ subject: 'user_1', email: 'a@b.co', sessionId: 'session_1' }) },
   runMutation: vi.fn(async (ref: unknown, _args?: unknown) => {
     if (ref === 'ref:billing.finalize') {
       return { settled: true, released: 0, balance: 10, balanceBefore: 11, ...finalizeOutcome } satisfies FinalizeOutcome
     }
     return ref === 'ref:pts.createStream' ? 'stream_1' : null
   }),
-  // The caller's account, as the builder reads it fresh before a write: present, not banned.
-  runQuery: vi.fn(async (_ref: unknown, args?: { model?: string }) => (args?.model === 'user' ? { role: 'user' } : null)),
+  // The caller's account and session, as the builder reads them fresh before a write: present, not banned, not ended.
+  runQuery: vi.fn(async (_ref: unknown, args?: { model?: string }) => (args?.model === 'user' ? { role: 'user' } : args?.model === 'session' ? { userId: 'user_1' } : null)),
   scheduler: { runAfter: vi.fn(async () => 'job_1'), cancel: vi.fn(async () => {}) },
 })
 
@@ -323,6 +326,27 @@ describe('setupAi() finalized cost — reserve an estimate, settle the actual', 
     expect(error).toHaveBeenCalledWith(expect.stringContaining('is not an amount of zero or more — charging the 500 credits reserved'))
     error.mockRestore()
   })
+
+  it('returns the result and charges the reservation when finalize throws', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { billing, ai } = finalizedAi()
+    const action = ai.meteredAction({
+      meter: 'credits',
+      cost: { estimate: 500, finalize: () => { throw new Error('no price for this model') } },
+      args: {},
+      returns: v.string(),
+      handler: async () => 'done',
+    })
+    const ctx = identityCtx()
+
+    await expect(invoke(action, ctx, {})).resolves.toBe('done')
+
+    expect(finalizeCall(ctx)?.finalAmount).toBe(500)
+    expect(billing.releaseSpend).not.toHaveBeenCalled()
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('ai.cost_finalize_failed'), expect.objectContaining({ message: 'no price for this model' }))
+    error.mockRestore()
+  })
+
   it('clamps a final amount above the reservation — the estimate is the ceiling', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { ai } = finalizedAi()
@@ -763,10 +787,7 @@ describe('setupAi().stream', () => {
 
     await invoke(start, ctx, {})
 
-    expect(ctx.scheduler.runAfter).toHaveBeenCalledWith(5 * 60 * 1000, 'ref:billing.release', {
-      userId: 'org_1',
-      externalId: 'ext_1',
-    })
+    expect(ctx.scheduler.runAfter).toHaveBeenCalledWith(5 * 60 * 1000, 'ref:ai.expireRequest', { streamId: expect.any(String) })
     expect(ctx.runMutation).toHaveBeenCalledWith('ref:billing.attachReleaseJob', {
       userId: 'org_1',
       externalId: 'ext_1',
@@ -778,12 +799,26 @@ describe('setupAi().stream', () => {
     const timed = setupAi(components, { billing: makeBilling(), streamTimeout: 30_000 })
     const timedCtx = identityCtx()
     await invoke(timed.stream({ name: 'a', meter: 'credits', args: {}, handler: async () => {} }).start, timedCtx, {})
-    expect(timedCtx.scheduler.runAfter).toHaveBeenCalledWith(30_000, 'ref:billing.release', expect.anything())
+    expect(timedCtx.scheduler.runAfter).toHaveBeenCalledWith(30_000, 'ref:ai.expireRequest', expect.anything())
 
     const untimed = setupAi(components, { billing: makeBilling(), streamTimeout: false })
     const untimedCtx = identityCtx()
     await invoke(untimed.stream({ name: 'b', meter: 'credits', args: {}, handler: async () => {} }).start, untimedCtx, {})
     expect(untimedCtx.scheduler.runAfter).not.toHaveBeenCalled()
+  })
+
+  it('gives the credits back when the stream cannot be created', async () => {
+    const billing = makeBilling()
+    const ai = setupAi(components, { billing })
+    const ctx = identityCtx()
+    const run = ctx.runMutation.getMockImplementation() as (ref: unknown, ...rest: unknown[]) => Promise<unknown>
+    ctx.runMutation.mockImplementation((async (ref: unknown, ...rest: unknown[]) => {
+      if (ref === 'ref:ai.createRequest') throw new Error('write conflict')
+      return run(ref, ...rest)
+    }) as never)
+
+    await expect(invoke(ai.stream({ name: 'uncreated', meter: 'credits', args: {}, handler: async () => {} }).start, ctx, {})).rejects.toThrow('write conflict')
+    expect(billing.releaseSpend).toHaveBeenCalledOnce()
   })
 
   it('still starts the stream when the timer cannot be armed', async () => {
@@ -835,6 +870,13 @@ describe('priceTokens', () => {
     expect(priceTokens({ model: 'deep-1', input: 0, output: 0, cachedInput: 1_000_000 }, prices)).toBe(1.5)
     // fast-1 has no cached rate — those tokens are ordinary input.
     expect(priceTokens({ model: 'fast-1', input: 500_000, output: 0, cachedInput: 500_000 }, prices)).toBe(3)
+  })
+
+  it('bills input written to the cache at its own rate, or as plain input when unpriced', () => {
+    const usage = { input: 100_000, output: 0, cachedInput: 200_000, cacheWrite: 400_000 }
+    const cached = { ...prices, 'deep-1': { ...prices['deep-1'], cacheWrite: 18.75 } }
+    expect(priceTokens({ model: 'deep-1', ...usage }, cached)).toBeCloseTo(1.5 + 0.3 + 7.5, 9)
+    expect(priceTokens({ model: 'deep-1', ...usage }, prices)).toBeCloseTo(1.5 + 0.3 + 6, 9)
   })
 
   it('takes a table-wide `per` and lets an entry override it', () => {

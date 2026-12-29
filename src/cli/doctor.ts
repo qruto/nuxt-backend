@@ -2,27 +2,16 @@ import { CAPABILITY_NAMES, type CapabilityName } from '../convex/core/capabiliti
 import { diagnose, doctorOutcome, type DoctorData, repair, repairsFor, type Diagnosis, type RepairReport } from '../diagnostics/engine'
 import { formatPreflightSummary } from '../diagnostics/preflight'
 import { formatCapabilities, terminalShowsColor } from '../diagnostics/status'
-import { devPushRefusal } from '../env-push'
-import { canPrompt, type Outcome, withContract } from './contract'
+import { canPrompt, holdTarget, type Outcome, withContract } from './contract'
 import { refusal } from './failure'
-import { targetKeyRefusal } from './target'
 
-/**
- * Why the run may not read or repair the deployment the flags name, or
- * undefined: a deploy key the Convex CLI would follow to another one. A run
- * on dev that only reads takes any key.
- */
-function keyRefusal(rootDir: string, { prod, repairs }: { prod: boolean, repairs: boolean }): string | undefined {
-  if (prod) return targetKeyRefusal(rootDir, true)
-  return repairs ? devPushRefusal(rootDir) ?? undefined : undefined
-}
-
-/** `--only billing,email`: the capabilities to check, or `undefined` for all. A name that is none is refused. */
+/** `--only billing,email`: the capabilities to check, or `undefined` for all. A name that is none is refused, and so is no name at all, which would check and repair everything. */
 function parseOnly(raw: string | undefined): CapabilityName[] | undefined {
-  if (!raw?.trim()) return undefined
+  if (raw === undefined) return undefined
   const names = raw.split(',').map(name => name.trim().toLowerCase()).filter(Boolean)
   const unknown = names.filter(name => !(CAPABILITY_NAMES as string[]).includes(name))
   if (unknown.length > 0) throw refusal(`--only: ${unknown.join(', ')} is not a capability. Capabilities: ${CAPABILITY_NAMES.join(', ')}.`)
+  if (names.length === 0) throw refusal(`--only names no capability. Capabilities: ${CAPABILITY_NAMES.join(', ')}.`)
   return names as CapabilityName[]
 }
 
@@ -59,6 +48,7 @@ function runRepairs(rootDir: string, scope: { prod: boolean, only?: CapabilityNa
 export const doctor = withContract('doctor', {
   sideEffects: ['reads only'],
   byFlag: {
+    '--fix --dry-run': ['reads only'],
     '--fix': ['writes project files', 'writes the dev deployment', 'writes provider accounts'],
     '--fix --prod --yes': ['writes project files', 'writes production', 'writes provider accounts'],
   },
@@ -77,9 +67,8 @@ export const doctor = withContract('doctor', {
     'only': { type: 'string', description: `Check only these capabilities, comma-separated: ${CAPABILITY_NAMES.join(', ')}` },
   },
   async run({ args, rootDir, json, dryRun, print }): Promise<Outcome<DoctorData>> {
+    if (args.prod) await holdTarget(rootDir, true)
     const only = parseOnly(args.only)
-    const refused = keyRefusal(rootDir, { prod: args.prod, repairs: args.fix && !dryRun })
-    if (refused) throw refusal(refused)
     const scope = { prod: args.prod, ...(only ? { only } : {}) }
     const repaired = args.fix && !dryRun ? await runRepairs(rootDir, scope, { json, yes: args.yes, print }) : undefined
     const repairs = args.fix ? repaired?.repairs ?? repairsFor(only).map(planned => planned.name) : undefined

@@ -22,11 +22,12 @@ import type { AiModel, MeteredCost, MeteredUsage, RunCtx } from './config.js'
 import type { AiContext } from './context.js'
 import type { AiMetering } from './metering.js'
 import { failedRun, type ModelCall, modelRefusal, refusalRouting, requireModelId, routeModel } from './models.js'
-import { estimateCost, finalizeCost, isReportedCost, requireReportedCost } from './pricing.js'
+import { creditsInUsd, estimateCost, finalizeCost, isReportedCost, requireReportedCost } from './pricing.js'
 import { vChatMessagePage, vChatStreamArgs, vChatThread } from './validators.js'
 import type { Knowledge } from './knowledge.js'
 import { KNOWLEDGE_SEARCH } from './knowledge.js'
 import { withoutTags } from './quoting.js'
+import { clip } from '../core/text.js'
 import { backendError } from '../core/errors.js'
 import { fromMounted } from '../core/mounted.js'
 import { logBackend } from '../core/log.js'
@@ -244,7 +245,7 @@ async function loadAgent(): Promise<AgentModule> {
 /** The title of a thread: the start of its first message. */
 function titleOf(text: string): string {
   const line = text.trim().replace(/\s+/g, ' ')
-  return line.length > TITLE_LENGTH ? `${line.slice(0, TITLE_LENGTH - 1)}…` : line
+  return line.length > TITLE_LENGTH ? `${clip(line, TITLE_LENGTH - 1)}…` : line
 }
 
 /** A message's text, checked: non-empty, at most {@link CHAT_MESSAGE_MAX} characters. */
@@ -538,12 +539,19 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
           return null
         }
         let text: string
+        let estimatedUsd: number | undefined
         try {
           text = await runReply(ctx, args, { calls, searches }, progress)
           const failure = failedRun(calls)
           if (failure) throw failure
+          estimatedUsd = creditsInUsd(definition.cost, usage.cost)
         }
         catch (error) {
+          // Deleting the chat stops the reply being written.
+          if (!await ctx.runQuery(rows.getThread, { threadId: args.threadId })) {
+            estimatedUsd = await endDeleted(ctx, { usage, reservation }, calls, searches)
+            return null
+          }
           if (metered) await releaseMetered(ctx as never, reservation)
           // Refused before the Agent component wrote anything: the thread still shows the reply failed.
           if (!progress.streaming) await markReplyFailed(ctx, args, error)
@@ -552,7 +560,7 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
         }
         finally {
           // What the reply and its search cost, done or failed, against who asked: they were paid for either way.
-          await context.recordCost(ctx, { userId: args.userId, owner: args.owner }, [...searches, ...calls])
+          await context.recordCost(ctx, { userId: args.userId, owner: args.owner }, [...searches, ...calls], estimatedUsd)
         }
         if (metered) {
           await closeSpend(ctx as never, usage, reservation, { finalAmount: finalizeCost(definition.cost, { text }, usage, [...pricedSearches(searches), ...calls]), metadata: { chat: name } })
@@ -563,14 +571,33 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
     })
 
     /**
+     * End a reply whose chat was deleted while it was written. What it said
+     * was read as it came and the model was paid for, so it is charged: what
+     * the model reported, or the estimate when it was cut short. One deleted
+     * before the model answered costs nothing. Answers what a call cut short
+     * counts for, in US dollars, when it was charged.
+     */
+    const endDeleted = async (ctx: ActionCtx, { usage, reservation }: { usage: MeteredUsage, reservation: Reservation }, calls: ModelCall[], searches: ModelCall[]): Promise<number | undefined> => {
+      if (meter === false) return undefined
+      if (!calls.some(call => call.state === 'open' || call.state === 'finished')) {
+        await releaseMetered(ctx as never, reservation)
+        return undefined
+      }
+      // An app's own `finalize` prices a whole reply, and there is none.
+      const finalAmount = isReportedCost(definition.cost) ? finalizeCost(definition.cost, undefined, usage, [...pricedSearches(searches), ...calls]) : undefined
+      await closeSpend(ctx as never, usage, reservation, { finalAmount, metadata: { chat: name } })
+      return creditsInUsd(definition.cost, usage.cost)
+    }
+
+    /**
      * The search's embedding calls a reply's cost can price: the ones that
-     * reported a cost, or whose model the cost's `prices` list. One that
+     * reported a cost, or whose counted tokens the cost's `prices` cover. One that
      * can be neither leaves the reply's own cost standing rather than
      * settling it at the estimate.
      */
     const pricedSearches = (searches: ModelCall[]): ModelCall[] => {
       const prices = isReportedCost(definition.cost) ? definition.cost.prices : undefined
-      return searches.filter(call => call.usd !== undefined || prices?.[call.usage.model] !== undefined)
+      return searches.filter(call => call.usd !== undefined || (!call.uncounted && prices?.[call.usage.model] !== undefined))
     }
 
     /**
@@ -612,7 +639,7 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
           userId: args.userId,
           agentName: name,
           promptMessageId: args.promptMessageId,
-          messages: [{ message: { role: 'assistant', content: '' }, status: 'failed', error: error instanceof Error ? error.message.slice(0, 500) : 'refused' }],
+          messages: [{ message: { role: 'assistant', content: '' }, status: 'failed', error: error instanceof Error ? clip(error.message, 500) : 'refused' }],
         })
       }
       catch (marking) {

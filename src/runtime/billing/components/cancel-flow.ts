@@ -1,4 +1,4 @@
-import { computed, type ComputedRef, inject, type MaybeRefOrGetter, nextTick, ref, type Ref, shallowRef, toValue, useId } from 'vue'
+import { computed, type ComputedRef, inject, type MaybeRefOrGetter, nextTick, ref, type Ref, shallowRef, toValue, useId, watch } from 'vue'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { toMajorUnits } from '../../../convex/core/money.js'
 import { busyAttributes } from '../../core/a11y'
@@ -8,6 +8,7 @@ import { usePricing } from '../composables/use-pricing'
 import { useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { formatDate, formatNumber } from '../../core/utils/format'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { useReaderKey } from '../../core/utils/reader'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
@@ -152,16 +153,30 @@ export function useCancelFlow(options: UseCancelFlowOptions = {}): UseCancelFlow
   const pricing = usePricing({ server: false, enabled: () => offer.value !== null && 'plan' in offer.value && offer.value.plan != null })
   const planName = (key: string | null) => (key ? pricing.plans.value?.find(plan => plan.key === key)?.name : undefined) ?? key ?? ''
 
-  /** Run one action of the flow: one at a time, its failure in `error`. */
-  const run = async (action: CancelFlowAction, work: () => Promise<void>) => {
+  // The flow is about one plan: another workspace's, or another subscription, starts it again.
+  let asked = 0
+  watch([useReaderKey(), () => toValue(options.subscriptionId)], () => {
+    asked++
+    step.value = 'question'
+    reason.value = undefined
+    comment.value = ''
+    offer.value = null
+    endsAt.value = null
+    failure.value = null
+  }, { flush: 'sync' })
+
+  /** Run one action of the flow: one at a time, its failure in `error`. `work` answers what to show, for the plan it was asked for. */
+  const run = async (action: CancelFlowAction, work: () => Promise<() => void | Promise<void>>) => {
     if (running.value) return
     running.value = action
     failure.value = null
+    const plan = asked
     try {
-      await work()
+      const show = await work()
+      if (plan === asked) await show()
     }
     catch (thrown) {
-      failure.value = thrown
+      if (plan === asked) failure.value = thrown
       options.onError?.(failureOf(thrown))
     }
     finally {
@@ -177,15 +192,21 @@ export function useCancelFlow(options: UseCancelFlowOptions = {}): UseCancelFlow
       comment: comment.value.trim() || undefined,
       ...(past ? { offer: false as const } : {}),
     })
-    if ('offer' in outcome) {
-      offer.value = outcome.offer
-      step.value = 'offer'
-      return
+    return async () => {
+      if ('offer' in outcome) {
+        offer.value = outcome.offer
+        step.value = 'offer'
+        return
+      }
+      endsAt.value = outcome.endsAt
+      step.value = 'ended'
+      await nextTick()
+      options.onCanceled?.(outcome.endsAt)
     }
-    endsAt.value = outcome.endsAt
-    step.value = 'ended'
-    await nextTick()
-    options.onCanceled?.(outcome.endsAt)
+  }
+  const kept = () => {
+    step.value = 'kept'
+    options.onKept?.()
   }
 
   // Unknown (loading, failed, or a backend without the read) keeps "Continue": the server still decides.
@@ -195,13 +216,21 @@ export function useCancelFlow(options: UseCancelFlowOptions = {}): UseCancelFlow
     return reason.value === undefined ? false : state.reasons.includes(reason.value)
   })
 
+  /** What a fixed discount takes off, in the currency the plan is billed in; else the one currency it has. */
+  const amountOff = (amounts: Record<string, number>) => {
+    const id = toValue(options.subscriptionId)
+    const held = id === undefined ? billing.subscription.value : billing.subscriptions.value?.find(entry => entry.id === id) ?? billing.subscription.value
+    const billed = held?.currency?.toLowerCase()
+    const currency = billed !== undefined && billed in amounts ? billed : Object.keys(amounts)[0]
+    return currency ? money(amounts[currency]!, currency, locale.value) : ''
+  }
+
   const offerText = computed(() => {
     const current = offer.value
     if (!current) return ''
     if (current.kind === 'pause') return t('offerPause', { plan: planName(current.plan), count: current.months, date: date(current.resumesAt) })
     if (current.kind === 'downgrade') return t('offerDowngrade', { plan: planName(current.plan), date: date(current.appliesAt) })
-    const currency = Object.keys(current.amountOff ?? {})[0]
-    const off = current.percentOff !== undefined ? `${current.percentOff}%` : currency ? money(current.amountOff![currency]!, currency, locale.value) : ''
+    const off = current.percentOff !== undefined ? `${current.percentOff}%` : amountOff(current.amountOff ?? {})
     if (current.duration === 'repeating') return t('offerDiscountRepeating', { off, count: current.months ?? 1 })
     return t(current.duration === 'once' ? 'offerDiscountOnce' : 'offerDiscountForever', { off })
   })
@@ -244,13 +273,11 @@ export function useCancelFlow(options: UseCancelFlowOptions = {}): UseCancelFlow
     },
     accept: () => run('accept', async () => {
       await billing.acceptOffer(offer.value!)
-      step.value = 'kept'
-      options.onKept?.()
+      return kept
     }),
     keep: () => run('keep', async () => {
       await billing.uncancel({ subscriptionId: toValue(options.subscriptionId) })
-      step.value = 'kept'
-      options.onKept?.()
+      return kept
     }),
     labels,
     id: part => `${base}-${part}`,

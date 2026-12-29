@@ -161,6 +161,16 @@ describe('the route table', () => {
     expect(docsRedirect(`${from}?ref=news&utm_source=x`)).toEqual({ to: `${page}?ref=news&utm_source=x#${fragment}`, statusCode })
     expect(docsRedirect(`${from}.md?ref=news`)?.to).toBe(`${page}.md?ref=news`)
     expect(docsRedirect('/docs/start?ref=news')).toBeUndefined()
+    // The whole query, a `?` in it too.
+    expect(docsRedirect(`${from}?next=/a?b=c`)?.to).toBe(`${page}?next=/a?b=c#${fragment}`)
+  })
+
+  it('answers an old route with a slash at its end, as without one', () => {
+    for (const from of Object.keys(docsPageRedirects())) expect(docsRedirect(`${from}/`), from).toEqual(docsRedirect(from))
+    expect(docsRedirect('/docs/')).toEqual(docsRedirect('/docs'))
+    expect(docsRedirect('/d/an-id-that-is-gone/')).toEqual(docsRedirect('/d/**'))
+    for (const short of ['/d', '/d/', '/e', '/e/']) expect(docsRedirect(short), short).toEqual(docsRedirect(`/${short[1]}/**`))
+    for (const live of ['/', '/docs/start/']) expect(docsRedirect(live), live).toBeUndefined()
   })
 
   it('keeps temporary redirects temporary, and the pending list only shrinks', () => {

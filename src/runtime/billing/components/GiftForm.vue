@@ -65,8 +65,9 @@ async function submit() {
       role="status"
       aria-live="polite"
       :data-sent="form.sent.value || undefined"
+      :data-failed="form.failed.value || undefined"
     >
-      {{ form.sent.value ? t('sentBack') : '' }}
+      {{ form.failed.value ? t('paymentFailed') : form.sent.value ? t('sentBack') : '' }}
     </p>
     <p
       v-if="form.isLoading.value"

@@ -1,4 +1,4 @@
-import type { ChildProcess } from 'node:child_process'
+import { type ChildProcess, spawnSync } from 'node:child_process'
 
 /** The signals that end a process without running its `exit` listeners. */
 const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
@@ -6,9 +6,35 @@ const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
 /** The children running now that must not outlive this process. */
 const running = new Set<ChildProcess>()
 
+/**
+ * The spawn option that puts a child in a process group of its own, so what it
+ * starts can be stopped with it: the Convex CLI starts a local backend for the
+ * length of one command. The terminal's Ctrl-C no longer reaches such a child,
+ * so it belongs with {@link endWithProcess}. Windows has no groups; there the
+ * process tree is ended.
+ */
+export const OWN_GROUP = { detached: process.platform !== 'win32' } as const
+
+/** Send `signal` to `child` and to what it started: its group (see {@link OWN_GROUP}), or its tree on Windows, where every signal ends a process at once. */
+function signalAll(child: ChildProcess, signal: 'SIGTERM' | 'SIGKILL'): void {
+  if (child.pid === undefined) return
+  if (process.platform === 'win32') {
+    // fallow-ignore-next-line security-sinks -- a fixed system command on the pid of a child this process started, no shell; verified 2026-12-29
+    spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true })
+    return
+  }
+  try {
+    process.kill(-child.pid, signal)
+  }
+  catch {
+    // It leads no group: it was spawned into this process's, or it is gone.
+    child.kill(signal)
+  }
+}
+
 /** SIGKILL, since nothing is left to see whether a gentler signal worked. */
 function endRunning(): void {
-  for (const child of running) child.kill('SIGKILL')
+  for (const child of running) signalAll(child, 'SIGKILL')
 }
 
 /** Ends the children, then this process as the signal would have, unless another listener decides that. */
@@ -30,7 +56,7 @@ function unwatch(): void {
 }
 
 /**
- * End `child` with this process, however it ends: it exits while the child
+ * End `child`, and what it started in its group, with this process, however it ends: it exits while the child
  * still runs, or a signal stops it. A signal sent to this process alone does
  * not reach the child, and the timer that would have ended it is gone with
  * this process, so a child that hangs would run until the machine restarts.
@@ -51,15 +77,15 @@ export function endWithProcess<T extends ChildProcess>(child: T): T {
 const STOP_GRACE = 5_000
 
 /**
- * Stop `child`: SIGTERM, then SIGKILL when it has not closed within `grace`
- * milliseconds. A process may listen to SIGTERM and stay, as the Convex CLI
+ * Stop `child` and what it started in its group: SIGTERM, then SIGKILL when
+ * it has not closed within `grace` milliseconds. A process may listen to SIGTERM and stay, as the Convex CLI
  * does in a Vercel build. Its output is let go of too, so a process of its
  * own that still holds it cannot keep `close` from coming.
  */
 export function stopChild(child: ChildProcess, grace = STOP_GRACE): void {
-  child.kill()
+  signalAll(child, 'SIGTERM')
   const timer = setTimeout(() => {
-    child.kill('SIGKILL')
+    signalAll(child, 'SIGKILL')
     child.stdout?.destroy()
     child.stderr?.destroy()
   }, grace)

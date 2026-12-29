@@ -25,18 +25,23 @@ type Row = Record<string, unknown>
 /** A limiter over DEFAULT_LIMITS' capacities that never refills: a test spends a bucket by hand. */
 export function memoryLimiter() {
   const spent = new Map<string, number>()
-  const limit = vi.fn(async (_ctx: unknown, name: AuthRateLimitName, options?: { key?: string }) => {
+  const next = (name: AuthRateLimitName, options?: { key?: string }) => {
     const config = DEFAULT_LIMITS[name]
-    const capacity = 'capacity' in config ? config.capacity : config.rate
     const bucket = `${name}:${options?.key ?? ''}`
     const used = (spent.get(bucket) ?? 0) + 1
-    if (used > capacity) return { ok: false, retryAfter: 60_000 }
+    return { bucket, used, ok: used <= ('capacity' in config ? config.capacity : config.rate) }
+  }
+  const limit = vi.fn(async (_ctx: unknown, name: AuthRateLimitName, options?: { key?: string }) => {
+    const { bucket, used, ok } = next(name, options)
+    if (!ok) return { ok, retryAfter: 60_000 }
     spent.set(bucket, used)
-    return { ok: true }
+    return { ok }
   })
+  /** What `limit` would answer, with nothing spent. */
+  const check = vi.fn(async (_ctx: unknown, name: AuthRateLimitName, options?: { key?: string }) => next(name, options).ok ? { ok: true } : { ok: false, retryAfter: 60_000 })
   /** How many tokens of a limit were spent, across every key. */
   const total = (name: AuthRateLimitName) => [...spent].filter(([bucket]) => bucket.startsWith(`${name}:`)).reduce((sum, [, used]) => sum + used, 0)
-  return { limit, total }
+  return { limit, check, total }
 }
 
 interface SentEmail { name: string, data: Record<string, unknown> }

@@ -247,12 +247,30 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
     }
   })
 
+  const wantsSignIn = (error: unknown) => getBackendError(error)?.code === 'reauthentication_required'
+
+  /**
+   * The action after a new sign-in: tried once more, and a moment later while
+   * the connection still carries the old token. Any other outcome is final.
+   */
+  async function again<T>(action: () => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await action()
+      }
+      catch (stale) {
+        if (attempt >= RETRIES || !wantsSignIn(stale)) throw stale
+        await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS))
+      }
+    }
+  }
+
   async function withReauthentication<T>(action: () => Promise<T>): Promise<T> {
     try {
       return await action()
     }
     catch (refusal) {
-      if (getBackendError(refusal)?.code !== 'reauthentication_required') throw refusal
+      if (!wantsSignIn(refusal)) throw refusal
       // Nobody can ask: the same refusal, saying what the app is missing, with the server's as its cause.
       if (!canAsk(state)) throw nobodyAsks(refusal)
       try {
@@ -261,17 +279,7 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
       catch {
         throw refusal
       }
-      // Signed in again: tried once more, and a moment later while the
-      // connection still carries the old token. Any other outcome is final.
-      for (let attempt = 1; ; attempt++) {
-        try {
-          return await action()
-        }
-        catch (stale) {
-          if (attempt >= RETRIES || getBackendError(stale)?.code !== 'reauthentication_required') throw stale
-          await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS))
-        }
-      }
+      return await again(action)
     }
   }
 

@@ -2,7 +2,7 @@ import { httpActionGeneric, type GenericActionCtx, type GenericDataModel } from 
 import { BACKEND_ENV } from './env-registry.js'
 import { capabilityHealth } from './capabilities/health.js'
 import { detectCapabilities } from './capabilities/status.js'
-import { CAPABILITY_SWITCHES, type CapabilityContext, type CapabilityDeployment, type CapabilitySwitch } from './capabilities/types.js'
+import { CAPABILITY_SWITCHES, type CapabilityContext, type CapabilityDeployment, type CapabilityName, type CapabilitySwitch } from './capabilities/types.js'
 import { readEnv } from './delivery.js'
 import { isMerchantName, type MerchantName } from '../auth/account/legal.js'
 import { parseBackendEnvironment } from './environment.js'
@@ -37,6 +37,8 @@ interface BackendHealth {
   withdrawal?: true
   /** The services that check content (`ai.moderation`), by their key in the processors' registry: the legal pages list them. */
   moderation?: string[]
+  /** The capabilities the app was built with, whatever their state: the legal pages list what it does with personal data before every key is set. */
+  uses?: string[]
   detail?: Partial<Record<string, { reason: string, missingEnv: string[], top: string | null }>>
 }
 
@@ -65,6 +67,7 @@ export interface HealthHints {
 export interface HealthFacts {
   withdrawal?: boolean
   moderation?: string[]
+  uses?: CapabilityName[]
 }
 
 /**
@@ -155,8 +158,8 @@ export interface HealthAuth {
 
 /**
  * Whether the caller is an administrator: a person's own session, its
- * account holding an admin role (read fresh) or named by id, and on a sandbox the package's admin
- * rule (a passkey-only account, signed in to this session with a passkey).
+ * account holding an admin role (read fresh) or named by id, and where administrators use a passkey, the
+ * package's rule for it (`passkeyOnlyAdminRefusal`).
  */
 async function isAdmin(ctx: GenericActionCtx<GenericDataModel>, auth: HealthAuth | undefined, administrators: Administrators): Promise<boolean> {
   if (!auth?.safeGetAuthUser) return false
@@ -185,6 +188,7 @@ export async function backendHealth(ctx: GenericActionCtx<GenericDataModel>, req
     ...sells ? { merchant: merchantOf(env.BILLING_PROVIDER) } : {},
     ...sells && facts.withdrawal ? { withdrawal: true } : {},
     ...facts.moderation?.length ? { moderation: facts.moderation } : {},
+    ...facts.uses ? { uses: facts.uses } : {},
   }
 }
 

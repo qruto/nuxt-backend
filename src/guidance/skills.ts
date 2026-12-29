@@ -150,6 +150,13 @@ export const TASK_SKILLS = [
 export const AGENT_SKILLS: readonly AgentSkill[] = [CORE_SKILL, ...TASK_SKILLS]
 
 /**
+ * The names of skills an earlier version shipped and this one doesn't. A skill
+ * that is dropped or renamed leaves its name here: `init --agents` deletes an
+ * app's copy of these alone.
+ */
+export const RETIRED_SKILLS: readonly string[] = []
+
+/**
  * The most bytes a `SKILL.md` may hold. Agents load the core with every task
  * and a task skill whole when they pick it, so lists go to `references/`.
  */

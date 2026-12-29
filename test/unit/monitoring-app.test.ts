@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, matchesGlob, relative } from 'node:path'
-import { createApp, eventHandler, toWebHandler } from 'h3'
+import { createApp, createError, eventHandler, toWebHandler } from 'h3'
 import { makeFunctionReference } from 'convex/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { backendError } from '#hub/errors'
+import { backendError, refusalResponse } from '#hub/errors'
 import { appMonitoringDsn, type DeploymentUsageLimit, monitoringDsnFinding, monitoringFindings, sdkServesTunnel, usageAlertsFinding } from '../../src/monitoring'
 import { monitoringDependency, monitoringWiring, ownSdkConfig, reportPath, resolveMonitoring, staticBuild } from '../../src/nuxt/monitoring'
 import { localEntry, tagBackendEvent } from '../../src/runtime/monitoring/report'
@@ -14,7 +14,7 @@ import { localEntry, tagBackendEvent } from '../../src/runtime/monitoring/report
 // route over the backend's own, the server's capture of failed backend
 // calls, the dev server's local error log, and doctor's findings.
 
-const runtime = vi.hoisted(() => ({ config: {} as Record<string, unknown>, token: undefined as string | undefined, event: undefined as unknown }))
+const runtime = vi.hoisted(() => ({ config: {} as Record<string, unknown>, token: undefined as string | undefined, stalled: false, event: undefined as unknown }))
 vi.mock('nitropack/runtime', () => ({
   useRuntimeConfig: () => runtime.config,
   useEvent: () => runtime.event,
@@ -22,7 +22,7 @@ vi.mock('nitropack/runtime', () => ({
 }))
 const auth = vi.hoisted(() => ({ fetchAuthQuery: vi.fn(), fetchAuthMutation: vi.fn(), fetchAuthAction: vi.fn(), preloadAuthQuery: vi.fn() }))
 vi.mock('nuxt-convex-module/better-auth/server', () => ({
-  convexBetterAuthNuxt: () => ({ getToken: async () => runtime.token, isAuthenticated: async () => Boolean(runtime.token), ...auth }),
+  convexBetterAuthNuxt: () => ({ getToken: async () => runtime.stalled ? new Promise(() => {}) : runtime.token, isAuthenticated: async () => Boolean(runtime.token), ...auth }),
 }))
 const fetchers = vi.hoisted(() => ({ fetchQuery: vi.fn(), fetchMutation: vi.fn(), fetchAction: vi.fn() }))
 vi.mock('nuxt-convex-module/server', () => fetchers)
@@ -37,6 +37,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   runtime.config = { public: { convex: { siteUrl: 'https://deployment.test.site' }, backend: { monitoring: { dsn: '' } } }, backendHealth: { deployment: 'production' } }
   runtime.token = undefined
+  runtime.stalled = false
   for (const name of ['MONITORING_DSN', 'NEXT_PUBLIC_SENTRY_DSN']) vi.stubEnv(name, '')
 })
 
@@ -183,6 +184,35 @@ describe('what a report says about a failed call', () => {
     expect(tagBackendEvent({ tags: {} }, failure, 'browser')).not.toBeNull()
   })
 
+  // ofetch's error, as `$fetch` rejects with it: a status, its text, and the answer's body.
+  const fetchError = (status: number, data?: unknown) =>
+    Object.assign(new Error(`[GET] "https://api.vendor.test/v1": ${status} Refused`), { name: 'FetchError', status, statusCode: status, statusText: 'Refused', statusMessage: 'Refused', data })
+
+  it.each([401, 403, 429])('keeps an event about another service\'s %s, alone and as the cause of an error of the app\'s', (status) => {
+    const vendor = fetchError(status, { error: { code: 'invalid_api_key' } })
+    // A vendor SDK's own error: a status and a code.
+    const sdk = Object.assign(new Error('Incorrect API key provided'), { status, code: 'invalid_api_key' })
+    for (const error of [vendor, sdk]) {
+      const wrapped = [error, createError(error), createError({ statusCode: 502, cause: error })]
+      for (const link of wrapped) {
+        const event = { tags: { a: 'b' } }
+        expect(tagBackendEvent(event, link, 'server')).toBe(event)
+        expect(event).toEqual({ tags: { a: 'b' } })
+      }
+    }
+  })
+
+  it('drops one about a refusal the app\'s own route relayed, and the page guard\'s', async () => {
+    const refusal = backendError('forbidden', { reason: 'role' })
+    const relayed = [
+      fetchError(403, await refusalResponse(refusal).json()),
+      fetchError(403, { statusCode: 403, message: 'No', data: refusal.data }),
+      createError({ status: 403, statusText: 'Forbidden', fatal: true, data: { reason: 'role', path: '/team' } }),
+    ]
+    for (const error of relayed) expect(tagBackendEvent({ tags: {} }, error, 'server')).toBeNull()
+    expect(tagBackendEvent({ tags: {} }, fetchError(503, { code: 'unavailable', service: 'billing', reason: 'provider_refused' }), 'server')?.tags).toMatchObject({ 'backend.code': 'unavailable', 'backend.reason': 'billing/provider_refused' })
+  })
+
   it('keeps a local log entry of it', () => {
     expect(localEntry(failure, 'browser', 5)).toEqual({ at: 5, source: 'browser', function: 'billing:checkout', code: 'unavailable', reason: 'billing/provider_refused', message: failure.message })
     expect(localEntry(new Error('boom'), 'server', 6, 'auth:getAuthUser')).toEqual({ at: 6, source: 'server', function: 'auth:getAuthUser', code: 'none', message: 'boom' })
@@ -267,6 +297,20 @@ describe('/api/backend/health', () => {
     const [url, init] = fetchMock.mock.calls[0]!
     expect(url).toContain('monitoring=1')
     expect((init as RequestInit).headers).toEqual({ Authorization: 'Bearer session-jwt' })
+  })
+
+  it('answers 503 in five seconds when the backend stalls on the caller\'s token', async () => {
+    const deadline = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+    runtime.stalled = true
+    const waiting = health({ cookie: 'better-auth.session_token=abc' })
+    await vi.waitFor(() => expect(timeout).toHaveBeenCalledWith(5000))
+    deadline.abort(new Error('timeout'))
+    const response = await waiting
+    expect(response.status).toBe(503)
+    expect(await response.json()).toEqual({ status: 'failing', capabilities: { data: 'failing' } })
+    expect(fetchMock).not.toHaveBeenCalled()
+    timeout.mockRestore()
   })
 
   it('answers 503 with the data capability failing when the backend cannot be reached, or answers something else', async () => {

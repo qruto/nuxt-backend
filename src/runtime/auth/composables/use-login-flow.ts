@@ -7,6 +7,7 @@ import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { onLastSignInSettled } from '../utils/last-sign-in'
 import type { SignInMethod } from '../../../convex/core/constants.js'
 import { useAuthSession } from '../utils/auth-session'
+import { isRecoverySession } from '../utils/recovery-session'
 import { loginBindings, type LoginBindings } from '../utils/login-bindings'
 import { useLabels } from '../../core/composables/use-labels'
 import { canSavePasskey } from '../utils/passkey-signals'
@@ -256,15 +257,24 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
   const inviteCode = ref('')
   const age = ref('')
   const twoFactorCode = ref('')
-  // The second factor checked, and the session open: a retry after a failed
-  // finish goes straight to it instead of asking for a code already spent.
-  let twoFactorPassed = false
+  // The step's code checked, and the session open: a retry after a failed
+  // finish goes straight to it instead of sending a code already spent.
+  let signedIn = false
   const withBackupCode = ref(false)
   const trustDevice = ref(false)
   const waitlist = ref<{ position?: number, total?: number, token: string } | null>(null)
   const access = useApiNamespace<AccessApiRefs>('access')
   const checkInvite = access?.checkInvite ? useMutation(access.checkInvite) : null
   const recovering = ref(false)
+  // A recovery code on its way: its answer holds the only copy of the next one, so the flow waits for it.
+  let isSpendingRecovery = false
+  // A session such a code opened earlier (the page was reloaded since) still has its passkey to save, and nothing else to do.
+  watch(() => isRecoverySession(auth.session.value?.data), (isRecovery) => {
+    if (!isRecovery || recovering.value || isSpendingRecovery) return
+    recovering.value = true
+    settling = true
+    step.value = 'passkey-offer'
+  }, { immediate: true, flush: 'sync' })
 
   const validate = (value: string): true | string | undefined => checkEmail(options.validateEmail, value)
   const emailValid = computed(() => validate(email.value) === true)
@@ -441,7 +451,6 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
       const failure = failureOf(cause)
       // The account has an authenticator app: the code checked, the app's comes next.
       if (failure.code === 'forbidden' && failure.data.reason === 'two_factor_required') {
-        twoFactorPassed = false
         step.value = 'two-factor'
         return false
       }
@@ -456,6 +465,7 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
       return false
     }
     forgetInvite()
+    signedIn = true
     return true
   }
 
@@ -468,21 +478,22 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
   }
 
   const verifyCode = () => run(async (live) => {
-    if (await signIn(live, keptInvite())) await finishSignIn(live)
+    if (signedIn || await signIn(live, keptInvite())) await finishSignIn(live)
   })
 
   const verifyTwoFactor = () => run(async (live) => {
-    if (!twoFactorPassed) {
+    if (!signedIn) {
       const code = twoFactorCode.value.replace(/\s+/g, '')
       if (!code) throw backendError('invalid_input', { field: 'twoFactorCode', reason: 'required' })
       await live(auth.verifyTwoFactor({ code, backup: withBackupCode.value, trustDevice: trustDevice.value }))
-      twoFactorPassed = true
+      signedIn = true
       twoFactorCode.value = ''
     }
     await finishSignIn(live)
   })
 
   const redeemInviteCode = () => run(async (live) => {
+    if (signedIn) return finishSignIn(live)
     const code = inviteCode.value.trim()
     const status = checkInvite ? (await live(checkInvite({ code }))).status : 'valid'
     if (status !== 'valid') {
@@ -493,6 +504,7 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
   })
 
   const submitAge = () => run(async (live) => {
+    if (signedIn) return finishSignIn(live)
     const typed = readAge(age.value)
     if (typed === null) throw backendError('invalid_input', { field: 'age' })
     if (await signIn(live, keptInvite(), typed)) await finishSignIn(live)
@@ -518,7 +530,10 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
   const skipPasskey = () => (recovering.value ? Promise.resolve() : run(live => live(complete())))
 
   const recover = () => run(async (live) => {
-    const answer = await live(auth.signInWithRecoveryCode({ email: trimmedEmail(), recoveryCode: recoveryCode.value.trim() }))
+    isSpendingRecovery = true
+    const answer = await live(auth.signInWithRecoveryCode({ email: trimmedEmail(), recoveryCode: recoveryCode.value.trim() })).finally(() => {
+      isSpendingRecovery = false
+    })
     recovering.value = true
     // The used code is gone: the new one, to show once.
     recoveryCode.value = answer.recoveryCode
@@ -527,20 +542,20 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
   })
 
   const goTo = (target: LoginStep) => {
-    if (recovering.value) return
+    if (recovering.value || isSpendingRecovery) return
     // The step on its way, if any, is dropped: its answer moves nothing.
     restart()
     // The ticket steps send the same code again: it stays.
     if (!(target === 'invite-code' && step.value === 'waitlisted')) otp.value = ''
     twoFactorCode.value = ''
-    twoFactorPassed = false
+    signedIn = false
     withBackupCode.value = false
     step.value = target
   }
 
   const reset = () => {
     // A recovery session saves its passkey first: the flow stays on it.
-    if (recovering.value) return
+    if (recovering.value || isSpendingRecovery) return
     completed = false
     goTo(opening())
     email.value = ''

@@ -1,4 +1,4 @@
-import { deployKeyType } from '../../env-push'
+import { deployKeyType, mintsDeployKey, missingDeployKey } from '../../deployment'
 import { CommandFailure, refusal } from '../failure'
 import { execBinary, type PackageManager, runScript } from './package-manager'
 import type { DeploymentMigrations } from '../upgrade/data'
@@ -6,7 +6,8 @@ import { generateSecret, migrationsOutcome, migrationsUnanswered, productionOrig
 
 // `nuxt-backend deploy --build`: the host's build command for an app that
 // starts on the host, such as the deploy template. The Convex Marketplace
-// integration gives the Vercel project its deploy keys and nothing else, so
+// integration gives the Vercel project its deploy keys, or what the Convex
+// CLI gets one with, and nothing else, so
 // the first push would fail on the env the scaffold requires. This puts
 // that env there, then runs the build command every host uses: the backend
 // first, then the app against it, with the project's own package manager.
@@ -51,7 +52,7 @@ export function buildCmd(preview: boolean, env: Readonly<Record<string, string |
  */
 async function firstPushEnv(deps: BuildDeps): Promise<string | null> {
   const names = await deps.backend.envNames()
-  if (!names) return 'production does not answer with the CONVEX_DEPLOY_KEY of this build: check the key in the host\'s env.'
+  if (!names) return 'production does not answer with the deploy key of this build: check CONVEX_DEPLOY_KEY in the host\'s env.'
   if (!names.includes('AUTH_SECRET')) {
     await deps.backend.setEnv('AUTH_SECRET', generateSecret())
     deps.print('[nuxt-backend] deploy --build: generated AUTH_SECRET for production')
@@ -66,13 +67,29 @@ async function firstPushEnv(deps: BuildDeps): Promise<string | null> {
   return null
 }
 
-/** Run as the host's build command. Resolves with the exit code the build ended with; a build that can't start throws. */
-export async function runBuild(deps: BuildDeps): Promise<number> {
-  const type = deployKeyType({ ...deps.env })
+/**
+ * Whether this build ships a preview or production: what its deploy key is
+ * for. A key the Convex CLI gets from Vercel can't be read here, so Vercel's
+ * own name for the build (`VERCEL_ENV`) decides. A build with neither is
+ * refused.
+ */
+function shipsPreview(env: Readonly<Record<string, string | undefined>>): boolean {
+  if (mintsDeployKey(env)) {
+    if (env.VERCEL_ENV === 'production' || env.VERCEL_ENV === 'preview') return env.VERCEL_ENV === 'preview'
+    throw refusal(`--build gets its deploy key from Vercel here (CONVEX_DEPLOY_CONFIG), and ships only a production or preview build: VERCEL_ENV is ${env.VERCEL_ENV || 'not set'}.`)
+  }
+  const missing = missingDeployKey(env)
+  if (missing) throw refusal(`This build has no deploy key: ${missing}`)
+  const type = deployKeyType(env)
   if (type === null || type === 'dev') {
     throw refusal(`--build runs in the host's build, with a production or preview CONVEX_DEPLOY_KEY in the host's env${type === 'dev' ? ', not a dev one' : ''}. On Vercel, add Convex through the Marketplace, or set the key from the Convex dashboard.`)
   }
-  const preview = type === 'preview'
+  return type === 'preview'
+}
+
+/** Run as the host's build command. Resolves with the exit code the build ended with; a build that can't start throws. */
+export async function runBuild(deps: BuildDeps): Promise<number> {
+  const preview = shipsPreview(deps.env)
   if (!preview) {
     const lacking = await firstPushEnv(deps)
     if (lacking) throw new CommandFailure({ code: 'first-push-env', message: lacking })

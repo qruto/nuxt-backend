@@ -233,13 +233,14 @@ describe('how people heard about the app', () => {
     // A second answer is ignored.
     expect(await ada.mutation(recordSource, { answer: 'podcast' })).toMatchObject({ answer: 'ai-assistant' })
     const grace = await asUser(t)
-    await grace.mutation(recordSource, { answer: 'other', detail: '  A comic shop  ' })
+    await grace.mutation(recordSource, { answer: 'other', detail: `  ${'x'.repeat(99)}📚 and more` })
     const report = await funnel()
     expect(report.breakdowns.answer).toEqual(expect.arrayContaining([
       { value: 'ai-assistant', counts: { signup: 1, activation: 0, trial: 0, paid: 0 } },
       { value: 'other', counts: { signup: 1, activation: 0, trial: 0, paid: 0 } },
     ]))
-    expect(report.otherAnswers).toEqual(['A comic shop'])
+    // Trimmed, and cut to a hundred without half an emoji, which Convex refuses to store.
+    expect(report.otherAnswers).toEqual(['x'.repeat(99)])
   })
 
   test('a skip is remembered and counts under "Direct or unknown"', async () => {

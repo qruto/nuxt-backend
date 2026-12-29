@@ -3,7 +3,8 @@
  * One reported thing: its title and link (or that it is gone), its author
  * with a link that opens their account in the Users tab, how many reports are open and why, the
  * 48-hour deadline of an intimate-image request, the Art. 18 flag, the
- * notices with their notifiers, and the decision form.
+ * notices with their notifiers, whether more are open than it shows, and
+ * the decision form.
  *
  * Internal: a part of `AdminReports.vue`.
  *
@@ -12,7 +13,7 @@
 import type { ReportedSubject } from '../../../../convex/ai/reports/index'
 import AdminReportsDecision from './AdminReportsDecision.vue'
 import AdminReportsNotice from './AdminReportsNotice.vue'
-import type { ReportsTab } from './admin-reports-tab'
+import { offersCopyRemoval, type ReportsTab } from './admin-reports-tab'
 
 const props = defineProps<{ tab: ReportsTab, subject: ReportedSubject }>()
 const { t } = props.tab
@@ -78,9 +79,16 @@ const { t } = props.tab
         />
       </li>
     </ul>
+    <p
+      v-if="subject.more"
+      data-admin="reports-more"
+    >
+      {{ t('reports.more') }}
+    </p>
     <AdminReportsDecision
       :tab="tab"
       :target="{ subject: subject.subject }"
+      :copies="offersCopyRemoval(subject)"
     />
   </article>
 </template>

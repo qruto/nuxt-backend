@@ -22,6 +22,7 @@ const ACCOUNT_LABELS = {
   keep: 'Keep my account',
   keeping: 'Keeping your account…',
   kept: 'Your account is kept.',
+  nothingToCancel: 'There is nothing to cancel: the deletion was canceled already, or it has already started.',
   filesPart: 'Your files, part {part} of {count}',
   impersonating: 'An administrator acting as this account can\'t export its data or delete it.',
 } satisfies LabelTree

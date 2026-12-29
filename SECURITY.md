@@ -75,7 +75,7 @@ These are the gates a change passes before it can reach a release.
 
 [`fallow security`](https://docs.fallow.tools) runs as its own step in the `static` job and in the `pre-push` hook, since fallow keeps security findings out of its other runs. It looks for 44 kinds of risky code, such as injection, server-side request forgery, path traversal and weak crypto, in the whole repository. The build fails on any candidate.
 
-A candidate is a question, not a proof. One confirmed harmless carries a dated reason beside the code, `// fallow-ignore-next-line security-sink -- <why>`, so the reason is reviewed with it. Their number may only go down: `budgets.json` holds the ceiling. `git grep "fallow-ignore-next-line security-sink"` lists them.
+A candidate is a question, not a proof. One confirmed harmless carries a dated reason beside the code, `// fallow-ignore-next-line security-sinks -- <why>`, so the reason is reviewed with it. Their number may only go down: `budgets.json` holds the ceiling. `git grep "fallow-ignore-next-line security-sink"` lists them.
 
 `hardcoded-secret` and `secret-to-network` stay off on purpose: naming them in `security.categories.include` would drop the other 44. GitHub's secret scanning does that job.
 
@@ -218,10 +218,11 @@ What the package does for an app is in the [security guide](https://nuxt-backend
 | Limit | Why it stands |
 | --- | --- |
 | Session tokens are stored as they are | Whoever can read the deployment's data could act as any signed-in account. Keep the dashboard and the deploy keys to the people who need them ([Access](https://nuxt-backend.dev/docs/ship/security/access)) |
-| A `user` query can lag up to fifteen minutes behind a ban or a sign-out | It reads the short token. Every write, and every `member` and `admin` function, reads the account again |
+| A `user` query can lag up to fifteen minutes behind a ban or a sign-out | It reads the short token. Every write, and every `member` and `admin` function, reads the account and the session again |
 | The page guard reads the token's claims without checking its signature | It decides what a page shows, on a token its own server fetched. The data behind the page is guarded by the functions |
 | An AI stream can be read by anyone who has its id | The id can't be guessed, and only the caller who started the stream receives it |
-| A bot-check proof works more than once | It lasts a minute, for one route and one address, whose own limits still apply |
+| Without `PROTECTION_PROOF_SECRET`, one script can spend the deployment's limit on sign-in codes by asking for ever new addresses | The deployment can't tell visitors apart, since they all come from the app's server. With the secret, each visitor has a limit of their own. Passkeys keep working either way |
+| A bot-check proof works more than once | It lasts a minute, for one route and one address, or one browser where no address is given, whose own limits still apply |
 | With no bot check set up, nothing asks whether a caller is human | `doctor --prod` warns about it |
 | While sign-up is closed or paused, the answer tells whether an address has an account | People with an account must still get in. Each try counts against the deployment's limit on codes |
 | The deployment-wide ceilings on codes, passkey prompts and AI can let a burst through | They count a moment late, so that sign-ins never wait on each other. What passed is taken from the next windows |

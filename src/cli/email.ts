@@ -9,8 +9,9 @@
  *   are created at the provider, or found and brought up to date; their ids
  *   stay on the deployment, none in the app's code;
  * - the webhook (`<site>/email/events`) is pointed at every event the
- *   package reads. A webhook it creates has its signing secret stored on the
- *   deployment as `EMAIL_WEBHOOK_SECRET`, here, never printed;
+ *   package reads. The signing secret of one it creates, or of one it finds
+ *   while the deployment has none, is stored on the deployment as
+ *   `EMAIL_WEBHOOK_SECRET`, here, never printed;
  * - each sender's domain is read for its region and its DMARC policy;
  * - the support inbox (`backend:syncInbound`) is found or created, its domain
  *   read, and the webhook given the inbound events, with what is left to do
@@ -27,8 +28,7 @@ import { deploymentFlags, executeEnvPush } from '../env-push'
 import { finding, type PreflightFinding } from '../diagnostics/findings'
 import { type Outcome, withContract } from './contract'
 import { DEPLOY_COMMAND } from './deploy/host'
-import { CommandFailure, type Failure, failureOf, refusal } from './failure'
-import { targetKeyRefusal } from './target'
+import { CommandFailure, type Failure, failureOf } from './failure'
 import { BACKEND_MODULE, keepTheStar } from '../backend-file'
 
 export type { EmailSyncReport } from '../convex/email/sync'
@@ -89,13 +89,14 @@ export async function runEmailSync(rootDir: string, { prod = false, dryRun = fal
 /**
  * Run the deployment's inbound sync (the support inbox, its domain, the
  * webhook's inbound events): `null` when it has no `backend:syncInbound`. A
- * dry run (`doctor --fix`'s plan) changes nothing; the sync itself passes
- * no argument, which a backend from before the dry run takes too.
+ * dry run (`doctor --fix`'s plan) changes nothing. The sync itself passes
+ * what `--webhook` says (a URL, or `off`) only when it was given, so a backend that
+ * takes no argument still runs it.
  */
-export async function runInboundSync(rootDir: string, { prod = false, dryRun = false }: { prod?: boolean, dryRun?: boolean } = {}, run: typeof runConvex = runConvex): Promise<InboundSyncReport | null> {
+export async function runInboundSync(rootDir: string, { prod = false, dryRun = false, webhook }: { prod?: boolean, dryRun?: boolean, webhook?: string } = {}, run: typeof runConvex = runConvex): Promise<InboundSyncReport | null> {
   let stdout: string
   try {
-    ({ stdout } = await run(rootDir, ['run', ...deploymentFlags({ prod }), 'backend:syncInbound', JSON.stringify(dryRun ? { dryRun } : {})]))
+    ({ stdout } = await run(rootDir, ['run', ...deploymentFlags({ prod }), 'backend:syncInbound', JSON.stringify({ ...(dryRun ? { dryRun } : {}), ...(webhook ? { webhook } : {}) })]))
   }
   catch (error) {
     if (namesNoFunction(error)) return null
@@ -104,13 +105,19 @@ export async function runInboundSync(rootDir: string, { prod = false, dryRun = f
   return JSON.parse(stdout) as InboundSyncReport
 }
 
+/** What became of the webhook's inbound events: left alone when it was not looked for, which `--webhook off` asks. */
+function inboundWebhookLine({ state, id, added }: InboundSyncReport['webhook']): string {
+  if (state === 'ok' && !id) return '  skipped       webhook   inbound events (--webhook off)'
+  const events = added.length ? ` — ${state === 'would-update' ? 'would add' : 'added'} ${added.join(', ')}` : ''
+  return `  ${(state === 'ok' ? 'exists' : state).padEnd(13)} webhook   inbound events${events}`
+}
+
 /** The inbound sync's report as lines a person reads. */
 export function inboundSyncLines(report: InboundSyncReport): string[] {
   if (!report.support) return ['  ·             inbox     none: defineBackend({ email: { inbound: { support } } }) names no support address']
   const lines = [`  ${(report.inbox ?? 'missing').padEnd(13)} inbox     ${report.support}`]
   if (report.domain) lines.push(`  ·             domain    ${report.domain.name}: ${report.domain.status}, receiving ${report.domain.receiving ? 'on' : 'off'}`)
-  const { webhook } = report
-  lines.push(`  ${(webhook.state === 'ok' ? 'exists' : webhook.state).padEnd(13)} webhook   inbound events${webhook.added.length ? ` — ${webhook.state === 'would-update' ? 'would add' : 'added'} ${webhook.added.join(', ')}` : ''}`)
+  lines.push(inboundWebhookLine(report.webhook))
   for (const todo of report.todo) lines.push(`  todo          inbound   ${todo}`)
   return lines
 }
@@ -121,14 +128,14 @@ export function inboundSyncLines(report: InboundSyncReport): string[] {
  * a full-access key, said in one line when the deployment has no
  * `backend:syncInbound`. Answers its report, and whether it failed.
  */
-async function syncInbound(rootDir: string, report: EmailSyncReport, prod: boolean, print: (line: string) => void): Promise<{ inbound: InboundSyncReport | null, failed: boolean }> {
+async function syncInbound(rootDir: string, report: EmailSyncReport, { prod, webhook }: { prod: boolean, webhook: string | undefined }, print: (line: string) => void): Promise<{ inbound: InboundSyncReport | null, failed: boolean }> {
   if (report.key !== 'full') return { inbound: null, failed: false }
   if (report.dryRun) {
     print('  skipped       inbound   a dry run leaves the support inbox and its webhook events unchecked')
     return { inbound: null, failed: false }
   }
   try {
-    const inbound = await runInboundSync(rootDir, { prod })
+    const inbound = await runInboundSync(rootDir, { prod, ...(webhook ? { webhook } : {}) })
     if (!inbound) print(`  skipped       inbound   the deployment has no backend:syncInbound: push the backend to sync the support inbox`)
     else for (const line of inboundSyncLines(inbound)) print(line)
     return { inbound, failed: false }
@@ -162,6 +169,7 @@ function webhookLines(hook: EmailSyncReport['webhook']): string[] {
   const off = hook.enabled === false ? ' — turned off at the provider' : ''
   const lines = [`  ${hook.action.padEnd(13)} webhook   ${hook.url}${lacks}${off}`]
   if (hook.changed === 'enabled' || hook.changed === 'would-enable') lines.push(`  ${hook.changed.padEnd(13)} webhook   delivering again`)
+  if (hook.changed === 'would-read-secret') lines.push('  would-store   webhook   its signing secret, which the deployment lacks')
   return lines
 }
 
@@ -242,9 +250,9 @@ function flowFindings(report: EmailSyncReport): PreflightFinding[] {
     : finding('email-flows', 'warn', `${[...missing].join(', ')} ${missing.size === 1 ? 'is' : 'are'} not synced: ${missing.size === 1 ? 'it starts' : 'they start'} nothing until \`email sync\` runs.`, 'Run `npx nuxt-backend email sync` (or `doctor --fix`).')]
 }
 
-/** Store a new webhook's signing secret on the deployment, never printed, and say so. */
+/** Store the webhook's signing secret on the deployment, never printed, and say so. */
 async function storeSecret(rootDir: string, secret: string, prod: boolean, print: (line: string) => void): Promise<'stored' | 'not-stored'> {
-  const [outcome] = await executeEnvPush(rootDir, [{ name: 'EMAIL_WEBHOOK_SECRET', action: 'update', detail: 'the webhook email sync created', value: secret }], { prod })
+  const [outcome] = await executeEnvPush(rootDir, [{ name: 'EMAIL_WEBHOOK_SECRET', action: 'update', detail: 'the webhook email sync created or found', value: secret }], { prod })
   if (outcome?.outcome === 'set') {
     print('[nuxt-backend] Stored the webhook\'s signing secret on the deployment as EMAIL_WEBHOOK_SECRET.')
     return 'stored'
@@ -264,11 +272,9 @@ function syncErrors(report: EmailSyncReport, { secret, inboundFailed, prod }: { 
   ]
 }
 
-/** Run `email sync` end to end: the deployment's sync, then the new webhook's secret stored. */
+/** Run `email sync` end to end: the deployment's sync, then the webhook's secret stored where the deployment lacks it. */
 export async function runEmailSyncCommand(rootDir: string, options: EmailSyncCommandOptions, print: (line: string) => void): Promise<{ data: EmailSyncData, errors: Failure[] }> {
   const prod = options.prod === true
-  const refused = targetKeyRefusal(rootDir, prod)
-  if (refused) throw refusal(refused)
   const report = await runEmailSync(rootDir, options).catch((error: unknown) => {
     throw new CommandFailure(failureOf(error))
   })
@@ -276,7 +282,7 @@ export async function runEmailSyncCommand(rootDir: string, options: EmailSyncCom
   for (const line of emailSyncLines(report)) print(line)
   const secret = report.webhook.secret ? await storeSecret(rootDir, report.webhook.secret, prod, print) : 'none'
   // After the webhook exists, so the inbound sync finds it and adds its events.
-  const { inbound, failed } = await syncInbound(rootDir, report, prod, print)
+  const { inbound, failed } = await syncInbound(rootDir, report, { prod, webhook: options.webhook }, print)
   const { webhook, log, senders, region } = report
   return {
     data: { log, webhook: { url: webhook.url, action: webhook.action, secret }, senders, region, inbound },
@@ -292,7 +298,7 @@ export const emailSync = withContract('email sync', {
     3: '`EMAIL_API_KEY` is not set on the deployment, or may only send',
   },
 }, {
-  meta: { name: 'sync', description: 'Create the email topics, the accounts\' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment\'s webhook at every event the package reads (storing a new webhook\'s secret), read each sender\'s region and DMARC, and sync the support inbox' },
+  meta: { name: 'sync', description: 'Create the email topics, the accounts\' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment\'s webhook at every event the package reads (storing its signing secret where the deployment has none), read each sender\'s region and DMARC, and sync the support inbox' },
   args: {
     prod: { type: 'boolean', description: 'Sync production\'s email account and write the production deployment', default: false },
     webhook: { type: 'string', description: 'Point the webhook at this URL (default: <site>/email/events of the deployment written; "off" to leave it alone)' },

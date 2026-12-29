@@ -1,5 +1,6 @@
 import type { GenericDataModel } from 'convex/server'
 import type { AuthHookCtx } from './request-session.js'
+import { editedBefore } from './audit.js'
 import { type AuthRuntime, asMutationCtx, readEnv } from './runtime.js'
 import { logBackend } from '../core/log.js'
 import { DEFAULT_PRIVACY_PATH } from '../core/constants.js'
@@ -7,24 +8,33 @@ import { DEFAULT_PRIVACY_PATH } from '../core/constants.js'
 // What the package tells a person after a route went through: the old
 // address hears of an email change, and a banned person of the ban.
 
-/** The route that moves an account to its new address. */
+/** The route that moves an account to its new address, by its owner. */
 const CHANGE_EMAIL_PATH = '/email-otp/change-email'
+
+/** The route an administrator edits an account with, its address included. */
+const ADMIN_UPDATE_PATH = '/admin/update-user'
+
+/** The account an email change moved, as it was before, and its new address; nothing for any other request. */
+function emailMove(ctx: AuthHookCtx): { user: { id?: string, email?: string, locale?: string | null } | undefined, newEmail: unknown } | null {
+  const body = ctx.body as { newEmail?: unknown, data?: { email?: unknown } | null } | undefined
+  // The session the route ran with still holds the old address.
+  if (ctx.path === CHANGE_EMAIL_PATH) return { user: (ctx.context as { session?: { user?: { id?: string, email?: string, locale?: string | null } } | null }).session?.user, newEmail: body?.newEmail }
+  return ctx.path === ADMIN_UPDATE_PATH ? { user: editedBefore(ctx), newEmail: body?.data?.email } : null
+}
 
 /**
  * Tell the old address that an email change went through, so whoever holds
- * it hears of a change someone else made. It runs once the route has
+ * it hears of a change someone else made, an administrator included. It runs once the route has
  * answered, as a best effort: a notice that fails is logged and the change
  * stands. Keyed by account and new address, so a retried request sends one.
  */
 export async function notifyEmailChanged<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, ctx: AuthHookCtx): Promise<void> {
-  if (ctx.path !== CHANGE_EMAIL_PATH) return
-  const context = ctx.context as { returned?: unknown, session?: { user?: { id?: string, email?: string, locale?: string | null } } | null }
-  // The route refused: nothing moved.
-  if (context.returned === undefined || context.returned instanceof Error) return
-  // The session the route ran with still holds the old address.
-  const user = context.session?.user
-  const body = ctx.body as { newEmail?: unknown } | undefined
-  const newEmail = typeof body?.newEmail === 'string' ? body.newEmail.trim().toLowerCase() : ''
+  const move = emailMove(ctx)
+  const { returned } = ctx.context as { returned?: unknown }
+  // Another request, or the route refused: nothing moved.
+  if (!move || returned === undefined || returned instanceof Error) return
+  const { user } = move
+  const newEmail = typeof move.newEmail === 'string' ? move.newEmail.trim().toLowerCase() : ''
   const mutationCtx = asMutationCtx(runtime?.ctx)
   if (!runtime?.email || !mutationCtx || !user?.id || !user.email || !newEmail || user.email.toLowerCase() === newEmail) return
   try {

@@ -116,15 +116,18 @@ export function useOnboarding(options: UseOnboardingOptions = {}): UseOnboarding
   const { isPending, run } = actions
 
   const steps = computed(() => [...new Set((toValue(options.steps) ?? ONBOARDING_STEPS).map(step => step.trim()).filter(Boolean))])
-  const current = ref(0)
-  // A list that shrinks (the plan step leaves once nothing is on sale) keeps the person on a step that exists.
-  watch(steps, (list) => {
-    if (current.value > list.length - 1) current.value = Math.max(list.length - 1, 0)
-  })
+  // The step is held by name: the list may change under it (the plan step comes once something is on sale).
+  const current = ref<string | null>(steps.value[0] ?? null)
+  // A step that leaves the list hands over to the one in its place.
+  watch(steps, (list, before) => {
+    if (current.value !== null && list.includes(current.value)) return
+    const at = current.value === null ? 0 : before.indexOf(current.value)
+    current.value = list[Math.min(at, list.length - 1)] ?? null
+  }, { flush: 'sync' })
   const finished = ref(false)
 
-  const index = computed(() => Math.min(current.value, Math.max(steps.value.length - 1, 0)))
-  const step = computed(() => steps.value[index.value] ?? null)
+  const step = computed(() => current.value)
+  const index = computed(() => (current.value === null ? 0 : Math.max(steps.value.indexOf(current.value), 0)))
   const total = computed(() => steps.value.length)
   const isLast = computed(() => index.value >= total.value - 1)
   const onboardedAt = computed<number | null | undefined>(() => {
@@ -156,7 +159,7 @@ export function useOnboarding(options: UseOnboardingOptions = {}): UseOnboarding
 
   async function next(): Promise<boolean> {
     if (isLast.value) return finish()
-    current.value = index.value + 1
+    current.value = steps.value[index.value + 1]!
     return true
   }
 
@@ -179,11 +182,10 @@ export function useOnboarding(options: UseOnboardingOptions = {}): UseOnboarding
     next,
     skip: next,
     back: () => {
-      current.value = Math.max(index.value - 1, 0)
+      current.value = steps.value[Math.max(index.value - 1, 0)] ?? null
     },
     goTo: (name) => {
-      const at = steps.value.indexOf(name)
-      if (at >= 0) current.value = at
+      if (steps.value.includes(name)) current.value = name
     },
     finish,
     announcement: computed(() => (step.value === null ? '' : `${labels.t('progress', { current: index.value + 1, total: total.value })}: ${stepName(step.value)}`)),

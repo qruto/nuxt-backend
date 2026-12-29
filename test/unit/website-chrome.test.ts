@@ -89,6 +89,15 @@ describe('Experimental badges', () => {
     expect(email!.badge).toBeUndefined()
     expect(email!.children![1]!.badge).toEqual(EXPERIMENTAL_BADGE)
   })
+
+  it('leave a group whose index page alone is experimental, and the tab above it, unmarked', () => {
+    // A group carries its index page's badge, as Nuxt Content builds the navigation.
+    const providers = { title: 'Providers', path: '/docs/build/billing/providers', badge: EXPERIMENTAL_BADGE, children: [page('/docs/build/billing/providers', true), page('/docs/build/billing/providers/polar')] }
+    const [billing] = hoistBadges([{ title: 'Billing', path: '/docs/build/billing', children: [page('/docs/build/billing', true), providers] }])
+    expect(billing!.badge).toBeUndefined()
+    expect(billing!.children![1]!.badge).toBeUndefined()
+    expect(billing!.children![1]!.children!.map(child => child.badge)).toEqual([EXPERIMENTAL_BADGE, undefined])
+  })
 })
 
 describe('a page\'s trail', () => {

@@ -24,28 +24,41 @@ export interface ProtectionClientConfig {
 
 let config: ProtectionClientConfig | null = null
 
-/** BotID's client starting, on a Vercel build: a protected request waits for it. */
-let botCheck: Promise<void> | null = null
+/** Loads and starts BotID's client, on a Vercel build. */
+let loadBotCheck: (() => Promise<unknown>) | null = null
+
+/** BotID's client starting: a protected request waits for it. `null` until it is asked for, and again once a load failed. */
+let botCheck: Promise<unknown> | null = null
 
 /** Set by the protection plugin at start; `null` again in tests. */
 export function configureProtection(next: ProtectionClientConfig | null): void {
   config = next
+  loadBotCheck = null
   botCheck = null
 }
 
 /**
  * Start BotID's client without holding the app's start: the plugin hands
  * the load here, and only a protected request (a sign-in code, the proof
- * route) waits for it, so none leaves unchecked. A load that fails sends the
- * request unchecked, and the deployment's refusal is the one the person reads.
+ * route) waits for it, so none leaves unchecked. A load that fails is tried
+ * again by the next such request; failing there too, it sends the request
+ * unchecked, and the refusal it gets is the one the person reads.
  */
-export function startBotCheck(load: Promise<unknown>): void {
-  botCheck = load.then(() => {}, () => {})
+export function startBotCheck(load: () => Promise<unknown>): void {
+  loadBotCheck = load
+  void botCheckStarted()
 }
 
-/** Once BotID's client has started, when this build runs it. */
+/** Once BotID's client has started, or failed to, when this build runs it. */
 async function botCheckStarted(): Promise<void> {
-  await botCheck
+  if (!loadBotCheck) return
+  botCheck ??= loadBotCheck()
+  try {
+    await botCheck
+  }
+  catch {
+    botCheck = null
+  }
 }
 
 /**
@@ -129,7 +142,7 @@ function routeRefusal(status: number, body: unknown): Error {
 /** A proof from the app's server for one call (`null` when it signs none), or its refusal. */
 async function serverProof(action: string, subject: string | undefined): Promise<string | null> {
   await botCheckStarted()
-  // fallow-ignore-next-line security-sink -- a constant path on the page's own origin (the app's proof route); nothing a caller sends picks the destination; verified 2026-10-19
+  // fallow-ignore-next-line security-sinks -- a constant path on the page's own origin (the app's proof route); nothing a caller sends picks the destination; verified 2026-10-19
   const response = await fetch(HUMAN_PROOF_ROUTE, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

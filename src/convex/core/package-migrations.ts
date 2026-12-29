@@ -122,6 +122,13 @@ export const PACKAGE_MIGRATIONS = [
     since: '0.7.0',
     does: 'moves the quota keys storage counts files and bytes under into the table the plan quotas count in',
   },
+  // 0.8.0: a slug is stored in one form, and none is handed to another workspace.
+  {
+    name: 'workspaceSlugs',
+    table: 'organization',
+    since: '0.8.0',
+    does: 'keeps the lower-case form of each workspace slug that has capitals for its workspace, so its mail arrives and no other can take it; no slug is changed',
+  },
 ] as const
 
 /** A package migration's name, the export that defines it. */

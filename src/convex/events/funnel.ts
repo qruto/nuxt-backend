@@ -1,3 +1,4 @@
+import { clip } from '../core/text.js'
 import { isBackendEventType } from './catalog.js'
 
 // The growth funnel's rules, runtime-neutral (no Vue, no Convex runtime):
@@ -68,7 +69,7 @@ export function weekOf(at: number): number {
  * {@link FUNNEL_VALUE_MAX} characters; {@link FUNNEL_DIRECT} for nothing.
  */
 export function funnelValue(value: string | null | undefined): string {
-  const trimmed = (value ?? '').trim().toLowerCase().slice(0, FUNNEL_VALUE_MAX)
+  const trimmed = clip((value ?? '').trim().toLowerCase(), FUNNEL_VALUE_MAX)
   return trimmed || FUNNEL_DIRECT
 }
 

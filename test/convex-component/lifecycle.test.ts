@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
 import resendComponent from '@convex-dev/resend/test'
+import workpool from '@convex-dev/workpool/test'
 import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api, internal } from '#hub/component-api'
@@ -57,6 +58,7 @@ beforeEach(async () => {
   }))
   t = convexTest(schema, component.modules)
   resendComponent.register(t, 'resend')
+  workpool.register(t, 'waitlistMirror')
   await t.mutation(api.lifecycle.configure, { flows: FLOWS, caps: resolveCaps({ perWeek: 2 }) })
 })
 
@@ -142,6 +144,19 @@ describe('the sign-up flows', () => {
   })
 })
 
+/** An entity's subscription, on trial until `trialEnd`, as the billing pipeline keeps it. */
+const trialOf = (entityId: string, trialEnd: number) => t.run(ctx => ctx.db.insert('billingSubscriptions', { provider: 'polar', subscriptionId: `sub_${entityId}`, entityId, customerId: 'c', productId: 'p', status: 'trialing', cancelAtPeriodEnd: false, currentPeriodStart: Date.now(), currentPeriodEnd: trialEnd, trialEnd, endedAt: null, amount: 900, currency: 'usd', pendingChange: null, resumesAt: null, free: false, activated: false, providerUpdatedAt: Date.now(), createdAt: Date.now() }))
+const startTrial = async (entityId: string, days: number) => {
+  const id = await trialOf(entityId, Date.now() + days * DAY)
+  await t.mutation(api.lifecycle.signal, { type: 'billing.subscription_created', entityId, data: { productId: 'p', trialEndsAt: Date.now() + days * DAY, trialDays: days } })
+  return id
+}
+const workspaceOf = (owner: { userId: string }, slug: string) => t.run(async (ctx) => {
+  const id = await ctx.db.insert('organization', { name: slug, slug, createdAt: Date.now() })
+  await ctx.db.insert('member', { organizationId: id, userId: owner.userId, role: 'owner', createdAt: Date.now() })
+  return id as string
+})
+
 describe('a flow a billing event starts', () => {
   test('goes only to someone who joined its topic on purpose, 7 and 30 days after the plan ended, and stops when they subscribe again', async () => {
     const quiet = await account('quiet')
@@ -225,12 +240,60 @@ describe('a flow a billing event starts', () => {
   test('warns of a trial of 14 days or more 7 days before it ends, and of a shorter one never', async () => {
     const long = await account('long')
     const short = await account('short')
-    await t.mutation(api.lifecycle.signal, { type: 'billing.subscription_created', entityId: long.userId, data: { productId: 'p', trialEndsAt: Date.now() + 14 * DAY, trialDays: 14 } })
-    await t.mutation(api.lifecycle.signal, { type: 'billing.subscription_created', entityId: short.userId, data: { productId: 'p', trialEndsAt: Date.now() + 7 * DAY, trialDays: 7 } })
+    await startTrial(long.userId, 14)
+    await startTrial(short.userId, 7)
     await after(6 * DAY)
     expect(sent).toEqual([])
     await after(DAY)
     expect(sent).toEqual([`lifecycle.trial_ending → ${long.email}`])
+  })
+
+  test('asks the subscription before it warns of a trial\'s end: cancelled and taken back, cancelled for good, or moved', async () => {
+    const [back, gone, moved] = [await account('back'), await account('gone'), await account('moved')]
+    await startTrial(back.userId, 14)
+    const goneTrial = await startTrial(gone.userId, 14)
+    const movedTrial = await startTrial(moved.userId, 14)
+    for (const who of [back, gone]) await t.mutation(api.lifecycle.signal, { type: 'billing.subscription_canceled', entityId: who.userId, data: { productId: 'p' } })
+    await t.run(async (ctx) => {
+      await ctx.db.patch('billingSubscriptions', goneTrial, { cancelAtPeriodEnd: true })
+      await ctx.db.patch('billingSubscriptions', movedTrial, { trialEnd: Date.now() + 20 * DAY })
+    })
+    await after(7 * DAY)
+    expect(sent).toEqual([`lifecycle.trial_ending → ${back.email}`])
+    expect(await runsOf(gone.userId)).toEqual(['trialEnding#0:stopped(no_trial)'])
+    await after(6 * DAY)
+    expect(sent).toEqual([`lifecycle.trial_ending → ${back.email}`, `lifecycle.trial_ending → ${moved.email}`])
+  })
+
+  test('one workspace\'s trial is left alone by what happens to another of the same owner', async () => {
+    const owner = await account('owner')
+    const [first, second] = [await workspaceOf(owner, 'first'), await workspaceOf(owner, 'second')]
+    await startTrial(first, 14)
+    await startTrial(second, 21)
+    expect(await runsOf(owner.userId)).toEqual(['trialEnding#0:waiting', 'trialEnding#0:waiting'])
+    await t.mutation(api.lifecycle.signal, { type: 'billing.subscription_revoked', entityId: second, data: { productId: 'p' } })
+    await after(7 * DAY)
+    expect(sent).toEqual([`lifecycle.trial_ending → ${owner.email}`])
+    expect(await runsOf(owner.userId)).toContain('trialEnding#0:stopped(billing.subscription_revoked)')
+  })
+
+  test('a run kept without its entity is stopped as before', async () => {
+    const owner = await account('owner')
+    await t.run(ctx => ctx.db.insert('lifecycleRuns', { userId: owner.userId, email: owner.email, flow: 'trialEnding', step: 0, dueAt: Date.now() + DAY, state: 'waiting', once: false }))
+    await t.mutation(api.lifecycle.signal, { type: 'billing.subscription_canceled', entityId: owner.userId, data: { productId: 'p' } })
+    expect(await runsOf(owner.userId)).toEqual(['trialEnding#0:stopped(billing.subscription_canceled)'])
+  })
+
+  test('counts the third monthly payment of a workspace, however much else it records', async () => {
+    const owner = await account('owner')
+    const workspaceId = await workspaceOf(owner, 'busy')
+    for (let paid = 0; paid < 3; paid++) {
+      await t.run(async (ctx) => {
+        for (let index = 0; index < 150; index++) await ctx.db.insert('auditEvents', { type: 'app.note_saved', entityId: workspaceId, at: Date.now() })
+      })
+      await t.mutation(api.audit.record, { event: { type: 'billing.order_paid', entityId: workspaceId, targetId: `o${paid}`, data: { amount: 900, currency: 'usd', interval: 'month' } } })
+    }
+    expect(await runsOf(owner.userId)).toEqual([expect.stringContaining('annualSwitch#0')])
   })
 
   test('writes to a workspace\'s owners, transactional email going whatever the topic', async () => {
@@ -314,9 +377,11 @@ describe('the event to the provider', () => {
 
   test('is not sent again after a failure that may have started its automation', async () => {
     const calls = answering(500)
-    await signUp(await account('ada'))
+    const ada = await account('ada')
+    await signUp(ada)
     expect(calls).toEqual(['lifecycle.welcome'])
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('email.event_unsent'), expect.objectContaining({ statusCode: 500 }))
+    expect(await runsOf(ada.userId)).toContain('welcome#0:skipped(unsent)')
   })
 
   test('waits out a rate limit, and goes once', async () => {
@@ -324,6 +389,75 @@ describe('the event to the provider', () => {
     await signUp(await account('ada'))
     expect(calls).toEqual(['lifecycle.welcome', 'lifecycle.welcome'])
     expect(vi.mocked(console.warn).mock.calls.flat().join(' ')).not.toContain('email.event_unsent')
+  })
+
+  test('comes due again after a rate limit that outlasts its tries, and is sent only once the provider took it', async () => {
+    const calls = answering(...Array.from({ length: 8 }, () => 429))
+    const ada = await account('ada')
+    await signUp(ada)
+    expect(calls).toHaveLength(8)
+    expect(await runsOf(ada.userId)).toContain('welcome#0:held')
+    await after(15 * 60 * 1000)
+    expect(calls).toHaveLength(9)
+    expect(await runsOf(ada.userId)).toContain('welcome#0:sent')
+  })
+
+  test('is given up a day after the first rate limit', async () => {
+    const calls = answering(...Array.from({ length: 200 }, () => 429))
+    const ada = await account('ada')
+    await signUp(ada)
+    await after(DAY)
+    expect(calls.filter(event => event === 'lifecycle.welcome')).toHaveLength(16)
+    expect(await runsOf(ada.userId)).toContain('welcome#0:skipped(unsent)')
+  })
+
+  test('is counted once for the weekly cap, however often a rate limit puts it back', async () => {
+    await t.mutation(api.lifecycle.configure, { flows: FLOWS, caps: resolveCaps({ perWeek: 1 }) })
+    const keen = await account('keen')
+    await join(keen, 'offers')
+    await t.mutation(api.lifecycle.signal, { type: 'billing.checkout_abandoned', entityId: keen.userId, data: { productId: 'p' } })
+    // Their contact is written to the provider first, so the refusals below are the event's.
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    const calls = answering(...Array.from({ length: 8 }, () => 429))
+    await after(DAY)
+    expect(await runsOf(keen.userId)).toContain('checkoutAbandoned#0:held')
+    await after(15 * 60 * 1000)
+    expect(calls).toHaveLength(9)
+    expect(await runsOf(keen.userId)).toContain('checkoutAbandoned#0:sent')
+  })
+
+  test('goes two at a time, however many steps come due together', async () => {
+    const people = []
+    for (let index = 0; index < 12; index++) people.push(await account(`many${index}`))
+    let open = 0
+    let most = 0
+    const calls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
+      most = Math.max(most, ++open)
+      await new Promise(resolve => setImmediate(resolve))
+      open--
+      calls.push((JSON.parse(String(init?.body)) as { email: string }).email)
+      return new Response(JSON.stringify({ object: 'event', id: 'x' }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }))
+    for (const who of people) await t.mutation(api.lifecycle.signal, { type: 'signed-up', userId: who.userId, email: who.email })
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    expect(calls.toSorted()).toEqual(people.map(who => who.email).toSorted())
+    expect(most).toBeLessThanOrEqual(2)
+  })
+
+  test('is not sent for a step stopped, or whose person left the topic, while it waited in the queue', async () => {
+    const ada = await account('ada')
+    const bob = await account('bob')
+    for (const who of [ada, bob]) await signUp(who)
+    vi.advanceTimersByTime(DAY + 1000)
+    await t.mutation(internal.lifecycle.sweep, {})
+    expect(await runsOf(ada.userId)).toContain('activationNudge#0:sending')
+    await t.mutation(api.lifecycle.track, { event: 'app.strip_ready', email: ada.email, userId: ada.userId })
+    await t.mutation(api.preferences.choose, { email: bob.email, userId: bob.userId, topic: { key: 'tips', subscribedByDefault: true, doubleOptIn: false }, subscribe: false, source: 'profile' })
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    expect(sent.filter(line => line.startsWith('lifecycle.activation_nudge'))).toEqual([])
+    expect(await runsOf(ada.userId)).toContain('activationNudge#0:stopped(app.strip_ready)')
+    expect(await runsOf(bob.userId)).toContain('activationNudge#0:skipped(unsubscribed)')
   })
 })
 

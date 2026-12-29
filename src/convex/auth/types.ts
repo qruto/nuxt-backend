@@ -53,7 +53,8 @@ export type AuthAccount = Pick<Account, 'forget' | 'soleOwnerships'> & Partial<P
 
 /**
  * The named rate limits the auth flows consult (a subset of the defaults):
- * code sends — per email (`emailOtp`, keyed by a SHA-256 of the address) and
+ * code sends — per email (`emailOtp`, keyed by a SHA-256 of the address),
+ * per visitor (`emailOtpClient`, once the app's server signs their address) and
  * deployment-wide (`emailOtpGlobal`, the backstop against mass probing;
  * `signUpOtpGlobal` in its place for an address with no account, while
  * `access` is wired) —
@@ -67,7 +68,7 @@ export type AuthAccount = Pick<Account, 'forget' | 'soleOwnerships'> & Partial<P
  * challenge, per client address (`passkeySignIn`) and deployment-wide
  * (`passkeySignInGlobal`).
  */
-export type AuthRateLimitName = 'emailOtp' | 'emailOtpGlobal' | 'signUpOtpGlobal' | 'emailOtpAttempt' | 'emailChange' | 'admin' | 'invitation' | 'invitationGlobal' | 'workspaceCreate' | 'accountDelete' | 'passkeySignIn' | 'passkeySignInGlobal'
+export type AuthRateLimitName = 'emailOtp' | 'emailOtpClient' | 'emailOtpGlobal' | 'signUpOtpGlobal' | 'emailOtpAttempt' | 'emailChange' | 'admin' | 'invitation' | 'invitationGlobal' | 'workspaceCreate' | 'accountDelete' | 'passkeySignIn' | 'passkeySignInGlobal'
 
 /**
  * Guards auth-sensitive flows. Satisfied by `backend.limits`, which seeds
@@ -82,6 +83,12 @@ export interface AuthRateLimiter {
     ctx: Pick<AuthMutationCtx, 'runQuery' | 'runMutation'>,
     name: AuthRateLimitName,
     options?: { key?: string, throws?: boolean },
+  ): Promise<{ ok: boolean, retryAfter?: number }>
+  /** What {@link AuthRateLimiter.limit} would answer, spending nothing. Without it, a request its address's limit refuses still spends `emailOtpGlobal`. */
+  check?(
+    ctx: Pick<AuthMutationCtx, 'runQuery' | 'runMutation'>,
+    name: AuthRateLimitName,
+    options?: { key?: string },
   ): Promise<{ ok: boolean, retryAfter?: number }>
 }
 
@@ -119,7 +126,7 @@ export interface CanSignInInput {
   /**
    * At `user-create`, the ticket that admits the address while the app is
    * closed (the `access` key): `invite-code`, `access-link`,
-   * `invitation`, `waitlist`, `workspace-invitation`, `gift`, `domain` or
+   * `member-ticket`, `invitation`, `waitlist`, `workspace-invitation`, `gift`, `domain` or
    * `administrator`. `null` in an open phase, without `access`, for an
    * existing account and at the other purposes.
    */
@@ -328,8 +335,10 @@ export interface SignInAlert {
   os?: string
   /** It signed in with the account's recovery code, which always counts as a new device. */
   recovery: boolean
-  /** The session it opened: compare with `listSessions` to sign it out while it lasts. */
+  /** The session it opened. */
   sessionId?: string
+  /** Every session the device opened from then on, that one first: compare with `listSessions` to sign the device out while they last. */
+  sessionIds?: string[]
 }
 
 /** One of the caller's device sessions, as `listSessions` returns it. */

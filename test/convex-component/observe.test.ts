@@ -9,6 +9,7 @@ import { api, internal } from '#hub/component-api'
 import { aiSpendAlert, emailQuotaAlerts } from '../../src/convex/components/backend/alerts'
 import { addAiCost, AI_COST_RETENTION_MS, DAY_MS, dayOf } from '../../src/convex/components/backend/costs'
 import { MAINTENANCE_TASKS } from '../../src/convex/components/backend/maintenance'
+import type { Id } from '../../src/convex/components/backend/_generated/dataModel'
 
 // What AI costs per person, and the backend's alerts: a job step's usage is
 // added to its starter's day in the same mutation that records it on the
@@ -100,6 +101,22 @@ describe('what AI costs', () => {
       { who: user, name: 'Ada', email: 'ada@example.com', usd: 0.75, input: 200, output: 100, runs: 1 },
       { who: 'guest', usd: 0, input: 100, output: 50, runs: 0 },
     ])
+  })
+
+  test('a step\'s usage counts after its job ended, and after the job was deleted', async () => {
+    const jobId = await runningJob('u1')
+    await t.mutation(api.jobs.finish, { jobId, outcome: 'canceled' })
+    expect(await t.mutation(api.jobs.touch, { jobId, until: NOW + 60_000, attempt: true, lastError: 'late', usage: step(0.25) })).toEqual({ owner: 'workspace-1', userId: 'u1', ended: true })
+    // Only the usage joins it: an ended job has no lease, attempt or error left to change.
+    const job = await t.run(ctx => ctx.db.get('jobs', jobId as Id<'jobs'>))
+    expect(job).toMatchObject({ status: 'canceled', attempts: 0, usage: { usd: 0.25 } })
+    expect([job!.leaseUntil, job!.lastError]).toEqual([undefined, undefined])
+    await t.run(ctx => ctx.db.delete('jobs', jobId as Id<'jobs'>))
+    expect(await t.mutation(api.jobs.touch, { jobId, until: NOW + 60_000, usage: step(0.5) })).toBeNull()
+
+    const summary = await t.query(api.costs.summary, { since: NOW })
+    expect(summary).toMatchObject({ usd: 0.75, runs: 1 })
+    expect(summary.people.map(({ who, usd }) => ({ who, usd }))).toEqual([{ who: 'app', usd: 0.5 }, { who: 'u1', usd: 0.25 }])
   })
 
   test('visitors\' jobs spread over a few rows a day, which the summary lists as one guest', async () => {

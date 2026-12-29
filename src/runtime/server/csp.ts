@@ -46,6 +46,38 @@ export function allowOrigin(policy: Record<string, unknown>, chain: readonly str
   }
 }
 
+/** A deployment, by its client URL and its HTTP routes' origin. */
+export interface DeploymentUrls { url?: string, siteUrl?: string }
+
+/** A deployment's origins for a page's files and requests, and with `sockets` for its live connection. */
+function originsOf({ url, siteUrl }: DeploymentUrls, sockets: boolean): string[] {
+  const origins = [urlOrigin(url), urlOrigin(siteUrl)].filter(origin => origin !== null)
+  return [...new Set(sockets ? origins.flatMap(origin => [origin, origin.replace(/^http/, 'ws')]) : origins)]
+}
+
+/** The directives the base module lets the deployment through, with what each holds when the app wrote none. */
+const DEPLOYMENT_DIRECTIVES = { 'connect-src': ['\'self\''], 'img-src': ['\'self\'', 'data:'], 'media-src': ['\'self\''] } as const
+
+/**
+ * Point the policy at the deployment the server started with. The base
+ * module wrote it for the one the build knew (`built`), or left it alone
+ * when the build knew none: a page would then talk to a deployment its own
+ * policy blocks, or to anyone. The build's origins give way to `current`'s,
+ * and a directive nobody wrote starts as the base module starts it, with what
+ * `default-src` allows. `connect-src` stays as it is with `connect: false`
+ * (development, where the base module leaves it open).
+ */
+export function pointAtDeployment(policy: Record<string, unknown>, built: DeploymentUrls, current: DeploymentUrls, { connect }: { connect: boolean }): void {
+  for (const [name, baseline] of Object.entries(DEPLOYMENT_DIRECTIVES)) {
+    const sockets = name === 'connect-src'
+    if (policy[name] === false || (sockets && !connect)) continue
+    const old = new Set(originsOf(built, sockets))
+    const inherited = () => (sourcesOf(policy['default-src']) ?? []).filter(source => source === '\'self\'' || !source.startsWith('\''))
+    const sources = sourcesOf(policy[name])?.filter(source => !old.has(source)) ?? [...baseline, ...inherited()]
+    policy[name] = [...new Set([...sources, ...originsOf(current, sockets)])]
+  }
+}
+
 /**
  * The exceptions to the policy the build found reason for, each its own
  * switch (`runtimeConfig.backendPolicy`, server only): the rest of the
@@ -58,6 +90,8 @@ export interface PolicyExceptions {
   blobWorkers: boolean
   /** The browser's error reports go straight to the DSN's ingest. */
   directReports: boolean
+  /** The base module lets the deployment through (not with `convex.security: false`), so the policy follows the one the server starts with. */
+  deployment: boolean
 }
 
 /** Where a script's permissions come from: `script-src`, which falls back to `default-src`. */

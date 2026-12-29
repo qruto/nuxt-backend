@@ -13,7 +13,7 @@ import {
   type ProviderChange,
 } from './billing/settings'
 import type { InboundSyncReport } from '../convex/email/inbound/index'
-import { targetKeyRefusal } from './target'
+import { Interrupted } from './failure'
 import { emailSyncLines, inboundSyncLines, runEmailSync, runEmailSyncCommand, runInboundSync, type EmailSyncReport } from './email'
 
 /**
@@ -33,6 +33,8 @@ export interface ProviderFixReport {
   skipped: string[]
   /** An endpoint turned back on: deliveries the provider held back may be replayed. */
   reenabled: Array<'billing' | 'email'>
+  /** The providers that refused a change: its line says why. */
+  failed: Array<'billing' | 'email'>
 }
 
 /** Where deliveries held back while an endpoint was off are replayed from. */
@@ -56,6 +58,10 @@ async function readBilling(rootDir: string, prod: boolean, print: (line: string)
   const target = await billingProviderTarget(env, prod, async () => deployment.billingProvider)
   if (target && 'unsettled' in target) print(`[nuxt-backend] doctor --fix: the billing provider's settings are left alone. ${target.unsettled}`)
   if (!isPolarTarget(target)) return null
+  if (!prod && target.environment === 'production') {
+    print('[nuxt-backend] doctor --fix: the billing provider\'s settings are left alone. BACKEND_ENVIRONMENT is production here, so they are production\'s: change them with `npx nuxt-backend doctor --fix --prod --yes`.')
+    return null
+  }
   const provider = polarProvider(target)
   const plan = planWebhook(undefined, { prod, deployment, env: prod ? process.env : env })
   const [account, endpoint] = await Promise.all([readProviderAccount(provider), 'url' in plan ? readProviderEndpoint(provider, plan.url) : null])
@@ -87,11 +93,14 @@ async function fixBilling(rootDir: string, { prod, confirm, print, report, probe
     ...endpoint ? planEndpointChanges(endpoint, { routeHealthy }) : [],
   ]
   const accepted = await confirmed(changes, confirm, report)
-  if (accepted.length === 0) return
-  await applyProviderChanges(provider, endpoint, accepted)
-  for (const change of accepted) {
-    report.applied.push(change.key)
-    print(`[nuxt-backend] doctor --fix: billing provider: ${change.description}`)
+  const ofEndpoint = (change: ProviderChange) => change.key === 'webhook-enabled' || change.key === 'webhook-events'
+  // Two writes at the provider, each named once it is made: the second may be refused.
+  for (const made of [accepted.filter(change => !ofEndpoint(change)), accepted.filter(ofEndpoint)]) {
+    await applyProviderChanges(provider, endpoint, made)
+    for (const change of made) {
+      report.applied.push(change.key)
+      print(`[nuxt-backend] doctor --fix: billing provider: ${change.description}`)
+    }
   }
   if (accepted.some(change => change.key === 'webhook-enabled')) {
     report.reenabled.push('billing')
@@ -122,7 +131,8 @@ async function fixEmail(rootDir: string, { prod, confirm, print, report, probe, 
     report.skipped.push('email-webhook-enabled')
     return
   }
-  await emailSync(rootDir, { prod, enableWebhook: true })
+  const switched = await emailSync(rootDir, { prod, enableWebhook: true })
+  if (switched?.webhook.changed !== 'enabled') throw new Error(`the webhook ${url} was not turned back on: it is gone, or was changed since it was read.`)
   report.applied.push('email-webhook-enabled')
   report.reenabled.push('email')
   print(`[nuxt-backend] doctor --fix: email provider: ${change.description}`)
@@ -132,21 +142,23 @@ async function fixEmail(rootDir: string, { prod, confirm, print, report, probe, 
 /**
  * Apply, after confirmation, what the provider findings recommend. A
  * provider that cannot be read is left alone; a write the provider refuses
- * is printed and the rest goes on.
+ * is printed, counted as failed, and the rest goes on. Ctrl-C at a question
+ * ends the run.
  */
 export async function fixProviderSettings(rootDir: string, { prod, confirm, print, billing = true, email = true }: { prod: boolean, confirm: ConfirmChange, print: (line: string) => void, billing?: boolean, email?: boolean }, deps: ProviderFixDeps = {}): Promise<ProviderFixReport> {
-  const report: ProviderFixReport = { applied: [], skipped: [], reenabled: [] }
+  const report: ProviderFixReport = { applied: [], skipped: [], reenabled: [], failed: [] }
   const probe = deps.probe ?? probeWebhookRoute
   const emailSync = deps.emailSync ?? runEmailSync
-  const steps: Array<[string, () => Promise<void>]> = [
-    ...billing ? [['billing', () => fixBilling(rootDir, { prod, confirm, print, report, probe })] as [string, () => Promise<void>]] : [],
-    ...email ? [['email', () => fixEmail(rootDir, { prod, confirm, print, report, probe, emailSync })] as [string, () => Promise<void>]] : [],
-  ]
+  const steps: Array<['billing' | 'email', () => Promise<void>]> = []
+  if (billing) steps.push(['billing', () => fixBilling(rootDir, { prod, confirm, print, report, probe })])
+  if (email) steps.push(['email', () => fixEmail(rootDir, { prod, confirm, print, report, probe, emailSync })])
   for (const [provider, step] of steps) {
     try {
       await step()
     }
     catch (error) {
+      if (error instanceof Interrupted) throw error
+      report.failed.push(provider)
       print(`[nuxt-backend] doctor --fix: the ${provider} provider refused a change: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
@@ -159,8 +171,8 @@ export type EmailSyncFixOutcome = 'applied' | 'unchanged' | 'declined' | 'skippe
 
 /**
  * What a dry-run sync would change: an entry to create or update, a
- * provider id to store on the deployment for one it found, the webhook (a
- * new one's signing secret stored on the deployment), or a flow the
+ * provider id to store on the deployment for one it found, the webhook, its
+ * signing secret stored where the deployment has none, or a flow the
  * deployment does not run as declared, a removed one it still runs among
  * them. A backend older than `ids` and `flows.retired` reports neither.
  */
@@ -168,9 +180,10 @@ function emailSyncPlans(report: EmailSyncReport): string[] {
   const entries = report.log.filter(entry => entry.action === 'would-create' || entry.action === 'would-update').map(entry => `${entry.action === 'would-create' ? 'create' : 'update'} the ${entry.kind} ${entry.key}`)
   const ids = (report.ids ?? []).map(id => `store the provider's id for the ${id.kind} ${id.key} on the deployment`)
   const webhook = report.webhook.action === 'would-create' ? [`create the webhook ${report.webhook.url} and store its signing secret on the deployment as EMAIL_WEBHOOK_SECRET`] : report.webhook.action === 'would-update' ? [`give the webhook ${report.webhook.missingEvents.join(', ')}`] : []
+  const secret = report.webhook.changed === 'would-read-secret' ? ['store the webhook\'s signing secret on the deployment as EMAIL_WEBHOOK_SECRET'] : []
   const flows = (report.flows?.unsynced ?? []).map(flow => `configure the flow ${flow}`)
   const retired = (report.flows?.retired ?? []).map(flow => `stop the flow ${flow}, which \`email.lifecycle\` no longer declares`)
-  return [...entries, ...ids, ...webhook, ...flows, ...retired]
+  return [...entries, ...ids, ...webhook, ...secret, ...flows, ...retired]
 }
 
 /**
@@ -244,11 +257,6 @@ export async function syncEmailOnFix(rootDir: string, { prod, confirm, print }: 
 
 /** The dry run {@link syncEmailOnFix} asks about: its report and what it would change, or why there is nothing to ask. */
 async function planEmailSync(rootDir: string, prod: boolean, print: (line: string) => void, plan: typeof runEmailSync): Promise<EmailSyncFixOutcome | { report: EmailSyncReport, plans: string[] }> {
-  const refusal = targetKeyRefusal(rootDir, prod)
-  if (refusal) {
-    print(`[nuxt-backend] doctor --fix: email sync refused: ${refusal}`)
-    return 'failed'
-  }
   let report: EmailSyncReport | null
   try {
     report = await plan(rootDir, { prod, dryRun: true })

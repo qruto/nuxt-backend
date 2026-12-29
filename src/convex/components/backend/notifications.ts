@@ -263,7 +263,7 @@ async function itemOf(row: Doc<'notifications'>, names: ReturnType<typeof nameRe
   // An administrator who acted on the account, or as any account, is unnamed, and no id of another account leaves.
   const { kind, name } = row.impersonated
     ? { kind: 'administrator' as const, name: null }
-    : await partyOf(names, row.actorId, row.userId, row.actorId !== undefined && administratorActs({ type: row.type, actorId: row.actorId, subjectId: row.userId }))
+    : await partyOf(names, row.actorId, row.userId, row.actorId !== undefined && administratorActs({ type: row.type, actorId: row.actorId, subjectId: row.userId, entityId: row.entityId }))
   return {
     id: row._id as string,
     type: row.type,
@@ -454,7 +454,7 @@ export const recipient = query({
     const names = nameReader(ctx)
     const { kind, name } = impersonated
       ? { kind: 'administrator' as const, name: null }
-      : await partyOf(names, actorId, userId, actorId !== undefined && administratorActs({ type, actorId, subjectId: userId }))
+      : await partyOf(names, actorId, userId, actorId !== undefined && administratorActs({ type, actorId, subjectId: userId, entityId }))
     return {
       email: typeof user.email === 'string' && user.email ? user.email : null,
       locale: normalizeLocale((user as { locale?: unknown }).locale),

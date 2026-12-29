@@ -13,6 +13,8 @@ export const vSignInAlert = v.object({
   recovery: v.boolean(),
   /** The session it opened, while the Alerts section may sign it out. */
   sessionId: v.optional(v.string()),
+  /** Every session the device opened from then on, that one first. */
+  sessionIds: v.optional(v.array(v.string())),
 })
 
 /** A nullable optional field, as Better Auth's adapter writes one. */

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
- * One message of the Inbox tab: who wrote and when, where it came from and
- * what became of it; opened, its text, its attachments and, for a thread of
- * the support inbox, a reply form. The text is shown as text, never as markup.
+ * One message of the Inbox tab: who wrote and when, where it came from,
+ * whether its sender is proven and what became of it; opened, its text, its
+ * attachments and, for a thread of the support inbox, a reply form that
+ * names the addresses the reply goes to. The text is shown as text, never as markup.
  *
  * Internal: a part of `AdminInbox.vue`.
  *
@@ -24,6 +25,10 @@ const { t, openId, drafts } = props.tab
       <strong data-admin="inbox-sender">{{ tab.sender(row) }}</strong>
       <span data-admin="inbox-kind">{{ tab.kindName(row.kind) }}</span>
       <time data-admin="inbox-time">{{ tab.date(row.at) }}</time>
+      <span
+        v-if="row.verified === false"
+        data-admin="inbox-unverified"
+      >{{ t('inbox.unverified') }}</span>
       <span
         v-if="row.delivery"
         data-admin="inbox-delivery"
@@ -56,6 +61,12 @@ const { t, openId, drafts } = props.tab
           ({{ t('inbox.account', { name: row.account.name || row.account.email }) }})
         </template>
       </p>
+      <p
+        v-if="row.verified === false"
+        data-admin="inbox-warning"
+      >
+        {{ t('inbox.unverifiedHint') }}
+      </p>
       <h3
         data-admin="inbox-subject"
       >
@@ -82,13 +93,19 @@ const { t, openId, drafts } = props.tab
         data-admin="inbox-reply"
         @submit.prevent="tab.reply(row)"
       >
+        <p
+          :id="`${tab.id}-${row.id}-to`"
+          data-admin="inbox-to"
+        >
+          {{ row.replyTo?.length ? t('inbox.replyTo', { address: row.replyTo.join(', ') }) : t('inbox.replyToUnknown') }}
+        </p>
         <label>
           {{ t('inbox.replyLabel') }}
           <textarea
             v-model="drafts[row.id]"
             rows="5"
             maxlength="10000"
-            :aria-describedby="`${tab.id}-${row.id}-hint`"
+            :aria-describedby="`${tab.id}-${row.id}-to ${tab.id}-${row.id}-hint`"
           />
         </label>
         <p

@@ -35,6 +35,8 @@ export interface ProviderIds {
   /** Plan key → its gift products: the one-time purchase product per length in months, outside `products`. */
   passes?: Record<string, CatalogPassIds>
   meters: Record<string, CreditMeterIds>
+  /** Checkout field key → the field `--adopt` took over: the provider lists no tag of the package's on it. */
+  checkoutFields?: Record<string, string>
   /** Quota key → what it counts (its `description`): what a feature read reports, granted or not. */
   quotas?: Record<string, string>
   /** The free plan's key: what every billing entity starts on, and returns to when a paid plan ends. */
@@ -54,13 +56,15 @@ function idsIn(ids: ProviderIds | undefined): Set<string> {
 }
 
 /**
- * The provider's products, those the last sync wrote an id for first: the
- * sync finds a product by its catalog key, which another app in the same
- * account may use too, and takes the first that carries it.
+ * The provider's products, those the last sync wrote an id for first, and
+ * of either, those on sale before the archived: the sync finds a product by
+ * its catalog key, which another app in the same account may use too, and
+ * takes the first that carries it.
  */
 export function ownFirst(products: readonly ProviderProduct[], previous: ProviderIds | undefined): { products: ProviderProduct[], own: ReadonlySet<string> } {
   const own = idsIn(previous)
-  return { products: [...products.filter(product => own.has(product.id)), ...products.filter(product => !own.has(product.id))], own }
+  const rank = ({ id, archived }: ProviderProduct) => (own.has(id) ? 0 : 2) + (archived ? 1 : 0)
+  return { products: [...products].sort((a, b) => rank(a) - rank(b)), own }
 }
 
 /**
@@ -89,7 +93,8 @@ export function stillAdopted(previous: Readonly<Record<string, string>>, listed:
 }
 
 export interface SyncLogEntry {
-  action: 'created' | 'exists' | 'adopted' | 'would-create' | 'updated' | 'would-update' | 'attached' | 'would-attach' | 'detached' | 'would-detach' | 'archived' | 'would-archive' | 'drift' | 'warn'
+  /** `warn` asks for a look; `failed` is a step that did not take, which the run ends with as an error. */
+  action: 'created' | 'exists' | 'adopted' | 'would-create' | 'updated' | 'would-update' | 'attached' | 'would-attach' | 'detached' | 'would-detach' | 'archived' | 'would-archive' | 'drift' | 'warn' | 'failed'
   kind: 'meter' | 'feature' | 'product' | 'webhook' | 'checkout-field' | 'currency' | 'discount'
   key: string
   id?: string

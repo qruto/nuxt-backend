@@ -59,6 +59,12 @@ onMounted(() => void tab.loadCaps())
       <AdminWaitlistFilter :tab="tab" />
       <AdminWaitlistActions :tab="tab" />
       <p
+        v-if="tab.listed.value === 'declined'"
+        data-admin="hint"
+      >
+        {{ t('waitlist.declinedHint') }}
+      </p>
+      <p
         v-if="!entries.length"
         data-admin="waitlist-empty"
         role="status"

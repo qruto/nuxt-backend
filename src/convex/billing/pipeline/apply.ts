@@ -68,17 +68,22 @@ import type { BillingProviderName } from '../providers/types.js'
 //
 // A subscription moves no credit of its own while it runs. Credits are
 // granted by paid orders alone (`order.grant`): once per order, and for a
-// subscription's charge under `(subscriptionId, the subscription's current
-// period start)`, where a second grant replaces the first. So a plan
-// change paid inside a period gives the new plan's credits in full and
-// the old plan's remainder lapses, the next period's paid order replaces
-// the last period's grant, and a renewal that fails grants nothing: the
-// credits already granted stay until the recovery's order replaces them
-// or the subscription ends (`plan.lapse`). The period's end is the date
-// shown beside them, not a cut. A charge of a subscription that has ended,
-// or is of the free product by now, is recorded and announced and grants
-// nothing: there is no plan left to hold the credits. The plan's features
-// follow the status instead ({@link keepsPlan}).
+// subscription's charge under the subscription's current period. The first
+// charge of a period grants its plan's credits whole and replaces the last
+// period's. A change of plan that keeps the period (same start, same end)
+// replaces nothing: what was left stays, and its charge adds the difference
+// between the two plans' credits for the share of the period that is left
+// (the ledger's `changeWithin`; an equal or a smaller plan adds nothing).
+// Which of the two a charge is, the stored period says, not the amount: a
+// change that starts a new period (monthly to yearly, or a provider that
+// restarts it with every change) is that period's first charge. A renewal
+// that fails grants nothing: the credits already granted stay until the
+// recovery's order replaces them or the subscription ends (`plan.lapse`).
+// The period's end is the date shown beside them, not a cut. A charge of a
+// subscription that has ended, or is of the free product by now, is
+// recorded and announced and grants nothing: there is no plan left to hold
+// the credits. The plan's features follow the status instead
+// ({@link keepsPlan}).
 
 /** An object type written out, so a derived row reads (and compares) as its fields. */
 type Fields<T> = { [K in keyof T]: T[K] }
@@ -95,7 +100,7 @@ interface Stored {
  * is of the catalog's free product now, so it is no paid plan. `activated`:
  * it was `active` at least once, so a trial's first charge has been paid.
  */
-export type SubscriptionRow = Fields<Omit<ProviderSubscription, 'id' | 'entityId' | 'checkoutKey' | 'updatedAt'> & Stored & { subscriptionId: string, entityId: string, free: boolean, activated: boolean }>
+export type SubscriptionRow = Fields<Omit<ProviderSubscription, 'id' | 'entityId' | 'checkoutKey' | 'cancellationReason' | 'updatedAt'> & Stored & { subscriptionId: string, entityId: string, free: boolean, activated: boolean }>
 
 /** An order's stored state: `billingOrderFields` with what was taken back of it, and whether its payment was announced. */
 export type OrderRow = Fields<Omit<ProviderOrder, 'id' | 'entityId' | 'checkoutKey' | 'updatedAt'> & Stored & {
@@ -171,11 +176,14 @@ export type LedgerMove
    * Grant what a paid order buys. A pack's credits, keyed by the order. A
    * plan's, keyed by the order and by `(subscriptionId, periodStart)`,
    * where `periodStart` is the subscription's current period start (never
-   * a date of the order's own lines): a second grant under that key, or
-   * the next period's, replaces the subscription's plan grant instead of
-   * adding to it. `periodEnd` is the date shown, not a cut.
+   * a date of the order's own lines): the next period's grant replaces the
+   * subscription's plan grant instead of adding to it, and a change of plan
+   * inside the period adds the difference for the time left. `periodEnd`
+   * is the date shown, not a cut, and what that time is counted to. `trial`:
+   * nothing was paid yet, so a yearly plan grants one month, and the year
+   * with its first payment.
    */
-  = | { kind: 'order.grant', orderId: string, productId: string | null, subscriptionId: string | null, periodStart: number | null, periodEnd: number | null }
+  = | { kind: 'order.grant', orderId: string, productId: string | null, subscriptionId: string | null, periodStart: number | null, periodEnd: number | null, trial?: true }
   /** Take back what the order granted, up to the share its refunds and disputes hold now: a refund, or a dispute opened. Key: the refund. */
     | { kind: 'order.revoke', orderId: string, refundId: string }
   /** Give back what a refund that failed, or a dispute that was won, had taken, down to that share. Key: the refund. */
@@ -295,11 +303,14 @@ const unordered = (row: Stored, incoming: { version: number, source: StateSource
 
 /** The row a subscription state would be stored as. */
 function subscriptionRowOf(row: SubscriptionRow | null, incoming: IncomingSubscription): SubscriptionRow {
-  const { id, entityId: _claimed, checkoutKey: _key, updatedAt: _updatedAt, ...state } = incoming.subscription
+  const { id, entityId: _claimed, checkoutKey: _key, cancellationReason: _reason, updatedAt: _updatedAt, ...state } = incoming.subscription
   // A trial the provider names no more ended where the paid period starts (Creem keeps no end of its own after an end-trial, #292), and stays on record after.
   const trialEnd = state.trialEnd ?? (row?.status === 'trialing' && state.status !== 'trialing' && state.status !== 'ended' ? state.currentPeriodStart : row?.trialEnd ?? null)
+  // A start does not move: the first one named stands.
+  const startedAt = row?.startedAt ?? state.startedAt
   return {
     ...state,
+    ...(startedAt === undefined ? {} : { startedAt }),
     trialEnd,
     provider: incoming.provider,
     subscriptionId: id,
@@ -313,7 +324,7 @@ function subscriptionRowOf(row: SubscriptionRow | null, incoming: IncomingSubscr
 
 const sameChange = (a: PendingChange | null, b: PendingChange | null): boolean => a === b || (a !== null && b !== null && a.productId === b.productId && a.appliesAt === b.appliesAt)
 
-/** Whether two rows hold the same state, their versions aside. */
+/** Whether two rows hold the same state, their versions and the start aside. */
 function sameSubscription(a: SubscriptionRow, b: SubscriptionRow): boolean {
   return a.customerId === b.customerId
     && a.productId === b.productId
@@ -394,9 +405,10 @@ export function applySubscription(row: SubscriptionRow | null, incoming: Incomin
   const kept = subscriptionKept(row, incoming)
   if (kept) return kept
   const next = subscriptionRowOf(row, incoming)
-  if (row && sameSubscription(row, next)) return repeat(row.providerUpdatedAt, incoming.version)
+  // A row from before the start was kept takes it from the first state that names it.
+  if (row && sameSubscription(row, next)) return row.startedAt === next.startedAt ? repeat(row.providerUpdatedAt, incoming.version) : subscriptionWrite(row, next, incoming)
   if (row && unordered(row, incoming)) return refetchOf('subscription', next.subscriptionId)
-  return subscriptionWrite(row, next)
+  return subscriptionWrite(row, next, incoming)
 }
 
 /** Why a state is not even compared with the row: the free product's, one to read first, a row that ended, an older version. `null` when it is to be compared. */
@@ -409,10 +421,10 @@ function subscriptionKept(row: SubscriptionRow | null, incoming: IncomingSubscri
   return incoming.version < row.providerUpdatedAt ? nothing('stale') : null
 }
 
-/** The new state in place of the row, with the effects of what changed and the lapse of a plan that ended. */
-function subscriptionWrite(row: SubscriptionRow | null, next: SubscriptionRow): Applied<SubscriptionRow> {
-  const effects = subscriptionChanges(row, next).map((kind): Effect => ({
-    id: `sub:${next.provider}:${next.subscriptionId}:${kind}:${next.providerUpdatedAt}`,
+/** The effects of what changed between two states of a subscription, keyed by `at`: the state's version, or when the backend itself changed it. */
+export function subscriptionEffects(row: SubscriptionRow | null, next: SubscriptionRow, at: number, cancellationReason?: string): Effect[] {
+  return subscriptionChanges(row, next).map((kind): Effect => ({
+    id: `sub:${next.provider}:${next.subscriptionId}:${kind}:${at}`,
     kind,
     provider: next.provider,
     entityId: next.entityId,
@@ -423,8 +435,14 @@ function subscriptionWrite(row: SubscriptionRow | null, next: SubscriptionRow): 
       status: next.status,
       previousStatus: row?.status ?? null,
       currentPeriodEnd: next.currentPeriodEnd,
+      ...(kind === 'subscription.canceled' && cancellationReason ? { reason: cancellationReason } : {}),
     },
   }))
+}
+
+/** The new state in place of the row, with the effects of what changed and the lapse of a plan that ended. */
+function subscriptionWrite(row: SubscriptionRow | null, next: SubscriptionRow, { subscription: { cancellationReason } }: IncomingSubscription): Applied<SubscriptionRow> {
+  const effects = subscriptionEffects(row, next, next.providerUpdatedAt, cancellationReason)
   // Whatever the row ran as: one that was charged while still `incomplete` and then ended holds a grant too.
   const lapses = row !== null && !row.free && (next.status === 'ended' || next.free)
   const ledger: LedgerMove[] = lapses ? [{ kind: 'plan.lapse', subscriptionId: next.subscriptionId, version: next.providerUpdatedAt }] : []
@@ -577,6 +595,7 @@ function grantOf(order: OrderRow, subscription: SubscriptionRow | null): LedgerM
     subscriptionId: order.subscriptionId,
     periodStart: subscription?.currentPeriodStart ?? null,
     periodEnd: subscription ? subscription.currentPeriodEnd ?? order.periodEnd : null,
+    ...(subscription?.status === 'trialing' && order.amount === 0 ? { trial: true as const } : {}),
   }]
 }
 

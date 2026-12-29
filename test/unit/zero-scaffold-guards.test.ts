@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +11,7 @@ import { repairProjectFiles } from '../../src/cli/repair'
 import { runConvex } from '#hub/convex-cli'
 import { applyProductionPosture, type PreflightFinding } from '../../src/diagnostics/findings'
 import { managedFilesFinding, managedHash, managedState, stamped, syncManagedFiles } from '../../src/managed-files'
+import { definesStream } from '../../src/backend-sources'
 import { keepManagedFiles, watchManagedFiles } from '../../src/scaffold'
 import { BACKEND_FILE_TEMPLATES, MANAGED_FILE_TEMPLATES, managedTemplates } from '../../src/templates'
 import { createPolarFake } from '../fixtures/polar-fake/server'
@@ -127,6 +128,32 @@ describe('the streaming component', () => {
     rmSync(join(rootDir, 'backend/echo.ts'))
     expect(keepManagedFiles(rootDir, () => {})).toEqual(['backend/convex.config.ts'])
     expect(mounts()).toBe(false)
+  })
+
+  it.skipIf(process.platform === 'win32')('is looked for past a link whose file is gone', () => {
+    starter()
+    symlinkSync(join(rootDir, 'gone.ts'), join(rootDir, 'backend/a-link.ts'))
+    expect(definesStream(rootDir)).toBe(false)
+    write('echo.ts', STREAM)
+    expect(definesStream(rootDir)).toBe(true)
+  })
+
+  it('does not end `nuxt-backend dev` when a check of the directory fails', async () => {
+    starter()
+    write('echo.ts', STREAM)
+    rmSync(join(rootDir, 'backend/convex.config.ts'))
+    mkdirSync(join(rootDir, 'backend/convex.config.ts'))
+    const logged: string[] = []
+    const stop = watchManagedFiles(rootDir, line => logged.push(line))
+    try {
+      await vi.waitFor(() => {
+        write('echo.ts', STREAM)
+        expect(logged.join('\n')).toContain('Could not check the functions directory')
+      }, { timeout: 10_000, interval: 300 })
+    }
+    finally {
+      stop()
+    }
   })
 
   it('is mounted while `nuxt-backend dev` runs, once a file defines the first stream', async () => {

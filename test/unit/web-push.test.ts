@@ -78,7 +78,9 @@ describe('what a push service answers', () => {
     expect(pushOutcome(404, null, 60_000)).toEqual({ kind: 'gone' })
     expect(pushOutcome(410, null, 60_000)).toEqual({ kind: 'gone' })
     expect(pushOutcome(413, null, 60_000)).toEqual({ kind: 'too-large' })
-    expect(pushOutcome(429, '30', 60_000)).toEqual({ kind: 'retry', retryAfterMs: 30_000 })
+    expect(pushOutcome(429, '90', 60_000)).toEqual({ kind: 'retry', retryAfterMs: 90_000 })
+    // A longer wait than the usual one is kept to; a shorter one, or none, is not.
+    expect(pushOutcome(503, '0', 60_000)).toEqual({ kind: 'retry', retryAfterMs: 60_000 })
     expect(pushOutcome(503, null, 60_000)).toEqual({ kind: 'retry', retryAfterMs: 60_000 })
     expect(pushOutcome(403, null, 60_000)).toEqual({ kind: 'refused', status: 403 })
     expect(pushOutcome(400, null, 60_000)).toEqual({ kind: 'refused', status: 400 })

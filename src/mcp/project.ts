@@ -62,7 +62,7 @@ export function projectTools(): DevTool[] {
       description: `The messages the dev deployment sent to one of the email provider's test addresses (${DEFAULT_INBOX_ADDRESS} by default, or delivered+<label>@resend.dev), newest first, with the newest sign-in code: how an agent finishes an email-code sign-in with no mailbox. As \`npx nuxt-backend email inbox --json\` reads it; refused on any deployment whose BACKEND_ENVIRONMENT is not \`development\`.`,
       input: z.object({ address: z.string().max(200).default(DEFAULT_INBOX_ADDRESS).describe('The test address the code was sent to') }),
       run: async ({ address }, { rootDir, prod }) => {
-        const refusal = inboxRefusal(rootDir, { prod, address })
+        const refusal = await inboxRefusal(rootDir, { prod, address })
         if (refusal) throw new ToolRefusal(refusal)
         const environment = await deploymentBackendEnvironment(rootDir)
         if (environment !== 'development') {

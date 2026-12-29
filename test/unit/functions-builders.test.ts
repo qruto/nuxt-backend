@@ -11,14 +11,16 @@ function fakeBuilders() {
   return { query: builder as never, mutation: builder as never, action: builder as never }
 }
 
+/** A caller whose account and session are live unless a row says otherwise. */
 function ctxWith(claims: Record<string, unknown> | null, rowsByModel: Record<string, unknown> = {}) {
+  const rows: Record<string, unknown> = { user: { role: 'user' }, session: { userId: claims?.subject }, ...rowsByModel }
   return {
     auth: { getUserIdentity: vi.fn(async () => claims) },
-    runQuery: vi.fn(async (_reference: unknown, args: { model: string }) => rowsByModel[args.model] ?? null),
+    runQuery: vi.fn(async (_reference: unknown, args: { model: string }) => rows[args.model] ?? null),
   }
 }
 
-const claims = { subject: 'user-1', email: 'a@b.co', name: 'Ada', role: 'admin', activeOrganizationId: 'org-1' }
+const claims = { subject: 'user-1', email: 'a@b.co', name: 'Ada', role: 'admin', activeOrganizationId: 'org-1', sessionId: 'session-1' }
 
 /** Define a function through a tier builder and invoke its composed handler. */
 async function invoke(
@@ -50,7 +52,8 @@ describe('createFunctions tiers', () => {
     const seen = await invoke(workspace, 'query', ctx, c =>
       (c as { workspace: { id: string, role: string } }).workspace)
     expect(seen).toStrictEqual({ id: 'org-1', slug: 'acme', name: 'Acme', role: 'owner' })
-    expect(ctx.runQuery).toHaveBeenCalledTimes(2)
+    // The account, the session, the membership and the workspace.
+    expect(ctx.runQuery).toHaveBeenCalledTimes(4)
 
     await expect(invoke(workspace, 'query', ctxWith(claims, {}), () => 'unreachable')).rejects.toThrow(/not a member/)
     // A membership of a workspace deleted since is no membership.
@@ -131,7 +134,7 @@ describe('createFunctions tiers', () => {
       const visit = { ...recent, impersonatedBy: 'admin-2' }
       expect(await refusal(invoke(authed, 'mutation', ctxWith(visit, rows), () => 'x', { recentSignIn: true }))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
       const { sessionId: _sessionId, ...sessionless } = recent
-      expect(await refusal(invoke(authed, 'mutation', ctxWith(sessionless, rows), () => 'x', { recentSignIn: true }))).toMatchObject({ code: 'reauthentication_required' })
+      expect(await refusal(invoke(authed, 'mutation', ctxWith(sessionless, rows), () => 'x', { recentSignIn: true }))).toMatchObject({ code: 'unauthenticated' })
     })
 
     it('is asked last: someone who may not act at all is told so, never asked to sign in again first', async () => {
@@ -159,15 +162,26 @@ describe('createFunctions tiers', () => {
     })
   })
 
-  it('reads the account fresh on every tier\'s writes, so a ban lands at once; reads use the token\'s claims', async () => {
+  it('reads the account fresh on every write and every member read, so a ban lands at once; a user read uses the token\'s claims', async () => {
     const { authed, workspace } = createFunctions(fakeBuilders(), { components })
     const banned = { user: { role: 'admin,editor', banned: true }, member: { role: 'owner' }, organization: { slug: 'acme', name: 'Acme' } }
     for (const tier of [authed, workspace]) {
       for (const kind of ['mutation', 'action'] as const) {
         await expect(invoke(tier, kind, ctxWith({ ...claims, role: 'admin,editor' }, banned), () => 'x'), kind).rejects.toThrow(/banned/)
       }
-      expect(await invoke(tier, 'query', ctxWith({ ...claims, role: 'admin,editor' }, banned), () => 'read')).toBe('read')
     }
+    await expect(invoke(workspace, 'query', ctxWith({ ...claims, role: 'admin,editor' }, banned), () => 'x')).rejects.toThrow(/banned/)
+    expect(await invoke(authed, 'query', ctxWith({ ...claims, role: 'admin,editor' }, banned), () => 'read')).toBe('read')
+  })
+
+  it('reads the session beside the account, so one ended since the token is refused at once; a user read uses the token\'s claims', async () => {
+    const { authed, workspace, admin } = createFunctions(fakeBuilders(), { components })
+    const ended = { user: { role: 'admin' }, session: null, member: { role: 'owner' }, organization: { slug: 'acme', name: 'Acme' } }
+    const signedIn = { ...claims, authTime: Date.now() }
+    for (const [tier, kinds] of [[authed, ['mutation', 'action']], [workspace, ['query', 'mutation', 'action']], [admin, ['query', 'mutation', 'action']]] as const) {
+      for (const kind of kinds) await expect(invoke(tier, kind, ctxWith(signedIn, ended), () => 'x'), kind).rejects.toMatchObject({ data: { code: 'unauthenticated' } })
+    }
+    expect(await invoke(authed, 'query', ctxWith(signedIn, ended), () => 'read')).toBe('read')
   })
 
   it('consumes the tier rate limit on mutations, keyed by user', async () => {

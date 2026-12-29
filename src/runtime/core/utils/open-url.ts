@@ -58,11 +58,11 @@ export function openUrl(url: string, options: { redirect?: boolean } = {}): void
         if (diagnostics.enabled) console.warn(`[nuxt-backend] openUrl(): ${target.protocol}//${target.host} was not opened: the new tab kept its opener. Pass { redirect: true } to open it in place.`)
         return
       }
-      // fallow-ignore-next-line security-sink -- provider-issued destination, scheme-checked above; verified 2026-12-10
+      // fallow-ignore-next-line security-sinks -- provider-issued destination, scheme-checked above; verified 2026-12-10
       tab.location.href = target.href
       return
     }
   }
-  // fallow-ignore-next-line security-sink -- provider-issued destination, scheme-checked above; verified 2026-12-10
+  // fallow-ignore-next-line security-sinks -- provider-issued destination, scheme-checked above; verified 2026-12-10
   window.location.href = target.href
 }

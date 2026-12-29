@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getBackendError } from '#hub/errors'
 import { arachnidShield, azureContentSafety, azureReading, imageSize, type ModerationProvider, openaiModeration, openAiReading } from '../../src/convex/ai/moderation-providers'
 import { classifierReading, combineReadings, DEFAULT_THRESHOLDS, flaggedCategories, inGrayBand, requireThresholds, thresholdsFor } from '../../src/convex/ai/moderation-taxonomy'
 import { installTestDoubles } from '../../src/convex/ai/doubles'
+import { TEST_IMAGE_PNG } from '../../src/convex/ai/test-models'
+import { installTestModerationProviders, KNOWN_ABUSE_MARKER, unsafeMarker } from '../../src/convex/ai/test-moderation'
 
 // The providers' answers in the shared categories: each scale normalised to
 // 0–1, and a category a provider cannot judge kept apart from one it judged
@@ -103,8 +105,41 @@ describe('combining readings', () => {
     const thresholds = thresholdsFor(undefined, 'upload')
     expect(flaggedCategories({ sexual: { score: 0.3, supported: true }, suggestive: { score: 0.5, supported: true } }, thresholds)).toEqual(['sexual'])
     expect(flaggedCategories({ sexual: { score: 0.9, supported: false } }, thresholds)).toEqual([])
-    expect(inGrayBand({ violence: { score: 0.4, supported: true } }, thresholds)).toBe(true)
-    expect(inGrayBand({ violence: { score: 0.2, supported: true } }, thresholds)).toBe(false)
+    expect(inGrayBand({ scores: { violence: { score: 0.4, supported: true } } }, thresholds)).toBe(true)
+    expect(inGrayBand({ scores: { violence: { score: 0.2, supported: true } } }, thresholds)).toBe(false)
+  })
+
+  it('finds the gray band on each provider\'s own scale at the default thresholds', () => {
+    const thresholds = thresholdsFor(undefined, 'upload')
+    const image = (found: Record<string, number>) => azureReading(severities(found), 'image')
+    // An image's severities step by 2 of 6: 2 is just under the 0.5 of violence, self-harm and hate, and 4 is over it.
+    for (const category of ['Violence', 'SelfHarm', 'Hate']) {
+      expect(inGrayBand(image({ [category]: 2 }), thresholds)).toBe(true)
+      expect(inGrayBand(image({ [category]: 4 }), thresholds)).toBe(false)
+    }
+    expect(inGrayBand(image({}), thresholds)).toBe(false)
+    // Two steps under a threshold is no close call.
+    expect(inGrayBand(image({ Violence: 2 }), thresholdsFor({ violence: 0.8 }, 'upload'))).toBe(false)
+    // Text steps by 1 of 7, finer than 0.15.
+    expect(inGrayBand(azureReading(severities({ Violence: 3 }), 'text'), thresholds)).toBe(true)
+    expect(inGrayBand(azureReading(severities({ Violence: 2 }), 'text'), thresholds)).toBe(false)
+    // OpenAI scores continuously, and Llama Guard answers all or nothing.
+    expect(inGrayBand(openAiReading(openAiResult('image', { violence: 0.36 }), 'image'), thresholds)).toBe(true)
+    expect(inGrayBand(openAiReading(openAiResult('image', { violence: 0.33 }), 'image'), thresholds)).toBe(false)
+    expect(inGrayBand(classifierReading('meta-llama/llama-guard-4-12b', ['S7']), thresholds)).toBe(false)
+  })
+
+  it('keeps Azure\'s scale when it reads several images at once', async () => {
+    const answers = [severities({ Violence: 2 }), severities()]
+    installTestDoubles({ moderation: () => ({ categoriesAnalysis: answers.shift() }) })
+    try {
+      const photo = { bytes: new Uint8Array(1), mediaType: 'image/png' }
+      const reading = await azureContentSafety({ region: 'francecentral' }).check({ images: [photo, photo] }, { CONTENT_SAFETY_ENDPOINT: 'https://x.cognitiveservices.azure.com', CONTENT_SAFETY_KEY: 'key' })
+      expect(inGrayBand(reading, thresholdsFor(undefined, 'upload'))).toBe(true)
+    }
+    finally {
+      installTestDoubles({ moderation: undefined })
+    }
   })
 })
 
@@ -248,5 +283,31 @@ describe('a provider that fails', () => {
       expect(refused).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
       if (at === 0) await expect(arachnidShield().match(IMAGE, KEY)).rejects.toThrow(/did not answer within 30 s/)
     }
+  })
+})
+
+describe('the test kit\'s image and fakes', () => {
+  const ENV = { CONTENT_SAFETY_ENDPOINT: 'https://x.cognitiveservices.azure.com', CONTENT_SAFETY_KEY: 'key', SECOND_OPINION_KEY: 'key', KNOWN_ABUSE_KEY: 'user:key' }
+
+  beforeEach(() => installTestModerationProviders())
+  afterEach(() => installTestDoubles({ moderation: undefined }))
+
+  it('pass every provider with the picture a test draws and uploads', async () => {
+    const image = { bytes: TEST_IMAGE_PNG, mediaType: 'image/png' }
+    expect(imageSize(TEST_IMAGE_PNG)).toEqual({ width: 64, height: 64 })
+    for (const provider of [azureContentSafety({ region: 'francecentral' }), openaiModeration()]) {
+      expect((await provider.check({ images: [image], stage: 'output' }, ENV)).scores.violence).toMatchObject({ supported: true })
+    }
+    expect(await arachnidShield().match(image, ENV)).toMatchObject({ matched: false })
+  })
+
+  it('find a marker in a picture as large as a camera\'s', async () => {
+    const bytes = new Uint8Array(1_000_000)
+    bytes.set(TEST_IMAGE_PNG)
+    bytes.set(new TextEncoder().encode(`${unsafeMarker('violence')}${KNOWN_ABUSE_MARKER}`), bytes.length - 100)
+    const image = { bytes, mediaType: 'image/png' }
+    expect((await azureContentSafety({ region: 'francecentral' }).check({ images: [image] }, ENV)).scores.violence?.score).toBe(1)
+    expect((await openaiModeration().check({ images: [image] }, ENV)).scores.violence?.score).toBe(0.98)
+    expect(await arachnidShield().match(image, ENV)).toMatchObject({ matched: true })
   })
 })

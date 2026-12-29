@@ -5,6 +5,9 @@ import {
   checkQueuePolicy,
   comingStarts,
   dedicatedInEffect,
+  type JobMade,
+  madeAfter,
+  madeCost,
   type PickJob,
   pickStarts,
   POSITION_HORIZON,
@@ -149,6 +152,40 @@ describe('retries and windows', () => {
 
   it('aligns a daily window to 00:00 UTC', () => {
     expect(windowStartOf(Date.UTC(2026, 9, 27, 23, 58), DAY)).toBe(Date.UTC(2026, 9, 27))
+  })
+})
+
+describe('what a canceled job made', () => {
+  const began = { began: true }
+  const made = { ended: { made: true } }
+  const failed = { ended: { made: false } }
+  const reported = { reported: true }
+  const after = (...events: Parameters<typeof madeAfter>[1][]) =>
+    events.reduce<JobMade | undefined>((sum, event) => madeAfter(sum, event) ?? sum, undefined)
+  const cost = (row: { made?: JobMade, done?: number, total?: number }) =>
+    madeCost({ cost: 30, made: row.made, progress: row.total === undefined ? undefined : { done: row.done ?? 0, total: row.total } })
+
+  it('costs nothing before a step made something, whatever the job reported', () => {
+    expect(cost({})).toBe(0)
+    expect(cost({ made: after(began, failed), done: 2, total: 6 })).toBe(0)
+  })
+
+  it('costs the share it reported, and one more piece for what was made since', () => {
+    expect(cost({ made: after(began, made, reported), done: 1, total: 6 })).toBe(5)
+    expect(cost({ made: after(began, made, reported, began, made), done: 1, total: 6 })).toBe(10)
+    // Two steps for one piece: an outline, then its drawing.
+    expect(cost({ made: after(began, made, reported, began, made, began, made), done: 1, total: 6 })).toBe(10)
+  })
+
+  it('counts each of the steps that ran at once', () => {
+    expect(cost({ made: after(began, began, began, made, made, made), done: 0, total: 6 })).toBe(15)
+    expect(cost({ made: after(began, began, began, made, made, failed), done: 0, total: 6 })).toBe(10)
+  })
+
+  it('never costs more than the job holds, and costs all of it without a report', () => {
+    expect(cost({ made: after(began, made), done: 6, total: 6 })).toBe(30)
+    expect(cost({ made: after(began, made) })).toBe(30)
+    expect(cost({ made: after(began, made), done: 0, total: 0 })).toBe(30)
   })
 })
 

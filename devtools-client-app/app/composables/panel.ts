@@ -100,7 +100,7 @@ export function usePanel() {
  */
 export async function openBackendFile(file: string): Promise<void> {
   const filepath = await store.resolveSource(file)
-  // fallow-ignore-next-line security-sink -- a same-origin path on the panel's own dev server; the file is resolved server-side inside the functions directory; verified 2026-09-27
+  // fallow-ignore-next-line security-sinks -- a same-origin path on the panel's own dev server; the file is resolved server-side inside the functions directory; verified 2026-09-27
   if (filepath) await fetch(`/__open-in-editor?file=${encodeURIComponent(filepath)}`)
 }
 

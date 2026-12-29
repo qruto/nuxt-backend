@@ -1,16 +1,18 @@
-import type { DefaultFunctionArgs, FunctionReference } from 'convex/server'
+import type { FunctionReference } from 'convex/server'
 import { computed, inject, ref, watch, type ComputedRef, type Ref } from 'vue'
-import { useRoute } from '#imports'
+import { useRoute, useRouter } from '#imports'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import type { AdminAccess, AccessPhaseState, AdmitResult, MemberTicket } from '../../../convex/access/index'
 import type { AccessPhase, InviteKind, InviteStatus } from '../../../convex/access/tickets'
 import { normalizeShareCode } from '../../../convex/billing/referrals/rules'
 import { useActions } from '../../core/utils/actions'
+import { adminCalls, useAdminRead } from '../../core/utils/admin-read'
 import type { BackendError } from '../../core/utils/backend-error'
 import { forgetInvite, keepInvite, keptInvite, takeInviteFromAddress } from '../utils/kept-invite'
 import { onPageOpen } from '../../core/utils/page-open'
 import { diagnostics } from '../../core/utils/diagnostics'
 import { awaitable, useLiveQuery } from '../../core/utils/live-query'
+import { useSessionGate } from '../../core/utils/session-gate'
 import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 import { usePageOrigin } from '../../core/utils/page-origin'
@@ -166,6 +168,7 @@ export interface UseInviteReturn {
 export function useInvite(options: UseInviteOptions = {}): UseInviteReturn {
   const api = useBackendNamespace<AccessApiRefs>('access', 'useInvite', options.api)
   const route = useRoute()
+  const router = useRouter()
   const loginPath = usePagePath('login')
   const landing = usePagePath('referral')
   // A referral is only carried back to a page that can claim it: the referral page, over the app's claim.
@@ -188,7 +191,7 @@ export function useInvite(options: UseInviteOptions = {}): UseInviteReturn {
     // A link's token leaves the address at once, so it is kept first: a check
     // that fails (a limit, the network) loses nothing, and a reload checks
     // the kept one again.
-    const code = (codeOrToken ?? takeInviteFromAddress() ?? keptInvite() ?? '').trim()
+    const code = (codeOrToken ?? takeInviteFromAddress(router) ?? keptInvite() ?? '').trim()
     if (!code) {
       status.value = 'unknown'
       return status.value
@@ -221,7 +224,7 @@ export function useInvite(options: UseInviteOptions = {}): UseInviteReturn {
     const auth = inject(ConvexAuthStateKey, null)
     const open = () => {
       // The link's token leaves the address at once, kept for the tab, so a reload while the session settles still has it.
-      const taken = takeInviteFromAddress()
+      const taken = takeInviteFromAddress(router)
       if (taken) {
         keepInvite(taken)
         kept.value = true
@@ -296,36 +299,16 @@ export interface UseAdminAccessReturn {
  */
 export function useAdminAccess(options: UseAdminAccessOptions = {}): UseAdminAccessReturn {
   const api = useBackendNamespace<AccessApiRefs>('access', 'useAdminAccess', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
-  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api.getAdminAccess, () => (signedOut.value ? 'skip' : {}))
-  const actions = useActions({ signedOut: () => signedOut.value })
-  const { isPending, run } = actions
-  const call = <A extends DefaultFunctionArgs, R>(ref: FunctionReference<'mutation', 'public', A, R> | undefined, name: string) => {
-    if (!ref && diagnostics.enabled) console.warn(missingFunction(name, 'useAdminAccess()').message)
-    const mutate = ref ? useMutation(ref) : null
-    return (args: A) => run(async () => {
-      if (!mutate) throw missingFunction(name, 'useAdminAccess()')
-      return await mutate(args as never) as R
-    })
-  }
+  const { data, state, run } = useAdminRead(api.getAdminAccess, () => ({}))
+  const call = adminCalls(run, 'useAdminAccess()')
   const setPhase = call(api.setAccessPhase, 'setAccessPhase')
   const createInvite = call(api.createInvite, 'createInvite')
   const revoke = call(api.revokeInvite, 'revokeInvite')
   const admit = call(api.admitEmails, 'admitEmails')
 
-  const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
-    console: computed(() => {
-      if (authLoading.value) return undefined
-      if (signedOut.value || read.error.value?.code === 'forbidden') return null
-      return read.data.value
-    }),
-    isLoading: combined.isLoading,
-    isReady: combined.isReady,
-    isPending,
-    error: combined.error,
+    console: data,
+    ...state,
     setPhase: async (phase) => {
       await setPhase({ phase })
     },
@@ -393,22 +376,26 @@ const missingTickets = (name: string) => missingFunction(name, 'useMemberTicket(
  */
 export function useMemberTicket(options: UseMemberTicketOptions = {}): UseMemberTicketReturn {
   const api = useBackendNamespace<AccessApiRefs>('access', 'useMemberTicket', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
-  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const authLoading = computed(() => auth != null && auth.isLoading.value)
+  const { signedOut, authLoading } = useSessionGate()
   if (!api.getMemberTicket && diagnostics.enabled) console.warn(missingTickets('getMemberTicket').message)
   const read = useLiveQuery(api.getMemberTicket, () => (signedOut.value ? 'skip' : {}))
   const runIssue = api.issueMemberTicket ? useMutation(api.issueMemberTicket) : null
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
-  // What `issue` answered, until the live read catches up with it.
+  // What `issue` answered, until the live read's next answer, which knows
+  // of a revoke too, or a change of session: neither lets a late one in.
   const issued = ref<MemberTicket | null>(null)
+  let answers = 0
+  watch([read.data, signedOut], () => {
+    answers++
+    issued.value = null
+  }, { flush: 'sync' })
   const invitePath = usePagePath('invite')
   const origin = usePageOrigin()
   const ticket = computed<MemberTicket | null | undefined>(() => {
     if (authLoading.value) return undefined
     if (signedOut.value) return null
-    return read.data.value?.state === 'issued' || !issued.value ? read.data.value : issued.value
+    return issued.value ?? read.data.value
   })
   const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions })
   return {
@@ -420,8 +407,9 @@ export function useMemberTicket(options: UseMemberTicketOptions = {}): UseMember
     }),
     issue: () => run(async () => {
       if (!runIssue) throw missingTickets('issueMemberTicket')
+      const before = answers
       const answer = await runIssue({})
-      issued.value = answer
+      if (answers === before) issued.value = answer
       return answer
     }),
     isLoading: combined.isLoading,

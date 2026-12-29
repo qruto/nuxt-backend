@@ -1,10 +1,12 @@
 import { randomBytes } from 'node:crypto'
 import type { CapabilityName } from '../../convex/core/capabilities/types'
 import type { Stage } from '../../convex/core/environment'
+import { isTestModeKey } from '../../convex/billing/providers/keys'
 import { isLoopbackUrl } from '../../convex/core/loopback'
 import { siteFromCloudUrl } from '../../convex/core/urls'
 import type { PreflightFinding } from '../../diagnostics/findings'
 import type { BillingSyncCommandOptions, BillingSyncRun } from '../billing'
+import { deploymentMismatch, isLoopback } from '../billing/deployment'
 import { CommandFailure, type Failure, failureOf } from '../failure'
 import type { EmailSyncReport } from '../email'
 import { countOf, describeLost, type ErasuresReport } from '../erasures'
@@ -55,8 +57,8 @@ export interface DeployBackend {
   create: () => Promise<void>
   /** Set one name on production, the value on stdin. */
   setEnv: (name: string, value: string) => Promise<void>
-  /** Push the backend to production (`convex deploy`); resolves with its exit code. */
-  push: () => Promise<number>
+  /** Push the backend to production (`convex deploy`); resolves with why it failed, or null. */
+  push: () => Promise<string | null>
   /** Production's client URL; null when unreadable. */
   url: () => Promise<string | null>
   /** A new production deploy key, held in memory only. */
@@ -260,14 +262,27 @@ async function providerKeyStep(state: DeployState, name: keyof typeof PROVIDER_K
   const label = what(state.environment === 'sandbox')
   const { env, ask } = state.deps
   const value = env[name] || (ask ? await ask(`Paste ${label}${set ? ' to sync with (production has one; Enter to skip)' : ' (Enter to skip)'}: `, { secret: true }) : '')
+  if (name === 'BILLING_ACCESS_TOKEN' && state.environment === 'production' && isTestModeKey(value)) {
+    return record(state, { ...base, outcome: 'failed', detail: `the ${name} given here is the provider's test key, and production bills live, so it was not used: give the live one, and run deploy again` }, { kind: 'person', fix: `npx nuxt-backend open ${capability} --prod` })
+  }
   if (value) state[field] = value
   if (set) return record(state, { ...base, outcome: 'unchanged', detail: `${name} is set on production${value ? '' : `; the steps that call the provider need it here too: give it in the shell as ${name}, or at a terminal`}` })
   if (!value) return record(state, { ...base, outcome: 'skipped', detail: `needs ${label}: in a terminal deploy asks for it; elsewhere set ${name} in the shell, and run deploy again` }, { kind: 'person', fix: `npx nuxt-backend open ${capability} --prod` })
   await writeStep(state, base, name, value, 'set on production')
 }
 
+/**
+ * Whether the app is live: its host has the backend URL, or a production
+ * deployment that is up (a build with `deploy --build` leaves no URL in the
+ * host's env). `null` when the deployments could not be read.
+ */
+async function appIsLive({ deps, hostNames }: DeployState): Promise<boolean | null> {
+  return hostNames?.includes('NUXT_PUBLIC_BACKEND_URL') ? true : deps.host.isLive()
+}
+
 /** Why this run sets no proof secret, or that both halves are there; `null` where it makes the pair. */
-function protectionSettled({ deps, names, hostNames }: DeployState): Pick<DeployStep, 'outcome' | 'detail'> | null {
+async function protectionSettled(state: DeployState): Promise<Pick<DeployStep, 'outcome' | 'detail'> | null> {
+  const { deps, names, hostNames } = state
   const deployed = names.has('PROTECTION_PROOF_SECRET')
   if (deps.host.kind !== 'vercel') {
     return { outcome: 'skipped', detail: deployed ? 'set on production; off Vercel nothing signs a proof, so set it on your host by hand or rely on the challenge keys' : 'off Vercel nothing signs a proof: set the challenge keys instead (/docs/build/auth/sign-in/bots)' }
@@ -275,13 +290,15 @@ function protectionSettled({ deps, names, hostNames }: DeployState): Pick<Deploy
   if (!hostNames) return { outcome: 'skipped', detail: 'the Vercel project\'s env could not be read (vercel env ls production): check your Vercel login and run deploy again' }
   if (hostNames.includes('PROTECTION_PROOF_SECRET')) {
     if (deployed) return { outcome: 'unchanged', detail: 'PROTECTION_PROOF_SECRET is on production and in the app\'s env' }
-    return hostNames.includes('NUXT_PUBLIC_BACKEND_URL')
+    return await appIsLive(state) !== false
       ? { outcome: 'skipped', detail: 'the Vercel project holds one production lacks: once the app is deployed with it, set the same value on production (/docs/build/auth/sign-in/bots#on-vercel)' }
       : { outcome: 'skipped', detail: 'the Vercel project holds one production lacks: remove it there (vercel env rm PROTECTION_PROOF_SECRET production), and run deploy again for a new pair' }
   }
   if (deployed) return null
   if (!deps.botCheck) return { outcome: 'skipped', detail: 'botid is not installed, so the app would sign no proof and production would refuse every sign-in code: npm install botid, and run deploy again' }
-  if (!hostNames.includes('NUXT_PUBLIC_BACKEND_URL')) return null
+  const live = await appIsLive(state)
+  if (live === false) return null
+  if (live === null) return { outcome: 'skipped', detail: 'whether the app is live could not be read (vercel ls --environment production --json), and a live app would sign no proof until it is deployed again: update the Vercel CLI and run deploy again, or set the secret by hand (/docs/build/auth/sign-in/bots#on-vercel)' }
   return { outcome: 'skipped', detail: 'the app is live, and would sign no proof until it is deployed again: set PROTECTION_PROOF_SECRET in the Vercel project, redeploy the app, then set the same value on production (/docs/build/auth/sign-in/bots#on-vercel)' }
 }
 
@@ -297,7 +314,7 @@ function protectionSettled({ deps, names, hostNames }: DeployState): Pick<Deploy
  */
 async function protectionStep(state: DeployState): Promise<void> {
   const base = { id: 'protection-secret', capability: 'protection', title: 'The bot check\'s proof secret' } as const
-  const settled = protectionSettled(state)
+  const settled = await protectionSettled(state)
   if (settled) return record(state, { ...base, ...settled })
   if (state.options.dryRun) return record(state, { ...base, outcome: 'planned', detail: 'would generate PROTECTION_PROOF_SECRET for production and the app' })
   const replaced = state.names.has('PROTECTION_PROOF_SECRET')
@@ -333,11 +350,11 @@ async function backendStep(state: DeployState): Promise<void> {
   const lacking = ['AUTH_SECRET', 'SITE_URL'].filter(name => !state.names.has(name))
   if (state.options.dryRun) return record(state, { ...base, outcome: 'planned', detail: 'would push backend/ to production (npx convex deploy)' })
   if (lacking.length > 0) return record(state, { ...base, outcome: 'skipped', detail: `the push fails until production holds ${lacking.join(' and ')}` })
-  const code = await state.deps.backend.push()
+  const error = await state.deps.backend.push()
   state.url = await state.deps.backend.url()
-  record(state, code === 0
-    ? { ...base, outcome: 'done', detail: `pushed backend/ to ${state.url ?? 'production'}` }
-    : { ...base, outcome: 'failed', detail: `npx convex deploy exited with code ${code}: its output above says why` })
+  record(state, error
+    ? { ...base, outcome: 'failed', detail: error }
+    : { ...base, outcome: 'done', detail: `pushed backend/ to ${state.url ?? 'production'}` })
 }
 
 /**
@@ -395,10 +412,10 @@ async function catalogIdsStep(state: DeployState, generated: string | null): Pro
   if (!state.steps.some(step => step.id === 'backend' && step.outcome === 'done')) {
     return record(state, { ...base, outcome: 'skipped', detail: `billing sync wrote new ids, and the backend was not pushed: the next push carries them. ${commit}` })
   }
-  const code = await state.deps.backend.push()
-  record(state, code === 0
-    ? { ...base, outcome: 'done', detail: `billing sync wrote new ids: pushed the backend again, so production reads them. ${commit}` }
-    : { ...base, outcome: 'failed', detail: `billing sync wrote new ids, and npx convex deploy exited with code ${code}: run deploy again. ${commit}` })
+  const error = await state.deps.backend.push()
+  record(state, error
+    ? { ...base, outcome: 'failed', detail: `billing sync wrote new ids, and the backend was not pushed with them (${error}): run deploy again. ${commit}` }
+    : { ...base, outcome: 'done', detail: `billing sync wrote new ids: pushed the backend again, so production reads them. ${commit}` })
 }
 
 /** The command that runs production's migrations by hand. */
@@ -520,9 +537,13 @@ async function storeEmailSecret(state: DeployState, base: Omit<DeployStep, 'outc
  */
 async function emailWebhookStep(state: DeployState): Promise<void> {
   const base = { id: 'email-webhook', capability: 'email', title: 'The email webhook' } as const
-  if (!state.emailKey) return record(state, { ...base, outcome: 'skipped', detail: 'needs the email API key here: give it at a terminal, or as EMAIL_API_KEY in the shell' })
+  if (!state.emailKey) return record(state, { ...base, outcome: 'skipped', detail: 'needs the email API key here: give it at a terminal, or as EMAIL_API_KEY in the shell. With the key on production, npx nuxt-backend email sync --prod --yes registers the webhook too' })
   const endpoint = await emailEndpoint(state)
   if (!endpoint) return record(state, { ...base, outcome: 'skipped', detail: 'production\'s HTTP origin is not known yet: run deploy again once the backend is pushed, or set NUXT_PUBLIC_BACKEND_SITE_URL for a custom domain' })
+  const elsewhere = isLoopback(endpoint)
+    ? `${endpoint} is on this machine, where the provider cannot deliver`
+    : deploymentMismatch(endpoint, state.url ?? await state.deps.backend.url(), ' --prod')
+  if (elsewhere) return record(state, { ...base, outcome: 'failed', detail: `${elsewhere}. Unset NUXT_PUBLIC_BACKEND_SITE_URL in this shell, or give it production's own, and run deploy again` })
   let result: EmailWebhookResult
   try {
     result = await state.deps.emailWebhook(state.emailKey, endpoint, { dryRun: state.options.dryRun })

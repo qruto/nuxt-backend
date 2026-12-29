@@ -15,9 +15,9 @@ const ERROR_LABELS = {
   forbidden_not_member: 'You\'re not a member of this workspace.',
   forbidden_not_billing_manager: 'Only the workspace\'s owner and admins manage its billing.',
   forbidden_impersonating: 'An administrator acting as this account can\'t do this.',
-  forbidden_admin_target: 'An administrator\'s account can\'t be impersonated.',
-  // A sandbox deployment (a public demo) admits only a passkey-only administrator.
-  forbidden_passkey_only_admin: 'On this demo, administrators sign in with a passkey, on an account that signs in with passkeys only. Turn on passkey-only sign-in in your security settings, then sign in again with your passkey.',
+  forbidden_admin_target: 'You can\'t do this to an administrator\'s account.',
+  // A sandbox deployment, and a preview with a public dev inbox: administrators use a passkey. The admin page shows it too.
+  forbidden_passkey_only_admin: 'Here, administrators use a passkey. In your security settings, add a passkey and turn on passkey-only sign-in, then sign in again with the passkey.',
   forbidden_sign_in_refused: 'Sign-in is by invitation right now.',
   forbidden_too_many_attempts: 'Too many wrong codes. Ask for a new one.',
   forbidden_bot_check: 'We couldn\'t confirm you\'re a person. Try again.',
@@ -30,6 +30,7 @@ const ERROR_LABELS = {
   forbidden_two_factor_required: 'Enter the code from your authenticator app to finish signing in.',
   forbidden_age_required: 'Tell us how old you are to continue.',
   forbidden_under_age: 'We can\'t create an account for you.',
+  forbidden_email_unverified: 'Confirm your email address first: sign in with a code sent to it.',
   forbidden_sole_owner: 'You\'re the only owner of a workspace others belong to. Make another member an owner first.',
   forbidden_paid_subscription: 'This workspace has a paid plan. Cancel it before you delete the workspace.',
   forbidden_cannot_share: 'You can\'t share this.',
@@ -49,6 +50,7 @@ const ERROR_LABELS = {
   // `invalid_input_<field>`: the sentence for one field, used over the code's own;
   // `invalid_input_<reason>` for one reason, used over both.
   invalid_input_email: 'Enter a valid email address.',
+  invalid_input_recipientEmail: 'Enter a valid email address.',
   invalid_input_required: 'Fill in this field.',
   invalid_input_too_short: 'That message is too short. Write at least 10 characters.',
   invalid_input_too_long: 'That is too long. Keep a message to 2,000 characters and a name to 100.',
@@ -77,6 +79,7 @@ const ERROR_LABELS = {
   // A plan's lifecycle with nothing to act on: what the subscription already is.
   invalid_input_cancel_scheduled: 'This plan is already set to cancel at the end of its period.',
   invalid_input_no_cancel_scheduled: 'This plan isn\'t set to cancel, so there is nothing to undo.',
+  invalid_input_former_provider: 'Our previous payment provider still bills this plan. To cancel or change it, use the link in that provider\'s receipt email.',
   invalid_input_withdrawal_closed: 'No purchase is inside its withdrawal period any more, so there is nothing to withdraw from.',
   invalid_input_retired: 'That plan is no longer offered. Pick another one.',
   invalid_input_free_plan: 'The free plan stays until a paid plan replaces it. Choose a plan to upgrade.',
@@ -86,8 +89,9 @@ const ERROR_LABELS = {
   invalid_input_has_account: 'This address belongs to an account. Delete the account instead.',
   // A file storage refused: `invalid_input` on `file`, and why.
   invalid_input_file: 'That file can\'t be kept. Try another one.',
-  // A job the queue refused: bigger than any budget, or content a model refused.
+  // A job the queue refused: bigger than any budget, more input than a job carries, or content a model refused.
   invalid_input_over_budget: 'This is bigger than any plan allows in a day. Make it smaller.',
+  invalid_input_oversized: 'This is too much at once. Shorten it and try again.',
   invalid_input_content_blocked: 'This content isn\'t allowed here. Try something else.',
   invalid_input_too_large: 'That file is too large. Pick a smaller one.',
   invalid_input_unsupported_type: 'That type of file isn\'t accepted. Pick another one.',

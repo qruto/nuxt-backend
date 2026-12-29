@@ -1,5 +1,5 @@
 import { onMounted, ref, type Ref } from 'vue'
-import { tryUseNuxtApp } from '#app'
+import { tryUseNuxtApp } from '#imports'
 
 /**
  * Whether a component may render what the browser knows: `false` on the

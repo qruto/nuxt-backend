@@ -1,10 +1,11 @@
-import { computed, nextTick, ref, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { computed, nextTick, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { addMonths } from '../../../convex/billing/catalog.js'
 import type { EntitlementBenefit } from '../../../convex/billing/types/records.js'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { formatDate, toDate } from '../../core/utils/format'
 import { returnFocus } from '../../core/utils/focus-return'
+import { useReaderKey } from '../../core/utils/reader'
 import type { LabelGroupOverrides, UseLabelsReturn } from '../../core/composables/use-labels'
 import type { CancellationReason } from '../../../convex/billing/types/base.js'
 import { useBilling, type CheckoutOptions, type UseBillingReturn } from '../composables/use-billing'
@@ -13,6 +14,7 @@ import type { PricingInterval } from '../composables/use-pricing'
 import { type CancelConfirm, createCancelConfirm } from '../utils/cancel-confirm'
 import { createPlanChangeConfirm, samePrice, type PlanChangeConfirm, type PlanChangeTarget } from '../utils/plan-change-confirm'
 import { usePlanSwitch, type PlanSwitch } from '../utils/plan-switch'
+import { shownSubscription } from '../utils/shown-subscription'
 
 export type { PlanChangeTarget } from '../utils/plan-change-confirm'
 export type { PlanSwitch } from '../utils/plan-switch'
@@ -21,10 +23,10 @@ export type { PlanSwitch } from '../utils/plan-switch'
  * The states a running plan can be in, in the order they are tried: the
  * first that holds is the one shown. A plan pass gifted until its end date,
  * a failed payment, a pause, a cancellation set for the period's end, a
- * plan change scheduled for it, a trial, else active. The Subscriptions
+ * pause or a plan change scheduled for it, a trial, else active. The Subscriptions
  * page lists them in this order (test/docs pins it).
  */
-export const PLAN_STATES = ['gifted', 'past_due', 'paused', 'canceling', 'changing', 'trialing', 'active'] as const
+export const PLAN_STATES = ['gifted', 'past_due', 'paused', 'canceling', 'pausing', 'changing', 'trialing', 'active'] as const
 
 /** The state a running plan is in: the first of {@link PLAN_STATES} that holds. */
 export type PlanState = typeof PLAN_STATES[number]
@@ -43,7 +45,8 @@ export const PAUSE_MONTHS = [1, 2, 3] as const
 /**
  * One thing a billing manager can do with the plan, as the billing section
  * offers it: keep a gifted plan by checking it out, open the portal (to
- * update the payment method first when one failed), resume a pause, keep a
+ * update the payment method first when one failed), resume a pause (or take
+ * back one that has not started), keep a
  * plan set to end, cancel a scheduled change, switch the plan or its
  * billing period, pause it, cancel it.
  */
@@ -111,8 +114,8 @@ export interface UseWorkspaceBillingReturn {
 /**
  * The billing section of `/settings` without its markup: the state the
  * plan is in, in the order the section tries them (a gifted plan, a failed
- * payment, a pause, a cancellation or a plan change set for the period's
- * end, a trial, else active), a read that failed as a failure rather than
+ * payment, a pause, a cancellation, a pause or a plan change set for the
+ * period's end, a trial, else active), a read that failed as a failure rather than
  * a plan, a return from checkout still finishing as busy, and what each
  * state calls for, with the rules each offer follows: a switch only while
  * nothing is scheduled, a pause only while none is, and its resume date
@@ -146,6 +149,8 @@ export function useWorkspaceBilling(options: UseWorkspaceBillingOptions = {}): U
     past_due: () => billing.isPastDue.value,
     paused: () => billing.isPaused.value,
     canceling: () => billing.cancelAtPeriodEnd.value,
+    // Set to pause at the period's end: running until then.
+    pausing: () => billing.resumesAt.value !== null && !billing.isPaused.value,
     changing: () => billing.pendingChange.value !== null,
     trialing: () => billing.isTrialing.value,
     active: () => true,
@@ -170,7 +175,7 @@ export function useWorkspaceBilling(options: UseWorkspaceBillingOptions = {}): U
       gifted.value && 'keep-gifted',
       // A failed payment's first way back is the payment method.
       now === 'past_due' && 'portal',
-      billing.isPaused.value && 'resume',
+      (billing.isPaused.value || holds.pausing()) && 'resume',
       billing.cancelAtPeriodEnd.value && 'uncancel',
       billing.pendingChange.value !== null && !billing.cancelAtPeriodEnd.value && 'cancel-change',
       // A gifted plan has no card to manage.
@@ -203,7 +208,7 @@ export function useWorkspaceBilling(options: UseWorkspaceBillingOptions = {}): U
     resumesAfter,
     pause: (months) => {
       const resumesAt = resumesAfter(months)
-      return run(() => billing.pause(resumesAt ? { resumesAt } : {}), { silent: true })
+      return run(() => billing.pause({ ...shownSubscription(billing), ...(resumesAt ? { resumesAt } : {}) }), { silent: true })
     },
     keepGifted: async (checkout = {}) => {
       const plan = billing.pass.value?.plan
@@ -284,7 +289,7 @@ export interface BillingSection {
   flowKept: () => void
   /** Undo the cancellation set for the period's end. */
   keepPlan: () => Promise<void>
-  /** Resume the paused plan now. */
+  /** Resume the paused plan now, or take back a pause that has not started. */
   resumePlan: () => Promise<void>
   /** Undo the plan change scheduled for the period's end. */
   cancelChange: () => Promise<void>
@@ -374,7 +379,7 @@ export function createBillingSection(context: BillingSectionContext): BillingSec
   }
   function switchPlan(price: { plan: string, interval: PricingInterval }): Promise<void> {
     const option = switchOptions.value.find(entry => samePrice(entry, price))
-    const preview = billing.changeOf({ ...price, ...plan.change.targetFor(price.plan, price.interval) })
+    const preview = plan.change.previewFor(price.plan, price.interval)
     const name = option?.name ?? context.planName(price.plan) ?? t('unknownPlan')
     return run('switch', () => t('switchingPlan'), async () => {
       await plan.change.switchTo(price.plan, price.interval)
@@ -419,6 +424,14 @@ export function createBillingSection(context: BillingSectionContext): BillingSec
     'onClick': () => (isOpen.value ? close() : (isOpen.value = true)),
   })
 
+  // Another workspace's plan: no group opened for the last one stays open over it.
+  watch(useReaderKey(), () => {
+    confirm.settle()
+    change.settle()
+    switchOpen.value = false
+    pauseOpen.value = false
+  }, { flush: 'sync' })
+
   /** The cancellation step is over: it closes, and the button pressed went with it, so focus moves to the plan's state. */
   function settle(): void {
     confirm.settle()
@@ -432,7 +445,7 @@ export function createBillingSection(context: BillingSectionContext): BillingSec
    */
   function cancelPlan(options: CancelPlanOptions = {}): Promise<void> {
     return run('cancel', () => t('canceling'), async () => {
-      await billing.cancel({ reason: options.reason, comment: options.comment?.trim() || undefined, offer: false })
+      await billing.cancel({ ...shownSubscription(billing), reason: options.reason, comment: options.comment?.trim() || undefined, offer: false })
       settle()
       notify('plan-canceled')
     }, () => t('canceled'))
@@ -454,15 +467,18 @@ export function createBillingSection(context: BillingSectionContext): BillingSec
     },
     flowKept: settle,
     keepPlan: () => run('uncancel', () => t('keeping'), async () => {
-      await billing.uncancel()
+      await billing.uncancel(shownSubscription(billing))
       notify('plan-uncanceled')
     }, () => t('kept')),
-    resumePlan: () => run('resume', () => t('resuming'), async () => {
-      await billing.resume()
-      notify('plan-resumed')
-    }, () => t('resumed')),
+    resumePlan: () => {
+      const paused = billing.isPaused.value
+      return run('resume', () => t(paused ? 'resuming' : 'cancelingPause'), async () => {
+        await billing.resume(shownSubscription(billing))
+        notify('plan-resumed')
+      }, () => t(paused ? 'resumed' : 'pauseCanceled'))
+    },
     cancelChange: () => run('cancel-change', () => t('cancelingChange'), async () => {
-      await billing.cancelPlanChange()
+      await billing.cancelPlanChange(shownSubscription(billing))
       notify('change-canceled')
     }, () => t('changeCanceled')),
     openPortal: () => run('portal', () => t('openingPortal'), () => billing.portal({ redirect: true })),

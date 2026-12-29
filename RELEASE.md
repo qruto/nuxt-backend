@@ -190,16 +190,19 @@ produces `0.1.0`. The `version` input bypasses the step-down: `1.0.0` is cut wit
 **The tag was pushed but publishing failed.** npm has nothing. Check
 `pnpm stage list nuxt-backend` first — the first attempt may have staged after all. If not,
 either re-run the failed jobs (`gh run rerun <run-id> --failed`, the tarball artifact lives one
-day) or run **Release** again with `re-stage: vX.Y.Z`, which skips straight to staging that tag.
+day) or run **Release** again with `re-stage: vX.Y.Z`, which pushes no tag and stages that one.
+Every check runs again, and the tag has to be on `main`'s current commit: npm's provenance names the
+commit the run is on, so a tag `main` has moved past is refused. Past that day and that commit,
+release the next patch.
 
-`re-stage` also creates the GitHub Release if it is missing, and leaves it alone if it is not — so
-the narrower case where the tag landed and the Release step then failed repairs itself too. Its
-notes come from the tag, not from whatever `main` says by then.
+`re-stage` also creates the GitHub Release if it is missing, so the narrower case where the tag
+landed and the Release step then failed repairs itself too. If the Release is out, it stays as it is
+and npm gets its tarball, not a new build: the two places never hold different files of one version.
 
 **`Verify the attestation` fails with `connection refused`.** The attestation was signed and
 stored; `gh attestation verify` could not fetch it back because the host it was redirected to is
 not in `publish`'s `allowed-endpoints` (nuxt-convex-module's v0.9.0, released through this same
-workflow, stopped here when GitHub began serving bundles from `tmaproduction.blob.core.windows.net`). Add the host from the error, merge, and `re-stage` the tag.
+workflow, stopped here when GitHub began serving bundles from `tmaproduction.blob.core.windows.net`). Add the host from the error, merge, and release the next patch: `main` is past the tag then.
 
 **`CI` is red, or `HEAD` isn't the release commit.** The run refuses before writing anything.
 Nothing to undo.
@@ -260,8 +263,10 @@ write token, and the job can only reach GitHub.
 
 `build` runs the dependency code, with nothing worth stealing nearby. Everything `publish` needs —
 the tarball, the SBOM, the release notes read out of the tag's `CHANGELOG.md` — leaves it as
-artifacts — the notes are cut out of `CHANGELOG.md` before the install, so nothing that runs
-during it can touch the text on the Release page. `publish` works in a fixed order: it signs the
+artifacts — the notes are cut out of `CHANGELOG.md` and uploaded before the install, so nothing that runs
+during it can touch the text on the Release page. `publish` unpacks them into directories of their
+own, stops if they hold anything but those three files, and runs pnpm in an empty directory outside
+them, because pnpm loads hooks from where it runs. It works in a fixed order: it signs the
 tarball and the SBOM, verifies that signature the way a consumer would (`gh attestation verify`),
 creates the GitHub Release with them as assets (in one call, because immutable releases accept
 nothing after publication), and only then stages the tarball on npm. A step that fails stops the

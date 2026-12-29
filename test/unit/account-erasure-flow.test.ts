@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { APIError } from 'better-auth/api'
 import { resolveIntegrations } from '../../src/convex/auth/component'
 import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 import { authFlow } from '../helpers/auth-flow'
@@ -132,11 +133,11 @@ describe('the erasure the auth layer runs', () => {
 
 describe('deleting an account with a grace period', () => {
   /** A flow whose account instance can schedule a deletion. */
-  async function scheduling() {
+  async function scheduling(authOptions: NonNullable<NonNullable<Parameters<typeof authFlow>[0]>['build']>['authOptions'] = {}) {
     const forget = vi.fn(async (_ctx: unknown, _target: { userId?: string, email?: string }) => ({ deleted: [], left: [] }))
     const scheduleDeletion = vi.fn(async (_ctx: unknown, _userId: string) => ({ requestedAt: 1_000, deletesAt: 2_000 }))
     const soleOwnerships = vi.fn(async (_ctx: unknown, _userId: string): Promise<string[]> => [])
-    const flow = await authFlow({ runtime: { account: { forget, soleOwnerships, scheduleDeletion } } })
+    const flow = await authFlow({ build: { authOptions }, runtime: { account: { forget, soleOwnerships, scheduleDeletion } } })
     return { ...flow, forget, scheduleDeletion, soleOwnerships }
   }
 
@@ -163,6 +164,38 @@ describe('deleting an account with a grace period', () => {
     expect(flow.scheduleDeletion).not.toHaveBeenCalled()
     // The two tries that reached the account's bucket spent it; the stale sign-in never did.
     expect(flow.limiter.total('accountDelete')).toBe(2)
+  })
+
+  it('schedules nothing where the app turned deletion off', async () => {
+    const flow = await scheduling({ user: { deleteUser: { enabled: false } } })
+    const ada = await flow.signedIn('ada@example.com')
+    expect((await flow.post('/delete-user', { confirmation: 'ada@example.com' }, { cookie: ada.cookie })).status).toBe(404)
+    expect(flow.scheduleDeletion).not.toHaveBeenCalled()
+  })
+
+  it('asks the app\'s `beforeDelete` and its own before-hook first, and either may refuse', async () => {
+    const beforeDelete = vi.fn(async (user: { email: string }) => {
+      if (user.email.startsWith('held')) throw new APIError('FORBIDDEN', { message: 'This account is on hold.' })
+    })
+    const before = vi.fn(async (ctx: { path: string, body?: { hold?: boolean } }) => {
+      if (ctx.path === '/delete-user' && ctx.body?.hold) throw new APIError('FORBIDDEN', { message: 'Not now.' })
+    })
+    const flow = await scheduling({ user: { deleteUser: { enabled: true, beforeDelete: beforeDelete as never } }, hooks: { before: before as never } })
+    const held = await flow.signedIn('held@example.com')
+    expect((await flow.post('/delete-user', { confirmation: 'held@example.com' }, { cookie: held.cookie })).status).toBe(403)
+    const ada = await flow.signedIn('ada@example.com')
+    expect((await flow.post('/delete-user', { confirmation: 'ada@example.com', hold: true }, { cookie: ada.cookie })).status).toBe(403)
+    expect(flow.scheduleDeletion).not.toHaveBeenCalled()
+    expect((await flow.post('/delete-user', { confirmation: 'ada@example.com' }, { cookie: ada.cookie })).status).toBe(200)
+    expect(flow.scheduleDeletion).toHaveBeenCalledExactlyOnceWith(expect.anything(), ada.userId)
+  })
+
+  it('schedules nothing for a wrong address beside a token: the token is Better Auth\'s to check', async () => {
+    const flow = await scheduling()
+    const ada = await flow.signedIn('ada@example.com')
+    expect((await flow.post('/delete-user', { confirmation: 'grace@example.com', token: 'made-up' }, { cookie: ada.cookie })).status).toBe(404)
+    expect(flow.scheduleDeletion).not.toHaveBeenCalled()
+    expect(flow.db.user).toHaveLength(1)
   })
 
   it('leaves an administrator\'s removal immediate: moderation skips the grace period', async () => {

@@ -52,28 +52,28 @@ const convex = (args, options) => execFileSync(process.execPath, [convexBin, ...
 /** How long the deployment may take to be ready, in ms. */
 const READY_MS = 300_000
 
+/** The running deployment, from the moment it is started: the script ends it however it ends itself. */
+let dev
+
 /**
  * Push, and keep the deployment running: a command on its own stops the
  * backend as it ends, and a scheduled reply with it.
  */
 async function startDeployment() {
-  const dev = spawn(process.execPath, [convexBin, 'dev', '--typecheck', 'disable'], { cwd: app, env, stdio: ['ignore', 'pipe', 'pipe'] })
+  dev = spawn(process.execPath, [convexBin, 'dev', '--typecheck', 'disable'], { cwd: app, env, stdio: ['ignore', 'pipe', 'pipe'] })
+  let timer
   await new Promise((ready, fail) => {
-    const timer = setTimeout(() => fail(new Error('the deployment was not ready in time')), READY_MS)
+    timer = setTimeout(() => fail(new Error('the deployment was not ready in time')), READY_MS)
     let output = ''
     for (const stream of [dev.stdout, dev.stderr]) {
       stream.on('data', (chunk) => {
         process.stdout.write(chunk)
         output += chunk
-        if (/Convex functions ready/.test(output)) {
-          clearTimeout(timer)
-          ready()
-        }
+        if (/Convex functions ready/.test(output)) ready()
       })
     }
     dev.once('exit', code => fail(new Error(`convex dev ended early (${code})`)))
-  })
-  return dev
+  }).finally(() => clearTimeout(timer))
 }
 
 // On stdin, so no error line carries the value.
@@ -85,7 +85,7 @@ const setEnv = (name, value) => convex(['env', 'set', name], { input: value, std
  * again: on a busy machine that is the module loading, and nothing was written.
  */
 function call(name, args = {}, person, attempts = 5) {
-  const identity = person ? ['--identity', JSON.stringify({ subject: person, issuer: 'https://example.com', tokenIdentifier: `https://example.com|${person}` })] : []
+  const identity = person ? ['--identity', JSON.stringify({ subject: person.userId, sessionId: person.sessionId, issuer: 'https://example.com', tokenIdentifier: `https://example.com|${person.userId}` })] : []
   const { status, stdout, stderr } = spawnSync(process.execPath, [convexBin, 'run', '--typecheck', 'disable', '--codegen', 'disable', ...identity, name, JSON.stringify(args)], { cwd: app, env, encoding: 'utf8' })
   if (status !== 0 && attempts > 1 && /Function execution timed out/.test(stderr)) return call(name, args, person, attempts - 1)
   if (status !== 0) throw new Error(`${name} failed:\n${stderr.trim().split('\n').slice(0, 6).join('\n')}`)
@@ -109,7 +109,7 @@ async function until(ask, done) {
 }
 
 async function checkPresence(person) {
-  const room = call('presence:sendHeartbeat', { roomId: 'doc:1', userId: person, sessionId: 'tab', interval: 10_000 }, person)
+  const room = call('presence:sendHeartbeat', { roomId: 'doc:1', userId: person.userId, sessionId: 'tab', interval: 10_000 }, person)
   expect('presence:sendHeartbeat (a mutation) answers the room\'s token', typeof room?.roomToken === 'string', room)
   const people = call('presence:listRoomMembers', { roomToken: room.roomToken }, person)
   expect('presence:listRoomMembers (a query) lists who is in the room, by name', people?.[0]?.name === 'Ada' && people[0].online === true, people)
@@ -138,7 +138,6 @@ async function checkKnowledge(person) {
   expect('knowledge:search (an action) finds it', passages?.[0]?.document?.title === 'Office', passages)
 }
 
-let dev
 try {
   prepareApp()
   // The first push makes the deployment and fails: the backend requires both values, which nothing has set yet.
@@ -150,7 +149,7 @@ try {
   }
   setEnv('AUTH_SECRET', randomBytes(32).toString('base64'))
   setEnv('SITE_URL', 'http://localhost:3000')
-  dev = await startDeployment()
+  await startDeployment()
   const person = call('seed:user')
   await checkPresence(person)
   await checkChat(person)
@@ -162,9 +161,12 @@ catch (error) {
   process.exitCode = 1
 }
 finally {
-  if (dev && dev.exitCode === null) {
+  if (dev && dev.exitCode === null && dev.signalCode === null) {
     dev.kill('SIGINT')
+    // One that hangs is ended for it.
+    const force = setTimeout(() => dev.kill('SIGKILL'), 15_000)
     await once(dev, 'exit')
+    clearTimeout(force)
   }
   rmSync(app, { recursive: true, force: true })
 }

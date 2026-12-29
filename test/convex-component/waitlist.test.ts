@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { componentsGeneric, defineSchema, type FunctionReference, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
+import { componentsGeneric, defineSchema, type FunctionReference, type GenericDataModel, type GenericMutationCtx, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
@@ -41,17 +41,21 @@ const redeem = mutationGeneric({
   args: { email: v.string() },
   handler: async (ctx, { email: address }) => access.gate.redeem(ctx, { email: address, ticket: 'waitlist' }),
 })
+const attach = mutationGeneric({ args: { email: v.string(), userId: v.string() }, handler: async (ctx, input) => access.gate.attach(ctx, input) })
 const audience = queryGeneric({ args: {}, handler: async ctx => waitlist.launchAudience(ctx) })
 // The account that signs up with the address: the launch-news box it ticked is a consent that moves to it.
-const account = setupAccount(components as never, { audit })
+const account = setupAccount(components as never, { audit, grace: 7 * 24 * 60 * 60 * 1000 })
 const signUp = mutationGeneric({ args: { userId: v.string(), email: v.string() }, handler: async (ctx, input) => account.gate.signUp(ctx as never, input) })
+const forgetEmail = mutationGeneric({ args: { email: v.string() }, handler: async (ctx, input) => account.forgetEmail(ctx as never, input.email) })
+const scheduleDeletion = mutationGeneric({ args: { userId: v.string() }, handler: async (ctx, { userId }) => account.scheduleDeletion(ctx as never, userId) })
+const cancelDeletion = mutationGeneric({ args: { userId: v.string() }, handler: async (ctx, { userId }) => account.cancelDeletion(ctx as never, userId) })
 
 const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './access.js': () => Promise.resolve({ ...access.api }),
   './audit.js': () => Promise.resolve(audit.api),
-  './waitlist.js': () => Promise.resolve({ ...waitlist.api, checkCode, ticketOf, redeem, audience }),
-  './account.js': () => Promise.resolve({ ...account.api, signUp }),
+  './waitlist.js': () => Promise.resolve({ ...waitlist.api, checkCode, ticketOf, redeem, attach, audience }),
+  './account.js': () => Promise.resolve({ ...account.api, signUp, forgetEmail, scheduleDeletion, cancelDeletion }),
 })
 type App = ReturnType<typeof testApp>
 
@@ -330,6 +334,27 @@ describe('waves', () => {
     expect(await admin.mutation(admitWaitlist, { ids: [row!.id] })).toEqual({ admitted: 0 })
   })
 
+  test('admit a person again whose 30 days ran out, with a new email, and nobody whose ticket still holds', async () => {
+    vi.stubEnv('SITE_URL', 'https://panels.example')
+    await join('delivered+late@resend.dev')
+    const admin = await asUser(t, { role: 'admin' })
+    const [row] = (await admin.query(getAdminWaitlist, {}))!.entries
+    const ids = [row!.id]
+    const sent = vi.spyOn(email, 'sendTemplate')
+    expect(await admin.mutation(admitWaitlist, { ids })).toEqual({ admitted: 1 })
+    expect(await admin.mutation(admitWaitlist, { ids })).toEqual({ admitted: 0 })
+    vi.advanceTimersByTime(31 * 24 * 60 * 60 * 1000)
+    const later = await asUser(t, { email: 'later@panels.example', role: 'admin' })
+    expect(await t.mutation(redeemRef, { email: 'delivered+late@resend.dev' })).toMatchObject({ refused: 'unknown' })
+    expect(await later.mutation(admitWaitlist, { ids })).toEqual({ admitted: 1 })
+    expect((await later.query(getAdminWaitlist, {}))!.counts).toMatchObject({ waiting: 0, admitted: 1 })
+    expect(await t.mutation(redeemRef, { email: 'delivered+late@resend.dev' })).toMatchObject({ ticket: 'waitlist' })
+    // Two emails, neither held back as a repeat of the other.
+    const keys = sent.mock.calls.filter(call => call[1] === 'waitlistAdmitted').map(call => (call[3] as { idempotencyKey: string }).idempotencyKey)
+    expect(new Set(keys).size).toBe(2)
+    sent.mockRestore()
+  })
+
   test('email each person admitted a link to the sign-in page nuxt.config names', async () => {
     vi.stubEnv('SITE_URL', 'https://panels.example/')
     const sent = vi.spyOn(email, 'sendTemplate')
@@ -450,6 +475,131 @@ describe('leaving and erasure', () => {
   })
 })
 
+describe('a declined person', () => {
+  /** The component's own rows of a table. */
+  const rowsOf = (table: string) => (t as unknown as { runInComponent: <T>(path: string, run: (ctx: GenericMutationCtx<GenericDataModel>) => Promise<T>) => Promise<T> })
+    .runInComponent('backend', ctx => ctx.db.query(table).collect())
+  const kept = () => rowsOf('waitlistDeclines')
+
+  /** Join, and be declined by an administrator with a note. */
+  async function declined(address: string, { abuse = false } = {}) {
+    const entry = await join(address, { answers: { role: 'Writer' } })
+    const admin = await asUser(t, { role: 'admin' })
+    await admin.mutation(noteWaitlist, { id: entry.id, note: 'Looks like a bot.' })
+    await admin.mutation(declineWaitlist, { ids: [entry.id], abuse })
+    return { entry, admin }
+  }
+
+  /** What the code's check answers, but its ids, which differ, and the form, which the caller sent. */
+  async function answerTo(address: string, extra: Parameters<typeof join>[1] = {}) {
+    const { id, token, source: _source, ...answer } = await join(address, extra)
+    expect([id, token]).toEqual([expect.any(String), expect.any(String)])
+    return answer
+  }
+
+  test('who leaves is still declined when they join again, and is answered as before', async () => {
+    const { entry, admin } = await declined('mo@panels.example', { abuse: true })
+    const before = await answerTo('mo@panels.example', { source: 'landing' })
+    const declinedAt = Date.now()
+    vi.advanceTimersByTime(60_000)
+    await t.mutation(leaveWaitlist, { token: entry.token })
+    await settle()
+
+    // The decision alone is kept: no address, answers or note.
+    const rows = await kept()
+    expect(rows).toEqual([{ _id: expect.any(String), _creationTime: expect.any(Number), key: expect.stringMatching(/^[0-9a-f]{64}$/), declinedFor: 'abuse', declinedAt: expect.any(Number) }])
+    expect(rows[0]!.declinedAt).toBeLessThanOrEqual(declinedAt)
+    expect(JSON.stringify(rows)).not.toMatch(/panels|Writer|bot/)
+
+    expect(await answerTo(' Mo@Panels.example ', { source: 'landing', answers: { role: 'Reader' }, launchNews: true })).toEqual(before)
+    const list = (await admin.query(getAdminWaitlist, { status: 'waiting' }))!
+    expect(list.entries).toEqual([])
+    expect(list.counts).toMatchObject({ waiting: 0, declined: 0 })
+    // Nothing of the new join stays either.
+    expect(await rowsOf('waitlistJoins')).toEqual([])
+    expect(await kept()).toHaveLength(1)
+  })
+
+  test('stays declined through a rotation of the auth secret', async () => {
+    const { entry } = await declined('mo@panels.example')
+    await t.mutation(leaveWaitlist, { token: entry.token })
+    const [before] = await kept()
+    vi.stubEnv('AUTH_SECRET', `2:the-next-secret-that-is-long-enough-12,1:${SECRET}`)
+    expect(await answerTo('mo@panels.example')).toMatchObject({ created: false, position: null })
+    const [after] = await kept()
+    expect(after!._id).toBe(before!._id)
+    expect(after!.key).not.toBe(before!.key)
+  })
+
+  test('is let in by an invitation to the address, which forgets the decision', async () => {
+    const { entry, admin } = await declined('mo@panels-press.com')
+    await t.mutation(leaveWaitlist, { token: entry.token })
+    expect(await kept()).toHaveLength(1)
+    expect(await admin.mutation(makeFunctionReference<'mutation'>('access:admitEmails'), { emails: ['mo@panels-press.com'] })).toEqual({ admitted: ['mo@panels-press.com'], skipped: [] })
+    expect(await kept()).toEqual([])
+    expect(await t.query(ticketOfRef, { email: 'mo@panels-press.com' })).toBe('invitation')
+  })
+
+  test('is forgotten as declined once their address has an account', async () => {
+    const { entry } = await declined('mo@panels.example')
+    await t.mutation(leaveWaitlist, { token: entry.token })
+    const mo = await asUser(t, { email: 'mo@panels.example' })
+    await t.mutation(makeFunctionReference<'mutation'>('waitlist:attach'), { email: 'Mo@panels.example', userId: mo.userId })
+    expect(await kept()).toEqual([])
+  })
+
+  test('is still declined after their data was erased by address', async () => {
+    await declined('mo@panels.example')
+    await t.mutation(makeFunctionReference<'mutation'>('account:forgetEmail'), { email: 'Mo@panels.example' })
+    await settle()
+    expect(await rowsOf('waitlistEntries')).toEqual([])
+    expect(await kept()).toEqual([expect.not.objectContaining({ declinedFor: expect.anything() })])
+    expect(await answerTo('mo@panels.example')).toMatchObject({ created: false, waiting: false })
+    // Asked again, the erasure keeps what is kept.
+    await t.mutation(makeFunctionReference<'mutation'>('account:forgetEmail'), { email: 'mo@panels.example' })
+    await settle()
+    expect(await kept()).toHaveLength(1)
+  })
+
+  test('with an account keeps the decision when the account is deleted, not when the deletion is cancelled', async () => {
+    await declined('mo@panels.example')
+    const mo = await asUser(t, { email: 'mo@panels.example' })
+    const schedule = makeFunctionReference<'mutation'>('account:scheduleDeletion')
+    await t.mutation(schedule, { userId: mo.userId })
+    await t.mutation(makeFunctionReference<'mutation'>('account:cancelDeletion'), { userId: mo.userId })
+    vi.advanceTimersByTime(8 * 24 * 60 * 60 * 1000)
+    await settle()
+    expect(await kept()).toEqual([])
+    expect(await rowsOf('waitlistEntries')).toHaveLength(1)
+    await t.mutation(schedule, { userId: mo.userId })
+    vi.advanceTimersByTime(8 * 24 * 60 * 60 * 1000)
+    await settle()
+    expect(await rowsOf('waitlistEntries')).toEqual([])
+    expect(await kept()).toHaveLength(1)
+  })
+
+  test('is forgotten a year after their entry went', async () => {
+    const { entry } = await declined('mo@panels.example')
+    await t.mutation(leaveWaitlist, { token: entry.token })
+    await settle()
+    vi.setSystemTime(Date.now() + 364 * 24 * 60 * 60 * 1000)
+    await t.mutation(componentRef('maintenance:run'), {})
+    await settle()
+    expect(await kept()).toHaveLength(1)
+    vi.setSystemTime(Date.now() + 2 * 24 * 60 * 60 * 1000)
+    await t.mutation(componentRef('maintenance:run'), {})
+    await settle()
+    expect(await kept()).toEqual([])
+  })
+
+  test('who was not declined leaves nothing behind, and joins again as new', async () => {
+    const entry = await join('mo@panels.example')
+    await t.mutation(leaveWaitlist, { token: entry.token })
+    expect(await kept()).toEqual([])
+    expect(await join('mo@panels.example')).toMatchObject({ created: true })
+  })
+})
+
 describe('launch news', () => {
   const calls: Array<{ method: string, url: string, body: unknown }> = []
 
@@ -520,6 +670,62 @@ describe('launch news', () => {
     await t.mutation(leaveWaitlist, { token: entry.token })
     await settle()
     expect(calls.some(call => call.method === 'DELETE' && call.url.includes('/contacts/'))).toBe(true)
+  })
+
+  test('asks again on the next pass for a contact the provider would not remove, and not once the person is back', async () => {
+    provider()
+    const entry = await join('asked@panels.example', { launchNews: true })
+    const removals = () => calls.filter(call => call.method === 'DELETE').length
+    provider(() => 503)
+    await t.mutation(leaveWaitlist, { token: entry.token })
+    await settle()
+    const pass = async () => {
+      provider()
+      calls.length = 0
+      vi.advanceTimersByTime(2 * 60 * 60 * 1000)
+      await t.mutation(componentRef('maintenance:run'), {})
+      await settle()
+    }
+    await pass()
+    expect(removals()).toBe(1)
+    await pass()
+    expect(removals()).toBe(0)
+
+    const back = await join('asked@panels.example', { launchNews: true })
+    provider(() => 503)
+    await t.mutation(leaveWaitlist, { token: back.token })
+    await settle()
+    provider()
+    await join('asked@panels.example', { launchNews: true })
+    await pass()
+    expect(removals()).toBe(0)
+  })
+
+  test('takes the contact of a person with an account out of the news alone, and records it for the account', async () => {
+    provider()
+    const entry = await join('asked@panels.example', { launchNews: true })
+    const asked = await asUser(t, { email: 'asked@panels.example' })
+    await t.mutation(makeFunctionReference<'mutation'>('account:signUp'), { userId: asked.userId, email: 'asked@panels.example' })
+    calls.length = 0
+    await t.mutation(leaveWaitlist, { token: entry.token })
+    await settle()
+    expect(calls.map(({ method, url }) => [method, decodeURIComponent(new URL(url).pathname)])).toEqual([['DELETE', '/contacts/asked@panels.example/segments/seg_1'], ['PATCH', '/contacts/asked@panels.example/topics']])
+    expect(JSON.stringify(calls[1]!.body)).toContain('opt_out')
+    expect((await t.query(components.backend.consents.history, { userId: asked.userId })).map((row: { granted: boolean }) => row.granted).sort()).toEqual([false, true])
+  })
+
+  test('makes one segment and one topic for contacts written at once', async () => {
+    provider()
+    const [first, second] = [await join('one@panels.example'), await join('two@panels.example')]
+    const claim = (entryId: string) => t.mutation(componentRef('waitlist:claimAudience'), { entryId })
+    expect(await claim(first.id)).toBeNull()
+    await expect(claim(second.id)).rejects.toThrow('being made by another job')
+    // The job that makes them may start again; ids kept meanwhile stand.
+    expect(await claim(first.id)).toBeNull()
+    const save = (segmentId: string) => t.mutation(componentRef('waitlist:saveAudience'), { segmentId, topicId: 'top_1' })
+    await save('seg_1')
+    expect(await save('seg_2')).toEqual({ segmentId: 'seg_1', topicId: 'top_1' })
+    expect(await claim(second.id)).toEqual({ segmentId: 'seg_1', topicId: 'top_1' })
   })
 
   test('removes a contact a write put back after the person left, unless the address joined again for the news', async () => {

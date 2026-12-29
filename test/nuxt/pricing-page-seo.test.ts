@@ -54,6 +54,11 @@ beforeEach(() => {
 })
 afterEach(() => withSeo(false))
 
+it('offers no product before the launch, as the page shows none', () => {
+  expect(pricingStructuredData({ plans: PLANS, packs: PACKS, launched: false })).toEqual({ '@context': 'https://schema.org', '@graph': [] })
+  expect(pricingStructuredData({ plans: PLANS, packs: PACKS, launched: true })['@graph']).toHaveLength(2)
+})
+
 describe('the pricing page\'s head', () => {
   it('sets the meta description from the labels, and nothing more without an SEO module', () => {
     mount(PricingPage)

@@ -88,7 +88,7 @@ function linkFor(origin: string, path: string, code: string): string {
  */
 export function useReferrals(options: UseReferralsOptions = {}): UseReferralsReturn {
   const api = useBackendNamespace<ReferralsApiRefs>('referrals', 'useReferrals', options.api)
-  const { isAuthenticated, isLoading: sessionLoading } = useAuthSession()
+  const { isAuthenticated, isLoading: sessionLoading, user } = useAuthSession()
   const signedOut = computed(() => !isAuthenticated.value)
   const { t } = useLabels('referral')
   const landing = usePagePath('referral')
@@ -105,32 +105,47 @@ export function useReferrals(options: UseReferralsOptions = {}): UseReferralsRet
   const loadingCode = ref(false)
   const codeError = shallowRef<BackendError | null>(null)
 
+  // Whose code this is: an answer that comes after the account changed is dropped.
+  let turn = 0
   // A mutation, so the first read is made in the browser, once the person is signed in.
   const read = async () => {
-    if (!runCode || signedOut.value || code.value) return
+    if (!runCode || signedOut.value || code.value || loadingCode.value) return
+    const asked = turn
     loadingCode.value = true
     try {
       const made = await run(() => runCode({}), { silent: true })
+      if (asked !== turn) return
       code.value = made.code
       program.value = made.program
       sharePages.value = made.sharePages
       codeError.value = null
     }
     catch {
-      codeError.value = failure.value
+      if (asked === turn) codeError.value = failure.value
     }
     finally {
-      loadingCode.value = false
+      if (asked === turn) loadingCode.value = false
     }
   }
   onMounted(() => void read())
-  watch(signedOut, (out) => {
-    if (out) {
-      code.value = null
-      program.value = null
+  /** The account signed in: `null` signed out, `undefined` until the session names it. */
+  const account = computed(() => (signedOut.value ? null : user.value?.id))
+  let owner = account.value
+  watch(account, (id) => {
+    if (id === undefined ? owner === null : id !== owner) {
+      // The first name of an account already read for changes nothing.
+      if (owner !== undefined || id === null) {
+        turn++
+        code.value = null
+        program.value = null
+        sharePages.value = true
+        codeError.value = null
+        loadingCode.value = false
+      }
+      owner = id
     }
-    else void read()
-  })
+    if (id !== null) void read()
+  }, { flush: 'sync' })
 
   const counts = useLiveQuery(api.getReferrals, () => (signedOut.value ? 'skip' : {}))
   const referrals = computed(() => counts.data.value ?? undefined)

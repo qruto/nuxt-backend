@@ -1,4 +1,4 @@
-import { type Administrators, isAdministrator } from '../core/policy.js'
+import { type Administrators, isAdministrator, passkeyOnlyAdminRefusal } from '../core/policy.js'
 
 // The session's own word on whether its person is an administrator, so the
 // client asks the server's rule (`adminRoles`, `adminUserIds`) instead of
@@ -12,10 +12,17 @@ export function isAdministratorSession(user: { id: string, role?: unknown }, ses
   return !session.impersonatedBy && isAdministrator(user, administrators)
 }
 
-/** Say it on `/get-session`'s answer, as `user.administrator`: over an app's own user field of that name. */
+/**
+ * Say it on `/get-session`'s answer, as `user.administrator`: over an app's
+ * own user field of that name. Where administrators use a passkey and this
+ * session has none, `user.administratorNeedsPasskey` says so too: every
+ * admin function refuses it, and the admin page shows the way in instead.
+ */
 export function markAdministrator(ctx: { path?: string, context: { returned?: unknown } }, administrators: Administrators): void {
   if (ctx.path !== '/get-session') return
-  const returned = ctx.context.returned as { user?: { id: string, role?: unknown }, session?: { impersonatedBy?: unknown } } | null | undefined
+  const returned = ctx.context.returned as { user?: { id: string, role?: unknown, passkeyOnly?: boolean | null }, session?: { impersonatedBy?: unknown, signInMethod?: unknown } } | null | undefined
   if (!returned?.user || !returned.session) return
-  returned.user = Object.assign({}, returned.user, { administrator: isAdministratorSession(returned.user, returned.session, administrators) })
+  const administrator = isAdministratorSession(returned.user, returned.session, administrators)
+  const administratorNeedsPasskey = administrator && passkeyOnlyAdminRefusal(returned.user, returned.session.signInMethod, ctx.path) !== null
+  returned.user = Object.assign({}, returned.user, { administrator, administratorNeedsPasskey })
 }

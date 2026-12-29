@@ -2,6 +2,9 @@
 import { computed, defineAsyncComponent, nextTick, ref, resolveComponent, useId, watch, type Component } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { type BackendLabels, type LabelKey, useLabels } from '../../../core/composables/use-labels'
+import { usePagePath } from '../../../core/composables/use-page-path'
+import { useAuthSession } from '../../utils/auth-session'
+import { administratorNeedsPasskey } from '../../utils/roles'
 import { ADMIN_TABS, sortAdminTabs, type AdminAppTab } from './admin-tabs'
 import { hasBackend, panelLoading } from './admin-views'
 
@@ -14,7 +17,9 @@ import { hasBackend, panelLoading } from './admin-views'
  * them, Home and End go to the first and the last. A built-in panel is
  * loaded the first time its tab opens. An app's tab is a page of the app
  * (`adminTab` in its page meta), which the page frame passes in the default
- * slot: selecting it asks the page to navigate (`open`).
+ * slot: selecting it asks the page to navigate (`open`). Where
+ * administrators use a passkey and this session has none, it shows how to
+ * get in instead of the tabs, which would each be refused.
  *
  * @internal
  */
@@ -56,6 +61,10 @@ const config = (useRuntimeConfig().public.backend ?? {}) as Record<string, unkno
 const tabs = ADMIN_TABS.filter(entry => hasBackend(entry) && (entry.when?.(config) ?? true))
 
 const { t } = useLabels('admin')
+const errors = useLabels('errors')
+const { user } = useAuthSession()
+const needsPasskey = computed(() => administratorNeedsPasskey(user.value))
+const securityPath = usePagePath('security')
 
 /** Each other tab's panel, made once and loaded the first time the tab opens; it says so while its code loads. */
 const panels = new Map<string, Component>()
@@ -128,7 +137,26 @@ function keydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <div data-admin="console">
+  <div
+    v-if="needsPasskey"
+    data-admin="console"
+  >
+    <p
+      data-admin="passkey"
+      role="status"
+    >
+      {{ errors.t('forbidden_passkey_only_admin') }}
+    </p>
+    <p v-if="securityPath">
+      <NuxtLink :to="securityPath">
+        {{ t('openSecurity') }}
+      </NuxtLink>
+    </p>
+  </div>
+  <div
+    v-else
+    data-admin="console"
+  >
     <div
       ref="list"
       data-admin="tabs"

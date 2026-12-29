@@ -12,7 +12,7 @@ import { readSiteUrl } from '../site-url'
 // env set but unusable, such as a DSN that does not parse), and when the
 // backend cannot be reached: then only the data capability can be told.
 
-/** How long the app waits for the backend's answer before it calls it unreachable. */
+/** How long the app waits for the backend, the caller's token and the answer together, before it calls it unreachable. */
 const BACKEND_TIMEOUT_MS = 5000
 
 /** The states a capability can be in, as the backend reports them. */
@@ -59,18 +59,24 @@ async function sessionToken(event: RequestEvent): Promise<string | undefined> {
   }
 }
 
+/** Rejects once `signal` aborts: for a step that takes no signal. */
+function aborted(signal: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))
+}
+
 /** The app's health: the backend's, with what the app adds. */
 export async function readAppHealth(event: RequestEvent): Promise<AppHealth> {
   const siteUrl = readSiteUrl()
   const config = (useRuntimeConfig() as { backendHealth?: { deployment?: string } }).backendHealth
   if (!siteUrl) return UNREACHABLE
   const query = new URLSearchParams({ monitoring: appReports() ? '1' : '0', ...config?.deployment ? { deployment: config.deployment } : {} })
-  const token = await sessionToken(event)
+  const signal = AbortSignal.timeout(BACKEND_TIMEOUT_MS)
   try {
-    // fallow-ignore-next-line security-sink -- destination is the deployment site URL from runtime config and the fixed health path, never the request; verified 2026-10-19
+    const token = await Promise.race([sessionToken(event), aborted(signal)])
+    // fallow-ignore-next-line security-sinks -- destination is the deployment site URL from runtime config and the fixed health path, never the request; verified 2026-10-19
     const response = await fetch(`${siteUrl}${DEFAULT_HEALTH_PATH}?${query}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
-      signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
+      signal,
     })
     if (!response.ok && response.status !== 503) return UNREACHABLE
     const body: unknown = await response.json()

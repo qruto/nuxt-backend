@@ -419,6 +419,29 @@ describe('an address with no account', () => {
     ])
   })
 
+  test('is not joined again by a purchase after it left, and records no new consent', async () => {
+    const lead = 'lead@example.com'
+    await t.mutation(ref.softOptIn, { email: lead })
+    const { contactId } = await t.mutation(ref.read, { email: lead })
+    await t.mutation(byLink, { token: await unsubscribeToken(SECRET, contactId!, 'stripTips') })
+    await t.mutation(ref.softOptIn, { email: lead })
+    expect(await states({ email: lead })).toMatchObject({ stripTips: 'unsubscribed' })
+    const account = await asUser(t, { email: lead })
+    const { carried } = await t.mutation(ref.signUp, { userId: account.userId, email: lead })
+    expect(carried.map(row => `${row.kind}:${row.granted}`)).toEqual(['email.topic.stripTips:true', 'email.topic.stripTips:false'])
+    // Joining again is theirs to do.
+    await account.mutation(setTopic, { topic: 'stripTips', subscribed: true })
+    expect(await states({ email: lead })).toMatchObject({ stripTips: 'subscribed' })
+  })
+
+  test('is not joined by a purchase after it left all email', async () => {
+    const lead = 'lead@example.com'
+    await t.mutation(ref.send, { to: lead, topic: 'updates' })
+    await t.mutation(ref.providerContact, { data: { email: lead, unsubscribed: true } })
+    await t.mutation(ref.softOptIn, { email: lead })
+    expect(await states({ email: lead })).toEqual({ productNews: 'unsubscribed', stripTips: 'unsubscribed', updates: 'unsubscribed' })
+  })
+
   test('becomes the account\'s contact once the account chooses: it joins the accounts\' segment', async () => {
     provider(call => (call.method === 'POST' && call.path === '/contacts' ? refused(409, 'already_exists') : undefined))
     await t.mutation(ref.saveIds, { ids: IDS })

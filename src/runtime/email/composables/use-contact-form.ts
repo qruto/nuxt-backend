@@ -4,7 +4,7 @@ import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
 import { backendError } from '../../../convex/core/errors.js'
 import { CONTACT_MESSAGE_MAX, CONTACT_MESSAGE_MIN, contactProblem } from '../../../convex/email/inbound/rules.js'
 import { useActiveLocale } from '../../core/utils/active-locale'
-import { type BackendError, failureOf, isTransient } from '../../core/utils/backend-error'
+import { type BackendError, failureOf, isTransient, secondsToWait } from '../../core/utils/backend-error'
 import { defineBindings } from '../../core/utils/bindings'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useHumanCheck } from '../../protection/composables/use-human-check'
@@ -133,10 +133,7 @@ export function useContactForm(options: UseContactFormOptions = {}): UseContactF
     const field = error.value?.code === 'invalid_input' ? error.value.data.field : null
     return field === 'name' || field === 'email' || field === 'message' ? field : null
   })
-  const retryAfter = computed(() => {
-    const failure = error.value
-    return failure?.code === 'rate_limited' && typeof failure.data.retryAfter === 'number' ? Math.ceil(failure.data.retryAfter / 1000) : null
-  })
+  const retryAfter = computed(() => secondsToWait(error.value))
 
   function fail(failure: BackendError): false {
     error.value = failure

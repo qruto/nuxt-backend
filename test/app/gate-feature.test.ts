@@ -6,6 +6,7 @@ import { ConvexError } from 'convex/values'
 import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import Gate from '../../src/runtime/shell/components/Gate.vue'
 import { registerComponents } from '../helpers/register-components'
+import GateSlots from '../fixtures/slots/GateSlots.vue'
 
 await registerComponents('Gate')
 
@@ -79,6 +80,37 @@ describe('<Gate feature>', () => {
     backend.state.queries['backend:getFeatures'] = { plans: [], benefits: [] }
     await flushPromises()
     expect(shown(boundary)).toBe('fallback')
+  })
+
+  it('swaps one slot\'s button for the next one\'s, its attributes and its handler with it', async () => {
+    const wrapper = await mountSuspended(GateSlots)
+    const button = () => wrapper.find('button')
+    expect(button().attributes()).toEqual({ class: 'skeleton', disabled: '' })
+
+    backend.state.queries['backend:getFeatures'] = { plans: [], benefits: [] }
+    await flushPromises()
+    expect(button().attributes()).toEqual({ class: 'ghost' })
+    await button().trigger('click')
+    expect(wrapper.emitted()).toMatchObject({ upgrade: [[]] })
+
+    backend.state.queries['backend:getFeatures'] = features
+    await flushPromises()
+    expect(button().text()).toBe('Export now')
+    expect(button().attributes()).toEqual({ class: 'primary' })
+    await button().trigger('click')
+    expect(wrapper.emitted('export')).toHaveLength(1)
+    expect(wrapper.emitted('upgrade')).toHaveLength(1)
+
+    // The same slot rendered again keeps its element.
+    const kept = button().element
+    await wrapper.setProps({ word: 'later' })
+    expect(button().text()).toBe('Export later')
+    expect(button().element).toBe(kept)
+  })
+
+  it('keeps the space between two nodes of a slot', async () => {
+    const wrapper = await mountSuspended(GateSlots)
+    expect(wrapper.text()).toContain('One Two')
   })
 
   it('shows neither the content nor the upsell when the features cannot be read: nothing, else the error slot', async () => {

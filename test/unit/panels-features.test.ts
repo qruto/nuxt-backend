@@ -17,7 +17,7 @@ const read = (path: string) => readFileSync(join(rootDir, path), 'utf8')
 /** What Panels does not show, by the reason. A name that is shown, or gone, may not stay here. */
 const REASONS: Record<string, string[]> = {
   'Panels has nothing to do when it happens: the hooks it sets show how one is written.': [
-    'hooks.user:deleted', 'hooks.workspace:created', 'hooks.member:added', 'hooks.event:recorded', 'hooks.job:ended',
+    'hooks.user:deleted', 'hooks.workspace:created', 'hooks.member:added', 'hooks.event:recorded',
     'hooks.credits:low', 'hooks.credits:exhausted', 'hooks.email:event', 'hooks.billing:event',
   ],
   'The default is what Panels wants, and another value would only change a number, a role or a rule.': [

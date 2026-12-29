@@ -225,7 +225,7 @@ export const LEGAL_PURPOSES = {
 export type LegalPurposeKey = keyof typeof LEGAL_PURPOSES
 
 /** The purposes of the capabilities in use, each with its basis: the app's where `bases` names one, and none it turned off. */
-export function purposesInUse(inUse: (capability: CapabilityName) => boolean = () => true, bases: Partial<Record<LegalPurposeKey, LegalBasis | false>> = {}): Array<{ key: LegalPurposeKey, basis: LegalBasis }> {
+export function purposesInUse(inUse: InUse = () => true, bases: Partial<Record<LegalPurposeKey, LegalBasis | false>> = {}): Array<{ key: LegalPurposeKey, basis: LegalBasis }> {
   return (Object.keys(LEGAL_PURPOSES) as LegalPurposeKey[]).flatMap((key) => {
     const { capability, basis } = LEGAL_PURPOSES[key]
     const used = bases[key] ?? basis
@@ -335,7 +335,7 @@ export const BROWSER_STORAGE = {
     kind: 'cookie',
     httpOnly: false,
     set: 'A person answers the prompt about optional storage.',
-    why: 'Remembers what they allowed, so nothing optional is stored unasked.',
+    why: 'Remembers what they allowed and for which account, so nothing optional is stored unasked.',
     lasts: '6 months, then the prompt asks again.',
     consent: 'necessary',
   },
@@ -411,6 +411,16 @@ export const BROWSER_STORAGE = {
     lasts: 'Until the person turns notifications off on the device or takes back the site\'s permission.',
     consent: 'necessary',
   },
+  pushOwner: {
+    capability: 'notifications',
+    name: 'nuxt-backend:push',
+    kind: 'localStorage',
+    httpOnly: false,
+    set: 'A signed-in person turns notifications on for a device.',
+    why: 'Remembers whose notifications the device gets: they come back when that person signs in again, and stop when somebody else does.',
+    lasts: 'Until the person turns notifications off on the device, or somebody else signs in there.',
+    consent: 'necessary',
+  },
   replay: {
     capability: 'monitoring',
     name: 'sentryReplaySession',
@@ -435,15 +445,24 @@ export function plainText(text: string): string {
   return text.replace(/ \(`[^`]*`\)/g, '').replace(/[`{}|@]/g, '').replace(/\s+/g, ' ').trim()
 }
 
+/** Whether the app uses a capability; with `connected`, whether it reaches the service its keys are for. */
+export type InUse = (capability: CapabilityName, connected?: boolean) => boolean
+
 /**
- * Whether the app uses a capability, by the state its health reports: every
- * state but `missing`. A capability the health does not name (the backend
- * could not be reached) counts as in use, so a page lists too much rather
- * than leave a processor out.
+ * Whether the app uses a capability, as its health reports it: one it was
+ * built with (`uses`), or whose state is any but `missing`. The state
+ * alone says how a capability is set up, not whether it runs: credits, AI
+ * and the inbox work before billing and web push have their keys. Only a
+ * service those keys reach (`connected`) waits for them. A capability the
+ * health does not name (the backend could not be reached) counts as in
+ * use, so a page lists too much rather than leave a processor out.
  */
-export function capabilityInUse(states: Partial<Record<string, CapabilityState | string>> | null | undefined, capability: CapabilityName): boolean {
-  return states?.[capability] !== 'missing'
+export function capabilityInUse(health: { capabilities?: Partial<Record<string, CapabilityState | string>>, uses?: readonly string[] } | null | undefined, capability: CapabilityName, connected = false): boolean {
+  return health?.capabilities?.[capability] !== 'missing' || (!connected && health.uses?.includes(capability) === true)
 }
+
+/** The processors and stored items that nothing reaches before their capability's own keys are set. */
+const AFTER_KEYS: ReadonlySet<string> = new Set<SubprocessorKey | BrowserStorageKey>(['billing', 'webPush', 'pushSubscription', 'pushOwner'])
 
 /** One capability of the data map: the participants it keeps. */
 export interface DataMapGroup {
@@ -456,7 +475,7 @@ export interface DataMapGroup {
  * registry runs its participants, each capability where its first
  * participant stands. `inUse` keeps the capabilities the app uses.
  */
-export function dataMap(inUse: (capability: CapabilityName) => boolean = () => true): DataMapGroup[] {
+export function dataMap(inUse: InUse = () => true): DataMapGroup[] {
   const groups: DataMapGroup[] = []
   for (const [key, source] of Object.entries(ACCOUNT_DATA_SOURCES) as Array<[AccountDataSourceKey, (typeof ACCOUNT_DATA_SOURCES)[AccountDataSourceKey]]>) {
     if (!inUse(source.capability)) continue
@@ -493,14 +512,14 @@ export function isMerchantName(value: unknown): value is MerchantName {
  * names the ones that check content for this app (the health states them);
  * without it all of them count, as an unknown capability does.
  */
-export function subprocessorsInUse(inUse: (capability: CapabilityName) => boolean = () => true, moderation?: readonly string[]): SubprocessorKey[] {
-  return (Object.keys(SUBPROCESSORS) as SubprocessorKey[]).filter(key => inUse(SUBPROCESSORS[key].capability) && (!isModerationProcessor(key) || !moderation || moderation.includes(key)))
+export function subprocessorsInUse(inUse: InUse = () => true, moderation?: readonly string[]): SubprocessorKey[] {
+  return (Object.keys(SUBPROCESSORS) as SubprocessorKey[]).filter(key => inUse(SUBPROCESSORS[key].capability, AFTER_KEYS.has(key)) && (!isModerationProcessor(key) || !moderation || moderation.includes(key)))
 }
 
 /** The stored items of the capabilities in use, and those every build writes, in list order. */
-export function browserStorageInUse(inUse: (capability: CapabilityName) => boolean = () => true): BrowserStorageKey[] {
+export function browserStorageInUse(inUse: InUse = () => true): BrowserStorageKey[] {
   return (Object.keys(BROWSER_STORAGE) as BrowserStorageKey[]).filter((key) => {
     const item: BrowserStorageItem = BROWSER_STORAGE[key]
-    return item.everyBuild === true || inUse(item.capability)
+    return item.everyBuild === true || inUse(item.capability, AFTER_KEYS.has(key))
   })
 }

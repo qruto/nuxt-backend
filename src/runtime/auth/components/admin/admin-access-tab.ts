@@ -62,7 +62,7 @@ export function useAccessTab(confirm?: () => ConfirmFn | undefined) {
     const expiresAt = form.expires.value ? new Date(`${form.expires.value}T23:59:59`).getTime() : undefined
     const made = await change('create', () => access.createInvite({ kind, label: form.label.value, maxUses: Number(form.maxUses.value), ...(expiresAt ? { expiresAt } : {}) }))
     if (!made) return
-    shown.value = { kind, text: kind === 'link' ? `${origin}${invitePath.value}#${made.code}` : made.code }
+    shown.value = { kind, text: kind === 'link' && invitePath.value ? `${origin}${invitePath.value}#${made.code}` : made.code }
     copied.value = false
     form.label.value = ''
   }
@@ -109,6 +109,8 @@ export function useAccessTab(confirm?: () => ConfirmFn | undefined) {
     statusName: (status: InviteStatus) => t(STATUS_KEYS[status]),
     date: (at: number | null) => (at === null ? t('access.noExpiry') : formatDate(at, { dateStyle: 'medium' }, locale.value)),
     movePhase,
+    /** Whether the app has the page an access link opens: without it only codes are made. */
+    hasLinks: computed(() => invitePath.value !== null),
     form,
     shown,
     copied,

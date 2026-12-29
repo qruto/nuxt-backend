@@ -13,9 +13,11 @@ import {
   effectivePhase,
   inDomains,
   INVITE_LABEL_MAX,
+  bringsOthers,
   INVITE_USES_MAX,
   inviteHash,
   type InviteKind,
+  MEMBER_COHORT,
   memberTicketToken,
   type InviteStatus,
   newInviteCode,
@@ -24,6 +26,7 @@ import {
 import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { ACCESS_INVITATION_FUNCTION } from '../core/function-names.js'
 import { checkedWaitlistRule, statusToken, type WaitlistBoostRule, type WaitlistOptions, type WaitlistRule } from './waitlist/rules.js'
+import { declineKeys, type DeclineRefs, liftDeclinesOf } from './waitlist/declines.js'
 import { readEnv } from '../core/delivery.js'
 import { authSecrets, liveSecrets } from '../core/secrets.js'
 import { backendError } from '../core/errors.js'
@@ -119,8 +122,8 @@ export interface AdminAccess extends AccessPhaseState {
 export interface AdmitResult {
   /** The addresses that hold an invitation now. */
   admitted: string[]
-  /** The addresses it skipped, and why: `malformed`, `reserved` (a documentation or test domain), `account` (an account exists). */
-  skipped: Array<{ email: string, reason: 'malformed' | 'reserved' | 'account' }>
+  /** The addresses it skipped, and why: `malformed`, `reserved` (a documentation or test domain), `account` (an account exists), and with `email`, `unsubscribed` (left all email). */
+  skipped: Array<{ email: string, reason: 'malformed' | 'reserved' | 'account' | 'unsubscribed' }>
 }
 
 /** The public functions `backend/backend.ts` deploys. */
@@ -198,10 +201,11 @@ export interface MemberTicketsOptions {
    */
   enabled?: (ctx: AccessCtx) => boolean | Promise<boolean>
   /**
-   * Let an account a member ticket admitted hold one of its own (default
-   * `false`). Without it, such an account reads `off`, and a ticket it
-   * held from before admits nobody: one member brings their friends, as a
-   * workspace invitation does, not a chain of strangers past the waitlist.
+   * Let an account a member brought in, by a ticket or a workspace
+   * invitation, bring in others the same two ways (default `false`). Without
+   * it, such an account reads `off`, and neither a ticket it held from before
+   * nor its workspace invitations admit anyone: one member brings their
+   * friends, not a chain of strangers past the waitlist.
    */
   chain?: boolean
 }
@@ -284,9 +288,9 @@ export interface SetupAccessOptions {
   domains?: readonly string[]
   /**
    * How many new addresses one account's workspace invitations admit while
-   * the app is closed. An account that a workspace invitation admitted
-   * admits nobody by its own, so one admitted account can't open the phase
-   * to a chain of others. `false`: a workspace invitation is no ticket.
+   * the app is closed. An account that a member brought in admits nobody by
+   * its own (unless `memberTickets.chain`), so one admitted account can't
+   * open the phase to a chain of others. `false`: a workspace invitation is no ticket.
    * Default `10`.
    */
   workspaceInvitations?: number | false
@@ -379,8 +383,8 @@ interface AccessRefs {
   access: {
     getPhase: FunctionReference<'query', 'internal', Record<string, never>, string | null>
     setPhase: FunctionReference<'mutation', 'internal', { phase: string }, string | null>
-    admission: FunctionReference<'query', 'internal', { email?: string, tokenHash?: string, workspaceInvitations?: number, members?: { chain: boolean } }, { phase: string | null, ticket: { kind: string, label?: string } | null, invite: { status: InviteStatus, kind?: InviteKind } | null }>
-    redeem: FunctionReference<'mutation', 'internal', { email: string, tokenHash?: string, workspaceInvitations?: number, members?: { chain: boolean } }, { ticket: string, label?: string } | { refused: InviteStatus }>
+    admission: FunctionReference<'query', 'internal', { email?: string, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean }, { phase: string | null, ticket: { kind: string, label?: string } | null, invite: { status: InviteStatus, kind?: InviteKind, member?: boolean } | null }>
+    redeem: FunctionReference<'mutation', 'internal', { email: string, unproven?: boolean, tokenHash?: string, workspaceInvitations?: number, members?: boolean, chain?: boolean }, { ticket: string, label?: string } | { refused: InviteStatus }>
     recordTicket: FunctionReference<'mutation', 'internal', { email: string, ticket: string }, null>
     attachUser: FunctionReference<'mutation', 'internal', { email: string, userId: string }, { ticket: string, label?: string } | null>
     createInvite: FunctionReference<'mutation', 'internal', { kind: InviteKind, tokenHash: string, label: string, maxUses: number, expiresAt?: number, createdBy?: string, keyVersion?: number, holder?: string }, string>
@@ -388,13 +392,13 @@ interface AccessRefs {
     memberTicket: FunctionReference<'query', 'internal', { holder: string }, { id: string, tokenHash: string, maxUses: number, uses: number, expiresAt: number, status: InviteStatus } | null>
     revoke: FunctionReference<'mutation', 'internal', { id: string }, 'invite' | 'admission' | 'used' | null>
     rekeyInvite: FunctionReference<'mutation', 'internal', { from: string, to: string, keyVersion?: number }, boolean>
-    admit: FunctionReference<'mutation', 'internal', { emails: string[], source: 'invitation' | 'waitlist', label?: string, expiresAt: number, createdBy?: string }, { admitted: string[], ids: string[], skipped: Array<{ email: string, reason: string }> }>
+    admit: FunctionReference<'mutation', 'internal', { emails: string[], source: 'invitation' | 'waitlist', label?: string, expiresAt: number, createdBy?: string, emailed?: boolean }, { admitted: string[], ids: string[], skipped: Array<{ email: string, reason: 'account' | 'unsubscribed' }> }>
     admissionEmails: FunctionReference<'query', 'internal', { ids: string[] }, Array<{ id: string, email: string }>>
     bookInvitationEmails: FunctionReference<'mutation', 'internal', { count: number }, { start: number, gapMs: number }>
     consoleRows: FunctionReference<'query', 'internal', Record<string, never>, { invites: AccessInvite[], memberTickets: AccessMemberTicket[], admissions: AccessAdmission[] }>
   }
-  waitlist: {
-    verify: FunctionReference<'mutation', 'internal', { email: string, join?: string, locale?: string, boost: WaitlistBoostRule }, { id: string, created: boolean, status: string, source: string, referred: boolean, news: boolean, sharer?: { id: string, email: string, locale: string | null, friends: number, credit: number } }>
+  waitlist: DeclineRefs['waitlist'] & {
+    verify: FunctionReference<'mutation', 'internal', { email: string, join?: string, locale?: string, boost: WaitlistBoostRule, declineKeys?: string[] }, { id: string, created: boolean, status: string, source: string, referred: boolean, news: boolean, sharer?: { id: string, email: string, locale: string | null, friends: number, credit: number } }>
     place: FunctionReference<'query', 'internal', { id: string, rank?: boolean }, { position: number | null, total: number, shareCode: string } | null>
   }
   adapter: { findOne: AdapterFindOne }
@@ -448,9 +452,6 @@ function checkLimits(input: { maxUses: number, expiresAt?: number, kind: InviteK
 /** The tickets a sign-up records as they come: an address's own, and a code's or link's. */
 const TICKETS: readonly AccessTicket[] = ['invite-code', 'access-link', 'member-ticket', 'invitation', 'waitlist', 'workspace-invitation', 'gift', 'domain', 'administrator']
 const asTicket = (kind: string): AccessTicket => (TICKETS.includes(kind as AccessTicket) ? kind as AccessTicket : 'invitation')
-
-/** The cohort a member's ticket signs up under, on the activity trail and in the funnels. */
-const MEMBER_COHORT = 'member'
 
 /** The label a member's ticket keeps, and the ledger with it: `member:<userId>`, its member, until they are erased. */
 const memberLabel = (holder: string) => `${MEMBER_COHORT}:${holder}`
@@ -537,14 +538,15 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
   const program = options.memberTickets && memberProgram(options.memberTickets)
   /**
    * The program as a code's check and a sign-up meet it now, for the
-   * component to check a member's ticket against: none while it is off or
-   * the app runs none, so a member's link admits nobody. Asks `enabled`
-   * only when a code was given.
+   * component to check a member's ticket and a workspace invitation
+   * against: no `members` while it is off or the app runs none, so a
+   * member's link admits nobody. Asks `enabled` only when a code was given.
    */
-  const membersNow = async (ctx: Pick<AccessCtx, 'runQuery'>, tokenHash: string | null): Promise<{ tokenHash?: string, members?: { chain: boolean } }> => {
-    if (!tokenHash) return {}
-    if (!program || (program.enabled && !await program.enabled(ctx as AccessCtx))) return { tokenHash }
-    return { tokenHash, members: { chain: program.chain } }
+  const membersNow = async (ctx: Pick<AccessCtx, 'runQuery'>, tokenHash: string | null): Promise<{ tokenHash?: string, members?: boolean, chain?: boolean }> => {
+    const chain = program?.chain ? { chain: true } : {}
+    if (!tokenHash) return chain
+    const members = program !== undefined && (!program.enabled || await program.enabled(ctx as AccessCtx))
+    return { tokenHash, members, ...chain }
   }
 
   /**
@@ -614,9 +616,11 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
     const label = input.label?.trim() ? checkLabel(input.label, 'admit') : undefined
     const { clean, skipped } = cleanAddresses(input.emails)
     const stored = clean.length
-      ? await ctx.runMutation(refs.access.admit, { emails: clean, source: 'invitation', ...(label ? { label } : {}), expiresAt: Date.now() + ADMISSION_TTL_MS, ...(createdBy ? { createdBy } : {}) })
+      ? await ctx.runMutation(refs.access.admit, { emails: clean, source: 'invitation', ...(label ? { label } : {}), expiresAt: Date.now() + ADMISSION_TTL_MS, ...(createdBy ? { createdBy } : {}), emailed: input.email === true })
       : { admitted: [], ids: [], skipped: [] }
-    const result = { admitted: stored.admitted, skipped: [...skipped, ...stored.skipped.map(row => ({ email: row.email, reason: 'account' as const }))] }
+    // An invitation is a new decision: a decline kept about the address ends with it.
+    await liftDeclinesOf(ctx, refs, secrets, stored.admitted)
+    const result = { admitted: stored.admitted, skipped: [...skipped, ...stored.skipped] }
     if (result.admitted.length) await audit.recordBackendEvent(ctx, { type: 'access.admitted', data: { count: result.admitted.length, ...(label ? { label } : {}) } })
     // The emails go by the invitations' ids alone, from an action of their own: no address waits in a scheduled call.
     if (input.email && stored.ids.length && ctx.scheduler) await ctx.scheduler.runAfter(0, emailInvitationsRef, { ids: stored.ids })
@@ -671,7 +675,8 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
   const waitlist: AccessGate['waitlist'] = phases.includes('early-access')
     ? async (ctx, { email, locale, join }) => {
       const rule = waitlistRule
-      const entry = await ctx.runMutation(refs.waitlist.verify, { email: admissionEmail(email), ...(join ? { join } : {}), ...(locale ? { locale } : {}), boost: rule.boost })
+      const address = admissionEmail(email)
+      const entry = await ctx.runMutation(refs.waitlist.verify, { email: address, ...(join ? { join } : {}), ...(locale ? { locale } : {}), boost: rule.boost, declineKeys: await declineKeys(secrets(), address) })
       const waiting = entry.status === 'waiting'
       // A private rank is never read, so nothing about the list's size leaves here.
       const place = waiting && rule.rank ? await ctx.runQuery(refs.waitlist.place, { id: entry.id }) : null
@@ -696,30 +701,33 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
 
   const gate: AccessGate = {
     ...(waitlist ? { waitlist } : {}),
-    admission: async (ctx, { email, code }) => {
+    admission: async (ctx, { email, code, unproven }) => {
       const tokenHash = await lookupHash(ctx, code)
       const address = admissionEmail(email)
       // An allowed domain needs no ticket row, and a public phase none at all.
-      const read = await ctx.runQuery(refs.access.admission, { email: address, ...await membersNow(ctx, tokenHash), workspaceInvitations: perInviter })
+      const read = await ctx.runQuery(refs.access.admission, { ...(unproven ? {} : { email: address }), ...await membersNow(ctx, tokenHash), workspaceInvitations: perInviter })
       const current = effectivePhase(read.phase, phases)
       const invite = code ? (read.invite?.status ?? 'unknown') : null
-      if (inDomains(address, domains)) return { phase: current, ticket: 'domain', invite }
+      if (!unproven && inDomains(address, domains)) return { phase: current, ticket: 'domain', invite }
       const held = read.ticket ? asTicket(read.ticket.kind) : null
-      const ticket = held ?? (invite === 'valid' ? (read.invite?.kind === 'link' ? 'access-link' : 'invite-code') : null)
+      const ticket = held ?? (invite === 'valid' ? (read.invite?.member ? 'member-ticket' : read.invite?.kind === 'link' ? 'access-link' : 'invite-code') : null)
       return { phase: current, ticket, invite }
     },
-    redeem: async (ctx, { email, code, ticket }) => {
+    redeem: async (ctx, { email, code, ticket, unproven }) => {
       const address = admissionEmail(email)
       if (ticket === 'domain' || ticket === 'administrator') {
         await ctx.runMutation(refs.access.recordTicket, { email: address, ticket })
         return { ticket }
       }
       const tokenHash = await lookupHash(ctx, code)
-      const taken = await ctx.runMutation(refs.access.redeem, { email: address, ...await membersNow(ctx, tokenHash), workspaceInvitations: perInviter })
+      const taken = await ctx.runMutation(refs.access.redeem, { email: address, ...(unproven ? { unproven } : {}), ...await membersNow(ctx, tokenHash), workspaceInvitations: perInviter })
       return 'refused' in taken ? taken : usedTicket(taken)
     },
     attach: async (ctx, { email, userId }) => {
-      const row = await ctx.runMutation(refs.access.attachUser, { email: admissionEmail(email), userId })
+      const address = admissionEmail(email)
+      const row = await ctx.runMutation(refs.access.attachUser, { email: address, userId })
+      // The address has an account now, which ends a kept decline as it ends a declined entry.
+      await liftDeclinesOf(ctx, refs, secrets, [address])
       if (!row) return null
       await claimForMember(ctx, row, userId)
       return usedTicket(row)
@@ -837,8 +845,8 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
     const standing = async (ctx: AccessCtx, holder: string): Promise<{ ticket: MemberTicket, stale?: TicketRow }> => {
       if (await phase(ctx) === 'public') return { ticket: { state: 'open' } }
       if (enabled && !await enabled(ctx)) return { ticket: { state: 'off' } }
-      // One a member ticket admitted brings nobody of its own, unless the app asks for chains.
-      if (!chain && (await ctx.runQuery(refs.access.ticketOf, { userId: holder }))?.kind === 'member-ticket') return { ticket: { state: 'off' } }
+      // One a member brought in brings nobody of its own, unless the app asks for chains.
+      if (!bringsOthers((await ctx.runQuery(refs.access.ticketOf, { userId: holder }))?.kind, chain)) return { ticket: { state: 'off' } }
       const row = await ctx.runQuery(refs.access.memberTicket, { holder })
       // A revoked ticket keeps its member off until it would have ended: an administrator's revoke is no fresh start.
       if (row?.status === 'revoked' && row.expiresAt > Date.now()) return { ticket: { state: 'off' } }

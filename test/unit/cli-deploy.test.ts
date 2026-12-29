@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { deployKeyOf } from '../../src/cli/deploy'
 import { buildCmd, runBuild } from '../../src/cli/deploy/build'
 import { EMAIL_WEBHOOK_EVENTS, ensureEmailWebhook, type EmailWebhookClient } from '../../src/cli/deploy/email-webhook'
-import { buildCommandAdvice, deployHost, vercelEnvNames, type DeployHost } from '../../src/cli/deploy/host'
+import { buildCommandAdvice, deployHost, vercelEnvNames, vercelListsDeployment, type DeployHost } from '../../src/cli/deploy/host'
 import { packageManagerOf, type PackageManager } from '../../src/cli/deploy/package-manager'
 import { migrationsOutcome, productionOrigin, runDeploy, type DeployDeps, type DeployReport } from '../../src/cli/deploy/run'
 import type { DeploymentMigrations } from '../../src/cli/upgrade/data'
@@ -73,7 +73,7 @@ function fakeProduction({ exists = true, names = [] as string[], environment = u
       },
       push: async () => {
         calls.push++
-        return 0
+        return null
       },
       url: async () => created ? PROD_URL : null,
       createDeployKey: async () => {
@@ -84,11 +84,12 @@ function fakeProduction({ exists = true, names = [] as string[], environment = u
   }
 }
 
-function fakeHost(kind: DeployHost['kind'] = 'vercel', names: string[] = []) {
+function fakeHost(kind: DeployHost['kind'] = 'vercel', names: string[] = [], live: boolean | null = false) {
   const added = new Map<string, string>()
   const host: DeployHost = {
     kind,
     envNames: async () => kind === 'vercel' ? [...names, ...added.keys()] : null,
+    isLive: async () => live,
     addEnv: async (name, value) => {
       added.set(name, value)
     },
@@ -294,6 +295,17 @@ describe('nuxt-backend deploy', () => {
     expect(report.steps.every(step => step.outcome === 'planned' || step.outcome === 'skipped'), JSON.stringify(outcomes(report))).toBe(true)
   })
 
+  it('never sets a provider\'s test key on a production that bills live, and takes it for a demo', async () => {
+    const live = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
+    const run = deps(live, { env: { BILLING_ACCESS_TOKEN: 'sk_test_made_up' } })
+    const { report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
+    expect(outcomes(report)).toMatchObject({ 'billing-token': 'failed', 'billing-catalog': 'skipped' })
+    expect(live.calls.set).not.toContain('BILLING_ACCESS_TOKEN')
+    const demo = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'sandbox' })
+    await deployed({ dryRun: false, sandbox: true }, deps(demo, { env: { BILLING_ACCESS_TOKEN: 'sk_test_made_up' } }).deps)
+    expect(demo.calls.set).toContain('BILLING_ACCESS_TOKEN')
+  })
+
   it('names a step that waits on a key only you hold, and skips it, without a terminal', async () => {
     const production = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
     const run = deps(production, { env: {} })
@@ -346,6 +358,30 @@ describe('nuxt-backend deploy', () => {
     const failed = await deployed({ dryRun: false, sandbox: false }, deps(refusing, { host }).deps)
     expect(outcomes(failed.report)['protection-secret']).toBe('failed')
     expect(refusing.env.has('PROTECTION_PROOF_SECRET')).toBe(false)
+  })
+
+  // A build with `deploy --build` leaves no backend URL in the host's env.
+  it('reads whether the app is live from its deployments, and takes one it cannot read for live', async () => {
+    for (const [live, said] of [[true, 'the app is live'], [null, 'could not be read']] as const) {
+      const production = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
+      const { host, added } = fakeHost('vercel', ['CONVEX_DEPLOY_KEY'], live)
+      const { report } = await deployed({ dryRun: false, sandbox: false }, deps(production, { host }).deps)
+      expect(report.steps.find(step => step.id === 'protection-secret')).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining(said) })
+      expect([production.env.has('PROTECTION_PROOF_SECRET'), added.has('PROTECTION_PROOF_SECRET')]).toEqual([false, false])
+    }
+  })
+
+  // A shell that loaded .env.local holds development's site URL.
+  it.each([
+    ['another deployment', 'https://lazy-lion-456.convex.site', 'lazy-lion-456'],
+    ['this machine', 'http://127.0.0.1:3211', 'on this machine'],
+  ])('registers no email webhook at a site URL of %s, and stores no secret', async (_case, site, said) => {
+    const production = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL', 'EMAIL_WEBHOOK_SECRET'], environment: 'production' })
+    const run = deps(production, { env: { SITE_URL: 'https://app.example.com', EMAIL_API_KEY: EMAIL_KEY, NUXT_PUBLIC_BACKEND_SITE_URL: site } })
+    const { report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
+    expect(report.steps.find(step => step.id === 'email-webhook')).toMatchObject({ outcome: 'failed', detail: expect.stringContaining(said) })
+    expect(run.emailWebhook).not.toHaveBeenCalled()
+    expect(production.env.get('EMAIL_WEBHOOK_SECRET')).toBe('kept')
   })
 
   it('names what to set on a host other than Vercel', async () => {
@@ -567,6 +603,34 @@ describe('deploy --build', () => {
     }
   })
 
+  it('goes by VERCEL_ENV where the Convex CLI gets its key from Vercel, whatever CONVEX_DEPLOY_KEY holds', async () => {
+    const minted = { CONVEX_DEPLOY_CONFIG: 'config', VERCEL_OIDC_TOKEN: 'token', VERCEL_PROJECT_PRODUCTION_URL: 'panels.vercel.app', VERCEL_BRANCH_URL: 'app-git-x.vercel.app' }
+    for (const key of [{}, { CONVEX_DEPLOY_KEY: '<ignore_deploy_key>' }, { CONVEX_DEPLOY_KEY: '<missing_deploy_key:update the Convex CLI>' }] as Record<string, string>[]) {
+      const production = build({ ...minted, ...key, VERCEL_ENV: 'production' })
+      expect(await production.run()).toBe(0)
+      expect(production.production.calls.set).toEqual(['AUTH_SECRET', 'SITE_URL'])
+      expect(production.migrate).toHaveBeenCalledTimes(1)
+
+      const preview = build({ ...minted, ...key, VERCEL_ENV: 'preview' })
+      expect(await preview.run()).toBe(0)
+      expect(preview.production.calls.set).toEqual([])
+      expect(preview.convexDeploy).toHaveBeenCalledWith(expect.arrayContaining([expect.stringContaining('env push --preview --site-url')]))
+      expect(preview.migrate).not.toHaveBeenCalled()
+    }
+    for (const env of [minted, { ...minted, VERCEL_ENV: 'development' }] as Record<string, string>[]) {
+      const { convexDeploy, run } = build(env)
+      await expect(run()).rejects.toMatchObject({ failure: { kind: 'refused', message: expect.stringContaining('VERCEL_ENV is') } })
+      expect(convexDeploy).not.toHaveBeenCalled()
+    }
+  })
+
+  it('passes on what a placeholder key says is missing', async () => {
+    const { convexDeploy, production, run } = build({ CONVEX_DEPLOY_KEY: '<missing_deploy_key:Set a preview deploy key: see the docs>', VERCEL_ENV: 'preview' })
+    await expect(run()).rejects.toMatchObject({ failure: { kind: 'refused', message: 'This build has no deploy key: Set a preview deploy key: see the docs' } })
+    expect(production.calls.set).toEqual([])
+    expect(convexDeploy).not.toHaveBeenCalled()
+  })
+
   it('stops when no origin names the first SITE_URL', async () => {
     const { convexDeploy, run } = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY }, ['AUTH_SECRET'])
     await expect(run()).rejects.toThrow('no SITE_URL')
@@ -662,6 +726,13 @@ describe('the host', () => {
       ' NUXT_PUBLIC_BACKEND_URL    Encrypted           Production          2d ago',
     ].join('\n')
     expect(vercelEnvNames(listing)).toEqual(['CONVEX_DEPLOY_KEY', 'NUXT_PUBLIC_BACKEND_URL'])
+  })
+
+  it('reads from a vercel ls listing whether a deployment is up, and says when it cannot', () => {
+    expect(vercelListsDeployment('Vercel CLI 65.15.0\n{ "deployments": [{ "url": "panels.vercel.app", "state": "READY" }], "pagination": { "next": null } }\n')).toBe(true)
+    expect(vercelListsDeployment('{ "deployments": [], "pagination": {} }')).toBe(false)
+    expect(vercelListsDeployment('Error: unknown or unexpected option: --json')).toBeNull()
+    expect(vercelListsDeployment('{}')).toBeNull()
   })
 
   it('is Vercel once the folder is linked, and asks for a build command that ships the backend', () => {

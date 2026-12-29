@@ -14,6 +14,7 @@ import { setupReferrals } from '#hub/referrals'
 import type { CatalogIds } from '#hub/billing-records'
 import { setupEmail } from '#hub/email'
 import type { AdminReferrals, ReferralProgram, Referrals } from '#hub/referrals'
+import type { MutationCtx } from '../../src/convex/components/backend/_generated/server'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { catalogItem } from '../helpers/catalog-item'
@@ -195,6 +196,10 @@ async function payPro(friend: Caller) {
   return orderOf(url)
 }
 
+/** Run a function on the backend component's own tables: convex-test has the call and does not type it on the app's instance. */
+const inBackend = <Result>(run: (ctx: MutationCtx) => Promise<Result>) =>
+  (t as unknown as { runInComponent: (path: string, run: (ctx: MutationCtx) => Promise<Result>) => Promise<Result> }).runInComponent('backend', run)
+
 /** The credits a referrer's workspace holds, as the entitlement cache has them: what a referral's pack reward leaves. */
 const creditsOf = async (caller: Caller) => (await t.query(components.backend.billing.getByUser, { userId: caller.workspaceId! }))?.meters[0]?.balance ?? 0
 
@@ -327,6 +332,23 @@ describe('the grant', () => {
     expect((await consoleOf({ referrerId: ada.userId })).history).toEqual([expect.objectContaining({ state: 'voided', voidedFor: 'account_erased' })])
     expect(await creditsOf(bob)).toBe(500)
     expect(await creditsOf(ada)).toBe(0)
+  })
+
+  test('is paid to a referrer whose ban ran out, and for an order paid under the app\'s former provider', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await payPro(await friendOf(await codeOf(ada), 'grace@example.com'))
+    await t.mutation(components.backend.adapter.updateOne, { input: { model: 'user', where: [{ field: '_id', value: ada.userId }], update: { banned: true, banExpires: Date.now() + DAY } } } as never)
+    const former = await inBackend(async (ctx) => {
+      const orders = await ctx.db.query('billingOrders').collect()
+      for (const order of orders) await ctx.db.patch('billingOrders', order._id, { provider: 'stripe' })
+      return orders.length
+    })
+    expect(former).toBe(1)
+    vi.setSystemTime(Date.now() + 20 * DAY)
+    await sweep()
+    await settle()
+    expect(await mine(ada)).toMatchObject({ held: 0, rewarded: 1 })
+    expect(await creditsOf(ada)).toBe(500)
   })
 
   test('of free months waits for the end of a paid plan\'s period: the referral stays held, the referrer\'s renewal where it was', async () => {

@@ -161,7 +161,7 @@ describe('profile api', () => {
     updateOne?: (args: unknown) => unknown
   }) => ({
     auth: {
-      getUserIdentity: async () => (data.subject ? { subject: data.subject, ...data.claims } : null),
+      getUserIdentity: async () => (data.subject ? { subject: data.subject, sessionId: 'session-1', ...data.claims } : null),
     },
     runQuery: vi.fn(async (ref: unknown, args: never) => {
       if (ref === adapter.findOne) return data.findOne?.(args) ?? null
@@ -177,8 +177,8 @@ describe('profile api', () => {
   it('updates only the profile name, trimmed and identity-gated', async () => {
     const api = build()
     const updateOne = vi.fn()
-    // The account as the user table holds it now: neither banned nor deleted.
-    const ctx = identityCtx({ subject: 'user-1', updateOne, findOne: ({ model }) => (model === 'user' ? { role: 'user', banned: false } : null) })
+    // The account and the session as the tables hold them now: not banned, deleted or ended.
+    const ctx = identityCtx({ subject: 'user-1', updateOne, findOne: ({ model }) => ({ user: { role: 'user', banned: false }, session: { userId: 'user-1' } })[model] ?? null })
     await api.updateProfile._handler(ctx, { name: '  Ada  ' })
     expect(updateOne).toHaveBeenCalledWith(expect.objectContaining({
       input: expect.objectContaining({

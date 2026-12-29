@@ -1,3 +1,4 @@
+import { logBackend } from '../../core/log.js'
 import { readCappedBody, type WebhookNote } from '../../core/webhook-guard.js'
 import type { BillingProvider } from '../providers/provider.js'
 import { StaleDelivery } from '../providers/http.js'
@@ -13,16 +14,18 @@ import { deliveredEvents, readOf } from './deliver.js'
 // leaves (past it, 503 and nothing written, so the provider retries); the
 // mutation again with them. An event the adapter could not read is
 // answered 2xx and logged with its object, and that object is read by id
-// in its place where the event names one (rule 18). Only the deadline and
-// a read failure a retry may pass (`retryable`: a timeout, 408, 429, 5xx)
-// answer 503; a read that failed for good (an answer the adapter cannot
-// read, a 4xx, an API the provider lacks) is logged the same way as an
-// unreadable event, with its object, and answered 2xx.
+// in its place where the event names one (rule 18). Only the deadline, a
+// key the provider rejects (401, 403) and a read failure a retry may pass
+// (`retryable`: a timeout, 408, 429, 5xx) answer 503; a read that failed for
+// good (an answer the adapter cannot read, another 4xx, an API the provider
+// lacks) is logged the same way as an unreadable event, with its object, and
+// answered 2xx.
 
 /** What a product's paid order grants, and which products are free: the catalog, as the mutation takes it. */
 export interface DeliveryCatalog {
   free: string[]
-  credits: Array<{ productId: string, meterId: string, units: number, source: 'plan' | 'pack', rollover: boolean }>
+  /** `monthUnits`: what one month of a yearly plan is worth, which is all its trial grants. */
+  credits: Array<{ productId: string, meterId: string, units: number, monthUnits?: number, source: 'plan' | 'pack', rollover: boolean }>
 }
 
 /** The outcomes the route logs itself: before any signature verified, or a signed delivery outside the provider's time window (`stale`). */
@@ -129,8 +132,11 @@ export interface ReadLoop {
   onRead?: (asked: Refetch, startedAt: number) => void
 }
 
-/** Whether a read failure may pass on a retry: a timeout, 408, 429 or 5xx. Anything else failed for good. */
-const retryable = (error: unknown): boolean => error instanceof BillingHttpError && error.retryable
+/** Whether the provider rejected the key: revoked, expired, or without the right to read. It says nothing of the object, which reads once the key is mended. */
+const keyRejected = (error: unknown): boolean => error instanceof BillingHttpError && (error.statusCode === 401 || error.statusCode === 403)
+
+/** Whether a read failure may pass on a retry: a timeout, 408, 429, 5xx, or a rejected key. Anything else failed for good. */
+const retryable = (error: unknown): boolean => error instanceof BillingHttpError && (error.retryable || keyRejected(error))
 
 /**
  * The HTTP action's part of a delivery: call the mutation, read from the
@@ -180,6 +186,7 @@ async function readOne(loop: ReadLoop, asked: Refetch, historic: readonly string
     return await readOf(loop.provider, asked, { startedAt, history: asked.kind === 'order' && historic.includes(asked.id) })
   }
   catch (error) {
+    if (keyRejected(error)) logBackend('error', 'billing.key_rejected', 'The billing provider rejected BILLING_ACCESS_TOKEN, so what a delivery is about could not be read. Nothing of the delivery was applied; it applies when it comes again, once the key works.', error)
     if (retryable(error)) throw error
     return { lost: asked }
   }

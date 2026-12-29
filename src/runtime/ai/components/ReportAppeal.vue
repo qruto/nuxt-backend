@@ -50,11 +50,11 @@ const errorText = computed(() => (appeal.error.value ? errorMessage(appeal.error
       {{ t('appeal.checking') }}
     </p>
     <p
-      v-else-if="appeal.state.value === 'unknown'"
+      v-else-if="appeal.state.value === 'unknown' || appeal.state.value === 'error'"
       data-report="status"
       role="alert"
     >
-      {{ t('appeal.unknown') }}
+      {{ t(`appeal.${appeal.state.value}`) }}
     </p>
     <template v-else-if="appeal.decision.value">
       <p data-report="decision">

@@ -82,7 +82,7 @@ export function createWelcomeCredits(
   const run = async (ctx: RunWriteCtx, entityId: string): Promise<WelcomeGrant> => {
     if (!grant) return 'none'
     if (await entityDeleting(ctx, entityId)) return 'gone'
-    const fresh = await refund(ctx, { userId: entityId, meter: grant.meter, value: grant.units, externalId: welcomeKey(entityId), metadata: { reason: 'welcome' } })
+    const fresh = await refund(ctx, { userId: entityId, meter: grant.meter, value: grant.units, externalId: welcomeKey(entityId) })
     return fresh ? 'granted' : 'granted_before'
   }
 

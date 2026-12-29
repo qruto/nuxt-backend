@@ -9,7 +9,7 @@
 // template is a Nuxt 4 app (`app/` + `backend/`); the site keeps the flat
 // layout (pages/, components/ … at its root), so `app/<x>` lands at
 // `website/<x>` and `backend/<x>` at `website/backend/<x>`, byte for byte,
-// with five exceptions:
+// with six exceptions:
 //
 // - `app/layouts/default.vue` becomes `layouts/panels.vue`: the site's
 //   default layout is the docs', and its nuxt.config gives every
@@ -23,7 +23,9 @@
 //   demos' counter (`backend/counter.ts`, the site's own) counts with;
 // - `backend/jobs.ts` also imports the try kit's prepared models
 //   (`backend/tryModels.ts`, the site's own), which draw on its local
-//   deployment when that has no AI gateway key.
+//   deployment when that has no AI gateway key;
+// - `backend/backend.ts` also names those counters among an account's data,
+//   so its export lists them and its erasure deletes them.
 //
 // What only the template has (its config, its root component, its
 // stylesheet, its tests) is never copied; what only the site has (its
@@ -165,8 +167,25 @@ export function mountSiteComponents(text) {
   return lines.join('\n')
 }
 
+/** What the site's backend/backend.ts adds to `account.sources`: the docs demos' counters (backend/counter.ts). */
+export const SITE_SOURCE = `      counters: {
+        description: 'The counters the account moved on the docs pages.',
+        export: internal.counter.exportFor,
+        forget: internal.counter.forgetFor,
+      },`
+
+/** The site's backend/backend.ts: the template's, with {@link SITE_SOURCE} first among the account's sources. */
+export function addSiteSource(text) {
+  const lines = text.split('\n')
+  const at = lines.indexOf('    sources: {')
+  if (at === -1 || lines.lastIndexOf('    sources: {') !== at) throw new Error('templates/panels/backend/backend.ts must open its account\'s `sources: {` on one line of its own')
+  lines.splice(at + 1, 0, SITE_SOURCE)
+  return lines.join('\n')
+}
+
 /** The template files the site's copy changes, each with how. */
 const SITE_EDITS = {
+  'backend/backend.ts': addSiteSource,
   'backend/routes.ts': mountRoutes,
   'backend/convex.config.ts': mountSiteComponents,
   'backend/jobs.ts': addTryModels,

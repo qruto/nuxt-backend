@@ -60,28 +60,34 @@ const sandboxSupport = setupEmail(components as never, { inbound: { support: 'de
 const bare = setupEmail(components as never, {})
 /** The app's own limiter, with a stricter contact limit. */
 const strict = setupEmail(components as never, { rateLimiter: setupRateLimiter(components as never, { contact: { kind: 'token bucket', rate: 1, period: 3_600_000, capacity: 1 } }) })
+/** The full setup under limits a test can reach: three messages an hour to one address, four of each kind to the deployment. */
+const tight = setupEmail(components as never, {
+  inbound: { ...inbound, support: 'support@panels.example' },
+  rateLimiter: setupRateLimiter(components as never, { inboundMailRecipient: { kind: 'fixed window', rate: 3, period: 3_600_000 }, inboundMailGlobal: { kind: 'fixed window', rate: 4, period: 3_600_000 } }),
+})
 
 const makeAddress = mutationGeneric({
   args: { userId: v.string(), thread: v.string() },
   handler: async (ctx, args) => email.replyAddress(ctx, args),
 })
-const deliver = actionGeneric({
+const deliverTo = (domain: typeof email) => actionGeneric({
   args: { body: v.string(), headers: v.record(v.string(), v.string()) },
   handler: async (ctx, args) => {
-    const response = await email.webhookHandler(ctx, new Request('https://app.test/email/events', { method: 'POST', body: args.body, headers: args.headers }))
+    const response = await domain.webhookHandler(ctx, new Request('https://app.test/email/events', { method: 'POST', body: args.body, headers: args.headers }))
     return { status: response.status }
   },
 })
-const syncRef = makeFunctionReference<'action', { dryRun?: boolean }, any>('email:syncInbound')
+const syncRef = makeFunctionReference<'action', { dryRun?: boolean, webhook?: string }, any>('email:syncInbound')
 
 const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
-  './email.js': () => Promise.resolve({ ...email.api, makeAddress, deliver }),
+  './email.js': () => Promise.resolve({ ...email.api, makeAddress, deliver: deliverTo(email) }),
   './copy.js': () => Promise.resolve({ ...copyOnly.api }),
   './testcopy.js': () => Promise.resolve({ ...testCopy.api }),
   './sandbox.js': () => Promise.resolve({ ...sandboxSupport.api }),
   './bare.js': () => Promise.resolve({ ...bare.api }),
   './strict.js': () => Promise.resolve({ ...strict.api }),
+  './tight.js': () => Promise.resolve({ deliver: deliverTo(tight as typeof email) }),
 })
 type App = ReturnType<typeof testApp>
 
@@ -95,6 +101,7 @@ const inboxOf = makeFunctionReference<'query', Record<string, never>, AdminInbox
 const replyTo = makeFunctionReference<'action', { kind: 'contact' | 'inbound', id: string, text: string }, null>('email:replyToInbox')
 const addressOf = makeFunctionReference<'mutation', { userId: string, thread: string }, string>('email:makeAddress')
 const webhook = makeFunctionReference<'action', { body: string, headers: Record<string, string> }, { status: number }>('email:deliver')
+const tightWebhook = makeFunctionReference<'action', { body: string, headers: Record<string, string> }, { status: number }>('tight:deliver')
 
 const SECRET = `whsec_${btoa('i'.repeat(24))}`
 const NOW = Date.parse('2026-10-27T09:00:00.000Z')
@@ -298,11 +305,11 @@ describe('receiving', () => {
   const accepted = (answer: { status: number }) => expect([200, 202]).toContain(answer.status)
 
   /** A signed `email.received` or `inbox.email.received` delivery. */
-  async function post(type: string, data: Record<string, unknown>, options: { id?: string } = {}) {
+  async function post(type: string, data: Record<string, unknown>, options: { id?: string, to?: typeof webhook } = {}) {
     const body = JSON.stringify({ type, created_at: '2026-10-27T09:00:00.000Z', data })
     const id = options.id ?? `msg_${++delivery}`
     const headers = { 'svix-id': id, 'svix-timestamp': String(Math.floor(Date.now() / 1000)), 'svix-signature': new Webhook(SECRET).sign(id, new Date(), body) }
-    return t.action(webhook, { body, headers })
+    return t.action(options.to ?? webhook, { body, headers })
   }
 
   const mail = (to: string[], from: string, extra: Record<string, unknown> = {}) => ({
@@ -322,7 +329,8 @@ describe('receiving', () => {
     readAs(PASS)
     const data = mail([address], 'ana@example.com')
     accepted(await post('email.received', data))
-    expect(sdk.received).toHaveBeenCalledWith(data.email_id)
+    // An inline image stays a reference: in the HTML itself, the images of one large mail would fill the action's memory.
+    expect(sdk.received).toHaveBeenCalledWith(data.email_id, { html_format: 'cid' })
     expect(hooks.onReply).toHaveBeenCalledTimes(1)
     const [, event] = hooks.onReply.mock.calls[0] as [unknown, { userId: string, thread: string, message: InboundMessage }]
     expect(event).toMatchObject({ userId: ana.userId, thread: 'strip:1' })
@@ -357,6 +365,59 @@ describe('receiving', () => {
     expect(hooks.onReply).toHaveBeenCalledTimes(2)
     const admin = await asUser(t, { role: 'admin' })
     expect((await admin.query(inboxOf, {}))!.rows).toHaveLength(1)
+  })
+
+  // The app's hook is down for a moment while a sender writes several times: every message stored then still reaches it.
+  test('runs the hook of a message it stored on every delivery, whatever the limits say by then', async () => {
+    const ana = await asUser(t, { email: 'ana@example.com' })
+    const address = await t.mutation(addressOf, { userId: ana.userId, thread: 'strip:1' })
+    readAs(PASS)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    hooks.onReply.mockRejectedValue(new Error('the comment table is down'))
+    const sent = Array.from({ length: 10 }, () => mail([address], 'ana@example.com'))
+    for (const data of sent) await expect(post('email.received', data)).rejects.toThrow('the comment table is down')
+    // The sender's burst of ten is spent.
+    hooks.onReply.mockReset()
+    for (const data of sent) accepted(await post('email.received', data))
+    expect(hooks.onReply.mock.calls.map(call => (call[1] as { message: InboundMessage }).message.id)).toEqual(sent.map(data => data.email_id))
+    const reads = sdk.received.mock.calls.length
+    // Once handled, a delivery of the event again is not even read at the provider.
+    accepted(await post('email.received', sent[0]!))
+    expect(hooks.onReply).toHaveBeenCalledTimes(10)
+    expect(sdk.received).toHaveBeenCalledTimes(reads)
+  })
+
+  test('hands a message to each recipient, though the hook of one keeps failing', async () => {
+    const addresses = await Promise.all(['One', 'Two'].map(async (name) => {
+      const workspaceId = await seedWorkspace(t, { name })
+      const { slug } = await t.query(components.backend.adapter.findOne, { model: 'organization', where: [{ field: '_id', value: workspaceId }] }) as { slug: string }
+      return { workspaceId, address: `${slug}@in.panels.example` }
+    }))
+    readAs(PASS)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    hooks.onWorkspaceMail.mockImplementation(async (_ctx: unknown, event: { workspaceId: string }) => {
+      if (event.workspaceId === addresses[0]!.workspaceId) throw new Error('no such ledger')
+    })
+    const data = mail(addresses.map(entry => entry.address), 'receipts@vendor.example')
+    await expect(post('email.received', data)).rejects.toThrow('no such ledger')
+    await expect(post('email.received', data)).rejects.toThrow('no such ledger')
+    const heard = hooks.onWorkspaceMail.mock.calls.map(call => (call[1] as { workspaceId: string }).workspaceId)
+    // The one that failed is asked again, and the one that did not is done.
+    expect(heard).toEqual([addresses[0]!.workspaceId, addresses[1]!.workspaceId, addresses[0]!.workspaceId])
+  })
+
+  test('reaches at most twenty addresses of one message, and says each reason once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const workspaceId = await seedWorkspace(t, { name: 'Panels' })
+    const { slug } = await t.query(components.backend.adapter.findOne, { model: 'organization', where: [{ field: '_id', value: workspaceId }] }) as { slug: string }
+    const strangers = Array.from({ length: 30 }, (_, index) => `nobody${index}@in.panels.example`)
+    readAs(PASS)
+    // The address the provider took the mail for counts first, wherever the message names it.
+    accepted(await post('email.received', mail([...strangers, `${slug}@in.panels.example`], 'receipts@vendor.example', { received_for: [`${slug}@in.panels.example`] })))
+    expect(hooks.onWorkspaceMail).toHaveBeenCalledOnce()
+    expect(logged(warn, 'email.inbound_rejected')).toEqual([expect.stringContaining('unknown_recipient')])
+    accepted(await post('email.received', mail([...strangers, `${slug}@in.panels.example`], 'receipts@vendor.example')))
+    expect(hooks.onWorkspaceMail).toHaveBeenCalledOnce()
   })
 
   test('drops a reply answered by someone else, a leaked address gives no one the person\'s voice', async () => {
@@ -418,7 +479,18 @@ describe('receiving', () => {
     expect(event).toMatchObject({ workspaceId, slug })
     expect(event.message).toMatchObject({ from: 'receipts@vendor.example', text: 'Your receipt.' })
     const admin = await asUser(t, { role: 'admin' })
-    expect((await admin.query(inboxOf, {}))!.rows).toEqual([expect.objectContaining({ kind: 'workspace', workspaceId })])
+    expect((await admin.query(inboxOf, {}))!.rows).toEqual([expect.objectContaining({ kind: 'workspace', workspaceId, verified: false })])
+  })
+
+  test('hands mail for a slug the workspace gave up to that workspace, and to no other', async () => {
+    const workspaceId = await seedWorkspace(t, { name: 'Studio' })
+    const rename = (id: string, slug: string) => t.mutation(components.backend.adapter.updateOne, { input: { model: 'organization', where: [{ field: '_id', value: id }], update: { slug } } })
+    await rename(workspaceId, 'studio')
+    await rename(workspaceId, 'atelier')
+    await expect(rename(await seedWorkspace(t, { name: 'Other' }), 'studio')).rejects.toMatchObject({ data: { code: 'invalid_input', field: 'slug' } })
+    readAs(PASS)
+    await post('email.received', mail(['studio@in.panels.example'], 'receipts@vendor.example'))
+    expect(hooks.onWorkspaceMail).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({ workspaceId, slug: 'atelier' }))
   })
 
   test('tells onWorkspaceMail what the sender\'s checks answered, since mail that merely did not fail DMARC gets through', async () => {
@@ -465,6 +537,68 @@ describe('receiving', () => {
     readAs(PASS)
     accepted(await post('email.received', mail([address], 'ana@example.com')))
     expect(hooks.onReply).toHaveBeenCalledTimes(1)
+  })
+
+  describe('under a flood', () => {
+    const tightly = { to: tightWebhook }
+    /** A workspace's address on the receiving domain. */
+    async function studio(name: string) {
+      const workspaceId = await seedWorkspace(t, { name })
+      const { slug } = await t.query(components.backend.adapter.findOne, { model: 'organization', where: [{ field: '_id', value: workspaceId }] }) as { slug: string }
+      return `${slug}@in.panels.example`
+    }
+    const heard = () => hooks.onWorkspaceMail.mock.calls.map(call => (call[1] as { message: InboundMessage }).message.to)
+
+    test('one address takes its own share, and reads no more at the provider', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const [one, two] = [await studio('One'), await studio('Two')]
+      readAs({ dmarc: 'pass' })
+      for (let n = 0; n < 6; n++) accepted(await post('email.received', mail([one], `mo${n}@vendor.example`), tightly))
+      expect(sdk.received).toHaveBeenCalledTimes(3)
+      accepted(await post('email.received', mail([two], 'receipts@vendor.example'), tightly))
+      expect(heard()).toEqual([one, one, one, two])
+      expect(logged(warn, 'email.inbound_rejected')).toEqual([1, 2, 3].map(() => expect.stringContaining('rate_limited')))
+    })
+
+    test('mail nobody can vouch for never takes the place of a proven sender\'s, a reply or support mail', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const ana = await asUser(t, { email: 'ana@example.com' })
+      const address = await t.mutation(addressOf, { userId: ana.userId, thread: 'strip:1' })
+      const studios = [await studio('One'), await studio('Two'), await studio('Three')]
+      readAs({ dmarc: 'gray' })
+      // Six forged senders over two addresses: four are stored, the rest dropped with an answer the provider takes.
+      for (let n = 0; n < 6; n++) accepted(await post('email.received', mail([studios[n % 2]!], `mo${n}@vendor.example`), tightly))
+      expect(hooks.onWorkspaceMail).toHaveBeenCalledTimes(4)
+      readAs(PASS)
+      accepted(await post('email.received', mail([studios[2]!], 'receipts@vendor.example'), tightly))
+      accepted(await post('email.received', mail([address], 'ana@example.com'), tightly))
+      expect(hooks.onWorkspaceMail).toHaveBeenCalledTimes(5)
+      expect(hooks.onReply).toHaveBeenCalledTimes(1)
+    })
+
+    test('puts a proven sender\'s mail off past the deployment\'s limit, so the provider delivers it later', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const studios = [await studio('One'), await studio('Two'), await studio('Three'), await studio('Four')]
+      readAs(PASS)
+      for (let n = 0; n < 4; n++) accepted(await post('email.received', mail([studios[n % 2]!], `mo${n}@vendor.example`), tightly))
+      const late = mail([studios[2]!], 'receipts@vendor.example')
+      await expect(post('email.received', late, tightly)).rejects.toMatchObject({ data: { code: 'rate_limited', limit: 'inboundMailGlobal' } })
+      expect(logged(warn, 'email.inbound_deferred')).toHaveLength(1)
+      vi.setSystemTime(NOW + 2 * 3_600_000)
+      accepted(await post('email.received', late, tightly))
+      expect(heard().at(-1)).toBe(studios[2])
+    })
+
+    test('puts off no more than one address takes, so the webhook does not keep failing', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const studios = [await studio('One'), await studio('Two'), await studio('Three'), await studio('Four')]
+      readAs(PASS)
+      const statuses: string[] = []
+      for (let n = 0; n < 12; n++) statuses.push(await post('email.received', mail([studios[n % 4]!], `mo${n}@vendor.example`), tightly).then(() => 'taken', () => 'put off'))
+      expect(statuses).toEqual([...Array.from({ length: 4 }, () => 'taken'), ...Array.from({ length: 3 }, () => 'put off'), ...Array.from({ length: 5 }, () => 'taken')])
+      expect(hooks.onWorkspaceMail).toHaveBeenCalledTimes(4)
+      expect(logged(warn, 'email.inbound_rejected')).toHaveLength(5)
+    })
   })
 
   test('ignores inbound events when the app named no receiving domain', async () => {
@@ -517,13 +651,66 @@ describe('receiving', () => {
       expect(logged(warn, 'email.inbound_rejected')).toEqual([expect.stringContaining('reason dmarc')])
     })
 
+    test('has the provider deliver forwarded mail again when it would not say whose inbox it is', async () => {
+      threadBody('Why was I charged twice?')
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      // An isolate remembers the inbox's id once it has it, so this is the file's first event that asks for it.
+      // The mail reached the inbox through a forward, so the event names the inbox by its id alone.
+      const event = inboxEvent({ to: ['inbox-1@forward.example'] })
+      sdk.inboxGet.mockResolvedValueOnce({ data: null, error: { name: 'rate_limit_exceeded', message: 'slow down', statusCode: 429 } })
+      await expect(post('inbox.email.received', event)).rejects.toThrow('slow down')
+      sdk.inboxGet.mockResolvedValue({ data: { id: 'inbox_1' }, error: null })
+      accepted(await post('inbox.email.received', event))
+      const admin = await asUser(t, { role: 'admin' })
+      expect((await admin.query(inboxOf, {}))!.rows).toEqual([expect.objectContaining({ kind: 'support', text: 'Why was I charged twice?' })])
+    })
+
     test('ignores another inbox\'s mail, and mail it sent itself', async () => {
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {})
       threadBody('Hello.')
-      sdk.inboxGet.mockResolvedValue({ data: { id: 'inbox_other' }, error: null })
-      await post('inbox.email.received', inboxEvent({ to: ['sales@panels.example'] }))
+      sdk.inboxGet.mockResolvedValue({ data: { id: 'inbox_1' }, error: null })
+      await post('inbox.email.received', { ...inboxEvent({ to: ['sales@panels.example'] }), inbox_id: 'inbox_2' })
       await post('inbox.email.received', { ...inboxEvent({ id: 'ie_3' }), email: { ...inboxEvent().email, id: 'ie_3', direction: 'outbound' } })
       const admin = await asUser(t, { role: 'admin' })
       expect((await admin.query(inboxOf, {}))!.rows).toEqual([])
+      expect(logged(info, 'email.inbox_other')).toHaveLength(1)
+    })
+
+    test('says which sender is proven, and where a reply goes', async () => {
+      await asUser(t, { email: 'cfo@customer.example' })
+      threadBody('Send me the last invoices, please.')
+      const event = (id: string, replyTo: string[]) => {
+        const base = inboxEvent({ from: 'CFO <cfo@customer.example>', id, thread: `thread_${id}` })
+        return { ...base, email: { ...base.email, reply_to: replyTo } }
+      }
+      readAs(PASS, { headers: { from: 'CFO <cfo@customer.example>' } })
+      await post('inbox.email.received', event('ie_1', []))
+      vi.setSystemTime(NOW + 1000)
+      // A domain without DMARC rules: the name is a claim, and the answer would go elsewhere.
+      readAs({ spf: 'pass', dkim: 'pass', dmarc: 'gray' }, { headers: { from: 'CFO <cfo@customer.example>' } })
+      await post('inbox.email.received', event('ie_2', ['Desk <desk@elsewhere.example>']))
+      // The provider has no copy to ask for the results.
+      sdk.received.mockResolvedValue({ data: null, error: { name: 'not_found', message: 'gone', statusCode: 404 } })
+      await post('inbox.email.received', event('ie_3', []))
+      const admin = await asUser(t, { role: 'admin' })
+      const rows = (await admin.query(inboxOf, {})).rows
+      const seen = rows.map(({ verified, replyTo, account }) => ({ verified, replyTo, tied: account !== null }))
+      expect(seen).toHaveLength(3)
+      expect(seen).toEqual(expect.arrayContaining([
+        { verified: true, replyTo: ['cfo@customer.example'], tied: true },
+        { verified: false, replyTo: ['desk@elsewhere.example'], tied: false },
+        { verified: false, replyTo: ['cfo@customer.example'], tied: false },
+      ]))
+    })
+
+    test('drops mail that names several senders, whatever its checks answered', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      threadBody('Hello.')
+      readAs(PASS, { headers: { from: 'Mo <mo@evil.example>, CFO <cfo@customer.example>' } })
+      await post('inbox.email.received', inboxEvent({ from: 'CFO <cfo@customer.example>' }))
+      const admin = await asUser(t, { role: 'admin' })
+      expect((await admin.query(inboxOf, {})).rows).toEqual([])
+      expect(logged(warn, 'email.inbound_rejected')).toEqual([expect.stringContaining('reason dmarc')])
     })
 
     test('hands the thread of a contact message back to its row, which an administrator can answer', async () => {
@@ -533,7 +720,7 @@ describe('receiving', () => {
       await post('inbox.email.received', inboxEvent({ from: 'Panels <hello@panels.example>', subject: 'Message from Mo' }))
       const admin = await asUser(t, { role: 'admin' })
       const rows = (await admin.query(inboxOf, {}))!.rows
-      expect(rows).toEqual([expect.objectContaining({ kind: 'contact', from: 'mo@example.com', canReply: true })])
+      expect(rows).toEqual([expect.objectContaining({ kind: 'contact', from: 'mo@example.com', canReply: true, verified: null, replyTo: ['mo@example.com'] })])
       await admin.action(replyTo, { kind: 'contact', id: rows[0]!.id, text: 'Under Billing, then Invoices.' })
       expect(sdk.reply).toHaveBeenCalledWith({ emailAddress: 'support@panels.example', threadId: 'thread_1', emailId: 'ie_1', text: 'Under Billing, then Invoices.' }, { idempotencyKey: expect.stringMatching(/^nuxt-backend:inbox-reply:contact:/) })
       expect((await admin.query(inboxOf, {}))!.rows[0]!.repliedAt).toBeGreaterThanOrEqual(NOW)
@@ -646,6 +833,48 @@ describe('email sync', () => {
     expect(sdk.webhookUpdate).not.toHaveBeenCalled()
   })
 
+  // Dev and production share one account at the provider, each with a webhook of its own.
+  describe('with another deployment\'s webhook in the account', () => {
+    const other = { id: 'wh_other', endpoint: 'https://panels-production.convex.site/email/events', events: ['email.sent'] }
+    const own = { id: 'wh_1', endpoint: 'https://panels.convex.site/email/events', events: ['email.sent'] }
+    beforeEach(() => {
+      sdk.domains.mockResolvedValue({ data: { data: [{ name: 'panels.example', status: 'verified', capabilities: { sending: 'enabled', receiving: 'enabled' } }] }, error: null })
+      sdk.inboxGet.mockResolvedValue({ data: { id: 'inbox_1' }, error: null })
+      sdk.webhookUpdate.mockResolvedValue({ data: { id: 'wh_1' }, error: null })
+    })
+
+    test('completes its own webhook, on whichever page it is listed', async () => {
+      sdk.webhooks.mockImplementation(async ({ after }: { after?: string } = {}) => ({ data: { data: after ? [own] : [other], has_more: !after }, error: null }))
+      expect(await t.action(syncRef, {})).toMatchObject({ webhook: { state: 'updated', id: 'wh_1' }, todo: [] })
+      expect(sdk.webhookUpdate.mock.calls.map(call => call[0])).toEqual(['wh_1'])
+    })
+
+    test('says its own is missing, and leaves the other alone', async () => {
+      sdk.webhooks.mockResolvedValue({ data: { data: [other] }, error: null })
+      const report = await t.action(syncRef, {})
+      expect(report).toMatchObject({ webhook: { state: 'missing', id: null } })
+      expect(report.todo).toEqual([expect.stringContaining('https://panels.convex.site/email/events')])
+      expect(sdk.webhookUpdate).not.toHaveBeenCalled()
+    })
+
+    test('takes the URL that `email sync --webhook` named', async () => {
+      sdk.webhooks.mockResolvedValue({ data: { data: [other, own, { ...own, id: 'wh_custom', endpoint: 'https://api.panels.example/email/events' }] }, error: null })
+      expect(await t.action(syncRef, { webhook: 'https://api.panels.example/email/events' })).toMatchObject({ webhook: { state: 'updated', id: 'wh_custom' } })
+    })
+
+    test('leaves its own alone too for `email sync --webhook off`, and still checks the inbox', async () => {
+      sdk.webhooks.mockResolvedValue({ data: { data: [other, own] }, error: null })
+      expect(await t.action(syncRef, { webhook: 'off' })).toMatchObject({ inbox: 'found', webhook: { state: 'ok', id: null, added: [] }, todo: [] })
+      expect(sdk.webhooks).not.toHaveBeenCalled()
+      expect(sdk.webhookUpdate).not.toHaveBeenCalled()
+    })
+
+    test('fails when the provider refuses the list, rather than call the webhook missing', async () => {
+      sdk.webhooks.mockResolvedValue({ data: null, error: { name: 'rate_limit_exceeded', message: 'slow down', statusCode: 429 } })
+      await expect(t.action(syncRef, {})).rejects.toThrow('list the webhooks')
+    })
+  })
+
   test('says the webhook is missing, and the domain is not held', async () => {
     sdk.domains.mockResolvedValue({ data: { data: [] }, error: null })
     sdk.inboxGet.mockResolvedValue({ data: null, error: { name: 'not_found', message: 'no', statusCode: 404 } })
@@ -666,6 +895,17 @@ describe('what the component keeps', () => {
 
   const message = (extra: Record<string, unknown> = {}) => ({
     emailId: 'em_1', route: 'support' as const, to: 'support@panels.example', from: 'steve@example.com', subject: 'Hi', attachments: [], receivedAt: NOW, threadId: 'th', inboxEmailId: 'em_1', ...extra,
+  })
+
+  test('lists a message from before the check and the reply address were stored, as not proven', async () => {
+    await root.mutation(api.inbound.recordInbound, { message: message() })
+    await root.mutation(api.inbound.recordInbound, { message: message({ emailId: 'em_2', route: 'reply', to: 'reply-aaaaaaaaaaaaaaaa@in.panels.example' }) })
+    const rows = await root.query(api.inbound.consoleRows, {})
+    expect(rows.map(({ kind, verified, replyTo }) => ({ kind, verified, replyTo }))).toEqual(expect.arrayContaining([
+      { kind: 'support', verified: false, replyTo: null },
+      // A reply is stored only once its sender passed DMARC.
+      { kind: 'reply', verified: true, replyTo: null },
+    ]))
   })
 
   test('stores a received email once for each recipient', async () => {

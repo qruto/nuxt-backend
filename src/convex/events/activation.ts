@@ -54,6 +54,9 @@ export function isTaskTarget(to: string): boolean {
   }
 }
 
+/** Whether `done` names an event a task can wait for: one of the package's, or the app's own under `app.`. */
+const isTaskEvent = (done: unknown): boolean => typeof done === 'string' && (APP_KIND.test(done) || isBackendEventType(done))
+
 /**
  * What is wrong with a task, one sentence; `null` for a good one. Shared by
  * {@link defineActivation} and the checks around it.
@@ -65,9 +68,7 @@ function taskProblem(task: unknown, index: number): string | null {
   if (typeof key !== 'string' || !KEY.test(key)) return `${where} needs a \`key\` of letters, digits, \`-\` and \`_\` (up to 40 characters)`
   const named = `task \`${key}\``
   if (typeof label !== 'string' || !label.trim() || label.length > ACTIVATION_LABEL_MAX) return `${named} needs a \`label\` of 1 to ${ACTIVATION_LABEL_MAX} characters`
-  if (typeof done !== 'string' || !(APP_KIND.test(done) || isBackendEventType(done))) {
-    return `${named} names \`done: ${typeof done === 'string' ? done : String(done)}\`, which is neither one of the package's event kinds nor one of yours under \`app.\` (\`app.photo_uploaded\`)`
-  }
+  if (!isTaskEvent(done)) return `${named} names \`done: ${String(done)}\`, which is neither one of the package's event kinds nor one of yours under \`app.\` (\`app.photo_uploaded\`)`
   if (to !== undefined && (typeof to !== 'string' || !isTaskTarget(to))) return `${named} has a \`to\` that is neither a path of your app nor an \`https:\` address`
   if (scope !== undefined && scope !== 'person' && scope !== 'workspace') return `${named} has a \`scope\` that is neither \`'person'\` nor \`'workspace'\``
   return null

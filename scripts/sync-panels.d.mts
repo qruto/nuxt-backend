@@ -24,6 +24,10 @@ export declare function mountSiteComponents(text: string): string
 export declare const SITE_MODELS: string
 /** The site's backend/jobs.ts from the template's: {@link SITE_MODELS} after its last import. */
 export declare function addTryModels(text: string): string
+/** What the site's backend/backend.ts adds to its account's data sources: the docs demos' counters. */
+export declare const SITE_SOURCE: string
+/** The site's backend/backend.ts from the template's: {@link SITE_SOURCE} first among its account's sources. */
+export declare function addSiteSource(text: string): string
 /** Every synced site path → the content it must have. */
 export declare function expected(): Map<string, string>
 /** How the site differs from the template: missing, changed and stale files. */

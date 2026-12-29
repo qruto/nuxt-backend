@@ -2,7 +2,8 @@ import { RateLimiter } from '@convex-dev/rate-limiter'
 import { Resend } from 'resend'
 import type { FunctionReference, RegisteredAction, RegisteredMutation, RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
-import { admissionEmail, admissionProblem, type AccessPhase } from '../tickets.js'
+import { admissionEmail, type AccessPhase } from '../tickets.js'
+import { addressProblem } from '../../core/address.js'
 import { firstVerified } from '../../core/secrets.js'
 import { readEnv } from '../../core/delivery.js'
 import { backendError } from '../../core/errors.js'
@@ -21,6 +22,7 @@ import {
   type WaitlistRule,
   type WaitlistStatus,
 } from './rules.js'
+import { type DeclineRefs, keepDeclinesOf } from './declines.js'
 import type { Email } from '../../email/index.js'
 import { verifyHuman } from '../../core/functions.js'
 import type { Access, AccessComponents, AccessCtx } from '../index.js'
@@ -133,7 +135,7 @@ export interface WaitlistApi {
   joinWaitlist: RegisteredAction<'public', { email: string, answers?: Record<string, string>, launchNews?: boolean, launchNewsText?: string, source?: string, ref?: string, locale?: string, human?: string | null }, Promise<{ join: string }>>
   /** A person's standing, by the signed token of their status link; `null` for a token that was not signed here or an entry that is gone. */
   getWaitlistStatus: RegisteredQuery<'public', { token: string }, Promise<WaitlistPlace | null>>
-  /** Leave the list by the signed token: the entry and the contact are removed. */
+  /** Leave the list by the signed token: the entry and the contact are removed. A declined entry leaves a keyed hash of its address with the decision, for a year. */
   leaveWaitlist: RegisteredMutation<'public', { token: string }, Promise<null>>
   /** The Waitlist tab. Refused (`forbidden`) to anyone who is not an administrator now. */
   getAdminWaitlist: RegisteredQuery<'public', { status?: WaitlistStatus, domain?: string, source?: string, question?: string, answer?: string }, Promise<AdminWaitlist>>
@@ -192,7 +194,7 @@ export interface SetupWaitlistOptions {
 }
 
 interface WaitlistRefs {
-  waitlist: {
+  waitlist: DeclineRefs['waitlist'] & {
     stage: FunctionReference<'mutation', 'internal', { email: string, key: string, answers?: Record<string, string>, launchNews?: { text: string }, source: string, ref?: string, locale?: string }, null>
     place: FunctionReference<'query', 'internal', { id: string, rank?: boolean, perFriend?: number | null }, { status: WaitlistStatus, position: number | null, total: number, boost: number, credit: number, shareCode: string, launchNews: boolean, verifiedAt: number, wave: WaitlistWaveStanding | null } | null>
     planWave: FunctionReference<'mutation', 'internal', { wave: { size: number, opensAt?: number } | null }, null>
@@ -302,7 +304,7 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
 
   /** What a join is checked for before anything is spent on it: the address, the phase, the answers and the source. Answers the source to keep. */
   async function checkedJoin(ctx: Pick<AccessCtx, 'runQuery'>, input: { answers?: Record<string, string>, source?: string }, address: string): Promise<string> {
-    if (admissionProblem(address) === 'malformed') throw backendError('invalid_input', { field: 'email' }, '[nuxt-backend] joinWaitlist: not an email address.')
+    if (addressProblem(address) === 'malformed') throw backendError('invalid_input', { field: 'email' }, '[nuxt-backend] joinWaitlist: not an email address.')
     const phase: AccessPhase = await access.phase(ctx)
     if (phase !== 'early-access') throw backendError('forbidden', { reason: 'waitlist_closed', phase }, `[nuxt-backend] joinWaitlist: the app is ${phase}, not in early access.`)
     const problem = answersProblem(questions, input.answers)
@@ -369,6 +371,8 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     handler: async (ctx, { token }) => {
       const id = await entryOf(token)
       if (!id) return null
+      // A declined entry goes like any other; that it was declined stays, under a hash.
+      await keepDeclinesOf(ctx, refs, secrets, { id })
       // A link works once: used again, it finds no entry and records nothing.
       if (!await ctx.runMutation(refs.waitlist.leave, { id })) return null
       await audit.recordBackendEvent(ctx, { type: 'waitlist.left', actor: null })
@@ -387,10 +391,10 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     },
   })
 
-  /** Each person admitted gets one plain "You're in" email; the ticket stands when it cannot be sent, and an operator reads the log and writes to them. */
+  /** Each person admitted gets one plain "You're in" email, and another when a ticket that ran out is renewed; the ticket stands when it cannot be sent, and an operator reads the log and writes to them. */
   async function sendAdmitted(ctx: Parameters<Email['sendTemplate']>[0], person: { id: string, email: string, locale: string | null }): Promise<void> {
     try {
-      await email.sendTemplate(ctx, 'waitlistAdmitted', { email: person.email, signInUrl: `${siteUrl() ?? ''}${signInPath}` }, { ...(person.locale ? { locale: person.locale } : {}), idempotencyKey: `nuxt-backend:waitlist-admitted:${person.id}` })
+      await email.sendTemplate(ctx, 'waitlistAdmitted', { email: person.email, signInUrl: `${siteUrl() ?? ''}${signInPath}` }, { ...(person.locale ? { locale: person.locale } : {}), idempotencyKey: `nuxt-backend:waitlist-admitted:${person.id}:${Date.now()}` })
     }
     catch (error) {
       logBackend('warn', 'waitlist.admitted_unsent', 'A waitlist entry was admitted but its "You\'re in" email was not sent.', error)

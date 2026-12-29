@@ -75,17 +75,22 @@ export function useAnnouncementsTab(confirm?: () => ConfirmFn | undefined) {
   }
 
   async function preview(row: AnnouncementRow) {
-    await change(`preview:${row.id}`, () => admin.preview(row.id), () => t('announcements.previewed'))
+    await change(`preview:${row.id}`, () => admin.preview(row.id), emailId => (emailId ? t('announcements.previewed') : { failed: t('announcements.notPreviewed') }))
   }
 
-  async function send(row: AnnouncementRow) {
-    if (!(await confirmed(t('announcements.sendConfirm')))) return
+  /** Send an email now, or at the time typed into `time`. One half filled in has an empty value, as an empty one has: the browser says what is missing, and nothing is sent. */
+  async function send(row: AnnouncementRow, time: HTMLInputElement | null) {
+    if (time?.validity.badInput) {
+      time.reportValidity()
+      return
+    }
     const scheduledAt = epochOf(sendAt[row.id] ?? '')
-    await change(`send:${row.id}`, () => admin.send(row.id, scheduledAt), () => t(scheduledAt ? 'announcements.scheduled' : 'announcements.sent'))
+    if (!(await confirmed(scheduledAt ? t('announcements.scheduleConfirm', { date: date(scheduledAt) }) : t('announcements.sendConfirm')))) return
+    await change(`send:${row.id}`, () => admin.send(row.id, scheduledAt), at => (at === null ? { failed: t('announcements.notSent') } : t(at > Date.now() ? 'announcements.scheduled' : 'announcements.sent')))
   }
 
   async function cancel(row: AnnouncementRow) {
-    await change(`cancel:${row.id}`, () => admin.cancel(row.id), () => t('announcements.cancelled'))
+    await change(`cancel:${row.id}`, () => admin.cancel(row.id), cancelled => (cancelled ? t('announcements.cancelled') : { failed: t('announcements.notCancelled') }))
   }
 
   const date = (at: number) => formatDate(at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value)
@@ -107,8 +112,8 @@ export function useAnnouncementsTab(confirm?: () => ConfirmFn | undefined) {
     return t(`announcements.states.${broadcast.state === 'sent' ? 'draft' : broadcast.state}`)
   }
 
-  /** Whether an email may still be sent, or cancelled. */
-  const canSend = (row: AnnouncementRow) => row.broadcast !== undefined && ['draft', 'created'].includes(row.broadcast.state)
+  /** Whether an email may still be sent, or cancelled: one being made too, whose send may have died (the server refuses a second while the first runs). */
+  const canSend = (row: AnnouncementRow) => row.broadcast !== undefined && ['draft', 'creating', 'created'].includes(row.broadcast.state)
   const canCancel = (row: AnnouncementRow) => row.broadcast !== undefined && (canSend(row) || (row.broadcast.state === 'sent' && (row.broadcast.sendAt ?? 0) > Date.now()))
 
   return {

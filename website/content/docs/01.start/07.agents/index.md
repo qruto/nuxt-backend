@@ -124,7 +124,7 @@ For a provider's own data, such as products at Polar or emails at Resend, use th
 ### What it changes, and where
 
 - **It shows a plan first.** `fix`, `upgrade` and `env_push` take `dry_run`, true by default, and answer what they would do. They write only with `dry_run: false` and `confirm: true`, which the agent sends once you agree.
-- **It writes to development only.** With `npx nuxt-backend mcp --prod` the agent can look at production, and no tool that writes is listed.
+- **It writes to development only.** A tool that writes is refused when your project points at any other deployment. With `npx nuxt-backend mcp --prod` the agent can look at production, and no tool that writes is listed.
 - **It reads codes in development only.** `inbox` is refused on any other deployment.
 - **It never returns a secret.** `env_push` names the variables, not their values.
 - **It runs on your machine.** It opens no port, and only the agent that started it can use it.

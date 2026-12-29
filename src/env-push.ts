@@ -22,15 +22,17 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readTextIfPresent } from './source-text'
 import { dirname, join } from 'node:path'
 import { CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, DEV_ONLY_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './convex/core/env-registry'
-import { type Stage, parseBackendEnvironment } from './convex/core/environment'
+import { type Stage, billingEnvironment, parseBackendEnvironment } from './convex/core/environment'
 import { appMonitoringDsn } from './monitoring'
-import { deriveDeploymentUrls, isDevDeploymentId, localSiteUrl, readEnvFiles } from './deployment'
+import { deployKeyType, deriveDeploymentUrls, isDevDeploymentId, localSiteUrl, mintsDeployKey, readEnvFiles } from './deployment'
 import { runConvex } from './convex-cli'
+import { shellEnv } from './shell-env'
 import { usesProvenance } from './named-models'
 import { envLine, generateProvenanceCredentials } from './provenance-keys'
 import { generatePushKeys } from './convex/email/notifications/web-push'
 import { isLoopbackUrl } from './convex/core/loopback'
 import { TEST_CHALLENGE_SECRET_KEYS } from './convex/core/proof'
+import { isTestModeKey } from './convex/billing/providers/keys'
 
 /** The names `env push` forwards: the deployment's contract, from src/convex/core/env-registry.ts. */
 export const BACKEND_ENV_NAMES = CONTRACT_ENV_NAMES
@@ -72,6 +74,8 @@ export interface EnvPushPlanInput {
   preview?: boolean
   /** The dev server's origin when it is not the default one (`nuxt-backend dev --port`): a dev deployment's SITE_URL while none is set anywhere. */
   devSiteUrl?: string
+  /** A production deployment that bills in the provider's sandbox (a demo): it takes the provider's test key. */
+  sandbox?: boolean
   /**
    * Names whose deployment value may be replaced by the local one. Rotation is
    * deliberate: a push never overwrites a live secret on its own, because the
@@ -80,9 +84,10 @@ export interface EnvPushPlanInput {
    */
   force?: ReadonlySet<string>
   /**
-   * Values generated for this push (the content-credentials signing key and
-   * certificate, {@link provenanceToGenerate}): provisioned where neither
-   * the deployment nor .env.local has one.
+   * Values generated for this push: the content-credentials signing key and
+   * certificate ({@link provenanceToGenerate}) and the web push pair
+   * ({@link pushKeysToGenerate}). Each is made only where it is needed, so
+   * it goes ahead of the half of a pair .env.local or the deployment holds.
    */
   generated?: Readonly<Record<string, string>>
 }
@@ -110,11 +115,12 @@ function gapAction(name: string, { dev, preview, devSiteUrl }: { dev: boolean, p
  * Why a value `.env(.local)` holds is not one for production, or null when
  * it is: `.env.local` is the dev deployment's. Its `SITE_URL` is a local
  * origin, its proof secret must not be shared with production, the
- * challenge provider's test secret keys pass every answer, and its AI
- * gateway key is development's, with development's budget: production
- * gets a key of its own, set by hand.
+ * challenge provider's test secret keys pass every answer, a billing
+ * provider's test key sells to a test card unless production bills in the
+ * `sandbox`, and its AI gateway key is development's, with development's
+ * budget: production gets a key of its own, set by hand.
  */
-function notForProduction(name: string, value: string): string | null {
+function notForProduction(name: string, value: string, sandbox: boolean): string | null {
   if (name === 'SITE_URL') {
     const url = URL.canParse(value.trim()) ? new URL(value.trim()) : null
     if (url?.protocol === 'https:' && !isLoopbackUrl(url.href)) return null
@@ -123,6 +129,7 @@ function notForProduction(name: string, value: string): string | null {
   if (name === 'AI_GATEWAY_API_KEY') return 'production\'s own key, never .env.local\'s development one: create a key with a budget of its own and set it with `npx convex env set --prod AI_GATEWAY_API_KEY`'
   if (name === 'PROTECTION_PROOF_SECRET') return 'production\'s own, never .env.local\'s: generate one (openssl rand -base64 32) and set it on the deployment and in the host\'s env'
   if (name === 'PROTECTION_CHALLENGE_SECRET_KEY' && TEST_CHALLENGE_SECRET_KEYS.includes(value.trim())) return '.env.local holds the challenge provider\'s test secret key, which passes every answer: set production\'s own key on the deployment'
+  if (name === 'BILLING_ACCESS_TOKEN' && !sandbox && isTestModeKey(value)) return '.env.local holds the billing provider\'s test key, and production bills live: set the live one with `npx convex env set --prod BILLING_ACCESS_TOKEN`'
   return null
 }
 
@@ -132,38 +139,44 @@ function notForProduction(name: string, value: string): string | null {
  *
  * @internal
  */
-export function planEnvPush({ deployedNames, localEnv, dev, preview = false, force, generated, devSiteUrl }: EnvPushPlanInput): EnvPushAction[] {
+export function planEnvPush({ deployedNames, localEnv, dev, preview = false, sandbox = false, force, generated, devSiteUrl }: EnvPushPlanInput): EnvPushAction[] {
   const deployed = new Set(deployedNames)
-  const target = { dev, preview, production: !dev && !preview }
+  const refusal = (name: string, value: string) => dev || preview ? null : notForProduction(name, value, sandbox)
+  const halfPushPair = PUSH_ENV.filter(name => deployed.has(name)).length === 1
   return BACKEND_ENV_NAMES.map((name) => {
     if (DERIVED_DEPLOYMENT_ENV.has(name)) return environmentAction(deployed.has(name), force?.has(name) === true, { dev, preview })
     if (name in DEV_ONLY_DEPLOYMENT_ENV && !dev) {
       return { name, action: 'unset', detail: 'dev deployments only: never pushed here (deploy --sandbox sets it on a sandbox; elsewhere set it by hand where you mean to)' }
     }
-    // A web push pair is one deployment's own: .env.local's is the dev deployment's, never production's.
-    const local = (PUSH_ENV as readonly string[]).includes(name) && !dev ? undefined : localValue(name, localEnv)
-    const value = local === '' ? undefined : local
-    if (deployed.has(name)) return deployedAction(name, value, force?.has(name) === true, target.production)
-    if (value !== undefined) return localAction(name, value, target.production)
     const made = generated?.[name]
-    if (made !== undefined) return { name, action: 'provision', value: made, detail: generatedDetail(name, dev) }
+    if (made !== undefined) return { name, action: deployed.has(name) ? 'update' : 'provision', value: made, detail: generatedDetail(name, dev) }
+    // A web push pair is one deployment's own: .env.local's is the dev deployment's, never production's.
+    const pushKey = (PUSH_ENV as readonly string[]).includes(name)
+    const local = pushKey && !dev ? undefined : localValue(name, localEnv)
+    const value = local === '' ? undefined : local
+    // Half a pair on the deployment may be another pair's: .env.local's goes over it whole.
+    if (deployed.has(name)) return deployedAction(name, value, force?.has(name) === true || (pushKey && halfPushPair), refusal)
+    if (value !== undefined) return localAction(name, value, refusal)
     return gapAction(name, { dev, preview, ...(devSiteUrl ? { devSiteUrl } : {}) })
   })
 }
 
+/** Why the deployment must not take a local value, or null when it may. */
+type Refusal = (name: string, value: string) => string | null
+
 /** A name the deployment already holds: kept, unless forced with a local value production may take. */
-function deployedAction(name: string, local: string | undefined, forced: boolean, production: boolean): EnvPushAction {
+function deployedAction(name: string, local: string | undefined, forced: boolean, refusal: Refusal): EnvPushAction {
   if (!forced || local === undefined) {
     return { name, action: 'skip', detail: forced ? 'no local value to replace it with' : 'already set on the deployment (--force to replace)' }
   }
-  const refused = production ? notForProduction(name, local) : null
+  const refused = refusal(name, local)
   if (refused) return { name, action: 'skip', detail: `kept: ${refused}` }
   return { name, action: 'update', value: local, detail: 'replaced from .env(.local)' }
 }
 
 /** A name the deployment lacks and `.env(.local)` holds: forwarded, unless it is dev's alone and this is production. */
-function localAction(name: string, local: string, production: boolean): EnvPushAction {
-  const refused = production ? notForProduction(name, local) : null
+function localAction(name: string, local: string, refusal: Refusal): EnvPushAction {
+  const refused = refusal(name, local)
   if (refused) return { name, action: (REQUIRED_DEPLOYMENT_ENV as readonly string[]).includes(name) ? 'missing' : 'unset', detail: refused }
   return { name, action: 'forward', value: local, detail: 'forwarded from .env(.local)' }
 }
@@ -240,23 +253,6 @@ export function deploymentFlags(options: DeploymentTarget = {}): string[] {
 }
 
 /**
- * The deployment type of the deploy key the Convex CLI would use, from `env`
- * (`CONVEX_DEPLOY_KEY`, else `CONVEX_DEPLOYMENT_TOKEN`): `prod`, `dev`,
- * `preview` or `project`. A legacy key with no type prefix is a production
- * key. Null when no key is set.
- *
- * Only the prefix before the first `:` is read — the same parse as the
- * Convex CLI's `deploymentTypeFromAdminKey`; the secret after `|` is not.
- */
-export function deployKeyType(env: Record<string, string | undefined> = process.env): string | null {
-  const key = env.CONVEX_DEPLOY_KEY || env.CONVEX_DEPLOYMENT_TOKEN
-  // The Convex CLI's own "no key here" placeholder.
-  if (!key || key === '<ignore_deploy_key>') return null
-  const separator = key.indexOf(':')
-  return separator === -1 ? 'prod' : key.slice(0, separator)
-}
-
-/**
  * The deployment type of the deploy key in `env`, when it is one a
  * production command must not act on. The Convex CLI follows
  * `CONVEX_DEPLOY_KEY` and ignores `--prod`, so with a dev or preview key a
@@ -271,20 +267,76 @@ export function nonProductionDeployKey(env: Record<string, string | undefined> =
 }
 
 /**
- * Why a push to the dev deployment (no `--prod`, no `--preview`) must not
- * run. The Convex CLI follows a deploy key whatever the flags say, so with
- * any key but a dev one the push lands on the deployment that key selects —
- * production, a preview, or the one a project key picks — and the dev
- * gap-filling would put a generated AUTH_SECRET, a localhost SITE_URL,
- * `development` BACKEND_ENVIRONMENT (echoed sign-in codes, the trusted
- * loopback origins) there. Null when no key is set, or for a dev key. The key is read
- * where the Convex CLI reads it: the process env, then `.env.local`, then
- * `.env`.
+ * What the Convex CLI acts on when no flag names a deployment. `project` is
+ * a project key's own pick, `unknown` one that can't be told from here, and
+ * `none` no deployment at all. `why` says how it was selected and how to
+ * select the dev one; empty for `dev` and `none`. `name` is what a dev one
+ * is known by here: its `dev:<name>`, or a self-hosted backend's URL.
  */
-export function devPushRefusal(rootDir: string): string | null {
-  const type = deployKeyType({ ...readEnvFiles(rootDir), ...process.env })
-  if (type === null || type === 'dev') return null
-  return `CONVEX_DEPLOY_KEY is a ${type} deploy key, and the Convex CLI follows it whatever the flags say, so a push to the dev deployment would put dev values (a generated AUTH_SECRET, a localhost SITE_URL, echoed sign-in codes) on the deployment that key selects. Unset it to push to the dev deployment CONVEX_DEPLOYMENT names in .env.local, or run with --prod to push production.`
+export interface SelectedDeployment {
+  kind: 'dev' | 'preview' | 'project' | 'production' | 'unknown' | 'none'
+  why: string
+  name?: string
+}
+
+/** What a deploy key's type is called, where it selects something other than a dev deployment. */
+const KEY_KINDS: Readonly<Record<string, SelectedDeployment['kind']>> = { dev: 'dev', preview: 'preview', project: 'project', prod: 'production' }
+
+/** The deployment a key of this type selects. A dev key names its deployment before the `|`; the secret after it is not read. */
+function keyDeployment(type: string, key: string): SelectedDeployment {
+  const kind = KEY_KINDS[type] ?? 'unknown'
+  if (kind === 'dev') return { kind, why: '', ...(key.includes('|') ? { name: key.slice(0, key.indexOf('|')) } : {}) }
+  return { kind, why: `CONVEX_DEPLOY_KEY is a ${type === 'prod' ? 'production' : type} deploy key, and the Convex CLI follows it whatever .env.local names. Unset it to act on your dev deployment.` }
+}
+
+/**
+ * The deployment `CONVEX_DEPLOYMENT` names. The Convex CLI goes by the name
+ * alone: a value with no kind may be production's, and one that says
+ * `anonymous:` is a local backend only by an `anonymous-` name.
+ */
+function namedDeployment(name: string | undefined): SelectedDeployment {
+  if (!name) return { kind: 'none', why: '' }
+  if (isDevDeploymentId(name) && !/^anonymous:(?!anonymous-)/.test(name)) return { kind: 'dev', why: '', name }
+  const kind = name.startsWith('prod:') ? 'production' : name.startsWith('preview:') ? 'preview' : 'unknown'
+  return { kind, why: `CONVEX_DEPLOYMENT is ${name}, which ${kind === 'unknown' ? 'does not say that it is a dev deployment' : `is a ${kind} deployment`}. Set it to your dev deployment, dev:<name>.` }
+}
+
+/**
+ * Which deployment a Convex CLI call without a flag acts on, decided in the
+ * CLI's own order: a key the host's build mints, a deploy key, a self-hosted
+ * backend, then `CONVEX_DEPLOYMENT`, each from the process env, then
+ * `.env.local`, then `.env`. A self-hosted backend says which kind it is
+ * only in its `BACKEND_ENVIRONMENT`, so that one is read.
+ */
+export async function selectedDeployment(rootDir: string): Promise<SelectedDeployment> {
+  const env: Record<string, string | undefined> = { ...readEnvFiles(rootDir), ...shellEnv() }
+  if (mintsDeployKey(env)) {
+    return { kind: 'unknown', why: 'The Convex CLI gets its deploy key from Vercel here (CONVEX_DEPLOY_CONFIG), and which deployment that key is for can\'t be told. Unset it to act on your dev deployment.' }
+  }
+  const type = deployKeyType(env)
+  if (type !== null) return keyDeployment(type, (env.CONVEX_DEPLOY_KEY || env.CONVEX_DEPLOYMENT_TOKEN)!)
+  if (!env.CONVEX_SELF_HOSTED_URL) return namedDeployment(env.CONVEX_DEPLOYMENT)
+  const environment = await deploymentBackendEnvironment(rootDir)
+  if (environment === 'development') return { kind: 'dev', why: '', name: env.CONVEX_SELF_HOSTED_URL }
+  return {
+    kind: environment === 'production' ? 'production' : 'unknown',
+    why: `CONVEX_SELF_HOSTED_URL names a self-hosted deployment, whose BACKEND_ENVIRONMENT is ${environment ?? 'not set, or could not be read'}. If it is your dev deployment, run \`npx convex env set BACKEND_ENVIRONMENT development\`.`,
+  }
+}
+
+/**
+ * Why a command must not act on the deployment the Convex CLI would take,
+ * or null when it may: with `prod`, a deploy key that is not production's;
+ * without it, anything that is not known to be a dev deployment. The one
+ * check behind every command and MCP tool that writes. Without a deployment
+ * there is nothing to refuse, and the Convex CLI says so itself.
+ */
+export async function targetRefusal(rootDir: string, prod = false): Promise<string | null> {
+  if (prod) {
+    const foreign = nonProductionDeployKey({ ...readEnvFiles(rootDir), ...shellEnv() })
+    return foreign ? `CONVEX_DEPLOY_KEY is a ${foreign} deploy key, and the Convex CLI would act on that deployment instead of production. Use the production deploy key, or unset it to use your Convex login.` : null
+  }
+  return (await selectedDeployment(rootDir)).why || null
 }
 
 /**
@@ -439,7 +491,8 @@ export async function executeEnvPush(
 
 export interface EnvPushRunResult {
   /**
-   * What was written: the deployment `.env.local` names (`dev:<slug>`),
+   * What was written: the dev deployment selected (`dev:<slug>`, or a
+   * self-hosted backend's URL),
    * `production`, `preview:<name>`, or a type's project env defaults
    * (`defaults:preview`).
    */
@@ -458,19 +511,10 @@ export interface EnvPushRunResult {
  * nothing to say about a local backend whose URLs were not written.
  */
 export function configuredDeployment(rootDir: string): string | null {
-  return process.env.CONVEX_DEPLOYMENT
+  return shellEnv().CONVEX_DEPLOYMENT
     ?? readEnvFiles(rootDir).CONVEX_DEPLOYMENT
     ?? deriveDeploymentUrls(rootDir)?.deployment
     ?? null
-}
-
-/**
- * Whether the configured deployment is dev-class — cloud dev (`dev:`), a
- * CLI-managed local (`local:`) or an anonymous local (`anonymous:`)
- * deployment: all disposable, never prod.
- */
-export function isDevDeployment(rootDir: string): boolean {
-  return isDevDeploymentId(configuredDeployment(rootDir))
 }
 
 /** What a dev push provisions, as a number: raise it when `planEnvPush` provisions a new name (2: the stand-in marker; 3: the deployment's environment; 4: BACKEND_ENVIRONMENT in place of the mode variables; 5: EMAIL_DEV_INBOX; 6: the content-credentials signing key; 7: the web push key pair). */
@@ -522,43 +566,50 @@ export interface RunEnvPushOptions extends DeploymentTarget {
   siteUrl?: string
   /** The dev server's origin, when `nuxt-backend dev` runs it on another port: SITE_URL's default on a dev deployment. */
   devSiteUrl?: string
+  /** The names this push covers (`doctor --fix --only`): every one by default. Another is neither set, generated nor reported. */
+  wants?: (name: string) => boolean
   setEnv?: ExecuteEnvPushOptions['setEnv']
 }
 
 /**
- * The deployment a push lands on, and what kind it is. Dev-class deployments
- * get required-gap filling. Under --prod
- * the target is the project's production deployment, whatever .env.local
- * names; under --preview, that preview.
+ * The deployment a push lands on, and what kind it is. Under --prod the
+ * target is the project's production deployment, whatever .env.local names;
+ * under --preview, that preview; else a dev one ({@link targetRefusal}),
+ * which gets required-gap filling and is known by what selected it.
  */
-function pushTarget(rootDir: string, options: RunEnvPushOptions): { deployment: string | null, dev: boolean, preview: boolean } {
+function pushTarget(options: RunEnvPushOptions, selected: SelectedDeployment | null): { deployment: string | null, dev: boolean, preview: boolean } {
   const preview = !options.prod && options.preview !== undefined
-  const deployment = options.prod ? 'production' : preview ? `preview:${options.preview}` : configuredDeployment(rootDir)
-  const dev = !options.prod && !preview && isDevDeployment(rootDir)
-  return { deployment, dev, preview }
+  const deployment = options.prod ? 'production' : preview ? `preview:${options.preview}` : selected?.name ?? null
+  return { deployment, dev: !options.prod && !preview, preview }
 }
 
 /**
- * The whole flow shared by the CLI and the module's dev auto-provision. A
- * push to the dev deployment with a deploy key that selects another one
- * throws ({@link devPushRefusal}) before the Convex CLI is asked anything:
- * the commands refuse it first, with their own words.
+ * The whole flow shared by the CLI and the MCP server. A push without a flag
+ * that would land on anything but a dev deployment throws
+ * ({@link targetRefusal}) before it reads or writes a name: the commands
+ * refuse it first, with their own words.
  */
 export async function runEnvPush(rootDir: string, options: RunEnvPushOptions = {}): Promise<EnvPushRunResult | null> {
   const target = { prod: options.prod, preview: options.preview }
-  const refusal = !options.prod && options.preview === undefined ? devPushRefusal(rootDir) : null
-  if (refusal) throw new Error(`[nuxt-backend] env push refused: ${refusal}`)
+  const selected = !options.prod && options.preview === undefined ? await selectedDeployment(rootDir) : null
+  if (selected?.why) throw new Error(`[nuxt-backend] env push refused: ${selected.why}`)
   const deployedNames = await deploymentEnvNames(rootDir, target)
   if (deployedNames === null) return null
 
-  const { deployment, dev, preview } = pushTarget(rootDir, options)
+  const { deployment, dev, preview } = pushTarget(options, selected)
   const localEnv = readEnvFiles(rootDir)
-  // A SITE_URL in .env(.local) is the dev app's origin, never a preview's.
-  if (preview) delete localEnv.SITE_URL
+  // The site .env(.local) names, by either name, is another app's origin, never a preview's.
+  if (preview) {
+    delete localEnv.SITE_URL
+    delete localEnv.NUXT_SITE_URL
+  }
   if (options.siteUrl) localEnv.SITE_URL = options.siteUrl
   const force = options.siteUrl ? new Set([...options.force ?? [], 'SITE_URL']) : options.force
-  const generated = await generatedEnv(rootDir, deployedNames, localEnv, { dev, dryRun: options.dryRun === true })
-  const actions = planEnvPush({ deployedNames, localEnv, dev, preview, ...(force ? { force } : {}), ...(generated ? { generated } : {}), ...(options.devSiteUrl ? { devSiteUrl: options.devSiteUrl } : {}) })
+  const wants = options.wants ?? (() => true)
+  const generated = await generatedEnv(rootDir, deployedNames, localEnv, { dev, dryRun: options.dryRun === true, wants })
+  const sandbox = options.prod === true && await keepsSandboxBilling(rootDir, deployedNames, localEnv, force)
+  const plan = planEnvPush({ deployedNames, localEnv, dev, preview, sandbox, ...(force ? { force } : {}), ...(generated ? { generated } : {}), ...(options.devSiteUrl ? { devSiteUrl: options.devSiteUrl } : {}) })
+  const actions = plan.filter(action => wants(action.name))
   const results = await executeEnvPush(rootDir, actions, { dryRun: options.dryRun, ...target, ...(options.setEnv ? { setEnv: options.setEnv } : {}) })
   return {
     deployment,
@@ -570,15 +621,27 @@ export async function runEnvPush(rootDir: string, options: RunEnvPushOptions = {
 }
 
 /**
+ * Whether production bills in the provider's sandbox after this push (a
+ * demo's `BACKEND_ENVIRONMENT=sandbox`): read only when there is a test key
+ * to decide on, and never assumed.
+ */
+async function keepsSandboxBilling(rootDir: string, deployedNames: readonly string[], localEnv: Readonly<Record<string, string>>, force?: ReadonlySet<string>): Promise<boolean> {
+  if (!isTestModeKey(localEnv.BILLING_ACCESS_TOKEN ?? '')) return false
+  if (!deployedNames.includes('BACKEND_ENVIRONMENT') || force?.has('BACKEND_ENVIRONMENT')) return false
+  const environment = await deploymentBackendEnvironment(rootDir, { prod: true })
+  return environment !== null && billingEnvironment(environment) === 'sandbox'
+}
+
+/**
  * The values a push generates where the deployment has none: the
  * content-credentials pair and the web push pair. Kept in .env.local
  * (outside a dry run): the provenance pair always, the push pair only for
  * the dev deployment, whose pair it is.
  */
-async function generatedEnv(rootDir: string, deployedNames: readonly string[], localEnv: Readonly<Record<string, string>>, { dev, dryRun }: { dev: boolean, dryRun: boolean }): Promise<Record<string, string> | null> {
-  const provenance = provenanceToGenerate(rootDir, deployedNames, localEnv)
+async function generatedEnv(rootDir: string, deployedNames: readonly string[], localEnv: Readonly<Record<string, string>>, { dev, dryRun, wants }: { dev: boolean, dryRun: boolean, wants: (name: string) => boolean }): Promise<Record<string, string> | null> {
+  const provenance = PROVENANCE_ENV.some(wants) ? provenanceToGenerate(rootDir, deployedNames, localEnv) : null
   if (provenance && !dryRun) writeLocalEnv(rootDir, provenance)
-  const push = await pushKeysToGenerate(deployedNames, localEnv, { dev })
+  const push = PUSH_ENV.some(wants) ? await pushKeysToGenerate(deployedNames, localEnv, { dev }) : null
   if (push && dev && !dryRun) writeLocalEnv(rootDir, push, PUSH_KEYS_COMMENT)
   return provenance || push ? { ...provenance, ...push } : null
 }
@@ -590,14 +653,15 @@ export const PUSH_ENV = ['PUSH_PUBLIC_KEY', 'PUSH_PRIVATE_KEY'] as const
 const PUSH_KEYS_COMMENT = '# Web push: the dev deployment\'s key pair, generated by `nuxt-backend env push`. Keep it: new keys orphan every subscribed device.'
 
 /**
- * A new web push key pair, when the deployment has neither name: for the dev
- * deployment the pair .env.local holds, else a new one written there; for
- * production or a preview a pair of its own, never .env.local's. `null`
- * when the deployment has one: a push never replaces it, since a browser
- * binds its subscription to the public key.
+ * A new web push key pair, when the deployment does not hold both names: for
+ * the dev deployment the pair .env.local holds, else a new one written there;
+ * for production or a preview a pair of its own, never .env.local's. `null`
+ * when the deployment has the pair: a push never replaces it, since a browser
+ * binds its subscription to the public key. Half a pair (a push whose second
+ * write failed) signs nothing and its other half is lost, so both are new.
  */
 export async function pushKeysToGenerate(deployedNames: readonly string[], localEnv: Readonly<Record<string, string>>, { dev }: { dev: boolean }): Promise<Record<string, string> | null> {
-  if (PUSH_ENV.some(name => deployedNames.includes(name))) return null
+  if (PUSH_ENV.every(name => deployedNames.includes(name))) return null
   if (dev && PUSH_ENV.every(name => localEnv[name])) return null
   const { publicKey, privateKey } = await generatePushKeys()
   return { PUSH_PUBLIC_KEY: publicKey, PUSH_PRIVATE_KEY: privateKey }
@@ -634,11 +698,12 @@ function appName(rootDir: string): string {
 /**
  * Keep generated values in .env.local, so the next push (production's
  * included) forwards the same key: ahead of the platform's own group when
- * the file has one, else at its end.
+ * the file has one, else at its end. A line that sets one of the names
+ * already, such as half a key pair, goes.
  */
 export function writeLocalEnv(rootDir: string, values: Readonly<Record<string, string>>, comment = '# Content credentials (defineBackend({ ai: { provenance } })): generated by `nuxt-backend env push`. Replace both with a certificate from a CA on the C2PA trust list for a named signer.'): void {
   const path = join(rootDir, '.env.local')
-  const text = readTextIfPresent(path) ?? ''
+  const text = (readTextIfPresent(path) ?? '').split('\n').filter(line => !Object.keys(values).some(name => line.startsWith(`${name}=`))).join('\n')
   const block = [
     comment,
     ...Object.entries(values).map(([name, value]) => envLine(name, value)),

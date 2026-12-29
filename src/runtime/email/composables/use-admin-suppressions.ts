@@ -1,12 +1,10 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, type ComputedRef, inject } from 'vue'
-import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
+import { computed, type ComputedRef } from 'vue'
+import { useAction } from 'nuxt-convex-module/client'
 import type { Suppression, SuppressionPage } from '../../../convex/email/suppressions.js'
-import { useActions } from '../../core/utils/actions'
+import { useAdminRead } from '../../core/utils/admin-read'
 import type { BackendError } from '../../core/utils/backend-error'
-import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
-import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 export type { Suppression } from '../../../convex/email/suppressions.js'
@@ -52,26 +50,13 @@ export interface UseAdminSuppressionsReturn {
  */
 export function useAdminSuppressions(options: UseAdminSuppressionsOptions = {}): UseAdminSuppressionsReturn {
   const api = useBackendNamespace<SuppressionsApiRefs>('email', 'useAdminSuppressions', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
-  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api?.listAdminSuppressions, () => (signedOut.value ? 'skip' : { paginationOpts: { numItems: PAGE_SIZE, cursor: null } }))
+  const { data, state, run } = useAdminRead(api?.listAdminSuppressions, () => ({ paginationOpts: { numItems: PAGE_SIZE, cursor: null } }))
   const send = api?.liftSuppression ? useAction(api.liftSuppression) : null
-  const actions = useActions({ signedOut: () => signedOut.value })
-  const { isPending, run } = actions
 
-  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
-    suppressions: computed(() => {
-      if (authLoading.value) return undefined
-      if (signedOut.value || read.error.value?.code === 'forbidden') return null
-      return read.data.value?.page
-    }),
-    hasMore: computed(() => read.data.value?.isDone === false),
-    isLoading: state.isLoading,
-    isReady: state.isReady,
-    isPending,
-    error: state.error,
+    suppressions: computed(() => data.value && data.value.page),
+    hasMore: computed(() => data.value?.isDone === false),
+    ...state,
     lift: email => run(async () => {
       if (!send) throw missingFunction('liftSuppression', 'useAdminSuppressions()')
       return await send({ email })

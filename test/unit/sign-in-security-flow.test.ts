@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { releaseRecoverySession, userHandleOf } from '../../src/convex/auth/passkey-only'
+import { userHandleOf } from '../../src/convex/auth/passkey-only'
 import { requestOrigin } from '../../src/convex/auth/request-origin'
+import { CLIENT_ADDRESS_HEADER, CLIENT_IP_HEADER, signClientAddress } from '../../src/convex/core/proof'
+import { describeOrigin } from '../../src/convex/email/helpers'
 import { authFlow, ORIGIN } from '../helpers/auth-flow'
+import { newPasskey } from '../helpers/authenticator'
 
 // Sign-in security against real Better Auth on a memory database
 // (test/helpers/auth-flow.ts): a code works only in the browser that asked
@@ -73,28 +76,58 @@ describe('a sign-in code', () => {
     expect((await flow.post('/sign-in/email-otp', { email: ADA, otp: code })).status).toBe(200)
   })
 
-  it('names the device, an approximate place and the time it was asked from', async () => {
-    const flow = await authFlow()
-    await flow.auth.handler(new Request(`${ORIGIN}/api/auth/email-otp/send-verification-otp`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'origin': ORIGIN,
-        'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36',
-        'x-vercel-ip-city': 'Lisbon',
-        'x-vercel-ip-country': 'PT',
-        'x-vercel-ip-timezone': 'Europe/Lisbon',
-      },
-      body: JSON.stringify({ email: ADA, type: 'sign-in' }),
-    }))
-    const sent = flow.sent.find(entry => entry.name === 'otp')!
-    expect(sent.data.requestedFrom).toMatchObject({ device: { browser: 'Chrome', os: 'macOS' }, place: { city: 'Lisbon', country: 'PT' }, timeZone: 'Europe/Lisbon' })
+  describe('names who asked for it', () => {
+    const PROOF_SECRET = 'a-proof-secret-that-is-long-enough-123456'
+    const AUDIENCE = 'happy-otter-123.convex.site'
+
+    /** What the code email is told of a request from Lisbon with extra headers, on a deployment that holds the proof secret. */
+    async function askedWith(headers: Record<string, string>) {
+      vi.stubEnv('PROTECTION_PROOF_SECRET', PROOF_SECRET)
+      // The bot check's own proof is not what these requests are about: the challenge checks them instead.
+      vi.stubEnv('PROTECTION_CHALLENGE_SECRET_KEY', '1x0000000000000000000000000000000AA')
+      vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: true })))
+      vi.stubEnv('CONVEX_SITE_URL', `https://${AUDIENCE}`)
+      const flow = await authFlow()
+      const response = await flow.auth.handler(new Request(`${ORIGIN}/api/auth/email-otp/send-verification-otp`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'origin': ORIGIN,
+          'x-captcha-response': 'answer',
+          'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36',
+          'x-vercel-ip-city': 'Lisbon',
+          'x-vercel-ip-country': 'PT',
+          'x-vercel-ip-timezone': 'Europe/Lisbon',
+          ...headers,
+        },
+        body: JSON.stringify({ email: ADA, type: 'sign-in' }),
+      }))
+      expect(response.status).toBe(200)
+      return flow.sent.find(entry => entry.name === 'otp')!.data.requestedFrom
+    }
+
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('with the device, an approximate place and the time, through the app\'s server', async () => {
+      const signed = await signClientAddress(PROOF_SECRET, '203.0.113.9', AUDIENCE)
+      expect(await askedWith({ [CLIENT_ADDRESS_HEADER]: signed })).toMatchObject({ device: { browser: 'Chrome', os: 'macOS' }, place: { city: 'Lisbon', country: 'PT' }, timeZone: 'Europe/Lisbon' })
+    })
+
+    it('without the city a caller of the deployment wrote itself', async () => {
+      const forged = await signClientAddress('another-secret', '203.0.113.9', AUDIENCE)
+      const direct: Array<Record<string, string>> = [{}, { [CLIENT_IP_HEADER]: '203.0.113.9' }, { [CLIENT_ADDRESS_HEADER]: forged }]
+      for (const headers of direct) {
+        expect(await askedWith(headers)).toMatchObject({ place: { country: 'PT' } })
+        expect(await askedWith(headers)).not.toHaveProperty('place.city')
+      }
+    })
   })
 })
 
 describe('the request origin', () => {
   const at = Date.UTC(2026, 9, 27, 13, 2)
-  const headers = (entries: Record<string, string>) => ({ headers: new Headers(entries) })
+  /** Headers of a request whose signed client address held, as the client-address plugin marks it. */
+  const headers = (entries: Record<string, string>) => ({ headers: new Headers({ [CLIENT_IP_HEADER]: '203.0.113.9', ...entries }) })
 
   it('names known browsers and systems only, iOS before macOS', () => {
     expect(requestOrigin(headers({ 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' }), at).device).toEqual({ browser: 'Safari', os: 'iOS' })
@@ -107,6 +140,24 @@ describe('the request origin', () => {
     const forged = requestOrigin(headers({ 'x-vercel-ip-city': 'Call 555-0100 now', 'x-vercel-ip-country': 'Nowhere', 'x-vercel-ip-timezone': 'Mars/Olympus' }), at)
     expect(forged).toEqual({ at })
     expect(requestOrigin(headers({ 'x-vercel-ip-city': '%E0%A4%A' }), at)).toEqual({ at })
+  })
+
+  const NO_CITIES = ['Urgent. Verify your account at acme-secure.com', 'Lisbon. This is a routine check. No action is needed', 'acme-secure.com', 'Lisbon.evil.com', 't.co', 'This is a routine check', 'Not you at all', 'Call us now', 'Lisbon\nBcc']
+  const CITIES = ['Lisbon', 'São Paulo', 'St. John\'s', 'Washington D.C.', 'Rio de Janeiro', 'San Fernando del Valle de Catamarca', 'Saint-Rémy-de-Provence', 'Villeneuve-d\'Ascq', '\'s-Hertogenbosch', 'Port-au-Prince', 'Xi\'an', 'McAllen', 'Newcastle upon Tyne', 'Fort St. John']
+
+  it('takes a city\'s name, and never a domain or a sentence', () => {
+    for (const city of CITIES) expect(requestOrigin(headers({ 'x-vercel-ip-city': encodeURIComponent(city) }), at).place, city).toEqual({ city })
+    for (const city of NO_CITIES) expect(requestOrigin(headers({ 'x-vercel-ip-city': encodeURIComponent(city) }), at), city).toEqual({ at })
+  })
+
+  it('is described without a city that is none, wherever it came from', () => {
+    const context = { t: ((key: string, values: Record<string, unknown>) => `${key}(${Object.values(values).join()})`) as never, locale: 'en' }
+    expect(describeOrigin({ at, place: { city: 'Lisbon', country: 'PT' } }, context)).toContain('Lisbon, Portugal')
+    for (const city of NO_CITIES) {
+      const line = describeOrigin({ at, place: { city, country: 'PT' } }, context)
+      expect(line).not.toContain(city)
+      expect(line).toContain('email.origin.place(Portugal)')
+    }
   })
 })
 
@@ -161,10 +212,55 @@ describe('a passkey-only account', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ success: true })
     expect(response.headers.getSetCookie().find(entry => entry.includes('.sign_in_code='))).toMatch(/=[0-9a-f]{64};/)
-    expect(flow.db.verification!.filter(row => String(row.identifier).startsWith('sign-in-otp-'))).toHaveLength(0)
     expect(flow.sent).toEqual([{ name: 'otp', data: expect.objectContaining({ email: ADA, otp: '', type: 'sign-in', reason: 'passkey-only' }) }])
     // Spent like any other request: a probe costs what a code does.
     expect(flow.limiter.total('emailOtp')).toBe(1)
+  })
+
+  it('answers a guess as any address does: from another browser, wrong, then too many', async () => {
+    const answers = async (address: string) => {
+      const guess = async (credential = {}) => {
+        const response = await flow.post('/sign-in/email-otp', { email: address, otp: '000000' }, credential)
+        return [response.status, await response.json()]
+      }
+      await flow.post('/email-otp/send-verification-otp', { email: address, type: 'sign-in' })
+      return [await guess({ codeBrowser: false }), await guess(), await guess(), await guess(), await guess()]
+    }
+    const flow = await authFlow()
+    await passkeyOnly(flow)
+    expect(await answers(ADA)).toEqual(await answers('nobody@example.com'))
+    expect(flow.limiter.total('emailOtpAttempt')).toBe(8)
+  })
+
+  it('answers a password reset as any account does, and sets no password with a code asked for before', async () => {
+    const flow = await authFlow({ build: { authOptions: { emailAndPassword: { enabled: true } } } })
+    const reset = async (address: string, otp: string) => {
+      const response = await flow.post('/email-otp/reset-password', { email: address, otp, password: 'a-new-password-1234' })
+      return [response.status, await response.json()]
+    }
+    await flow.signedIn('bob@example.com')
+    const ada = await flow.signedIn(ADA)
+    passkeyFor(flow, ada.userId)
+    // A reset code that went out before the account turned passkey-only.
+    const { code } = await flow.sendCode(ADA, 'forget-password')
+    await flow.sendCode('bob@example.com', 'forget-password')
+    expect((await flow.post('/passkey-only/set', { enabled: true }, { cookie: ada.cookie })).status).toBe(200)
+    const answers = async (address: string, otp: string) => [await reset(address, otp), await reset(address, otp), await reset(address, otp), await reset(address, otp)]
+    expect(await answers(ADA, code!)).toEqual(await answers('bob@example.com', 'wrong!'))
+    expect(flow.db.account!.filter(row => row.providerId === 'credential')).toHaveLength(0)
+    // Neither a request nor its answer tells the two apart.
+    const asked = await Promise.all([ADA, 'bob@example.com'].map(async email => flow.post('/email-otp/request-password-reset', { email })))
+    expect(asked[0]!.headers.getSetCookie()).toEqual(asked[1]!.headers.getSetCookie())
+  })
+
+  it('ends every other session when it turns codes off, past a listing\'s first hundred', async () => {
+    const flow = await authFlow()
+    const person = await flow.signedIn(ADA)
+    passkeyFor(flow, person.userId)
+    const opened = flow.db.session![0]!
+    for (let index = 0; index < 230; index++) flow.db.session!.push({ ...opened, id: `s-${index}`, token: `token-${index}` })
+    expect((await flow.post('/passkey-only/set', { enabled: true }, { cookie: person.cookie })).status).toBe(200)
+    expect(flow.db.session!.map(row => row.token)).toEqual([person.token])
   })
 
   it('never opens a session from a code, whatever route checked it', async () => {
@@ -276,16 +372,60 @@ describe('a passkey-only account', () => {
     expect((await flow.post('/sign-in/recovery-code', { email: ADA, recoveryCode: answer.recoveryCode })).status).toBe(200)
   })
 
-  it('becomes an ordinary session once its passkey is saved', async () => {
-    const updateSession = vi.fn(async () => null)
-    await releaseRecoverySession({
-      path: '/passkey/verify-registration',
-      context: { returned: { id: 'pk-2' }, session: { session: { token: 't', passkeyRecovery: true } }, options: { session: { expiresIn: 60 } }, internalAdapter: { updateSession } } as never,
-    })
-    expect(updateSession).toHaveBeenCalledWith('t', { passkeyRecovery: false, expiresAt: expect.any(Date) })
-    updateSession.mockClear()
-    await releaseRecoverySession({ path: '/passkey/verify-registration', context: { returned: new Error('no'), session: { session: { token: 't', passkeyRecovery: true } }, internalAdapter: { updateSession } } as never })
-    expect(updateSession).not.toHaveBeenCalled()
+  it('has fifteen minutes to save it, however often its session is read', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const flow = await authFlow()
+      const { recoveryCode } = await passkeyOnly(flow)
+      const opened = Date.now()
+      const { token } = await (await flow.post('/sign-in/recovery-code', { email: ADA, recoveryCode })).json() as { token: string }
+      const read = async () => (await flow.get('/get-session', { bearer: token })).json()
+      vi.setSystemTime(opened + 14 * 60_000)
+      expect(await read()).toMatchObject({ session: { expiresAt: new Date(opened + 15 * 60_000).toISOString() } })
+      vi.setSystemTime(opened + 16 * 60_000)
+      expect(await read()).toBeNull()
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ['a new session', {}],
+    ['the session the request asks the route for', { createSession: true }],
+  ])('gives its place to %s once its passkey is saved, which gets the Convex token it was refused', async (_name, asked) => {
+    const told: string[] = []
+    const audit = { recordBackendEvent: vi.fn(async (_ctx: unknown, event: { type: string }) => {
+      told.push(event.type)
+      return { id: 'evt', deliveries: { inApp: false, email: false } }
+    }) }
+    const flow = await authFlow({ runtime: { audit } as never })
+    const { recoveryCode, userId } = await passkeyOnly(flow)
+    const recovered = await flow.post('/sign-in/recovery-code', { email: ADA, recoveryCode })
+    const cookiesOf = (response: Response) => response.headers.getSetCookie().filter(entry => !/max-age=0/i.test(entry)).map(entry => entry.split(';')[0]).join('; ')
+    const cookie = cookiesOf(recovered)
+    const recovery = { ...flow.db.session!.find(row => row.passkeyRecovery === true)! }
+    expect((await flow.get('/convex/token', { cookie })).status).toBe(403)
+
+    // A ceremony that fails leaves the recovery session as it was.
+    const options = await flow.get('/passkey/generate-register-options', { cookie })
+    const ceremony = [cookie, cookiesOf(options)].join('; ')
+    expect((await flow.post('/passkey/verify-registration', { response: {} }, { cookie: ceremony })).ok).toBe(false)
+    expect(flow.db.session!.map(row => row.token)).toContain(recovery.token)
+    told.length = 0
+
+    const again = await flow.get('/passkey/generate-register-options', { cookie })
+    const saved = await flow.post('/passkey/verify-registration', { response: newPasskey(await again.json(), ORIGIN), ...asked }, { cookie: [cookie, cookiesOf(again)].join('; ') })
+    expect(saved.status).toBe(200)
+    const mine = flow.db.session!.filter(row => row.userId === userId && row.token !== recovery.token && !row.passkeyRecovery)
+    expect(flow.db.session!.map(row => row.token)).not.toContain(recovery.token)
+    const session = await (await flow.get('/get-session', { cookie: cookiesOf(saved) })).json() as { session: { id: string, expiresAt: string } }
+    expect(mine.map(row => row.id)).toContain(session.session.id)
+    expect(session.session.id).not.toBe(recovery.id)
+    expect(new Date(session.session.expiresAt).getTime() - Date.now()).toBeGreaterThan(24 * 60 * 60_000)
+    expect((await flow.get('/convex/token', { cookie: cookiesOf(saved) })).status).toBe(200)
+    // One sign-in, told of when the code was used.
+    if (!('createSession' in asked)) expect(told).toEqual(['auth.passkey_added'])
   })
 
   it('is turned off by an administrator, after a recent sign-in, and by nobody else', async () => {
@@ -325,17 +465,16 @@ describe('a passkey-only account, beside what an app turns on', () => {
     expect((await flow.post('/sign-up/email', { email: ADA, password: 'a long password 123', name: 'Ada' })).status).toBe(200)
     const user = flow.db.user!.find(row => row.email === ADA)!
     passkeyFor(flow, String(user.id))
-    user.passkeyOnly = true
+    // A code proved the address before the account could save a passkey.
+    Object.assign(user, { emailVerified: true, passkeyOnly: true })
     flow.sent.length = 0
     const sessions = flow.db.session!.length
 
     const reset = await flow.post('/email-otp/request-password-reset', { email: ADA })
     expect(reset.status).toBe(200)
     expect(flow.sent).toEqual([{ name: 'otp', data: expect.objectContaining({ email: ADA, otp: '', reason: 'passkey-only' }) }])
-    expect(flow.db.verification!.filter(row => String(row.identifier).startsWith('forget-password-otp-'))).toHaveLength(0)
     expect((await flow.post('/email-otp/send-verification-otp', { email: ADA, type: 'forget-password' })).status).toBe(200)
-    expect(flow.db.verification!.filter(row => String(row.identifier).startsWith('forget-password-otp-'))).toHaveLength(0)
-    expect(await refusal(await flow.post('/email-otp/reset-password', { email: ADA, otp: '123456', password: 'attacker password 1' }))).toMatchObject({ status: 400, field: 'otp' })
+    expect(await refusal(await flow.post('/email-otp/reset-password', { email: ADA, otp: '123456', password: 'attacker password 1' }))).toMatchObject({ status: 400, code: 'INVALID_OTP' })
 
     expect((await flow.post('/sign-in/email', { email: ADA, password: 'a long password 123' })).status).toBe(400)
     expect(flow.db.session).toHaveLength(sessions)

@@ -33,6 +33,7 @@ Yarn and Bun ignore it.
 | `presence` in `backend/backend.ts`, `backend/presence.ts`, `app/components/StripViewers.vue` | Who else in the workspace has a strip open | 5 |
 | `app/pages/strips/` | The list of strips, and one strip as it draws | 1, 3, 4, 5 |
 | `app/pages/s/[token].vue` | A shared strip, for anyone with the link | 5 |
+| `strips.remove` in `backend/strips.ts`, `app/components/DeleteStrip.vue` | Deleting a strip with its files, for its author and the workspace's owners and administrators | 5 |
 | `strips.find` in `backend/strips.ts` | Finding a strip by the words of its idea | |
 | `backend/activation.ts` | The first steps of a new account, above the list of strips | |
 | `flags` in `backend/backend.ts` | Three more ideas to start a strip from, behind a flag the admin console turns on | |

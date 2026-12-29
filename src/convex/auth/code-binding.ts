@@ -1,3 +1,4 @@
+import { APIError } from 'better-auth/api'
 import { constantTimeEqual } from 'better-auth/crypto'
 import { OTP_EXPIRES_IN_SECONDS } from '../core/constants.js'
 import type { AuthHookCtx } from './request-session.js'
@@ -39,10 +40,28 @@ function bodyOf(ctx: { body?: unknown }): Record<string, unknown> {
   return ctx.body && typeof ctx.body === 'object' ? ctx.body as Record<string, unknown> : {}
 }
 
-/** The live sign-in code row of an address, spelled as the emailOTP plugin spells it (`sign-in-otp-<lower-cased address>`): a padded one has none, here as on the route. */
-async function liveCode(ctx: AuthHookCtx, address: string): Promise<StoredCode | null> {
-  const row = await ctx.context.internalAdapter.findVerificationValue(`sign-in-otp-${address.toLowerCase()}`)
-  return row && new Date(row.expiresAt).getTime() > Date.now() ? row : null
+/** The emailOTP plugin's key for an address's code of a type, from the lower-cased address as the plugin does: a padded one has none, here as on the route. */
+export function codeIdentifier(type: string, address: string): string {
+  return `${type}-otp-${address.toLowerCase()}`
+}
+
+/**
+ * The code waiting under `identifier`, for a check about to compare a
+ * guess with it. With none, or an expired one, the check is refused here in
+ * the route's own words: the route reads the code again, and would compare
+ * the guess with one stored in between, which no guard had counted or tied
+ * to a browser.
+ */
+export async function waitingCode(ctx: AuthHookCtx, identifier: string): Promise<StoredCode> {
+  const row = await ctx.context.internalAdapter.findVerificationValue(identifier)
+  if (!row) throw new APIError('BAD_REQUEST', { code: 'INVALID_OTP', message: 'Invalid OTP' })
+  if (new Date(row.expiresAt).getTime() <= Date.now()) throw new APIError('BAD_REQUEST', { code: 'OTP_EXPIRED', message: 'OTP expired' })
+  return row
+}
+
+/** A stored code no typed one matches: random where the hash of a code would be. */
+function unmatchable(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
 /** The cookie as this request writes it: HttpOnly, on the auth route, as long as a code lives. */
@@ -61,35 +80,47 @@ export async function bindCodeToBrowser(ctx: AuthHookCtx): Promise<void> {
   const { email, type } = bodyOf(ctx)
   const returned = (ctx.context as { returned?: unknown }).returned
   if (type !== 'sign-in' || typeof email !== 'string' || returned === undefined || returned instanceof Error) return
-  const row = await liveCode(ctx, email)
+  await bindTo(ctx, email)
+}
+
+/** Set the cookie of the sign-in code an address has waiting. */
+async function bindTo(ctx: AuthHookCtx, address: string): Promise<void> {
+  const row = await ctx.context.internalAdapter.findVerificationValue(codeIdentifier('sign-in', address))
   if (!row) return
   const { name, attributes } = codeCookie(ctx, OTP_EXPIRES_IN_SECONDS)
   ctx.setCookie(name, await bindingOf(ctx.context.secret, row), attributes)
 }
 
 /**
- * The same cookie with a value that names no code: what a request answered
- * without storing one (a passkey-only account) sets, so its answer looks
- * like any other.
+ * What a code request for a passkey-only account stores in a code's place:
+ * a row no typed code matches, with the cookie a sign-in code gets. The
+ * request and every check after it answer, count and expire as for any
+ * address, so nothing tells the account apart.
  */
-export function setUnboundCodeCookie(ctx: AuthHookCtx): void {
-  const { name, attributes } = codeCookie(ctx, OTP_EXPIRES_IN_SECONDS)
-  // Random hex of the same length as a MAC: nothing tells the two apart.
-  ctx.setCookie(name, Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join(''), attributes)
+export async function storeDecoyCode(ctx: AuthHookCtx, type: string, address: string): Promise<void> {
+  const identifier = codeIdentifier(type, address)
+  await ctx.context.internalAdapter.deleteVerificationByIdentifier(identifier)
+  await ctx.context.internalAdapter.createVerificationValue({ identifier, value: `${unmatchable()}:0`, expiresAt: new Date(Date.now() + OTP_EXPIRES_IN_SECONDS * 1000) })
+  if (type === 'sign-in') await bindTo(ctx, address)
+}
+
+/** Make a waiting code one no typed code matches, its attempts kept: the route then answers every guess as a wrong one. */
+export async function spoilCode(ctx: AuthHookCtx, identifier: string): Promise<void> {
+  const { value } = await waitingCode(ctx, identifier)
+  await ctx.context.internalAdapter.updateVerificationByIdentifier(identifier, { value: `${unmatchable()}${value.slice(value.lastIndexOf(':'))}` })
 }
 
 /**
  * Refuse a sign-in code checked in another browser than the one that asked
  * for it, before the code is read: `invalid_input` on `otp`, reason
- * `other_browser`. With no live code for the address there is nothing to
- * bind, and the route refuses the check on its own.
+ * `other_browser`. With no live code for the address, it is a wrong code
+ * ({@link waitingCode}).
  */
 export async function assertCodeBrowser(ctx: AuthHookCtx): Promise<void> {
   if (ctx.path !== SIGN_IN_PATH) return
   const { email } = bodyOf(ctx)
   if (typeof email !== 'string') return
-  const row = await liveCode(ctx, email)
-  if (!row) return
+  const row = await waitingCode(ctx, codeIdentifier('sign-in', email))
   const held = ctx.getCookie(codeCookie(ctx, 0).name) ?? ''
   const bound = await firstVerified(contextSecrets(ctx.context as { secret: string, secretConfig?: AuthLibrarySecretConfig }), async secret => constantTimeEqual(held, await bindingOf(secret, row)))
   if (!bound) {

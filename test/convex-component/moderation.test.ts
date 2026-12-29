@@ -8,7 +8,9 @@ import componentKit, { asUser, backendTest, fixtures } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
 import { defineJobQueue, setupAi } from '#hub/ai'
-import { MODERATION_TIMEOUT_MS, readVerdict } from '../../src/convex/ai/moderation'
+import { MODERATION_TIMEOUT_MS, moderationPolicy, readVerdict } from '../../src/convex/ai/moderation'
+import { azureReading, type ModerationProvider } from '../../src/convex/ai/moderation-providers'
+import { flaggedCategories, type ProviderReading, thresholdsFor } from '../../src/convex/ai/moderation-taxonomy'
 import { MAINTENANCE_TASKS } from '../../src/convex/components/backend/maintenance'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { setupRateLimiter } from '#hub/rate-limit'
@@ -149,7 +151,7 @@ const checkPoliced = actionGeneric({
   },
 })
 /** The app's providers: Azure for images, OpenAI asked in the gray band, Arachnid Shield before both. */
-const provided = setupAi(components as never, { billing, rateLimiter, moderation: { model: classifier, contentSafety: { provider: 'azure', region: 'francecentral' }, secondOpinion: { provider: 'openai' }, knownAbuse: { provider: 'arachnid-shield' }, thresholds: { violence: 0.45 }, policy: { version: '2026-11-08' } } })
+const provided = setupAi(components as never, { billing, rateLimiter, moderation: { model: classifier, contentSafety: { provider: 'azure', region: 'francecentral' }, secondOpinion: { provider: 'openai' }, knownAbuse: { provider: 'arachnid-shield' }, thresholds: { violence: 0.6 }, policy: { version: '2026-11-08' } } })
 const checkProvided = actionGeneric({
   args: { images: v.array(v.string()), stage: v.optional(v.string()), text: v.optional(v.string()) },
   handler: async (ctx, { images, stage, text }) => provided.moderate(ctx, { images, text }, { subject: 'upload-1', stage: stage ?? 'upload' }),
@@ -159,6 +161,22 @@ const unmatched = setupAi(components as never, { billing, rateLimiter, moderatio
 const checkUnmatched = actionGeneric({
   args: { images: v.array(v.string()) },
   handler: async (ctx, { images }) => unmatched.moderate(ctx, { images }, { subject: 'upload-1', stage: 'upload' }),
+})
+/** Two image providers of the app's own: the first answers a score that is no number, the second finds violence. */
+const ownProvider = (id: string, score: number): ModerationProvider => ({ kind: 'classifier', id, reads: ['image'], imageCategories: ['violence'], env: [], check: async () => ({ provider: id, scores: { violence: { score, supported: true } }, codes: [] }) })
+const unscored = setupAi(components as never, { billing, rateLimiter, moderation: { model: classifier, contentSafety: [ownProvider('own-broken', Number.NaN), ownProvider('own-working', 1)] } })
+const checkUnscored = actionGeneric({
+  args: { images: v.array(v.string()) },
+  handler: async (ctx, { images }) => unscored.moderate(ctx, { images }, { subject: 'upload-1', stage: 'upload' }),
+})
+/** The code list the docs show, beside an image provider that answers in shared names. */
+const coded = setupAi(components as never, { billing, rateLimiter, moderation: { model: classifier, contentSafety: { provider: 'azure', region: 'francecentral' }, block: ['S1', 'S3', 'S4', 'S9', 'S10', 'S11', 'S12'] } })
+const checkCoded = actionGeneric({
+  args: { images: v.array(v.string()) },
+  handler: async (ctx, { images }) => {
+    await coded.requireSafe(ctx, { images })
+    return null
+  },
 })
 /** An upload whose bytes carry a marker the providers' fakes read, after a valid PNG; `wide` declares a width Azure refuses. */
 const uploadMarked = mutationGeneric({
@@ -170,11 +188,11 @@ const uploadMarked = mutationGeneric({
     const view = new DataView(png.buffer)
     view.setUint32(16, wide ? 8000 : 100)
     view.setUint32(20, 100)
-    // The marker in a private ancillary chunk before IEND, which storage keeps as it strips metadata.
+    // The marker in a colour profile before IEND: storage keeps what shows the picture, and no other chunk.
     const data = new TextEncoder().encode(marker)
     const chunk = new Uint8Array(12 + data.length)
     new DataView(chunk.buffer).setUint32(0, data.length)
-    chunk.set(new TextEncoder().encode('prVt'), 4)
+    chunk.set(new TextEncoder().encode('iCCP'), 4)
     chunk.set(data, 8)
     const bytes = new Uint8Array([...png.subarray(0, png.length - 12), ...chunk, ...png.subarray(png.length - 12)])
     const stored = await storage.store(ctx, bytes.buffer as ArrayBuffer, { userId: identity.subject })
@@ -249,7 +267,7 @@ const savePanel = mutationGeneric({
 const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './jobs.js': () => Promise.resolve(jobs),
-  './safety.js': () => Promise.resolve({ check, checkTextOnly, checkById, checkAlone, caption, upload, readBytes, checkPoliced, checkUnlogged, checkProvided, checkUnmatched, uploadMarked }),
+  './safety.js': () => Promise.resolve({ check, checkTextOnly, checkById, checkAlone, caption, upload, readBytes, checkPoliced, checkUnlogged, checkProvided, checkUnmatched, checkUnscored, checkCoded, uploadMarked }),
   './ai.js': () => Promise.resolve(policed.api),
   './strips.js': () => Promise.resolve({ render, drawPanel, create, savePanel }),
 })
@@ -258,6 +276,8 @@ type App = ReturnType<typeof testApp>
 const ref = {
   checkProvided: makeFunctionReference<'action', { images: string[], stage?: string, text?: string }, Record<string, unknown>>('safety:checkProvided'),
   checkUnmatched: makeFunctionReference<'action', { images: string[] }, Record<string, unknown>>('safety:checkUnmatched'),
+  checkUnscored: makeFunctionReference<'action', { images: string[] }, Record<string, unknown>>('safety:checkUnscored'),
+  checkCoded: makeFunctionReference<'action', { images: string[] }, null>('safety:checkCoded'),
   uploadMarked: makeFunctionReference<'mutation', { marker: string, wide?: boolean }, string>('safety:uploadMarked'),
   getModerationStatement: makeFunctionReference<'query', { flagId: string }, Record<string, unknown> | null>('ai:getModerationStatement'),
   check: makeFunctionReference<'action', { text?: string, images?: string[], require?: boolean }, { flagged: boolean, categories: string[] } | null>('safety:check'),
@@ -662,7 +682,30 @@ describe('moderation providers', () => {
     expect(verdict).toMatchObject({ flagged: true, blocked: true, categories: ['sexual'], codes: ['Sexual:6'], providers: ['azure-content-safety', 'meta-llama/llama-guard-4-12b'] })
     expect(verdict.scores).toMatchObject({ sexual: { score: 1, supported: true }, minors_sexual: { score: 0, supported: true } })
     const [row] = await flagRows(t)
-    expect(row).toMatchObject({ categories: ['sexual'], providers: ['azure-content-safety', 'meta-llama/llama-guard-4-12b'], policyVersion: '2026-11-08', automated: true, thresholds: { sexual: 0.3, violence: 0.45 } })
+    expect(row).toMatchObject({ categories: ['sexual'], providers: ['azure-content-safety', 'meta-llama/llama-guard-4-12b'], policyVersion: '2026-11-08', automated: true, thresholds: { sexual: 0.3, violence: 0.6 } })
+  })
+
+  test('a policy in Llama Guard\'s codes refuses and escalates what an image provider finds under the shared name', async () => {
+    const policyOf = (entries: { block: string[], escalate?: string[] }) => moderationPolicy({ model: classifier, contentSafety: { provider: 'azure', region: 'francecentral' }, ...entries })
+    const reads = (reading: ProviderReading) => ({ flagged: true, categories: flaggedCategories(reading.scores, thresholdsFor(undefined, 'upload')), codes: reading.codes })
+    const azure = (found: Record<string, number>) => reads(azureReading(['Hate', 'SelfHarm', 'Sexual', 'Violence'].map(category => ({ category, severity: found[category] ?? 0 })), 'image'))
+    const openAi = (category: string) => reads({ provider: 'openai-moderation', scores: { [category]: { score: 0.98, supported: true } }, codes: [category] })
+
+    for (const [code, name, category] of [['S1', 'Violence', 'violence'], ['S10', 'Hate', 'hate'], ['S11', 'SelfHarm', 'self_harm'], ['S12', 'Sexual', 'sexual']] as const) {
+      const { judge } = policyOf({ block: [...new Set([code, 'S12'])], escalate: [code] })
+      expect(judge(azure({ [name]: 6 }))).toMatchObject({ blocked: true, escalate: true })
+      expect(judge(openAi(category))).toMatchObject({ blocked: true, escalate: true })
+      expect(judge({ flagged: true, categories: [category], codes: [code] })).toMatchObject({ blocked: true, escalate: true })
+    }
+    // A provider of the app's own that judges minors in an image.
+    expect(policyOf({ block: ['S4', 'S12'], escalate: ['S4'] }).judge(openAi('minors_sexual'))).toEqual({ blocked: true, escalate: true, legalHold: true })
+    // What the list leaves out is still let through, recorded.
+    expect(policyOf({ block: ['S10', 'S12'] }).judge(azure({ Violence: 6 }))).toMatchObject({ blocked: false, escalate: false })
+
+    const t = appUnderTest()
+    const ada = await asUser(t)
+    const photo = await ada.mutation(ref.uploadMarked, { marker: fixtures.unsafe('sexual') })
+    expect(await refusal(ada.action(ref.checkCoded, { images: [photo] }))).toMatchObject({ code: 'invalid_input', data: { reason: 'content_blocked' } })
   })
 
   test('blocks a known-abuse match before any other provider sees the image, and keeps its hash, never the image', async () => {
@@ -683,7 +726,7 @@ describe('moderation providers', () => {
   test('asks the second opinion only for a score just under its threshold', async () => {
     const t = appUnderTest()
     const ada = await asUser(t)
-    // Azure's lowest violence (2 of 6) sits in the gray band under this app's 0.45.
+    // Azure's lowest violence (2 of 6) is one step of its scale under this app's 0.6.
     const faint = await ada.mutation(ref.uploadMarked, { marker: fixtures.borderline('violence') })
     expect(await ada.action(ref.checkProvided, { images: [faint] })).toMatchObject({ flagged: false, providers: ['azure-content-safety', 'meta-llama/llama-guard-4-12b', 'openai-moderation'] })
     expect(asked).toEqual(['arachnid-shield', 'azure-content-safety', 'openai-moderation'])
@@ -726,6 +769,13 @@ describe('moderation providers', () => {
     const photo = await ada.mutation(ref.uploadMarked, { marker: '' })
     expect(await refusal(ada.action(ref.checkUnmatched, { images: [photo] }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
     expect(asked).toEqual([])
+  })
+
+  test('refuses an image as unchecked when a provider of the app\'s own answers a score that is no number', async () => {
+    const t = appUnderTest()
+    const ada = await asUser(t)
+    const photo = await ada.mutation(ref.uploadMarked, { marker: '' })
+    expect(await refusal(ada.action(ref.checkUnscored, { images: [photo] }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
   })
 
   test('flags any sexual signal on a model\'s output that an upload would let through', async () => {

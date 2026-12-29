@@ -31,15 +31,15 @@ if (tarballs.length > 1) {
 const tarball = join(root, tarballs[0])
 console.log(`check:tarball: ${tarballs[0]}\n`)
 
-const run = (label, file, args) => step(label, file, args, { cwd: root })
+const run = (label, args) => step(label, 'pnpm', args, { cwd: root })
 
 // Manifest and exports shape. `--strict` turns publint's suggestions into
 // errors too: the package ships two surfaces (Nuxt module, Convex component)
 // through one exports map, and a lax entry in either is a consumer's bug.
-run('Package shape (publint)', 'pnpm', ['exec', 'publint', 'run', '--strict', tarball])
+run('Package shape (publint)', ['exec', 'publint', 'run', '--strict', tarball])
 
 // Type resolution across every export subpath.
-run('Type resolution (arethetypeswrong)', 'pnpm', [
+run('Type resolution (arethetypeswrong)', [
   'exec',
   'attw',
   tarball,

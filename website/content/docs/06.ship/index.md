@@ -53,7 +53,8 @@ On your machine, a missing key is fine: without an email key, for example, sign-
 | `email-webhook-secret`, `deployment-email-webhook-secret` | Email events are refused, so a status never moves past `sent` |
 | `billing-access`, `deployment-billing-access-token` | No billing token. Nothing can be bought |
 | `billing-customer-mapping` | Your customers belong to another account at the provider than your token does |
-| `billing-adapter-ids` | On Stripe, Dodo or Creem, something in your catalog has no live id. The command doesn't read production's key here, so check the live key yourself |
+| `billing-adapter-ids` | On Stripe, Dodo or Creem, something in your catalog has no live id |
+| `billing-adapter-token` | The Stripe or Creem key in your shell is a test key, or a live one where billing runs in test mode. Production's own key is never read, so set it in your shell for this check |
 | `billing-webhook-secret`, `deployment-billing-webhook-secret` | Payment events are refused |
 | `email-webhook-route`, `billing-webhook-route` | The webhook's address answers `503`, something unexpected, or nothing |
 | `billing-webhook-enabled`, `email-webhook-enabled` | The provider turned the webhook off after too many failures. `doctor --fix` turns it on again |

@@ -3,6 +3,7 @@ import { type ObjectType, v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { internal } from './_generated/api.js'
 import { action, internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
+import { releaseReservation, renewHold } from './billing.js'
 import { vAiDocument, vAiRequest } from './schema.js'
 import { fileOwnerOf, fileSha256, keepGenerated } from './storage.js'
 
@@ -40,20 +41,47 @@ function requestOf(ctx: QueryCtx, streamId: string) {
   return ctx.db.query('aiRequests').withIndex('streamId', q => q.eq('streamId', streamId)).unique()
 }
 
+/** What a request keeps once it is over: whose stream it was, and how to delete its text. */
+const over = (status: 'settled' | 'released') => ({ status, args: '' })
+
+/** Delete a stream's text with its row, in the background: it lives in the app's streaming component. */
+export async function dropStream(ctx: MutationCtx, row: Doc<'aiRequests'>): Promise<undefined> {
+  if (row.remove) await ctx.scheduler.runAfter(0, row.remove as FunctionHandle<'mutation', { streamId: string }>, { streamId: row.streamId })
+}
+
 /**
- * Claim a reserved request for the one dispatch that runs its model: `true`
- * for the first, `false` for every other (one transaction, so two
+ * Claim a reserved request for the one dispatch that runs its model:
+ * `claimed` for the first, `taken` for every other (one transaction, so two
  * dispatches of the same stream id cannot both win and both run the model
- * on one charge).
+ * on one charge). The credits it holds are held for the whole run from here;
+ * when they went back already, the request is `expired`, and nothing runs.
  */
 export const claimRequest = mutation({
   args: { streamId: v.string() },
-  returns: v.boolean(),
+  returns: v.union(v.literal('claimed'), v.literal('taken'), v.literal('expired')),
   handler: async (ctx, { streamId }) => {
     const row = await requestOf(ctx, streamId)
-    if (row?.status !== 'reserved') return false
-    await ctx.db.patch('aiRequests', row._id, { status: 'streaming' })
-    return true
+    if (row?.status !== 'reserved') return 'taken'
+    const held = row.meterId === undefined || await renewHold(ctx, row.entityId, row.externalId)
+    if (!held) await releaseReservation(ctx, row.entityId, row.externalId)
+    await ctx.db.patch('aiRequests', row._id, held ? { status: 'streaming' } : over('released'))
+    return held ? 'claimed' : 'expired'
+  },
+})
+
+/**
+ * Give back the credits of a request nobody opened: what the timer `start`
+ * arms calls. One that was claimed keeps its hold, which its run settles.
+ */
+export const expireRequest = mutation({
+  args: { streamId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { streamId }) => {
+    const row = await requestOf(ctx, streamId)
+    if (row?.status !== 'reserved') return null
+    await releaseReservation(ctx, row.entityId, row.externalId)
+    await ctx.db.patch('aiRequests', row._id, over('released'))
+    return null
   },
 })
 
@@ -64,7 +92,7 @@ function markRequest(status: 'settled' | 'released') {
     returns: v.null(),
     handler: async (ctx, { streamId }) => {
       const row = await requestOf(ctx, streamId)
-      if (row && (row.status === 'reserved' || row.status === 'streaming')) await ctx.db.patch('aiRequests', row._id, { status })
+      if (row && (row.status === 'reserved' || row.status === 'streaming')) await ctx.db.patch('aiRequests', row._id, over(status))
       return null
     },
   })
@@ -205,8 +233,8 @@ export const keyAuthors = query({
 
 /**
  * The store's older documents under a ready document's key go, and their
- * passages with them, deleted in the background: the RAG component only
- * marks a replaced entry so, and keeps its passages. Returns their ids.
+ * passages with them, deleted in the background: the RAG component knows
+ * nothing of the key. Returns their ids.
  */
 async function replaceOlder(ctx: MutationCtx, row: Doc<'aiDocuments'>, entryId: string | undefined): Promise<string[]> {
   const replaced: string[] = []
@@ -301,7 +329,8 @@ async function storeBytes(storage: { store: (blob: Blob) => Promise<Id<'_storage
  * kept through `storage.claim` is. A job's image is the job's owner's, read
  * from the job itself; any other names its billing entity (`owner`) and the
  * member who ran it (`userId`). An entity that is a workspace keeps it for
- * its members. Stored bytes the record could not be written for are deleted
+ * its members. An image whose job, or whose owner, was erased meanwhile is
+ * refused. Stored bytes the record could not be written for are deleted
  * again. Answers the image's id in the component's storage.
  */
 export const storeGeneratedImage = action({
@@ -340,12 +369,18 @@ export const recordImage = internalMutation({
   handler: async (ctx, args) => recordImageRow(ctx, args),
 })
 
-/** Write a stored image's owner record and its provenance row. */
+/**
+ * Write a stored image's owner record and its provenance row. Refused when
+ * the job it names is gone, or its owner is being erased: nobody would own
+ * the image, so no later erasure would find it.
+ */
 async function recordImageRow(ctx: MutationCtx, args: ObjectType<typeof vRecordImage>): Promise<Id<'_storage'>> {
   const { storageId, size, sha256, contentType, jobId, owner, userId, inputs, ...record } = args
   const id = jobId ? ctx.db.normalizeId('jobs', jobId) : null
   const job = id ? await ctx.db.get('jobs', id) : null
+  if (jobId && !job) throw new Error(`[nuxt-backend] ctx.storeImage: the job ${jobId} was erased while its step ran, so its image is not kept.`)
   const entity = job?.owner ?? owner ?? 'app'
+  if (await ctx.db.query('billingDeletions').withIndex('entityId', q => q.eq('entityId', entity)).first()) throw new Error('[nuxt-backend] ctx.storeImage: the owner was erased while the image was made, so it is not kept.')
   await keepGenerated(ctx, {
     storageId,
     size,

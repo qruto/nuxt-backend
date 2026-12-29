@@ -4,7 +4,7 @@ import { relative, isAbsolute } from 'node:path'
 import { isCI } from 'std-env'
 import { execBinary, packageManagerOf } from '../cli/deploy/package-manager'
 import { packageDir } from '../dirs'
-import { addedDependencies, formatNextSteps, installDeclaredDependencies, setUpProject } from '../setup'
+import { addedDependencies, formatNextSteps, installDeclaredDependencies, SETUP_RUNNING, setUpProject } from '../setup'
 import { logger } from './logger'
 
 // The module's install step: `npx nuxt module add nuxt-backend` installs the
@@ -45,23 +45,31 @@ function defaultSurroundings(nuxt: Nuxt): InstallSurroundings {
 /**
  * Set the project up on install, at an interactive terminal under
  * `nuxt prepare` or `nuxt dev`. Anywhere else (a build, CI, a test run, an
- * agent without a terminal) it writes nothing and names `init`, which does
- * the same.
+ * agent without a terminal), or when the person cancels the question, it
+ * writes nothing and names `init`, which does the same.
  */
 export async function installProject(nuxt: Nuxt, given: Partial<InstallSurroundings> = {}): Promise<void> {
   // The apps inside this package's own repository (the website, the
   // examples, the test fixtures) use it from source: there is nothing to set up.
   if (isInside(nuxt.options.rootDir, packageDir)) return
+  // Inside the install a setup runs: that setup asks, writes and names the next steps.
+  if (process.env[SETUP_RUNNING]) return
   const surroundings = { ...defaultSurroundings(nuxt), ...given }
   const { terminal, log } = surroundings
   const prepareOrDev = nuxt.options.dev || nuxt.options._prepare
+  const rootDir = nuxt.options.rootDir
+  const init = `run \`${execBinary(packageManagerOf(rootDir), 'nuxt-backend init')}\` to write the backend files, .env.example and the agent files.`
   if (nuxt.options.test || !prepareOrDev || !surroundings.interactive) {
-    log(`nuxt-backend is installed. Its setup runs at an interactive terminal: run \`${execBinary(packageManagerOf(nuxt.options.rootDir), 'nuxt-backend init')}\` to write the backend files, .env.example and the agent files.`)
+    log(`nuxt-backend is installed. Its setup runs at an interactive terminal: ${init}`)
     return
   }
 
-  const rootDir = nuxt.options.rootDir
-  const agents = await terminal.prompt('Write the files your coding agent reads (an AGENTS.md section, the agent skills and the nuxt-backend server in .mcp.json)?', { type: 'confirm', initial: true }) === true
+  // Ctrl+C and Esc answer null: without `cancel` they would answer `initial`.
+  const agents: unknown = await terminal.prompt('Write the files your coding agent reads (an AGENTS.md section, the agent skills and the nuxt-backend server in .mcp.json)?', { type: 'confirm', initial: true, cancel: 'null' })
+  if (typeof agents !== 'boolean') {
+    log(`nuxt-backend is installed, and its setup was cancelled: nothing was written. When you are ready, ${init}`)
+    return
+  }
   const setup = setUpProject(rootDir, { agents, print: log })
 
   let installed = false

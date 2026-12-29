@@ -52,7 +52,7 @@ describe('the advanced example\'s onSignup', () => {
     await loadOnSignup().handler(step, started)
 
     expect(step.sleep.mock.invocationCallOrder[0]).toBeLessThan(step.runQuery.mock.invocationCallOrder[0]!)
-    expect(step.runQuery).toHaveBeenCalledWith('backend:adapter.findOne', { model: 'user', where: [{ field: '_id', value: 'user_ada' }] })
+    expect(step.runQuery).toHaveBeenCalledWith('backend:adapter.findOne', { model: 'user', where: [{ field: '_id', value: 'user_ada' }], select: ['email', 'name'] })
     expect(step.runMutation).toHaveBeenCalledWith('backend:email.send', expect.objectContaining({ to: 'ada@new.example', text: expect.stringContaining('Hi Ada L.,') }))
   })
 

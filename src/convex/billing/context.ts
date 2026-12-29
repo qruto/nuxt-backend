@@ -108,8 +108,8 @@ export interface BillingContext {
   allowedEntity: (ctx: RunQueryCtx & { auth?: Auth }, rule: BillingAccessRule) => Promise<BillingEntity | null>
   /** A person's role in a workspace as its member table holds it now; `null` for a non-member. */
   memberRole: (ctx: RunQueryCtx, userId: string, workspaceId: string) => Promise<string | null>
-  /** The account as the user table holds it now (role, ban), read once per call; `null` once it is deleted. */
-  account: (ctx: RunQueryCtx, userId: string) => Promise<{ role: string, banned: boolean } | null>
+  /** The caller's account as the user table holds it now (role, ban), read once per call; `null` once it is deleted or the session has ended. */
+  caller: (ctx: RunQueryCtx, identity: { subject: string }) => Promise<{ role: string, banned: boolean } | null>
   /**
    * The provider `BILLING_PROVIDER` names (Polar when it names none),
    * whose records the backend keeps: its adapter, the catalog's products
@@ -248,8 +248,8 @@ export function createBillingContext(components: BillingComponents, config: Setu
    * caller nobody signed in as (a hand-built context with no `auth`
    * included) is `unauthenticated`; a session or token the rule refuses is
    * `forbidden` (`impersonating`);
-   * an account deleted since its token was minted is `unauthenticated`, a
-   * banned one `forbidden` (`banned`), read fresh; a signed-in caller
+   * an account deleted or a session ended since its token was minted is
+   * `unauthenticated`, a banned one `forbidden` (`banned`), read fresh; a signed-in caller
    * without an entity is `no_workspace`. With `billTo: 'workspace'` the
    * entity is a workspace, and the caller's membership is read fresh from
    * its member table, never from the token: someone removed is `forbidden`
@@ -289,8 +289,8 @@ export function createBillingContext(components: BillingComponents, config: Setu
     if (!identity) return backendError('unauthenticated', {}, detail)
     const refused = callerRefusal(identity as unknown as Record<string, unknown>, rule, 'Billing')
     if (refused) return refused
-    const account = await reads.account(ctx, identity.subject, rule.reread)
-    if (!account) return backendError('unauthenticated', {}, '[nuxt-backend] Billing: this account no longer exists.')
+    const account = await reads.caller(ctx, identity, rule.reread)
+    if (!account) return backendError('unauthenticated', {}, '[nuxt-backend] Billing: this session has ended.')
     if (account.banned) return backendError('forbidden', { reason: 'banned' }, '[nuxt-backend] Billing: this account is banned.')
     const entity = await resolveFor(ctx, rule)
     if (entity instanceof Error) return entity
@@ -423,7 +423,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
     requireEntity,
     allowedEntity,
     memberRole: (ctx, userId, workspaceId) => reads.memberRole(ctx, userId, workspaceId),
-    account: (ctx, userId) => reads.account(ctx, userId),
+    caller: (ctx, identity) => reads.caller(ctx, identity),
     adapter,
     sold: soldGrants(adapter.products),
     reads: createBillingReads(adapter, components),

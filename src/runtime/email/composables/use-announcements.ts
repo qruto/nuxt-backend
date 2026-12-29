@@ -1,5 +1,5 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, type ComputedRef, inject, ref } from 'vue'
+import { computed, type ComputedRef, inject, ref, watch } from 'vue'
 import { ConvexAuthStateKey, useAction, useMutation } from 'nuxt-convex-module/client'
 import type {
   AnnouncementRow,
@@ -7,13 +7,15 @@ import type {
   Announcement,
   PublishAnnouncementInput,
 } from '../../../convex/email/announcements/index'
+import { useAuthSession } from '../../auth/utils/auth-session'
 import { useActions } from '../../core/utils/actions'
+import { useAdminRead } from '../../core/utils/admin-read'
 import type { BackendError } from '../../core/utils/backend-error'
 import { diagnostics } from '../../core/utils/diagnostics'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
-import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
+import { useNowPast } from '../../core/utils/tick'
 
 export type {
   AnnouncementAudience,
@@ -83,12 +85,18 @@ export function useAnnouncements(options: UseAnnouncementsOptions = {}): UseAnno
   const failure = actions.error
   // Dismissed in this page: gone before the read catches up.
   const dismissed = ref<string[]>([])
+  // The frame that shows them outlives a change of account, and what one person dismissed is not the next one's.
+  const { user } = useAuthSession()
+  watch(() => (user.value as { id?: string } | null)?.id, () => {
+    dismissed.value = []
+  })
+  // An expiry changes nothing in the database, so no read says it.
+  const now = useNowPast(() => (read.data.value ?? []).map(item => item.expiresAt))
 
   return {
     announcements: computed(() => {
       if (signedOut.value) return []
-      const now = Date.now()
-      return (read.data.value ?? []).filter(item => item.expiresAt > now && !dismissed.value.includes(item.id))
+      return (read.data.value ?? []).filter(item => item.expiresAt > now.value && !dismissed.value.includes(item.id))
     }),
     isPending,
     error: computed(() => failure.value),
@@ -132,11 +140,11 @@ export interface UseAdminAnnouncementsReturn {
   publish: (input: PublishAnnouncementInput) => Promise<string>
   /** End a notice before it expires. Takes a recent sign-in. */
   end: (id: string) => Promise<boolean>
-  /** Email yourself the broadcast, through the transactional path (test mode outside production). */
-  preview: (id: string) => Promise<void>
-  /** Send the broadcast now, or at `scheduledAt`. Refused outside production. Takes a recent sign-in. Resolves when it goes out. */
+  /** Email yourself the broadcast, through the transactional path (test mode outside production). Resolves with the email's id, `null` when nothing was sent. */
+  preview: (id: string) => Promise<string | null>
+  /** Send the broadcast now, or at `scheduledAt`. Refused outside production. Takes a recent sign-in. Resolves with when it goes out, `null` when it was cancelled meanwhile. */
   send: (id: string, scheduledAt?: number) => Promise<number | null>
-  /** Cancel a broadcast that has not gone out. Takes a recent sign-in. */
+  /** Cancel a broadcast that has not gone out. Takes a recent sign-in. Resolves `false` when it already has. */
   cancel: (id: string) => Promise<boolean>
 }
 
@@ -149,12 +157,7 @@ export interface UseAdminAnnouncementsReturn {
  */
 export function useAdminAnnouncements(options: UseAdminAnnouncementsOptions = {}): UseAdminAnnouncementsReturn {
   const api = useBackendNamespace<AnnouncementsApiRefs>('email', 'useAdminAnnouncements', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
-  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api.getAdminAnnouncements, () => (signedOut.value ? 'skip' : {}))
-  const actions = useActions({ signedOut: () => signedOut.value })
-  const { isPending, run } = actions
+  const { data, state, run } = useAdminRead(api.getAdminAnnouncements, () => ({}))
   const missing = (name: string): never => {
     throw missingFunction(name, 'useAdminAnnouncements()')
   }
@@ -168,24 +171,13 @@ export function useAdminAnnouncements(options: UseAdminAnnouncementsOptions = {}
   const send = api.sendAnnouncement ? useAction(api.sendAnnouncement) : null
   const cancel = api.cancelAnnouncement ? useAction(api.cancelAnnouncement) : null
 
-  const data = computed(() => {
-    if (authLoading.value) return undefined
-    if (signedOut.value || read.error.value?.code === 'forbidden') return null
-    return read.data.value
-  })
-  const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
     console: data,
     announcements: computed(() => data.value?.announcements ?? []),
-    isLoading: state.isLoading,
-    isReady: state.isReady,
-    isPending,
-    error: state.error,
+    ...state,
     publish: input => run(async () => (publish ?? missing('publishAnnouncement'))(input).then(result => result.id)),
     end: id => run(async () => (end ?? missing('endAnnouncement'))({ id }).then(result => result.ended)),
-    preview: id => run(async () => {
-      await (preview ?? missing('previewAnnouncement'))({ id })
-    }),
+    preview: id => run(async () => (preview ?? missing('previewAnnouncement'))({ id }).then(result => result.emailId)),
     send: (id, scheduledAt) => run(async () => (send ?? missing('sendAnnouncement'))({ id, ...(scheduledAt !== undefined ? { scheduledAt } : {}) }).then(result => result.sendAt)),
     cancel: id => run(async () => (cancel ?? missing('cancelAnnouncement'))({ id }).then(result => result.cancelled)),
   }

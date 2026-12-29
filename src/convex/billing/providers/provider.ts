@@ -27,8 +27,10 @@ export interface BillingCapabilities {
   invoices: 'none' | 'link' | 'pdf'
   /** `signed`: the provider signs the query it appends to the success URL (Creem), and `finishCheckout` verifies it. `plain`: nothing to verify; the checkout is read back by id. */
   redirect: 'plain' | 'signed'
-  /** Whether a plan change can wait for the period's end, and be taken back until then. Creem changes a subscription at once, with no change it holds for later. */
+  /** Whether the provider itself keeps a plan change that waits for the period's end. Where it doesn't (Creem changes a subscription at once), the backend keeps the change and makes it shortly before the period ends: the app and the customer see the same. */
   scheduledChanges: boolean
+  /** Whether a plan change made in a trial can end it with the new plan's first payment. Creem ends one early only for the stores it turned that on for, so there every change keeps the trial. */
+  endsTrial: boolean
   /** Whether a plan can start with a trial: its days sent with the checkout (`trialDays`), only for an owner whose one trial is unused. */
   trials: boolean
   /**
@@ -98,9 +100,10 @@ export interface CheckoutInput {
    * The key of the `billingCheckouts` row. Stripe and Dodo dedupe a retried
    * create by it (`Idempotency-Key`); Polar and Creem cannot, so the row
    * itself is what stops a second checkout: it is written before the call
-   * and reused on a second click. Dodo and Creem also carry it in the
-   * metadata (`checkout_key`): it proves the entity named there, as they
-   * know a customer by the address.
+   * and reused on a second click. The metadata carries it too
+   * (`checkout_key`): it tells a subscription the app sold from one made
+   * outside it, and proves the entity named there where the provider knows
+   * a customer by the address (Dodo, Creem).
    */
   idempotencyKey: string
 }
@@ -116,9 +119,20 @@ export interface ChangePlanInput {
    * `next_period`: keep the old plan until the period ends (a Stripe
    * subscription schedule, Dodo `effective_at: next_billing_date`, Polar's
    * pending update). Creem has no schedule: it switches at once and bills
-   * the new price from the renewal.
+   * the new price from the renewal, so the backend asks for it shortly
+   * before the period ends.
    */
   proration: 'immediately' | 'next_period'
+  /**
+   * What an immediate change does to a trial that runs: `keep` leaves its
+   * end where it is and charges nothing (Stripe `trial_end`, Dodo
+   * `do_not_bill`, Creem `proration-none`), `end` charges the new plan's
+   * first period now (Stripe `trial_end: now`, Dodo `full_immediately`),
+   * where `capabilities.endsTrial`. The adapter reads the subscription first:
+   * one no longer in its trial is settled as `proration` says. Polar's
+   * products hold their trials, and it decides the same by itself.
+   */
+  trial?: 'keep' | 'end'
 }
 
 /** What `refundOrder` takes. */
@@ -231,6 +245,8 @@ export interface UsageRecord {
   property?: string
   units: number
   at: number
+  /** What the spend said of itself. The meter's own `property` wins over a key of the same name. */
+  metadata?: Record<string, string | number | boolean>
 }
 
 /** What every adapter is built with. */
@@ -331,6 +347,13 @@ export interface BillingProvider {
      * checks a link 0.6's cache carried over with. Absent elsewhere.
      */
     known?: (customerId: string) => Promise<boolean>
+    /**
+     * The customer's address, `null` for a customer the provider does not
+     * know: Dodo `GET /customers/{id}`, Creem `GET /v1/customers`. Only
+     * where the provider knows a customer by it, which makes it the proof of
+     * whose the customer is.
+     */
+    emailOf?: (customerId: string) => Promise<string | null>
   }
 
   /** A subscription as the provider holds it now: what the pipeline refetches. On Stripe the adapter reads its schedule with it, so `pendingChange` is whole. */
@@ -346,8 +369,9 @@ export interface BillingProvider {
    * Change the product. Answers the subscription as it is after the call,
    * which the caller applies like a refetch: the plan shows without waiting
    * for the delivery. A change whose payment is still pending (Stripe
-   * `pending_if_incomplete`) answers the subscription unchanged. On Stripe a
-   * running schedule is released only after the update succeeds, never before.
+   * `pending_if_incomplete`) is refused as `not_ready`, reason `not_paid`:
+   * the plan stays as it was. On Stripe a running schedule is released only
+   * after the change is made, never before.
    */
   changePlan: (input: ChangePlanInput) => Promise<ProviderSubscription>
   /** Take back a plan change scheduled for the period's end; answers the subscription unchanged when none is scheduled. */
@@ -358,7 +382,8 @@ export interface BillingProvider {
   uncancelSubscription: (subscriptionId: string) => Promise<ProviderSubscription>
   /** Pause. `until` is required where `capabilities.pause` is `until-date` and refused where it is `until-resumed`. */
   pauseSubscription: (subscriptionId: string, options?: { until?: number }) => Promise<ProviderSubscription>
-  resumeSubscription: (subscriptionId: string) => Promise<ProviderSubscription>
+  /** Resume now, on a new period that is charged. `scheduled`: the pause has not started, so it is taken back, at no charge. */
+  resumeSubscription: (subscriptionId: string, options?: { scheduled?: boolean }) => Promise<ProviderSubscription>
 
   /** Refund an order, in full or (where `capabilities.refunds` is `partial`) in part. The answer may still be `pending`: the delivery settles it. */
   refundOrder: (input: RefundInput) => Promise<Refund>
@@ -374,8 +399,8 @@ export interface BillingProvider {
     list: () => Promise<ProviderProduct[]>
     /** Create the product of a catalog key, or bring the one that has it in line. Throws `BillingUnsupportedError` where `capabilities.catalog` is `false`. */
     upsert: (product: ProductWrite) => Promise<ProviderProduct>
-    /** Change the trial of a product that exists, or price it in more currencies, and nothing else of it: what it is sold at already stays, with whoever bought it. Polar, which never rewrites a product. */
-    update?: (productId: string, change: { trial?: ProductTrial | null, addPrices?: ProductPriceWrite[] }) => Promise<ProviderProduct>
+    /** Change the trial of a product that exists, price it in more currencies, or put an archived one back on sale (`archived: false`), and nothing else of it: what it is sold at already stays, with whoever bought it. Polar, which never rewrites a product. */
+    update?: (productId: string, change: { trial?: ProductTrial | null, addPrices?: ProductPriceWrite[], archived?: false }) => Promise<ProviderProduct>
     archive: (productId: string) => Promise<void>
   }
 

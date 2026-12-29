@@ -16,7 +16,7 @@ const sdk = vi.hoisted(() => ({
 
 vi.mock('@sentry/nuxt', () => ({
   addEventProcessor: (processor: (typeof sdk.processors)[number]) => sdk.processors.push(processor),
-  captureException: (error: unknown, context: { tags: Record<string, unknown> }) => sdk.captured.push({ error, tags: context.tags }),
+  captureException: (error: unknown, context?: { tags: Record<string, unknown> }) => sdk.captured.push({ error, tags: context?.tags ?? {} }),
 }))
 
 const { default: plugin } = await import('../../src/runtime/monitoring/sdk/capture.client')
@@ -40,6 +40,24 @@ describe('the capture plugin', () => {
     processor = sdk.processors[0]!
     expect(sdk.captured.map(entry => entry.error)).toEqual([early])
     sdk.captured.length = 0
+  })
+
+  it('sends an event untagged when the file that reads it cannot be fetched, and asks for it again with the next', async () => {
+    vi.resetModules()
+    vi.doMock('../../src/runtime/monitoring/report', () => {
+      throw new Error('Failed to fetch dynamically imported module')
+    })
+    const again = await import('../../src/runtime/monitoring/sdk/capture.client')
+    ;(await import('../../src/runtime/monitoring/sdk/handoff')).handOver(await import('@sentry/nuxt'))
+    let run: ((context: { cause: unknown }) => Promise<void>) | undefined
+    ;(again.default as unknown as { setup: (nuxtApp: unknown) => void }).setup({ hook: (_name: string, callback: typeof run) => (run = callback) })
+    const process = sdk.processors.pop()!
+    const crash = new Error('[CONVEX M(billing:checkout)] Server Error')
+    expect(await process({ tags: { kept: 'yes' } }, { originalException: crash })).toEqual({ tags: { kept: 'yes' } })
+    await run!({ cause: crash })
+    expect(sdk.captured.splice(0).map(entry => entry.error)).toEqual([crash])
+    vi.doUnmock('../../src/runtime/monitoring/report')
+    expect(await process({}, { originalException: crash })).toEqual({ tags: expect.objectContaining({ 'backend.function': 'billing:checkout' }) })
   })
 
   it('drops an event about a catalog refusal, and tags one about a failed call', async () => {

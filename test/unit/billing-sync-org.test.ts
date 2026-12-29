@@ -241,6 +241,24 @@ describe('billing sync, against the organization\'s default currency', () => {
     expect(await findingOf(both, 'billing-currency')).toMatchObject({ status: 'pass' })
   })
 
+  it('adds the catalog\'s one currency to products made in another one, gifts among them, and doctor says it is missing', async () => {
+    fake.state.organization.defaultPresentmentCurrency = 'usd'
+    await sync(PINNED)
+    fake.state.organization.defaultPresentmentCurrency = 'eur'
+    const moved: Catalog = {
+      ...PINNED,
+      currency: 'eur',
+      plans: { ...PINNED.plans, studio: { ...PINNED.plans!.studio!, prices: { month: 1100 } } },
+      packs: { credits100: { ...PINNED.packs!.credits100!, price: 450 } },
+    }
+    expect(await findingOf(moved, 'billing-catalog-drift')).toMatchObject({ status: 'warn', message: expect.stringContaining('studio has no price in eur') })
+    await sync(moved)
+    expect(currencies('studio')).toEqual(['eur 1100', 'usd 1200'])
+    expect(currencies('credits100')).toEqual(['eur 450', 'usd 500'])
+    expect(currencies('studio-gift-1')).toEqual(['eur 1100', 'usd 1200'])
+    expect(await findingOf(moved, 'billing-catalog-drift')).toMatchObject({ status: 'pass' })
+  })
+
   it('adds the organization\'s currency at nothing to a free product made in another one', async () => {
     fake.state.organization.defaultPresentmentCurrency = 'usd'
     const free: Catalog = { ...METERED, currency: 'usd', plans: { free: { name: 'Free', prices: { month: 0 } } } }
