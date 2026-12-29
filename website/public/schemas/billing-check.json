@@ -82,6 +82,7 @@
         "environment",
         "findings",
         "differences",
+        "warnings",
         "webhook"
       ],
       "properties": {
@@ -108,6 +109,13 @@
         },
         "differences": {
           "description": "What `billing sync` would create (the webhook endpoint included), change, attach, detach or archive, and the drift it reports and leaves.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SyncLogEntry"
+          }
+        },
+        "warnings": {
+          "description": "What the plan warns of and the sync would leave as it is.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/SyncLogEntry"
@@ -302,6 +310,7 @@
       ],
       "properties": {
         "action": {
+          "description": "`warn` asks for a look; `failed` is a step that did not take, which the run ends with as an error.",
           "enum": [
             "adopted",
             "archived",
@@ -310,6 +319,7 @@
             "detached",
             "drift",
             "exists",
+            "failed",
             "updated",
             "warn",
             "would-archive",
