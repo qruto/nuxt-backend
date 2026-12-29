@@ -14,6 +14,8 @@ export const CONFIRM_TWO_FACTOR = 'Confirming it\'s you asks for the authenticat
 
 export const CLOSED_ACCESS = 'A closed app admits fewer people by themselves'
 
+export const PORTAL_TAB = 'The billing portal opens in the same tab'
+
 export const CUSTOMER_ADDRESS = 'On Dodo and Creem, a customer belongs to a confirmed address'
 
 export const KEY_MODE = 'A Stripe or Creem key has to match where billing runs'

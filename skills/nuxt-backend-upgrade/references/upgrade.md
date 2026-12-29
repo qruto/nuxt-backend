@@ -207,6 +207,12 @@ agent files and skills.
 |---|---|---|---|
 | `emailAndPassword.requireEmailVerification` | `emailAndPassword.requireEmailVerification` | reshaped | true unless the app sets it: an account made with a password signs in once a code confirms its address |
 
+## [The billing portal opens in the same tab](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-billing-portal-opens-in-the-same-tab)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `<BillingPortalLink>` | `<BillingPortalLink :redirect="false">` | reshaped | only to keep opening the portal in a new tab: it opens in the same one now |
+
 ## [On Dodo and Creem, a customer belongs to a confirmed address](https://nuxt-backend.dev/docs/operate/releases/upgrade#on-dodo-and-creem-a-customer-belongs-to-a-confirmed-address)
 
 | Was | Now | Change | Note |
