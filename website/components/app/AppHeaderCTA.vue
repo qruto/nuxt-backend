@@ -6,7 +6,7 @@
      page is idle, and the drawer finds it loaded. -->
 <template>
   <div class="hidden items-center gap-2 lg:flex xl:gap-4">
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-1">
       <LazyPmMenu hydrate-on-idle />
       <SoundSwitch />
     </div>

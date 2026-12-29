@@ -170,7 +170,7 @@ onBeforeUnmount(() => clearInterval(timer))
 
     <div class="grid justify-items-start gap-5">
       <div
-        class="rise socket w-full"
+        class="rise socket w-full sm:[--joint:var(--corner)]"
         :class="clean(run) ? 'led-ok' : 'lcd-warn'"
       >
         <div

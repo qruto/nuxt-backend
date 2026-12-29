@@ -36,7 +36,7 @@ const tabs = computed<ContentNavigationItem[]>(() => hoistBadges(navigation?.val
         >
           Commands
         </p>
-        <SoundSwitch />
+        <SoundSwitch class="-me-3" />
       </div>
       <PmChoice labelledby="drawer-pm" />
     </div>

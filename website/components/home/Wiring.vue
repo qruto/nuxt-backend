@@ -48,7 +48,7 @@ watch(at, light, { flush: 'post' })
 
     <div class="socket md:grid-cols-[14rem_minmax(0,1fr)] xl:h-[41rem] xl:grid-cols-[14rem_minmax(0,1fr)_25rem] xl:grid-rows-[minmax(0,1fr)]">
       <!-- The folder, by who writes each file after init. -->
-      <div class="bank">
+      <div class="bank md:[--end:var(--joint)] xl:[--bottom:var(--corner)]">
         <div
           class="grid content-start gap-8 p-7"
           role="group"
@@ -95,13 +95,13 @@ watch(at, light, { flush: 'post' })
 
       <div
         ref="code"
-        class="lines grid min-h-0 min-w-0 [--r:18px] [&_pre]:[--lcd-rim:0px]! [&_.fence>div]:my-0 [&_.fence>div]:flex [&_.fence>div]:h-full [&_.fence>div]:flex-col [&_.fence]:min-h-0 [&_.fence]:min-w-0 [&_[data-wire]]:cursor-pointer [&_pre]:min-h-0 [&_pre]:grow [&_pre]:overflow-auto [&_pre]:text-xs [&_pre]:leading-[1.9] max-xl:[&_pre]:max-h-[36rem] xl:[&_pre]:text-[13px]"
+        class="lines grid min-h-0 min-w-0 rounded-(--lcd-r) md:[--start:var(--joint)] md:[--top:var(--corner)] xl:[--bottom:var(--corner)] xl:[--end:var(--joint)] [&_.code-plate]:rounded-t-[inherit] [&_.fence]:rounded-[inherit] [&_.fence>div]:rounded-[inherit] [&_pre]:[--lcd-r:inherit]! [&_pre]:[--lcd-rim:0px]! [&_.fence>div]:my-0 [&_.fence>div]:flex [&_.fence>div]:h-full [&_.fence>div]:flex-col [&_.fence]:min-h-0 [&_.fence]:min-w-0 [&_[data-wire]]:cursor-pointer [&_pre]:min-h-0 [&_pre]:grow [&_pre]:overflow-auto [&_pre]:text-xs [&_pre]:leading-[1.9] max-xl:[&_pre]:max-h-[36rem] xl:[&_pre]:text-[13px]"
         @click="pick"
       >
         <Fences />
       </div>
 
-      <div class="grid min-h-0 grid-cols-[minmax(0,1fr)] md:max-xl:col-span-2">
+      <div class="grid min-h-0 grid-cols-[minmax(0,1fr)] md:max-xl:col-span-2 xl:[--start:var(--joint)] xl:[--top:var(--corner)]">
         <div
           class="lcd grid min-h-0 gap-7 p-6"
           :class="own ? 'grid-rows-[auto_minmax(0,1fr)]' : 'content-start'"

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * Turns the sounds of the site's keys off and on (useKeySounds). It holds
- * something of the reader's, so it is a well, like the package manager
- * beside it. Turned on, it answers with the sound of a switch.
+ * Turns the sounds of the site off and on (useKeySounds). Its icon alone, as
+ * GitHub's is: a well says that something is written or chosen in it, and
+ * this holds neither. Turned on, it answers with the sound of a switch.
  */
 const { on, load, play } = useKeySounds()
 
@@ -18,14 +18,14 @@ function flip() {
     role="switch"
     :aria-checked="on"
     aria-label="Key sounds"
-    class="slot grid size-[34px] shrink-0 cursor-pointer place-items-center text-(--ink) [--slot-r:10px] hover:text-(--ok) aria-[checked=false]:text-(--ink-dim) pointer-coarse:size-11"
+    class="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-(--ink-dim) transition-colors hover:text-(--ink) focus-visible:outline-2 focus-visible:outline-(--focus) pointer-coarse:size-11"
     @pointerenter="load"
     @focus="load"
     @click="flip"
   >
     <UIcon
       :name="on ? 'i-lucide-volume-2' : 'i-lucide-volume-off'"
-      class="size-4.5"
+      class="size-5"
     />
   </button>
 </template>

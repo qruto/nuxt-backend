@@ -417,7 +417,11 @@
    in, cut long enough to take the keys that work the screen (a `bank`), or a
    second glass. The pieces in it are level with each other, and its floor,
    `--socket` wide, shows around them and between them, so a corner of theirs
-   is the socket's less that width. A screen in one gives up its own socket
+   is the socket's less that width. Where two pieces meet, their corners are
+   all but square (`--joint`), so they read as one device cut in two. They
+   meet one above the other; pieces that stand side by side say so on
+   themselves, with `--top`, `--end`, `--bottom` and `--start`, each
+   `--corner` or `--joint`. A screen in one gives up its own socket
    and its own light: the socket has both, in the screen's colour, so a hue
    is set here for both, and a signal (`lcd-warn`, `led-ok`) on each. */
 @utility socket {
@@ -425,6 +429,20 @@
   --lcd-rim: 0px;
   --lcd-frame: 0 0 #0000;
   --lcd-cast: 0 0 #0000;
+  --corner: calc(var(--r-lg) - var(--gap));
+  --joint: 3px;
+
+  & > :where(*) {
+    --top: var(--corner);
+    --end: var(--corner);
+    --bottom: var(--corner);
+    --start: var(--corner);
+    --lcd-r: min(var(--top), var(--start)) min(var(--top), var(--end)) min(var(--bottom), var(--end)) min(var(--bottom), var(--start));
+    --bank-r: var(--lcd-r);
+  }
+
+  & > :where(* + *) { --top: var(--joint); }
+  & > :where(:has(+ :not(.sr-only))) { --bottom: var(--joint); }
 
   display: grid;
   gap: var(--gap);

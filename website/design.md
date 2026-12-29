@@ -298,7 +298,10 @@ is green, and there is no second recipe for a control on a screen.
 between them, so the band between two edges has one width all the way round. A
 face says its padding once, as `--gap`, and a screen in it works out its
 corner from `--r-lg`; a copy key does the same from its well's `--slot-r`.
-Never give a nested part the radius of its parent. The whole site has one
+Never give a nested part the radius of its parent. **Where two pieces of a
+`socket` meet, their corners are 3px** (`--joint`), on both sides of the gap: a
+screen and its keys then have one outline, and read as one instrument cut in
+two. The corners on the outside stay concentric. The whole site has one
 ladder: 26px (`--r-lg`) for a screen or a plate, 18px for what stands 8px
 inside it, 14px (`--r`) for a well or a lit row, 10px (`--r-sm`) for a key and
 6px (`--r-xs`) for a chip.
@@ -381,7 +384,7 @@ properties its part reads, so parts and modifiers compose in any order
 | `led` | an LED | `led-ok`, `led-warn`, `led-err`, `led-off`, `led-lg`, `led-pulse`, `led-square` (a second meaning's shape) |
 | `strip` | a tritium strip, lying flat | `strip-v` (standing), `strip-ok`, `strip-warn`, `strip-err` |
 | `lcd` | a display in a socket cut in the face around it, its glass convex and scanned, lit by night and by day; its corner follows the face's `--gap`; anything on it that is not a glyph is lit green, or takes `--lcd-ink` when it is a sentence to read | `lcd-warn` (the amber glass, for what waits for a person), `lcd-page` (read line by line: near-white glass by day), `lcd-cast` (the widest glow, on the first screen only), `lcd-bare` (no socket, edge to edge) |
-| `socket` | one recess for a screen and what belongs to it: an `lcd` and a `bank`, or two of either, level, with `--socket` (8px) of its floor around and between them. A hue is set on it, and a signal on it and on the glass | — |
+| `socket` | one recess for a screen and what belongs to it: an `lcd` and a `bank`, or two of either, level, with `--socket` (8px) of its floor around and between them. The corners where they meet are `--joint`; pieces side by side say which side meets (`--top`, `--end`, `--bottom`, `--start`). A hue is set on it, and a signal on it and on the glass | — |
 | `lcd-row` | one line of the LCD | — |
 | `dots` | the unlit dots of a matrix display, `--dot` apart | — |
 | `px` | Handjet glyphs in each signal's `--glyph`, which glow. Never code or a small figure: its zero reads as an eight | the LED signals (`px led-warn`), `px-big` (from 24px up, in the brighter green), `px-soft` (large too, a tone lighter: a command under a title), `px-ghost` (a segment that is not lit, never words) |
@@ -520,9 +523,10 @@ Where a slot is not enough, the site shadows the Docus component
   What **holds something of the reader's** is a well: the search, and the package
   manager (`<PmMenu>`), a field with a select's pair of arrows, as wide as its
   list. It changes every command on the site, so no command has tabs of its own.
-  The switch of the key sounds (`<SoundSwitch>`, §11) is a square one beside it;
-  below `lg` the drawer has both. The menus open as lit
-  screens, from the control that opened them. The six tabs below are lit
+  The two are one height, 34px, or 44px under a finger. The switch of the sounds
+  (`<SoundSwitch>`, §11) holds nothing to read, so beside them it is its icon
+  alone, as GitHub is its mark; below `lg` the drawer has both. The menus open
+  as lit screens, from the control that opened them. The six tabs below are lit
   underneath as the places are. GitHub is its mark. There is no light/dark toggle. Below `lg` a
   drawer carries all of it above the six tabs; the menu toggle folds its three
   bars in CSS.
