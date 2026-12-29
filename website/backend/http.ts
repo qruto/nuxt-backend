@@ -1,4 +1,4 @@
-// nuxt-backend: managed f74d4fc639c5
 import './backend'
+import './script'
 
 export { default } from 'nuxt-backend/http'

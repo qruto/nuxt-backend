@@ -15,17 +15,20 @@ export default defineCatalog({
   // catalog that leaves it out, so add yours if it is neither.
   currency: 'usd',
   meters: { credits: {} },
+  quotas: { notes: { description: 'notes' } },
   plans: {
     free: {
       name: 'Free',
       prices: { month: 0 },
       credits: { meter: 'credits', units: 30 },
+      quotas: { notes: 3 },
     },
     studio: {
       name: 'Studio',
       prices: { usd: { month: 1200, year: 12000 }, eur: { month: 1200, year: 12000 } },
       credits: { meter: 'credits', units: 400 },
       features: ['priority_queue'],
+      quotas: { notes: 'unlimited' },
       trial: { interval: 'day', count: 14 },
     },
   },
