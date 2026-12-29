@@ -26,6 +26,7 @@ packs: {
 ```
 
 ::demo-credits
+::
 
 ## Read the balance and buy a pack
 
