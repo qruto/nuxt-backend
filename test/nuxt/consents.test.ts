@@ -51,6 +51,7 @@ vi.mock('nuxt-convex-module/client', async original => ({
 }))
 
 const { useConsents } = await import('../../src/runtime/auth/composables/use-consents')
+const { useConsentPrompt } = await import('../../src/runtime/auth/composables/use-consent-prompt')
 const { registerComponents } = await import('../helpers/register-components')
 const { ConsentPrompt, AuthForm } = await registerComponents('ConsentPrompt', 'AuthForm') as Record<'ConsentPrompt' | 'AuthForm', Component>
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
@@ -414,6 +415,21 @@ describe('useConsents', () => {
       await allowStorage({ analytics: true })
       expect(heard).toHaveBeenLastCalledWith({ preferences: false, analytics: true })
     })
+
+    it('tells integrations each change once, however many parts of the page read the choice', async () => {
+      purposes.value = ['analytics']
+      const heard = vi.fn()
+      useNuxtApp().hook('backend:storage', heard)
+      const { allowStorage } = inSetup(() => useConsents())
+      inSetup(() => useConsents())
+      await allowStorage({ analytics: true })
+      await nextTick()
+      inSetup(() => useConsents())
+      expect(heard.mock.calls).toEqual([[{ preferences: false, analytics: true }]])
+      await allowStorage({ analytics: false })
+      await nextTick()
+      expect(heard).toHaveBeenCalledTimes(2)
+    })
   })
 })
 
@@ -460,12 +476,41 @@ describe('<ConsentPrompt>', () => {
     expect(submit.getAttribute('aria-disabled')).toBeNull()
     submit.click()
     await flushPromises()
-    expect(calls.grant).toHaveBeenCalledWith({ kind: 'terms', source: 'settings' })
+    expect(calls.grant).toHaveBeenCalledWith({ kind: 'terms', source: 'prompt' })
     expect(wrapper.emitted('granted')).toEqual([['terms']])
     // The record arrives: nothing is missing, and the dialog goes.
     view.value = viewOf({ consents: [{ ...TERMS, grantedVersion: '2026-10-01', grantedAt: 2, current: true }, PRIVACY], missing: [] })
     await flushPromises()
     expect(dialog()).toBeNull()
+  })
+
+  it('keeps no tick for a newer version, for an opt-in asked again, or for another account', async () => {
+    const prompt = inSetup(() => useConsentPrompt())
+    await flushPromises()
+    prompt.ticked.terms = true
+    expect(prompt.canSubmit.value).toBe(true)
+    view.value = viewOf({ consents: [{ ...TERMS, version: '2026-12-01' }, PRIVACY] })
+    await nextTick()
+    expect(prompt.canSubmit.value).toBe(false)
+
+    prompt.ticked.terms = true
+    prompt.age.value = '12'
+    prompt.dismiss()
+    account.value = 'u2'
+    view.value = viewOf({ consents: [{ ...TERMS, version: '2026-12-01' }, PRIVACY] })
+    await nextTick()
+    expect([prompt.canSubmit.value, prompt.age.value, prompt.isShown.value]).toEqual([false, '', true])
+
+    view.value = viewOf({ missing: [] })
+    const optIn = inSetup(() => useConsentPrompt({ kinds: ['gallery'] }))
+    await flushPromises()
+    optIn.ticked.gallery = true
+    view.value = viewOf({ consents: [{ ...GALLERY, grantedVersion: '2026-10-01', grantedAt: 2, current: true }], missing: [] })
+    await nextTick()
+    view.value = viewOf({ missing: [] })
+    await nextTick()
+    expect(optIn.asks.value).toHaveLength(1)
+    expect(optIn.ticked.gallery).toBe(false)
   })
 
   it('cannot be escaped while a consent is required', async () => {

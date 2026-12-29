@@ -87,9 +87,10 @@ export interface UseConsentsReturn {
    * `age` typed: it is checked against the minimum and never kept. Rejects on
    * failure (`invalid_input` on `kind`; `forbidden`, reason `under_age`;
    * `forbidden`, reason `impersonating` for an administrator acting as the
-   * account).
+   * account). `source` says where it happened, on the ledger: `settings` by
+   * default, `prompt` for a question of your own.
    */
-  grant: (kind: string, options?: { age?: number }) => Promise<void>
+  grant: (kind: string, options?: { age?: number, source?: 'prompt' | 'settings' }) => Promise<void>
   /** Withdraw an opt-in. A required kind can't be withdrawn (`invalid_input` on `kind`, reason `required`). Rejects on failure. */
   withdraw: (kind: string) => Promise<void>
   /** `true` while the consents or the terms are read. */
@@ -133,7 +134,8 @@ export interface UseConsentsReturn {
 declare module '#app' {
   interface RuntimeNuxtHooks {
     /**
-     * The browser's choice of optional storage was set or read back: start an
+     * The browser's choice of optional storage was set or read back, told once
+     * for each change: start an
      * integration that needs a purpose when it is `true`, and stop it when
      * it turns `false`, as every purpose does when the person who allowed it
      * signs out. Runs on the client only.
@@ -295,11 +297,11 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
 
   // Integrations hear the choice: the client only.
   if (import.meta.client && nuxtApp) {
-    // Whether a choice was told on this page: without one, there is nothing to stop.
-    const told = useState('backend:storage-told', () => false)
+    // The choice last told on this page, shared by every call: each change is told once, and without one there is nothing to stop.
+    const told = useState<string | null>('backend:storage-told', () => null)
     watch(() => (isUnsettled.value ? undefined : allowed.value && encodeStorage(allowed.value)), (now) => {
-      if (now === undefined || (now === null && !told.value)) return
-      told.value = true
+      if (now === undefined || now === told.value) return
+      told.value = now
       void nuxtApp.callHook('backend:storage', chosen.value)
     }, { immediate: true })
   }
@@ -328,7 +330,7 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
     asks,
     grant: (kind, grantOptions = {}) => run(async () => {
       if (!grantCall) throw missingFunction('grantConsent', 'useConsents()')
-      await grantCall({ kind, ...(grantOptions.age !== undefined ? { age: grantOptions.age } : {}), source: kind === AGE_KIND ? 'prompt' : 'settings' })
+      await grantCall({ kind, ...(grantOptions.age !== undefined ? { age: grantOptions.age } : {}), source: grantOptions.source ?? (kind === AGE_KIND ? 'prompt' : 'settings') })
     }),
     withdraw: kind => run(async () => {
       if (!withdrawCall) throw missingFunction('withdrawConsent', 'useConsents()')
