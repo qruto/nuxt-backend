@@ -101,6 +101,8 @@ const OTHER_PLAN = 'prod_probe_starter'
 // A catalog key the app's catalog does not have.
 const OFF_CATALOG = 'off-catalog'
 const CUSTOMER = 'cus_probe'
+// An address the provider can send to: none goes out to an example domain.
+const PRINCIPAL = 'principal@acme.dev'
 
 /** What the principal owns, for the probes that pass someone else's ids. */
 interface Owned {
@@ -236,30 +238,30 @@ interface Surface {
 
 const SCAFFOLD_SURFACE: Surface = { app: testApp, functions: publicFunctions }
 
-async function probeWorld(policy: Policy, probe: Probe | 'principal', surface: Surface = SCAFFOLD_SURFACE, sandbox?: Pick<TestUserOptions, 'passkeyOnly' | 'signInMethod'>): Promise<{ caller: Caller, owned: Owned }> {
+async function probeWorld(policy: Policy, probe: Probe | 'principal', surface: Surface = SCAFFOLD_SURFACE, sandbox?: Pick<TestUserOptions, 'passkeyOnly' | 'signInMethod'>): Promise<{ t: App, caller: Caller, owned: Owned }> {
   const t = surface.app()
   const role = policy.access === 'admin' ? 'admin' : undefined
   const impersonatedBy = probe === 'impersonated' ? (await asUser(t, { role: 'admin', workspace: false })).userId : undefined
   // A sign-in a minute past the window a sensitive action takes.
   const signedInAt = probe === 'stale' ? Date.now() - (RECENT_SIGN_IN_TTL + 60_000) : undefined
-  const principal = await withDeletion(t, await asUser(t, { role, impersonatedBy, signedInAt, ...sandbox }))
+  const principal = await withDeletion(t, await asUser(t, { email: PRINCIPAL, role, impersonatedBy, signedInAt, ...sandbox }))
   const seeded = await seedOwned(t, principal)
   const owned = surface.seed ? await surface.seed(t, principal, seeded) : seeded
   switch (probe) {
     case 'anonymous':
-      return { caller: t.withRequestMetadata({ ip: '203.0.113.7' }), owned }
+      return { t, caller: t.withRequestMetadata({ ip: '203.0.113.7' }), owned }
     case 'otherUser':
-      return { caller: await withPersonalWorkspace(t, await withDeletion(t, await asUser(t, { workspace: principal.workspaceId, workspaceRole: 'member' }))), owned }
+      return { t, caller: await withPersonalWorkspace(t, await withDeletion(t, await asUser(t, { workspace: principal.workspaceId, workspaceRole: 'member' }))), owned }
     case 'otherWorkspace':
-      return { caller: await withPersonalWorkspace(t, await withDeletion(t, await formerMember(t, principal, role))), owned }
+      return { t, caller: await withPersonalWorkspace(t, await withDeletion(t, await formerMember(t, principal, role))), owned }
     case 'otherManager': {
       // The owner of a workspace of their own, with a plan of its own, passing the principal's ids.
       const manager = await withDeletion(t, await asUser(t))
       await seedOtherPlan(t, manager.workspaceId!)
-      return { caller: manager, owned }
+      return { t, caller: manager, owned }
     }
     default:
-      return { caller: principal, owned }
+      return { t, caller: principal, owned }
   }
 }
 
@@ -691,6 +693,55 @@ const OPT_IN_SURFACE: Surface = { ...SCAFFOLD_SURFACE, seed: seedOptIn }
 
 probeEach(OPT_IN_POLICIES, OPT_IN_SURFACE, '%s (opt-in)')
 
+// --- A token that outlived its caller -------------------------------------------
+
+// A session's token stays valid for up to fifteen minutes after the account
+// is banned or the session is ended, by signing the device out or signing
+// out everywhere. Every write, and every member, billing and
+// administrator's function, reads the account and the session again, so it
+// refuses that caller at once: a ban as `forbidden`, an ended session as
+// `unauthenticated`. Only a query of the account's own may answer from the
+// token (SECURITY.md).
+const mayLag = (path: string, policy: Policy) => policy.access === 'authed' && /:(?:get|list)/.test(path)
+const OUTLIVED = [
+  ...Object.entries(POLICIES).map(([path, policy]) => [path, policy, SCAFFOLD_SURFACE] as const),
+  ...Object.entries(OPT_IN_POLICIES).map(([path, policy]) => [path, policy, OPT_IN_SURFACE] as const),
+].filter(([path, policy]) => policy.access !== 'public' && !mayLag(path, policy))
+
+test('only a query of the account\'s own may answer from a token that outlived its caller', async () => {
+  const functions = await publicFunctions()
+  const lagging = Object.entries({ ...POLICIES, ...OPT_IN_POLICIES }).filter(([path, policy]) => mayLag(path, policy)).map(([path]) => path)
+  expect(lagging.filter(path => functions.get(path) !== 'query')).toEqual([])
+})
+
+describe.each(OUTLIVED)('%s with a token that outlived its caller', (path, policy, surface) => {
+  const refusal = async (end: 'account' | 'session') => {
+    const kind = (await surface.functions()).get(path)!
+    const { t, caller, owned } = await probeWorld(policy, 'principal', surface)
+    const { adapter } = components.backend!
+    const { userId, sessionId } = caller as unknown as TestUser
+    if (end === 'account') await run(t, adapter!.updateOne!, { input: { model: 'user', where: [{ field: '_id', value: userId }], update: { banned: true } } })
+    else await run(t, adapter!.deleteOne!, { input: { model: 'session', where: [{ field: '_id', value: sessionId! }] } })
+    const call = caller[kind] as (ref: FunctionReference<Kind>, args: Record<string, unknown>) => Promise<unknown>
+    return call(makeFunctionReference<typeof kind>(path), ARGS[path]?.(owned) ?? {}).then(
+      result => kind === 'query' && result === null ? null : `returned ${JSON.stringify(result)?.slice(0, 120)}`,
+      (error: unknown) => {
+        const { code, data } = getBackendError(error) ?? { code: String(error).slice(0, 200), data: {} }
+        const refused = end === 'session' ? code === 'unauthenticated' : code === 'forbidden' && ['banned', 'admin_only'].includes((data as { reason?: string }).reason ?? '')
+        return refused ? null : `threw ${code} ${JSON.stringify(data)}`
+      },
+    )
+  }
+
+  test('refuses an account banned since', async () => {
+    expect(await refusal('account')).toBeNull()
+  })
+
+  test('refuses a session ended since', async () => {
+    expect(await refusal('session')).toBeNull()
+  })
+})
+
 // --- A sandbox's administrators ------------------------------------------------
 
 // A sandbox is a public demo whose dev inbox anyone may read: every admin
@@ -766,7 +817,7 @@ describe.each(USER_BILLING)('%s with billTo: \'user\'', (path, policy) => {
     const kind = (await publicFunctions()).get(path)!
     const t = userBillingApp()
     const impersonatedBy = probe === 'impersonated' ? (await asUser(t, { role: 'admin', workspace: false })).userId : undefined
-    const principal = await asUser(t, { impersonatedBy })
+    const principal = await asUser(t, { email: PRINCIPAL, impersonatedBy })
     const owned = await seedOwned(t as unknown as App, principal, principal.userId)
     // Banned after the token was minted: the token still says otherwise.
     if (probe === 'banned') {
@@ -819,7 +870,7 @@ describe('a gift\'s workspace', () => {
     ['a former member, through a resolver that ignores its rule', 'former', 'not_member'],
   ] as const)('is refused to %s', async (_, kind, reason) => {
     const t = olderResolverApp()
-    const principal = await asUser(t)
+    const principal = await asUser(t, { email: PRINCIPAL })
     await seedOwned(t as unknown as App, principal)
     const caller = kind === 'member'
       ? await asUser(t, { workspace: principal.workspaceId, workspaceRole: 'member' })
@@ -831,7 +882,7 @@ describe('a gift\'s workspace', () => {
   test('is refused to a former member whose stale token names it, with the default resolver', async () => {
     // No personal workspace of their own: the token's workspace is all they have.
     const t = testApp()
-    const principal = await asUser(t)
+    const principal = await asUser(t, { email: PRINCIPAL })
     await seedOwned(t, principal)
     const caller = await formerMember(t, principal, undefined)
     const refusal = await caller.action(makeFunctionReference<'action'>('backend:createGiftCheckout'), ARGS['backend:createGiftCheckout']!({} as Owned)).catch((error: unknown) => getBackendError(error))

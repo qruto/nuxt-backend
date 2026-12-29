@@ -47,6 +47,10 @@ export default defineEventHandler(async (event) => {
   }
   const conversation = assistantConversation(parsed)
   if ('refusal' in conversation) return refuse(event, conversation.refusal)
+  // Docus asks the docs MCP for its tools through this event, and h3 sends
+  // the event's headers along: the length is the conversation's, which the
+  // docs MCP would refuse as too large for one of its requests.
+  delete event.node.req.headers['content-length']
   return createAssistantResponse(streamText({
     ...await getAssistantDefaultOptions(event),
     model: config.assistant.model,

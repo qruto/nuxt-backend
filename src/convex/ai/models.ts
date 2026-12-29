@@ -196,6 +196,8 @@ export interface ModelCall {
   /** The cost the call reported, in US dollars; `undefined` when it reported none. */
   usd?: number
   usage: TokenUsage
+  /** The provider sent no token counts, so `usage` reads 0 for what nobody counted: `prices` cannot price the call. */
+  uncounted?: true
   /** Why a `failed` or `refused` call ended. */
   error?: unknown
   /** Why a finished call stopped, as the AI SDK reports it (`stop`, `content-filter`, …), or why a refused image call drew nothing (`content-filter`, `no-image`). */
@@ -531,7 +533,7 @@ export function reportedUsd(metadata: unknown): number | undefined {
 
 /** A call's tokens, as `priceTokens` reads them. */
 interface CallUsage {
-  inputTokens: { total?: number, noCache?: number, cacheRead?: number }
+  inputTokens: { total?: number, noCache?: number, cacheRead?: number, cacheWrite?: number }
   outputTokens: { total?: number }
 }
 
@@ -542,14 +544,20 @@ function reasonOf(finishReason: unknown): Pick<ModelCall, 'finishReason'> {
 }
 
 /** A call's usage and cost, as `priceTokens` and the settle read them. */
-function finishedCall(model: string, usage: CallUsage, metadata: unknown): Pick<ModelCall, 'usd' | 'usage'> {
+function finishedCall(model: string, usage: CallUsage, metadata: unknown): Pick<ModelCall, 'usd' | 'usage' | 'uncounted'> {
   const cached = usage.inputTokens.cacheRead ?? 0
-  const input = usage.inputTokens.noCache ?? Math.max(0, (usage.inputTokens.total ?? 0) - cached)
+  const written = usage.inputTokens.cacheWrite ?? 0
+  const input = usage.inputTokens.noCache ?? Math.max(0, (usage.inputTokens.total ?? 0) - cached - written)
   return {
     usd: reportedUsd(metadata),
-    usage: { model, input, output: usage.outputTokens.total ?? 0, ...(cached > 0 ? { cachedInput: cached } : {}) },
+    usage: { model, input, output: usage.outputTokens.total ?? 0, ...(cached > 0 ? { cachedInput: cached } : {}), ...(written > 0 ? { cacheWrite: written } : {}) },
+    ...uncountedUnless(usage.inputTokens.noCache ?? usage.inputTokens.total, usage.outputTokens.total),
   }
 }
+
+/** The mark of a call whose provider left out a token count its price needs; nothing when each is a number. */
+export const uncountedUnless = (...counts: unknown[]): Pick<ModelCall, 'uncounted'> =>
+  counts.every(count => typeof count === 'number' && Number.isFinite(count)) ? {} : { uncounted: true }
 
 /** A call that has not reported anything yet. */
 const emptyCall = (model: string, state: ModelCall['state'], error?: unknown): ModelCall =>

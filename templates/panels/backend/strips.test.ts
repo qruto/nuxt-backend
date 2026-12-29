@@ -30,6 +30,22 @@ test('a strip waits for credits', async () => {
   expect(await ada.query(api.jobs.getJob, { jobId: strip!.jobId! })).toMatchObject({ status: 'queued', charged: 0 })
 })
 
+test('a strip is deleted by its author or the workspace\'s owner, and never while it waits to be drawn', async () => {
+  const t = testApp()
+  const ada = await asUser(t)
+  const grace = await asUser(t, { workspace: ada.workspaceId! })
+  const idea = 'A cat learns to surf'
+  const theirs = await grace.mutation(api.strips.create, { idea })
+  const own = await ada.mutation(api.strips.create, { idea })
+  expect(await grace.query(api.strips.get, { id: own })).toMatchObject({ canDelete: false })
+  await expect(grace.mutation(api.strips.remove, { id: own })).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'not_yours' } })
+  await ada.mutation(api.strips.generate, { id: own })
+  await expect(ada.mutation(api.strips.remove, { id: own })).rejects.toMatchObject({ data: { code: 'invalid_input', reason: 'still_drawing' } })
+  expect(await ada.query(api.strips.get, { id: theirs })).toMatchObject({ canDelete: true })
+  await ada.mutation(api.strips.remove, { id: theirs })
+  expect(await grace.query(api.strips.get, { id: theirs })).toBeNull()
+})
+
 test('a deleted workspace takes its strips along, and no other\'s', async () => {
   const t = testApp()
   const ada = await asUser(t)

@@ -144,6 +144,27 @@ describe('the passkey client plugin', () => {
     expect(await later).toMatchObject(CANCELLED)
   })
 
+  it('drops an autofill\'s challenge request when a prompt opens, so a late answer replaces nothing', async () => {
+    await lazy.loadPasskeyCeremony()
+    const signals: Array<AbortSignal | undefined> = []
+    const $fetch = vi.fn((_path: string, options?: { signal?: AbortSignal }) => {
+      signals.push(options?.signal)
+      return new Promise<unknown>((resolve) => {
+        if (signals.length === 2) resolve({ data: null, error: { status: 401, statusText: 'UNAUTHORIZED' } })
+      })
+    })
+    const actions = lazy.passkeyClient().getActions($fetch as never, bare().$store as never)
+    const autofill = actions.signIn.passkey({ autoFill: true })
+    expect(signals[0]?.aborted).toBe(false)
+    const prompt = actions.signIn.passkey()
+    expect(signals[0]?.aborted).toBe(true)
+    // An autofill offered under the prompt asks for no challenge at all.
+    expect(await actions.signIn.passkey({ autoFill: true })).toMatchObject({ error: { code: 'ERROR_CEREMONY_ABORTED' } })
+    expect($fetch).toHaveBeenCalledTimes(2)
+    expect(await autofill).toMatchObject({ data: null, error: { code: 'ERROR_CEREMONY_ABORTED' } })
+    expect(await prompt).toMatchObject({ error: { status: 401 } })
+  })
+
   it('before the load lands, asks for the options only once it has', async () => {
     const { $fetch, $store } = bare()
     const signIn = lazy.passkeyClient().getActions($fetch as never, $store as never).signIn.passkey()

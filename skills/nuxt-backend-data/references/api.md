@@ -50,6 +50,6 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `MAX_SIGNED_URL_TTL` | The longest a signed URL works: seven days. |
 | `SIGNED_URL_TTL` | How long a signed URL works by default: an hour. |
 | `sniffContentType()` | The type a file is, read from its signature (its first bytes), or `null` for one the package does not recognise. |
-| `stripImageMetadata()` | An image's bytes without its EXIF, XMP, IPTC and GPS data, its container rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and WebP. |
+| `stripImageMetadata()` | An image's bytes without the data hidden in it, its container rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and WebP. |
 
 Types: `RoomMember`, `PresenceOptions`, `SearchOptions`, `AcceptUploadOptions`, `FileOwner`, `ResolvedShareLink`, `ShareableOptions`, `ShareLink`, `StoredFile`, `WorkflowId`, `WorkflowStatus`, `StorageOptions`.

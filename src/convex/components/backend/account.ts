@@ -1,23 +1,26 @@
 import type { FunctionHandle } from 'convex/server'
 import { v } from 'convex/values'
 import { internal } from './_generated/api.js'
-import type { Doc, Id, TableNames } from './_generated/dataModel.js'
+import type { Doc, TableNames } from './_generated/dataModel.js'
 import { action, internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { ACCOUNT_DATA_SOURCES, type AccountDataSourceKey } from '../../auth/account/data.js'
 import { backendError } from '../../core/errors.js'
 import { ERASURE_ABANDONED } from '../../core/erasure.js'
 import { logBackend } from '../../core/log.js'
+import { formerAddresses, ownAddresses } from './addresses.js'
 import { needsAttention } from './alerts.js'
 import { ERASURE_BATCH, forgetBatch, pseudonym } from './audit.js'
 import { forgetConsents } from './consents.js'
-import { EXPORT_LISTS } from './exports.js'
+import { EXPORT_LISTS, vFormer } from './exports.js'
 import { forgetInbound } from './inbound.js'
+import { bytesOf, readJobs } from './jobs.js'
 import { eraseReports } from './reports.js'
 import { forgetAccess } from './access.js'
 import { exportReferral, forgetReferrals } from './referrals.js'
 import { forgetFlagTargets } from './flags.js'
 import { forgetFunnel } from './funnel.js'
 import { BATCH_TRANSACTION_LIMITS } from './maintenance.js'
+import { dropStream } from './ai.js'
 import { eraseNotifications } from './notifications.js'
 import { erasePushSubscriptions } from './push.js'
 import { forgetDevices } from './devices.js'
@@ -26,6 +29,7 @@ import { eraseAnnouncements } from './announcements.js'
 import { eraseLifecycle } from './lifecycle.js'
 import { abandonedEffectId } from './pipeline.js'
 import { exportEmailPreferences, forgetEmailContact } from './preferences.js'
+import { reserveSlug } from './slugs.js'
 import { eraseFiles } from './storage.js'
 import { writeEvent } from './trail.js'
 import { zipSync } from 'fflate'
@@ -83,6 +87,9 @@ const DAY_MS = 24 * 60 * 60 * 1000
 /** The most memberships an erasure reads to decide which workspaces go: far more than a person holds. */
 const MEMBERSHIPS_MAX = 500
 
+/** The most bytes of jobs one batch of an erasure reads: taking each out reads it again, in a batch of 8 MiB. */
+const ERASURE_JOB_BYTES = 2 * 1024 * 1024
+
 /** The step after the last participant: the erasure's own row goes. */
 const DONE = 'done'
 
@@ -95,8 +102,16 @@ type Participant = (ctx: MutationCtx, erasure: Erasure) => Promise<boolean>
 /** A budget of rows one batch writes, shared by the reads it makes. */
 class Budget {
   left = ERASURE_BATCH
+  private bytes = ERASURE_JOB_BYTES
   get spent(): boolean {
-    return this.left <= 0
+    return this.left <= 0 || this.bytes <= 0
+  }
+
+  /** The jobs a read yields while the budget lasts, its bytes too: a job's arguments and result may be large. */
+  async jobs(rows: AsyncIterable<Doc<'jobs'>>): Promise<Doc<'jobs'>[]> {
+    const jobs = await readJobs(rows, this.left, this.bytes)
+    this.bytes -= bytesOf(jobs)
+    return jobs
   }
 
   /** Delete each row a read yields while the budget lasts. */
@@ -121,15 +136,22 @@ function entitiesOf(erasure: Pick<Erasure, 'userId' | 'deleted'>): string[] {
 }
 
 /**
- * The reverse trials of the entities that go: each row's workspace and
- * starter become the pseudonym (`rewrite` does that for the ids of `gone`),
- * kept under the hash of the address that started it.
+ * The gifts the account claimed, whatever address they were sent to, and
+ * the ones claimed for the entities that go: `rewrite` makes the ids that
+ * go the pseudonym, which takes the row out of the index. The claimer
+ * is the recipient, so its address and message go too, except on a reverse
+ * trial, whose address is a hash that keeps a second trial from starting.
  */
-async function forgetTrialPasses(ctx: MutationCtx, gone: Set<string>, rewrite: (gift: Doc<'billingGifts'>, patch: Partial<Doc<'billingGifts'>>) => Promise<void>, budget: Budget): Promise<void> {
-  for (const entityId of gone) {
+async function forgetClaims(ctx: MutationCtx, erasure: Erasure, rewrite: (gift: Doc<'billingGifts'>, patch: Partial<Doc<'billingGifts'>>) => Promise<void>, budget: Budget): Promise<void> {
+  const { userId, alias } = erasure
+  if (userId) {
+    for (const gift of await ctx.db.query('billingGifts').withIndex('claimedByUserId', q => q.eq('claimedByUserId', userId)).take(budget.left)) {
+      await rewrite(gift, gift.reverseTrial || gift.status === 'reward' ? {} : { recipientEmail: alias, message: undefined })
+    }
+  }
+  for (const entityId of entitiesOf(erasure)) {
     if (budget.spent) return
-    const passes = await ctx.db.query('billingGifts').withIndex('claimedEntityId_passEndedAt', q => q.eq('claimedEntityId', entityId)).take(budget.left)
-    for (const gift of passes.filter(row => row.reverseTrial || row.status === 'reward')) await rewrite(gift, {})
+    for (const gift of await ctx.db.query('billingGifts').withIndex('claimedEntityId_passEndedAt', q => q.eq('claimedEntityId', entityId)).take(budget.left)) await rewrite(gift, {})
   }
 }
 
@@ -205,6 +227,9 @@ async function leftWithoutOwner(ctx: QueryCtx, organizationId: string, userId: s
   return others
 }
 
+/** A consent proof kept past its three years, to be reviewed afresh. */
+const reviewed = (row: object) => ('keepUntil' in row ? { keepUntil: undefined } : {})
+
 /**
  * The participants that run in the component, by their key in the
  * registry, in the order an erasure runs them. The provider's (the billing
@@ -234,6 +259,7 @@ export const ERASURE_PARTICIPANTS = {
       const id = ctx.db.normalizeId('organization', organizationId)
       const workspace = id ? await ctx.db.get('organization', id) : null
       if (workspace) {
+        await reserveSlug(ctx, workspace.slug)
         await ctx.db.delete('organization', workspace._id)
         budget.left--
       }
@@ -260,6 +286,7 @@ export const ERASURE_PARTICIPANTS = {
       }
     }
     if (userId) {
+      await budget.remove(ctx, 'accountAddresses', () => ctx.db.query('accountAddresses').withIndex('userId', q => q.eq('userId', userId)).take(budget.left))
       // An email change it started: Better Auth keys its code `change-email-otp-<account id>:<new address>`.
       const change = `change-email-otp-${userId}:`
       await budget.remove(ctx, 'verification', () => ctx.db.query('verification').withIndex('identifier', q => q.gte('identifier', change).lt('identifier', `${change}\uFFFF`)).take(budget.left))
@@ -304,6 +331,7 @@ export const ERASURE_PARTICIPANTS = {
       await budget.remove(ctx, 'billingCreditGrants', () => ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', entityId)).take(budget.left))
       if (!erasure.appBilling) {
         await budget.remove(ctx, 'billingCustomers', () => ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId)).take(budget.left))
+        await budget.remove(ctx, 'billingPlannedChanges', () => ctx.db.query('billingPlannedChanges').withIndex('entityId', q => q.eq('entityId', entityId)).take(budget.left))
         await budget.remove(ctx, 'billingSubscriptions', () => ctx.db.query('billingSubscriptions').withIndex('entityId_endedAt', q => q.eq('entityId', entityId)).take(budget.left))
         await budget.remove(ctx, 'billingOrders', () => ctx.db.query('billingOrders').withIndex('entityId_paidAt', q => q.eq('entityId', entityId)).take(budget.left))
       }
@@ -311,12 +339,18 @@ export const ERASURE_PARTICIPANTS = {
       await budget.remove(ctx, 'billingCheckouts', () => ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', entityId)).take(budget.left))
       await budget.remove(ctx, 'billingEffects', () => ctx.db.query('billingEffects').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(budget.left))
       await budget.remove(ctx, 'billingUsage', () => ctx.db.query('billingUsage').withIndex('userId_at', q => q.eq('userId', entityId)).take(budget.left))
+      // The month stays the person's: their next personal workspace gets none in it.
+      for (const row of await ctx.db.query('billingFreeMonths').withIndex('entityId', q => q.eq('entityId', entityId)).take(budget.left)) {
+        await ctx.db.patch('billingFreeMonths', row._id, { entityId: '' })
+        budget.left--
+      }
       // What 0.6's adapters kept, until the 0.7.0 data migrations delete it.
       await budget.remove(ctx, 'billingCommerceCustomers', () => ctx.db.query('billingCommerceCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId)).take(budget.left))
       await budget.remove(ctx, 'billingCommerceOrders', () => ctx.db.query('billingCommerceOrders').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(budget.left))
     }
     const { userId } = erasure
     if (userId) await budget.remove(ctx, 'billingTrials', () => ctx.db.query('billingTrials').withIndex('ownerUserId', q => q.eq('ownerUserId', userId)).take(budget.left))
+    if (userId) await budget.remove(ctx, 'billingFreeMonths', () => ctx.db.query('billingFreeMonths').withIndex('userId', q => q.eq('userId', userId)).take(budget.left))
     if (userId) await forgetBillingActor(ctx, userId, erasure.alias, budget)
     return budget.spent
   },
@@ -360,23 +394,23 @@ export const ERASURE_PARTICIPANTS = {
         await rewrite(gift, { recipientEmail: alias, message: undefined })
       }
     }
-    // A reverse trial's pass names its workspace and starter, under a hash
-    // of the address that keeps a second trial from starting.
-    if (!budget.spent) await forgetTrialPasses(ctx, gone, rewrite, budget)
+    if (!budget.spent) await forgetClaims(ctx, erasure, rewrite, budget)
     return budget.spent
   },
 
   // The proof of a renewal's consent and of a withdrawal is a record the
   // law asks for, kept its three years: the account that gave it becomes
   // the pseudonym, and so does a billing entity that goes with it. A
-  // rewritten row leaves the index, so each batch reads from the start.
+  // rewritten row leaves the index, so each batch reads from the start. The
+  // subscription goes with its entity, so a proof kept while that ran is
+  // reviewed afresh, which keeps it the year after the contract's end.
   billingProofs: async (ctx, erasure) => {
     const { userId, alias } = erasure
     const budget = new Budget()
     const gone = new Set(entitiesOf(erasure))
     const forget = (row: { userId?: string, entityId: string }) => ({
       ...(userId && row.userId === userId ? { userId: alias } : {}),
-      ...(gone.has(row.entityId) ? { entityId: alias } : {}),
+      ...(gone.has(row.entityId) ? { entityId: alias, ...reviewed(row) } : {}),
     })
     for (const table of ['billingRenewalConsents', 'billingWithdrawals'] as const) {
       // The account's rows, then the rows of each entity that goes.
@@ -395,10 +429,13 @@ export const ERASURE_PARTICIPANTS = {
     return budget.spent
   },
 
+  // Its AI streams, and those a workspace that goes with it paid for, with
+  // the text the streaming component keeps.
   aiRequests: async (ctx, { userId, deleted }) => {
     const budget = new Budget()
-    if (userId) await budget.remove(ctx, 'aiRequests', () => ctx.db.query('aiRequests').withIndex('userId', q => q.eq('userId', userId)).take(budget.left))
-    for (const entityId of deleted) await budget.remove(ctx, 'aiRequests', () => ctx.db.query('aiRequests').withIndex('entityId', q => q.eq('entityId', entityId)).take(budget.left))
+    const drop = (row: Doc<'aiRequests'>) => dropStream(ctx, row)
+    if (userId) await budget.remove(ctx, 'aiRequests', () => ctx.db.query('aiRequests').withIndex('userId', q => q.eq('userId', userId)).take(budget.left), drop)
+    for (const entityId of deleted) await budget.remove(ctx, 'aiRequests', () => ctx.db.query('aiRequests').withIndex('entityId', q => q.eq('entityId', entityId)).take(budget.left), drop)
     return budget.spent
   },
 
@@ -409,11 +446,11 @@ export const ERASURE_PARTICIPANTS = {
     const { userId, alias } = erasure
     const budget = new Budget()
     for (const entityId of entitiesOf(erasure)) {
-      await budget.remove(ctx, 'jobs', () => ctx.db.query('jobs').withIndex('by_owner_and_status', q => q.eq('owner', entityId)).take(budget.left))
+      await budget.remove(ctx, 'jobs', () => budget.jobs(ctx.db.query('jobs').withIndex('by_owner_and_status', q => q.eq('owner', entityId))))
       await budget.remove(ctx, 'jobBudgets', () => ctx.db.query('jobBudgets').withIndex('by_owner_and_windowStart', q => q.eq('owner', entityId)).take(budget.left))
     }
     if (userId && !budget.spent) {
-      for (const job of await ctx.db.query('jobs').withIndex('by_userId', q => q.eq('userId', userId)).take(budget.left)) {
+      for (const job of await budget.jobs(ctx.db.query('jobs').withIndex('by_userId', q => q.eq('userId', userId)))) {
         await ctx.db.patch('jobs', job._id, { userId: alias })
         budget.left--
       }
@@ -754,9 +791,11 @@ async function start(ctx: MutationCtx, { userId, email, workspaceId }: Target, {
   for (const entityId of entitiesOf({ userId, ...plan })) await markDeleting(ctx, entityId)
   // The address its email-keyed participants erase by: the one given, else the account's.
   const erasedEmail = email ?? user?.email.trim().toLowerCase()
+  const former = userId ? (await ownAddresses(ctx, userId)).map(address => address.email) : []
   const erasureId = await ctx.db.insert('accountErasures', {
     ...(userId ? { userId } : {}),
     ...(erasedEmail ? { email: erasedEmail } : {}),
+    ...(former.length > 0 ? { former } : {}),
     ...(workspaceId ? { workspaceId } : {}),
     ...(appBilling ? { appBilling } : {}),
     ...plan,
@@ -777,13 +816,14 @@ export const batch = internalMutation({
   handler: async (ctx, { erasureId }) => {
     const erasure = await ctx.db.get('accountErasures', erasureId)
     if (!erasure || !Object.hasOwn(ERASURE_PARTICIPANTS, erasure.step)) return false
-    return ERASURE_PARTICIPANTS[erasure.step as Step](ctx, erasure)
+    return ERASURE_PARTICIPANTS[erasure.step as Step](ctx, erasure.round ? { ...erasure, email: erasure.round } : erasure)
   },
 })
 
 /**
  * Run one batch of an erasure; schedule the next until every participant
- * is done, then delete the erasure's row. A batch that throws rolls back
+ * is done, for the account's address and each one it had before, then
+ * delete the erasure's row. A batch that throws rolls back
  * alone and runs again after a wait; after {@link ERASURE_ATTEMPTS} the
  * erasure stops at it (`account.erasure_failed`).
  */
@@ -794,7 +834,14 @@ export const sweep = internalMutation({
     const erasure = await ctx.db.get('accountErasures', erasureId)
     if (!erasure || erasure.failedAt !== undefined) return null
     if (erasure.step === DONE) {
-      await ctx.db.delete('accountErasures', erasureId)
+      const [round, ...former] = erasure.former ?? []
+      if (!round) {
+        await ctx.db.delete('accountErasures', erasureId)
+        return null
+      }
+      // Once more for an address the account had before: what is left are the rows kept by it.
+      await ctx.db.patch('accountErasures', erasureId, { step: STEPS[0]!, round, former })
+      await ctx.scheduler.runAfter(0, internal.account.sweep, { erasureId })
       return null
     }
     let more: boolean
@@ -956,7 +1003,7 @@ function exported<T extends { _id: unknown, _creationTime: unknown }>(row: T): O
  */
 export const exportData = query({
   args: { userId: v.string() },
-  returns: v.union(v.null(), v.object({ email: v.string(), ownedAlone: v.array(v.string()), lists: v.array(v.string()), data: v.any() })),
+  returns: v.union(v.null(), v.object({ email: v.string(), former: v.array(vFormer), ownedAlone: v.array(v.string()), lists: v.array(v.string()), data: v.any() })),
   handler: async (ctx, { userId }) => {
     const id = ctx.db.normalizeId('user', userId)
     const user = id ? await ctx.db.get('user', id) : null
@@ -966,10 +1013,12 @@ export const exportData = query({
     const deletion = await ctx.db.query('accountDeletions').withIndex('userId', q => q.eq('userId', userId)).first()
     return {
       email: user.email.trim().toLowerCase(),
+      former: await ownAddresses(ctx, userId),
       ownedAlone: (await planOf(ctx, userId)).deleted,
       lists: Object.keys(EXPORT_LISTS),
       data: {
         account: exported(account),
+        formerEmails: await formerAddresses(ctx, userId),
         ...await exportReferral(ctx, userId),
         funnel: funnel ? exported(funnel) : null,
         deletion: deletion ? { requestedAt: deletion.requestedAt, deletesAt: deletion.deletesAt } : null,
@@ -1066,7 +1115,8 @@ export const bundleFiles = action({
       if (file.size > BUNDLE_FILE_MAX) continue
       // Before the next file is read: the memory never holds a full part and a file besides.
       if (bytes > 0 && bytes + file.size > PART_BYTES) await flush()
-      const blob = await ctx.storage.get(file.storageId as Id<'_storage'>)
+      const storageId = await ctx.runQuery(internal.storage.readable, { storageId: file.storageId })
+      const blob = storageId ? await ctx.storage.get(storageId) : null
       if (!blob) continue
       const data = new Uint8Array(await blob.arrayBuffer())
       entries[file.name] = data

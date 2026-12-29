@@ -3,9 +3,10 @@
  * alone tells the CLI: whether the app streams, which decides a mount of
  * `convex.config.ts`.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveFunctionsDir } from './functions-dir'
+import { readTextIfPresent } from './source-text'
 
 /** Every source file under `dir`, generated code and dependencies aside. */
 export function sourceFiles(dir: string): string[] {
@@ -14,7 +15,7 @@ export function sourceFiles(dir: string): string[] {
     if (entry.name === '_generated' || entry.name === 'node_modules' || entry.name.startsWith('.')) return []
     const path = join(dir, entry.name)
     if (entry.isDirectory()) return sourceFiles(path)
-    return /\.[cm]?[jt]s$/.test(entry.name) && !entry.name.endsWith('.d.ts') ? [path] : []
+    return entry.isFile() && /\.[cm]?[jt]s$/.test(entry.name) && !entry.name.endsWith('.d.ts') ? [path] : []
   })
 }
 
@@ -23,24 +24,29 @@ export const withoutComments = (code: string) =>
   code.replace(/(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, match => match.startsWith('/') ? ' ' : match)
 
 /**
- * What defines an `ai.stream`, as the code may write it. The AI SDK's
- * `agent.stream({ prompt })` and its `{ stream }` results are none of these.
+ * The ways the code may write `ai.<call>` where it defines something. The AI
+ * SDK's `agent.stream({ prompt })` and its `{ stream }` results are none of
+ * these, and neither is a provider SDK's own `chat({ … })`.
  */
-const AI_STREAM_FORMS = [
+const aiForms = (call: string) => [
   // `ai.stream`, `backend.ai.stream`: called, or kept under another name.
-  /\bai\s*\.\s*stream\b/,
+  new RegExp(`\\bai\\s*\\.\\s*${call}\\b(?!\\s*\\.)`),
   // `const { stream } = backend.ai`, `const { stream: define } = ai`.
-  /\{[^{}]*\bstream\b[^{}]*\}\s*=\s*(?:[\w$]+\s*\.\s*)*ai\b(?!\s*[.(])/,
+  new RegExp(`\\{[^{}]*\\b${call}\\b[^{}]*\\}\\s*=\\s*(?:[\\w$]+\\s*\\.\\s*)*ai\\b(?!\\s*[.(])`),
   // `const { ai: { stream } } = backend`.
-  /\bai\s*:\s*\{[^{}]*\bstream\b[^{}]*\}[^{}]*\}\s*=/,
+  new RegExp(`\\bai\\s*:\\s*\\{[^{}]*\\b${call}\\b[^{}]*\\}[^{}]*\\}\\s*=`),
   // `stream({ name: …`, on an object of any name or on none.
-  /\bstream\s*\(\s*\{\s*name\s*:/,
+  new RegExp(`\\b${call}\\s*\\(\\s*\\{\\s*name\\s*:`),
 ]
+const AI_FORMS = { stream: aiForms('stream'), chat: aiForms('chat'), knowledge: aiForms('knowledge') }
+
+/** Whether `code`, its comments blanked out, defines something with `ai.<call>`. */
+export const definesWithAi = (code: string, call: keyof typeof AI_FORMS): boolean => AI_FORMS[call].some(form => form.test(code))
 
 /** Whether a file of the app's functions directory defines an `ai.stream`, which needs the `persistentTextStreaming` component mounted. */
 export function definesStream(rootDir: string): boolean {
   return sourceFiles(join(rootDir, resolveFunctionsDir(rootDir))).some((file) => {
-    const code = withoutComments(readFileSync(file, 'utf8'))
-    return AI_STREAM_FORMS.some(form => form.test(code))
+    // A file can go between the listing and its read: a checkout, a rebase.
+    return definesWithAi(withoutComments(readTextIfPresent(file) ?? ''), 'stream')
   })
 }

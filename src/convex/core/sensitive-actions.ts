@@ -75,7 +75,7 @@ const CALLER_SYNC = { caller: ['write', 'billingSync'] } as const satisfies Sens
 const VISIT = { recentSignIn: null, impersonation: 'allowed', limit: null } as const satisfies SensitiveAction
 
 /** The limits of a route that sends a code to an address. */
-const SENDS_CODE = { address: 'emailOtp', global: 'emailOtpGlobal' } as const satisfies SensitiveLimit
+const SENDS_CODE = { address: 'emailOtp', client: 'emailOtpClient', global: 'emailOtpGlobal' } as const satisfies SensitiveLimit
 /** The limit of a route that checks a code sent to an address. */
 const CHECKS_CODE = { address: 'emailOtpAttempt' } as const satisfies SensitiveLimit
 /** The limits of a route anyone may try a secret on: per client, then the deployment, never per address, so nobody can lock a person out. */
@@ -161,12 +161,12 @@ const ROWS = {
   '/two-factor/disable': STEP_UP,
   '/two-factor/get-totp-uri': STEP_UP,
   '/two-factor/generate-backup-codes': STEP_UP,
-  // The step after a code: the challenge it holds is the code's own, and the plugin locks the account after wrong codes.
-  '/two-factor/verify-totp': { ...OWN, limit: CHECKS_CODE },
-  '/two-factor/verify-backup-code': { ...OWN, limit: CHECKS_CODE },
+  // The step after a code: the plugin gives a challenge five tries, and locks the account after ten wrong codes.
+  '/two-factor/verify-totp': OWN,
+  '/two-factor/verify-backup-code': OWN,
   // An emailed second code: off, since the first factor is one already; the routes answer that.
   '/two-factor/send-otp': OWN,
-  '/two-factor/verify-otp': { ...OWN, limit: CHECKS_CODE },
+  '/two-factor/verify-otp': OWN,
 
   // ── Workspaces ─────────────────────────────────────────────────────────
   '/organization/list': VISIT,
@@ -307,7 +307,7 @@ const ROWS = {
   'backend:getSandboxInbox': VISIT,
 
   // Reports and appeals. A report is the person's own, under `report` and no `write`; a notice takes no account,
-  // and one without an address, which only child sexual abuse material may be, spends the ceiling alone.
+  // and one without an address, which only child sexual abuse material may be, spends its browser's `report` and a ceiling of its own, `reportAnonymousGlobal`.
   'backend:reportContent': { ...OWN, limit: { caller: 'report' } },
   'backend:sendNotice': { ...VISIT, limit: { address: 'report', global: 'reportGlobal' } },
   // The emailed link is the authorization: one appeal of one decision.

@@ -12,10 +12,11 @@
  */
 import type { Presence } from '@convex-dev/presence'
 import { v } from 'convex/values'
-import type { FunctionReference, GenericMutationCtx, RegisteredMutation, RegisteredQuery } from 'convex/server'
-import { backendError } from '../core/errors.js'
+import type { FunctionReference, GenericActionCtx, GenericDataModel, GenericMutationCtx, RegisteredMutation, RegisteredQuery } from 'convex/server'
+import { backendError, getBackendError } from '../core/errors.js'
 import { fromMounted } from '../core/mounted.js'
 import { callerId, packagedBuilders } from '../core/packaged.js'
+import { createAccessReads } from '../core/policy.js'
 import type { RegisteredDataModel } from '../core/register.js'
 
 /** The presence component's handle, `components.presence`. */
@@ -41,16 +42,27 @@ export interface PresenceRoomCheck {
 export interface PresenceOptions {
   /**
    * Whether a signed-in account may join a room, with the mutation's `ctx` to read your tables by. Unset, every signed-in
-   * account may join any room; refuse one by returning `false`, and the
-   * heartbeat answers `forbidden`. Rooms are the app's own strings: a
-   * document's id, `workspace:<id>`. It runs on heartbeats only, so it lets
+   * account may join any room but `workspace:<id>`; refuse one by returning
+   * `false`, and the heartbeat answers `forbidden`. Rooms are the app's own
+   * strings, such as a document's id. It runs on heartbeats only, so it lets
    * people in but never takes anyone out: the mutation that takes access away
-   * also calls `backend.presence.removeRoomUser`. Only `workspace:<id>`, the
-   * workspace's own room, loses a removed member by itself.
+   * also calls `backend.presence.removeRoomUser`.
+   *
+   * `workspace:<id>` is a workspace's own room: it lets in the members the
+   * workspace has now, whatever this answers, and loses a removed one by
+   * itself. For a room of your own, read the membership the same way: a
+   * removed member's claims can still name the workspace for a while.
    *
    * @example
    * ```ts
-   * canJoin: ({ roomId, claims }) => !roomId.startsWith('workspace:') || roomId === `workspace:${claims.activeOrganizationId}`
+   * canJoin: async ({ roomId, userId }, ctx) => {
+   *   const id = ctx.db.normalizeId('docs', roomId)
+   *   const doc = id && await ctx.db.get('docs', id)
+   *   return Boolean(doc && await ctx.runQuery(components.backend.adapter.findOne, {
+   *     model: 'member',
+   *     where: [{ field: 'organizationId', value: doc.workspaceId }, { field: 'userId', value: userId }],
+   *   }))
+   * }
    * ```
    */
   canJoin?: (room: PresenceRoomCheck, ctx: GenericMutationCtx<RegisteredDataModel>) => boolean | Promise<boolean>
@@ -117,6 +129,29 @@ function presenceClient({ public: fn }: PresenceComponent): Presence {
   return client as Presence
 }
 
+/** The rooms `leaveRooms` reads at a time. */
+const ROOMS_READ = 100
+
+/**
+ * Take an erased account out of every room it was in, online or not, and
+ * empty the rooms of the workspaces deleted with it. Running it again does
+ * no harm. A presence component the app never mounted holds nothing.
+ *
+ * @internal
+ */
+export async function leaveRooms(presence: BackendPresence, ctx: GenericActionCtx<GenericDataModel>, { userId, deleted }: { userId: string | undefined, deleted: readonly string[] }): Promise<void> {
+  try {
+    for (const id of deleted) await presence.removeRoom(ctx, `workspace:${id}`)
+    if (!userId) return
+    for (let rooms = await presence.listUser(ctx, userId, false, ROOMS_READ); rooms.length > 0; rooms = await presence.listUser(ctx, userId, false, ROOMS_READ)) {
+      for (const { roomId } of rooms) await presence.removeRoomUser(ctx, roomId, userId)
+    }
+  }
+  catch (error) {
+    if ((getBackendError(error)?.data as { reason?: string } | undefined)?.reason !== 'not_configured') throw error
+  }
+}
+
 /** One person in a room, as `listRoomMembers` answers it ({@link RoomMember}). */
 const vRoomMember = v.object({ userId: v.string(), online: v.boolean(), lastDisconnected: v.number(), name: v.optional(v.string()), image: v.optional(v.string()) })
 
@@ -126,6 +161,29 @@ const INTERVAL = { min: 1_000, max: 5 * 60_000 }
 const ROOM_ID_MAX = 256
 /** The most people `listRoomMembers` reads to find the caller in a room fuller than its `limit`. */
 const MEMBER_CHECK_MAX = 1_000
+/**
+ * How many live sessions one person holds in one room at most. Two tabs share
+ * a place once in this many times, and taking a person out of a room deletes
+ * every one of theirs in one mutation, which this keeps far inside its limits.
+ */
+const PLACES = 200
+/** A workspace's own room, by the workspace's id. A longer name, such as `workspace:<id>:board`, is the app's. */
+const WORKSPACE_ROOM = /^workspace:(\w+)$/
+
+/**
+ * The component's session for a tab: one of the person's {@link PLACES} in
+ * the room, by a hash of the id the browser gave the tab (FNV-1a). The
+ * component keeps every session it is told of and lists none, so a count
+ * would cost each heartbeat a read of our own; a place costs nothing. Past
+ * the last one a tab shares the place of another, and the person still shows
+ * as here. When one of two tabs in a place leaves, the other's next heartbeat
+ * takes it again.
+ */
+function sessionPlace(roomId: string, userId: string, sessionId: string): string {
+  let hash = 0x811C9DC5
+  for (let at = 0; at < sessionId.length; at++) hash = Math.imul(hash ^ sessionId.charCodeAt(at), 0x01000193)
+  return JSON.stringify([roomId, userId, (hash >>> 0) % PLACES])
+}
 
 /**
  * Who is here, for a page, a document or a workspace: Convex's presence
@@ -139,6 +197,7 @@ export function setupPresence(components: PresenceComponents, options: PresenceO
   const limit = options.limit ?? 50
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new TypeError('[nuxt-backend] defineBackend: `presence.limit` is a whole number from 1 to 200.')
   const findUser = components.backend.adapter.findOne
+  const reads = createAccessReads(findUser)
   // The builders touch no auth table until the first call: setupPresence itself reads none.
   const fn = packagedBuilders({ components: components as never })
 
@@ -154,11 +213,15 @@ export function setupPresence(components: PresenceComponents, options: PresenceO
       if (userId !== caller) throw backendError('forbidden', { reason: 'presence_user' }, '[nuxt-backend] presence:sendHeartbeat: a heartbeat counts the signed-in account only.')
       if (!roomId || roomId.length > ROOM_ID_MAX) throw backendError('invalid_input', { field: 'roomId' }, `[nuxt-backend] presence:sendHeartbeat: a room id of 1 to ${ROOM_ID_MAX} characters.`)
       if (!sessionId || sessionId.length > 128) throw backendError('invalid_input', { field: 'sessionId' }, '[nuxt-backend] presence:sendHeartbeat: a session id of 1 to 128 characters.')
+      const refused = () => backendError('forbidden', { reason: 'presence_room' }, `[nuxt-backend] presence:sendHeartbeat: ${JSON.stringify(roomId)} does not let this account in.`)
+      // From the member table: a removed member's token names the workspace until it is renewed, and their open tab keeps beating.
+      const workspaceId = WORKSPACE_ROOM.exec(roomId)?.[1]
+      if (workspaceId && !await reads.memberRole(ctx, caller, workspaceId)) throw refused()
       if (options.canJoin) {
         const claims = await ctx.auth.getUserIdentity() as unknown as Record<string, unknown>
-        if (!await options.canJoin({ roomId, userId: caller, claims }, ctx as unknown as GenericMutationCtx<RegisteredDataModel>)) throw backendError('forbidden', { reason: 'presence_room' }, `[nuxt-backend] presence:sendHeartbeat: ${JSON.stringify(roomId)} does not let this account in.`)
+        if (!await options.canJoin({ roomId, userId: caller, claims }, ctx as unknown as GenericMutationCtx<RegisteredDataModel>)) throw refused()
       }
-      return presence.heartbeat(ctx, roomId, caller, sessionId, Math.min(INTERVAL.max, Math.max(INTERVAL.min, interval)))
+      return presence.heartbeat(ctx, roomId, caller, sessionPlace(roomId, caller, sessionId), Math.min(INTERVAL.max, Math.max(INTERVAL.min, interval)))
     },
   })
 

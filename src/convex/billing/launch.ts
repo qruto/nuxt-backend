@@ -2,6 +2,8 @@
 // the pricing's `launched` and the refusal of every sale (`not_launched`).
 // Pure: no Convex code, so a CLI check can import it as it is.
 
+import { LOCAL_ID_PREFIX } from './grants.js'
+
 /**
  * Why billing sells nothing yet on a production deployment: no provider
  * token (`no_access_token`), or a catalog `billing sync` has not pushed to
@@ -32,11 +34,12 @@ export interface BillingLaunchInput {
 /**
  * Whether billing sells on a deployment ({@link BillingLaunch}): on the
  * provider's production, once the deployment holds a token and the catalog
- * has products there, checked in that order; on its sandbox, always.
+ * has products there, checked in that order; on its sandbox, always. The
+ * free plan's product is the app's own, so it counts for none.
  */
 export function billingLaunch({ environment, accessToken, products }: BillingLaunchInput): BillingLaunch {
   if (environment !== 'production') return { launched: true }
   if (!accessToken) return { launched: false, reason: 'no_access_token' }
-  if (Object.keys(products ?? {}).length === 0) return { launched: false, reason: 'no_catalog' }
+  if (Object.values(products ?? {}).every(id => id.startsWith(LOCAL_ID_PREFIX))) return { launched: false, reason: 'no_catalog' }
   return { launched: true }
 }

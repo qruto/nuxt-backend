@@ -45,9 +45,10 @@ export const PM_NOTE = 'Commands use npm; use your project\'s package manager.'
 /**
  * Binaries an app built on the package has installed: `npx` runs the local
  * copy, so the other managers run it too (`pnpm nuxt-backend`, `bunx
- * convex`), never `dlx`, which would download another version.
+ * convex`), never `dlx`, which would download another version: Playwright
+ * refuses to run beside a second copy of itself.
  */
-const LOCAL_BINS = new Set(['nuxt-backend', 'convex', 'nuxi', 'nuxt', 'eslint', 'vitest', 'vue-tsc'])
+const LOCAL_BINS = new Set(['nuxt-backend', 'convex', 'nuxi', 'nuxt', 'eslint', 'vitest', 'vue-tsc', 'playwright'])
 
 /**
  * Commands pnpm and yarn answer themselves: a script of one of these names
@@ -146,6 +147,22 @@ function runScript(script: string | undefined, rest: string[], pm: OtherPackageM
   return BUILTINS.has(script) ? [pm, 'run', script, ...args] : [pm, script, ...args]
 }
 
+/**
+ * An initializer's arguments as `bun create` takes them, or null. Bun
+ * refuses a short flag it does not know instead of passing it on, so
+ * `create-nuxt`'s `-t` is written out; any other has no long form known here.
+ */
+function bunCreateArguments(initializer: string, args: string[]): string[] | null {
+  const written: string[] = []
+  for (let at = 0; at < args.length; at++) {
+    const arg = args[at]!
+    if (!/^-[^-]/.test(arg)) written.push(arg)
+    else if (arg === '-t' && /^nuxt(?:@|$)/.test(initializer) && args[at + 1]) written.push(`--template=${args[++at]}`)
+    else return null
+  }
+  return written
+}
+
 /** `npm create <initializer> [-- flags]` for `pm`, or null. */
 function createWith([initializer, ...more]: string[], pm: OtherPackageManager): string[] | null {
   const match = initializer && !isFlag(initializer) ? PACKAGE.exec(initializer) : null
@@ -154,6 +171,10 @@ function createWith([initializer, ...more]: string[], pm: OtherPackageManager): 
   // everything after it straight through.
   const at = more.indexOf('--')
   const passed = at === -1 ? more : more.toSpliced(at, 1)
+  if (pm === 'bun') {
+    const flags = bunCreateArguments(initializer, passed)
+    return flags && ['bun', 'create', initializer, ...flags]
+  }
   if (pm !== 'yarn') return [pm, 'create', initializer, ...passed]
   // `yarn create` takes no version: it always runs the latest.
   const version = match[1]

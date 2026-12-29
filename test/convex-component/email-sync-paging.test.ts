@@ -60,7 +60,8 @@ type Answer = { status: number, body: unknown, headers?: Record<string, string> 
  */
 const provider = {
   listed: {} as Record<string, Item[]>,
-  templates: new Set<string>(),
+  /** The templates by alias; `true` once published. */
+  templates: new Map<string, boolean>(),
   answers: [] as Array<(call: Call) => Answer | undefined>,
   calls: [] as Call[],
   /** When each call reached the provider, by the test's clock. */
@@ -89,7 +90,7 @@ function stubProvider() {
     if (answered) return json(answered.body, answered.status, answered.headers)
     if (method === 'GET' && url.pathname.startsWith('/templates/')) {
       const alias = decodeURIComponent(url.pathname.slice('/templates/'.length))
-      return provider.templates.has(alias) ? json({ object: 'template', id: `tpl_${alias}` }) : json({ name: 'not_found', message: 'Template not found', statusCode: 404 }, 404)
+      return provider.templates.has(alias) ? json({ object: 'template', id: `tpl_${alias}`, status: provider.templates.get(alias) ? 'published' : 'draft' }) : json({ name: 'not_found', message: 'Template not found', statusCode: 404 }, 404)
     }
     if (method === 'GET') {
       const items = provider.listed[url.pathname] ?? []
@@ -98,9 +99,11 @@ function stubProvider() {
       return json({ object: 'list', has_more: from + page.length < items.length, data: page })
     }
     if (method === 'POST' && url.pathname === '/templates') {
-      provider.templates.add(String(body!.alias))
+      provider.templates.set(String(body!.alias), false)
       return json({ object: 'template', id: `tpl_${body!.alias as string}` })
     }
+    const published = /^\/templates\/tpl_(.+)\/publish$/.exec(url.pathname)?.[1]
+    if (published) provider.templates.set(published, true)
     const id = `made_${provider.calls.length}`
     if (method === 'POST' && ['/topics', '/segments', '/contact-properties', '/automations'].includes(url.pathname)) {
       (provider.listed[url.pathname] ??= []).push({ id, ...body })
@@ -131,7 +134,7 @@ beforeEach(() => {
   vi.stubEnv('SITE_URL', 'https://panels.example.com')
   vi.stubEnv('EMAIL_API_KEY', 're_test_key')
   provider.listed = { '/topics': syncedTopics() }
-  provider.templates = new Set()
+  provider.templates = new Map()
   provider.answers = []
   provider.calls = []
   provider.at = []
@@ -271,7 +274,7 @@ describe('email sync and the declared topics', () => {
   test('reports a topic whose default differs as drift, and changes nothing there', async () => {
     provider.listed['/topics'] = [{ id: 'topic_tips', ...asProvider({ ...TOPICS.tips, description: 'Other words', subscribedByDefault: false }) }, { id: 'topic_offers', ...asProvider(TOPICS.offers) }]
     const report = await t.action(syncRef, {})
-    expect(report.log).toContainEqual({ action: 'drift', kind: 'topic', key: 'tips', id: 'topic_tips', note: expect.stringContaining('subscribes by opt_out at the provider') })
+    expect(report.log).toContainEqual({ action: 'drift', kind: 'topic', key: 'tips', id: 'topic_tips', note: expect.stringMatching(/subscribes by opt_out at the provider.*a new key and a new name/) })
     expect(provider.calls.filter(call => call.method === 'PATCH' || (call.method === 'POST' && call.path === '/topics'))).toEqual([])
   })
 
@@ -398,7 +401,7 @@ describe('email sync and the lifecycle flows', () => {
   })
 
   test('keeps a template the provider already holds, as it was edited there, and makes only its automation', async () => {
-    provider.templates.add('nuxt-backend-welcome')
+    provider.templates.set('nuxt-backend-welcome', true)
     const report = await t.action(syncRef, {})
     expect(report.log.filter(entry => entry.kind === 'template' || entry.kind === 'automation')).toEqual([
       { action: 'exists', kind: 'template', key: 'welcome', id: 'tpl_nuxt-backend-welcome' },
@@ -420,6 +423,20 @@ describe('email sync and the lifecycle flows', () => {
     expect(await flowSettings(t)).toBeNull()
     provider.answers = []
     expect((await t.action(syncRef, { dryRun: true })).flows.unsynced).toEqual(['welcome'])
+  })
+
+  test('publishes a template an earlier sync made and could not publish, before it runs the flow', async () => {
+    refuse(call => call.path.endsWith('/publish'), 500, 'application_error')
+    await expect(t.action(syncRef, {})).rejects.toThrow(/refused to publish the welcome template/)
+    provider.answers = []
+    expect(entries(await t.action(syncRef, { dryRun: true }), 'template')).toEqual(['welcome:would-update'])
+    expect(provider.templates.get('nuxt-backend-welcome')).toBe(false)
+
+    expect(entries(await t.action(syncRef, {}), 'template')).toEqual(['welcome:updated'])
+    expect(provider.templates.get('nuxt-backend-welcome')).toBe(true)
+    expect(made('/templates')).toHaveLength(1)
+    expect(made('/automations')).toHaveLength(1)
+    expect(entries(await t.action(syncRef, {}), 'template')).toEqual(['welcome:exists'])
   })
 
   test('names a flow the deployment still runs that the code no longer declares, and stops it on the sync', async () => {

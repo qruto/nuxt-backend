@@ -395,7 +395,15 @@ describe('the page guard in the browser', () => {
     session.value = { data: null, isPending: false }
     expect(await guard(route('/admin/featured', { auth: { role: 'admin', hidden: true } }))).toMatchObject({ statusCode: 404 })
     expect(navigateTo).not.toHaveBeenCalled()
-    expect(hiddenPageError('/x').data).toEqual({ path: '/x' })
+    // Word for word what Nuxt's router says of a path without a page, which it answers on the server without `fatal`.
+    expect(hiddenPageError('/x?y=1')).toMatchObject({ statusText: 'Page not found: /x?y=1', data: { path: '/x?y=1' }, fatal: true })
+  })
+
+  it('treats a session a recovery code opened as signed out: it may only save a passkey', async () => {
+    signedIn('admin')
+    session.value = { data: { ...session.value.data!, session: { passkeyRecovery: true } }, isPending: false } as never
+    await guard(route('/moderation', { auth: true }))
+    expect(navigateTo).toHaveBeenCalledWith(expect.objectContaining({ query: { redirect: '/moderation' } }))
   })
 
   it('hides the admin console\'s tab from everyone the console refuses, with no rule on the tab itself', async () => {

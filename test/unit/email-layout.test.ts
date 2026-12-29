@@ -136,23 +136,27 @@ describe('an email sequence', () => {
     let definition: { handler: (step: unknown, args: Record<string, unknown>) => Promise<void> } | undefined
     const workflow = { define: (value: typeof definition) => (definition = value) } as never
     const email = setupEmail({ backend: { email: {} } } as never, { messages: { de: { onboarding: { subject: 'Wie läuft es?' } } } })
-    defineEmailSequence(workflow, { backend: { email: { send: 'ref:send' }, adapter: { findOne: 'ref:findOne' } } }, {
+    defineEmailSequence(workflow, { backend: { adapter: { findOne: 'ref:findOne' } } }, {
       email,
       args: {},
       steps: [{ after: 0, email: (data, { t, locale }) => ({ to: (data as { email: string }).email, subject: t('onboarding.subject'), html: html`<p>${locale}</p>`, text: 'Hi' }) }],
     })
     const step = {
+      workflowId: 'run_1',
       sleep: vi.fn(),
       runQuery: vi.fn(async () => ({ email: 'ada@example.com', name: 'Ada', locale: 'de' })),
       runMutation: vi.fn(async () => null),
     }
     await definition!.handler(step, { userId: 'u1', email: 'old@example.com' })
-    expect(step.runMutation).toHaveBeenCalledWith('ref:send', expect.objectContaining({
+    // The journal keeps what a step reads: only what an email needs of the account.
+    expect(step.runQuery).toHaveBeenCalledWith('ref:findOne', { model: 'user', where: [{ field: '_id', value: 'u1' }], select: ['email', 'name', 'locale'] }, { unstableArgs: true })
+    expect(step.runMutation).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       to: 'ada@example.com',
       subject: 'Wie läuft es?',
       html: expect.stringMatching(/<html lang="de" dir="ltr">.*<p>de<\/p>/),
       text: 'Hi\n\n— Gesendet von app.example.com',
-    }), { unstableArgs: true })
+      workflowId: 'run_1',
+    }), { name: 'backend/email/send', unstableArgs: true })
   })
 
   it('goes on after a step it sent renders differently on a replay', async () => {
@@ -161,7 +165,7 @@ describe('an email sequence', () => {
     // arguments changed, unless the step said they may (`unstableArgs`).
     const journal: Array<{ name: string, args: string }> = []
     let cursor = 0
-    const run = async (name: string, args: unknown, options?: { unstableArgs?: boolean }) => {
+    const run = async (name: string, args: unknown, options?: { name?: string, unstableArgs?: boolean }) => {
       const entry = journal[cursor++]
       if (!entry) {
         journal.push({ name, args: JSON.stringify(args) })
@@ -174,16 +178,16 @@ describe('an email sequence', () => {
     const step = {
       sleep: vi.fn(async (_ms: number, { name }: { name: string }) => run(name, {})),
       runQuery: vi.fn(),
-      runMutation: vi.fn(async (ref: string, message: unknown, options?: { unstableArgs?: boolean }) => {
+      runMutation: vi.fn(async (_ref: unknown, message: unknown, options: { name: string, unstableArgs?: boolean }) => {
         const fresh = cursor >= journal.length
-        await run(ref, message, options)
+        await run(options.name, message, options)
         if (fresh) sent.push(message)
         return null
       }),
     }
     let definition: { handler: (step: unknown, args: Record<string, unknown>) => Promise<void> } | undefined
     const workflow = { define: (value: typeof definition) => (definition = value) } as never
-    defineEmailSequence(workflow, { backend: { email: { send: 'ref:send' } } }, {
+    defineEmailSequence(workflow, { backend: {} }, {
       args: {},
       steps: [
         { after: 0, email: () => ({ to: 'ada@example.com', subject: 'Day one', text: 'Hi' }) },
@@ -213,12 +217,12 @@ describe('an email sequence', () => {
     // sequence an app started before an upgrade replays on the new code at its
     // next wake, and the workflow component refuses a step whose kind or name
     // differs from its journal entry. Each wait is `email-sequence-wait-<index>`,
-    // each send is backend's `email.send`, journaled by name only
+    // each send is `backend/email/send`, journaled by name only
     // (`unstableArgs`), as the test above replays. Renaming either strands every
     // sequence that is running when the app upgrades.
     let definition: { handler: (step: unknown, args: Record<string, unknown>) => Promise<void> } | undefined
     const workflow = { define: (value: typeof definition) => (definition = value) } as never
-    defineEmailSequence(workflow, { backend: { email: { send: 'backend:email.send' } } }, {
+    defineEmailSequence(workflow, { backend: {} }, {
       args: {},
       steps: [
         { after: 0, email: () => ({ to: 'ada@example.com', subject: 'Day one', text: 'Hi' }) },
@@ -230,17 +234,14 @@ describe('an email sequence', () => {
     const step = {
       sleep: vi.fn(async (_ms: number, _options: { name: string }) => null),
       runQuery: vi.fn(),
-      runMutation: vi.fn(async (_ref: string, _message: unknown, _options?: { unstableArgs?: boolean }) => null),
+      runMutation: vi.fn(async (_ref: unknown, _message: unknown, _options: { name: string, unstableArgs?: boolean }) => null),
     }
     await definition!.handler(step, {})
     expect(step.sleep.mock.calls).toEqual([
       [1000, { name: 'email-sequence-wait-1' }],
       [2000, { name: 'email-sequence-wait-2' }],
     ])
-    expect(step.runMutation.mock.calls.map(([ref, , options]) => [ref, options])).toEqual([
-      ['backend:email.send', { unstableArgs: true }],
-      ['backend:email.send', { unstableArgs: true }],
-      ['backend:email.send', { unstableArgs: true }],
-    ])
+    const send = { name: 'backend/email/send', unstableArgs: true }
+    expect(step.runMutation.mock.calls.map(([, , options]) => options)).toEqual([send, send, send])
   })
 })

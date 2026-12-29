@@ -69,6 +69,7 @@
     // `pnpm exec attw`) rather than imported, so no static reference exists.
     "publint",
     "@arethetypeswrong/cli",
+    "@convex-dev/sharded-counter", // website/package.json has it; test/convex-component/website-counter.test.ts mounts it to run the site's counters
     "playwright-core", // the e2e project's browser, which `scripts/check-website-browser.mjs` opens the built site with in CI
     "@iconify-json/carbon", // the DevTools panel's icons; UnoCSS loads the set by name at build time
     // The docs site's Vercel modules, installed by name in a Vercel build
@@ -176,7 +177,10 @@
       "dup:130d33b5d0ca5470:2", // ProviderPager (use-billing.ts) ↔ UseUsageReturn (use-usage.ts)
       // The panels template's `generate` and `retry`, which the tutorial
       // quotes one at a time: each opens with the whole check it makes.
-      "dup:1b544c669b785933:2" // website/backend/strips.ts, a byte copy of templates/panels
+      "dup:1b544c669b785933:2", // website/backend/strips.ts, a byte copy of templates/panels
+      "dup:899e87789924b309:2", // there too: `retry` and `remove`, each opening with the strip it takes
+      "dup:e27430844993190e:2", // there too: `get` and `review`, each reading an id that may be no strip's
+      "dup:f1c3c5e798528d67:2" // `exportFor` and `forgetFor` in counter.ts ↔ strips.ts: the arguments the `account` key calls both with
     ],
     "mode": "exact",
     "ignoreSymlinks": false,
@@ -256,12 +260,6 @@
         "functions": ["signIn"],
         "maxCognitive": 16,
         "reason": "Which step a refused sign-in leads to: one branch per refusal the server names."
-      },
-      {
-        "files": ["src/runtime/auth/composables/use-sessions.ts"],
-        "functions": ["parseUserAgent"],
-        "maxCognitive": 26,
-        "reason": "Two ordered lists of names, a browser's and a system's, written as chained conditions. To become tables."
       },
       {
         "files": ["src/runtime/*/components/**/*.vue"],

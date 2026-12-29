@@ -4,7 +4,7 @@
   "functions": 140,
   "findings": {
     "all": 120,
-    "failProduction": 28
+    "failProduction": 29
   },
   "taskSkills": 9,
   "files": {

@@ -93,5 +93,10 @@
     color: var(--bk-muted);
   }
 
+  [data-pricing='former'] {
+    margin: 0;
+    font-size: 0.9rem;
+  }
+
   [data-pricing='payment-failed'] { color: var(--bk-error); }
 }

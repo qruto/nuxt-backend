@@ -94,6 +94,18 @@ describe('env rotate AUTH_SECRET', () => {
     expect(calls).toContain(`keys:rotate ${ahead + 1}`)
   })
 
+  it('refuses to put a new secret beside one with a comma, which the deployment could not read back, and replaces it with --retire', async () => {
+    const chosen = 'a passphrase, chosen by hand, long enough'
+    const d = deployment({ AUTH_SECRET: chosen })
+    expect((await rotate(rootDir, 'AUTH_SECRET', {}, d.print, d.deps)).exitCode).toBe(2)
+    expect(d.lines.join('\n')).toContain('--retire')
+    expect(d.lines.join('\n')).not.toContain(chosen)
+    expect(d.calls).toEqual([])
+    expect((await rotate(rootDir, 'AUTH_SECRET', { retire: true }, d.print, d.deps)).exitCode).toBe(0)
+    // Never a value the deployment would misread, between the writes either.
+    expect(d.writes.map(([, value]) => value)).toEqual([`${NOW / 1000}:${NEW}`, `${NOW / 1000}:${NEW}`])
+  })
+
   it('refuses a second rotation inside the window, and retires the old secret after it', async () => {
     const rotating = `${NOW / 1000}:${NEW},0:${OLD}`
     const early = deployment({ AUTH_SECRET: rotating })
@@ -119,7 +131,8 @@ describe('env rotate AUTH_SECRET', () => {
   it('warns, before retiring, of the open invite codes still under the old secret', async () => {
     const d = deployment({ AUTH_SECRET: `${NOW / 1000}:${NEW},0:${OLD}` })
     d.deps.staleInvites = async () => ({ count: 3, more: false })
-    const { output } = await rotate(rootDir, 'AUTH_SECRET', { retire: true }, d.print, d.deps)
+    d.deps.now = () => NOW + AUTH_SECRET_WINDOW_MS
+    const { output } = await rotate(rootDir, 'AUTH_SECRET', {}, d.print, d.deps)
     expect(output?.steps[0]).toMatchObject({ step: expect.stringContaining('access:staleInvites'), outcome: 'done', note: '3 open' })
     expect(d.lines.join('\n')).toMatch(/Warning: open invite codes or links still hashed under the old AUTH_SECRET: 3\./)
 
@@ -171,6 +184,7 @@ describe('env rotate AUTH_SECRET', () => {
 
 describe('env rotate BILLING_WEBHOOK_SECRET', () => {
   it('resets it at the provider, writes `new,old`, then the new one alone', async () => {
+    vi.stubEnv('BILLING_PROVIDER', 'polar')
     const d = deployment({ BILLING_WEBHOOK_SECRET: 'whsec_old' })
     d.deps.resetBillingSecret = async () => ({ secret: 'whsec_new' })
     const { exitCode } = await rotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, d.print, d.deps)

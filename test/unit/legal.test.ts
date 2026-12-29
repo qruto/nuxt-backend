@@ -6,7 +6,7 @@ import { ACCOUNT_DATA_SOURCES } from '../../src/convex/auth/account/data'
 import { LAST_SIGN_IN_COOKIE } from '#hub/constants'
 import { STORAGE_COOKIE, STORAGE_PURPOSES } from '../../src/convex/auth/account/consent'
 import { PUSH_WORKER_URL } from '../../src/convex/email/notifications/web-push'
-import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, LEGAL_PAGE_KEYS, LEGAL_PURPOSES, moderationProcessorsOf, plainText, purposesInUse, SUBPROCESSOR_SETUP, SUBPROCESSORS, subprocessorsInUse } from '../../src/convex/auth/account/legal'
+import { BROWSER_STORAGE, browserStorageInUse, capabilityInUse, dataMap, type InUse, LEGAL_PAGE_KEYS, LEGAL_PURPOSES, moderationProcessorsOf, plainText, purposesInUse, SUBPROCESSOR_SETUP, SUBPROCESSORS, subprocessorsInUse } from '../../src/convex/auth/account/legal'
 import { LABELS } from '#hub/labels'
 import { SECURE_VISITOR_COOKIE } from '../../src/convex/core/proof'
 import { BACKEND_PAGE_DEFS } from '../../src/pages'
@@ -40,14 +40,27 @@ describe('the data map', () => {
   })
 
   it('leaves out a capability the app does not use, and keeps one the health does not name', () => {
-    const states = { billing: 'missing', email: 'live' }
-    const inUse = (capability: Parameters<typeof capabilityInUse>[1]) => capabilityInUse(states, capability)
+    const health = { capabilities: { billing: 'missing', email: 'live' } }
+    const inUse: InUse = (capability, connected) => capabilityInUse(health, capability, connected)
     expect(dataMap(inUse).map(group => group.capability)).not.toContain('billing')
     expect(dataMap(inUse).map(group => group.capability)).toContain('email')
     expect(subprocessorsInUse(inUse)).not.toContain('billing')
     // The backend could not be reached: every capability counts.
     expect(capabilityInUse(null, 'billing')).toBe(true)
     expect(subprocessorsInUse(() => true)).toEqual(Object.keys(SUBPROCESSORS))
+  })
+
+  it('keeps what an app does with a capability whose keys are not set, and leaves out only who those keys reach', () => {
+    const health = { capabilities: { billing: 'missing', ai: 'missing', analytics: 'missing', notifications: 'missing', email: 'live' }, uses: ['notifications', 'analytics', 'billing', 'ai'] }
+    const inUse: InUse = (capability, connected) => capabilityInUse(health, capability, connected)
+    expect(dataMap(inUse).map(group => group.capability)).toEqual(expect.arrayContaining(['billing', 'ai', 'analytics', 'notifications']))
+    expect(purposesInUse(inUse).map(({ key }) => key)).toEqual(expect.arrayContaining(['purchases', 'fairUse', 'ai', 'growth', 'notifications']))
+    expect(subprocessorsInUse(inUse)).toEqual(expect.arrayContaining(['aiGateway', 'contentSafety']))
+    // Nothing goes to the billing provider or the push services before they have their keys.
+    expect(subprocessorsInUse(inUse)).not.toContain('billing')
+    expect(subprocessorsInUse(inUse)).not.toContain('webPush')
+    expect(browserStorageInUse(inUse)).toContain('upgradeDismissed')
+    expect(browserStorageInUse(inUse)).not.toContain('pushSubscription')
   })
 
   it('lists the moderation providers the config names, and leaves an app\'s own provider to the app', () => {

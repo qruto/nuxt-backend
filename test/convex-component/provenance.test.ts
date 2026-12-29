@@ -55,11 +55,15 @@ const appSchema = defineSchema({
   strips: defineTable({ idea: v.string(), photoId: v.string(), panels: v.array(v.string()), jobId: v.optional(v.string()) }),
 })
 
+/** What happens elsewhere while a step runs, between its model call and its storeImage. */
+let meanwhile: (() => Promise<void>) | undefined
+
 const drawPanel = jobs.step({
   model: 'test/image',
   args: { stripId: v.id('strips'), photoId: v.string() },
   handler: async (ctx, { stripId, photoId }) => {
     await generateText({ model: ctx.model(), prompt: 'Panel 1 of a strip about a fox.' })
+    await meanwhile?.()
     const storageId = await ctx.storeImage({ uint8Array: PNG, mediaType: 'image/png' }, { inputs: [stripId, photoId] })
     await ctx.runMutation(makeFunctionReference<'mutation'>('strips:savePanel'), { stripId, storageId })
   },
@@ -168,6 +172,7 @@ const testing = {
   read: actionGeneric({ args: { id: v.string() }, handler: async (ctx, { id }) => (await ctx.storage.get(id as never))?.arrayBuffer() ?? null }),
   record: queryGeneric({ args: { id: v.string() }, handler: async (ctx, { id }) => (await ctx.db.query('files').collect()).find(file => file.storageId === id) ?? null }),
   usage: queryGeneric({ args: { holder: v.string() }, handler: async (ctx, { holder }) => (await ctx.db.query('fileUsage').collect()).find(row => row.holder === holder)?.files ?? 0 }),
+  files: queryGeneric({ args: {}, handler: async ctx => ({ records: (await ctx.db.query('files').collect()).length, stored: (await ctx.db.system.query('_storage').collect()).length }) }),
   /** A visitor's job that a sign-up claimed (claimVisitor's first half): its owner still the visitor's. */
   guestJob: mutationGeneric({
     args: { visitor: v.string(), userId: v.string() },
@@ -227,6 +232,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllEnvs()
+  meanwhile = undefined
 })
 
 describe('ctx.storeImage in a job step', () => {
@@ -358,6 +364,35 @@ describe('a generated image is its owner\'s file', () => {
     expect(await record(t, storageId)).toBeNull()
     expect(await record(t, panelId!)).toBeNull()
     expect(await t.action(backend.testing!.read as unknown as FunctionReference<'action', 'internal'>, { id: storageId })).toBeNull()
+  })
+})
+
+describe('an image whose owner is erased while it is made', () => {
+  const erase = async (t: App, userId: string) => {
+    await t.mutation(backend.account!.forget as unknown as FunctionReference<'mutation', 'internal'>, { userId })
+  }
+
+  test('is not kept, whether the erasure has only begun or has taken the job already', async () => {
+    const t = appUnderTest()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const files = () => t.query(backend.testing!.files as unknown as FunctionReference<'query', 'internal'>, {}) as Promise<{ records: number, stored: number }>
+    const ada = await asUser(t)
+    const { stripId, jobId } = await ada.mutation(ref.create, {})
+    let called = 0
+    meanwhile = async () => {
+      called++
+      await erase(t, ada.userId)
+    }
+    await drain(t)
+    expect(called).toBe(1)
+    expect((await t.query(ref.get, { id: stripId }))!.panels).toEqual([])
+    expect(await files()).toEqual({ records: 0, stored: 0 })
+
+    // The erasure is over, and the job's row with it.
+    await expect(t.action(backend.ai!.storeGeneratedImage as unknown as FunctionReference<'action', 'internal'>, {
+      bytes: PNG.slice().buffer, contentType: 'image/png', jobId, models: ['test/image'], inputs: [], sourceType: 'trainedAlgorithmicMedia',
+    })).rejects.toThrow(/was erased while its step ran/)
+    expect(await files()).toEqual({ records: 0, stored: 0 })
   })
 })
 

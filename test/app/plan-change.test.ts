@@ -210,7 +210,7 @@ describe('<PricingTable>\'s switch confirmation', () => {
     await part(wrapper, 'pricing', 'confirm-change').trigger('click')
     await flushPromises()
     // The difference is charged now, as the confirmation says, whatever the organization's default.
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: undefined, plan: 'team', interval: 'month', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'team', interval: 'month', proration: 'invoice' }])
     expect(wrapper.emitted('plan-changed')).toEqual([['team']])
     expect(part(wrapper, 'pricing', 'change-confirm').exists()).toBe(false)
   })
@@ -245,7 +245,7 @@ describe('<PricingTable>\'s switch confirmation', () => {
     expect(part(wrapper, 'pricing', 'change-when').text()).toBe('$29/mo from now on. The switch happens at once and your trial carries over: nothing is charged until it ends.')
     await part(wrapper, 'pricing', 'confirm-change').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: undefined, plan: 'team', interval: 'month', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'team', interval: 'month', proration: 'invoice' }])
     wrapper.unmount()
     subscribedTo('prod_pro', trialing(3))
     const ends = await table()
@@ -336,7 +336,7 @@ describe('the plan section\'s switch and pause', () => {
     expect(part(wrapper, 'settings', 'change-when').text()).toContain('The switch happens at once')
     await part(wrapper, 'settings', 'confirm-change').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: undefined, plan: 'pro', interval: 'year', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'pro', interval: 'year', proration: 'invoice' }])
     expect(wrapper.emitted('plan-changed')).toEqual([['pro', 'year']])
     expect(part(wrapper, 'settings', 'message').text()).toBe('The plan is now Pro, billed yearly.')
     expect(part(wrapper, 'settings', 'switch-picker').exists()).toBe(false)
@@ -422,7 +422,7 @@ describe('the plan section\'s switch and pause', () => {
     await part(wrapper, 'settings', 'confirm-pause').trigger('click')
     await flushPromises()
     const resumesAt = Date.parse('2099-05-15T00:00:00.000Z')
-    expect(backend.callsTo('backend:pauseSubscription')).toEqual([{ subscriptionId: undefined, resumesAt }])
+    expect(backend.callsTo('backend:pauseSubscription')).toEqual([{ subscriptionId: 'sub_1', resumesAt }])
     expect(wrapper.emitted('plan-paused')).toEqual([[resumesAt]])
     const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(resumesAt)
     expect(part(wrapper, 'settings', 'message').text()).toBe(`The plan pauses when this period ends and resumes ${date}.`)
@@ -435,7 +435,7 @@ describe('the plan section\'s switch and pause', () => {
     await part(wrapper, 'settings', 'confirm-pause').trigger('click')
     await flushPromises()
     // Jan 31 and a month is Feb 28, never Mar 3.
-    expect(backend.callsTo('backend:pauseSubscription')).toEqual([{ subscriptionId: undefined, resumesAt: Date.parse('2099-02-28T00:00:00.000Z') }])
+    expect(backend.callsTo('backend:pauseSubscription')).toEqual([{ subscriptionId: 'sub_1', resumesAt: Date.parse('2099-02-28T00:00:00.000Z') }])
   })
 
   it('offers no pause with one scheduled already, on a plan set to end, past due, or in its trial', async () => {

@@ -26,7 +26,7 @@ import workpool from '@convex-dev/workpool/test'
 import { billingProviderName } from './billing/providers/index.js'
 import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, SIGN_IN_METHOD_CLAIM, type SignInMethod } from './core/constants.js'
 import schema from './components/backend/schema.js'
-import { installTestModels } from './ai/test-models.js'
+import { installTestModels, TEST_IMAGE_PNG } from './ai/test-models.js'
 import { borderlineMarker, installTestModerationProviders, KNOWN_ABUSE_MARKER, unsafeMarker } from './ai/test-moderation.js'
 
 // The component's modules as this file finds them: the TypeScript sources
@@ -257,7 +257,7 @@ export type BackendTest<Schema extends AnySchema = AnySchema> = TestConvex<Schem
    * Send a file into the `backend` component's storage, claimed by nobody,
    * as an upload URL leaves it, and return its storage id: what your
    * function then claims (`storage.claim`) or discards. With no file, a
-   * valid 2 × 2 PNG (`fixtures.png`).
+   * valid 64 × 64 PNG (`fixtures.png`).
    */
   upload: (file?: TestFile, options?: TestUploadOptions) => Promise<GenericId<'_storage'>>
   /**
@@ -288,8 +288,8 @@ function setDeploymentEnv(): void {
   for (const [key, value] of Object.entries(DEPLOYMENT_ENV)) env[key] ??= value
 }
 
-/** A valid 2 × 2 PNG: `fixtures.png`. */
-const png: Uint8Array<ArrayBuffer> = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGN4Eq4nKy3GAMRAFgAZigNvRWdDygAAAABJRU5ErkJggg=='), char => char.charCodeAt(0))
+/** `fixtures.png`: the picture the mock image model draws too. */
+const png: Uint8Array<ArrayBuffer> = TEST_IMAGE_PNG
 
 type UploadRef = FunctionReference<'action', 'internal', { bytes: ArrayBuffer, type?: string }, GenericId<'_storage'>>
 
@@ -301,7 +301,7 @@ function uploadRef(name: string): UploadRef {
 /**
  * Send a file into the `backend` component's storage, claimed by nobody,
  * as the browser leaves it after posting to an upload URL, and return its
- * storage id. With no file, a valid 2 × 2 PNG (`fixtures.png`). An
+ * storage id. With no file, a valid 64 × 64 PNG (`fixtures.png`). An
  * instance from {@link backendTest} has it as `t.upload()`.
  *
  * @experimental
@@ -821,7 +821,9 @@ export async function asUser<Schema extends AnySchema>(
 /**
  * The inputs a test hands its functions: markers that the stand-ins for the
  * content checks answer to, in a text or anywhere in an image's bytes, a
- * small image, and the origin of a stored file's URL.
+ * small image, and the origin of a stored file's URL. `storage.store` keeps
+ * only what shows an image, so a marker in one it stores belongs in its
+ * colour profile (a PNG's `iCCP` chunk).
  *
  * @experimental
  *
@@ -843,7 +845,7 @@ export const fixtures = {
   borderline: borderlineMarker,
   /** Put in an image's bytes: a match on the list of known abuse images. */
   knownAbuse: KNOWN_ABUSE_MARKER,
-  /** A valid 2 × 2 PNG: what the storage check sniffs, strips and serves. */
+  /** A valid 64 × 64 PNG: what the storage check sniffs, strips and serves, and an image provider takes. */
   png,
   /** Where convex-test's `ctx.storage.getUrl` points: a deployment that does not exist. */
   storageUrl,

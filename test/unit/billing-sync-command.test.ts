@@ -147,6 +147,16 @@ describe('billing sync — credit balances 0.6 left on Polar\'s meters', () => {
   })
 })
 
+describe('billing sync — a step that did not take', () => {
+  it('ends the run with an error, the ids written all the same', async () => {
+    const steps = deps({ sync: vi.fn(async () => ({ log: [{ action: 'failed' as const, kind: 'discount' as const, key: 'launch', note: 'no limit' }], ids: { products: {}, meters: {} } })) })
+    const { exitCode, errors, data } = await sync(rootDir, { webhook: 'off' }, steps)
+    expect(exitCode).toBe(1)
+    expect(errors).toEqual([{ code: 'billing-incomplete', message: 'discount launch: no limit.' }])
+    expect(data?.generated).toContain('billing.generated.ts')
+  })
+})
+
 describe('billing sync — the webhook secret', () => {
   it('provisions the endpoint of the deployment it writes, stores its secret there, and never prints it', async () => {
     const steps = deps()
@@ -159,6 +169,23 @@ describe('billing sync — the webhook secret', () => {
     expect(output()).toContain('deployment demo-slug-1')
     expect(output()).not.toContain(SECRET)
     expect(JSON.stringify(report)).not.toContain(SECRET)
+  })
+
+  it('sends nobody back to billing sync for a Stripe secret, which Stripe reveals only as it makes the endpoint', async () => {
+    const syncAdapter = vi.fn(async (_catalog: unknown, options: BillingSyncOptions): Promise<BillingSyncResult> =>
+      ({ log: [{ action: 'exists', kind: 'webhook', key: options.webhookUrl!, id: 'we_1' }], ids: { products: {}, meters: {} }, webhook: { id: 'we_1', secret: undefined, created: false } }))
+    const { exitCode } = await sync(rootDir, {}, deps({ syncAdapter, deployment: { billingProvider: 'stripe' } }))
+    expect(exitCode).toBe(1)
+    expect(output()).toContain('`npx convex env set BILLING_WEBHOOK_SECRET` asks for it')
+    expect(output()).not.toContain('Run billing sync again')
+  })
+
+  it('refuses an endpoint on one regional deployment whose secret would land on another', async () => {
+    const steps = deps({ deployment: { url: 'https://calm-lynx-7.eu-west-1.convex.cloud' } })
+    const refused = await sync(rootDir, { webhook: 'https://happy-otter-123.eu-west-1.convex.site/billing/events' }, steps)
+    expect(refused.exitCode).toBe(2)
+    expect(output()).toContain('is deployment happy-otter-123.eu-west-1\'s, but its secret would be stored on calm-lynx-7.eu-west-1')
+    expect(steps.sync).not.toHaveBeenCalled()
   })
 
   it('fails when the secret can\'t be stored, and points at a command that asks for it rather than one that carries it', async () => {
@@ -378,18 +405,6 @@ describe('billing sync --prod', () => {
     expect((await sync(rootDir, { environment: 'sandbox' }, deps({ syncAdapter, deployment: { billingProvider: 'stripe' } }))).exitCode).toBe(0)
     expect(syncAdapter).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ accessToken: 'key_of_development', provider: 'stripe' }))
   })
-
-  it('refuses a dev or preview deploy key, which would put the secret on that deployment', async () => {
-    for (const key of ['dev:brave-fox-123|secret', 'preview:team:app|secret']) {
-      vi.stubEnv('CONVEX_DEPLOY_KEY', key)
-      const steps = production()
-      const { exitCode } = await sync(rootDir, { environment: 'production' }, steps)
-      expect(exitCode).toBe(2)
-      expect(steps.readDeployment).not.toHaveBeenCalled()
-      expect(steps.sync).not.toHaveBeenCalled()
-    }
-    expect(output()).toContain('CONVEX_DEPLOY_KEY is a dev deployment key')
-  })
 })
 
 describe('billing sync — the deployment written', () => {
@@ -410,6 +425,16 @@ describe('billing sync — the deployment written', () => {
     expect(steps.sync).not.toHaveBeenCalled()
     expect((await sync(rootDir, { environment: 'production', dryRun: true }, deps({ confirm }))).exitCode).toBe(0)
     expect(confirm).toHaveBeenCalledOnce()
+  })
+
+  it('takes --prod, never --yes alone, on a dev deployment that bills in production', async () => {
+    vi.stubEnv('BILLING_PROVIDER', 'polar')
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await runCommand(billingSync, { rawArgs: ['--cwd', rootDir, '--env', 'production', '--webhook', 'off', '--yes'] })
+    expect(process.exitCode).toBe(2)
+    process.exitCode = undefined
+    expect(error.mock.calls.flat().join('\n')).toContain('writes production, which takes --prod --yes')
+    expect(error.mock.calls.flat().join('\n')).toContain('npx nuxt-backend billing sync --prod --yes')
   })
 
   it('takes --prod for production\'s catalog and deployment, confirmed with --yes', async () => {
@@ -442,10 +467,6 @@ describe('billing sync — the environment', () => {
   it('bills in the environment the deployment says when no --env does: production only on production', async () => {
     for (const [deployed, bills] of [[null, 'sandbox'], ['development', 'sandbox'], ['preview', 'sandbox'], ['sandbox', 'sandbox'], ['production', 'production']] as const) {
       deployedEnvironment = deployed
-      // The deploy key names production, the only deployment a production sync may write.
-      if (bills === 'production') vi.stubEnv('CONVEX_DEPLOY_KEY', 'prod:prod-slug-42|secret')
-      else vi.unstubAllEnvs()
-      vi.stubEnv('BILLING_ACCESS_TOKEN', 'polar_oat_test')
       const steps = deps({ deployment: { url: 'https://prod-slug-42.convex.cloud', billingEnvironment: bills } })
       const { exitCode } = await sync(rootDir, {}, steps)
       expect(exitCode, String(deployed)).toBe(0)
@@ -462,58 +483,6 @@ describe('billing sync — the environment', () => {
     const production = deps({ deployment: { url: 'https://prod-slug-42.convex.cloud' } })
     await sync(rootDir, { environment: 'production' }, production)
     expect(production.readEnvironment).not.toHaveBeenCalled()
-  })
-})
-
-describe('billing sync — a sandbox sync and the deploy key', () => {
-  // The Convex CLI follows the key whatever the flags say: a production key
-  // would get the sandbox secret, a project key would pick a deployment of
-  // its own.
-  it.each([
-    ['a production key', 'prod:prod-slug-42|secret'],
-    ['a legacy key, which is a production one', 'legacy-admin-key-without-type'],
-    ['a project key', 'project:team:app|secret'],
-  ])('refuses %s', async (_label, key) => {
-    vi.stubEnv('CONVEX_DEPLOY_KEY', key)
-    const steps = deps()
-    const { exitCode } = await sync(rootDir, {}, steps)
-
-    expect(exitCode).toBe(2)
-    expect(steps.readDeployment).not.toHaveBeenCalled()
-    expect(steps.sync).not.toHaveBeenCalled()
-    expect(output()).toContain('Unset it for a sandbox sync')
-  })
-
-  it('lets a demo or staging deployment take a sandbox sync with its own production key', async () => {
-    // The deployment's BACKEND_ENVIRONMENT is sandbox: the sandbox is what it bills in.
-    vi.stubEnv('CONVEX_DEPLOY_KEY', 'prod:prod-slug-42|secret')
-    deployedEnvironment = 'sandbox'
-    const steps = deps({ deployment: { url: 'https://prod-slug-42.convex.cloud' } })
-    const { exitCode } = await sync(rootDir, { environment: 'sandbox' }, steps)
-    expect(exitCode).toBe(0)
-    expect(steps.sync).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ environment: 'sandbox' }))
-    // Any other value on that deployment keeps the refusal, and so does a project key.
-    for (const [environment, key] of [['production', 'prod:prod-slug-42|secret'], [null, 'prod:prod-slug-42|secret'], ['sandbox', 'project:team:app|secret']] as const) {
-      deployedEnvironment = environment
-      vi.stubEnv('CONVEX_DEPLOY_KEY', key)
-      const refused = deps()
-      expect((await sync(rootDir, { environment: 'sandbox' }, refused)).exitCode, `${environment} ${key}`).toBe(2)
-      expect(refused.sync).not.toHaveBeenCalled()
-    }
-  })
-
-  it('refuses a production key kept in .env.local too', async () => {
-    writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOY_KEY=prod:prod-slug-42|secret\n')
-    const { exitCode } = await sync(rootDir, {}, deps())
-    expect(exitCode).toBe(2)
-  })
-
-  it('goes ahead with a dev key, writing the deployment it names', async () => {
-    vi.stubEnv('CONVEX_DEPLOY_KEY', 'dev:demo-slug-1|secret')
-    const steps = deps()
-    const { exitCode } = await sync(rootDir, {}, steps)
-    expect(exitCode).toBe(0)
-    expect(steps.setEnv).toHaveBeenCalled()
   })
 })
 
@@ -728,7 +697,7 @@ describe('billing sync on an app upgraded from 0.6 (review of A3b1)', () => {
     const { client } = dashboard('dodo')
     await sync(rootDir, { webhook: 'off' }, deps({ syncAdapter: (catalog, options) => syncAdapterCatalog(catalog, options, client) }))
     expect(existsSync(join(rootDir, 'backend/billing.products.ts'))).toBe(true)
-    expect(output()).toContain('sandbox legacy (pdt_legacy06) names nothing billing.catalog.ts sells')
+    expect(output()).toContain('sandbox legacy (pdt_legacy06) is not in billing.generated.ts: billing.catalog.ts sells nothing under the key')
     expect(output()).toContain('remove that key from the file, or delete the file')
     expect(output()).not.toContain('Run `npx nuxt-backend billing sync')
   })

@@ -225,7 +225,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       },
       waitlistAdmitted: {
         subject: 'Доступ открыт',
-        intro: 'Доступ открыт. Зарегистрируйтесь с тем адресом почты, с которым записывались.',
+        intro: 'Доступ открыт. Зарегистрируйтесь в течение 30 дней с тем адресом почты, с которым записывались.',
         action: 'Зарегистрироваться',
       },
       noticeReceived: {
@@ -302,6 +302,10 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           title: 'Изменён вход только по ключу доступа',
           body: 'Проверьте способы входа в настройках безопасности.',
         },
+        two_factor_changed: {
+          title: 'Приложение-аутентификатор включено или отключено',
+          body: 'Если это были не вы, немедленно проверьте настройки безопасности.',
+        },
         email_changed: {
           title: 'Ваш адрес почты изменён',
           body: 'Если это были не вы, немедленно проверьте настройки безопасности.',
@@ -350,6 +354,11 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           title: 'Подписка закончилась',
           body: 'Тариф пространства {workspace} больше не действует.',
           bodyYours: 'Ваш тариф больше не действует.',
+        },
+        extra_subscription_ended: {
+          title: 'Второй тариф отменён',
+          body: 'У пространства {workspace} уже есть платный тариф. Всё, что заплачено за второй, вернётся полностью.',
+          bodyYours: 'У вас уже есть платный тариф. Всё, что вы заплатили за второй, вернётся полностью.',
         },
         subscription_past_due: {
           title: 'Платёж не прошёл',
@@ -724,7 +733,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       },
       waitlistAdmitted: {
         subject: 'Sie sind dabei',
-        intro: 'Sie sind dabei. Registrieren Sie sich mit der E-Mail-Adresse, mit der Sie sich auf die Warteliste gesetzt haben.',
+        intro: 'Sie sind dabei. Registrieren Sie sich innerhalb von 30 Tagen mit der E-Mail-Adresse, mit der Sie sich auf die Warteliste gesetzt haben.',
         action: 'Registrieren',
       },
       noticeReceived: {
@@ -801,6 +810,10 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           title: 'Anmeldung nur mit Passkey geändert',
           body: 'Prüfen Sie in Ihren Sicherheitseinstellungen, wie Sie sich anmelden.',
         },
+        two_factor_changed: {
+          title: 'Ihre Authenticator-App wurde ein- oder ausgeschaltet',
+          body: 'Falls Sie das nicht waren, prüfen Sie sofort Ihre Sicherheitseinstellungen.',
+        },
         email_changed: {
           title: 'Ihre E-Mail-Adresse wurde geändert',
           body: 'Falls Sie das nicht waren, prüfen Sie sofort Ihre Sicherheitseinstellungen.',
@@ -849,6 +862,11 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           title: 'Ein Abo ist beendet',
           body: 'Der Tarif von {workspace} ist nicht mehr aktiv.',
           bodyYours: 'Ihr Tarif ist nicht mehr aktiv.',
+        },
+        extra_subscription_ended: {
+          title: 'Ein zweiter Tarif wurde gekündigt',
+          body: '{workspace} hat bereits einen bezahlten Tarif. Was für den zweiten gezahlt wurde, wird vollständig erstattet.',
+          bodyYours: 'Sie haben bereits einen bezahlten Tarif. Was Sie für den zweiten gezahlt haben, wird vollständig erstattet.',
         },
         subscription_past_due: {
           title: 'Eine Zahlung ist fehlgeschlagen',
@@ -1223,7 +1241,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       },
       waitlistAdmitted: {
         subject: 'Ya tienes acceso',
-        intro: 'Ya tienes acceso. Regístrate con la dirección de correo con la que te uniste.',
+        intro: 'Ya tienes acceso. Regístrate en un plazo de 30 días con la dirección de correo con la que te uniste.',
         action: 'Registrarte',
       },
       noticeReceived: {
@@ -1300,6 +1318,10 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           title: 'Cambió el inicio de sesión solo con llave de acceso',
           body: 'Revisa cómo inicias sesión en tu configuración de seguridad.',
         },
+        two_factor_changed: {
+          title: 'Se activó o desactivó tu app de autenticación',
+          body: 'Si no fuiste tú, revisa tu configuración de seguridad ahora mismo.',
+        },
         email_changed: {
           title: 'Tu dirección de correo cambió',
           body: 'Si no fuiste tú, revisa tu configuración de seguridad ahora mismo.',
@@ -1348,6 +1370,11 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           title: 'Una suscripción finalizó',
           body: 'El plan de {workspace} ya no está activo.',
           bodyYours: 'Tu plan ya no está activo.',
+        },
+        extra_subscription_ended: {
+          title: 'Se canceló un segundo plan',
+          body: '{workspace} ya tiene un plan de pago. Lo que se pagó por el segundo se reembolsa por completo.',
+          bodyYours: 'Ya tienes un plan de pago. Lo que pagaste por el segundo se reembolsa por completo.',
         },
         subscription_past_due: {
           title: 'Un pago falló',
@@ -1722,7 +1749,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       },
       waitlistAdmitted: {
         subject: 'C’est votre tour',
-        intro: 'Vous êtes admis. Inscrivez-vous avec l’adresse e-mail utilisée pour rejoindre la liste.',
+        intro: 'Vous êtes admis. Inscrivez-vous sous 30 jours avec l’adresse e-mail utilisée pour rejoindre la liste.',
         action: 'S’inscrire',
       },
       noticeReceived: {
@@ -1799,6 +1826,10 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           title: 'La connexion par clé d’accès uniquement a changé',
           body: 'Vérifiez votre mode de connexion dans vos paramètres de sécurité.',
         },
+        two_factor_changed: {
+          title: 'Votre application d’authentification a été activée ou désactivée',
+          body: 'Si ce n’était pas vous, vérifiez immédiatement vos paramètres de sécurité.',
+        },
         email_changed: {
           title: 'Votre adresse e-mail a changé',
           body: 'Si ce n’était pas vous, vérifiez immédiatement vos paramètres de sécurité.',
@@ -1847,6 +1878,11 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           title: 'Un abonnement a pris fin',
           body: 'Le forfait de {workspace} n’est plus actif.',
           bodyYours: 'Votre forfait n’est plus actif.',
+        },
+        extra_subscription_ended: {
+          title: 'Un deuxième forfait a été résilié',
+          body: '{workspace} a déjà un forfait payant. Ce qui a été payé pour le deuxième est remboursé en totalité.',
+          bodyYours: 'Vous avez déjà un forfait payant. Ce que vous avez payé pour le deuxième est remboursé en totalité.',
         },
         subscription_past_due: {
           title: 'Un paiement a échoué',

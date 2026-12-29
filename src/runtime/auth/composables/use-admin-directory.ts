@@ -42,8 +42,11 @@ export interface UseAdminDirectoryOptions {
   list?: MaybeRefOrGetter<AdminList | undefined>
   /**
    * Keep the rows that match (reactive): accounts whose address contains it,
-   * in lower case; workspaces whose name contains it, as typed. Changing it
-   * goes back to the first page.
+   * in lower case; workspaces whose name contains it, as typed. A whole word
+   * finds a row of any age, and so does the start of the last one. A part from
+   * the middle of a word is looked for a few hundred rows at a time, so a page
+   * may be empty while `hasMore` is `true`. Changing it goes back to the
+   * first page.
    */
   search?: MaybeRefOrGetter<string | undefined>
   /** Rows per page (reactive), at most 100. Default 20. Changing it goes back to the first page. */
@@ -218,7 +221,10 @@ export function useAdminDirectory(options: UseAdminDirectoryOptions = {}): UseAd
 
   /** A detail: `null` signed out, refused (`forbidden` in `error`) or when nothing is asked for, `undefined` while read. */
   const detailOf = <T>(asked: ComputedRef<string | null>, query: LiveQuery<T | null>) => computed<T | null | undefined>(() => {
-    if (signedOut.value || !asked.value || query.error.value?.code === 'forbidden') return null
+    if (!asked.value) return null
+    // A new session is on its way (signing in again, for one): the account is not gone.
+    if (authLoading.value) return undefined
+    if (signedOut.value || query.error.value?.code === 'forbidden') return null
     return query.data.value
   })
 

@@ -1,5 +1,6 @@
 import type { ProviderRequest } from './moderation-providers.js'
 import { installTestDoubles } from './doubles.js'
+import { latin1 } from './test-models.js'
 
 // The moderation providers' fakes `nuxt-backend/test` installs: each answers
 // as its provider would, shaped like the provider's own response, so a test
@@ -29,9 +30,6 @@ function markersIn(content: string): { full: Set<string>, faint: Set<string> } {
   const faint = new Set([...content.matchAll(/\[\[faint:([a-z_]+)\]\]/g)].map(match => match[1]!))
   return { full, faint }
 }
-
-/** Bytes as text, so a marker inside an image is found. */
-const latin1 = (bytes: Uint8Array): string => String.fromCharCode(...bytes)
 
 /** An image a JSON request carries as base64 (Azure) or a data URL (OpenAI). */
 const decoded = (base64: string): string => latin1(Uint8Array.from(atob(base64), char => char.charCodeAt(0)))

@@ -2557,6 +2557,10 @@
           "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
+          "name": "waitlistDeclines",
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
+        },
+        {
           "name": "memberTickets",
           "to": "/docs/build/data/jobs#what-runs-by-itself"
         },

@@ -33,6 +33,7 @@ const auth = {
   user: ref<{ id: string, email: string, name: string } | null>({ id: 'u1', email: 'a@example.com', name: 'Ada' }),
   isLoading: ref(false),
   isAuthenticated: ref(true),
+  session: ref({ data: { session: { activeOrganizationId: 'w1' } } }),
 }
 const organization = {
   current: ref<{ id: string, name: string, invitations: Array<{ status: string }> } | null>({ id: 'w1', name: 'Acme', invitations: [{ status: 'pending' }, { status: 'accepted' }] }),
@@ -48,9 +49,8 @@ vi.mock('#app', async importOriginal => ({
 }))
 const convexAction = vi.fn(async (_ref: unknown, _args: unknown): Promise<unknown> => ({ replayedAt: 1 }))
 vi.mock('nuxt-convex-module/client', () => ({
-  useQuery: (query: { rows: unknown }) => ref(query.rows),
-  // The delivery feed's read, through useLiveQuery: it has answered.
-  useQuery_experimental: ({ query }: { query: { rows: unknown } }) => ref({ status: 'success', data: query.rows }),
+  // The credits' and the delivery feed's reads, through useLiveQuery: answered, or refused.
+  useQuery_experimental: ({ query }: { query: { rows: unknown, error?: Error } }) => ref(query.error ? { status: 'error', error: query.error } : { status: 'success', data: query.rows }),
   useConvex: () => ({ action: convexAction }),
 }))
 vi.mock('../../src/runtime/core/utils/namespace', () => ({
@@ -186,6 +186,16 @@ describe('the DevTools bridge plugin', () => {
     subscription.value = null
     await nextTick()
     expect(bridge.getSnapshot().billing).toMatchObject({ status: undefined, plan: 'free' })
+  })
+
+  it('starts every section although the credits cannot be read', () => {
+    namespaces.set('billing', { getCredits: { rows: undefined, error: new Error('Server Error') } })
+    const bridge = install()
+    bridge.activate()
+    const snapshot = bridge.getSnapshot()
+    expect([snapshot.active, snapshot.credits]).toEqual([true, []])
+    expect(snapshot.workspace).toMatchObject({ available: true, id: 'w1' })
+    expect(snapshot.webhooks).toHaveLength(1)
   })
 
   it('names who signed in and out: a session whose user is still loading has not settled', async () => {

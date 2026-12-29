@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { computed, provide, ref } from 'vue'
+import { computed, type MaybeRef, provide, ref, unref } from 'vue'
 import { makeFunctionReference } from 'convex/server'
 import { ConvexError } from 'convex/values'
 import type { OptimisticLocalStore } from 'convex/browser'
@@ -24,9 +24,13 @@ const seedRef = makeFunctionReference<'mutation'>('seed:default')
 let client: ConvexVueClient
 
 /** Mount useChat with a session, or without one: `signedIn: false` provides a signed-out state, `null` none at all. */
-function mount<T>(composable: () => T, signedIn: boolean | null = true) {
-  return mountWithConvex(client, composable, signedIn === null ? {} : { provide: () => provide(ConvexAuthStateKey, { isAuthenticated: computed(() => signedIn), isLoading: computed(() => false) } as never) })
+function mount<T>(composable: () => T, signedIn: MaybeRef<boolean> | null = true) {
+  return mountWithConvex(client, composable, signedIn === null ? {} : { provide: () => provide(ConvexAuthStateKey, { isAuthenticated: computed(() => unref(signedIn)), isLoading: computed(() => false) } as never) })
 }
+
+/** Whose session it is. */
+const user = ref<{ id: string } | null>(null)
+vi.mock('nuxt-convex-module/better-auth/client', () => ({ useBetterAuth: () => ({ user }) }))
 
 function seed(setup: (store: OptimisticLocalStore) => void) {
   void client.mutation(seedRef, {}, { optimisticUpdate: setup })
@@ -39,6 +43,7 @@ const page = (...messages: Array<{ id: string, role: 'user' | 'assistant', text:
 
 beforeEach(() => {
   client = new ConvexVueClient('https://127.0.0.1:3001', { logger: silentConnectLogger })
+  user.value = { id: 'ada' }
 })
 
 afterEach(() => {
@@ -117,6 +122,42 @@ describe('useChat', () => {
     expect(result.threadId.value).toBeUndefined()
   })
 
+  it('leaves the thread opened meanwhile alone when a send is answered late', async () => {
+    const answers: Array<{ resolve: (id: string) => void, reject: (error: unknown) => void }> = []
+    vi.spyOn(client, 'mutation').mockImplementation(() => new Promise((resolve, reject) => answers.push({ resolve, reject })) as never)
+    const { result: chat } = await mount(() => useChat(api, { threadId: 't1' }))
+
+    const answered = chat.send('A fox')
+    chat.threadId.value = 't2'
+    expect(chat.status.value).toBe('idle')
+    answers[0]!.resolve('t1')
+    expect(await answered).toBe('t1')
+    expect(chat.threadId.value).toBe('t2')
+
+    const refused = chat.send('A hare')
+    chat.newThread()
+    answers[1]!.reject(new ConvexError({ code: 'insufficient_credits', message: 'x', need: 1, balance: 0 }))
+    await expect(refused).rejects.toThrow()
+    expect([chat.threadId.value, chat.error.value]).toEqual([undefined, null])
+  })
+
+  it('takes what was shown as refused away with the thread it was refused in', async () => {
+    vi.spyOn(client, 'mutation').mockRejectedValue(new ConvexError({ code: 'insufficient_credits', message: 'x', need: 1, balance: 0 }))
+    const { result: chat } = await mount(() => useChat(api, { threadId: 't1' }))
+    await expect(chat.send('A fox')).rejects.toThrow()
+    expect(chat.status.value).toBe('error')
+    chat.threadId.value = 't2'
+    expect([chat.status.value, chat.error.value]).toEqual(['idle', null])
+  })
+
+  it('sends two messages of a new chat to one thread', async () => {
+    const mutation = vi.spyOn(client, 'mutation').mockResolvedValue('t9')
+    const { result: chat } = await mount(() => useChat(api))
+    await Promise.all([chat.send('A fox'), chat.send('And a hare')])
+    expect(mutation.mock.calls.map(([, args]) => args)).toEqual([{ text: 'A fox' }, { text: 'And a hare', threadId: 't9' }])
+    expect([chat.threadId.value, chat.status.value]).toEqual(['t9', 'idle'])
+  })
+
   it('rejects a refused send with what the server threw, and shows it in error', async () => {
     const refusal = new ConvexError({ code: 'insufficient_credits', meter: 'credits', balance: 5, need: 20 })
     vi.spyOn(client, 'mutation').mockRejectedValue(refusal)
@@ -159,6 +200,70 @@ describe('useChat', () => {
     seed(store => store.setQuery(refs.messages, firstPage('t2', 40), { page: [{ id: 'm3', role: 'user', text: 'Newest', status: 'done' }, { id: 'm2', role: 'assistant', text: 'Older', status: 'done' }], isDone: true, continueCursor: 'd' }))
     await flushPromises()
     expect([result.isLoadingMore.value, result.hasMore.value, result.messages.value.map(message => message.id)]).toEqual([false, false, ['m2', 'm3']])
+  })
+
+  it('forgets the conversation and its failure at sign-out, and shows the next person none of it', async () => {
+    const question = { id: 'm1', role: 'user' as const, text: 'A private question', status: 'done' }
+    const written = { threadId: 't1', paginationOpts: { numItems: 0, cursor: null }, streamArgs: { cursors: [] } }
+    seed((store) => {
+      store.setQuery(refs.messages, firstPage('t1'), page(question))
+      store.setQuery(refs.messages, written, { page: [], isDone: true, continueCursor: '', streams: [{ streamId: 's1', messageId: 'm2', start: 0, end: 1, text: 'A private answer' }] })
+    })
+    const signedIn = ref(true)
+    vi.spyOn(client, 'mutation').mockResolvedValueOnce('t1').mockRejectedValue(new ConvexError({ code: 'insufficient_credits', meter: 'credits', balance: 5, need: 20 }))
+    const { result } = await mount(() => useChat(api), signedIn)
+    await result.send('A private question')
+    await flushPromises()
+    await expect(result.send('More')).rejects.toBeTruthy()
+    expect(result.messages.value.map(message => message.text)).toEqual(['A private question', 'A private answer'])
+    expect(result.error.value).toMatchObject({ code: 'insufficient_credits' })
+
+    signedIn.value = false
+    user.value = null
+    await flushPromises()
+    expect(result.messages.value).toEqual([])
+    expect(result.error.value).toBeNull()
+
+    // Another person signs in, in the same tab: their chat starts empty, and never asks for the last one.
+    vi.mocked(client.mutation).mockRestore()
+    seed(store => store.setQuery(refs.messages, firstPage('t1'), undefined))
+    user.value = { id: 'bob' }
+    signedIn.value = true
+    await flushPromises()
+    expect(result.messages.value).toEqual([])
+    expect(result.threadId.value).toBeUndefined()
+  })
+
+  it('shows a person nothing of the last one\'s while the thread the page names is read again', async () => {
+    const signedIn = ref(true)
+    seed(store => store.setQuery(refs.messages, firstPage('t1'), page({ id: 'm1', role: 'assistant', text: 'A private answer', status: 'done' })))
+    const { result } = await mount(() => useChat(api, { threadId: 't1' }), signedIn)
+    await flushPromises()
+    expect(result.messages.value).toHaveLength(1)
+
+    signedIn.value = false
+    await flushPromises()
+    expect(result.messages.value).toEqual([])
+    seed(store => store.setQuery(refs.messages, firstPage('t1'), undefined))
+    user.value = { id: 'bob' }
+    signedIn.value = true
+    await flushPromises()
+    expect(result.messages.value).toEqual([])
+    expect(result.threadId.value).toBe('t1')
+  })
+
+  it('keeps the open thread when the same person signs in again', async () => {
+    const signedIn = ref(true)
+    vi.spyOn(client, 'mutation').mockResolvedValue('t1')
+    const { result } = await mount(() => useChat(api), signedIn)
+    await result.send('Hello')
+    signedIn.value = false
+    user.value = null
+    await flushPromises()
+    user.value = { id: 'ada' }
+    signedIn.value = true
+    await flushPromises()
+    expect(result.threadId.value).toBe('t1')
   })
 
   it('removes a thread, closing it when it was open', async () => {

@@ -69,7 +69,7 @@ describe('the welcome grant', () => {
   it('grants the catalog\'s units keyed by the entity, and schedules nothing after: the ledger wrote the balance with the grant', async () => {
     const credits = welcome()
     expect(await credits.run(credits.ctx, 'ws_1')).toBe('granted')
-    expect(credits.refund).toHaveBeenCalledWith(credits.ctx, { userId: 'ws_1', meter: 'credits', value: 8, externalId: 'welcome:ws_1', metadata: { reason: 'welcome' } })
+    expect(credits.refund).toHaveBeenCalledWith(credits.ctx, { userId: 'ws_1', meter: 'credits', value: 8, externalId: 'welcome:ws_1' })
     expect(credits.scheduler.runAfter).not.toHaveBeenCalled()
     expect(welcomeKey('ws_1')).toBe('welcome:ws_1')
   })

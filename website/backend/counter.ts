@@ -1,8 +1,7 @@
 import { ShardedCounter } from '@convex-dev/sharded-counter'
 import { ConvexError, v } from 'convex/values'
 import { components } from './_generated/api'
-import type { MutationCtx } from './_generated/server'
-import { mutation, query } from './_generated/server'
+import { internalMutation, internalQuery, mutation, query } from './_generated/server'
 
 // Each visitor's counters, kept by the sharded counter the scaffold mounts:
 // a count is spread over several documents, so increments from many tabs at
@@ -26,21 +25,22 @@ const MAX_STEP = 1000
 
 const keyOf = (userId: string, name: string) => `${userId}:${name}`
 
-/** Reset every counter of a visitor's, when their data is cleared. */
-export async function resetCounters(ctx: MutationCtx, userId: string): Promise<void> {
-  for (const name of COUNTER_NAMES) await counter.reset(ctx, keyOf(userId, name))
-}
+// A visitor's counters join their account's export and its erasure (the
+// `account` key of backend.ts, which scripts/sync-panels.mjs adds them to).
+export const exportFor = internalQuery({
+  args: { userId: v.string() },
+  handler: async (ctx, { userId }) =>
+    Object.fromEntries(await Promise.all(COUNTER_NAMES.map(async name => [name, await counter.count(ctx, keyOf(userId, name))] as const))),
+})
 
-/**
- * Start a visitor's `demo` counter at `value` when it reads zero: never
- * written, reset, or brought back to zero. A count is left as it is.
- */
-export async function seedCounter(ctx: MutationCtx, userId: string, value: number): Promise<boolean> {
-  const key = keyOf(userId, 'demo')
-  if (await counter.count(ctx, key) !== 0) return false
-  await counter.add(ctx, key, value)
-  return true
-}
+export const forgetFor = internalMutation({
+  args: { userId: v.optional(v.string()), email: v.optional(v.string()) },
+  handler: async (ctx, { userId }) => {
+    // A counter has an account: an address alone has none.
+    if (userId !== undefined) for (const name of COUNTER_NAMES) await counter.reset(ctx, keyOf(userId, name))
+    return { done: true }
+  },
+})
 
 export const get = query({
   args: { name: v.optional(counterName) },

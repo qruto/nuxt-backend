@@ -124,7 +124,7 @@ export const FINDING_DOCS = {
   'email-webhook-secret': {
     checks: '`EMAIL_WEBHOOK_SECRET` is visible locally or set on the deployment.',
     why: 'Without it, delivery events are refused and `useEmailStatus` stays at `sent`.',
-    fix: 'Add the endpoint\'s signing secret to `.env.local` and push it.',
+    fix: '`npx nuxt-backend email sync` creates or finds the webhook, and stores its secret on the deployment.',
   },
   'deployment-email-api-key': {
     checks: '`EMAIL_API_KEY` is set on the deployment.',
@@ -140,7 +140,7 @@ export const FINDING_DOCS = {
   'deployment-email-webhook-secret': {
     checks: '`EMAIL_WEBHOOK_SECRET` is set on the deployment.',
     why: 'Without it, delivery events are refused and `useEmailStatus` stays at `sent`.',
-    fix: 'Push it from `.env.local`: `npx nuxt-backend env push`, or `doctor --fix`.',
+    fix: 'Run `npx nuxt-backend email sync`, which stores the webhook\'s secret there, or `doctor --fix`.',
   },
   'email-webhook-route': {
     checks: 'An unsigned empty POST to `/email/events` on the site URL: `404` is not mounted and fails; `503` is mounted but fail-closed, its secret unset, and warns; any other 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns.',
@@ -215,7 +215,7 @@ export const FINDING_DOCS = {
     fix: 'Put the key back in `defineBackend`, or, to drop the domain for good, delete the table\'s one row in the backend component\'s data (`npx convex dashboard`). Nothing removes it for you.',
   },
   'billing-organization': {
-    checks: '`BILLING_ACCESS_TOKEN` is visible locally and the provider answers with it for the billing environment `BACKEND_ENVIRONMENT` names (the provider\'s sandbox unless it is `production`). It also warns when the deployment holds `BILLING_ACCESS_TOKEN` and the env doctor reads here does not (the process env alone under `--prod`): the provider checks were skipped then, and it says how to run them. It warns too when the provider the token is for is not settled, since doctor sends it to none: `BILLING_PROVIDER` is a name the package does not know, the deployment\'s cannot be read, or only `.env.local` names one for a production token.',
+    checks: '`BILLING_ACCESS_TOKEN` is visible locally and the provider answers with it for the billing environment `BACKEND_ENVIRONMENT` names (the provider\'s sandbox unless it is `production`). It also warns when the deployment holds `BILLING_ACCESS_TOKEN` and the env doctor reads here does not (the process env alone under `--prod`): the provider checks were skipped then, and it says how to run them. It warns too when the provider the token is for is not settled, since doctor sends it to none: `BILLING_PROVIDER` is a name the package does not know, it is not set beside the token and the deployment cannot be read, or only `.env.local` names one for a production token.',
     why: 'The cross-checks of the provider\'s settings below need it; they are skipped without it.',
     fix: 'Create a token for the environment you sync (an expired one, or one from the other environment, is refused). For a token kept on the deployment only, run doctor with it in the env: `BILLING_ACCESS_TOKEN=<the deployment\'s token> npx nuxt-backend doctor --only billing`. For a provider that is not settled, set `BILLING_PROVIDER` beside the token.',
   },
@@ -307,7 +307,7 @@ export const FINDING_DOCS = {
   'agent-files': {
     checks: '`AGENTS.md` holds the `nuxt-backend` section the app\'s installed version writes (or the version-free one the templates ship), with its markers paired, `.mcp.json` has the `nuxt-backend` server (the developer MCP server), and every skill copy in `.agents/skills/` (and every copy of its own in `.claude/skills/`) is one the installed version ships, as it ships it: line endings and dotfiles aside. A project with no `AGENTS.md`, or with none or only some of the skills, passes with a note.',
     why: 'The section points coding agents at the skills in `node_modules`, which match the installed version, and agents read the copies in `.agents/skills/` on their own; a stale copy, or one of a skill the version no longer ships, sends them to names another version had.',
-    fix: 'Run `npx nuxt-backend init --agents`: it rewrites only the section, adds the developer MCP server, and replaces the stale skill copies or removes them. A skill the project\'s `skills-lock.json` lists belongs to the skills CLI, which `init` leaves it to: `npx skills add ./node_modules/nuxt-backend/skills --skill \'*\' -y` reinstalls the installed version\'s. When the markers don\'t pair up, keep one start and one end marker around the section, or delete every marker, first.',
+    fix: 'Run `npx nuxt-backend init --agents`: it rewrites only the section, adds the developer MCP server, and replaces the stale skill copies. It removes a copy only of a skill the package has retired; delete or rename any other `nuxt-backend-*` skill the finding names yourself. A skill the project\'s `skills-lock.json` lists belongs to the skills CLI, which `init` leaves it to: `npx skills add ./node_modules/nuxt-backend/skills --skill \'*\' -y` reinstalls the installed version\'s. When the markers don\'t pair up, keep one start and one end marker around the section, or delete every marker, first.',
   },
   'env-example': {
     checks: 'The app\'s `.env.example` lists every name the package\'s own lists (the file `init` writes) for each capability the app uses, set or commented out (`# NAME=`), and lists no name that neither the package nor the app\'s code reads: one that is not the package\'s, not the platform\'s, Nuxt\'s or the host\'s by its prefix (`CONVEX_`, `NUXT_`, `NITRO_`, `VERCEL_`, `SENTRY_`, …), and that no source or config file of the app names, its `.github` workflows included. A capability counts as used when the file lists one of its names or the env here (`.env`, `.env.local`, the shell) sets one; the backend\'s own names always count, so an app that dropped billing is not asked for the billing names. It warns, naming each one. No `.env.example`, no finding; one it cannot read (a folder of that name, a file you may not read) warns, and the other checks still run.',
@@ -354,7 +354,7 @@ export const FINDING_DOCS = {
     fix: 'Name an [image provider](/docs/build/ai/content-safety/providers) in `defineBackend({ ai: { moderation: { contentSafety } } })`, or a classifier that reads images and that a host in the region serves, in `defineBackend({ ai: { moderation: { model } } })`. See [Content safety](/docs/build/ai/content-safety).',
   },
   'ai-moderation-providers': {
-    checks: 'The moderation providers a backend file names in `defineBackend({ ai: { moderation } })` (`azure`, `openai`, `arachnid-shield`): a backend that checks images has a known-abuse match; and, where `defineBackend({ ai: { inferenceRegion: \'eu\' } })` pins processing to the EU, `azureContentSafety({ region })` names an EU region. With no provider named, nothing needs one.',
+    checks: 'The moderation providers a backend file names in `defineBackend({ ai: { moderation } })` (`azure`, `openai`, `arachnid-shield`, or one of the app\'s own): a backend that checks images has a known-abuse match; and, where `defineBackend({ ai: { inferenceRegion: \'eu\' } })` pins processing to the EU, `azureContentSafety({ region })` names an EU region. With no provider named, nothing needs one.',
     why: 'Without a known-abuse match, an upload of known child sexual abuse material reaches the other providers. A resource outside the EU processes images there.',
     fix: 'Add `knownAbuse: { provider: \'arachnid-shield\' }`. Create the Content Safety resource in an EU region and name it. See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
@@ -399,7 +399,7 @@ export const FINDING_DOCS = {
     fix: 'On Vercel, set production\'s own `PROTECTION_PROOF_SECRET` in the app\'s env and on the deployment (`npx convex env set --prod PROTECTION_PROOF_SECRET`), and link the project (`vercel link`) so doctor sees it. Elsewhere, set `NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY` for the app and `PROTECTION_CHALLENGE_SECRET_KEY` on the deployment. See [Turn on bot protection](/docs/build/auth/sign-in/bots).',
   },
   'protection-proof': {
-    checks: 'The proof secret both sides hold: present on each, at least 32 characters, and the same value. With the secret here and on the deployment, doctor signs a proof for an empty sign-in code request with it, for the site URL it probes, and sends that: the deployment refuses it (`forbidden`, `bot_check`) when the secrets differ or that site URL is not its own `CONVEX_SITE_URL`, and answers anything else when they match. The request sends nothing and spends no limit, and the value never leaves this machine. Under `--prod` only the process env speaks for the app (`vercel env pull`), never `.env.local`, and it warns when production\'s secret shares a key with `.env.local`\'s.',
+    checks: 'The proof secret both sides hold: present on each, at least 32 characters, and the same value. With the secret here and on the deployment, doctor signs a proof for an empty sign-in code request with it, for the site URL it probes, and sends that: the deployment refuses it (`forbidden`, `bot_check`) when the secrets differ or that site URL is not its own `CONVEX_SITE_URL`, and answers that the address is missing when they match. Any other answer is a warning: nothing checked the proof. The request sends nothing and spends no limit, and the value never leaves this machine. Under `--prod` only the process env speaks for the app (`vercel env pull`), never `.env.local`, and it warns when production\'s secret shares a key with `.env.local`\'s.',
     fails: 'the deployment refuses the proof signed here, or, outside production, it takes proofs while the dev server has no secret to sign them with and no challenge stands in',
     why: 'The deployment refuses every protected request without a proof that passes: two different secrets refuse everyone, and a secret only on the app\'s side leaves the deployment\'s own URL open to anyone who skips the app. A proof names its deployment, so development\'s never passes on production; production holds its own secret all the same, so a leaked `.env.local` leaks nothing of it.',
     fix: 'In development, one value in `.env.local` and on the dev deployment: `npx nuxt-backend env push --force PROTECTION_PROOF_SECRET`. On production, its own value, generated with `openssl rand -base64 32` and set on the deployment (`npx convex env set --prod PROTECTION_PROOF_SECRET`) and in the app host\'s production env, never pushed from `.env.local`.',
@@ -426,7 +426,7 @@ export const FINDING_DOCS = {
   'protection-guest-jobs': {
     checks: 'Whether a job queue open to signed-out visitors (`guest` on `backend.ai.defineQueue` or a kind) has `PROTECTION_PROOF_SECRET` on the deployment. No finding when no visitor may start a job.',
     why: 'A guest job needs a proof that names its visitor, signed with `PROTECTION_PROOF_SECRET` like the visitor cookie: without it, every guest job is refused.',
-    fix: 'Add `PROTECTION_PROOF_SECRET` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production); the Nuxt server needs the same value ([Let guests generate](/docs/build/ai/jobs/priority#guests)).',
+    fix: 'Add `PROTECTION_PROOF_SECRET` to `.env.local` and run `npx nuxt-backend env push`; the Nuxt server needs the same value. Production takes a secret of its own, set by hand on the deployment and on the app\'s host ([Let guests generate](/docs/build/ai/jobs/priority#guests)).',
   },
   'deployment-protection-proof-secret': {
     checks: '`PROTECTION_PROOF_SECRET` is set on the deployment. Unset passes: the deployment then takes no proof. It warns when `.env.local` holds one the deployment lacks.',
@@ -478,7 +478,7 @@ export const FINDING_DOCS = {
   'deployment-email-dev-inbox': {
     checks: '`EMAIL_DEV_INBOX`, the dev inbox\'s page reader, once it is set (unset, `getSandboxInbox` answers nothing and there is usually no finding). Set outside production passes. Set on a deployment whose `BACKEND_ENVIRONMENT` is `production` warns, and under `--prod` so does a production that is not a deliberate `sandbox`. Under `--prod`, a deliberate `sandbox` whose `backend/backend.ts` re-exports `nuxt-backend/api`, `getSandboxInbox` with it, warns while it is unset: the demo publishes an inbox that answers nothing.',
     why: 'The reader is opt-in and never answers on production: left set there, the variable says the inbox is published when it is not.',
-    fix: 'On production, remove it: `npx convex env remove --prod EMAIL_DEV_INBOX`. `npx nuxt-backend dev` sets it on dev deployments and `npx nuxt-backend deploy --sandbox` on a sandbox; set it by hand on a preview that publishes the inbox.',
+    fix: 'On production, remove it: `npx convex env remove --prod EMAIL_DEV_INBOX`. `npx nuxt-backend dev` sets it on dev deployments and `npx nuxt-backend deploy --sandbox` on a sandbox; set it by hand on a preview that publishes the inbox: administrators use a passkey there ([Become the administrator of a preview](/docs/ship/deploy/previews#become-the-administrator-of-a-preview)).',
   },
   'email-sender-domain': {
     checks: 'What production reports of its own email (`posture:email`, run with production\'s admin key; the deployment asks the email provider with its own `EMAIL_API_KEY`, and only derived facts come back): the domain of `EMAIL_FROM` is verified in the provider account that key belongs to, with sending on. Verified passes; partly verified, or verified with a record the provider no longer finds (`temporary_failure`), warns; not verified, not in the account, sending off, or an `EMAIL_FROM` that holds no address fails. A key the provider refuses (deleted, inactive, suspended) fails too; a key that may only send, a provider that does not answer, and a deployment that does not report (a release before `posture:email`, or a Convex CLI that cannot reach production or times out) warn. No finding without `EMAIL_FROM` or `EMAIL_API_KEY`: their `deployment-*` findings report those.',
@@ -550,11 +550,10 @@ export const FINDING_DOCS = {
     fix: 'Run `npx nuxt-backend billing sync` against the provider (with `--prod` for production): it creates or updates each product and writes its id to `billing.generated.ts` ([Stripe, Dodo and Creem](/docs/build/billing/providers)).',
   },
   'billing-adapter-token': {
-    checks: 'On Stripe or Creem, `BILLING_ACCESS_TOKEN` visible here is a key of the environment billed: a test key for the sandbox, a live one for production; on Stripe, a secret or restricted key (`sk_…`, `rk_…`). No finding when it fits, without a token, or on Dodo, whose keys do not say. Not under `--prod`: the key that bills there is production\'s own, which doctor does not read.',
+    checks: 'On Stripe or Creem, `BILLING_ACCESS_TOKEN` visible here is a key of the environment billed: a test key for the sandbox, a live one for production; on Stripe, a secret or restricted key (`sk_…`, `rk_…`). No finding when it fits, without a token, or on Dodo, whose keys do not say. Under `--prod` it reads the shell\'s key, for the environment production bills in; production\'s own is not read.',
     fails: 'the key is another environment\'s, or not a Stripe key',
-    devOnly: true,
-    why: 'A live key in development charges real cards, and a test key in production sells nothing.',
-    fix: 'Put the key of the environment billed in `.env.local` and run `npx nuxt-backend env push` (`--prod` for production).',
+    why: 'A deployment refuses to bill with a key of the other mode: a live key in development would charge real cards, and a test key in production would sell to a test card.',
+    fix: 'Put the test-mode key in `.env.local` and run `npx nuxt-backend env push --force BILLING_ACCESS_TOKEN`. Set the live one with `npx convex env set --prod BILLING_ACCESS_TOKEN`.',
   },
   'billing-adapter-promotions': {
     checks: 'The catalog declares promotions (`discounts`) still running that the provider can\'t apply: on Dodo and Creem, which take none from the catalog, or on Stripe before `billing sync` made them. A checkout that names one is refused, and the pricing page offers none. No finding without one.',

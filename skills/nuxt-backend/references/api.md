@@ -35,7 +35,7 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useTwoFactor()` | The authenticator app as a second step after a sign-in code (TOTP), for the signed-in account: turn it on (`start`, then `confirm` with the app's first code), off, and new backup codes. |
 | `useRoomPresence()` | Who is here: keep the signed-in person in a room (a page, a document, `workspace:<id>`) while the page is open and visible, and list who else is there, live. |
 | `useSessions()` | Device-session management: list, revoke one, revoke the rest. |
-| `useSignInAlerts()` | What an account shows around its sign-ins, without the markup: the latest sign-ins from a device it had not used before, and with its recovery code (the ones the person is also emailed about), each with its device and time, and a button that signs that session out while it is still signed in and is not this browser's. |
+| `useSignInAlerts()` | What an account shows around its sign-ins, without the markup: the latest sign-ins from a device it had not used before, and with its recovery code (the ones the person is also emailed about), each with its device and time, and a button that signs that device out while it is still signed in and is not this browser. |
 | `useReauthentication()` | Asking the person to confirm it is them before a sensitive action: the client half of `requireRecentSignIn` and of the routes that take a recent sign-in. |
 | `useAuditLog()` | The activity trail, a page at a time: the signed-in account's own (sign-ins, passkeys, email and session changes, workspaces joined, an administrator's actions on it), the active workspace's for its owners and admins, or every event for administrators. |
 | `useAccount()` | The account itself: its profile, its export and its deletion. |
@@ -102,7 +102,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `useAdminUsers()` | `<AdminUsers>` without its markup: every account a page at a time, the search, the account open in the drawer, and what an administrator does to it (its role, a ban, its sessions, acting as it), one at a time, behind a recent sign-in where it needs one. |
 | `useAdminWorkspaces()` | `<AdminWorkspaces>` without its markup: every workspace a page at a time, the search, the workspace open in the drawer with its members, and acting inside it as one of them. |
 | `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the app's copy joined with the live prices (`usePricing`) at the interval shown, each marked current, requested, an upgrade or a downgrade against the subscription (`useBilling`) by its plan and interval; the packs; what each card's button does (a checkout with the address's campaign, a subscriber's switch confirmed in one step, a cancellation, a sign-in link that comes back to the plan picked); and the actions themselves, one at a time, a failure held in `error` rather than thrown. |
-| `useWorkspaceBilling()` | The billing section of `/settings` without its markup: the state the plan is in, in the order the section tries them (a gifted plan, a failed payment, a pause, a cancellation or a plan change set for the period's end, a trial, else active), a read that failed as a failure rather than a plan, a return from checkout still finishing as busy, and what each state calls for, with the rules each offer follows: a switch only while nothing is scheduled, a pause only while none is, and its resume date counted the way the provider counts months. |
+| `useWorkspaceBilling()` | The billing section of `/settings` without its markup: the state the plan is in, in the order the section tries them (a gifted plan, a failed payment, a pause, a cancellation, a pause or a plan change set for the period's end, a trial, else active), a read that failed as a failure rather than a plan, a return from checkout still finishing as busy, and what each state calls for, with the rules each offer follows: a switch only while nothing is scheduled, a pause only while none is, and its resume date counted the way the provider counts months. |
 | `useBillingCheckoutLink()` | `<BillingCheckoutLink>` without its markup: create a checkout session for one item of the catalog when the person asks, and open it. |
 | `useBillingPortalLink()` | `<BillingPortalLink>` without its markup: open the provider's customer portal, where a subscriber manages payment methods and invoices. |
 | `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
@@ -227,7 +227,7 @@ Types: `AccessDeniedData`, `PageAccessRules`, `AdminTabMeta`, `ModuleOptions`.
 | `isReportable()` | Whether a failure is worth a report: a crash or an app's own error (no catalog code), or a service that cannot serve the call (`unavailable`). |
 | `MONITORING_TAGS` | The tags an event about a backend call carries. |
 | `reportError()` | Report an error to the monitoring service, from an action. |
-| `DEFAULT_LIMITS` | The package's default rate limits — `emailOtp`, `emailOtpGlobal`, `emailOtpAttempt`, `emailChange`, `billingSync`, `ai`, `aiBudget`, `aiGlobal`, `admin`, `invitation`, `invitationGlobal`, `workspaceCreate`, `accountDelete`, `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`, `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`, `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`, `write` and `upload` — guarding the flows the package itself drives. |
+| `DEFAULT_LIMITS` | The package's default rate limits — `emailOtp`, `emailOtpGlobal`, `emailOtpAttempt`, `emailChange`, `billingSync`, `ai`, `aiBudget`, `aiGlobal`, `admin`, `invitation`, `invitationGlobal`, `workspaceCreate`, `accountDelete`, `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`, `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`, `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`, `reportAnonymousGlobal`, `write` and `upload` — guarding the flows the package itself drives. |
 | `DAY` | Re-exported from `@convex-dev/rate-limiter`. |
 | `HOUR` | Re-exported from `@convex-dev/rate-limiter`. |
 | `MINUTE` | Re-exported from `@convex-dev/rate-limiter`. |
@@ -257,6 +257,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `chooseStorage` | `backend:chooseStorage`: a public mutation of account. |
 | `claimGift` | `backend:claimGift`: a public action of billing, with the `billing` key. |
 | `claimReferral` | `backend:claimReferral`: a public mutation of referrals, with the `referrals` key. |
+| `closeReports` | `backend:closeReports`: an internal mutation of admin, with the `admin.reports` key. |
 | `completeOnboarding` | `backend:completeOnboarding`: a public mutation of account. |
 | `confirmEmailTopic` | `backend:confirmEmailTopic`: a public mutation of email. |
 | `createCheckout` | `backend:createCheckout`: a public action of billing, with the `billing` key. |
@@ -376,6 +377,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `sendEmailPreview` | `backend:sendEmailPreview`: an internal mutation of email. |
 | `sendHeartbeat` | `backend:sendHeartbeat`: a public mutation of presence, with the `presence` key. |
 | `sendNotice` | `backend:sendNotice`: a public action of admin, with the `admin.reports` key. |
+| `sendSequenceEmail` | `backend:sendSequenceEmail`: an internal mutation of email. |
 | `setAccessPhase` | `backend:setAccessPhase`: a public mutation of access. |
 | `setEmailTopic` | `backend:setEmailTopic`: a public mutation of email. |
 | `setFlag` | `backend:setFlag`: a public mutation of flags. |
@@ -385,6 +387,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `startFreePlan` | `backend:startFreePlan`: an internal action of billing, with the `billing` key. |
 | `submitContactMessage` | `backend:submitContactMessage`: a public action of email, with the `email.contact` key. |
 | `subscribePush` | `backend:subscribePush`: a public mutation of notifications. |
+| `sweepSequence` | `backend:sweepSequence`: an internal mutation of email. |
 | `syncEmail` | `backend:syncEmail`: an internal action of email. |
 | `syncEntitlements` | `backend:syncEntitlements`: a public action of billing, with the `billing` key. |
 | `syncInbound` | `backend:syncInbound`: an internal action of email. |
@@ -463,7 +466,7 @@ Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, 
 | `MAX_SIGNED_URL_TTL` | The longest a signed URL works: seven days. |
 | `SIGNED_URL_TTL` | How long a signed URL works by default: an hour. |
 | `sniffContentType()` | The type a file is, read from its signature (its first bytes), or `null` for one the package does not recognise. |
-| `stripImageMetadata()` | An image's bytes without its EXIF, XMP, IPTC and GPS data, its container rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and WebP. |
+| `stripImageMetadata()` | An image's bytes without the data hidden in it, its container rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and WebP. |
 
 Types: `RoomMember`, `PresenceOptions`, `SearchOptions`, `AcceptUploadOptions`, `FileOwner`, `ResolvedShareLink`, `ShareableOptions`, `ShareLink`, `StoredFile`, `WorkflowId`, `WorkflowStatus`, `StorageOptions`.
 
@@ -638,7 +641,7 @@ Rotate AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET with no downt
 - `--cwd`: Project directory
 - `<name>`: The secret: AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET
 - `--prod`: Rotate production's secret
-- `--retire`: AUTH_SECRET: retire the old value now, not after the 30-day window (after a leak)
+- `--retire`: AUTH_SECRET, after a leak: make a new value and end every other now, not after the 30-day window
 - `--dry-run`: Print the plan, and write nothing
 - `--yes`: Confirm the write to production
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
@@ -666,10 +669,10 @@ Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Po
 Compare the provider BILLING_PROVIDER names with billing.catalog.ts and billing.generated.ts: doctor's billing findings, and each product, price and webhook endpoint billing sync would create, change or archive, or reports as drift. Reads only, on every provider.
 
 - `--cwd`: Project directory
-- `--prod`: Check production: its provider environment, deployment and webhook endpoint
+- `--prod`: Check production: its deployment, the billing environment that deployment is set to, and its webhook endpoint
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ environment, findings, differences, webhook }`: `findings` are doctor's billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), and `webhook` the endpoint as the sync would leave it.
+`--json`: the envelope, whose `data` is `{ environment, findings, differences, warnings, webhook }`: `findings` are doctor's billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), `warnings` its `warn` entries, and `webhook` the endpoint as the sync would leave it.
 
 ### `npx nuxt-backend billing reset`
 
@@ -712,7 +715,7 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 
 ### `npx nuxt-backend email sync`
 
-Create the email topics, the accounts' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment's webhook at every event the package reads (storing a new webhook's secret), read each sender's region and DMARC, and sync the support inbox.
+Create the email topics, the accounts' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment's webhook at every event the package reads (storing its signing secret where the deployment has none), read each sender's region and DMARC, and sync the support inbox.
 
 - `--cwd`: Project directory
 - `--prod`: Sync production's email account and write the production deployment
@@ -811,14 +814,14 @@ A refusal is a `ConvexError` with one of these codes; `getBackendError(error)` r
 | Code | Status | Meaning |
 |---|---|---|
 | `unauthenticated` | 401 | Nobody is signed in, or the session is gone. |
-| `forbidden` | 403 | Signed in, but not allowed; `reason` says why (`banned`, `role`, `permission`, `not_member`, `workspace_role`, `admin_only`, `not_owner`, `impersonating`, `admin_target`, `sign_in_refused`, `already_subscribed`, `not_billing_manager`, `gift_refused`, `gift_refunded`, `not_recipient`, `no_email`, `bot_check`, `other_account`, `flag_off`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`, `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal also carries `kind`, the required consent not yet accepted at its latest version. A `ticket_required` refusal also carries `phase`, the launch phase that asks for a ticket, and `invite`, how the invite code given checked (`expired`, `used-up`, `revoked`, `unknown`), when one was. |
+| `forbidden` | 403 | Signed in, but not allowed; `reason` says why (`banned`, `role`, `permission`, `not_member`, `workspace_role`, `admin_only`, `not_owner`, `impersonating`, `admin_target`, `sign_in_refused`, `already_subscribed`, `not_billing_manager`, `gift_refused`, `gift_refunded`, `not_recipient`, `no_email`, `bot_check`, `other_account`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`, `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal also carries `kind`, the required consent not yet accepted at its latest version. A `ticket_required` refusal also carries `phase`, the launch phase that asks for a ticket, and `invite`, how the invite code given checked (`expired`, `used-up`, `revoked`, `unknown`), when one was. |
 | `reauthentication_required` | 403 | The call is a sensitive action, and the session's sign-in is older than it takes: sign in again (`useReauthentication`), then retry. Better Auth's own refusals of a session too old for its route read as this code too. |
 | `no_workspace` | 409 | The call needs an active workspace and there is none. |
 | `rate_limited` | 429 | A named limit is spent; `retryAfter` is in milliseconds. The job queue's budget (`limit: 'jobBudget'`) also names the `plans` on sale whose tier would fit the job now, in pricing order. |
 | `insufficient_credits` | 402 | The balance can't cover the spend. |
 | `feature_required` | 402 | The billing entity's plan does not include the feature the call needs; `plans` names the catalog plans on sale that do, in pricing order (none when no plan on sale includes it). |
 | `quota_exceeded` | 402 | The billing entity's plan allows `limit` of the `quota`, `used` are held, and `amount` more do not fit; `plans` names the catalog plans on sale that allow enough, in pricing order. |
-| `invalid_input` | 400 | An argument the call refuses; `field` names it, and `reason` says why when the field alone does not (`otp_expired`, `passkey_cancelled`, `no_password`, `retired`, `has_account`). A job bigger than any budget of the queue is `over_budget` on `cost`, with its `need` and the owner's `units`; a step's model refusing the content is `content_blocked` on `prompt`. |
+| `invalid_input` | 400 | An argument the call refuses; `field` names it, and `reason` says why when the field alone does not (`otp_expired`, `passkey_cancelled`, `no_password`, `retired`, `has_account`). A job bigger than any budget of the queue is `over_budget` on `cost`, with its `need` and the owner's `units`; one whose arguments are too large is `oversized` on `args`, both in bytes; a step's model refusing the content is `content_blocked` on `prompt`. |
 | `not_ready` | 409 | There is nothing to act on yet, and retrying will not change that: `reason` says what has to happen first (`no_customer`, `not_synced`, `no_catalog`, `not_paid`, and `no_budget`: AI on a sandbox deployment whose AI domain sets no `spendLimit`). An order's refund that waits for another one is `refund_pending`, the one that does pass: at `until`, in epoch ms, at the latest; without one, once the provider settles a refund it holds as pending. |
 | `unavailable` | 503 | A service can't serve the call; `service` and `reason` say which and why. Only `provider_refused` may pass on a retry; the others need the deployment fixed, but a kill switch's (`signups_paused`, `checkout_paused`, `ai_paused`, service `signups`, `checkout` or `ai`), which an administrator turns off, billing's `not_launched` (a production deployment with no provider token or production catalog yet), which launching it ends, and its `refund_refused` (the provider declined this refund request, which refunded nothing more: a balance short of it, which passes once it is topped up, or a payment refunded already, still being refunded, past its window, disputed, or one whose refund failed before (Stripe takes no other); the server error names which, by the provider's code, and what to settle there: a gift refund that failed at once has no code, and its error points to the refund on the payment in the provider's dashboard). Nothing throws service `backend` with reason `unexpected`: it is how a composable's `error` reads a failure without a code (a crash, an app's own error), and says nothing about whether a service is down. |
 
@@ -994,7 +997,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `PUSH_PUBLIC_KEY` | notifications | deployment | optional | the in-app inbox and email notifications work, but web push does not: `getPushConfig` answers no key, so `usePushSubscription` reads unsupported |
 | `PUSH_PRIVATE_KEY` | notifications | deployment | optional | as without PUSH_PUBLIC_KEY: the two sign together |
 | `PROTECTION_PROOF_SECRET` | protection | both | optional | the auth routes that send a code take no proof of a bot check: on Vercel, BotID still refuses the bots that come through the app, but not the ones that call the deployment's own URL |
-| `PROTECTION_CLIENT_IP_HEADER` | protection | app | optional | the app's server takes a visitor's address from the connection, or behind a proxy on a private network from the last public entry of `x-forwarded-for`: behind a CDN, that is the CDN's address, so visitors share one rate limit per address |
+| `PROTECTION_CLIENT_IP_HEADER` | protection | app | optional | the app's server takes a visitor's address from the connection, or behind a proxy on a private network from the last public entry of `x-forwarded-for`: behind a CDN, that is the CDN's address, so visitors share one rate limit per address. On Vercel, Cloudflare, Netlify, Deno Deploy and AWS Lambda it reads the header the host writes. A server built with Nitro's `bun` or `deno-server` preset is not told who connects, so it reads no address, and visitors share that limit too |
 | `PROTECTION_CHALLENGE_SECRET_KEY` | protection | deployment | optional | the deployment verifies no challenge answer, so off Vercel nothing checks for bots |
 | `MONITORING_DSN` | monitoring | deployment | optional | the backend reports nothing: errors in its actions and its cron check-ins go nowhere (the browser and the Nuxt server report on the DSN the app reads, and in dev a local error log stands in) |
 | `NUXT_PUBLIC_BACKEND_URL` | data | app | optional | derived from the deployment the platform CLI names in .env.local; set it to point at another deployment |
@@ -1008,7 +1011,7 @@ Names agents guess instead: `api.backend.getAuthUser`, not `api.auth.getCurrentU
 
 - auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`
 - billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`
-- email: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `listAnnouncements`, `dismissAnnouncement`, `getAdminAnnouncements`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `listAdminSuppressions`, `liftSuppression`
+- email: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `sendSequenceEmail`, `sweepSequence`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `listAnnouncements`, `dismissAnnouncement`, `getAdminAnnouncements`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `listAdminSuppressions`, `liftSuppression`
 - audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`, `runHooks`
 - notifications: `listNotifications`, `getUnreadCount`, `markNotificationsRead`, `getNotificationChannels`, `setNotificationChannel`, `getPushConfig`, `subscribePush`, `unsubscribePush`, `runDelivery`
 - account: `exportAccountData`, `getAccountExport`, `runErasure`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`

@@ -9,17 +9,11 @@
 import { z } from 'zod'
 import { deploymentOf, envelope } from '../cli/contract'
 import { envPushOutcome } from '../cli/env'
-import { runUpgrade, upgradeEnvelope, upgradeRefusal } from '../cli/upgrade'
+import { runUpgrade, upgradeEnvelope } from '../cli/upgrade'
 import { diagnose, doctorEnvelope, repair, repairsFor } from '../diagnostics/engine'
-import { devPushRefusal, runEnvPush } from '../env-push'
+import { runEnvPush } from '../env-push'
 import { capabilityArg, toStderr } from './project'
 import { defineTool, messageOf, ToolRefusal, writeArgs, writes, type DevTool } from './tools'
-
-/** A dev deploy key's refusal as the agent reads it: nothing changed, and why. */
-function refuseForeignKey(rootDir: string, command: string): void {
-  const refusal = devPushRefusal(rootDir)
-  if (refusal) throw new ToolRefusal(`${command} refused, and nothing changed: ${refusal}`)
-}
 
 export function writeTools(): DevTool[] {
   return [
@@ -32,7 +26,6 @@ export function writeTools(): DevTool[] {
       run: async ({ only, ...args }, { rootDir }) => {
         const scope = { prod: false, ...(only?.length ? { only } : {}) }
         if (!writes(args)) return doctorEnvelope(await diagnose(rootDir, scope), { prod: false, dryRun: true, repairs: repairsFor(scope.only).map(planned => planned.name) })
-        refuseForeignKey(rootDir, 'doctor --fix')
         const repaired = await repair(rootDir, { ...scope, print: toStderr, interactive: false, yes: true })
         const diagnosis = await diagnose(rootDir, repaired.deployedNames === undefined ? scope : { ...scope, deployedNames: repaired.deployedNames })
         return doctorEnvelope(diagnosis, { prod: false, dryRun: false, repairs: repaired.repairs, failedRepairs: repaired.failed })
@@ -46,8 +39,6 @@ export function writeTools(): DevTool[] {
       readOnly: false,
       run: async (args, { rootDir }) => {
         const dryRun = !writes(args)
-        const refusal = upgradeRefusal(rootDir, false)
-        if (refusal) throw new ToolRefusal(`upgrade refused, and nothing changed: ${refusal}`)
         return upgradeEnvelope(rootDir, await runUpgrade(rootDir, { dryRun, prod: false, print: toStderr }), false)
       },
     }),
@@ -59,7 +50,6 @@ export function writeTools(): DevTool[] {
       readOnly: false,
       run: async (args, { rootDir }) => {
         const dryRun = !writes(args)
-        refuseForeignKey(rootDir, 'env push')
         const run = await runEnvPush(rootDir, { dryRun }).catch((error: unknown) => {
           throw new ToolRefusal(messageOf(error))
         })

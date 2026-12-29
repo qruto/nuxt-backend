@@ -59,6 +59,10 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'lifecycle.sweep': { idle: 'never', ends: 'at once, while a full batch of steps is due' },
   'account.sweep': { idle: 'never', ends: 'when the erasure is done, or stopped after its attempts' },
   'audit.continueForgetting': { idle: 'never', ends: 'when the account has no trail left' },
+  'storage.removeMoreFiles': { idle: 'never', ends: 'when every file a removal names was looked at' },
+  'storage.removeMoreCopies': { idle: 'never', ends: 'when no copy of a removed file is left' },
+  'ai/reports/index.ts closeReportsRef': { idle: 'never', ends: 'when no report the decision covers is open' },
+  'email/sequences.ts sweepReference': { idle: 'never', ends: 'a day after nobody is in the email sequence any more: once a day until then' },
   'core/retention.ts next': { idle: 'never', ends: 'when no row is past the rule' },
   'billing/resync.ts reference': { idle: 'never', ends: 'when every entity was read again' },
   'billing/free-plan.ts reference': { idle: 'never', ends: 'the backfill: when every entity was queued' },
@@ -66,8 +70,8 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
 
   // Tried again, so many times.
   'email.deliverSecret': { idle: 'never', ends: 'when the code is sent, or 15 minutes old' },
+  'email.checkBatch': { idle: 'never', ends: 'when the email was sent or refused, or after its checks' },
   'email.watchSecret': { idle: 'never', ends: 'when the code is sent, or 15 minutes old' },
-  'lifecycle.deliver': { idle: 'never', ends: 'after its attempts' },
   'lifecycle.sendEvent': { idle: 'never', ends: 'after its attempts' },
   'preferences.removeContact': { idle: 'never', ends: 'after its attempts' },
   'preferences.writeContact': { idle: 'never', ends: 'after its attempts' },
@@ -86,17 +90,20 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'ai/chat.ts replyRef': { idle: 'never', ends: 'once, for a message' },
   'ai/jobs/queue.ts RUN_QUEUE': { idle: 'never', ends: 'once, for a job that joined, ended or was canceled' },
   'ai/knowledge.ts embedRef': { idle: 'never', ends: 'once, for a document' },
-  'ai/metering.ts cache.release': { idle: 'never', ends: 'once, for a stream' },
+  'ai/metering.ts cache.release': { idle: 'never', ends: 'once, for a reply or a document' },
+  'ai/metering.ts requests.expireRequest': { idle: 'never', ends: 'once, for a stream' },
   'auth/entities.ts makeFunctionReference<\'action\'>(START_FREE_PLAN_FUNCTION)': { idle: 'never', ends: 'once, for a billing entity created' },
   'billing/free-plan.ts fn': { idle: 'never', ends: 'once, for an entity' },
   'billing/free-plan.ts welcomeReference': { idle: 'never', ends: 'once, for an entity, and once to check' },
   'billing/gifts.ts sweepReference': { idle: 'never', ends: 'once, on a gift\'s date' },
   'components/backend/account.ts row.remove': { idle: 'never', ends: 'once, for a thread or a document erased' },
   'components/backend/account.ts row.removeNamespace': { idle: 'never', ends: 'once, for a workspace\'s knowledge erased' },
+  'components/backend/ai.ts row.remove': { idle: 'never', ends: 'once, for a stream erased or past its retention' },
   'components/backend/ai.ts older.remove': { idle: 'never', ends: 'once, for a document replaced' },
   'components/backend/trail.ts forward': { idle: 'never', ends: 'once, for an event' },
   'components/backend/email.ts job': { idle: 'never', ends: 'once, for a cleanup asked for' },
   'components/backend/gifts.ts row.wake': { idle: 'never', ends: 'once, by the hourly sweep that found a task due' },
+  'components/backend/ledger.ts api.ledger.forgetEntity': { idle: 'never', ends: 'with the last row of an erased billing entity, 500 a run' },
   'components/backend/referrals.ts row.wake': { idle: 'never', ends: 'once, by the hourly sweep that found a reward due' },
   'components/backend/jobs.ts row.wake': { idle: 'never', ends: 'once, by a sweep that found work' },
   'components/backend/jobs.ts wake': { idle: 'never', ends: 'once, for a claim at sign-up' },
@@ -204,11 +211,11 @@ function internalFunction(node: ts.Node): string | undefined {
   return /^internal\.(\w+\.\w+)$/.exec(node.getText())?.[1]
 }
 
-/** One `scheduler.runAfter` or `runAt`: the declaration it is in, and what it schedules, as written. */
+/** One `scheduler.runAfter` or `runAt`, or a workpool's `enqueueAction`: the declaration it is in, and what it schedules, as written. */
 interface Scheduled { file: string, from: string, target: string }
 
 /**
- * Every call of the scheduler in `src/convex`, and what each declaration
+ * Every call of the scheduler or a workpool in `src/convex`, and what each declaration
  * of the component refers to (its own file's, another's it imports, a
  * function by `internal`), as `module.name`.
  */
@@ -233,7 +240,7 @@ function readSources(): { scheduled: Scheduled[], refers: Map<string, Set<string
       const [from = ''] = declared(statement)
       const found = new Set<string>()
       const visit = (node: ts.Node) => {
-        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && /^run(?:After|At)$/.test(node.expression.name.text)) {
+        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && /^(?:run(?:After|At)|enqueueAction)$/.test(node.expression.name.text)) {
           let target = node.arguments[1]!
           while (ts.isAsExpression(target)) target = target.expression
           scheduled.push({ file, from: `${module}.${from}`, target: target.getText() })

@@ -16,6 +16,7 @@ import { packagedBuilders } from '../../src/convex/core/packaged'
 import { getBackendError } from '#hub/errors'
 import type { AuditPage } from 'nuxt-backend/events'
 import { setupAudit } from '#hub/audit'
+import { BACKEND_EVENTS } from '../../src/convex/events/catalog'
 import { setupEmail } from '#hub/email'
 
 // The shared event path, end to end: the app's own audit instance (as
@@ -313,6 +314,8 @@ describe('the stored trail', () => {
   })
   const stored = () => root.run(ctx => ctx.db.query('auditEvents').collect())
   const recordRow = (event: Record<string, unknown>) => root.mutation(api.audit.record, { event: event as never })
+  /** A row as it is stored, its data unchecked. */
+  const storeRow = (row: Record<string, unknown>) => root.run(ctx => ctx.db.insert('auditEvents', { at: Date.now(), ...row } as never))
   const forget = async (userId: string) => {
     await root.mutation(api.audit.forgetSubject, { userId })
     await root.finishAllScheduledFunctions(() => vi.runAllTimers())
@@ -359,6 +362,36 @@ describe('the stored trail', () => {
     expect(JSON.stringify(left)).not.toContain('"gone"')
   })
 
+  test('keeps what an erased administrator did to the app, and removes a member\'s own ticket', async () => {
+    const kinds = Object.entries(BACKEND_EVENTS).filter(([, kind]) => kind.scope === 'account' && kind.description.startsWith('An administrator')).map(([type]) => type)
+    expect(kinds).toContain('flag.changed')
+    for (const type of kinds) await storeRow({ type, actorId: 'gone', subjectId: 'gone' })
+    await recordRow({ type: 'access.invite_created', actorId: 'gone', subjectId: 'gone', data: { kind: 'link', label: 'member', maxUses: 1 } })
+    await forget('gone')
+    const left = await stored()
+    expect(left.map(row => row.type)).toEqual(kinds)
+    expect(JSON.stringify(left)).not.toContain('"gone"')
+  })
+
+  test('keeps the rows of a workspace under a personal slug that someone else is a member of', async () => {
+    const workspace = await root.run(async (ctx) => {
+      const id = await ctx.db.insert('organization', { name: 'Acme', slug: 'personal-gone-x', createdAt: 0 })
+      for (const userId of ['gone', 'stays']) await ctx.db.insert('member', { organizationId: id, userId, role: 'admin', createdAt: 0 })
+      return id
+    })
+    await recordRow({ type: 'workspace.member_removed', actorId: 'gone', subjectId: 'other', entityId: workspace })
+    await forget('gone')
+    expect(await stored()).toEqual([expect.objectContaining({ actorId: expect.stringMatching(/^erased:/), subjectId: 'other' })])
+  })
+
+  test.each(['billing.refund_issued', 'billing.order_refunded', 'job.canceled'])('leaves the administrator unnamed in an account\'s own %s, and names a workspace\'s', async (type) => {
+    await storeRow({ type, actorId: 'root', subjectId: 'ada' })
+    await storeRow({ type, actorId: 'root', subjectId: 'ada', entityId: 'w1' })
+    const read = async (view: Record<string, unknown>) => (await root.query(api.audit.list, { view: view as never, paginationOpts: { numItems: 10, cursor: null } })).page
+    expect((await read({ kind: 'subject', userId: 'ada' })).map(row => row.actor)).toContainEqual({ kind: 'administrator', id: null, name: null })
+    expect((await read({ kind: 'workspace', workspaceId: 'w1', viewerId: 'ada' })).map(row => row.actor)).toEqual([expect.objectContaining({ kind: 'user', id: 'root' })])
+  })
+
   test('removes the rows of the account\'s personal workspace, which is named after it', async () => {
     const [personal, shared] = await root.run(async ctx => [
       await ctx.db.insert('organization', { name: 'Gone\'s workspace', slug: 'personal-gone', createdAt: 0 }),
@@ -392,7 +425,21 @@ describe('the stored trail', () => {
     await recordRow({ type: 'workspace.member_removed', actorId: 'gone', subjectId: 'stays', entityId: 'w1' })
     await forget('gone')
     const { page } = await root.query(api.audit.list, { view: { kind: 'workspace', workspaceId: 'w1', viewerId: 'stays' }, paginationOpts: { numItems: 5, cursor: null } })
-    expect(page[0]).toMatchObject({ actor: { kind: 'erased', id: null, name: null }, subject: { kind: 'you' } })
+    expect(page[0]).toMatchObject({ actor: { kind: 'erased', id: expect.stringMatching(/^erased:[0-9a-f]{16}$/), name: null }, subject: { kind: 'you' } })
+  })
+
+  test('tells two erased accounts apart, and one that acted on itself', async () => {
+    await recordRow({ type: 'workspace.member_removed', actorId: 'gone', subjectId: 'gone', entityId: 'w1' })
+    await recordRow({ type: 'workspace.member_removed', actorId: 'gone', subjectId: 'gone-too', entityId: 'w1' })
+    await forget('gone')
+    await forget('gone-too')
+    const { page } = await root.query(api.audit.list, { view: { kind: 'workspace', workspaceId: 'w1', viewerId: 'stays' }, paginationOpts: { numItems: 5, cursor: null } })
+    const [removed, left] = page
+    expect([removed!.actor.kind, removed!.subject!.kind]).toEqual(['erased', 'erased'])
+    expect(removed!.subject!.id).not.toBe(removed!.actor.id)
+    expect(left!.subject!.id).toBe(left!.actor.id)
+    expect(removed!.actor.id).toBe(left!.actor.id)
+    expect(JSON.stringify(page)).not.toContain('gone')
   })
 })
 

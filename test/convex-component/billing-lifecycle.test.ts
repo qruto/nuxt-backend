@@ -8,6 +8,7 @@ import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import schema from '#hub/component-schema'
 import { ENDED_CONTRACT_RETENTION_MS, MAINTENANCE_TASKS, RENEWAL_CONSENT_RETENTION_MS } from '../../src/convex/components/backend/maintenance'
+import { ERASURE_PARTICIPANTS } from '../../src/convex/components/backend/account'
 import { SAVE_OFFER_OPEN_MS } from '../../src/convex/components/backend/subscriptions'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
@@ -110,8 +111,12 @@ describe('the lifecycle records', () => {
     const t = component()
     expect(await t.mutation(m('markOnce'), { key: 'checkout:co_1' })).toBe(true)
     expect(await t.mutation(m('markOnce'), { key: 'checkout:co_1' })).toBe(false)
+    const renewal = { key: 'renewal:sub_1', every: 330 * DAY }
+    expect(await t.query(q('isMarked'), renewal)).toBe(false)
     expect(await t.mutation(m('markOnce'), { key: 'renewal:sub_1', every: 330 * DAY })).toBe(true)
+    expect(await t.query(q('isMarked'), renewal)).toBe(true)
     vi.setSystemTime(Date.now() + 331 * DAY)
+    expect(await t.query(q('isMarked'), renewal)).toBe(false)
     expect(await t.mutation(m('markOnce'), { key: 'renewal:sub_1', every: 330 * DAY })).toBe(true)
     const withdrawal = { entityId: 'org_1', subscriptionId: 'sub_1', userId: 'u1', productId: 'prod_pro', at: Date.now() }
     expect(await t.mutation(m('recordWithdrawal'), withdrawal)).toBe(true)
@@ -165,6 +170,29 @@ describe('the lifecycle records', () => {
     expect(await sweep(end + 30 * DAY)).toEqual(['co_long'])
     expect(await sweep(end + year - DAY)).toEqual(['co_long'])
     expect(await sweep(end + year + DAY)).toEqual([])
+  })
+
+  test('the proof of a plan erased with its account after a first review stays a year more', async () => {
+    const t = component()
+    const start = Date.now()
+    const threeYears = start + RENEWAL_CONSENT_RETENTION_MS
+    const sweep = async (at: number) => {
+      await t.run(ctx => MAINTENANCE_TASKS.billingConsents(ctx as never, at))
+      return (await t.run(ctx => ctx.db.query('billingRenewalConsents').collect())).map(row => row.checkoutId)
+    }
+    await t.mutation(m('recordConsent'), { entityId: 'org_1', productId: 'prod_pro', amount: 2900, currency: 'usd', interval: 'month', intervalCount: 1, checkoutId: 'co_1' })
+    await t.mutation(m('confirmConsent'), { checkoutId: 'co_1', subscriptionId: 'sub_1', at: start })
+    await t.run(ctx => ctx.db.insert('billingSubscriptions', { provider: 'stripe', subscriptionId: 'sub_1', customerId: 'cus_1', entityId: 'org_1', productId: 'prod_pro', status: 'active', cancelAtPeriodEnd: false, currentPeriodStart: start, currentPeriodEnd: null, trialEnd: null, endedAt: null, amount: 2900, currency: 'usd', pendingChange: null, resumesAt: null, free: false, activated: true, providerUpdatedAt: start, createdAt: start }))
+    expect(await sweep(threeYears + DAY)).toEqual(['co_1'])
+    // Eleven months later the workspace is deleted, and its plan with it.
+    await t.run(async (ctx) => {
+      const erasure = { alias: 'erased:1', deleted: ['org_1'] }
+      await ERASURE_PARTICIPANTS.billing(ctx as never, erasure as never)
+      await ERASURE_PARTICIPANTS.billingProofs(ctx as never, erasure as never)
+    })
+    expect(await sweep(threeYears + 366 * DAY + DAY)).toEqual(['co_1'])
+    expect(await sweep(threeYears + 366 * DAY + 364 * DAY)).toEqual(['co_1'])
+    expect(await sweep(threeYears + 366 * DAY + 367 * DAY)).toEqual([])
   })
 })
 

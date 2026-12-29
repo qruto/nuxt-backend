@@ -1,6 +1,6 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, type ComputedRef, type MaybeRefOrGetter, reactive, ref, type Ref, shallowRef, toValue } from 'vue'
-import { useRoute } from '#imports'
+import { computed, type ComputedRef, type MaybeRefOrGetter, reactive, ref, type Ref, shallowRef, toValue, watch } from 'vue'
+import { useRoute, useRouter } from '#imports'
 import { useAction, useMutation } from 'nuxt-convex-module/client'
 import type { WaitlistCaps, AdminWaitlist, WaitlistPlace } from '../../../convex/access/waitlist/index'
 import { SOURCE_FORM, WAITLIST_SOURCE_MAX, type WaitlistQuestions, type WaitlistStatus } from '../../../convex/access/waitlist/rules'
@@ -13,7 +13,7 @@ import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useCampaign } from '../../billing/composables/use-campaign'
 import { useHumanCheck } from '../../protection/composables/use-human-check'
-import { useLabels } from '../../core/composables/use-labels'
+import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
 import { missingFunction } from '../../core/utils/missing-function'
 import { usePageOrigin } from '../../core/utils/page-origin'
 import { onPageOpen } from '../../core/utils/page-open'
@@ -124,7 +124,7 @@ export interface UseWaitlistReturn {
    * renders a wait; from the start without it.
    */
   linkChecked: Readonly<Ref<boolean>>
-  /** `true` once `leave` took the person off the list, until a code checks or a status link is read again. */
+  /** `true` once the person is off the list (`leave`, or an entry joined here that is gone), until a code checks or a status link is read again. */
   left: Readonly<Ref<boolean>>
   /** `true` once the code signed the person in instead: they hold a ticket, or the app is no longer in early access. */
   isSignedIn: Ref<boolean>
@@ -137,8 +137,9 @@ export interface UseWaitlistReturn {
   /**
    * Check the code → `status` with the person's place (the address is on the
    * list now). Resolves with the place, or `null` when the code failed (see
-   * `error`, `invalid_input` on `otp` for a wrong or expired code) or signed
-   * the person in. Never rejects.
+   * `error`, `invalid_input` on `otp` for a wrong or expired code, `forbidden` with
+   * reason `ticket_required` for an entry that no longer waits) or signed the
+   * person in. Never rejects.
    */
   verify: () => Promise<WaitlistPlace | null>
   /** Read the place behind a status link's token (the `/waitlist` page's fragment) → `status`. Live: it follows the list. */
@@ -216,12 +217,23 @@ function referralFromAddress(route: ReturnType<typeof useRoute>): string | null 
  * ```
  */
 export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn {
+  return waitlistSteps(options)
+}
+
+/**
+ * The steps of {@link useWaitlist}, with the words a form was given over the
+ * package's: a ticked launch-news box records the ones it showed.
+ *
+ * @internal
+ */
+export function waitlistSteps(options: UseWaitlistOptions, labels?: MaybeRefOrGetter<LabelGroupOverrides<'waitlist'> | undefined>): UseWaitlistReturn {
   const api = useBackendNamespace<WaitlistApiRefs>('waitlist', 'useWaitlist', options.api)
   const route = useRoute()
+  const router = useRouter()
   const auth = useAuthSession()
   const activeLocale = useActiveLocale()
   const human = useHumanCheck()
-  const { t } = useLabels('waitlist')
+  const { t } = useLabels('waitlist', labels)
   const runJoin = api.joinWaitlist ? useAction(api.joinWaitlist) : null
   const runLeave = api.leaveWaitlist ? useMutation(api.leaveWaitlist) : null
   const { attribution } = useCampaign()
@@ -248,7 +260,8 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
   const joined = shallowRef<WaitlistPlace | null>(null)
   const token = ref<string | null>(null)
   const live = useLiveQuery(api.getWaitlistStatus, () => (token.value ? { token: token.value } : 'skip'))
-  const place = computed(() => live.data.value ?? joined.value ?? undefined)
+  // `null` is an answer: the entry is gone, and no stand-in speaks for it.
+  const place = computed(() => (live.data.value === undefined ? joined.value : live.data.value) ?? undefined)
   const origin = usePageOrigin()
   const shareLink = computed(() => {
     const standing = place.value
@@ -263,6 +276,20 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
   const kept: TabKeep | null = options.statusLink ? keptStatusToken() : null
   const linkChecked = ref(!options.statusLink)
   const left = ref(false)
+
+  /** The entry is off the list: back to the first step, with nothing kept of it. */
+  const forget = () => {
+    token.value = null
+    kept?.drop()
+    left.value = true
+    joined.value = null
+    code.value = ''
+    step.value = 'join'
+  }
+  // An entry joined here that is gone (left by its emailed link, or erased) is left here too.
+  watch(live.data, (standing) => {
+    if (standing === null && joined.value) forget()
+  })
 
   const trimmed = () => email.value.trim()
 
@@ -303,13 +330,14 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
       catch (cause) {
         const failure = failureOf(cause)
         const waiting = (failure.data as { waitlist?: { position?: number, total?: number, token: string } }).waitlist
-        if (failure.code !== 'forbidden' || failure.data.reason !== 'ticket_required' || failure.data.phase !== 'early-access') throw cause
+        // Without a place, the entry no longer waits (declined, or admitted on a ticket that ran out): the refusal says so.
+        if (failure.code !== 'forbidden' || failure.data.reason !== 'ticket_required' || failure.data.phase !== 'early-access' || !waiting) throw cause
         // The code checked: the address is on the list.
-        token.value = waiting?.token ?? null
-        if (token.value) kept?.keep(token.value)
+        token.value = waiting.token
+        kept?.keep(token.value)
         left.value = false
         // A stand-in until the live place answers: no rank unless the waitlist shows it, and no join date (0) until the status says it.
-        result = { status: 'waiting', position: waiting?.position ?? null, total: waiting?.total ?? 0, joinedAt: 0, friends: 0, cap: 0, credit: 0, perFriend: 0, wave: null, shareCode: '', launchNews: launchNews.value, token: waiting?.token ?? '' }
+        result = { status: 'waiting', position: waiting.position ?? null, total: waiting.total ?? 0, joinedAt: 0, friends: 0, cap: 0, credit: 0, perFriend: 0, wave: null, shareCode: '', launchNews: launchNews.value, token: waiting.token }
         joined.value = result
         step.value = 'status'
         return
@@ -323,6 +351,7 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
 
   const status = (statusToken: string) => {
     clearError()
+    joined.value = null
     token.value = statusToken.trim() || null
     if (token.value) kept?.keep(token.value)
     left.value = false
@@ -332,7 +361,7 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
   if (options.statusLink) {
     // A status link's token leaves the address at once; a reload reads the one the tab keeps.
     const open = () => {
-      const found = takeFragment() ?? kept?.read()
+      const found = takeFragment(router) ?? kept?.read()
       if (found) status(found)
       linkChecked.value = true
     }
@@ -344,12 +373,7 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
       if (!runLeave) throw missingFunction('leaveWaitlist', 'useWaitlist()')
       if (!token.value) throw new Error('[nuxt-backend] useWaitlist().leave() needs a place on the waitlist: no one has joined or checked one here.')
       await current(runLeave({ token: token.value }))
-      token.value = null
-      kept?.drop()
-      left.value = true
-      joined.value = null
-      code.value = ''
-      step.value = 'join'
+      forget()
     })
   }
 

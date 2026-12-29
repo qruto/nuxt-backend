@@ -27,7 +27,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | Composable | What it does |
 |---|---|
 | `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the app's copy joined with the live prices (`usePricing`) at the interval shown, each marked current, requested, an upgrade or a downgrade against the subscription (`useBilling`) by its plan and interval; the packs; what each card's button does (a checkout with the address's campaign, a subscriber's switch confirmed in one step, a cancellation, a sign-in link that comes back to the plan picked); and the actions themselves, one at a time, a failure held in `error` rather than thrown. |
-| `useWorkspaceBilling()` | The billing section of `/settings` without its markup: the state the plan is in, in the order the section tries them (a gifted plan, a failed payment, a pause, a cancellation or a plan change set for the period's end, a trial, else active), a read that failed as a failure rather than a plan, a return from checkout still finishing as busy, and what each state calls for, with the rules each offer follows: a switch only while nothing is scheduled, a pause only while none is, and its resume date counted the way the provider counts months. |
+| `useWorkspaceBilling()` | The billing section of `/settings` without its markup: the state the plan is in, in the order the section tries them (a gifted plan, a failed payment, a pause, a cancellation, a pause or a plan change set for the period's end, a trial, else active), a read that failed as a failure rather than a plan, a return from checkout still finishing as busy, and what each state calls for, with the rules each offer follows: a switch only while nothing is scheduled, a pause only while none is, and its resume date counted the way the provider counts months. |
 | `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces to switch between and create (`useWorkspace`), the plan in every state its subscription can be in with what each state calls for (`useWorkspaceBilling`), and the credits to top up (`useCredits`), one action at a time, each outcome in one message region and a failure never thrown. |
 | `useBillingCheckoutLink()` | `<BillingCheckoutLink>` without its markup: create a checkout session for one item of the catalog when the person asks, and open it. |
 | `useBillingPortalLink()` | `<BillingPortalLink>` without its markup: open the provider's customer portal, where a subscriber manages payment methods and invoices. |
@@ -87,10 +87,10 @@ Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Po
 Compare the provider BILLING_PROVIDER names with billing.catalog.ts and billing.generated.ts: doctor's billing findings, and each product, price and webhook endpoint billing sync would create, change or archive, or reports as drift. Reads only, on every provider.
 
 - `--cwd`: Project directory
-- `--prod`: Check production: its provider environment, deployment and webhook endpoint
+- `--prod`: Check production: its deployment, the billing environment that deployment is set to, and its webhook endpoint
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ environment, findings, differences, webhook }`: `findings` are doctor's billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), and `webhook` the endpoint as the sync would leave it.
+`--json`: the envelope, whose `data` is `{ environment, findings, differences, warnings, webhook }`: `findings` are doctor's billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), `warnings` its `warn` entries, and `webhook` the endpoint as the sync would leave it.
 
 ### `npx nuxt-backend billing reset`
 

@@ -33,6 +33,7 @@ const GIFT_LABELS = {
   signInToSend: 'Sign in to send a gift',
   payHint: 'You pay now. Until they receive it, you can change the date or the address, or cancel for a full refund.',
   sentBack: 'Paid. The gift goes out on the day you picked; you will find it under Sent.',
+  paymentFailed: 'Your payment didn\'t go through. You weren\'t charged, and you can try again.',
   nothingToGive: 'Nothing is on sale to give yet.',
   sendFailed: 'The gift could not be sent',
   // The gifts page while billing is not launched on the deployment.

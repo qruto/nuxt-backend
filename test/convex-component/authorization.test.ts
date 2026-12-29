@@ -35,6 +35,14 @@ function userRow(overrides: Record<string, unknown> = {}) {
   }
 }
 
+/** A person's id and the claims of their live session's token. */
+async function signIn(overrides: Record<string, unknown> = {}) {
+  const user = await createRow('user', userRow(overrides))
+  const userId = (user.id ?? user._id) as string
+  const session = await createRow('session', { token: `tok-${userId}`, userId, expiresAt: now() + 60_000, createdAt: now(), updatedAt: now() })
+  return { userId, claims: { subject: userId, sessionId: (session.id ?? session._id) as string } }
+}
+
 /** A ctx whose runQuery executes against the test backend, with fixed identity claims. */
 function identityCtx(claims: Record<string, unknown>): AuthorizationCtx {
   return {
@@ -118,14 +126,13 @@ describe('admin/organization schema through the adapter', () => {
 describe('the tiers\' authorization against the real adapter', () => {
   test('requireMember resolves a real membership', async () => {
     const authorization = createAuthorization(adapterApi as never)
-    const user = await createRow('user', userRow())
-    const userId = (user.id ?? user._id) as string
+    const { userId, claims } = await signIn()
     const organization = await createRow('organization', { name: 'Acme', slug: 'acme', createdAt: now() })
     const organizationId = (organization.id ?? organization._id) as string
     await createRow('member', { organizationId, userId, role: 'admin', createdAt: now() })
 
     const member = await authorization.requireMember(
-      identityCtx({ subject: userId, activeOrganizationId: organizationId }),
+      identityCtx({ ...claims, activeOrganizationId: organizationId }),
       { role: ['admin', 'owner'] },
     )
     expect(member).toMatchObject({ workspaceId: organizationId, role: 'admin' })
@@ -136,21 +143,28 @@ describe('the tiers\' authorization against the real adapter', () => {
     const organization = await createRow('organization', { name: 'Acme', slug: 'acme', createdAt: now() })
     const organizationId = (organization.id ?? organization._id) as string
 
-    const refusal = authorization.requireMember(identityCtx({ subject: 'stranger', activeOrganizationId: organizationId }))
+    const refusal = authorization.requireMember(identityCtx({ ...(await signIn()).claims, activeOrganizationId: organizationId }))
     await expect(refusal).rejects.toThrow(/not a member/)
     await expect(refusal).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'not_member' } })
   })
 
   test('requireRole fresh reads the stored role, not the stale claim', async () => {
     const authorization = createAuthorization(adapterApi as never)
-    const user = await createRow('user', userRow({ role: 'user' }))
-    const userId = (user.id ?? user._id) as string
+    const { claims } = await signIn({ role: 'user' })
 
     // Claims still say admin (stale JWT); the database says demoted.
     await expect(authorization.requireRole(
-      identityCtx({ subject: userId, role: 'admin' }),
+      identityCtx({ ...claims, role: 'admin' }),
       'admin',
       { fresh: true },
     )).rejects.toThrow(/role/)
+  })
+
+  test('a fresh read refuses a token whose session was ended', async () => {
+    const authorization = createAuthorization(adapterApi as never)
+    const { userId, claims } = await signIn()
+    await expect(authorization.requireUser(identityCtx(claims), { fresh: true })).resolves.toMatchObject({ id: userId })
+    await t.mutation(api.adapter.deleteOne, { input: { model: 'session', where: [{ field: '_id', value: claims.sessionId }] } })
+    await expect(authorization.requireUser(identityCtx(claims), { fresh: true })).rejects.toMatchObject({ data: { code: 'unauthenticated' } })
   })
 })

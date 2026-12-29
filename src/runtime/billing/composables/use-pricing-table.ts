@@ -15,6 +15,7 @@ import { useDigitalConsent } from '../utils/digital-consent'
 import { usePlanSwitch } from '../utils/plan-switch'
 import { onSite, pricingBindings, shownInterval, type PricingBindings } from '../utils/pricing-bindings'
 import { pricingCheckout } from '../utils/pricing-checkout'
+import { shownSubscription } from '../utils/shown-subscription'
 import { useBilling, type UseBillingReturn } from './use-billing'
 import { useCampaign } from './use-campaign'
 import { useCredits, type UseCreditsReturn } from './use-credits'
@@ -454,13 +455,13 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
   })
   function cancelPlan(key: string): Promise<void> {
     return run(key, () => t('canceling'), async () => {
-      await billing.cancel()
+      await billing.cancel(shownSubscription(billing))
       confirm.settle()
       options.onCanceled?.()
     })
   }
   const uncancelPlan = (key: string) => run(key, () => t('uncanceling'), async () => {
-    await billing.uncancel()
+    await billing.uncancel(shownSubscription(billing))
     options.onUncanceled?.()
   })
   const buyPack = (key: string) => run(key, () => t('checkingOut'), async () => {

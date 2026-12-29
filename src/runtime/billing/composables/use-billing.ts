@@ -3,13 +3,13 @@ import { computed, inject, type ComputedRef, type MaybeRefOrGetter, type Ref } f
 import { useAction, ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { useActions } from '../../core/utils/actions'
 import { useBillingAccess } from '../utils/billing-access'
+import { previewPlanChange } from '../utils/plan-change-preview'
 import { failedCheckout, finishingCheckout } from '../utils/checkout-return'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import { addMonths, type CatalogInterval, type MeterUnit } from '../../../convex/billing/catalog.js'
-import { planChangeRule } from '../../../convex/billing/plan-change.js'
-import type { Billing, EntitlementBenefit, EntitlementMeter, PricedTrial, Pricing, Quota, Subscription } from '../../../convex/billing/types/records.js'
+import type { CatalogInterval, MeterUnit } from '../../../convex/billing/catalog.js'
+import type { Billing, EntitlementBenefit, EntitlementMeter, FormerPlan, PricedTrial, Pricing, Quota, Subscription } from '../../../convex/billing/types/records.js'
 import type { CancellationReason, ClientProrationBehavior } from '../../../convex/billing/types/base.js'
 import type { Order } from '../../../convex/billing/types/options.js'
 import type { Campaign } from '../../../convex/events/funnel.js'
@@ -19,10 +19,11 @@ import type { CancelFlow, CancelOutcome, SaveOffer, Withdrawal } from '../../../
 import { openUrl } from '../../core/utils/open-url'
 import { toDate } from '../../core/utils/format'
 import { usePassed } from '../../core/utils/tick'
+import { onSite } from '../utils/pricing-bindings'
 import { createCheckout, notConfigured } from './billing-provider'
 
 export type { Campaign, CancelFlow, CancelOutcome, SaveOffer, Withdrawal }
-export type { Billing, Subscription } from '../../../convex/billing/types/records.js'
+export type { Billing, FormerPlan, Subscription } from '../../../convex/billing/types/records.js'
 export type { Order } from '../../../convex/billing/types/options.js'
 export type { SubscriptionStatus } from '../../../convex/billing/providers/records.js'
 export type { BillingCapabilities } from '../../../convex/billing/providers/provider.js'
@@ -104,9 +105,8 @@ export type PlanChangeInterval = CatalogInterval
  * (`backend.billing.changePlan`), for a switch made with
  * `changePlan(price, { proration: 'invoice' })`, the one the packaged
  * confirmations make, so a confirmation of your own that switches the same
- * way says what the switch will do. A `changePlan` without `proration`
- * settles by the organization's default instead, which may defer the
- * charge to the next invoice or schedule the switch for the period's end.
+ * way says what the switch will do. So does a `changePlan` without
+ * `proration`.
  */
 export interface PlanChangePreview {
   /** The plan the subscription would switch to, by its catalog key. */
@@ -150,30 +150,6 @@ export interface PlanChangePreview {
   rule: 'cheaper' | 'paid_year' | null
 }
 
-/** A price's own trial, as the pricing lists it. */
-interface PriceTrial { interval: 'day' | 'week' | 'month' | 'year', count: number }
-
-/** The trial a price grants, or `null` for none. */
-function priceTrial(trial: PricedTrial | null | undefined): PriceTrial | null {
-  const interval = trial?.interval
-  if (interval !== 'day' && interval !== 'week' && interval !== 'month' && interval !== 'year') return null
-  return { interval, count: trial!.count > 0 ? trial!.count : 1 }
-}
-
-/** Whether `trial`, started at `start`, still runs at `now`: a trial whose start is not known does. */
-function trialRunsAt(trial: PriceTrial | null, start: Date | null, now: number): boolean {
-  if (!trial) return false
-  if (!start) return true
-  const from = start.getTime()
-  const day = 24 * 60 * 60 * 1000
-  const end = trial.interval === 'day'
-    ? from + trial.count * day
-    : trial.interval === 'week'
-      ? from + trial.count * 7 * day
-      : addMonths(from, trial.interval === 'year' ? trial.count * 12 : trial.count)
-  return end > now
-}
-
 type EmptyArgs = Record<string, never>
 type Query<Result> = FunctionReference<'query', 'public', EmptyArgs, Result>
 
@@ -198,8 +174,9 @@ export interface Credits {
 
 /**
  * Pre-filled customer details for a checkout session.
- * The email goes to every provider's checkout, except on Polar where people
- * pay for themselves: there it is their account's. The name goes where the
+ * The email goes to Stripe's checkout, and to Polar's for a workspace. A
+ * person who pays for themselves on Polar, and everyone on Dodo and Creem,
+ * checks out at their account's own. The name goes where the
  * checkout takes one (`capabilities.prefillName`: Polar and Dodo).
  */
 export interface CheckoutPrefill {
@@ -456,8 +433,8 @@ export interface SubscriptionTargetOptions {
 /** Per-call options for {@link UseBillingReturn.changePlan}. */
 export interface ChangePlanOptions extends SubscriptionTargetOptions {
   /**
-   * How to settle the mid-period difference. Defaults to the provider setting.
-   * Client-selectable behaviours only — see `Proration` in `nuxt-backend/billing` has the server's own too.
+   * Both settle the mid-period difference now, as leaving it out does.
+   * Client-selectable behaviours only — `Proration` in `nuxt-backend/billing` has the server's own too.
    */
   proration?: ClientProrationBehavior
 }
@@ -518,6 +495,14 @@ export interface UseBillingReturn {
    * plan: `isSubscribed` is `true` and `isFree` `false` while it runs.
    */
   pass: ComputedRef<GiftedPass | null>
+  /**
+   * The paid plan the workspace still has at the provider the app billed
+   * with before (`BILLING_PROVIDER` changed): that provider, the plan's
+   * catalog key and when it ends, if it is set to. Only that provider can
+   * change or cancel it, so no action here applies to it, and
+   * `subscription` never reads it. `null` when there is none.
+   */
+  former: ComputedRef<FormerPlan | null>
   /** `true` until the subscription state has loaded (always `false` when signed out, and once a read failed). */
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
@@ -656,13 +641,12 @@ export interface UseBillingReturn {
   portal: (options?: { returnUrl?: string, redirect?: boolean }) => Promise<string>
   /**
    * Switch the active subscription to another plan or interval
-   * (`{ plan: 'team', interval: 'year' }`). To a price that charges less,
-   * and from a yearly price to a monthly one, the switch waits for the end
-   * of the period paid for, whatever `proration` says: it reads back as
-   * `pendingChange`. Without
-   * `proration` the organization's default settles it; `changeOf`
-   * describes the switch made with `proration: 'invoice'`, as the packaged
-   * confirmations make it.
+   * (`{ plan: 'team', interval: 'year' }`). To a cheaper price, or from a
+   * yearly one to a monthly one, the switch waits for the end of the period
+   * paid for, whatever
+   * `proration` says: it reads back as `pendingChange`. Any other
+   * settles the difference now, with `proration` or without it.
+   * `changeOf` describes the switch.
    */
   changePlan: (price: PlanPrice, options?: ChangePlanOptions) => Promise<void>
   /**
@@ -697,7 +681,7 @@ export interface UseBillingReturn {
   cancelPlanChange: (options?: SubscriptionTargetOptions) => Promise<void>
   /** Pause the subscription at the end of the current period. */
   pause: (options?: PauseOptions) => Promise<void>
-  /** Resume a paused subscription immediately (starts a new billing period). */
+  /** Resume a paused subscription immediately (starts a new billing period), or take back a pause that has not started, at no charge. */
   resume: (options?: SubscriptionTargetOptions) => Promise<void>
 }
 
@@ -742,6 +726,8 @@ export interface ProviderPagerOptions {
   immediate?: boolean
   /** While this is `false` the pager stays empty and never calls out. */
   enabled?: () => boolean
+  /** While this is `true` and `enabled` is not, it is not known yet who reads: the pager reads as loading, never as empty. */
+  settling?: () => boolean
   /** Extra reactive inputs that should reload from page 1 when they change. */
   watchSources?: () => unknown
   /**
@@ -827,31 +813,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
   // Who may buy and manage, as the server decides it on every billing call.
   const { canManage, saveOffers, softOptIn, capabilities, pause: canPause } = useBillingAccess(billing.getBilling)
 
-  const changeOf: UseBillingReturn['changeOf'] = (price) => {
-    const subscription = held.value
-    if (!subscription || subscription.free === true || subscription.pass) return null
-    const { interval } = price
-    if (subscription.plan === price.plan && (subscription.interval ?? 'month') === interval) return null
-    const fromInterval = subscription.interval ?? undefined
-    const now = Date.now()
-    const trial = subscription.status === 'trialing' || (subscription.trialEnd ?? 0) > now
-    const rule = planChangeRule(subscription, price, { trial, scheduledChanges: capabilities.value?.scheduledChanges !== false })
-    const waits = rule !== null
-    // During a trial the provider carries it over to a plan with a trial of
-    // its own, counted from the trial's start; else the trial ends and the
-    // new plan's first period is charged. A price whose trial is not given keeps it.
-    const trialCarries = price.trial === undefined || trialRunsAt(priceTrial(price.trial), toDate(subscription.startedAt), now)
-    return {
-      plan: price.plan,
-      interval,
-      ...(fromInterval ? { fromInterval } : {}),
-      applies: waits ? 'period_end' : 'now',
-      appliesAt: waits ? toDate(subscription.currentPeriodEnd) : null,
-      proration: waits || (trial && trialCarries) ? 'none' : 'now',
-      trial,
-      rule,
-    }
-  }
+  const changeOf: UseBillingReturn['changeOf'] = price => previewPlanChange(held.value, price, capabilities.value)
 
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
@@ -879,6 +841,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
       const pass = held.value?.pass
       return pass ? { plan: pass.plan, ...(pass.months === undefined ? {} : { months: pass.months }), startedAt: new Date(pass.startedAt), endsAt: new Date(pass.endsAt), ...(pass.trial ? { trial: true as const } : {}) } : null
     }),
+    former: computed(() => read.value?.former ?? null),
     isLoading: computed(() => (signedOut.value ? settling() : billingRead.isLoading.value)),
     isReady: billingRead.isReady,
     isPending,
@@ -911,7 +874,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     checkout: (item, opts) => run(() => checkout(item, opts)),
     portal: (opts = {}) => run(async () => {
       if (!runPortal) notConfigured('portal')
-      const { url } = await runPortal({ returnUrl: opts.returnUrl })
+      const { url } = await runPortal({ returnUrl: opts.returnUrl === undefined ? undefined : onSite(opts.returnUrl) })
       openUrl(url, { redirect: opts.redirect })
       return url
     }),

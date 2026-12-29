@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ConvexError } from 'convex/values'
@@ -34,7 +34,10 @@ const client = {
   },
   signIn: { emailOtp: vi.fn(async () => ({})), passkey: vi.fn(async () => ({})) },
   admin: { checkRolePermission: vi.fn(() => false) },
+  // The package's own routes: passkey-only sign-in.
+  $fetch: vi.fn(async (_path: string, _options?: unknown): Promise<Answer> => ok({ recoveryCode: null })),
 }
+const refetchSession = vi.fn(async () => {})
 
 // The live session list: what the `listSessions` query returns (an Error
 // for a failed read), and the `revokeSession` mutation. Everything else in
@@ -62,7 +65,7 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
     isAuthenticated: computed(() => user.value !== null),
     fetchAccessToken: vi.fn(async () => 'token'),
     client,
-    session: ref({ data: { session: { token: 'current-token' } }, isPending: false, refetch: vi.fn() }),
+    session: ref({ data: { session: { token: 'current-token' } }, isPending: false, refetch: refetchSession }),
     user: computed(() => user.value),
     authVersion: computed(() => null),
   }),
@@ -71,21 +74,26 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
 const { useAuthSession: useAuth } = await import('#hub/auth-session')
 const { useEmailChange } = await import('../../src/runtime/auth/composables/use-email-change')
 const { usePasskeys } = await import('../../src/runtime/auth/composables/use-passkeys')
+const { useSecuritySettings } = await import('../../src/runtime/auth/composables/use-security-settings')
 const { useTwoFactor } = await import('../../src/runtime/auth/composables/use-two-factor')
 const { useSessions, describeUserAgent } = await import('../../src/runtime/auth/composables/use-sessions')
 const { unwrapAuth } = await import('../../src/runtime/auth/utils/auth-result')
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
 
+const mounted: Array<{ unmount: () => void }> = []
 function inSetup<T>(runner: () => T): T {
   let result: T
-  mount(defineComponent({
+  mounted.push(mount(defineComponent({
     setup() {
       result = runner()
       return () => h('div')
     },
-  }))
+  })))
   return result!
 }
+afterEach(() => {
+  for (const wrapper of mounted.splice(0)) wrapper.unmount()
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -164,6 +172,53 @@ describe('usePasskeys', () => {
     expect(passkeys.isPending.value).toBe(false)
   })
 
+  it('tells the device which passkeys stand only for the account the list is of', async () => {
+    const signal = vi.fn(async () => {})
+    vi.stubGlobal('PublicKeyCredential', Object.assign(function PublicKeyCredential() {}, { signalAllAcceptedCredentials: signal }))
+    user.value = { id: 'ada', email: 'ada@example.com' }
+    const mine = { id: 'pk1', userId: 'ada', credentialID: 'cred-ada', createdAt: '2026-01-01' }
+    const passkeys = inSetup(() => usePasskeys({ immediate: false }))
+    // Another window changed the session: the list is someone else's.
+    client.passkey.listUserPasskeys.mockResolvedValueOnce(ok([{ ...mine, userId: 'grace', credentialID: 'cred-grace' }]))
+    await passkeys.refresh()
+    client.passkey.listUserPasskeys.mockResolvedValueOnce(ok([]))
+    refetchSession.mockImplementationOnce(async () => {
+      user.value = { id: 'grace', email: 'grace@example.com' }
+    })
+    await passkeys.refresh()
+    await flushPromises()
+    expect(signal).not.toHaveBeenCalled()
+
+    user.value = { id: 'ada', email: 'ada@example.com' }
+    await nextTick()
+    // A slow first load, landing after the one that knows of a new passkey.
+    let slow!: (answer: Answer) => void
+    client.passkey.listUserPasskeys.mockImplementationOnce(() => new Promise<Answer>(resolve => (slow = resolve)))
+    const first = passkeys.refresh()
+    client.passkey.listUserPasskeys.mockResolvedValueOnce(ok([mine, { ...mine, id: 'pk2', credentialID: 'cred-new' }]))
+    await passkeys.refresh()
+    slow(ok([mine]))
+    await first
+    await flushPromises()
+    expect(passkeys.passkeys.value).toHaveLength(2)
+    expect(signal.mock.calls).toEqual([[expect.objectContaining({ allAcceptedCredentialIds: ['cred-ada', 'cred-new'] })]])
+    vi.unstubAllGlobals()
+  })
+
+  it('drops the list when the account changes, and loads the next one\'s', async () => {
+    user.value = { id: 'ada', email: 'ada@example.com' }
+    const passkeys = inSetup(() => usePasskeys())
+    await flushPromises()
+    expect(passkeys.passkeys.value).toHaveLength(1)
+    user.value = null
+    await nextTick()
+    expect(passkeys.passkeys.value).toBeUndefined()
+    client.passkey.listUserPasskeys.mockResolvedValueOnce(ok([]))
+    user.value = { id: 'grace', email: 'grace@example.com' }
+    await flushPromises()
+    expect(passkeys.passkeys.value).toEqual([])
+  })
+
   it('drops an action\'s failure on sign-out', async () => {
     const passkeys = inSetup(() => usePasskeys({ immediate: false }))
     client.passkey.deletePasskey.mockResolvedValueOnce({ data: null, error: { status: 400, message: 'nope', statusText: 'Bad Request' } })
@@ -228,11 +283,33 @@ describe('useTwoFactor', () => {
   })
 })
 
+describe('useSecuritySettings', () => {
+  it('drops a recovery code when the account changes, and one that answers for an account no longer here', async () => {
+    user.value = { ...user.value, id: 'ada' }
+    client.$fetch.mockResolvedValueOnce(ok({ recoveryCode: 'AAAAA-11111' }))
+    const settings = inSetup(() => useSecuritySettings())
+    await settings.setPasskeyOnly(true)
+    expect(settings.recoveryCode.value).toBe('AAAAA-11111')
+    user.value = { id: 'grace', email: 'grace@example.com' }
+    await nextTick()
+    expect(settings.recoveryCode.value).toBeNull()
+
+    let answer!: (value: Answer) => void
+    client.$fetch.mockImplementationOnce(() => new Promise<Answer>(resolve => (answer = resolve)))
+    const turning = settings.setPasskeyOnly(true)
+    user.value = null
+    await nextTick()
+    answer(ok({ recoveryCode: 'BBBBB-22222' }))
+    await turning.catch(() => {})
+    expect(settings.recoveryCode.value).toBeNull()
+  })
+})
+
 describe('useSessions', () => {
   const now = Date.now()
   const rows = [
-    { id: 's-current', userAgent: 'Chrome Mac OS X', createdAt: now - DAY * 3, updatedAt: now - DAY, expiresAt: now + DAY * 6, current: true },
-    { id: 's-other', userAgent: 'Firefox Windows', createdAt: now - DAY * 2, updatedAt: now - DAY, expiresAt: now + DAY * 5, current: false },
+    { id: 's-current', userAgent: 'Chrome/142.0 Mac OS X', createdAt: now - DAY * 3, updatedAt: now - DAY, expiresAt: now + DAY * 6, current: true },
+    { id: 's-other', userAgent: 'Firefox/142.0 Windows', createdAt: now - DAY * 2, updatedAt: now - DAY, expiresAt: now + DAY * 5, current: false },
     { id: 's-expired', userAgent: 'Safari iPhone', createdAt: now - DAY * 30, updatedAt: now - DAY * 23, expiresAt: now - DAY * 16, current: false },
   ]
 
@@ -453,6 +530,15 @@ describe('useSessions', () => {
 describe('describeUserAgent', () => {
   it('labels browser and platform', () => {
     expect(describeUserAgent('Mozilla/5.0 (Macintosh; Intel Mac OS X) Chrome/120 Safari/537')).toBe('Chrome · macOS')
+    // Phones: an iPhone says "like Mac OS X", an Android phone "Linux", and each browser on an iPhone has a name of its own.
+    const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)'
+    expect(describeUserAgent(`${iphone} Version/18.0 Mobile/15E148 Safari/604.1`)).toBe('Safari · iOS')
+    expect(describeUserAgent(`${iphone} CriOS/142.0.7444.77 Mobile/15E148 Safari/604.1`)).toBe('Chrome · iOS')
+    expect(describeUserAgent(`${iphone} FxiOS/142.0 Mobile/15E148 Safari/605.1.15`)).toBe('Firefox · iOS')
+    expect(describeUserAgent(`${iphone} Version/18.0 EdgiOS/142.0.3595.66 Mobile/15E148 Safari/604.1`)).toBe('Edge · iOS')
+    expect(describeUserAgent('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36')).toBe('Chrome · Android')
+    expect(describeUserAgent('Mozilla/5.0 (X11; Linux x86_64; rv:142.0) Gecko/20100101 Firefox/142.0')).toBe('Firefox · Linux')
+    expect(describeUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 OPR/125.0.0.0')).toBe('Opera · Windows')
     expect(describeUserAgent('Mozilla/5.0 (Windows NT 10.0) Gecko Firefox/121')).toBe('Firefox · Windows')
     expect(describeUserAgent('curl/8.4.0')).toBeNull()
     expect(describeUserAgent('Mozilla/5.0 (X11; Linux x86_64) Unknown/1.0')).toBe('Browser · Linux')

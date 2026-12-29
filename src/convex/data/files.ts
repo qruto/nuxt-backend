@@ -222,28 +222,48 @@ const EXIF_PREFIX = [...ascii('Exif'), 0, 0]
 
 // ── JPEG ───────────────────────────────────────────────────────────────
 
-/** APP1 (EXIF, XMP), APP12 (Ducky), APP13 (Photoshop, IPTC) and comments: where a camera or an editor writes about the photo. */
-const JPEG_METADATA = new Set([0xE1, 0xEC, 0xED, 0xFE])
+// Each format keeps what a reader needs to show the picture as it was, and
+// drops every other block: cameras, editors and signing tools (content
+// credentials, C2PA) write about a photo in blocks of their own, and a list
+// of those would always miss the next one.
 
-/** The identifier of an APP2 segment holding a Multi-Picture Format index, which points at the images appended after the first. */
-const MPF_PREFIX = [...ascii('MPF'), 0]
+/** Whether a segment is part of the compressed picture: its frames, tables, scans and restart interval. */
+const isJpegCoding = (marker: number): boolean => (marker >= 0xC0 && marker <= 0xCF) || (marker >= 0xDA && marker <= 0xDF)
+
+const JFIF_PREFIX = [...ascii('JFIF'), 0]
+const ICC_PREFIX = [...ascii('ICC_PROFILE'), 0]
+const ADOBE_PREFIX = ascii('Adobe')
+
+/** A segment before the scan, as it is kept: JFIF without its thumbnail, the colour profile, Adobe's colour transform and the picture's own; `null` for any other. */
+function keptJpegSegment(marker: number, segment: Uint8Array): Uint8Array | null {
+  if (marker === 0xE0 && startsWith(segment, JFIF_PREFIX, 4) && segment.length >= 18) {
+    return concatBytes([new Uint8Array([0xFF, 0xE0, 0, 16]), segment.subarray(4, 16), new Uint8Array(2)])
+  }
+  const shown = isJpegCoding(marker)
+    || (marker === 0xE2 && startsWith(segment, ICC_PREFIX, 4))
+    || (marker === 0xEE && startsWith(segment, ADOBE_PREFIX, 4))
+  return shown ? segment : null
+}
 
 /**
- * A JPEG without its metadata segments, the pixels untouched: everything
- * before the scan is copied but EXIF, XMP, IPTC, comments and the
- * Multi-Picture index; the colour profile (APP2) and the JFIF and Adobe
- * markers stay, and so does the orientation, as an EXIF block that holds
- * nothing else. The file ends at the primary image's end: whatever follows
- * it (an MPF preview or gain map with EXIF of its own, appended data) goes.
+ * A JPEG with the segments that show it and no other, the pixels untouched:
+ * EXIF, XMP, IPTC, comments, content credentials, a camera's own segments
+ * and embedded thumbnails go. The orientation stays, as an EXIF block that
+ * holds nothing else. The file ends at the primary image's end: whatever
+ * follows it (a preview or gain map with EXIF of its own, appended data)
+ * goes.
  */
 function stripJpeg(bytes: Uint8Array): Uint8Array {
   const kept: Uint8Array[] = [bytes.subarray(0, 2)]
   let orientation: number | undefined
   for (const { marker, segment } of jpegSegments(bytes)) {
-    if (marker === 0xDA) kept.push(segment.subarray(0, primaryImageLength(segment)))
-    else if (marker === 0xE2 && startsWith(segment, MPF_PREFIX, 4)) continue
-    else if (!JPEG_METADATA.has(marker)) kept.push(segment)
-    else if (marker === 0xE1 && startsWith(segment, EXIF_PREFIX, 4)) orientation ??= readOrientation(segment.subarray(10))
+    if (marker === 0xDA || marker === 0xD9) {
+      kept.push(...primaryImage(segment))
+      break
+    }
+    if (marker === 0xE1 && startsWith(segment, EXIF_PREFIX, 4)) orientation ??= readOrientation(segment.subarray(10))
+    const shown = keptJpegSegment(marker, segment)
+    if (shown) kept.push(shown)
   }
   if (orientation && orientation !== 1) {
     // After SOI and an APP0 (JFIF) when there is one, as readers expect.
@@ -278,31 +298,44 @@ function* jpegSegments(bytes: Uint8Array): Generator<{ marker: number, segment: 
 }
 
 /**
- * How many bytes of `scan` (from the first start-of-scan marker on) belong
- * to the primary image: up to and including its end-of-image marker. The
- * entropy-coded data is walked as a decoder walks it: `FF 00` is a stuffed
- * byte and `FF D0`–`FF D7` a restart, and the segments between a
- * progressive image's scans are skipped by their length, so neither can be
- * taken for the end. A file with no end marker is kept whole.
+ * Where the next marker is from `at` on, the entropy-coded data walked as a
+ * decoder walks it: `FF 00` is a stuffed byte, `FF D0`–`FF D7` a restart
+ * and `FF FF` a fill byte. The end of `scan` when there is none.
  */
-function primaryImageLength(scan: Uint8Array): number {
-  let at = 0
+function nextMarker(scan: Uint8Array, at: number): number {
   while (at + 1 < scan.length) {
-    if (scan[at] !== 0xFF) {
-      at++
-      continue
-    }
-    const marker = scan[at + 1]!
-    if (marker === 0x00 || marker === 0xFF || (marker >= 0xD0 && marker <= 0xD7)) {
-      at += marker === 0xFF ? 1 : 2
-      continue
-    }
-    if (marker === 0xD9) return at + 2
-    // A segment between scans (or a scan's own header): skip its length.
-    if (at + 3 >= scan.length) break
-    at += 2 + ((scan[at + 2]! << 8) | scan[at + 3]!)
+    const next = scan[at + 1]!
+    if (scan[at] !== 0xFF || next === 0xFF) at++
+    else if (next === 0x00 || (next >= 0xD0 && next <= 0xD7)) at += 2
+    else return at
   }
   return scan.length
+}
+
+/**
+ * The parts of `scan` (from the first start-of-scan marker on) that belong
+ * to the primary image: up to and including its end-of-image marker, without
+ * the segments between a progressive image's scans that are no part of the
+ * picture. Segments are stepped over by their length, so nothing one holds
+ * can be taken for the end. A file with no end marker is kept to its last
+ * byte.
+ */
+function primaryImage(scan: Uint8Array): Uint8Array[] {
+  const kept: Uint8Array[] = []
+  let from = 0
+  let at = nextMarker(scan, 0)
+  while (at + 1 < scan.length) {
+    const marker = scan[at + 1]!
+    if (marker === 0xD9) return [...kept, scan.subarray(from, at + 2)]
+    if (at + 3 >= scan.length) break
+    const end = at + 2 + ((scan[at + 2]! << 8) | scan[at + 3]!)
+    if (!isJpegCoding(marker)) {
+      kept.push(scan.subarray(from, at))
+      from = end
+    }
+    at = nextMarker(scan, end)
+  }
+  return [...kept, scan.subarray(from)]
 }
 
 /** An APP1 segment holding EXIF with the orientation alone. */
@@ -314,10 +347,10 @@ function jpegOrientationSegment(orientation: number): Uint8Array {
 
 // ── PNG ────────────────────────────────────────────────────────────────
 
-/** The chunks a PNG carries metadata in: EXIF, text (XMP lives in `iTXt`) and the time it was edited. */
-const PNG_METADATA = new Set(['eXIf', 'tEXt', 'zTXt', 'iTXt', 'tIME'])
+/** The chunks that show a PNG: the picture, its transparency, background, colours and pixel size, and an animation's frames. */
+const PNG_SHOWN = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'bKGD', 'cHRM', 'gAMA', 'iCCP', 'sBIT', 'sRGB', 'cICP', 'mDCV', 'cLLI', 'pHYs', 'acTL', 'fcTL', 'fdAT'])
 
-/** A PNG without its metadata chunks; every other chunk is copied with its checksum. */
+/** A PNG with the chunks that show it and no other, each copied with its checksum. */
 function stripPng(bytes: Uint8Array): Uint8Array {
   const kept: Uint8Array[] = [bytes.subarray(0, 8)]
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
@@ -327,7 +360,7 @@ function stripPng(bytes: Uint8Array): Uint8Array {
     const end = at + 12 + length
     if (end > bytes.length) throw new Error('A PNG chunk runs past the end of the file.')
     const type = fourCC(bytes, at + 4)
-    if (!PNG_METADATA.has(type)) kept.push(bytes.subarray(at, end))
+    if (PNG_SHOWN.has(type)) kept.push(bytes.subarray(at, end))
     at = end
     if (type === 'IEND') break
   }
@@ -336,7 +369,16 @@ function stripPng(bytes: Uint8Array): Uint8Array {
 
 // ── WebP ───────────────────────────────────────────────────────────────
 
-/** A WebP without its EXIF and XMP chunks, the `VP8X` flags cleared to match; a rotated photo keeps its orientation alone. */
+/** The chunks that show a WebP: the picture, its transparency and colour profile, and an animation. `VP8X` and `ANMF` are rewritten. */
+const WEBP_SHOWN = new Set(['VP8 ', 'VP8L', 'ALPH', 'ICCP', 'ANIM'])
+
+/** An animation's frame: its header, then the chunks that show it. */
+function webpFrame(data: Uint8Array): Uint8Array {
+  const shown = [...riffChunks(data, 16)].filter(({ type }) => WEBP_SHOWN.has(type)).map(({ chunk }) => chunk)
+  return riffChunk('ANMF', concatBytes([data.subarray(0, 16), ...shown]))
+}
+
+/** A WebP with the chunks that show it and no other, the `VP8X` flags cleared to match; a rotated photo keeps its orientation alone. */
 function stripWebp(bytes: Uint8Array): Uint8Array {
   const chunks: Uint8Array[] = []
   let orientation: number | undefined
@@ -344,7 +386,8 @@ function stripWebp(bytes: Uint8Array): Uint8Array {
   for (const { type, chunk, data } of riffChunks(bytes)) {
     if (type === 'EXIF') orientation ??= readOrientation(startsWith(data, EXIF_PREFIX) ? data.subarray(6) : data)
     else if (type === 'VP8X') chunks.push(extended = chunk.slice())
-    else if (type !== 'XMP ') chunks.push(chunk)
+    else if (type === 'ANMF') chunks.push(webpFrame(data))
+    else if (WEBP_SHOWN.has(type)) chunks.push(chunk)
   }
   // Bit 3 of the VP8X flags says EXIF follows, bit 2 XMP.
   if (extended) extended[8] = extended[8]! & ~0x0C
@@ -355,10 +398,10 @@ function stripWebp(bytes: Uint8Array): Uint8Array {
   return concatBytes([riffHeader(chunks), ...chunks])
 }
 
-/** A RIFF file's chunks after its header: each one's type, its bytes (padding included) and its data. */
-function* riffChunks(bytes: Uint8Array): Generator<{ type: string, chunk: Uint8Array, data: Uint8Array }> {
+/** The chunks from `at` on, after a RIFF file's header by default: each one's type, its bytes (padding included) and its data. */
+function* riffChunks(bytes: Uint8Array, at = 12): Generator<{ type: string, chunk: Uint8Array, data: Uint8Array }> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  for (let at = 12; at + 8 <= bytes.length;) {
+  while (at + 8 <= bytes.length) {
     const size = view.getUint32(at + 4, true)
     if (at + 8 + size > bytes.length) throw new Error('A WebP chunk runs past the end of the file.')
     const end = Math.min(at + 8 + size + (size % 2), bytes.length)
@@ -367,12 +410,12 @@ function* riffChunks(bytes: Uint8Array): Generator<{ type: string, chunk: Uint8A
   }
 }
 
-/** One RIFF chunk: its type, its size and its data (an even size, as written here). */
+/** One RIFF chunk: its type, its size and its data, padded to an even size. */
 function riffChunk(type: string, data: Uint8Array): Uint8Array {
   const header = new Uint8Array(8)
   header.set(ascii(type))
   new DataView(header.buffer).setUint32(4, data.length, true)
-  return concatBytes([header, data])
+  return concatBytes([header, data, new Uint8Array(data.length % 2)])
 }
 
 /** A WebP's RIFF header over its chunks. */
@@ -385,9 +428,10 @@ function riffHeader(chunks: Uint8Array[]): Uint8Array {
 }
 
 /**
- * An image's bytes without its EXIF, XMP, IPTC and GPS data, its container
- * rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and
- * WebP. A photo taken sideways keeps its orientation, alone, so it still
+ * An image's bytes without the data hidden in it, its container rewritten
+ * and its pixels untouched, so quality is unchanged: JPEG, PNG and WebP.
+ * EXIF, GPS, XMP, IPTC, content credentials, embedded thumbnails and a
+ * camera's own data go; the colour profile stays. A photo taken sideways keeps its orientation, alone, so it still
  * shows upright. Any other type comes back as it is. Throws on a file whose
  * container is broken, which a check reads as a type it does not accept.
  */
@@ -441,22 +485,17 @@ const HOUR_MS = 60 * 60 * 1000
  * expires, on a grid, so the same query run again answers the same URL and
  * the browser's cache of the file holds.
  *
- * A URL shorter than {@link SIGNED_URL_CLOCK_MAX_MS} counts from the URL
- * clock's last tick (`tickedAt`), not from now: between two ticks every
- * run answers the same URL. Its expiry is rounded up to a step of half its
- * life (at least one tick), so it works for `ttl` at least and half as long
- * again at most, and changes once a step: every tick for an hour, every
- * sixth tick for six hours. With no tick yet, or one older than two
- * intervals (no cron), it counts from the current half hour.
+ * A URL shorter than {@link SIGNED_URL_CLOCK_MAX_MS} has its expiry rounded
+ * up to a step of half its life, so it works for `ttl` at least and half as
+ * long again at most, and changes once a step: every half hour for an hour,
+ * every three hours for six.
  *
- * A longer URL counts from now, rounded down to the hour: it works for
- * `ttl` at most and an hour less at least.
+ * A longer URL has it rounded down to the hour: it works for `ttl` at most
+ * and an hour less at least.
  */
-export function signedUrlExpiry(now: number, ttl?: number, tickedAt?: number | null): number {
+export function signedUrlExpiry(now: number, ttl?: number): number {
   const span = signedUrlSpan(ttl)
   if (span >= SIGNED_URL_CLOCK_MAX_MS) return Math.floor((now + span) / HOUR_MS) * HOUR_MS
-  const fresh = tickedAt != null && tickedAt <= now && now - tickedAt < 2 * SIGNED_URL_REFRESH_MS
-  const base = fresh ? tickedAt : Math.floor(now / SIGNED_URL_REFRESH_MS) * SIGNED_URL_REFRESH_MS
-  const step = Math.max(SIGNED_URL_REFRESH_MS, Math.floor(span / 2 / SIGNED_URL_REFRESH_MS) * SIGNED_URL_REFRESH_MS)
-  return Math.ceil((base + span) / step) * step
+  const step = Math.max(1, Math.floor(span / 2))
+  return Math.ceil((now + span) / step) * step
 }

@@ -15,8 +15,8 @@ export const BILLING_PROVIDER_NAMES: readonly BillingProviderName[] = ['polar', 
  * The providers that know a customer by the address rather than by the
  * billing entity: one person's customer there may pay for several, and a
  * checkout's metadata may be the buyer's own (S15). The one place that says
- * so: the adapters put the checkout's key in its metadata by it
- * (`claimFor`), and the pipeline asks for that key.
+ * so: the pipeline asks for the checkout's key in the metadata
+ * (`claimFor`) by it.
  */
 export const CUSTOMER_BY_ADDRESS: ReadonlySet<BillingProviderName> = new Set(['dodo', 'creem'])
 

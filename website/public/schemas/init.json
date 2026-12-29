@@ -318,7 +318,7 @@
       "additionalProperties": false
     },
     "SkillsReport": {
-      "description": "What `installAgentSkills` did, each a list of skill names: `installed`, written where there was none (a copy in `.agents/skills`, or its link in `.claude/skills`); `refreshed`, a copy of another version replaced; `removed`, a copy of a skill the installed version no longer ships, deleted; `stale`, such copies left as they are, without `force` or because the skills CLI manages them. All empty: every copy was current.",
+      "description": "What `installAgentSkills` did, each a list of skill names: `installed`, written where there was none (a copy in `.agents/skills`, or its link in `.claude/skills`); `refreshed`, a copy of another version replaced; `removed`, a copy of a skill an earlier version shipped and the installed one doesn't, deleted; `stale`, the copies left as they are, without `force`, because the skills CLI manages them, or because no version is known to have shipped them. All empty: every copy was current.",
       "type": "object",
       "required": [
         "installed",

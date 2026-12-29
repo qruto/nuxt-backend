@@ -4,7 +4,7 @@ import { addComponent, addPluginTemplate, addTypeTemplate, updateTemplates, type
 import type { Nuxt } from '@nuxt/schema'
 import { backendTypeFallbackContents, generatedModules, hasGeneratedApi } from '../../aliases'
 import { resolveFunctionsDir } from '../../functions-dir'
-import { BACKEND_FILE, BACKEND_MODULE, backendFileOf, setsOption } from '../../backend-file'
+import { BACKEND_MODULE, backendFileOf, setsOption } from '../../backend-file'
 import { PACKAGED_NAMESPACES } from '../../runtime/core/utils/packaged-namespaces'
 import { type Composable, resolveBaseRuntime } from './shared'
 
@@ -99,8 +99,11 @@ async function providePluginContents(rootDir: string, functionsDir: string, name
   ].join('\n')
 }
 
+/** The plugin that provides the generated `api`, rendered again when codegen or `backend.ts` changes. */
+export const PROVIDE_API_TEMPLATE = 'nuxt-backend-provide-api.mjs'
+
 /** The templates that change the moment `convex dev` emits `_generated/api`. */
-const CODEGEN_GUARDED_TEMPLATES = ['types/nuxt-backend-api-fallback.d.ts', 'nuxt-backend-provide-api.mjs']
+const CODEGEN_GUARDED_TEMPLATES = ['types/nuxt-backend-api-fallback.d.ts', PROVIDE_API_TEMPLATE]
 
 /**
  * Fallback ambient types for `#backend/*` until `convex dev` emits codegen,
@@ -123,7 +126,7 @@ export function registerBackendApi(resolver: Resolver, nuxt: Nuxt): void {
 
   const namespaceModule = resolver.resolve('./runtime/core/utils/namespace')
   addPluginTemplate({
-    filename: 'nuxt-backend-provide-api.mjs',
+    filename: PROVIDE_API_TEMPLATE,
     getContents: () => generated()
       ? providePluginContents(nuxt.options.rootDir, functionsDir, namespaceModule)
       : 'import { defineNuxtPlugin } from \'#app\'\nexport default defineNuxtPlugin({ name: \'nuxt-backend:api\', setup() {} })\n',
@@ -131,9 +134,8 @@ export function registerBackendApi(resolver: Resolver, nuxt: Nuxt): void {
 
   if (!nuxt.options.dev) return
   nuxt.hook('builder:watch', async (_event, path) => {
-    // Codegen's api, or backend.ts: its keys say which namespaces the plugin maps.
-    const changed = path.replace(/\\/g, '/')
-    if (!changed.includes('_generated/api') && !changed.endsWith(`/${BACKEND_FILE}`)) return
+    // backend.ts, whose keys say which namespaces the plugin maps, is not among the files Nuxt watches: ../capabilities.ts follows it.
+    if (!path.replace(/\\/g, '/').includes('_generated/api')) return
     await updateTemplates({ filter: template => CODEGEN_GUARDED_TEMPLATES.includes(template.filename) })
   })
 }

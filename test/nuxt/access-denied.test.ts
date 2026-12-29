@@ -100,6 +100,16 @@ describe('<AccessDenied>', () => {
     expect(clearError).toHaveBeenLastCalledWith({ redirect: expect.not.stringContaining('evil.example') })
   })
 
+  it('goes to the app\'s own sign-in page at /login when the packaged one is off', async () => {
+    const config = useRuntimeConfig().public as Record<string, unknown>
+    config.backend = { ...(config.backend as object), pages: { login: false } }
+    error.value = denied('role')
+    const wrapper = mount(AccessDenied, { props: { error: denied('role') } })
+    await wrapper.find('[data-access="switch-account"]').trigger('click')
+    await flushPromises()
+    expect(clearError).toHaveBeenCalledWith({ redirect: '/login?redirect=%2Fteam%2Fadmin%3Ftab%3Droles' })
+  })
+
   it('stays put and says so when signing out fails', async () => {
     signOut.mockRejectedValueOnce(new Error('offline'))
     const wrapper = mount(AccessDenied, { props: { error: denied('role') } })

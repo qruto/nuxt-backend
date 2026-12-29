@@ -1,8 +1,10 @@
 import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericMutationCtx, makeFunctionReference, paginationOptsValidator, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import { readEnv } from '../../core/delivery.js'
+import { plainName } from '../helpers.js'
 import type { EmailMessage, EmailRenderContext, EmailData, EmailTemplateName } from '../templates.js'
 import { backendError } from '../../core/errors.js'
+import { identitySessionId } from '../../auth/identity.js'
 import { NOTIFICATION_DELIVERY_FUNCTION, whereExported } from '../../core/function-names.js'
 import { logBackend } from '../../core/log.js'
 import {
@@ -27,7 +29,7 @@ import {
   vScheduledDelivery,
 } from './rules.js'
 import { type BackendPaths, resolveBackendPaths } from '../../core/paths.js'
-import { arePushKeys, isPushTarget, type PushKeys, sendPush } from './web-push.js'
+import { arePushKeys, isPushTarget, type PushKeys, type PushOutcome, type PushTarget, sendPush } from './web-push.js'
 import { callerId, packagedBuilders, type PackagedRateLimiter } from '../../core/packaged.js'
 import { vMarkedRead, vNotificationChannel, vNotificationKindChoice, vNotificationsPage, vPushConfig, vUnreadCount } from './validators.js'
 import type { EmailPreferences } from '../preferences/index.js'
@@ -259,7 +261,7 @@ interface NotificationsRefs {
     recipient: FunctionReference<'query', 'internal', { userId: string, type: string, channel: NotificationChannel, actorId?: string, impersonated?: boolean, entityId?: string }, Recipient | null>
   }
   push: {
-    subscribe: FunctionReference<'mutation', 'internal', { userId: string, endpoint: string, p256dh: string, auth: string }, null>
+    subscribe: FunctionReference<'mutation', 'internal', { userId: string, sessionId: string, endpoint: string, p256dh: string, auth: string }, boolean>
     unsubscribe: FunctionReference<'mutation', 'internal', { userId: string, endpoint: string }, boolean>
     devices: FunctionReference<'query', 'internal', { userId: string }, Array<{ id: string, endpoint: string, p256dh: string, auth: string }>>
     drop: FunctionReference<'mutation', 'internal', { id: string }, null>
@@ -306,8 +308,9 @@ const ACTOR_WORDS = { you: 'actorSomeone', user: 'actorSomeone', administrator: 
 function notificationWords(t: EmailRenderContext['t'], type: string, recipient: Recipient, data: Record<string, string | number | boolean | string[]>, entity: NotificationEntity | null): { title: string, body: string | null } {
   const params: Record<string, string | number> = {}
   for (const [name, value] of Object.entries(data)) params[name] = Array.isArray(value) ? value.join(', ') : typeof value === 'boolean' ? String(value) : value
-  params.actor = recipient.actor.name ?? t(`notifications.${ACTOR_WORDS[recipient.actor.kind]}`)
-  params.workspace = recipient.workspace ?? t('notifications.workspaceUnnamed')
+  // Names people typed: an email or a push of the app's carries no link from them.
+  params.actor = plainName(recipient.actor.name ?? undefined, 40) ?? t(`notifications.${ACTOR_WORDS[recipient.actor.kind]}`)
+  params.workspace = plainName(recipient.workspace ?? undefined, 60) ?? t('notifications.workspaceUnnamed')
   // A package kind's words sit under `backend.notifications` (packaged); an app's own kind's under the same key of its messages.
   const key = type.startsWith('app.') ? `backend.notifications.${notificationLabelKey(type)}` : `notifications.${notificationLabelKey(type)}`
   const read = (part: 'title' | 'body') => {
@@ -317,7 +320,8 @@ function notificationWords(t: EmailRenderContext['t'], type: string, recipient: 
     }
     return null
   }
-  return { title: read('title') ?? t('notifications.fallbackTitle'), body: read('body') }
+  // One line: the title is the email's subject, and a field of the event may hold a line break.
+  return { title: (read('title') ?? t('notifications.fallbackTitle')).replace(/\s+/g, ' ').trim(), body: read('body') }
 }
 
 /** The most ids one call marks. */
@@ -446,7 +450,9 @@ export function setupNotifications(components: NotificationsComponents, options:
       const userId = await callerId(ctx)
       if (!pushKeys()) throw backendError('unavailable', { service: 'push', reason: 'not_configured' }, '[nuxt-backend] subscribePush: web push is off on this deployment: set PUSH_PUBLIC_KEY and PUSH_PRIVATE_KEY (npx nuxt-backend env push generates them).')
       if (!isPushTarget(target)) throw backendError('invalid_input', { field: 'endpoint' }, '[nuxt-backend] subscribePush: pass the browser\'s push subscription: an https endpoint and its p256dh and auth keys.')
-      await ctx.runMutation(refs.push.subscribe, { userId, ...target })
+      // The device gets push while this session lasts.
+      const sessionId = identitySessionId(await ctx.auth.getUserIdentity())
+      if (!sessionId || !await ctx.runMutation(refs.push.subscribe, { userId, sessionId, ...target })) throw backendError('unauthenticated', {}, '[nuxt-backend] subscribePush: this session is over. Sign in first.')
       return null
     },
   })
@@ -512,45 +518,66 @@ export function setupNotifications(components: NotificationsComponents, options:
     if (prepared) await ctx.runMutation(refs.email.send, { ...prepared })
   }
 
+  /** Send one device its push, and act on what its push service answers. The wait before another try, in milliseconds, when it was busy; else `undefined`. */
+  const pushTo = async (ctx: DeliveryCtx, event: ScheduledDelivery['event'], device: PushTarget & { id: string }, send: (device: PushTarget) => Promise<PushOutcome>): Promise<number | undefined> => {
+    const outcome = await send(device)
+    switch (outcome.kind) {
+      case 'gone':
+        await ctx.runMutation(refs.push.drop, { id: device.id })
+        logBackend('info', 'notifications.push_device_gone', `A device's push service said it is gone: it was dropped (${event.type} ${event.id}).`)
+        return undefined
+      case 'too-large':
+        logBackend('warn', 'notifications.push_too_large', `A ${event.type} push was too large for its push service and was dropped (${event.id}).`)
+        return undefined
+      case 'refused':
+        logBackend('error', 'notifications.push_refused', `A push service refused a ${event.type} push with ${outcome.status} (${event.id}): PUSH_PUBLIC_KEY and PUSH_PRIVATE_KEY may not be one pair, or not the pair the device subscribed with.`)
+        return undefined
+      default:
+        return outcome.kind === 'retry' ? outcome.retryAfterMs : undefined
+    }
+  }
+
+  /** Send every device its push, a few at a time. The devices whose push service was busy, and the longest wait one asks for. */
+  const pushToAll = async (ctx: DeliveryCtx, event: ScheduledDelivery['event'], devices: Array<PushTarget & { id: string }>, send: (device: PushTarget) => Promise<PushOutcome>): Promise<{ busy: string[], wait: number }> => {
+    const busy: string[] = []
+    let wait = 0
+    for (let start = 0; start < devices.length; start += PUSH_CONCURRENCY) {
+      await Promise.all(devices.slice(start, start + PUSH_CONCURRENCY).map(async (device) => {
+        const asked = await pushTo(ctx, event, device, send)
+        if (asked === undefined) return
+        busy.push(device.id)
+        wait = Math.max(wait, asked)
+      }))
+    }
+    return { busy, wait }
+  }
+
+  /** The quiet hours hold a push to their end, on the person's own clock; a transactional kind's goes at once. Whether this one waits. */
+  const heldByQuietHours = async (ctx: DeliveryCtx, delivery: ScheduledDelivery): Promise<boolean> => {
+    if (delivery.attempt !== undefined || isTransactional(notify, delivery.event.type)) return false
+    const until = await ctx.runQuery(refs.preferences.quietUntil, { userId: delivery.userId, quietHours: email?.preferences.caps.quietHours ?? null })
+    if (until === null || until <= Date.now()) return false
+    await ctx.scheduler.runAt(until, self, { ...delivery, attempt: 1 })
+    return true
+  }
+
   const deliverPush = async (ctx: DeliveryCtx, delivery: ScheduledDelivery, recipient: Recipient) => {
     const keys = pushKeys()
-    if (!keys) return
-    // The quiet hours hold a push to their end, on the person's own clock; a transactional kind's goes at once.
-    if (delivery.attempt === undefined && !isTransactional(notify, delivery.event.type)) {
-      const until = await ctx.runQuery(refs.preferences.quietUntil, { userId: delivery.userId, quietHours: email?.preferences.caps.quietHours ?? null })
-      if (until !== null && until > Date.now()) {
-        await ctx.scheduler.runAt(until, self, { ...delivery, attempt: 1 })
-        return
-      }
-    }
+    if (!keys || await heldByQuietHours(ctx, delivery)) return
     const words = await worded(delivery, recipient)
     if (!words) return
     const subject = readEnv('SITE_URL') ?? 'https://localhost'
-    const devices = (await ctx.runQuery(refs.push.devices, { userId: delivery.userId })).filter(device => delivery.deviceId === undefined || device.id === delivery.deviceId)
+    const { deviceId, ...rest } = delivery
+    const only = delivery.deviceIds ?? (deviceId === undefined ? undefined : [deviceId])
+    const devices = (await ctx.runQuery(refs.push.devices, { userId: delivery.userId })).filter(device => !only || only.includes(device.id))
     const attempt = delivery.attempt ?? 1
-    for (let start = 0; start < devices.length; start += PUSH_CONCURRENCY) {
-      await Promise.all(devices.slice(start, start + PUSH_CONCURRENCY).map(async (device) => {
-        const outcome = await sendPush(device, { title: words.title, ...(words.body ? { body: words.body } : {}), navigate: words.url, lang: words.locale }, keys, subject, { fallbackRetryMs: Math.min(60_000 * 2 ** (attempt - 1), PUSH_RETRY_MAX_MS) })
-        switch (outcome.kind) {
-          case 'gone':
-            await ctx.runMutation(refs.push.drop, { id: device.id })
-            logBackend('info', 'notifications.push_device_gone', `A device's push service said it is gone: it was dropped (${delivery.event.type} ${delivery.event.id}).`)
-            break
-          case 'too-large':
-            logBackend('warn', 'notifications.push_too_large', `A ${delivery.event.type} push was too large for its push service and was dropped (${delivery.event.id}).`)
-            break
-          case 'retry':
-            if (attempt < PUSH_ATTEMPTS) await ctx.scheduler.runAfter(Math.min(outcome.retryAfterMs, PUSH_RETRY_MAX_MS), self, { ...delivery, attempt: attempt + 1, deviceId: device.id })
-            else logBackend('warn', 'notifications.push_failed', `A ${delivery.event.type} push was not delivered: its push service stayed busy (${delivery.event.id}).`)
-            break
-          case 'refused':
-            logBackend('error', 'notifications.push_refused', `A push service refused a ${delivery.event.type} push with ${outcome.status} (${delivery.event.id}): PUSH_PUBLIC_KEY and PUSH_PRIVATE_KEY may not be one pair, or not the pair the device subscribed with.`)
-            break
-          default:
-            break
-        }
-      }))
-    }
+    const message = { title: words.title, ...(words.body ? { body: words.body } : {}), navigate: words.url, lang: words.locale }
+    const send = (device: PushTarget) => sendPush(device, message, keys, subject, { fallbackRetryMs: Math.min(60_000 * 2 ** (attempt - 1), PUSH_RETRY_MAX_MS) })
+    const { busy, wait } = await pushToAll(ctx, delivery.event, devices, send)
+    if (busy.length === 0) return
+    // Tried again together once every wait is over: one job a try, however many devices are busy.
+    if (attempt < PUSH_ATTEMPTS) await ctx.scheduler.runAfter(Math.min(wait, PUSH_RETRY_MAX_MS), self, { ...rest, attempt: attempt + 1, deviceIds: busy })
+    else logBackend('warn', 'notifications.push_failed', `A ${delivery.event.type} push was not delivered to ${busy.length} device(s): their push service stayed busy (${delivery.event.id}).`)
   }
 
   const runDelivery = fn.action('runDelivery', {

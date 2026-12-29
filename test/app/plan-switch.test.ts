@@ -172,14 +172,13 @@ describe('usePlanSwitch: what a subscription can switch to', () => {
     expect(change.scheduledFor('pro', 'month')).toBeNull()
   })
 
-  it('offers no monthly price to a paid year where the provider schedules no change, which it would refuse', async () => {
+  it('offers a paid year the monthly prices where the backend keeps the change, as elsewhere', async () => {
     const backend = subscribedTo('prod_pro_year')
-    expect(prices(await planChange())).toEqual(['pro month', 'team month'])
-    clearNuxtData()
     backend.state.queries['backend:getBilling'] = { ...billingRead({ subscription: subscriptionRead('pro', { id: 'sub_1', interval: 'year', currentPeriodEnd: Date.parse(PERIOD_END) }) }), capabilities: BILLING_CAPABILITIES.creem }
     const change = await planChange()
-    expect(prices(change)).toEqual([])
-    expect(change.targetFor('pro', 'month')).toBeUndefined()
+    expect(prices(change)).toEqual(['pro month', 'team month'])
+    change.open(change.targetFor('pro', 'month')!)
+    expect([change.applies.value, change.paysNow.value]).toEqual(['period_end', false])
   })
 
   it('has nothing to switch from on the free plan, without a plan, or while it is not enabled', async () => {
@@ -219,7 +218,7 @@ describe('usePlanSwitch: the confirmation', () => {
     expect(backend.callsTo('backend:changePlan')).toEqual([])
     await change.confirm()
     // The difference is charged now, as the words say, whatever the organization's default.
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ plan: 'team', interval: 'month', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'team', interval: 'month', proration: 'invoice' }])
     expect(change.target.value).toBeNull()
   })
 
@@ -230,6 +229,31 @@ describe('usePlanSwitch: the confirmation', () => {
     expect(change.applies.value).toBe('period_end')
     const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(PERIOD_END))
     expect(change.when.value).toBe(`$29/mo from ${date}. The period you paid for runs out first: the switch happens when it ends.`)
+  })
+
+  it.each([
+    ['in the catalog\'s currency', { amount: 2900, currency: 'usd' }],
+    ['charged in a currency the provider converts', { amount: 99_000, currency: 'inr' }],
+  ])('says a cheaper plan waits for the paid period\'s end, and charges nothing now, for a subscriber %s', async (_, charged) => {
+    const backend = subscribedTo('prod_team', charged)
+    backend.state.queries['backend:getBilling'] = { ...billingRead({ subscription: subscriptionRead('team', { id: 'sub_1', interval: 'month', currentPeriodEnd: Date.parse(PERIOD_END), ...charged }) }), capabilities: BILLING_CAPABILITIES.dodo }
+    const change = await planChange()
+    change.open(change.targetFor('pro', 'month')!)
+    expect(change.applies.value).toBe('period_end')
+    expect(change.paysNow.value).toBe(false)
+    const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(PERIOD_END))
+    expect(change.when.value).toBe(`$9/mo from ${date}. The period you paid for runs out first: the switch happens when it ends.`)
+    // A dearer one is made, and charged, now.
+    change.open(change.targetFor('pro', 'year')!)
+    expect([change.applies.value, change.paysNow.value]).toEqual(['now', true])
+  })
+
+  it('says a cheaper plan waits for the period to end where the backend keeps the change, as elsewhere', async () => {
+    const backend = subscribedTo('prod_team', { amount: 2900, currency: 'usd' })
+    backend.state.queries['backend:getBilling'] = { ...billingRead({ subscription: subscriptionRead('team', { id: 'sub_1', interval: 'month', currentPeriodEnd: Date.parse(PERIOD_END), amount: 2900, currency: 'usd' }) }), capabilities: BILLING_CAPABILITIES.creem }
+    const change = await planChange()
+    change.open(change.targetFor('pro', 'month')!)
+    expect([change.applies.value, change.paysNow.value]).toEqual(['period_end', false])
   })
 
   it('says what becomes of a trial: it carries over, or ends with a first payment', async () => {
@@ -246,6 +270,13 @@ describe('usePlanSwitch: the confirmation', () => {
     const ends = await planChange()
     ends.open(ends.targetFor('team', 'month')!)
     expect(ends.when.value).toBe('$29/mo from now on. The switch happens at once and ends your trial, so the first payment is charged now.')
+    expect(ends.paysNow.value).toBe(true)
+    // Creem ends no trial for a change: nothing is charged until it is over.
+    backend.state.queries['backend:getBilling'] = { ...billingRead({ subscription: subscriptionRead('pro', { id: 'sub_1', interval: 'month', currentPeriodEnd: Date.parse(PERIOD_END), ...trial }) }), capabilities: BILLING_CAPABILITIES.creem }
+    const kept = await planChange()
+    kept.open(kept.targetFor('team', 'month')!)
+    expect(kept.when.value).toBe('$29/mo from now on. The switch happens at once and your trial carries over: nothing is charged until it ends.')
+    expect(kept.paysNow.value).toBe(false)
   })
 
   it('asks a gifted plan\'s holder too, saying the checkout ends the gift, then checks the plan out', async () => {
@@ -306,7 +337,7 @@ describe('usePlanSwitch: the confirmation', () => {
     const backend = subscribedTo('prod_pro')
     backend.stub('backend:changePlan', () => null)
     await (await planChange()).switchTo('pro', 'year')
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ plan: 'pro', interval: 'year', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'pro', interval: 'year', proration: 'invoice' }])
   })
 
   it('takes its words from the labels it is given', async () => {

@@ -1,4 +1,4 @@
-import { billingMode, emailMode, failingFinding, hostingMode, isSet, modelMode, monitoringMode, notificationsMode, onDeployment, protectionMode, unsetReason } from './detect.js'
+import { billingMode, emailMode, failingFinding, hostingMode, isSet, modelMode, monitoringMode, notificationsMode, onDeployment, onLive, protectionMode, unsetReason } from './detect.js'
 import type { CapabilityDefinition, CapabilityName } from './types.js'
 
 /**
@@ -25,8 +25,10 @@ export const CAPABILITIES = {
       if (unset.length > 0) return { state: 'missing', reason: unsetReason(context, unset) }
       // Sign-in codes go out by email: without live email they print in the
       // dev console, or reach the email provider's test addresses.
-      return emailMode(context).state === 'live'
-        ? { state: 'live', reason: 'sign-in codes reach real inboxes' }
+      const email = emailMode(context)
+      if (email.state === 'live') return { state: 'live', reason: 'sign-in codes reach real inboxes' }
+      return onLive(context)
+        ? { state: 'missing', reason: `sign-in codes reach nobody: ${email.reason}` }
         : { state: 'test', reason: 'sign-in codes print in the dev console, or reach the email provider\'s test addresses' }
     },
   },

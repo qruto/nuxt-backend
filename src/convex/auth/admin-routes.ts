@@ -1,13 +1,16 @@
 import type { BetterAuthOptions } from 'better-auth'
+import { type Administrators, isAdministrator } from '../core/policy.js'
 import { authRefusal } from './refusals.js'
 import type { AuthHookCtx } from './request-session.js'
 
 // What Better Auth's administrator routes answer and take, held to what an
-// administrator may have: never another person's session token, and never a
-// field only a plugin's own routes write.
+// administrator may have: never another person's session token, never a
+// field only a plugin's own routes write, and never the way another
+// administrator signs in.
 
 const LIST_PATH = '/admin/list-user-sessions'
 const REVOKE_PATH = '/admin/revoke-user-session'
+const UPDATE_PATH = '/admin/update-user'
 
 /** What stands for a session's token in the list's answer. It signs nobody in, and names the session to the revoke route. */
 const HANDLE = 'session:'
@@ -33,6 +36,33 @@ export async function readSessionHandle(ctx: AuthHookCtx): Promise<void> {
   if (typeof body?.sessionToken !== 'string' || !body.sessionToken.startsWith(HANDLE)) return
   const session = await ctx.context.adapter.findOne<{ token: string }>({ model: 'session', where: [{ field: 'id', value: body.sessionToken.slice(HANDLE.length) }] })
   if (session) body.sessionToken = session.token
+}
+
+/**
+ * The account an administrator's route is about, as the route will read it:
+ * Better Auth turns any `userId` it is sent into a string, so a check that
+ * looked at strings only would let a list of one id by. Empty for none.
+ */
+export function targetOf(body: Record<string, unknown>): string {
+  return body.userId === undefined || body.userId === null ? '' : String(body.userId as string)
+}
+
+/** The fields that say how an account signs in: whoever holds the address or the number gets its codes. */
+const SIGN_IN_FIELDS = ['email', 'emailVerified', 'phoneNumber', 'phoneNumberVerified'] as const
+
+/**
+ * Refuse changing how another administrator signs in: an address, a number
+ * or a password of the caller's choosing opens that account, which no
+ * administrator may visit either (`forbidden`, reason `admin_target`).
+ * Their own stays theirs to change.
+ */
+export async function assertOwnSignIn(ctx: AuthHookCtx, caller: string, body: Record<string, unknown>, administrators: Administrators): Promise<void> {
+  const data = body.data
+  if (ctx.path === UPDATE_PATH && !(data && typeof data === 'object' && SIGN_IN_FIELDS.some(field => Object.hasOwn(data, field)))) return
+  const userId = targetOf(body)
+  if (!userId || userId === caller) return
+  const target = await ctx.context.internalAdapter.findUserById(userId) as { id: string, role?: unknown } | null
+  if (target && isAdministrator(target, administrators)) throw authRefusal('forbidden', { reason: 'admin_target' })
 }
 
 /** The plugins' fields the update route asks a permission of its own for. */

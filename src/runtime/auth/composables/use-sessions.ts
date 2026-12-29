@@ -10,6 +10,7 @@ import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useSessionGate } from '../../core/utils/session-gate'
 import { useBackendNamespace } from '../../core/utils/namespace'
+import { parseUserAgent } from '../../../convex/core/user-agent'
 
 /** One of the signed-in user's device sessions (mirrors the `listSessions` query). */
 export interface SessionInfo {
@@ -137,33 +138,6 @@ export function useSessions(options: UseSessionsOptions = {}): UseSessionsReturn
       unwrapAuth(await client.revokeOtherSessions())
     }),
   }
-}
-
-/**
- * The browser and the operating system a user agent names, each `null`
- * when nothing in it is recognisable. Product names, so no language's.
- *
- * @internal
- */
-export function parseUserAgent(userAgent?: string | null): { browser: string | null, os: string | null } {
-  if (!userAgent) return { browser: null, os: null }
-  const browser = /firefox/i.test(userAgent)
-    ? 'Firefox'
-    : /edg/i.test(userAgent)
-      ? 'Edge'
-      : /chrome/i.test(userAgent)
-        ? 'Chrome'
-        : /safari/i.test(userAgent) ? 'Safari' : null
-  const os = /mac os/i.test(userAgent)
-    ? 'macOS'
-    : /windows/i.test(userAgent)
-      ? 'Windows'
-      : /linux/i.test(userAgent)
-        ? 'Linux'
-        : /iphone|ipad/i.test(userAgent)
-          ? 'iOS'
-          : /android/i.test(userAgent) ? 'Android' : null
-  return { browser, os }
 }
 
 /**

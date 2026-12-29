@@ -96,12 +96,13 @@ const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
   [`${SCAFFOLD}variants.ts`]: async () => {
-    const { noFree, unconfigured, bare } = await instances()
-    const created = (billing: Billing) => mutationGeneric({ args: { entityId: v.string() }, handler: async (ctx, { entityId }) => {
-      await billing.entityCreated(ctx, { kind: 'workspace', id: entityId })
+    const { billing, noFree, unconfigured, bare } = await instances()
+    const created = (billing: Billing) => mutationGeneric({ args: { entityId: v.string(), personalOf: v.optional(v.string()) }, handler: async (ctx, { entityId, personalOf }) => {
+      await billing.entityCreated(ctx, { kind: 'workspace', id: entityId, ...(personalOf ? { personalOf } : {}) })
       return null
     } })
     return {
+      created: created(billing),
       startWithoutFreePlan: noFree.api.startFreePlan,
       startUnconfigured: unconfigured.api.startFreePlan,
       createdWithoutFreePlan: created(noFree),
@@ -247,5 +248,129 @@ describe('the free plan at scale and at its end', { timeout: 30_000 }, () => {
     // Back on the free plan, its month granted, while someone owns the workspace; nothing for the one no one does.
     expect(await credits(ada)).toBe(5)
     expect(((await entitlements(grace.workspaceId!))?.meters as Array<{ meterId: string }> | undefined)?.some(meter => meter.meterId === 'credits') ?? false).toBe(false)
+  })
+})
+
+// A sign-in, and the deletion of a person's last workspace, make them a new
+// personal one: its free month is the person's, whichever of them is open.
+describe('the free month of a personal workspace', { timeout: 30_000 }, () => {
+  const insert = (model: string, data: Record<string, unknown>) => t.mutation(components.backend.adapter.create, { input: { model, data } } as never) as Promise<{ _id: string }>
+
+  /** The caller's account in another workspace. */
+  const inside = (caller: Caller, workspaceId: string) => Object.assign(caller.withIdentity({ subject: caller.userId, sessionId: caller.sessionId, activeOrganizationId: workspaceId } as never), { userId: caller.userId, sessionId: caller.sessionId, workspaceId }) as unknown as Caller
+
+  /** A personal workspace made for the caller, as the auth routes make and announce it. */
+  async function opened(caller: Caller, { slug = `personal-${caller.userId.toLowerCase()}`, announced = true } = {}): Promise<Caller> {
+    const { _id: workspaceId } = await insert('organization', { name: 'Personal workspace', slug, createdAt: Date.now() })
+    await insert('member', { organizationId: workspaceId, userId: caller.userId, role: 'owner', createdAt: Date.now() })
+    if (announced) await announce(caller, workspaceId)
+    return inside(caller, workspaceId)
+  }
+
+  async function announce(caller: Caller, workspaceId: string): Promise<void> {
+    await t.mutation(fn<'mutation'>('variants:created'), { entityId: workspaceId, personalOf: caller.userId })
+    await settle()
+  }
+
+  /** Delete the caller's workspace, as the route does: its rows, and everything else of it. */
+  async function deleted({ workspaceId }: Caller): Promise<void> {
+    await t.mutation(components.backend.account.forget, { workspaceId: workspaceId! })
+    await settle()
+    await t.mutation(components.backend.adapter.deleteOne, { input: { model: 'member', where: [{ field: 'organizationId', value: workspaceId! }] } } as never)
+    await t.mutation(components.backend.adapter.deleteOne, { input: { model: 'organization', where: [{ field: '_id', value: workspaceId! }] } } as never)
+  }
+
+  /** Run what is due now, and leave next month's run waiting. */
+  async function settle(): Promise<void> {
+    for (let round = 0; round < 20; round++) {
+      await vi.advanceTimersByTimeAsync(1000)
+      await t.finishInProgressScheduledFunctions()
+    }
+  }
+
+  /** Let the clock reach the next month, and what waited for it run. */
+  async function nextMonth(): Promise<void> {
+    await vi.advanceTimersByTimeAsync(Date.UTC(2027, 3, 1) - Date.now())
+    await settle()
+  }
+
+  beforeEach(() => {
+    // Three days before the next month, so a session opened now is still live in it.
+    vi.setSystemTime(Date.UTC(2027, 2, 29))
+  })
+
+  // The month after waits on a timer: it is not the next test's to run.
+  afterEach(() => {
+    vi.clearAllTimers()
+  })
+
+  test('is granted once a month, however often the workspace is deleted and made again', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await announce(ada, ada.workspaceId!)
+    expect(await credits(ada)).toBe(5)
+
+    let last = ada
+    for (let round = 0; round < 2; round++) {
+      await deleted(last)
+      last = await opened(ada)
+      // The new workspace is on the free plan, with nothing more to spend this month.
+      expect(await entitlements(last.workspaceId!)).not.toBeNull()
+      expect(await credits(last)).toBe(0)
+    }
+
+    // Asked again, the same answer; and the next month is granted by itself.
+    await t.action(internalFn('backend:startFreePlan'), { entityId: last.workspaceId! })
+    expect(await credits(last)).toBe(0)
+    await nextMonth()
+    expect(await credits(last)).toBe(5)
+  })
+
+  test('is the person\'s under any slug: a rename before the start changes nothing', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await announce(ada, ada.workspaceId!)
+    await deleted(ada)
+    const renamed = await opened(ada, { slug: 'acme' })
+    expect(await credits(renamed)).toBe(0)
+    // Its later runs know it too: the month it takes is the person's.
+    await nextMonth()
+    expect(await credits(renamed)).toBe(5)
+    await deleted(renamed)
+    const another = await opened(ada, { announced: false })
+    expect(await t.mutation(components.backend.billing.claimFreeMonth, { entityId: another.workspaceId!, month: '2027-04' })).toBe(false)
+  })
+
+  test('is told by the slug where a start names no one: the backfill, a plan that ended', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
+    expect(await credits(ada)).toBe(5)
+    await deleted(ada)
+    const next = await opened(ada, { slug: `personal-${ada.userId.toLowerCase()}-0a1b2c3d`, announced: false })
+    await t.action(internalFn('backend:startFreePlan'), { entityId: next.workspaceId! })
+    expect(await credits(next)).toBe(0)
+  })
+
+  test('leaves every other workspace its own: one the person made, one they left to others, and another person\'s', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const grace = await asUser(t, { email: 'grace@example.com' })
+    await announce(ada, ada.workspaceId!)
+    await announce(grace, grace.workspaceId!)
+    expect(await credits(grace)).toBe(5)
+
+    const team = await opened(ada, { slug: 'acme', announced: false })
+    await t.mutation(fn<'mutation'>('variants:created'), { entityId: team.workspaceId! })
+    await settle()
+    expect(await credits(team)).toBe(5)
+
+    // Ada leaves her personal workspace to Grace: it keeps its months, and Ada's next one takes hers.
+    await insert('member', { organizationId: ada.workspaceId!, userId: grace.userId, role: 'owner', createdAt: Date.now() })
+    await t.mutation(components.backend.adapter.deleteOne, { input: { model: 'member', where: [{ field: 'organizationId', value: ada.workspaceId! }, { field: 'userId', value: ada.userId }] } } as never)
+    const next = await opened(ada, { slug: `personal-${ada.userId.toLowerCase()}-0a1b2c3d` })
+    expect(await credits(next)).toBe(0)
+    const kept = inside(grace, ada.workspaceId!)
+    await t.run(ctx => built.instances.billing.spendCredits(ctx as never, { userId: kept.workspaceId!, meter: 'credits', value: 3 }))
+    expect(await credits(kept)).toBe(2)
+    await nextMonth()
+    expect(await credits(next)).toBe(5)
+    expect(await credits(kept)).toBe(5)
   })
 })

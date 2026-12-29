@@ -227,7 +227,8 @@ export interface BillingDomain {
    * code — what `createPortal` returns. With workspaces the
    * session is the caller's own member of the workspace's billing customer,
    * and only its owner or a billing manager gets one: anyone else is
-   * `forbidden` (reason `not_billing_manager`). An entity that never paid
+   * `forbidden` (reason `not_billing_manager`), and so is a manager on Dodo
+   * or Creem where the customer's address is somebody else's. An entity that never paid
    * is `not_ready` (reason `no_customer`). `returnUrl` must be on the
    * site's own origin or a `trustedOrigins` entry.
    *
@@ -293,8 +294,8 @@ export interface BillingDomain {
   resolveEntity: (ctx: BillingEntityCtx) => Promise<BillingEntity | null>
   /**
    * The caller's billing entity, checked the way the package's own
-   * functions check it, for a function of yours: signed in, an account not
-   * banned, a member of the workspace that pays, its owner or an admin for
+   * functions check it, for a function of yours: signed in to a live
+   * session, an account not banned, a member of the workspace that pays, its owner or an admin for
    * `access: 'manage'` — each read fresh, once per call (`reread: true`
    * reads again) — and no impersonated session where the rule refuses one.
    * Throws the refusal:
@@ -360,7 +361,7 @@ export interface BillingDomain {
    *
    * @internal
    */
-  entityCreated: (ctx: RunWriteCtx & { scheduler: Scheduler }, entity: { kind: 'workspace' | 'user', id: string }) => Promise<void>
+  entityCreated: (ctx: RunWriteCtx & { scheduler: Scheduler }, entity: { kind: 'workspace' | 'user', id: string, personalOf?: string }) => Promise<void>
   /**
    * Why the auth layer may not delete a workspace (or, with `billTo:
    * 'user'`, an account) now, or `null`: `paid_subscription` while it holds
@@ -576,11 +577,10 @@ export interface BillingDomain {
    * scheduled for the end of the period paid for (`next_period`) whatever
    * `proration` says: that period's credits were granted up front, so an
    * immediate switch would hand back money while they stay spent. During a
-   * trial a cheaper price is taken at once. A provider that schedules no
-   * change (`capabilities.scheduledChanges`: Creem) takes a cheaper price
-   * at once too, and refuses a yearly price left for a monthly one, as it
-   * does `next_period`: `unavailable`, reason `provider_unsupported`. Call
-   * from an **action**; the
+   * trial a cheaper price is taken at once. A provider that keeps no change
+   * for later (`capabilities.scheduledChanges`: Creem) is asked for it by
+   * your backend, about an hour before the period ends. Call from an
+   * **action**; the
    * packaged `changePlan` function does it for the caller, with the
    * prorations a client may pick.
    */
@@ -614,7 +614,7 @@ export interface BillingDomain {
    * ends; after it the entity reads as on the free plan until it resumes.
    */
   pauseSubscription: (ctx: RunWriteCtx & { auth?: Auth }, options?: PauseSubscriptionOptions) => Promise<UpdatedSubscription>
-  /** Resume a paused subscription immediately, starting a new billing period. */
+  /** Resume a paused subscription immediately, starting a new billing period; a pause that has not started is taken back, at no charge. */
   resumeSubscription: (ctx: RunWriteCtx & { auth?: Auth }, options?: SubscriptionTarget) => Promise<UpdatedSubscription>
   /**
    * The billing entity's order history, from the records the backend keeps

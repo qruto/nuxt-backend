@@ -365,6 +365,12 @@ describe('integrations', () => {
     const _schema = defineSchema({
       strips: defineTable({ status: v.string(), photoId: v.string(), updatedAt: v.number() }).index('by_status_and_updatedAt', ['status', 'updatedAt']),
       todos: defineTable({ done: v.boolean() }),
+      keys: defineTable({ kind: v.string(), endsAt: v.optional(v.number()), never: v.union(v.number(), v.null()), big: v.int64(), text: v.string() })
+        .index('by_endsAt', ['endsAt'])
+        .index('by_kind_and_endsAt_and_text', ['kind', 'endsAt', 'text'])
+        .index('by_never', ['never'])
+        .index('by_big', ['big'])
+        .index('by_text', ['text']),
     })
     type DM = DataModelFromSchemaDefinition<typeof _schema>
     const internalMutation = internalMutationGeneric as MutationBuilder<DM, 'internal'>
@@ -394,6 +400,19 @@ describe('integrations', () => {
     retention.define({ fn: 'retention:d', table: 'strips', index: 'by_status_and_updatedAt', match: { photoId: 'x' }, ttl: 0 })
     // @ts-expect-error -- the age is required
     retention.define({ fn: 'retention:e', table: 'todos', index: 'by_creation_time' })
+    // The time is a number, or one that may be missing, after every matched field.
+    retention.define({ fn: 'retention:h', table: 'keys', index: 'by_endsAt', ttl: 0 })
+    retention.define({ fn: 'retention:i', table: 'keys', index: 'by_kind_and_endsAt_and_text', match: { kind: 'trial' }, ttl: 0 })
+    // @ts-expect-error -- a string field is no time
+    retention.define({ fn: 'retention:j', table: 'keys', index: 'by_text', ttl: 0 })
+    // @ts-expect-error -- a nullable field is no time
+    retention.define({ fn: 'retention:k', table: 'keys', index: 'by_never', ttl: 0 })
+    // @ts-expect-error -- an int64 field is no time
+    retention.define({ fn: 'retention:l', table: 'keys', index: 'by_big', ttl: 0 })
+    // @ts-expect-error -- the field before the time is matched
+    retention.define({ fn: 'retention:m', table: 'keys', index: 'by_kind_and_endsAt_and_text', ttl: 0 })
+    // @ts-expect-error -- the field after both is a string
+    retention.define({ fn: 'retention:n', table: 'keys', index: 'by_kind_and_endsAt_and_text', match: { kind: 'trial', endsAt: 1 }, ttl: 0 })
     // A rule's schedule is a cron expression or an interval; `schedule` starts the scheduled ones from crons.ts.
     const nightly = retention.define({ fn: 'retention:f', table: 'todos', index: 'by_creation_time', ttl: 0, schedule: { cron: '10 3 * * *' } })
     // @ts-expect-error -- a schedule is one of cron or every

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { addTryModels, BASE, BASE_LINE, drift, expected, mountRoutes, mountSiteComponents, OWNED, SITE_MODELS, SITE_MOUNT, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
+import { addSiteSource, addTryModels, BASE, BASE_LINE, drift, expected, mountRoutes, mountSiteComponents, OWNED, SITE_MODELS, SITE_MOUNT, SITE_SOURCE, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
 import { routes as templateRoutes } from '../../templates/panels/backend/routes'
 import { routes as siteRoutes } from '../../website/backend/routes'
 import { MODULE_PAGES } from '../../website/shared/module-pages'
@@ -90,6 +90,14 @@ describe('the mount', () => {
     expect(template).not.toContain('tryModels')
     expect(read('website/backend/jobs.ts')).toBe(addTryModels(template))
     expect(addTryModels(template)).toContain(SITE_MODELS)
+  })
+
+  it('names the docs demos\' counters among an account\'s data, which the template has none of', () => {
+    const template = read('templates/panels/backend/backend.ts')
+    expect(template).not.toContain('counters')
+    expect(read('website/backend/backend.ts')).toBe(addSiteSource(template))
+    expect(addSiteSource(template)).toContain(`    sources: {\n${SITE_SOURCE}\n      strips: {`)
+    expect(() => addSiteSource('export default 1\n')).toThrow(/sources/)
   })
 
   it('moves Panels\' pages and leaves the site\'s own where they are', () => {

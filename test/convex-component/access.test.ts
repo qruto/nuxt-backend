@@ -35,11 +35,11 @@ const admitFromServer = mutationGeneric({
   handler: async (ctx, { emails }) => access.admit(ctx, { emails, label: 'beta-1' }),
 })
 const admission = queryGeneric({
-  args: { email: v.string(), code: v.optional(v.string()) },
+  args: { email: v.string(), code: v.optional(v.string()), unproven: v.optional(v.boolean()) },
   handler: async (ctx, input) => access.gate.admission(ctx, input),
 })
 const redeem = mutationGeneric({
-  args: { email: v.string(), code: v.optional(v.string()), ticket: v.string() },
+  args: { email: v.string(), code: v.optional(v.string()), ticket: v.string(), unproven: v.optional(v.boolean()) },
   handler: async (ctx, input) => access.gate.redeem(ctx, input as never),
 })
 
@@ -65,8 +65,8 @@ const admitEmails = makeFunctionReference<'mutation', { emails: string[], label?
 const makeCodeRef = makeFunctionReference<'mutation', { label: string, maxUses: number }, string>('access:makeCode')
 const admitFromServerRef = makeFunctionReference<'mutation', { emails: string[] }, AdmitResult>('access:admitFromServer')
 const attachRef = makeFunctionReference<'mutation', { email: string, userId: string }, unknown>('access:attach')
-const admissionRef = makeFunctionReference<'query', { email: string, code?: string }, { phase: string, ticket: string | null, invite: string | null }>('access:admission')
-const redeemRef = makeFunctionReference<'mutation', { email: string, code?: string, ticket: string }, { ticket: string } | { refused: string }>('access:redeem')
+const admissionRef = makeFunctionReference<'query', { email: string, code?: string, unproven?: boolean }, { phase: string, ticket: string | null, invite: string | null }>('access:admission')
+const redeemRef = makeFunctionReference<'mutation', { email: string, code?: string, ticket: string, unproven?: boolean }, { ticket: string } | { refused: string }>('access:redeem')
 const listAdminActivity = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, AuditPage | null>('audit:listAdminActivity')
 
 let t: App
@@ -273,6 +273,29 @@ describe('the gate', () => {
     expect(await t.query(admissionRef, { email: 'gifted@resend.dev' })).toMatchObject({ ticket: null })
   })
 
+  test('an address nobody proved is admitted by a code alone, and keeps its own ticket', async () => {
+    const domain = 'eve@panels.example'
+    const invited = 'ada@elsewhere.example'
+    await t.mutation(components.backend.access.admit, { emails: [invited], source: 'invitation', expiresAt: Date.now() + 60_000 })
+    for (const email of [domain, invited]) expect(await t.query(admissionRef, { email, unproven: true })).toMatchObject({ ticket: null })
+    expect(await t.mutation(redeemRef, { email: invited, ticket: 'invitation', unproven: true })).toEqual({ refused: 'unknown' })
+    expect(await t.query(admissionRef, { email: invited })).toMatchObject({ ticket: 'invitation' })
+  })
+
+  test('a gift admits one new person, however often its address changes', async () => {
+    const { gifts } = components.backend
+    const giftId = await t.mutation(gifts.create, { recipientEmail: 'first@resend.dev', purchaserUserId: 'u1', productIds: ['prod_pack'] } as never) as string
+    await t.mutation(gifts.markPaid, { giftId, billingOrderId: 'order_1' } as never)
+    await t.mutation(gifts.markDelivered, { giftId })
+    // A mistyped address, corrected before anyone signed up, costs nothing.
+    await t.mutation(gifts.setRecipient, { giftId, recipientEmail: 'second@resend.dev' } as never)
+    expect(await t.query(admissionRef, { email: 'first@resend.dev' })).toMatchObject({ ticket: null })
+    expect(await t.mutation(redeemRef, { email: 'second@resend.dev', ticket: 'gift' })).toEqual({ ticket: 'gift' })
+    await t.mutation(gifts.setRecipient, { giftId, recipientEmail: 'third@resend.dev' } as never)
+    expect(await t.query(admissionRef, { email: 'third@resend.dev' })).toMatchObject({ ticket: null })
+    expect(await t.mutation(redeemRef, { email: 'third@resend.dev', ticket: 'gift' })).toMatchObject({ refused: 'unknown' })
+  })
+
   test('one account\'s workspace invitations admit ten new addresses, and the people they admitted admit nobody', async () => {
     const invite = (email: string, inviterId: string) => t.mutation(components.backend.adapter.create, { input: { model: 'invitation', data: { organizationId: `w-${inviterId}`, email, role: 'member', status: 'pending', expiresAt: Date.now() + 60_000, createdAt: Date.now(), inviterId } } } as never)
     for (let index = 0; index < 11; index++) await invite(`friend-${index}@resend.dev`, 'alice')
@@ -287,6 +310,14 @@ describe('the gate', () => {
     // A friend a workspace invitation admitted opens the closed phase to nobody.
     await invite('chain@resend.dev', 'friend-0')
     expect(await t.query(admissionRef, { email: 'chain@resend.dev' })).toMatchObject({ ticket: null })
+  })
+
+  test('a banned account\'s workspace invitations admit nobody', async () => {
+    const mallory = await asUser(t, { email: 'mallory@resend.dev' })
+    await t.mutation(components.backend.adapter.create, { input: { model: 'invitation', data: { organizationId: 'w1', email: 'invited@resend.dev', role: 'member', status: 'pending', expiresAt: Date.now() + 60_000, createdAt: Date.now(), inviterId: mallory.userId } } } as never)
+    expect(await t.query(admissionRef, { email: 'invited@resend.dev' })).toMatchObject({ ticket: 'workspace-invitation' })
+    await t.mutation(components.backend.adapter.updateOne, { input: { model: 'user', where: [{ field: '_id', value: mallory.userId }], update: { banned: true } } } as never)
+    expect(await t.query(admissionRef, { email: 'invited@resend.dev' })).toMatchObject({ ticket: null })
   })
 
   test('two sign-ups racing for the last use: one gets it', async () => {

@@ -1,5 +1,15 @@
-import { computed, type ComputedRef } from 'vue'
+import { computed, type ComputedRef, shallowRef } from 'vue'
 import { useBetterAuth } from 'nuxt-convex-module/better-auth/client'
+
+/**
+ * How many times the connection took up a fresh token for another active
+ * workspace (`useWorkspace`). The server answers an action for the token's
+ * workspace, and the session may name the new one first: what an action read
+ * before this moved may be the last workspace's, and is read again.
+ *
+ * @internal
+ */
+export const claimsRefreshed = shallowRef(0)
 
 /**
  * Who reads, as one key: the signed-in account and its active workspace.

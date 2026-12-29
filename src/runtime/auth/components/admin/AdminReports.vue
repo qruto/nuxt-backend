@@ -24,7 +24,7 @@ import AdminReportsSubject from './AdminReportsSubject.vue'
 import { useReportsTab } from './admin-reports-tab'
 
 const props = defineProps<{
-  /** Ask before a suspected crime is flagged; resolves `true` to go ahead. Default: the tab's own confirmation dialog. */
+  /** Ask before a suspected crime is flagged, and before every identical copy of a file is deleted; resolves `true` to go ahead. Default: the tab's own confirmation dialog. */
   confirm?: (text: string) => boolean | Promise<boolean>
 }>()
 

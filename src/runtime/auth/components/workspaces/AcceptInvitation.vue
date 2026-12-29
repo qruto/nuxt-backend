@@ -42,7 +42,7 @@ const emit = defineEmits({
   declined: (_invitation: InvitationDetails) => true,
   error: (_error: BackendError) => true,
 })
-defineSlots<AcceptInvitationSlots>()
+const slots = defineSlots<AcceptInvitationSlots>()
 
 const view = useAcceptInvitation({ invitationId: () => props.invitationId, activate: () => props.activate, labels: () => props.labels })
 const { t, rich } = view.labels
@@ -72,6 +72,9 @@ const context = computed<AcceptInvitationActionsContext>(() => ({
   error: view.error.value ? view.labels.errorMessage(view.error.value) : '',
   answering: answering.value,
 }))
+// Keyed by the state only where the app has a slot for it: the package's own
+// markup stays mounted through them all.
+const slotProps = computed(() => ({ ...context.value, key: slots[state.value] ? state.value : 'default' }))
 
 // The answer takes the buttons away: focus moves to the sentence that says it.
 const root = ref<HTMLElement | null>(null)
@@ -97,7 +100,7 @@ const invited = computed(() => {
   <SingleRoot>
     <slot
       :name="state"
-      v-bind="context"
+      v-bind="slotProps"
     >
       <div
         ref="root"

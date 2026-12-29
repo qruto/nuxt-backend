@@ -140,7 +140,7 @@ export function useBillingPortalLink(options: UseBillingPortalLinkOptions = {}):
     const wanted = toValue(options.returnUrl)
     const returnUrl = wanted && typeof window !== 'undefined' ? new URL(wanted, window.location.href).href : here
     const { url } = await runPortal({ returnUrl })
-    openUrl(url, { redirect: toValue(options.redirect) })
+    openUrl(url, { redirect: toValue(options.redirect) !== false })
   }, options.onError)
   return { canManage, isLoading, isReady, ...session }
 }

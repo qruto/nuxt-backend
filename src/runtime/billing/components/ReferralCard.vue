@@ -54,6 +54,12 @@ const sharingError = ref<string | null>(null)
 const sharingFailure = shallowRef<unknown>(null)
 const readFailed = computed(() => referrals.error.value !== null && referrals.error.value !== sharingFailure.value)
 const state = computed(() => (readFailed.value ? 'error' : referrals.isLoading.value || !referrals.link.value ? 'loading' : 'ready'))
+/** What the card promises: a side the program gives nothing is never told of a reward. */
+const intro = computed(() => {
+  const { referred, referrer } = referrals.program.value ?? {}
+  if (referred) return t(referrer ? 'intro' : 'introFriend')
+  return t(referrer ? 'introSharer' : 'introNoReward')
+})
 const yourReward = computed(() => {
   const referrer = referrals.program.value?.referrer
   if (!referrer) return null
@@ -121,7 +127,7 @@ async function toggleSharing(event: Event) {
     </p>
     <template v-else>
       <p data-referral="intro">
-        {{ t('intro') }}
+        {{ intro }}
       </p>
       <p
         v-if="yourReward"
@@ -207,7 +213,7 @@ async function toggleSharing(event: Event) {
         :id="`${id}-sharing-note`"
         data-referral="sharing-note"
       >
-        {{ t('sharePagesNote') }}
+        {{ t(yourReward ? 'sharePagesNote' : 'sharePagesNoteNoReward') }}
       </p>
       <p
         v-if="sharingError"

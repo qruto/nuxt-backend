@@ -1,9 +1,11 @@
-import { computed, type ComputedRef, inject, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { computed, type ComputedRef, inject, onScopeDispose, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { useState } from '#imports'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import type { AccountDeletion } from '../../../convex/auth/account/index'
 import { useActions } from '../../core/utils/actions'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useApiNamespace } from '../../core/utils/namespace'
+import { useAuthSession } from '../utils/auth-session'
 import type { AccountApi } from './use-account'
 import { formatDate } from '../../core/utils/format'
 import { defineBindings } from '../../core/utils/bindings'
@@ -73,12 +75,22 @@ export function useDeletionNotice(overrides?: MaybeRefOrGetter<LabelGroupOverrid
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   const failure = actions.error
-  const kept = ref(false)
+  // The account kept here, shared by every call: the frame that holds the
+  // notice reads it too, so the notice stays up to say so. It goes with the
+  // call that kept the account.
+  const keptId = useState<string | null>('backend:deletion-kept', () => null)
+  const auth = useAuthSession()
+  const accountId = () => (auth.user.value as { id?: string } | null | undefined)?.id ?? null
+  const kept = computed(() => keptId.value !== null && keptId.value === accountId())
+  let keptHere = false
+  onScopeDispose(() => {
+    if (keptHere) keptId.value = null
+  })
 
   const deletion = computed(() => (signedOut.value ? null : read.data.value ?? null))
   // A deletion scheduled again later is a new notice.
   watch(deletion, (now) => {
-    if (now) kept.value = false
+    if (now) keptId.value = null
   })
   const visible = computed(() => deletion.value !== null || kept.value)
   const message = computed(() => labels.t('message', { date: deletion.value ? formatDate(deletion.value.deletesAt, { dateStyle: 'long' }, labels.locale.value) : '' }))
@@ -89,7 +101,9 @@ export function useDeletionNotice(overrides?: MaybeRefOrGetter<LabelGroupOverrid
     if (!runKeep || isPending.value) return
     // Silent: the notice shows its own failure.
     const canceled = await run(() => runKeep({}), { silent: true }).catch(() => false)
-    if (canceled) kept.value = true
+    if (!canceled) return
+    keptHere = true
+    keptId.value = accountId()
   }
 
   const bind: UseDeletionNoticeReturn['bind'] = defineBindings({
@@ -100,5 +114,5 @@ export function useDeletionNotice(overrides?: MaybeRefOrGetter<LabelGroupOverrid
     status: () => ({ 'role': 'status', 'aria-live': 'polite', 'data-deletion': 'status' }),
   })
 
-  return { deletion, kept: computed(() => kept.value), visible, message, isPending, error, announcement, keep, labels, bind }
+  return { deletion, kept, visible, message, isPending, error, announcement, keep, labels, bind }
 }

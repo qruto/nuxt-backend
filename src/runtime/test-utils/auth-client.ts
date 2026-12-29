@@ -1,6 +1,8 @@
 import { computed, type ComputedRef } from 'vue'
 import { activeWorkspaceOf, BUILT_IN, fullWorkspace, isAdministratorOf, memberOf, Refusal, sessionOf, workspaceFields } from './auth-answers.js'
 import { activeBackendMock, internalsOf, type MockBackend } from './mock.js'
+import { adminClient } from '../auth/client/admin-client.js'
+import { organizationClient } from '../auth/client/organization-client.js'
 // Provides the mock on the Nuxt app as soon as the session layer loads.
 import './install.js'
 
@@ -82,12 +84,20 @@ const READS: Record<string, () => ComputedRef<AuthRead<unknown>>> = {
   }),
 }
 
-/** `admin.checkRolePermission` answers synchronously, as the admin plugin's does: an `admin` may do anything. */
-function checkRolePermission(args: { role: string, permissions: Record<string, string[]> }): boolean {
+type RoleCheck = (args: { role: string, permissions: Record<string, string[]> }) => boolean
+
+/** The checks the client answers itself, synchronously, from the default roles: the package's own. */
+const ROLE_CHECKS: Record<string, RoleCheck> = {
+  'admin.checkRolePermission': args => adminClient().getActions().admin.checkRolePermission(args as never),
+  'organization.checkRolePermission': args => organizationClient().getActions({} as never, {} as never, undefined).organization.checkRolePermission(args as never),
+}
+
+/** Answer the role check `name`: a stub first, else the client's own. */
+function checkRole(name: string, args: Parameters<RoleCheck>[0]): boolean {
   const mock = activeBackendMock()
-  mock.calls.push({ kind: 'auth', name: 'admin.checkRolePermission', args })
-  const stub = internalsOf(mock).stubs.get('admin.checkRolePermission') as ((input: unknown) => boolean) | undefined
-  return stub ? stub(args) : args.role === 'admin'
+  mock.calls.push({ kind: 'auth', name, args })
+  const stub = internalsOf(mock).stubs.get(name) as RoleCheck | undefined
+  return (stub ?? ROLE_CHECKS[name]!)(args)
 }
 
 /** One node of the client: callable, and with a child for every property name. */
@@ -97,7 +107,7 @@ function clientNode(path: string[]): unknown {
     apply: (_target, _this, args: unknown[]) => {
       const name = path.join('.')
       if (READS[name]) return READS[name]()
-      if (name === 'admin.checkRolePermission') return checkRolePermission(args[0] as never)
+      if (ROLE_CHECKS[name]) return checkRole(name, args[0] as never)
       return answer(name, args)
     },
   })

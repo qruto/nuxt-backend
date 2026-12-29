@@ -7,6 +7,7 @@ import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import OnboardingFlow from '../../src/runtime/auth/components/account/OnboardingFlow.vue'
 import { useOnboarding } from '../../src/runtime/auth/composables/use-onboarding'
 import { registerComponents } from '../helpers/register-components'
+import OnboardingSlots from '../fixtures/slots/OnboardingSlots.vue'
 
 // The first run over the backend mock: the steps in order, what each one
 // saves, the steps an app adds, and the stamp that ends it. The redirect
@@ -65,7 +66,7 @@ describe('<OnboardingFlow>', () => {
     await wrapper.find('[data-onboarding="input-email"]').setValue('grace@example.com')
     await wrapper.find('[data-onboarding="invite"]').trigger('submit')
     await flushPromises()
-    expect(backend.callsTo('organization.inviteMember')).toEqual([{ email: 'grace@example.com', role: 'member', organizationId: undefined }])
+    expect(backend.callsTo('organization.inviteMember')).toEqual([{ email: 'grace@example.com', role: 'member', organizationId: 'ws-1' }])
     expect(wrapper.find('[data-onboarding="invited"]').text()).toBe('grace@example.com')
     expect(wrapper.find('[data-onboarding="teammates"] [data-onboarding="status"]').text()).toBe('Invitation sent to grace@example.com.')
     expect(backend.callsTo('backend:completeOnboarding')).toEqual([])
@@ -270,6 +271,20 @@ describe('useOnboarding', () => {
     expect(await onboarding.finish()).toBe(true)
     expect(onboarding.isDone.value).toBe(true)
     wrapper.unmount()
+  })
+})
+
+describe('steps of the app\'s own in <OnboardingFlow>', () => {
+  it('swaps one step\'s button for the next one\'s, its attributes and its handler with it', async () => {
+    const wrapper = await mountSuspended(OnboardingSlots)
+    await flushPromises()
+    const button = () => wrapper.find('[data-onboarding="step"] button')
+    expect(button().classes()).toEqual(['first'])
+    await press(wrapper, '[data-onboarding="step"] button')
+    expect(button().text()).toBe('My workspace')
+    expect(button().classes()).toEqual(['second'])
+    await press(wrapper, '[data-onboarding="step"] button')
+    expect(button().text()).toBe('My profile')
   })
 })
 

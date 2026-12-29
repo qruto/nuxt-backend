@@ -1,6 +1,8 @@
+import { clip } from '../core/text.js'
 import { minorUnitDigits, toMajorUnits } from '../core/money.js'
 import type { EmailBlock } from './blocks.js'
 import type { EmailRenderContext, RequestOrigin } from './templates.js'
+import { cityName } from '../core/place.js'
 
 // What the packaged emails share beyond the blocks: where a request came
 // from, a price and the blocks of one link, public on `nuxt-backend/email` so an
@@ -47,7 +49,9 @@ export function formatPrice(amount: number, currency: string, locale: string): s
  * Chrome on macOS, near Lisbon, Portugal, on 27 Oct 2026, 14:02 WET.` Each
  * part the request did not give is left out; the time is always there, in
  * the requester's time zone when the host named one, else in UTC. The code
- * emails name it, so a person can tell a request that is not theirs.
+ * emails name it, so a person can tell a request that is not theirs. A
+ * city that is not shaped like a city's name, such as a domain or a
+ * sentence, is left out too.
  */
 export function describeOrigin(origin: RequestOrigin, { t, locale }: Pick<EmailRenderContext, 't' | 'locale'>): string {
   const parts: string[] = []
@@ -55,7 +59,7 @@ export function describeOrigin(origin: RequestOrigin, { t, locale }: Pick<EmailR
   if (browser && os) parts.push(t('email.origin.device', { browser, os }))
   else if (browser || os) parts.push((browser ?? os)!)
   const country = origin.place?.country ? regionName(origin.place.country, locale) : undefined
-  const place = [origin.place?.city, country].filter(Boolean).join(', ')
+  const place = [cityName(origin.place?.city), country].filter(Boolean).join(', ')
   if (place) parts.push(t('email.origin.place', { place }))
   const time = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: origin.timeZone ?? 'UTC', timeZoneName: 'short' }).format(origin.at)
   parts.push(t('email.origin.time', { time }))
@@ -72,12 +76,21 @@ function regionName(code: string, locale: string): string {
   }
 }
 
+/** A link with its scheme, or one that starts with `www.`. */
+const URL_LIKE = /(?:[a-z][\w+.-]*:\/\/|www\.)\S*/gi
 /**
- * A link, or a bare domain with a top-level domain people link with: what
- * a name an email shows may not carry. A dot alone is no link, so a name
- * like "St.John" or "J. R. R. Tolkien" stays as it is.
+ * What a mail app may turn into a link: two words with a dot and no space
+ * between them, in any script and under any top-level domain (new ones are
+ * added all the time), with what leads up to an `@` and what follows the
+ * domain. An initial ("J.R.") and a number ("v2.0") are no domain's end.
  */
-export const LINK = /(?:[a-z][\w+.-]*:\/\/|www\.)\S*|\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|io|co|app|dev|ai|me|info|biz|xyz|online|site|store|shop|link|click|top|club|live|pro|tech|cloud|page|ly|gg|tv|uk|de|ru|fr|us|ca|au|in|cn|jp|nl|br|es|it|pl|ch|se|eu|cc)(?![\w-])(?:\/\S*)?/gi
+const DOMAIN_LIKE = /(?:[^\s@]*@)?[\p{L}\p{N}\p{M}_-]+(?:\.[\p{L}\p{N}\p{M}_-]+)*\.\p{L}[\p{L}\p{N}\p{M}_-]+(?:[:/?#]\S*)?/gu
+/** A dot a mail app would link across. */
+const LINKING_DOT = /\.(?=\p{L}[\p{L}\p{N}\p{M}_-])/gu
+/** The same dot before a small letter, or one of a script without capitals: a domain is written so, and "St.John" is not. */
+const DOMAIN_DOT = /\.(?!\p{Lu})\p{L}[\p{L}\p{N}\p{M}_-]/u
+/** How much of a typed name is read: far past what an email shows of one. */
+const NAME_READ_MAX = 300
 /** The ideographic full stops a domain can hide behind. */
 const IDEOGRAPHIC_STOP = /[。｡]/g
 /** Format characters (zero-width joiners and the like) that split a domain to slip it past a check. */
@@ -92,7 +105,10 @@ export function readable(text: string): string {
  * A name someone typed as an email shows it: every link and bare domain
  * taken out, whitespace collapsed, at most `max` characters; `undefined`
  * when nothing is left. An email from the app's domain never carries a
- * link a person put in their name, a workspace's or a gift sender's.
+ * link a person put in their name, a workspace's or a gift sender's. A name
+ * written without a space ("St.John") gets one after its dot instead. No
+ * two words are left joined by a dot, so the cut at `max` makes no domain
+ * of a longer one.
  *
  * @example
  * ```ts
@@ -101,6 +117,8 @@ export function readable(text: string): string {
  */
 export function plainName(name: string | undefined, max: number): string | undefined {
   if (name === undefined) return undefined
-  const plain = readable(name).replace(LINK, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim()
-  return plain || undefined
+  // The first cuts bound the work, which grows with the square of the length (folding can lengthen a name, so one follows it too); what they cut a domain down to is still taken out.
+  const read = clip(readable(clip(name, NAME_READ_MAX)), NAME_READ_MAX)
+  const plain = read.replace(URL_LIKE, ' ').replace(DOMAIN_LIKE, match => DOMAIN_DOT.test(match) ? ' ' : match.replace(LINKING_DOT, '. ')).replace(/\s+/g, ' ').trim()
+  return clip(plain, max).trim() || undefined
 }

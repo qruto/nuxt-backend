@@ -55,7 +55,7 @@ const { useLoginFlow } = await import('../../src/runtime/auth/composables/use-lo
 const { useWorkspace } = await import('../../src/runtime/auth/composables/use-workspace')
 const { getBackendError } = await import('../../src/runtime/core/utils/backend-error')
 
-const ADA = 'ada@example.com'
+const ADA = 'ada@acme.dev'
 const scope = effectScope()
 
 /** A fresh server and a client signed out against it. */
@@ -166,8 +166,8 @@ describe('useWorkspace against real Better Auth', () => {
 
     const created = await workspace.create({ name: 'Acme', slug: 'acme' })
     expect(created).toMatchObject({ name: 'Acme', slug: 'acme' })
-    const invitation = await workspace.invite({ email: 'grace@example.com', workspaceId: created.id })
-    expect(invitation).toMatchObject({ email: 'grace@example.com', role: 'member', status: 'pending', workspaceId: created.id })
+    const invitation = await workspace.invite({ email: 'grace@acme.dev', workspaceId: created.id })
+    expect(invitation).toMatchObject({ email: 'grace@acme.dev', role: 'member', status: 'pending', workspaceId: created.id })
     expect(invitation).not.toHaveProperty('organizationId')
   })
 

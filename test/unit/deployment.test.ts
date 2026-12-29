@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { deriveDeploymentUrls, isDevDeploymentId, isLocalDeploymentId, parseEnvFile, resolveSiteUrl } from '../../src/deployment'
+import { computeDeployment, deriveDeploymentUrls, isDevDeploymentId, isLocalDeploymentId, parseEnvFile, resolveClientUrl, resolveSiteUrl } from '../../src/deployment'
 import { siteFromCloudUrl } from '../../src/convex/core/urls'
 
 let rootDir: string
@@ -156,6 +156,27 @@ describe('resolveSiteUrl', () => {
     expect(resolveSiteUrl({ env: { NUXT_PUBLIC_CONVEX_URL: 'https://calm-fox-9.convex.cloud' }, derived: null })).toBe('https://calm-fox-9.convex.site')
     expect(resolveSiteUrl({ env: { NUXT_PUBLIC_BACKEND_URL: 'https://calm-fox-9.convex.cloud' }, derived: null })).toBe('https://calm-fox-9.convex.site')
     expect(resolveSiteUrl({ url: 'https://calm-fox-9.convex.cloud', env: {}, derived: null })).toBe('https://calm-fox-9.convex.site')
+  })
+
+  // Sign-in must reach the deployment that serves the data, whichever .env.local still names.
+  it.each([
+    ['backend.url', { url: 'https://calm-fox-9.convex.cloud', env: {} }],
+    ['NUXT_PUBLIC_BACKEND_URL', { env: { NUXT_PUBLIC_BACKEND_URL: 'https://calm-fox-9.convex.cloud/' } }],
+    ['NUXT_PUBLIC_CONVEX_URL', { env: { NUXT_PUBLIC_CONVEX_URL: 'https://calm-fox-9.convex.cloud' } }],
+  ])('follows %s over the deployment .env.local derives', (_name, input) => {
+    expect(resolveClientUrl({ ...input, derived })).toMatch(/^https:\/\/calm-fox-9\.convex\.cloud/)
+    expect(resolveSiteUrl({ ...input, derived })).toBe('https://calm-fox-9.convex.site')
+  })
+
+  it('takes the derived origin for a written URL that names the derived deployment, a local one too', () => {
+    const local = { url: 'http://127.0.0.1:3210', siteUrl: 'http://127.0.0.1:3211', source: 'deployment' as const, deployment: 'anonymous:anonymous-agent' }
+    expect(resolveSiteUrl({ env: { NUXT_PUBLIC_BACKEND_URL: 'http://127.0.0.1:3210/' }, derived: local })).toBe('http://127.0.0.1:3211')
+  })
+
+  it('never answers with another deployment\'s origin for a URL that has no twin', () => {
+    expect(resolveSiteUrl({ url: 'https://api.example.com', env: {}, derived })).toBeUndefined()
+    writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:brave-otter-123\n')
+    expect(computeDeployment(rootDir, { NUXT_PUBLIC_BACKEND_URL: 'https://calm-fox-9.convex.cloud' })).toMatchObject({ url: 'https://calm-fox-9.convex.cloud', siteUrl: 'https://calm-fox-9.convex.site' })
   })
 
   it('stays undefined for self-hosted or unknown client URLs', () => {

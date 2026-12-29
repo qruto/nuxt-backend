@@ -123,6 +123,7 @@ const errorText = onboarding.errorText
       >
         <VNodes
           v-if="stepSlot"
+          :key="onboarding.step.value"
           :nodes="stepSlot(scope) as never"
         />
         <OnboardingProfile

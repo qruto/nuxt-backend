@@ -135,6 +135,27 @@ describe('<WithdrawalButton>', () => {
     expect(part(wrapper, 'done').exists()).toBe(true)
   })
 
+  it('keeps its receipt and its confirm step to the workspace they are of', async () => {
+    const backend = manager()
+    backend.state.activeWorkspace = 'org_a'
+    backend.stub('backend:withdraw', () => ({ withdrawnAt: Date.now() }))
+    const wrapper = await button()
+    await part(wrapper, 'button').trigger('click')
+    await part(wrapper, 'confirm-button').trigger('click')
+    await flushPromises()
+    expect(part(wrapper, 'done').exists()).toBe(true)
+
+    backend.state.activeWorkspace = 'org_b'
+    backend.state.queries['backend:getWithdrawal'] = { periods: [{ kind: 'plan', subscriptionId: 'sub_b', plan: 'pro', startedAt: 0, endsAt: Date.now() + DAY }] }
+    await flushPromises()
+    expect(part(wrapper, 'done').exists()).toBe(false)
+    await part(wrapper, 'button').trigger('click')
+    expect(part(wrapper, 'confirm').exists()).toBe(true)
+    backend.state.activeWorkspace = 'org_c'
+    await flushPromises()
+    expect(part(wrapper, 'confirm').exists()).toBe(false)
+  })
+
   it('says why the withdrawal failed, as an alert, and keeps the confirm step open for another try', async () => {
     const backend = manager()
     backend.fail('backend:withdraw', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))

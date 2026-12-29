@@ -90,6 +90,7 @@ export interface AuditParty {
    * erased.
    */
   kind: 'you' | 'user' | 'administrator' | 'app' | 'erased'
+  /** The account's id. An erased account's is a random mark that says nothing about it and tells it from another; `null` for `administrator` and `app`. */
   id: string | null
   name: string | null
 }

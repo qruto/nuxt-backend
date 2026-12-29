@@ -24,7 +24,7 @@ export interface ChangePlanOptions extends SubscriptionTarget {
   plan: string
   /** The plan's interval; its monthly price without one, else its only one. */
   interval?: CatalogInterval
-  /** How to settle the mid-period money difference. Without one, the provider's own default. */
+  /** `next_period` keeps the switch for the end of the period paid for. Any other, or none, settles the difference now. */
   proration?: Proration
 }
 
@@ -94,7 +94,7 @@ export interface Order {
   subscriptionId: string | null
   /** The number on its invoice: Polar's, and Stripe's for a subscription's charge; `null` where the provider gives none with the order. */
   invoiceNumber: string | null
-  /** Whether `backend.billing.getInvoiceUrl` has an invoice to link. Not on Creem, which emails each receipt. */
+  /** Whether `backend.billing.getInvoiceUrl` has an invoice to link. Not on Creem, which emails each receipt, nor for a one-time order on Stripe that charged nothing. */
   hasInvoice: boolean
 }
 
@@ -129,7 +129,9 @@ export interface UsageOptions {
  * One spend as the credit ledger settled it, normalized for a Convex
  * action's return value (dates as ISO strings): its `externalId` as `id`,
  * its name and its `units`. `unit` is what the meter counts, beside `units`
- * when the catalog names it, and `metadata.meterId` the meter it was spent on.
+ * when the catalog names it. `metadata` is what the spend was given (an AI
+ * call and a job add `userId`, who spent it), with `meterId`, the meter it was
+ * spent on.
  */
 export interface UsageEvent {
   id: string
@@ -198,7 +200,8 @@ export interface ApplyDiscountOptions {
 /**
  * Pre-filled customer details for a checkout session. Every field is only a
  * default: the provider owns the form, and on Polar the customer's address is
- * the one it was made with.
+ * the one it was made with. Dodo and Creem know a customer by the address, so
+ * there the checkout takes the account's confirmed one, and no `email` here.
  */
 export interface CheckoutPrefill {
   /** Sent where the provider's checkout takes a name (`capabilities.prefillName`). */

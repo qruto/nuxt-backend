@@ -128,7 +128,8 @@ describe('the packaged router', () => {
   test('serves the backend\'s health at its fixed path', async () => {
     const response = await t.fetch('/backend/health')
     expect(response.status).toBe(200)
-    expect(await response.json()).toMatchObject({ status: expect.any(String) })
+    // What this app was built with: it has neither billing nor AI.
+    expect(await response.json()).toMatchObject({ status: expect.any(String), uses: ['notifications', 'analytics'] })
   })
 
   test('answers 404 off its routes', async () => {

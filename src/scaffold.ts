@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, watch, writeFileSync, type Dirent } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
-import { readTextIfPresent } from './source-text'
+import { readTextIfPresent, scriptsOf } from './source-text'
 import { LOCK_FILE } from './api-lock'
 import { CONFIG_FILE } from './config-file'
 import { resolveFunctionsDir, STANDARD_FUNCTIONS_DIR } from './functions-dir'
@@ -106,7 +106,13 @@ export function watchManagedFiles(rootDir: string, log: (message: string) => voi
   const watcher = watch(join(rootDir, resolveFunctionsDir(rootDir)), { recursive: true, persistent: false }, () => {
     clearTimeout(timer)
     timer = setTimeout(() => {
-      if (definesStream(rootDir)) keepManagedFiles(rootDir, log)
+      try {
+        if (definesStream(rootDir)) keepManagedFiles(rootDir, log)
+      }
+      catch (error) {
+        // An uncaught one would end `dev` and leave Convex and Nuxt running.
+        log(`[nuxt-backend] Could not check the functions directory: ${error instanceof Error ? error.message : String(error)}. The next change checks it again.`)
+      }
     }, 100)
   })
   // A directory that is gone has nothing left to keep.
@@ -137,10 +143,11 @@ function writeUnlessPresent(path: string, contents: string, force = false): bool
 /** The names `nuxt.config` takes, in the order Nuxt looks for them. */
 const NUXT_CONFIG_FILES = ['nuxt.config.ts', 'nuxt.config.js', 'nuxt.config.mjs', 'nuxt.config.mts']
 
-/** What a `nuxt.config` says about where the source and the pages live, and whether it extends a layer. */
+/** What a `nuxt.config` says about where the source, the pages and the layouts live, and whether it extends a layer. */
 interface SourceConfig {
   srcDir?: string
   pages?: string
+  layouts?: string
   extendsLayer: boolean
 }
 
@@ -190,8 +197,8 @@ function objectProperties(code: string, open: number): Map<string, string> {
 const stringValue = (value: string | undefined) => /^(["'`])([^"'`$\\]+)\1$/.exec(value ?? '')?.[2]
 
 /**
- * The options of `dir`'s `nuxt.config` that move its source and its pages
- * (`srcDir`, `dir.pages`), and whether it names an `extends`: read from the
+ * The options of `dir`'s `nuxt.config` that move its source, pages and layouts
+ * (`srcDir`, `dir.pages`, `dir.layouts`), and whether it names an `extends`: read from the
  * object `defineNuxtConfig` is given, without running it, so a comment, a key
  * of a nested option and a computed value all read as unset. A config this
  * cannot read whole, a spread (`...base`) or no object literal at all, may
@@ -203,10 +210,12 @@ function readSourceConfig(dir: string): SourceConfig {
   const open = /\bdefineNuxtConfig\s*\(\s*\{|\bexport\s+default\s*\{/.exec(code)
   const config = open ? objectProperties(code, open.index + open[0].length - 1) : new Map<string, string>()
   const folders = config.get('dir')
+  const folder = (name: string) => folders?.startsWith('{') ? stringValue(objectProperties(folders, 0).get(name)) : undefined
   const unread = code.trim() !== '' && (!open || config.has('...'))
   return {
     srcDir: stringValue(config.get('srcDir')),
-    pages: folders?.startsWith('{') ? stringValue(objectProperties(folders, 0).get('pages')) : undefined,
+    pages: folder('pages'),
+    layouts: folder('layouts'),
     extendsLayer: unread || config.has('extends'),
   }
 }
@@ -227,13 +236,18 @@ function sourceDir(dir: string, config = readSourceConfig(dir)): string {
     return dir
   }
   if (files.some(file => file !== 'spa-loading-template.html' && !file.startsWith('router.options'))) return app
-  const legacy = ['app.vue', 'App.vue', 'assets', 'layouts', 'middleware', config.pages ?? 'pages', 'plugins']
+  const legacy = ['app.vue', 'App.vue', 'assets', config.layouts ?? 'layouts', 'middleware', config.pages ?? 'pages', 'plugins']
   return legacy.some(name => existsSync(resolve(dir, name))) ? dir : app
 }
 
 /** The pages folder Nuxt reads for the app or layer in `dir`: `dir.pages` (default `pages/`) in its source folder. */
 function pagesDir(dir: string, config = readSourceConfig(dir)): string {
   return resolve(sourceDir(dir, config), config.pages ?? 'pages')
+}
+
+/** The layouts folder Nuxt reads for the app or layer in `dir`: `dir.layouts` (default `layouts/`) in its source folder. */
+function layoutsDir(dir: string, config = readSourceConfig(dir)): string {
+  return resolve(sourceDir(dir, config), config.layouts ?? 'layouts')
 }
 
 /**
@@ -277,23 +291,38 @@ export function mountPagesInAppComponent(rootDir: string): string | undefined {
   return name
 }
 
+/** The layers in `layers/`, which Nuxt registers on its own. */
+function localLayers(rootDir: string): string[] {
+  const layers = join(rootDir, 'layers')
+  if (!existsSync(layers)) return []
+  return readdirSync(layers, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => join(layers, entry.name))
+}
+
+/** Whether a layouts folder holds a layout, in a folder of its own (`default/index.vue`) included. */
+const holdsLayout = (folder: string) => existsSync(folder) && readdirSync(folder, { recursive: true, encoding: 'utf8' }).some(file => file.endsWith('.vue'))
+
 /**
  * Write the app's default layout, `<AppShell>` around the page, when the root
  * component renders `<NuxtLayout>` and the app has no layout at all: the
  * frame of the starter, restored if it went missing. A layout the app has
- * (any `.vue` file in its `layouts/` folder) is never touched or replaced.
- * Returns the file's path relative to `rootDir`, or `undefined`.
+ * (any `.vue` file in the layouts folder Nuxt reads, its own or a local
+ * layer's) is never touched or replaced. An app that extends a layer gets
+ * none, since its own would win over the layer's. Returns the file's path
+ * relative to `rootDir`, or `undefined`.
  */
 export function ensureDefaultLayout(rootDir: string): string | undefined {
   const component = resolveAppComponent(rootDir)
   if (!component) return undefined
   const source = readFileSync(component.path, 'utf-8')
   if (!source.includes('<NuxtLayout') || !source.includes('<NuxtPage')) return undefined
-  const folder = join(dirname(component.path), 'layouts')
-  if (existsSync(folder) && readdirSync(folder).some(file => file.endsWith('.vue'))) return undefined
+  const config = readSourceConfig(rootDir)
+  if (config.extendsLayer) return undefined
+  const folder = layoutsDir(rootDir, config)
+  if ([folder, ...localLayers(rootDir).map(layer => layoutsDir(layer))].some(holdsLayout)) return undefined
+  const layout = join(folder, 'default.vue')
   mkdirSync(folder, { recursive: true })
-  writeFileSync(join(folder, 'default.vue'), DEFAULT_LAYOUT_TEMPLATE)
-  return join(dirname(component.name), 'layouts/default.vue').replace(/\\/g, '/').replace(/^\.\//, '')
+  writeFileSync(layout, DEFAULT_LAYOUT_TEMPLATE)
+  return relative(rootDir, layout).replace(/\\/g, '/')
 }
 
 /**
@@ -320,9 +349,7 @@ const withoutStrings = (code: string) =>
  * comment does not count.
  */
 function declaresRootPath(path: string): boolean {
-  const source = readTextIfPresent(path) ?? ''
-  const script = path.endsWith('.vue') ? [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map(match => match[1]).join('\n') : source
-  const code = withoutComments(script)
+  const code = withoutComments(scriptsOf(path, readTextIfPresent(path) ?? '').join('\n'))
   const call = /\bdefinePageMeta\s*\(\s*\{/.exec(withoutStrings(code))
   return call !== null && stringValue(objectProperties(code, call.index + call[0].length - 1).get('path')) === '/'
 }
@@ -349,15 +376,6 @@ function pagesServeRoot(dir: string, atRoot = true): boolean {
   })
 }
 
-/** The pages folders Nuxt reads for the layers in `layers/`, which it registers on its own. */
-function localLayerPages(rootDir: string): string[] {
-  const layers = join(rootDir, 'layers')
-  if (!existsSync(layers)) return []
-  return readdirSync(layers, { withFileTypes: true })
-    .filter(entry => entry.isDirectory())
-    .map(entry => pagesDir(join(layers, entry.name)))
-}
-
 /**
  * Write the app's home page, `index.vue` in its pages folder, when the root
  * component renders `<NuxtPage />` and nothing answers `/`: no page in the
@@ -377,7 +395,7 @@ export function ensureIndexPage(rootDir: string): string | undefined {
   const config = readSourceConfig(rootDir)
   if (config.extendsLayer) return undefined
   const pages = pagesDir(rootDir, config)
-  if ([pages, ...localLayerPages(rootDir)].some(folder => pagesServeRoot(folder))) return undefined
+  if ([pages, ...localLayers(rootDir).map(layer => pagesDir(layer))].some(folder => pagesServeRoot(folder))) return undefined
   const page = join(pages, 'index.vue')
   return writeUnlessPresent(page, DEFAULT_INDEX_PAGE_TEMPLATE) ? relative(rootDir, page).replace(/\\/g, '/') : undefined
 }

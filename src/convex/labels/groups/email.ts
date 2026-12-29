@@ -192,8 +192,9 @@ const EMAIL_LABELS = {
     privacy: 'How {brand} handles your data: {url}',
   },
   waitlistAdmitted: {
+    // The 30 days are the ticket's own (`ADMISSION_TTL_MS`).
     subject: 'You\'re in',
-    intro: 'You\'re in. Sign up with the email address you joined with.',
+    intro: 'You\'re in. Sign up within 30 days, with the email address you joined with.',
     action: 'Sign up',
   },
   // A notice through the report page: its receipt and its outcome (DSA Art. 16).

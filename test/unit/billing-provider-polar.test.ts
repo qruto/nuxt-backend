@@ -713,6 +713,7 @@ describe('polar on the wire', () => {
     await patched(adapter.uncancelSubscription('sub_1'))
     await patched(adapter.pauseSubscription('sub_1', { until: Date.UTC(2027, 0, 1) }))
     await patched(adapter.resumeSubscription('sub_1'))
+    await patched(adapter.resumeSubscription('sub_1', { scheduled: true }))
     expect(patches).toEqual([
       { product_id: 'prod_b', proration_behavior: 'invoice' },
       { product_id: 'prod_b', proration_behavior: 'next_period' },
@@ -722,6 +723,7 @@ describe('polar on the wire', () => {
       { cancel_at_period_end: false },
       { pause_at_period_end: true, resumes_at: '2027-01-01T00:00:00.000Z' },
       { resume: true },
+      { pause_at_period_end: false },
     ])
   })
 
@@ -816,8 +818,8 @@ describe('polar on the wire', () => {
     expect(await adapter.webhooks!.ensure('https://app.example/billing/events', POLAR_READ_EVENTS)).toEqual({ id: 'endpoint_1', secret: 'made-up' })
     expect(last().json).toEqual({ url: 'https://app.example/billing/events', format: 'raw', events: [...POLAR_READ_EVENTS] })
     // A sum meter reads the units where `billing sync` made it sum them; a count meter counts the event.
-    await adapter.usage!.ingest([{ id: 'spend_1', customerId: 'cus_1', meter: 'credits', property: 'amount', units: 3, at: Date.UTC(2026, 11, 1) }, { id: 'spend_2', customerId: 'cus_1', meter: 'renders', units: 1, at: Date.UTC(2026, 11, 1) }])
-    expect(last().json).toEqual({ events: [{ name: 'credits', customer_id: 'cus_1', external_id: 'spend_1', timestamp: '2026-12-01T00:00:00.000Z', metadata: { amount: 3 } }, { name: 'renders', customer_id: 'cus_1', external_id: 'spend_2', timestamp: '2026-12-01T00:00:00.000Z', metadata: {} }] })
+    await adapter.usage!.ingest([{ id: 'spend_1', customerId: 'cus_1', meter: 'credits', property: 'amount', units: 3, at: Date.UTC(2026, 11, 1), metadata: { userId: 'ada', amount: 99 } }, { id: 'spend_2', customerId: 'cus_1', meter: 'renders', units: 1, at: Date.UTC(2026, 11, 1) }])
+    expect(last().json).toEqual({ events: [{ name: 'credits', customer_id: 'cus_1', external_id: 'spend_1', timestamp: '2026-12-01T00:00:00.000Z', metadata: { userId: 'ada', amount: 3 } }, { name: 'renders', customer_id: 'cus_1', external_id: 'spend_2', timestamp: '2026-12-01T00:00:00.000Z', metadata: {} }] })
   })
 })
 

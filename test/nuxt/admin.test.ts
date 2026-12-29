@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, reactive, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import { useNuxtApp } from '#imports'
+import { useNuxtApp, useRuntimeConfig } from '#imports'
 import type { AdminUser, AdminUserDetail, AdminUserPage, AdminWorkspaceDetail, AdminWorkspacePage } from 'nuxt-backend/auth'
 import { ConvexError } from 'convex/values'
 import { withoutComments } from '../helpers/html'
@@ -32,6 +32,8 @@ const asked: Array<{ query: string, args: unknown }> = []
 const key = (query: string, args: unknown) => `${query}@${JSON.stringify(args)}`
 
 const me = ref<Record<string, unknown> | null>({ id: 'u_root', email: 'root@example.com', role: 'admin' })
+/** The deployment is getting to know a new session, as after a sign-in. */
+const authLoading = ref(false)
 const sessionData = ref<Record<string, unknown> | null>({ id: 's1' })
 const client = {
   admin: {
@@ -88,6 +90,8 @@ vi.mock('nuxt-convex-module/client', async original => ({
 
 // A sensitive action runs as it came: the re-authentication is useReauthentication's own test.
 const reauthenticated = vi.fn()
+/** What happens while an action waits for that sign-in. */
+let meanwhile: (() => Promise<void>) | null = null
 vi.mock('../../src/runtime/auth/composables/use-reauthentication', () => ({
   useReauthentication: () => ({
     isRequired: computed(() => false),
@@ -100,6 +104,7 @@ vi.mock('../../src/runtime/auth/composables/use-reauthentication', () => ({
     cancel: vi.fn(),
     withReauthentication: async <T>(action: () => Promise<T>) => {
       reauthenticated()
+      if (meanwhile) await meanwhile()
       return action()
     },
   }),
@@ -133,7 +138,7 @@ const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
 
 const api = { listAdminUsers: 'admin:listAdminUsers', getAdminUser: 'admin:getAdminUser', listAdminWorkspaces: 'admin:listAdminWorkspaces', getAdminWorkspace: 'admin:getAdminWorkspace' } as never
 const provide = {
-  [ConvexAuthStateKey as symbol]: { isAuthenticated: computed(() => me.value !== null), isLoading: computed(() => false) },
+  [ConvexAuthStateKey as symbol]: { isAuthenticated: computed(() => me.value !== null && !authLoading.value), isLoading: computed(() => authLoading.value) },
   [BackendApiKey as symbol]: { admin: api, flags: { listAdminFlags: 'flags:listAdminFlags', setFlag: 'flags:setFlag' } },
 }
 const AT = Date.parse('2026-10-01T10:00:00.000Z')
@@ -146,7 +151,7 @@ const firstPage = (search?: string, numItems = 20) => ({ ...(search ? { search }
 const detail = (user: AdminUser, fields: Partial<AdminUserDetail> = {}): AdminUserDetail => ({
   user,
   workspaces: [{ workspaceId: 'w1', name: 'Acme', slug: 'acme', role: 'owner', joinedAt: AT }],
-  sessions: [{ id: 'ses1', userAgent: 'Firefox Windows', createdAt: AT, updatedAt: AT, expiresAt: Date.now() + 3_600_000, impersonated: false }],
+  sessions: [{ id: 'ses1', userAgent: 'Firefox/142.0 Windows', createdAt: AT, updatedAt: AT, expiresAt: Date.now() + 3_600_000, impersonated: false }],
   truncated: false,
   ticket: null,
   ...fields,
@@ -190,6 +195,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   answers.clear()
   asked.length = 0
+  authLoading.value = false
+  meanwhile = null
   me.value = { id: 'u_root', email: 'root@example.com', role: 'admin' }
   sessionData.value = { id: 's1' }
 })
@@ -332,6 +339,16 @@ describe('<AdminUsers>', () => {
     }
   })
 
+  it('says to look further back when a search has found nothing yet, and that nothing matches once it has read them all', async () => {
+    answers.set(key('admin:listAdminUsers', firstPage()), page([], false, 'c1'))
+    answers.set(key('admin:listAdminUsers', { paginationOpts: { numItems: 20, cursor: 'c1' } }), page([]))
+    const wrapper = render(AdminUsers)
+    expect(wrapper.find('[data-admin="empty"]').text()).toBe('No match so far. "Older" looks further back.')
+    await wrapper.find('[data-admin="older"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-admin="empty"]').text()).toBe('No accounts match.')
+  })
+
   it('opens an account in a drawer from the keyboard, and gives focus back on Escape', async () => {
     answers.set(key('admin:getAdminUser', { userId: 'ada' }), detail(account('ada', { banned: true, banReason: 'Spam' })))
     const wrapper = render(AdminUsers)
@@ -395,7 +412,7 @@ describe('<AdminUsers>', () => {
     const drawer = wrapper.find('[data-admin="drawer"]')
     expect(drawer.exists()).toBe(true)
     expect(drawer.find('[data-admin="message"]').attributes('data-tone')).toBe('error')
-    expect(drawer.find('[data-admin="message"]').text()).toBe('An administrator\'s account can\'t be impersonated.')
+    expect(drawer.find('[data-admin="message"]').text()).toBe('You can\'t do this to an administrator\'s account.')
     expect(reload).not.toHaveBeenCalled()
   })
 
@@ -432,6 +449,28 @@ describe('<AdminUsers>', () => {
     expect(client.admin.banUser).toHaveBeenCalledWith({ userId: 'grace', banReason: 'Spam', banExpiresIn: 604_800 })
     expect(wrapper.find('[data-admin="message"][role="status"]').text()).toBe('The account is banned.')
     expect(wrapper.emitted('banned')).toEqual([['grace']])
+  })
+
+  it('keeps the drawer and what was picked through the sign-in an action asks for, and says it worked', async () => {
+    answers.set(key('admin:getAdminUser', { userId: 'grace' }), detail(account('grace')))
+    answers.set(key('admin:listAdminUsers', firstPage()), page([account('grace')]))
+    const wrapper = render(AdminUsers)
+    await wrapper.find('[data-admin="view"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-admin="select-role"]').setValue('admin')
+    meanwhile = async () => {
+      authLoading.value = true
+      await flushPromises()
+      expect(wrapper.find('[data-admin="drawer"]').exists()).toBe(true)
+      authLoading.value = false
+      await flushPromises()
+    }
+    await wrapper.find('[data-admin="role-form"]').trigger('submit')
+    await vi.waitFor(() => expect(client.admin.setRole).toHaveBeenCalledWith({ userId: 'grace', role: 'admin' }))
+    await flushPromises()
+    expect(wrapper.find<HTMLSelectElement>('[data-admin="select-role"]').element.value).toBe('admin')
+    expect(wrapper.find('[data-admin="message"][role="status"]').exists()).toBe(true)
+    expect(wrapper.emitted('role-changed')).toEqual([['grace', 'admin']])
   })
 
   it('keeps a pressed button focusable and says it waits', async () => {
@@ -525,6 +564,20 @@ describe('<AdminWorkspaces>', () => {
 })
 
 describe('the admin console', () => {
+  it('shows an administrator whose session needs a passkey how to get in, in place of the tabs', async () => {
+    const before = me.value
+    me.value = { ...before, administrator: true, administratorNeedsPasskey: true }
+    const wrapper = mount(AdminConsole as never, { attachTo: document.body, global: { provide, stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } } }) as VueWrapper
+    mounted.push(wrapper)
+    await flushPromises()
+    expect(wrapper.find('[data-admin="passkey"]').text()).toBe('Here, administrators use a passkey. In your security settings, add a passkey and turn on passkey-only sign-in, then sign in again with the passkey.')
+    expect(wrapper.find('a[href="/security"]').text()).toBe('Open security settings')
+    expect(wrapper.findAll('[role="tab"]')).toHaveLength(0)
+    me.value = before
+    await flushPromises()
+    expect(wrapper.findAll('[role="tab"]').length).toBeGreaterThan(0)
+  })
+
   it('moves between tabs with the arrow keys, Home and End, and loads each panel when its tab opens', async () => {
     answers.set(key('admin:listAdminUsers', firstPage()), page([account('ada')]))
     const wrapper = render(AdminConsole)
@@ -928,6 +981,26 @@ describe('the Access tab', () => {
     wrapper.unmount()
   })
 
+  it('offers no access link while the app has no page to open one', async () => {
+    const config = useRuntimeConfig().public as Record<string, unknown>
+    const before = config.backend as Record<string, unknown> | undefined
+    const kinds = async () => {
+      const wrapper = access()
+      await flushPromises()
+      const values = wrapper.findAll<HTMLOptionElement>('[data-admin="access-create"] option').map(option => option.element.value)
+      wrapper.unmount()
+      return values
+    }
+    expect(await kinds()).toEqual(['code', 'link'])
+    config.backend = { ...before, pages: { invite: false } }
+    try {
+      expect(await kinds()).toEqual(['code'])
+    }
+    finally {
+      config.backend = before
+    }
+  })
+
   it('makes a code and shows it once; lists codes without ever the code, and invitations by address', async () => {
     setFlagCall.mockResolvedValueOnce({ id: 'i2', code: '7KQ2M-XW9PA' } as never)
     const wrapper = access()
@@ -987,6 +1060,18 @@ describe('the Waitlist tab', () => {
     expect(wrapper.findAll('[data-admin="waitlist-count"]').map(count => count.text())).toEqual(['2', '1', '0', '4'])
     expect(wrapper.findAll('[data-admin="waitlist-table"] tbody tr').map(row => row.find('th').text())).toEqual(['mo@panels.example', 'kai@panels.example'])
     expect(wrapper.find('[data-admin="waitlist-drift"]').text()).toContain('1 contact has drifted')
+    wrapper.unmount()
+  })
+
+  it('says over the declined people how to let in one who left', async () => {
+    answers.set(key('waitlist:getAdminWaitlist', { status: 'declined' }), waitlistConsole({ entries: [] }))
+    const wrapper = waitlistTab({}, { status: 'waiting' })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('stays declined for a year')
+    await wrapper.find('[data-admin="waitlist-filter"] select').setValue('declined')
+    await wrapper.find('[data-admin="waitlist-filter"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('stays declined for a year. To let them in, invite their address on the Access tab.')
     wrapper.unmount()
   })
 
@@ -1050,6 +1135,34 @@ describe('the Waitlist tab', () => {
     wrapper.unmount()
   })
 
+  it('declines nobody a wave admitted while the question was open, and asks nothing while another change runs', async () => {
+    let answer!: (yes: boolean) => void
+    const confirm = vi.fn(() => new Promise<boolean>(resolve => (answer = resolve)))
+    const wrapper = waitlistTab({ confirm }, { status: 'waiting' })
+    await flushPromises()
+    const boxes = wrapper.findAll('[data-admin="waitlist-table"] tbody input[type="checkbox"]')
+    await boxes[0]!.setValue(true)
+    await boxes[1]!.setValue(true)
+    setFlagCall.mockResolvedValueOnce({ declined: 1 } as never)
+    await wrapper.find('[data-admin="waitlist-decline"]').trigger('click')
+    // Another administrator's wave admits the first.
+    answers.set(key('waitlist:getAdminWaitlist', { status: 'waiting' }), waitlistConsole({ entries: [waitlistConsole().entries[1]!] }))
+    await flushPromises()
+    answer(true)
+    await flushPromises()
+    expect(setFlagCall.mock.calls).toEqual([[{ ids: ['e2'] }]])
+
+    let admit!: (value: unknown) => void
+    setFlagCall.mockImplementationOnce(() => new Promise(resolve => (admit = resolve as never)) as never)
+    await wrapper.find('[data-admin="waitlist-table"] tbody input[type="checkbox"]').setValue(true)
+    await wrapper.find('[data-admin="waitlist-wave"]').trigger('submit')
+    await wrapper.find('[data-admin="waitlist-decline"]').trigger('click')
+    expect(confirm).toHaveBeenCalledOnce()
+    admit({ admitted: 0 })
+    await flushPromises()
+    wrapper.unmount()
+  })
+
   it('asks before declining, and before removing as abuse, and declines nobody unticked', async () => {
     const confirm = vi.fn(() => false)
     setFlagCall.mockResolvedValue({ declined: 1 } as never)
@@ -1108,9 +1221,9 @@ describe('the Inbox tab', () => {
   const inboxConsole = (fields: Partial<AdminInbox> = {}): AdminInbox => ({
     support: 'support@panels.example',
     rows: [
-      { id: 'c1', kind: 'contact', at: AT + 2000, from: 'mo@example.com', name: 'Mo', account: null, subject: null, text: 'Where do I find my invoices? <img src=x onerror=alert(1)>', attachments: [], delivery: 'held', workspaceId: null, thread: null, canReply: false, repliedAt: null },
-      { id: 's1', kind: 'support', at: AT + 1000, from: 'steve@example.com', name: 'Steve', account: { id: 'u9', name: 'Steve W', email: 'steve@example.com' }, subject: 'Question about my invoice', text: 'Why was I charged twice?', attachments: [{ name: 'invoice.pdf', size: 48213 }], delivery: null, workspaceId: null, thread: null, canReply: true, repliedAt: null },
-      { id: 'r1', kind: 'reply', at: AT, from: 'ana@example.com', name: null, account: null, subject: 'Re: a new comment', text: 'I agree.', attachments: [], delivery: null, workspaceId: null, thread: 'strip:1', canReply: false, repliedAt: null },
+      { id: 'c1', kind: 'contact', at: AT + 2000, from: 'mo@example.com', name: 'Mo', verified: null, replyTo: ['mo@example.com'], account: null, subject: null, text: 'Where do I find my invoices? <img src=x onerror=alert(1)>', attachments: [], delivery: 'held', workspaceId: null, thread: null, canReply: false, repliedAt: null },
+      { id: 's1', kind: 'support', at: AT + 1000, from: 'steve@example.com', name: 'Steve', verified: true, replyTo: ['steve@example.com'], account: { id: 'u9', name: 'Steve W', email: 'steve@example.com' }, subject: 'Question about my invoice', text: 'Why was I charged twice?', attachments: [{ name: 'invoice.pdf', size: 48213 }], delivery: null, workspaceId: null, thread: null, canReply: true, repliedAt: null },
+      { id: 'r1', kind: 'reply', at: AT, from: 'ana@example.com', name: null, verified: true, replyTo: ['ana@example.com'], account: null, subject: 'Re: a new comment', text: 'I agree.', attachments: [], delivery: null, workspaceId: null, thread: 'strip:1', canReply: false, repliedAt: null },
     ],
     ...fields,
   })
@@ -1180,6 +1293,28 @@ describe('the Inbox tab', () => {
     expect(replyCall).toHaveBeenCalledWith({ kind: 'inbound', id: 's1', text: 'Sorry about that, refunded.' })
     expect(reauthenticated).toHaveBeenCalled()
     expect(wrapper.find('[data-admin="message"]').text()).toBe('The reply was sent.')
+    wrapper.unmount()
+  })
+
+  it('marks a sender nobody vouched for, and names where the answer goes before it is sent', async () => {
+    const support = { ...inboxConsole().rows[1]!, account: null }
+    const wrapper = inboxTab(inboxConsole({ rows: [
+      { ...support, id: 's2', verified: false, replyTo: ['desk@elsewhere.example', 'cfo@elsewhere.example'] },
+      { ...support, id: 's3', verified: false, replyTo: null },
+      support,
+    ] }))
+    await flushPromises()
+    const rows = wrapper.findAll('[data-admin="inbox-row"]')
+    expect(rows.map(row => row.find('[data-admin="inbox-unverified"]').exists())).toEqual([true, true, false])
+    await rows[0]!.find('[data-admin="inbox-open"]').trigger('click')
+    expect(rows[0]!.find('[data-admin="inbox-warning"]').exists()).toBe(true)
+    const to = rows[0]!.find('[data-admin="inbox-to"]')
+    expect(to.text()).toBe('Your reply goes to desk@elsewhere.example, cfo@elsewhere.example.')
+    expect(rows[0]!.find('textarea').attributes('aria-describedby')!.split(' ')).toContain(to.attributes('id'))
+    await rows[1]!.find('[data-admin="inbox-open"]').trigger('click')
+    expect(rows[1]!.find('[data-admin="inbox-to"]').text()).toContain('was not stored')
+    await rows[2]!.find('[data-admin="inbox-open"]').trigger('click')
+    expect(rows[2]!.find('[data-admin="inbox-warning"]').exists()).toBe(false)
     wrapper.unmount()
   })
 

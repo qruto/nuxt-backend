@@ -121,6 +121,19 @@ function scoreIn(provider: string, what: string, value: unknown): number {
   return value
 }
 
+/**
+ * Ask a provider, the package's own or the app's, and hold its answer to
+ * {@link scoreIn}: a score that is no number compares as neither over nor
+ * under a threshold, and would hide what another provider found.
+ */
+export async function askProvider(provider: ModerationProvider, input: ProviderInput, env: Env): Promise<ProviderReading> {
+  const reading = await provider.check(input, env)
+  for (const [category, value] of Object.entries(reading.scores)) {
+    if (value.supported) scoreIn(provider.id, category, value.score)
+  }
+  return reading
+}
+
 /** How long a check waits for a provider: past it, the content is refused as unchecked. */
 const PROVIDER_TIMEOUT_MS = 30_000
 
@@ -226,7 +239,8 @@ export function azureReading(analysis: unknown, input: 'text' | 'image'): Provid
     drugs: UNSUPPORTED,
   }
   const codes = found.filter(([, value]) => value > 0).map(([category, value]) => `${category}:${value}`)
-  return { provider: AZURE, scores, codes }
+  // An image takes every other severity, so a step is 2 of 6; text takes each of its 7.
+  return { provider: AZURE, scores, codes, step: (input === 'text' ? 1 : 2) / top }
 }
 
 /**
@@ -267,9 +281,10 @@ export function azureContentSafety(options: Pick<AzureContentSafetyOptions, 'reg
   }
 }
 
-/** Several readings of one provider (its text, each image) as one: the highest score per category. */
+/** Several readings of one provider (its text, each image) as one: the highest score per category, and the coarsest scale. */
 function mergeReadings(provider: string, readings: readonly ProviderReading[]): ProviderReading {
-  return { provider, scores: combineReadings(readings), codes: [...new Set(readings.flatMap(reading => reading.codes))] }
+  const step = Math.max(0, ...readings.map(reading => reading.step ?? 0))
+  return { provider, scores: combineReadings(readings), codes: [...new Set(readings.flatMap(reading => reading.codes))], ...(step > 0 ? { step } : {}) }
 }
 
 // ── OpenAI moderation ────────────────────────────────────────────────────

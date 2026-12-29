@@ -198,16 +198,6 @@ async function sync(...args: Parameters<typeof runEmailSyncCommand>) {
 }
 
 describe('email sync, the command', () => {
-  it('refuses to write the dev deployment with a production deploy key, and production with a dev one', async () => {
-    writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOY_KEY=prod:happy-otter-123|secret-prod-key\n')
-    expect(await sync(rootDir, {}, print)).toEqual({ exitCode: 2, output: null })
-    expect(printed).toEqual([expect.stringMatching(/^CONVEX_DEPLOY_KEY is a prod deploy key, .* pass --prod for production\.$/)])
-    vi.stubEnv('CONVEX_DEPLOY_KEY', 'dev:happy-otter-123|secret-dev-key')
-    expect((await sync(rootDir, { prod: true }, print)).exitCode).toBe(2)
-    expect(printed.at(-1)).toMatch(/^CONVEX_DEPLOY_KEY is a dev deploy key, /)
-    expect(deployment.calls).toEqual([])
-  })
-
   it('stores a new webhook\'s signing secret on the deployment, on stdin, and never prints it', async () => {
     deployment.report = report({ webhook: { url: WEBHOOK, action: 'created', missingEvents: [], secret: NEW_SECRET } })
     const { exitCode, output } = await sync(rootDir, {}, print)

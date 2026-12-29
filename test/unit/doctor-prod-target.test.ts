@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand } from 'citty'
 import { main } from '../../src/cli/main'
+import { appConfigLoader } from '../../src/diagnostics/context'
+import { shellEnv, withConfigEnv } from '../../src/shell-env'
 import { runConvex } from '#hub/convex-cli'
 
 // `doctor --prod` checks the production deployment, while `.env.local` names
@@ -32,7 +34,7 @@ let probed: string[]
 // The URLs and the deploy key doctor reads come from the process env too:
 // start from none, so a value set on the runner cannot stand in for the one
 // under test.
-const URL_VARS = ['NUXT_PUBLIC_BACKEND_SITE_URL', 'NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_CONVEX_URL', 'CONVEX_DEPLOYMENT', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN']
+const URL_VARS = ['PROTECTION_PROOF_SECRET', 'BILLING_ACCESS_TOKEN', 'BILLING_PROVIDER', 'NUXT_PUBLIC_BACKEND_SITE_URL', 'NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_CONVEX_URL', 'CONVEX_DEPLOYMENT', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN']
 
 beforeEach(() => {
   deployed.authConfig = {}
@@ -126,7 +128,7 @@ describe('a dev push with a deploy key for another deployment', () => {
 
     expect(process.exitCode).toBe(2)
     expect(vi.mocked(runConvex)).not.toHaveBeenCalled()
-    expect([...error.mock.calls, ...vi.mocked(console.log).mock.calls].flat().join('\n')).toContain('CONVEX_DEPLOY_KEY is a prod deploy key')
+    expect([...error.mock.calls, ...vi.mocked(console.log).mock.calls].flat().join('\n')).toContain('CONVEX_DEPLOY_KEY is a production deploy key')
   })
 
   it('doctor without --fix only reads, so it still runs', async () => {
@@ -152,6 +154,39 @@ describe('doctor --prod target', () => {
 
     expect(probed.length).toBeGreaterThan(0)
     expect(probed.every(url => url.startsWith('https://prod-slug-42.convex.site/'))).toBe(true)
+  })
+
+  // Nuxt copies .env into process.env when the config loads, and the config
+  // reads it: the values are dev's all the same, in this run and the next one
+  // of a process that goes on (the MCP server).
+  it('takes nothing in .env for production\'s, in a first run or a second', async () => {
+    writeFileSync(join(rootDir, '.env'), `NUXT_PUBLIC_BACKEND_SITE_URL=https://dev-from-env.convex.site\nPROTECTION_PROOF_SECRET=${'d'.repeat(40)}\nBILLING_ACCESS_TOKEN=polar_oat_dev\nCONFIG_READS_THIS=/studio\n`)
+    writeFileSync(join(rootDir, 'nuxt.config.mjs'), 'export default { backend: { pages: { admin: process.env.CONFIG_READS_THIS } } }\n')
+    expect(await appConfigLoader(rootDir)()).toMatchObject({ backend: { pages: { admin: '/studio' } } })
+    for (const _run of [1, 2]) {
+      probed = []
+      vi.mocked(console.log).mockClear()
+      const report = await doctor(['--prod'])
+      expect(probed.length).toBeGreaterThan(0)
+      expect(probed.filter(url => !url.startsWith('https://prod-slug-42.convex.site/'))).toEqual([])
+      expect(JSON.stringify(report)).not.toContain('polar_oat_dev')
+    }
+    for (const name of ['NUXT_PUBLIC_BACKEND_SITE_URL', 'PROTECTION_PROOF_SECRET', 'BILLING_ACCESS_TOKEN', 'CONFIG_READS_THIS']) expect(process.env[name], name).toBeUndefined()
+  })
+
+  it('hands the Convex CLI and the checks the shell\'s own env while a config loads', async () => {
+    vi.stubEnv('FROM_THE_SHELL', 'kept')
+    await withConfigEnv(async () => {
+      process.env.FROM_DOTENV = 'dev'
+      await withConfigEnv(async () => {
+        process.env.FROM_THE_SHELL = 'changed'
+      })
+      expect(process.env.FROM_DOTENV).toBe('dev')
+      expect(shellEnv()).toMatchObject({ FROM_THE_SHELL: 'kept' })
+      expect(shellEnv().FROM_DOTENV).toBeUndefined()
+    })
+    expect(process.env.FROM_DOTENV).toBeUndefined()
+    expect(process.env.FROM_THE_SHELL).toBe('kept')
   })
 
   it('treats production as non-dev: no BACKEND_ENVIRONMENT there fails, and a variable 0.2.0 removed is named', async () => {

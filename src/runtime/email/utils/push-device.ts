@@ -6,8 +6,12 @@
  *
  * @internal
  */
-import { watch } from 'vue'
+import { StorageSerializers, until, useLocalStorage, type RemovableRef } from '@vueuse/core'
+import type { FunctionReference } from 'convex/server'
+import { inject, nextTick, watch } from 'vue'
+import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import { settledSessionKey } from '../../auth/utils/local-sign-out'
+import { useApiNamespace } from '../../core/utils/namespace'
 import { PUSH_WORKER_SCOPE, PUSH_WORKER_URL } from '../../../convex/email/notifications/web-push'
 
 export { PUSH_WORKER_SCOPE, PUSH_WORKER_URL } from '../../../convex/email/notifications/web-push'
@@ -80,64 +84,127 @@ export async function devicePushManager(device: PushDevice, { register }: { regi
   return (await activated(await navigator.serviceWorker.register(PUSH_WORKER_URL, { scope: PUSH_WORKER_SCOPE }))).pushManager
 }
 
-/**
- * Drop this device's push subscription, as signing out does: the next
- * person to sign in here gets none of the last one's notifications. The
- * deployment drops its row once the push service answers it is gone.
- */
-export async function dropDeviceSubscription(): Promise<void> {
+/** This device's push subscription, as the browser holds it; `null` when there is none. */
+export async function deviceSubscription(): Promise<PushSubscription | null> {
   const device = pushDevice()
-  if (!device) return
-  const manager = await devicePushManager(device, { register: false })
-  const subscription = await manager?.getSubscription()
-  await subscription?.unsubscribe()
+  const manager = device ? await devicePushManager(device, { register: false }) : null
+  return await manager?.getSubscription() ?? null
+}
+
+/** A device as `subscribePush` takes it: the push service's address for it and its keys. */
+export type PushTargetArgs = { endpoint: string, p256dh: string, auth: string }
+
+/** A browser's push subscription, as the deployment keeps it. */
+export function pushTarget(subscription: PushSubscription): PushTargetArgs {
+  const { endpoint, keys } = subscription.toJSON()
+  return { endpoint: endpoint!, p256dh: keys!.p256dh!, auth: keys!.auth! }
+}
+
+/** Where a browser keeps who turned push on in it (src/convex/auth/account/legal.ts lists it). */
+export const PUSH_OWNER_KEY = 'nuxt-backend:push'
+
+/** Who gets this device's push: the account, and the session the deployment knows the device by. */
+export interface PushOwner {
+  userId: string
+  sessionId: string
+}
+
+/** Who gets this device's push, kept in the browser; `null` before anybody turned it on. */
+export function usePushOwner(): RemovableRef<PushOwner | null> {
+  return useLocalStorage<PushOwner | null>(PUSH_OWNER_KEY, null, { serializer: StorageSerializers.object, flush: 'sync' })
+}
+
+/** The Better Auth session, as `useSession()` holds it. */
+interface SessionState {
+  isPending: boolean
+  data: unknown
+}
+
+/** The person signed in and their session, once settled; `null` signed out, and on an administrator's visit, which adds no device. */
+function signedInOwner(state: SessionState): PushOwner | null {
+  const { session, user } = (settledSessionKey(state) ? state.data : {}) as { session?: { id?: string, impersonatedBy?: string | null }, user?: { id?: string } }
+  return session?.id && user?.id && !session.impersonatedBy ? { userId: user.id, sessionId: session.id } : null
+}
+
+/** What {@link watchPushOwner} follows and calls. */
+export interface PushOwnerWatch {
+  /** The Better Auth session. */
+  session: () => SessionState
+  /** Whether the live connection runs as that session. */
+  connected: () => boolean
+  /** Hand the device to the deployment, for the session signed in. */
+  attach: (target: PushTargetArgs) => Promise<unknown>
 }
 
 /**
- * Watch the session and drop this device's push subscription when it signs
- * out, so a shared computer stops notifying the person who left. `session`
- * is the Better Auth session (`useSession()`'s state); only a settled end
- * counts, signed in by the last answer and signed out by
- * this one. A pending answer (a token refresh) is no end, nor is a new
- * session id (a sign-in again, an administrator's visit): the Convex
- * connection's own auth state drops for a round trip on both.
+ * Keep this device's push with the person who turned it on. The deployment
+ * sends to a device only while the session that added it lasts, so once
+ * the same person signs in again, or a new session replaces theirs, the
+ * device is handed over again. When somebody else signs in, the browser's
+ * subscription is dropped: a shared computer shows them nothing of the
+ * last person's, and they turn push on for themselves. A device that says
+ * nothing of who turned it on goes to the person signed in.
  */
-export function watchPushSignOut(session: () => { isPending: boolean, data: unknown }): void {
-  if (pushDevice() === null) return
-  let signedIn: string | null | undefined
-  watch(() => settledSessionKey(session()), (now) => {
-    if (now === undefined) return
-    const ended = signedIn
-    signedIn = now
-    if (now === null && ended) void dropDeviceSubscription().catch(() => {})
-  }, { immediate: true })
+export function watchPushOwner({ session, connected, attach }: PushOwnerWatch): void {
+  const owner = usePushOwner()
+  const settle = async (): Promise<void> => {
+    const person = signedInOwner(session())
+    if (!person) return
+    if (owner.value && owner.value.userId !== person.userId) {
+      await (await deviceSubscription())?.unsubscribe()
+      owner.value = null
+      return
+    }
+    // The connection takes a new session up after this change: until then it still runs as the last one.
+    await nextTick()
+    if (!connected() || owner.value?.sessionId === person.sessionId || signedInOwner(session())?.sessionId !== person.sessionId) return
+    const subscription = await deviceSubscription()
+    if (!subscription) return
+    await attach(pushTarget(subscription))
+    owner.value = person
+  }
+  // A device that could not be handed over is on the next visit.
+  watch([() => signedInOwner(session())?.sessionId, connected], () => void settle().catch(() => {}), { immediate: true })
+}
+
+/** What runs in the app's context, where its composables read it. */
+type InApp = <T>(run: () => T) => T
+
+/** The session's client. */
+type LoadSession = () => Promise<{ useBetterAuth: () => { session: { value: SessionState } } }>
+
+const loadSession: LoadSession = () => import('nuxt-convex-module/better-auth/client')
+
+/** Note the person signed in as the one who turned push on here, once `subscribePush` took the device. */
+export async function claimDevicePush(owner: RemovableRef<PushOwner | null>, inApp: InApp, load: LoadSession = loadSession): Promise<void> {
+  const { useBetterAuth } = await load()
+  const { session } = inApp(() => useBetterAuth())
+  await until(() => session.value.isPending).toBe(false)
+  owner.value = signedInOwner(session.value)
 }
 
 let watching = false
 
 /**
- * Start {@link watchPushSignOut} once per page, on a device that holds a
+ * Start {@link watchPushOwner} once per page, on a device that holds a
  * push subscription: the session's client loads only there, so a page of
- * an app that never asked for push (a docs page) never fetches it. `run`
- * runs in the app's context, where the session's composable reads it;
- * `load` loads that client.
+ * an app that never asked for push (a docs page) never fetches it.
  */
-export async function watchDevicePushSignOut(
-  run: (watch: () => void) => void,
-  load: () => Promise<{ useBetterAuth: () => { session: { value: { isPending: boolean, data: unknown } } } }> = () => import('nuxt-convex-module/better-auth/client'),
-): Promise<void> {
-  const device = pushDevice()
-  if (watching || !device) return
+export async function watchDevicePush(inApp: InApp, load: LoadSession = loadSession): Promise<void> {
+  if (watching || !pushDevice()) return
   // Claimed before the first await, so two callers at once start one watch.
   watching = true
-  const manager = await devicePushManager(device, { register: false })
-  if (!(await manager?.getSubscription())) {
+  if (!(await deviceSubscription())) {
     watching = false
     return
   }
   const { useBetterAuth } = await load()
-  run(() => {
+  inApp(() => {
     const { session } = useBetterAuth()
-    watchPushSignOut(() => session.value)
+    const auth = inject(ConvexAuthStateKey, null)
+    const api = useApiNamespace<{ subscribePush?: FunctionReference<'mutation', 'public', PushTargetArgs, null> }>('notifications')
+    if (!auth || !api?.subscribePush) return
+    const attach = useMutation(api.subscribePush)
+    watchPushOwner({ session: () => session.value, connected: () => auth.isAuthenticated.value, attach: target => attach(target) })
   })
 }

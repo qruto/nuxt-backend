@@ -144,10 +144,12 @@ describe('the state of a capability', () => {
     expect(state('email', with_({}))).toBe('missing')
     expect(state('email', with_({}, ['EMAIL_API_KEY']))).toBe('test')
     // The value read off the deployment decides; any kind but production keeps test mode on.
-    const keyed = ['EMAIL_API_KEY', 'BACKEND_ENVIRONMENT']
+    const keyed = ['EMAIL_API_KEY', 'EMAIL_FROM', 'BACKEND_ENVIRONMENT']
     expect(state('email', with_({ switches: { BACKEND_ENVIRONMENT: 'production' } }, keyed))).toBe('live')
     for (const environment of ['development', 'preview', 'sandbox']) expect(state('email', with_({ switches: { BACKEND_ENVIRONMENT: environment } }, keyed)), environment).toBe('test')
     expect(reason('email', with_({ switches: { BACKEND_ENVIRONMENT: 'development' } }, keyed))).toBe('BACKEND_ENVIRONMENT is development: only the provider\'s test addresses receive mail')
+    // Without a sender of its own, production mails nobody but the provider's test addresses.
+    expect(CAPABILITIES.email.detect(with_({ switches: { BACKEND_ENVIRONMENT: 'production' } }, ['EMAIL_API_KEY', 'BACKEND_ENVIRONMENT']))).toEqual({ state: 'missing', reason: 'EMAIL_FROM is not set, so mail reaches only the provider\'s test addresses' })
     // Not read: the value visible here when the deployment has the name too…
     expect(state('email', with_({ env: { BACKEND_ENVIRONMENT: 'production' } }, keyed))).toBe('live')
     expect(state('email', with_({ env: { BACKEND_ENVIRONMENT: 'sandbox' } }, keyed))).toBe('test')
@@ -164,7 +166,7 @@ describe('the state of a capability', () => {
     expect(state('auth', with_({ env: { AUTH_SECRET: 's', SITE_URL: 'https://app.example.com' } }))).toBe('missing')
     // Until they are, what is visible here stands in, and so do the names provisioned there.
     expect(state('email', unread({ EMAIL_API_KEY: 'k' }))).toBe('test')
-    expect(state('email', unread({ EMAIL_API_KEY: 'k', BACKEND_ENVIRONMENT: 'production' }))).toBe('live')
+    expect(state('email', unread({ EMAIL_API_KEY: 'k', EMAIL_FROM: 'App <hi@example.com>', BACKEND_ENVIRONMENT: 'production' }))).toBe('live')
     expect(state('auth', unread({}, { provisioned: new Set(['AUTH_SECRET', 'SITE_URL']) }))).toBe('test')
   })
 
@@ -186,7 +188,10 @@ describe('the state of a capability', () => {
     expect(reason('auth', with_({}))).toBe('AUTH_SECRET and SITE_URL are not set')
     expect(reason('auth', with_({}, ['AUTH_SECRET']))).toBe('SITE_URL is not set')
     expect(state('auth', with_({}, ['AUTH_SECRET', 'SITE_URL']))).toBe('test')
-    expect(state('auth', with_({ switches: { BACKEND_ENVIRONMENT: 'production' } }, ['AUTH_SECRET', 'SITE_URL', 'EMAIL_API_KEY', 'BACKEND_ENVIRONMENT']))).toBe('live')
+    const production = { switches: { BACKEND_ENVIRONMENT: 'production' } } as const
+    expect(state('auth', with_(production, ['AUTH_SECRET', 'SITE_URL', 'EMAIL_API_KEY', 'EMAIL_FROM', 'BACKEND_ENVIRONMENT']))).toBe('live')
+    // On production no code prints, so without email that reaches people nobody signs in by one.
+    expect(CAPABILITIES.auth.detect(with_(production, ['AUTH_SECRET', 'SITE_URL', 'EMAIL_API_KEY', 'BACKEND_ENVIRONMENT']))).toEqual({ state: 'missing', reason: 'sign-in codes reach nobody: EMAIL_FROM is not set, so mail reaches only the provider\'s test addresses' })
   })
 
   it('makes ai as real as the billing its credits come from', () => {
@@ -213,7 +218,7 @@ describe('the state of a capability', () => {
 
   it('reads production\'s protection from what its deployment checks: missing with neither secret', () => {
     const production = (names: string[] | null, env: Record<string, string> = {}): CapabilityContext => ({ ...cloud, env, deployment: 'production', prod: true, deployed: names && new Set(names) })
-    expect(CAPABILITIES.protection.detect(production([]))).toEqual({ state: 'missing', reason: 'neither PROTECTION_PROOF_SECRET nor PROTECTION_CHALLENGE_SECRET_KEY is set, so nothing checks for bots' })
+    expect(CAPABILITIES.protection.detect(production([]))).toEqual({ state: 'missing', reason: 'neither PROTECTION_PROOF_SECRET nor PROTECTION_CHALLENGE_SECRET_KEY is set, so the deployment checks for no bots; only BotID on the app\'s own server may' })
     expect(state('protection', production(['PROTECTION_PROOF_SECRET']))).toBe('live')
     expect(state('protection', production(['PROTECTION_CHALLENGE_SECRET_KEY']))).toBe('live')
     expect(reason('protection', production(['PROTECTION_PROOF_SECRET', 'PROTECTION_CHALLENGE_SECRET_KEY']))).toContain('or a challenge answer')
@@ -271,7 +276,7 @@ describe('the state of a capability', () => {
     expect(CAPABILITIES.email.detect(prod)).toEqual({ state: 'missing', reason: 'EMAIL_API_KEY is not set on the production deployment, so sends no-op' })
     expect(state('billing', prod)).toBe('missing')
     // The environment production sets counts by the value read off it, never by the dev env's.
-    const keys = ['AUTH_SECRET', 'SITE_URL', 'EMAIL_API_KEY', 'BACKEND_ENVIRONMENT']
+    const keys = ['AUTH_SECRET', 'SITE_URL', 'EMAIL_API_KEY', 'EMAIL_FROM', 'BACKEND_ENVIRONMENT']
     expect(state('email', with_({ env: local, deployment: 'production', prod: true }, keys))).toBe('test')
     expect(state('email', with_({ env: local, deployment: 'production', prod: true, switches: { BACKEND_ENVIRONMENT: 'production' } }, keys))).toBe('live')
     // Its names unreadable: the dev env visible here is not production's, so nothing counts.

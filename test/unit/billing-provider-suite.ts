@@ -244,6 +244,7 @@ function memoryStore(records: Records, holds: (entityId: string) => boolean): De
   return {
     claimed: async deliveryId => records.claimed.has(deliveryId),
     subscription: async id => records.subscriptions.get(id) ?? null,
+    planned: async () => null,
     order: async id => records.orders.get(id) ?? null,
     refund: async id => records.refunds.get(id) ?? null,
     heldRefunds: async orderId => [...records.refunds.values()].filter(row => row.orderId === orderId && row.entityId === null),
@@ -377,7 +378,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
     /** Whether every delivery is a read of what it names (Stripe, Dodo): a late payload is never applied, the provider's state now is. */
     const refetching = fixtures.ordering === 'refetch'
     /** An object as the adapter reads it back: one of a record the API gives no time of its own carries none. */
-    const asRead = <T extends { updatedAt: number | null }>(kind: 'subscription' | 'order' | 'refund', state: T): T => fixtures.timeless.includes(kind) ? { ...state, updatedAt: null } : state
+    const asRead = <T extends { updatedAt: number | null }>(kind: 'subscription' | 'order' | 'refund', state: T): T => ({ ...state, ...(kind === 'subscription' ? { startedAt: expect.any(Number) } : {}), ...(fixtures.timeless.includes(kind) ? { updatedAt: null } : {}) })
     /** The version a row holds once the object's state at `at` was applied: when its read started, for a record with no time of its own. */
     const versionOf = (rows: { readAt: (kind: Refetch['kind']) => number | undefined }, kind: Refetch['kind'], at: number): unknown => fixtures.timeless.includes(kind) ? rows.readAt(kind) : at
     /** A state older than the row's, delivered late: `stale`, or for a refetch provider a read of the state the row already holds. */
@@ -1161,8 +1162,8 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         for (const part of ['prod_a', 'entity_1', 'https://app.example/billing/return']) expect(wire).toContain(part)
         if (fixtures.idempotencyHeader) expect(request.headers[fixtures.idempotencyHeader]).toBe('checkout-key-1')
         else expect(JSON.stringify(request.headers)).not.toContain('checkout-key-1')
-        // The key proves a claim where one customer may pay for several entities, and goes nowhere else: on Polar and Stripe a customer is one entity's.
-        expect(wire.includes('checkout_key')).toBe(adapter.name === 'dodo' || adapter.name === 'creem')
+        // The key tells what the app sold from what was sold outside it, and proves a claim where one customer may pay for several entities.
+        expect(wire).toContain('checkout_key')
       })
 
       it('a permanent refusal is not retryable; a timeout, 408, 429 and 5xx are', async () => {

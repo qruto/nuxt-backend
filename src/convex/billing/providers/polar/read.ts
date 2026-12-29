@@ -1,4 +1,4 @@
-import { loggableId, millis, num, str, stringMetadata, trialEndOf } from '../http.js'
+import { cancelReasonOf, checkoutKeyOf, loggableId, millis, num, startOf, str, stringMetadata, trialEndOf } from '../http.js'
 import type { ProviderEvent, ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
 // Polar's payloads read into the package's records. The same readers serve
@@ -67,9 +67,12 @@ export function polarSubscription(value: unknown): ProviderSubscription | null {
     id,
     customerId,
     entityId: str(raw(data.customer)?.external_id),
+    ...checkoutKeyOf(data.metadata),
     productId,
     status,
     cancelAtPeriodEnd: !ended && data.cancel_at_period_end === true,
+    ...cancelReasonOf(data.customer_cancellation_reason),
+    ...startOf(millis(data.started_at), millis(data.created_at)),
     currentPeriodStart,
     currentPeriodEnd: ended ? null : millis(data.current_period_end),
     trialEnd: trialEndOf(data.status, millis(data.trial_end)),

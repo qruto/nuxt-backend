@@ -19,7 +19,9 @@ export type { CallerRule } from './policy.js'
  * Convex JWT (see the auth domain) — unless a check passes `{ fresh: true }`:
  * claims can lag a role change by up to the JWT lifetime (15 min).
  * Workspace membership (`requireMember`, `requireWorkspace`) is always
- * read fresh from the member table. A fresh read is made once per function
+ * read fresh from the member table, and the account beside it. A fresh read
+ * of the account reads the token's session too, so one that was ended is
+ * refused at once. A fresh read is made once per function
  * invocation and reused by every check after it in the same call; pass
  * `{ reread: true }` to read again after the call changed the membership or
  * the role it checks.
@@ -111,8 +113,8 @@ export interface AuthorizationCtx {
 }
 
 /**
- * How a check reads the account: `fresh: true` reads the user table instead
- * of the token's claims, once per function invocation; `reread: true` reads
+ * How a check reads the account: `fresh: true` reads the user table and the
+ * session instead of the token's claims, once per function invocation; `reread: true` reads
  * it again even when the same call already read it (after the call changed
  * the role or the membership it checks).
  */
@@ -154,8 +156,8 @@ export interface Authorization {
    * (reason `banned`) when banned — catalog codes (see `backendError`).
    * The rule refuses an impersonated session (`forbidden`, reason
    * `impersonating`). `fresh: true`
-   * also reads the account, so one banned or deleted since its token was
-   * minted is refused at once.
+   * also reads the account and the session, so an account banned or deleted
+   * and a session ended since the token was minted are refused at once.
    */
   requireUser: (ctx: AuthorizationCtx, options?: FreshRead & CallerRule) => Promise<User>
   /**
@@ -173,8 +175,8 @@ export interface Authorization {
    */
   requireWorkspace: (ctx: AuthorizationCtx, options?: { workspaceId?: string, role?: string | string[] } & FreshRead & CallerRule) => Promise<{ user: User, workspace: Workspace }>
   /**
-   * Require workspace membership (always a fresh member-table read, once per
-   * call unless `reread: true`). Defaults to the active workspace; pass
+   * Require workspace membership (always a fresh read of the account and the
+   * member table, once per call unless `reread: true`). Defaults to the active workspace; pass
    * `role` to also require a workspace role.
    */
   requireMember: (ctx: AuthorizationCtx, options?: { workspaceId?: string, role?: string | string[] } & FreshRead & CallerRule) => Promise<AuthorizationMember>
@@ -186,8 +188,8 @@ export interface Authorization {
    * signs in again (`useReauthentication`) and retries. It fails closed: a
    * session an administrator opened by impersonating the account never
    * passes (`forbidden`, reason `impersonating`), and `unauthenticated` and `banned` refuse as
-   * `requireUser` does. `fresh: true` also reads the account, so one
-   * banned or deleted since the sign-in is refused at once. Call it from a
+   * `requireUser` does. `fresh: true` also reads the account and the
+   * session, so one banned, deleted or ended since is refused at once. Call it from a
    * mutation or an action: a query is not rerun as time passes, so from
    * one it throws a `TypeError`, as does a `recentSignIn` rule on the
    * other checks.
@@ -197,7 +199,8 @@ export interface Authorization {
   requireRecentSignIn: (ctx: AuthorizationCtx, options?: { within?: number } & FreshRead) => Promise<User>
   /**
    * Refuse an administrator who may not act as one on this deployment: on
-   * `sandbox`, an account that is not passkey-only (`forbidden`, reason
+   * `sandbox`, and on a preview with a public dev inbox, one who did not
+   * sign in with a passkey, to a passkey-only account (`forbidden`, reason
    * `passkey_only_admin`). The `admin` tier asks it of every caller its
    * role lets in; the account read is the one the role check made.
    *
@@ -248,10 +251,11 @@ export function createAuthorization(components: AuthorizationComponents): Author
     return user
   }
 
-  // Re-read the user document past JWT staleness, mutating `user.role`/`banned`
-  // in place. Throws when the account has since been deleted or banned.
+  // Re-read the account and the session past JWT staleness, mutating
+  // `user.role`/`banned` in place. Throws when the account has since been
+  // deleted or banned, or the session ended.
   const refreshUser = async (ctx: AuthorizationCtx, user: User, reread?: boolean): Promise<void> => {
-    const account = await reads.account(ctx, user.id, reread)
+    const account = await reads.caller(ctx, { ...user.claims, subject: user.id }, reread)
     if (!account) throw backendError('unauthenticated', {}, 'Unauthenticated')
     if (account.banned) throw backendError('forbidden', { reason: 'banned' }, 'Forbidden: account is banned')
     user.role = account.role
@@ -270,8 +274,8 @@ export function createAuthorization(components: AuthorizationComponents): Author
 
   const requireMember: Authorization['requireMember'] = async (ctx, { workspaceId: chosen, role, fresh, reread, recentSignIn, ...rule } = {}) => {
     assertWindowCtx(ctx, recentSignIn)
-    // `reread` is the membership's; the account is read again only with `fresh`.
-    const user = await requireUser(ctx, { ...rule, fresh, reread: fresh ? reread : undefined })
+    // The account beside the membership, so a ban lands on a member's reads too. `reread` is the membership's; the account is read again only with `fresh`.
+    const user = await requireUser(ctx, { ...rule, fresh: true, reread: fresh ? reread : undefined })
     const workspaceId = chosen ?? user.activeWorkspaceId
     if (!workspaceId) {
       throw backendError('no_workspace', {}, 'No active workspace — create or switch to one first')

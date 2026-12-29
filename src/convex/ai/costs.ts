@@ -16,16 +16,19 @@ import type { ModelCall } from './models.js'
 /**
  * What a run's model calls used and cost: the ones that reached a model,
  * finished or broken after they started (both were paid for). `usd` is the
- * sum the gateway reported, absent when no call reported one. `undefined`
- * when no call reached a model.
+ * sum the gateway reported, absent when no call reported one. A call cut
+ * short was paid for too, and reports nothing: in a run charged its estimate
+ * it counts at that, `estimatedUsd`. `undefined` when no call reached a model.
  */
-export function usageOf(calls: readonly ModelCall[]) {
+export function usageOf(calls: readonly ModelCall[], estimatedUsd?: number) {
   const finished = calls.filter(call => call.state === 'finished' || call.state === 'failed')
-  if (finished.length === 0) return undefined
+  const estimated = calls.some(call => call.state === 'open') ? estimatedUsd : undefined
+  if (finished.length === 0 && estimated === undefined) return undefined
   const priced = finished.filter(call => call.usd !== undefined)
+  const reported = priced.reduce((sum, call) => sum + call.usd!, 0)
   return {
-    ...(priced.length > 0 ? { usd: priced.reduce((sum, call) => sum + call.usd!, 0) } : {}),
-    input: finished.reduce((sum, call) => sum + call.usage.input, 0),
+    ...(priced.length > 0 || estimated !== undefined ? { usd: Math.max(reported, estimated ?? 0) } : {}),
+    input: finished.reduce((sum, call) => sum + call.usage.input + (call.usage.cacheWrite ?? 0), 0),
     output: finished.reduce((sum, call) => sum + call.usage.output, 0),
     cached: finished.reduce((sum, call) => sum + (call.usage.cachedInput ?? 0), 0),
     models: [...new Set(finished.map(call => call.model))],
@@ -47,9 +50,9 @@ export interface SpendLimitArgs { spendLimitUsd?: number, forward?: string }
  * person has their result.
  */
 export function costRecorder(costs: AiComponents['backend']['costs'], spendLimit: () => Promise<SpendLimitArgs> = async () => ({})) {
-  /** `run`: who made it (absent for the app's own) and the billing entity that paid, or `app`. */
-  return async (ctx: RecordCtx, run: { userId?: string, owner: string }, calls: readonly ModelCall[]): Promise<void> => {
-    const usage = usageOf(calls)
+  /** `run`: who made it (absent for the app's own) and the billing entity that paid, or `app`. `estimatedUsd`: see {@link usageOf}. */
+  return async (ctx: RecordCtx, run: { userId?: string, owner: string }, calls: readonly ModelCall[], estimatedUsd?: number): Promise<void> => {
+    const usage = usageOf(calls, estimatedUsd)
     if (!usage) return
     const { models: _models, ...spent } = usage
     try {

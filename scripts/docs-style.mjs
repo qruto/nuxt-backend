@@ -25,7 +25,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const PROPER_NOUNS = [
   'Better Auth', 'Claude Code', 'Claude Desktop', 'VS Code', 'Convex', 'Nuxt', 'Nitro', 'Vue', 'Vite',
   'Polar', 'Resend', 'Vercel', 'Netlify', 'Cloudflare', 'Docus', 'Markdown', 'TypeScript', 'JavaScript',
-  'Node', 'GitHub', 'Google', 'Stripe', 'Turnstile', 'Chrome', 'Safari', 'Firefox', 'Windows', 'macOS',
+  'Node', 'Bun', 'Deno', 'GitHub', 'Google', 'Stripe', 'Turnstile', 'Chrome', 'Safari', 'Firefox', 'Windows', 'macOS',
   'Linux', 'Docker', 'Claude', 'Cursor', 'Dodo', 'Creem', 'Inspector', 'Tailwind', 'ESLint', 'Vitest', 'Playwright',
   'Content Security Policy', 'Sentry', 'Canada', 'California',
 ]

@@ -133,10 +133,16 @@ interface SessionsCtx {
   }
 }
 
-/** End every session of an account but the one making the request. */
+/** End every session of an account but the one making the request: a listing answers a hundred at most, so it is read until it names no other. */
 async function revokeOtherSessions(ctx: SessionsCtx, userId: string, keep: string): Promise<void> {
-  for (const session of await ctx.context.internalAdapter.listSessions(userId)) {
-    if (session.token !== keep) await ctx.context.internalAdapter.deleteSession(session.token)
+  const ended = new Set([keep])
+  for (;;) {
+    const others = (await ctx.context.internalAdapter.listSessions(userId)).filter(session => !ended.has(session.token))
+    if (others.length === 0) return
+    for (const { token } of others) {
+      await ctx.context.internalAdapter.deleteSession(token)
+      ended.add(token)
+    }
   }
 }
 
@@ -294,10 +300,10 @@ export async function assertRecoveryScope(ctx: AuthHookCtx, lenient: boolean): P
   if (session?.session.passkeyRecovery) throw authRefusal('forbidden', { reason: 'passkey_required' })
 }
 
-/** The administrator's way out of a visit: it only gives power back, so a sandbox never holds it. */
+/** The administrator's way out of a visit: it only gives power back, so the passkey rule never holds it. */
 const STOP_VISIT_PATH = '/admin/stop-impersonating'
 
-/** A session row as the sandbox rule reads it. */
+/** A session row as the administrators' passkey rule reads it. */
 interface AdminSessionRow {
   userId?: string
   signInMethod?: string | null
@@ -329,20 +335,21 @@ async function visitingAdminSession(ctx: AuthHookCtx, adminId: string): Promise<
  * Refuse Better Auth's admin routes (`/admin/impersonate-user`,
  * `/admin/ban-user`, `/admin/set-role` and every other `/admin/*`, the
  * package's `/admin/disable-passkey-only` included) on a `sandbox`
- * deployment, by the rule the admin tier and the console refuse with
+ * deployment and a preview with a public dev inbox, by the rule the admin
+ * tier and the console refuse with
  * (`passkeyOnlyAdminRefusal`): the account passkey-only, read fresh, and
  * the session signed in to with a passkey (`session.signInMethod`) —
- * `forbidden`, reason `passkey_only_admin`, otherwise. A sandbox is a
- * public demo whose dev inbox anyone may read, so a sign-in code read there
- * must never reach admin, not even through a session the code opened before
- * the account turned passkey-only. During a visit it is the administrator's
+ * `forbidden`, reason `passkey_only_admin`, otherwise. An emailed
+ * code proves nothing where anyone may read the inbox, so a session one
+ * opened is an ordinary person's there, whenever the account took the role
+ * or turned passkey-only. During a visit it is the administrator's
  * own account and session that are checked (the visit's session was opened
  * by no sign-in). `/admin/stop-impersonating` stays open: it only gives
  * power back. A request with no session is left to the route, which
  * answers 401.
  */
-export async function assertSandboxAdminPasskeyOnly(ctx: AuthHookCtx): Promise<void> {
-  if (!ctx.path.startsWith('/admin/') || ctx.path === STOP_VISIT_PATH || !requiresPasskeyOnlyAdmins(backendEnvironment())) return
+export async function assertAdminPasskeyOnly(ctx: AuthHookCtx): Promise<void> {
+  if (!ctx.path.startsWith('/admin/') || ctx.path === STOP_VISIT_PATH || !requiresPasskeyOnlyAdmins(backendEnvironment(), readEnv('EMAIL_DEV_INBOX'))) return
   const session = await requestSession(ctx, { lenient: true }) as (Awaited<ReturnType<typeof requestSession>> & { session: AdminSessionRow }) | null
   if (!session) return
   const visitBy = session.session.impersonatedBy
@@ -397,19 +404,28 @@ export async function keepLastPasskey(ctx: AuthHookCtx): Promise<void> {
 /** What an after-hook reads of the route it ran for. */
 interface AfterRoute {
   path?: string
-  context: AuthHookCtx['context'] & { returned?: unknown, session?: { session?: { token?: string, passkeyRecovery?: boolean | null } } | null }
+  context: AuthHookCtx['context'] & { returned?: unknown }
 }
 
 /**
- * Once a recovery session saved its passkey, it becomes an ordinary
- * session: the mark goes, and it lasts as long as any other.
+ * Once a recovery session saved its passkey, an ordinary session takes its
+ * place: the person's rights grew, so the token changes with them, and the
+ * live connection, which authenticates again for a new session only, asks
+ * for the token the recovery session was refused. It keeps when the person
+ * signed in, and lasts as long as any other.
  */
 export async function releaseRecoverySession(ctx: AfterRoute): Promise<void> {
   if (ctx.path !== '/passkey/verify-registration') return
-  const { returned, session } = ctx.context
-  if (returned === undefined || returned instanceof Error || !session?.session?.passkeyRecovery || !session.session.token) return
-  const seconds = ctx.context.options.session?.expiresIn ?? 7 * 24 * 60 * 60
-  await ctx.context.internalAdapter.updateSession(session.session.token, { passkeyRecovery: false, expiresAt: new Date(Date.now() + seconds * 1000) })
+  const { returned, session, newSession, internalAdapter } = ctx.context
+  const recovery = session?.session as { token: string, passkeyRecovery?: boolean | null } | undefined
+  if (returned === undefined || returned instanceof Error || !session || !recovery?.passkeyRecovery) return
+  // A request that asked the route itself for a session has its new one.
+  if (!newSession || newSession.session.token === recovery.token) {
+    const opened = await internalAdapter.createSession(session.user.id, false, { ...recovery, passkeyRecovery: false })
+    if (!opened) throw authRefusal('forbidden', { reason: 'sign_in_refused' })
+    await setSessionCookie(ctx as never, { session: opened, user: session.user }, false)
+  }
+  await internalAdapter.deleteSession(recovery.token)
 }
 
 /** Base64url of text, as WebAuthn writes a user handle. */

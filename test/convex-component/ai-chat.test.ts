@@ -5,7 +5,7 @@ import { componentsGeneric, createFunctionHandle, defineSchema, type FunctionRef
 import { v } from 'convex/values'
 import { generateText, streamText } from 'ai'
 import { MockEmbeddingModelV4, MockLanguageModelV4 } from 'ai/test'
-import { asUser, backendTest } from 'nuxt-backend/test'
+import { asUser, backendTest, fixtures } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { IMPERSONATED_BY_CLAIM } from '#hub/constants'
 import { backendError, getBackendError } from '#hub/errors'
@@ -87,7 +87,7 @@ const billing = {
 
 const rateLimiter = setupRateLimiter(components as never)
 // No release timer: draining the scheduler runs every timer at once, the reservation's backstop included.
-const ai = setupAi(components as never, { billing, rateLimiter, model: 'anthropic/claude-sonnet-5.6', streamTimeout: false })
+const ai = setupAi(components as never, { billing, rateLimiter, model: 'anthropic/claude-sonnet-5.6', streamTimeout: false, provenance: true })
 
 const knowledge = ai.knowledge({
   model: 'openai/text-embedding-3-small',
@@ -105,6 +105,12 @@ const helper = ai.chat({
 })
 
 const moderated = ai.chat({ name: 'moderated', meter: 'credits', cost: 5, moderate: true })
+
+// A price list that forgot a model: the app's own `finalize` throws.
+const unpriced = { estimate: 20, finalize: () => {
+  throw new Error('No price for this model.')
+} }
+const unpricedChat = ai.chat({ name: 'unpriced', meter: 'credits', cost: unpriced })
 
 const guide = ai.chat({ name: 'guide', billTo: 'app', model: 'openai/gpt-5-mini', instructions: 'You answer questions about this app.' })
 
@@ -131,6 +137,24 @@ const story = ai.stream({
     return null
   },
 })
+const unpricedStory = ai.stream({
+  name: 'unpriced-story',
+  meter: 'credits',
+  cost: unpriced,
+  args: {},
+  handler: async (_ctx, _args, { append }) => append('Once upon a time'),
+})
+// A stream that takes what plain JSON cannot hold, and keeps a picture beside its text.
+const illustrated = ai.stream({
+  name: 'illustrated',
+  meter: 'credits',
+  cost: 5,
+  args: { pages: v.int64(), sketch: v.bytes() },
+  handler: async (ctx, { pages, sketch }, { append }) => {
+    const imageId = await ctx.storeImage(new Uint8Array(sketch))
+    await append(`${pages + 1n} ${imageId}`)
+  },
+})
 const http = httpRouter()
 http.route({ path: '/ai/stream', method: 'POST', handler: ai.httpHandler })
 
@@ -152,9 +176,10 @@ const testApp = backendTest(defineSchema({}), {
   './chat.js': () => Promise.resolve(helper),
   './guide.js': () => Promise.resolve(guide),
   './moderated.js': () => Promise.resolve(moderated),
+  './unpriced.js': () => Promise.resolve(unpricedChat),
   './knowledge.js': () => Promise.resolve(knowledge),
   './help.js': () => Promise.resolve({ publishArticle }),
-  './writing.js': () => Promise.resolve({ summarize, startStory: story.start }),
+  './writing.js': () => Promise.resolve({ summarize, startStory: story.start, readStory: story.body, startUnpriced: unpricedStory.start, startIllustrated: illustrated.start }),
   './http.js': () => Promise.resolve({ default: http }),
   './down.js': () => Promise.resolve({ failingDelete }),
 })
@@ -171,6 +196,7 @@ const chatRefs = (module: string) => ({
 const chat = chatRefs('chat')
 const app = chatRefs('guide')
 const checked = chatRefs('moderated')
+const forgotten = chatRefs('unpriced')
 const library = {
   documents: makeFunctionReference<'query', { paginationOpts: typeof firstPage }, Page<{ id: string, title: string, status: string, addedBy: string }>>('knowledge:documents'),
   add: makeFunctionReference<'mutation', { title: string, text?: string, storageId?: string, key?: string }, string>('knowledge:add'),
@@ -206,6 +232,9 @@ async function costsToday(t: App): Promise<Costs> {
 const writing = {
   summarize: makeFunctionReference<'action', { text: string, fail?: boolean }, string>('writing:summarize'),
   startStory: makeFunctionReference<'action', { prompt: string }, { streamId: string }>('writing:startStory'),
+  readStory: makeFunctionReference<'query', { streamId: string }, { text: string, status: string }>('writing:readStory'),
+  startUnpriced: makeFunctionReference<'action', Record<string, never>, { streamId: string }>('writing:startUnpriced'),
+  startIllustrated: makeFunctionReference<'action', { pages: bigint, sketch: ArrayBuffer }, { streamId: string }>('writing:startIllustrated'),
 }
 
 async function refusal(call: Promise<unknown>) {
@@ -449,6 +478,82 @@ describe('a chat the workspace pays for', () => {
     expect(await balanceOf(t, ada.workspaceId!)).toBe(5)
   })
 
+  test('a reply or a stream whose finalize throws is kept, and charged its estimate', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const threadId = await ada.mutation(forgotten.send, { text: 'A fox' })
+    await drain(t)
+    expect((await thread(ada, threadId, forgotten)).at(-1)).toMatchObject({ role: 'assistant', status: 'done' })
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(80)
+
+    const { streamId } = await ada.action(writing.startUnpriced, {})
+    const response = await t.fetch('/ai/stream', { method: 'POST', body: JSON.stringify({ streamId }) })
+    expect(await response.text()).toBe('Once upon a time')
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(60)
+
+    expect(provider.charges.map(charge => charge.finalAmount)).toEqual([20, 20])
+    expect(error.mock.calls.filter(([line]) => String(line).includes('ai.cost_finalize_failed'))).toHaveLength(2)
+  })
+
+  test('a stream reads an int64 and bytes as they were sent, and keeps a generated image', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { streamId } = await ada.action(writing.startIllustrated, { pages: 9_007_199_254_740_993n, sketch: fixtures.png.slice().buffer })
+    const response = await t.fetch('/ai/stream', { method: 'POST', body: JSON.stringify({ streamId }) })
+    const [pages, imageId] = (await response.text()).split(' ')
+    expect(pages).toBe('9007199254740994')
+    expect(await t.query(backend.ai.getProvenance as unknown as FunctionReference<'query'>, { storageId: imageId! })).toMatchObject({ models: ['anthropic/claude-sonnet-5.6'] })
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(95)
+  })
+
+  test('forgets what a stream was asked once it is over', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    const { streamId } = await ada.action(writing.startStory, { prompt: 'A private question' })
+    const request = async () => await t.query(backend.ai.getByStream as unknown as FunctionReference<'query'>, { streamId }) as { args: string, status: string }
+    expect((await request()).args).toContain('A private question')
+    await t.fetch('/ai/stream', { method: 'POST', body: JSON.stringify({ streamId }) })
+    expect(await request()).toMatchObject({ args: '', status: 'settled' })
+  })
+
+  test('a stream opened after its credits went back calls no model, and reads failed', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+
+    const { streamId } = await ada.action(writing.startStory, { prompt: 'Once' })
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(80)
+    vi.advanceTimersByTime(11 * 60 * 1000)
+    const late = await t.fetch('/ai/stream', { method: 'POST', body: JSON.stringify({ streamId }) })
+
+    expect(late.status).toBe(410)
+    expect(provider.charges).toEqual([])
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
+    expect(await costsToday(t)).toMatchObject({ runs: 0 })
+    expect(await t.query(writing.readStory, { streamId })).toEqual({ text: '', status: 'error' })
+  })
+
+  test('a stream opened while AI is paused calls no model and gives its credits back', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+
+    const { streamId } = await ada.action(writing.startStory, { prompt: 'Once' })
+    await t.mutation(backend.flags.set, { key: 'pause_ai', override: { enabled: true } } as never)
+    const paused = await t.fetch('/ai/stream', { method: 'POST', body: JSON.stringify({ streamId }) })
+
+    expect(paused.status).toBe(503)
+    expect(provider.charges).toEqual([])
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
+    expect(await t.query(writing.readStory, { streamId })).toEqual({ text: '', status: 'error' })
+  })
+
   test('a reply that fails releases the whole reservation and reads failed', async () => {
     const t = testApp()
     const ada = await asUser(t)
@@ -569,6 +674,54 @@ describe('a chat the workspace pays for', () => {
 
     expect(await ada.query(chat.threads, {})).toEqual([])
     expect((await ada.query(chat.messages, { threadId, paginationOpts: firstPage })).page).toEqual([])
+  })
+
+  test('charges the estimate for a reply whose chat is deleted while the model writes it, and counts what it cost', async () => {
+    vi.useRealTimers()
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    installTestDoubles({ model: (id: string) => new MockLanguageModelV4({
+      provider: 'test',
+      modelId: id,
+      doStream: async () => {
+        let words = 0
+        return { stream: new ReadableStream({
+          async pull(controller) {
+            if (words === 0) for (const part of [{ type: 'stream-start', warnings: [] }, { type: 'text-start', id: 'text' }]) controller.enqueue(part as never)
+            await new Promise(resolve => setTimeout(resolve, 25))
+            controller.enqueue({ type: 'text-delta', id: 'text', delta: `word ${words++}. ` })
+          },
+        }) }
+      },
+    }) })
+
+    const threadId = await ada.mutation(chat.send, { text: 'Tell me a story' })
+    await vi.waitFor(async () => expect((await gained(ada, threadId, []))[0]?.text).toContain('word 0.'), { timeout: 10_000, interval: 50 })
+    await ada.mutation(chat.remove, { threadId })
+
+    // Nobody reported what the model had used by then: the 20 credits held, $0.02 at 1000 a dollar.
+    await vi.waitFor(() => expect(provider.charges).toEqual([expect.objectContaining({ finalAmount: 20 })]), { timeout: 10_000, interval: 50 })
+    await t.finishInProgressScheduledFunctions()
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(80)
+    expect(await costsToday(t)).toMatchObject({ usd: 0.02, runs: 1 })
+    expect(warn.mock.calls.flat().join('\n')).not.toContain('ai.chat_reply_failed')
+  })
+
+  test('a chat deleted before its reply began costs nothing', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const threadId = await ada.mutation(chat.send, { text: 'Never mind' })
+    await ada.mutation(chat.remove, { threadId })
+    await drain(t)
+
+    expect(provider.charges).toEqual([])
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
+    expect(await costsToday(t)).toMatchObject({ usd: 0, runs: 0 })
   })
 
   test('refuses an empty message', async () => {
@@ -817,6 +970,25 @@ describe('knowledge search', () => {
     expect(provider.charges.at(-1)).toMatchObject({ finalAmount: 2, metadata: { chat: 'helper' } })
   })
 
+  test('searches with the start of a long message, never all of it', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    await ada.mutation(library.add, { title: 'Weather', text: 'In the strip it always rains on Tuesdays.' })
+    await drain(t)
+    const searched: string[] = []
+    await withEmbedding((options, doEmbed) => {
+      searched.push(...options.values)
+      return doEmbed(options)
+    }, async () => {
+      // The last unit the search may have falls inside the fox.
+      await ada.mutation(chat.send, { text: `${'a'.repeat(1_999)}🦊${' and more'.repeat(1_000)}` })
+      await drain(t)
+    })
+    expect(searched).toEqual(['a'.repeat(1_999)])
+    expect(provider.charges.at(-1)).toMatchObject({ metadata: { chat: 'helper' } })
+  })
+
   test('a document cannot close the quotes its passages are put in', async () => {
     const t = testApp()
     const ada = await asUser(t)
@@ -874,7 +1046,7 @@ describe('knowledge search', () => {
     expect((await ada.query(library.documents, { paginationOpts: firstPage })).page).toEqual([])
   })
 
-  test('a document removed while it was embedded leaves no passages, and costs nothing', async () => {
+  test('a document removed while it was embedded leaves no passages, and is charged as the work it was', async () => {
     const t = testApp()
     const ada = await asUser(t)
     await fund(t, ada.workspaceId!, 100)
@@ -890,8 +1062,8 @@ describe('knowledge search', () => {
     })
 
     expect((await ada.query(library.documents, { paginationOpts: firstPage })).page).toEqual([])
-    expect(provider.charges).toEqual([])
-    expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
+    expect(provider.charges).toMatchObject([{ metadata: { knowledge: 'add' } }])
+    expect(await balanceOf(t, ada.workspaceId!)).toBeLessThan(100)
     expect((await ada.action(library.search, { query: 'the secret plan of the fox' })).passages).toEqual([])
   })
 
@@ -932,6 +1104,49 @@ describe('knowledge search', () => {
     // The RAG component only marks the old entry replaced: its passages are deleted too.
     expect(await ragEntries(t, ada.workspaceId!, 'replaced')).toEqual([])
     expect(await ragEntries(t, ada.workspaceId!, 'ready')).toHaveLength(1)
+  })
+
+  test('keeps the document under a key when its replacement is removed while it is embedded', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    const older = await ada.mutation(library.add, { title: 'FAQ', key: 'faq', text: 'Refunds take five days.' })
+    await drain(t)
+    let removing = ''
+    await withEmbedding(async (options, doEmbed) => {
+      if (removing) await ada.mutation(library.remove, { documentId: removing })
+      removing = ''
+      return doEmbed(options)
+    }, async () => {
+      removing = await ada.mutation(library.add, { title: 'FAQ', key: 'faq', text: 'Refunds take two days.' })
+      await drain(t)
+    })
+
+    expect((await ada.query(library.documents, { paginationOpts: firstPage })).page).toMatchObject([{ id: older, status: 'ready' }])
+    expect((await ada.action(library.search, { query: 'refunds days' })).passages.map(passage => passage.text)).toEqual(['Refunds take five days.'])
+  })
+
+  test('keeps the newer of two documents added under one key at once, whichever is embedded last', async () => {
+    const t = testApp()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const publish = (text: string) => t.action(makeFunctionReference<'action', { slug: string, title: string, text: string }, { documentId: string }>('help:publishArticle'), { slug: 'invites', title: 'Inviting people', text })
+    let newer: { documentId: string } | undefined
+    let first = true
+    await withEmbedding(async (options, doEmbed) => {
+      // The newer one is added and ready before the first is embedded.
+      if (first) {
+        first = false
+        newer = await publish('Open Settings, then Members.')
+      }
+      return doEmbed(options)
+    }, async () => {
+      await expect(publish('Ask the owner.')).rejects.toThrow()
+      await drain(t)
+    })
+
+    const listed = await t.query(backend.ai.listDocuments as unknown as FunctionReference<'query'>, { store: 'openai/text-embedding-3-small@1536', owner: 'app', paginationOpts: firstPage }) as Page<{ id: string, status: string }>
+    expect(listed.page).toEqual([expect.objectContaining({ id: newer!.documentId, status: 'ready' })])
+    expect(await ragEntries(t, 'app', 'ready')).toHaveLength(1)
   })
 
   test('only who may remove a document may replace it by its key', async () => {
@@ -1081,6 +1296,29 @@ describe('export and erasure', () => {
     expect(listed.page).toEqual([])
     // The RAG component deleted the passages, then the namespace itself.
     expect(await ragNamespaces(t, ada.workspaceId!)).toEqual([])
+  })
+
+  test('an erasure deletes the text of the account\'s streams, whichever workspace paid, and nobody else\'s', async () => {
+    const t = testApp()
+    const { lib } = components.persistentTextStreaming as unknown as { lib: Record<'addChunk', FunctionReference<'mutation'>> }
+    const ada = await asUser(t)
+    const bob = await asUser(t, { email: 'bob@example.com' })
+    const streams: string[] = []
+    for (const person of [ada, bob]) {
+      await fund(t, person.workspaceId!, 100)
+      const { streamId } = await person.action(writing.startStory, { prompt: 'Once' })
+      await t.mutation(lib.addChunk, { streamId, text: 'A private answer.', final: true })
+      streams.push(streamId)
+    }
+    const [adas, bobs] = streams as [string, string]
+    expect(await t.query(writing.readStory, { streamId: adas })).toEqual({ text: 'A private answer.', status: 'done' })
+
+    await t.mutation(backend.account.forget as unknown as FunctionReference<'mutation'>, { userId: ada.userId })
+    await drain(t)
+
+    // The id still sits in someone's address bar: it reads as a stream that failed, never as a crash.
+    expect(await t.query(writing.readStory, { streamId: adas })).toEqual({ text: '', status: 'error' })
+    expect(await t.query(writing.readStory, { streamId: bobs })).toEqual({ text: 'A private answer.', status: 'done' })
   })
 
   test('an erasure schedules the Agent and RAG deletes, so one that fails never stops it', async () => {

@@ -71,9 +71,9 @@ function makeBilling() {
   } as unknown as SetupBillingConfig)
 }
 
-/** The fresh account read every billing call makes: u1 exists and is not banned. */
+/** The fresh reads every billing call makes: u1 exists and is not banned, and so does their session. */
 const account = (ref: unknown, args: unknown): unknown =>
-  ref === 'ref:findOne' && (args as { model?: string }).model === 'user' ? { role: 'user', banned: false, email: 'u1@example.com' } : null
+  ref === 'ref:findOne' ? { user: { role: 'user', banned: false, email: 'u1@example.com' }, session: { userId: 'u1' } }[(args as { model: string }).model] ?? null : null
 
 /** An action ctx whose component calls run in the convex-test deployment. */
 function makeCtx() {
@@ -82,7 +82,7 @@ function makeCtx() {
       typeof ref === 'string' ? account(ref, args) : t.query(ref as FunctionReference<'query'>, args as never),
     runMutation: async (ref: unknown, args: unknown): Promise<unknown> =>
       typeof ref === 'string' ? null : t.mutation(ref as FunctionReference<'mutation'>, args as never),
-    auth: { getUserIdentity: async () => ({ subject: 'u1', email: 'u1@example.com' }) },
+    auth: { getUserIdentity: async () => ({ subject: 'u1', email: 'u1@example.com', sessionId: 's1' }) },
   }
 }
 

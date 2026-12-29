@@ -93,7 +93,7 @@ function soleOwner(mock: MockBackend, workspace: BackendMockWorkspace): boolean 
 
 const organizationAnswers: Record<string, (mock: MockBackend, args: Args) => unknown> = {
   // By id, by slug, or (neither given) the active one; `null` clears it. A
-  // workspace the account is not in clears it too, then refuses.
+  // workspace the account is not in is refused, and the active one stays.
   'organization.setActive': (mock, { organizationId, organizationSlug }) => {
     if (organizationId === null) {
       mock.state.activeWorkspace = null
@@ -106,10 +106,7 @@ const organizationAnswers: Record<string, (mock: MockBackend, args: Args) => unk
       if (id === undefined) throw refused(400, 'BAD_REQUEST', 'ORGANIZATION_NOT_FOUND', 'Organization not found')
     }
     const workspace = workspaceById(mock, id)
-    if (!workspace) {
-      mock.state.activeWorkspace = null
-      throw refused(403, 'FORBIDDEN', 'USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION', 'User is not a member of the organization')
-    }
+    if (!workspace) throw refused(403, 'FORBIDDEN', 'USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION', 'User is not a member of the organization')
     mock.state.activeWorkspace = workspace.id
     return workspaceFields(workspace)
   },
@@ -142,6 +139,11 @@ const organizationAnswers: Record<string, (mock: MockBackend, args: Args) => unk
     if (mock.state.activeWorkspace === workspace.id) mock.state.activeWorkspace = mock.state.workspaces[0]?.id ?? null
     return memberOf(mock, workspace)
   },
+  'organization.getActiveMember': (mock) => {
+    const workspace = activeWorkspaceOf(mock)
+    if (!workspace) throw refused(400, 'BAD_REQUEST', 'NO_ACTIVE_ORGANIZATION', 'No active organization')
+    return memberOf(mock, workspace)
+  },
   'organization.getActiveMemberRole': (mock, { query }) => {
     const workspace = workspaceById(mock, query?.organizationId ?? mock.state.activeWorkspace)
     if (!workspace) throw refused(403, 'FORBIDDEN', 'YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION', 'You are not a member of this organization')
@@ -167,8 +169,8 @@ const organizationAnswers: Record<string, (mock: MockBackend, args: Args) => unk
     const role = invitation.role ?? 'member'
     const workspace = workspaceById(mock, id) ?? { id, name: invitation.workspaceName ?? id, slug: invitation.workspaceSlug ?? id, createdAt: 0, role }
     if (!workspaceById(mock, id)) mock.state.workspaces.push(workspace)
-    // Accepting makes the workspace the active one, as Better Auth does.
-    mock.state.activeWorkspace = id
+    // The person stays in the workspace they were in; one who had none is in the joined one.
+    mock.state.activeWorkspace ??= id
     return { invitation: upstreamInvitation(invitation), member: { ...memberOf(mock, workspace), role } }
   },
   'organization.rejectInvitation': (mock, { invitationId }) => {

@@ -52,10 +52,10 @@ function sample(ending: () => Outcome<{ done: number }> | undefined = () => ({ d
     data: '`{ done }`',
   }, {
     meta: { name: 'sample', description: 'A command' },
-    args: { prod: { type: 'boolean', description: 'Write production', default: false } },
+    args: { prod: { type: 'boolean', description: 'Write production', default: false }, label: { type: 'string', description: 'A label' } },
     run,
   })
-  return { run, start: (...args: string[]) => runCommand(command, { rawArgs: [...args, '--cwd', rootDir] }) }
+  return { run, start: (...args: string[]) => runCommand(command, { rawArgs: args.includes('--') ? ['--cwd', rootDir, ...args] : [...args, '--cwd', rootDir] }) }
 }
 
 const printed = () => JSON.parse(stdout.join('\n')) as Envelope<{ done: number } | null>
@@ -141,6 +141,50 @@ describe('a flag the command does not have', () => {
     expect(printed().errors).toMatchObject([{ code: 'unknown-flag', message: expect.stringContaining(`${named}.`) }])
     expect(process.exitCode).toBe(2)
     expect(run).not.toHaveBeenCalled()
+  })
+})
+
+describe('an argument the command would not read', () => {
+  it.each([
+    ['a flag after `--`', ['--', '--dry-run'], '--dry-run stands after --'],
+    ['flags after `--`, one with a value', ['--prod', '--', '--dry-run', '--key=made-up'], '--dry-run, --key stand after --'],
+    ['a word', ['dry-run'], 'one argument'],
+    ['words', ['made-up', 'made-up-too'], '2 arguments'],
+    ['a flag taken for another\'s value', ['--label', '--dry-run'], '--label needs a value'],
+  ])('%s is refused before the command runs, and no value is quoted', async (_name, args, said) => {
+    const { run, start } = sample()
+    // `--` ends the flags: `--cwd` and `--json` go before.
+    await start('--json', '--yes', ...args)
+    expect(printed().errors).toMatchObject([{ code: 'usage', message: expect.stringContaining(said) }])
+    expect(stdout.join('')).not.toContain('made-up')
+    expect(process.exitCode).toBe(2)
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('is no reason to refuse a `--` with nothing after it, or a flag with an empty value', async () => {
+    const { run, start } = sample()
+    await start('--label=', '--')
+    await start('--label', 'a - b')
+    expect(run).toHaveBeenCalledTimes(2)
+  })
+
+  it('counts the words a command declares, and takes any number where it says so', async () => {
+    const taking = (variadic: boolean) => {
+      const run = vi.fn(async () => ({ data: {} }))
+      const command = withContract('sample', { sideEffects: ['reads only'], data: '`{}`' }, { meta: { name: 'sample', description: 'A command' }, args: { name: { type: 'positional', description: 'A name' } }, variadic, run })
+      return { run, start: (...rawArgs: string[]) => runCommand(command, { rawArgs }) }
+    }
+    const one = taking(false)
+    await one.start('a')
+    expect(one.run).toHaveBeenCalledOnce()
+    await one.start('a', 'b')
+    await one.start('--', '--dry-run')
+    expect(one.run).toHaveBeenCalledOnce()
+    const many = taking(true)
+    await many.start('a', 'b', 'c')
+    expect(many.run).toHaveBeenCalledOnce()
+    await many.start('a', '--', '--dry-run')
+    expect(many.run).toHaveBeenCalledOnce()
   })
 })
 

@@ -62,16 +62,20 @@ export const record = mutation({
 /**
  * Mark an address lifted, at the time the provider lifted it: the next
  * sign-in code goes out. Answers the origin it was suppressed for, or
- * `null` when nothing changed (not suppressed, or a newer change stands).
+ * `null` when it was not suppressed, or a newer change stands. The lift of
+ * an address the copy does not have is kept too: the event that suppressed
+ * it may still be on its way.
  */
 export const lift = mutation({
   args: { email: v.string(), at: v.number() },
   returns: v.union(vSuppressionOrigin, v.null()),
   handler: async (ctx, { email, at }) => {
-    const row = await rowOf(ctx, email)
-    if (!row || row.liftedAt !== undefined || row.changedAt > at) return null
+    const key = suppressionKey(email)
+    const row = await rowOf(ctx, key)
+    if (!row && key) await ctx.db.insert('suppressions', { email: key, origin: 'manual', suppressedAt: at, liftedAt: at, changedAt: at })
+    if (!row || row.changedAt > at) return null
     await ctx.db.patch('suppressions', row._id, { liftedAt: at, changedAt: at })
-    return row.origin
+    return row.liftedAt === undefined ? row.origin : null
   },
 })
 

@@ -31,7 +31,7 @@ export const storageTables = {
     status: v.union(v.literal('checking'), v.literal('ready')),
     /** What the check of a claimed upload looks for. */
     check: v.optional(v.object({ accept: v.array(v.string()), strip: v.boolean() })),
-    /** The SHA-256 of the bytes served, hex, once known: what a removed intimate image's identical copies are found by. */
+    /** The SHA-256 of the file without an image's metadata, hex, once known: what a removed intimate image's identical copies are found by. */
     sha256: v.optional(v.string()),
     /** Set when an intimate-image removal named it while it was checked: the check blocks its stripped bytes and removes it with their copies. */
     removal: v.optional(v.object({ decision: v.optional(v.id('reportDecisions')) })),

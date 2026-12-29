@@ -5,7 +5,9 @@ import { clearNuxtData, useRuntimeConfig } from '#imports'
 import { HEALTH_ROUTE } from '#hub/constants'
 import { LABELS } from '#hub/labels'
 import { BROWSER_STORAGE } from '../../src/convex/auth/account/legal'
+import { encodeChoice } from '../../src/convex/auth/account/consent'
 import { coolDown, coolingDown } from '../../src/runtime/billing/components/upgrade-prompt'
+import { writeStorageChoice } from '../../src/runtime/auth/utils/storage-choice'
 import LegalContactPoints from '../../src/runtime/shell/components/LegalContactPoints.vue'
 import LegalDetail from '../../src/runtime/shell/components/LegalDetail.vue'
 import LegalDocument from '../../src/runtime/shell/components/LegalDocument.vue'
@@ -23,8 +25,11 @@ import { registerComponents } from '../helpers/register-components'
 // The pages render the public tables by name, as an app's same-named component would replace them.
 await registerComponents('LegalProcessors', 'LegalStorage', 'LegalDetail', 'LegalVersion', 'LegalContactPoints', 'LegalModeration')
 
-let health: { status: string, capabilities: Record<string, string>, merchant?: string, withdrawal?: true, moderation?: string[] } | null = null
-registerEndpoint(HEALTH_ROUTE, () => health ?? { status: 'failing', capabilities: { data: 'failing' } })
+let health: { status: string, capabilities: Record<string, string>, merchant?: string, withdrawal?: true, moderation?: string[], uses?: string[] } | null = null
+registerEndpoint(HEALTH_ROUTE, () => {
+  const answer = health ?? { status: 'failing', capabilities: { data: 'failing' } }
+  return new Response(JSON.stringify(answer), { status: answer.status === 'failing' ? 503 : 200, headers: { 'content-type': 'application/json' } })
+})
 
 const { appConfig } = vi.hoisted(() => ({ appConfig: { backend: {} as Record<string, unknown> } }))
 mockNuxtImport('useAppConfig', () => () => appConfig)
@@ -63,6 +68,35 @@ describe('the privacy page', () => {
     expect(wrapper.find('[data-storage="pushSubscription"]').text()).toContain('/_backend/push/worker.js')
     expect(wrapper.find('[data-storage="pushSubscription"]').text()).toContain(LABELS.legal.kinds.push)
     expect(wrapper.find('[data-storage="lastSignIn"]').attributes('data-consent')).toBe('preferences')
+  })
+
+  it('lists what the app does before billing and web push have their keys: credits, AI, growth and the inbox', async () => {
+    Object.assign(health!.capabilities, { analytics: 'missing', notifications: 'missing', protection: 'missing' })
+    health!.uses = ['notifications', 'analytics', 'billing', 'ai']
+    health!.moderation = ['contentSafety']
+    const wrapper = await mountSuspended(LegalDocument, { props: { page: 'privacy' } })
+    const list = (name: string) => wrapper.findAll(`[data-${name}]`).map(row => row.attributes(`data-${name}`))
+    expect(list('capability')).toEqual(expect.arrayContaining(['billing', 'ai', 'analytics', 'notifications']))
+    expect(list('purpose')).toEqual(expect.arrayContaining(['fairUse', 'ai', 'growth', 'notifications']))
+    // Who gets the data: the AI services; not the seller, the push services or a bot check that isn't there.
+    expect(list('processor')).toEqual(['deployment', 'host', 'email', 'aiGateway', 'contentSafety'])
+    const terms = await mountSuspended(LegalDocument, { props: { page: 'terms' } })
+    expect(terms.text()).toContain(LABELS.legal.terms.ai)
+    expect(terms.text()).not.toContain('Polar')
+  })
+
+  it('lists the bot check BotID runs on the app\'s server, though the deployment has no secret for it', async () => {
+    health!.capabilities.protection = 'missing'
+    const config = useRuntimeConfig().public as { backend?: unknown }
+    const before = config.backend
+    config.backend = { ...before as object, botDetection: true }
+    try {
+      const wrapper = await mountSuspended(LegalDocument, { props: { page: 'subprocessors' } })
+      expect(wrapper.find('[data-processor="botCheck"]').exists()).toBe(true)
+    }
+    finally {
+      config.backend = before
+    }
   })
 
   it('names the purposes in use with the legal basis of each, the app\'s own basis first', async () => {
@@ -116,6 +150,7 @@ describe('the other legal pages', () => {
 
   it('terms name the merchant of record while billing is in use', async () => {
     health!.capabilities.billing = 'live'
+    health!.merchant = 'polar'
     const wrapper = await mountSuspended(LegalDocument, { props: { page: 'terms' } })
     expect(wrapper.text()).toContain('Polar sells our plans and credits to you as merchant of record')
     expect(wrapper.find('a[href="https://polar.sh/legal/checkout-buyer-terms"]').exists()).toBe(true)
@@ -154,6 +189,28 @@ describe('the other legal pages', () => {
     clearNuxtData('backend-legal-health')
     const dodo = await mountSuspended(LegalDocument, { props: { page: 'terms' } })
     expect(dodo.find('a[href="https://dodopayments.com/legal/buyer-terms"]').exists()).toBe(true)
+  })
+
+  it('reads what a failing app still says: its merchant, its withdrawal button and what it leaves out', async () => {
+    Object.assign(health!, { status: 'failing', merchant: 'stripe', withdrawal: true })
+    Object.assign(health!.capabilities, { billing: 'live', monitoring: 'failing' })
+    const terms = await mountSuspended(LegalDocument, { props: { page: 'terms' } })
+    expect(terms.text()).toContain('Stripe sells our plans and credits to you as merchant of record')
+    expect(terms.find('[data-legal="withdrawal"]').exists()).toBe(true)
+    expect(terms.text()).not.toContain(LABELS.legal.terms.aiTitle)
+    const processors = await mountSuspended(LegalDocument, { props: { page: 'subprocessors' } })
+    expect(processors.find('[data-processor="billing"] th').text()).toBe('Stripe')
+    expect(processors.find('[data-processor="aiGateway"]').exists()).toBe(false)
+  })
+
+  it('names no merchant when the backend could not say which', async () => {
+    health = null
+    const terms = await mountSuspended(LegalDocument, { props: { page: 'terms' } })
+    expect(terms.text()).toContain('Our payment provider sells our plans and credits to you as merchant of record')
+    expect(terms.text()).not.toContain('Polar')
+    const processors = await mountSuspended(LegalDocument, { props: { page: 'subprocessors' } })
+    expect(processors.find('[data-processor="billing"] th').text()).toBe(LABELS.legal.merchantUnnamed)
+    expect(processors.text()).not.toContain('Polar')
   })
 
   it('the subprocessor list links each agreement it has', async () => {
@@ -326,15 +383,29 @@ describe('a dismissed upgrade prompt', () => {
 
   it('is kept for the tab alone until the person allows preferences, as the privacy page says', () => {
     expect(BROWSER_STORAGE.upgradeDismissed.consent).toBe('preferences')
-    coolDown('hd_export', 1000)
+    coolDown('hd_export', 'u1', 1000)
     expect(sessionStorage.getItem(BROWSER_STORAGE.upgradeDismissed.name)).toContain('hd_export')
     expect(localStorage.getItem(BROWSER_STORAGE.upgradeDismissed.name)).toBeNull()
     expect(coolingDown('hd_export', 5000, 2000)).toBe(true)
 
-    document.cookie = 'backend.storage=preferences; Path=/'
-    coolDown('ai_video', 1000)
+    document.cookie = `backend.storage=${encodeURIComponent(encodeChoice(['preferences'], 'u1'))}; Path=/`
+    // Another account on this browser allowed nothing.
+    coolDown('hd_export', 'u2', 1000)
+    expect(localStorage.getItem(BROWSER_STORAGE.upgradeDismissed.name)).toBeNull()
+    coolDown('ai_video', 'u1', 1000)
     expect(localStorage.getItem(BROWSER_STORAGE.upgradeDismissed.name)).toContain('ai_video')
     expect(coolingDown('ai_video', 5000, 2000)).toBe(true)
     expect(coolingDown('ai_video', 500, 2000)).toBe(false)
+  })
+
+  it('goes by the last dismissal of the two stores, and leaves local storage once preferences are withdrawn', () => {
+    const { name } = BROWSER_STORAGE.upgradeDismissed
+    localStorage.setItem(name, JSON.stringify({ hd_export: 1000 }))
+    coolDown('hd_export', 'u1', 9000)
+    expect(coolingDown('hd_export', 5000, 10_000)).toBe(true)
+    writeStorageChoice(ref<string | undefined>(), ['preferences'], 'u1')
+    expect(localStorage.getItem(name)).not.toBeNull()
+    writeStorageChoice(ref<string | undefined>(), [], 'u1')
+    expect(localStorage.getItem(name)).toBeNull()
   })
 })

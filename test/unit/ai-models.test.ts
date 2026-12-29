@@ -14,6 +14,7 @@ import { convexGatewayModel, convexGatewayPossible, failedRun, modelRefusal, mod
 import { embeddingReachable } from '../../src/convex/ai/embeddings'
 import { createModeration, DEFAULT_MODERATION_MODEL, VERCEL_MODERATION_MODEL } from '../../src/convex/ai/moderation'
 import { meteredImageModel, routeImage } from '../../src/convex/ai/images'
+import { usageOf } from '../../src/convex/ai/costs'
 import { priceModelCalls } from '../../src/convex/ai/pricing'
 import { TEST_IMAGE_PNG, TEST_MODEL_USD, TEST_UNSAFE_MARKER, testModel } from '../../src/convex/ai/test-models'
 import { unsafeMarker } from '../../src/convex/ai/test-moderation'
@@ -39,7 +40,7 @@ const convexGateway = vi.hoisted(() => ({
   }),
   models: [] as string[],
 }))
-vi.mock('convex/server', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), getServiceToken: convexGateway.token }))
+vi.mock('convex/server', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), getServiceToken: convexGateway.token, createFunctionHandle: async () => 'function://handle' }))
 vi.mock('@convex-dev/ai-sdk-provider', async () => {
   const { MockLanguageModelV4 } = await import('ai/test')
   return {
@@ -65,6 +66,7 @@ vi.mock('@convex-dev/ai-sdk-provider', async () => {
 // handler behind it, unawaited, closing the body when the handler is done.
 vi.mock('@convex-dev/persistent-text-streaming', () => ({
   PersistentTextStreaming: class {
+    component = { lib: { deleteStream: 'ref:pts.deleteStream', setStreamStatus: 'ref:pts.setStreamStatus' } }
     createStream = async () => 'stream_1'
     getStreamBody = async () => null
     async stream(ctx: unknown, request: Request, streamId: string, run: (ctx: unknown, request: Request, streamId: string, append: (text: string) => Promise<void>) => Promise<void>) {
@@ -123,12 +125,12 @@ function makeBilling(value = 50): Billing {
 }
 
 const signedIn = () => ({
-  auth: { getUserIdentity: async () => ({ subject: 'user_1', email: 'a@b.co' }) },
+  auth: { getUserIdentity: async () => ({ subject: 'user_1', email: 'a@b.co', sessionId: 'session_1' }) },
   runMutation: vi.fn(async (ref: unknown) => ref === 'ref:billing.finalize'
     ? { settled: true, released: 0, balance: 10, balanceBefore: 20 }
     : null),
-  // The caller's account, as the builder reads it fresh before a write: present, not banned.
-  runQuery: vi.fn(async (_ref: unknown, args?: { model?: string }) => (args?.model === 'user' ? { role: 'user' } : null)),
+  // The caller's account and session, as the builder reads them fresh before a write: present, not banned, not ended.
+  runQuery: vi.fn(async (_ref: unknown, args?: { model?: string }) => (args?.model === 'user' ? { role: 'user' } : args?.model === 'session' ? { userId: 'user_1' } : null)),
   scheduler: { runAfter: vi.fn(async () => 'job_1'), cancel: vi.fn(async () => {}) },
 })
 
@@ -141,8 +143,8 @@ async function postStream(ai: ReturnType<typeof setupAi>, name: string, cost = 5
   const base = signedIn()
   const ctx = {
     ...base,
-    runMutation: vi.fn(async (ref: unknown) => ref === 'ref:ai.claimRequest' ? claimed : base.runMutation(ref)),
-    runQuery: vi.fn(async () => ({ streamId: 's1', name, entityId: 'org_1', userId: 'user_1', args: '{}', meterId: 'm1', cost, externalId: 'ext_1', status: 'reserved', createdAt: 0 })),
+    runMutation: vi.fn(async (ref: unknown) => ref === 'ref:ai.claimRequest' ? (claimed ? 'claimed' : 'taken') : base.runMutation(ref)),
+    runQuery: vi.fn(async (ref: unknown) => ref === 'ref:flags.get' ? null : ({ streamId: 's1', name, entityId: 'org_1', userId: 'user_1', args: '{}', meterId: 'm1', cost, externalId: 'ext_1', status: 'reserved', createdAt: 0 })),
   }
   const response = await (ai.httpHandler as unknown as { _handler: (ctx: unknown, request: Request) => Promise<Response> })
     ._handler(ctx, new Request('https://backend.test/ai/stream', { method: 'POST', body: JSON.stringify({ streamId: 's1' }) }))
@@ -355,6 +357,20 @@ describe('a metered call through the gateway', () => {
 
     // 1000 fresh input, 200 cached, 80 output tokens, per thousand.
     expect(settledAt(billing)).toBeCloseTo((1000 * 2 + 200 * 0.5 + 80 * 8) / 1000, 9)
+  })
+
+  it('prices the tokens a call wrote to the prompt cache, and counts them as input', async () => {
+    vi.stubEnv('AI_GATEWAY_API_KEY', 'gateway-key-for-tests')
+    const answer = { ...gatewayAnswer(), usage: { inputTokens: { total: 1200, noCache: 100, cacheRead: 200, cacheWrite: 900 }, outputTokens: { total: 80, text: 80, reasoning: 0 } } }
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(answer)))
+    const billing = makeBilling(50)
+    const ai = setupAi(components, { billing, model: 'anthropic/claude-sonnet-5.6' })
+    const prices = { 'anthropic/claude-sonnet-5.6': { input: 2, output: 8, cachedInput: 0.5, cacheWrite: 2.5, per: 1000 } }
+
+    await invoke(summarize(ai, { estimate: 50, creditsPerUsd: 1000, prices }), signedIn(), {})
+
+    expect(settledAt(billing)).toBeCloseTo((100 * 2 + 200 * 0.5 + 900 * 2.5 + 80 * 8) / 1000, 9)
+    expect(usageOf([{ model: 'm', state: 'finished', usage: { model: 'm', input: 100, output: 80, cachedInput: 200, cacheWrite: 900 } }])).toMatchObject({ input: 1000, cached: 200 })
   })
 
   it('charges the reservation, and says so, when a call reports no cost and no price covers it', async () => {
@@ -1086,6 +1102,31 @@ describe('a run whose model calls fail or stop early', () => {
 
     expect(settledAt(billing)).toBe(50)
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('ai.cost_unreported'))
+  })
+
+  it.each([
+    ['no token counts', { inputTokens: { total: undefined, noCache: undefined }, outputTokens: { total: undefined } }, 50],
+    ['the input\'s count alone', { inputTokens: { total: 1000, noCache: undefined }, outputTokens: { total: undefined } }, 50],
+    ['both counts', { inputTokens: { total: 1000, noCache: undefined }, outputTokens: { total: 80 } }, 2.64],
+  ])('charges the reservation for a priced model unless its provider counted the tokens: %s', async (_label, usage, charged) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const billing = makeBilling(50)
+    const ai = setupAi(components, { billing })
+    const own = streamingModel([
+      { type: 'stream-start', warnings: [] },
+      { type: 'text-start', id: 't' },
+      { type: 'text-delta', id: 't', delta: 'A whole answer' },
+      { type: 'text-end', id: 't' },
+      { type: 'finish', finishReason: { unified: 'stop', raw: 'stop' }, usage },
+    ])
+    const prices = { 'acme-1': { input: 2, output: 8, per: 1000 } }
+    const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 50, creditsPerUsd: 1000, prices, minimum: 1 }, args: {}, returns: v.string(), handler: async ctx => readAll(ctx.model(own)) })
+
+    await invoke(action, signedIn(), {})
+
+    expect(settledAt(billing)).toBeCloseTo(charged, 9)
+    if (charged === 50) expect(warn).toHaveBeenCalledWith(expect.stringContaining('ai.cost_unreported'))
+    else expect(warn).not.toHaveBeenCalled()
   })
 
   it('prices a fallback by the call that answered: the refused one cost nothing', async () => {

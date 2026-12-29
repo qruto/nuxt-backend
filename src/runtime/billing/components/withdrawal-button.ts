@@ -6,6 +6,7 @@ import { usePricing } from '../composables/use-pricing'
 import { useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { useWithdrawal } from '../composables/use-withdrawal'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
+import { useReaderKey } from '../../core/utils/reader'
 
 export interface UseWithdrawalButtonOptions {
   /** Copy, over `appConfig.backend.labels.withdrawal` and the translations. */
@@ -92,6 +93,12 @@ export function useWithdrawalButton(options: UseWithdrawalButtonOptions = {}): U
     picked.value = null
   }
   watch(withdrawal.periods, closeIfGone, { flush: 'sync' })
+  // Another workspace's purchases: nothing begun on the last one's goes on.
+  watch(useReaderKey(), () => {
+    confirming.value = false
+    picked.value = null
+    failure.value = null
+  }, { flush: 'sync' })
   // The names of plans and packs, as the catalog has them: read in the browser, only while a withdrawal is open.
   const pricing = usePricing({ server: false, enabled: () => withdrawal.isOpen.value })
   const nameOf = (purchase: Withdrawal) => {

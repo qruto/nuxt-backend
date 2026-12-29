@@ -12,6 +12,7 @@ import { vWebhookDeliveryRow } from '../../components/backend/schema.js'
 import { type Audit, setupAudit } from '../../events/index.js'
 import { BILLING_CAPABILITIES, requireCapability } from '../../billing/providers/capabilities.js'
 import { billingProviderName, createBillingProvider } from '../../billing/providers/index.js'
+import { listAll } from '../../email/sync.js'
 import type { LoggedDelivery, WebhookOutcome, WebhookService } from '../../core/webhook-guard.js'
 
 // The webhook delivery log, for administrators: the log of both routes
@@ -69,6 +70,8 @@ export interface SetupWebhooksOptions {
   adminRoles?: string[]
   /** The accounts that read the log and replay by id, whatever their role. */
   adminUserIds?: string[]
+  /** The path of the email webhook's route, where `routes.email` moved it. Default `/email/events`. */
+  emailPath?: string
   /** The app's audit instance, where a replay is recorded; else the component's own trail. */
   audit?: Pick<Audit, 'recordBackendEvent'>
 }
@@ -106,27 +109,25 @@ async function replayBilling(deliveryId: string): Promise<void> {
 }
 
 /**
- * The email provider's webhook this deployment's `/email/events` is: the
- * one whose endpoint is that route on the deployment's own site, else the
- * only one pointing at an `/email/events` route.
+ * The email provider's webhook of this deployment: the one whose endpoint
+ * is the email route on the deployment's own site. Another app's webhook of
+ * the same team never stands in for it.
  */
-async function emailWebhookId(resend: Resend): Promise<string> {
-  const { data, error } = await resend.webhooks.list()
-  if (error || !data) throw refused('email', error?.message ?? 'no answer listing the webhooks')
-  const site = readEnv('CONVEX_SITE_URL')?.replace(/\/+$/, '')
-  const routes = data.data.filter(webhook => /\/email\/events\/?$/.test(webhook.endpoint))
-  const own = site ? routes.find(webhook => webhook.endpoint.replace(/\/+$/, '') === `${site}/email/events`) : undefined
-  const found = own ?? (routes.length === 1 ? routes[0] : undefined)
-  if (!found) throw refused('email', 'no webhook of the team points at this deployment\'s /email/events')
+async function emailWebhookId(resend: Resend, path: string): Promise<string> {
+  const { data, error } = await listAll(options => resend.webhooks.list(options))
+  if (!data) throw refused('email', error?.message ?? 'no answer listing the webhooks')
+  const endpoint = `${readEnv('CONVEX_SITE_URL')?.replace(/\/+$/, '')}${path}`
+  const found = data.find(webhook => webhook.endpoint.replace(/\/+$/, '') === endpoint)
+  if (!found) throw refused('email', `no webhook of the team points at ${endpoint}`)
   return found.id
 }
 
 /** Resend replays a webhook event by its id, the delivery's `svix-id`, on the webhook it went to. */
-async function replayEmail(deliveryId: string): Promise<void> {
+async function replayEmail(deliveryId: string, path: string): Promise<void> {
   const key = readEnv('EMAIL_API_KEY')
   if (!key) throw backendError('unavailable', { service: 'email', reason: 'not_configured' }, '[nuxt-backend] Replaying an email delivery needs EMAIL_API_KEY on the deployment.')
   const resend = new Resend(key)
-  const webhookId = await emailWebhookId(resend)
+  const webhookId = await emailWebhookId(resend, path)
   const { error } = await resend.webhooks.events.replay({ webhookId, eventId: deliveryId })
   if (error) throw refused('email', error.message)
 }
@@ -140,9 +141,6 @@ function replayable(): (row: LoggedDelivery) => boolean {
   // A tally counts requests refused before any signature verified: there is nothing to send again.
   return row => row.count === undefined && (row.service !== 'billing' || billing)
 }
-
-/** The provider call a replay makes, by service. */
-const REPLAYERS: Record<WebhookService, (deliveryId: string) => Promise<void>> = { billing: replayBilling, email: replayEmail }
 
 /**
  * The webhook delivery log and its replay, for administrators: the two
@@ -175,7 +173,7 @@ export function setupWebhooks(components: WebhooksComponents, options: SetupWebh
       requireProviderAdminEnvironment('replayWebhook', 'a replay asks the provider to send a delivery again')
       const entry = await ctx.runQuery(refs.entry, { service, deliveryId })
       if (!entry) throw backendError('invalid_input', { field: 'deliveryId' }, '[nuxt-backend] replayWebhook: the log holds no verified delivery with this id.')
-      await REPLAYERS[service](deliveryId)
+      await (service === 'billing' ? replayBilling(deliveryId) : replayEmail(deliveryId, options.emailPath ?? '/email/events'))
       const replayedAt = await ctx.runMutation(refs.markReplayed, { service, deliveryId }) ?? Date.now()
       if (trail) {
         await trail.recordBackendEvent(ctx as never, { type: 'webhook.replayed', data: { service, delivery: deliveryId, ...(entry.type ? { type: entry.type } : {}) } } as never)

@@ -513,7 +513,7 @@ describe('the HEIC decoder, an optional peer', () => {
       const nuxt = app(process.cwd())
       registerPhotoDecoder(resolver as never, nuxt)
       expect(nuxt.options.alias).toEqual({})
-      expect(nuxt.options.runtimeConfig).toEqual({ backendPolicy: { wasm: false, blobWorkers: true, directReports: false } })
+      expect(nuxt.options.runtimeConfig).toEqual({ backendPolicy: { wasm: false, blobWorkers: true, directReports: false, deployment: false } })
 
       const off = app(process.cwd(), false)
       registerPhotoDecoder(resolver as never, off)

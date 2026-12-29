@@ -48,6 +48,7 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
       [{ status: 'past_due' }, 'past_due', 'portal'],
       [{ status: 'paused', resumesAt: Date.parse('2099-02-01T00:00:00.000Z') }, 'paused', 'resume'],
       [{ cancelAtPeriodEnd: true }, 'canceling', 'uncancel'],
+      [{ resumesAt: Date.parse('2099-04-01T00:00:00.000Z') }, 'pausing', 'resume'],
       [{ pendingChange: { plan: 'team', interval: 'month', appliesAt: Date.parse('2099-02-01T00:00:00.000Z') } }, 'changing', 'cancel-change'],
       [{}, 'active', 'cancel'],
     ]
@@ -71,18 +72,30 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
     expect(await to('team', held.interval as 'month')).toMatch(/ to Team$/)
   })
 
+  it('says when a scheduled pause starts and ends, and takes it back', async () => {
+    backend.state.queries['backend:getBilling'] = subscription({ currentPeriodEnd: Date.parse('2099-02-15T00:00:00.000Z'), resumesAt: Date.parse('2099-04-15T00:00:00.000Z') })
+    const wrapper = await mountSection()
+    expect(wrapper.find('[data-settings="plan-status"]').text()).toMatch(/^Pause scheduled · pauses .*Feb.*2099, resumes .*Apr.*2099$/)
+    const undo = wrapper.find('[data-settings="resume"]')
+    expect(undo.text()).toBe('Cancel the pause')
+    await undo.trigger('click')
+    await flushPromises()
+    expect(backend.callsTo('backend:resumeSubscription')).toEqual([{ subscriptionId: 'sub_1' }])
+    expect(wrapper.find('[data-settings="status"]').text()).toBe('The pause is canceled: the plan renews as before.')
+  })
+
   it('sends each action to the scaffolded function', async () => {
     backend.state.queries['backend:getBilling'] = subscription({ status: 'paused' })
     await (await mountSection()).find('[data-settings="resume"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('backend:resumeSubscription')).toEqual([{}])
+    expect(backend.callsTo('backend:resumeSubscription')).toEqual([{ subscriptionId: 'sub_1' }])
 
     backend.state.queries['backend:getBilling'] = subscription({ pendingChange: { plan: 'team', interval: 'month', appliesAt: Date.parse('2099-02-01T00:00:00.000Z') } })
     const changing = await mountSection()
     expect(changing.find('[data-settings="plan-status"]').text()).toMatch(/Plan change scheduled · switches on .*2099 to Team$/)
     await changing.find('[data-settings="cancel-change"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('backend:cancelPlanChange')).toEqual([{}])
+    expect(backend.callsTo('backend:cancelPlanChange')).toEqual([{ subscriptionId: 'sub_1' }])
 
     backend.state.queries['backend:getBilling'] = subscription()
     const active = await mountSection()
@@ -90,7 +103,7 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
     await active.find('[data-settings="confirm-cancel"]').trigger('click')
     await flushPromises()
     // At the period's end, in one step that asked nothing more.
-    expect(backend.callsTo('backend:cancelSubscription')).toEqual([{ atPeriodEnd: true, offer: false }])
+    expect(backend.callsTo('backend:cancelSubscription')).toEqual([{ subscriptionId: 'sub_1', atPeriodEnd: true, offer: false }])
   })
 
   it('keeps a failed payment set to end from a second cancellation, and offers its way back', async () => {
@@ -100,7 +113,7 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
     expect(wrapper.find('[data-settings="cancel"]').exists()).toBe(false)
     await wrapper.find('[data-settings="uncancel"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('backend:uncancelSubscription')).toEqual([{}])
+    expect(backend.callsTo('backend:uncancelSubscription')).toEqual([{ subscriptionId: 'sub_1' }])
   })
 
   it('lists the catalog benefits the plan grants, by name and in neutral words', async () => {
@@ -149,7 +162,7 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
     await flushPromises()
     await wrapper.find('[data-cancel-flow="cancel"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('backend:cancelSubscription')).toEqual([{ atPeriodEnd: true, offer: false }])
+    expect(backend.callsTo('backend:cancelSubscription')).toEqual([{ subscriptionId: 'sub_1', atPeriodEnd: true, offer: false }])
     expect(wrapper.emitted('plan-canceled')).toHaveLength(1)
     expect(wrapper.find('[data-settings="message"]').text()).toBe('Subscription set to cancel at period end.')
   })

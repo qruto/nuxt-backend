@@ -45,14 +45,19 @@ const labelOf = (item: ContentNavigationItem): string | undefined => badgeLabel(
  * every page carries the same badge carries it once, and its pages none. A
  * whole tab of experimental pages (AI) is badged in the tab row, a group (the
  * MCP endpoint) on its name; a group of planned pages reads Planned on its
- * name. Children with different badges, or none, keep their own.
+ * name. Children with different badges, or none, keep their own, and their
+ * group has none: Nuxt Content gives it its index page's, which speaks for
+ * that page alone.
  */
 export function hoistBadges(items: ContentNavigationItem[]): ContentNavigationItem[] {
   return items.map((item) => {
     if (!item.children?.length) return item
     const children = hoistBadges(item.children)
     const label = labelOf(children[0]!)
-    if (!label || !children.every(child => labelOf(child) === label)) return { ...item, children }
+    if (!label || !children.every(child => labelOf(child) === label)) {
+      const { badge: _, ...group } = item
+      return { ...group, children }
+    }
     return { ...item, badge: children[0]!.badge, children: children.map(({ badge: _, ...child }) => child) }
   })
 }

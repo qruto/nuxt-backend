@@ -116,7 +116,7 @@ To link to a conversation, pass its id: `useChat(api.chat, { threadId: () => rou
 1. `send` makes the same checks as a [metered action](/docs/build/ai/metered-actions#what-happens-on-each-call).
 2. It reserves the estimate and saves the message, both or neither.
 3. The model reads the last 20 messages and replies.
-4. The person pays what the reply cost, and the rest of the estimate goes back. A failed reply costs nothing.
+4. The person pays what the reply cost, and the rest of the estimate goes back. A failed reply costs nothing. Deleting the conversation while a reply is being written stops it, and charges the estimate.
 
 Set the estimate for a long reply in a long conversation, because you pay whatever goes over it. In the example above, a full reply of 4,000 tokens from Claude Sonnet 5.6 costs 40 credits. That leaves 10 of the `50` for what the model reads, about 5,000 tokens. Raise the estimate if people send long messages, or if the chat has a knowledge store.
 

@@ -7,6 +7,7 @@
  * `confirm: true` ({@link writes}).
  */
 import { z } from 'zod'
+import { targetRefusal } from '../env-push'
 
 /** A JSON Schema for a tool's input: always an object. */
 export interface InputSchema {
@@ -83,6 +84,11 @@ export function defineTool<S extends z.ZodObject>(definition: {
     async run(args, context) {
       const parsed = definition.input.safeParse(args)
       if (!parsed.success) throw new ToolRefusal(`Invalid arguments: ${z.prettifyError(parsed.error)}`)
+      // A tool that writes writes the dev deployment: a call that is no dry run is held to it.
+      if (definition.readOnly === false && parsed.data.dry_run !== true) {
+        const refused = await targetRefusal(context.rootDir)
+        if (refused) throw new ToolRefusal(`${definition.name} refused, and nothing changed: ${refused} Production is written at a terminal, with --prod --yes.`)
+      }
       return definition.run(parsed.data, context)
     },
   }

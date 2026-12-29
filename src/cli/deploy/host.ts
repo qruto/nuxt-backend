@@ -14,6 +14,8 @@ export interface DeployHost {
   kind: 'vercel' | 'other'
   /** The production env's names (never values); null when they could not be read. */
   envNames: () => Promise<string[] | null>
+  /** Whether the project has a production deployment that is up; null when its deployments could not be read. */
+  isLive: () => Promise<boolean | null>
   /** Add one name to the production env, the value on the CLI's stdin. */
   addEnv: (name: string, value: string) => Promise<void>
 }
@@ -56,6 +58,21 @@ export function vercelEnvNames(listing: string): string[] {
     .filter(name => /^[A-Z_][A-Z0-9_]*$/.test(name)))]
 }
 
+/**
+ * Whether a `vercel ls --json` listing holds a deployment; null when it is
+ * no such listing, a CLI too old for the option among others.
+ */
+export function vercelListsDeployment(output: string): boolean | null {
+  try {
+    // The CLI's own notices are around the JSON.
+    const { deployments } = JSON.parse(output.slice(output.indexOf('{'), output.lastIndexOf('}') + 1)) as { deployments?: unknown }
+    return Array.isArray(deployments) ? deployments.length > 0 : null
+  }
+  catch {
+    return null
+  }
+}
+
 /** A Vercel CLI call that failed, with its exit code and the last lines it printed: never the value it was given. */
 export class VercelCliError extends Error {}
 
@@ -95,13 +112,14 @@ function runVercel(rootDir: string, args: string[], input?: string): Promise<str
 /** The host `deploy` writes: the linked Vercel project, or another host it only names values for. */
 export function deployHost(rootDir: string): DeployHost {
   if (!isVercelLinked(rootDir)) {
-    return { kind: 'other', envNames: async () => null, addEnv: async () => {
+    return { kind: 'other', envNames: async () => null, isLive: async () => null, addEnv: async () => {
       throw new VercelCliError('no Vercel project is linked')
     } }
   }
   return {
     kind: 'vercel',
     envNames: () => runVercel(rootDir, ['env', 'ls', 'production']).then(vercelEnvNames, () => null),
+    isLive: () => runVercel(rootDir, ['ls', '--environment', 'production', '--status', 'READY', '--json', '--yes']).then(vercelListsDeployment, () => null),
     addEnv: async (name, value) => {
       await runVercel(rootDir, ['env', 'add', name, 'production'], value)
     },

@@ -1,5 +1,5 @@
-import { claimFor, idOf, num, str, stringMetadata } from '../http.js'
-import type { CheckoutInput, ProductPriceWrite, ProductWrite, ProviderProduct } from '../provider.js'
+import { claimFor, idOf, num, str, stringMetadata, TRIAL_CHECKOUT_MS } from '../http.js'
+import type { ChangePlanInput, CheckoutInput, ProductPriceWrite, ProductWrite, ProviderProduct } from '../provider.js'
 import { stripeListed, stripeObject } from './read.js'
 
 // What the adapter writes to Stripe as forms: a Checkout Session, and the
@@ -7,6 +7,17 @@ import { stripeListed, stripeObject } from './read.js'
 // period's end.
 
 type Raw = Record<string, unknown>
+
+/** The languages Checkout is shown in: https://docs.stripe.com/api/checkout/sessions/create#create_checkout_session-locale (read 2026-12-29). */
+const LOCALES = ['ar', 'bg', 'cs', 'da', 'de', 'el', 'en', 'en-GB', 'es', 'es-419', 'et', 'fi', 'fil', 'fr', 'fr-CA', 'he', 'hr', 'hu', 'id', 'it', 'ja', 'ko', 'lt', 'lv', 'ms', 'mt', 'nb', 'nl', 'pl', 'pt', 'pt-BR', 'ro', 'ru', 'sk', 'sl', 'sv', 'th', 'tr', 'vi', 'zh', 'zh-HK', 'zh-TW']
+
+/** A language tag as Checkout takes one: itself, else its language without the region, else the browser's (`auto`). */
+function stripeLocale(tag: string | undefined): string | undefined {
+  if (!tag) return undefined
+  const known = (wanted: string | undefined) => LOCALES.find(locale => locale.toLowerCase() === wanted)
+  const wanted = tag.toLowerCase().replaceAll('_', '-')
+  return known(wanted) ?? known(wanted.split('-')[0]) ?? 'auto'
+}
 
 /**
  * A Checkout Session under Managed Payments. The entity rides in the
@@ -18,7 +29,7 @@ type Raw = Record<string, unknown>
  */
 export function stripeCheckoutForm(input: CheckoutInput, discount: Raw | undefined): Raw {
   const subscription = input.kind === 'subscription'
-  const metadata = { ...input.metadata, ...claimFor('stripe', input), entity_kind: input.entity.kind, product_id: input.productId }
+  const metadata = { ...input.metadata, ...claimFor(input), entity_kind: input.entity.kind, product_id: input.productId }
   return {
     mode: subscription ? 'subscription' : 'payment',
     managed_payments: { enabled: true },
@@ -29,13 +40,21 @@ export function stripeCheckoutForm(input: CheckoutInput, discount: Raw | undefin
     ...(input.customerId ? { customer: input.customerId } : { customer_email: input.entity.email, customer_creation: subscription ? undefined : 'always' }),
     // One of the price's own currencies; without it, the price's first, or the buyer's.
     currency: input.currency,
-    locale: input.locale,
+    locale: stripeLocale(input.locale),
     metadata,
+    // Stripe's own is a day: a trial's page ends while the trial is held for it.
+    expires_at: subscription && input.trialDays ? Math.floor((Date.now() + TRIAL_CHECKOUT_MS) / 1000) : undefined,
     discounts: discount ? [discount] : undefined,
     // Stripe takes a discount or a code field, never both: a checkout that carries one shows no field.
     allow_promotion_codes: !discount && input.allowDiscountCodes !== false ? true : undefined,
     ...(subscription ? { subscription_data: { metadata, trial_period_days: input.trialDays || undefined } } : { payment_intent_data: { metadata } }),
   }
+}
+
+/** What a plan change made now says of a trial that runs: its end as it is, or now, with the new price's first invoice. Nothing for a subscription in none. */
+export function stripeTrialEnd(subscription: Raw | null | undefined, trial: ChangePlanInput['trial']): Raw {
+  if (!trial || subscription?.status !== 'trialing') return {}
+  return { trial_end: trial === 'end' ? 'now' : num(subscription.trial_end) ?? undefined }
 }
 
 /** A price's tax treatment as Stripe takes it: nothing for `location`, which is the account's own setting. */

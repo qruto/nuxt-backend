@@ -44,6 +44,13 @@ export interface ProviderReading {
   scores: Partial<Record<ModerationCategory, CategoryScore>>
   /** The provider's own codes for what it found, such as `S12` or `Sexual:4`; empty when nothing was. */
   codes: string[]
+  /**
+   * How far apart its scores sit, for a provider that answers in a few
+   * severities: Azure reads an image as 0, 2, 4 or 6, a step of a third. A
+   * score one step under its threshold asks for a second opinion, where a
+   * finer scale asks within 0.15.
+   */
+  step?: number
 }
 
 /**
@@ -70,7 +77,7 @@ const SEXUAL: readonly ModerationCategory[] = ['sexual', 'suggestive', 'minors_s
 /** The threshold every sexual category takes by default at a prompt or an output, where no hash list can help. */
 export const STRICT_SEXUAL_THRESHOLD = 0.05
 
-/** How far below a threshold a score still asks for a second opinion. */
+/** How far below a threshold a score still asks for a second opinion, unless its provider's scale is coarser (`ProviderReading.step`). */
 export const GRAY_BAND = 0.15
 
 /**
@@ -129,12 +136,13 @@ export function flaggedCategories(scores: Partial<Record<ModerationCategory, Cat
   })
 }
 
-/** Whether a score above 0 sits in the gray band below its threshold, where a second opinion is asked for. */
-export function inGrayBand(scores: Partial<Record<ModerationCategory, CategoryScore>>, thresholds: Record<string, number>): boolean {
+/** Whether a reading has a score above 0 in the gray band below its threshold, where a second opinion is asked for: within 0.15 of it, or one step of the provider's scale. */
+export function inGrayBand({ scores, step = 0 }: Pick<ProviderReading, 'scores' | 'step'>, thresholds: Record<string, number>): boolean {
+  const band = Math.max(GRAY_BAND, step)
   return Object.entries(scores).some(([category, reading]) => {
     const threshold = thresholds[category]
     // A score of 0 is nothing found, never just under a low threshold such as minors_sexual's 0.05.
-    return reading?.supported === true && threshold !== undefined && reading.score > 0 && reading.score < threshold && reading.score >= threshold - GRAY_BAND
+    return reading?.supported === true && threshold !== undefined && reading.score > 0 && reading.score < threshold && reading.score >= threshold - band
   })
 }
 

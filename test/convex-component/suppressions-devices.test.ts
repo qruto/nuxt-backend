@@ -106,6 +106,15 @@ describe('the suppression copy', () => {
     await t.mutation(followRef, { type: 'suppression.removed', payload: removed('bounced@example.com', '2026-10-28T11:00:00Z') })
     expect(await t.query(suppressedRef, { email: 'bounced@example.com' })).toBe(false)
 
+    // An address the copy never had, lifted: the event that suppressed it arrives after, and changes nothing.
+    await t.mutation(followRef, { type: 'suppression.removed', payload: removed('unseen@example.com', '2026-10-28T11:00:00Z') })
+    await t.mutation(followRef, { type: 'suppression.added', payload: added('unseen@example.com', 'bounce', '2026-10-28T10:30:00Z') })
+    expect(await t.query(suppressedRef, { email: 'unseen@example.com' })).toBe(false)
+    // Nor one between two lifts, once the second is known.
+    await t.mutation(followRef, { type: 'suppression.removed', payload: removed('unseen@example.com', '2026-10-28T11:30:00Z') })
+    await t.mutation(followRef, { type: 'suppression.added', payload: added('unseen@example.com', 'bounce', '2026-10-28T11:15:00Z') })
+    expect(await t.query(suppressedRef, { email: 'unseen@example.com' })).toBe(false)
+
     // A late event from before the lift changes nothing.
     await t.mutation(followRef, { type: 'suppression.added', payload: added('bounced@example.com', 'bounce', '2026-10-28T10:30:00Z') })
     expect(await t.query(suppressedRef, { email: 'bounced@example.com' })).toBe(false)
@@ -176,6 +185,12 @@ describe('the suppression copy', () => {
 
 describe('known devices', () => {
   const sees = (args: Record<string, unknown>) => t.mutation(seeRef, { userId: 'u1', device: 'chrome-mac', ...args })
+  /** A session of the account in the database, still signed in. */
+  async function signedInSession(userId: string) {
+    const now = Date.now()
+    const row = await t.mutation(components.backend.adapter.create, { input: { model: 'session', data: { userId, token: 'live', createdAt: now, updatedAt: now, expiresAt: now + 86_400_000 } } } as never) as { _id: string }
+    return { sessionId: row._id }
+  }
 
   test('alert a new device after the first, once by email per browser and system a day', async () => {
     // The first device is not news.
@@ -208,6 +223,25 @@ describe('known devices', () => {
     expect(await sees({ fingerprint: 'home-new', device: 'chrome-new' })).toEqual({ alert: false, email: false })
     // A new range the same day: alerted, and the day's email, sent under the old secret, still counts.
     expect(await sees({ fingerprint: 'train-new', device: 'chrome-new', sessionId: 's2', previous: [{ fingerprint: 'train-old', device: 'chrome-old' }] })).toEqual({ alert: true, email: false })
+  })
+
+  test('name every session an alerted device opened since, so all of them can be signed out', async () => {
+    const owner = t.withIdentity({ subject: 'u1', sessionId: 'sx' })
+    const sessionIds = async () => (await owner.query(listSignInAlerts, {}) as Array<{ sessionIds?: string[] }>).map(alert => alert.sessionIds)
+    await sees({ fingerprint: 'home', sessionId: 's1' })
+    await sees({ fingerprint: 'cafe', sessionId: 's2' })
+    await sees({ fingerprint: 'cafe', sessionId: 's3' })
+    // The first device was never news, so it keeps none.
+    await sees({ fingerprint: 'home', sessionId: 's4' })
+    expect(await sessionIds()).toEqual([['s2', 's3']])
+    // A bound on the list: ended sessions leave it first, so one still signed in is not pushed out.
+    const { sessionId } = await signedInSession('u1')
+    await sees({ fingerprint: 'cafe', sessionId })
+    for (let i = 0; i < 30; i++) await sees({ fingerprint: 'cafe', sessionId: `ended${i}` })
+    const [kept] = await sessionIds()
+    expect(kept!.length).toBeLessThanOrEqual(20)
+    expect(kept).toContain(sessionId)
+    expect(kept).toContain('ended29')
   })
 
   test('list the account\'s alerts to it, newest first, with the session to sign out', async () => {

@@ -88,9 +88,11 @@ export const accessTables = {
 /**
  * The waitlist (see `waitlist.ts`): one entry per verified address, the
  * join a person has begun but not yet proven with a code (`waitlistJoins`,
- * gone within a day), a count per status for the Waitlist tab, and the
- * email provider's segment and topic the launch-news mirror writes to. The
- * order people wait in lives in the nested `waitlistRank` aggregate.
+ * gone within a day), a count per status for the Waitlist tab, the
+ * decisions kept about declined people whose entry is gone
+ * (`waitlistDeclines`), and the email provider's segment and topic the
+ * launch-news mirror writes to. The order people wait in lives in the
+ * nested `waitlistRank` aggregate.
  */
 export const waitlistTables = {
   waitlistEntries: defineTable({
@@ -154,6 +156,28 @@ export const waitlistTables = {
   })
     .index('email', ['email'])
     .index('createdAt', ['createdAt']),
+  /**
+   * A declined person who left the list or had their data erased: the
+   * decision alone, so joining again is still declined. Never the address,
+   * the answers or the note. Gone a year after it was kept
+   * (`WAITLIST_DECLINE_RETENTION_MS`), or once an administrator invites the
+   * address.
+   */
+  waitlistDeclines: defineTable({
+    /** The keyed hash of the normalized address (`declineKeys`), under the current `AUTH_SECRET` when it was kept or last matched. */
+    key: v.string(),
+    declinedFor: v.optional(v.literal('abuse')),
+    /** When an administrator declined the entry; absent for an entry that did not say. */
+    declinedAt: v.optional(v.number()),
+  }).index('key', ['key']),
+  /** A person who left the list whose launch-news contact the provider still has: kept until it is removed there. */
+  waitlistRemovals: defineTable({
+    email: v.string(),
+    /** When its removal was last asked for. */
+    at: v.number(),
+  })
+    .index('email', ['email'])
+    .index('at', ['at']),
   waitlistStats: defineTable({
     status: v.string(),
     count: v.number(),
@@ -162,6 +186,8 @@ export const waitlistTables = {
     /** The provider's segment and topic for launch news, found or made on the first mirror. */
     segmentId: v.optional(v.string()),
     topicId: v.optional(v.string()),
+    /** The entry whose job is making them, and since when: any other waits for it. */
+    audienceClaim: v.optional(v.object({ entryId: v.string(), at: v.number() })),
     /**
      * The next wave an administrator planned: how many people it takes from
      * the front of the line, and when it opens if a date is set. Each

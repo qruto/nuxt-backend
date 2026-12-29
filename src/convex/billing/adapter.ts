@@ -55,6 +55,8 @@ export interface BillingAdapter {
   client: () => BillingProvider
   /** The ids in force: the deployment's billing environment's. */
   ids: CatalogIds
+  /** The catalog key of the plan a product is at any provider `billing.generated.ts` holds the ids of, in the same environment; `null` for one it does not. */
+  planAt: (provider: BillingProviderName, productId: string) => string | null
   /** The provider's own id of each catalog meter it holds (Polar), with its key: what 0.6 kept balances under. */
   meterKeys: ReadonlyMap<string, string>
   /** The catalog's products, by the ids in force. */
@@ -419,6 +421,12 @@ export function adapterOf(config: { catalog?: Catalog, products?: Partial<Record
     capabilities,
     client: () => client ??= createBillingProvider(name, { apiKey: accessToken ?? '', environment, fetch: (input, init) => globalThis.fetch(input, init) }),
     ids,
+    planAt: (other, productId) => {
+      const held = config.products?.[environment]?.[other]
+      const key = Object.entries(held?.products ?? {}).find(([, id]) => id === productId)?.[0] ?? held?.superseded?.[productId]
+      // A yearly price is keyed `pro:year`.
+      return key?.split(':')[0] ?? null
+    },
     meterKeys: new Map(Object.entries(generated?.meters ?? {}).flatMap(([key, meter]) => ids.meters?.[key] && meter.meterId !== key ? [[meter.meterId, key] as const] : [])),
     products: catalogProductRows(sold, ids),
   }
@@ -429,7 +437,8 @@ export function adapterOf(config: { catalog?: Catalog, products?: Partial<Record
  * is no change of the plan, is what `billing.plan_changed` records.
  */
 export type LifecycleChange
-  = | { kind: 'plan', productId?: string, atPeriodEnd: boolean }
+  /** `trial`: what an immediate one does to a trial that runs. */
+  = | { kind: 'plan', productId?: string, atPeriodEnd: boolean, trial?: 'keep' | 'end' }
     /** Now, or at the period's end; the reason and comment are the customer's own. */
     | { kind: 'cancel', atPeriodEnd: boolean, reason?: string, comment?: string }
     | { kind: 'uncancel' }
@@ -437,7 +446,8 @@ export type LifecycleChange
     | { kind: 'cancel_pending' }
     /** From the period's end, until `resumesAt` (epoch ms) or until resumed. */
     | { kind: 'pause', resumesAt: number | null }
-    | { kind: 'resume' }
+    /** Now; `scheduled` takes back a pause that has not started. */
+    | { kind: 'resume', scheduled: boolean }
     /** A discount of the catalog put on, by the provider's id, or taken off. */
     | { kind: 'discount', discountId: string | null }
 
@@ -452,6 +462,15 @@ export type LifecycleChange
  */
 export async function applyLifecycleChange(adapter: BillingAdapter, subscriptionId: string, change: LifecycleChange, operation: string, storedPeriodEnd: number | null = null): Promise<UpdatedSubscription> {
   const read = await adapterCall(operation, () => callLifecycle(adapter, subscriptionId, change, operation))
+  return updatedAs(read, {
+    pendingChange: pendingAnswer(read, change, read.currentPeriodEnd ?? storedPeriodEnd),
+    // The date a pause resumes: the provider's once it holds one, else the one just asked for.
+    resumesAt: read.resumesAt ?? (change.kind === 'pause' ? change.resumesAt : null),
+  })
+}
+
+/** What a lifecycle operation answers: the subscription as the provider reads it now, with the change and the date it carries. */
+export function updatedAs(read: Pick<ProviderSubscription, 'id' | 'productId' | 'status' | 'cancelAtPeriodEnd' | 'currentPeriodEnd'>, changes: Pick<UpdatedSubscription, 'pendingChange' | 'resumesAt'>): UpdatedSubscription {
   const now = Date.now()
   return {
     id: read.id,
@@ -460,9 +479,7 @@ export async function applyLifecycleChange(adapter: BillingAdapter, subscription
     cancelAtPeriodEnd: read.cancelAtPeriodEnd,
     currentPeriodEnd: read.currentPeriodEnd,
     endsAt: read.status === 'ended' ? now : read.cancelAtPeriodEnd ? read.currentPeriodEnd : null,
-    pendingChange: pendingAnswer(read, change, read.currentPeriodEnd ?? storedPeriodEnd),
-    // The date a pause resumes: the provider's once it holds one, else the one just asked for.
-    resumesAt: read.resumesAt ?? (change.kind === 'pause' ? change.resumesAt : null),
+    ...changes,
     updatedAt: now,
   }
 }
@@ -472,7 +489,7 @@ async function callLifecycle(adapter: BillingAdapter, subscriptionId: string, ch
   switch (change.kind) {
     case 'plan':
       if (!change.productId) throw notOffered(adapter.name, operation)
-      return client.changePlan({ subscriptionId, productId: change.productId, proration: change.atPeriodEnd ? 'next_period' : 'immediately' })
+      return client.changePlan({ subscriptionId, productId: change.productId, proration: change.atPeriodEnd ? 'next_period' : 'immediately', trial: change.trial })
     case 'cancel':
       return client.cancelSubscription(subscriptionId, { ...(change.atPeriodEnd ? {} : { immediately: true }), ...(change.reason ? { reason: change.reason } : {}), ...(change.comment ? { comment: change.comment } : {}) })
     case 'uncancel':
@@ -482,7 +499,7 @@ async function callLifecycle(adapter: BillingAdapter, subscriptionId: string, ch
     case 'pause':
       return pauseCall(adapter, subscriptionId, change.resumesAt)
     case 'resume':
-      return client.resumeSubscription(subscriptionId)
+      return client.resumeSubscription(subscriptionId, change.scheduled ? { scheduled: true } : undefined)
     case 'discount':
       return discountCall(adapter, subscriptionId, change.discountId, operation)
   }

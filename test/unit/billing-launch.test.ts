@@ -22,6 +22,11 @@ describe('billingLaunch', () => {
     expect(billingLaunch({ environment: 'production', accessToken: true, products: {} })).toEqual({ launched: false, reason: 'no_catalog' })
   })
 
+  it('counts no product of the app\'s own: a free plan alone sells nothing', () => {
+    expect(billingLaunch({ environment: 'production', accessToken: 'polar_oat_x', products: { free: 'local:plan:free' } })).toEqual({ launched: false, reason: 'no_catalog' })
+    expect(billingLaunch({ environment: 'production', accessToken: 'polar_oat_x', products: { free: 'local:plan:free', ...products } })).toEqual({ launched: true })
+  })
+
   it('is launched on production with a token and products', () => {
     expect(billingLaunch({ environment: 'production', accessToken: 'polar_oat_x', products })).toEqual({ launched: true })
   })

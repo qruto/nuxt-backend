@@ -15,6 +15,10 @@ const { data: strips, error } = await useAsyncQuery(api.strips.list, {})
 const term = ref('')
 const { results, term: searched, isLoading, error: searchError } = useSearch(api.strips.find, term)
 const isSearching = computed(() => term.value !== searched.value || isLoading.value)
+const searchStatus = computed(() => {
+  if (isSearching.value) return 'Searching…'
+  return searched.value.trim() && !searchError.value && !results.value.length ? 'No strip has these words.' : ''
+})
 const shown = computed(() => (searched.value.trim() ? results.value : strips.value ?? []))
 // Where a strip stands, in words. A strip in line, one that draws and one
 // whose job stopped are all `queued`: its page tells them apart.
@@ -132,7 +136,7 @@ async function start(args: { idea: string } | { ideaId: string }) {
         class="muted"
         role="status"
       >
-        {{ isSearching ? 'Searching…' : searched.trim() && !searchError && !results.length ? 'No strip has these words.' : '' }}
+        {{ searchStatus }}
       </p>
       <p
         v-if="searchError"
@@ -184,6 +188,11 @@ async function start(args: { idea: string } | { ideaId: string }) {
           <strong>{{ strip.idea }}</strong>
           <span class="muted">{{ STATUS[strip.status] }}</span>
         </NuxtLink>
+        <DeleteStrip
+          v-if="strip.canDelete"
+          :strip-id="strip._id"
+          :idea="strip.idea"
+        />
       </li>
     </ul>
   </div>

@@ -5,9 +5,10 @@ import { internalMutation, type MutationCtx, query } from './_generated/server.j
 import { logBackend } from '../../core/log.js'
 import { vBillingProvider } from './schema.js'
 import { lapseHolds, WELCOME_RETENTION_MS } from './billing.js'
+import { dropStream } from './ai.js'
 import { SECRET_OUTBOX_TTL_MS } from './email.js'
 import { checksIn, scheduleHeartbeat } from './monitoring.js'
-import { pruneJoins, retryMirrors, WAITLIST_JOIN_TTL_MS, WAITLIST_MIRROR_RETRY_MS } from './waitlist.js'
+import { pruneJoins, retryMirrors, WAITLIST_DECLINE_RETENTION_MS, WAITLIST_JOIN_TTL_MS, WAITLIST_MIRROR_RETRY_MS } from './waitlist.js'
 import { MEMBER_TICKET_RETENTION_MS } from './access.js'
 import { UNCLAIMED_FILE_MS } from '../../data/files.js'
 import { INBOUND_RETENTION_MS, REPLY_ADDRESS_RETENTION_MS } from '../../email/inbound/rules.js'
@@ -15,6 +16,7 @@ import { GUEST_TRIES_RETENTION_MS, JOB_RETENTION_MS } from './jobs.js'
 import { ALERT_RETENTION_MS } from './alerts.js'
 import { AI_COST_RETENTION_MS } from './costs.js'
 import { keepSignedInBefore, KNOWN_DEVICE_RETENTION_MS } from './devices.js'
+import { dropSessionDevices } from './push.js'
 import { LIFTED_SUPPRESSION_RETENTION_MS } from './suppressions.js'
 import { pruneExpired, sweepUnclaimed } from './storage.js'
 import { ANNOUNCEMENT_RETENTION_MS, pruneAnnouncements } from './announcements.js'
@@ -76,8 +78,8 @@ const EXPIRED_VERIFICATION_RETENTION_MS = 60 * 60 * 1000
  */
 const IDLE_RATE_LIMIT_RETENTION_MS = 24 * 60 * 60 * 1000
 
-/** A metered AI request's plumbing, once settled or released, is deleted this long after it was created. */
-const FINISHED_AI_REQUEST_RETENTION_MS = 24 * 60 * 60 * 1000
+/** A metered AI stream's text, once it settled or was released, is deleted this long after it started, its request with it. */
+export const AI_STREAM_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
 /**
  * A request still `reserved` (or `streaming`) this long after it was created is deleted:
@@ -242,7 +244,10 @@ async function keepRunningConsent(ctx: MutationCtx, row: Doc<'billingRenewalCons
  */
 export const MAINTENANCE_TASKS = {
   sessions: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'session', [ctx.db.query('session')
-    .withIndex('expiresAt', q => q.lt('expiresAt', startedAt - EXPIRED_SESSION_RETENTION_MS))]),
+    .withIndex('expiresAt', q => q.lt('expiresAt', startedAt - EXPIRED_SESSION_RETENTION_MS))], async (row) => {
+    await dropSessionDevices(ctx, row._id)
+    return undefined
+  }),
 
   verifications: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'verification', [ctx.db.query('verification')
     .withIndex('expiresAt', q => q.lt('expiresAt', startedAt - EXPIRED_VERIFICATION_RETENTION_MS))]),
@@ -251,9 +256,9 @@ export const MAINTENANCE_TASKS = {
     .withIndex('lastRequest', q => q.lt('lastRequest', startedAt - IDLE_RATE_LIMIT_RETENTION_MS))]),
 
   aiRequests: async (ctx: MutationCtx, startedAt: number) => {
-    const windows = [['settled', FINISHED_AI_REQUEST_RETENTION_MS], ['released', FINISHED_AI_REQUEST_RETENTION_MS], ['reserved', STUCK_AI_REQUEST_RETENTION_MS], ['streaming', STUCK_AI_REQUEST_RETENTION_MS]] as const
+    const windows = [['settled', AI_STREAM_RETENTION_MS], ['released', AI_STREAM_RETENTION_MS], ['reserved', STUCK_AI_REQUEST_RETENTION_MS], ['streaming', STUCK_AI_REQUEST_RETENTION_MS]] as const
     return remove(ctx, 'aiRequests', windows.map(([status, window]) => ctx.db.query('aiRequests')
-      .withIndex('status_createdAt', q => q.eq('status', status).lt('createdAt', startedAt - window))))
+      .withIndex('status_createdAt', q => q.eq('status', status).lt('createdAt', startedAt - window))), row => dropStream(ctx, row))
   },
 
   invitations: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'invitation', INVITATION_STATUSES.map(status => ctx.db.query('invitation')
@@ -304,6 +309,10 @@ export const MAINTENANCE_TASKS = {
 
   // A waitlist join whose code never checked is dropped after a day.
   waitlistJoins: async (ctx: MutationCtx, startedAt: number): Promise<Batch> => pruneJoins(ctx, startedAt - WAITLIST_JOIN_TTL_MS),
+
+  // A declined person's decision, a year after their entry went.
+  waitlistDeclines: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'waitlistDeclines', [ctx.db.query('waitlistDeclines')
+    .withIndex('by_creation_time', q => q.lt('_creationTime', startedAt - WAITLIST_DECLINE_RETENTION_MS))]),
 
   // A member ticket, 30 days after it ended: its link reads `unknown` from then on.
   memberTickets: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'accessInvites', [ctx.db.query('accessInvites')

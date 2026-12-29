@@ -764,8 +764,9 @@ describe('what it refuses, before it reads or writes anything', () => {
 
   it.each([
     [['--prod'], [], 'it writes production, which takes --yes: add it to confirm, or --dry-run to see the plan. The production data is migrated, and the accounts whose deletion an earlier release left past its date are erased.'],
-    [['--prod', '--yes'], ['dev'], 'CONVEX_DEPLOY_KEY is a dev deploy key, and the Convex CLI would migrate that deployment instead of production. Use the production deploy key.'],
-    [[], ['prod'], 'CONVEX_DEPLOY_KEY is a prod deploy key, and the Convex CLI follows it whatever the flags say, so the dev data migrations would run on that deployment. Unset it to migrate the dev deployment, or run with --prod --yes for production.'],
+    [['--prod', '--yes'], ['dev'], 'CONVEX_DEPLOY_KEY is a dev deploy key, and the Convex CLI would act on that deployment instead of production. Use the production deploy key, or unset it to use your Convex login.'],
+    [[], ['prod'], 'CONVEX_DEPLOY_KEY is a production deploy key, and the Convex CLI follows it whatever .env.local names. Unset it to act on your dev deployment. For production, run it with --prod --yes.'],
+    [['dry-run'], [], 'it takes a name with --diff alone: the ejected file to diff.'],
   ])('%j with a %j deploy key', async (args, key, message) => {
     if (key[0]) vi.stubEnv('CONVEX_DEPLOY_KEY', deployKey(key[0]))
     const before = snapshot()

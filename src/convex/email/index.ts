@@ -35,12 +35,14 @@ import type { AppLabels } from '../labels/index.js'
 import { normalizeLocale } from '../core/locale.js'
 import { logBackend } from '../core/log.js'
 import { normalizeEmail } from '../core/tokens.js'
-import { type Audit, type AuditCtx, setupAudit } from '../events/index.js'
+import type { LateRecord } from '../events/catalog.js'
+import { type Audit, type AuditCtx, type BackendEventInput, setupAudit } from '../events/index.js'
 import { createEmailPreferences, type EmailPreferences, type EmailPreferencesApi } from './preferences/index.js'
 import { type AnnouncementsApi, createAnnouncements } from './announcements/index.js'
 import { packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
 import { vEmailPreviews, vSandboxMessage } from './validators.js'
 import { vEmailStatus } from './status.js'
+import { createSequences, type SequenceRefs, type SequencesApi } from './sequences.js'
 import { createSuppressions, followSuppressionEvent, type SuppressionRefs, type SuppressionsApi } from './suppressions.js'
 import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { type AdapterFindOne, createAccessReads, isAdministrator, isAdministratorNow } from '../core/policy.js'
@@ -106,6 +108,9 @@ export interface EmailComponents {
       handleWebhook: FunctionReference<'action', 'internal', { body: string, headers: Record<string, string> }, { status: number, body: string, type?: string, deliveryId?: string }>
       /** The dev inbox: the mail a test address received, read from the provider's log of sent email (test mode only). */
       inbox: FunctionReference<'action', 'internal', { address: string }, SandboxMessage[]>
+      /** The email sequences the app sends, by their workflow's name: what removes their finished runs reads and writes it. */
+      noteSequence?: unknown
+      sequences?: unknown
     }
     webhooks: WebhookLogRefs
     /** Each person's topic choices and the sending rules' counts (`defineBackend({ email: { topics, caps } })`). */
@@ -120,6 +125,8 @@ export interface EmailComponents {
     lifecycle?: unknown
     /** The contact form and inbound mail, in a backend component that has them; `defineBackend({ email: { inbound, contact } })` needs it. */
     inbound?: Record<string, unknown>
+    /** Whose each workspace slug is, which inbound mail to a workspace is routed by. */
+    slugs?: unknown
     /**
      * The auth tables' reader, where the recipient's language and the
      * sender's are read (`user.locale`). The generated `components` object
@@ -129,6 +136,8 @@ export interface EmailComponents {
   }
   /** The rate limiter component, when the app mounts one: the contact form and inbound mail spend its limits. */
   rateLimiter?: unknown
+  /** The workflow component, which the email sequences run on. */
+  workflow?: { workflow?: unknown }
 }
 
 /**
@@ -512,8 +521,8 @@ export interface SetupEmailOptions {
   /**
    * The backend's one rate limiter, which `defineBackend` passes: the
    * contact form and inbound mail spend `contact`, `contactGlobal`,
-   * `inboundMail` and `inboundMailGlobal` of it, and a reply from the
-   * Inbox tab `admin`.
+   * `inboundMail`, `inboundMailRecipient` and `inboundMailGlobal` of it,
+   * and a reply from the Inbox tab `admin`.
    */
   rateLimiter?: InboundRateLimiter
   /**
@@ -599,7 +608,7 @@ export interface Email extends EmailMarketing {
      * the webhook's events and reports what is left to do. Internal.
      */
     syncInbound: ReturnType<typeof internalActionGeneric>
-  } & EmailPreferencesApi & AnnouncementsApi & SuppressionsApi
+  } & EmailPreferencesApi & AnnouncementsApi & SuppressionsApi & SequencesApi
   /** The languages the emails are written in: the default locale first, then each one `messages` has, and English. */
   locales: readonly string[]
   /**
@@ -745,6 +754,12 @@ export interface Email extends EmailMarketing {
    * refusal throws `unavailable` (reason `provider_refused`).
    */
   forgetContact: (email: string) => Promise<void>
+  /**
+   * The other email part of an erasure: each run of an email sequence
+   * started for the account (or, for someone without one, the address) is
+   * cancelled and removed, with the emails it wrote. Safe to run again.
+   */
+  forgetSequences: (ctx: AnyActionCtx, person: { userId?: string, email?: string }) => Promise<void>
 }
 
 /** The most recipients of one bounced email whose accounts a bounce is recorded for. */
@@ -946,16 +961,19 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
   /**
    * Record `email.bounced` for each account a bounced email went to, the app
    * acting; an address no account holds records nothing, and nothing of
-   * the address is kept. Never the delivery's failure.
+   * the address is kept. A delivery that comes again, as when the app's hook
+   * threw, records nothing twice: a bounce is told by its account and the
+   * time the provider gives it. Never the delivery's failure.
    */
-  const recordBounce = async (ctx: AnyActionCtx, payload: unknown): Promise<void> => {
+  const recordBounce = async (ctx: AnyActionCtx, payload: unknown, at: number | undefined): Promise<void> => {
     if (!trail || !findUser) return
+    const record = trail.recordBackendEvent as (ctx: AuditCtx, event: BackendEventInput<'email.bounced'>, late?: LateRecord) => Promise<unknown>
     const to = (payload as { data?: { to?: unknown } } | null)?.data?.to
     const addresses = (Array.isArray(to) ? to : [to]).filter((address): address is string => typeof address === 'string').slice(0, BOUNCE_RECIPIENTS_MAX)
     for (const address of addresses) {
       try {
         const user = await ctx.runQuery(findUser, { model: 'user', where: [{ field: 'email', value: normalizeEmail(address) }] }) as { _id?: string } | null
-        if (user?._id) await trail.recordBackendEvent(ctx as unknown as AuditCtx, { type: 'email.bounced', actor: null, subjectId: user._id })
+        if (user?._id) await record(ctx as unknown as AuditCtx, { type: 'email.bounced', actor: null, subjectId: user._id }, at === undefined ? undefined : { at, overtaken: false, once: true })
       }
       catch (error) {
         logBackend('warn', 'audit.record_failed', 'An email.bounced event was not recorded; the delivery went through.', error)
@@ -978,7 +996,7 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
     const at = Number.isFinite(madeAt) ? madeAt : undefined
     // The provider's suppression list, mirrored: what sign-in reads before it sends a code.
     await followSuppressionEvent(ctx as never, suppressionRefs, type, payload)
-    if (type === 'email.bounced') await recordBounce(ctx, payload)
+    if (type === 'email.bounced') await recordBounce(ctx, payload, at)
     else if (type === 'contact.topics.updated') await preferences.providerTopics(ctx, data, at)
     else if (type === 'contact.updated') await preferences.providerContact(ctx, data, at)
     else if (type === 'email.clicked') {
@@ -1110,6 +1128,8 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
     },
   })
 
+  const sequences = createSequences({ refs: { runs: components.workflow?.workflow, noteSequence: components.backend.email.noteSequence, sequences: components.backend.email.sequences } as SequenceRefs, fn, send })
+
   return {
     api: {
       getEmailStatus,
@@ -1133,6 +1153,7 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
       ...preferences.api,
       ...announcements,
       ...suppressions,
+      ...sequences.api,
       ...inboundMail.api,
     },
     topics,
@@ -1153,6 +1174,7 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
     cleanupAbandoned,
     webhookHandler,
     ...marketing,
+    forgetSequences: sequences.forget,
     forgetContact: async (address) => {
       if (readProcessEnv('EMAIL_API_KEY')) await marketing.contacts.remove(address)
     },

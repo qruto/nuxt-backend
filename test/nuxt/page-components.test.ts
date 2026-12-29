@@ -19,6 +19,8 @@ const canManage = ref(true)
 // A return from checkout being finished, and a plan change scheduled for the period's end.
 const finishingCheckout = ref(false)
 const failedCheckout = ref(false)
+/** The plan a former provider still bills, as `getBilling` names it. */
+const former = ref<{ provider: string, plan: string | null, endsAt: number | null } | null>(null)
 // Whether the owner has their one trial left, as the server says.
 const trialLeft = ref(true)
 const pendingChange = ref<{ plan: string, interval: 'month' | 'year', appliesAt: Date } | null>(null)
@@ -59,6 +61,7 @@ const billing = {
   isPending: computed(() => false),
   canManage: computed(() => canManage.value),
   canTrial: computed(() => trialLeft.value && subscription.value === null),
+  former: computed(() => former.value),
   canPause: computed(() => true),
   error: computed(() => billingError.value),
   checkout: vi.fn(async () => 'https://billing.example/checkout'),
@@ -243,10 +246,10 @@ const passkeys = {
 
 const sessions = {
   sessions: ref([
-    { id: 's-current', userAgent: 'Chrome Mac OS X', createdAt: Date.parse('2026-01-01'), current: true },
-    { id: 's-other', userAgent: 'Firefox Windows', createdAt: Date.parse('2026-01-02'), current: false },
+    { id: 's-current', userAgent: 'Chrome/142.0 Mac OS X', createdAt: Date.parse('2026-01-01'), current: true },
+    { id: 's-other', userAgent: 'Firefox/142.0 Windows', createdAt: Date.parse('2026-01-02'), current: false },
   ]),
-  current: computed(() => ({ id: 's-current', userAgent: 'Chrome Mac OS X', createdAt: Date.parse('2026-01-01'), current: true })),
+  current: computed(() => ({ id: 's-current', userAgent: 'Chrome/142.0 Mac OS X', createdAt: Date.parse('2026-01-01'), current: true })),
   isLoading: ref(false),
   isPending: computed(() => false),
   error: ref<{ code: string, data: Record<string, unknown>, message: string } | null>(null),
@@ -266,6 +269,7 @@ const backendConfig = {
   },
   brand: {},
   labels: {},
+  legal: {} as { contact?: string, contactPoints?: { users?: string } },
 }
 
 // Partial mock: the component reads its money/date formatting from the same
@@ -395,6 +399,7 @@ const { default: ProfileSettings } = await import('../../src/runtime/auth/compon
 type UseEmailChangeReturn = import('../../src/runtime/auth/composables/use-email-change').UseEmailChangeReturn
 const { default: SecuritySettings } = await import('../../src/runtime/auth/components/account/SecuritySettings.vue')
 const { default: AcceptInvitation } = await import('../../src/runtime/auth/components/workspaces/AcceptInvitation.vue')
+const { default: InvitationSlots } = await import('../fixtures/slots/InvitationSlots.vue')
 const { default: GiftClaimBanner } = await import('../../src/runtime/shell/components/NoticeGift.vue')
 const { default: PricingPage } = await import('../../src/runtime/pages/pricing.vue')
 const { default: GiftsPage } = await import('../../src/runtime/pages/gifts.vue')
@@ -425,6 +430,8 @@ beforeEach(() => {
   giftClaiming.value = false
   finishingCheckout.value = false
   failedCheckout.value = false
+  former.value = null
+  backendConfig.legal = {}
   trialLeft.value = true
   pendingChange.value = null
   grantedBenefits.value = []
@@ -476,7 +483,7 @@ describe('PricingTable', () => {
     expect(down.text()).toContain('Downgrade to Starter')
     await down.trigger('click')
     await flushPromises()
-    expect(billing.changePlan).toHaveBeenCalledWith({ plan: 'starter', interval: 'month' }, { proration: 'invoice' })
+    expect(billing.changePlan).toHaveBeenCalledWith({ plan: 'starter', interval: 'month' }, { subscriptionId: 'sub1', proration: 'invoice' })
     expect(switching.emitted('plan-changed')).toBeTruthy()
   })
 
@@ -931,7 +938,7 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     expect(own.text()).toBe('Switch to monthly billing')
     await own.trigger('click')
     await flushPromises()
-    expect(billing.changePlan).toHaveBeenCalledWith({ plan: 'pro', interval: 'month' }, { proration: 'invoice' })
+    expect(billing.changePlan).toHaveBeenCalledWith({ plan: 'pro', interval: 'month' }, { subscriptionId: 'sub1', proration: 'invoice' })
   })
 
   it('shows a retired plan to its subscribers alone, and switches nobody to it', () => {
@@ -1918,7 +1925,7 @@ describe('WorkspaceSettings billing section', () => {
     await confirm.find('[data-settings="confirm-cancel"]').trigger('click')
     await flushPromises()
     // No reason and no words: the confirmation asked for none.
-    expect(billing.cancel).toHaveBeenCalledWith({ reason: undefined, comment: undefined, offer: false })
+    expect(billing.cancel).toHaveBeenCalledWith({ subscriptionId: 'sub1', reason: undefined, comment: undefined, offer: false })
     expect(wrapper.emitted('plan-canceled')).toHaveLength(1)
     expect(wrapper.find('[data-settings="cancel-confirm"]').exists()).toBe(false)
     // The button pressed went with the step: focus is on the plan's state.
@@ -1936,7 +1943,7 @@ describe('WorkspaceSettings billing section', () => {
     await wrapper.find('[data-app="cancel"]').trigger('click')
     await flushPromises()
     // In one step: a save offer answered here would cancel nothing.
-    expect(billing.cancel).toHaveBeenCalledWith({ reason: 'too_expensive', comment: 'Over budget', offer: false })
+    expect(billing.cancel).toHaveBeenCalledWith({ subscriptionId: 'sub1', reason: 'too_expensive', comment: 'Over budget', offer: false })
   })
 
   it('works from the keyboard: Escape closes the cancellation and gives focus back, a busy confirm keeps focus and starts nothing twice', async () => {
@@ -2052,6 +2059,60 @@ describe('WorkspaceSettings billing section', () => {
       expect(page.find(`[data-${prefix}="status"]`).attributes('role')).toBe('status')
       expect(page.find(`[data-${prefix}="finishing"]`).exists()).toBe(false)
     }
+  })
+})
+
+describe('a plan a former provider still bills', () => {
+  const both = () => [mount(WorkspaceSettings).find('[data-settings="former"]'), mount(PricingTable).find('[data-pricing="former"]')] as const
+  const said = (note: ReturnType<typeof both>[number]) => note.text().replace(/\s+/g, ' ')
+
+  it('says who bills it and where to cancel it, on the free plan, with no button for it', () => {
+    subscription.value = null
+    expect(both().map(note => note.exists())).toEqual([false, false])
+    former.value = { provider: 'dodo', plan: 'pro', endsAt: null }
+    const [section, table] = both()
+    expect(said(section)).toBe('Pro is still paid through Dodo Payments, our previous payment provider. To change or cancel it, use the link in the receipts Dodo Payments emailed you.')
+    // A plan bought here is a second one.
+    expect(said(table)).toBe('Pro is still paid through Dodo Payments, our previous payment provider, and buying a plan here doesn\'t end it. To cancel it, use the link in the receipts Dodo Payments emailed you.')
+    const settings = mount(WorkspaceSettings)
+    for (const hook of ['portal', 'change-plan', 'cancel']) expect(settings.find(`[data-settings="${hook}"]`).exists()).toBe(false)
+  })
+
+  it('links to the app\'s contact where it names one, and says nothing to a member', () => {
+    subscription.value = null
+    former.value = { provider: 'creem', plan: 'pro', endsAt: null }
+    for (const note of both()) expect(note.find('a').exists()).toBe(false)
+    backendConfig.legal = { contact: 'privacy@app.example', contactPoints: { users: 'help@app.example' } }
+    for (const note of both()) {
+      expect(note.find('a').attributes('href')).toBe('mailto:help@app.example')
+      expect(note.find('a').text()).toBe('Can\'t find it? Contact us')
+    }
+    backendConfig.legal = { contact: 'privacy@app.example' }
+    for (const note of both()) expect(note.find('a').attributes('href')).toBe('mailto:privacy@app.example')
+    canManage.value = false
+    expect(both().map(note => note.exists())).toEqual([false, false])
+  })
+
+  it('names no plan the app no longer knows', () => {
+    subscription.value = null
+    former.value = { provider: 'polar', plan: null, endsAt: null }
+    for (const note of both()) expect(note.text()).toContain('Your earlier plan is still paid through Polar')
+  })
+
+  it('says when one set to end does, and leaves it out of the pricing table', () => {
+    subscription.value = null
+    former.value = { provider: 'stripe', plan: 'pro', endsAt: Date.UTC(2030, 4, 6, 12) }
+    const [section, table] = both()
+    expect(said(section)).toMatch(/^Pro is paid through Stripe, our previous payment provider, and ends on .*2030\.$/)
+    expect(table.exists()).toBe(false)
+  })
+
+  it('stays in the settings beside a plan bought here since, which sells no second one', () => {
+    subscription.value = { id: 'sub1', status: 'active', plan: 'pro', interval: 'month' }
+    former.value = { provider: 'creem', plan: 'pro', endsAt: null }
+    const [section, table] = both()
+    expect(section.exists()).toBe(true)
+    expect(table.exists()).toBe(false)
   })
 })
 
@@ -2361,6 +2422,21 @@ describe('SecuritySettings', () => {
     wrapper.unmount()
   })
 
+  it('signs an alerted device out of every session it opened, not only its first', async () => {
+    signInAlerts.value = [{ at: Date.parse('2026-01-03'), browser: 'Firefox', os: 'Windows', recovery: false, sessionId: 's-gone', sessionIds: ['s-gone', 's-other', 's-again'] }]
+    const before = sessions.sessions.value
+    sessions.sessions.value = [...before, { id: 's-again', userAgent: 'Firefox/142.0 Windows', createdAt: Date.parse('2026-01-04'), current: false }]
+    sessions.revoke.mockClear()
+    const wrapper = mount(SecuritySettings, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.find('[data-security="alert-revoke"]').trigger('click')
+    await flushPromises()
+    expect(sessions.revoke.mock.calls).toEqual([['s-other'], ['s-again']])
+    wrapper.unmount()
+    signInAlerts.value = []
+    sessions.sessions.value = before
+  })
+
   it('turns passkey-only on and shows the recovery code once, then lets codes back in', async () => {
     const wrapper = mount(SecuritySettings, { attachTo: document.body })
     await flushPromises()
@@ -2454,7 +2530,7 @@ describe('SecuritySettings', () => {
 
   it('moves focus on to the next button of its section once a revoked session\'s row goes', async () => {
     const rows = sessions.sessions.value
-    const extra = { id: 's-third', userAgent: 'Safari iPhone OS', createdAt: Date.parse('2026-01-03'), current: false }
+    const extra = { id: 's-third', userAgent: 'iPhone Version/18.0 Safari/604.1', createdAt: Date.parse('2026-01-03'), current: false }
     sessions.sessions.value = [...rows, extra]
     sessions.revoke.mockImplementationOnce(async () => {
       sessions.sessions.value = [rows[0]!, extra]
@@ -2722,6 +2798,29 @@ describe('AcceptInvitation', () => {
     // The party popper is decoration, hidden from the accessible name.
     expect(done.find('[aria-hidden="true"]').text()).toBe('🎉')
     expect(wrapper.emitted('accepted')).toEqual([[invitation]])
+  })
+
+  it('swaps the app\'s own slot of one state for the next one\'s, its handler with it', async () => {
+    organization.getInvitation.mockResolvedValueOnce(invitation)
+    organization.acceptInvitation.mockClear()
+    organization.acceptInvitation.mockResolvedValueOnce(undefined)
+    const wrapper = mount(InvitationSlots)
+    await flushPromises()
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('button').text()).toBe('Continue to Acme')
+    expect(wrapper.find('button').classes()).toEqual(['continue'])
+    await wrapper.find('button').trigger('click')
+    expect(wrapper.emitted('continue')).toHaveLength(1)
+    expect(organization.acceptInvitation).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps its own markup mounted from one state to the next', async () => {
+    organization.getInvitation.mockResolvedValueOnce(invitation)
+    const wrapper = mount(AcceptInvitation, { props: { invitationId: 'inv1' } })
+    const root = wrapper.find('[data-invitation="loading"]').element
+    await flushPromises()
+    expect(wrapper.find('[data-invitation="ready"]').element).toBe(root)
   })
 
   it('raises an alert for a dead link and for a failed load', async () => {

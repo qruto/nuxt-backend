@@ -4,7 +4,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
 import type { SaveOffer } from '../../src/convex/billing/types/lifecycle'
 import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
-import { planRead, pricingRead } from '../helpers/billing-reads'
+import { billingRead, planRead, pricingRead, subscriptionRead } from '../helpers/billing-reads'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('CancelFlow')
@@ -105,6 +105,37 @@ describe('<CancelFlow>', () => {
       expect(part(wrapper, 'accept').text()).toBe(accept)
       wrapper.unmount()
     }
+  })
+
+  it('says a fixed discount in the currency the plan is billed in', async () => {
+    const backend = subscriber({ offer: offer({ amountOff: { usd: 500, eur: 450 } }) })
+    backend.state.queries['backend:getBilling'] = billingRead({ subscription: subscriptionRead('pro', { id: 'sub_1', currency: 'eur' }) })
+    const wrapper = await flow()
+    await answer(wrapper, 'too_expensive')
+    expect(part(wrapper, 'root').text()).toContain('€4.50')
+    expect(part(wrapper, 'root').text()).not.toContain('$5')
+  })
+
+  it('starts again for another workspace or subscription, and drops an answer about the last one', async () => {
+    const backend = subscriber({ offer: offer({ percentOff: 20 }) })
+    backend.state.activeWorkspace = 'org_a'
+    const wrapper = await flow({ subscriptionId: 'sub_1' })
+    const step = () => part(wrapper, 'root').attributes('data-step')
+    await answer(wrapper, 'too_expensive', 'About A')
+    expect(step()).toBe('offer')
+    backend.state.activeWorkspace = 'org_b'
+    await flushPromises()
+    expect(step()).toBe('question')
+    expect((part(wrapper, 'comment').element as HTMLTextAreaElement).value).toBe('')
+
+    let answerNow!: (value: unknown) => void
+    backend.stub('backend:cancelSubscription', () => new Promise(resolve => (answerNow = resolve)))
+    await answer(wrapper, 'too_expensive')
+    await wrapper.setProps({ subscriptionId: 'sub_2' })
+    answerNow({ canceled: true, endsAt: PERIOD_END })
+    await flushPromises()
+    expect(step()).toBe('question')
+    expect(wrapper.emitted('canceled')).toBeUndefined()
   })
 
   it('keeps the plan when the offer is accepted, says so, and closes after', async () => {

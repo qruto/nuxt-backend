@@ -109,6 +109,13 @@ export const BACKEND_EVENTS = {
     description: 'Sign-in codes were turned off for the account (`enabled: true`: it signs in with a passkey only) or back on, by the person, or by an administrator for someone who lost every passkey.',
     recordedBy: '`/passkey-only/set` and `/admin/disable-passkey-only`',
   },
+  'auth.two_factor_changed': {
+    scope: 'account',
+    data: { enabled: 'boolean' },
+    channels: ['in-app', 'email'],
+    description: 'The account\'s authenticator app was turned on (`enabled: true`: a sign-in code needs the app\'s code after it) or off.',
+    recordedBy: '`/two-factor/verify-totp`, for the app\'s first code, and `/two-factor/disable`',
+  },
   'auth.email_changed': {
     scope: 'account',
     data: {},
@@ -188,21 +195,50 @@ export const BACKEND_EVENTS = {
     data: { role: STRING },
     channels: ['in-app'],
     description: 'An administrator set the account\'s app-wide role to `role`. Setting the role it already held records nothing.',
-    recordedBy: '`/admin/set-role`, and the `setUserRole` bootstrap (as the app)',
+    recordedBy: '`/admin/set-role`, `/admin/update-user` and `/admin/create-user`, and the `setUserRole` bootstrap (as the app)',
   },
   'admin.user_banned': {
     scope: 'account',
     data: { expiresIn: 'number?' },
     channels: [],
     description: 'An administrator banned the account: it cannot sign in, and every session it had was signed out. `expiresIn` is how many seconds the ban lasts; without it, until lifted. The reason given is not kept here: the email to the person carries it.',
-    recordedBy: '`/admin/ban-user`',
+    recordedBy: '`/admin/ban-user`, and `/admin/update-user`',
   },
   'admin.user_unbanned': {
     scope: 'account',
     data: {},
     channels: [],
     description: 'An administrator lifted the account\'s ban: it can sign in again.',
-    recordedBy: '`/admin/unban-user`',
+    recordedBy: '`/admin/unban-user`, and `/admin/update-user`',
+  },
+
+  'admin.user_created': {
+    scope: 'account',
+    data: {},
+    channels: [],
+    description: 'An administrator made the account. A role above `user` that it was given records `admin.role_changed` beside it.',
+    recordedBy: '`/admin/create-user`',
+  },
+  'admin.user_updated': {
+    scope: 'account',
+    data: { fields: 'string[]' },
+    channels: [],
+    description: 'An administrator edited the account: `fields` names what changed (`email`, say), never what it held or holds. A role or a ban set the same way records `admin.role_changed`, `admin.user_banned` or `admin.user_unbanned`. A new address is also told to the old one by email.',
+    recordedBy: '`/admin/update-user`',
+  },
+  'admin.password_set': {
+    scope: 'account',
+    data: {},
+    channels: [],
+    description: 'An administrator set the account\'s password.',
+    recordedBy: '`/admin/set-user-password`',
+  },
+  'admin.user_removed': {
+    scope: 'account',
+    data: {},
+    channels: [],
+    description: 'An administrator deleted an account. The account is erased, so the row names none; administrators read it.',
+    recordedBy: '`/admin/remove-user`',
   },
 
   // ── Flags ─────────────────────────────────────────────────────────────
@@ -430,6 +466,13 @@ export const BACKEND_EVENTS = {
     description: 'A paid subscription ended, and its benefits with it. `targetId` is the subscription.',
     recordedBy: BY_WEBHOOK,
   },
+  'billing.extra_subscription_ended': {
+    scope: 'entity',
+    data: { productId: STRING, amount: OPTIONAL_NUMBER, currency: OPTIONAL_STRING },
+    channels: ['in-app'],
+    description: 'A second plan was bought from a checkout opened before the first one was paid: its subscription was cancelled at once, and its payment (`amount`, in the currency\'s smallest unit, absent when nothing was charged) refunded in full. `targetId` is the subscription.',
+    recordedBy: BY_WEBHOOK,
+  },
   'billing.subscription_past_due': {
     scope: 'entity',
     data: { productId: STRING },
@@ -455,7 +498,7 @@ export const BACKEND_EVENTS = {
     scope: 'entity',
     data: { amount: OPTIONAL_NUMBER, reason: STRING },
     channels: [],
-    description: 'An administrator (the actor) refunded an order: `amount` when it was a part of it, `reason` the provider\'s reason. `targetId` is the order. A withdrawal from a credit pack refunds its order too: the actor is then the person who withdrew, and the reason `withdrawal`.',
+    description: 'An administrator (the actor) refunded an order: `amount` when it was a part of it, `reason` the provider\'s reason. `targetId` is the order. A withdrawal from a credit pack refunds its order too: the actor is then the person who withdrew, and the reason `withdrawal`. So does a second plan bought by mistake (`billing.extra_subscription_ended`): nobody is the actor, and the reason is `duplicate`.',
     recordedBy: '`backend:refundOrder` and `backend:withdraw`',
   },
   'billing.credits_low': {
@@ -765,11 +808,13 @@ export interface EventRow {
  * An event recorded after the fact, as billing's outbox records one whose
  * effects ran late: `at`, when it happened, which its entry shows, and
  * whether it was `overtaken` since, so that its entry is kept and nobody is
- * told. The package's own: no part of `recordBackendEvent`'s public signature.
+ * told. An event a provider may report again is recorded `once` for its
+ * subject and its `at`. The package's own: no part of `recordBackendEvent`'s public signature.
  */
 export interface LateRecord {
   at: number
   overtaken: boolean
+  once?: boolean
 }
 
 /** Whether a value has the field type's shape. */

@@ -17,6 +17,8 @@ export type PasskeyClientPlugin = ReturnType<typeof eagerPasskeyClient>
  */
 let openPrompts = 0
 let startingAutofill = false
+/** The challenge requests of autofill sign-ins on their way: a prompt that opens ends them. */
+const autofillsAsking = new Set<AbortController>()
 
 /**
  * What an autofill sign-in answers when its challenge arrives while a
@@ -61,7 +63,7 @@ function unloadable(cause: unknown) {
  * load has landed waits for it first. Requests, WebAuthn options and errors are
  * Better Auth's; a ceremony that cannot load answers `UNKNOWN_ERROR`. One
  * page runs one ceremony at a time, and a prompt outranks an autofill: an
- * autofill whose challenge arrives while a prompt is open answers
+ * autofill still asking for its challenge when a prompt opens answers
  * `ERROR_CEREMONY_ABORTED` without starting its own.
  */
 export function passkeyClient(): PasskeyClientPlugin {
@@ -73,16 +75,21 @@ export function passkeyClient(): PasskeyClientPlugin {
     $InferServerPlugin: {} as PasskeyClientPlugin['$InferServerPlugin'],
     getActions($fetch, $store) {
       let actions: PasskeyActions | undefined
-      // The challenge request of an autofill sign-in: when its answer comes
-      // back while a prompt is open, the prompt wins, and the autofill ends
-      // before its ceremony could abort the prompt's. Every other request
-      // passes straight through, started in the caller's own task.
+      // The challenge request of an autofill sign-in: a prompt that opens
+      // wins, and the autofill ends before its ceremony could abort the
+      // prompt's. Its request is dropped too: the server keeps one challenge
+      // a browser, so a late answer would take the prompt's place. Every
+      // other request passes straight through, started in the caller's own task.
       const request = $fetch as unknown as (path: string, options?: object) => Promise<unknown>
       const guarded = ((path: string, options?: object) => {
+        if (startingAutofill && openPrompts > 0) return Promise.resolve(SUPERSEDED)
+        const asking = startingAutofill ? new AbortController() : undefined
         // fallow-ignore-next-line security-sinks -- the auth client's own $fetch, passed through: Better Auth's passkey actions call it with their literal route paths (`/passkey/...`), resolved against the client's base URL; verified 2026-10-19
-        const answer = request(path, options)
-        if (!startingAutofill) return answer
-        return answer.then(result => (openPrompts === 0 ? result : SUPERSEDED))
+        const answer = request(path, asking ? { ...options, signal: asking.signal } : options)
+        if (!asking) return answer
+        autofillsAsking.add(asking)
+        const superseded = new Promise(resolve => asking.signal.addEventListener('abort', () => resolve(SUPERSEDED)))
+        return Promise.race([superseded, answer]).finally(() => autofillsAsking.delete(asking))
       }) as unknown as typeof $fetch
       const actionsOf = (module: Ceremony) => (actions ??= module.getPasskeyActions(guarded, { $listPasskeys, $store }))
       /** One of the ceremony's actions: called straight through once loaded, after the load otherwise. */
@@ -110,6 +117,7 @@ export function passkeyClient(): PasskeyClientPlugin {
             if (autofill) return action(startSignIn(true))(...args)
             // A prompt is open from the tap, before its ceremony has loaded.
             openPrompts++
+            for (const asking of autofillsAsking) asking.abort()
             return action(startSignIn(false))(...args).finally(() => {
               openPrompts--
             })
