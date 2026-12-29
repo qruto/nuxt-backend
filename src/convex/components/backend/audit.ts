@@ -74,7 +74,8 @@ export const record = mutation({
     if (problem) throw backendError('invalid_input', { field: problem.field, reason: problem.reason }, `[nuxt-backend] recordBackendEvent: ${problem.field} must be ${problem.reason}.`)
     const deliveries = deriveDeliveries(event.type, event.subjectId)
     if (late?.once) {
-      const known = await ctx.db.query('auditEvents').withIndex('subjectId_at', q => q.eq('subjectId', event.subjectId).eq('at', late.at)).filter(q => q.eq(q.field('type'), event.type)).first()
+      // One subject has a handful of events of one millisecond at most.
+      const known = (await ctx.db.query('auditEvents').withIndex('subjectId_at', q => q.eq('subjectId', event.subjectId).eq('at', late.at)).take(100)).find(row => row.type === event.type)
       if (known) return { id: known._id, deliveries }
     }
     const now = Date.now()
