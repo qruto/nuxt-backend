@@ -148,7 +148,7 @@ export async function leaveRooms(presence: BackendPresence, ctx: GenericActionCt
     }
   }
   catch (error) {
-    if (getBackendError(error)?.data.reason !== 'not_configured') throw error
+    if ((getBackendError(error)?.data as { reason?: string } | undefined)?.reason !== 'not_configured') throw error
   }
 }
 
