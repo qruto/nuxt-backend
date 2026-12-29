@@ -3013,6 +3013,10 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         await deliver(first)
         await deliver(rest)
         expect(await credits(ada)).toBe(30)
+        // The trail, and the notice it sends, name each part's own amount, once.
+        const { page } = await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: ada.workspaceId!, viewerId: ada.userId }, paginationOpts: { numItems: 100, cursor: null } })
+        const amounts = page.filter(entry => entry.type === 'billing.order_refunded').map(entry => (entry.data as { amount: number }).amount)
+        expect(amounts.sort((a, b) => a - b)).toEqual([200, 300])
       })
 
       test('come to the same the other way round, and before their order', async () => {
