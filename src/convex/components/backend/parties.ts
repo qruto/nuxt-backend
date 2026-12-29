@@ -33,7 +33,7 @@ export function nameReader(ctx: QueryCtx) {
   }
 }
 
-/** Someone a row names, as its reader may know them (`id` is null for anyone unnamed). */
+/** Someone a row names, as its reader may know them (`id` is null for an administrator and the app, and an erased account's pseudonym). */
 export interface NamedParty {
   kind: 'you' | 'user' | 'administrator' | 'app' | 'erased'
   id: string | null
@@ -42,13 +42,13 @@ export interface NamedParty {
 
 /**
  * Who an id is to the reader: `app` for none, `erased` for an account since
- * erased, `you` for the reader, `administrator` (unnamed) when an
+ * erased, by the pseudonym its rows share, `you` for the reader, `administrator` (unnamed) when an
  * administrator acted on the reader's account, else the other account by its
  * name.
  */
 export async function partyOf(names: ReturnType<typeof nameReader>, id: string | undefined, viewerId: string, administrator: boolean): Promise<NamedParty> {
   if (id === undefined) return { kind: 'app', id: null, name: null }
-  if (id.startsWith(ERASED_PREFIX)) return { kind: 'erased', id: null, name: null }
+  if (id.startsWith(ERASED_PREFIX)) return { kind: 'erased', id, name: null }
   if (id === viewerId) return { kind: 'you', id, name: await names.user(id) }
   if (administrator) return { kind: 'administrator', id: null, name: null }
   return { kind: 'user', id, name: await names.user(id) }

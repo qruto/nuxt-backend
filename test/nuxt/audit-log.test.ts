@@ -44,6 +44,8 @@ const AT = Date.parse('2026-10-19T10:00:00.000Z')
 
 const me = { kind: 'you', id: 'u_me', name: 'Ada' } as const
 const grace = { kind: 'user', id: 'u_grace', name: 'Grace' } as const
+const gone = { kind: 'erased', id: 'erased:0a1b2c3d4e5f6071', name: null } as const
+const goneToo = { kind: 'erased', id: 'erased:8091a2b3c4d5e6f7', name: null } as const
 
 function entry(id: string, fields: Partial<AuditEntry>): AuditEntry {
   return { id, type: 'auth.signed_in', at: AT, actor: me, subject: me, workspace: null, impersonated: false, targetId: null, data: {}, ...fields }
@@ -172,6 +174,8 @@ describe('<AuditLog>', () => {
         entry('8', { type: 'workspace.member_removed', workspace: acme }),
         entry('9', { type: 'workspace.member_removed', actor: grace, subject: grace, workspace: acme }),
         entry('10', { type: 'workspace.member_removed', actor: grace, workspace: acme }),
+        entry('11', { type: 'workspace.member_removed', actor: gone, subject: gone, workspace: acme }),
+        entry('12', { type: 'workspace.member_removed', actor: gone, subject: goneToo, workspace: acme }),
       ],
       isDone: true,
       continueCursor: '',
@@ -190,6 +194,9 @@ describe('<AuditLog>', () => {
       ['You left Acme', ''],
       ['Grace left Acme', ''],
       ['Grace removed you from Acme', ''],
+      // Two deleted accounts are two people.
+      ['A deleted account left Acme', ''],
+      ['A deleted account removed a deleted account from Acme', ''],
     ])
     expect(wrapper.find('[data-audit="header"]').text()).toBe('Recent activity')
     expect(wrapper.find('time').attributes('datetime')).toBe('2026-10-19T10:00:00.000Z')

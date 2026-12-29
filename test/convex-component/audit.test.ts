@@ -425,7 +425,21 @@ describe('the stored trail', () => {
     await recordRow({ type: 'workspace.member_removed', actorId: 'gone', subjectId: 'stays', entityId: 'w1' })
     await forget('gone')
     const { page } = await root.query(api.audit.list, { view: { kind: 'workspace', workspaceId: 'w1', viewerId: 'stays' }, paginationOpts: { numItems: 5, cursor: null } })
-    expect(page[0]).toMatchObject({ actor: { kind: 'erased', id: null, name: null }, subject: { kind: 'you' } })
+    expect(page[0]).toMatchObject({ actor: { kind: 'erased', id: expect.stringMatching(/^erased:[0-9a-f]{16}$/), name: null }, subject: { kind: 'you' } })
+  })
+
+  test('tells two erased accounts apart, and one that acted on itself', async () => {
+    await recordRow({ type: 'workspace.member_removed', actorId: 'gone', subjectId: 'gone', entityId: 'w1' })
+    await recordRow({ type: 'workspace.member_removed', actorId: 'gone', subjectId: 'gone-too', entityId: 'w1' })
+    await forget('gone')
+    await forget('gone-too')
+    const { page } = await root.query(api.audit.list, { view: { kind: 'workspace', workspaceId: 'w1', viewerId: 'stays' }, paginationOpts: { numItems: 5, cursor: null } })
+    const [removed, left] = page
+    expect([removed!.actor.kind, removed!.subject!.kind]).toEqual(['erased', 'erased'])
+    expect(removed!.subject!.id).not.toBe(removed!.actor.id)
+    expect(left!.subject!.id).toBe(left!.actor.id)
+    expect(removed!.actor.id).toBe(left!.actor.id)
+    expect(JSON.stringify(page)).not.toContain('gone')
   })
 })
 
