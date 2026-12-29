@@ -278,10 +278,12 @@ const paid: Read = (object) => {
   const read = readCreemSubscription(object)
   if (!read) return [unread(object.id, 'subscription')]
   // One that names the plan it is leaving says nothing of what was paid for: the charge is read by its id too.
-  const order = creemBehindCharge(object) ? null : creemOrder(object.last_transaction, object)
+  const behind = creemBehindCharge(object)
+  const order = behind ? null : creemOrder(object.last_transaction, object)
   if (order) return [{ type: 'order.paid', order, subscription: read, version: read.updatedAt }]
-  // The state is whole and the charge is not: the first is applied, the second read by its id.
-  return [{ type: 'subscription.updated', subscription: read, version: read.updatedAt }, unread(object.last_transaction_id ?? raw(object.last_transaction)?.id, 'order')]
+  // The state is whole and the charge is not: the first is applied, the second read by its id. Behind its charge, the delivery is as Creem sends it, and no fault to log.
+  const charge = unread(object.last_transaction_id ?? raw(object.last_transaction)?.id, 'order')
+  return [{ type: 'subscription.updated', subscription: read, version: read.updatedAt }, behind && charge.refetch ? { type: 'ignored', refetch: charge.refetch } : charge]
 }
 
 // A subscription's first charge arrives as `subscription.paid` too, so only

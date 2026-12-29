@@ -568,6 +568,9 @@ describe('creem, through the pipeline', () => {
       expect((await rows.deliver(await wire().adapter.verifyWebhook(...signedRetry(leaving, secret, 'subscription.paid', 'evt_change')))).outcomes).toContain('applied')
       expect(rows.orders.get('tran_change')).toMatchObject({ productId: 'prod_next', periodEnd: at + to * DAY })
       expect(grantsOf(rows)).toEqual([expect.objectContaining({ productId: 'prod_next', periodStart: at, periodEnd: at + to * DAY })])
+      // Its charge was read by id, as it had to be: the delivery is handled, and the doctor has nothing to report.
+      expect(rows.unreadable).toEqual([])
+      expect(rows.claimed.has('evt_change')).toBe(true)
     })
   })
 
