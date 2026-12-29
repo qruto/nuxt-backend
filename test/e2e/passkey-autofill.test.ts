@@ -6,7 +6,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import vue from '@vitejs/plugin-vue'
 import { build } from 'vite'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { STORAGE_COOKIE } from '../../src/convex/auth/account/consent'
+import { encodeChoice, STORAGE_COOKIE } from '../../src/convex/auth/account/consent'
 import { LAST_SIGN_IN_COOKIE } from '#hub/constants'
 import { authFlow, SECRET } from '../helpers/auth-flow'
 
@@ -131,7 +131,7 @@ describe('passkey autofill in Chromium', () => {
         const at = pair.indexOf('=')
         return { name: pair.slice(0, at), value: pair.slice(at + 1), url: origin }
       }),
-      { name: STORAGE_COOKIE, value: 'preferences', url: origin },
+      { name: STORAGE_COOKIE, value: encodeURIComponent(encodeChoice(['preferences'], null)), url: origin },
     ])
     await page.goto(origin)
     const saved = await page.evaluate(() => (window as unknown as PageClient).backend.client.passkey.addPasskey({ name: 'Laptop' }))

@@ -26,7 +26,7 @@ const components = {
 
 const empty = { saveOffers: [], withdrawals: [], consents: [] }
 
-const member = { subject: 'u1', email: 'member@example.com' }
+const member = { subject: 'u1', email: 'member@example.com', sessionId: 's1' }
 const admin = { ...member, role: 'admin' }
 
 /** The account as the user table holds it now: by default, as its token says. */
@@ -36,7 +36,7 @@ function read(claims: Record<string, unknown> | null, config: Partial<SetupBilli
   const billing = setupBilling(components, { email: { sendTemplate: async () => null }, ...config } as SetupBillingConfig)
   const ctx = {
     auth: { getUserIdentity: vi.fn(async () => claims) },
-    runQuery: vi.fn(async (ref: unknown, _args?: unknown) => ref === lifecycleConsole ? empty : ref === 'ref:findOne' ? stored : null),
+    runQuery: vi.fn(async (ref: unknown, args?: unknown) => ref === lifecycleConsole ? empty : ref === 'ref:findOne' ? (args as { model: string }).model === 'session' ? { userId: 'u1' } : stored : null),
   }
   const handler = (billing.api.getAdminBilling as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<unknown> })._handler
   return { ctx, result: handler(ctx, args) }
@@ -59,11 +59,11 @@ describe('getAdminBilling: for administrators', () => {
     // A token minted before the demotion or the ban still says admin until it expires.
     ['the admin role in a token, on an account demoted since', admin, { role: 'user' }],
     ['the admin role on a banned account', admin, { role: 'admin', banned: true }],
-    ['the admin role in a token, on an account deleted since', admin, null],
-  ])('refuses a signed-in member with %s, the role read fresh', async (_, claims, stored) => {
+    ['the admin role in a token, on an account deleted since', admin, null, { code: 'unauthenticated' }],
+  ])('refuses a signed-in member with %s, the role read fresh', async (_, claims, stored, refused: object = { code: 'forbidden', data: { reason: 'admin_only' } }) => {
     const { ctx, result } = read(claims, {}, {}, stored)
 
-    expect(await refusal(result)).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    expect(await refusal(result)).toMatchObject(refused)
     expect(ctx.runQuery).toHaveBeenCalledWith('ref:findOne', { model: 'user', where: [{ field: '_id', value: 'u1' }] })
     expect(ctx.runQuery).not.toHaveBeenCalledWith(lifecycleConsole, expect.anything())
   })

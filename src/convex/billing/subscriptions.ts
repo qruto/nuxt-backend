@@ -1,11 +1,13 @@
-import type { Auth } from 'convex/server'
-import { adapterCall, applyLifecycleChange, type LifecycleChange, notOffered, type ProductView } from './adapter.js'
+import { type Auth, createFunctionHandle, makeFunctionReference } from 'convex/server'
+import { adapterCall, applyLifecycleChange, type LifecycleChange, notOffered, type ProductView, updatedAs } from './adapter.js'
+import { RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
 import type { BillingSubscription } from './reads.js'
 import { BILLING_ACCESS, type BillingContext, resolveLimit, resolvePage } from './context.js'
 import { logBackend } from '../core/log.js'
 import type { CatalogDiscounts } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
 import { productOfItem } from './catalog-keys.js'
+import { planChangeRule, trialRunsAt } from './plan-change.js'
 import type { UpdatedSubscription, RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingDiscounts, SubscriptionTarget } from './types/options.js'
 import type { BillingDomain } from './types/surface.js'
@@ -26,7 +28,7 @@ export interface SubscriptionChange {
  */
 export const CANCELLATION_COMMENT_MAX = 500
 
-/** Discounts and the subscription lifecycle — every write goes to the provider. */
+/** Discounts and the subscription lifecycle — every write goes to the provider, but a plan change it cannot keep for later, which the backend keeps. */
 export function createSubscriptions(
   { components, adapter, catalogIds, reads, cache, requireEntity, requireProviderAccess, requireLaunched, throttle, throttleCaller, recordEvent, requireCapability }: BillingContext,
   { isFreeProduct }: Pick<BillingFreePlan, 'isFreeProduct'>,
@@ -34,6 +36,9 @@ export function createSubscriptions(
 ) {
   // The pause_checkout kill switch: a plan switch charges like a purchase.
   const paused = pauseCheck(components.backend)
+  /** Whether the backend keeps the plan changes that wait for the period's end (billing/pipeline/planned.ts), as the provider keeps none. */
+  const backendPlans = !adapter.capabilities.scheduledChanges
+
   /** The provider's discounts API, or the refusal where it has none. */
   const discountApi = (what: string) => {
     requireProviderAccess(what)
@@ -85,7 +90,10 @@ export function createSubscriptions(
    * date that has already passed (the change applied, the pause ended).
    * Where the backend keeps the records the row holds the provider's own
    * plan change and resume date, as of the provider's time: a lifecycle
-   * answer recorded since stands over them, else they do.
+   * answer recorded since stands over them, else they do. A plan change the
+   * backend keeps for the provider is the row's alone, and stands until it is
+   * made, taken back or overtaken, past its date too (a renewal that is
+   * late).
    */
   const withChanges = async <Row extends Pick<BillingSubscription, 'id' | 'updatedAt' | 'pendingChange' | 'resumesAt'>>(ctx: RunQueryCtx, rows: Row[]): Promise<Array<Row & SubscriptionChange>> => {
     if (rows.length === 0) return []
@@ -96,7 +104,7 @@ export function createSubscriptions(
       const current = change && change.modifiedAt >= row.updatedAt ? change : undefined
       const wanted = current ? current.pendingChange : row.pendingChange
       const resuming = current ? current.resumesAt : row.resumesAt
-      const pending = wanted && wanted.appliesAt > now ? wanted : null
+      const pending = backendPlans ? row.pendingChange : wanted && wanted.appliesAt > now ? wanted : null
       return {
         ...row,
         pendingChange: pending ? { productId: pending.productId, appliesAt: pending.appliesAt } : null,
@@ -105,13 +113,62 @@ export function createSubscriptions(
     })
   }
 
+  // --- Plan changes the backend keeps, where the provider keeps none ---
+
+  /** The outbox runner's handle, which makes a kept change when it is due. */
+  const runnerHandle = () => createFunctionHandle(makeFunctionReference<'action'>(RUN_BILLING_EFFECTS_FUNCTION)).catch(() => undefined)
+
+  /**
+   * Keep a plan change for the end of the period paid for. The subscription
+   * is read from the provider first, as the records may be behind a change
+   * made just now: one set to cancel, or on the plan already, is refused.
+   */
+  const planLater = async (ctx: RunWriteCtx, subscriptionId: string, productId: string): Promise<UpdatedSubscription> => {
+    const read = await adapterCall('plan change', () => adapter.client().getSubscription(subscriptionId))
+    if (read.status === 'ended') throw backendError('invalid_input', { field: 'subscriptionId' }, '[nuxt-backend] changePlan: this subscription has ended.')
+    if (read.productId === productId) throw backendError('invalid_input', { field: 'plan', reason: 'current_plan' }, '[nuxt-backend] changePlan: the subscription is on this plan already.')
+    if (read.cancelAtPeriodEnd) throw backendError('invalid_input', { field: 'subscriptionId', reason: 'cancel_scheduled' }, '[nuxt-backend] changePlan: this subscription is set to cancel at the end of its period, so no change can wait for it.')
+    if (read.currentPeriodEnd === null) throw backendError('unavailable', { service: 'billing', reason: 'provider_refused' }, `[nuxt-backend] changePlan: ${adapter.name} names no end of the paid period yet. Try again shortly.`)
+    const pendingChange = { productId, appliesAt: read.currentPeriodEnd }
+    const runEffects = await runnerHandle()
+    await ctx.runMutation(components.backend.pipeline.planChange, { provider: adapter.name, subscriptionId, fromProductId: read.productId, ...pendingChange, ...(runEffects ? { runEffects } : {}) })
+    return updatedAs(read, { pendingChange, resumesAt: read.resumesAt })
+  }
+
+  /** Take back a plan change the backend keeps: the provider never heard of it, so nothing there can refuse. */
+  const dropPlanned = async (ctx: RunWriteCtx, subscription: BillingSubscription): Promise<UpdatedSubscription> => {
+    const runEffects = await runnerHandle()
+    await ctx.runMutation(components.backend.pipeline.dropPlannedChange, { provider: adapter.name, subscriptionId: subscription.id, ...(runEffects ? { runEffects } : {}) })
+    return updatedAs(subscription, { pendingChange: null, resumesAt: subscription.resumesAt })
+  }
+
+  /** Make a lifecycle change at the provider, or in the backend where it is one the backend keeps. The answer is the subscription as the change left it. */
+  const applyChange = async (ctx: RunWriteCtx, userId: string, subscription: BillingSubscription, change: LifecycleChange, operation: string): Promise<UpdatedSubscription> => {
+    if (backendPlans) {
+      if (change.kind === 'plan' && change.atPeriodEnd && change.productId) return planLater(ctx, subscription.id, change.productId)
+      if (change.kind === 'cancel_pending') return dropPlanned(ctx, subscription)
+    }
+    const updated = await applyLifecycleChange(adapter, subscription.id, change, operation, subscription.currentPeriodEnd)
+    // A scheduled plan change or a resume date reads back before its webhook lands.
+    await recordApplied(ctx, userId, updated)
+    return updated
+  }
+
   // --- Subscription lifecycle ---
+
+  /** The subscription, unless a provider the app no longer bills with holds it. */
+  const refuseFormer = (subscription: BillingSubscription): BillingSubscription => {
+    if (subscription.provider === adapter.name) return subscription
+    throw backendError('invalid_input', { field: 'subscriptionId', reason: 'former_provider' }, `[nuxt-backend] Subscription ${subscription.id} is at ${subscription.provider}, and this app bills with ${adapter.name} now: cancel or change it in ${subscription.provider}'s customer portal or dashboard.`)
+  }
 
   /**
    * The subscription a lifecycle operation acts on, read from the component's
    * synced table. Never the upstream single-subscription read: that one is a
    * `.unique()` and throws the moment an entity holds two live subscriptions,
-   * which is exactly the case `multipleSubscriptions` exists for.
+   * which is exactly the case `multipleSubscriptions` exists for. One at a
+   * former provider is refused: the provider the app bills with does not
+   * know its id, so it is changed where it was bought.
    */
   const resolveSubscription = async (
     ctx: RunQueryCtx,
@@ -124,11 +181,16 @@ export function createSubscriptions(
       if (!found) {
         throw backendError('forbidden', { reason: 'not_owner' }, `[nuxt-backend] Subscription ${subscriptionId} is not on this billing account.`)
       }
-      return found
+      return refuseFormer(found)
     }
-    const live = all.filter(subscription =>
+    const running = all.filter(subscription =>
       subscription.endedAt == null && subscription.status !== 'ended')
+    const own = running.filter(subscription => subscription.provider === adapter.name)
+    // One whose first payment never went through is not meant while another runs.
+    const started = own.filter(subscription => subscription.status !== 'incomplete')
+    const live = started.length > 0 ? started : own
     if (live.length === 0) {
+      if (running[0]) return refuseFormer(running[0])
       throw backendError('invalid_input', { field: 'subscriptionId' }, '[nuxt-backend] No subscription to change — this billing account has none running.')
     }
     if (live.length > 1) {
@@ -166,7 +228,7 @@ export function createSubscriptions(
     ctx: RunWriteCtx & { auth?: Auth },
     operation: string,
     options: SubscriptionTarget,
-    change: LifecycleChange | (() => LifecycleChange),
+    change: LifecycleChange | ((subscription: BillingSubscription) => LifecycleChange),
     refuse?: (subscription: BillingSubscription) => void | Promise<void>,
     purchase = false,
   ): Promise<UpdatedSubscription> => {
@@ -181,27 +243,24 @@ export function createSubscriptions(
     const subscription = await resolveSubscription(ctx, userId, options.subscriptionId)
     await refuseFreePlan(ctx, operation, subscription)
     await refuse?.(subscription)
-    const wanted = typeof change === 'function' ? change() : change
-    const updated = await applyLifecycleChange(adapter, subscription.id, wanted, operation, subscription.currentPeriodEnd)
-    // The response is the subscription as the change left it: a scheduled
-    // plan change or a resume date reads back before its webhook lands.
-    await recordApplied(ctx, userId, updated)
+    const wanted = typeof change === 'function' ? change(subscription) : change
+    const updated = await applyChange(ctx, userId, subscription, wanted, operation)
     // The billing manager who made it acted; the webhook that follows records the provider's side.
     const productId = wanted.kind === 'plan' ? wanted.productId : undefined
     await recordEvent(ctx, userId, { type: 'billing.plan_changed', targetId: subscription.id, data: { change: wanted.kind, ...(productId ? { productId } : {}) } })
     return updated
   }
 
-  /**
-   * Whether a plan change leaves a yearly price for a monthly one. A
-   * yearly price grants its whole year's credits when the year starts, so
-   * such a change waits for the paid year's end: made at once, it would
-   * hand back most of the year's price while the year's credits stay spent.
-   */
-  const leavesPaidYear = async (ctx: RunWriteCtx, from: string, to: Pick<ProductView, 'interval'>): Promise<boolean> => {
-    if (to.interval !== 'month') return false
-    const current = await reads.product(ctx, from)
-    return current?.interval === 'year'
+  const inTrial = (subscription: BillingSubscription): boolean => subscription.status === 'trialing' || (subscription.trialEnd ?? 0) > Date.now()
+
+  /** Whether a change of the subscription to a product waits for the end of the period paid for ({@link planChangeRule}). */
+  const waitsForPeriod = async (ctx: RunQueryCtx, subscription: BillingSubscription, to: Pick<ProductView, 'interval' | 'prices'>): Promise<boolean> => {
+    const current = await reads.product(ctx, subscription.productId)
+    const own = to.prices.find(price => price.currency === subscription.currency?.toLowerCase())
+    // Billed in a currency the catalog doesn't price (Dodo converts it): the catalog's own prices compare.
+    const price = own ?? to.prices[0]
+    const from = own ? subscription : current?.prices.find(entry => entry.currency === price?.currency)
+    return planChangeRule({ interval: current?.interval, amount: from?.amount, currency: from?.currency }, { interval: to.interval, amount: price?.amount, currency: price?.currency }, { trial: inTrial(subscription) }) !== null
   }
 
   /**
@@ -222,7 +281,8 @@ export function createSubscriptions(
   const changePlan: BillingDomain['changePlan'] = (ctx, { plan, interval, proration, subscriptionId }) => {
     let productId: string | undefined
     let atPeriodEnd = proration === 'next_period'
-    return changeSubscription(ctx, 'plan change', { subscriptionId }, () => ({ kind: 'plan', productId, atPeriodEnd }), async (subscription) => {
+    let trial: 'keep' | 'end' | undefined
+    return changeSubscription(ctx, 'plan change', { subscriptionId }, () => ({ kind: 'plan', productId, atPeriodEnd, trial }), async (subscription) => {
       productId = productOfItem(catalogIds, { plan, interval })
       if (productId === subscription.productId) {
         throw backendError('invalid_input', { field: 'plan', reason: 'current_plan' }, `[nuxt-backend] changePlan: the subscription is on \`${plan}\` already.`)
@@ -232,9 +292,10 @@ export function createSubscriptions(
       if (!target?.interval) {
         throw backendError('invalid_input', { field: 'plan' }, '[nuxt-backend] changePlan: `plan` is no recurring plan that `npx nuxt-backend billing sync` has loaded yet.')
       }
-      // From a yearly price to a monthly one: at the paid year's end, whatever proration was asked for.
-      atPeriodEnd ||= await leavesPaidYear(ctx, subscription.productId, target)
-      if (atPeriodEnd) requireCapability('scheduledChanges', 'change a plan at the period\'s end')
+      // A cheaper price, or a monthly one after a yearly one: at the paid period's end, whatever proration was asked for.
+      atPeriodEnd ||= await waitsForPeriod(ctx, subscription, target)
+      // A trial carries over to a plan whose own would still run; else the change ends it, where the provider can.
+      if (!atPeriodEnd && inTrial(subscription)) trial = !adapter.capabilities.endsTrial || trialRunsAt(target.trial, subscription.createdAt, Date.now()) ? 'keep' : 'end'
     }, true)
   }
 
@@ -287,7 +348,7 @@ export function createSubscriptions(
   }
 
   const resumeSubscription: BillingDomain['resumeSubscription'] = (ctx, options = {}) =>
-    changeSubscription(ctx, 'resume', options, { kind: 'resume' })
+    changeSubscription(ctx, 'resume', options, ({ status }) => ({ kind: 'resume', scheduled: status !== 'paused' }))
 
   /**
    * Put a catalog discount on an entity's subscription, from server code
@@ -310,12 +371,10 @@ export function createSubscriptions(
     if (found && !found.productIds.includes(subscription.productId)) {
       throw backendError('invalid_input', { field: 'discount' }, `[nuxt-backend] applyDiscount: discount '${found.key}' does not apply to this subscription's plan.`)
     }
-    const updated = await applyLifecycleChange(adapter, subscription.id, { kind: 'discount', discountId: found?.id ?? null }, 'discount change', subscription.currentPeriodEnd)
-    await recordApplied(ctx, entityId, updated)
-    return updated
+    return applyChange(ctx, entityId, subscription, { kind: 'discount', discountId: found?.id ?? null }, 'discount change')
   }
 
-  return { discounts, applyDiscount, withChanges, subscriptionToChange, resolveSubscription, changePlan, cancelSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }
+  return { discounts, applyDiscount, withChanges, waitsForPeriod, subscriptionToChange, resolveSubscription, changePlan, cancelSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }
 }
 
 export type BillingSubscriptions = ReturnType<typeof createSubscriptions>

@@ -38,6 +38,7 @@ export const HUBS = {
   '#hub/component-api': 'src/convex/components/backend/_generated/api.ts',
   '#hub/billing': 'src/convex/billing/index.ts',
   '#hub/referrals': 'src/convex/billing/referrals/index.ts',
+  '#hub/plan-change': 'src/convex/billing/plan-change.ts',
   '#hub/billing-records': 'src/convex/billing/types/records.ts',
   '#hub/billing-sync': 'src/cli/billing/sync.ts',
   '#hub/convex-cli': 'src/convex-cli.ts',

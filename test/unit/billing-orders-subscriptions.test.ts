@@ -29,7 +29,7 @@ const components = {
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, `ref:${name}`])),
     gifts: Object.fromEntries(['create', 'activePass', 'get'].map(name => [name, `ref:gifts.${name}`])),
     records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'customerEntities', 'openCheckout', 'openCheckoutOf', 'recordCheckout', 'dropCheckout', 'ordersOf', 'orderOf', 'usageOf', 'keepInvoice', 'askRefund', 'refundNotMade', 'effectRecords', 'recordConsent'].map(name => [name, `ref:records.${name}`])),
-    subscriptions: Object.fromEntries(['recordConsent', 'purchasedAt', 'markOnce'].map(name => [name, `ref:lifecycle.${name}`])),
+    subscriptions: Object.fromEntries(['recordConsent', 'purchasedAt', 'isMarked', 'markOnce', 'withdrawablePacks'].map(name => [name, `ref:lifecycle.${name}`])),
     ledger: { setPlanState: 'ref:ledger.setPlanState' },
     consents: { latest: 'ref:consents.latest' },
   },
@@ -84,6 +84,7 @@ function authTables(claims: Record<string, unknown> | null, stored: { role?: str
     if (ref !== 'ref:findOne') return undefined
     const model = (args as { model?: string } | undefined)?.model
     if (model === 'user') return claims ? { role: stored.role ?? claims.role ?? 'user', banned: false } : null
+    if (model === 'session') return claims ? { userId: claims.subject } : null
     return model === 'member' && claims ? { role: 'owner' } : null
   }
 }
@@ -127,6 +128,7 @@ const DAY = 24 * 60 * 60 * 1000
 
 /** One live subscription as the records hold it. */
 const liveSubscription = {
+  provider: 'polar',
   subscriptionId: 'sub_1',
   entityId: 'u1',
   productId: 'prod_a',
@@ -244,6 +246,18 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
     expect(patched()).toEqual([['sub_1', { product_id: 'prod_b', proration_behavior: 'invoice' }]])
   })
 
+  it.each([
+    ['a dearer plan, at the price it is billed', { productId: 'prod_b', amount: 1900 }, 'next_period'],
+    ['a dearer plan, billed in a currency the catalog does not price', { productId: 'prod_b', amount: 164_000, currency: 'inr' }, 'next_period'],
+    ['the same plan at a price no longer sold', { productId: 'prod_b', amount: 500 }, 'invoice'],
+    ['a dearer plan in its trial, which nobody paid for', { productId: 'prod_b', amount: 1900, status: 'trialing', trialEnd: Date.now() + DAY }, 'invoice'],
+  ])('changePlan to a cheaper plan from %s is asked of the provider as it should be', async (_, held, sent) => {
+    const billing = make()
+    withSubscriptions([{ ...liveSubscription, ...held }])
+    await billing.changePlan(makeCtx() as never, { plan: 'a', proration: 'invoice' })
+    expect(patched()).toEqual([['sub_1', { product_id: 'prod_a', proration_behavior: sent }]])
+  })
+
   it('refuses a switch to a credit pack\'s key, and to a plan no sync has loaded', async () => {
     const billing = make()
     withSubscriptions()
@@ -316,6 +330,29 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
     expect(api.calls).toEqual([])
   })
 
+  it('refuses to change a subscription a former provider holds, and never asks the current one about it', async () => {
+    const billing = make({ lifecycle: { withdrawal: true } })
+    const former = { ...liveSubscription, provider: 'stripe', subscriptionId: 'sub_former', productId: 'price_a', createdAt: Date.now() - DAY, currentPeriodStart: Date.now() - DAY }
+    withSubscriptions([former])
+    const refused = { data: { code: 'invalid_input', field: 'subscriptionId', reason: 'former_provider' } }
+    for (const options of [{}, { subscriptionId: 'sub_former' }]) {
+      await expect(billing.cancelSubscription(makeCtx() as never, options)).rejects.toMatchObject(refused)
+      await expect(billing.changePlan(makeCtx() as never, { plan: 'b', interval: 'month', ...options })).rejects.toMatchObject(refused)
+      await expect(billing.pauseSubscription(makeCtx() as never, { ...options, resumesAt: new Date(Date.now() + 90 * DAY) })).rejects.toMatchObject(refused)
+      await expect(billing.applyDiscount(makeCtx() as never, { entityId: 'u1', discount: null, ...options })).rejects.toMatchObject(refused)
+    }
+    // The withdrawal button is not shown for one it could not end.
+    records.answers['lifecycle.withdrawablePacks'] = []
+    expect(await invoke(billing.api.getWithdrawal)(makeCtx(), {})).toEqual({ periods: [] })
+    expect(api.calls).toEqual([])
+
+    // Beside one of the provider's own, it is not the one meant, and hides nothing.
+    withSubscriptions([former, liveSubscription])
+    await billing.cancelSubscription(makeCtx() as never)
+    expect(patched().map(([id]) => id)).toEqual(['sub_1'])
+    expect(await invoke(billing.api.getBilling)(makeCtx(), {})).toMatchObject({ subscription: { id: 'sub_1' } })
+  })
+
   it('uncancelSubscription flips the cancel flag back off', async () => {
     const billing = make()
     withSubscriptions([{ ...liveSubscription, cancelAtPeriodEnd: true }])
@@ -337,13 +374,13 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
     expect(patched()).toHaveLength(1)
   })
 
-  it('resumeSubscription resumes immediately', async () => {
+  it('resumeSubscription takes back a pause that has not started: Polar resumes only a paused subscription', async () => {
     const billing = make()
     withSubscriptions()
 
     await billing.resumeSubscription(makeCtx() as never)
 
-    expect(patched()).toEqual([['sub_1', { resume: true }]])
+    expect(patched()).toEqual([['sub_1', { pause_at_period_end: false }]])
   })
 
   it('acts on a paused subscription — pause/resume statuses stay manageable', async () => {
@@ -372,6 +409,41 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
 
     await billing.cancelSubscription(makeCtx() as never, { subscriptionId: 'sub_2' })
     expect(patched().map(([id]) => id)).toEqual(['sub_2'])
+
+    // One whose first payment never went through does not make two of a paid plan.
+    withSubscriptions([{ ...liveSubscription, subscriptionId: 'sub_unpaid', status: 'incomplete' }, liveSubscription])
+    await billing.cancelSubscription(makeCtx() as never)
+    expect(patched().at(-1)![0]).toBe('sub_1')
+  })
+
+  it('reads the plan that runs, past one whose first payment never went through', async () => {
+    const billing = make()
+    const unpaid = { ...liveSubscription, subscriptionId: 'sub_unpaid', status: 'incomplete' }
+    withSubscriptions([unpaid, liveSubscription])
+    expect(await invoke(billing.api.getBilling)(makeCtx(), {})).toMatchObject({ subscription: { id: 'sub_1' } })
+    withSubscriptions([unpaid])
+    expect(await invoke(billing.api.getBilling)(makeCtx(), {})).toMatchObject({ subscription: null })
+  })
+
+  it('keeps what a former provider\'s plan gives through a refresh, until that plan ends', async () => {
+    const billing = make()
+    const reports = { benefitId: 'local:reports', type: 'feature_flag', metadata: { feature: 'reports' } }
+    const written = async (subscriptions: Array<Record<string, unknown>>, cached: Record<string, unknown> | null) => {
+      withSubscriptions(subscriptions)
+      const calls: Array<Record<string, unknown>> = []
+      const ctx = makeCtx() as unknown as { runQuery: (ref: string, args: unknown) => Promise<unknown>, runMutation: (ref: string, args: Record<string, unknown>) => Promise<unknown> }
+      const { runQuery } = ctx
+      ctx.runQuery = async (ref, args) => (ref === 'ref:getByUser' ? cached : runQuery(ref, args))
+      ctx.runMutation = async (ref, args) => void (ref === 'ref:ledger.setPlanState' && calls.push(args))
+      await invoke(billing.api.syncEntitlements)(ctx, {})
+      return (calls[0]!.benefits as Array<{ benefitId: string }>).map(benefit => benefit.benefitId)
+    }
+    const former = { ...liveSubscription, provider: 'stripe', productId: 'price_former' }
+    const cached = { activeProductIds: ['price_former'], benefits: [reports], meters: [] }
+    expect(await written([former], cached)).toEqual(['local:reports'])
+    // Nothing cached for that plan: nothing of another's is taken for it.
+    expect(await written([former], { ...cached, activeProductIds: ['prod_a'] })).toEqual([])
+    expect(await written([{ ...former, endedAt: Date.now() - 1, status: 'ended' }], cached)).not.toContain('local:reports')
   })
 
   it('refuses a subscriptionId from another billing account', async () => {
@@ -641,7 +713,7 @@ describe('refunds', () => {
 
   beforeEach(() => {
     records.answers['records.orderOf'] = order
-    records.answers['records.askRefund'] = { state: 'asked' }
+    records.answers['records.askRefund'] = { state: 'asked', key: 'refund:order_1' }
   })
 
   it('refunds the whole refundable amount by default', async () => {
@@ -782,6 +854,13 @@ describe('checkout customization', () => {
     expect(opened()).toHaveLength(1)
   })
 
+  it('sells a plan to an entity whose running one is at a former provider', async () => {
+    const billing = make()
+    withSubscriptions([{ ...liveSubscription, provider: 'stripe', subscriptionId: 'sub_former', productId: 'price_a' }])
+    await invoke(billing.api.createCheckout)(makeCtx(), { plan: 'b', ...landing })
+    expect(opened()).toHaveLength(1)
+  })
+
   it('sells a plan once the held one ended, and any plan with multipleSubscriptions', async () => {
     const ended = make()
     withSubscriptions([endedSubscription])
@@ -892,6 +971,13 @@ describe('one trial per owner, across workspaces', () => {
     expect(called('POST', 'customers').map(call => call.body.owner)).toEqual([{ email: 'delivered+accounts@resend.dev' }, { email: 'u1@example.com', name: 'Accounts' }])
   })
 
+  // The customer outlives the checkout: whoever holds its owner's address reaches it at Polar.
+  it('leaves an address a client sent out of the workspace\'s customer', async () => {
+    const { billing, ctx } = workspaceBilling({})
+    await invoke(billing.api.createCheckout)(ctx, { ...sent, prefill: { email: 'someone-else@example.com' } })
+    expect(called('POST', 'customers').map(call => call.body.owner)).toEqual([{ email: 'u1@example.com', name: 'Ada' }])
+  })
+
   it('makes the workspace\'s customer with the billing address the app\'s own resolver names', async () => {
     const { billing, ctx } = workspaceBilling({}, { resolveEntity: async () => ({ id: 'org-1', kind: 'workspace', email: 'delivered+studio@resend.dev' }) })
     await billing.checkout(ctx as never, sent)
@@ -915,7 +1001,7 @@ describe('one trial per owner, across workspaces', () => {
 
     await billing.checkout(ctx as never, { ...sent, trial: { interval: 'day', count: 7 } })
 
-    expect(ctx.runMutation).toHaveBeenCalledWith('ref:claimTrial', { ownerUserId: 'u1', entityId: 'org-1', holdMs: 3_600_000 })
+    expect(ctx.runMutation).toHaveBeenCalledWith('ref:claimTrial', { ownerUserId: 'u1', entityId: 'org-1', holdMs: 3_900_000 })
     expect(opened()[0]).toMatchObject({ allow_trial: false })
   })
 
@@ -996,6 +1082,7 @@ describe('server-authoritative checkout', () => {
       expect(await refusal({ metadata: { [key]: 'x' } }), key).toEqual({ code: 'invalid_input', field: 'metadata' })
     }
     expect(await refusal({ metadata: { ['k'.repeat(41)]: 'x' } })).toEqual({ code: 'invalid_input', field: 'metadata' })
+    for (const key of ['entity_id]', 'a[b', '[']) expect(await refusal({ metadata: { [key]: 'x' } }), key).toEqual({ code: 'invalid_input', field: 'metadata' })
     expect(await refusal({ metadata: { note: 'x'.repeat(501) } })).toEqual({ code: 'invalid_input', field: 'metadata' })
     expect(await refusal({ metadata: Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`k${i}`, 'v'])) }))
       .toEqual({ code: 'invalid_input', field: 'metadata' })
@@ -1034,7 +1121,7 @@ describe('server-authoritative checkout', () => {
     await invoke(billing.api.createCheckout)(makeCtx(), {
       ...sent,
       metadata: { plan_page: 'pricing' },
-      utm: { source: '  newsletter ', medium: '', campaign: 'c'.repeat(150), content: 'hero' },
+      utm: { source: '  newsletter ', medium: '', campaign: 'c'.repeat(150), content: 'hero', term: `${'t'.repeat(99)}🎨` },
     })
 
     expect(opened()[0]!.metadata).toStrictEqual({
@@ -1044,8 +1131,11 @@ describe('server-authoritative checkout', () => {
       utm_source: 'newsletter',
       utm_campaign: 'c'.repeat(100),
       utm_content: 'hero',
+      utm_term: 't'.repeat(99),
       // The entity every delivery of the order carries back.
       entity_id: 'u1',
+      // The checkout's own key, which tells what the app sold.
+      checkout_key: expect.any(String),
     })
     // No trial the client could have asked for.
     expect(opened()[0]).not.toHaveProperty('trial_interval')
@@ -1236,6 +1326,29 @@ describe('multipleSubscriptions', () => {
     expect(result.subscription).not.toHaveProperty('productId')
     expect(result.subscriptions).toEqual([result.subscription])
     expect(result.plan).toBe('a')
+  })
+
+  it.each(['stripe', 'dodo', 'creem'] as const)('names the paid plan %s still bills after the app changed its provider, and reads it as no plan of this one', async (provider) => {
+    const former = { ...first, provider, subscriptionId: 'sub_former', productId: 'price_b_year' }
+    const billing = make({ products: { sandbox: { polar: { products: IDS, meters: {} }, [provider]: { products: { 'b:year': 'price_b_year' }, superseded: { price_a_old: 'a' }, meters: {} } } } } as never)
+    expect(await readBilling(billing, [former])).toMatchObject({ subscription: null, subscriptions: [], former: { provider, plan: 'b', endsAt: null } })
+    // Beside a plan bought here since: both are paid.
+    expect(await readBilling(billing, [former, first])).toMatchObject({ subscription: { id: 'sub_1' }, former: { provider, plan: 'b' } })
+    // By an id the catalog replaced there, or one the app holds no more.
+    expect((await readBilling(billing, [{ ...former, productId: 'price_a_old' }])).former).toMatchObject({ plan: 'a' })
+    expect((await readBilling(billing, [{ ...former, productId: 'price_gone' }])).former).toMatchObject({ plan: null })
+    // One set to end is over once its date passes; a trial past its end went on there.
+    const endsAt = Date.now() + DAY
+    expect((await readBilling(billing, [{ ...former, cancelAtPeriodEnd: true, currentPeriodEnd: endsAt }])).former).toEqual({ provider, plan: 'b', endsAt })
+    expect((await readBilling(billing, [{ ...former, status: 'trialing', trialEnd: Date.now() - DAY }])).former).toMatchObject({ plan: 'b' })
+  })
+
+  it('names no former plan where none is paid: over, unpaid, free or this provider\'s own', async () => {
+    const billing = make()
+    const former = { ...first, provider: 'stripe', subscriptionId: 'sub_former', productId: 'price_a' }
+    for (const row of [first, { ...former, status: 'ended', endedAt: Date.now() - DAY }, { ...former, status: 'incomplete' }, { ...former, amount: 0 }, { ...former, extra: true }, { ...former, cancelAtPeriodEnd: true, currentPeriodEnd: Date.now() - DAY }]) {
+      expect((await readBilling(billing, [row])).former).toBeNull()
+    }
   })
 
   it('lists every live one, the current one first and readable on its own', async () => {

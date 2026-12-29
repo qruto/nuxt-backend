@@ -369,6 +369,7 @@ interface UsePasskeysReturn {
 interface Passkey {
   id: string
   credentialID?: string
+  userId?: string
   name?: string | null
   deviceType?: string
   backedUp?: boolean
@@ -618,7 +619,7 @@ interface AdmitResult {
   admitted: string[]
   skipped: {
     email: string
-    reason: 'account' | 'malformed' | 'reserved'
+    reason: 'account' | 'malformed' | 'reserved' | 'unsubscribed'
   }[]
 }
 
@@ -916,6 +917,7 @@ interface UseBillingReturn {
   isSubscribed: ComputedRef<boolean>
   isFree: ComputedRef<boolean>
   pass: ComputedRef<GiftedPass | null>
+  former: ComputedRef<FormerPlan | null>
   isLoading: ComputedRef<boolean>
   isReady: ComputedRef<boolean>
   isPending: ComputedRef<boolean>
@@ -936,7 +938,11 @@ interface UseBillingReturn {
   isFinishingCheckout: ComputedRef<boolean>
   hasFailedCheckout: ComputedRef<boolean>
   pendingChange: ComputedRef<PendingPlanChange | null>
-  changeOf: (price: Required<PlanPrice> & { trial?: PricedTrial | null }) => PlanChangePreview | null
+  changeOf: (price: Required<PlanPrice> & {
+    trial?: PricedTrial | null
+    amount?: number
+    currency?: string
+  }) => PlanChangePreview | null
   checkout: (item: CheckoutItem, options?: CheckoutOptions) => Promise<string>
   portal: (options?: { returnUrl?: string, redirect?: boolean }) => Promise<string>
   changePlan: (price: PlanPrice, options?: ChangePlanOptions) => Promise<void>
@@ -977,6 +983,14 @@ interface GiftedPass {
   trial?: true
 }
 
+// A plan that still runs at the provider the app billed with before it changed
+// `BILLING_PROVIDER`
+interface FormerPlan {
+  provider: BillingProviderName
+  plan: string | null
+  endsAt: number | null
+}
+
 // What a provider's API can do, as values
 interface BillingCapabilities {
   pause: 'none' | 'until-resumed' | 'until-date'
@@ -984,6 +998,7 @@ interface BillingCapabilities {
   invoices: 'none' | 'link' | 'pdf'
   redirect: 'plain' | 'signed'
   scheduledChanges: boolean
+  endsTrial: boolean
   trials: boolean
   discounts: 'none' | 'catalog' | 'codes'
   meters: boolean
@@ -1015,7 +1030,7 @@ interface PlanChangePreview {
   appliesAt: Date | null
   proration: 'now' | 'none'
   trial: boolean
-  rule: 'paid_year' | null
+  rule: 'cheaper' | 'paid_year' | null
 }
 
 // A plan's price, by its keys
@@ -1067,7 +1082,7 @@ interface Campaign {
 
 // Per-call options for UseBillingReturn.changePlan
 interface ChangePlanOptions extends SubscriptionTargetOptions {
-  proration?: ClientProrationBehavior // How to settle the mid-period difference
+  proration?: ClientProrationBehavior // Both settle the mid-period difference now
 }
 
 // What `cancelSubscription` answers
@@ -1168,6 +1183,7 @@ interface Billing {
   subscription: Subscription | null
   subscriptions: Subscription[]
   pass: PlanPass | null
+  former: FormerPlan | null
   credits: CreditBalance[]
   checkout: OpenCheckout | null
 }
@@ -2219,6 +2235,8 @@ interface ProviderPagerOptions {
   limit?: MaybeRefOrGetter<number | undefined> // Records per page
   immediate?: boolean // Load the first page on mount. Default `true`
   enabled?: () => boolean // While this is `false` the pager stays empty and never calls out
+  // While this is `true` and `enabled` is not, it is not known yet who reads
+  settling?: () => boolean
   // Extra reactive inputs that should reload from page 1 when they change
   watchSources?: () => unknown
   // Who reads: when it changes, the history on screen is another billing entity's, so it clears

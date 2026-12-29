@@ -21,7 +21,7 @@ export default defineNuxtPlugin({
         if (seen.has(error)) return
         seen.add(error)
       }
-      // fallow-ignore-next-line security-sink -- destination is the dev server's own same-origin route constant, never input; verified 2026-10-19
+      // fallow-ignore-next-line security-sinks -- destination is the dev server's own same-origin route constant, never input; verified 2026-10-19
       void fetch(LOCAL_LOG_ROUTE, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

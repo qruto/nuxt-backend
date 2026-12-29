@@ -1,9 +1,10 @@
 import { computed, type ComputedRef, type MaybeRefOrGetter, toValue } from 'vue'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
+import { contactHref } from '../../core/utils/contact-href'
 import { displayName } from '../../core/utils/format'
 import type { BackendError } from '../../core/utils/backend-error'
-import { contactHref, hostLineOf, type LegalProcessor, type LegalStoredItem, useConsentVersions, useLegalTable } from '../components/legal'
+import { hostLineOf, type LegalProcessor, type LegalStoredItem, useConsentVersions, useLegalTable } from '../components/legal'
 
 // The headless composables of the legal components: each returns what its
 // component renders, from `appConfig.backend.legal`, the capabilities the

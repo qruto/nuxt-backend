@@ -16,6 +16,8 @@ export const BILLING_FINDINGS = {
   'billing-meter-mirror': { title: 'Meter mirror' },
   // What a billing delivery owed the rest of the app that ran out of tries: the component's outbox keeps it until `doctor --fix` runs it again.
   'billing-effects': { title: 'Billing effects', fixable: true },
+  // A billing delivery whose event the adapter could not read: answered 2xx, so the provider never sends it again.
+  'billing-unreadable': { title: 'Unreadable billing deliveries' },
   // A sweep the component still wakes after backend.ts dropped its domain; the row goes by hand.
   'billing-sweep-handle': { title: 'Sweep handles' },
   'billing-organization': { title: 'Billing organization' },
@@ -48,8 +50,8 @@ export const BILLING_FINDINGS = {
   'billing-promotion-portal': { title: 'Promotions and plan changes' },
   // Each paid plan price and pack has its id in billing.generated.ts, under the provider sold with and shaped as its own (on Polar, only the shape: Polar's organization checks say the rest).
   'billing-adapter-ids': { title: 'Provider product ids', prod: 'fail' },
-  // Stripe, Creem: BILLING_ACCESS_TOKEN is a key of the environment billed (test or live). Dev only: production's key is not read.
-  'billing-adapter-token': { title: 'Provider key' },
+  // Stripe, Creem: BILLING_ACCESS_TOKEN is a key of the environment billed (test or live); under --prod the shell's, since production's own is not read.
+  'billing-adapter-token': { title: 'Provider key', prod: 'fail' },
   // Stripe: a promotion of the catalog not synced yet. Dodo, Creem: they take none.
   'billing-adapter-promotions': { title: 'Promotions on the provider' },
   // Stripe, Dodo, Creem: a plan's usage prices are Polar's, billed nowhere there.

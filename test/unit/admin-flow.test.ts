@@ -5,6 +5,7 @@ import { adminAc, defaultStatements, userAc } from 'better-auth/plugins/admin/ac
 import { IMPERSONATION_TTL } from '#hub/constants'
 import { getBackendError } from '#hub/errors'
 import { administratorsOf, impersonationSeconds } from '../../src/convex/auth/plugins'
+import type { AuthBuildOptions } from '../../src/convex/auth/types'
 import { isAdministrator } from '../../src/convex/core/policy'
 import { authFlow } from '../helpers/auth-flow'
 
@@ -63,12 +64,135 @@ describe('an impersonation', () => {
     expect(lasts).toBeGreaterThan(IMPERSONATION_TTL - 60_000)
   })
 
+  describe('ends when it was to end, counted from its start', () => {
+    type Flow = Awaited<ReturnType<typeof authFlow>>
+    type SignedIn = Awaited<ReturnType<Flow['signedIn']>>
+    const MINUTE = 60_000
+    afterEach(() => vi.useRealTimers())
+
+    /** A visit opened now, and its credential as a script sends it: the session token alone, with none of the visit's cookies. */
+    async function visit(build: AuthBuildOptions = {}) {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      const flow = await authFlow({ build })
+      const ada = await flow.signedIn('ada@example.com')
+      const root = await flow.signedIn('root@example.com', { role: 'admin' })
+      const start = Date.now()
+      const response = await flow.post('/admin/impersonate-user', { userId: ada.userId }, { cookie: root.cookie })
+      const { session: { token } } = await response.json() as { session: { token: string } }
+      const row = () => flow.db.session!.find(session => session.token === token)
+      const read = async () => (await (await flow.get('/get-session', { bearer: token })).json() as { session: { expiresAt: string } } | null)
+      return { flow, root, ada, start, token, row, read }
+    }
+
+    it.each([
+      ['the package\'s thirty minutes', {}, 30],
+      ['the app\'s own ten', { admin: { impersonationSessionDuration: 600 } }, 10],
+      ['the app\'s own admin plugin\'s forty', { authOptions: { plugins: [admin({ impersonationSessionDuration: 2400 })] } }, 40],
+    ])('after %s, however often it is read', async (_name, build, minutes) => {
+      const { flow, start, token, row, read } = await visit(build as AuthBuildOptions)
+      const end = start + minutes * MINUTE
+      for (const at of [1, minutes / 2, minutes - 1]) {
+        vi.setSystemTime(start + at * MINUTE)
+        expect(new Date((await read())!.session.expiresAt).getTime()).toBe(end)
+        expect((await flow.get('/convex/token', { bearer: token })).status).toBe(200)
+        expect(new Date(row()!.expiresAt as Date).getTime()).toBe(end)
+      }
+      vi.setSystemTime(end + 1000)
+      expect(await read()).toBeNull()
+      expect((await flow.get('/convex/token', { bearer: token })).status).toBe(401)
+    })
+
+    it('also where its row was already moved further', async () => {
+      const { flow, start, token, row, read } = await visit()
+      row()!.expiresAt = new Date(start + 7 * 24 * 60 * MINUTE)
+      vi.setSystemTime(start + 31 * MINUTE)
+      expect((await flow.get('/organization/list', { bearer: token })).status).toBe(401)
+      expect(await read()).toBeNull()
+    })
+
+    it('in a function too: its token never outlives it', async () => {
+      const { flow, start, token } = await visit()
+      const expires = async () => {
+        const { token: jwt } = await (await flow.get('/convex/token', { bearer: token })).json() as { token: string }
+        return (JSON.parse(atob(jwt.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/'))) as { exp: number }).exp * 1000
+      }
+      expect(await expires()).toBeLessThanOrEqual(start + 15 * MINUTE)
+      vi.setSystemTime(start + 25 * MINUTE)
+      expect(await expires()).toBeLessThanOrEqual(start + 30 * MINUTE)
+      expect(await expires()).toBeGreaterThan(start + 29 * MINUTE)
+    })
+
+    it.each([
+      ['is banned', async (flow, root, boss) => flow.post('/admin/ban-user', { userId: root.userId }, { cookie: boss.cookie })],
+      ['is demoted', async (flow, root, boss) => flow.post('/admin/set-role', { userId: root.userId, role: 'user' }, { cookie: boss.cookie })],
+      ['is demoted by an edit of the account', async (flow, root, boss) => flow.post('/admin/update-user', { userId: root.userId, data: { role: 'user' } }, { cookie: boss.cookie })],
+      ['is deleted', async (flow, root, boss) => flow.post('/admin/remove-user', { userId: root.userId }, { cookie: boss.cookie })],
+      ['is signed out everywhere', async (flow, root, boss) => flow.post('/admin/revoke-user-sessions', { userId: root.userId }, { cookie: boss.cookie })],
+    ] as Array<[string, (flow: Flow, root: SignedIn, boss: SignedIn) => Promise<Response>]>)('at once when its administrator %s', async (_name, act) => {
+      const { flow, root, ada, row, token } = await visit()
+      const boss = await flow.signedIn('boss@example.com', { role: 'admin' })
+      const own = () => flow.db.session!.filter(session => session.userId === ada.userId && !session.impersonatedBy).length
+      const before = own()
+      expect((await act(flow, root, boss)).status).toBe(200)
+      expect(row()).toBeUndefined()
+      expect((await flow.get('/convex/token', { bearer: token })).status).toBe(401)
+      // The account's own sessions, and another administrator's, stay.
+      expect(own()).toBe(before)
+      expect((await flow.get('/get-session', { bearer: boss.token })).status).toBe(200)
+    })
+
+    it('not when its administrator changes to another administrator role, or an account of another name', async () => {
+      const { flow, root, ada, row } = await visit()
+      const boss = await flow.signedIn('boss@example.com', { role: 'admin' })
+      expect((await flow.post('/admin/set-role', { userId: root.userId, role: ['admin', 'user'] }, { cookie: boss.cookie })).status).toBe(200)
+      expect((await flow.post('/admin/set-role', { userId: ada.userId, role: 'user' }, { cookie: boss.cookie })).status).toBe(200)
+      expect(row()).toBeDefined()
+    })
+
+    it('while a person\'s own session is renewed as before', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      const flow = await authFlow()
+      const ada = await flow.signedIn('ada@example.com')
+      const before = new Date(flow.db.session![0]!.expiresAt as Date).getTime()
+      vi.setSystemTime(Date.now() + 2 * 24 * 60 * MINUTE)
+      expect((await flow.get('/get-session', { bearer: ada.token })).status).toBe(200)
+      expect(new Date(flow.db.session![0]!.expiresAt as Date).getTime()).toBeGreaterThan(before)
+    })
+  })
+
   it('takes an administrator role Better Auth\'s roles leave undefined, and lets it use the admin routes', async () => {
     const flow = await authFlow({ build: { admin: { adminRoles: ['admin', 'operator'] } } })
     const operator = await flow.signedIn('operator@example.com', { role: 'operator' })
     const member = await flow.signedIn('member@example.com')
     expect((await flow.get('/admin/list-users', { cookie: operator.cookie })).status).toBe(200)
     expect((await flow.get('/admin/list-users', { cookie: member.cookie })).status).toBe(403)
+  })
+
+  it('leaves the `admin` role no use of the admin routes once `adminRoles` leaves it out', async () => {
+    const flow = await authFlow({ build: { admin: { adminRoles: ['support'] } } })
+    const support = await flow.signedIn('support@example.com', { role: 'support' })
+    const former = await flow.signedIn('former@example.com', { role: 'admin' })
+    const ada = await flow.signedIn('ada@example.com')
+    expect((await flow.get('/admin/list-users', { cookie: former.cookie })).status).toBe(403)
+    expect((await flow.post('/admin/set-role', { userId: former.userId, role: 'support' }, { cookie: former.cookie })).status).toBe(403)
+    expect((await flow.post('/admin/impersonate-user', { userId: ada.userId }, { cookie: former.cookie })).status).toBe(403)
+    expect(flow.db.user!.find(user => user.id === former.userId)).toMatchObject({ role: 'admin' })
+    // The administrators the app names keep all of them.
+    expect((await flow.get('/admin/list-users', { cookie: support.cookie })).status).toBe(200)
+    expect((await flow.post('/admin/set-role', { userId: former.userId, role: 'user' }, { cookie: support.cookie })).status).toBe(200)
+    expect((await flow.post('/admin/impersonate-user', { userId: ada.userId }, { cookie: support.cookie })).status).toBe(200)
+  })
+
+  it('keeps the admin routes for an administrator named by id, and for a role the app defines itself', async () => {
+    const first = await authFlow()
+    const ada = await first.signedIn('ada@example.com', { role: 'admin' })
+    const byId = await authFlow({ db: first.db, build: { admin: { adminRoles: [], adminUserIds: [ada.userId] } } })
+    expect((await byId.get('/admin/list-users', { cookie: ada.cookie })).status).toBe(200)
+    // An app's own `roles` say what each may do, an `admin` outside `adminRoles` included.
+    const { ac, roles } = permissiveRoles()
+    const own = await authFlow({ build: { admin: { ac, roles: { ...roles, owner: roles.admin }, adminRoles: ['owner'] } } })
+    const helper = await own.signedIn('helper@example.com', { role: 'admin' })
+    expect((await own.get('/admin/list-users', { cookie: helper.cookie })).status).toBe(200)
   })
 
   it('keeps an app\'s shorter duration, and holds a longer or missing one to the package\'s', () => {
@@ -228,7 +352,7 @@ function signedInWith(flow: { db: Record<string, Array<Record<string, unknown>>>
   for (const row of flow.db.session!.filter(session => session.token === token)) row.signInMethod = method
 }
 
-describe('Better Auth\'s admin routes on a sandbox deployment', () => {
+describe('Better Auth\'s admin routes where administrators use a passkey', () => {
   it('refuse an administrator who still signs in with codes, and change nothing', async () => {
     const flow = await authFlow()
     vi.stubEnv('BACKEND_ENVIRONMENT', 'sandbox')
@@ -248,6 +372,20 @@ describe('Better Auth\'s admin routes on a sandbox deployment', () => {
     expect(flow.db.session!.filter(session => session.impersonatedBy)).toEqual([])
     expect(flow.db.user!.find(user => user.id === ada.userId)).toMatchObject({ role: 'user' })
     expect(flow.db.user!.find(user => user.id === ada.userId)?.banned).toBeFalsy()
+  })
+
+  it('hold the same rule on a preview with a public dev inbox', async () => {
+    const flow = await authFlow()
+    vi.stubEnv('BACKEND_ENVIRONMENT', 'preview')
+    vi.stubEnv('EMAIL_DEV_INBOX', '1')
+    const ada = await flow.signedIn('ada@example.com')
+    const root = await flow.signedIn('root@example.com', { role: 'admin', passkeyOnly: true })
+    signedInWith(flow, root.token, 'email-otp')
+    const refused = await flow.post('/admin/set-role', { userId: ada.userId, role: 'admin' }, { cookie: root.cookie })
+    expect(await refusal(refused)).toMatchObject({ code: 'forbidden', data: { reason: 'passkey_only_admin' } })
+    expect(flow.db.user!.find(user => user.id === ada.userId)).toMatchObject({ role: 'user' })
+    signedInWith(flow, root.token, 'passkey')
+    expect((await flow.post('/admin/set-role', { userId: ada.userId, role: 'admin' }, { cookie: root.cookie })).status).toBe(200)
   })
 
   it('let a passkey-only administrator in who signed in to this session with a passkey', async () => {
@@ -366,6 +504,43 @@ describe('the account fields an administrator may write', () => {
     expect(await refusal(await flow.post('/admin/update-user', { userId: other.userId, data }, { cookie: root.cookie }))).toMatchObject({ code: 'invalid_input', data: { field } })
     expect(flow.db.user!.find(user => user.id === other.userId)).toEqual(before)
     expect(await refusal(await flow.post('/admin/create-user', { email: 'new@example.com', name: 'New', data }, { cookie: root.cookie }))).toMatchObject({ code: 'invalid_input', data: { field } })
+  })
+
+  it.each([
+    ['its email address', '/admin/update-user', { data: { email: 'mine@example.com' } }],
+    ['that its address is confirmed', '/admin/update-user', { data: { name: 'Other', emailVerified: true } }],
+    ['its phone number', '/admin/update-user', { data: { phoneNumber: '+15550100' } }],
+    ['its password', '/admin/set-user-password', { newPassword: 'x'.repeat(16) }],
+  ])('leaves how another administrator signs in theirs: %s', async (_, path, body) => {
+    const flow = await authFlow()
+    const root = await flow.signedIn('root@example.com', { role: 'admin' })
+    const other = await flow.signedIn('other@example.com', { role: 'admin' })
+    const before = structuredClone(flow.db)
+    for (const userId of [other.userId, [other.userId]]) {
+      expect(await refusal(await flow.post(path, { userId, ...body }, { cookie: root.cookie }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_target' } })
+    }
+    expect(flow.db.user).toEqual(before.user)
+    expect(flow.db.account).toEqual(before.account)
+  })
+
+  it('still writes another administrator\'s name, and an administrator\'s own address', async () => {
+    const flow = await authFlow()
+    const root = await flow.signedIn('root@example.com', { role: 'admin' })
+    const other = await flow.signedIn('other@example.com', { role: 'admin' })
+    expect((await flow.post('/admin/update-user', { userId: other.userId, data: { name: 'Grace' } }, { cookie: root.cookie })).status).toBe(200)
+    expect((await flow.post('/admin/update-user', { userId: root.userId, data: { email: 'root@example.org' } }, { cookie: root.cookie })).status).toBe(200)
+    expect(flow.db.user!.map(user => [user.name, user.email])).toEqual([[expect.any(String), 'root@example.org'], ['Grace', 'other@example.com']])
+  })
+
+  it('tells the old address when an administrator changes it, and nobody when it stays', async () => {
+    const flow = await authFlow()
+    const root = await flow.signedIn('root@example.com', { role: 'admin' })
+    const ada = await flow.signedIn('ada@example.com')
+    const told = () => flow.sent.filter(entry => entry.name === 'emailChanged').map(entry => entry.data)
+    for (const data of [{ name: 'Ada L.' }, { email: 'Ada@example.com' }, { email: 'root@example.com' }]) await flow.post('/admin/update-user', { userId: ada.userId, data }, { cookie: root.cookie })
+    expect(told()).toEqual([])
+    expect((await flow.post('/admin/update-user', { userId: ada.userId, data: { email: 'Ada@example.org' } }, { cookie: root.cookie })).status).toBe(200)
+    expect(told()).toEqual([{ email: 'ada@example.com', newEmail: 'ada@example.org' }])
   })
 
   it('still writes a name, a ban and a role', async () => {

@@ -15,6 +15,7 @@ import { useDigitalConsent } from '../utils/digital-consent'
 import { usePlanSwitch } from '../utils/plan-switch'
 import { onSite, pricingBindings, shownInterval, type PricingBindings } from '../utils/pricing-bindings'
 import { pricingCheckout } from '../utils/pricing-checkout'
+import { shownSubscription } from '../utils/shown-subscription'
 import { useBilling, type UseBillingReturn } from './use-billing'
 import { useCampaign } from './use-campaign'
 import { useCredits, type UseCreditsReturn } from './use-credits'
@@ -267,6 +268,12 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     return pricing.plans.value?.find(plan => plan.key === now.plan)?.prices[now.interval]?.monthly
   })
 
+  /** Whether a plan costs more or less per month than today's: neither while today's price is unknown. */
+  const directionOf = (now: number | undefined, then: number) => ({ isUpgrade: now !== undefined && then > now, isDowngrade: now !== undefined && then < now })
+
+  /** The currency a plan's price reads in. The free plan is free in every one: in the page's, whatever its product's. */
+  const currencyOf = (offer: Plan, own: string) => (offer.free ? pricing.currency.value ?? own : own)
+
   function resolvePlan(card: PricingPlan, offer: Plan): ResolvedPlan | null {
     // The interval the card shows: an archived price only to its subscriber.
     const at = shownInterval(offer, interval.value, held.value?.plan === offer.key ? held.value.interval ?? undefined : undefined)
@@ -274,17 +281,14 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     const priceAt = offer.prices[at]!
     // The free plan is no subscription, and the one held without one.
     const isCurrent = billing.pass.value === null && billing.plan.value === offer.key
-    const comparable = !isCurrent && currentMonthly.value !== undefined
     const scheduledFor = planSwitch.scheduledFor(offer.key, at) ?? undefined
-    // The free plan is free in every currency: in the page's, whatever its product's.
-    const priceCurrency = offer.free ? pricing.currency.value ?? priceAt.currency : priceAt.currency
     return {
       ...card,
       offer,
       name: offer.name,
       interval: at,
       priceAt,
-      price: formatMoney(priceAt.amount, priceCurrency, locale.value),
+      price: formatMoney(priceAt.amount, currencyOf(offer, priceAt.currency), locale.value),
       ...(priceAt.credits ? { credits: priceAt.credits } : {}),
       ...(priceAt.savings === undefined ? {} : { savings: priceAt.savings }),
       ...(priceAt.trial ? { trial: priceAt.trial } : {}),
@@ -295,8 +299,7 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
       isRetired: offer.retired,
       isFree: offer.free === true,
       isRequested: requested.value === card.key,
-      isUpgrade: comparable && priceAt.monthly > currentMonthly.value!,
-      isDowngrade: comparable && priceAt.monthly < currentMonthly.value!,
+      ...directionOf(isCurrent ? undefined : currentMonthly.value, priceAt.monthly),
       // Offered only where a checkout would take it: never on a paying
       // subscriber's cards, whose plan change goes through without one.
       ...(promotion.value && priceAt.promotion && !isCurrent && !billing.isSubscribed.value ? { promotion: priceAt.promotion } : {}),
@@ -452,13 +455,13 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
   })
   function cancelPlan(key: string): Promise<void> {
     return run(key, () => t('canceling'), async () => {
-      await billing.cancel()
+      await billing.cancel(shownSubscription(billing))
       confirm.settle()
       options.onCanceled?.()
     })
   }
   const uncancelPlan = (key: string) => run(key, () => t('uncanceling'), async () => {
-    await billing.uncancel()
+    await billing.uncancel(shownSubscription(billing))
     options.onUncanceled?.()
   })
   const buyPack = (key: string) => run(key, () => t('checkingOut'), async () => {
@@ -494,6 +497,27 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
   // A session is known before the billing answers: until it does, the server's render and the browser's first one offer no trial alike.
   const offersTrial = (plan: ResolvedPlan): boolean => plan.trial != null && !plan.isCurrent && billing.canTrial.value && (billing.isReady.value || !isAuthenticated.value)
 
+  /**
+   * What a subscriber's card of another plan, or of their own at the other
+   * interval, shows. A switch asks first: a subscriber's what `changeOf`
+   * previews, a gifted plan's holder's that it is a checkout; one the preview
+   * cannot describe goes at once. One to a plan with no price in the
+   * subscription's currency is none the provider makes; one whose price in it
+   * is still being read waits, and a retired plan is never switched to.
+   */
+  function switchAction(plan: ResolvedPlan): PlanAction {
+    const target = planSwitch.targetFor(plan.key, plan.interval)
+    if (target === undefined || (plan.isCurrent && plan.isRetired)) return { kind: 'none' }
+    // Name the direction when the prices say which way it goes; fall back
+    // to a neutral "switch" when the current price is unknown.
+    const intent = plan.isUpgrade ? 'upgrade' : plan.isDowngrade ? 'downgrade' : 'switch'
+    const idle = plan.isCurrent ? t(`switchInterval.${plan.interval}` as LabelKey<BackendLabels['pricing']>) : t(intent, { plan: plan.name })
+    const button = { intent, idle, busy: t('changing') }
+    if (target === null) return { kind: 'button', ...button, run: () => {}, unavailable: true }
+    const asks = billing.pass.value !== null || billing.changeOf({ plan: plan.key, interval: plan.interval }) !== null
+    return asks ? { kind: 'change', ...button, target } : { kind: 'button', ...button, run: () => switchTo(plan.key) }
+  }
+
   /** What a plan card's action area shows: a sign-in link, a note, or the plan's own button. */
   function planAction(plan: ResolvedPlan): PlanAction {
     if (!isAuthenticated.value) return { kind: 'sign-in', href: signInPath(plan), text: t(plan.isFree ? 'signInFree' : 'signIn') }
@@ -510,27 +534,7 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     // The subscription moves here when its period ends: say when, rather than
     // offer the same change again.
     if (plan.scheduledFor) return { kind: 'note', hook: 'plan-scheduled', text: t('scheduled', { date: formatDate(plan.scheduledFor, { dateStyle: 'medium' }, locale.value) }) }
-    if (billing.isSubscribed.value) {
-      // Their own plan at the other interval is a switch of billing period; a
-      // retired one is never switched to. A switch asks first: a subscriber's
-      // what `changeOf` previews, a gifted plan's holder's that it is a
-      // checkout; one the preview cannot describe goes at once. One to a plan
-      // with no price in the subscription's currency is none the provider
-      // makes; one whose price in it is still being read waits.
-      const target = planSwitch.targetFor(plan.key, plan.interval)
-      if (target === undefined) return { kind: 'none' }
-      const asks = billing.pass.value !== null || billing.changeOf({ plan: plan.key, interval: plan.interval }) !== null
-      const switching = (intent: string, idle: string): PlanAction => target === null
-        ? { kind: 'button', intent, idle, busy: t('changing'), run: () => {}, unavailable: true }
-        : asks
-          ? { kind: 'change', intent, idle, busy: t('changing'), target }
-          : { kind: 'button', intent, idle, busy: t('changing'), run: () => switchTo(plan.key) }
-      if (plan.isCurrent) return plan.isRetired ? { kind: 'none' } : switching('switch', t(`switchInterval.${plan.interval}` as LabelKey<BackendLabels['pricing']>))
-      // Name the direction when the prices say which way it goes; fall back
-      // to a neutral "switch" when the current price is unknown.
-      const intent = plan.isUpgrade ? 'upgrade' : plan.isDowngrade ? 'downgrade' : 'switch'
-      return switching(intent, t(intent, { plan: plan.name }))
-    }
+    if (billing.isSubscribed.value) return switchAction(plan)
     const trial = offersTrial(plan) ? plan.trial : null
     // Unavailable, not busy, while the plan is unknown: nothing may start a plan until the current one is known.
     return { kind: 'button', intent: 'subscribe', idle: trial ? trialText(trial) : t('subscribe'), busy: t('checkingOut'), run: () => subscribe(plan.key), trial: Boolean(trial), unavailable: unknownPlan.value }

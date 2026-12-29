@@ -39,7 +39,7 @@ export type GateState
     | { kind: 'loading', reading: 'session' | 'workspace' | 'plan' }
     /** A check failed. */
     | { kind: 'fallback' }
-    /** The plan's features or quotas could not be read. */
+    /** The workspace, the person's membership in it, or the plan could not be read. */
     | { kind: 'error', error: BackendError }
     /** The plan has no room left on `quota` for `amount` more. */
     | { kind: 'quota', quota: string, name: string, limit: number, used: number, amount: number }
@@ -53,7 +53,7 @@ export interface UseGateReturn {
   isLoading: ComputedRef<boolean>
   /** Every check has what it reads: the opposite of `isLoading`. */
   isReady: ComputedRef<boolean>
-  /** Why the plan's features or quotas could not be read, or `null`. The gate stays closed. */
+  /** Why the workspace or the plan could not be read, or `null`. The gate stays closed. */
   error: ComputedRef<BackendError | null>
 }
 
@@ -133,10 +133,20 @@ export function useGate(options: UseGateOptions = {}): UseGateReturn {
     // Named a moment ago: its read is on its way.
     if (!workspaces || workspaces.isLoading.value) return { kind: 'loading', reading: 'workspace' }
     const current = workspaces.current.value
-    if (!current) return { kind: 'fallback' }
-    if (typeof required !== 'boolean' && !anyOf(required!, role => hasAnyRole(workspaces.role.value, role))) return { kind: 'fallback' }
-    content.workspace = current
-    return undefined
+    const error = workspaces.error.value
+    if (!current) return error ? { kind: 'error', error } : { kind: 'fallback' }
+    const refused = typeof required === 'boolean' ? undefined : roleCheck(required!, current.id, workspaces)
+    if (refused === undefined) content.workspace = current
+    return refused
+  }
+
+  /** One of these roles in the active workspace. After a switch the workspace and the membership arrive apart: a role counts only in its own. */
+  function roleCheck(required: string | readonly string[], workspaceId: string, { member, role, error }: UseWorkspaceReturn): GateState | undefined {
+    if (member.value?.workspaceId !== workspaceId) {
+      if (error.value) return { kind: 'error', error: error.value }
+      if (member.value) return { kind: 'loading', reading: 'workspace' }
+    }
+    return anyOf(required, name => hasAnyRole(role.value, name)) ? undefined : { kind: 'fallback' }
   }
 
   /** The plan's feature and quota: room left, or the refusal. */

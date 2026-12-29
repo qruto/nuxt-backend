@@ -46,12 +46,13 @@ export function runsProviderAdminActions(environment: Stage | undefined): boolea
 }
 
 /**
- * Whether an administrator must be passkey-only to act as one: on
- * `sandbox` alone, a public demo whose dev inbox anyone may read, so a
- * sign-in code read there never reaches the admin tier or the console.
+ * Whether administrators use a passkey here: on a `sandbox`, a public demo,
+ * and on a preview whose dev inbox is public (`inbox`, the value of
+ * `EMAIL_DEV_INBOX`). An emailed code proves who owns an address only where
+ * the inbox is private. Development and production are never asked.
  */
-export function requiresPasskeyOnlyAdmins(environment: Stage | undefined): boolean {
-  return environment === 'sandbox'
+export function requiresPasskeyOnlyAdmins(environment: Stage | undefined, inbox: string | undefined | null): boolean {
+  return environment === 'sandbox' || (environment !== 'development' && publishesDevInbox(environment, inbox))
 }
 
 /** Whether the local origins (loopback on any port, `.localhost` names over https) are trusted: on `development` alone. */

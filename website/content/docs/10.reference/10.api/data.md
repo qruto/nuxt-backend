@@ -22,7 +22,7 @@ function sniffContentType(input: ArrayBuffer | Uint8Array<ArrayBufferLike>): str
 
 ### stripImageMetadata()
 
-An image's bytes without its EXIF, XMP, IPTC and GPS data, its container rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and WebP. A photo taken sideways keeps its orientation, alone, so it still shows upright.
+An image's bytes without the data hidden in it, its container rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and WebP. EXIF, GPS, XMP, IPTC, content credentials, embedded thumbnails and a camera's own data go; the colour profile stays.
 
 ```ts
 function stripImageMetadata(input: ArrayBuffer | Uint8Array<ArrayBufferLike>, type: string): Uint8Array

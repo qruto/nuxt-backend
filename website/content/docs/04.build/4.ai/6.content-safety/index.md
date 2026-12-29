@@ -172,7 +172,7 @@ admin: {
 },
 ```
 
-- `describe` says what a thing is. Return `null` for anything people may not report.
+- `describe` says what a thing is. Return `null` for anything people may not report. The tab links to its `url`, and whoever decides is rarely in the author's workspace: let the page read it with a function [for administrators](/docs/build/auth/access#protect-backend-functions).
 - `hide` and `restore` change your own row. Your queries must leave hidden rows out.
 - `locate(ctx, url)` is optional. It finds the thing behind a link, for reports sent through the [public form](/docs/ship/compliance/moderation).
 - `notify` is optional: one address or several, told of each report as it comes. Child sexual abuse and intimate images are marked urgent. The email never says who reported it, or what they wrote.

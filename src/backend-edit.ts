@@ -1,5 +1,5 @@
 import { backendCall, generatedConfigNames, PACKAGED_API, programOf } from './backend-file'
-import { applyEdits, type Edit, keyOf, type Node, parse, sourceText, walk } from './source-text'
+import { applyEdits, type Edit, keyOf, type Magicast, type Node, parse, type SourceText, sourceText, walk } from './source-text'
 
 // `backend.ts`, edited: an entry added to the options `defineBackend` takes,
 // with the imports it reads (`add billing`, `eject email:<name>`), and the
@@ -70,6 +70,12 @@ export interface BackendOption {
   text: string
 }
 
+/** The text with `edits` applied, or `false` when it comes out as something that does not parse. */
+function edited(magicast: Magicast, source: SourceText, edits: readonly Edit[]): string | false {
+  const code = applyEdits(source, edits)
+  return typeof parse(magicast, code.replace(/\r\n/g, '\n')) === 'string' ? false : `${source.bom ? '\uFEFF' : ''}${code}`
+}
+
 /**
  * `backend.ts`'s text with an option added to `defineBackend`, and what it
  * imports: the same text when it imports the first of them already, `false`
@@ -78,7 +84,8 @@ export interface BackendOption {
  */
 export async function addBackendOption(text: string, option: BackendOption, imports: readonly BackendImport[]): Promise<string | false> {
   const source = sourceText(text)
-  const parsed = parse(await import('magicast'), source.code)
+  const magicast = await import('magicast')
+  const parsed = parse(magicast, source.code)
   if (typeof parsed === 'string') return false
   const program = programOf(parsed)
   const statements = (program.body as Node[]).filter(statement => statement.type === 'ImportDeclaration')
@@ -89,18 +96,19 @@ export async function addBackendOption(text: string, option: BackendOption, impo
   const lines = imports.map(importLine).join('\n')
   const last = statements.at(-1)
   const at = last ? last.end as number : 0
-  return `${source.bom ? '﻿' : ''}${applyEdits(source, [{ start: at, end: at, text: last ? `\n${lines}` : `${lines}\n` }, edit])}`
+  return edited(magicast, source, [{ start: at, end: at, text: last ? `\n${lines}` : `${lines}\n` }, edit])
 }
 
 /** `backend.ts`'s text with `export * from 'nuxt-backend/api'` as the list of `names`; `false` when it has no such line, or does not parse. */
 export async function listPackagedFunctions(text: string, names: readonly string[]): Promise<string | false> {
   const source = sourceText(text)
-  const parsed = parse(await import('magicast'), source.code)
+  const magicast = await import('magicast')
+  const parsed = parse(magicast, source.code)
   if (typeof parsed === 'string') return false
   const star = (programOf(parsed).body as Node[]).find(statement => statement.type === 'ExportAllDeclaration' && statement.exportKind !== 'type' && (statement.source as Node).value === PACKAGED_API)
   if (!star) return false
   const list = `export {\n${names.map(name => `  ${name},`).join('\n')}\n} from '${PACKAGED_API}'`
-  return `${source.bom ? '\uFEFF' : ''}${applyEdits(source, [{ start: star.start as number, end: star.end as number, text: list }])}`
+  return edited(magicast, source, [{ start: star.start as number, end: star.end as number, text: list }])
 }
 
 /** An import as a line of code. */

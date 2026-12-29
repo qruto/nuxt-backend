@@ -11,13 +11,15 @@ import {
   type TableNamesInDataModel,
 } from 'convex/server'
 import { type GenericId, v } from 'convex/values'
+import { clip } from '../../core/text.js'
 import { APPEAL_WINDOW_MS } from '../../core/constants.js'
-import { readEnv } from '../../core/delivery.js'
+import { addressProblem } from '../../core/address.js'
+import { canReceive, readEnv } from '../../core/delivery.js'
 import { backendError } from '../../core/errors.js'
+import { CLOSE_REPORTS_FUNCTION, RECEIVE_NOTICE_FUNCTION } from '../../core/function-names.js'
 import { EVENT_VALUE_MAX } from '../../events/catalog.js'
 import { logBackend } from '../../core/log.js'
 import { randomToken, sha256Hex } from '../../core/tokens.js'
-import { RECEIVE_NOTICE_FUNCTION } from '../../core/function-names.js'
 import { APPEAL_FRAGMENT, REMOVAL_DEADLINE_MS, REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason, URGENT_REASONS } from './rules.js'
 import { addressDigest, mailboxOf } from '../../access/waitlist/rules.js'
 import { type AdapterFindOne, type Administrators, createAccessReads } from '../../core/policy.js'
@@ -27,6 +29,7 @@ import { type EventTrail, setupAudit } from '../../events/index.js'
 import type { EmailData } from '../../email/templates.js'
 import type { Email } from '../../email/index.js'
 import { verifyHuman } from '../../core/functions.js'
+import { provenVisitor } from '../../core/visitor.js'
 import { DEFAULT_LIMITS } from '../../core/rate-limit.js'
 
 // Content duties, the app's half (`defineBackend({ admin: { reports } })`): the
@@ -60,9 +63,11 @@ export interface DescribedSubject {
   /** Whose it is: the account that gets the statement of reasons when it is hidden. */
   authorId?: string
   /**
-   * The ids of the files it shows (the storage domain uploads). When it is
-   * hidden on an intimate-image removal request, every identical copy of
-   * them is removed too, and the same bytes are never kept again.
+   * The ids of the files it shows, and of those they were made from (the
+   * storage domain keeps both, uploads and generated images). An
+   * administrator who hides it on a signed intimate-image removal request
+   * may also choose to delete them with every identical copy, in every
+   * account; the same bytes are then never kept again.
    */
   files?: string[]
 }
@@ -79,7 +84,12 @@ export interface ReportsOptions<DM extends GenericDataModel = GenericDataModel> 
   describe: (ctx: GenericQueryCtx<DM>, subject: ReportSubject<DM>) => Promise<DescribedSubject | null> | DescribedSubject | null
   /** Hide it from everyone, in the decision's mutation. */
   hide: (ctx: GenericMutationCtx<DM>, subject: ReportSubject<DM>) => Promise<unknown> | unknown
-  /** Show it again, when an appeal reverses a decision that hid it and nothing reported or hid it again since. Without it, reversing records the outcome and tells the author, and showing the content again is yours. */
+  /**
+   * Show it again, when an appeal reverses the decision that hid it. If it
+   * was reported again since, it runs once you dismiss those reports; if it
+   * was hidden again, that decision stands, and one deleted since stays so. Without it, reversing records
+   * the outcome and tells the author, and showing the content again is yours.
+   */
   restore?: (ctx: GenericMutationCtx<DM>, subject: ReportSubject<DM>) => Promise<unknown> | unknown
   /**
    * The thing a notice's link points at, for a notice sent without one
@@ -140,9 +150,12 @@ export interface ReportedSubject {
   author: { id: string, email: string | null } | null
   /** Open reports and notices. */
   open: number
-  /** How many give each reason. */
+  /** How many give each reason, among those read. */
   reasons: Partial<Record<ReportReason, number>>
+  /** The notices read: intimate-image removal requests first, then the newest. */
   notices: ReportNotice[]
+  /** Whether more reports are open than `reasons` and `notices` were read from: a decision closes those too. */
+  more: boolean
   /** When an open intimate-image removal request must be decided by (48 hours after it came), epoch ms; `null` without one. */
   deadline: number | null
   /** Flagged as a suspected crime that threatens life or safety (DSA Art. 18). */
@@ -226,7 +239,7 @@ export type CheckedNotice = {
 export interface ReportsApi {
   /** Report a thing, signed in: one open report per person and thing, at most 10 an hour (the `report` limit). A filled `website`, the honeypot, files nothing. */
   reportContent: RegisteredMutation<'public', { subject: { table: string, id: string }, reason: ReportReason, details?: string, website?: string }, Promise<null>>
-  /** The public notice form's send, for anyone: the bot check, the `report` limit per address and `reportGlobal`, and a receipt by email. */
+  /** The public notice form's send, for anyone: the bot check, the `report` limit per address and `reportGlobal` (per browser and `reportAnonymousGlobal` without an address), and a receipt by email. */
   sendNotice: RegisteredAction<'public', NoticeInput, Promise<null>>
   /** Files the notice `sendNotice` checked, hides its thing when `holdFor` says so, and tells `notify`. Answers the notice's id. */
   receiveNotice: RegisteredMutation<'internal', CheckedNotice, Promise<string>>
@@ -236,38 +249,45 @@ export interface ReportsApi {
   appealDecision: RegisteredMutation<'public', { token: string, text: string }, Promise<null>>
   /** The Reports tab. Refused (`forbidden`) to anyone who is not an administrator now. */
   getAdminReports: RegisteredQuery<'public', Record<string, never>, Promise<AdminReports>>
-  /** Hide a thing or dismiss its reports, with the reason: an administrator's, in person, with a recent sign-in. */
-  decideReport: RegisteredMutation<'public', { subject?: { table: string, id: string }, notice?: string, action: 'hide' | 'dismiss', reason: string, ground?: 'illegal' | 'terms' }, Promise<null>>
+  /**
+   * Hide a thing or dismiss its reports, with the reason: an administrator's,
+   * in person, with a recent sign-in. `removeCopies`, with `hide` alone,
+   * also deletes the thing's files and every identical copy of them, in
+   * every account, for good: refused (`invalid_input`) unless a signed
+   * intimate-image removal request is open on the thing.
+   */
+  decideReport: RegisteredMutation<'public', { subject?: { table: string, id: string }, notice?: string, action: 'hide' | 'dismiss', reason: string, ground?: 'illegal' | 'terms', removeCopies?: boolean }, Promise<null>>
+  /** Close the next batch of the reports a decision covers, each notifier told: a decision over many schedules it. */
+  closeReports: RegisteredMutation<'internal', CloseArgs, Promise<null>>
   /** Flag a suspected crime that threatens life or safety (DSA Art. 18): an administrator's, in person, with a recent sign-in. */
   flagCrime: RegisteredMutation<'public', { subject?: { table: string, id: string }, notice?: string, note?: string }, Promise<null>>
-  /** Keep or reverse a decision an author appealed, with the reason: an administrator's, in person, with a recent sign-in. */
-  decideAppeal: RegisteredMutation<'public', { appealId: string, outcome: 'uphold' | 'reverse', reason: string }, Promise<null>>
+  /** Keep or reverse a decision an author appealed, with the reason: an administrator's, in person, with a recent sign-in. Answers whether the content was `restored`: not while it is reported or hidden again, nor without `restore`. */
+  decideAppeal: RegisteredMutation<'public', { appealId: string, outcome: 'uphold' | 'reverse', reason: string }, Promise<{ restored: boolean }>>
 }
 
 /** The longest text each field keeps. */
 const MAX = { url: 2048, details: REPORT_DETAILS_MAX, name: 200, email: 320, signature: 200, reason: 2000, note: 500, appeal: 4000, table: 64, id: 128 } as const
-
-/** An address's shape, as the form checks it. */
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/
 
 interface ReportRefs {
   fileReport: FunctionReference<'mutation', 'internal', { subject: { table: string, id: string }, reporterId: string, reason: ReportReason, details?: string }, null>
   fileNotice: FunctionReference<'mutation', 'internal', CheckedNotice & { placed?: boolean }, string>
   hold: FunctionReference<'mutation', 'internal', { subject: { table: string, id: string }, held: boolean }, boolean>
   reportsConsole: FunctionReference<'query', 'internal', Record<string, never>, {
-    subjects: Array<{ table: string, id: string, open: number, reasons: Record<string, number>, notices: NoticeRow[], intimateAt: number | null, crime: ReportNotice['crime'], heldAt: number | null, updatedAt: number }>
+    subjects: Array<{ table: string, id: string, open: number, reasons: Record<string, number>, notices: NoticeRow[], more: boolean, intimateAt: number | null, crime: ReportNotice['crime'], heldAt: number | null, updatedAt: number }>
     notices: Array<NoticeRow & { hint: { table: string, id: string } | null }>
     appeals: Array<{ id: string, text: string, createdAt: number, decision: { action: 'hidden' | 'dismissed', reason: string, at: number, authorId: string | null }, subject: { table: string, id: string } | null }>
   }>
-  unplacedNotices: FunctionReference<'query', 'internal', Record<string, never>, Array<{ id: string, url: string | null }>>
-  decide: FunctionReference<'mutation', 'internal', { subject?: { table: string, id: string }, notice?: string, notices?: string[], action: 'hidden' | 'dismissed', reason: string, ground: 'illegal' | 'terms', by: string, authorId?: string, appealTokenHash?: string }, {
+  unplacedNotices: FunctionReference<'query', 'internal', Record<string, never>, Array<{ id: string, url: string | null, hint: { table: string, id: string } | null }>>
+  decide: FunctionReference<'mutation', 'internal', { subject?: { table: string, id: string }, notice?: string, hinted?: boolean, notices?: string[], action: 'hidden' | 'dismissed', reason: string, ground: 'illegal' | 'terms', by: string, authorId?: string, appealTokenHash?: string }, {
     decisionId: string
     reports: number
     notifiers: Array<{ email: string, name?: string, locale?: string, url?: string }>
-    held: boolean
-    intimate: boolean
+    removal: boolean
     notice: boolean
+    more: boolean
+    restore: boolean
   } | null>
+  closeDecided: FunctionReference<'mutation', 'internal', Covered & { decision: string }, { action: 'hidden' | 'dismissed', reason: string, notifiers: Decided['notifiers'], closed: number, more: boolean } | null>
   flagCrime: FunctionReference<'mutation', 'internal', { subject?: { table: string, id: string }, notice?: string, by: string, note?: string }, boolean>
   appealOf: FunctionReference<'query', 'internal', { tokenHash: string }, {
     decisionId: string
@@ -286,6 +306,13 @@ interface ReportRefs {
 
 type ConsoleRows = ReportRefs['reportsConsole']['_returnType']
 type Decided = NonNullable<ReportRefs['decide']['_returnType']>
+
+/** The notices on their own that a decision on a thing closes: whether those that name it do, and the ones the app placed on it. */
+// A type, not an interface: a function's args are an index-signature record.
+type Covered = { hinted?: boolean, notices?: string[] }
+
+/** What the next batch of a decision's reports needs: the decision, what it covers, and where the thing is shown, for the emails. */
+type CloseArgs = Covered & { decision: string, url?: string }
 
 interface StorageRemoval {
   removeCopies: FunctionReference<'mutation', 'internal', { storageIds: string[], decision?: string }, number>
@@ -310,16 +337,11 @@ function checkedSubject(subject: { table: string, id: string }): { table: string
   return { table, id }
 }
 
-/** The link a notice gives: an `http:` or `https:` URL. */
+/** The link a notice gives: an `http:` or `https:` URL, held to its length as it is kept, since encoding may make it many times longer. */
 function checkedUrl(value: string): string {
   const url = text(value, 'url', true)!
-  try {
-    const parsed = new URL(url)
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href
-  }
-  catch {
-    // Refused below.
-  }
+  const parsed = URL.canParse(url) ? new URL(url) : undefined
+  if (parsed?.protocol === 'https:' || parsed?.protocol === 'http:') return text(parsed.href, 'url', true)!
   throw backendError('invalid_input', { field: 'url' }, '[nuxt-backend] The link to the content is a web address, starting with https://.')
 }
 
@@ -331,11 +353,11 @@ function checkedNotice(input: NoticeInput): CheckedNotice {
   const anonymous = input.reason === 'child_abuse'
   const name = text(input.name, 'name', !anonymous)
   const email = text(input.email, 'email', !anonymous)?.toLowerCase()
-  if (email && !EMAIL_SHAPE.test(email)) throw backendError('invalid_input', { field: 'email' }, '[nuxt-backend] That is not an email address.')
+  if (email && !canReceive(email)) throw backendError('invalid_input', { field: 'email' }, '[nuxt-backend] That is not an email address.')
   if (input.goodFaith !== true) throw backendError('invalid_input', { field: 'goodFaith' }, '[nuxt-backend] A notice states that it is accurate and made in good faith.')
   // The TAKE IT DOWN Act's request: signed with the person's name.
   const signature = text(input.signature, 'signature', input.reason === 'intimate')
-  const locale = input.locale?.trim().slice(0, 35) || undefined
+  const locale = clip(input.locale?.trim() ?? '', 35) || undefined
   return {
     ...(input.subject ? { subject: checkedSubject(input.subject) } : {}),
     url,
@@ -355,6 +377,7 @@ function subjectView(row: ConsoleRows['subjects'][number]): ReportedSubject {
     open: row.open,
     reasons: row.reasons as ReportedSubject['reasons'],
     notices: row.notices.map(notice => ({ ...notice, deadline: null })),
+    more: row.more,
     deadline: row.intimateAt === null ? null : row.intimateAt + REMOVAL_DEADLINE_MS,
     crime: row.crime,
     heldAt: row.heldAt,
@@ -366,7 +389,7 @@ function subjectView(row: ConsoleRows['subjects'][number]): ReportedSubject {
 function placeNotice(subjects: ReportedSubject[], at: { table: string, id: string }, notice: NoticeRow): void {
   let entry = subjects.find(known => known.subject.table === at.table && known.subject.id === at.id)
   if (!entry) {
-    entry = { subject: at, described: null, author: null, open: 0, reasons: {}, notices: [], deadline: null, crime: null, heldAt: null, updatedAt: notice.createdAt }
+    entry = { subject: at, described: null, author: null, open: 0, reasons: {}, notices: [], more: false, deadline: null, crime: null, heldAt: null, updatedAt: notice.createdAt }
     subjects.push(entry)
   }
   entry.notices.push({ ...notice, deadline: null })
@@ -403,19 +426,16 @@ function onSite(url: string | undefined): string | undefined {
 
 /**
  * What the activity trail keeps of a reason an administrator wrote: its
- * start, as long as an event's string may be, so the event is written. The
- * cut never leaves half a surrogate pair, which is not valid Unicode.
+ * start, as long as an event's string may be, so the event is written.
  */
-const trailText = (value: string): string => {
-  if (value.length <= EVENT_VALUE_MAX) return value
-  const start = value.slice(0, EVENT_VALUE_MAX - 1)
-  return `${/[\uD800-\uDBFF]$/.test(start) ? start.slice(0, -1) : start}…`
-}
+const trailText = (value: string): string =>
+  value.length <= EVENT_VALUE_MAX ? value : `${clip(value, EVENT_VALUE_MAX - 1)}…`
 
 /** The addresses `notify` names, checked when the backend is defined: a typo must not wait for the first report. */
 function notified(notify: ReportsOptions['notify']): string[] {
   const addresses = (typeof notify === 'string' ? [notify] : [...notify ?? []]).map(address => String(address).trim().toLowerCase())
-  const wrong = addresses.find(address => !EMAIL_SHAPE.test(address))
+  // A reserved domain is refused when the email goes out: it must not keep the backend from being defined.
+  const wrong = addresses.find(address => ![null, 'reserved'].includes(addressProblem(address)))
   if (wrong !== undefined) throw new TypeError(`[nuxt-backend] defineBackend({ admin: { reports } }): \`notify\` holds ${JSON.stringify(wrong)}, which is not an email address.`)
   return [...new Set(addresses)]
 }
@@ -428,7 +448,10 @@ function heldReasons({ holdFor, restore }: Pick<ReportsOptions, 'holdFor' | 'res
   return holdFor ?? []
 }
 
-/** The rate limiter the report forms spend `report` and `reportGlobal` of. */
+/** The limits the report forms spend. */
+type ReportLimits = Pick<typeof DEFAULT_LIMITS, 'report' | 'reportGlobal' | 'reportAnonymousGlobal'>
+
+/** The rate limiter the report forms spend `report`, `reportGlobal` and `reportAnonymousGlobal` of. */
 export interface ReportsRateLimiter {
   limit(ctx: never, name: never, options?: never): Promise<unknown>
 }
@@ -451,8 +474,8 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
   const { email, administrators } = deps
   const fn = packagedBuilders({ components: components as never, administrators })
   const audit = deps.audit ?? setupAudit(components as never)
-  const limiter = (deps.rateLimiter as RateLimiter<{ report: typeof DEFAULT_LIMITS.report, reportGlobal: typeof DEFAULT_LIMITS.reportGlobal }> | undefined) ?? (components.rateLimiter
-    ? new RateLimiter(components.rateLimiter as never, { report: DEFAULT_LIMITS.report, reportGlobal: DEFAULT_LIMITS.reportGlobal })
+  const limiter = (deps.rateLimiter as RateLimiter<ReportLimits> | undefined) ?? (components.rateLimiter
+    ? new RateLimiter(components.rateLimiter as never, { report: DEFAULT_LIMITS.report, reportGlobal: DEFAULT_LIMITS.reportGlobal, reportAnonymousGlobal: DEFAULT_LIMITS.reportAnonymousGlobal })
     : undefined)
 
   /** A subject's id as an id of its table, or `null` when it is none (or the table is not the app's). */
@@ -533,12 +556,6 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     }
   }
 
-  /** Show a thing again that a report hid before anyone looked, once its reports are dismissed. */
-  async function release(ctx: GenericMutationCtx<GenericDataModel>, subject: { table: string, id: string }): Promise<void> {
-    const id = normalized(ctx, subject)
-    if (id) await options.restore?.(ctx, id)
-  }
-
   /** What every report sets off once it is filed: the hold `holdFor` asks for, the urgent log line, and the email to `notify`. */
   async function received(ctx: GenericMutationCtx<GenericDataModel>, { reason, subject, described, notice }: { reason: ReportReason, subject: { table: string, id: string } | null, described: DescribedSubject | null, notice?: string }): Promise<void> {
     const urgent = URGENT_REASONS.includes(reason)
@@ -579,15 +596,6 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     },
   })
 
-  /** The thing a notice is about, once `describe` knows it: the one it names, else the one its link points at. */
-  async function placeOf(ctx: GenericQueryCtx<GenericDataModel>, notice: CheckedNotice): Promise<{ subject: { table: string, id: string }, described: DescribedSubject } | null> {
-    const named = notice.subject ? await describe(ctx, notice.subject) : null
-    if (notice.subject && named) return { subject: notice.subject, described: named }
-    const subject = await locate(ctx, notice.url)
-    const described = subject ? await describe(ctx, subject) : null
-    return subject && described ? { subject, described } : null
-  }
-
   // The form's send is an action, for its bot check; what files the notice reads and hides the app's rows, so it is a mutation of its own.
   const receiveNotice = fn.mutation('receiveNotice', {
     policy: { access: 'internal' },
@@ -601,14 +609,30 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     },
     returns: v.string(),
     handler: async (ctx, notice): Promise<string> => {
-      const place = await placeOf(ctx, notice)
+      const described = describedOnce(ctx)
+      const subject = await placeOf(ctx, { hint: notice.subject ?? null, url: notice.url }, described)
       // Holding a thing takes its own row; any other notice waits on its own, for the tab to place.
-      const id = await ctx.runMutation(refs.fileNotice, place && holdFor.includes(notice.reason) ? { ...notice, subject: place.subject, placed: true } : notice)
-      await received(ctx, { reason: notice.reason, subject: place?.subject ?? null, described: place?.described ?? null, notice: id })
+      const id = await ctx.runMutation(refs.fileNotice, subject && holdFor.includes(notice.reason) ? { ...notice, subject, placed: true } : notice)
+      await received(ctx, { reason: notice.reason, subject, described: subject && await described(subject), notice: id })
       return id
     },
   })
   const receiveByName = makeFunctionReference<'mutation', CheckedNotice, string>(RECEIVE_NOTICE_FUNCTION)
+
+  /**
+   * Spend the limits of one notice: its mailbox's (`me+1@` is `me@`), or,
+   * without an address, which only child sexual abuse material may leave
+   * out, the browser's the bot check proved. Each kind has a deployment
+   * ceiling of its own, so anonymous notices never close the form to anyone
+   * who gives an address.
+   */
+  const limitNotice = async (ctx: object, address: string | undefined): Promise<void> => {
+    if (!limiter) return
+    const visitor = address ? undefined : provenVisitor(ctx)
+    const key = address ? `notice:${await addressDigest(mailboxOf(address))}` : visitor && `notice-visitor:${visitor}`
+    if (key) await limiter.limit(ctx as never, 'report', { key, throws: true })
+    await limiter.limit(ctx as never, address ? 'reportGlobal' : 'reportAnonymousGlobal', { throws: true })
+  }
 
   const sendNotice = fn.action('sendNotice', {
     policy: { access: 'public' },
@@ -636,11 +660,7 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
       const address = notice.notifier.email
       // The bot check first: a refused call spends none of the limits.
       await verifyHuman(ctx, input.human, { action: 'report', ...(address ? { subject: address } : {}) })
-      if (limiter) {
-        // Per mailbox (`me+1@` is `me@`). A notice without an address, which only child sexual abuse material may be, counts against the deployment's ceiling alone: one shared bucket would let anyone shut that channel.
-        if (address) await limiter.limit(ctx as never, 'report', { key: `notice:${await addressDigest(mailboxOf(address))}`, throws: true })
-        await limiter.limit(ctx as never, 'reportGlobal', { throws: true })
-      }
+      await limitNotice(ctx, address)
       const id = await ctx.runMutation(receiveByName, notice)
       if (address) {
         const locale = notice.notifier.locale
@@ -717,36 +737,68 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
   }
 
   /**
-   * File each notice on its own under the thing it names, else the thing
-   * `locate` says its link points at: either only once `describe` knows it,
-   * since both come from whoever sent the notice. Answers the notices left
+   * The thing a notice on its own belongs under: the one it names, else the
+   * one `locate` says its link points at, either only once `describe` knows
+   * it, since both come from whoever sent the notice. The Reports tab lists
+   * it there, and that thing's decision closes it.
+   */
+  async function placeOf(ctx: GenericQueryCtx<GenericDataModel>, { hint, url }: Pick<ConsoleRows['notices'][number], 'hint' | 'url'>, described: ReturnType<typeof describedOnce>): Promise<{ table: string, id: string } | null> {
+    if (hint && await described(hint)) return hint
+    const located = await locate(ctx, url)
+    return located && await described(located) ? located : null
+  }
+
+  /**
+   * File each notice on its own under its thing. Answers the notices left
    * on their own, intimate-image removal requests first by their deadline.
    */
   async function placeNotices(ctx: GenericQueryCtx<GenericDataModel>, rows: ConsoleRows['notices'], subjects: ReportedSubject[], described: ReturnType<typeof describedOnce>): Promise<ReportNotice[]> {
     const notices: ReportNotice[] = []
     for (const { hint, ...notice } of rows) {
-      const located = hint && await described(hint) ? hint : await locate(ctx, notice.url)
-      const at = located && await described(located) ? located : null
+      const at = await placeOf(ctx, { hint, url: notice.url }, described)
       if (at) placeNotice(subjects, at, notice)
       else notices.push({ ...notice, deadline: notice.reason === 'intimate' ? notice.createdAt + REMOVAL_DEADLINE_MS : null })
     }
     return notices.sort((a, b) => (a.deadline ?? Infinity) - (b.deadline ?? Infinity) || b.createdAt - a.createdAt)
   }
 
-  /** The open notices sent without their thing whose link `locate` places on it: closed with its decision. */
-  const locatedNotices = async (ctx: GenericQueryCtx<GenericDataModel>, subject: { table: string, id: string }): Promise<string[]> => {
-    if (!options.locate) return []
+  /** The open notices on their own that the Reports tab files under a thing: closed with its decision. */
+  const noticesOn = async (ctx: GenericQueryCtx<GenericDataModel>, subject: { table: string, id: string }): Promise<string[]> => {
+    const described = describedOnce(ctx)
     const ids: string[] = []
     for (const notice of await ctx.runQuery(refs.unplacedNotices, {})) {
-      const at = await locate(ctx, notice.url)
+      const at = await placeOf(ctx, notice, described)
       if (at?.table === subject.table && at.id === subject.id) ids.push(notice.id)
     }
     return ids
   }
 
+  /** The target of a decision as the component takes it: a notice on its own, or a thing with the notices filed under it, none once `describe` no longer knows it. */
+  const targetOf = async (ctx: GenericQueryCtx<GenericDataModel>, subject: { table: string, id: string } | undefined, notice: string | undefined, known: boolean): Promise<Covered & { subject?: { table: string, id: string }, notice?: string }> => {
+    if (!subject) return { notice: notice! }
+    return known ? { subject, hinted: true, notices: await noticesOn(ctx, subject) } : { subject }
+  }
+
+  /** The refusal of `removeCopies` where nothing asks for it: it deletes other people's files, for good. */
+  const copiesRefused = (why: string) => backendError('invalid_input', { field: 'removeCopies' }, `[nuxt-backend] decideReport: ${why}`)
+
+  /** The files a decision deletes with every identical copy; none unless the administrator chose it, refused where it hides nothing or the thing shows no files. */
+  const filesToRemove = (chosen: boolean | undefined, action: 'hidden' | 'dismissed', described: DescribedSubject | null): string[] => {
+    if (!chosen) return []
+    if (action !== 'hidden' || !described?.files?.length) throw copiesRefused('`removeCopies` goes with `hide`, on a subject whose `reports.describe` names its `files`.')
+    return described.files
+  }
+
+  /** Delete the files a decision names with every identical copy, on a signed request alone: the refusal takes the whole decision back, `hide` included. */
+  const removeFiles = async (ctx: GenericMutationCtx<GenericDataModel>, storageIds: string[], decided: Decided): Promise<void> => {
+    if (!storageIds.length) return
+    if (!decided.removal) throw copiesRefused('`removeCopies` needs a signed intimate-image removal request on the subject. Hide it without, or wait for one.')
+    await ctx.runMutation(backend.storage.removeCopies, { storageIds, decision: decided.decisionId })
+  }
+
   const decideReport = fn.mutation('decideReport', {
     policy: { access: 'admin', recentSignIn: true },
-    args: { subject: v.optional(vSubject), notice: v.optional(v.string()), action: v.union(v.literal('hide'), v.literal('dismiss')), reason: v.string(), ground: v.optional(v.union(v.literal('illegal'), v.literal('terms'))) },
+    args: { subject: v.optional(vSubject), notice: v.optional(v.string()), action: v.union(v.literal('hide'), v.literal('dismiss')), reason: v.string(), ground: v.optional(v.union(v.literal('illegal'), v.literal('terms'))), removeCopies: v.optional(v.boolean()) },
     returns: v.null(),
     handler: async (ctx, args) => {
       const adminId = await callerId(ctx)
@@ -756,28 +808,41 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
       const action = args.action === 'hide' ? 'hidden' as const : 'dismissed' as const
       const subject = args.subject ? checkedSubject(args.subject) : undefined
       const described = subject ? await describe(ctx, subject) : null
+      const files = filesToRemove(args.removeCopies, action, described)
       if (subject && action === 'hidden') await hideSubject(ctx, subject, described)
       // The author may appeal a decision that hid their content: the link's token, its hash kept.
       const appealToken = action === 'hidden' && described?.authorId ? randomToken() : undefined
-      const target = subject ? { subject, notices: await locatedNotices(ctx, subject) } : { notice: args.notice! }
+      const target = await targetOf(ctx, subject, args.notice, described !== null)
       const decided = await ctx.runMutation(refs.decide, { ...target, action, reason, ground, by: adminId, ...await appealFields(described, appealToken) })
       if (!decided) throw backendError('invalid_input', { field: subject ? 'subject' : 'notice' }, '[nuxt-backend] decideReport: nothing open to decide there.')
-      await carryOut(ctx, { subject, described, action, decided })
+      await removeFiles(ctx, files, decided)
+      if (decided.restore) await restoreSubject(ctx, subject)
       await tellDecision(ctx, { decided, described, action, reason, ground, appealToken })
+      if (decided.more) await closeMore(ctx, { decision: decided.decisionId, hinted: target.hinted, notices: target.notices, url: described?.url })
       await record(ctx, decidedEvent(subject, described, { action, ground, reports: decided.reports, reason }))
       return null
     },
   })
 
-  /** What a decision changes beside the thing itself: one its report hid is shown again once dismissed, and a hidden intimate image's identical copies go too, and never come back. */
-  async function carryOut(ctx: GenericMutationCtx<GenericDataModel>, { subject, described, action, decided }: { subject?: { table: string, id: string }, described: DescribedSubject | null, action: 'hidden' | 'dismissed', decided: { held: boolean, intimate: boolean, decisionId: string } }): Promise<void> {
-    if (action === 'dismissed') {
-      if (subject && decided.held) await release(ctx, subject)
-    }
-    else if (decided.intimate && described?.files?.length) {
-      await ctx.runMutation(backend.storage.removeCopies, { storageIds: described.files, decision: decided.decisionId })
-    }
+  const closeReportsRef = makeFunctionReference<'mutation', CloseArgs>(CLOSE_REPORTS_FUNCTION) as unknown as FunctionReference<'mutation', 'internal', CloseArgs>
+
+  /** Close the next batch of a decision's reports in a transaction of its own. The decision itself stands already. */
+  async function closeMore(ctx: GenericMutationCtx<GenericDataModel>, args: CloseArgs): Promise<void> {
+    await ctx.scheduler.runAfter(0, closeReportsRef, args)
   }
+
+  const closeReports = fn.mutation('closeReports', {
+    policy: { access: 'internal' },
+    args: { decision: v.string(), hinted: v.optional(v.boolean()), notices: v.optional(v.array(v.string())), url: v.optional(v.string()) },
+    returns: v.null(),
+    handler: async (ctx, { url, ...covered }) => {
+      const closed = await ctx.runMutation(refs.closeDecided, covered)
+      if (!closed) return null
+      await tellNotifiers(ctx, closed.notifiers, { decision: covered.decision, outcome: closed.action === 'hidden' ? 'removed' : 'kept', reason: closed.reason, url })
+      if (closed.more) await closeMore(ctx, { ...covered, url })
+      return null
+    },
+  })
 
   /** What a decision keeps of its author and its appeal link: the author `describe` names, and the token's hash. */
   async function appealFields(described: DescribedSubject | null, appealToken: string | undefined): Promise<{ authorId?: string, appealTokenHash?: string }> {
@@ -796,7 +861,24 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     await options.hide(ctx, id)
   }
 
-  /** Email a decision: its outcome to each notifier (Art. 16(5)), and the statement of reasons to the author of what was hidden (Art. 17). */
+  /** Run the app's `restore` on a subject; `false` without one, or when the row is gone. */
+  async function restoreSubject(ctx: GenericMutationCtx<GenericDataModel>, subject: { table: string, id: string } | undefined | null): Promise<boolean> {
+    const id = subject ? normalized(ctx, subject) : null
+    if (!id || !options.restore || !await ctx.db.get(id.table, id.id)) return false
+    await options.restore(ctx, id)
+    return true
+  }
+
+  /** Email a decision's outcome to each notifier (Art. 16(5)), once an address. */
+  async function tellNotifiers(ctx: GenericMutationCtx<GenericDataModel>, notifiers: Decided['notifiers'], { decision, outcome, reason, url: shown }: { decision: string, outcome: 'kept' | 'removed' | 'handled', reason: string, url: string | undefined }): Promise<void> {
+    for (const notifier of notifiers) {
+      const locale = notifier.locale
+      const url = onSite(notifier.url) ?? shown
+      await send(ctx, 'noticeDecided', { email: notifier.email, ...(url ? { url } : {}), outcome, reason }, { ...(locale ? { locale } : {}), idempotencyKey: `nuxt-backend:notice-decided:${decision}:${notifier.email}` })
+    }
+  }
+
+  /** Email a decision: its outcome to each notifier, and the statement of reasons to the author of what was hidden (Art. 17). */
   async function tellDecision(ctx: GenericMutationCtx<GenericDataModel>, { decided, described, action, reason, ground, appealToken }: {
     decided: Decided
     described: DescribedSubject | null
@@ -807,11 +889,7 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
   }): Promise<void> {
     // A notice on its own hides nothing of the app's and matches no copies: its sender hears it was acted on, never that it was removed.
     const outcome = action === 'dismissed' ? 'kept' as const : described ? 'removed' as const : 'handled' as const
-    for (const notifier of decided.notifiers) {
-      const locale = notifier.locale
-      const url = onSite(notifier.url) ?? described?.url
-      await send(ctx, 'noticeDecided', { email: notifier.email, ...(url ? { url } : {}), outcome, reason }, { ...(locale ? { locale } : {}), idempotencyKey: `nuxt-backend:notice-decided:${decided.decisionId}:${notifier.email}` })
-    }
+    await tellNotifiers(ctx, decided.notifiers, { decision: decided.decisionId, outcome, reason, url: described?.url })
     const authorEmail = appealToken && described?.authorId ? await addressOf(ctx, described.authorId) : null
     if (!authorEmail || !described) return
     await send(ctx, 'contentRestricted', {
@@ -844,15 +922,14 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
   const decideAppeal = fn.mutation('decideAppeal', {
     policy: { access: 'admin', recentSignIn: true },
     args: { appealId: v.string(), outcome: v.union(v.literal('uphold'), v.literal('reverse')), reason: v.string() },
-    returns: v.null(),
+    returns: v.object({ restored: v.boolean() }),
     handler: async (ctx, args) => {
       const adminId = await callerId(ctx)
       const reason = text(args.reason, 'reason', true)!
       const outcome = args.outcome === 'reverse' ? 'reversed' as const : 'upheld' as const
       const decided = await ctx.runMutation(refs.decideAppeal, { appeal: args.appealId, outcome, reason, by: adminId })
       if (!decided) throw backendError('invalid_input', { field: 'appealId' }, '[nuxt-backend] decideAppeal: no open appeal has that id.')
-      const id = decided.subject ? normalized(ctx, decided.subject) : null
-      if (decided.restore && id && options.restore) await options.restore(ctx, id)
+      const restored = decided.restore && await restoreSubject(ctx, decided.subject)
       const described = decided.subject ? await describe(ctx, decided.subject) : null
       const authorEmail = decided.authorId ? await addressOf(ctx, decided.authorId) : null
       if (authorEmail) {
@@ -864,9 +941,9 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
         ...(decided.subject ? { targetId: decided.subject.id } : {}),
         data: { outcome, reason: trailText(reason) },
       })
-      return null
+      return { restored }
     },
   })
 
-  return { reportContent, sendNotice, receiveNotice, getAppeal, appealDecision, getAdminReports, decideReport, flagCrime, decideAppeal } as unknown as ReportsApi
+  return { reportContent, sendNotice, receiveNotice, getAppeal, appealDecision, getAdminReports, decideReport, closeReports, flagCrime, decideAppeal } as unknown as ReportsApi
 }

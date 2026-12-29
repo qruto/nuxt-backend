@@ -180,6 +180,9 @@ describe('useReportForm: a notice (DSA Art. 16)', () => {
     expect(withComposable(() => useReportForm(null, { api })).url.value).toBe('https://panels.example/s/strip_9')
     Object.assign(route, { path: '/report', fullPath: '/report?table=strips&id=strip_9', query: { table: 'strips', id: 'strip_9' } })
     expect(withComposable(() => useReportForm(null, { api })).url.value).toBe('')
+    // On an item's own page, a `?url=` in the link someone shared names nothing.
+    Object.assign(route, { path: '/s/strip_1', fullPath: '/s/strip_1?url=https%3A%2F%2Fpanels.example%2Fs%2Fstrip_9', query: { url: 'https://panels.example/s/strip_9' } })
+    expect(withComposable(() => useReportForm(strip, { api })).url.value).toMatch(/^https:\/\/panels\.example\/s\/strip_1\b/)
   })
 
   it('follows the page, and the item an app names, as they change', async () => {
@@ -194,6 +197,32 @@ describe('useReportForm: a notice (DSA Art. 16)', () => {
     id.value = 'strip_3'
     await nextTick()
     expect(feed.url.value).toBe('https://panels.example/s/strip_3')
+  })
+
+  it('says nothing on the next item\'s form of a report sent for the last one', async () => {
+    for (const refused of [false, true]) {
+      const id = ref('strip_1')
+      const onSent = vi.fn()
+      const onError = vi.fn()
+      let answer!: () => void
+      notice.mockImplementationOnce(() => new Promise((resolve, reject) => {
+        answer = () => (refused ? reject(new Error('down')) : resolve(null))
+      }))
+      const form = withComposable(() => useReportForm(() => ({ table: 'strips', id: id.value }), { api, onSent, onError }))
+      form.reason.value = 'child_abuse'
+      form.details.value = 'It is abuse.'
+      form.goodFaith.value = true
+      const sent = form.send()
+      await flush()
+      id.value = 'strip_2'
+      await nextTick()
+      answer()
+      await expect(sent).resolves.toBe(!refused)
+      expect(notice).toHaveBeenLastCalledWith(expect.objectContaining({ subject: strip }))
+      expect([form.state.value, form.error.value, form.announcement.value]).toEqual(['ready', null, ''])
+      expect(onSent).not.toHaveBeenCalled()
+      expect(onError).not.toHaveBeenCalled()
+    }
   })
 
   it('holds the limit\'s wait in seconds after a rate_limited failure, which is no refusal of the report', async () => {
@@ -325,6 +354,27 @@ describe('useSignInAlerts', () => {
     expect(revoke).toHaveBeenCalledWith('session_2')
     await signIns.signOut(phone)
     expect(revoke).toHaveBeenCalledTimes(1)
+  })
+
+  it('signs out every session the device opened since, once its first one ended', async () => {
+    const back: SignInAlert = { ...laptop, sessionIds: ['session_2', 'session_3', 'session_4'] }
+    alerts.value = [back]
+    sessions.value = [{ id: 'session_1', current: true }, { id: 'session_3', current: false }, { id: 'session_4', current: false }]
+    let signIns = withComposable(() => useSignInAlerts())
+    expect(signIns.canSignOut(back)).toBe(true)
+    revoke.mockClear()
+    await signIns.signOut(back)
+    expect(revoke.mock.calls).toEqual([['session_3'], ['session_4']])
+    // This browser is one of them: only the others go.
+    sessions.value = [{ id: 'session_3', current: true }, { id: 'session_4', current: false }]
+    signIns = withComposable(() => useSignInAlerts())
+    revoke.mockClear()
+    await signIns.signOut(back)
+    expect(revoke.mock.calls).toEqual([['session_4']])
+    sessions.value = [{ id: 'session_3', current: true }]
+    signIns = withComposable(() => useSignInAlerts())
+    expect(signIns.canSignOut(back)).toBe(false)
+    expect(signIns.sessionOf(back)?.current).toBe(true)
   })
 
   it('keeps a failed sign-out in error, and rejects with it', async () => {

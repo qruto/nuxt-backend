@@ -108,6 +108,12 @@ export function refuseOnceCredits(catalog: Catalog): void {
   }
 }
 
+/** Refuse a key that names both a plan and a pack: one id is kept per key, so a checkout of the plan would sell the pack. */
+export function refuseSharedKeys(catalog: Catalog): void {
+  const shared = Object.keys(catalog.packs ?? {}).filter(key => key in (catalog.plans ?? {}))
+  if (shared.length > 0) throw new Error(`[nuxt-backend] billing sync: ${shared.map(key => `plans.${key} and packs.${key}`).join(', ')} share a key, which names one product at the provider — rename one of the two.`)
+}
+
 /**
  * Refuse a per-currency price without the provider's default currency, once
  * the sync knows it (a catalog without `currency` uses the organization's):

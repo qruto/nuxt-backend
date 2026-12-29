@@ -1,3 +1,4 @@
+import { backendError } from '../../../core/errors.js'
 import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { everyPage, type Listing, listedItems } from '../listing.js'
 import { ENTITY_METADATA_KEY, idOf, millis, num, pathSegment, providerClient, providerUrl, sameUrl, str, strs, stripeForm } from '../http.js'
@@ -6,7 +7,7 @@ import type { BillingProvider, BillingProviderOptions, CheckoutInput, ProviderPa
 import type { Invoice, ProviderOrder, Refund, ProviderSubscription } from '../records.js'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../types.js'
 import { stripeDiscounts } from './discounts.js'
-import { heldPriceChange, stripeCancellationDetails, stripeChangePhases, stripeCheckoutForm, stripePriceForm } from './forms.js'
+import { heldPriceChange, stripeCancellationDetails, stripeChangePhases, stripeCheckoutForm, stripePriceForm, stripeTrialEnd } from './forms.js'
 import { stripeEvent } from './events.js'
 import { stripeDisputeOf, stripeInvoiceOfSubscription, stripeInvoicePayment, stripeListed, stripeObject, stripeOrderOfInvoice, stripeOrderOfSession, stripeProductOf, stripeRefundOf, stripeSubscriptionOf } from './read.js'
 import { stripeSignedAt } from './webhook.js'
@@ -244,8 +245,8 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
       const subscriptionId = idOf(session?.subscription)
       const amount = num(session?.amount_total)
       if (session?.status === 'expired') return { status: 'expired', orderId: null, subscriptionId: null, amount }
-      // Complete and unpaid is a delayed method still to settle: not paid yet, so still open.
-      if (session?.status !== 'complete' || session.payment_status === 'unpaid') return { status: 'open', orderId: null, subscriptionId, amount }
+      if (session?.status !== 'complete') return { status: 'open', orderId: null, subscriptionId, amount }
+      // One a delayed method still has to settle too: its order reads as unpaid until then.
       return { status: 'completed', orderId: session.mode === 'subscription' ? idOf(session.invoice) : idOf(session.payment_intent) ?? str(session.id), subscriptionId, amount }
     },
     createPortal: async (customerId, options) => {
@@ -257,10 +258,14 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
     },
     customers: {
       // Stripe's search lags a write by up to a minute: a customer just made may not be found yet.
+      // Checkout makes the customer and writes the entity on what it sold them: a subscription, or a payment.
       find: async (entity) => {
-        const found = await get('customer search', 'customers/search', { query: `metadata['${ENTITY_METADATA_KEY}']:${searchValue(entity.id)}`, limit: 1 })
-        const customerId = str(stripeListed(found)[0]?.id)
-        return customerId ? { id: customerId } : null
+        for (const sold of ['subscriptions', 'payment_intents']) {
+          const found = await get('customer search', `${sold}/search`, { query: `metadata['${ENTITY_METADATA_KEY}']:${searchValue(entity.id)}`, limit: 1 })
+          const customerId = idOf(stripeListed(found)[0]?.customer)
+          if (customerId) return { id: customerId }
+        }
+        return null
       },
       create: async (entity, idempotencyKey) => {
         const created = await post('customer creation', 'customers', { email: entity.email, metadata: { [ENTITY_METADATA_KEY]: entity.id, entity_kind: entity.kind } }, idempotencyKey)
@@ -288,23 +293,25 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
       read: stripeOrderOfInvoice,
       keep: invoice => stripeInvoiceOfSubscription(invoice) || stripeInvoicePayment(invoice) !== null,
     }, cursor),
-    changePlan: async ({ subscriptionId, productId, proration }) => {
+    changePlan: async ({ subscriptionId, productId, proration, trial }) => {
       const current = await readSubscription(subscriptionId)
       if (proration === 'next_period') {
         await scheduleChange(current, productId)
         return getSubscription(subscriptionId)
       }
       // A pending update, as Stripe advises for a change it invoices at once: it applies only
-      // when that invoice is paid, so a declined card leaves the plan, and the answer, as they were.
+      // when that invoice is paid, so a declined card leaves the plan as it was, and its schedule with it.
       const updated = await updateSubscription('plan change', subscriptionId, {
         items: [{ id: readAs('subscription read', str(stripeListed(current?.items)[0]?.id)), price: productId }],
         proration_behavior: 'always_invoice',
         payment_behavior: 'pending_if_incomplete',
+        ...stripeTrialEnd(current, trial),
         ...(current?.cancel_at_period_end === true ? { cancel_at_period_end: false } : {}),
       })
+      if (updated?.pending_update) throw backendError('not_ready', { reason: 'not_paid' }, '[nuxt-backend] changePlan: Stripe could not charge for the change, so the plan stays as it was. The change is made once its invoice is paid, and dropped within 23 hours if it is not.')
       // The schedule goes only now that the change is made (#282): released first, a refused
       // update would have cost the customer the change they had scheduled, for nothing.
-      if (updated?.pending_update || !await release(updated?.schedule)) return subscriptionOf('plan change', updated)
+      if (!await release(updated?.schedule)) return subscriptionOf('plan change', updated)
       return getSubscription(subscriptionId)
     },
     cancelPlanChange: async (subscriptionId) => {
@@ -322,8 +329,11 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
     },
     // The same refusal holds for taking a cancellation back: a schedule that manages the subscription goes first.
     uncancelSubscription: async (subscriptionId) => {
-      await release((await readSubscription(subscriptionId))?.schedule)
-      return subscriptionOf('uncancellation', await updateSubscription('uncancellation', subscriptionId, { cancel_at_period_end: false }))
+      const current = await readSubscription(subscriptionId)
+      await release(current?.schedule)
+      // One set to end on a date of its own, as Stripe's dashboard can, has that date to clear.
+      const dated = current?.cancel_at_period_end !== true && num(current?.cancel_at) !== null
+      return subscriptionOf('uncancellation', await updateSubscription('uncancellation', subscriptionId, dated ? { cancel_at: '' } : { cancel_at_period_end: false }))
     },
     pauseSubscription: async () => {
       throw new BillingUnsupportedError('stripe', 'pause a Managed Payments subscription', 'cancel it at the period\'s end, or send the customer to the portal.')
@@ -364,6 +374,8 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
       return { ...refund, orderId: await orderOfReversal(answer) }
     },
     getInvoice: async (orderId): Promise<Invoice> => {
+      // Named by its session, a one-time order charged nothing: no invoice, no receipt.
+      if (orderId.startsWith('cs_')) return { state: 'pending' }
       const invoice = orderId.startsWith('pi_') ? await invoiceOfPayment(orderId) : await get('invoice read', `invoices/${id(orderId)}`) ?? null
       // A draft has no page yet; any other invoice has one, or its PDF.
       if (invoice?.status === 'draft') return { state: 'pending' }

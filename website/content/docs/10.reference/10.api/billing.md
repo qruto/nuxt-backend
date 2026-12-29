@@ -244,6 +244,7 @@ interface BillingProvider {
     delete: (customerId: string) => Promise<void>
     deleteByEntity?: (entityId: string) => Promise<void>
     known?: (customerId: string) => Promise<boolean>
+    emailOf?: (customerId: string) => Promise<string | null>
   }
   // A subscription as the provider holds it now
   getSubscription: (subscriptionId: string) => Promise<ProviderSubscription>
@@ -266,7 +267,8 @@ interface BillingProvider {
   uncancelSubscription: (subscriptionId: string) => Promise<ProviderSubscription>
   // Pause
   pauseSubscription: (subscriptionId: string, options?: { until?: number }) => Promise<ProviderSubscription>
-  resumeSubscription: (subscriptionId: string) => Promise<ProviderSubscription>
+  // Resume now, on a new period that is charged
+  resumeSubscription: (subscriptionId: string, options?: { scheduled?: boolean }) => Promise<ProviderSubscription>
   refundOrder: (input: RefundInput) => Promise<Refund> // Refund an order, in full or in part
   // Every refund of an order, disputes left out
   listRefunds?: (orderId: string) => Promise<Refund[]>
@@ -349,6 +351,8 @@ interface ProviderSubscription {
   productId: string
   status: SubscriptionStatus
   cancelAtPeriodEnd: boolean // Whether it ends at the period's end instead of renewing
+  cancellationReason?: string // Why the customer cancelled, where the provider's object says
+  startedAt?: number // When it started
   currentPeriodStart: number // When the current period started
   currentPeriodEnd: number | null // When the period ends and the next charge falls
   trialEnd: number | null // When the trial ends
@@ -607,7 +611,7 @@ Uses [`ReferralProgram`](#referralprogram).
 
 ### Proration
 
-How the provider settles the money difference when a subscription switches product mid-period.
+When a subscription's switch to a dearer product is made.
 
 ```ts
 type Proration = 'invoice' | 'prorate' | 'next_period' | 'reset'
@@ -697,7 +701,7 @@ interface ChangePlanOptions {
   subscriptionId?: string // Which subscription to act on
   plan: string // The plan to switch to, by its catalog key
   interval?: CatalogInterval // The plan's interval
-  proration?: Proration // How to settle the mid-period money difference
+  proration?: Proration // `next_period` keeps the switch for the end of the period paid for
 }
 ```
 
@@ -889,6 +893,8 @@ interface CatalogIds {
   packs?: string[] // The catalog keys of `products` that are credit packs
   passes?: Record<string, CatalogPassIds> // Plan key → its gift
   meters?: Record<string, CreditMeterConfig> // Catalog key → credit meter config
+  // Checkout field key → the field `billing sync --adopt` took over
+  checkoutFields?: Record<string, string>
   quotas?: Record<string, string> // Experimental. Quota key → what it counts
   free?: string // The free plan's key
   welcome?: { meter: string, units: number } // The free plan's welcome credits
@@ -912,10 +918,11 @@ interface SpendCreditsOptions {
   meterId?: string // A raw credit meter id to guard against
   value?: number // Credits required for this spend. Default `1`
   allowOverage?: boolean // Let the balance go negative instead of refusing the spend
-  // Event properties used by the meter's aggregation/filter
+  // Notes of your own on the spend, kept with it in the usage history and sent with its overage
+  // to the provider's meter
   metadata?: Record<string, string | number | boolean>
   externalId?: string // Idempotency key to prevent double-counting
-  timestamp?: Date // Event time
+  timestamp?: Date // When it was spent
 }
 ```
 
@@ -944,7 +951,6 @@ interface RefundCreditsOptions {
   userId?: string // The billing entity id
   meter: string // The configured credit meter name to refund on
   value: number // Credits to give back
-  metadata?: Record<string, string | number | boolean> // Extra event properties
   externalId?: string // Idempotency key
 }
 ```
@@ -992,7 +998,7 @@ interface Gift {
   months?: number
   deliverAt?: number // The date the purchaser chose for the notice
   deliveredAt?: number
-  noticedAt?: number // The last notice sent, and how many
+  noticedAt?: number // The last notice sent
   noticeCount?: number
   recipientChanges?: number // How many times the purchaser changed the address
   remindedAt?: number // The one reminder, a week after delivery

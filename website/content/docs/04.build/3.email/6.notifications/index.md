@@ -50,7 +50,7 @@ const { items, unreadCount, markRead, markAllRead, hasMore, loadMore } = useNoti
 
 | About | Examples | In the app | By email |
 |---|---|---|---|
-| Their account | A passkey added or removed, a new address, a sign-in from a new device. | Yes | Yes |
+| Their account | A passkey added or removed, the authenticator app turned on or off, a new address, a sign-in from a new device. | Yes | Yes |
 | Their workspaces | An invitation accepted, a role changed, a member removed. | Yes | No |
 | Their plan and credits | A plan started or ended, a failed payment, credits running low. | Yes | No |
 | Gifts and referrals | A gift claimed, a friend who joined. | Yes | No |
@@ -138,7 +138,7 @@ export default defineAppConfig({
 })
 ```
 
-`{actor}` is the person who did it and `{workspace}` where it happened. A value you record in `data` can be used by its name. Without words, the notification says "New activity".
+`{actor}` is the person who did it and `{workspace}` where it happened. In an email or a push, both names arrive with links and domains taken out, since people type them. A value you record in `data` can be used by its name. Without words, the notification says "New activity".
 
 The same words are used in the app, in the email and on the phone. If your app has more than one language, write them in your i18n files instead, under `backend.notifications`, and [pass those files to your backend](/docs/build/email/templates#translate-the-emails). For an email that looks different, [change its template](/docs/build/email/templates#one-email-per-notification-kind).
 

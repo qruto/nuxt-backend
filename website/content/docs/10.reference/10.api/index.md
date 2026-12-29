@@ -133,7 +133,9 @@ interface MemberTicketsOptions {
   uses?: number // How many new addresses one member's ticket admits. Default `3`
   lifetime?: number // How long a ticket works from when the member asks for it
   enabled?: (ctx: AccessCtx) => boolean | Promise<boolean> // Whether the program runs now
-  chain?: boolean // Let an account a member ticket admitted hold one of its own. Default `false`
+  // Let an account a member brought in, by a ticket or a workspace invitation, bring in others
+  // the same two ways. Default `false`
+  chain?: boolean
 }
 ```
 

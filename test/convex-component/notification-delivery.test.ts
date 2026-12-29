@@ -4,6 +4,7 @@ import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric
 import { v } from 'convex/values'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { getBackendError } from '#hub/errors'
 import { setupAudit } from '#hub/audit'
 import type { NotificationKindChoice } from 'nuxt-backend/email'
 import type { NotificationEmailData } from '../../src/convex/email/templates'
@@ -34,6 +35,7 @@ const email = setupEmail(components as never, {
   caps: { perWeek: 1, quietHours: { start: '21:00', end: '08:00' } },
   messages: { en: { backend: { notifications: {
     strip_shared: { title: '{actor} shared a strip with you', body: 'Open it to read and comment.' },
+    strip_titled: { title: '{actor} titled a strip {title}', body: 'In {workspace}.' },
     strip_printed: { title: 'Your strip is printed', body: 'It ships today.' },
   } } } },
 })
@@ -61,6 +63,7 @@ const notifications = setupNotifications(components as never, {
   notify: {
     'app.strip_shared': { channels: ['app', 'email', 'push'], link: event => `/strips/${event.targetId}` },
     'app.strip_printed': { channels: ['app', 'email', 'push'], transactional: true },
+    'app.strip_titled': { channels: ['email'] },
   },
 })
 const audit = setupAudit(components as never, { notifications })
@@ -147,12 +150,35 @@ describe('the email channel', () => {
     expect(prepared[0]!.html).toContain('https://app.example.com/strips/strip_7')
   })
 
+  test('carries no link from a name someone typed, and no line break in its subject', async () => {
+    const mallory = await asUser(t, { name: 'Your account is locked,\nverify at panels.support', workspace: false })
+    const ada = await asUser(t, { email: 'ada@example.com', workspace: false })
+    await mallory.mutation(recordRef, { event: { type: 'app.strip_titled', subjectId: ada.userId, targetId: 'strip_7', data: { title: 'Two\r\nlines' } } })
+    await settle()
+    expect(prepared.map(message => message.subject)).toEqual(['Your account is locked, verify at titled a strip Two lines'])
+    expect(prepared[0]!.html).not.toContain('panels.support')
+  })
+
   test('never goes out for a billing kind, and the inbox row names the channels it went out on', async () => {
     const ada = await asUser(t, { email: 'ada@example.com', workspace: false })
     await t.mutation(recordRef, { event: { type: 'billing.order_paid', actor: null, subjectId: ada.userId, data: { amount: 1, currency: 'usd' } } })
     await ada.mutation(recordRef, { event: { type: 'auth.passkey_removed' } })
     await settle()
     expect([...prepared, ...sent].map(message => message.subject)).toEqual(['A passkey was removed'])
+  })
+
+  test('reaches no device whose session ended, and takes none for a session that is over', async () => {
+    await withPushKeys()
+    const fetcher = vi.fn(async (_url: string) => new Response(null, { status: 201 }))
+    vi.stubGlobal('fetch', fetcher)
+    const ada = await asUser(t, { workspace: false })
+    await ada.mutation(subscribeRef, await device())
+    await t.mutation(components.backend.adapter.deleteOne, { input: { model: 'session', where: [{ field: '_id', value: ada.sessionId }] } } as never)
+    await t.mutation(recordRef, { event: { type: 'app.strip_shared', actor: null, subjectId: ada.userId, targetId: 'strip_7' } })
+    await settle()
+    expect(fetcher.mock.calls.filter(([url]) => new URL(url).host === 'fcm.googleapis.com')).toEqual([])
+    // The token outlives the session it was issued for.
+    expect(getBackendError(await ada.mutation(subscribeRef, await device()).catch((error: unknown) => error))).toMatchObject({ code: 'unauthenticated' })
   })
 
   test('waits for the end of the person\'s quiet hours', async () => {

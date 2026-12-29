@@ -1,6 +1,7 @@
 import type { BillingContext } from './context.js'
 import { currentGrants } from './grants.js'
 import { heldPass } from './passes.js'
+import { LIVE_STATUSES } from './reads.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { Entitlements } from './types/records.js'
 import type { BillingDomain } from './types/surface.js'
@@ -13,9 +14,6 @@ import type { BillingDomain } from './types/surface.js'
 // here reads the provider. What a gate reads of a plan it takes from the
 // catalog again (grants.ts), so the benefits written here serve only once
 // the plan is gone from the catalog.
-
-/** The statuses a subscription grants its plan in. */
-const LIVE_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
 
 export function createLedgerEntitlements(context: BillingContext) {
   const { cache, freePlan, reads, components, sold } = context
@@ -53,9 +51,20 @@ export function createLedgerEntitlements(context: BillingContext) {
       customerId,
       activeProductIds,
       // The catalog's benefits are features and credit grants only.
-      benefits: grantedBy(activeProductIds).map(benefit => ({ ...benefit, kind: benefit.type === 'meter_credit' ? 'credits' as const : 'feature' as const })),
+      benefits: (await benefitsOf(ctx, userId, activeProductIds)).map(benefit => ({ ...benefit, kind: benefit.type === 'meter_credit' ? 'credits' as const : 'feature' as const })),
       meters,
     }
+  }
+
+  /**
+   * What the plan gives, for the cache. The catalog doesn't know a product
+   * of a former provider's, nor one it lost: what the cache has for it stays.
+   */
+  const benefitsOf = async (ctx: RunQueryCtx, userId: string, activeProductIds: string[]) => {
+    if (activeProductIds.every(productId => sold.has(productId))) return grantedBy(activeProductIds)
+    const cached = await ctx.runQuery(cache.getByUser, { userId })
+    const held = cached?.activeProductIds.some(productId => activeProductIds.includes(productId) && !sold.has(productId))
+    return held ? currentGrants({ activeProductIds, benefits: cached!.benefits }, sold) : grantedBy(activeProductIds)
   }
 
   /** Write the entity's plan and benefits to the cache, its meters kept. */
@@ -66,7 +75,7 @@ export function createLedgerEntitlements(context: BillingContext) {
       userId,
       ...(customerId ? { customerId } : {}),
       activeProductIds,
-      benefits: grantedBy(activeProductIds),
+      benefits: await benefitsOf(ctx, userId, activeProductIds),
     })
   }
 

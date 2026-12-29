@@ -1,4 +1,4 @@
-import { computed, type ComputedRef, type MaybeRefOrGetter, ref, type Ref, toValue, useId } from 'vue'
+import { computed, type ComputedRef, type MaybeRefOrGetter, ref, type Ref, toValue, useId, watch } from 'vue'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import { useSignOut } from '../../auth/utils/sign-out'
 import { useHydrated } from '../../core/utils/hydrated'
@@ -42,7 +42,7 @@ export interface UseWorkspaceSwitcherReturn {
   workspaces: ComputedRef<SwitcherWorkspace[]>
   /** The active workspace's name in words ("Untitled workspace" when it has none yet); `''` while none is active. */
   currentName: ComputedRef<string>
-  /** How many invitations wait for the person, read when the switcher opens; `null` until then. */
+  /** How many invitations wait for the person, read each time the switcher opens; `null` until then. */
   invitations: Ref<number | null>
   /** `true` while workspace state loads. */
   isLoading: ComputedRef<boolean>
@@ -58,7 +58,7 @@ export interface UseWorkspaceSwitcherReturn {
   switchTo: (id: string) => Promise<boolean>
   /** Create a workspace and make it active. Resolves `true` once created; never rejects. */
   create: (name: string) => Promise<boolean>
-  /** Read what only opening the switcher needs: the person's role in each workspace and the invitations waiting. Safe to call again. */
+  /** Read what only opening the switcher needs: the invitations waiting, each time, and the person's role in each workspace, until it is known. */
   load: () => Promise<void>
   /** The workspace state the switcher is built on. */
   workspace: ReturnType<typeof useWorkspace>
@@ -133,7 +133,20 @@ export function useWorkspaceSwitcher(overrides?: MaybeRefOrGetter<LabelGroupOver
   const pending = ref<string | null>(null)
   const message = ref<ShellMessage | null>(null)
   const newName = ref('')
-  let loaded = false
+  /** The switcher has been opened: a workspace that arrives later gets its role read too. */
+  let opened = false
+  /** The workspaces whose role is read or being read; one that failed is asked for again. */
+  const asked = new Set<string>()
+  const accountId = () => (auth.user.value as { id?: string } | null | undefined)?.id
+  // What opening it read is one account's: the next one reads its own.
+  watch(accountId, () => {
+    opened = false
+    asked.clear()
+    roles.value = {}
+    invitations.value = null
+    message.value = null
+    newName.value = ''
+  }, { flush: 'sync' })
 
   const unnamed = () => t('workspaces.unnamed')
   const nameOf = (entry: Pick<Workspace, 'name'> | null | undefined) => entry?.name?.trim() || unnamed()
@@ -153,37 +166,36 @@ export function useWorkspaceSwitcher(overrides?: MaybeRefOrGetter<LabelGroupOver
     }
   }))
 
-  async function load(): Promise<void> {
-    if (loaded) return
-    loaded = true
-    const userId = (auth.user.value as { id?: string } | null)?.id
+  async function readInvitations(): Promise<void> {
+    const userId = accountId()
+    // Unknown stays unknown: no count is better than a wrong one.
+    const count = await workspace.listReceivedInvitations().then(rows => rows.filter(({ status }) => status === 'pending').length, () => null)
+    if (accountId() === userId) invitations.value = count
+  }
+
+  async function readRole(workspaceId: string): Promise<void> {
+    const userId = accountId()
     const client = (auth.client?.organization ?? {}) as {
       listMembers?: (args: { query: Record<string, unknown> }) => Promise<MemberAnswer>
     }
-    const found: Record<string, string> = {}
-    await Promise.all([
-      (async () => {
-        try {
-          invitations.value = (await workspace.listReceivedInvitations()).filter(invitation => invitation.status === 'pending').length
-        }
-        catch {
-          // Unknown stays unknown: no count is better than a wrong one.
-          invitations.value = null
-        }
-      })(),
-      ...workspace.workspaces.value.map(async (entry) => {
-        if (!userId || typeof client.listMembers !== 'function') return
-        try {
-          const answer = await client.listMembers({ query: { organizationId: entry.id, filterField: 'userId', filterValue: userId, limit: 1 } })
-          const role = answer.data?.members?.[0]?.role
-          if (typeof role === 'string' && role) found[entry.id] = role
-        }
-        catch {
-          // The role stays blank for this one; switching still works.
-        }
-      }),
-    ])
-    roles.value = { ...roles.value, ...found }
+    if (!userId || typeof client.listMembers !== 'function' || asked.has(workspaceId)) return
+    asked.add(workspaceId)
+    // A role that cannot be read stays blank; switching still works.
+    const answer = await client.listMembers({ query: { organizationId: workspaceId, filterField: 'userId', filterValue: userId, limit: 1 } }).catch(() => null)
+    if (accountId() !== userId) return
+    const role = answer?.data?.members?.[0]?.role
+    if (typeof role === 'string' && role) roles.value = { ...roles.value, [workspaceId]: role }
+    else asked.delete(workspaceId)
+  }
+
+  const readRoles = () => Promise.all(workspace.workspaces.value.map(({ id }) => readRole(id)))
+  watch(() => workspace.workspaces.value.map(({ id }) => id).join(), () => {
+    if (opened) void readRoles()
+  })
+
+  async function load(): Promise<void> {
+    opened = true
+    await Promise.all([readInvitations(), readRoles()])
   }
 
   async function switchTo(id: string): Promise<boolean> {

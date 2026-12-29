@@ -355,6 +355,34 @@ describe('init', () => {
     expect(existsSync(layout)).toBe(false)
   })
 
+  it('writes no layout over the one a layer brings, and writes it to the folder dir.layouts names', async () => {
+    const write = (path: string, contents: string) => {
+      mkdirSync(join(rootDir, path, '..'), { recursive: true })
+      writeFileSync(join(rootDir, path), contents)
+    }
+    write('app/app.vue', '<template>\n  <NuxtLayout>\n    <NuxtPage />\n  </NuxtLayout>\n</template>\n')
+    const layout = join(rootDir, 'app/layouts/default.vue')
+
+    // Of a layer named in nuxt.config, which cannot be looked into from here.
+    write('nuxt.config.ts', 'export default defineNuxtConfig({ extends: [\'@acme/base\'] })\n')
+    await run(['init'])
+    expect(existsSync(layout)).toBe(false)
+
+    // Of a layer in layers/, which Nuxt registers on its own.
+    write('nuxt.config.ts', 'export default defineNuxtConfig({})\n')
+    for (const path of ['layers/base/app/layouts/default.vue', 'layers/base/layouts/default/index.vue']) {
+      write(path, '<template><slot /></template>\n')
+      await run(['init'])
+      expect(existsSync(layout), path).toBe(false)
+      rmSync(join(rootDir, 'layers'), { recursive: true })
+    }
+
+    write('nuxt.config.ts', 'export default defineNuxtConfig({ dir: { layouts: \'frames\' } })\n')
+    await run(['init'])
+    expect(existsSync(layout)).toBe(false)
+    expect(readFileSync(join(rootDir, 'app/frames/default.vue'), 'utf-8')).toBe(DEFAULT_LAYOUT_TEMPLATE)
+  })
+
   it('writes no layout beside a root component that renders no layout', async () => {
     mkdirSync(join(rootDir, 'app'))
     writeFileSync(join(rootDir, 'app/app.vue'), '<template>\n  <NuxtPage />\n</template>\n')
@@ -494,6 +522,18 @@ describe('init', () => {
       await run(['init'])
       expect(existsSync(home())).toBe(false)
     })
+  })
+
+  it('keeps the CRLF line ends of a manifest checked out on Windows', async () => {
+    const manifestPath = join(rootDir, 'package.json')
+    writeFileSync(manifestPath, '{\r\n    "name": "app",\r\n    "scripts": {\r\n        "dev": "nuxt dev"\r\n    }\r\n}\r\n')
+
+    await run(['init'])
+
+    const written = readFileSync(manifestPath, 'utf-8')
+    expect(written).toContain('{\r\n    "name": "app",\r\n    "scripts": {\r\n        "dev": "nuxt-backend dev"\r\n    },')
+    expect(written).toMatch(/\r\n {4}"dependencies": \{\r\n {8}"convex": /)
+    expect(written.replaceAll('\r\n', '')).not.toMatch(/[\r\n]/)
   })
 
   it('declares convex in the app manifest, once, and leaves an existing range alone', async () => {

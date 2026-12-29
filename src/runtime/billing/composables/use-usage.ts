@@ -2,7 +2,7 @@ import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter, typ
 import { useAction, ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import { useReaderKey } from '../../core/utils/reader'
+import { claimsRefreshed, useReaderKey } from '../../core/utils/reader'
 import { type BillingApi, createProviderPager, type UsageEvent } from './use-billing'
 
 export interface UseUsageOptions {
@@ -90,9 +90,10 @@ export function useUsage(options: UseUsageOptions = {}): UseUsageReturn {
       limit: options.limit,
       immediate: options.immediate,
       enabled: () => !signedOut.value,
+      settling: () => auth?.isLoading.value === true,
       watchSources: () => toValue(options.meter),
       // The server meters the active workspace: another one is another history.
-      reader: () => reader.value,
+      reader: () => `${reader.value}:${claimsRefreshed.value}`,
     },
   )
 

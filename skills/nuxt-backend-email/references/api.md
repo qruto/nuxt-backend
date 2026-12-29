@@ -69,7 +69,7 @@ Print the sign-in codes a dev deployment sent to a sandbox address (default deli
 
 ### `npx nuxt-backend email sync`
 
-Create the email topics, the accounts' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment's webhook at every event the package reads (storing a new webhook's secret), read each sender's region and DMARC, and sync the support inbox.
+Create the email topics, the accounts' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment's webhook at every event the package reads (storing its signing secret where the deployment has none), read each sender's region and DMARC, and sync the support inbox.
 
 - `--cwd`: Project directory
 - `--prod`: Sync production's email account and write the production deployment
@@ -123,5 +123,5 @@ Create the email topics, the accounts' segment and the contact properties the `e
 
 The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
 
-- email: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `listAnnouncements`, `dismissAnnouncement`, `getAdminAnnouncements`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `listAdminSuppressions`, `liftSuppression`
+- email: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `sendSequenceEmail`, `sweepSequence`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `listAnnouncements`, `dismissAnnouncement`, `getAdminAnnouncements`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `listAdminSuppressions`, `liftSuppression`
 - notifications: `listNotifications`, `getUnreadCount`, `markNotificationsRead`, `getNotificationChannels`, `setNotificationChannel`, `getPushConfig`, `subscribePush`, `unsubscribePush`, `runDelivery`

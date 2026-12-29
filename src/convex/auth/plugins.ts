@@ -1,7 +1,7 @@
 import { passkey } from '@better-auth/passkey'
 import type { BetterAuthOptions } from 'better-auth/minimal'
 import { admin, lastLoginMethod } from 'better-auth/plugins'
-import { adminAc, defaultRoles } from 'better-auth/plugins/admin/access'
+import { adminAc, defaultRoles, userAc } from 'better-auth/plugins/admin/access'
 import { storageAllows, storageFromCookieHeader } from './account/consent.js'
 import { bannedSentence } from '../core/errors.js'
 import { DEFAULT_ADMIN_ROLES, IMPERSONATION_TTL, LAST_SIGN_IN_COOKIE, type SignInMethod } from '../core/constants.js'
@@ -110,8 +110,9 @@ export const PASSKEY_ONLY_PLUGIN = {
 
 /**
  * Default passkey plugin. Registration requires an authenticated session (the
- * plugin's default), so a passkey can only be added to an account whose email
- * has already been proven via the OTP sign-in flow.
+ * plugin's default), and the request guard asks for a proven email on top
+ * (`assertProvenEmail`), so a passkey can only be added to an account whose
+ * email a code has already proven.
  *
  * Every passkey ceremony requires user verification: the device checks the
  * person's fingerprint, face or PIN, not just that someone is holding it.
@@ -151,13 +152,13 @@ export function defaultPasskey(): DefaultAuthPlugin {
  * Whether the browser that signs in allowed the `preferences` purpose of
  * optional storage: its choice rides in a first-party cookie of the consent
  * manager (`backend.storage`), which the request carries. Without that
- * cookie, nothing was allowed. The `beforeStoreCookie` of the package's
+ * cookie, or with the choice of another account, nothing was allowed. The `beforeStoreCookie` of the package's
  * `lastLoginMethod`; pass it to one of your own to tie the cookie to the
  * same choice.
  */
-export function storesLastSignInCookie(ctx: { headers?: Headers | null, request?: { headers: Headers } | null }): boolean {
+export function storesLastSignInCookie(ctx: { headers?: Headers | null, request?: { headers: Headers } | null, context?: { newSession?: { user: { id: string } } | null } }): boolean {
   const header = ctx.headers?.get('cookie') ?? ctx.request?.headers.get('cookie')
-  return storageAllows(storageFromCookieHeader(header), 'preferences')
+  return storageAllows(storageFromCookieHeader(header), 'preferences', ctx.context?.newSession?.user.id)
 }
 
 /**
@@ -193,6 +194,15 @@ export function impersonationSeconds(options: AdminPluginOptions | undefined): n
 }
 
 /**
+ * How long a visit lasts with the admin plugin in use, in seconds: an app's
+ * own `admin(...)` keeps its own duration (Better Auth's hour without one),
+ * the package's keeps {@link impersonationSeconds}.
+ */
+export function visitSeconds(own: { options?: AdminPluginOptions } | undefined, options: AdminPluginOptions | undefined): number {
+  return own ? own.options?.impersonationSessionDuration || 60 * 60 : impersonationSeconds(options)
+}
+
+/**
  * Better Auth's admin plugin with the app's options, its impersonations
  * held to {@link impersonationSeconds}. Who counts as an administrator stays
  * the plugin's (`adminRoles`, `adminUserIds`); the session hook refuses a
@@ -209,7 +219,10 @@ export function impersonationSeconds(options: AdminPluginOptions | undefined): n
  * An administrator role the app's `roles` (default: Better Auth's `admin` and
  * `user`) leave undefined gets Better Auth's `admin` permissions: the plugin
  * accepts only defined roles, and its routes read permissions from them, so
- * one list of administrators means the same people may use those routes.
+ * one list of administrators means the same people may use those routes. For
+ * the same reason Better Auth's own `admin` role holds the `user` permissions
+ * once `adminRoles` leaves it out. The permissions of a role the app defines
+ * in `roles` are the app's.
  *
  * Override by passing your own `admin(...)` in `authOptions.plugins`: the
  * hook still refuses an administrator's account (by your plugin's
@@ -220,11 +233,20 @@ export function defaultAdmin(options: AdminPluginOptions | undefined): DefaultAu
   return admin({ bannedUserMessage: bannedSentence, ...options, roles: administratorRoles(options), impersonationSessionDuration: impersonationSeconds(options) })
 }
 
-/** The app's access-control roles, each administrator role they leave undefined holding Better Auth's `admin` permissions. */
+/**
+ * The app's access-control roles, each administrator role they leave undefined
+ * holding Better Auth's `admin` permissions. Without roles of the app's own,
+ * Better Auth's, where a role that is no administrator's holds only `user`'s.
+ */
 function administratorRoles(options: AdminPluginOptions | undefined): NonNullable<AdminPluginOptions>['roles'] {
+  const administrators = options?.adminRoles ? administratorsOf(options).roles : DEFAULT_ADMIN_ROLES
+  const named = new Set(administrators.map(role => role.toLowerCase()))
   const roles: Record<string, unknown> = { ...(options?.roles ?? defaultRoles) }
   const defined = new Set(Object.keys(roles).map(role => role.toLowerCase()))
-  for (const role of options?.adminRoles ? administratorsOf(options).roles : []) {
+  if (!options?.roles) {
+    for (const role of Object.keys(roles)) if (!named.has(role.toLowerCase())) roles[role] = userAc
+  }
+  for (const role of options?.adminRoles ? administrators : []) {
     if (!defined.has(role.toLowerCase())) roles[role] = adminAc
   }
   return roles as NonNullable<AdminPluginOptions>['roles']

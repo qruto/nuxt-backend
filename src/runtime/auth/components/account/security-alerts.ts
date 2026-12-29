@@ -1,11 +1,12 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, type ComputedRef, inject } from 'vue'
-import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
+import { computed, type ComputedRef } from 'vue'
 import type { SignInAlert } from '../../../../convex/auth/types.js'
 import type { BackendError } from '../../../core/utils/backend-error'
 import { useLiveQuery } from '../../../core/utils/live-query'
 import { combineState } from '../../../core/utils/state'
+import { useSessionGate } from '../../../core/utils/session-gate'
 import { useApiNamespace } from '../../../core/utils/namespace'
+import type { SessionInfo } from '../../composables/use-sessions'
 
 export type { SignInAlert } from '../../../../convex/auth/types.js'
 
@@ -32,6 +33,12 @@ export function alertDevice(alert: Pick<SignInAlert, 'browser' | 'os'>, t: (key:
   return alert.browser ?? t('unknownDevice')
 }
 
+/** The sessions of an alert's device that are still signed in, among the account's. */
+export function alertSessions(alert: SignInAlert, sessions: SessionInfo[] = []): SessionInfo[] {
+  const ids = alert.sessionIds ?? [alert.sessionId]
+  return sessions.filter(session => ids.includes(session.id))
+}
+
 /**
  * The Alerts section, as state: `listSignInAlerts` from `backend/backend.ts`,
  * live. An app whose api is not generated yet reads an empty list.
@@ -40,9 +47,7 @@ export function alertDevice(alert: Pick<SignInAlert, 'browser' | 'os'>, t: (key:
  */
 export function useSignInAlertsState(own?: SignInAlertsApi): SignInAlertsState {
   const api = own ?? useApiNamespace<SignInAlertsApi>('auth')
-  const auth = inject(ConvexAuthStateKey, null)
-  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const authLoading = computed(() => auth != null && auth.isLoading.value)
+  const { signedOut, authLoading } = useSessionGate()
   const read = useLiveQuery(api?.listSignInAlerts, () => (signedOut.value ? 'skip' : {}))
   const combined = combineState({ reads: [read], session: { isLoading: authLoading } })
   return {

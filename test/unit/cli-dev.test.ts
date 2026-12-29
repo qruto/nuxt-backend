@@ -1,21 +1,34 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
+import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { runConvex, spawnConvex } from '#hub/convex-cli'
+import { main } from '../../src/cli/main'
 import { adoptBackendDevScript, backendDevScript, devScriptFinding, devSiteUrl, nuxtDevCommand, runDev, shellQuote, splitDevArgs, type DevSteps } from '../../src/cli/dev'
 import { isEnvProvisioned, markEnvProvisioned, type EnvPushRunResult } from '../../src/env-push'
+
+// A self-hosted backend is asked for its BACKEND_ENVIRONMENT; nothing else here reaches the Convex CLI.
+vi.mock('#hub/convex-cli', async importOriginal => ({
+  ...await importOriginal<typeof import('#hub/convex-cli')>(),
+  runConvex: vi.fn(async () => ({ stdout: '', stderr: '' })),
+  spawnConvex: vi.fn(async () => 0),
+}))
 
 let rootDir: string
 
 beforeEach(() => {
   // The shell running the suite may name a deployment of its own.
-  vi.stubEnv('CONVEX_DEPLOYMENT', undefined)
+  for (const name of ['CONVEX_DEPLOYMENT', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN', 'CONVEX_SELF_HOSTED_URL', 'CONVEX_SELF_HOSTED_ADMIN_KEY']) vi.stubEnv(name, undefined)
+  vi.mocked(runConvex).mockReset().mockResolvedValue({ stdout: '', stderr: '' })
+  vi.mocked(spawnConvex).mockClear()
   rootDir = mkdtempSync(join(tmpdir(), 'nuxt-backend-dev-'))
 })
 
 afterEach(() => {
   rmSync(rootDir, { recursive: true, force: true })
   vi.unstubAllEnvs()
+  vi.restoreAllMocks()
 })
 
 const writeManifest = (scripts: Record<string, string>, indent = 2) =>
@@ -139,13 +152,57 @@ describe('runDev', () => {
     expect(existsSync(join(rootDir, 'backend'))).toBe(false)
   })
 
-  it('never provisions a deployment that is not dev-class', async () => {
-    mkdirSync(join(rootDir, 'backend'))
-    configureDeployment('prod:steady-owl-456')
-    const { steps } = recordingSteps()
+  it.each([
+    ['a production deployment', 'prod:steady-owl-456', 'would go to production. CONVEX_DEPLOYMENT is prod:steady-owl-456'],
+    ['a deployment that does not say what it is', 'steady-owl-456', 'would go to a deployment that may be production. CONVEX_DEPLOYMENT is steady-owl-456'],
+  ])('starts nothing on %s', async (_label, deployment, message) => {
+    configureDeployment(deployment)
+    const { steps, convexCalls } = recordingSteps()
 
-    await runDev(rootDir, [], steps)
+    await expect(runDev(rootDir, [], steps)).rejects.toThrow(message)
+    expect(convexCalls).toEqual([])
     expect(steps.envPush).not.toHaveBeenCalled()
+    expect(existsSync(join(rootDir, 'backend'))).toBe(false)
+  })
+
+  const SELF_HOSTED = 'CONVEX_SELF_HOSTED_URL=http://127.0.0.1:3210\nCONVEX_SELF_HOSTED_ADMIN_KEY=self-hosted|secret\n'
+
+  it.each([
+    ['a self-hosted dev backend', SELF_HOSTED, 'http://127.0.0.1:3210'],
+    ['a deployment only a dev deploy key names', 'CONVEX_DEPLOY_KEY=dev:brave-fox-123|secret\n', 'dev:brave-fox-123'],
+  ])('starts on %s, which has no CONVEX_DEPLOYMENT, and provisions its env once', async (_label, env, name) => {
+    mkdirSync(join(rootDir, 'backend'))
+    writeFileSync(join(rootDir, '.env.local'), env)
+    vi.mocked(runConvex).mockResolvedValue({ stdout: 'development\n', stderr: '' })
+    const { steps, convexCalls } = recordingSteps()
+
+    expect(await runDev(rootDir, [], steps)).toBe(0)
+    expect(await runDev(rootDir, [], steps)).toBe(0)
+    expect(convexCalls.map(call => call.args)).toEqual([['dev', '--start', 'nuxt dev'], ['dev', '--start', 'nuxt dev']])
+    expect(steps.envPush).toHaveBeenCalledOnce()
+    expect(isEnvProvisioned(rootDir, name)).toBe(true)
+  })
+
+  it('starts nothing on a self-hosted backend that does not say it is a dev one, and names the command that says so', async () => {
+    writeFileSync(join(rootDir, '.env.local'), SELF_HOSTED)
+    const { steps, convexCalls } = recordingSteps()
+
+    await expect(runDev(rootDir, [], steps)).rejects.toThrow('npx convex env set BACKEND_ENVIRONMENT development')
+    expect(convexCalls).toEqual([])
+    expect(existsSync(join(rootDir, 'backend'))).toBe(false)
+  })
+
+  it('asks for no login without a terminal when .env.local names a self-hosted backend', async () => {
+    mkdirSync(join(rootDir, 'backend'))
+    writeFileSync(join(rootDir, '.env.local'), SELF_HOSTED)
+    markEnvProvisioned(rootDir, 'http://127.0.0.1:3210')
+    vi.mocked(runConvex).mockResolvedValue({ stdout: 'development\n', stderr: '' })
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await runCommand(main, { rawArgs: ['dev', '--cwd', rootDir] })
+    expect(process.exitCode).toBe(0)
+    expect(vi.mocked(spawnConvex).mock.calls.map(([, args]) => args)).toEqual([['dev', '--start', 'nuxt dev']])
+    process.exitCode = undefined
   })
 
   it('scaffolds backend/ before Convex runs, so Convex never creates convex/', async () => {

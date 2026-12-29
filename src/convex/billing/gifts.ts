@@ -4,10 +4,10 @@ import { vReceivedGift, vSentGift } from './validators.js'
 import { BILLING_MANAGER_ROLES, RUN_GIFT_SWEEP_FUNCTION } from '../core/constants.js'
 import { hasAnyRole } from '../core/policy.js'
 import type { BillingContext } from './context.js'
-import { readEnv, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
+import { canReceive, readEnv, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
 import type { BillingCustomers } from './customers.js'
 import { giftDeliverAt, giftMessage, giftSenderName } from './gift-rules.js'
-import { GIFT_ACCESS, giftCaller } from './gift-access.js'
+import { GIFT_ACCESS, giftCaller, notRecipient } from './gift-access.js'
 import { createLedgerGifts, type GiftPaidOrder, type GiftOrder, type LedgerGifts } from './ledger-gifts.js'
 import { createGiftManagement } from './gift-manage.js'
 import { createPasses } from './passes.js'
@@ -61,8 +61,8 @@ export function createGifts(
   { requireTrustedUrl, requirePack, requirePassGift, requireClientMetadata, requireCurrency }: PurchaseRules,
   freePlan: Pick<BillingFreePlan, 'start' | 'queue' | 'isFreeProduct'>,
 ) {
-  const { components, config, billTo, reads, requireEntity, account, memberRole, requireProviderAccess, requireLaunched, throttle, recordEvent, fn } = context
-  const { profileOf } = customers
+  const { components, config, billTo, reads, requireEntity, caller, memberRole, requireProviderAccess, requireLaunched, throttle, recordEvent, fn } = context
+  const { buyerOf, profileOf } = customers
   const passes = createPasses(context, customers, freePlan, ctx => registerSweep(ctx))
   const gifts = components.backend.gifts
   // The gift sweep, by the name every billing function goes by: scheduled for a gift dated later, woken by the component's cron.
@@ -182,7 +182,7 @@ export function createGifts(
   /** The recipient as the gift sends it to: a valid address, never the purchaser's own. */
   const requireRecipient = (typed: string, purchaserEmail: string): string => {
     const recipientEmail = normalizeEmail(typed)
-    if (!recipientEmail || !recipientEmail.includes('@')) {
+    if (!canReceive(recipientEmail)) {
       throw backendError('invalid_input', { field: 'recipientEmail' }, '[nuxt-backend] createGiftCheckout: a valid recipient email is required.')
     }
     if (recipientEmail === purchaserEmail) {
@@ -240,7 +240,7 @@ export function createGifts(
       currency: v.optional(v.string()),
     },
     handler: async (ctx, args) => {
-      const purchaser = await giftCaller(ctx, 'createGiftCheckout', GIFT_ACCESS.buy, account)
+      const purchaser = await giftCaller(ctx, 'createGiftCheckout', GIFT_ACCESS.buy, caller)
       await refusePaused(paused, ctx, 'checkout')
       requireLaunched('gift checkout')
       ledgerGifts.requireSupported(args)
@@ -275,7 +275,8 @@ export function createGifts(
         recipientEmail,
         purchaserUserId: purchaser.userId,
         purchaserEntityId: entityId,
-        purchaserName: purchaser.name,
+        // As the gift shows it: a name has no length limit of its own, and every read of the gift filters it again.
+        purchaserName: giftSenderName(purchaser.name),
         ...(args.plan === undefined ? { pack: args.pack } : { plan: args.plan, months: args.months }),
         productIds: [item.productId],
         giftProductId: item.giftProductId,
@@ -284,7 +285,7 @@ export function createGifts(
         message,
         ...(deliverAt === undefined ? {} : { deliverAt }),
       })
-      return await ledgerGifts.openCheckout(ctx, { giftId, productId: item.giftProductId, entityId, purchaserUserId: purchaser.userId, ...(purchaser.email ? { email: purchaser.email } : {}), ...(profile ? { workspace: profile.name } : {}), ...(currency ? { currency } : {}), successUrl: args.successUrl, ...(args.metadata ? { metadata: args.metadata } : {}) })
+      return await ledgerGifts.openCheckout(ctx, { giftId, productId: item.giftProductId, entityId, purchaserUserId: purchaser.userId, buyer: await buyerOf(ctx, { id: entityId, kind: billTo, email: purchaser.email }), ...(profile ? { workspace: profile.name } : {}), ...(currency ? { currency } : {}), successUrl: args.successUrl, ...(args.metadata ? { metadata: args.metadata } : {}) })
     },
   })
 
@@ -303,7 +304,7 @@ export function createGifts(
     args: { giftId: v.string(), successUrl: v.optional(v.string()), workspaceId: v.optional(v.string()) },
     returns: v.object({ url: v.union(v.string(), v.null()) }),
     handler: async (ctx, { giftId, successUrl, workspaceId }): Promise<{ url: string | null }> => {
-      const recipient = await giftCaller(ctx, 'claimGift', GIFT_ACCESS.claim, account)
+      const recipient = await giftCaller(ctx, 'claimGift', GIFT_ACCESS.claim, caller)
       if (!recipient.email || !recipient.emailVerified) {
         throw backendError('forbidden', { reason: 'no_email' }, '[nuxt-backend] claimGift: the signed-in identity has no verified email.')
       }
@@ -312,7 +313,7 @@ export function createGifts(
       // verified email matching the gift's recipient is the authorization. A
       // gift that does not exist refuses like someone else's.
       if (!gift || gift.recipientEmail !== recipient.email) {
-        throw backendError('forbidden', { reason: 'not_recipient' }, '[nuxt-backend] claimGift: this gift is addressed to a different email.')
+        throw notRecipient()
       }
       if (gift.status === 'refunded') {
         throw backendError('forbidden', { reason: 'gift_refunded' }, '[nuxt-backend] claimGift: this gift was refunded, so it can\'t be received.')
@@ -348,8 +349,8 @@ export function createGifts(
     const claims = identity as unknown as Record<string, unknown>
     const email = typeof claims.email === 'string' && claims.emailVerified === true ? claims.email.toLowerCase() : null
     if (!email) return null
-    // A banned or deleted account receives nothing, whatever its token says.
-    const stored = await account(ctx, identity.subject)
+    // A banned or deleted account, or an ended session, receives nothing, whatever its token says.
+    const stored = await caller(ctx, identity)
     if (!stored || stored.banned) return null
     const rows = await ctx.runQuery(gifts.listByEmail, { email })
     return rows.map(gift => ({
@@ -388,7 +389,7 @@ export function createGifts(
    * It stays unstamped, so a redelivery once the setting is fixed sends it.
    * The key is namespaced so it can never collide with one of the app's own,
    * and is the gift's alone for its first notice: later ones count up, and an
-   * address the purchaser changed to gets keys of its own. The
+   * address the purchaser changed to gets keys of its own, a first one too. The
    * email names the sender and the gift and links to the app with no token;
    * the message stays in the app. Returns whether an email went out.
    */
@@ -411,7 +412,7 @@ export function createGifts(
       ...(gift.plan && gift.months ? { months: gift.months } : {}),
       claimUrl: readEnv('SITE_URL') ?? '',
       ...(kind === 'reminder' ? { reminder: true } : {}),
-    }, { senderId: gift.purchaserUserId, idempotencyKey: kind === 'first' && count === 0 ? key : `${key}:${count + 1}` })
+    }, { senderId: gift.purchaserUserId, idempotencyKey: kind === 'first' ? key : `${key}:${count + 1}` })
     if (kind === 'first') await ctx.runMutation(gifts.markNotified, { giftId: gift.id })
     await ctx.runMutation(gifts.noteNotice, { giftId: gift.id, reminder: kind === 'reminder' })
     return true
@@ -521,7 +522,7 @@ export function createGifts(
     await ledgerGifts.orderPaid(ctx, order, grantToPayer)
   }
 
-  /** A refund or a dispute of an order in the records: the gift it bought is void before its claim. */
+  /** A refund or a lost dispute of an order in the records: the gift it bought is void before its claim. */
   const ledgerOrderReversed = async (ctx: RunWriteCtx, orderId: string): Promise<void> => {
     await ledgerGifts.orderReversed(ctx, orderId)
   }

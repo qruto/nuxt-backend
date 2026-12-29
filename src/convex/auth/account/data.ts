@@ -28,9 +28,9 @@ export type ErasureKey = 'account' | 'email' | 'entity'
 export interface AccountDataRecord {
   /** The app capability it belongs to (one of those `nuxt-backend doctor` lists): the data map lists it while the app uses that capability. */
   capability: 'auth' | 'data' | 'jobs' | 'billing' | 'email' | 'notifications' | 'ai' | 'protection' | 'monitoring' | 'flags' | 'analytics' | 'hosting'
-  /** Where it lives: the backend component's own tables, or a provider's records. */
-  where: 'component' | 'provider'
-  /** The component tables it covers, or the provider record it names. */
+  /** Where it lives: the backend component's own tables, the workflow component's, or a provider's records. */
+  where: 'component' | 'workflow' | 'provider'
+  /** The component's tables it covers, or the provider record it names. */
   tables: readonly string[]
   /** What it holds of a person, in a sentence. */
   holds: string
@@ -68,20 +68,20 @@ export const ACCOUNT_DATA_SOURCES = {
   auth: {
     capability: 'auth',
     where: 'component',
-    tables: ['user', 'session', 'account', 'passkey', 'twoFactor', 'verification'],
-    holds: 'The account: name, address, language, app role and ban, and whether it finished the first run and dismissed the activation checklist; its sessions with their browser and network address; its passkeys; its authenticator app\'s secret and backup codes, encrypted under the auth secret; the sign-in and email-change codes waiting for its address, stored as keyed hashes.',
+    tables: ['user', 'accountAddresses', 'session', 'account', 'passkey', 'twoFactor', 'verification'],
+    holds: 'The account: name, address and the addresses it had before, language, app role and ban, and whether it finished the first run and dismissed the activation checklist; its sessions with their browser and network address; its passkeys; its authenticator app\'s secret and backup codes, encrypted under the auth secret; the sign-in and email-change codes waiting for its address, stored as keyed hashes.',
     keyedBy: ['account', 'email'],
     erasure: 'deleted',
-    erasureNote: 'The account and everything of its sign-in are removed, codes waiting for its address included.',
+    erasureNote: 'The account and everything of its sign-in are removed, codes waiting for its address included. What was kept by an address it had before goes too, unless another account has that address.',
     retention: 'As long as the account; a session a day past its expiry, a code an hour past its expiry.',
     exported: true,
-    leftOut: 'Every secret: the session tokens, the passkeys\' keys, the authenticator app\'s secret and backup codes, the recovery code\'s hash, and the codes waiting for its address.',
+    leftOut: 'Every secret: the session tokens, the passkeys\' keys, the authenticator app\'s secret and backup codes, the recovery code\'s hash, and the codes waiting for its address. An administrator\'s visit, whose browser and network address are the administrator\'s.',
   },
   knownDevices: {
     capability: 'auth',
     where: 'component',
     tables: ['knownDevices'],
-    holds: 'The devices the account signed in from, for new-device alerts: a keyed hash of each device\'s browser, system and network range (never the fingerprint itself), the browser and system names, when it was first and last seen, and whether its first sign-in was alerted.',
+    holds: 'The devices the account signed in from, for new-device alerts: a keyed hash of each device\'s browser, system and network range (never the fingerprint itself), the browser and system names, when it was first and last seen, whether its first sign-in was alerted, and the ids of the sessions an alerted device opened.',
     keyedBy: ['account'],
     erasure: 'deleted',
     erasureNote: 'Every device of the account is removed.',
@@ -92,7 +92,7 @@ export const ACCOUNT_DATA_SOURCES = {
   access: {
     capability: 'auth',
     where: 'component',
-    tables: ['accessAdmissions', 'accessRedemptions', 'accessInvites', 'waitlistEntries', 'waitlistJoins'],
+    tables: ['accessAdmissions', 'accessRedemptions', 'accessInvites', 'waitlistEntries', 'waitlistJoins', 'waitlistRemovals'],
     holds: 'The invitations by address an administrator made for the address, which ticket admitted the account while the app was closed (the redemption ledger, which names the member whose ticket admitted a friend), the codes and links it made as an administrator, its member tickets (a hash of each link, its uses and its end), and its waitlist entry: the address, its answers, its place, where it came from (the form, followed by the page address\'s utm_source and utm_campaign, which whoever made the link chose and may carry an identifier) and the state of its launch-news contact (the launch-news consent itself is on the consent ledger).',
     keyedBy: ['account', 'email'],
     erasure: 'deleted',
@@ -100,6 +100,18 @@ export const ACCOUNT_DATA_SOURCES = {
     retention: 'An invitation by address until it is used or revoked; the ticket record as long as the account; a member ticket until 30 days after it ended; a waitlist entry until the person leaves or is erased, and a join whose code never checked a day.',
     exported: true,
     leftOut: 'Which member\'s ticket admitted it, who made an invitation, the codes and links it made as an administrator, and an administrator\'s note or reason on its waitlist entry (yours to send when the person asks).',
+  },
+  waitlistDeclines: {
+    capability: 'auth',
+    where: 'component',
+    tables: ['waitlistDeclines'],
+    holds: 'A keyed hash of the address of a person an administrator declined, whose waitlist entry is gone since (they left the list, or their data was erased), made with the auth secret, whether it was declined as abuse, and when: never the address, a name, the answers or the note.',
+    keyedBy: ['email'],
+    erasure: 'pseudonymized',
+    erasureNote: 'The hash is made when the declined entry is removed, and stays until its year is over: it keeps an administrator\'s decision, so joining again does not undo it (the app\'s legitimate interest). A person can ask for it to be lifted: inviting the address deletes it. Nobody can compute it from an address without the auth secret, but the app can, so it is still pseudonymous personal data.',
+    retention: 'A year after the entry was removed, or until an administrator invites the address or it gets an account.',
+    exported: false,
+    leftOut: 'That the decision is kept: yours to say when the person asks. The hash says nothing a person could read.',
   },
   consents: {
     capability: 'auth',
@@ -127,14 +139,14 @@ export const ACCOUNT_DATA_SOURCES = {
   billing: {
     capability: 'billing',
     where: 'component',
-    tables: ['billingEntitlements', 'billingSubscriptionChanges', 'billingDiscountAttempts', 'billingQuotaKeys', 'billingTrials', 'billingDeletions', 'billingSaveOffers', 'billingCreditGrants', 'billingUsage', 'billingCustomers', 'billingSubscriptions', 'billingOrders', 'billingReversals', 'billingCheckouts', 'billingEffects', 'billingCommerceCustomers', 'billingCommerceOrders'],
-    holds: 'The plans, features and credit balances of the account\'s billing entities, how much of each plan quota they hold, and their scheduled plan changes; their customer ids at the provider, subscriptions, checkouts, paid orders and refunds (amounts, tax, currency, who opened or asked for each, never a card), and the invoice files kept for them; the save offers the cancel flow made them, and the trial the account used. On Stripe, Dodo or Creem also the credit grants those orders made and the credits they spent. Until the 0.7.0 data migrations delete them, also the customer ids and orders 0.6\'s adapters kept.',
+    tables: ['billingEntitlements', 'billingSubscriptionChanges', 'billingDiscountAttempts', 'billingQuotaKeys', 'billingTrials', 'billingFreeMonths', 'billingDeletions', 'billingSaveOffers', 'billingCreditGrants', 'billingUsage', 'billingCustomers', 'billingSubscriptions', 'billingPlannedChanges', 'billingOrders', 'billingReversals', 'billingCheckouts', 'billingEffects', 'billingCommerceCustomers', 'billingCommerceOrders'],
+    holds: 'The plans, features and credit balances of the account\'s billing entities, how much of each plan quota they hold, and their scheduled plan changes; their customer ids at the provider, subscriptions, checkouts, paid orders and refunds (amounts, tax, currency, who opened or asked for each, never a card), and the invoice files kept for them; the save offers the cancel flow made them, the trial the account used, and the last month its personal workspace got the free plan\'s credits. On Stripe, Dodo or Creem also the credit grants those orders made and the credits they spent. Until the 0.7.0 data migrations delete them, also the customer ids and orders 0.6\'s adapters kept.',
     keyedBy: ['account', 'entity'],
     erasure: 'deleted',
-    erasureNote: 'Every row and invoice file of each billing entity deleted with the account is removed, and so is the record of its trial. Each entity is marked as deleting first, so no free plan starts for it again. In a workspace the account leaves, the billing records stay the workspace\'s, with a random id in place of the account\'s where it opened a checkout or asked for a refund; the provider\'s own records keep the id, never with an address or a name.',
+    erasureNote: 'Every row and invoice file of each billing entity deleted with the account is removed, and so are the records of its trial and of its last free month. Of a workspace deleted alone, that record stays its owner\'s, without the workspace. Each entity is marked as deleting first, so no free plan starts for it again. In a workspace the account leaves, the billing records stay the workspace\'s, with a random id in place of the account\'s where it opened a checkout or asked for a refund; the provider\'s own records keep the id, never with an address or a name.',
     retention: 'As long as the entity; a deletion mark 30 days.',
     exported: true,
-    leftOut: 'The bookkeeping that holds nothing to read: a checkout\'s keys, the attempts at a discount, the queue of effects and the deletion marks.',
+    leftOut: 'The bookkeeping that holds nothing to read: a checkout\'s keys, the attempts at a discount, the queue of effects and the deletion marks. Which administrator asked for a refund.',
   },
   welcomeCredits: {
     capability: 'billing',
@@ -198,13 +210,13 @@ export const ACCOUNT_DATA_SOURCES = {
     capability: 'ai',
     where: 'component',
     tables: ['aiRequests'],
-    holds: 'The arguments of a metered AI stream the account started, while it runs.',
+    holds: 'The metered AI streams an account started: the arguments of each while it runs, and its text, which the streaming component keeps.',
     keyedBy: ['account'],
     erasure: 'deleted',
-    erasureNote: 'Every request of the account is removed.',
-    retention: 'A day after it settles; a week if it never does.',
+    erasureNote: 'Every stream of the account, and every stream a workspace deleted with it paid for, goes with its text.',
+    retention: '30 days after it started; a week if it never finished.',
     exported: false,
-    leftOut: 'It is gone within days, and what came of the request is where the app keeps it.',
+    leftOut: 'It is gone within 30 days, and an answer the app keeps longer is where the app keeps it.',
   },
   jobs: {
     capability: 'ai',
@@ -286,7 +298,7 @@ export const ACCOUNT_DATA_SOURCES = {
     erasureNote: 'The account\'s own record is removed, its personal workspace\'s with it; in the rows that stay (a workspace\'s trail, what it did to someone else, what an administrator did) its id becomes one random pseudonym.',
     retention: '365 days.',
     exported: true,
-    leftOut: 'What it did to someone else or to a workspace, which is their activity.',
+    leftOut: 'What it did to someone else or to a workspace, which is their activity. Which administrator acted on the account: the export says only that one did.',
   },
   notifications: {
     capability: 'notifications',
@@ -308,7 +320,7 @@ export const ACCOUNT_DATA_SOURCES = {
     keyedBy: ['account'],
     erasure: 'deleted',
     erasureNote: 'Every device of the account is removed, so nothing more reaches it.',
-    retention: 'Until the push service says the device is gone, the account subscribes a newer one past twenty, or the device is subscribed by another account.',
+    retention: 'Until the session it was turned on in ends, the push service says the device is gone, the account subscribes a newer one past twenty, or the device is subscribed by another account.',
     exported: true,
     leftOut: 'The push address and its keys, which would let their holder send to the device.',
   },
@@ -335,11 +347,23 @@ export const ACCOUNT_DATA_SOURCES = {
     retention: 'A finished run of a flow that may run again 90 days after it was due; the record of a flow sent once until the account is erased.',
     exported: true,
   },
+  emailSequences: {
+    capability: 'email',
+    where: 'workflow',
+    tables: ['workflows', 'steps'],
+    holds: 'Each series of emails the app started for the account: what it was started with (its id, address and name, as the app passes them) and the emails it has written.',
+    keyedBy: ['account', 'email'],
+    erasure: 'deleted',
+    erasureNote: 'Every series of the account is stopped and removed, the emails it wrote with it.',
+    retention: 'Up to a day after the series ended.',
+    exported: false,
+    leftOut: 'It repeats the account\'s own address and name, and the emails it was sent.',
+  },
   inbound: {
     capability: 'email',
     where: 'component',
     tables: ['contactMessages', 'inboundMessages', 'replyAddresses'],
-    holds: 'The messages the account sent through the contact form, and the mail it (or its address) sent to the app: the sender\'s name and address, the subject, the text, the names and sizes of the attachments; and the reply addresses made for it, each a random token with the thread it answers.',
+    holds: 'The messages the account sent through the contact form, and the mail it (or its address) sent to the app: the sender\'s name and address, the addresses to answer at, the subject, the text, the names and sizes of the attachments; and the reply addresses made for it, each a random token with the thread it answers.',
     keyedBy: ['account', 'email'],
     erasure: 'deleted',
     erasureNote: 'Every message of the account and every message from its address is removed, and so are its reply addresses. The copy a message left in the team\'s own mailbox or support inbox is the team\'s: delete it there.',
@@ -410,7 +434,7 @@ export const ACCOUNT_DATA_SOURCES = {
     capability: 'email',
     where: 'component',
     tables: ['emailContacts', 'emailTopicChoices', 'emailContactAliases'],
-    holds: 'The address\'s choice for each email topic and how it was made, its time zone, when it last clicked an email or used the app, and when marketing mail went to it in the last 7 days.',
+    holds: 'The address\'s choice for each email topic and how it was made, when it left all email, its time zone, when it last clicked an email or used the app, and when marketing mail went to it in the last 7 days.',
     keyedBy: ['account', 'email'],
     erasure: 'deleted',
     erasureNote: 'The contact and every choice of it are removed; the consents it gave stay on the consent ledger until the ledger\'s own erasure.',
@@ -513,10 +537,11 @@ export type AccountDataSourceKey = keyof typeof ACCOUNT_DATA_SOURCES
 export const NO_PERSONAL_DATA: Readonly<Record<string, string>> = {
   jwks: 'The keys the session tokens are signed with.',
   billingBenefitMetadata: '0.6\'s copy of a benefit\'s metadata and name, the same for every customer; a 0.7.0 data migration deletes them.',
+  workspaceSlugs: 'The slugs no other workspace may take: those given up, and the lower-case form of 0.7\'s. An account\'s personal one is never kept, and one whose workspace is deleted no longer says whose it was.',
   webhookDeliveries: 'Delivery ids, event types and outcomes: the payload is never kept.',
   webhookTallies: 'Counts of refused deliveries, by service and outcome.',
   webhookTrims: 'When the delivery log is next trimmed.',
-  emailSettings: 'The app\'s email retention windows.',
+  emailSettings: 'The app\'s email retention windows, and the names of its email sequences.',
   emailProviderIds: 'The email provider\'s ids of the topics and the accounts\' segment.',
   lifecycleSettings: 'The lifecycle flows\' settings and the sending rules, as `email sync` kept them.',
   maintenanceTasks: 'Each maintenance task\'s latest pass.',

@@ -1,9 +1,10 @@
 import { WorkflowManager, type WorkflowComponent } from '@convex-dev/workflow'
 import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericMutationCtx, type GenericQueryCtx, getFunctionName, makeFunctionReference, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
-import { type ObjectType, type PropertyValidators, v } from 'convex/values'
+import { getConvexSize, type ObjectType, type PropertyValidators, v, type Value } from 'convex/values'
 import type { ComponentApi } from '../../components/backend/_generated/component.js'
+import { clip } from '../../core/text.js'
 import { backendError, getBackendError } from '../../core/errors.js'
-import { budgetPeriod, checkQueuePolicy, DEFAULT_CONCURRENCY, DEFAULT_MODEL_LIMIT, DEFAULT_STALL_AFTER, type JobTier, type QueuePolicy, windowStartOf } from '../jobs-policy.js'
+import { budgetPeriod, checkQueuePolicy, DEFAULT_CONCURRENCY, DEFAULT_MODEL_LIMIT, DEFAULT_STALL_AFTER, JOB_ARGS_MAX, type JobMade, type JobTier, type QueuePolicy, windowStartOf } from '../jobs-policy.js'
 import { logBackend } from '../../core/log.js'
 import { createAccessReads } from '../../core/policy.js'
 import { type EventTrail, setupAudit } from '../../events/index.js'
@@ -248,7 +249,9 @@ export interface JobDefinition<Args extends PropertyValidators, Result> {
    * `cost` as its first step; or `'output'`, what the handler passes to
    * `job.charge(n)` once it knows what it made, the hold taken again as
    * its first step. An `'output'` job that ends without `job.charge`, or
-   * fails, or is canceled before it, costs nothing.
+   * fails, costs nothing. One canceled before it pays for what its steps
+   * made: the share of `cost` that `job.progress` tells, the step under way
+   * included, or the whole `cost` when the job never told its progress.
    */
   charge?: 'start' | 'output'
   /**
@@ -356,8 +359,8 @@ export interface Job {
   provenance?: JobProvenance
   /**
    * The credits it was charged so far: its `cost` once charged at start,
-   * what `job.charge` charged for a kind charged by output, `0` before a
-   * charge. A failed or canceled job's refund may still be on its way.
+   * what `job.charge` or a cancel charged for a kind charged by output, `0`
+   * before a charge. A failed or canceled job's refund may still be on its way.
    */
   charged: number
   /** Put in line `{ free: true }`: it holds, charges and counts nothing. */
@@ -376,7 +379,7 @@ export interface JobRecord extends Omit<Job, 'canCancel'> {
 
 /** What `jobs.cancel` takes. */
 export interface CancelOptions {
-  /** Give a running job's charged credits back as well. Default `false`: a running job stays charged for what it made so far. */
+  /** Give a running job's credits back as well. Default `false`: it stays charged, or, for a kind charged by output, pays for what it made so far. */
   refund?: boolean
 }
 
@@ -454,7 +457,8 @@ export interface JobQueue {
   /**
    * Cancel a job from a mutation of yours, whoever started it: a waiting job
    * leaves the line and its hold goes back; a running one stops after its
-   * current step, charged unless `refund`. Resolves with how it was, or
+   * current step, charged unless `refund` (a kind charged by output: for
+   * what it made, once that step is over). Resolves with how it was, or
    * `null` for a job that had already ended or is none. The `'job:ended'` hook hears of
    * the end. Decide in your mutation who may cancel it.
    */
@@ -502,6 +506,8 @@ export type JobRow = {
   attempts: number
   retries: number
   progress?: JobProgress
+  /** What its steps made so far: what a cancel charges a kind charged by output for. */
+  made?: JobMade
   result?: unknown
   error?: Record<string, unknown>
   lastError?: string
@@ -546,7 +552,7 @@ export function defined<T extends Record<string, unknown>>(fields: T): T {
 }
 
 /** The provider's own text for an error, for administrators only. */
-export const errorText = (error: unknown): string => (error instanceof Error ? `${error.name}: ${error.message}` : String(error)).slice(0, 500)
+export const errorText = (error: unknown): string => clip(error instanceof Error ? `${error.name}: ${error.message}` : String(error), 500)
 
 /** The credits a job was charged: its `cost`, or what `job.charge` charged; `0` before a charge. */
 export function chargedOf(job: JobRow): number {
@@ -701,11 +707,19 @@ export function joinLine(core: QueueCore) {
     return { budgetWindow: windowStart, budgetCounted: cost }
   }
 
-  /** A kind's price for these args, asked of the kind itself (its args checked by its validator). */
+  /**
+   * A kind's price for these args, asked of the kind itself (its args
+   * checked by its validator). Every job passes here first, so this is where
+   * arguments too large for the line to read are refused.
+   */
   const quoteOf = async (ctx: Ctx, kindRef: FunctionReference<'mutation', 'internal'>, args: Record<string, unknown>) => {
     const name = getFunctionName(kindRef)
     const quoted = await ctx.runMutation(kindRef, { quote: args } as never) as { quote?: { meter: string | false, cost: number, guest?: boolean } } | null
     if (!quoted?.quote) throw new TypeError(`[nuxt-backend] jobs.enqueue: ${name} is no jobs.define export.`)
+    const size = getConvexSize(args as Value)
+    if (size > JOB_ARGS_MAX) {
+      throw backendError('invalid_input', { field: 'args', reason: 'oversized', need: size, units: JOB_ARGS_MAX }, `[nuxt-backend] jobs.enqueue: ${name}'s arguments are ${size} bytes, over the ${JOB_ARGS_MAX} a job may carry. Keep a large input in a table or in file storage, and pass its id.`)
+    }
     const { meter, cost, guest: forGuests = false } = quoted.quote
     if (meter !== false) requireCreditAmount(cost, `jobs.enqueue: ${name}'s \`cost\``)
     else if (!(Number.isFinite(cost) && cost >= 0)) throw new Error(`[nuxt-backend] jobs.enqueue: ${name}'s \`cost\` is a number of 0 or more.`)

@@ -33,6 +33,11 @@ const SETTINGS_LABELS = {
   ends: 'ends {date}',
   changing: 'Plan change scheduled',
   changesTo: 'switches on {date} to {plan}',
+  // A plan the app's earlier payment provider still bills. {plan} is its name, or `formerPlan` where the app no longer knows it.
+  formerPlan: 'Your earlier plan',
+  formerBilled: '{plan} is still paid through {provider}, our previous payment provider. To change or cancel it, use the link in the receipts {provider} emailed you.',
+  formerEnds: '{plan} is paid through {provider}, our previous payment provider, and ends on {date}.',
+  formerContact: 'Can\'t find it? Contact us',
   // What a member who manages none of the workspace's billing reads in place of the plan's buttons.
   managed: 'Your workspace\'s owner and admins manage its plan.',
   // The plan's buttons, what each says while it runs, and how it went.
@@ -42,6 +47,12 @@ const SETTINGS_LABELS = {
   resume: 'Resume plan',
   resuming: 'Resuming…',
   resumed: 'The plan runs again.',
+  // A pause set for the period's end: what the state line says until it starts, and taking it back.
+  pauseSet: 'Pause scheduled',
+  pausesOn: 'pauses {date}, resumes {resumes}',
+  cancelPause: 'Cancel the pause',
+  cancelingPause: 'Canceling the pause…',
+  pauseCanceled: 'The pause is canceled: the plan renews as before.',
   keepPlan: 'Keep plan',
   keeping: 'Keeping the plan…',
   kept: 'The plan renews again.',
@@ -74,8 +85,8 @@ const SETTINGS_LABELS = {
   },
   changeTitle: 'Switch to {plan}?',
   changeNow: '{price} from now on. The switch happens at once, and the difference for this period is settled now.',
-  changeLater: '{price} from {date}. The year you paid for runs out first: the switch happens when it ends.',
-  changeLaterPeriod: '{price} once the year you paid for runs out: the switch happens when it ends.',
+  changeLater: '{price} from {date}. The period you paid for runs out first: the switch happens when it ends.',
+  changeLaterPeriod: '{price} once the period you paid for runs out: the switch happens when it ends.',
   // During a trial: the trial carries over to the new plan, or the switch ends it with a first payment, or a switch that waits happens when it ends.
   changeTrial: '{price} from now on. The switch happens at once and your trial carries over: nothing is charged until it ends.',
   changeTrialEnds: '{price} from now on. The switch happens at once and ends your trial, so the first payment is charged now.',
@@ -87,7 +98,7 @@ const SETTINGS_LABELS = {
   keepCurrent: 'Not now',
   switched: 'The plan is now {plan}.',
   switchScheduled: 'On {date}, the plan switches to {plan}.',
-  switchScheduledPeriod: 'The plan switches to {plan} when the year you paid for runs out.',
+  switchScheduledPeriod: 'The plan switches to {plan} when the period you paid for runs out.',
   // Pausing: from the period's end, for one to three months, then it resumes by itself.
   pause: 'Pause plan',
   pauseTitle: 'Pause the plan',

@@ -170,6 +170,12 @@ agent files and skills.
 | `LegalDetailView` | `UseLegalDetailReturn` |
 | `NUXT_PUBLIC_CONVEX_SITE_URL` | `NUXT_PUBLIC_BACKEND_SITE_URL` |
 
+## [Accepting an invitation switches workspaces only when asked](https://nuxt-backend.dev/docs/operate/releases/upgrade#accepting-an-invitation-switches-workspaces-only-when-asked)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `acceptInvitation(id)` | `acceptInvitation(id, { activate: true })` | reshaped | only on a page of your own that should open the joined workspace: without `activate: true` the person stays in the one they were in |
+
 ## [Credit packs can be withdrawn from](https://nuxt-backend.dev/docs/operate/releases/upgrade#credit-packs-can-be-withdrawn-from)
 
 | Was | Now | Change | Note |
@@ -183,17 +189,129 @@ agent files and skills.
 |---|---|---|---|
 | `npx nuxt-backend billing sync` | `npx nuxt-backend billing sync` | reshaped | on Stripe it also writes each currency the catalog prices, its promotions and `taxBehavior`: run it before the deploy, and turn off a promotion code made by hand first |
 
+## [A cheaper plan starts when the paid period ends](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-cheaper-plan-starts-when-the-paid-period-ends)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `changePlan(price, { proration })` | `changePlan(price, { proration }), at the end of the paid period for a cheaper plan` | reshaped | a move to a cheaper price made at once is now a `pendingChange`, on every provider: on Creem, which keeps none, the backend keeps it, and a change from yearly to monthly works there too |
+| `changeOf({ plan, interval })` | `changeOf({ plan, interval, amount, currency })` | reshaped | a cheaper price waits for the end of the period paid for (`rule: 'cheaper'`): without the price's `amount` and `currency` it reads as a switch made now |
+
+## [An email series' finished runs are removed](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-email-series-finished-runs-are-removed)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `backend.email.defineSequence({ args, steps })` | `backend.email.defineSequence({ args, steps })` | reshaped | only where you read a run by its id later: a finished run is removed within a day, and an erased account's at once, so `backend.workflows.status` then throws. Remove the runs of a sequence you no longer send yourself |
+
 ## [Confirming it's you asks for the authenticator app's code](https://nuxt-backend.dev/docs/operate/releases/upgrade#confirming-its-you-asks-for-the-authenticator-apps-code)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
 | `useReauthentication({ prompt: true })` | `useReauthentication({ prompt: true })` | reshaped | only in a dialog of your own: `step` can be `two-factor`, for an account with an authenticator app. Show a field for `twoFactorCode` there and call `verifyTwoFactor()` |
 
+## [A closed app admits fewer people by themselves](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-closed-app-admits-fewer-people-by-themselves)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `memberTickets.chain` | `memberTickets.chain` | reshaped | without it, an account a member brought in brings in nobody, by a link or by a workspace invitation; 0.7 stopped only a chain of one kind |
+
+## [Administrators use a passkey on a preview with a public inbox](https://nuxt-backend.dev/docs/operate/releases/upgrade#administrators-use-a-passkey-on-a-preview-with-a-public-inbox)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `EMAIL_DEV_INBOX=1` | `EMAIL_DEV_INBOX=1` | reshaped | only on a preview: administrators sign in there with a passkey, on a passkey-only account |
+
+## [An account made with a password confirms its address](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-account-made-with-a-password-confirms-its-address)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `emailAndPassword.requireEmailVerification` | `emailAndPassword.requireEmailVerification` | reshaped | true unless the app sets it: an account made with a password signs in once a code confirms its address |
+
+## [The billing portal opens in the same tab](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-billing-portal-opens-in-the-same-tab)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `<BillingPortalLink>` | `:redirect="false"` | reshaped | only to keep opening the portal in a new tab: it opens in the same one now |
+
+## [On Dodo and Creem, a customer belongs to a confirmed address](https://nuxt-backend.dev/docs/operate/releases/upgrade#on-dodo-and-creem-a-customer-belongs-to-a-confirmed-address)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `prefill.email` | `the account's confirmed address` | reshaped | on Dodo and Creem, which find a customer by the address: the checkout starts with the account's own, and `prefill.email` is not sent. Polar and Stripe take it as before |
+
+## [A Stripe or Creem key has to match where billing runs](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-stripe-or-creem-key-has-to-match-where-billing-runs)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `BILLING_ACCESS_TOKEN` | `BILLING_ACCESS_TOKEN of the mode billed` | reshaped | on Stripe and Creem: a live key is refused unless `BACKEND_ENVIRONMENT` is `production`, and a test key is refused where it is |
+
+## [A workspace's slug has one form, and stays its own](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-workspaces-slug-has-one-form-and-stays-its-own)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `create({ name, slug })` | `create({ name, slug })` | reshaped | only where a person types the slug: it is stored in lower case with hyphens, and one another workspace had before is refused as `invalid_input` on `slug`. Read `slug` from what the call returns |
+
 ## [A chat's reply can take 4,000 tokens, and Vercel's gateway checks images](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-chats-reply-can-take-4000-tokens-and-vercels-gateway-checks-images)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
 | `maxOutputTokens` | `maxOutputTokens: 1000` | reshaped | the default of a chat that leaves it out is 4000, up from 1000: raise the chat's `cost.estimate`, or set 1000 to keep the old cap |
+
+## [A content check follows your policy for every provider](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-content-check-follows-your-policy-for-every-provider)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `moderation.secondOpinion` | `moderation.secondOpinion, with its key on every deployment` | reshaped | it is now asked about an image Azure rates one step under a threshold: set `SECOND_OPINION_KEY` on every deployment, or those images are refused as unchecked |
+| `moderation.block` | `moderation.block, without the codes images may have` | reshaped | a code in `block` or `escalate`, such as `S12`, now also covers what an image provider finds as `sexual`: leave out a code you did not mean for images |
+
+## [A canceled job pays for what it made](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-canceled-job-pays-for-what-it-made)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `charge: 'output'` | `charge: 'output', with job.progress() after each thing made` | reshaped | a job canceled before `job.charge` now pays the share its last `job.progress({ done, total })` tells, and its whole `cost` without one: report the progress after each thing the job makes |
+
+## [You choose when an intimate image's copies are deleted](https://nuxt-backend.dev/docs/operate/releases/upgrade#you-choose-when-an-intimate-images-copies-are-deleted)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `decideReport` | `decideReport({ …, removeCopies: true }) to delete the copies too` | reshaped | hiding no longer deletes the files identical to an intimate image: pass `removeCopies: true` when an administrator chooses it on a signed request |
+
+## [A job carries 64 KiB of arguments](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-job-carries-64-kib-of-arguments)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `jobs.enqueue()` | `jobs.enqueue() with at most 64 KiB of arguments` | reshaped | larger arguments are refused as `invalid_input` with reason `oversized`: save a long text or a file first, pass its id, and read it in a step |
+
+## [Tokens written to a prompt cache are charged](https://nuxt-backend.dev/docs/operate/releases/upgrade#tokens-written-to-a-prompt-cache-are-charged)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `prices` | `prices, with cacheWrite` | reshaped | the tokens a model writes to its prompt cache were free and are now charged at `input`: add `cacheWrite` to a model that caches prompts, for Claude 1.25 times `input` with the 5-minute cache |
+
+## [A generated SVG is stored as a download](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-generated-svg-is-stored-as-a-download)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `ctx.storeImage()` | `ctx.storeImage() with a bitmap` | reshaped | an SVG a model drew is stored as `application/octet-stream`, which a browser downloads: turn it into a PNG first |
+
+## [An AI stream's text is kept for 30 days](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-ai-streams-text-is-kept-for-30-days)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `ai.stream()` | `ai.stream() with its text kept for 30 days` | reshaped | the saved text of a stream is deleted after 30 days, and with its account: to keep an answer longer, save it in a table of your own at the end of the handler |
+
+## [A picture inside a received email is a reference](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-picture-inside-a-received-email-is-a-reference)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `message.html` | `message.html with cid: pictures` | reshaped | a picture inside the mail is `<img src="cid:…">`, no longer a `data:` address: ask Resend for the message's attachments and put each in place of its `cid:` |
+
+## [A spend of credits keeps its `metadata` and its time](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-spend-of-credits-keeps-its-metadata-and-its-time)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `spendCredits({ metadata, timestamp })` | `spendCredits({ metadata, timestamp }), kept in the usage history` | reshaped | both are kept and shown, where 0.7 dropped them: check that the notes hold nothing a member of the workspace must not read, and that no text is over 500 characters |
+| `spendCredits({ name })` | `spendCredits({ meter })` | reshaped | a spend that names no `meter` (nor `meterId`) throws, where 0.7 charged and recorded nothing |
+| `refundCredits({ metadata })` | — | removed | it was never stored: delete it |
 
 ## [A component's own composable is imported from `#backend/headless`](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-components-own-composable-is-imported-from-backendheadless)
 
@@ -242,11 +360,35 @@ agent files and skills.
 |---|---|---|---|
 | `useRateLimit()` | `useRateLimit('sendMessage')` | reshaped | only in an app that lists @convex-dev/rate-limiter, which had nuxt-convex-module's: with a RateLimiter of your own, import that one from nuxt-convex-module/rate-limiter/client; the new one takes the name of a limit in `limits` of defineBackend |
 
+## [A session that was ended is refused at once](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-session-that-was-ended-is-refused-at-once)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `t.withIdentity({ subject })` | `asUser(t)` | reshaped | in tests: a write, and every `member` and `admin` function, refuses an identity with no live session as `unauthenticated`; `asUser` from `nuxt-backend/test` makes the account and the session |
+
+## [A retention rule's time is a number](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-retention-rules-time-is-a-number)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `backend.retention.define({ index })` | `backend.retention.define({ index })` | reshaped | only a rule whose index ends with a field that can hold `null`, a string or a `v.int64()`: make the field `v.number()` or `v.optional(v.number())`; `match` names every field before it |
+
 ## [The backend tab needs Nuxt DevTools 4](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-backend-tab-needs-nuxt-devtools-4)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
 | `@nuxt/devtools@3` | `@nuxt/devtools@4` | reshaped | DevTools 3 doesn't show the Backend tab: update the package in an app that lists it, or let Nuxt install version 4 |
+
+## [A Bun or Deno server names the header with the visitor's address](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-bun-or-deno-server-names-the-header-with-the-visitors-address)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `x-forwarded-for` | `PROTECTION_CLIENT_IP_HEADER=x-forwarded-for` | reshaped | only for a server built with Nitro's `bun` or `deno-server` preset: name the header the proxy in front of it writes, or all visitors share one rate limit per address |
+
+## [A command writes production only with `--prod`](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-command-writes-production-only-with---prod)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `CONVEX_DEPLOYMENT=prod:…` | `--prod --yes` | reshaped | without `--prod` a command that writes is refused, with exit code `2`, on anything but a dev deployment: `CONVEX_DEPLOYMENT` has to say `dev:<name>`, and a self-hosted dev backend `BACKEND_ENVIRONMENT=development` |
 
 ## [The package requires Convex 1.49, and the workflow component moves to 0.5](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-package-requires-convex-149-and-the-workflow-component-moves-to-05)
 

@@ -1,10 +1,11 @@
-import { computed, type ComputedRef, type MaybeRefOrGetter, onMounted, reactive, readonly, ref, type Ref, toValue } from 'vue'
+import { computed, type ComputedRef, type MaybeRefOrGetter, onMounted, reactive, readonly, ref, type Ref, toValue, watch } from 'vue'
 import { useRoute } from '#imports'
 import { AGE_KIND, STORAGE_PURPOSES, type StoragePurpose } from '../../../convex/auth/account/consent.js'
 import { LEGAL_PAGE_KEYS } from '../../../convex/auth/account/legal'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { usePagePath } from '../../core/composables/use-page-path'
 import type { BackendError } from '../../core/utils/backend-error'
+import { useAuthSession } from '../utils/auth-session'
 import { samePagePath } from '../utils/page-rules'
 import { type ConsentAsk, useConsents, type UseConsentsReturn } from './use-consents'
 
@@ -101,6 +102,20 @@ export function useConsentPrompt(options: UseConsentPromptOptions = {}): UseCons
 
   const ticked = reactive<Record<string, boolean>>({})
   const age = ref('')
+  // A tick is for the version on screen, by the person who sees it: one whose
+  // question went (answered, or a newer version) goes too, and another
+  // account starts with nothing ticked, typed or put off.
+  const versions = computed(() => Object.fromEntries(asks.value.map(ask => [ask.kind, ask.version])))
+  watch(versions, (now, before) => {
+    for (const kind of Object.keys(before)) if (now[kind] !== before[kind]) ticked[kind] = false
+  }, { flush: 'sync' })
+  const auth = useAuthSession()
+  watch(() => (auth.user.value as { id?: string } | null | undefined)?.id, (_now, before) => {
+    if (!before) return
+    for (const kind of Object.keys(ticked)) ticked[kind] = false
+    age.value = ''
+    dismissed.value = false
+  }, { flush: 'sync' })
   const saving = ref(false)
   const canSubmit = computed(() => asks.value.every(ask => !ask.required || ticked[ask.kind]) && (!needsAge.value || age.value.trim() !== ''))
 
@@ -137,7 +152,7 @@ export function useConsentPrompt(options: UseConsentPromptOptions = {}): UseCons
     submit: async () => canSubmit.value && answering(async () => {
       for (const ask of asks.value) {
         if (!ticked[ask.kind]) continue
-        await consents.grant(ask.kind)
+        await consents.grant(ask.kind, { source: 'prompt' })
         options.onGranted?.(ask.kind)
       }
       if (needsAge.value) {

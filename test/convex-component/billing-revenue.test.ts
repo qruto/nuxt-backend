@@ -113,6 +113,40 @@ describe('getRevenue', () => {
   })
 })
 
+describe('the rows a revenue read sums', () => {
+  test('stay within what one Convex read may scan and return, however many meters and records there are', async () => {
+    const t = convexTest({ schema, modules: import.meta.glob('../../src/convex/components/backend/**/*.ts'), transactionLimits: true })
+    vi.setSystemTime(NOW)
+    const at = NOW - DAY
+    const of = { provider: 'polar' as const, entityId: 'org_1', productId: PRODUCT }
+    for (let batch = 0; batch < 3; batch++) {
+      await t.run(async (ctx) => {
+        for (let row = 0; row < 2700; row++) {
+          const id = `${batch}-${row}`
+          await ctx.db.insert('billingOrders', { ...of, orderId: id, customerId: 'c', subscriptionId: null, checkoutId: null, reason: 'purchase', amount: 900, taxAmount: 0, currency: 'usd', periodStart: null, periodEnd: null, invoiceNumber: null, paidAt: at, metadata: {}, providerUpdatedAt: at, status: 'paid', refundedAmount: 0, announced: true })
+          await ctx.db.insert('billingSubscriptions', { ...of, subscriptionId: id, customerId: 'c', status: 'active', cancelAtPeriodEnd: false, currentPeriodStart: at, currentPeriodEnd: null, trialEnd: null, endedAt: null, amount: 900, currency: 'usd', pendingChange: null, resumesAt: null, free: false, activated: true, providerUpdatedAt: at, createdAt: at })
+        }
+      })
+      await t.run(async (ctx) => {
+        for (let row = 0; row < 2700; row++) {
+          const id = `${batch}-${row}`
+          await ctx.db.insert('billingCheckouts', { ...of, key: id, fingerprint: 'f', status: 'completed', createdAt: at, expiresAt: at })
+          if (row < 1700) await ctx.db.insert('billingUsage', { userId: 'org_1', meterId: 'images', name: 'images', amount: 1, externalId: `i-${id}`, at })
+          await ctx.db.insert('billingUsage', { userId: 'org_1', meterId: METER, name: 'credits', amount: 1, externalId: `c-${id}`, at })
+        }
+      })
+    }
+    await t.run(ctx => ctx.db.insert('billingUsage', { userId: 'org_1', meterId: 'exports', name: 'exports', amount: 7, externalId: 'x', at }))
+    const rows = await t.query(makeFunctionReference<'query'>('records:revenueRows') as FunctionReference<'query'>, { since: NOW - 2 * DAY, until: NOW, meterIds: ['exports', METER, 'images'] }) as { usage: Array<{ meterId: string }>, orders: unknown[], truncated: string[] }
+    // Convex refuses an array of more than 8,192.
+    expect(rows.usage.length).toBeLessThanOrEqual(8192)
+    // A busy meter leaves the others their share.
+    expect(rows.usage.filter(row => row.meterId === 'exports')).toHaveLength(1)
+    expect(rows.usage.filter(row => row.meterId === 'images').length).toBeGreaterThan(3000)
+    expect(rows.truncated).toEqual(['billingOrders', 'billingSubscriptions', 'billingCheckouts', `billingUsage:${METER}`, 'billingUsage:images'])
+  }, 120_000)
+})
+
 describe('the save offer counts', () => {
   test('count the offers made in the window, and those accepted', async () => {
     const t = convexTest(schema, import.meta.glob('../../src/convex/components/backend/**/*.ts'))

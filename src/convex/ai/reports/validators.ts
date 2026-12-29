@@ -45,6 +45,7 @@ export const vReportsConsole = v.object({
     described: v.union(vDescribed, v.null()),
     author: v.union(v.object({ id: v.string(), email: v.union(v.string(), v.null()) }), v.null()),
     notices: v.array(vReportNotice),
+    more: v.boolean(),
     deadline: v.union(v.number(), v.null()),
   })),
   notices: v.array(vReportNotice),

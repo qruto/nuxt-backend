@@ -20,7 +20,7 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "cc04eba69b847d1c",
-      "returns": "523d2364de8f4272",
+      "returns": "13511f410c36ee07",
       "policy": {
         "access": "admin",
         "recentSignIn": true
@@ -202,6 +202,18 @@
       "needs": "referrals"
     },
     {
+      "name": "closeReports",
+      "domain": "admin",
+      "kind": "mutation",
+      "visibility": "internal",
+      "args": "fa4edbd5be1d882b",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      },
+      "needs": "admin.reports"
+    },
+    {
       "name": "completeOnboarding",
       "domain": "account",
       "kind": "mutation",
@@ -283,7 +295,7 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "fc9c31fdfbac0106",
-      "returns": "bcde375ebd4cbacf",
+      "returns": "1eab3411d4884810",
       "policy": {
         "access": "admin",
         "recentSignIn": true
@@ -295,7 +307,7 @@
       "domain": "admin",
       "kind": "mutation",
       "visibility": "public",
-      "args": "07a1ec19b65e3905",
+      "args": "6cc0cc871a044ea6",
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "admin",
@@ -532,7 +544,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "d6d83cfbe340180d",
+      "returns": "69370e266f82603c",
       "policy": {
         "access": "admin"
       }
@@ -555,7 +567,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "b5e0657e4d912d95",
+      "returns": "acd10ca85596ffa3",
       "policy": {
         "access": "admin"
       },
@@ -646,7 +658,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "21a1d366f3286b2e",
+      "returns": "2eb082a9e4e3d475",
       "policy": {
         "access": "user",
         "entity": "read"
@@ -839,7 +851,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "d79be52005dcce59",
-      "returns": "730eb83e1f4441ce",
+      "returns": "3529e478d3e85d70",
       "policy": {
         "access": "public"
       },
@@ -1210,7 +1222,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "8bbecd4f030efdf0",
+      "returns": "76a066e7661aeb82",
       "policy": {
         "access": "user"
       }
@@ -1531,7 +1543,7 @@
       "domain": "notifications",
       "kind": "action",
       "visibility": "internal",
-      "args": "10896ca8082f2381",
+      "args": "0a3e586cc227dea2",
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "internal"
@@ -1632,6 +1644,17 @@
       "needs": "admin.reports"
     },
     {
+      "name": "sendSequenceEmail",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "internal",
+      "args": "f2c1c04d29a867e7",
+      "returns": "9eb9d9bb9dd67fb0",
+      "policy": {
+        "access": "internal"
+      }
+    },
+    {
       "name": "setAccessPhase",
       "domain": "access",
       "kind": "mutation",
@@ -1708,7 +1731,7 @@
       "domain": "billing",
       "kind": "action",
       "visibility": "internal",
-      "args": "dcfdfc74d2cee2c8",
+      "args": "b73982cc751c5914",
       "returns": "239cfa86020ff64b",
       "policy": {
         "access": "internal"
@@ -1740,12 +1763,23 @@
       }
     },
     {
+      "name": "sweepSequence",
+      "domain": "email",
+      "kind": "mutation",
+      "visibility": "internal",
+      "args": "3ae516b68bf7296f",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      }
+    },
+    {
       "name": "syncEmail",
       "domain": "email",
       "kind": "action",
       "visibility": "internal",
       "args": "1be04099d86f5a63",
-      "returns": "3f18e182180ed928",
+      "returns": "6ad129073f232fc2",
       "policy": {
         "access": "internal"
       }
@@ -1768,7 +1802,7 @@
       "domain": "email",
       "kind": "action",
       "visibility": "internal",
-      "args": "1b331df74005bd80",
+      "args": "ee9ee45cf8a24cff",
       "returns": "349cdbc62ce54b51",
       "policy": {
         "access": "internal"

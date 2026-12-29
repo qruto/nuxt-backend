@@ -92,6 +92,32 @@ async function tellSharer<DM extends GenericDataModel>(runtime: AuthRuntime<DM> 
   }
 }
 
+/** The join of a new entry, and the friend it moves up, on the activity trail. The entry stands when it can't be written. */
+async function recordJoin<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, ctx: AuthMutationCtx, entry: WaitlistRecord): Promise<void> {
+  try {
+    await runtime?.audit?.recordBackendEvent(ctx as never, { type: 'waitlist.joined', actor: null, data: { source: entry.source, referred: entry.referred, news: entry.news } })
+    if (entry.sharer) await runtime?.audit?.recordBackendEvent(ctx as never, { type: 'waitlist.friend_joined', actor: null, data: { friends: entry.sharer.friends } })
+  }
+  catch (error) {
+    logBackend('warn', 'waitlist.confirmation_unsent', 'A new waitlist entry was recorded, but its join event did not reach the activity trail; the entry stands.', error)
+  }
+}
+
+/** The one email of a new entry, with the link that shows its place. The entry stands when it can't be sent. */
+async function confirmJoin<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, ctx: AuthMutationCtx, entry: WaitlistRecord, { email, locale, site }: { email: string, locale?: string, site?: string }): Promise<void> {
+  try {
+    if (!runtime?.email || !site) throw new Error(site ? 'no email instance' : 'SITE_URL is not set')
+    await runtime.email.sendTemplate(ctx, 'waitlistConfirmation', {
+      email,
+      statusUrl: `${site}${runtime.paths?.waitlist ?? DEFAULT_WAITLIST_PATH}#${entry.token}`,
+      ...(entry.position ? { position: entry.position, total: entry.total } : {}),
+    }, { ...(locale ? { fallbackLocale: locale } : {}), idempotencyKey: `nuxt-backend:waitlist:${entry.id}` })
+  }
+  catch (error) {
+    logBackend('warn', 'waitlist.confirmation_unsent', 'A new waitlist entry was recorded, but its confirmation email was not sent; the entry stands.', error)
+  }
+}
+
 /**
  * A new address's code checked in early access: its waitlist entry is
  * recorded (once), the join lands on the activity trail, and the first time
@@ -103,26 +129,10 @@ async function recordWaitlistEntry<DM extends GenericDataModel>(runtime: AuthRun
   const join = waitlistJoinOf(request)
   const entry = await waitlist(ctx, { email, ...(join ? { join } : {}), ...(locale ? { locale } : {}) })
   if (!entry.created) return entry
-  try {
-    await runtime?.audit?.recordBackendEvent(ctx as never, { type: 'waitlist.joined', actor: null, data: { source: entry.source, referred: entry.referred, news: entry.news } })
-    if (entry.sharer) await runtime?.audit?.recordBackendEvent(ctx as never, { type: 'waitlist.friend_joined', actor: null, data: { friends: entry.sharer.friends } })
-  }
-  catch (error) {
-    logBackend('warn', 'waitlist.confirmation_unsent', 'A new waitlist entry was recorded, but its join event did not reach the activity trail; the entry stands.', error)
-  }
+  await recordJoin(runtime, ctx, entry)
   const site = readEnv('SITE_URL')?.replace(/\/+$/, '')
   if (entry.sharer?.notify) await tellSharer(runtime, ctx, entry.sharer, site)
-  try {
-    if (!runtime?.email || !site) throw new Error(site ? 'no email instance' : 'SITE_URL is not set')
-    await runtime.email.sendTemplate(ctx, 'waitlistConfirmation', {
-      email,
-      statusUrl: `${site}${runtime?.paths?.waitlist ?? DEFAULT_WAITLIST_PATH}#${entry.token}`,
-      ...(entry.position ? { position: entry.position, total: entry.total } : {}),
-    }, { ...(locale ? { fallbackLocale: locale } : {}), idempotencyKey: `nuxt-backend:waitlist:${entry.id}` })
-  }
-  catch (error) {
-    logBackend('warn', 'waitlist.confirmation_unsent', 'A new waitlist entry was recorded, but its confirmation email was not sent; the entry stands.', error)
-  }
+  await confirmJoin(runtime, ctx, entry, { email, locale, site })
   return entry
 }
 
@@ -209,22 +219,26 @@ export interface CreationTicket {
 
 /**
  * Before an account is created: the phase and the ticket that admits its
- * address, read once. An administrator's creation needs none. A closed
- * phase with no ticket refuses (`ticket_required`).
+ * address, read once. An administrator's creation needs none. The tickets an
+ * address holds count once it is proven: a sign-in code proves it, a
+ * password does not, so there only a code or link the person gives admits
+ * them. A closed phase with no ticket refuses (`ticket_required`).
  */
-export async function creationTicket(access: AccessGate, ctx: AuthMutationCtx, email: string, hookCtx: unknown): Promise<CreationTicket> {
+export async function creationTicket(access: AccessGate, ctx: AuthMutationCtx, user: { email: string, emailVerified?: boolean }, hookCtx: unknown): Promise<CreationTicket> {
+  const { email } = user
+  const unproven = user.emailVerified !== true
   const code = inviteOf(hookCtx)
   if (creationOrigin(hookCtx) === 'administrator') {
     return { ticket: 'administrator', take: () => access.redeem(ctx, { email, ticket: 'administrator' }) as Promise<{ ticket: AccessTicket }> }
   }
-  const decision = await access.admission(ctx, { email, code })
+  const decision = await access.admission(ctx, { email, code, unproven })
   if (decision.phase === 'public') return { ticket: null, take: async () => null }
   if (!decision.ticket) throw ticketRequired(decision.phase, decision.invite)
   const ticket = decision.ticket
   return {
     ticket,
     take: async () => {
-      const taken = await access.redeem(ctx, { email, code, ticket })
+      const taken = await access.redeem(ctx, { email, code, ticket, unproven })
       if ('refused' in taken) throw ticketRequired(decision.phase, taken.refused === 'valid' ? null : taken.refused)
       return taken
     },

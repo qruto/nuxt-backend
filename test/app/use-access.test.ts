@@ -204,6 +204,38 @@ describe('useMemberTicket', () => {
     expect(ticket.link.value).toContain('#0123456789ABCDEFGHJKMNPQRS')
   })
 
+  it.each([['off'], ['open']] as const)('takes the server\'s word over the minted one: %s', async (state) => {
+    const backend = mockBackend({ user: { name: 'Ada' }, queries: { 'backend:getMemberTicket': { state: 'none', uses: 3 } } })
+    backend.stub('backend:issueMemberTicket', () => issued)
+    const ticket = await inPage(() => useMemberTicket())
+    await flushPromises()
+    await ticket.issue()
+    backend.state.queries['backend:getMemberTicket'] = { state }
+    await flushPromises()
+    expect(ticket.ticket.value).toEqual({ state })
+    expect(ticket.link.value).toBeNull()
+  })
+
+  it('shows the next person no ticket of the last one\'s, one still on its way included', async () => {
+    const backend = mockBackend({ user: { name: 'Ada' }, queries: { 'backend:getMemberTicket': { state: 'none', uses: 3 } } })
+    let answer!: (ticket: typeof issued) => void
+    backend.stub('backend:issueMemberTicket', () => issued)
+    const ticket = await inPage(() => useMemberTicket())
+    await flushPromises()
+    await ticket.issue()
+    backend.stub('backend:issueMemberTicket', () => new Promise(resolve => (answer = resolve)))
+    const late = ticket.issue()
+    const ada = backend.state.user
+    backend.state.user = null
+    await flushPromises()
+    backend.state.user = { ...ada!, id: 'grace' }
+    await flushPromises()
+    answer(issued)
+    await late.catch(() => undefined)
+    expect(ticket.ticket.value).toEqual({ state: 'none', uses: 3 })
+    expect(ticket.link.value).toBeNull()
+  })
+
   it('reads nothing for a visitor, and names the function an app without it re-exports', async () => {
     mockBackend()
     const visitor = await inPage(() => useMemberTicket())

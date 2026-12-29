@@ -49,18 +49,20 @@ export const emailTables = {
     email: v.string(),
     /** When it goes. */
     deliverAt: v.number(),
-    /** A send under a topic: the contact and the topic asked again as it goes. */
-    hold: v.optional(v.object({ contactId: v.string(), topic: v.object({ key: v.string(), subscribedByDefault: v.boolean() }) })),
+    /** The contact asked again as it goes: about the topic, or, with none (an invitation), whether it left all email. */
+    hold: v.optional(v.object({ contactId: v.string(), topic: v.optional(v.object({ key: v.string(), subscribedByDefault: v.boolean() })) })),
   })
     .index('email', ['email']),
   /**
    * How long the email records are kept, as the app's `email.retention`
    * last sent it with an email. One row at most; absent, the
-   * defaults hold.
+   * defaults hold. And the email sequences the app sends: the name of each
+   * one's workflow, and when its finished runs are next removed.
    */
   emailSettings: defineTable({
     finalizedMs: v.optional(v.number()),
     abandonedMs: v.optional(v.number()),
+    sequences: v.optional(v.array(v.object({ name: v.string(), sweepAt: v.number() }))),
   }),
 }
 
@@ -158,11 +160,15 @@ export const notificationTables = {
   /**
    * A device a person allowed web push on: the push service's address for
    * it and the keys a message to it is encrypted with. A device belongs to
-   * the account that subscribed it last. Dropped when the push service says
-   * the device is gone (`404`, `410`), and erased with the account.
+   * the account that subscribed it last, and gets push while the session it
+   * was subscribed in lasts. Dropped with that session, or when the push
+   * service says the device is gone (`404`, `410`), and erased with the
+   * account.
    */
   pushSubscriptions: defineTable({
     userId: v.string(),
+    /** The session it was subscribed in. Without one, nothing is sent to it until the browser subscribes it again. */
+    sessionId: v.optional(v.string()),
     /** The push service's URL for the device: personal data. */
     endpoint: v.string(),
     /** The device's public key, base64url. */
@@ -173,6 +179,7 @@ export const notificationTables = {
     at: v.number(),
   })
     .index('endpoint', ['endpoint'])
+    .index('sessionId', ['sessionId'])
     .index('userId', ['userId']),
 }
 
@@ -207,6 +214,8 @@ export const preferenceTables = {
     syncJob: v.optional(v.id('_scheduled_functions')),
     /** Whether the provider's contact is unsubscribed from everything, as its `contact.updated` webhook last said. */
     providerUnsubscribed: v.optional(v.boolean()),
+    /** When the person last left all email at once, epoch ms: no invitation goes to them, and a topic with no choice of theirs reads as left. */
+    optedOutAt: v.optional(v.number()),
   })
     .index('email', ['email'])
     .index('userId', ['userId']),
@@ -309,14 +318,18 @@ export const lifecycleTables = {
     email: v.string(),
     /** The flow's key (`winBack`). */
     flow: v.string(),
+    /** The billing entity whose event started the run, for a flow a billing event starts: another workspace of the same owner leaves the run alone. Absent on a run started before it was kept. */
+    entityId: v.optional(v.string()),
     /** Which of the flow's emails, from 0. */
     step: v.number(),
     /** When the step is due, epoch ms; a step the quiet hours hold, when they end. */
     dueAt: v.number(),
-    /** `waiting` for its time; `held` by the quiet hours, counted already; then `sent`, `skipped` or `stopped`. */
-    state: v.union(v.literal('waiting'), v.literal('held'), v.literal('sent'), v.literal('skipped'), v.literal('stopped')),
-    /** Why it was skipped or stopped: a sending rule, the event that made it moot, `flow_off` or `no_account`. */
+    /** `waiting` for its time; `held` by the quiet hours or the provider's rate limit, counted already; `sending` while its event waits in the queue; then `sent` (the provider took it), `skipped` or `stopped`. */
+    state: v.union(v.literal('waiting'), v.literal('held'), v.literal('sending'), v.literal('sent'), v.literal('skipped'), v.literal('stopped')),
+    /** Why it was skipped or stopped: a sending rule, the event that made it moot, `no_trial` for a trial cancelled or over, `flow_off` or `no_account`; `undeliverable`, or `unsent` for an event the provider did not take. */
     reason: v.optional(v.string()),
+    /** When the provider's rate limit first put the step back: a day later it is given up. */
+    limitedAt: v.optional(v.number()),
     /** What the flow's event carries to its automation: a win-back's cancellation `reason`. */
     data: v.optional(v.record(v.string(), v.string())),
     /** A flow sent at most once per person: its row stays, to say it was. */
@@ -372,6 +385,10 @@ export const inboundTables = {
     /** The sender's address, lower-cased. */
     from: v.string(),
     fromName: v.optional(v.string()),
+    /** What the provider's DMARC check of the sender answered (`pass`, `gray`…); absent when it gave no result, and on rows from before 0.8. */
+    dmarc: v.optional(v.string()),
+    /** Where an answer goes: the message's `Reply-To`, else its sender. Absent on rows from before 0.8. */
+    replyTo: v.optional(v.array(v.string())),
     subject: v.string(),
     text: v.optional(v.string()),
     attachments: v.array(v.object({ name: v.string(), size: v.optional(v.number()) })),

@@ -3,6 +3,7 @@ import {
   type DocumentByName,
   type FieldTypeFromFieldPath,
   type GenericDataModel,
+  type GenericDocument,
   type GenericMutationCtx,
   type IndexNames,
   makeFunctionReference,
@@ -12,18 +13,33 @@ import {
   type RegisteredMutation,
   type TableNamesInDataModel,
 } from 'convex/server'
-import { v } from 'convex/values'
+import { v, type Value } from 'convex/values'
 import { logBackend } from './log.js'
 import type { CronSchedule } from './monitoring/envelope.js'
 
 /** Rows one batch deletes when the rule says nothing. */
 export const DEFAULT_RETENTION_BATCH = 100
 
-/** The time field of the index every table has, in order of creation. */
+/** The index every table has, in order of creation, and its field. */
 const CREATION_TIME_INDEX = 'by_creation_time'
+const CREATION_TIME = '_creationTime'
 
-/** The fields of an index `table` is read through: its leading fields, in order, are the ones a rule can `match`. */
-type IndexFields<DM extends GenericDataModel, T extends TableNamesInDataModel<DM>, I extends IndexNames<NamedTableInfo<DM, T>>> = NamedIndex<NamedTableInfo<DM, T>, I>[number]
+/** An index's fields as its name lists them: without the `_creationTime` Convex ends every other index with. */
+type NamedFields<Fields extends readonly string[]> = Fields extends readonly [infer First extends string, ...infer Rest extends string[], '_creationTime'] ? [First, ...Rest] : Fields
+
+/** What a rule matches, for each field of the index that can be its time: a number, or one that may be missing. The fields before it are matched, all of them. */
+type MatchBefore<Row extends GenericDocument, Fields extends readonly string[], Before = unknown>
+  = Fields extends readonly [infer Field extends string, ...infer Rest extends string[]]
+    ? | ([FieldTypeFromFieldPath<Row, Field>] extends [number | undefined] ? (unknown extends Before ? { match?: Record<string, never> } : { match: Before & { [F in Field | Rest[number]]?: never } }) : never)
+    | MatchBefore<Row, Rest, Before & { [F in Field]: FieldTypeFromFieldPath<Row, F> }>
+    : never
+
+/** The `match` of a rule: equal values for the index's leading fields, in the index's order, up to the one that holds the time. */
+type RetentionMatch<DM extends GenericDataModel, T extends TableNamesInDataModel<DM>, I extends IndexNames<NamedTableInfo<DM, T>>>
+  = number extends NamedIndex<NamedTableInfo<DM, T>, I>['length']
+    // A data model with no schema behind it names no fields.
+    ? { match?: Record<string, Value | undefined> }
+    : MatchBefore<DocumentByName<DM, T>, NamedFields<NamedIndex<NamedTableInfo<DM, T>, I>>>
 
 /** What a pass reports: the rows it deleted, and whether rows past the age are left for the next batch. */
 export interface RetentionResult {
@@ -56,8 +72,12 @@ export interface RetentionOptions<
    * uses `_creationTime`.
    */
   index: I
-  /** Equal values for the index's leading fields, in the index's order. */
-  match?: { [F in IndexFields<DM, T, I>]?: FieldTypeFromFieldPath<DocumentByName<DM, T>, F & string> }
+  /**
+   * Equal values for the index's leading fields, in the index's order: every
+   * field before the rule's time, which is `v.number()` or
+   * `v.optional(v.number())`.
+   */
+  match?: { [F in NamedIndex<NamedTableInfo<DM, T>, I>[number]]?: FieldTypeFromFieldPath<DocumentByName<DM, T>, F & string> }
   /** How old a row may get, in milliseconds, on the index's time field. `0` deletes a row once that time has passed, for an `expiresAt` field. */
   ttl: number
   /** Rows per transaction. Lower it for large rows or a heavy `onDelete`. Defaults to 100. */
@@ -82,12 +102,13 @@ interface ByIndex<Row> {
 }
 interface IndexRangeLoose {
   eq: (field: string, value: unknown) => IndexRangeLoose
+  gte: (field: string, value: number) => IndexRangeLoose
   lt: (field: string, value: number) => IndexRangeLoose
 }
 
 /** The fields a name like `by_status_and_updatedAt` stands for. */
 function fieldsOfIndex(index: string): string[] {
-  if (index === CREATION_TIME_INDEX) return ['_creationTime']
+  if (index === CREATION_TIME_INDEX) return [CREATION_TIME]
   const named = /^by_(.+)$/.exec(index)?.[1]
   return named ? named.split('_and_') : []
 }
@@ -152,7 +173,8 @@ function checkRule(options: { fn: string, table: string, index: string, match?: 
  * @guarantee A pass ends: its cutoff is fixed when it starts.
  * @guarantee `onDelete` and the delete of its row are one transaction: both happen or neither does.
  * @guarantee Rows are read through an index, never scanned, so a batch reads at most `batch + 1` rows.
- * @guarantee A row whose time field is missing sorts first and is deleted on the first pass.
+ * @guarantee A row whose time field is missing goes first, on the first pass.
+ * @guarantee Only a number is a time: a row that holds `null`, a `bigint` or a string there is never deleted.
  *
  * @throws TypeError when `fn`, `ttl`, `batch`, `index` or `schedule` is malformed, as the module loads.
  *
@@ -178,10 +200,10 @@ export function defineRetention<
   I extends IndexNames<NamedTableInfo<DM, T>>,
 >(
   internalMutation: MutationBuilder<DM, 'internal'>,
-  options: RetentionOptions<DM, T, I>,
+  options: RetentionOptions<DM, T, I> & RetentionMatch<DM, T, I>,
 ): RegisteredMutation<'internal', RetentionArgs, Promise<RetentionResult>> {
   const { fn, table, onDelete } = options
-  const { matched, timeField, batch } = checkRule({ ...options, table: table as string, index: options.index as string, match: options.match as Record<string, unknown> | undefined })
+  const { matched, timeField, batch } = checkRule({ ...options, table: table as string, index: options.index as string, match: (options as { match?: Record<string, unknown> }).match })
   const next = makeFunctionReference<'mutation', { now: number }>(fn)
 
   const define = internalMutation as unknown as (definition: {
@@ -195,12 +217,15 @@ export function defineRetention<
     returns: v.object({ deleted: v.number(), more: v.boolean() }),
     handler: async (ctx, { now = Date.now() }) => {
       const cutoff = now - options.ttl
-      // One row past the batch says whether another batch is wanted, so a pass that ends on a full batch does not run an empty one.
-      const found = await (ctx.db.query(table) as unknown as ByIndex<DocumentByName<DM, T>>).withIndex(options.index as string, (q) => {
+      const read = async (time: (range: IndexRangeLoose) => IndexRangeLoose, count: number) => (ctx.db.query(table) as unknown as ByIndex<DocumentByName<DM, T>>).withIndex(options.index as string, (q) => {
         let range = q
         for (const [field, value] of matched) range = range.eq(field, value)
-        return range.lt(timeField, cutoff)
-      }).take(batch + 1)
+        return time(range)
+      }).take(count)
+      // One row past the batch says whether another batch is wanted, so a pass that ends on a full batch does not run an empty one.
+      const found = timeField === CREATION_TIME ? [] : await read(range => range.eq(timeField, undefined), batch + 1)
+      // From the smallest number: Convex sorts `null` and every `bigint` below it, and neither is a time.
+      if (found.length <= batch) found.push(...await read(range => range.gte(timeField, Number.NEGATIVE_INFINITY).lt(timeField, cutoff), batch + 1 - found.length))
       const rows = found.slice(0, batch)
       for (const row of rows) {
         try {
@@ -262,7 +287,7 @@ export function scheduleRetention(crons: Crons, rules: Record<string, unknown>):
 /** The rules that delete an app's old rows, `backend.retention`. */
 export interface BackendRetention<DM extends GenericDataModel> {
   /** {@inheritDoc defineRetention} */
-  define: <T extends TableNamesInDataModel<DM>, I extends IndexNames<NamedTableInfo<DM, T>>>(options: RetentionOptions<DM, T, I>) => RegisteredMutation<'internal', RetentionArgs, Promise<RetentionResult>>
+  define: <T extends TableNamesInDataModel<DM>, I extends IndexNames<NamedTableInfo<DM, T>>>(options: RetentionOptions<DM, T, I> & RetentionMatch<DM, T, I>) => RegisteredMutation<'internal', RetentionArgs, Promise<RetentionResult>>
   /** {@inheritDoc scheduleRetention} */
   schedule: (crons: Crons, rules: Record<string, unknown>) => string[]
 }

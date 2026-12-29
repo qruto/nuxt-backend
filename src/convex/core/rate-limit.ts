@@ -19,7 +19,7 @@ export interface RateLimiterComponents {
  * `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`,
  * `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`,
  * `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`,
- * `write` and `upload` —
+ * `reportAnonymousGlobal`, `write` and `upload` —
  * guarding the flows the package itself drives.
  * Keyed per email/entity/caller at the call site (e.g. `limit(ctx,
  * 'emailOtp', { key: hash })`); the `*Global` ones are unkeyed. Extend or
@@ -28,7 +28,8 @@ export interface RateLimiterComponents {
  * Deliberately small: `emailOtp` throttles code *sends* and
  * `emailOtpAttempt` code *checks*, per address (Better Auth's own
  * `allowedAttempts` bounds the guesses at one code, but a new code is one
- * request away), `emailOtpGlobal` caps sends deployment-wide,
+ * request away), `emailOtpClient` caps the sends one visitor asks for,
+ * `emailOtpGlobal` those of the whole deployment,
  * `billingSync` guards the live provider fan-out, `ai`/`aiBudget`
  * back the metered-action and credit-budget surfaces, `aiGlobal` caps what
  * the app pays for itself (guest jobs), and
@@ -51,8 +52,9 @@ export interface RateLimiterComponents {
  * so more than its rate. The queue then applies every queued spend, without
  * stopping at zero, so the window ends below zero and the overshoot is
  * taken from the next windows: a flood keeps the ceiling closed for longer
- * than one window. Nothing in front of it bounds a flood either: a sign-in
- * code is limited per address, and a flood rotates addresses.
+ * than one window. What bounds a flood of codes to ever new addresses in
+ * front of it is `emailOtpClient`, once `PROTECTION_PROOF_SECRET` tells
+ * the visitors apart.
  * An override of one of these three replaces its whole config: without
  * `applyUpdates` it is transactional again, and may be sharded; an
  * asynchronous limit can't be.
@@ -86,10 +88,20 @@ export const DEFAULT_LIMITS = {
   /** Email OTP / verification sends — 5 per minute per address, small burst allowance. */
   emailOtp: { kind: 'token bucket', rate: 5, period: MINUTE, capacity: 5 },
   /**
+   * Email OTP sends one visitor asks for — 60 per hour per client address,
+   * burst 30, whichever addresses the codes go to: one script cannot spend
+   * {@link DEFAULT_LIMITS.emailOtpGlobal} and keep everybody from signing in
+   * with a code. Keyed as {@link DEFAULT_LIMITS.passkeySignIn} is, and only
+   * on a deployment that has `PROTECTION_PROOF_SECRET`: without it, every
+   * visitor shares the address of the app's server. Raise it when many
+   * people sign in from one network, such as a school's.
+   */
+  emailOtpClient: { kind: 'token bucket', rate: 60, period: HOUR, capacity: 30 },
+  /**
    * Email OTP sends across the whole deployment — 300 per hour, a fixed
-   * window. The backstop the per-address limit cannot be: an attacker
-   * rotating addresses to probe an invite gate or run up the email bill hits
-   * this ceiling. Raise it when a launch legitimately signs in more than that.
+   * window. The backstop the limits per address and per visitor cannot be:
+   * an attacker rotating both to probe an invite gate or run up the email
+   * bill hits this ceiling. A request either of them refuses spends none of it. Raise it when a launch legitimately signs in more than that.
    */
   emailOtpGlobal: { kind: 'fixed window', rate: 300, period: HOUR, applyUpdates: 'asynchronously' },
   /**
@@ -182,7 +194,8 @@ export const DEFAULT_LIMITS = {
    * Workspaces made — 10 per hour per member, burst 5. Every new workspace
    * is a billing entity: with a free plan in the catalog it becomes a
    * provider customer and gets the plan's credits, so one account must not
-   * mint them in a loop. Per **member**, like `invitation`; the sign-in
+   * mint them in a loop. The personal workspaces the package makes spend
+   * none: they share one free month per person. Per **member**, like `invitation`; the sign-in
    * limits bound how many accounts one person holds.
    */
   workspaceCreate: { kind: 'token bucket', rate: 10, period: HOUR, capacity: 5 },
@@ -271,21 +284,43 @@ export const DEFAULT_LIMITS = {
    * logged (`email.inbound_rejected`, reason `rate_limited`), never answered.
    */
   inboundMail: { kind: 'token bucket', rate: 30, period: HOUR, capacity: 10 },
-  /** Inbound mail across the deployment — 3000 per hour, a fixed window, behind {@link DEFAULT_LIMITS.inboundMail}. */
+  /**
+   * Inbound mail to one address (a workspace's, a reply address, the support
+   * inbox) — 1000 per hour, a fixed window. Counted before the mail is read
+   * at the provider, so a flood of one address costs that address alone;
+   * mail past it is dropped and logged like the sender's.
+   */
+  inboundMailRecipient: { kind: 'fixed window', rate: 1000, period: HOUR },
+  /**
+   * Inbound mail across the deployment — 3000 per hour, a fixed window,
+   * behind {@link DEFAULT_LIMITS.inboundMail} and
+   * {@link DEFAULT_LIMITS.inboundMailRecipient}. Replies, workspace mail and
+   * support mail each have a window of their own, and in each the mail whose
+   * sender did not pass DMARC has another, so forged mail never uses up the
+   * room of real senders. Past it, mail from a proven sender is put off (the
+   * provider delivers it again later) and any other is dropped.
+   */
   inboundMailGlobal: { kind: 'fixed window', rate: 3000, period: HOUR },
   /**
    * Content reports (`reportContent`, and each mailbox that sends notices
    * through the `report` page, `me+1@` counted as `me@`) — 10 per hour per
-   * person, so nobody floods the Reports tab.
+   * person, so nobody floods the Reports tab. A notice without an address
+   * counts for the browser its bot-check proof was made for.
    */
   report: { kind: 'fixed window', rate: 10, period: HOUR },
   /**
-   * Notices through the public `report` page across the deployment — 500 per
-   * hour: the ceiling behind {@link DEFAULT_LIMITS.report}, and with the bot
-   * check the only limit on a notice without an address, so no shared
-   * bucket can shut the anonymous channel for child sexual abuse material.
+   * Notices with an address through the public `report` page, across the
+   * deployment — 500 per hour, a fixed window: the ceiling behind
+   * {@link DEFAULT_LIMITS.report}.
    */
   reportGlobal: { kind: 'fixed window', rate: 500, period: HOUR },
+  /**
+   * Notices without an address across the deployment — 500 per hour, a fixed
+   * window of their own. Only one about child sexual abuse material may leave
+   * the address out, so anonymous notices never use up what everyone else's
+   * need, a request to remove an intimate image among them.
+   */
+  reportAnonymousGlobal: { kind: 'fixed window', rate: 500, period: HOUR },
 
   /**
    * Signed-in writes — 120 per minute per account, burst 60. Every

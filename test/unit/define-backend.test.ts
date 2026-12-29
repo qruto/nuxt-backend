@@ -207,7 +207,7 @@ describe('defineBackend()', () => {
       expect(thrownBy(() => fn._handler({}, {})), name).toEqual(unconfigured('admin'))
       expect(messageOf(() => fn._handler({}, {})), name).toBe(`[nuxt-backend] ${name} needs the \`admin.reports\` key in defineBackend (backend/backend.ts). If it is there, this deployment still runs an earlier push.`)
     }
-    expect(namesNeeding('admin.reports')).toEqual(['appealDecision', 'decideAppeal', 'decideReport', 'flagCrime', 'getAdminReports', 'getAppeal', 'receiveNotice', 'reportContent', 'sendNotice'])
+    expect(namesNeeding('admin.reports')).toEqual(['appealDecision', 'closeReports', 'decideAppeal', 'decideReport', 'flagCrime', 'getAdminReports', 'getAppeal', 'receiveNotice', 'reportContent', 'sendNotice'])
     expect(namesNeeding('access.memberTickets')).toEqual(['getMemberTicket', 'issueMemberTicket'])
     for (const name of namesNeeding('access.memberTickets')) expect(thrownBy(() => registered((loaded.api as Record<string, unknown>)[name])._handler({}, {})), name).toEqual(unconfigured('access'))
   })
@@ -403,21 +403,21 @@ describe('the hooks', () => {
   it('a member who is removed, and everyone of a deleted workspace, leave its own presence room before the app hears', async () => {
     const heard: string[] = []
     const ctx = {
-      runQuery: vi.fn(async () => [{ roomId: 'doc:1' }, { roomId: 'workspace:w1' }]),
+      runQuery: vi.fn(),
       runMutation: vi.fn(async (_ref: unknown, args: Record<string, unknown>) => void heard.push(JSON.stringify(args))),
     }
     const note = (name: string) => () => heard.push(name)
     const options = await authOptionsFor({ 'member:removed': note('removed'), 'workspace:deleted': note('deleted') }, { presence: {} })
     const workspace = { id: 'w1', name: 'Acme', slug: 'acme' }
     await options.onMemberRemoved!(ctx, { workspace, userId: 'u1', role: 'member' })
-    // Not in that workspace's room: nothing to leave.
-    await options.onMemberRemoved!(ctx, { workspace: { ...workspace, id: 'w2' }, userId: 'u1', role: 'member' })
+    // However many rooms they are in: which ones is never read.
+    expect(ctx.runQuery).not.toHaveBeenCalled()
     await options.onWorkspaceDeleted!(ctx, { workspace, userId: 'u1' })
-    expect(heard).toEqual(['{"roomId":"workspace:w1","userId":"u1"}', 'removed', 'removed', '{"roomId":"workspace:w1"}', 'deleted'])
+    expect(heard).toEqual(['{"roomId":"workspace:w1","userId":"u1"}', 'removed', '{"roomId":"workspace:w1"}', 'deleted'])
     // Without a hook of the app's they leave all the same, and a presence component that is not there fails nothing.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const alone = await authOptionsFor(undefined, { presence: {} })
-    ctx.runQuery.mockRejectedValue(new Error('not mounted'))
+    ctx.runMutation.mockRejectedValue(new Error('not mounted'))
     await expect(alone.onMemberRemoved!(ctx, { workspace, userId: 'u1', role: 'member' })).resolves.toBeUndefined()
     expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('presence.leave_failed'), expect.anything())
     expect(await authOptionsFor(undefined)).not.toHaveProperty('onMemberRemoved')

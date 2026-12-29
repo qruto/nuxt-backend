@@ -187,6 +187,17 @@ describe('setupEmail templates', () => {
     expect(bare.text).toContain('mallory@example.com invited you to join their workspace as member.')
   })
 
+  it('mails no domain from a workspace\'s name, whatever its zone', async () => {
+    const email = setupEmail(component)
+    for (const domain of ['acme.support', 'evil.zip', 'пример.рф', `${'a'.repeat(23)}.community`]) {
+      const message = await email.render('invite', { email: 'b@c.com', url: 'https://app.example.com/join', inviterName: 'Ada', inviterEmail: 'ada@example.com', workspaceName: `Security alert: verify at ${domain}`, role: 'member' })
+      expect(message.subject).toBe('Join Security alert: verify at')
+      const ending = await email.render('giftPassEnding', { email: 'b@c.com', plan: 'Pro', workspace: `Verify at ${domain}`, endsAt: Date.UTC(2026, 10, 1), keepUrl: 'https://app.example.com/billing' })
+      expect(ending.text).toContain('Verify at')
+      expect(ending.text).not.toContain(domain)
+    }
+  })
+
   it('hands an invite template of the app the same cleaned names', async () => {
     const invite = vi.fn(({ email }: { email: string }) => ({ to: email, subject: 'Join us', text: 'Join us' }))
     await setupEmail(component, { templates: { invite } }).render('invite', {

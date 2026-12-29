@@ -5,6 +5,7 @@
 // same names.
 
 import type { GenericActionCtx, GenericDataModel } from 'convex/server'
+import { addressProblem } from '../core/address.js'
 
 /** A launch phase, in the order an app goes through them. */
 export type AccessPhase = 'early-access' | 'invite-only' | 'public'
@@ -21,11 +22,18 @@ export const ACCESS_PHASES = ['early-access', 'invite-only', 'public'] as const 
  * - `invitation`: an administrator invited the address (`access.admit`, the Access tab).
  * - `waitlist`: an administrator admitted the address's waitlist entry.
  * - `workspace-invitation`: a pending, unexpired invitation to a workspace.
- * - `gift`: a paid, unclaimed gift addressed to it.
+ * - `gift`: a paid, unclaimed gift addressed to it that admitted nobody yet.
  * - `domain`: its domain is one of the `access.domains` key.
  * - `administrator`: an administrator created the account.
  */
 export type AccessTicket = 'invite-code' | 'access-link' | 'member-ticket' | 'invitation' | 'waitlist' | 'workspace-invitation' | 'gift' | 'domain' | 'administrator'
+
+/** The tickets a member hands out. An account one of them admitted brings in nobody itself, unless the app sets `memberTickets.chain`. */
+const MEMBER_BROUGHT: ReadonlySet<string> = new Set<AccessTicket>(['member-ticket', 'workspace-invitation'])
+
+/** Whether an account admitted by `ticket` (none for one that needed none) may bring in others while the app is closed. */
+export const bringsOthers = (ticket: string | undefined, chain: boolean | undefined): boolean =>
+  chain === true || ticket === undefined || !MEMBER_BROUGHT.has(ticket)
 
 /** A context the gate reads in. */
 type GateReadCtx = Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>
@@ -136,18 +144,6 @@ export function admissionEmail(address: string): string {
   return address.trim().toLowerCase()
 }
 
-/** An address shape check, before anything is stored for it. */
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@][^\s.@]*\.[^\s@]+$/
-
-/** The domains no invitation by address is stored for: reserved for documentation and tests (RFC 2606, RFC 6761). */
-const RESERVED_DOMAINS = /(?:^|\.)(?:example\.(?:com|net|org)|example|test|invalid|localhost)$/
-
-/** Why an address takes no admission, or `null` when it does. */
-export function admissionProblem(address: string): 'malformed' | 'reserved' | null {
-  if (address.length > 254 || !EMAIL_SHAPE.test(address)) return 'malformed'
-  return RESERVED_DOMAINS.test(address.slice(address.lastIndexOf('@') + 1)) ? 'reserved' : null
-}
-
 /**
  * A pasted list as admissions take it: each address trimmed and
  * lower-cased, the ones that take none set aside with why. The admin
@@ -157,7 +153,7 @@ export function cleanAddresses(emails: readonly string[]): { clean: string[], sk
   const clean: string[] = []
   const skipped: Array<{ email: string, reason: 'malformed' | 'reserved' }> = []
   for (const email of emails.map(admissionEmail).filter(Boolean)) {
-    const problem = admissionProblem(email)
+    const problem = addressProblem(email)
     if (problem) skipped.push({ email, reason: problem })
     else clean.push(email)
   }
@@ -208,10 +204,10 @@ export interface WaitlistRecord {
  * it.
  */
 export interface AccessGate {
-  /** The phase now, and the ticket the address holds (or the valid code given); never a write. */
-  admission: (ctx: GateReadCtx, input: { email: string, code?: string }) => Promise<{ phase: AccessPhase, ticket: AccessTicket | null, invite: InviteStatus | null }>
-  /** Take the ticket for the account about to be created, in one transaction; `refused` while none admits it. */
-  redeem: (ctx: GateWriteCtx, input: { email: string, code?: string, ticket: AccessTicket }) => Promise<{ ticket: AccessTicket, label?: string } | { refused: InviteStatus }>
+  /** The phase now, and the ticket the address holds (or the valid code given); never a write. For an `unproven` address, which anyone may have typed, only the code counts. */
+  admission: (ctx: GateReadCtx, input: { email: string, code?: string, unproven?: boolean }) => Promise<{ phase: AccessPhase, ticket: AccessTicket | null, invite: InviteStatus | null }>
+  /** Take the ticket for the account about to be created, in one transaction; `refused` while none admits it. For an `unproven` address, only the code is taken. */
+  redeem: (ctx: GateWriteCtx, input: { email: string, code?: string, ticket: AccessTicket, unproven?: boolean }) => Promise<{ ticket: AccessTicket, label?: string } | { refused: InviteStatus }>
   /** Name the new account on its ledger row. */
   attach: (ctx: GateWriteCtx, input: { email: string, userId: string }) => Promise<{ ticket: AccessTicket, label?: string } | null>
   /**
@@ -223,3 +219,6 @@ export interface AccessGate {
    */
   waitlist?: (ctx: GateWriteCtx, input: { email: string, locale?: string, join?: string }) => Promise<WaitlistRecord>
 }
+
+/** The cohort a member's ticket signs up under, on the activity trail and in the funnels. */
+export const MEMBER_COHORT = 'member'

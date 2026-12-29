@@ -71,7 +71,7 @@ export interface UseAdminUsersReturn extends AdminListReturn<AdminUser> {
   banFor: Ref<BanLength>
   /** The question a ban waits on, for a dialog to answer. */
   confirmation: Confirmation
-  /** Give the account `role`, behind a recent sign-in. */
+  /** Give the account `role`, behind a recent sign-in. `false` until `admin.user` has read the account. */
   saveRole: (user: AdminUser) => Promise<boolean>
   /** Ban the account once confirmed, behind a recent sign-in. */
   ban: (user: AdminUser) => Promise<boolean>
@@ -112,7 +112,12 @@ function useAdminList<Row extends { id: string }>(options: AdminListOptions, rea
     ...list,
     admin,
     items,
-    drawn: computed(() => items.value.find(row => row.id === list.selected.value) ?? detail() ?? null),
+    // While it is read again (a sign-in in between), the row drawn last stays.
+    drawn: computed<Row | null>((last) => {
+      const row = items.value.find(item => item.id === list.selected.value) ?? detail()
+      if (row !== undefined) return row
+      return last?.id === list.selected.value ? last : null
+    }),
     isLoading: admin.isLoading,
     isReady: admin.isReady,
     isPending: computed(() => running.value !== null),
@@ -160,20 +165,26 @@ export function useAdminUsers(options: UseAdminUsersOptions = {}): UseAdminUsers
   const banReason = ref('')
   const withholdReason = ref(false)
   const banFor = ref<BanLength>('forever')
-  /** Open an account, its ban fields fresh. */
+  // The account and the role `role` was last filled from: reading them again keeps what was picked since.
+  let filled: { id: string, role?: string | null } | null = null
+  /** Open an account, its fields fresh. */
   function open(userId: string): void {
     banReason.value = ''
     withholdReason.value = false
     banFor.value = 'forever'
     view.open(userId)
+    filled = view.drawn.value
+    role.value = filled?.role || 'user'
   }
   // The account the option names opens, and again when it names another.
   watch(() => toValue(options.userId), (userId) => {
     if (userId) open(userId)
   }, { immediate: true })
   // The role chosen follows the account open.
-  watch(() => admin.user.value?.user.role, (current) => {
-    if (current) role.value = current
+  watch(() => admin.user.value?.user, (current) => {
+    if (!current || (filled?.id === current.id && filled.role === current.role)) return
+    filled = current
+    role.value = current.role || 'user'
   }, { immediate: true })
   // A linked account that is not there to read has no row to draw: it is let go.
   watch(() => admin.user.value, (detail) => {
@@ -190,11 +201,18 @@ export function useAdminUsers(options: UseAdminUsersOptions = {}): UseAdminUsers
     withholdReason,
     banFor,
     confirmation,
-    saveRole: user => act('role', () => withReauthentication(() => admin.setRole(user.id, role.value)), () => t('user.roleSaved')),
+    // Each action reads its fields once, before a sign-in may come in between.
+    saveRole: async (user) => {
+      // Until the account is read, `role` may not be its own.
+      if (admin.user.value?.user.id !== user.id) return false
+      const chosen = role.value
+      return act('role', () => withReauthentication(() => admin.setRole(user.id, chosen)), () => t('user.roleSaved'))
+    },
     ban: async (user) => {
       if (running.value || !(await confirmation.ask(t('user.banConfirm', { name: nameOf(user) })))) return false
       const expiresIn = BAN_DURATIONS[banFor.value]
-      return act('ban', () => withReauthentication(() => admin.ban(user.id, { reason: banReason.value, withholdReason: withholdReason.value, ...(expiresIn ? { expiresIn } : {}) })), () => t('user.bannedDone'))
+      const ban = { reason: banReason.value, withholdReason: withholdReason.value, ...(expiresIn ? { expiresIn } : {}) }
+      return act('ban', () => withReauthentication(() => admin.ban(user.id, ban)), () => t('user.bannedDone'))
     },
     unban: user => act('unban', () => withReauthentication(() => admin.unban(user.id)), () => t('user.unbanned')),
     allowSignInCodes: async (user) => {

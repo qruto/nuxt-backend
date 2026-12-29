@@ -862,6 +862,7 @@ export const GENERATED_SECTIONS: readonly string[] = [
   '/docs/reference/cli/diagnostics#billing-proration',
   '/docs/reference/cli/diagnostics#billing-sweep-handle',
   '/docs/reference/cli/diagnostics#billing-trial-abuse',
+  '/docs/reference/cli/diagnostics#billing-unreadable',
   '/docs/reference/cli/diagnostics#billing-webhook-enabled',
   '/docs/reference/cli/diagnostics#billing-webhook-events',
   '/docs/reference/cli/diagnostics#billing-webhook-route',
@@ -1121,6 +1122,7 @@ export const FINDING_IDS = [
   'billing-meter-usage',
   'billing-meter-mirror',
   'billing-effects',
+  'billing-unreadable',
   'billing-sweep-handle',
   'billing-organization',
   'billing-customer-mapping',
@@ -1262,17 +1264,24 @@ export function docsTwinRedirects(): Record<string, DocsRedirectTarget> {
 
 let table: Record<string, DocsRedirectTarget> | undefined
 
+/** A text's halves, before and after the first `mark` in it; the second is empty without one. */
+function splitAt(text: string, mark: string): [string, string] {
+  const at = text.indexOf(mark)
+  return at === -1 ? [text, ''] : [text.slice(0, at), text.slice(at + 1)]
+}
+
 /**
- * Where a request for an old route or twin goes (`url`: its path and
- * query): its target, with the request's query, as a route rule's redirect
- * keeps it, before the target's fragment. `undefined` for a live route.
+ * Where a request for an old route or twin goes (`url`: its path, with or
+ * without a slash at its end, and query): its target, with the request's
+ * whole query before the target's fragment. `undefined` for a live route.
  */
 export function docsRedirect(url: string): DocsRedirectTarget | undefined {
   table ??= { ...docsPageRedirects(), ...docsTwinRedirects() }
-  const [path, query] = url.split('?', 2) as [string, string?]
-  // A short link to an id that is gone lands on the page that lists them: the `/d/**` and `/e/**` rows.
-  const redirect = table[path] ?? table[path.replace(/^\/([de])\/[^/.]+$/, '/$1/**')]
+  const [asked, query] = splitAt(url, '?')
+  const path = asked.replace(/\/$/, '')
+  // A short link to an id that is gone, or to none, lands on the page that lists them: the `/d/**` and `/e/**` rows.
+  const redirect = table[path] ?? table[path.replace(/^\/([de])(?:\/[^/.]+)?$/, '/$1/**')]
   if (!redirect || !query) return redirect
-  const [to, fragment] = redirect.to.split('#', 2) as [string, string?]
+  const [to, fragment] = splitAt(redirect.to, '#')
   return { ...redirect, to: `${to}?${query}${fragment ? `#${fragment}` : ''}` }
 }

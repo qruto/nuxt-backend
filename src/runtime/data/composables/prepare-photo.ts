@@ -102,6 +102,28 @@ async function bytesAt(file: Blob, at: number, length: number): Promise<Uint8Arr
 
 const ascii = (bytes: Uint8Array, at: number, length: number): string => String.fromCharCode(...bytes.subarray(at, at + length))
 
+/** Two bytes as a number, the high one first. */
+const uint16 = (bytes: Uint8Array, at: number): number => (bytes[at]! << 8) | bytes[at + 1]!
+
+/** SOF0 to SOF15, but for DHT, JPG and DAC, which share the range: the segment that declares the picture's size. */
+const isFrameHeader = (marker: number): boolean => marker >= 0xC0 && marker <= 0xCF && ![0xC4, 0xC8, 0xCC].includes(marker)
+
+/** TEM and RST0 to RST7: markers that carry no length. */
+const isBare = (marker: number): boolean => marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7)
+
+/**
+ * How far the segment at a JPEG marker reaches, the marker included; `null`
+ * where the search ends: no marker there, the scan, or the picture's end.
+ */
+function segmentLength(header: Uint8Array): number | null {
+  if (header.length < 4 || header[0] !== 0xFF) return null
+  const marker = header[1]!
+  if (marker === 0xDA || marker === 0xD9) return null
+  // A fill byte before the marker.
+  if (marker === 0xFF) return 1
+  return isBare(marker) ? 2 : 2 + uint16(header, 2)
+}
+
 /**
  * The width times the height a JPEG's frame header declares, found by
  * stepping over the segments before it (EXIF, XMP, ICC, thumbnails), a few
@@ -111,21 +133,11 @@ async function jpegPixels(file: Blob): Promise<number | null> {
   let at = 2
   for (let segments = 0; segments < 256 && at < file.size; segments++) {
     const header = await bytesAt(file, at, 9)
-    if (header.length < 4 || header[0] !== 0xFF) return null
-    const marker = header[1]!
-    // A fill byte before the marker.
-    if (marker === 0xFF) {
-      at += 1
-      continue
-    }
-    // SOF0 to SOF15, but for DHT, JPG and DAC, which share the range: the
-    // precision, then the height and the width.
-    if (marker >= 0xC0 && marker <= 0xCF && marker !== 0xC4 && marker !== 0xC8 && marker !== 0xCC) {
-      return header.length < 9 ? null : ((header[5]! << 8) | header[6]!) * ((header[7]! << 8) | header[8]!)
-    }
-    if (marker === 0xDA || marker === 0xD9) return null
-    // TEM and RST0 to RST7 carry no length.
-    at += marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7) ? 2 : 2 + ((header[2]! << 8) | header[3]!)
+    const length = segmentLength(header)
+    if (length === null) return null
+    // The precision, then the height and the width.
+    if (isFrameHeader(header[1]!)) return header.length < 9 ? null : uint16(header, 5) * uint16(header, 7)
+    at += length
   }
   return null
 }

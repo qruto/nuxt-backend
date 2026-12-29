@@ -9,25 +9,20 @@
  * A read of the source rather than of the deployment: a deployed function
  * cannot be asked which model it would call without calling it.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { definesWithAi, sourceFiles } from './backend-sources'
 // `model: 'openai/gpt-5-mini'` or `model('openai/gpt-5-mini')`, with the
 // runtime's own id pattern: an id it accepts is one read here.
 import { NAMED_MODEL } from './convex/ai/model-id'
 import { resolveFunctionsDir } from './functions-dir'
+import { readTextIfPresent } from './source-text'
 
 /**
  * A string literal or a comment, whichever starts first: strings are read
  * whole, so a `//` or `/*` inside one (a URL, a glob) starts no comment.
  */
 const STRINGS_AND_COMMENTS = /(['"`])(?:\\[\s\S]|(?!\1)[^\\])*\1|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g
-
-/** The source files of a functions directory, codegen left out. */
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { recursive: true, encoding: 'utf8' })
-    .filter(file => /\.[cm]?[jt]s$/.test(file) && !file.endsWith('.d.ts') && !file.split(/[\\/]/).includes('_generated'))
-    .map(file => join(dir, file))
-}
 
 /** The model ids `code` names, comments left out. */
 export function modelIdsIn(code: string): string[] {
@@ -37,9 +32,7 @@ export function modelIdsIn(code: string): string[] {
 
 /** The source of each file of the backend in `rootDir`. */
 function backendSources(rootDir: string): string[] {
-  const dir = join(rootDir, resolveFunctionsDir(rootDir))
-  if (!existsSync(dir)) return []
-  return sourceFiles(dir).map(file => readFileSync(file, 'utf8'))
+  return sourceFiles(join(rootDir, resolveFunctionsDir(rootDir))).map(file => readTextIfPresent(file) ?? '')
 }
 
 /** Every `provider/model` id the backend in `rootDir` names, once each, sorted. */
@@ -153,6 +146,14 @@ function aiKeys(plain: string, bare: string): ReadProperty[] {
   })
 }
 
+/** The property at `path` under the `ai` key; `'unread'` when an object on the way there is not written out. */
+function optionAt(plain: string, bare: string, ai: ReadProperty, path: readonly string[]): ReadProperty {
+  return path.reduce<ReadProperty>((at, name) => {
+    if (typeof at !== 'number') return at === undefined ? undefined : 'unread'
+    return propertyAt(plain, bare, at, name)
+  }, ai)
+}
+
 /**
  * One option under the `ai` key, as written: its value's source,
  * `undefined` when the key or the option is left out, or `'unread'` when
@@ -160,8 +161,7 @@ function aiKeys(plain: string, bare: string): ReadProperty[] {
  * variable, a spread, the shorthand `{ gateway }`).
  */
 function aiOption(plain: string, bare: string, ai: ReadProperty, name: 'gateway' | 'routes'): string | 'unread' | undefined {
-  if (typeof ai !== 'number') return ai === undefined ? undefined : 'unread'
-  const at = propertyAt(plain, bare, ai, name)
+  const at = optionAt(plain, bare, ai, [name])
   if (typeof at !== 'number') return at === undefined ? undefined : 'unread'
   return plain.slice(at, valueEnd(bare, at)).trim()
 }
@@ -284,74 +284,120 @@ export function chosenRoutes(rootDir: string): Record<string, NamedGateway[]> | 
   return named[0]
 }
 
+/** What the backend gives one option under `ai`: a file's text (see {@link blanked}) and where the value is. */
+interface AiSetting { plain: string, bare: string, at: ReadProperty }
+
+/**
+ * The option at `path` under the `ai` key of each `defineBackend` call.
+ * Where it cannot be read there (the `ai` key holds a variable or a spread, or
+ * no call is found), the option is looked for by its name in every file, as
+ * `ai` may be written in another one.
+ */
+function aiSettings(rootDir: string, ...path: string[]): AiSetting[] {
+  const files = backendSources(rootDir).map(blanked)
+  const found = files.flatMap(({ plain, bare }) => aiKeys(plain, bare).map(ai => ({ plain, bare, at: optionAt(plain, bare, ai, path) })))
+  if (found.length > 0 && found.every(({ at }) => at !== 'unread')) return found
+  const byName = new RegExp(`\\b${path.at(-1)!}\\s*:\\s*`, 'g')
+  return files.flatMap(({ plain, bare }) => [...bare.matchAll(byName)].map(match => ({ plain, bare, at: match.index + match[0].length })))
+}
+
+/** Whether an option is set to anything but a literal that leaves it out. A shorthand counts as set. */
+function isSet({ bare, at }: AiSetting): boolean {
+  return at === 'shorthand' || (typeof at === 'number' && !/^(?:false|null|undefined)\b/.test(bare.slice(at)))
+}
+
+/** The options of `ai.moderation` that name a provider. */
+const MODERATION_ROLES = ['contentSafety', 'secondOpinion', 'knownAbuse'] as const
+
 /** A moderation provider the backend names, and the Azure region it declares, when it does. */
 export interface NamedModerationProvider {
-  id: 'azure-content-safety' | 'openai-moderation' | 'arachnid-shield'
+  /** The package's adapter, or `own`: a provider the app wrote, or one doctor cannot read. */
+  id: 'azure-content-safety' | 'openai-moderation' | 'arachnid-shield' | 'own'
+  /** The option that names it. */
+  role: typeof MODERATION_ROLES[number]
   /** The env names it needs on the deployment. */
   env: readonly string[]
   /** The `region` beside `provider: 'azure'`, as a literal. */
   region?: string
 }
 
-/** Each provider, as a key of `ai.moderation` names it, and the env it reads. */
-const MODERATION_KEYS: ReadonlyArray<[RegExp, NamedModerationProvider]> = [
-  [/\bcontentSafety\s*:\s*(?:\[\s*)?\{[^}]*\bprovider\s*:\s*(['"`])azure\1/, { id: 'azure-content-safety', env: ['CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY'] }],
-  [/\bsecondOpinion\s*:\s*\{[^}]*\bprovider\s*:\s*(['"`])openai\1/, { id: 'openai-moderation', env: ['SECOND_OPINION_KEY'] }],
-  [/\bknownAbuse\s*:\s*\{[^}]*\bprovider\s*:\s*(['"`])arachnid-shield\1/, { id: 'arachnid-shield', env: ['KNOWN_ABUSE_KEY'] }],
-]
+/** The package's adapter for each role: its `provider` name, and the env it reads. */
+const MODERATION_ADAPTERS: Readonly<Record<NamedModerationProvider['role'], { provider: string, id: NamedModerationProvider['id'], env: readonly string[] }>> = {
+  contentSafety: { provider: 'azure', id: 'azure-content-safety', env: ['CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY'] },
+  secondOpinion: { provider: 'openai', id: 'openai-moderation', env: ['SECOND_OPINION_KEY'] },
+  knownAbuse: { provider: 'arachnid-shield', id: 'arachnid-shield', env: ['KNOWN_ABUSE_KEY'] },
+}
 
-/** `region: '…'` inside `contentSafety: { … }`. */
-const AZURE_REGION = /\bcontentSafety\s*:\s*(?:\[\s*)?\{[^}]*\bregion\s*:\s*(['"`])([\w-]+)\1/
+/** A quoted literal at the start of a value. */
+const LITERAL = /^(['"`])([\w-]+)\1/
 
-/** The moderation providers the backend in `rootDir` names: what doctor checks the keys and the region of. */
+/** The provider whose value starts at `at`. */
+function providerAt(plain: string, bare: string, at: number, role: NamedModerationProvider['role']): NamedModerationProvider {
+  const literal = (name: string) => {
+    const value = propertyAt(plain, bare, at, name)
+    return typeof value === 'number' ? LITERAL.exec(plain.slice(value))?.[2] : undefined
+  }
+  const { provider, id, env } = MODERATION_ADAPTERS[role]
+  if (literal('provider') !== provider) return { id: 'own', role, env: [] }
+  const region = role === 'contentSafety' ? literal('region') : undefined
+  return { id, role, env, ...region ? { region } : {} }
+}
+
+/** The moderation providers the backend in `rootDir` names, every entry of a list included: what doctor checks the keys and the region of. */
 export function moderationProviders(rootDir: string): NamedModerationProvider[] {
   const named = new Map<string, NamedModerationProvider>()
-  for (const code of backendSources(rootDir)) {
-    const { plain } = blanked(code)
-    for (const [key, provider] of MODERATION_KEYS) {
-      if (!key.test(plain)) continue
-      const region = provider.id === 'azure-content-safety' ? AZURE_REGION.exec(plain)?.[2] : undefined
-      named.set(provider.id, { ...provider, ...(region ? { region } : {}) })
+  for (const role of MODERATION_ROLES) {
+    for (const setting of aiSettings(rootDir, 'moderation', role).filter(isSet)) {
+      const { plain, bare, at } = setting
+      const starts = typeof at !== 'number' ? [-1] : bare[at] === '[' ? topLevelParts(bare, at, closing(bare, at)).map(([from]) => from + /^\s*/.exec(bare.slice(from))![0].length) : [at]
+      for (const start of starts) {
+        const provider = providerAt(plain, bare, start, role)
+        named.set(`${role} ${provider.id}`, provider)
+      }
     }
   }
   return [...named.values()]
 }
 
-/** `defineBackend({ ai: { provenance } })` turned on (anything but `false`), or a `ctx.storeImage(…)` call. */
-const PROVENANCE_ON = /\bprovenance\s*:(?!\s*(?:false|undefined)\b)|\.storeImage\s*\(/
+/** A `ctx.storeImage(…)` call, which signs what it stores. */
+const STORE_IMAGE_CALL = /\.storeImage\s*\(/
 
-/** Whether the backend in `rootDir` writes content credentials: what `env push` generates a signing key for, and `doctor` checks. */
+/** Whether the backend in `rootDir` writes content credentials, by `defineBackend({ ai: { provenance } })` or a `ctx.storeImage(…)` call: what `env push` generates a signing key for, and `doctor` checks. */
 export function usesProvenance(rootDir: string): boolean {
-  return backendSources(rootDir).some(code => PROVENANCE_ON.test(code.replace(STRINGS_AND_COMMENTS, token => token.startsWith('/') ? '' : token)))
+  return aiSettings(rootDir, 'provenance').some(isSet) || backendSources(rootDir).some(code => STORE_IMAGE_CALL.test(blanked(code).bare))
 }
 
-/** The `spendLimit` option of the `ai` key. */
-const SPEND_LIMIT = /\bspendLimit\s*:/
+/** A queue's definition, to its opening bracket. */
+const QUEUE_CALL = /\bdefineQueue\s*\(/g
+/** Jobs open to signed-out visitors: `guest: { perVisitor }` on the queue, `guest: true` on a kind. */
+const GUEST_JOBS = /\bguest\s*(?::\s*(?:true\b|\{)|[,}])/
 
-/** `ai.chat(...)` / `ai.knowledge(...)`: the calls that need Convex's Agent and RAG components mounted. */
-const CHAT_CALL = /\.chat\s*\(\s*\{/
-const KNOWLEDGE_CALL = /\.knowledge\s*\(\s*\{/
-/** A job kind or queue open to signed-out visitors: `guest: true`, or `guest: { perVisitor }`. */
-const GUEST_JOBS = /\bguest\s*:\s*(?:true\b|\{)/
+/** Whether a file defines a queue that takes guests. A queue given its options as a variable takes them when the file names `guest`. */
+function takesGuests(bare: string): boolean {
+  return [...bare.matchAll(QUEUE_CALL)].some((call) => {
+    const open = call.index + call[0].length - 1
+    const options = bare.slice(open, closing(bare, open))
+    return GUEST_JOBS.test(options.includes('{') ? options : bare)
+  })
+}
 
 /**
  * What the backend in `rootDir` declares that needs more than the backend
- * component: chats, knowledge stores, guest jobs; and whether it sets the
- * `ai` key of `defineBackend`, and a daily `spendLimit` under it, which a
- * sandbox needs before it makes model calls. Options doctor cannot read set
- * nothing it would warn about.
+ * component: chats (`ai.chat`) and knowledge stores (`ai.knowledge`), which
+ * need Convex's Agent and RAG components mounted, and guest jobs; and whether
+ * it sets the `ai` key of `defineBackend`, and a daily `spendLimit` under it,
+ * which a sandbox needs before it makes model calls. Options doctor cannot
+ * read set nothing it would warn about.
  */
 export function aiFeatures(rootDir: string): { chat: boolean, knowledge: boolean, guestJobs: boolean, ai: boolean, spendLimit: boolean } {
-  const sources = backendSources(rootDir).map(code => code.replace(STRINGS_AND_COMMENTS, token => token.startsWith('/') ? '' : token))
+  const files = backendSources(rootDir).map(blanked)
+  const keys = files.flatMap(({ plain, bare }) => aiKeys(plain, bare).map(ai => ({ ai, limit: optionAt(plain, bare, ai, ['spendLimit']) })))
   return {
-    chat: sources.some(code => CHAT_CALL.test(code)),
-    knowledge: sources.some(code => KNOWLEDGE_CALL.test(code)),
-    guestJobs: sources.some(code => GUEST_JOBS.test(code)),
-    ai: backendSources(rootDir).some((code) => {
-      const { plain, bare } = blanked(code)
-      return aiKeys(plain, bare).some(ai => ai !== undefined && ai !== 'unread')
-    }),
-    spendLimit: sources.some(code => SPEND_LIMIT.test(code)),
+    chat: files.some(({ plain }) => definesWithAi(plain, 'chat')),
+    knowledge: files.some(({ plain }) => definesWithAi(plain, 'knowledge')),
+    guestJobs: files.some(({ bare }) => takesGuests(bare)),
+    ai: keys.some(({ ai }) => ai !== undefined && ai !== 'unread'),
+    spendLimit: keys.some(({ limit }) => limit !== undefined),
   }
 }
 

@@ -15,6 +15,7 @@ import type * as crons from "../crons.js";
 import type * as demo from "../demo.js";
 import type * as http from "../http.js";
 import type * as jobs from "../jobs.js";
+import type * as members from "../members.js";
 import type * as personas from "../personas.js";
 import type * as presence from "../presence.js";
 import type * as routes from "../routes.js";
@@ -35,6 +36,7 @@ declare const fullApi: ApiFromModules<{
   demo: typeof demo;
   http: typeof http;
   jobs: typeof jobs;
+  members: typeof members;
   personas: typeof personas;
   presence: typeof presence;
   routes: typeof routes;

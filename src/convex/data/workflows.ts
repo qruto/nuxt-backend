@@ -1,6 +1,8 @@
 import { WorkflowManager } from '@convex-dev/workflow'
+import { makeFunctionReference } from 'convex/server'
 import type { ObjectType, PropertyValidators } from 'convex/values'
 import { readEnv } from '../core/delivery.js'
+import { SEND_SEQUENCE_EMAIL_FUNCTION } from '../core/function-names.js'
 import { createEmailRenderer, type EmailMessage, type EmailRenderContext } from '../email/templates.js'
 import type { Email } from '../email/index.js'
 
@@ -78,20 +80,22 @@ export interface EmailSequenceStep<Data> {
    * interpolates) goes into the layout every packaged email uses, and the
    * `text` gets the footer's words; an `html` that is a whole document
    * (`<html …>`) is sent as it is.
+   *
+   * A `topic` (one `defineBackend({ email: { topics } })` declares) marks
+   * the email as marketing, as in `email.send`: it goes only to someone in
+   * the topic, under the sending rules, with its unsubscribe link, and is
+   * left out for anyone else, whose sequence goes on. Without one it is
+   * transactional and always goes.
    */
-  email: (data: Data, context: EmailRenderContext) => EmailMessage | null
+  email: (data: Data, context: EmailRenderContext) => (EmailMessage & { topic?: string }) | null
 }
 
 /**
- * The `backend` component's parts a sequence uses, structurally: the email
- * transport, and the auth adapter a sequence with a `userId` reads the
- * account through.
+ * The `backend` component's part a sequence uses, structurally: the auth
+ * adapter a sequence with a `userId` reads the account through.
  */
 interface SequenceEmailComponents {
   backend: {
-    email: {
-      send: unknown
-    }
     adapter?: {
       findOne?: unknown
     }
@@ -105,6 +109,9 @@ interface SequenceRecipient {
   locale?: string | null
 }
 
+/** The journal's name for a step that sends. A waiting run holds it, so it never changes. */
+const SEND_STEP = 'backend/email/send'
+
 /**
  * What a step renders with: the data as started, or for a sequence that
  * carries a `userId`, the account's current `email` and `name` over it,
@@ -113,7 +120,7 @@ interface SequenceRecipient {
  * started), so nobody is written to.
  */
 async function currentRecipient<Data extends Record<string, unknown>>(
-  step: { runQuery: (query: never, args: never) => Promise<unknown> },
+  step: { runQuery: (query: never, args: never, options: { unstableArgs: true }) => Promise<unknown> },
   findUser: unknown,
   data: Data,
 ): Promise<{ data: Data, locale: string | null } | null> {
@@ -123,7 +130,9 @@ async function currentRecipient<Data extends Record<string, unknown>>(
   const user = await step.runQuery(findUser as never, {
     model: 'user',
     where: [{ field: '_id', value: userId }],
-  } as never) as SequenceRecipient | null
+    // The journal keeps what the step reads: no more of the account than an email needs.
+    select: ['email', 'name', 'locale'],
+  } as never, { unstableArgs: true }) as SequenceRecipient | null
   if (!user) return null
   return {
     data: {
@@ -138,10 +147,12 @@ async function currentRecipient<Data extends Record<string, unknown>>(
 /**
  * A durable, multi-step email sequence (onboarding drips, cancellation
  * follow-ups): each step sleeps its `after` delay durably (survives restarts
- * and deploys via the workflow component), then sends through the backend
- * component's email module — delivery-tracked like every other transactional
- * email. Cancel a started sequence with the workflow manager's own
- * `workflow.cancel(ctx, id)`.
+ * and deploys via the workflow component), then sends through the app's
+ * `email.send`, under the email's `topic` when it has one.
+ * Cancel a started sequence with the workflow manager's own
+ * `workflow.cancel(ctx, id)`. A run is removed within a day of its end, with
+ * the emails it wrote, and an erased account's at once: its status is gone
+ * then.
  *
  * A sequence started with a `userId` follows the account: before each email
  * it reads the user, ends the sequence when the account is gone (deleted
@@ -185,7 +196,7 @@ export function defineEmailSequence<Args extends PropertyValidators>(
     email?: Pick<Email, 'compose'>
   },
 ) {
-  const send = components.backend.email.send
+  const send = makeFunctionReference<'mutation'>(SEND_SEQUENCE_EMAIL_FUNCTION)
   const findUser = components.backend.adapter?.findOne
   const fallback = createEmailRenderer({}, () => ({ siteUrl: readEnv('SITE_URL'), from: readEnv('EMAIL_FROM') }))
   const composer: Pick<Email, 'compose'> = options.email ?? { compose: (build, composeOptions) => fallback.compose(build, composeOptions?.locale) }
@@ -206,7 +217,7 @@ export function defineEmailSequence<Args extends PropertyValidators>(
         // runs again, so the journal checks its name and kind, not its args:
         // a new translation, a copy edit or a package release leaves a
         // running sequence alone.
-        await step.runMutation(send as never, message as never, { unstableArgs: true })
+        await step.runMutation(send as never, { ...message, workflowId: step.workflowId } as never, { name: SEND_STEP, unstableArgs: true })
       }
     },
   })

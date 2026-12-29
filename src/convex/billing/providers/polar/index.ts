@@ -160,7 +160,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
           currency: input.currency,
           locale: input.locale,
           customer_ip_address: input.customerIpAddress,
-          metadata: { ...input.metadata, ...claimFor('polar', input) },
+          metadata: { ...input.metadata, ...claimFor(input) },
         },
       })
       const checkout = { id: readAs('checkout', str(created?.id)), url: providerUrl('polar', 'checkout', created?.url), expiresAt: millis(created?.expires_at) }
@@ -208,7 +208,8 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
       if (options?.until === undefined) throw new BillingUnsupportedError('polar', 'pause a subscription with no date', 'pass `until`: a pause on Polar ends on a date.')
       return patchSubscription('pause', subscriptionId, { pause_at_period_end: true, resumes_at: new Date(options.until).toISOString() })
     },
-    resumeSubscription: subscriptionId => patchSubscription('resume', subscriptionId, { resume: true }),
+    // Polar resumes only a paused subscription; one still running has its pause taken back.
+    resumeSubscription: (subscriptionId, options) => patchSubscription('resume', subscriptionId, options?.scheduled ? { pause_at_period_end: false } : { resume: true }),
     redeliver: async (deliveryId) => {
       await call('webhook redelivery', { method: 'POST', path: `webhooks/events/${id(deliveryId)}/redeliver` })
     },
@@ -270,7 +271,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
         await call('usage report', {
           method: 'POST',
           path: 'events/ingest',
-          body: { events: records.map(record => ({ name: record.meter, customer_id: record.customerId, external_id: record.id, timestamp: new Date(record.at).toISOString(), metadata: record.property ? { [record.property]: record.units } : {} })) },
+          body: { events: records.map(record => ({ name: record.meter, customer_id: record.customerId, external_id: record.id, timestamp: new Date(record.at).toISOString(), metadata: { ...record.metadata, ...(record.property ? { [record.property]: record.units } : {}) } })) },
         })
       },
     },

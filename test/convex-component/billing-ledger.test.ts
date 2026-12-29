@@ -143,6 +143,35 @@ describe('the credit grant ledger', () => {
     expect(await balance('w7')).toBe(50)
   })
 
+  test('gives refunded credits back to what they were spent from: the plan\'s month, which ends with them, then the rest', async () => {
+    const giveBack = (userId: string, amount: number, externalId: string) => t.mutation(ledger.grantCredits, { userId, meterId: 'credits', amount, externalId, source: 'grant', rollover: true, unspends: true })
+    await grant('w11', 'w11-pack', 50, 'pack')
+    await grant('w11', 'w11-m1', 100, 'plan')
+    await spend('w11', 120, 'w11-s1')
+    expect(await giveBack('w11', 60, 'refund:w11')).toEqual({ granted: true, balance: 90 })
+    expect(await giveBack('w11', 60, 'refund:w11')).toEqual({ granted: false, balance: 90 })
+    // The pack holds its 50 again; the month's 40 end with it.
+    await grant('w11', 'w11-m2', 100, 'plan')
+    expect(await balance('w11')).toBe(150)
+    // Spent in a month that is over: nothing of it is open to go back to.
+    expect(await giveBack('w11', 10, 'refund:w11-late')).toEqual({ granted: true, balance: 160 })
+    await grant('w11', 'w11-m3', 100, 'plan')
+    expect(await balance('w11')).toBe(160)
+  })
+
+  test('forgets an entity with more rows than one transaction takes', async () => {
+    vi.useFakeTimers()
+    await t.run(async (ctx) => {
+      for (let at = 0; at < 1100; at++) await ctx.db.insert('billingUsage', { userId: 'w12', meterId: 'credits', name: 'credits', amount: 1, externalId: `w12-${at}`, at })
+    })
+    await t.mutation(ledger.forgetEntity, { entityId: 'w12' })
+    const left = () => t.run(async ctx => (await ctx.db.query('billingUsage').collect()).length)
+    expect(await left()).toBe(600)
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    expect(await left()).toBe(0)
+    vi.useRealTimers()
+  })
+
   test('keeps a plan grant that rolls over, and forgets the entity\'s grants on erasure', async () => {
     await grant('w3', 'm1', 100, 'plan', true)
     await grant('w3', 'm2', 100, 'plan', true)
@@ -171,6 +200,117 @@ describe('the credit grant ledger', () => {
   })
 })
 
+describe('credits held as their plan\'s period ends', () => {
+  const DAY = 86_400_000
+  const userId = 'held'
+  const balance = async () => (await t.query(api.billing.getByUser, { userId }))?.meters.find(meter => meter.meterId === 'credits')?.balance
+  const plan = (externalId: string, amount = 1000) => t.mutation(api.ledger.grantCredits, { userId, meterId: 'credits', amount, externalId, source: 'plan', rollover: false })
+  const pack = (externalId: string, amount: number) => t.mutation(api.ledger.grantCredits, { userId, meterId: 'credits', amount, externalId, source: 'pack', rollover: true })
+  const hold = async (externalId: string, amount: number) => expect((await t.mutation(api.billing.debit, { userId, meterId: 'credits', amount, externalId, hold: 7 * DAY })).ok).toBe(true)
+  const release = (externalId: string, keep?: number) => t.mutation(api.billing.release, { userId, externalId, ...(keep === undefined ? {} : { keep }) })
+  const settle = (externalId: string, finalAmount: number) => t.mutation(api.billing.finalize, { userId, externalId, finalAmount })
+  const later = (ms = DAY) => vi.advanceTimersByTime(ms)
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 1) })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  test('lapse with the month they came from when the hold is released after the next one landed, at every renewal', async () => {
+    await plan('m1')
+    for (const month of ['m2', 'm3', 'm4']) {
+      later()
+      await hold(`job-${month}`, 1000)
+      later()
+      await plan(month)
+      expect(await balance()).toBe(1000)
+      later()
+      await release(`job-${month}`)
+      expect(await balance()).toBe(1000)
+    }
+  })
+
+  test('lapse when the hold runs out by itself too', async () => {
+    await plan('m1')
+    later()
+    await hold('job', 1000)
+    later()
+    await plan('m2')
+    later(8 * DAY)
+    // The next spend lets the lapsed hold go first.
+    await hold('next', 100)
+    expect(await balance()).toBe(900)
+  })
+
+  test('lapse when the subscription ended, or the pass, before the release', async () => {
+    await t.mutation(api.ledger.grantCredits, { userId, meterId: 'credits', amount: 500, externalId: 'cycle:sub_1:pro:0', source: 'plan', rollover: false, paidBy: { subscriptionId: 'sub_1', since: 0 } })
+    later()
+    await hold('job-1', 500)
+    await t.mutation(api.ledger.lapseSubscription, { provider: 'stripe', entityId: userId, subscriptionId: 'sub_1' })
+    await release('job-1')
+    expect(await balance()).toBe(0)
+
+    // A pass's credits go with it even when they roll over.
+    await t.mutation(api.ledger.grantCredits, { userId, meterId: 'credits', amount: 300, externalId: 'pass:gift_1:0', source: 'plan', rollover: true })
+    later()
+    await hold('job-2', 300)
+    await t.mutation(api.ledger.lapsePass, { entityId: userId })
+    await release('job-2')
+    expect(await balance()).toBe(0)
+  })
+
+  test('pay for the work first when it settles, and only what it left of them lapses', async () => {
+    await plan('m1')
+    later()
+    await hold('job', 800)
+    later()
+    await plan('m2')
+    expect(await settle('job', 600)).toMatchObject({ settled: true, released: 0, balance: 1000, balanceBefore: 1000 })
+    // The whole of the new month is there, and it alone lapses at the next.
+    await pack('p1', 50)
+    await hold('spend', 1000)
+    await settle('spend', 1000)
+    later()
+    await plan('m3')
+    expect(await balance()).toBe(1050)
+  })
+
+  test('give back what a pack covered of them, in one release or in two', async () => {
+    await plan('m1', 100)
+    await pack('p1', 50)
+    later()
+    await hold('job', 120)
+    later()
+    await plan('m2', 100)
+    // What nobody held of the pack.
+    expect(await balance()).toBe(130)
+    await release('job', 110)
+    expect(await balance()).toBe(140)
+    await release('job')
+    expect(await balance()).toBe(150)
+    // The pack is whole through the next month too.
+    later()
+    await plan('m3', 100)
+    expect(await balance()).toBe(150)
+  })
+
+  test('taken back by a refund of the new month, are not taken from the balance a second time', async () => {
+    await plan('m1')
+    later()
+    await hold('job', 1000)
+    later()
+    await plan('m2')
+    await hold('spend', 400)
+    await settle('spend', 400)
+    // The refund takes the 600 left, never what the lapsed hold holds.
+    expect(await t.mutation(api.ledger.revokeGrant, { userId, externalId: 'm2' })).toBe(600)
+    await release('job')
+    expect(await balance()).toBe(0)
+  })
+})
+
 describe('the meter mirror\'s records', () => {
   const records = api.records
   // convex-test runs a scheduled function on a real timer, so a run due now
@@ -189,6 +329,10 @@ describe('the meter mirror\'s records', () => {
   // A spend mirrored is one past its credits: the overage is the part the mirror sends.
   const spend = (externalId: string, userId = 'w1', amount = 2) =>
     t.mutation(api.billing.finalize, { userId, externalId, finalAmount: amount, spend: { meterId: 'credits', name: 'credits', amount, mirror: { provider: 'polar', runner } } })
+  const mirrored = async (externalId: string, refused?: boolean) => {
+    const ids = (await t.query(records.unmirroredUsage, { limit: 10 })).filter(row => row.externalId === externalId).map(row => row.id)
+    await t.mutation(records.markMirrored, { ids: ids as never, ...(refused ? { refused } : {}) })
+  }
   const waiting = () => t.run(async ctx => (await ctx.db.system.query('_scheduled_functions').collect()).filter(job => job.state.kind === 'pending').length)
 
   test('queues a spend for the mirror under the entity\'s customer, one run waiting however many spends, and marks what the provider took', async () => {
@@ -200,11 +344,22 @@ describe('the meter mirror\'s records', () => {
     await spend('s1')
     expect(await waiting()).toBe(1)
     expect((await t.query(records.unmirroredUsage, { limit: 10 })).map(row => [row.externalId, row.customerId, row.amount])).toEqual([['s1', 'cus_1', 2], ['s2', 'cus_1', 2]])
-    await t.mutation(records.markMirrored, { externalIds: ['s1'] })
+    await mirrored('s1')
     expect((await t.query(records.unmirroredUsage, { limit: 10 })).map(row => row.externalId)).toEqual(['s2'])
     // The usage history reads every spend, mirrored or not.
     expect((await t.query(records.usageOf, { userId: 'w1', paginationOpts: { numItems: 10, cursor: null } })).page).toHaveLength(2)
     expect((await t.query(records.usageOf, { userId: 'w2', paginationOpts: { numItems: 10, cursor: null } })).page).toHaveLength(1)
+  })
+
+  test('marks the spend it is given, though another entity has one of the same id', async () => {
+    // Two entities may name their spends alike: the first one's stays here, as the provider does not know it.
+    await spend('strip:1', 'w2')
+    await spend('strip:1')
+    const [row, ...rest] = await t.query(records.unmirroredUsage, { limit: 10 })
+    expect(rest).toEqual([])
+    expect(row).toMatchObject({ entityId: 'w1', externalId: 'strip:1' })
+    await t.mutation(records.markMirrored, { ids: [row!.id] as never })
+    expect(await t.query(records.unmirroredUsage, { limit: 10 })).toEqual([])
   })
 
   test('counts the spends left pending or refused past a moment as the drift, with the oldest one\'s time', async () => {
@@ -220,10 +375,10 @@ describe('the meter mirror\'s records', () => {
     expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 2, oldestAt: at, mirrored: true })
     expect(await t.query(records.mirrorDrift, { before: at })).toEqual({ pending: 0, oldestAt: null, mirrored: true })
     // A3c: one the provider refused for good is out of the mirror's way, and still drift.
-    await t.mutation(records.markMirrored, { externalIds: ['s1'], refused: true })
+    await mirrored('s1', true)
     expect((await t.query(records.unmirroredUsage, { limit: 10 })).map(row => row.externalId)).toEqual(['s2'])
     expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 2, oldestAt: at, mirrored: true })
-    await t.mutation(records.markMirrored, { externalIds: ['s2'] })
+    await mirrored('s2')
     expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 1, oldestAt: at, mirrored: true })
   })
 
@@ -312,6 +467,6 @@ describe('a plan pass\'s credits and its end', () => {
     vi.setSystemTime(Date.now() + 31 * DAY)
     const gift = await t.mutation(gifts.create, { recipientEmail: 'delivered@resend.dev', purchaserUserId: 'u2', productIds: ['prod_pro'], plan: 'pro', months: 1 })
     await t.run(async ctx => ctx.db.patch('billingGifts', gift as never, { status: 'paid' }))
-    expect(await t.mutation(gifts.reservePass, { giftId: gift as never, userId: 'u1', entityId: 'w1', until: Date.now() + 60_000 })).toBe('reserved')
+    expect(await t.mutation(gifts.reservePass, { giftId: gift as never, userId: 'u1', entityId: 'w1', until: Date.now() + 60_000, email: 'delivered@resend.dev', provider: 'polar' })).toBe('reserved')
   })
 })

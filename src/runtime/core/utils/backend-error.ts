@@ -60,7 +60,8 @@ const unexpected = (): BackendError => getBackendError(backendError('unavailable
  *
  * Never `null`, so a failed read or action always shows in `error`. The
  * original error rides along as `cause`, kept out of enumeration so the
- * value still compares and serializes as `{ code, data, message }`.
+ * value still compares and serializes as `{ code, data, message }`, and
+ * writable, so a deep ref may hand out its reactive copy of a plain object.
  */
 export function failureOf(error: unknown): BackendError {
   let failure = getBackendError(error)
@@ -68,7 +69,7 @@ export function failureOf(error: unknown): BackendError {
     const text = convexText(error) ?? (diagnostics.enabled ? authText(error) ?? packageText(error) : undefined)
     failure = text ? { ...unexpected(), message: text } : unexpected()
   }
-  return Object.defineProperty(failure, 'cause', { value: error, enumerable: false })
+  return Object.defineProperty(failure, 'cause', { value: error, enumerable: false, configurable: true, writable: true })
 }
 
 /** Whether a failure carries no catalog code: a crash or an app's own error, which a developer should see. */
@@ -93,4 +94,16 @@ export function isUnworded(failure: BackendError): boolean {
  */
 export function isTransient(failure: BackendError): boolean {
   return failure.code === 'unavailable' || failure.code === 'not_ready' || failure.code === 'rate_limited'
+}
+
+/**
+ * The seconds a rate-limited failure says to wait, rounded up so a countdown
+ * never lets the user retry early; `null` for any other failure, or a limit
+ * that gave no wait. The package's own limits send it; Better Auth's built-in
+ * limiter (off unless an app turns it on) puts it in a header the client
+ * drops, so its refusals have none.
+ */
+export function secondsToWait(failure: BackendError | null): number | null {
+  if (failure?.code !== 'rate_limited' || typeof failure.data.retryAfter !== 'number') return null
+  return Math.max(1, Math.ceil(failure.data.retryAfter / 1000))
 }

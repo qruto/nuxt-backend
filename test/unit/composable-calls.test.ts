@@ -98,7 +98,7 @@ const inComposables = (file: string) => relative(RUNTIME, file).split(/[\\/]/)[1
 interface Node { name: string, file: string }
 const id = (node: Node) => `${node.name}@${relative(RUNTIME, node.file)}`
 
-/** Each `use*` function of those files, with the `use*` functions it calls: of other files, and of its own. */
+/** Each `use*` function of those files, with the `use*` functions it calls: of other files, and of its own, through a function of any name in its file. */
 function readGraph() {
   const files = new Set(sourceFiles())
   const nodes = new Map<string, Node>()
@@ -119,7 +119,7 @@ function readGraph() {
     }
     const own = new Set<string>()
     for (const statement of source.statements) {
-      if (ts.isFunctionDeclaration(statement) && statement.name && /^use[A-Z]/.test(statement.name.text)) own.add(statement.name.text)
+      if (ts.isFunctionDeclaration(statement) && statement.name) own.add(statement.name.text)
       if (ts.isVariableStatement(statement)) {
         for (const declaration of statement.declarationList.declarations) {
           if (ts.isIdentifier(declaration.name) && /^use[A-Z]/.test(declaration.name.text)) own.add(declaration.name.text)
@@ -140,7 +140,7 @@ function readGraph() {
       ts.forEachChild(node, child => visit(child, current))
     }
     visit(source, undefined)
-    for (const name of own) nodes.set(id({ name, file }), { name, file })
+    for (const name of own) if (/^use[A-Z]/.test(name)) nodes.set(id({ name, file }), { name, file })
   }
   /** What a function calls in other files, its own file's functions followed as part of it. */
   const calls = (key: string, seen = new Set<string>()): Node[] => {

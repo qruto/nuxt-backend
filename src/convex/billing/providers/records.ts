@@ -14,7 +14,8 @@ import type { BillingProviderName } from './types.js'
  * the customer's external id where the provider has one (Polar
  * `external_customer_id`) and as the `entity_id` metadata key everywhere.
  * `email` is the address the provider's customer is created with: Stripe,
- * Dodo and Creem require one, and Creem identifies a customer by it.
+ * Dodo and Creem find a customer by it, so it is one the payer confirmed, or
+ * empty for the buyer to type.
  */
 export interface ProviderEntity {
   id: string
@@ -79,12 +80,16 @@ export interface ProviderSubscription {
    * the provider's object names none (a subscription made in its dashboard).
    */
   entityId: string | null
-  /** The `billingCheckouts` key of the app's checkout it was paid through: what proves the claim where the provider knows a customer by the address (Dodo, Creem). */
+  /** The `billingCheckouts` key of the app's checkout it was paid through: absent for one sold outside the app, and what proves the claim where the provider knows a customer by the address (Dodo, Creem). */
   checkoutKey?: string
   productId: string
   status: SubscriptionStatus
   /** Whether it ends at the period's end instead of renewing. */
   cancelAtPeriodEnd: boolean
+  /** Why the customer cancelled, where the provider's object says: Polar, Stripe and Dodo. Not kept with the subscription: its cancellation's event carries it. */
+  cancellationReason?: string
+  /** When it started: Polar `started_at`, Stripe `start_date`, Dodo and Creem `created_at`. Absent where the provider's object does not say. */
+  startedAt?: number
   /**
    * When the current period started. A grant of plan credits is keyed by it
    * (`(subscriptionId, periodStart)`), so every adapter must report it:
@@ -117,7 +122,7 @@ export interface ProviderSubscription {
   updatedAt: number | null
 }
 
-/** Why an order was charged. Every paid one grants (the only grant there is): a renewal's credits are the plan's cycle, a plan change's the new plan's in full, in place of what the period had. */
+/** Why an order was charged. Every paid one grants (the only grant there is): a renewal's credits are the plan's cycle, a plan change's the difference to the new plan's for the time left, or the new plan's in full where it starts a new period. */
 export type OrderReason = 'purchase' | 'subscription_create' | 'subscription_cycle' | 'subscription_update'
 
 /** What became of a paid order's money: kept, given back in part or whole, or disputed (a chargeback open or lost). */

@@ -1,4 +1,4 @@
-import { loggableId, millis, num, str, stringMetadata, trialEndOf } from '../http.js'
+import { cancelReasonOf, checkoutKeyOf, loggableId, millis, num, startOf, str, stringMetadata, trialEndOf } from '../http.js'
 import type { ProviderEvent, ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
 // Polar's payloads read into the package's records. The same readers serve
@@ -39,6 +39,16 @@ function pendingChangeOf(value: unknown): ProviderSubscription['pendingChange'] 
 }
 
 /**
+ * When a paused subscription resumes. Polar pauses at the period's end:
+ * until then the subscription stays `active` with `pause_at_period_end`,
+ * and the date it resumes.
+ */
+function resumesAtOf(data: Raw, status: ProviderSubscription['status']): number | null {
+  const pausing = status !== 'ended' && data.pause_at_period_end === true
+  return status === 'paused' || pausing ? millis(data.resumes_at) : null
+}
+
+/**
  * A subscription. The entity it claims is its customer's `external_id`,
  * the id the checkout was opened with, and no other key.
  */
@@ -57,9 +67,12 @@ export function polarSubscription(value: unknown): ProviderSubscription | null {
     id,
     customerId,
     entityId: str(raw(data.customer)?.external_id),
+    ...checkoutKeyOf(data.metadata),
     productId,
     status,
     cancelAtPeriodEnd: !ended && data.cancel_at_period_end === true,
+    ...cancelReasonOf(data.customer_cancellation_reason),
+    ...startOf(millis(data.started_at), millis(data.created_at)),
     currentPeriodStart,
     currentPeriodEnd: ended ? null : millis(data.current_period_end),
     trialEnd: trialEndOf(data.status, millis(data.trial_end)),
@@ -67,8 +80,7 @@ export function polarSubscription(value: unknown): ProviderSubscription | null {
     amount: num(data.amount),
     currency: str(data.currency)?.toLowerCase() ?? null,
     pendingChange: ended ? null : pendingChangeOf(data.pending_update),
-    // Polar pauses at the period's end: until then the subscription stays `active` with `pause_at_period_end`, and the date it resumes.
-    resumesAt: status === 'paused' || (!ended && data.pause_at_period_end === true) ? millis(data.resumes_at) : null,
+    resumesAt: resumesAtOf(data, status),
     updatedAt,
   }
 }

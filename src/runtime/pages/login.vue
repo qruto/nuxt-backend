@@ -6,6 +6,7 @@ import PageFrame from '../shell/components/PageFrame.vue'
 import type { LoginStep } from '../auth/composables/use-login-flow'
 import { useReturnPath } from '../auth/composables/use-return-path'
 import { useAuthSession } from '../auth/utils/auth-session'
+import { isRecoverySession } from '../auth/utils/recovery-session'
 
 /**
  * The ready-made sign-in page, registered by the module at `/login` (module
@@ -18,7 +19,7 @@ import { useAuthSession } from '../auth/utils/auth-session'
  */
 defineOptions({ name: 'BackendLoginPage' })
 
-const { isAuthenticated, isLoading } = useAuthSession()
+const { isAuthenticated, isLoading, session } = useAuthSession()
 // The same heading <AuthForm> renders (as the page's h1), as the document title.
 const title = useAuthTitle()
 
@@ -44,7 +45,8 @@ const step = (value: LoginStep) => {
 // Signed in already (or the session resolves while the page is open, e.g.
 // in another tab) — nothing to do here.
 watch([isAuthenticated, isLoading], ([authed, loading]) => {
-  if (!authed || loading || signingIn) return
+  // A session a recovery code opened saves its passkey here first: the form opens on it.
+  if (!authed || loading || signingIn || isRecoverySession(session.value.data)) return
   leave(destination())
 }, { immediate: true })
 </script>

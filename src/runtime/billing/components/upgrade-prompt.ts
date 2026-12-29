@@ -1,4 +1,5 @@
 import { storageAllows, storageFromCookieHeader } from '../../../convex/auth/account/consent'
+import { UPGRADE_DISMISSED_KEY } from '../../../convex/core/constants'
 import type { Plan } from '../composables/use-pricing'
 
 /** What every slot of `<UpgradePrompt>` receives. */
@@ -37,48 +38,45 @@ export interface UpgradePromptSlots {
 }
 
 /**
- * Where `<UpgradePrompt :cooldown>` keeps when it was dismissed, per person
- * and feature, in this browser: its local storage once the person allowed
- * the `preferences` purpose of optional storage, else the tab's session
- * storage, which ends with the tab (src/convex/auth/account/legal.ts lists it).
+ * The store a dismissal is written to, per person and feature: this
+ * browser's local storage once the person allowed the `preferences` purpose
+ * of optional storage, else the tab's session storage, which ends with the
+ * tab (src/convex/auth/account/legal.ts lists it).
  */
-const COOLDOWN_STORE = 'nuxt-backend:upgrade-dismissed'
-
-/** The store a dismissal is written to: local storage only with `preferences` allowed. */
-function store(): Storage | undefined {
-  const lasting = typeof document !== 'undefined' && storageAllows(storageFromCookieHeader(document.cookie), 'preferences')
+function store(userId: string | null): Storage | undefined {
+  const lasting = typeof document !== 'undefined' && storageAllows(storageFromCookieHeader(document.cookie), 'preferences', userId)
   return lasting ? globalThis.localStorage : globalThis.sessionStorage
 }
 
 /** The dismissals one store keeps, by key: epoch ms. */
 function kept(from: Storage | undefined): Record<string, number> {
-  const raw = from?.getItem(COOLDOWN_STORE)
+  const raw = from?.getItem(UPGRADE_DISMISSED_KEY)
   const parsed = raw ? JSON.parse(raw) as unknown : null
   return parsed && typeof parsed === 'object' ? parsed as Record<string, number> : {}
 }
 
-/** The dismissals kept, by key: epoch ms, from either store. Nothing when storage is unavailable. */
-function dismissals(): Record<string, number> {
+/** When `key` was last dismissed, epoch ms, from either store: 0 for never, and when storage is unavailable. */
+function dismissedAt(key: string): number {
   try {
-    return { ...kept(globalThis.sessionStorage), ...kept(globalThis.localStorage) }
+    return Math.max(0, ...[kept(globalThis.sessionStorage)[key], kept(globalThis.localStorage)[key]].filter(at => typeof at === 'number'))
   }
   catch {
-    return {}
+    return 0
   }
 }
 
 /** Whether a prompt dismissed under `key` is still within its cool-down. */
 export function coolingDown(key: string, cooldown: number, now = Date.now()): boolean {
-  const at = dismissals()[key]
-  return typeof at === 'number' && now - at < cooldown
+  const at = dismissedAt(key)
+  return at > 0 && now - at < cooldown
 }
 
-/** Keep that a prompt was dismissed under `key` now; a cool-down past a year is dropped as it is written. */
-export function coolDown(key: string, now = Date.now()): void {
+/** Keep that a prompt was dismissed under `key` now, by the account signed in (`null` for a visitor); a cool-down past a year is dropped as it is written. */
+export function coolDown(key: string, userId: string | null, now = Date.now()): void {
   try {
-    const target = store()
+    const target = store(userId)
     const fresh = Object.fromEntries(Object.entries(kept(target)).filter(([, at]) => now - at < 365 * 24 * 60 * 60 * 1000))
-    target?.setItem(COOLDOWN_STORE, JSON.stringify({ ...fresh, [key]: now }))
+    target?.setItem(UPGRADE_DISMISSED_KEY, JSON.stringify({ ...fresh, [key]: now }))
   }
   catch {
     // A browser that keeps nothing shows the prompt again next time.

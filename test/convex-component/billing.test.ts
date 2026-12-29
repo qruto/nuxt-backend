@@ -397,14 +397,37 @@ describe('one trial per owner (component)', () => {
     expect(await t.mutation(api.billing.claimTrial, { ownerUserId: 'u1', entityId: 'org-b', holdMs: 0 })).toBe(true)
   })
 
+  /** A started trial of a plan, as the outbox reports it. */
+  const started = (entityId: string, subscriptionId: string, startedAt = Date.now()) => t.mutation(api.billing.markTrialUsed, { ownerUserId: 'u1', entityId, subscriptionId, productId: 'prod_pro', startedAt })
+  /** One of the app's own checkouts of the plan. */
+  const opened = (entityId: string, key: string) => t.mutation(api.records.recordCheckout, { provider: 'stripe', entityId, productId: 'prod_pro', key, checkoutId: `cs_${key}`, url: 'https://pay.example', expiresAt: null })
+
+  test('tells the owner\'s one trial from an extra one of a second checkout, the same each time it is asked', async () => {
+    await opened('org-a', 'k1')
+    await opened('org-a', 'k2')
+    await opened('org-b', 'k3')
+    expect(await started('org-a', 'sub_1')).toBe(true)
+    expect(await started('org-a', 'sub_2')).toBe(false)
+    expect(await started('org-b', 'sub_3')).toBe(false)
+    expect([await started('org-a', 'sub_1'), await started('org-a', 'sub_2'), await started('org-b', 'sub_3')]).toEqual([true, false, false])
+  })
+
+  test('leaves a trial no checkout of the app\'s can have started: one given in the provider\'s dashboard', async () => {
+    await opened('org-a', 'k1')
+    expect(await started('org-a', 'sub_1')).toBe(true)
+    // Another workspace with no checkout, and the same one long after its checkout.
+    expect(await started('org-b', 'sub_2')).toBe(true)
+    expect(await started('org-a', 'sub_3', Date.now() + 30 * 24 * HOLD)).toBe(true)
+  })
+
   test('keeps a used trial by the owner, whatever becomes of the workspace that ran it', async () => {
-    await t.mutation(api.billing.markTrialUsed, { ownerUserId: 'u1', entityId: 'org-deleted' })
+    await started('org-deleted', 'sub_1')
     expect(await t.mutation(api.billing.claimTrial, { ownerUserId: 'u1', entityId: 'org-new', holdMs: 0 })).toBe(false)
     expect(await t.mutation(api.billing.claimTrial, { ownerUserId: 'u1', entityId: 'org-deleted', holdMs: 0 })).toBe(false)
   })
 
   test('forgets an erased account\'s trial record', async () => {
-    await t.mutation(api.billing.markTrialUsed, { ownerUserId: 'u1', entityId: 'org-a' })
+    await started('org-a', 'sub_1')
     await t.mutation(api.billing.deleteByUser, { userId: 'u1' })
     expect(await t.mutation(api.billing.claimTrial, { ownerUserId: 'u1', entityId: 'org-a', holdMs: 0 })).toBe(true)
   })

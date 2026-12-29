@@ -777,6 +777,10 @@
           "to": "/docs/reference/cli/diagnostics#billing-effects"
         },
         {
+          "name": "billing-unreadable",
+          "to": "/docs/reference/cli/diagnostics#billing-unreadable"
+        },
+        {
           "name": "billing-sweep-handle",
           "to": "/docs/reference/cli/diagnostics#billing-sweep-handle"
         },
@@ -1738,9 +1742,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "119 in all",
+          "name": "120 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "119 findings in all"
+          "label": "120 findings in all"
         }
       ]
     }
@@ -2550,6 +2554,10 @@
         },
         {
           "name": "waitlistJoins",
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
+        },
+        {
+          "name": "waitlistDeclines",
           "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {

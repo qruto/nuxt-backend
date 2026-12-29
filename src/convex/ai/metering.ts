@@ -9,7 +9,7 @@ import type { AiContext } from './context.js'
 import { failedRun, meteredModel, modelIdOf, modelRefusal, requireModelId, routeModel, type ModelCall } from './models.js'
 import type { ModerationInput, ModerationSubject } from './moderation.js'
 import { imageStore, type ProvenanceRefs } from './provenance/index.js'
-import { estimateCost, finalizeCost, isReportedCost, requireReportedCost } from './pricing.js'
+import { creditsInUsd, estimateCost, finalizeCost, isReportedCost, requireReportedCost } from './pricing.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 
@@ -332,12 +332,16 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
    * Arm the release of a reservation that settles in another function than
    * the one that reserved it (a stream, a chat reply): if that function never
    * runs or dies mid-flight, the credits come back after `streamTimeout`,
-   * while the reservation is still live. The settle cancels it.
+   * while the reservation is still live. The settle cancels it. A stream's
+   * (`streamId`) come back only while nobody has opened it: from then on
+   * they are held for its run.
    */
-  const armRelease = async (ctx: Pick<ActionRunCtx, 'scheduler' | 'runMutation'>, reservation: Reservation): Promise<void> => {
+  const armRelease = async (ctx: Pick<ActionRunCtx, 'scheduler' | 'runMutation'>, reservation: Reservation, streamId?: string): Promise<void> => {
     if (!reservation.reserved || streamTimeout === false) return
     try {
-      const jobId = await ctx.scheduler.runAfter(streamTimeout, cache.release, { userId: reservation.entityId, externalId: reservation.externalId })
+      const jobId = streamId === undefined
+        ? await ctx.scheduler.runAfter(streamTimeout, cache.release, { userId: reservation.entityId, externalId: reservation.externalId })
+        : await ctx.scheduler.runAfter(streamTimeout, requests.expireRequest, { streamId })
       await ctx.runMutation(cache.attachReleaseJob, { userId: reservation.entityId, externalId: reservation.externalId, jobId })
     }
     catch (error) {
@@ -402,6 +406,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
         }
 
         let result: unknown
+        let estimatedUsd: number | undefined
         try {
           result = await definition.handler(handlerCtx as never, args as never)
           // A handler that returned after every model call failed (a
@@ -411,13 +416,14 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
           // Convex checks `returns` only once the action ends, after the
           // spend settled: a result it would refuse releases the hold here.
           if (!validate(definition.returns, result)) throw new TypeError('[nuxt-backend] meteredAction: the handler\'s result does not match its `returns` validator. Nothing was charged.')
+          estimatedUsd = creditsInUsd(definition.cost, usage.cost)
         }
         catch (error) {
           if (metered) await releaseMetered(ctx as never, reservation)
           throw error
         }
         finally {
-          await recordCost(ctx, run, calls)
+          await recordCost(ctx, run, calls, estimatedUsd)
         }
         if (metered) {
           await closeSpend(ctx as never, usage, reservation, { finalAmount: finalizeCost(definition.cost, result, usage, calls) })

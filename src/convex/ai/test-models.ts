@@ -34,7 +34,7 @@ export const TEST_UNSAFE_MARKER = '[[unsafe]]'
 const CLASSIFIER_MARKER = /\[\[unsafe(?::(S\d{1,2}(?:,S\d{1,2})*))?\]\]/
 
 /** Bytes as text, so a marker inside an image is found. */
-const latin1 = (bytes: Uint8Array): string => {
+export const latin1 = (bytes: Uint8Array): string => {
   let text = ''
   for (const byte of bytes) text += String.fromCharCode(byte)
   return text
@@ -80,10 +80,11 @@ const isClassifier = (modelId: string): boolean => /llama-guard|safeguard/i.test
 const isImageModel = (modelId: string): boolean => /image|dall-e|flux/i.test(modelId)
 
 /**
- * The picture the mock image model answers with: a valid 2×2 PNG, the same
- * bytes every time, so a test can store it, sniff its type and sign it.
+ * The picture the mock image model answers with: a valid 64 × 64 PNG, the
+ * same bytes every time, so a test can store it, sniff its type, sign it and
+ * have it checked (Azure takes no image under 50 px a side).
  */
-export const TEST_IMAGE_PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGN4Eq4nKy3GAMRAFgAZigNvRWdDygAAAABJRU5ErkJggg=='), char => char.charCodeAt(0))
+export const TEST_IMAGE_PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAT0lEQVR42u3PQQkAAAgEsGtkNJPbwQi+hcEKLNXzWgQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQELgs3Y7FpecoMbgAAAABJRU5ErkJggg=='), char => char.charCodeAt(0))
 
 const usage = {
   inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },

@@ -100,6 +100,14 @@ describe.skipIf(!posix)('deploy and the linked Vercel project', () => {
     expect(await deployHost(projectDir).envNames()).toBeNull()
   })
 
+  it('reads whether the app is up off production\'s ready deployments, and says when it cannot', async () => {
+    replies({ 'ls --environment': { stdout: '{ "deployments": [{ "url": "panels.vercel.app" }] }', stderr: 'Vercel CLI 65.15.0\n' } })
+    expect(await deployHost(projectDir).isLive()).toBe(true)
+    expect(calls()[0]!.args).toEqual(['ls', '--environment', 'production', '--status', 'READY', '--json', '--yes'])
+    replies({ 'ls --environment': { stderr: 'Error: Not authorized', code: 1 } })
+    expect(await deployHost(projectDir).isLive()).toBeNull()
+  })
+
   it('adds a value on the CLI\'s stdin, never as an argument', async () => {
     const key = 'prod:happy-otter-123|secret-deploy-key'
     await deployHost(projectDir).addEnv('CONVEX_DEPLOY_KEY', key)

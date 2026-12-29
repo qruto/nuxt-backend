@@ -31,7 +31,9 @@ import workpool from '@convex-dev/workpool/convex.config'
  * Waitlist — the order people wait in is an aggregate (`waitlistRank`, queued
  * writes), and the mirror of launch-news contacts to the email provider runs
  * on a workpool (`waitlistMirror`) with retries and backoff, both nested here
- * so a waitlist needs nothing mounted beside `backend`.
+ * so a waitlist needs nothing mounted beside `backend`. The lifecycle
+ * emails' events go to the provider through the same workpool, so the two
+ * share one limit (`providerPool.ts`).
  *
  * Growth funnel — the counts of each step, dimension and week, of each
  * cohort's active weeks, are an aggregate

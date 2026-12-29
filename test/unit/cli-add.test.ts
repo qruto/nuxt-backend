@@ -119,6 +119,13 @@ describe('add billing', () => {
     expect(read('.env.local')).toBe('BILLING_PROVIDER=stripe\nCONVEX_DEPLOYMENT=dev:happy-otter-123\n')
   })
 
+  it('edits the right place in a file with a stray tab on a blank line', async () => {
+    const file = join(rootDir, 'backend/backend.ts')
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/^(?=export const)/m, '\t\n'))
+    await run('billing')
+    expect(readFileSync(file, 'utf8')).toMatch(/defineBackend\(\{ \.\.\.config, billing: \{ catalog, products \} \}\)/)
+  })
+
   it('leaves a backend.ts it cannot edit as it is, and names the lines to add', async () => {
     const own = 'import { defineBackend } from \'nuxt-backend/server\'\nimport { config } from \'./config.generated\'\n\nexport * from \'nuxt-backend/api\'\nconst options = { ...config }\nexport const backend = defineBackend(options)\n'
     writeFileSync(join(rootDir, 'backend/backend.ts'), own)

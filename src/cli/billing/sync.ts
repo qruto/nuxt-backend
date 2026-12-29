@@ -4,7 +4,7 @@ import { refuseInvalidDiscounts, refuseUnpricedDiscounts, syncDiscounts } from '
 import { addCurrencyPrices } from './prices'
 import { derivedPassKeys, productKeys, refuseInvalidGifts, syncPassProducts } from './passes'
 import { checkoutFieldWrite, describeMeterDrift, describeProductDrift, existsOrDrift, resolvePriceCurrency } from './objects'
-import { findPlanProduct, pushPlanTrial, recordPlanProduct, refuseInvalidPrices, refuseMissingDefaultCurrency, refuseMissingOrganizationCurrency, refuseOnceCredits, refuseUnpricedPlans, retirePlan, unpricedPlanProducts, zeroPrices } from './plans'
+import { findPlanProduct, pushPlanTrial, recordPlanProduct, refuseInvalidPrices, refuseMissingDefaultCurrency, refuseMissingOrganizationCurrency, refuseOnceCredits, refuseSharedKeys, refuseUnpricedPlans, retirePlan, unpricedPlanProducts, zeroPrices } from './plans'
 import type { ProviderFeature } from '../../convex/billing/providers/objects'
 import type { PolarProvider } from '../../convex/billing/providers/polar/index'
 import type { ProductPriceWrite, ProductWrite, ProviderProduct, UsagePriceWrite } from '../../convex/billing/providers/provider'
@@ -164,6 +164,16 @@ function orphanNote(kind: 'meter' | 'product' | 'feature' | 'checkout-field', it
   return 'managed remotely but no longer in the catalog (never deleted automatically)'
 }
 
+type OrphanKind = Parameters<typeof orphanNote>[0]
+
+/** One drift line for each managed object at the provider whose key the catalog no longer has. */
+function orphans(held: Record<OrphanKind, ReadonlyArray<{ id: string, key?: string | null, managed?: boolean }>>, knownKeys: ReadonlySet<string>, droppedQuotas: ReadonlySet<string>): SyncLogEntry[] {
+  return (Object.keys(held) as OrphanKind[]).flatMap(kind => held[kind].flatMap(({ managed = false, ...item }): SyncLogEntry[] =>
+    managed && item.key && !knownKeys.has(item.key)
+      ? [{ action: 'drift', kind, key: item.key, id: item.id, note: orphanNote(kind, { managed, ...item }, droppedQuotas.has(item.key)) }]
+      : []))
+}
+
 /**
  * The whole provider reconciliation behind `nuxt-backend billing sync`
  * on Polar, through its adapter. Exported for tests (the adapter is
@@ -180,6 +190,7 @@ export async function syncBillingCatalog(
   const ids: ProviderIds = { products: {}, meters: {} }
   const { dryRun, previous } = options
   refuseDerivedKeyCollisions(catalog)
+  refuseSharedKeys(catalog)
   refuseUnpricedPlans(catalog)
   refuseInvalidPrices(catalog)
   refuseOnceCredits(catalog)
@@ -198,6 +209,7 @@ export async function syncBillingCatalog(
   // Only read when the catalog declares any, so a token without the
   // `custom_fields` scope keeps working for catalogs that don't use them.
   const heldCheckoutFields = catalog.customFields ? await provider.checkoutFields.list() : []
+  const adoptedFields = { ...stillAdopted(previous?.checkoutFields ?? {}, heldCheckoutFields), ...options.adopt }
 
   const { currency, organizationCurrency } = await resolvePriceCurrency(catalog, provider, log)
   refuseMissingDefaultCurrency(catalog, currency)
@@ -247,9 +259,10 @@ export async function syncBillingCatalog(
   // --- Checkout fields (attached to products further down) ---
   const checkoutFieldIdByKey = new Map<string, string>()
   for (const [key, field] of Object.entries(catalog.customFields ?? {})) {
-    if (options.adopt[key]) {
-      checkoutFieldIdByKey.set(key, options.adopt[key])
-      log.push({ action: 'adopted', kind: 'checkout-field', key, id: options.adopt[key] })
+    if (adoptedFields[key]) {
+      checkoutFieldIdByKey.set(key, adoptedFields[key])
+      ;(ids.checkoutFields ??= {})[key] = adoptedFields[key]
+      log.push({ action: 'adopted', kind: 'checkout-field', key, id: adoptedFields[key] })
       continue
     }
     const existing = heldCheckoutFields.find(item => isManaged(item, key))
@@ -327,6 +340,13 @@ export async function syncBillingCatalog(
     for (const [featureKey, { id }] of missing) log.push({ action: dryRun ? 'would-attach' : 'attached', kind: 'feature', key: featureKey, id, note: `to product ${key}` })
   }
 
+  /** Put a product the catalog sells back on sale, where it is archived: a plan no longer `retired`, or one archived in the dashboard. A checkout would fail on it. */
+  const sellAgain = async (key: string, product: ProviderProduct): Promise<void> => {
+    if (!product.archived) return
+    if (!dryRun) await provider.catalog.update(product.id, { archived: false })
+    log.push({ action: dryRun ? 'would-update' : 'updated', kind: 'product', key, id: product.id, note: 'archived at the provider, and the catalog sells it: put back on sale' })
+  }
+
   /**
    * Find or create one product. `existing` is the managed product the
    * caller found for it; `record` keeps its id (in `products` by default).
@@ -361,6 +381,7 @@ export async function syncBillingCatalog(
         describeProductDrift(existing, create()),
         'a created product is never rewritten; rename the catalog key to publish a new one',
       ))
+      await sellAgain(key, existing)
       await attachMissingFeatures(key, existing, features)
       return existing
     }
@@ -437,8 +458,8 @@ export async function syncBillingCatalog(
       metadata: { interval },
     }), existing, id => recordPlanProduct(ids, key, interval, id))
     if (!found) return
-    // A plan priced per currency gains the currencies its product lacks.
-    if (amounts.length > 1) await addCurrencyPrices(provider, found, prices, productKey, { dryRun, log })
+    // The product gains each currency the catalog prices and it has no price in.
+    await addCurrencyPrices(provider, found, prices, productKey, { dryRun, log })
     await pushPlanTrial(provider, found, productKey, trial, { dryRun, log })
     await attachPlanQuotas(provider, found, productKey, quotasId, { dryRun, log })
   }
@@ -475,8 +496,7 @@ export async function syncBillingCatalog(
       prices,
       ...checkoutFields,
     }), managedProducts.find(item => isManaged(item, key)))
-    // A pack priced per currency gains the currencies its product lacks.
-    if (amounts.length > 1) await addCurrencyPrices(provider, found, prices, key, { dryRun, log })
+    await addCurrencyPrices(provider, found, prices, key, { dryRun, log })
   }
 
   await syncPassProducts(catalog, {
@@ -485,6 +505,9 @@ export async function syncBillingCatalog(
     ensureProduct,
     price: fixedPricesOf,
     currency,
+    provider,
+    dryRun,
+    log,
   })
 
   // Which products are packs: the runtime lets a gift buy only these.
@@ -492,9 +515,10 @@ export async function syncBillingCatalog(
   if (packKeys.length > 0) ids.packs = packKeys
 
   // --- Discounts (the catalog's promotions), on the products' ids ---
-  // Only read for a catalog that declares any, so a token without the
-  // discounts scope keeps working for one that does not.
-  if (catalog.discounts) {
+  // Only read for a catalog that declares any, or did at the last sync (what
+  // it left behind stays redeemable, and is reported), so a token without
+  // the discounts scope keeps working for one that never did.
+  if (catalog.discounts || Object.keys(previous?.discounts ?? {}).length > 0) {
     await syncDiscounts(catalog, {
       provider,
       ids,
@@ -513,17 +537,11 @@ export async function syncBillingCatalog(
     ...planQuotasKeys(catalog),
     ...derivedPassKeys(catalog),
   ])
-  const droppedQuotas = new Set(droppedQuotasKeys(catalog))
   const unpriced = unpricedPlanProducts(catalog, managedProducts)
   log.push(...unpriced)
   keepSoldIds(ids, previous, Object.fromEntries(unpriced.map(({ id, key }) => [id!, key])))
-  for (const [kind, items] of [['meter', heldMeters], ['product', managedProducts], ['feature', heldFeatures], ['checkout-field', heldCheckoutFields]] as const) {
-    for (const { managed = false, ...item } of items) {
-      if (managed && item.key && !knownKeys.has(item.key)) {
-        log.push({ action: 'drift', kind, key: item.key, id: item.id, note: orphanNote(kind, { managed, ...item }, droppedQuotas.has(item.key)) })
-      }
-    }
-  }
+  const held = { 'meter': heldMeters, 'product': managedProducts, 'feature': heldFeatures, 'checkout-field': heldCheckoutFields }
+  log.push(...orphans(held, knownKeys, new Set(droppedQuotasKeys(catalog))))
 
   // --- Webhook endpoint ---
   const webhook = options.webhookUrl ? await syncWebhookEndpoint(provider, 'polar', { url: options.webhookUrl, dryRun, blocked: options.webhookBlocked }, log) : undefined

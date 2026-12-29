@@ -1,6 +1,8 @@
 import { type Catalog, type CatalogPlan, freePlanOf, PASS_LENGTHS, passPurchaseAmounts, passPurchaseKey, planPricesByCurrency, TRIAL_PASS_MAX_DAYS, trialPassDays } from '../../convex/billing/catalog'
 import type { ProductPriceWrite, ProductWrite, ProviderProduct } from '../../convex/billing/providers/provider'
-import { isManaged, type ProviderIds } from './provider'
+import type { PolarProvider } from '../../convex/billing/providers/polar/index'
+import { addCurrencyPrices } from './prices'
+import { isManaged, type ProviderIds, type SyncLogEntry } from './provider'
 
 // A plan's gift in `billing sync`: one private purchase product per length,
 // a one-time product at the months' price with none of the plan's features.
@@ -81,6 +83,9 @@ export interface PassSyncContext {
   /** A plan's fixed prices, one per currency, as a product's write takes them. */
   price: (amounts: Array<[string | undefined, number]>, plan: CatalogPlan) => ProductPriceWrite[]
   currency: string | undefined
+  provider: Pick<PolarProvider, 'catalog'>
+  dryRun: boolean
+  log: SyncLogEntry[]
 }
 
 /**
@@ -90,20 +95,22 @@ export interface PassSyncContext {
  * them under `passes`.
  */
 export async function syncPassProducts(catalog: Catalog, context: PassSyncContext): Promise<void> {
-  const { ids, managedProducts, ensureProduct, price, currency } = context
+  const { ids, managedProducts, ensureProduct, price, currency, provider, dryRun, log } = context
   for (const [key, plan, lengths] of giftablePlans(catalog)) {
     const entry = { months: {} as Record<string, string> }
     for (const months of lengths) {
       const purchaseKey = passPurchaseKey(key, months)
-      await ensureProduct(purchaseKey, [], () => ({
+      const prices = price(passPurchaseAmounts(plan, months, currency), plan)
+      const found = await ensureProduct(purchaseKey, [], () => ({
         key: purchaseKey,
         name: `${plan.name} (${months} ${months === 1 ? 'month' : 'months'}, gift)`,
         description: plan.description,
         interval: null,
-        prices: price(passPurchaseAmounts(plan, months, currency), plan),
+        prices,
         private: true,
         metadata: { giftOf: key, giftMonths: months },
       }), managedProducts.find(item => isManaged(item, purchaseKey)), (id) => { entry.months[String(months)] = id })
+      await addCurrencyPrices(provider, found, prices, purchaseKey, { dryRun, log })
     }
     if (Object.keys(entry.months).length > 0) (ids.passes ??= {})[key] = entry
   }

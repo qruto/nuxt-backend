@@ -28,8 +28,10 @@ afterEach(() => {
 
 describe('setupRateLimiter', () => {
   it('seeds only limits with a real consumer (no dead password/sign-in limits)', () => {
-    expect(Object.keys(DEFAULT_LIMITS)).toEqual(['emailOtp', 'emailOtpGlobal', 'emailOtpAttempt', 'emailChange', 'billingSync', 'ai', 'aiBudget', 'aiGlobal', 'admin', 'invitation', 'invitationGlobal', 'workspaceCreate', 'accountDelete', 'passkeySignIn', 'passkeySignInGlobal', 'signUpOtpGlobal', 'inviteCheck', 'inviteCheckGlobal', 'waitlistJoin', 'waitlistJoinGlobal', 'contact', 'contactGlobal', 'inboundMail', 'inboundMailGlobal', 'report', 'reportGlobal', 'write', 'upload'])
+    expect(Object.keys(DEFAULT_LIMITS)).toEqual(['emailOtp', 'emailOtpClient', 'emailOtpGlobal', 'emailOtpAttempt', 'emailChange', 'billingSync', 'ai', 'aiBudget', 'aiGlobal', 'admin', 'invitation', 'invitationGlobal', 'workspaceCreate', 'accountDelete', 'passkeySignIn', 'passkeySignInGlobal', 'signUpOtpGlobal', 'inviteCheck', 'inviteCheckGlobal', 'waitlistJoin', 'waitlistJoinGlobal', 'contact', 'contactGlobal', 'inboundMail', 'inboundMailRecipient', 'inboundMailGlobal', 'report', 'reportGlobal', 'reportAnonymousGlobal', 'write', 'upload'])
     expect(DEFAULT_LIMITS.emailOtp).toMatchObject({ kind: 'token bucket' })
+    // One visitor's share of the ceiling below: well under it.
+    expect(DEFAULT_LIMITS.emailOtpClient).toMatchObject({ kind: 'token bucket', rate: 60, period: 60 * 60 * 1000, capacity: 30 })
     // The deployment-wide backstop is a fixed window: a ceiling per hour, not a smoothed rate.
     expect(DEFAULT_LIMITS.emailOtpGlobal).toMatchObject({ kind: 'fixed window', rate: 300 })
     // Guesses at a code, per address, while one is waiting: ten an hour.

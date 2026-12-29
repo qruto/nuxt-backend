@@ -7,12 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // holds: the rename is retried, then refused with the file named. The file
 // is never written in place, and no temporary file is left behind.
 
-const held = vi.hoisted(() => ({ code: undefined as string | undefined }))
+const held = vi.hoisted(() => ({ code: undefined as string | undefined, short: false }))
 
 vi.mock('node:fs', async (importOriginal) => {
   const fs = await importOriginal<typeof import('node:fs')>()
   return {
     ...fs,
+    // A disk that fills up part-way: some of the bytes, and no error.
+    writeSync: (descriptor: number, text: string) => fs.writeSync(descriptor, held.short ? text.slice(0, 4) : text),
     renameSync: vi.fn((from: string, to: string) => {
       if (held.code) throw Object.assign(new Error(`${held.code}: rename`), { code: held.code })
       fs.renameSync(from, to)
@@ -35,6 +37,7 @@ beforeEach(() => {
 
 afterEach(() => {
   held.code = undefined
+  held.short = false
   Object.defineProperty(process, 'platform', platform)
   rmSync(root, { recursive: true, force: true })
 })
@@ -44,6 +47,12 @@ describe('writeSource on Windows', () => {
     writeSource(file, readSource(file), 'export default 2\n')
     expect(readFileSync(file, 'utf-8')).toBe('\uFEFFexport default 2\n')
     expect(readdirSync(root)).toEqual(['convex.config.ts'])
+  })
+
+  it('writes the whole file, not what one call to the disk took', () => {
+    held.short = true
+    writeSource(file, readSource(file), 'export default 2\n')
+    expect(readFileSync(file, 'utf-8')).toBe('\uFEFFexport default 2\n')
   })
 
   it('refuses a file another program keeps holding, and leaves it as it was', () => {

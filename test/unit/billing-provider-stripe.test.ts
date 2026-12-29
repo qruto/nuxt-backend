@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { keepsPlan } from '../../src/convex/billing/pipeline/apply'
 import { createStripeProvider, STRIPE_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/stripe/index'
 import { everyPage } from '../../src/convex/billing/providers/listing'
-import { heldPriceChange, stripeCancellationDetails, stripeChangePhases } from '../../src/convex/billing/providers/stripe/forms'
+import { heldPriceChange, stripeCancellationDetails, stripeChangePhases, stripeCheckoutForm } from '../../src/convex/billing/providers/stripe/forms'
 import { stripeDisputeOf, stripeOrderOfInvoice, stripeOrderOfSession, stripeProductOf, stripeRefundOf, stripeSubscriptionOf } from '../../src/convex/billing/providers/stripe/read'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import type { ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
@@ -362,6 +362,7 @@ function api(request: SentRequest, world: World): unknown {
     return { deleted: true }
   }
   // A read, an update and a cancellation each answer the subscription.
+  if (/^(?:subscriptions|payment_intents)\/search$/.test(path)) return { ...list(...(world.customerExists && path.startsWith('payment') ? [{ id: 'pi_1', object: 'payment_intent', customer: 'cus_1' }] : [])), object: 'search_result', next_page: null }
   if (path.startsWith('subscriptions/')) return subscription()
   if (request.method !== 'GET') return route.startsWith('DELETE customers/') ? { id: 'cus_1', object: 'customer', deleted: true } : written(route, new URLSearchParams(request.body ?? ''), world)
   if (path === 'subscriptions') return pageOf(world, request, subscription())
@@ -378,7 +379,6 @@ function api(request: SentRequest, world: World): unknown {
     const key = /metadata\['key'\]:'([^']*)'/.exec(query.get('query') ?? '')?.[1]
     return { ...list(...[...productKeys].filter(([, held]) => held === key).map(([id]) => ({ id, object: 'product', active: true }))), object: 'search_result', next_page: null }
   }
-  if (path === 'customers/search') return { ...list(...(world.customerExists ? [{ id: 'cus_1', object: 'customer' }] : [])), object: 'search_result', next_page: null }
   const held = world.products.find(product => path === `prices/${product.id}`)
   if (held) return priceObject(held)
   if (path.startsWith('prices/')) return { id: path.split('/')[1], object: 'price', recurring: { interval: 'month', interval_count: 1 } }
@@ -528,6 +528,12 @@ describe('stripe, beyond the suite', () => {
       expect(rows.effects()).toEqual(['subscription.created', 'subscription.change_scheduled'])
     })
 
+    it('reads why the customer cancelled, when they said', () => {
+      const cancelled = (feedback: string | null) => stripeSubscriptionOf({ ...subscriptionObject(subscriptionState()), cancellation_details: { feedback } })
+      expect(cancelled('unused')).toMatchObject({ cancellationReason: 'unused' })
+      expect(cancelled(null)).not.toHaveProperty('cancellationReason')
+    })
+
     it('reads unpaid as paused with no period end: no plan, and never ended, as it becomes active again once paid', async () => {
       const event = await readEvent('customer.subscription.updated', subscriptionObject(subscriptionState(), { status: 'unpaid' }))
       if (event?.type !== 'subscription.updated') throw new Error('Not a subscription.')
@@ -554,6 +560,30 @@ describe('stripe, beyond the suite', () => {
       // Managed Payments invoices a one-time payment too: no parent, `manual`. Its order is the session's.
       const invoice = { ...invoiceObject(orderState({ id: 'in_2' })), billing_reason: 'manual', parent: null }
       expect(await readEvent('invoice.paid', invoice, base.invoice)).toEqual({ type: 'ignored', providerType: 'invoice.paid' })
+    })
+
+    it('reads a renewal again when an endpoint on an older API version names its subscription at the top', async () => {
+      const { parent: _parent, ...invoice } = invoiceObject(orderState({ id: 'in_3' })) as Json
+      expect(await readEvent('invoice.paid', { ...invoice, subscription: 'sub_1' }, base.invoice)).toMatchObject({ type: 'unreadable', providerType: 'invoice.paid', refetch: { kind: 'order', id: 'in_3' } })
+    })
+
+    it('answers a finished session whose payment has not settled as completed, with the order to read', async () => {
+      const session = { id: 'cs_1', object: 'checkout.session', status: 'complete', payment_status: 'unpaid', mode: 'payment', payment_intent: 'pi_1', invoice: null, amount_total: 900 }
+      const { adapter } = harness(request => request.url.pathname.endsWith('/checkout/sessions/cs_1') ? session : undefined)
+      expect(await adapter.getCheckout('cs_1')).toEqual({ status: 'completed', orderId: 'pi_1', subscriptionId: null, amount: 900 })
+    })
+
+    it('opens the checkout in a language Stripe has: the tag, its language, or the browser\'s', async () => {
+      const locale = (tag?: string) => stripeCheckoutForm({ productId: 'price_1', kind: 'subscription', entity: { id: 'e1', kind: 'user', email: 'a@example.com' }, successUrl: 'https://app.example', idempotencyKey: 'k', ...(tag ? { locale: tag } : {}) } as never, undefined).locale
+      expect(['pt-BR', 'pt-br', 'en-US', 'de-DE', 'uk', undefined].map(locale)).toEqual(['pt-BR', 'pt-BR', 'en', 'de', 'auto', undefined])
+    })
+
+    it('takes back a cancellation set for a date by clearing the date', async () => {
+      const dated = { ...subscriptionObject(subscriptionState({ cancelAtPeriodEnd: false }), { expanded: true }), schedule: null, cancel_at_period_end: false, cancel_at: 1_900_000_000 }
+      const { adapter, form } = harness(request => request.method === 'GET' && request.url.pathname.endsWith('/subscriptions/sub_1') ? dated : undefined)
+      await adapter.uncancelSubscription('sub_1')
+      expect([...form(1).keys()].filter(key => key.startsWith('cancel'))).toEqual(['cancel_at'])
+      expect(form(1).get('cancel_at')).toBe('')
     })
 
     it('reads an invoice\'s product from the line it charges, and sums its taxes', () => {
@@ -667,6 +697,17 @@ describe('stripe, beyond the suite', () => {
       expect([form(3).has('allow_promotion_codes'), form(3).get('discounts[0][promotion_code]')]).toEqual([false, 'promo_1'])
     })
 
+    it('ends the page of a checkout with a trial in an hour, while the trial is held for it, and leaves Stripe\'s day to any other', async () => {
+      const { adapter, form } = harness()
+      const open = { productId: 'price_monthly', kind: 'subscription' as const, entity: { id: 'ws_1', kind: 'workspace' as const, email: 'reader@resend.dev' }, successUrl: 'https://app.example/thanks', idempotencyKey: 'checkout-1' }
+      const before = Math.floor(Date.now() / 1000)
+      await adapter.createCheckout({ ...open, trialDays: 7 })
+      expect(Number(form(0).get('expires_at')) - before).toBeGreaterThanOrEqual(3600)
+      expect(Number(form(0).get('expires_at')) - before).toBeLessThan(3660)
+      await adapter.createCheckout(open)
+      expect(form(1).has('expires_at')).toBe(false)
+    })
+
     it('sends an idempotency key with a create only: never with an update, a cancellation or a portal session', async () => {
       const { adapter, sent } = harness()
       await adapter.createPortal('cus_1', { returnUrl: 'https://app.example/settings' })
@@ -744,9 +785,9 @@ describe('stripe, beyond the suite', () => {
       const declined = update(() => refused(402, 'card_declined'))
       expect(await declined.adapter.changePlan({ subscriptionId: 'sub_1', productId: 'prod_c', proration: 'immediately' }).catch((thrown: unknown) => thrown)).toBeInstanceOf(BillingHttpError)
       expect(declined.routes()).toEqual(['GET subscriptions/sub_1', 'POST subscriptions/sub_1'])
-      // Held until its invoice is paid (`pending_if_incomplete`): the subscription as it was, its schedule kept.
+      // Held until its invoice is paid (`pending_if_incomplete`): refused as not paid, the plan and its schedule kept.
       const pending = update(() => ({ ...subscriptionObject(scheduledState, { expanded: true }), pending_update: { expires_at: seconds(NOW + DAY), subscription_items: [{ id: 'si_1', price: 'prod_c' }] } }))
-      expect(await pending.adapter.changePlan({ subscriptionId: 'sub_1', productId: 'prod_c', proration: 'immediately' })).toMatchObject({ productId: 'prod_a', pendingChange: { productId: 'prod_b' } })
+      await expect(pending.adapter.changePlan({ subscriptionId: 'sub_1', productId: 'prod_c', proration: 'immediately' })).rejects.toMatchObject({ data: { code: 'not_ready', reason: 'not_paid' } })
       expect(pending.routes()).toEqual(['GET subscriptions/sub_1', 'POST subscriptions/sub_1'])
       // Made: then the schedule goes, and the subscription is read again without it.
       const made = update(() => undefined)
@@ -800,6 +841,9 @@ describe('stripe, beyond the suite', () => {
       expect(await receipt.adapter.getInvoice('pi_1')).toEqual({ state: 'ready', url: 'https://pay.stripe.com/receipts/1', kind: 'link' })
       const none = harness(request => request.url.pathname.endsWith('/payment_intents/pi_1') ? { id: 'pi_1', latest_charge: {} } : undefined)
       expect(await none.adapter.getInvoice('pi_1')).toEqual({ state: 'pending' })
+      const free = harness()
+      expect(await free.adapter.getInvoice('cs_1')).toEqual({ state: 'pending' })
+      expect(free.sent).toEqual([])
     })
 
     it('has no pause, no resume and no signed redirect under Managed Payments', async () => {

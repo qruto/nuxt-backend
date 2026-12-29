@@ -126,6 +126,66 @@ describe('useLoginFlow, sign-in security', () => {
     expect(onSuccess).toHaveBeenCalledOnce()
   })
 
+  it('waits for the answer to a recovery code, whatever is pressed: it holds the next one', async () => {
+    let answer!: (value: Answer) => void
+    client.$fetch.mockImplementationOnce(() => new Promise<Answer>(resolve => (answer = resolve)))
+    const flow = inSetup(() => useLoginFlow())
+    flow.goTo('recover')
+    flow.recoveryCode.value = 'OLD00-CODE0-AAAAA-BBBBB'
+    const recovering = flow.recover()
+    flow.goTo('choose')
+    flow.reset()
+    expect([flow.step.value, flow.isPending.value]).toEqual(['recover', true])
+    answer(ok({ token: 't', user: ada, recoveryCode: 'NEW00-CODE0-AAAAA-BBBBB' }))
+    await recovering
+    expect([flow.step.value, flow.recoveryCode.value]).toEqual(['passkey-offer', 'NEW00-CODE0-AAAAA-BBBBB'])
+  })
+
+  it('moves again after a refused recovery code', async () => {
+    client.$fetch.mockResolvedValueOnce({ data: null, error: { code: 'invalid_input', field: 'recoveryCode', message: 'No.', status: 400, statusText: 'BAD_REQUEST' } })
+    const flow = inSetup(() => useLoginFlow())
+    flow.goTo('recover')
+    await flow.recover()
+    flow.goTo('choose')
+    expect(flow.step.value).toBe('choose')
+  })
+
+  it('ignores Back and the passkey button of its bindings while a step runs', async () => {
+    let answer!: (value: Answer) => void
+    client.emailOtp.sendVerificationOtp.mockImplementationOnce(() => new Promise<Answer>(resolve => (answer = resolve)))
+    const flow = inSetup(() => useLoginFlow())
+    flow.goTo('request-code')
+    flow.email.value = 'ada@example.com'
+    const sending = flow.sendCode()
+    const press = (bag: object) => (bag as { onClick: () => unknown }).onClick()
+    press(flow.bind.back)
+    press(flow.bind.passkeyButton)
+    expect(client.signIn.passkey).not.toHaveBeenCalled()
+    answer(ok())
+    await sending
+    expect(flow.step.value).toBe('verify-code')
+    press(flow.bind.back)
+    expect(flow.step.value).not.toBe('verify-code')
+  })
+
+  it('finishes a sign-in again after `onSuccess` failed, without the code it used up', async () => {
+    const onSuccess = vi.fn().mockRejectedValueOnce(new Error('offline'))
+    const flow = inSetup(() => useLoginFlow({ onSuccess }))
+    flow.goTo('request-code')
+    flow.email.value = 'ada@example.com'
+    await flow.sendCode()
+    flow.otp.value = '123456'
+    await flow.verifyCode()
+    expect(flow.error.value).not.toBeNull()
+    await flow.verifyCode()
+    expect(client.signIn.emailOtp).toHaveBeenCalledOnce()
+    expect(onSuccess).toHaveBeenCalledTimes(2)
+    // Another address starts over.
+    flow.goTo('request-code')
+    await flow.verifyCode()
+    expect(client.signIn.emailOtp).toHaveBeenCalledTimes(2)
+  })
+
   it('stays on recover with the reason when the recovery code is refused', async () => {
     client.$fetch.mockResolvedValueOnce({ data: null, error: { code: 'invalid_input', field: 'recoveryCode', message: 'That recovery code isn\'t right, or it was used already.', status: 400, statusText: 'BAD_REQUEST' } })
     const flow = inSetup(() => useLoginFlow())

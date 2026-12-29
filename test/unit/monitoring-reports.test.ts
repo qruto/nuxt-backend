@@ -49,7 +49,7 @@ describe('a DSN', () => {
     expect(envelopeUrl(dsn!)).toBe(ENDPOINT)
     // A path before the project id is kept, a self-hosted service's prefix.
     expect(parseMonitoringDsn('https://k@monitor.example.com/prefix/9')?.origin).toBe('https://monitor.example.com/prefix')
-    for (const value of [undefined, '', 'not a url', 'https://monitor.test/42', 'https://k@monitor.test/project', 'ftp://k@monitor.test/1']) {
+    for (const value of [undefined, '', 'not a url', 'https://monitor.test/42', 'https://k@monitor.test/project', 'ftp://k@monitor.test/1', 'https://%MONITORING_KEY%@monitor.test/1']) {
       expect(parseMonitoringDsn(value), String(value)).toBeNull()
     }
   })
@@ -103,6 +103,26 @@ describe('reading what a failure says', () => {
     expect(backendCallOf('[CONVEX ?(('.repeat(50_000))).toBeNull()
     expect(monitorSlug(`x${'-'.repeat(50_000)}y`)).toBe('x-y')
     expect(performance.now() - started).toBeLessThan(1000)
+  })
+})
+
+describe('a long text', () => {
+  it('is scrubbed in a time its length bounds, whatever is in it', () => {
+    // What a visitor can put in a URL or a header, each near a server's 16 KB limit, and a body an app logs whole.
+    const hostile = ['a', '%40', '-a%40', 'a.', 'a@', 'token="', 'token=', 'token=\\"', 'Bearer ', '%2F', '/', '\\', 'a:', '%26a']
+      .flatMap(part => [part.repeat(16_000 / part.length), part.repeat(50_000 / part.length)])
+    const started = performance.now()
+    for (const text of hostile) scrubText(`/?x=${text}`)
+    // Tens of milliseconds; the square of the length takes over ten seconds.
+    expect(performance.now() - started).toBeLessThan(3000)
+  })
+
+  it('is cut before the word its end falls in, so half an address or a token never leaves', () => {
+    const filler = 'word '.repeat(1637)
+    expect(scrubText(`${filler}ada@example.com and more`)).toBe(`${filler}…`)
+    expect(errorEvent({ error: new Error(`${filler}token=abcdefghijklmnop`) })).toMatchObject({ exception: { values: [{ value: `${filler}…` }] } })
+    // One that fits is sent whole.
+    expect(scrubText(filler)).toBe(filler)
   })
 })
 
@@ -291,6 +311,59 @@ describe('scrubbing', () => {
     expect(scrubText('error_code: E_TIMEOUT at 12:30 status: 502')).toBe('error_code: E_TIMEOUT at 12:30 status: 502')
   })
 
+  // As `randomToken()` makes one: 32 bytes in base64url.
+  const TOKEN = 'q7Vb_2XwLr-9TzKe0MnYh4PdGs8JfAuC1iRo6EtBx3W'
+
+  it('replaces a random token in a path, and keeps names, ids, hashes and files', () => {
+    expect(scrubText(`https://app.test/s/${TOKEN}`)).toBe('https://app.test/s/[Filtered]')
+    expect(scrubText(`GET /s/${TOKEN}/_payload.json?x=1 failed`)).toBe('GET /s/[Filtered]/_payload.json?x=1 failed')
+    expect(scrubText(`Not found: /s/${TOKEN}.`)).toBe('Not found: /s/[Filtered].')
+    expect(scrubText(`/welcome?redirect=%2Fs%2F${TOKEN}%3Fa%3D1`)).toBe('/welcome?redirect=%2Fs%2F[Filtered]%3Fa%3D1')
+    // In a fragment, bare or named, and as a parameter's value.
+    expect(scrubText(`/waitlist#${TOKEN}`)).toBe('/waitlist#[Filtered]')
+    expect(scrubText(`/report#appeal=${TOKEN}`)).toBe('/report#appeal=[Filtered]')
+    // A short-lived link's token, as the auth library makes one.
+    expect(scrubText('/reset-password/fK2mZq81LxPv07RtYbNc3WdA')).toBe('/reset-password/[Filtered]')
+    for (const kept of [
+      '/docs/build/auth/accounts/consents-before-optional-storage',
+      '/w/acme/projects/k17d3x9mzq5v8w2n4c6b7h0j1f5g8a2s',
+      '/files/0b9f6c1e-8a3d-4f2b-9c7e-5d1a2b3c4d5e',
+      '/commit/5d1ffe69c27de919ab44bca97b183d88fd013ddb8d04b40a',
+      '/v1/checkout/sessions/cs_test_a1B2c3D4e5F6g7H8i9J0k1L2m3N4',
+      '/components/AdminAnnouncementsItemDrawer',
+      'at load (https://app.test/_nuxt/Dq7XbK2mZq81LxPv07RtYbNc3Wd.js:1:20)',
+    ]) expect(scrubText(kept)).toBe(kept)
+  })
+
+  it('reads an opt-in link, JSON inside a string, and a value whose quote never closes', () => {
+    expect(scrubText('/unsubscribe?confirm=abc123&lang=en')).toBe('/unsubscribe?confirm=[Filtered]&lang=en')
+    expect(scrubText(String.raw`body "{\"token\":\"a\\\"b\",\"page\":2}"`)).toBe(String.raw`body "{\"token\":\"[Filtered]\",\"page\":2}"`)
+    expect(scrubText(String.raw`{\"url\":\"/x?token=abc\",\"page\":2}`)).toBe(String.raw`{\"url\":\"/x?token=[Filtered]\",\"page\":2}`)
+    expect(scrubText('{"password":"two words, cut\nnext line')).toBe('{"password":"[Filtered]"\nnext line')
+    // Nothing to hide: an empty value, an object, a list.
+    expect(scrubText('{"token":"","session":{"id":1},"codes":[1]} token= next')).toBe('{"token":"","session":{"id":1},"codes":[1]} token= next')
+  })
+
+  it('reads the name of a parameter a span\'s attribute is about, and leaves the SDK\'s own', () => {
+    const attributes = {
+      'query.token': 'abc', 'query.confirm': 'abc', 'query.page': '2', 'query.email': 'a@b.com',
+      'params.token': 'abc', 'params.link': TOKEN, 'params.slug': 'acme',
+      'url.path.parameter.token': 'abc', 'url.path.parameter.link': TOKEN, 'url.path.parameter.id': 'k17d3x9mzq5v8w2n4c6b7h0j1f5g8a2s',
+      'session.id': 's1', 'code.function': 'load', 'http.route': '/s/:token()', 'url.path': `/s/${TOKEN}`,
+    }
+    expect(SCRUBBING.beforeSendSpan({ name: `GET /s/${TOKEN}`, attributes })).toEqual({
+      name: 'GET /s/[Filtered]',
+      attributes: {
+        ...attributes,
+        'query.token': '[Filtered]', 'query.confirm': '[Filtered]', 'query.email': '[email]',
+        'params.token': '[Filtered]', 'params.link': '[Filtered]',
+        'url.path.parameter.token': '[Filtered]', 'url.path.parameter.link': '[Filtered]',
+        'url.path': '/s/[Filtered]',
+      },
+    })
+    expect(SCRUBBING.beforeSend({ transaction: `/s/${TOKEN}` })).toEqual({ transaction: '/s/[Filtered]' })
+  })
+
   it('reads the query of a page carried, percent-encoded, in a redirect', () => {
     const welcome = `/welcome?${stringifyQuery({ redirect: '/share?ref=1&token=abc123&email=a%40b.com' })}`
     expect(welcome).toBe('/welcome?redirect=/share?ref=1%26token=abc123%26email=a%2540b.com')
@@ -353,12 +426,28 @@ describe('scrubbing', () => {
     expect(SCRUBBING).not.toHaveProperty('beforeSendTransaction')
   })
 
-  it('scrubs a feedback report, which skips beforeSend, once every event processor is done with it', () => {
+  // What Vercel, Cloudflare, Netlify, Fly and a plain proxy add to a request.
+  const WHEREABOUTS = ['x-forwarded-for', 'x-real-ip', 'forwarded', 'x-vercel-forwarded-for', 'x-vercel-proxied-for', 'x-vercel-ip-city', 'x-vercel-ip-latitude', 'x-vercel-ip-timezone', 'cf-connecting-ip', 'cf-connecting-ipv6', 'cf-ipcountry', 'cf-iplongitude', 'x-nf-client-connection-ip', 'x-nf-geo', 'fly-client-ip', 'true-client-ip', 'X-Forwarded-For']
+  const KEPT = { 'accept': 'text/html', 'user-agent': 'Mozilla/5.0', 'content-type': 'application/json', 'content-length': '12', 'x-forwarded-host': 'app.test', 'x-forwarded-proto': 'https' }
+
+  it('collects a few harmless headers, and drops from a span and an event the ones that say where a visitor is', () => {
+    expect(DATA_COLLECTION.httpHeaders).toEqual({ allow: ['accept', 'content-type', 'content-length', 'user-agent'] })
+    const headers = { ...Object.fromEntries(WHEREABOUTS.map(name => [name, '203.0.113.7'])), ...KEPT }
+    const attributes = (from: Record<string, string>) => Object.fromEntries(Object.entries(from).map(([name, value]) => [`http.request.header.${name}`, [value]]))
+    expect(SCRUBBING.beforeSendSpan({ name: 'GET /', attributes: { ...attributes(headers), 'http.route': '/city/:country' } }).attributes).toEqual({ ...attributes(KEPT), 'http.route': '/city/:country' })
+    expect(SCRUBBING.beforeSend({ request: { url: 'https://app.test/', headers } })).toEqual({ request: { url: 'https://app.test/', headers: KEPT } })
+  })
+
+  it('scrubs a feedback report and a replay, which skip beforeSend, once every event processor is done with it', () => {
     let hook: ((event: Record<string, unknown>) => void) | undefined
     scrubbingIntegration().setup({ on: (_name, callback) => (hook = callback as typeof hook) })
     const feedback = { type: 'feedback', contexts: { feedback: { message: 'stuck', url: 'https://app.test/verify?code=1' } }, request: { url: 'https://app.test/verify?code=1' } }
     hook!(feedback)
     expect(feedback).toEqual({ type: 'feedback', contexts: { feedback: { message: 'stuck', url: 'https://app.test/verify?code=[Filtered]' } }, request: { url: 'https://app.test/verify?code=[Filtered]' } })
+    // The event a replay travels with names every page of the visit.
+    const replay = { type: 'replay_event', urls: ['https://app.test/', 'https://app.test/account/keep?token=abc'], request: { url: 'https://app.test/account/keep?token=abc' } }
+    hook!(replay)
+    expect(replay).toEqual({ type: 'replay_event', urls: ['https://app.test/', 'https://app.test/account/keep?token=[Filtered]'], request: { url: 'https://app.test/account/keep?token=[Filtered]' } })
     // An error event went through beforeSend already: the hook leaves it.
     const error = { message: 'code=1' }
     hook!(error)
@@ -390,7 +479,8 @@ describe('the tiers of createFunctions', () => {
   const ctx = {
     // A session signed in just now: the admin tier's writes take a recent sign-in.
     auth: { getUserIdentity: async () => ({ subject: 'user-1', role: 'admin', sessionId: 'session-1', authTime: Date.now() }) },
-    runQuery: async () => ({ role: 'admin' }),
+    // The account's row and the session's.
+    runQuery: async () => ({ role: 'admin', userId: 'user-1' }),
   }
 
   it('report a crash of an action\'s handler and rethrow it; a query\'s is reported where it is called', async () => {

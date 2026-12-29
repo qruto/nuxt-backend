@@ -196,6 +196,7 @@
       "keep": "Conservar mi cuenta",
       "keeping": "Conservando tu cuenta…",
       "kept": "Tu cuenta se conserva.",
+      "nothingToCancel": "No hay nada que cancelar: la eliminación ya se canceló o ya ha empezado.",
       "filesPart": "Tus archivos, parte {part} de {count}",
       "impersonating": "Un administrador que actúa en nombre de esta cuenta no puede exportar sus datos ni eliminarla."
     },
@@ -310,6 +311,9 @@
       "managed": "El propietario y los administradores de tu espacio de trabajo gestionan su plan y compran sus {unit}.",
       "finishingPurchase": "Finalizando tu compra…",
       "paymentFailed": "Tu pago no se completó. No se te ha cobrado nada y puedes intentarlo de nuevo.",
+      "formerPlan": "Tu plan anterior",
+      "formerBilled": "{plan} se sigue pagando a través de {provider}, nuestro proveedor de pagos anterior. Comprar un plan aquí no lo cancela. Para cancelarlo, usa el enlace de los recibos que {provider} te envió por correo.",
+      "formerContact": "¿No lo encuentras? Contáctanos",
       "confirmTitle": "Cancelar el plan",
       "confirmEnds": "El plan termina el {date}. Todo lo que incluye se mantiene hasta entonces.",
       "confirmEndsPeriod": "El plan termina con el periodo actual. Todo lo que incluye se mantiene hasta entonces.",
@@ -320,8 +324,8 @@
         "year": "{plan}, facturación anual"
       },
       "changeNow": "{price} desde ahora. El cambio es inmediato, y la diferencia de este periodo se liquida ahora.",
-      "changeLater": "{price} desde el {date}. Primero termina el año que pagaste: el cambio ocurre cuando acaba.",
-      "changeLaterPeriod": "{price} cuando termine el año que pagaste: el cambio ocurre entonces.",
+      "changeLater": "{price} desde el {date}. Primero termina el periodo que pagaste: el cambio ocurre cuando acaba.",
+      "changeLaterPeriod": "{price} cuando termine el periodo que pagaste: el cambio ocurre entonces.",
       "changeTrial": "{price} desde ahora. El cambio es inmediato y tu prueba continúa: no se cobra nada hasta que termine.",
       "changeTrialEnds": "{price} desde ahora. El cambio es inmediato y termina tu prueba, así que el primer pago se cobra ahora.",
       "changeTrialLater": "{price} cuando termine tu prueba: el cambio ocurre entonces.",
@@ -361,6 +365,10 @@
       "ends": "termina el {date}",
       "changing": "Cambio de plan programado",
       "changesTo": "cambia el {date} a {plan}",
+      "formerPlan": "Tu plan anterior",
+      "formerBilled": "{plan} se sigue pagando a través de {provider}, nuestro proveedor de pagos anterior. Para cancelarlo o cambiarlo, usa el enlace de los recibos que {provider} te envió por correo.",
+      "formerEnds": "{plan} se paga a través de {provider}, nuestro proveedor de pagos anterior, y termina el {date}.",
+      "formerContact": "¿No lo encuentras? Contáctanos",
       "managed": "El propietario y los administradores de tu espacio de trabajo gestionan su plan.",
       "portal": "Gestionar facturación",
       "updatePayment": "Actualizar método de pago",
@@ -368,6 +376,11 @@
       "resume": "Reanudar plan",
       "resuming": "Reanudando…",
       "resumed": "El plan vuelve a estar activo.",
+      "pauseSet": "Pausa programada",
+      "pausesOn": "se pausa el {date} y se reanuda el {resumes}",
+      "cancelPause": "Cancelar la pausa",
+      "cancelingPause": "Cancelando la pausa…",
+      "pauseCanceled": "Se canceló la pausa: el plan se renueva como antes.",
       "keepPlan": "Mantener plan",
       "keeping": "Manteniendo el plan…",
       "kept": "El plan vuelve a renovarse.",
@@ -395,8 +408,8 @@
       },
       "changeTitle": "¿Cambiar a {plan}?",
       "changeNow": "{price} desde ahora. El cambio es inmediato, y la diferencia de este periodo se liquida ahora.",
-      "changeLater": "{price} desde el {date}. Primero termina el año que pagaste: el cambio ocurre cuando acaba.",
-      "changeLaterPeriod": "{price} cuando termine el año que pagaste: el cambio ocurre entonces.",
+      "changeLater": "{price} desde el {date}. Primero termina el periodo que pagaste: el cambio ocurre cuando acaba.",
+      "changeLaterPeriod": "{price} cuando termine el periodo que pagaste: el cambio ocurre entonces.",
       "changeTrial": "{price} desde ahora. El cambio es inmediato y tu prueba continúa: no se cobra nada hasta que termine.",
       "changeTrialEnds": "{price} desde ahora. El cambio es inmediato y termina tu prueba, así que el primer pago se cobra ahora.",
       "changeTrialLater": "{price} cuando termine tu prueba: el cambio ocurre entonces.",
@@ -406,7 +419,7 @@
       "keepCurrent": "Ahora no",
       "switched": "Ahora el plan es {plan}.",
       "switchScheduled": "El {date}, el plan cambia a {plan}.",
-      "switchScheduledPeriod": "El plan cambia a {plan} cuando termine el año que pagaste.",
+      "switchScheduledPeriod": "El plan cambia a {plan} cuando termine el periodo que pagaste.",
       "pause": "Pausar el plan",
       "pauseTitle": "Pausar el plan",
       "pauseFrom": "El plan se pausa cuando termina este periodo, el {date}, y se reanuda solo tras los meses que elijas. No se cobra nada mientras está en pausa.",
@@ -515,6 +528,7 @@
           "passkey_added": "{actor} añadió una llave de acceso",
           "passkey_removed": "{actor} eliminó una llave de acceso",
           "passkey_only_changed": "{actor} cambió el acceso con códigos de inicio de sesión",
+          "two_factor_changed": "{actor} activó o desactivó la app de autenticación",
           "email_changed": "{actor} cambió la dirección de correo",
           "session_revoked": "{actor} cerró una sesión",
           "new_device": "{actor} inició sesión desde un dispositivo nuevo"
@@ -531,7 +545,11 @@
           "impersonation_stopped": "{actor} dejó de actuar como {subject}",
           "role_changed": "{actor} asignó a {subject} el rol de {role} de la app",
           "user_banned": "{actor} bloqueó a {subject}",
-          "user_unbanned": "{actor} levantó el bloqueo de {subject}"
+          "user_unbanned": "{actor} levantó el bloqueo de {subject}",
+          "user_created": "{actor} creó una cuenta para {subject}",
+          "user_updated": "{actor} editó la cuenta de {subject}",
+          "password_set": "{actor} estableció una contraseña para {subject}",
+          "user_removed": "{actor} eliminó una cuenta"
         },
         "flag": {
           "changed": "{actor} cambió el indicador {flag}"
@@ -582,6 +600,7 @@
           "subscription_updated": "{actor} actualizó una suscripción",
           "subscription_canceled": "{actor} canceló una suscripción",
           "subscription_revoked": "{actor} finalizó una suscripción",
+          "extra_subscription_ended": "{actor} canceló y reembolsó un segundo plan",
           "order_paid": "{actor} registró un pago",
           "order_refunded": "{actor} registró un reembolso",
           "refund_issued": "{actor} emitió un reembolso",
@@ -627,6 +646,7 @@
     "admin": {
       "title": "Administración",
       "tabsLabel": "Secciones de administración",
+      "openSecurity": "Abrir la configuración de seguridad",
       "tabs": {
         "users": "Usuarios",
         "workspaces": "Espacios de trabajo",
@@ -838,6 +858,10 @@
         "open": "Leer",
         "close": "Cerrar",
         "answered": "Respondido",
+        "unverified": "Remitente sin verificar",
+        "unverifiedHint": "Nada demuestra que este correo venga de esa dirección. Compruébalo antes de dar datos de una cuenta.",
+        "replyTo": "Tu respuesta va a {address}.",
+        "replyToUnknown": "No se guardó adónde va la respuesta: míralo en tu proveedor de correo antes de responder.",
         "replyLabel": "Tu respuesta",
         "replyHint": "Se envía desde la dirección de soporte y queda en el hilo.",
         "send": "Enviar respuesta",
@@ -915,6 +939,7 @@
       "pageLoading": "Cargando la página…",
       "newer": "Más recientes",
       "older": "Más antiguas",
+      "noneSoFar": "Ninguna coincidencia por ahora. «{older}» busca más atrás.",
       "close": "Cerrar",
       "confirmAccept": "Confirmar",
       "confirmCancel": "Cancelar",
@@ -1125,7 +1150,8 @@
         "skipReasons": {
           "malformed": "no es una dirección",
           "reserved": "un dominio reservado",
-          "account": "ya tiene una cuenta"
+          "account": "ya tiene una cuenta",
+          "unsubscribed": "se dio de baja de tus correos"
         },
         "admissionsTitle": "Direcciones invitadas",
         "noAdmissions": "Aún no hay direcciones invitadas.",
@@ -1176,16 +1202,20 @@
         "preview": "Enviarme una vista previa",
         "previewing": "Enviando…",
         "previewed": "Hay una vista previa de camino a tu dirección.",
+        "notPreviewed": "No se envió ninguna vista previa. Comprueba que este despliegue pueda enviar correos a tu dirección.",
         "sendAt": "Enviar el",
         "sendAtHint": "Déjalo vacío para enviar ahora.",
         "send": "Enviar correo",
         "sending": "Enviando…",
-        "sendConfirm": "¿Enviar este correo a todas las personas de su audiencia que se suscribieron? Se envía una sola vez y no se puede retirar.",
+        "sendConfirm": "¿Enviar este correo ahora a todas las personas de su audiencia que se suscribieron? Se envía una sola vez y no se puede retirar.",
+        "scheduleConfirm": "¿Enviar este correo el {date} a todas las personas de su audiencia que se suscribieron? Se envía una sola vez. Puedes cancelarlo hasta entonces.",
         "sent": "El correo está de camino.",
+        "notSent": "No se envió nada: mientras tanto, el correo se canceló.",
         "scheduled": "El correo está programado.",
         "cancel": "Cancelar correo",
         "cancelling": "Cancelando…",
         "cancelled": "Se canceló el correo.",
+        "notCancelled": "No se canceló nada: el correo ya se ha enviado o ya se había cancelado.",
         "testMode": "Los correos solo se envían desde producción. Aquí, envíate una vista previa.",
         "noAddress": "Añade tu dirección postal (`backend.brand.address` en app.config) antes de enviar: todos los correos de marketing la incluyen.",
         "notSynced": "Ejecuta primero npx nuxt-backend email sync: la audiencia aún no está en el proveedor de correo."
@@ -1262,6 +1292,7 @@
           "other": "Otro"
         },
         "notices": "Notificaciones",
+        "more": "No se muestran todas las denuncias. Tu decisión las cierra todas.",
         "notifier": "De {name}, {email}",
         "anonymous": "Enviada sin nombre",
         "signedBy": "Firmada por {name}",
@@ -1273,6 +1304,9 @@
           "terms": "Incumple nuestras condiciones",
           "illegal": "Ilegal"
         },
+        "removeCopies": "Eliminar también todas las copias idénticas",
+        "removeCopiesHint": "Para una solicitud de retirada válida. Los archivos y todos los que sean idénticos se eliminan de todas las cuentas y no se pueden volver a subir.",
+        "removeCopiesConfirm": "¿Ocultar esto y eliminar estos archivos y todos los idénticos en todas las cuentas? No se podrán restaurar, ni siquiera tras un recurso.",
         "hide": "Ocultar",
         "dismiss": "Desestimar",
         "flag": "Marcar un posible delito",
@@ -1288,7 +1322,9 @@
         "appealText": "El autor escribió",
         "uphold": "Mantener la decisión",
         "reverse": "Revocarla",
-        "appealDecided": "Resuelto. Se avisó al autor."
+        "appealDecided": "Resuelto. Se avisó al autor.",
+        "appealRestored": "Revocada. El contenido vuelve a mostrarse y se avisó al autor.",
+        "appealWithheld": "Revocada, y se avisó al autor. El contenido sigue oculto. Si lo denunciaron de nuevo, desestima esas denuncias para mostrarlo."
       },
       "waitlist": {
         "title": "Lista de espera",
@@ -1333,6 +1369,7 @@
         "declineConfirm": "¿Rechazar {count} entrada? Se retira su pase. | ¿Rechazar {count} entradas? Se retiran sus pases.",
         "abuseConfirm": "¿Eliminar {count} entrada por abuso? Se retira lo que le dio a la persona amiga que la compartió. | ¿Eliminar {count} entradas por abuso? Se retira lo que cada una le dio a la persona amiga que la compartió.",
         "noEntries": "Aún no hay nadie aquí.",
+        "declinedHint": "Una persona rechazada que salió de la lista o cuyos datos se suprimieron no aparece aquí y sigue rechazada durante un año. Para darle acceso, invita su dirección en la pestaña «Acceso».",
         "planTitle": "La próxima tanda",
         "planHint": "Quien espera solo ve si está dentro y cuántos amigos le faltan, nunca su tamaño.",
         "planSize": "Personas en ella",
@@ -1570,6 +1607,9 @@
     "referral": {
       "title": "Invita a tus amigos",
       "intro": "Comparte tu enlace. Cuando un amigo se registre y pague, ambos recibirán una recompensa.",
+      "introFriend": "Comparte tu enlace. Cuando un amigo se registre y pague, recibirá una recompensa.",
+      "introSharer": "Comparte tu enlace. Cuando un amigo se registre y pague, recibirás una recompensa.",
+      "introNoReward": "Comparte tu enlace y mira cuántos amigos llegan por él.",
       "shareLead": "Prueba esta aplicación con mi enlace.",
       "friendDiscount": "Obtienes {name} en tu primer pago.",
       "friendTrial": "Obtienes {days} días gratis.",
@@ -1587,6 +1627,7 @@
       "rewarded": "{count} amigo recompensado | {count} amigos recompensados",
       "sharePages": "Mostrar mi código en las páginas que comparto",
       "sharePagesNote": "Una insignia en una página compartida enlaza a tu enlace de invitación e indica que ganas una recompensa cuando alguien se une.",
+      "sharePagesNoteNoReward": "Una insignia en una página compartida enlaza a tu enlace de invitación.",
       "loading": "Obteniendo tu enlace…",
       "signedOut": "Inicia sesión para obtener tu enlace.",
       "failed": "No se pudo leer tu enlace. Inténtalo de nuevo.",
@@ -1658,6 +1699,7 @@
       "signInToSend": "Inicia sesión para enviar un regalo",
       "payHint": "Pagas ahora. Hasta que lo reciban, puedes cambiar la fecha o la dirección, o cancelarlo con reembolso completo.",
       "sentBack": "Pagado. El regalo sale el día que elegiste; lo verás en Enviados.",
+      "paymentFailed": "Tu pago no se completó. No se te ha cobrado nada y puedes intentarlo de nuevo.",
       "nothingToGive": "Todavía no hay nada a la venta para regalar.",
       "sendFailed": "No se pudo enviar el regalo",
       "soon": "Los planes llegan pronto, y con ellos los regalos.",
@@ -1797,7 +1839,7 @@
       "contactHint": "Te enviamos por correo un acuse de recibo y nuestra decisión. En el caso de material de abuso sexual infantil, puedes dejar ambos campos en blanco.",
       "signature": "Tu nombre completo, como firma",
       "signatureHint": "Al firmar confirmas que eres la persona que aparece o que puedes actuar en su nombre.",
-      "intimateNote": "Resolvemos las solicitudes de retirada de una imagen íntima compartida sin consentimiento en un plazo de 48 horas, y también retiramos las copias idénticas.",
+      "intimateNote": "Resolvemos las solicitudes de retirada de una imagen íntima compartida sin consentimiento en un plazo de 48 horas. Si la aceptamos, también retiramos las copias idénticas.",
       "goodFaith": "Declaro de buena fe que esta denuncia es exacta y completa.",
       "send": "Enviar denuncia",
       "sending": "Enviando…",
@@ -1813,6 +1855,7 @@
         "title": "Recurrir una decisión",
         "checking": "Comprobando el enlace…",
         "unknown": "Este enlace de recurso no funciona. Comprueba que lo copiaste completo.",
+        "error": "No pudimos abrir tu recurso. Inténtalo más tarde.",
         "hidden": "El {date} retiramos «{title}».",
         "dismissed": "El {date} decidimos mantener «{title}».",
         "untitled": "tu contenido",
@@ -1832,6 +1875,7 @@
       "unset": "Completa appConfig.backend.legal: {fields}.",
       "thisApp": "esta aplicación",
       "merchantLocation": "Donde indique el aviso de privacidad de {merchant}; puede conservarlos fuera del EEE y del Reino Unido.",
+      "merchantUnnamed": "Nuestro proveedor de pagos",
       "nav": "Páginas legales",
       "pages": {
         "privacy": "Política de privacidad",
@@ -2026,16 +2070,20 @@
           "kept": "Mientras exista la cuenta; una invitación, con respuesta o sin ella, 30 días después de su caducidad."
         },
         "auth": {
-          "holds": "La cuenta: nombre, dirección, idioma, rol en la aplicación y bloqueo, y si completó el primer uso y descartó la lista de activación; sus sesiones con su navegador y dirección de red; sus llaves de acceso; la clave de su app de autenticación y sus códigos de respaldo, cifrados con el secreto de autenticación; los códigos de inicio de sesión y de cambio de correo pendientes para su dirección, almacenados como hashes con clave.",
+          "holds": "La cuenta: nombre, dirección y direcciones anteriores, idioma, rol en la aplicación y bloqueo, y si completó el primer uso y descartó la lista de activación; sus sesiones con su navegador y dirección de red; sus llaves de acceso; la clave de su app de autenticación y sus códigos de respaldo, cifrados con el secreto de autenticación; los códigos de inicio de sesión y de cambio de correo pendientes para su dirección, almacenados como hashes con clave.",
           "kept": "Mientras exista la cuenta; una sesión, un día después de su caducidad; un código, una hora después de su caducidad."
         },
         "knownDevices": {
-          "holds": "Los dispositivos desde los que la cuenta inició sesión, para las alertas de dispositivo nuevo: un hash con clave del navegador, el sistema y el rango de red de cada dispositivo (nunca la huella en sí), los nombres del navegador y del sistema, cuándo se vio por primera y última vez, y si se alertó de su primer inicio de sesión.",
+          "holds": "Los dispositivos desde los que la cuenta inició sesión, para las alertas de dispositivo nuevo: un hash con clave del navegador, el sistema y el rango de red de cada dispositivo (nunca la huella en sí), los nombres del navegador y del sistema, cuándo se vio por primera y última vez, si se alertó de su primer inicio de sesión, y los identificadores de las sesiones que abrió un dispositivo alertado.",
           "kept": "Un año después de la última vez que se vio el dispositivo; que la cuenta ya inició sesión antes, mientras exista la cuenta."
         },
         "access": {
           "holds": "Las invitaciones por dirección que un administrador creó para la dirección, qué pase dio acceso a la cuenta mientras la aplicación estaba cerrada (el registro de canjes, que nombra al miembro cuyo pase dio acceso a un amigo), los códigos y enlaces que creó como administrador, sus pases de miembro (un hash de cada enlace, sus usos y su fin), y su entrada en la lista de espera: la dirección, sus respuestas, su posición, su procedencia (el formulario, seguido del utm_source y el utm_campaign de la dirección de la página, que eligió quien creó el enlace y pueden llevar un identificador) y el estado de su contacto para noticias del lanzamiento (el consentimiento para esas noticias consta en el registro de consentimientos).",
           "kept": "Una invitación por dirección, hasta que se use o se revoque; el registro del pase, mientras exista la cuenta; un pase de miembro, hasta 30 días después de terminar; una entrada en la lista de espera, hasta que la persona salga o se suprima, y una inscripción cuyo código nunca se verificó, un día."
+        },
+        "waitlistDeclines": {
+          "holds": "Un hash de la dirección de una persona que un administrador rechazó y cuya entrada en la lista de espera ya no existe (salió de la lista o se suprimieron sus datos), creado con la clave secreta de la aplicación, si se rechazó por abuso y cuándo: nunca la dirección, un nombre, las respuestas ni la nota.",
+          "kept": "Un año después de eliminarse la entrada, o hasta que un administrador invite la dirección o esta tenga una cuenta."
         },
         "consents": {
           "holds": "El registro de consentimientos: una fila por cada vez que la cuenta (o, antes de registrarse, un hash de su dirección) aceptó un documento o una suscripción voluntaria, la retiró o eligió un almacenamiento opcional, con el tipo, su versión, la hora y su procedencia.",
@@ -2046,7 +2094,7 @@
           "kept": "Mientras exista la cuenta."
         },
         "billing": {
-          "holds": "Los planes, funciones y saldos de créditos de las entidades de facturación de la cuenta, cuánto ocupan de cada cuota del plan y sus cambios de plan programados; sus identificadores de cliente en el proveedor, suscripciones, pagos iniciados, pedidos pagados y reembolsos (importes, impuestos, moneda, quién inició o pidió cada uno, nunca una tarjeta), y los archivos de factura guardados para ellos; las ofertas de retención que les hizo el proceso de cancelación, y la prueba que usó la cuenta. Con Stripe, Dodo o Creem, también los créditos que concedieron esos pedidos y los créditos gastados. Hasta que las migraciones de datos de 0.7.0 los eliminen, también los identificadores de cliente y pedidos que guardaban los adaptadores de 0.6.",
+          "holds": "Los planes, funciones y saldos de créditos de las entidades de facturación de la cuenta, cuánto ocupan de cada cuota del plan y sus cambios de plan programados; sus identificadores de cliente en el proveedor, suscripciones, pagos iniciados, pedidos pagados y reembolsos (importes, impuestos, moneda, quién inició o pidió cada uno, nunca una tarjeta), y los archivos de factura guardados para ellos; las ofertas de retención que les hizo el proceso de cancelación, la prueba que usó la cuenta y el último mes en que su espacio de trabajo personal recibió los créditos del plan gratuito. Con Stripe, Dodo o Creem, también los créditos que concedieron esos pedidos y los créditos gastados. Hasta que las migraciones de datos de 0.7.0 los eliminen, también los identificadores de cliente y pedidos que guardaban los adaptadores de 0.6.",
           "kept": "Mientras exista la entidad; una marca de eliminación, 30 días."
         },
         "welcomeCredits": {
@@ -2070,8 +2118,8 @@
           "kept": "Un día después de su última solicitud."
         },
         "aiRequests": {
-          "holds": "Los argumentos de un flujo de IA medido que inició la cuenta, mientras se ejecuta.",
-          "kept": "Un día después de liquidarse; una semana si nunca se liquida."
+          "holds": "Los flujos de IA medidos que inició una cuenta: los argumentos de cada uno mientras se ejecuta y su texto, que guarda el componente de streaming.",
+          "kept": "30 días después de iniciarse; una semana si nunca terminó."
         },
         "jobs": {
           "holds": "Las tareas de generación que una cuenta o su espacio de trabajo puso en cola (los argumentos de la tarea, quién la inició, su progreso, resultado y coste), el presupuesto que cada titular usó por ventana, y cuántos intentos como invitado usó el navegador con el que se registró la cuenta, según el id de su cookie de visitante.",
@@ -2107,7 +2155,7 @@
         },
         "pushSubscriptions": {
           "holds": "Cada dispositivo en el que la cuenta permitió las notificaciones push web: la dirección del servicio push para ese dispositivo y las claves con las que se cifran los mensajes que recibe.",
-          "kept": "Hasta que el servicio push indique que el dispositivo ya no existe, la cuenta suscriba uno más reciente por encima de veinte o el dispositivo lo suscriba otra cuenta."
+          "kept": "Hasta que termine la sesión en la que se activó, el servicio push indique que el dispositivo ya no existe, la cuenta suscriba uno más reciente por encima de veinte o el dispositivo lo suscriba otra cuenta."
         },
         "announcements": {
           "holds": "Qué anuncios descartó la cuenta y, en el caso de un administrador, los anuncios que publicó o envió, por id de cuenta.",
@@ -2117,8 +2165,12 @@
           "holds": "Cada flujo de correos de ciclo de vida en el que está la cuenta: qué correo, cuándo toca enviarlo, su dirección, y si se envió, se omitió por una regla de envío o se detuvo.",
           "kept": "Una ejecución terminada de un flujo que puede repetirse, 90 días después de la fecha prevista; el registro de un flujo que se envía una sola vez, hasta que se suprima la cuenta."
         },
+        "emailSequences": {
+          "holds": "Cada serie de correos que la aplicación inició para la cuenta: con qué se inició (su identificador, dirección y nombre, según los pase la aplicación) y los correos que ha escrito.",
+          "kept": "Hasta un día después del fin de la serie."
+        },
         "inbound": {
-          "holds": "Los mensajes que la cuenta envió mediante el formulario de contacto, y el correo que ella (o su dirección) envió a la aplicación: el nombre y la dirección del remitente, el asunto, el texto, los nombres y tamaños de los adjuntos; y las direcciones de respuesta creadas para ella, cada una un token aleatorio con el hilo al que responde.",
+          "holds": "Los mensajes que la cuenta envió mediante el formulario de contacto, y el correo que ella (o su dirección) envió a la aplicación: el nombre y la dirección del remitente, las direcciones a las que pide respuesta, el asunto, el texto, los nombres y tamaños de los adjuntos; y las direcciones de respuesta creadas para ella, cada una un token aleatorio con el hilo al que responde.",
           "kept": "Un mensaje, 90 días; una dirección de respuesta, un año después del último correo en el que se usó."
         },
         "reports": {
@@ -2142,7 +2194,7 @@
           "kept": "7 días después de un estado final; 30 días si no lo hay."
         },
         "emailPreferences": {
-          "holds": "La elección de la dirección para cada tema de correo y cómo se hizo, su zona horaria, cuándo hizo clic por última vez en un correo o usó la aplicación, y cuándo se le envió correo de marketing en los últimos 7 días.",
+          "holds": "La elección de la dirección para cada tema de correo y cómo se hizo, cuándo se dio de baja de todos los correos, su zona horaria, cuándo hizo clic por última vez en un correo o usó la aplicación, y cuándo se le envió correo de marketing en los últimos 7 días.",
           "kept": "Hasta que se suprima la cuenta."
         },
         "emailContact": {
@@ -2264,7 +2316,7 @@
           "lasts": "La visita, como máximo 30 minutos."
         },
         "storageChoice": {
-          "why": "Recuerda lo que se permitió, para que no se almacene nada opcional sin preguntar.",
+          "why": "Recuerda lo que se permitió y para qué cuenta, para que no se almacene nada opcional sin preguntar.",
           "lasts": "6 meses; después se vuelve a preguntar."
         },
         "lastSignIn": {
@@ -2294,6 +2346,10 @@
         "pushSubscription": {
           "why": "La suscripción push permite a la aplicación enviar notificaciones a ese dispositivo. El service worker, cuando el navegador lo necesita, las muestra y abre la aplicación al hacer clic; no almacena nada en caché.",
           "lasts": "Hasta que la persona desactive las notificaciones en el dispositivo o retire el permiso del sitio."
+        },
+        "pushOwner": {
+          "why": "Recuerda de quién son las notificaciones que recibe el dispositivo: vuelven cuando esa persona inicia sesión de nuevo y se detienen cuando lo hace otra.",
+          "lasts": "Hasta que la persona desactive las notificaciones en el dispositivo o inicie sesión en él otra persona."
         },
         "replay": {
           "why": "Graba, de forma enmascarada, el minuto anterior a un error y el resto de esa visita, para averiguar qué falló.",
@@ -2381,6 +2437,10 @@
           "title": "Cambió el inicio de sesión solo con llave de acceso",
           "body": "Revisa cómo inicias sesión en tu configuración de seguridad."
         },
+        "two_factor_changed": {
+          "title": "Se activó o desactivó tu app de autenticación",
+          "body": "Si no fuiste tú, revisa tu configuración de seguridad ahora mismo."
+        },
         "email_changed": {
           "title": "Tu dirección de correo cambió",
           "body": "Si no fuiste tú, revisa tu configuración de seguridad ahora mismo."
@@ -2429,6 +2489,11 @@
           "title": "Una suscripción finalizó",
           "body": "El plan de {workspace} ya no está activo.",
           "bodyYours": "Tu plan ya no está activo."
+        },
+        "extra_subscription_ended": {
+          "title": "Se canceló un segundo plan",
+          "body": "{workspace} ya tiene un plan de pago. Lo que se pagó por el segundo se reembolsa por completo.",
+          "bodyYours": "Ya tienes un plan de pago. Lo que pagaste por el segundo se reembolsa por completo."
         },
         "subscription_past_due": {
           "title": "Un pago falló",
@@ -2717,8 +2782,8 @@
       "forbidden_not_member": "No eres miembro de este espacio de trabajo.",
       "forbidden_not_billing_manager": "Solo el propietario y los administradores del espacio de trabajo gestionan su facturación.",
       "forbidden_impersonating": "Un administrador que actúa en nombre de esta cuenta no puede hacer esto.",
-      "forbidden_admin_target": "No se puede actuar en nombre de la cuenta de un administrador.",
-      "forbidden_passkey_only_admin": "En esta demo, los administradores inician sesión con una llave de acceso, en una cuenta que solo inicia sesión con llaves de acceso. Activa el inicio de sesión solo con llaves de acceso en tu configuración de seguridad y vuelve a iniciar sesión con tu llave de acceso.",
+      "forbidden_admin_target": "No se puede hacer esto en la cuenta de un administrador.",
+      "forbidden_passkey_only_admin": "Aquí los administradores usan una llave de acceso. En tu configuración de seguridad, añade una llave de acceso y activa el inicio de sesión solo con llaves de acceso; después, vuelve a iniciar sesión con la llave de acceso.",
       "forbidden_sign_in_refused": "Por ahora, el inicio de sesión es solo por invitación.",
       "forbidden_too_many_attempts": "Demasiados códigos incorrectos. Pide uno nuevo.",
       "forbidden_bot_check": "No pudimos confirmar que eres una persona. Inténtalo de nuevo.",
@@ -2731,6 +2796,7 @@
       "forbidden_two_factor_required": "Introduce el código de tu app de autenticación para terminar de iniciar sesión.",
       "forbidden_age_required": "Indícanos tu edad para continuar.",
       "forbidden_under_age": "No podemos crearte una cuenta.",
+      "forbidden_email_unverified": "Primero confirma tu dirección de correo: inicia sesión con un código enviado a ella.",
       "forbidden_sole_owner": "Eres el único propietario de un espacio de trabajo al que pertenecen otras personas. Primero haz propietario a otro miembro.",
       "forbidden_paid_subscription": "Este espacio de trabajo tiene un plan de pago. Cancélalo antes de eliminar el espacio de trabajo.",
       "forbidden_cannot_share": "No puedes compartir esto.",
@@ -2745,6 +2811,7 @@
       "quota_exceeded": "Alcanzaste el límite de tu plan. Mejora tu plan para tener más.",
       "invalid_input": "Ese dato no es válido. Revísalo e inténtalo de nuevo.",
       "invalid_input_email": "Introduce una dirección de correo válida.",
+      "invalid_input_recipientEmail": "Introduce una dirección de correo válida.",
       "invalid_input_required": "Completa este campo.",
       "invalid_input_too_short": "Ese mensaje es demasiado corto. Escribe al menos 10 caracteres.",
       "invalid_input_too_long": "Es demasiado largo. Un mensaje admite hasta 2000 caracteres y un nombre, hasta 100.",
@@ -2772,6 +2839,7 @@
       "invalid_input_goodFaith": "Confirma que tu denuncia es exacta y que la haces de buena fe.",
       "invalid_input_cancel_scheduled": "Este plan ya está programado para cancelarse al final de su periodo.",
       "invalid_input_no_cancel_scheduled": "Este plan no está programado para cancelarse, así que no hay nada que deshacer.",
+      "invalid_input_former_provider": "Este plan lo sigue cobrando nuestro proveedor de pagos anterior. Para cancelarlo o cambiarlo, usa el enlace del correo con su recibo.",
       "invalid_input_withdrawal_closed": "Ninguna compra sigue dentro de su plazo de desistimiento, así que no hay nada de lo que desistir.",
       "invalid_input_retired": "Ese plan ya no se ofrece. Elige otro.",
       "invalid_input_free_plan": "El plan gratuito se mantiene hasta que lo sustituya un plan de pago. Elige un plan para mejorar.",
@@ -2781,6 +2849,7 @@
       "invalid_input_has_account": "Esta dirección pertenece a una cuenta. Elimina la cuenta en su lugar.",
       "invalid_input_file": "Ese archivo no se puede guardar. Prueba con otro.",
       "invalid_input_over_budget": "Esto supera lo que cualquier plan permite en un día. Hazlo más pequeño.",
+      "invalid_input_oversized": "Es demasiado de una vez. Acórtalo e inténtalo de nuevo.",
       "invalid_input_content_blocked": "Este contenido no está permitido aquí. Prueba con otra cosa.",
       "invalid_input_too_large": "Ese archivo es demasiado grande. Elige uno más pequeño.",
       "invalid_input_unsupported_type": "Ese tipo de archivo no se admite. Elige otro.",
@@ -3042,7 +3111,7 @@
       },
       "waitlistAdmitted": {
         "subject": "Ya tienes acceso",
-        "intro": "Ya tienes acceso. Regístrate con la dirección de correo con la que te uniste.",
+        "intro": "Ya tienes acceso. Regístrate en un plazo de 30 días con la dirección de correo con la que te uniste.",
         "action": "Registrarte"
       },
       "reportReceived": {

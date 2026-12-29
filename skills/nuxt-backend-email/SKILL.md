@@ -47,7 +47,7 @@ change follows.
 - The package adds the unsubscribe link, the one-click headers and the postal address. Set
   `brand.address`: the law asks for it.
 - Use `doubleOptIn: true` for newsletters. `softOptIn` adds paying customers, for the app's own similar
-  products only; it is not consent.
+  products only; it is not consent, and it never brings back someone who left.
 - `email: { caps: { perWeek, quietHours, sunsetAfter } }` limits emails with a topic, lifecycle emails
   and notification emails. Sign-in codes and emails without a topic always go out.
 - The profile page has the choices; `useEmailPreferences()` builds another. `/unsubscribe` is mounted.
@@ -62,7 +62,8 @@ change follows.
 - Add `transactional: true` only to a kind people wait for: it skips the weekly limit and quiet hours.
 - When you delete what a notification points at, call `backend.notifications.forget(ctx, { kind, target })`.
 - Push: `npx nuxt-backend env push` creates the keys. Never replace them later. Call
-  `usePushSubscription().subscribe` from a click. On iPhone and iPad the app must be installed first:
+  `usePushSubscription().subscribe` from a click. A device gets push while that person is signed in there;
+  it resumes by itself when they sign in again. On iPhone and iPad the app must be installed first:
   set `backend.brand.name` and add `icon-192.png` and `icon-512.png` to `public/`.
 
 ## Delivery

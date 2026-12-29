@@ -1,8 +1,10 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { createApp, toWebHandler } from 'h3'
 import { $fetch } from 'ofetch'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { isLocalSite, PROBE_TIMEOUT_MS, probeBackend } from '../../website/shared/backend-probe'
+import playgroundStatus from '../../website/server/api/playground/status.get'
+import { isLocalSite, LIVE_TTL_MS, PROBE_TIMEOUT_MS, probeBackend } from '../../website/shared/backend-probe'
 import { backendPresent, forgetPresence, OFFLINE_PATH, offlineRedirect, PRESENT_TTL_MS, returnPath } from '../../website/shared/playground-offline'
 
 // A playground build whose deployment is not there (a stopped local
@@ -10,6 +12,9 @@ import { backendPresent, forgetPresence, OFFLINE_PATH, offlineRedirect, PRESENT_
 // server: the offline middleware asks the deployment first. A deployment
 // elsewhere that is slow or failing for a moment is no reason to turn
 // visitors away, so only nothing listening counts there.
+
+const nitro = vi.hoisted(() => ({ siteUrl: undefined as string | undefined }))
+vi.mock('nitropack/runtime', () => ({ useRuntimeConfig: () => ({ public: { convex: { siteUrl: nitro.siteUrl } } }) }))
 
 const LOCAL = 'http://127.0.0.1:3211'
 const REMOTE = 'https://happy-otter-123.convex.site'
@@ -32,6 +37,47 @@ const failing = (error: Error) => vi.fn(async () => {
 
 beforeEach(() => {
   forgetPresence()
+})
+
+describe('GET /api/playground/status', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  /** The route as the site serves it, for a build whose deployment is at `siteUrl`. */
+  function serve(siteUrl: string | undefined, probe: () => Promise<unknown>) {
+    nitro.siteUrl = siteUrl
+    vi.stubGlobal('$fetch', probe)
+    const handle = toWebHandler(createApp().use(playgroundStatus))
+    return async () => {
+      const response = await handle(new Request('https://nuxt-backend.dev/api/playground/status'))
+      return { ...await response.json() as { live: boolean }, cache: response.headers.get('cache-control') }
+    }
+  }
+
+  it('asks the deployment once a minute, and never answers with an older answer', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    let up = true
+    const probe = vi.fn(async () => ({ ok: up }))
+    const ask = serve(REMOTE, probe)
+    const cache = 'public, s-maxage=60, stale-while-revalidate=60'
+    expect(await Promise.all([ask(), ask()])).toEqual([{ live: true, cache }, { live: true, cache }])
+    up = false
+    vi.setSystemTime(Date.now() + LIVE_TTL_MS - 1)
+    expect(await ask()).toMatchObject({ live: true })
+    expect(probe).toHaveBeenCalledTimes(1)
+    // Down since, after hours with no visitor: the first to come waits for the truth.
+    vi.setSystemTime(Date.now() + 6 * 3600_000)
+    expect(await ask()).toMatchObject({ live: false })
+    expect(probe).toHaveBeenCalledTimes(2)
+  })
+
+  it('is not live in a build that names no deployment, and asks nothing', async () => {
+    const probe = vi.fn(async () => ({ ok: true }))
+    expect(await serve(undefined, probe)()).toMatchObject({ live: false })
+    expect(probe).not.toHaveBeenCalled()
+  })
 })
 
 describe('probeBackend', () => {

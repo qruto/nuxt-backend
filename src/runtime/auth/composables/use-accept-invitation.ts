@@ -84,6 +84,7 @@ export function useAcceptInvitation(options: UseAcceptInvitationOptions = {}): U
     const current = invitation.value
     if (!current || answering.value) return false
     answering.value = action
+    failed.value = null
     try {
       if (action === 'accept') await workspace.acceptInvitation(current.id, { activate: toValue(options.activate) ?? true })
       else await workspace.declineInvitation(current.id)

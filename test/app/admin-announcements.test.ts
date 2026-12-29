@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
@@ -242,7 +242,9 @@ describe('the Announcements tab', () => {
     expect(controls('created')).toEqual(['preview', 'send', 'cancel'])
     // A scheduled email can still be called back, until it goes out.
     expect(controls('scheduled')).toEqual(['cancel'])
-    for (const id of ['creating', 'sent', 'unsent', 'cancelled']) expect(controls(id), id).toEqual([])
+    // One a send died on is taken over by the next; the server refuses it while the first still runs.
+    expect(controls('creating')).toEqual(['preview', 'send', 'cancel'])
+    for (const id of ['sent', 'unsent', 'cancelled']) expect(controls(id), id).toEqual([])
   })
 
   it('previews an email to the administrator, sends it now, or schedules it for the time typed', async () => {
@@ -278,15 +280,70 @@ describe('the Announcements tab', () => {
     } })
     await item(wrapper, 'a1').find('[data-admin="announcement-send"]').trigger('click')
     await flushPromises()
-    expect(asked).toEqual(['Send this email to everyone in its audience who opted in? It goes out once and cannot be called back.'])
+    expect(asked).toEqual(['Send this email now to everyone in its audience who opted in? It goes out once and cannot be called back.'])
+    expect(backend.callsTo('backend:sendAnnouncement')).toEqual([])
+
+    // With a time typed, the question says it.
+    const at = Date.now() + 2 * DAY
+    await item(wrapper, 'a1').find('input[type="datetime-local"]').setValue(localInput(at))
+    await item(wrapper, 'a1').find('[data-admin="announcement-send"]').trigger('click')
+    await flushPromises()
+    const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(at)
+    expect(asked[1]).toBe(`Send this email on ${date} to everyone in its audience who opted in? It goes out once. You can cancel it until then.`)
     expect(backend.callsTo('backend:sendAnnouncement')).toEqual([])
 
     // Cancelling an email asks nothing: it sends nobody anything.
     await item(wrapper, 'a1').find('[data-admin="announcement-cancel"]').trigger('click')
     await flushPromises()
-    expect(asked).toHaveLength(1)
+    expect(asked).toHaveLength(2)
     expect(backend.callsTo('backend:cancelAnnouncement')).toEqual([{ id: 'a1' }])
     expect(message(wrapper).text()).toBe('The email is canceled.')
+  })
+
+  it('says so when the server did nothing: a preview not sent, a send of a cancelled email, a cancel that came too late', async () => {
+    const backend = administrator({ announcements: [announcement('a1', { broadcast: { audience: 'accounts', subject: 'Launch', body: 'Hi', state: 'created' } })] })
+    backend.stub('backend:previewAnnouncement', () => ({ emailId: null }))
+    backend.stub('backend:sendAnnouncement', () => ({ sendAt: null }))
+    backend.stub('backend:cancelAnnouncement', () => ({ cancelled: false }))
+    const wrapper = await tab()
+    const said: string[] = []
+    for (const action of ['preview', 'send', 'cancel']) {
+      await item(wrapper, 'a1').find(`[data-admin="announcement-${action}"]`).trigger('click')
+      await flushPromises()
+      expect(message(wrapper).attributes('role'), action).toBe('alert')
+      said.push(message(wrapper).text())
+    }
+    expect(said).toEqual([
+      'No preview was sent. Check that this deployment can send email to your address.',
+      'Nothing was sent: the email was canceled in the meantime.',
+      'Nothing was canceled: the email has already gone out, or was canceled before.',
+    ])
+  })
+
+  it('sends nothing while the time is half filled in, and points at the field', async () => {
+    const backend = administrator({ announcements: [announcement('a1', { broadcast: { audience: 'accounts', subject: 'Launch', body: 'Hi', state: 'draft' } })] })
+    const asked: string[] = []
+    const wrapper = await tab({ confirm: (text: string) => {
+      asked.push(text)
+      return true
+    } })
+    // A date with no time: the browser reports an empty value, and says the input is bad.
+    const input = item(wrapper, 'a1').find<HTMLInputElement>('input[type="datetime-local"]').element
+    let incomplete = true
+    Object.defineProperty(input, 'validity', { get: () => ({ badInput: incomplete }) })
+    const reported = vi.spyOn(input, 'reportValidity').mockReturnValue(false)
+    const send = item(wrapper, 'a1').find('[data-admin="announcement-send"]')
+    await send.trigger('click')
+    await flushPromises()
+    expect(backend.callsTo('backend:sendAnnouncement')).toEqual([])
+    expect(asked).toEqual([])
+    expect(reported).toHaveBeenCalledTimes(1)
+
+    // Emptied, it sends now.
+    incomplete = false
+    await send.trigger('click')
+    await flushPromises()
+    expect(backend.callsTo('backend:sendAnnouncement')).toEqual([{ id: 'a1' }])
   })
 
   it('says outside production that only a preview goes out, and offers no send', async () => {

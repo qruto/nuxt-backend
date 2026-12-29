@@ -73,6 +73,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  localStorage.clear()
   vi.unstubAllGlobals()
   Reflect.deleteProperty(navigator, 'serviceWorker')
 })
@@ -102,6 +103,10 @@ describe('usePushSubscription', () => {
     expect(subscribed).toHaveBeenCalledWith({ endpoint: 'https://fcm.googleapis.com/fcm/send/device-1', p256dh: 'BKey', auth: 'secret' })
     expect(push.isSubscribed.value).toBe(true)
     expect(push.permission.value).toBe('granted')
+    // The browser remembers whose push it is.
+    await vi.waitFor(() => expect(JSON.parse(localStorage.getItem('nuxt-backend:push') ?? 'null')).toEqual({ userId: expect.any(String), sessionId: expect.any(String) }))
+    await push.unsubscribe()
+    expect(JSON.parse(localStorage.getItem('nuxt-backend:push') ?? 'null')).toBeNull()
   })
 
   it('stops on a refused permission, and subscribes nothing', async () => {

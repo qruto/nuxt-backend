@@ -11,6 +11,7 @@ import { backendFileName } from './backend-file'
 import { onLayout06, runsConvexAuth } from './layout'
 import { recordPnpmSkillsDenial, pnpmWorkspaceMessage, type PnpmWorkspaceAction } from './pnpm-workspace'
 import { ensureDefaultLayout, ensureIndexPage, mountPagesInAppComponent, scaffoldBackendFiles } from './scaffold'
+import { jsonLike } from './source-text'
 
 // A project's setup, in one place: what `npx nuxt-backend init` writes, and
 // what the module's install step (`onInstall`, run by `npx nuxt module add
@@ -121,9 +122,7 @@ function declarePeer(rootDir: string, name: string, field: 'dependencies' | 'dev
   const entries = Object.fromEntries(
     Object.entries({ ...manifest[field], [name]: range }).sort(([a], [b]) => a.localeCompare(b)),
   )
-  const indent = /^(\s+)"/m.exec(source)?.[1] ?? '  '
-  const eol = source.endsWith('\n') ? '\n' : ''
-  writeFileSync(manifestPath, JSON.stringify({ ...manifest, [field]: entries }, null, indent) + eol)
+  writeFileSync(manifestPath, jsonLike(source, { ...manifest, [field]: entries }))
   return range
 }
 
@@ -236,6 +235,9 @@ export function formatNextSteps(setup: NextStepsSetup, { installed = false } = {
   ].join('\n')
 }
 
+/** Set on that install: its `postinstall` may run `nuxt prepare`, which loads the module before Nuxt has recorded the setup as done. */
+export const SETUP_RUNNING = 'NUXT_BACKEND_SETUP'
+
 /**
  * Install what the manifest declares, with the project's own package manager
  * (`npm`, `pnpm`, `yarn` or `bun`, each of which takes `install`): it links
@@ -244,7 +246,7 @@ export function formatNextSteps(setup: NextStepsSetup, { installed = false } = {
  * not.
  */
 export function installDeclaredDependencies(rootDir: string, packageManager: string): boolean {
-  const options: SpawnSyncOptions = { cwd: rootDir, shell: process.platform === 'win32', stdio: 'inherit' }
+  const options: SpawnSyncOptions = { cwd: rootDir, shell: process.platform === 'win32', stdio: 'inherit', env: { ...process.env, [SETUP_RUNNING]: '1' } }
   // One literal command per package manager: nothing outside these four ever runs.
   switch (packageManager) {
     case 'npm': return spawnSync('npm', ['install'], options).status === 0

@@ -48,13 +48,13 @@ type Unsubscribed = { retryAfter: number } | null
 
 interface PreferencesRefs {
   read: FunctionReference<'query', 'internal', { userId?: string, email?: string, topics: Array<{ key: string, subscribedByDefault: boolean }> }, { contactId: string | null, topics: Array<{ key: string, state: TopicState }> }>
-  readContact: FunctionReference<'query', 'internal', { contactId: string, topics: Array<{ key: string, subscribedByDefault: boolean }> }, Array<{ key: string, state: TopicState }> | null>
+  readContact: FunctionReference<'query', 'internal', { contactId: string, topics: Array<{ key: string, subscribedByDefault: boolean }> }, { optedOut: boolean, topics: Array<{ key: string, state: TopicState }> } | null>
   choose: FunctionReference<'mutation', 'internal', { email: string, userId?: string, topic: TopicArg & { doubleOptIn: boolean }, subscribe: boolean, source: string, reference?: string }, { contactId: string, state: TopicState, changed: boolean }>
   confirm: FunctionReference<'mutation', 'internal', { contactId: string, topic: TopicArg }, 'confirmed' | 'nothing'>
-  unsubscribe: FunctionReference<'mutation', 'internal', { contactId?: string, userId?: string, topic: string, topics: TopicArg[], source: string }, Unsubscribed>
+  unsubscribe: FunctionReference<'mutation', 'internal', { contactId?: string, userId?: string, email?: string, topic: string, topics: TopicArg[], source: string }, Unsubscribed>
   providerTopics: FunctionReference<'mutation', 'internal', { email: string, at?: number, topics: Array<{ id: string, subscription: string }> }, number>
   providerContact: FunctionReference<'mutation', 'internal', { email: string, unsubscribed: boolean, at?: number, topics: TopicArg[] }, number>
-  gate: FunctionReference<'mutation', 'internal', { email: string, userId?: string, topic?: { key: string, subscribedByDefault: boolean }, caps: ResolvedCaps, sunset?: boolean }, { outcome: 'send', contactId: string, at: number | null } | { outcome: 'skipped', reason: 'unsubscribed' | 'capped' | 'sunset' }>
+  gate: FunctionReference<'mutation', 'internal', { email: string, userId?: string, topic?: { key: string, subscribedByDefault: boolean }, caps: ResolvedCaps, sunset?: boolean, unsubscribeAll?: boolean }, { outcome: 'send', contactId: string, at: number | null } | { outcome: 'skipped', reason: 'unsubscribed' | 'capped' | 'sunset' }>
   engaged: FunctionReference<'mutation', 'internal', { email?: string, userId?: string }, null>
   seen: FunctionReference<'mutation', 'internal', { userId: string, email: string, timeZone?: string }, null>
 }
@@ -75,7 +75,7 @@ export interface EmailLink {
   kind: 'unsubscribe' | 'confirm'
   /** The topic, or `null` for an unsubscribe link from every topic. */
   topic: { key: string, name: string, description: string } | null
-  /** For an unsubscribe link: whether the person still gets the topic's email (any topic, for every topic). */
+  /** For an unsubscribe link: whether the person still gets the topic's email (for every topic: any of them, or an invitation). */
   subscribed: boolean
 }
 
@@ -85,7 +85,7 @@ export interface EmailPreferencesApi {
   getEmailPreferences: RegisteredQuery<'public', Record<string, never>, Promise<EmailTopicPreference[] | null>>
   /** The caller joins or leaves one topic. Joining a topic with double opt-in sends its confirmation and answers `pending`. */
   setEmailTopic: RegisteredMutation<'public', { topic: string, subscribed: boolean }, Promise<{ state: TopicState }>>
-  /** The caller leaves every topic. */
+  /** The caller leaves every topic, and each keeps the refusal, as does a topic declared later. */
   unsubscribeAllTopics: RegisteredMutation<'public', Record<string, never>, Promise<null>>
   /** What an unsubscribe link (`token`) or a confirmation link (`confirm`) names; `null` for one that does not work. Anyone may read it: the token is the proof. */
   getEmailLink: RegisteredQuery<'public', { token?: string, confirm?: string }, Promise<EmailLink | null>>
@@ -101,17 +101,17 @@ export interface EmailPreferencesApi {
 export interface EmailPreferences {
   topics: EmailTopics
   caps: ResolvedCaps
-  /** Decide one send: the address gets it, at `at` when quiet hours hold it (with the `hold` its release checks again), with its unsubscribe headers and footer; or `null` and the log line. */
-  prepare: <M extends { to: string | string[], html?: string, text?: string, headers?: Array<{ name: string, value: string }>, from?: string }>(ctx: RunMutationCtx & Partial<RunQueryCtx>, message: M, topic: string | undefined, locale: (email: string) => Promise<{ unsubscribe: string }>, options?: { sunset?: boolean, unsubscribeAll?: boolean }) => Promise<(M & { deliverAt?: number, hold?: { contactId: string, topic: { key: string, subscribedByDefault: boolean } } }) | null>
+  /** Decide one send: the address gets it, at `at` when quiet hours hold it (with the `hold` its release checks again), with its unsubscribe headers and footer; or `null` and the log line. `unsubscribeAll` is for a send under no topic to someone who may not want any (an invitation by address): its link leaves all email, it goes to nobody who did, and it always has its `hold`, for a caller that sends it later. */
+  prepare: <M extends { to: string | string[], html?: string, text?: string, headers?: Array<{ name: string, value: string }>, from?: string }>(ctx: RunMutationCtx & Partial<RunQueryCtx>, message: M, topic: string | undefined, locale: (email: string) => Promise<{ unsubscribe: string }>, options?: { sunset?: boolean, unsubscribeAll?: boolean }) => Promise<(M & { deliverAt?: number, hold?: { contactId: string, topic?: { key: string, subscribedByDefault: boolean } } }) | null>
   /** The person clicked an email (the provider's `email.clicked`), or used the app: the sunset rule restarts. */
   engaged: (ctx: RunMutationCtx, who: { email?: string, userId?: string }) => Promise<void>
   /** A choice the provider reports (`contact.topics.updated`), made at `at` (the event's time). */
   providerTopics: (ctx: RunMutationCtx, data: unknown, at?: number) => Promise<void>
   /** A change of the provider's contact (`contact.updated`): unsubscribed from everything there leaves every topic. */
   providerContact: (ctx: RunMutationCtx, data: unknown, at?: number) => Promise<void>
-  /** The RFC 8058 route's handler: `GET` sends the reader to the unsubscribe page, `POST` unsubscribes at once. */
+  /** The RFC 8058 route's handler: `POST` unsubscribes at once; any other method sends the reader to the unsubscribe page. */
   unsubscribeHandler: (ctx: RunMutationCtx, request: Request) => Promise<Response>
-  /** Join a paying customer to every topic with `softOptIn`, unless they objected at checkout; the consent ledger keeps the checkout it came from. */
+  /** Join a paying customer to every topic with `softOptIn`, unless they objected at checkout or chose about it before (a topic they left stays left); the consent ledger keeps the checkout it came from. */
   softOptIn: (ctx: RunMutationCtx, customer: { email: string, userId?: string, objected: boolean, checkoutId?: string }) => Promise<void>
   api: EmailPreferencesApi
 }
@@ -134,7 +134,8 @@ export interface EmailPreferencesDeps {
 /** Log why a send was skipped: the rule, never the address. */
 function logSkipped(reason: 'unsubscribed' | 'capped' | 'sunset', topic: string | undefined): void {
   const under = topic ? ` under the ${topic} topic` : ''
-  if (reason === 'unsubscribed') logBackend('info', 'email.skipped_unsubscribed', `An email${under} was not sent: its recipient is not in the topic.`)
+  const left = topic ? 'is not in the topic' : 'unsubscribed from all email'
+  if (reason === 'unsubscribed') logBackend('info', 'email.skipped_unsubscribed', `An email${under} was not sent: its recipient ${left}.`)
   else if (reason === 'capped') logBackend('info', 'email.skipped_capped', `An email${under} was not sent: its recipient reached the weekly cap.`)
   else logBackend('info', 'email.skipped_sunset', `An email${under} was not sent: its recipient has not engaged for the sunset period.`)
 }
@@ -211,6 +212,9 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
   /** A declared topic as the gate and a held send read it. */
   const topicRef = (key: string) => ({ key, subscribedByDefault: topics[key]!.subscribedByDefault })
 
+  /** What a send that waits carries, so the person's choice is asked again as it goes: they may leave meanwhile. */
+  const holdOf = (contactId: string, topic: string | undefined) => ({ hold: { contactId, ...(topic ? { topic: topicRef(topic) } : {}) } })
+
   /** The one address a gated send goes to: its unsubscribe link is that person's own. */
   const recipientOf = (to: string | string[]): string => {
     const recipients = Array.isArray(to) ? to : [to]
@@ -230,16 +234,16 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
   const prepare: EmailPreferences['prepare'] = async (ctx, message, topic, locale, options = {}) => {
     if (topic !== undefined) declared(topic, 'send')
     const email = recipientOf(message.to)
-    const decision = await ctx.runMutation(refs.gate, { email, ...(topic ? { topic: topicRef(topic) } : {}), caps, ...(options.sunset === false ? { sunset: false } : {}) })
+    const decision = await ctx.runMutation(refs.gate, { email, ...(topic ? { topic: topicRef(topic) } : {}), caps, ...options })
     if (decision.outcome === 'skipped') {
       logSkipped(decision.reason, topic)
       return null
     }
     const at = decision.at !== null && decision.at > Date.now() ? decision.at : null
     if (!topic && !options.unsubscribeAll) return { ...message, ...(at !== null ? { deliverAt: at } : {}) }
-    // A held send asks the topic again as it goes: the person may leave it meanwhile.
-    const deliverAt = at !== null ? { deliverAt: at, ...(topic ? { hold: { contactId: decision.contactId, topic: topicRef(topic) } } : {}) } : {}
-    return { ...await withUnsubscribe(message, { email, contactId: decision.contactId, topic, locale }), ...deliverAt }
+    const prepared = await withUnsubscribe(message, { email, contactId: decision.contactId, topic, locale })
+    if (at !== null) return { ...prepared, deliverAt: at, ...holdOf(decision.contactId, topic) }
+    return topic ? prepared : { ...prepared, ...holdOf(decision.contactId, undefined) }
   }
 
   /**
@@ -284,8 +288,9 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
   const unsubscribeHandler: EmailPreferences['unsubscribeHandler'] = async (ctx, request) => {
     const url = new URL(request.url)
     const token = url.searchParams.get('token') ?? ''
-    // Mail scanners open every link: a GET changes nothing, and sends the reader to the page that asks.
-    if (request.method === 'GET') {
+    // Mail scanners open every link, with GET or HEAD (which the router hands to the GET route):
+    // only a POST leaves anything, the rest go to the page that asks.
+    if (request.method !== 'POST') {
       return new Response(null, { status: 302, headers: { 'Location': pageUrl(deps.unsubscribePath, token ? `token=${encodeURIComponent(token)}` : ''), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } })
     }
     try {
@@ -363,15 +368,19 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
     args: {},
     returns: v.null(),
     handler: async (ctx): Promise<null> => {
-      const { userId } = await caller(ctx, 'unsubscribeAllTopics')
-      await ctx.runMutation(refs.unsubscribe, { userId, topic: ALL_TOPICS, topics: await allArgs(), source: 'profile' })
+      const { userId, email } = await caller(ctx, 'unsubscribeAllTopics')
+      await ctx.runMutation(refs.unsubscribe, { userId, email, topic: ALL_TOPICS, topics: await allArgs(), source: 'profile' })
       return null
     },
   })
 
   const wordsOf = (key: string) => ({ key, name: topics[key]!.name, description: topics[key]!.description })
 
-  // Anyone: the signed token is the proof.
+  /** Whether a link still has something to leave: its topic, or for every topic, any of them or all email at once. */
+  const getsMail = (contact: { optedOut: boolean, topics: Array<{ key: string, state: TopicState }> }, topic: string | null) =>
+    (topic === null && !contact.optedOut) || contact.topics.some(entry => entry.state !== 'unsubscribed' && (topic === null || entry.key === topic))
+
+  // Anyone: the signed token is the proof. A link whose contact is gone reads as a working one with nothing left to leave.
   const getEmailLink = deps.fn.query('getEmailLink', {
     policy: { access: 'public' },
     args: { token: v.optional(v.string()), confirm: v.optional(v.string()) },
@@ -386,11 +395,9 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
       }
       const named = token && token.length <= 256 ? await readUnsubscribe(token, secrets) : null
       if (!named) return null
-      const states = await ctx.runQuery(refs.readContact, { contactId: named.contactId, topics: refsOf() })
-      // A link whose contact is gone reads as a working one with nothing left to leave.
-      const topic = named.topic !== ALL_TOPICS && Object.hasOwn(topics, named.topic) ? named.topic : null
-      const subscribed = (states ?? []).some(entry => entry.state !== 'unsubscribed' && (topic === null || entry.key === topic))
-      return { kind: 'unsubscribe', topic: topic ? wordsOf(topic) : null, subscribed }
+      const contact = await ctx.runQuery(refs.readContact, { contactId: named.contactId, topics: refsOf() })
+      const topic = Object.hasOwn(topics, named.topic) ? named.topic : null
+      return { kind: 'unsubscribe', topic: topic ? wordsOf(topic) : null, subscribed: contact !== null && getsMail(contact, topic) }
     },
   })
 

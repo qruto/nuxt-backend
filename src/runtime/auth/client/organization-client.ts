@@ -1,4 +1,5 @@
-import { useAuthQuery } from 'better-auth/client'
+import { getGlobalBroadcastChannel, useAuthQuery } from 'better-auth/client'
+import type { ClientAtomListener } from 'better-auth/client'
 import type { organizationClient as betterAuthOrganizationClient, OrganizationClientOptions } from 'better-auth/client/plugins'
 import { adminAc, memberAc, ownerAc } from 'better-auth/plugins/organization/access'
 import { atom } from 'nanostores'
@@ -10,6 +11,9 @@ type PermissionCheck = Parameters<ReturnType<OrganizationClientPlugin['getAction
 
 const roles = { admin: adminAc, member: memberAc, owner: ownerAc }
 
+/** The core routes that change the session, as Better Auth's client lists them (it exports no such list). */
+const SESSION_PATHS = new Set(['/sign-out', '/update-user', '/update-session', '/sign-up/email', '/sign-in/email', '/delete-user', '/verify-email', '/revoke-sessions', '/revoke-session', '/revoke-other-sessions', '/change-email', '/change-password'])
+
 /**
  * Better Auth's organization client plugin without its error-code table,
  * for the reason ./admin-client gives: the plugin is in every page's entry,
@@ -19,6 +23,9 @@ const roles = { admin: adminAc, member: memberAc, owner: ownerAc }
  * `activeMemberRole`), the signals that refresh them and the session, and
  * `checkRolePermission` against the default roles.
  *
+ * One thing is added: a change of the active workspace is told to the
+ * browser's other tabs.
+ *
  * test/unit/role-clients.test.ts holds it to Better Auth's own plugin.
  */
 export function organizationClient(): OrganizationClientPlugin {
@@ -26,7 +33,7 @@ export function organizationClient(): OrganizationClientPlugin {
   const $activeOrgSignal = atom(false)
   const $activeMemberSignal = atom(false)
   const $activeMemberRoleSignal = atom(false)
-  const plugin: Omit<OrganizationClientPlugin, 'version' | '$ERROR_CODES'> = {
+  const plugin: Omit<OrganizationClientPlugin, 'version' | '$ERROR_CODES' | 'atomListeners'> & { atomListeners: ClientAtomListener[] } = {
     id: 'organization',
     // Type-level only, as in Better Auth's plugin: the server plugin it pairs with.
     $InferServerPlugin: {} as OrganizationClientPlugin['$InferServerPlugin'],
@@ -63,13 +70,18 @@ export function organizationClient(): OrganizationClientPlugin {
         signal: '$listOrg',
       },
       {
-        matcher: path => path === '/sign-out' || path.startsWith('/organization'),
+        // As in Better Auth's plugin: whatever changes the session, for the names and pictures among the members.
+        matcher: path => SESSION_PATHS.has(path) || path.startsWith('/organization'),
         signal: '$activeOrgSignal',
       },
       {
         matcher: path => path.startsWith('/organization/set-active') || path === '/organization/create' || path === '/organization/delete'
           || path === '/organization/remove-member' || path === '/organization/leave' || path === '/organization/accept-invitation',
         signal: '$sessionSignal',
+        // Every tab shares the session: have the others read it again, as
+        // Better Auth's client does after a sign-out or a changed profile. The
+        // random id makes every message a new value: storage tells of no other.
+        callback: () => getGlobalBroadcastChannel().post({ event: 'session', data: { trigger: 'updateUser' }, clientId: Math.random().toString(36).slice(2) }),
       },
       {
         matcher: path => path.includes('/organization/update-member-role') || path.startsWith('/organization/set-active'),

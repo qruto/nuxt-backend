@@ -2,14 +2,15 @@
 import { computed } from 'vue'
 import { busyAttributes } from '../../../core/a11y'
 import type { SecurityAlertsProps } from '../../../parts'
-import { alertDevice, type SignInAlert } from './security-alerts'
+import { alertDevice, alertSessions, type SignInAlert } from './security-alerts'
 import { injectSecuritySettingsContext } from './security-settings'
 
 /**
  * `<SecuritySettings>`'s Alerts section: the account's latest sign-ins from
  * a device it had not used before, and with its recovery code, each with
- * its device and time. While the session an alert opened is still signed
- * in, its row signs it out in one click; this browser's own is marked.
+ * its device and time. While the device is still signed in, its row signs
+ * it out of every session it opened in one click; this browser's own is
+ * marked.
  */
 defineOptions({ name: 'SecurityAlerts' })
 const props = defineProps<SecurityAlertsProps>()
@@ -17,9 +18,13 @@ const view = injectSecuritySettingsContext('SecurityAlerts')
 const { t, errorMessage } = view.labels
 
 const list = computed(() => props.alerts.alerts.value ?? [])
-const sessions = computed(() => view.context.value.sessions.sessions.value ?? [])
-/** The session an alert opened, while it is still signed in. */
-const sessionOf = (alert: SignInAlert) => (alert.sessionId ? sessions.value.find(row => row.id === alert.sessionId) : undefined)
+/** The sessions of an alert's device that are still signed in. */
+const live = (alert: SignInAlert) => alertSessions(alert, view.context.value.sessions.sessions.value)
+const elsewhere = (alert: SignInAlert) => live(alert).filter(session => !session.current)
+const busy = (alert: SignInAlert) => elsewhere(alert).some(session => view.busy(`session:${session.id}`))
+function signOut(alert: SignInAlert): void {
+  for (const session of elsewhere(alert)) void view.revokeSession(session)
+}
 const device = (alert: SignInAlert) => alertDevice(alert, t)
 const sentence = (alert: SignInAlert) => t(alert.recovery ? 'alertRecovery' : 'alertNewDevice', { device: device(alert), date: view.date(alert.at) })
 </script>
@@ -57,22 +62,20 @@ const sentence = (alert: SignInAlert) => t(alert.recovery ? 'alertRecovery' : 'a
         :data-state="alert.recovery ? 'recovery' : 'new-device'"
       >
         <span data-security="alert-text">{{ sentence(alert) }}</span>
-        <template v-if="sessionOf(alert)">
-          <span
-            v-if="sessionOf(alert)!.current"
-            data-security="current-badge"
-          >{{ t('thisDevice') }}</span>
-          <button
-            v-else
-            data-security="alert-revoke"
-            type="button"
-            v-bind="busyAttributes(view.busy(`session:${alert.sessionId}`))"
-            :aria-label="view.busy(`session:${alert.sessionId}`) ? undefined : t('alertSignOutNamed', { device: device(alert), date: view.date(alert.at) })"
-            @click="view.revokeSession(sessionOf(alert)!)"
-          >
-            {{ view.busy(`session:${alert.sessionId}`) ? t('revoking') : t('alertSignOut') }}
-          </button>
-        </template>
+        <button
+          v-if="elsewhere(alert).length"
+          data-security="alert-revoke"
+          type="button"
+          v-bind="busyAttributes(busy(alert))"
+          :aria-label="busy(alert) ? undefined : t('alertSignOutNamed', { device: device(alert), date: view.date(alert.at) })"
+          @click="signOut(alert)"
+        >
+          {{ busy(alert) ? t('revoking') : t('alertSignOut') }}
+        </button>
+        <span
+          v-else-if="live(alert).length"
+          data-security="current-badge"
+        >{{ t('thisDevice') }}</span>
       </li>
     </ul>
   </section>

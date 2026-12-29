@@ -59,11 +59,11 @@ const grants = {
 }
 
 /** A mutation's context for u1, signed in (or nobody, with `identity: null`), whose component reads answer from the cache above. */
-function makeCtx(identity: object | null = { subject: 'u1', email: 'u1@example.com' }) {
+function makeCtx(identity: object | null = { subject: 'u1', email: 'u1@example.com', sessionId: 's1' }) {
   const runQuery = vi.fn(async (name: unknown, args?: unknown): Promise<unknown> => {
     if (name === 'ref:getByUser') return grants
     if (name === 'ref:quotas.usage') return { claimed: { projects: 1 }, stored: {} }
-    if (name === 'ref:findOne') return (args as { model?: string }).model === 'user' ? { role: 'user', banned: false } : null
+    if (name === 'ref:findOne') return { user: { role: 'user', banned: false }, session: { userId: 'u1' } }[(args as { model: string }).model] ?? null
     return null
   })
   const runMutation = vi.fn(async (name: unknown): Promise<unknown> => {
@@ -163,7 +163,7 @@ describe('credit calls with something missing', () => {
     const ctx = makeCtx()
     await billing.refundCredits(ctx as never, { meter: 'credits', value: 2, externalId: 'gen_1' })
     // A grant of the ledger under the refund's key, so a retried refund credits once; the provider hears nothing.
-    expect(ctx.runMutation).toHaveBeenCalledWith('ref:ledger.grantCredits', { userId: 'u1', meterId: 'm_sum', amount: 2, externalId: 'refund:gen_1', source: 'grant', rollover: true })
+    expect(ctx.runMutation).toHaveBeenCalledWith('ref:ledger.grantCredits', { userId: 'u1', meterId: 'm_sum', amount: 2, externalId: 'refund:gen_1', source: 'grant', rollover: true, unspends: true })
     expect(providerFetch).not.toHaveBeenCalled()
 
     const nobody = makeCtx(null)

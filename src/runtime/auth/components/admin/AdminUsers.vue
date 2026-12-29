@@ -99,7 +99,10 @@ provideAdminUsersContext({
   banReason: users.banReason,
   withholdReason: users.withholdReason,
   banFor: users.banFor,
-  saveRole: user => act(() => users.saveRole(user), () => emit('role-changed', user.id, role.value)),
+  saveRole: (user) => {
+    const chosen = role.value
+    return act(() => users.saveRole(user), () => emit('role-changed', user.id, chosen))
+  },
   ban: user => run(() => users.ban(user), () => emit('banned', user.id)),
   unban: user => act(() => users.unban(user), () => emit('unbanned', user.id)),
   // A passkey-only account whose person lost every passkey and the recovery code.

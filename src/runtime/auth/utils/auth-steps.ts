@@ -1,7 +1,7 @@
 import { computed, ref, type ComputedRef } from 'vue'
 import { backendError } from '../../../convex/core/errors.js'
 import { useActions } from '../../core/utils/actions'
-import type { BackendError } from '../../core/utils/backend-error'
+import { type BackendError, secondsToWait } from '../../core/utils/backend-error'
 
 // What the code-driven flows share — the sign-in flow (`useLoginFlow`) and the
 // email change (`useEmailChange`): a step only advances when its call
@@ -34,18 +34,6 @@ export function checkEmail(validate: ((email: string) => boolean | string) | und
   const result = (validate ?? defaultValidateEmail)(email)
   if (result === true) return true
   return typeof result === 'string' ? result : undefined
-}
-
-/**
- * The seconds a rate-limited failure says to wait, rounded up so a countdown
- * never lets the user retry early; `null` for any other failure, or a limit
- * that gave no wait. The package's own limits send it; Better Auth's built-in
- * limiter (off unless an app turns it on) puts it in a header the client
- * drops, so its refusals have none.
- */
-function secondsToWait(failure: BackendError): number | null {
-  if (failure.code !== 'rate_limited' || typeof failure.data.retryAfter !== 'number') return null
-  return Math.max(1, Math.ceil(failure.data.retryAfter / 1000))
 }
 
 /** The state a flow's steps share, and how a step runs. */
@@ -89,7 +77,7 @@ export function stepState(): StepState {
   return {
     isPending: computed(() => running.value > 0),
     error: actions.error,
-    retryAfter: computed(() => (actions.error.value ? secondsToWait(actions.error.value) : null)),
+    retryAfter: computed(() => secondsToWait(actions.error.value)),
     run: async (step) => {
       const mine = generation
       const dropped = () => mine !== generation

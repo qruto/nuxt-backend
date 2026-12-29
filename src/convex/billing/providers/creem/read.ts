@@ -1,4 +1,4 @@
-import { claimOf, idOf, loggableId, millis, num, str, stringMetadata } from '../http.js'
+import { claimOf, idOf, loggableId, millis, num, startOf, str, stringMetadata } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
 import type { ProviderEvent, ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
@@ -81,6 +81,7 @@ export function readCreemSubscription(value: unknown): ProviderSubscription | nu
     productId,
     status,
     cancelAtPeriodEnd: data.status === 'scheduled_cancel',
+    ...startOf(creemTime(data.created_at)),
     currentPeriodStart,
     currentPeriodEnd: ended ? null : periodEnd,
     trialEnd: status === 'trialing' ? periodEnd : null,

@@ -22,6 +22,11 @@ export function isAdministratorSession(user: object | null | undefined): boolean
   return (user as { administrator?: unknown } | null | undefined)?.administrator === true
 }
 
+/** Whether the server says this administrator's session needs a passkey before any admin function answers it. */
+export function administratorNeedsPasskey(user: object | null | undefined): boolean {
+  return (user as { administratorNeedsPasskey?: unknown } | null | undefined)?.administratorNeedsPasskey === true
+}
+
 /** Whether a role field (several comma-separated, or none) holds one of `required`. */
 export function hasAnyRole(roles: string | null | undefined, required: string | readonly string[]): boolean {
   const wanted = typeof required === 'string' ? [required] : required

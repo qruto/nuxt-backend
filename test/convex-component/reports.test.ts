@@ -4,7 +4,10 @@ import { componentsGeneric, defineSchema, defineTable, makeFunctionReference, mu
 import { v } from 'convex/values'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
+import { RateLimiter } from '@convex-dev/rate-limiter'
 import { getBackendError } from '#hub/errors'
+import { CALL_METHOD, deploymentAudience, signProof, VISITOR_METHOD, withVisitor } from '../../src/convex/core/proof'
+import { DEFAULT_LIMITS } from '#hub/rate-limit'
 import type { Appeal, AdminReports } from 'nuxt-backend/ai'
 import { setupAdmin } from '#hub/admin'
 import { setupStorage } from '#hub/storage'
@@ -20,6 +23,9 @@ import { REPORTS_CONSOLE_ROWS } from '../../src/convex/components/backend/report
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), char => char.charCodeAt(0))
+
+/** The secret the app's server signs bot-check proofs with. */
+const SECRET = 'a-proof-secret-of-at-least-thirty-two-characters'
 
 /** The emails the duties sent, by template. */
 const sent: Array<{ name: string, data: Record<string, unknown> }> = []
@@ -86,11 +92,11 @@ const ref = {
   reportContent: makeFunctionReference<'mutation', { subject: Subject, reason: string, details?: string, website?: string }, null>('admin:reportContent'),
   sendNotice: makeFunctionReference<'action', Record<string, unknown>, null>('admin:sendNotice'),
   getAdminReports: makeFunctionReference<'query', Record<string, never>, AdminReports | null>('admin:getAdminReports'),
-  decideReport: makeFunctionReference<'mutation', { subject?: Subject, notice?: string, action: 'hide' | 'dismiss', reason: string, ground?: 'illegal' | 'terms' }, null>('admin:decideReport'),
+  decideReport: makeFunctionReference<'mutation', { subject?: Subject, notice?: string, action: 'hide' | 'dismiss', reason: string, ground?: 'illegal' | 'terms', removeCopies?: boolean }, null>('admin:decideReport'),
   flagCrime: makeFunctionReference<'mutation', { subject?: Subject, notice?: string, note?: string }, null>('admin:flagCrime'),
   getAppeal: makeFunctionReference<'query', { token: string }, Appeal | null>('admin:getAppeal'),
   appealDecision: makeFunctionReference<'mutation', { token: string, text: string }, null>('admin:appealDecision'),
-  decideAppeal: makeFunctionReference<'mutation', { appealId: string, outcome: 'uphold' | 'reverse', reason: string }, null>('admin:decideAppeal'),
+  decideAppeal: makeFunctionReference<'mutation', { appealId: string, outcome: 'uphold' | 'reverse', reason: string }, { restored: boolean }>('admin:decideAppeal'),
   createStrip: makeFunctionReference<'mutation', { idea: string, photo?: boolean }, string>('strips:createStrip'),
   uploadCopy: makeFunctionReference<'mutation', Record<string, never>, string>('strips:uploadCopy'),
 }
@@ -188,6 +194,7 @@ describe('the notice form', () => {
     const t = testApp()
     expect(await refusal(t.action(ref.sendNotice, notice({ goodFaith: false })))).toMatchObject({ code: 'invalid_input', data: { field: 'goodFaith' } })
     expect(await refusal(t.action(ref.sendNotice, notice({ email: undefined })))).toMatchObject({ code: 'invalid_input', data: { field: 'email' } })
+    expect(await refusal(t.action(ref.sendNotice, notice({ email: 'mo@acme..dev' })))).toMatchObject({ code: 'invalid_input', data: { field: 'email' } })
     expect(await refusal(t.action(ref.sendNotice, notice({ url: 'javascript:alert(1)' })))).toMatchObject({ code: 'invalid_input', data: { field: 'url' } })
     expect(await refusal(t.action(ref.sendNotice, notice({ details: ' ' })))).toMatchObject({ code: 'invalid_input', data: { field: 'details' } })
     // The TAKE IT DOWN Act's request is signed.
@@ -233,6 +240,26 @@ describe('the notice form', () => {
     sent.length = 0
     await t.action(ref.sendNotice, notice({ email: 'ada@example.com', url: 'https://phish.example/login' }))
     expect(sent).toEqual([{ name: 'noticeReceived', data: { email: 'ada@example.com', intimate: false } }])
+  })
+
+  test('limits notices without an address per browser, and never lets them use up what notices with one need', async () => {
+    vi.stubEnv('PROTECTION_PROOF_SECRET', SECRET)
+    vi.stubEnv('CONVEX_SITE_URL', 'https://happy-otter-123.convex.site')
+    const t = testApp()
+    const proof = async (visitor: string) => withVisitor(await signProof(SECRET, { method: VISITOR_METHOD, path: 'report', audience: deploymentAudience(), subject: visitor }), visitor)
+    const anonymous = async (visitor: string) => t.action(ref.sendNotice, notice({ reason: 'child_abuse', name: undefined, email: undefined, human: await proof(visitor) }))
+
+    // One proof sent over and over is one browser's.
+    for (let index = 0; index < 10; index++) await anonymous('AdaAdaAdaAdaAdaAdaAda0')
+    expect(await refusal(anonymous('AdaAdaAdaAdaAdaAdaAda0'))).toMatchObject({ code: 'rate_limited', data: { limit: 'report' } })
+    await anonymous('BobBobBobBobBobBobBob0')
+
+    // Their ceiling spent, a request to remove an intimate image still comes through.
+    const limits = new RateLimiter(componentsGeneric().rateLimiter as never, DEFAULT_LIMITS)
+    await t.run(ctx => limits.limit(ctx as never, 'reportAnonymousGlobal', { count: 489 }))
+    expect(await refusal(anonymous('EveEveEveEveEveEveEve0'))).toMatchObject({ code: 'rate_limited', data: { limit: 'reportAnonymousGlobal' } })
+    const human = await signProof(SECRET, { method: CALL_METHOD, path: 'report', audience: deploymentAudience(), subject: 'grace@example.com' })
+    expect(await t.action(ref.sendNotice, notice({ reason: 'intimate', signature: 'Grace Hopper', human }))).toBeNull()
   })
 
   test('places a notice sent without its thing where locate says its link points', async () => {
@@ -320,7 +347,60 @@ describe('the Reports tab', () => {
     expect(notices[1]).toMatchObject({ url: `https://elsewhere.example.com/${REPORTS_CONSOLE_ROWS - 1}`, deadline: null })
   })
 
-  test('removing an intimate image removes its identical copies, and the same bytes are never kept again', async () => {
+  test('hiding deletes nobody\'s file, whoever reported it as intimate, until an administrator chooses it on a signed request', async () => {
+    const t = testApp()
+    const author = await asUser(t)
+    const owner = await asUser(t)
+    const ada = await asUser(t)
+    const root = await asUser(t, { role: 'admin' })
+    const id = await author.mutation(ref.createStrip, { idea: 'A photo', photo: true })
+    await owner.mutation(ref.uploadCopy, {})
+    const kept = () => t.run(async ctx => (await ctx.db.system.query('_storage').collect()).length)
+    const before = await kept()
+    const hide = (fields: object = {}) => root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'hide', reason: 'It breaks our terms.', ...fields })
+
+    // One click asks for no removal: the choice is refused, and the refusal takes the hiding back with it.
+    await ada.mutation(ref.reportContent, { subject: { table: 'strips', id }, reason: 'intimate' })
+    expect(await refusal(hide({ removeCopies: true }))).toMatchObject({ code: 'invalid_input', data: { field: 'removeCopies' } })
+    expect(await strip(t, id)).not.toMatchObject({ hidden: true })
+    await hide()
+    expect(await strip(t, id)).toMatchObject({ hidden: true })
+    expect(await kept()).toBe(before)
+
+    // A signed request hides it as fast, and still deletes nothing unasked.
+    await t.action(ref.sendNotice, notice({ subject: { table: 'strips', id }, reason: 'intimate', signature: 'Grace Hopper' }))
+    expect(await refusal(root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'dismiss', reason: 'No.', removeCopies: true }))).toMatchObject({ code: 'invalid_input', data: { field: 'removeCopies' } })
+    await hide()
+    expect(await kept()).toBe(before)
+    expect(await owner.mutation(ref.uploadCopy, {})).toEqual(expect.any(String))
+  })
+
+  test('refuses to delete copies of a thing that shows no files', async () => {
+    const t = testApp()
+    const author = await asUser(t)
+    const root = await asUser(t, { role: 'admin' })
+    const id = await author.mutation(ref.createStrip, { idea: 'A fox' })
+    await t.action(ref.sendNotice, notice({ subject: { table: 'strips', id }, reason: 'intimate', signature: 'Grace Hopper' }))
+    expect(await refusal(root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'hide', reason: 'Gone.', removeCopies: true }))).toMatchObject({ code: 'invalid_input', data: { field: 'removeCopies' } })
+    expect((await root.query(ref.getAdminReports, {}))!.subjects).toHaveLength(1)
+  })
+
+  test('a notice that names one thing and links to another is listed and closed with the one it names', async () => {
+    const t = testApp()
+    const author = await asUser(t)
+    const root = await asUser(t, { role: 'admin' })
+    const named = await author.mutation(ref.createStrip, { idea: 'The one named' })
+    const linked = await author.mutation(ref.createStrip, { idea: 'The one linked', photo: true })
+    await t.action(ref.sendNotice, notice({ subject: { table: 'strips', id: linked } }))
+    await t.action(ref.sendNotice, notice({ subject: { table: 'strips', id: named }, url: `https://app.example.com/strips/${linked}`, reason: 'intimate', signature: 'Grace Hopper' }))
+
+    // The request is no part of the linked strip's decision, so it lets nothing there be deleted.
+    expect(await refusal(root.mutation(ref.decideReport, { subject: { table: 'strips', id: linked }, action: 'hide', reason: 'Harassment.', removeCopies: true }))).toMatchObject({ code: 'invalid_input', data: { field: 'removeCopies' } })
+    await root.mutation(ref.decideReport, { subject: { table: 'strips', id: linked }, action: 'hide', reason: 'Harassment.' })
+    expect((await root.query(ref.getAdminReports, {}))!.subjects).toEqual([expect.objectContaining({ subject: { table: 'strips', id: named }, open: 1, reasons: { intimate: 1 } })])
+  })
+
+  test('deleting an intimate image with its identical copies, on a signed request, keeps the same bytes out for good', async () => {
     const t = testApp()
     const author = await asUser(t)
     const other = await asUser(t)
@@ -328,7 +408,7 @@ describe('the Reports tab', () => {
     const id = await author.mutation(ref.createStrip, { idea: 'A photo', photo: true })
     const copy = await other.mutation(ref.uploadCopy, {})
     await t.action(ref.sendNotice, notice({ subject: { table: 'strips', id }, reason: 'intimate', signature: 'Grace Hopper' }))
-    await root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'hide', reason: 'An intimate image shared without consent.', ground: 'illegal' })
+    await root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'hide', reason: 'An intimate image shared without consent.', ground: 'illegal', removeCopies: true })
     const files = await t.run(ctx => ctx.db.system.query('_storage').collect())
     expect(files).toEqual([])
     expect(copy).toEqual(expect.any(String))
@@ -356,8 +436,13 @@ describe('appeals', () => {
     const [appeal] = (await root.query(ref.getAdminReports, {}))!.appeals
     expect(appeal).toMatchObject({ text: 'The fox is my own character.', subject: { table: 'strips', id }, described: { title: 'A fox' } })
     sent.length = 0
-    await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'reverse', reason: 'It is the author\'s own character.' })
+    expect(await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'reverse', reason: 'It is the author\'s own character.' })).toEqual({ restored: true })
     expect(restored).toEqual([id])
+    // A report dismissed later finds nothing left to show again.
+    await ada.mutation(ref.reportContent, { subject: { table: 'strips', id }, reason: 'spam' })
+    await root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'dismiss', reason: 'Not spam.' })
+    expect(restored).toEqual([id])
+    sent.splice(1)
     expect(await strip(t, id)).toMatchObject({ hidden: false })
     expect(sent).toEqual([{ name: 'appealDecided', data: { email: 'ada@example.com', title: 'A fox', outcome: 'reversed', reason: 'It is the author\'s own character.' } }])
     expect(await t.query(ref.getAppeal, { token })).toMatchObject({ appeal: { status: 'reversed', reason: 'It is the author\'s own character.' } })
@@ -376,10 +461,29 @@ describe('appeals', () => {
     await t.action(ref.sendNotice, notice({ subject: { table: 'strips', id }, reason: 'intimate', signature: 'Grace Hopper' }))
 
     const [appeal] = (await root.query(ref.getAdminReports, {}))!.appeals
-    await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'reverse', reason: 'It is the author\'s own character.' })
+    expect(await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'reverse', reason: 'It is the author\'s own character.' })).toEqual({ restored: false })
     expect(restored).toEqual([])
     expect(await strip(t, id)).toMatchObject({ hidden: true })
     expect((await root.query(ref.getAdminReports, {}))!.subjects).toEqual([expect.objectContaining({ subject: { table: 'strips', id }, open: 1, reasons: { intimate: 1 }, deadline: expect.any(Number) })])
+  })
+
+  test('reversing a decision on content deleted since still closes the appeal and tells the author', async () => {
+    const t = testApp()
+    const author = await asUser(t, { email: 'ada@example.com' })
+    const ada = await asUser(t)
+    const root = await asUser(t, { role: 'admin' })
+    const id = await author.mutation(ref.createStrip, { idea: 'A fox' })
+    await ada.mutation(ref.reportContent, { subject: { table: 'strips', id }, reason: 'abuse' })
+    await root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'hide', reason: 'Looks like harassment.' })
+    await t.mutation(ref.appealDecision, { token: appealToken(), text: 'It is my own character.' })
+    await t.run(async ctx => ctx.db.delete(id as never))
+
+    const [appeal] = (await root.query(ref.getAdminReports, {}))!.appeals
+    sent.length = 0
+    await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'reverse', reason: 'It is the author\'s own character.' })
+    expect(restored).toEqual([])
+    expect(sent).toEqual([expect.objectContaining({ name: 'appealDecided', data: expect.objectContaining({ email: 'ada@example.com', outcome: 'reversed' }) })])
+    expect((await root.query(ref.getAdminReports, {}))!.appeals).toEqual([])
   })
 
   test('reversing an intimate-image removal lets the same bytes be uploaded again', async () => {
@@ -388,13 +492,76 @@ describe('appeals', () => {
     const root = await asUser(t, { role: 'admin' })
     const id = await author.mutation(ref.createStrip, { idea: 'A photo', photo: true })
     await t.action(ref.sendNotice, notice({ subject: { table: 'strips', id }, reason: 'intimate', signature: 'Grace Hopper' }))
-    await root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'hide', reason: 'An intimate image shared without consent.', ground: 'illegal' })
+    await root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'hide', reason: 'An intimate image shared without consent.', ground: 'illegal', removeCopies: true })
     expect(await refusal(author.mutation(ref.uploadCopy, {}))).toMatchObject({ code: 'invalid_input', data: { reason: 'removed_copy' } })
     await t.mutation(ref.appealDecision, { token: appealToken(), text: 'It is a photo of me, shared by me.' })
     const [appeal] = (await root.query(ref.getAdminReports, {}))!.appeals
     await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'reverse', reason: 'The author showed it is their own.' })
     expect(restored).toEqual([id])
     expect(await author.mutation(ref.uploadCopy, {})).toEqual(expect.any(String))
+  })
+
+  describe('reversed while the thing is reported again', () => {
+    /** A photo removed with its copies on a signed request, its author's appeal waiting, and a new notice against it. */
+    async function reportedAgain() {
+      const t = testApp()
+      const author = await asUser(t)
+      const root = await asUser(t, { role: 'admin' })
+      const id = await author.mutation(ref.createStrip, { idea: 'A photo', photo: true })
+      const subject = { table: 'strips', id }
+      const decide = (action: 'hide' | 'dismiss', removeCopies?: boolean) => root.mutation(ref.decideReport, { subject, action, reason: 'Looked at.', ...(removeCopies ? { removeCopies } : {}) })
+      const report = () => t.action(ref.sendNotice, notice({ subject, reason: 'intimate', signature: 'Grace Hopper' }))
+      /** Appeal the latest decision that hid it, and have the appeal granted. */
+      const reverse = async () => {
+        const url = sent.findLast(mail => mail.name === 'contentRestricted')!.data.appealUrl as string
+        await t.mutation(ref.appealDecision, { token: url.slice(url.indexOf('#appeal=') + '#appeal='.length), text: 'It is my own photo.' })
+        const [appeal] = (await root.query(ref.getAdminReports, {}))!.appeals
+        return root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'reverse', reason: 'It is the author\'s own.' })
+      }
+      await report()
+      await decide('hide', true)
+      await report()
+      return { t, author, id, decide, report, reverse }
+    }
+
+    test('dismissing the new report shows it again and lets its bytes be uploaded, once', async () => {
+      const { t, author, id, decide, report, reverse } = await reportedAgain()
+      expect(await reverse()).toEqual({ restored: false })
+      expect(await refusal(author.mutation(ref.uploadCopy, {}))).toMatchObject({ code: 'invalid_input', data: { reason: 'removed_copy' } })
+      await decide('dismiss')
+      expect(await strip(t, id)).toMatchObject({ hidden: false })
+      expect(await author.mutation(ref.uploadCopy, {})).toEqual(expect.any(String))
+      await report()
+      await decide('dismiss')
+      expect(restored).toEqual([id])
+    })
+
+    test('hiding it again keeps it hidden, whatever is dismissed after, until that decision is reversed too', async () => {
+      const { t, author, id, decide, report, reverse } = await reportedAgain()
+      await reverse()
+      await decide('hide')
+      await report()
+      await decide('dismiss')
+      expect(await strip(t, id)).toMatchObject({ hidden: true })
+      expect(await reverse()).toEqual({ restored: true })
+      // The first decision blocked the bytes, and it was reversed as well.
+      expect(await author.mutation(ref.uploadCopy, {})).toEqual(expect.any(String))
+    })
+
+    test('dismissing it before the appeal is decided restores nothing: the decision that hid it stands', async () => {
+      const { t, id, decide, reverse } = await reportedAgain()
+      await decide('dismiss')
+      expect(await strip(t, id)).toMatchObject({ hidden: true })
+      expect(await reverse()).toEqual({ restored: true })
+    })
+
+    test('a thing deleted meanwhile leaves nothing to restore, and its reports can still be dismissed', async () => {
+      const { t, id, decide, reverse } = await reportedAgain()
+      await reverse()
+      await t.run(ctx => ctx.db.delete(id as never))
+      expect(await decide('dismiss')).toBeNull()
+      expect(restored).toEqual([])
+    })
   })
 
   test('a decision can no longer be appealed after six months', async () => {

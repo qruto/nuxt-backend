@@ -29,6 +29,13 @@ vi.mock('../../src/diagnostics/engine', async importOriginal => ({
   }),
 }))
 
+/** The `BACKEND_ENVIRONMENT` production answers with. */
+const production = vi.hoisted(() => ({ environment: null as string | null }))
+vi.mock('../../src/env-push', async importOriginal => ({
+  ...await importOriginal<typeof import('../../src/env-push')>(),
+  deploymentBackendEnvironment: vi.fn(async () => production.environment),
+}))
+
 vi.mock('../../src/cli/billing', async importOriginal => ({
   ...await importOriginal<typeof import('../../src/cli/billing')>(),
   runBillingSync: vi.fn(async (_rootDir: string, options: unknown) => {
@@ -47,6 +54,7 @@ afterEach(() => {
   engine.findings = []
   engine.scopes = []
   sync.options = []
+  production.environment = null
   process.exitCode = undefined
   vi.restoreAllMocks()
 })
@@ -73,7 +81,27 @@ describe('billing check', () => {
     expect(result.data.differences.map(entry => entry.key)).toEqual(['studio', 'legacy', 'billing'])
     expect(result.errors).toEqual([{ code: 'billing-differs', message: 'The provider differs from the catalog: studio (would-create product), legacy (drift product), billing (would-create webhook)', fix: 'npx nuxt-backend billing sync --prod --yes' }])
     expect(result.next).toEqual(['npx nuxt-backend billing sync --prod --yes'])
-    expect(sync.options).toEqual([{ dryRun: true, environment: 'production' }])
+    expect(sync.options).toEqual([{ dryRun: true, environment: 'production', production: true }])
+  })
+
+  it('reads a demo\'s production against the sandbox it bills in, and names the sync that keeps to it', async () => {
+    production.environment = 'sandbox'
+    sync.result = planned([{ action: 'would-create', kind: 'product', key: 'studio' }])
+    const result = await billingCheck('/app', { prod: true })
+    expect(sync.options).toEqual([{ dryRun: true, environment: 'sandbox', production: true }])
+    expect(result.next).toEqual(['npx nuxt-backend billing sync --prod --env sandbox --yes'])
+  })
+
+  it('fails when the provider has no webhook endpoint for a deployment that holds a secret, and passes on Creem\'s, which it can\'t read', async () => {
+    const url = 'https://happy-otter-123.convex.site/billing/events'
+    const skipped = (secret: 'kept' | 'none', note: string): BillingSyncRun => {
+      const run = planned([{ action: 'warn', kind: 'webhook', key: url, note }])
+      return { ...run, data: { ...run.data, webhook: { url, action: 'skipped', secret, note } } }
+    }
+    sync.result = skipped('kept', 'not created')
+    expect((await billingCheck('/app', { prod: false })).errors).toEqual([{ code: 'billing-endpoint', message: `The provider has no webhook endpoint at ${url}, so no billing event reaches the deployment.`, fix: 'npx nuxt-backend billing sync --force' }])
+    sync.result = skipped('none', 'add it in the dashboard')
+    expect(await billingCheck('/app', { prod: false })).toMatchObject({ errors: [], data: { warnings: [{ action: 'warn', kind: 'webhook' }] } })
   })
 
   it('names drift alone as a difference that billing sync leaves, with no sync to run', async () => {
@@ -119,5 +147,11 @@ describe('npx nuxt-backend billing check', () => {
     expect(printed).toContain('would-update webhook  https://happy-otter-123.convex.site/billing/events — turned off at the provider')
     expect(printed).toContain('→ npx nuxt-backend billing sync')
     expect(sync.options).toEqual([{ dryRun: true }])
+  })
+
+  it('prints what the plan warns of', async () => {
+    sync.result = planned([{ action: 'warn', kind: 'discount', key: 'launch', note: '2 discounts at the provider carry this key' }])
+    expect(await run()).toContain('warn         discount launch — 2 discounts at the provider carry this key')
+    expect(process.exitCode).toBeUndefined()
   })
 })

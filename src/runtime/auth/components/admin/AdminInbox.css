@@ -53,8 +53,14 @@
     font-size: 0.9em;
   }
 
-  [data-admin='inbox-delivery'][data-state='failed'] {
+  [data-admin='inbox-delivery'][data-state='failed'],
+  [data-admin='inbox-unverified'],
+  [data-admin='inbox-warning'] {
     color: var(--bk-error);
+  }
+
+  [data-admin='inbox-unverified'] {
+    font-size: 0.9em;
   }
 
   [data-admin='inbox-open'] {
@@ -77,8 +83,11 @@
 
   [data-admin='inbox-subject'],
   [data-admin='inbox-from'],
+  [data-admin='inbox-warning'],
+  [data-admin='inbox-to'],
   [data-admin='inbox-hint'] {
     margin: 0;
+    overflow-wrap: anywhere;
   }
 
   [data-admin='inbox-reply'] {

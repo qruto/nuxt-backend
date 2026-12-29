@@ -5,8 +5,10 @@ import type { PricingInterval } from '../composables/use-pricing'
 import { usePricingTable, type PricingSuccessUrls } from '../composables/use-pricing-table'
 import { busyAttributes } from '../../core/a11y'
 import { returnFocus } from '../../core/utils/focus-return'
+import { useFormerPlanNote } from '../utils/former-plan'
 import { useMeterUnit } from '../utils/meter-unit'
 import type { CreditPack, PricingContact, PricingPlan } from '../../config'
+import FormerPlanNote from './FormerPlanNote.vue'
 import { providePricingTableContext, type PlanAction, type PricingSlotContext, type PricingTableSlots, type ResolvedPlan } from './pricing-table'
 import type { BackendError } from '../../core/utils/backend-error'
 
@@ -27,7 +29,7 @@ import type { BackendError } from '../../core/utils/backend-error'
  *
  * A subscriber's switch to another plan or billing period asks first, in
  * one step: the price it moves to, when the switch happens (a yearly price
- * left for a monthly one waits for the paid year's end) and how the
+ * left for a monthly one, or a dearer price for a cheaper one, waits for the paid period's end) and how the
  * period's difference is settled (`useBilling().changeOf`), then switches
  * settling it at once (`proration: 'invoice'`), whatever the provider's
  * default. The price it states is in the subscription's own currency,
@@ -214,6 +216,9 @@ onMounted(() => {
   })
 })
 
+// Someone the provider before this one still bills can buy a second plan here: the table says so first.
+const { note: formerNote, contact: formerContact } = useFormerPlanNote(billing, plan => resolvedPlans.value.find(card => card.key === plan)?.name, () => t('formerPlan'))
+const formerText = computed(() => (onSale.value && !billing.isSubscribed.value && formerNote.value?.endsAt === null ? t('formerBilled', formerNote.value.words) : null))
 const listsPacks = computed(() => onSale.value && props.showPacks && resolvedPacks.value.length > 0)
 const busy = table.isLoading
 </script>
@@ -250,6 +255,12 @@ const busy = table.isLoading
     >
       {{ t('paymentFailed') }}
     </p>
+    <FormerPlanNote
+      area="pricing"
+      :text="formerText"
+      :contact="formerContact"
+      :contact-text="t('formerContact')"
+    />
     <template v-if="switchesInterval">
       <slot
         name="interval"

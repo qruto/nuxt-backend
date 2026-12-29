@@ -373,6 +373,21 @@ describe('the billing section\'s states, on the fake provider', () => {
     expect(await current(ada)).toMatchObject({ plan: 'pro' })
   })
 
+  test('a pause that has not started is taken back at no charge, and the plan renews', async () => {
+    const ada = await subscribed()
+    const resumesAt = Date.now() + 60 * 24 * 3600_000
+    await ada.action(fn<'action'>('backend:pauseSubscription'), { resumesAt })
+    await settle()
+    expect(await current(ada)).toMatchObject({ status: 'active', resumesAt })
+    const charges = Object.keys(fake.state.orders).length
+    await ada.action(fn<'action'>('backend:resumeSubscription'), {})
+    await settle()
+    expect(await current(ada)).toMatchObject({ status: 'active', resumesAt: null })
+    expect(Object.keys(fake.state.orders)).toHaveLength(charges)
+    await clock('renew')
+    expect(await current(ada)).toMatchObject({ status: 'active' })
+  })
+
   test('a pause takes effect when the period ends, and resuming starts a new, charged period', async () => {
     const ada = await subscribed()
     // A pause on Polar ends on a date.
@@ -521,9 +536,11 @@ describe('plan quotas, on the fake provider', () => {
     expect(await ada.mutation(fn<'mutation'>('projects:create'), { amount: 500 })).toEqual(projects('unlimited', 510))
     // Its other quota is still a number.
     expect(await refusal(ada.mutation(fn<'mutation'>('projects:create'), { quota: 'exports', amount: 6 }))).toMatchObject({ code: 'quota_exceeded', data: { limit: 5, plans: [] } })
-    // Back down below what is held: nothing more fits until enough is released.
-    await ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro' })
+    // Back down below what is held: the paid period keeps its limit, then nothing more fits until enough is released.
+    await ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro', proration: 'invoice' })
     await settle()
+    expect(await quotas(ada)).toMatchObject({ projects: { limit: 'unlimited', used: 510 } })
+    await clock('renew')
     expect(await quotas(ada)).toMatchObject({ projects: { limit: 10, used: 510 } })
     expect(await refusal(ada.mutation(fn<'mutation'>('projects:create'), {}))).toMatchObject({ code: 'quota_exceeded', data: { limit: 10, used: 510, plans: ['team'] } })
   })

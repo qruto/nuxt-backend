@@ -102,7 +102,7 @@ One email in an `defineEmailSequence` drip.
 interface EmailSequenceStep<Data> {
   after: number // Delay before this step
   // Build the email for this step
-  email: (data: Data, context: EmailRenderContext) => EmailMessage | null
+  email: (data: Data, context: EmailRenderContext) => EmailMessage & { topic?: string } | null
 }
 ```
 
@@ -163,7 +163,7 @@ interface InboundMessage {
   to: string // The address it came to
   subject: string
   text: string | null
-  html: string | null
+  html: string | null // The HTML part
   attachments: { name: string, size: number | null }[] // Each attachment's name and size
   receivedAt: number // When the mail arrived, as epoch ms
   // What the provider's checks of the sender answered

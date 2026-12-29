@@ -29,7 +29,7 @@ export interface Failure {
 export const EXIT_CODES = {
   0: 'done; warnings are allowed',
   1: 'a check or a run failed',
-  2: 'usage, or a refusal: an unknown flag, a missing input, `--prod` without `--yes`, a deploy key for another deployment',
+  2: 'usage, or a refusal: an unknown flag, a missing input, `--prod` without `--yes`, a deployment the flags do not name',
   3: 'it needs a person: a sign-in, or a step in a provider\'s dashboard',
   4: 'a provider or the deployment did not answer: run it again',
   130: 'interrupted',

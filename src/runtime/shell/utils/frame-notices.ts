@@ -5,9 +5,9 @@ import { useMaintenanceNotice } from '../../flags/composables/use-flags'
 
 // Whether the frame of a ready-made page places `<BackendNotices>`: while a
 // notice that holds for every page applies, an administrator's visit, the
-// app's maintenance or the account's scheduled deletion. Read cheaply in the frame's setup, so a page with no
-// notice stays its `<main>` alone, one root element (a page transition
-// needs one); the region then shows every notice that applies.
+// app's maintenance or the account's scheduled deletion. Read cheaply in the
+// frame's setup, so a page with no notice has no region for one; the region
+// then shows every notice that applies.
 
 /**
  * Whether a notice the frame answers for applies now: the visit from the

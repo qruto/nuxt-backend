@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { Webhook } from 'standardwebhooks'
 import { describe, expect, it } from 'vitest'
 import { createDodoProvider, DODO_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/dodo/index'
-import { readDodoOrder, readDodoRefund } from '../../src/convex/billing/providers/dodo/read'
+import { readDodoOrder, readDodoRefund, readDodoSubscription } from '../../src/convex/billing/providers/dodo/read'
 import type { ProviderEvent, ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
@@ -413,6 +413,7 @@ describe('dodo, as the test host recorded it', () => {
       productId: STUDIO,
       status: 'active',
       cancelAtPeriodEnd: false,
+      startedAt: time(sub.monthly.created_at),
       currentPeriodStart: time('2026-12-01T10:46:32.197Z'),
       currentPeriodEnd: time('2027-01-01T10:46:56.402Z'),
       trialEnd: null,
@@ -431,6 +432,11 @@ describe('dodo, as the test host recorded it', () => {
     expect(await adapter.getSubscription(text(sub.cancelled.subscription_id))).toMatchObject({ status: 'ended', endedAt: time(sub.cancelled.cancelled_at), currentPeriodEnd: null, cancelAtPeriodEnd: false, pendingChange: null })
     // Bought with a day's trial and charged since: active, and the trial ended a day after it was made.
     expect(await adapter.getSubscription(text(sub.trial.subscription_id))).toMatchObject({ status: 'active', trialEnd: time(sub.trial.created_at) + DAY, entityId: entityOf(sub.trial) })
+  })
+
+  it('reads why the customer cancelled, when they said', () => {
+    expect(readDodoSubscription({ ...sub.monthly, cancellation_feedback: 'too_expensive' })).toMatchObject({ cancellationReason: 'too_expensive' })
+    expect(readDodoSubscription(sub.monthly)).not.toHaveProperty('cancellationReason')
   })
 
   it('reads a subscription in the list as the one read by id', async () => {
@@ -788,6 +794,17 @@ describe('dodo, on the wire', () => {
     expect(sentBody(made.sent[0]!)).toEqual({ email: entity.email, name: 'delivered+wire', metadata: { entity_id: 'entity_1', entity_kind: 'user' } })
   })
 
+  it('ends the page of a checkout with a trial in an hour, while the trial is held for it, and leaves Dodo\'s day to any other', async () => {
+    const { adapter, sent } = dodo(() => ({ session_id: 'cks_1', checkout_url: 'https://test.checkout.dodopayments.com/session/cks_1' }))
+    const open = { productId: 'pdt_a', kind: 'subscription' as const, entity, successUrl: 'https://app.example/thanks', idempotencyKey: 'checkout-1' }
+    const before = Date.now()
+    const { expiresAt } = await adapter.createCheckout({ ...open, trialDays: 7 })
+    expect(sentBody(sent[0]!)).toMatchObject({ session_expires_in_minutes: 60 })
+    expect(expiresAt! - before).toBeGreaterThanOrEqual(3600_000)
+    expect(await adapter.createCheckout(open)).toMatchObject({ expiresAt: null })
+    expect(sentBody(sent[1]!)).not.toHaveProperty('session_expires_in_minutes')
+  })
+
   it('changes a plan at once with proration, or at the next billing date for the new plan\'s whole price, and reads the subscription after it', async () => {
     const { adapter, sent, calls } = dodo(route => route === 'GET subscriptions/:id' ? state : { status: 'succeeded' })
     await adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'immediately' })
@@ -795,6 +812,10 @@ describe('dodo, on the wire', () => {
     expect(sentBody(sent[0]!)).toEqual({ product_id: 'pdt_b', quantity: 1, proration_billing_mode: 'prorated_immediately', effective_at: 'immediately', on_payment_failure: 'prevent_change', cancel_scheduled_change_plan: true })
     await adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'next_period' })
     expect(sentBody(sent[2]!)).toEqual({ product_id: 'pdt_b', quantity: 1, proration_billing_mode: 'full_immediately', effective_at: 'next_billing_date', on_payment_failure: 'prevent_change', cancel_scheduled_change_plan: true })
+    // Free in a trial, but only while Dodo itself says one runs.
+    await adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'immediately', trial: 'keep' })
+    expect(calls().slice(4)).toEqual(['GET /subscriptions/sub_1', 'POST /subscriptions/sub_1/change-plan', 'GET /subscriptions/sub_1'])
+    expect(sentBody(sent[5]!)).toMatchObject({ proration_billing_mode: 'prorated_immediately' })
     // A change Dodo refuses is not followed by a read.
     const refusing = dodo(() => refused(422, 'INVALID_REQUEST'))
     expect(await rejection(refusing.adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'immediately' }))).toMatchObject({ statusCode: 422, code: 'INVALID_REQUEST' })
@@ -969,6 +990,17 @@ describe('dodo events', () => {
       expect(await eventOf(type, pay.failedRenewal), type).toEqual({ type: 'ignored', providerType: type })
     }
     expect(DODO_WEBHOOK_EVENTS).toHaveLength(21)
+  })
+
+  it('reads whose address a customer has, and starts a checkout for nobody where none is known', async () => {
+    const found = dodo(() => ({ customer_id: 'cus_1', email: 'ada@example.com' }))
+    expect(await found.adapter.customers.emailOf!('cus_1')).toBe('ada@example.com')
+    expect(found.sent[0]!.url.pathname).toBe('/customers/cus_1')
+    expect(await dodo(() => refused(404)).adapter.customers.emailOf!('cus_1')).toBeNull()
+    await expect(dodo(() => refused(500)).adapter.customers.emailOf!('cus_1')).rejects.toMatchObject({ statusCode: 500 })
+    const open = dodo(() => ({ session_id: 'cks_1', checkout_url: 'https://checkout.example/cks_1' }))
+    await open.adapter.createCheckout({ productId: 'pdt_a', kind: 'one_time', entity: { id: 'entity_1', kind: 'user', email: '' }, successUrl: 'https://app.example/thanks', idempotencyKey: 'row_1' })
+    expect(sentBody(open.sent.at(-1)!)).not.toHaveProperty('customer')
   })
 
   it('dates an ended subscription by its cancellation, by its term for one that expired, and by its creation for one that never started', async () => {

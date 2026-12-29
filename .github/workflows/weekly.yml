@@ -231,8 +231,8 @@ jobs:
         run: |
           title='ci: upstream watch'
           existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
-            --json number,title,body \
-            --jq "[.[] | select(.title == \"$title\")][0] // empty")
+            --json number,title,body,author \
+            --jq "[.[] | select(.title == \"$title\" and .author.login == \"app/github-actions\")][0] // empty")
           if [ -z "$existing" ]; then
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$BODY"
             exit 0
@@ -288,10 +288,11 @@ jobs:
           # match an unrelated issue that happens to mention "weekly drift".
           # `--label` is no good either: it matches nothing until the label
           # exists, and the way that fails is by opening a second issue every
-          # Monday.
+          # Monday. Only an issue this workflow opened counts: anyone may give
+          # one of their own the same title.
           existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
-            --json number,title \
-            --jq '[.[] | select(.title == "ci: weekly drift")][0].number // empty')
+            --json number,title,author \
+            --jq '[.[] | select(.title == "ci: weekly drift" and .author.login == "app/github-actions")][0].number // empty')
           if [ -n "$existing" ]; then
             gh issue comment --repo "$GITHUB_REPOSITORY" "$existing" --body "$body"
           else

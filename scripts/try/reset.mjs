@@ -33,7 +33,7 @@ async function main() {
   try {
     if (holder === 'down' || !await deploymentAnswers(site).catch(() => false)) {
       log('Starting the local deployment for the reset…')
-      // fallow-ignore-next-line security-sink -- the repository's own convex binary, no shell, fixed arguments; verified 2026-10-19
+      // fallow-ignore-next-line security-sinks -- the repository's own convex binary, no shell, fixed arguments; verified 2026-10-19
       const convexDev = spawn(bin('convex'), ['dev', '--typecheck', 'disable', '--tail-logs', 'disable'], { cwd: websiteDir, env: childEnv(), stdio: ['ignore', 'ignore', 'inherit'], detached: true })
       stops.push(() => new Promise((done) => {
         convexDev.once('exit', done)

@@ -10,13 +10,15 @@ export const vAiRequest = v.object({
   entityId: v.string(),
   /** The signed-in caller (for member attribution inside workspaces). */
   userId: v.string(),
-  /** JSON-encoded handler args. */
+  /** JSON-encoded handler args; empty once the stream is over. */
   args: v.string(),
   meterId: v.optional(v.string()),
   cost: v.number(),
   externalId: v.string(),
   status: v.union(v.literal('reserved'), v.literal('streaming'), v.literal('settled'), v.literal('released')),
   createdAt: v.number(),
+  /** Deletes the stream's text in the app's streaming component, once this row goes; a row from before 0.8 has none. */
+  remove: v.optional(v.string()),
 })
 
 /** A knowledge document, as the `aiDocuments` table stores it. */
@@ -296,6 +298,7 @@ export const reportTables = {
     .index('kind_status_subject', ['kind', 'status', 'subject'])
     .index('kind_status_subject_reason', ['kind', 'status', 'subject', 'reason'])
     .index('hint_status', ['hint.table', 'hint.id', 'status'])
+    .index('hint_status_reason', ['hint.table', 'hint.id', 'status', 'reason'])
     .index('notifierEmail', ['notifier.email'])
     .index('crimeBy', ['crime.by'])
     .index('status_closedAt', ['status', 'closedAt']),
@@ -317,6 +320,7 @@ export const reportTables = {
     appealTokenHash: v.optional(v.string()),
   })
     .index('subject', ['subject'])
+    .index('subject_action', ['subject', 'action'])
     .index('appealTokenHash', ['appealTokenHash'])
     .index('by', ['by'])
     .index('authorId', ['authorId'])
@@ -326,6 +330,8 @@ export const reportTables = {
     /** What the author wrote; absent once the author was erased. */
     text: v.optional(v.string()),
     status: v.union(v.literal('open'), v.literal('upheld'), v.literal('reversed')),
+    /** Reversed while the content was reported or hidden again, so it was not shown again: dismissing those reports shows it. */
+    withheld: v.optional(v.boolean()),
     reason: v.optional(v.string()),
     by: v.optional(v.string()),
     createdAt: v.number(),
@@ -335,7 +341,7 @@ export const reportTables = {
     .index('status', ['status'])
     .index('by', ['by']),
   blockedFiles: defineTable({
-    /** The SHA-256 of a removed image's bytes, hex. */
+    /** The SHA-256 a removed image's record held, hex. */
     sha256: v.string(),
     decision: v.optional(v.id('reportDecisions')),
     at: v.number(),
@@ -349,6 +355,14 @@ export const vJobStatus = v.union(v.literal('queued'), v.literal('running'), v.l
 
 /** How far a running job is: steps done of the total, and what it does now. */
 export const vJobProgress = v.object({ done: v.number(), total: v.number(), label: v.optional(v.string()) })
+
+/** What a running job's steps made (`JobMade` in `ai/jobs-policy.ts`): what a cancel charges a kind charged by output for. */
+export const vJobMade = v.object({
+  running: v.number(),
+  steps: v.number(),
+  reported: v.number(),
+  width: v.number(),
+})
 
 /** A queued job's credit hold: the reservation `reserveCredits({ hold })` made, as plain data. */
 export const vJobHold = v.object({
@@ -440,6 +454,8 @@ export const jobTables = {
     /** Attempts of its steps, the throttled ones included. */
     attempts: v.number(),
     progress: v.optional(vJobProgress),
+    /** What its steps made so far. Absent until its first one starts. */
+    made: v.optional(vJobMade),
     result: v.optional(v.any()),
     /** Why it failed, as a catalog error payload: what the person sees. */
     error: v.optional(v.any()),
@@ -456,10 +472,14 @@ export const jobTables = {
     .index('by_status_and_score', ['status', 'score'])
     // Each owner's waiting jobs in score order: the line read owner by owner past one owner's backlog.
     .index('by_status_and_owner_and_score', ['status', 'owner', 'score'])
+    // Each tier's waiting jobs in score order: the ones its dedicated slots are kept for, however long the line ahead of them.
+    .index('by_status_and_rank_and_score', ['status', 'rank', 'score'])
     .index('by_owner_and_status', ['owner', 'status'])
     .index('by_userId', ['userId'])
     .index('by_visitor_and_status', ['visitor', 'status'])
     .index('by_workflowId', ['workflowId'])
+    // The refunds under way, the longest unanswered first: what the sweep tries again.
+    .index('by_refundOwed_and_refundAt', ['refundOwed', 'refundAt'])
     .index('by_deadLetter_and_endedAt', ['deadLetter', 'endedAt'])
     .index('by_status_and_endedAt', ['status', 'endedAt']),
   /**
@@ -491,6 +511,8 @@ export const jobTables = {
     wake: v.optional(v.string()),
     /** When the queue's next sweep is due. Past or absent: none is on its way, and the next job arms one. */
     sweepAt: v.optional(v.number()),
+    /** The owner at whom the last pick ran out of reads, going owner by owner past a long line: the next goes on from there. */
+    walked: v.optional(v.string()),
   }),
   // The next starts of the line, one row a pick writes: everyone who waits
   // reads their place from it, never the line itself.

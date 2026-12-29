@@ -6,7 +6,7 @@ import { backendError } from '../../../convex/core/errors.js'
 import type { NoticeInput } from '../../../convex/ai/reports/index.js'
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from '../../../convex/ai/reports/rules.js'
 import { useActiveLocale } from '../../core/utils/active-locale'
-import { type BackendError, failureOf, isTransient } from '../../core/utils/backend-error'
+import { type BackendError, failureOf, isTransient, secondsToWait } from '../../core/utils/backend-error'
 import { defineBindings } from '../../core/utils/bindings'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { usePagePath } from '../../core/composables/use-page-path'
@@ -236,9 +236,9 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
   function defaultAddress(): string {
     const given = toValue(options.url)?.trim()
     if (given) return given
-    const asked = queryText(route.query.url)
-    if (asked) return asked
-    return reportPage.value && route.path === reportPage.value ? '' : pageAddress()
+    // Only there: any other page's `?url=` is whatever its link says.
+    const onReportPage = Boolean(reportPage.value) && route.path.replace(/(.)\/$/, '$1') === reportPage.value
+    return onReportPage ? queryText(route.query.url) ?? '' : pageAddress()
   }
 
   const url = ref(defaultAddress())
@@ -264,10 +264,7 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
     const field = error.value?.code === 'invalid_input' ? error.value.data.field : null
     return FIELDS.includes(field as ReportField) ? field as ReportField : null
   })
-  const retryAfter = computed(() => {
-    const failure = error.value
-    return failure?.code === 'rate_limited' && typeof failure.data.retryAfter === 'number' ? Math.ceil(failure.data.retryAfter / 1000) : null
-  })
+  const retryAfter = computed(() => secondsToWait(error.value))
   const noticePath = computed(() => {
     const page = reportPage.value
     const thing = toValue(subject)
@@ -313,7 +310,10 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
     return null
   }
 
-  async function deliver(thing: ReportFormSubject | null | undefined, chosen: ReportReason): Promise<void> {
+  // Starting over opens a new generation: a send of an older one says nothing on the form.
+  let generation = 0
+
+  async function deliver(thing: ReportFormSubject | null | undefined, chosen: ReportReason, current: () => boolean): Promise<void> {
     const trimmed = details.value.trim()
     if (mode === 'quick') {
       await flag!({ subject: { table: thing!.table, id: thing!.id }, reason: chosen, ...(trimmed ? { details: trimmed } : {}), ...(website.value ? { website: website.value } : {}) })
@@ -335,7 +335,7 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
       human: await human.token('report', address ? address.toLowerCase() : undefined),
     })
     // A form that filled the honeypot is told it was received, never that a decision will follow.
-    anonymous.value = !address || Boolean(website.value)
+    if (current()) anonymous.value = !address || Boolean(website.value)
   }
 
   /** Resolves once the session has been read. */
@@ -350,33 +350,50 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
     })
   }
 
+  /** Why a quick report cannot go, once the session has been read. */
+  function quickRefusal(thing: ReportFormSubject | null | undefined) {
+    if (!isSignedIn.value) return backendError('unauthenticated', {}, '[nuxt-backend] Sign in to report content, or use the report form.')
+    if (!thing) return backendError('invalid_input', { field: 'subject' }, '[nuxt-backend] A quick report names the thing: pass it as `{ table, id }`.')
+  }
+
+  /** The error for an app whose backend does not export the function this form sends with. */
+  function missingSender() {
+    const [run, name] = mode === 'quick' ? [flag, 'reportContent'] : [notify, 'sendNotice']
+    return run ? undefined : missingFunction(name, 'useReportForm()', 'admin.reports')
+  }
+
   async function send(): Promise<boolean> {
     if (phase.value === 'pending') return false
+    const started = generation
+    const current = () => started === generation
     error.value = null
     const thing = toValue(subject)
     if (mode === 'quick' && sessionLoading.value) {
       // Pressed before the session was read: wait for it, rather than refuse a signed-in person.
       phase.value = 'pending'
       await sessionRead()
+      if (!current()) return false
     }
-    if (mode === 'quick' && !isSignedIn.value) return fail(failureOf(backendError('unauthenticated', {}, '[nuxt-backend] Sign in to report content, or use the report form.')))
-    if (mode === 'quick' && !thing) return fail(failureOf(backendError('invalid_input', { field: 'subject' }, '[nuxt-backend] A quick report names the thing: pass it as `{ table, id }`.')))
+    const refused = mode === 'quick' ? quickRefusal(thing) : undefined
+    if (refused) return fail(failureOf(refused))
     if (problem() === false) return false
-    const run = mode === 'quick' ? flag : notify
-    if (!run) return fail(failureOf(missingFunction(mode === 'quick' ? 'reportContent' : 'sendNotice', 'useReportForm()', 'admin.reports')))
+    const missing = missingSender()
+    if (missing) return fail(failureOf(missing))
     phase.value = 'pending'
     try {
-      await deliver(thing, reason.value!)
+      await deliver(thing, reason.value!, current)
     }
     catch (cause) {
-      return fail(failureOf(cause))
+      return current() ? fail(failureOf(cause)) : false
     }
+    if (!current()) return true
     phase.value = 'sent'
     options.onSent?.()
     return true
   }
 
   function reset() {
+    generation++
     reason.value = null
     details.value = ''
     signature.value = ''

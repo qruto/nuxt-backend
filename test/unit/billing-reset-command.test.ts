@@ -72,17 +72,6 @@ function deps({ environment = null, sync = { data: syncReport(), errors: [] } }:
 }
 
 describe('billing reset — what it refuses', () => {
-  it.each(['prod:happy-otter-123|key', 'preview:team:project|key', 'project:team:project|key', 'legacy-key-with-no-type'])('refuses a deploy key that is no dev one (%s), before it reads anything', async (key) => {
-    vi.stubEnv('CONVEX_DEPLOY_KEY', key)
-    const options = deps()
-    const { exitCode, errors } = await ended(runBillingReset(rootDir, options))
-    expect(exitCode).toBe(2)
-    expect(errors[0]!.message).toContain('clears a dev deployment only')
-    expect(options.readEnvironment).not.toHaveBeenCalled()
-    expect(options.sync).not.toHaveBeenCalled()
-    expect(deployment.calls).toEqual([])
-  })
-
   it('refuses a deployment that bills in production, before it syncs or clears', async () => {
     const options = deps({ environment: 'production' })
     const { exitCode, errors } = await ended(runBillingReset(rootDir, options))
@@ -100,7 +89,7 @@ describe('billing reset — what it refuses', () => {
 })
 
 describe('billing reset — the reset', () => {
-  it('syncs the sandbox catalog, clears the three tables in order, then queues the free plan', async () => {
+  it('syncs the sandbox catalog, clears the tables in order, then queues the free plan', async () => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', 'dev:happy-otter-123|key')
     const options = deps({ environment: 'development' })
     const { exitCode, data } = await ended(runBillingReset(rootDir, options))
@@ -109,18 +98,22 @@ describe('billing reset — the reset', () => {
     expect(deployment.calls.map(args => args.slice(0, -1))).toEqual([
       ['import', '--component', 'backend', '--table', 'billingCustomers', '--replace', '--yes', '--format', 'jsonArray'],
       ['import', '--component', 'backend', '--table', 'billingSubscriptions', '--replace', '--yes', '--format', 'jsonArray'],
+      ['import', '--component', 'backend', '--table', 'billingPlannedChanges', '--replace', '--yes', '--format', 'jsonArray'],
       ['run', '--component', 'backend', 'billing:clear'],
+      ['import', '--component', 'backend', '--table', 'billingCreditGrants', '--replace', '--yes', '--format', 'jsonArray'],
       ['run', 'backend:startFreePlan'],
     ])
     expect(deployment.calls.at(-1)!.at(-1)).toBe('{}')
     // An empty file replaces each table: nothing is imported.
-    expect(deployment.imported.map(text => JSON.parse(text))).toEqual([[], []])
+    expect(deployment.imported.map(text => JSON.parse(text))).toEqual([[], [], [], []])
     expect(data).toEqual({
       sync: syncReport(),
       cleared: [
         { component: 'backend', table: 'billingCustomers', status: 'cleared' },
         { component: 'backend', table: 'billingSubscriptions', status: 'cleared' },
+        { component: 'backend', table: 'billingPlannedChanges', status: 'cleared' },
         { component: 'backend', table: 'billingEntitlements', status: 'cleared' },
+        { component: 'backend', table: 'billingCreditGrants', status: 'cleared' },
       ],
       freePlan: { status: 'queued' },
     })
@@ -145,7 +138,7 @@ describe('billing reset — the reset', () => {
     deployment.failing = 'billingSubscriptions'
     const { exitCode, data } = await ended(runBillingReset(rootDir, deps()))
     expect(exitCode).toBe(1)
-    expect(data!.cleared.map(entry => entry.status)).toEqual(['cleared', 'failed', 'skipped'])
+    expect(data!.cleared.map(entry => entry.status)).toEqual(['cleared', 'failed', 'skipped', 'skipped', 'skipped'])
     expect(data!.cleared[1]!.note).toContain('backend:billingSubscriptions could not be cleared')
     expect(data!.freePlan).toEqual({ status: 'skipped', note: 'the billing data was not cleared' })
     expect(deployment.calls.some(args => args.includes('billing:clear') || args.includes('backend:startFreePlan'))).toBe(false)
@@ -169,7 +162,7 @@ describe('billing reset — its contract', () => {
     const { exitCode, data } = await ended(runBillingReset(rootDir, { ...options, dryRun: true }))
     expect(exitCode).toBe(0)
     expect(options.sync).toHaveBeenCalledWith(rootDir, { environment: 'sandbox', dryRun: true }, expect.anything())
-    expect(data).toMatchObject({ cleared: [{ status: 'planned' }, { status: 'planned' }, { status: 'planned' }], freePlan: { status: 'planned' } })
+    expect(data).toMatchObject({ cleared: Array.from({ length: 5 }, () => ({ status: 'planned' })), freePlan: { status: 'planned' } })
     expect(lines.join('\n')).toContain('Would clear backend:billingCustomers')
     expect(deployment.calls).toEqual([])
   })

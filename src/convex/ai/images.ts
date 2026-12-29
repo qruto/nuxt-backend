@@ -13,6 +13,7 @@ import {
   reportedUsd,
   routeId,
   stepSignal,
+  uncountedUnless,
 } from './models.js'
 import { testDoubles } from './doubles.js'
 
@@ -136,6 +137,7 @@ export function meteredImageModel(model: AiImageModel, calls: ModelCall[], optio
           state: 'finished',
           usd: reportedUsd(result.providerMetadata),
           usage: { model: id, input: result.usage?.inputTokens ?? 0, output: result.usage?.outputTokens ?? 0 },
+          ...uncountedUnless(result.usage?.inputTokens, result.usage?.outputTokens),
           finishReason: result.images.length === 0 ? emptyReason(result) : 'stop',
         })
         return result

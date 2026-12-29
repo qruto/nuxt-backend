@@ -159,6 +159,8 @@ export interface CatalogIds {
   passes?: Record<string, CatalogPassIds>
   /** Catalog key → credit meter config. */
   meters?: Record<string, CreditMeterConfig>
+  /** Checkout field key → the field `billing sync --adopt` took over: the backend does not read it. */
+  checkoutFields?: Record<string, string>
   /**
    * Quota key → what it counts, as the catalog's `description` says it:
    * each one is reported by `getFeatures` (as `useFeatures().quota()`
@@ -225,11 +227,16 @@ export interface SpendCreditsOptions {
    * default: credits stay strictly prepaid.
    */
   allowOverage?: boolean
-  /** Event properties used by the meter's aggregation/filter. */
+  /**
+   * Notes of your own on the spend (`{ stripId }`), kept with it in the usage
+   * history and sent with its overage to the provider's meter: up to 49 keys
+   * of at most 40 characters, with texts of up to 500. More is refused before
+   * any credit is held.
+   */
   metadata?: Record<string, string | number | boolean>
   /** Idempotency key to prevent double-counting (defaults to a random UUID). */
   externalId?: string
-  /** Event time (defaults to now). */
+  /** When it was spent (defaults to now): the time the usage history shows, and the period the provider bills its overage in. A time to come counts as now. */
   timestamp?: Date
 }
 
@@ -262,8 +269,6 @@ export interface RefundCreditsOptions {
   meter: string
   /** Credits to give back: a finite number above zero. */
   value: number
-  /** Extra event properties. */
-  metadata?: Record<string, string | number | boolean>
   /** Idempotency key (defaults to a random UUID). */
   externalId?: string
 }
@@ -327,7 +332,7 @@ export interface Gift {
   /** The date the purchaser chose for the notice (the payment's own moment when none), and when it went out: the recipient sees and claims the gift from then. */
   deliverAt?: number
   deliveredAt?: number
-  /** The last notice sent (the first, the reminder or a resend), and how many. */
+  /** The last notice sent (the first, the reminder or a resend), and how many, whoever got them. */
   noticedAt?: number
   noticeCount?: number
   /** How many times the purchaser changed the address: each address's notices carry their own idempotency keys. */
@@ -668,6 +673,15 @@ export interface CreditBalance {
   rollover?: boolean
 }
 
+/** A plan that still runs at the provider the app billed with before it changed `BILLING_PROVIDER`. Only that provider can change or cancel it. */
+export interface FormerPlan {
+  provider: BillingProviderName
+  /** The plan's catalog key; `null` where `billing.generated.ts` no longer holds that provider's ids. */
+  plan: string | null
+  /** When it ends, epoch ms, for one set to end before the app changed its provider; `null` for one that renews there. */
+  endsAt: number | null
+}
+
 /** The checkout the billing entity has open: what a second `createCheckout` returns. */
 export interface OpenCheckout {
   /** The plan's catalog key, for a plan; absent for a pack. */
@@ -710,6 +724,8 @@ export interface Billing {
   subscriptions: Subscription[]
   /** The plan pass the entity holds, `null` for none. */
   pass: PlanPass | null
+  /** The paid plan the entity still has at a former provider, `null` for none. Neither `plan` nor `subscription` reads it. */
+  former: FormerPlan | null
   credits: CreditBalance[]
   /**
    * The newest checkout the caller opened and can still pay through, as a

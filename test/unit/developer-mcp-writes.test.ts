@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -140,12 +140,40 @@ describe('the write tools', () => {
     await close()
   })
 
+  it('refuse to plan or write once the package was updated under the running server, and the reads say so', async () => {
+    const install = (version: string) => {
+      mkdirSync(join(dir, 'node_modules/nuxt-backend'), { recursive: true })
+      writeFileSync(join(dir, 'node_modules/nuxt-backend/package.json'), JSON.stringify({ name: 'nuxt-backend', version }))
+    }
+    install('0.7.0')
+    const { call, close } = await connect()
+    expect((await call('upgrade_plan')).data()).toMatchObject({ command: 'upgrade', dryRun: true })
+    runs.upgrade = []
+
+    install('99.1.0')
+    for (const name of ['upgrade_plan', 'upgrade', 'fix', 'env_push']) {
+      for (const args of name === 'upgrade_plan' ? [{}] : [{}, { dry_run: false, confirm: true }]) {
+        expect(await call(name, args), name).toMatchObject({ isError: true, text: expect.stringMatching(/refused, and nothing changed: .*99\.1\.0.*[Rr]estart/s) })
+      }
+    }
+    expect(runs).toEqual({ repair: 0, upgrade: [], envPush: [] })
+    const read = await call('capabilities')
+    expect(read.isError).toBe(false)
+    expect(read.text).toMatch(/"status": "ok"[\s\S]*99\.1\.0.*[Rr]estart/)
+    await close()
+
+    // Started again, it runs the version installed.
+    const restarted = await connect()
+    expect((await restarted.call('upgrade_plan')).data()).toMatchObject({ command: 'upgrade' })
+    await restarted.close()
+  })
+
   it('refuse a dev write while CONVEX_DEPLOY_KEY selects another deployment', async () => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', 'prod:calm-fox-456|secret')
     const { call, close } = await connect()
-    expect(await call('fix', { dry_run: false, confirm: true })).toMatchObject({ isError: true, text: expect.stringContaining('doctor --fix refused, and nothing changed') })
+    expect(await call('fix', { dry_run: false, confirm: true })).toMatchObject({ isError: true, text: expect.stringContaining('fix refused, and nothing changed') })
     expect(await call('upgrade', { dry_run: false, confirm: true })).toMatchObject({ isError: true, text: expect.stringContaining('upgrade refused, and nothing changed') })
-    expect(await call('env_push', { dry_run: false, confirm: true })).toMatchObject({ isError: true, text: expect.stringContaining('env push refused, and nothing changed') })
+    expect(await call('env_push', { dry_run: false, confirm: true })).toMatchObject({ isError: true, text: expect.stringContaining('env_push refused, and nothing changed') })
     expect(runs).toEqual({ repair: 0, upgrade: [], envPush: [] })
     await close()
   })

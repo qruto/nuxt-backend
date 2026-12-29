@@ -17,7 +17,7 @@ const { default: WorkspaceSettings } = await import('../../src/runtime/auth/comp
 // A plan change, previewed and confirmed, over the backend mock: what
 // `useBilling().changeOf` says a switch made with `proration: 'invoice'`
 // does (a yearly price left for a monthly one waits for the paid year's
-// end, anything else applies at once and settles the period now; during a
+// end and a cheaper price for the paid period's, anything else applies at once and settles the period now; during a
 // trial the trial carries over, or ends with a first payment), the one
 // confirmation <PricingTable> and the plan section of <WorkspaceSettings>
 // ask before `changePlan`, which then passes that proration whatever the
@@ -119,6 +119,22 @@ describe('useBilling().changeOf', () => {
     expect(billing.changeOf(to('pro'))).toMatchObject({ plan: 'pro', applies: 'period_end', rule: 'paid_year' })
   })
 
+  it('waits for the paid period\'s end when the price charges less than the subscription does, and says so', async () => {
+    subscribedTo('prod_team', { amount: 2900, currency: 'usd' })
+    const billing = await billingState()
+    const cheaper = { plan: 'pro', interval: 'month' as const, amount: 900, currency: 'usd' }
+    expect(billing.changeOf(cheaper)).toEqual({ plan: 'pro', interval: 'month', fromInterval: 'month', applies: 'period_end', appliesAt: new Date(PERIOD_END), proration: 'none', trial: false, rule: 'cheaper' })
+    // More money now, an equal price, one in another currency or with no amount: at once.
+    for (const more of [{ interval: 'year' as const, amount: 9000 }, { amount: 2900 }, { currency: 'eur' }, { amount: undefined }]) {
+      expect(billing.changeOf({ ...cheaper, ...more })).toMatchObject({ applies: 'now', rule: null })
+    }
+  })
+
+  it('takes a cheaper price at once in a trial, where nothing was paid', async () => {
+    subscribedTo('prod_team', { ...trialing(3), amount: 2900, currency: 'usd' })
+    expect((await billingState()).changeOf({ plan: 'pro', interval: 'month', amount: 900, currency: 'usd' })).toMatchObject({ applies: 'now', trial: true, rule: null })
+  })
+
   it('applies any other change at once, settling the period now', async () => {
     subscribedTo('prod_pro')
     const billing = await billingState()
@@ -194,7 +210,7 @@ describe('<PricingTable>\'s switch confirmation', () => {
     await part(wrapper, 'pricing', 'confirm-change').trigger('click')
     await flushPromises()
     // The difference is charged now, as the confirmation says, whatever the organization's default.
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: undefined, plan: 'team', interval: 'month', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'team', interval: 'month', proration: 'invoice' }])
     expect(wrapper.emitted('plan-changed')).toEqual([['team']])
     expect(part(wrapper, 'pricing', 'change-confirm').exists()).toBe(false)
   })
@@ -205,7 +221,7 @@ describe('<PricingTable>\'s switch confirmation', () => {
     await card(wrapper, 'Team').find('[data-pricing="plan-action"]').trigger('click')
     expect(part(wrapper, 'pricing', 'change-confirm').attributes('data-applies')).toBe('period_end')
     const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(PERIOD_END))
-    expect(part(wrapper, 'pricing', 'change-when').text()).toBe(`$29/mo from ${date}. The year you paid for runs out first: the switch happens when it ends.`)
+    expect(part(wrapper, 'pricing', 'change-when').text()).toBe(`$29/mo from ${date}. The period you paid for runs out first: the switch happens when it ends.`)
   })
 
   it('names no payment on the button of a switch that charges nothing now: a cheaper plan, a paid year, a trial that carries over', async () => {
@@ -229,7 +245,7 @@ describe('<PricingTable>\'s switch confirmation', () => {
     expect(part(wrapper, 'pricing', 'change-when').text()).toBe('$29/mo from now on. The switch happens at once and your trial carries over: nothing is charged until it ends.')
     await part(wrapper, 'pricing', 'confirm-change').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: undefined, plan: 'team', interval: 'month', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'team', interval: 'month', proration: 'invoice' }])
     wrapper.unmount()
     subscribedTo('prod_pro', trialing(3))
     const ends = await table()
@@ -320,7 +336,7 @@ describe('the plan section\'s switch and pause', () => {
     expect(part(wrapper, 'settings', 'change-when').text()).toContain('The switch happens at once')
     await part(wrapper, 'settings', 'confirm-change').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: undefined, plan: 'pro', interval: 'year', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_1', plan: 'pro', interval: 'year', proration: 'invoice' }])
     expect(wrapper.emitted('plan-changed')).toEqual([['pro', 'year']])
     expect(part(wrapper, 'settings', 'message').text()).toBe('The plan is now Pro, billed yearly.')
     expect(part(wrapper, 'settings', 'switch-picker').exists()).toBe(false)
@@ -356,7 +372,7 @@ describe('the plan section\'s switch and pause', () => {
     await part(wrapper, 'settings', 'change-plan').trigger('click')
     await part(wrapper, 'settings', 'switch-select').setValue('team:month')
     const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(PERIOD_END))
-    expect(part(wrapper, 'settings', 'change-when').text()).toContain(`from ${date}. The year you paid for runs out first`)
+    expect(part(wrapper, 'settings', 'change-when').text()).toContain(`from ${date}. The period you paid for runs out first`)
     await part(wrapper, 'settings', 'confirm-change').trigger('click')
     await flushPromises()
     expect(part(wrapper, 'settings', 'message').text()).toBe(`On ${date}, the plan switches to Team, billed monthly.`)
@@ -406,7 +422,7 @@ describe('the plan section\'s switch and pause', () => {
     await part(wrapper, 'settings', 'confirm-pause').trigger('click')
     await flushPromises()
     const resumesAt = Date.parse('2099-05-15T00:00:00.000Z')
-    expect(backend.callsTo('backend:pauseSubscription')).toEqual([{ subscriptionId: undefined, resumesAt }])
+    expect(backend.callsTo('backend:pauseSubscription')).toEqual([{ subscriptionId: 'sub_1', resumesAt }])
     expect(wrapper.emitted('plan-paused')).toEqual([[resumesAt]])
     const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(resumesAt)
     expect(part(wrapper, 'settings', 'message').text()).toBe(`The plan pauses when this period ends and resumes ${date}.`)
@@ -419,7 +435,7 @@ describe('the plan section\'s switch and pause', () => {
     await part(wrapper, 'settings', 'confirm-pause').trigger('click')
     await flushPromises()
     // Jan 31 and a month is Feb 28, never Mar 3.
-    expect(backend.callsTo('backend:pauseSubscription')).toEqual([{ subscriptionId: undefined, resumesAt: Date.parse('2099-02-28T00:00:00.000Z') }])
+    expect(backend.callsTo('backend:pauseSubscription')).toEqual([{ subscriptionId: 'sub_1', resumesAt: Date.parse('2099-02-28T00:00:00.000Z') }])
   })
 
   it('offers no pause with one scheduled already, on a plan set to end, past due, or in its trial', async () => {

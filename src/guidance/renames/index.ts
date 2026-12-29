@@ -9,7 +9,7 @@
  * new one in the installed package.
  *
  * The entries live in fragments, a folder per release and a file per domain
- * (`0.8/ai.ts`, `0.8/billing.ts`, `0.8/headless.ts`, `0.8/limits.ts`, `0.8/devtools.ts`; `0.7/billing.ts`, `0.7/auth.ts`, `0.7/client.ts`, `0.7/cli.ts`, `0.7/mcp.ts`,
+ * (`0.8/access.ts`, `0.8/ai.ts`, `0.8/auth.ts`, `0.8/billing.ts`, `0.8/credits.ts`, `0.8/email.ts`, `0.8/headless.ts`, `0.8/limits.ts`, `0.8/data.ts`, `0.8/devtools.ts`, `0.8/server.ts`, `0.8/cli.ts`; `0.7/billing.ts`, `0.7/auth.ts`, `0.7/client.ts`, `0.7/cli.ts`, `0.7/mcp.ts`,
  * `0.7/config.ts`, `0.7/env.ts`, `0.7/data.ts`, `0.7/labels.ts`), each a `readonly Rename[]`,
  * with the release's section headings in its `sections.ts`. This file
  * composes them into {@link RENAMES}, and `map.ts` has the shape
@@ -41,11 +41,17 @@ import { MCP_RENAMES } from './0.7/mcp'
 import * as SECTIONS from './0.7/sections'
 import { SAFETY_RENAMES } from './0.7/safety'
 import { AI_RENAMES } from './0.8/ai'
-import { REAUTHENTICATION_RENAMES } from './0.8/auth'
-import { PACK_WITHDRAWAL_RENAMES, STRIPE_CATALOG_RENAMES } from './0.8/billing'
+import { INBOUND_RENAMES, SEQUENCE_RENAMES } from './0.8/email'
+import { JOIN_RENAMES, REAUTHENTICATION_RENAMES, SESSION_RENAMES, SLUG_RENAMES } from './0.8/auth'
+import { ACCESS_RENAMES } from './0.8/access'
+import { BILLING_KEY_RENAMES, PACK_WITHDRAWAL_RENAMES, PLAN_CHANGE_RENAMES, STRIPE_CATALOG_RENAMES } from './0.8/billing'
+import { TARGET_RENAMES } from './0.8/cli'
+import { RETENTION_RENAMES } from './0.8/data'
 import { DEVTOOLS_RENAMES } from './0.8/devtools'
 import { HEADLESS_RENAMES } from './0.8/headless'
+import { SPEND_RENAMES } from './0.8/credits'
 import { LIMITS_RENAMES } from './0.8/limits'
+import { SERVER_RENAMES } from './0.8/server'
 
 /**
  * What happened to a name: `renamed`, the same thing under a new name;
@@ -153,7 +159,7 @@ function inPageOrder(order: readonly string[], entries: readonly Rename[]): Rena
 }
 
 /** Every rename, newest release first, and a release's sections in the order of the Upgrade page. */
-export const RENAMES: readonly Rename[] = [...PACK_WITHDRAWAL_RENAMES, ...STRIPE_CATALOG_RENAMES, ...REAUTHENTICATION_RENAMES, ...AI_RENAMES, ...HEADLESS_RENAMES, ...LIMITS_RENAMES, ...DEVTOOLS_RENAMES, ...inPageOrder(ORDER_0_7, [
+export const RENAMES: readonly Rename[] = [...JOIN_RENAMES, ...PACK_WITHDRAWAL_RENAMES, ...STRIPE_CATALOG_RENAMES, ...PLAN_CHANGE_RENAMES, ...SEQUENCE_RENAMES, ...REAUTHENTICATION_RENAMES, ...ACCESS_RENAMES, ...BILLING_KEY_RENAMES, ...SLUG_RENAMES, ...AI_RENAMES, ...INBOUND_RENAMES, ...SPEND_RENAMES, ...HEADLESS_RENAMES, ...LIMITS_RENAMES, ...SESSION_RENAMES, ...RETENTION_RENAMES, ...DEVTOOLS_RENAMES, ...SERVER_RENAMES, ...TARGET_RENAMES, ...inPageOrder(ORDER_0_7, [
   ...CONFIG_RENAMES,
   ...DATA_RENAMES,
   ...BILLING_RENAMES,

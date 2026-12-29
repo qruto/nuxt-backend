@@ -46,6 +46,19 @@ describe('the deletion notice of <BackendNotices>', () => {
     notices.unmount()
   })
 
+  it('says that the account is kept in every notice on the page, until the one that kept it leaves', async () => {
+    const pressed = await mountSuspended(BackendNotices)
+    const other = await mountSuspended(BackendNotices)
+    await pressed.find('button[data-deletion="keep"]').trigger('click')
+    await flushPromises()
+    const text = () => other.find('[data-deletion="notice"] [data-deletion="message"]')
+    expect(text().text()).toBe('Your account is kept.')
+    pressed.unmount()
+    await flushPromises()
+    expect(text().exists()).toBe(false)
+    other.unmount()
+  })
+
   it('shows nothing while no deletion is scheduled, and follows the deletion live', async () => {
     backend.state.queries['backend:getAccountDeletion'] = null
     const notices = await mountSuspended(BackendNotices)

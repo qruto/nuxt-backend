@@ -107,10 +107,12 @@ function webhooksActivity(prev: BackendDevtoolsSnapshot, next: BackendDevtoolsSn
   // Rows that appear because the feed opened up (an admin signed in) are the
   // log as it already stood, not deliveries that just arrived.
   if (prev.webhookFeed !== next.webhookFeed) return []
-  const known = new Set(prev.webhooks.map(delivery => `${delivery.service}:${delivery.deliveryId}:${delivery.receivedAt}`))
+  // An email delivery's row reads `ok` while its handlers run, and changes in place when one fails: its outcome is part of the news.
+  const keyOf = (delivery: DevtoolsWebhookDeliverySnapshot) => `${delivery.service}:${delivery.deliveryId}:${delivery.receivedAt}:${delivery.outcome}`
+  const known = new Set(prev.webhooks.map(keyOf))
   // The feed is newest first; the log reads oldest first.
   return next.webhooks
-    .filter(delivery => !known.has(`${delivery.service}:${delivery.deliveryId}:${delivery.receivedAt}`))
+    .filter(delivery => !known.has(keyOf(delivery)))
     .reverse()
     .map(webhookDraft)
 }

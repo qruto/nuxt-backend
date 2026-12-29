@@ -2,9 +2,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { runDoctorChecks } from '../../src/diagnostics/engine'
+import { diagnose, doctorOutcome, runDoctorChecks } from '../../src/diagnostics/engine'
+import { guestJobsFinding } from '../../src/diagnostics/checks/protection'
 import { devInboxFinding } from '../../src/cli/posture'
-import { aiFeatures, mountsComponent } from '../../src/named-models'
+import { aiFeatures, mountsComponent, usesProvenance } from '../../src/named-models'
 
 // The doctor findings that read what the backend declares against what the
 // deployment and convex.config.ts provide: chats and knowledge stores need
@@ -81,6 +82,33 @@ describe('ai-components', () => {
     app({ 'chat.ts': CHAT })
     const found = (await runDoctorChecks(rootDir, { prod: true, only: ['ai'], deployedNames: ['AUTH_SECRET', 'SITE_URL'] })).find(entry => entry.id === 'ai-components')
     expect(found?.status).toBe('fail')
+  })
+})
+
+describe('the repair a run suggests', () => {
+  it('is limited to the capabilities the run covered, so a check of one never repairs the rest', async () => {
+    app({})
+    const next = async (prod: boolean, only?: ['auth', 'data']) => doctorOutcome(await diagnose(rootDir, { prod, deployedNames: [], ...(only ? { only } : {}) }), { prod }).next
+    expect(await next(true, ['auth', 'data'])).toContain('npx nuxt-backend doctor --fix --only auth,data --prod --yes')
+    expect(await next(true)).toContain('npx nuxt-backend doctor --fix --prod --yes')
+  })
+})
+
+describe('names of the app\'s own', () => {
+  it('are no AI option: a column, an object, or another SDK\'s call', () => {
+    app({
+      'backend.ts': 'export const backend = defineBackend({ ...config, ai: { model: \'openai/gpt-5-mini\' } })\n',
+      'schema.ts': 'export default defineSchema({ teams: defineTable({ spendLimit: v.number(), provenance: v.string(), guest: { nested: true } }) })\n',
+      'call.ts': 'const seat = { guest: true }\nconst reply = await cohere.chat({ message, seat })\nawait search.knowledge({ query })\n',
+    })
+    expect(aiFeatures(rootDir)).toEqual({ chat: false, knowledge: false, guestJobs: false, ai: true, spendLimit: false })
+    expect(usesProvenance(rootDir)).toBe(false)
+  })
+
+  it('and an option given as a variable is set', () => {
+    app({ 'backend.ts': 'export const backend = defineBackend({ ...config, ai: { spendLimit, provenance } })\n' })
+    expect(aiFeatures(rootDir)).toMatchObject({ ai: true, spendLimit: true })
+    expect(usesProvenance(rootDir)).toBe(true)
   })
 })
 
@@ -171,6 +199,15 @@ describe('protection-guest-jobs', () => {
     expect(await findingOf('protection-guest-jobs', ['protection'])).toMatchObject({ status: 'warn' })
     deployed.names = 'AUTH_SECRET\nSITE_URL\nPROTECTION_PROOF_SECRET\n'
     expect(await findingOf('protection-guest-jobs', ['protection'])).toMatchObject({ status: 'pass' })
+  })
+
+  it('never sends production\'s secret through env push, which refuses it', () => {
+    app({ 'jobs.ts': GUESTS })
+    const [dev] = guestJobsFinding(rootDir, [], { prod: false })
+    const [prod] = guestJobsFinding(rootDir, [], { prod: true })
+    expect(dev!.fixHint).toContain('env push')
+    expect(prod!.fixHint).toContain('npx convex env set --prod PROTECTION_PROOF_SECRET')
+    expect(prod!.fixHint).not.toMatch(/env push|\.env\.local/)
   })
 
   it('says nothing for a queue no visitor may use', async () => {

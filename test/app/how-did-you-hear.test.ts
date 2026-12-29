@@ -21,6 +21,12 @@ beforeEach(() => {
 })
 
 describe('<HowDidYouHear>', () => {
+  it('words an answer as its own labels do', async () => {
+    const wrapper = await mountSuspended(HowDidYouHear, { props: { labels: { options: { friend: 'A pal' } } } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('A pal')
+  })
+
   it('emits done once, with the answer, and moves focus to the heading that replaces the form', async () => {
     const wrapper = await mountSuspended(HowDidYouHear, { attachTo: document.body })
     await flushPromises()

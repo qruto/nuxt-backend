@@ -151,6 +151,16 @@ describe('activity: credits, webhooks, email, connection', () => {
     expect(diffSection('webhooks', readable, next)).toEqual([{ kind: 'webhook', level: 'info', title: 'Webhook handled', detail: 'billing · order.paid' }])
   })
 
+  it('tells when a delivery it announced as handled failed after all', () => {
+    const row = { service: 'email', deliveryId: 'd1', type: 'email.bounced', outcome: 'ok', receivedAt: 1, canReplay: true }
+    const running = snapshot({ webhookFeed: 'readable', webhooks: [row] })
+    const failed = snapshot({ webhookFeed: 'readable', webhooks: [{ ...row, outcome: 'handler_error' }] })
+    expect(diffSection('webhooks', running, failed)).toEqual([
+      { kind: 'webhook', level: 'error', title: 'Webhook refused: handler error', detail: 'email · email.bounced' },
+    ])
+    expect(diffSection('webhooks', failed, failed)).toEqual([])
+  })
+
   it('says how many requests a tally stands for when it moves', () => {
     const tally = { service: 'billing', deliveryId: 'junk_1', outcome: 'invalid_signature', receivedAt: 5, count: 1, canReplay: true }
     const before = snapshot({ webhookFeed: 'readable', webhooks: [tally] })

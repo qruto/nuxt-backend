@@ -61,6 +61,7 @@ export interface AiComponents {
         meterId?: string
         cost: number
         externalId: string
+        remove?: string
       }, null>
       getByStream: FunctionReference<'query', 'internal', { streamId: string }, {
         streamId: string
@@ -74,7 +75,8 @@ export interface AiComponents {
         status: 'reserved' | 'streaming' | 'settled' | 'released'
         createdAt: number
       } | null>
-      claimRequest: FunctionReference<'mutation', 'internal', { streamId: string }, boolean>
+      claimRequest: FunctionReference<'mutation', 'internal', { streamId: string }, 'claimed' | 'taken' | 'expired'>
+      expireRequest: FunctionReference<'mutation', 'internal', { streamId: string }, null>
       markSettled: FunctionReference<'mutation', 'internal', { streamId: string }, null>
       markReleased: FunctionReference<'mutation', 'internal', { streamId: string }, null>
     }
@@ -309,8 +311,10 @@ export interface SetupAiConfig {
   /** The app's credit hooks. @internal */
   hooks?: Partial<Record<'credits:low' | 'credits:exhausted', (ctx: GenericActionCtx<GenericDataModel>, event: CreditsBalanceEvent) => unknown>>
   /**
-   * How long a started stream may hold its reservation before it is released
-   * automatically (ms). Default 5 minutes; `false` disables the timer.
+   * How long a started stream may hold its reservation while nobody opens it,
+   * before it is released automatically and can't be opened anymore (ms).
+   * Default 5 minutes; `false` disables the timer, and the hold lapses by
+   * itself after ten.
    */
   streamTimeout?: number | false
   /** What happens to a visitor's guest jobs (`backend.ai.defineQueue({ guest })`) once they sign up. See {@link AiGuestConfig}. */
@@ -459,8 +463,8 @@ export interface FinalizedCost<Args extends PropertyValidators, Result> {
  * The estimate is the ceiling, as for a `FinalizedCost`: a cost above it
  * settles at the reservation. A call that reports no cost (a model object of
  * your own) is priced by its tokens from `prices` when the table has its
- * model; otherwise, and for a stream left unread or broken before it
- * reported one, the run settles at the reservation and the line
+ * model and the provider counted them; otherwise, and for a stream left
+ * unread or broken before it reported one, the run settles at the reservation and the line
  * `ai.cost_unreported` is logged, so an unpriced call is never free. A run
  * that made no model call settles at `minimum`, zero by default; one whose
  * every call failed is a failed run, released.
@@ -715,9 +719,9 @@ export interface Ai {
    * `http.ts` mounts) runs your handler and streams chunks, `body` serves the persisted text
    * reactively (reload mid-stream and it continues).
    *
-   * A started stream that is never delivered (the browser closed before the
-   * HTTP call, or it died mid-flight) holds its reservation until the
-   * scheduled auto-release hands the credits back — `streamTimeout`.
+   * A started stream that is never opened (the browser closed before the
+   * HTTP call) holds its reservation until the scheduled auto-release hands
+   * the credits back — `streamTimeout`. It can't be opened after that.
    */
   stream: <Args extends PropertyValidators, Result>(config: MeteredStreamOptions<Args, Result>) => {
     start: ReturnType<typeof actionGeneric>

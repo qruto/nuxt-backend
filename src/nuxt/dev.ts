@@ -2,7 +2,7 @@ import { detectAgent } from 'std-env'
 import { addPlugin, type Resolver } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
 import { AGENT_HINT } from '../agents'
-import { deriveDeploymentUrls, resolveSiteUrl, readEnvFiles } from '../deployment'
+import { deriveDeploymentUrls, resolveClientUrl, resolveSiteUrl, readEnvFiles } from '../deployment'
 import { resolveFunctionsDir } from '../functions-dir'
 import { buildDevtoolsInfo, readPackageVersions } from '../devtools/info'
 import type { DevtoolsPageInfo } from '../devtools/rpc-types'
@@ -13,7 +13,8 @@ import type { ModuleOptions } from './options'
 import { logger } from './logger'
 
 // What runs only in development: the DevTools gate, and the environment
-// preflight with its starter `app.vue` check. The dev server writes nothing
+// preflight with its starter `app.vue` check (a production build gets one
+// line of it: a backend whose site URL it can't work out). The dev server writes nothing
 // to the app and provisions nothing: `nuxt-backend init` scaffolds, and
 // `nuxt-backend dev` provisions the dev deployment's env.
 
@@ -37,11 +38,23 @@ export function isSiteUrlConfigured(options: ModuleOptions, nuxt: Nuxt): boolean
 }
 
 /**
+ * A production build against a backend URL that says nothing of its HTTP
+ * routes' origin (a custom domain, a self-hosted backend): the build's
+ * sign-in proxy has no target unless the host names one.
+ */
+function warnUnknownSiteUrl(options: ModuleOptions, nuxt: Nuxt): void {
+  const url = resolveClientUrl({ url: options.url, env: process.env, derived: deriveDeploymentUrls(nuxt.options.rootDir) })
+  if (!url || process.env.CONVEX_SITE_URL || isSiteUrlConfigured(options, nuxt)) return
+  logger.warn(`The HTTP routes' address of ${url} can't be worked out from it, so sign-in has nowhere to go. Set NUXT_PUBLIC_BACKEND_SITE_URL where the app builds or runs.`)
+}
+
+/**
  * Dev-startup environment preflight. Reports findings, never throws — a dev
  * server must still boot with an incomplete environment.
  */
 export function runPreflight(options: ModuleOptions, nuxt: Nuxt): void {
-  if (!nuxt.options.dev || nuxt.options._prepare || nuxt.options.test) return
+  if (nuxt.options._prepare || nuxt.options.test) return
+  if (!nuxt.options.dev) return warnUnknownSiteUrl(options, nuxt)
 
   const derived = deriveDeploymentUrls(nuxt.options.rootDir)
   const siteUrlConfigured = isSiteUrlConfigured(options, nuxt)

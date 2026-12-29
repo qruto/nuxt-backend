@@ -17,12 +17,14 @@ import { normalizeLocale } from '../core/locale.js'
 import { auditDatabaseHooks, recordSignedUp } from './audit.js'
 import { checkNewDevice } from './devices.js'
 import { clientAddressPlugin } from './client-address.js'
-import { assertCanSignIn, challengePlugin, disabledRoutes, makeRequestHooks, reauthenticatedWorkspace, reauthenticating, reauthenticationPlugin, signInSettled } from './guards.js'
+import { assertCanSignIn, challengePlugin, disabledRoutes, keptWorkspace, makeRequestHooks, reauthenticating, reauthenticationPlugin, signInSettled } from './guards.js'
 import { authRefusal, withRefusals } from './refusals.js'
 import { pausedData } from '../flags/pauses.js'
 import { type DatabaseHooks, mergeDatabaseHooks } from './hooks.js'
-import { ACCOUNT_FIELDS, administratorsOf, defaultAdmin, type DefaultAuthPlugin, defaultLastLoginMethod, defaultPasskey, SESSION_FIELDS, sessionSignInMethod } from './plugins.js'
+import { FIRST_PROOF_HOOKS } from './proven-email.js'
+import { ACCOUNT_FIELDS, administratorsOf, defaultAdmin, type DefaultAuthPlugin, defaultLastLoginMethod, defaultPasskey, SESSION_FIELDS, sessionSignInMethod, visitSeconds } from './plugins.js'
 import { afterSecondStep } from './second-step.js'
+import { endTrustWithSession } from './trusted-devices.js'
 import { defaultTwoFactor, twoFactorAfterCode } from './two-factor.js'
 import { type Administrators, isAdministrator } from '../core/policy.js'
 import { CLIENT_IP_HEADER, protectionEnv } from '../core/proof.js'
@@ -48,6 +50,26 @@ import { authLibrarySecretOptions, authSecrets, oldestSecret } from '../core/sec
 const CODE_SESSION_PATHS = new Set(['/sign-in/email-otp', '/email-otp/verify-email', '/email-otp/reset-password', '/sign-in/email'])
 
 /**
+ * Whether a route opens a session from a code: one of
+ * {@link CODE_SESSION_PATHS}, or the authenticator app's step after one,
+ * which a sign-in may have reached before the account went passkey-only.
+ * Turning the app on goes through that step's route too, with a session.
+ */
+function opensFromCode(hookCtx: unknown): boolean {
+  const { path = '', context } = (hookCtx ?? {}) as { path?: string, context?: { session?: unknown } }
+  return CODE_SESSION_PATHS.has(path) || (path.startsWith('/two-factor/verify-') && !context?.session)
+}
+
+/** How long a session's token lasts, in seconds. A session that ends sooner gets one that ends with it. */
+const TOKEN_SECONDS = 15 * 60
+
+/** The `exp` of a token whose session ends before the token would, in epoch seconds; `undefined` for any other. */
+function endsWithSession(expiresAt: unknown): number | undefined {
+  const end = expiresAt == null ? Number.NaN : Math.floor(new Date(expiresAt as Date).getTime() / 1000)
+  return end < Math.floor(Date.now() / 1000) + TOKEN_SECONDS ? end : undefined
+}
+
+/**
  * A session token's claims: the user's fields but its id, its image, how it
  * last signed in and the app shell's two marks (`onboardedAt`,
  * `activationDismissedAt`, which the shell reads live), the language the account reads in as the OpenID
@@ -58,7 +80,8 @@ const CODE_SESSION_PATHS = new Set(['/sign-in/email-otp', '/email-otp/verify-ema
  * `administrators`' own sessions (`administrator`, for what the app shows
  * and never for what a function allows) and, while an admin impersonates
  * the user, that admin — Convex functions read them straight from identity
- * claims. A user field never writes a claim only the package writes
+ * claims. A token never outlives its session: near the session's end, it
+ * expires with it. A user field never writes a claim only the package writes
  * (`RESERVED_CLAIMS`): an app's own field named `impersonatedBy`,
  * `authTime` must not make a session read as an impersonation or a
  * recent sign-in.
@@ -77,10 +100,12 @@ export function sessionClaims({ user, session }: { user: Record<string, unknown>
   // The package's own `locale` field is the standard claim of that name,
   // as a language tag only: no other value reaches it.
   const locale = normalizeLocale(user.locale)
-  const { activeOrganizationId, impersonatedBy, createdAt, signInMethod } = session as { activeOrganizationId?: string | null, impersonatedBy?: string | null, createdAt?: Date | string | number | null, signInMethod?: unknown }
+  const { activeOrganizationId, impersonatedBy, createdAt, expiresAt, signInMethod } = session as { activeOrganizationId?: string | null, impersonatedBy?: string | null, createdAt?: Date | string | number | null, expiresAt?: unknown, signInMethod?: unknown }
+  const exp = endsWithSession(expiresAt)
   const authTime = createdAt == null ? Number.NaN : new Date(createdAt).getTime()
   return {
     ...claims,
+    ...(exp === undefined ? {} : { exp }),
     ...(locale ? { locale } : {}),
     ...(activeOrganizationId ? { activeOrganizationId } : {}),
     ...(impersonatedBy ? { [IMPERSONATED_BY_CLAIM]: impersonatedBy } : {}),
@@ -106,6 +131,19 @@ function openedSession(session: Record<string, unknown>, activeOrganizationId: s
 }
 
 /**
+ * The auth library's secret options, and the secret sign-in codes are hashed
+ * under. A versioned AUTH_SECRET (`nuxt-backend env rotate`) becomes the
+ * library's `secrets`, current first, with the plain secret it replaced as
+ * the fallback for what was encrypted before; an app's own `secret` wins.
+ * Codes use the oldest live secret: a rotation leaves one in flight working.
+ */
+function secretsFor(own: string | undefined) {
+  if (own) return { secretOptions: { secret: own }, codeSecret: own }
+  const deployed = authSecrets(readEnv('AUTH_SECRET'))
+  return { secretOptions: authLibrarySecretOptions(deployed), codeSecret: deployed ? oldestSecret(deployed) : undefined }
+}
+
+/**
  * The one place the auth options are assembled: the auth domain builds every
  * auth instance through it, per request ctx. Tests call it with a memory
  * adapter to run real flows.
@@ -127,13 +165,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
   const siteUrl = resolvedAuthOptions.baseURL
     ?? readEnv('SITE_URL')
     ?? readEnv('CONVEX_SITE_URL')
-  // A versioned AUTH_SECRET (`nuxt-backend env rotate`) becomes the auth
-  // library's `secrets`, current first, with the plain secret it replaced as
-  // the fallback for what was encrypted before; an app's own `secret` wins.
-  const deployed = authSecrets(readEnv('AUTH_SECRET'))
-  const secretOptions = resolvedAuthOptions.secret ? { secret: resolvedAuthOptions.secret } : authLibrarySecretOptions(deployed)
-  // Sign-in codes are hashed under the oldest live secret: a rotation leaves a code in flight working.
-  const codeSecret = resolvedAuthOptions.secret ?? (deployed ? oldestSecret(deployed) : undefined)
+  const { secretOptions, codeSecret } = secretsFor(resolvedAuthOptions.secret)
   // The app's name where Better Auth shows one (a passkey prompt names its
   // relying party after it): the name the emails sign with.
   const appName = resolvedAuthOptions.appName ?? (brandName(runtime?.email) || undefined)
@@ -219,7 +251,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     // How each sign-in was made: on the account, and in a cookie the sign-in
     // form reads to mark the method "Last used".
     defaultLastLoginMethod(),
-    // Impersonations last at most thirty minutes (IMPERSONATION_TTL).
+    // Impersonations last at most thirty minutes (IMPERSONATION_TTL), counted from their start (holdSessionEnds).
     defaultAdmin(options.admin),
     // Passkey-only accounts: the switch, the recovery code and its session.
     passkeyOnlyPlugin({ administrators, runtime }) as DefaultAuthPlugin,
@@ -290,14 +322,18 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
   // creates an account), the sign-in gate, then the language it reads in,
   // from the request that creates it unless the request named one.
   const paused = runtime?.paused
-  const createBeforeHook = async (user: { email: string, locale?: string | null } & Record<string, unknown>, hookCtx: unknown) => {
+  const assertMayCreate = async (user: { email: string, emailVerified?: boolean }, hookCtx: unknown) => {
     if (paused && emailCtx && await paused(emailCtx, 'signups')) throw authRefusal('unavailable', pausedData('signups'))
     // The launch phase: the ticket that admits the address, read; the
     // app's own veto; then the ticket taken, in one transaction.
-    const admitted = runtime?.access && emailCtx ? await creationTicket(runtime.access, emailCtx, user.email, hookCtx) : undefined
+    const admitted = runtime?.access && emailCtx ? await creationTicket(runtime.access, emailCtx, user, hookCtx) : undefined
     if (gate) await gate({ email: user.email, isNewUser: true, purpose: 'user-create', ticket: admitted?.ticket ?? null })
     // The age every route that creates an account needs, before the ticket is taken.
     assertAgeOnCreate(runtime, hookCtx)
+    return admitted
+  }
+  const createBeforeHook = async (user: { email: string, emailVerified?: boolean, locale?: string | null } & Record<string, unknown>, hookCtx: unknown) => {
+    const admitted = await assertMayCreate(user, hookCtx)
     await admitted?.take()
     if (user.locale) return undefined
     const locale = requestLocale(hookCtx)
@@ -309,14 +345,14 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     // admin plugin's ban check) ahead of the app's, and the gate runs first
     // here. A re-authentication refuses another account's sign-in before
     // anything: the browser keeps the session it re-authenticates.
-    const restored = await reauthenticatedWorkspace(session, hookCtx)
+    const kept = await keptWorkspace(session, hookCtx)
     const user = await hookAdapter(hookCtx)?.findOne({
       model: 'user',
       where: [{ field: 'id', value: session.userId }],
     }) as { email?: string, name?: string, role?: unknown, passkeyOnly?: boolean | null } | null | undefined
     // A passkey-only account opens no session from a code, whichever route
     // checked it: the code request sends none, and this is the backstop.
-    if (user?.passkeyOnly && CODE_SESSION_PATHS.has((hookCtx as { path?: string } | null)?.path ?? '')) {
+    if (user?.passkeyOnly && opensFromCode(hookCtx)) {
       throw authRefusal('invalid_input', { field: 'otp' })
     }
     // An administrator's account is never visited, whoever asks and whatever
@@ -333,10 +369,10 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
       await gate({ email: user.email, isNewUser: false, purpose: 'session', ticket: null })
     }
     // Every new session gets an active workspace: the one the session it
-    // re-authenticates had, else the user's first membership, or their
+    // takes the place of had, else the user's first membership, or their
     // personal workspace.
     // Made for this sign-in, it is told to the app's hooks and to billing's free plan, as the create route's are.
-    const activeOrganizationId = restored ?? await ensureActiveWorkspace(session.userId, hookCtx, user?.name, (workspace, created) => announcePersonalWorkspace(runtime, workspace, created, session.userId))
+    const activeOrganizationId = kept ?? await ensureActiveWorkspace(session.userId, hookCtx, user?.name, (workspace, created) => announcePersonalWorkspace(runtime, workspace, created, session.userId))
     return openedSession(session, activeOrganizationId, hookCtx)
   }
   // Once an account is deleted — by its owner or an administrator —
@@ -360,9 +396,10 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
         before: createBeforeHook,
         ...(createAfterHook ? { after: createAfterHook } : {}),
       },
+      update: FIRST_PROOF_HOOKS,
       ...(deleteAfterHook ? { delete: { after: deleteAfterHook } } : {}),
     },
-    session: { create: { before: sessionBeforeHook } },
+    session: { create: { before: sessionBeforeHook }, delete: { after: endTrustWithSession as never } },
     // A new code replaces every earlier one for its address and purpose.
     verification: { create: { before: replaceEarlierCodes } },
   }
@@ -408,8 +445,11 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     // An app's own organization plugin sends its own invitations.
     invitations: Boolean(sendInvitationEmail) && !userPluginIds.has('organization'),
     passwords: resolvedAuthOptions.emailAndPassword?.enabled === true,
+    mayCreate: async (email, request) => void await assertMayCreate({ email, emailVerified: false }, request),
     disabled,
     administrators,
+    visitSeconds: visitSeconds(adminPlugin, options.admin),
+    visitors: protection.proofSecret !== undefined,
     ...(protection.proofSecret && !challenge ? { proof: protection.proofSecret } : {}),
   })
 
@@ -423,8 +463,11 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     database,
     disabledPaths: [...new Set([...resolvedAuthOptions.disabledPaths ?? [], ...disabled])],
     // Passwordless by default; consumers may still enable email+password here.
+    // A password proves no address, so with one an account opens no session
+    // until a code does, unless the app says otherwise.
     emailAndPassword: {
       enabled: false,
+      ...(resolvedAuthOptions.emailAndPassword?.enabled ? { requireEmailVerification: true } : {}),
       ...resolvedAuthOptions.emailAndPassword,
     },
     // Account deletion is on, so the account system is complete out of the
@@ -475,6 +518,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
           basePath: resolvedBasePath,
         },
         jwt: {
+          expirationSeconds: TOKEN_SECONDS,
           definePayload: claimed => sessionClaims(claimed, administrators),
         },
       }),

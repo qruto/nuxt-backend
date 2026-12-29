@@ -186,6 +186,56 @@ describe('the workspace switcher', () => {
     shell.unmount()
   })
 
+  it('reads the roles and the invitations anew for the next account', async () => {
+    backend.stub('organization.listUserInvitations', () => [{ id: 'inv-1', status: 'pending', workspaceId: 'ws-9', email: 'ada@example.com' }])
+    const shell = await mountSuspended(AppShell, { slots: { brand } })
+    await flushPromises()
+    await toggle(shell.find('[data-shell="switcher-panel"]'), 'open')
+    expect(shell.find('[data-shell="invitations"]').exists()).toBe(true)
+    backend.state.user = { ...backend.state.user!, id: 'someone-else', email: 'grace@example.com' }
+    backend.stub('organization.listUserInvitations', () => [])
+    await flushPromises()
+    expect(shell.find('[data-shell="invitations"]').exists()).toBe(false)
+    const before = backend.callsTo('organization.listUserInvitations').length
+    await toggle(shell.find('[data-shell="switcher-panel"]'), 'open')
+    expect(backend.callsTo('organization.listUserInvitations').length).toBeGreaterThan(before)
+    shell.unmount()
+  })
+
+  it('counts the invitations again on each opening, and asks again for a role that could not be read', async () => {
+    backend.stub('organization.listUserInvitations', () => [{ id: 'inv-1', status: 'pending', workspaceId: 'ws-9', email: 'ada@example.com' }])
+    backend.fail('organization.listMembers', { status: 500, message: 'Down' })
+    const shell = await mountSuspended(AppShell, { slots: { brand } })
+    await flushPromises()
+    const panel = shell.find('[data-shell="switcher-panel"]')
+    const acme = () => shell.findAll('[data-shell="workspace"]')[1]!.text().replace(/\s+/g, ' ').trim()
+    await toggle(panel, 'open')
+    expect(acme()).toBe('Acme acme')
+    await toggle(panel, 'closed')
+    backend.stub('organization.listUserInvitations', () => [])
+    backend.stub('organization.listMembers', () => ({ members: [{ role: 'member' }] }))
+    await toggle(panel, 'open')
+    expect(shell.find('[data-shell="invitations"]').exists()).toBe(false)
+    expect(acme()).toBe('Acme acme Member')
+    // A role that is known is not asked for again.
+    const asked = backend.callsTo('organization.listMembers').length
+    await toggle(panel, 'closed')
+    await toggle(panel, 'open')
+    expect(backend.callsTo('organization.listMembers')).toHaveLength(asked)
+    shell.unmount()
+  })
+
+  it('reads the role in a workspace that arrives while the switcher is open', async () => {
+    backend.stub('organization.listMembers', () => ({ members: [{ role: 'admin' }] }))
+    const shell = await mountSuspended(AppShell, { slots: { brand } })
+    await flushPromises()
+    await toggle(shell.find('[data-shell="switcher-panel"]'), 'open')
+    backend.state.workspaces = [...backend.state.workspaces, { ...backend.state.workspaces[1]!, id: 'ws-3', name: 'Late', slug: 'late' }]
+    await flushPromises()
+    expect(shell.findAll('[data-shell="workspace"]').at(-1)!.text().replace(/\s+/g, ' ').trim()).toBe('Late late Admin')
+    shell.unmount()
+  })
+
   it('switches the active workspace and says it did', async () => {
     const shell = await mountSuspended(AppShell, { slots: { brand } })
     await flushPromises()
@@ -276,7 +326,7 @@ describe('a packaged page inside the shell', () => {
 
   it('is its own main landmark outside the shell', async () => {
     const frame = await mountSuspended(PageFrame, { props: { page: 'profile', family: 'profile', title: 'Profile' } })
-    expect(frame.element.tagName).toBe('MAIN')
+    expect(frame.findAll('main')).toHaveLength(1)
     frame.unmount()
   })
 })

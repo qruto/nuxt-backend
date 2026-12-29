@@ -17,7 +17,7 @@ The names of sign-in, the account and the admin console: the options of the `aut
 The package's participants.
 
 ```ts
-const ACCOUNT_DATA_SOURCES: { workspaces, auth, knownDevices, access, consents, referrals, billing, welcomeCredits, billingProofs, gifts, billingCustomer, rateLimits, aiRequests, jobs, aiCosts, aiThreads, aiDocuments, aiFlags, aiProvenance, audit, notifications, pushSubscriptions, announcements, lifecycle, inbound, reports, flags, funnel, email, emailRecords, emailPreferences, emailContact, suppressions, files, exports, deletions, erasures, monitoringUser }
+const ACCOUNT_DATA_SOURCES: { workspaces, auth, knownDevices, access, waitlistDeclines, consents, referrals, billing, welcomeCredits, billingProofs, gifts, billingCustomer, rateLimits, aiRequests, jobs, aiCosts, aiThreads, aiDocuments, aiFlags, aiProvenance, audit, notifications, pushSubscriptions, announcements, lifecycle, emailSequences, inbound, reports, flags, funnel, email, emailRecords, emailPreferences, emailContact, suppressions, files, exports, deletions, erasures, monitoringUser }
 ```
 
 ### RECENT_SIGN_IN_TTL
@@ -231,6 +231,7 @@ interface SignInAlert {
   os?: string
   recovery: boolean // It signed in with the account's recovery code
   sessionId?: string // The session it opened
+  sessionIds?: string[] // Every session the device opened from then on, that one first
 }
 ```
 
@@ -272,7 +273,7 @@ Uses [`WorkspaceOptions`](#workspaceoptions).
 Account data, the `account` key of `defineBackend`.
 
 ```ts
-type AccountOptions = Omit<SetupAccountOptions, 'audit' | 'billing' | 'email' | 'paths' | 'rateLimiter' | 'onUserDeleted'>
+type AccountOptions = Omit<SetupAccountOptions, 'audit' | 'billing' | 'email' | 'paths' | 'rateLimiter' | 'leaveRooms' | 'onUserDeleted'>
 ```
 
 ### AdminOptions

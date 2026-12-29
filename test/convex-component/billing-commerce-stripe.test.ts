@@ -86,6 +86,8 @@ function subscriptionCall(call: { method: string, path: string, body: Raw }, sta
   if (call.method === 'POST') {
     if (call.body.cancel_at_period_end !== undefined) held.cancel_at_period_end = call.body.cancel_at_period_end === 'true'
     const item = (call.body.items as Raw[] | undefined)?.[0]
+    // A test holds `objects.declined`: the change waits for its invoice, the plan as it was.
+    if (item?.price && state.objects.declined) return json({ ...held, pending_update: { expires_at: seconds(Date.now() + DAY), subscription_items: [{ id: item.id, price: item.price }] } })
     if (item?.price) Object.assign(held, withItem(held, { price: priceOf(String(item.price)) }))
   }
   return json(held)
@@ -142,8 +144,9 @@ commerceSuite({
       // A return reads the session: paid once a test holds `objects.checkout`.
       if (call.path.startsWith('checkout/sessions/')) return json(state.objects.checkout ?? { id: call.path.split('/').at(-1), object: 'checkout.session', status: 'open', payment_status: 'unpaid', amount_total: null })
       if (call.path === 'billing_portal/sessions') return json({ id: 'bps_1', url: 'https://billing.stripe.com/p/session/test_1' })
-      // A customer 0.6's checkout made carries no entity, so the search never finds it (`objects.legacy`).
-      if (call.path === 'customers/search') return list(state.objects.legacy ? [] : state.objects.customer || Object.keys(state.subscriptions).length > 0 ? [{ id: CUSTOMER, object: 'customer' }] : [])
+      // What 0.6's checkout sold carries no entity, so the search never finds its customer (`objects.legacy`).
+      if (call.path === 'subscriptions/search') return list(state.objects.legacy ? [] : Object.values(state.subscriptions).filter(subscription => query('query') === `metadata['entity_id']:'${(subscription.metadata as Raw | undefined)?.entity_id as string}'`))
+      if (call.path === 'payment_intents/search') return list([])
       if (call.path === 'customers' && call.method === 'POST') {
         state.objects.customer = { id: CUSTOMER }
         return json({ id: CUSTOMER, object: 'customer' })

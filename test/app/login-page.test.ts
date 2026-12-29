@@ -81,6 +81,24 @@ describe('the login page', () => {
     expect(navigateTo).toHaveBeenCalledWith('/app', { replace: true })
   })
 
+  it('opens on the passkey a recovery still has to save, after a reload too, and leaves only once it is saved', async () => {
+    backend.signIn()
+    Object.assign(backend.state.session, { passkeyRecovery: true })
+    const page = mount(LoginPage)
+    await flushPromises()
+    expect(navigateTo).not.toHaveBeenCalled()
+    expect(page.find('[data-auth="step-add-passkey"]').exists()).toBe(true)
+    expect(page.find('[data-auth="skip"]').exists()).toBe(false)
+    backend.stub('passkey.addPasskey', () => {
+      Object.assign(backend.state.session, { passkeyRecovery: false })
+      return { id: 'pk-1' }
+    })
+    await page.find('[data-auth="step-add-passkey"] button').trigger('click')
+    await flushPromises()
+    expect(navigateTo).toHaveBeenCalledOnce()
+    expect(navigateTo).toHaveBeenCalledWith('/app', { replace: true })
+  })
+
   it('goes past the passkey offer where the browser has no WebAuthn', async () => {
     vi.stubGlobal('PublicKeyCredential', undefined)
     const page = mount(LoginPage)

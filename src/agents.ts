@@ -11,7 +11,8 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rm
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { packageDir, packageVersion } from './dirs'
 import { finding, type PreflightFinding } from './diagnostics/findings'
-import { CORE_SKILL, TASK_SKILLS } from './guidance/skills'
+import { CORE_SKILL, RETIRED_SKILLS, TASK_SKILLS } from './guidance/skills'
+import { jsonLike } from './source-text'
 
 /** The markers around the section `init` owns in AGENTS.md. Text outside them is never touched. */
 export const AGENTS_START = '<!-- nuxt-backend-start -->'
@@ -219,9 +220,7 @@ export function mergeMcpJson(existing: string | undefined, { force = false }: { 
   if (current !== undefined && (!force || JSON.stringify(current) === JSON.stringify(DEVELOPER_MCP_SERVER))) {
     return { content: existing, action: 'unchanged' }
   }
-  const indent = /^(\s+)"/m.exec(existing)?.[1] ?? '  '
-  const eol = existing.endsWith('\n') ? '\n' : ''
-  const content = JSON.stringify({ ...config, mcpServers: { ...servers, [MCP_SERVER_NAME]: DEVELOPER_MCP_SERVER } }, null, indent) + eol
+  const content = jsonLike(existing, { ...config, mcpServers: { ...servers, [MCP_SERVER_NAME]: DEVELOPER_MCP_SERVER } })
   return { content, action: current === undefined ? 'added' : 'replaced' }
 }
 
@@ -379,8 +378,10 @@ interface ProjectSkills {
   missing: string[]
   /** Copies in `.agents/skills` that differ from the skill the installed version ships. */
   differ: string[]
-  /** Copies in `.agents/skills` or `.claude/skills` of a skill the installed version doesn't ship. */
-  extra: string[]
+  /** Skills in `.agents/skills` or `.claude/skills` that an earlier version shipped and the installed one doesn't. */
+  retired: string[]
+  /** Skills there under a name of the package's that no version up to the installed one shipped: the team's own, or a later version's. */
+  unknown: string[]
   /** Copies of their own in `.claude/skills` (not links) that differ from the shipped skill. */
   claudeDiffer: string[]
   /** The skills `skills-lock.json` lists, which `init` leaves to the skills CLI. */
@@ -396,10 +397,12 @@ function projectSkills(rootDir: string): ProjectSkills {
   const claude = join(rootDir, CLAUDE_SKILLS)
   const missing = shipped.filter(name => !existsSync(join(here, name)) && !managed.has(name))
   const differ = shipped.filter(name => !missing.includes(name) && occupied(join(here, name)) && !sameFolder(join(source, name), join(here, name)))
-  // With nothing shipped to compare against, nothing is extra.
-  const extra = shipped.length === 0 ? [] : [...new Set([...skillEntries(here), ...skillEntries(claude)])].filter(name => !shipped.includes(name)).sort()
+  // With nothing shipped to compare against, every name could be current.
+  const others = shipped.length === 0 ? [] : [...new Set([...skillEntries(here), ...skillEntries(claude)])].filter(name => !shipped.includes(name)).sort()
   const claudeDiffer = skillEntries(claude).filter(name => shipped.includes(name) && !managed.has(name) && !isLink(join(claude, name)) && !sameFolder(join(source, name), join(claude, name)))
-  return { source, shipped, missing, differ, extra, claudeDiffer, managed }
+  const retired = others.filter(name => RETIRED_SKILLS.includes(name))
+  const unknown = others.filter(name => !RETIRED_SKILLS.includes(name))
+  return { source, shipped, missing, differ, retired, unknown, claudeDiffer, managed }
 }
 
 /**
@@ -433,9 +436,10 @@ function linkClaudeSkills(rootDir: string, source: string, names: string[], refr
  * What `installAgentSkills` did, each a list of skill names: `installed`,
  * written where there was none (a copy in `.agents/skills`, or its link in
  * `.claude/skills`); `refreshed`, a copy of another version replaced;
- * `removed`, a copy of a skill the installed version no longer ships,
- * deleted; `stale`, such copies left as they are, without `force` or because
- * the skills CLI manages them. All empty: every copy was current.
+ * `removed`, a copy of a skill an earlier version shipped and the installed
+ * one doesn't, deleted; `stale`, the copies left as they are, without `force`,
+ * because the skills CLI manages them, or because no version is known to have
+ * shipped them. All empty: every copy was current.
  */
 export interface SkillsReport {
   installed: string[]
@@ -449,12 +453,12 @@ const nameList = (list: string[]) => list.join(', ')
 
 /** `installAgentSkills`, with the lines `init` prints about it. */
 function applyAgentSkills(rootDir: string, force: boolean): { report: SkillsReport, messages: string[] } {
-  const { source, shipped, missing, differ, extra, claudeDiffer, managed } = projectSkills(rootDir)
+  const { source, shipped, missing, differ, retired, unknown, claudeDiffer, managed } = projectSkills(rootDir)
   const here = join(rootDir, PROJECT_SKILLS)
   const claude = join(rootDir, CLAUDE_SKILLS)
   const ours = (list: string[]) => list.filter(name => !managed.has(name))
   const replaced = force ? ours(differ) : []
-  const removed = force ? ours(extra) : []
+  const removed = force ? ours(retired) : []
   for (const name of [...missing, ...replaced]) copyFolder(join(source, name), join(here, name))
   for (const name of removed) {
     remove(join(here, name))
@@ -465,15 +469,17 @@ function applyAgentSkills(rootDir: string, force: boolean): { report: SkillsRepo
     installed: names([...missing, ...linked.linked]),
     refreshed: names([...replaced, ...linked.refreshed]),
     removed,
-    stale: names([...differ, ...extra, ...claudeDiffer].filter(name => !replaced.includes(name) && !removed.includes(name) && !linked.refreshed.includes(name))),
+    stale: names([...differ, ...retired, ...unknown, ...claudeDiffer].filter(name => !replaced.includes(name) && !removed.includes(name) && !linked.refreshed.includes(name))),
   }
-  const left = ours(report.stale)
+  const left = ours(report.stale).filter(name => !unknown.includes(name))
+  const foreign = ours(unknown)
   const cli = report.stale.filter(name => managed.has(name))
   const messages = [
     report.installed.length > 0 && `Installed the nuxt-backend agent skills in ${PROJECT_SKILLS}: ${nameList(report.installed)}`,
     report.refreshed.length > 0 && `Refreshed the nuxt-backend agent skills ${nameList(report.refreshed)} for the installed version`,
     report.removed.length > 0 && `Removed the nuxt-backend agent skills ${nameList(report.removed)}, which the installed version no longer ships`,
     left.length > 0 && `The nuxt-backend agent skills ${nameList(left)} belong to another version, so they were left alone. \`npx nuxt-backend init --agents\` refreshes them`,
+    foreign.length > 0 && `The installed version ships no skill named ${nameList(foreign)}, so init left it alone`,
     cli.length > 0 && `The skills CLI manages ${nameList(cli)} (skills-lock.json), which don't match the installed version, so init left them to it: ${SKILLS_CLI_FIX}`,
   ].filter((line): line is string => typeof line === 'string')
   return { report, messages }
@@ -483,9 +489,10 @@ function applyAgentSkills(rootDir: string, force: boolean): { report: SkillsRepo
  * Copy the skills of the version the app runs into `rootDir/.agents/skills`,
  * where the skills CLI installs them and most agents read them, and link
  * them for Claude Code (`linkClaudeSkills`). A missing skill is written. A
- * copy another version wrote, or one of a skill the installed version no
- * longer ships, is replaced or deleted only with `force`. A skill the
- * project's `skills-lock.json` lists is the skills CLI's, and left to it.
+ * copy another version wrote is replaced, and one of a skill the package
+ * retired deleted, only with `force`. A skill no version is known to have
+ * shipped is never touched. One the project's `skills-lock.json` lists is the
+ * skills CLI's, and left to it.
  */
 export function installAgentSkills(rootDir: string, { force = false }: { force?: boolean } = {}): SkillsReport {
   return applyAgentSkills(rootDir, force).report
@@ -583,11 +590,12 @@ function agentsMdFinding(agents: string, version: string): PreflightFinding | un
 /**
  * The skills half of `agentFilesFinding`: a warning while a copy in
  * `.agents/skills` (or a copy of its own in `.claude/skills`) differs from
- * the skill the installed version ships, or is one of a skill it doesn't
- * ship; undefined otherwise. Missing skills don't warn: agents still find
+ * the skill the installed version ships, or has a name of the package's that
+ * it doesn't ship; undefined otherwise. Missing skills don't warn: agents still find
  * them in `node_modules`, and a project may take some on purpose.
  */
-function projectSkillsFinding({ differ, extra, claudeDiffer, managed }: ProjectSkills, version: string): PreflightFinding | undefined {
+function projectSkillsFinding({ differ, retired, unknown, claudeDiffer, managed }: ProjectSkills, version: string): PreflightFinding | undefined {
+  const extra = names([...retired, ...unknown])
   const changed = names([...differ, ...claudeDiffer])
   if (changed.length === 0 && extra.length === 0) return undefined
   const where = claudeDiffer.length > 0 ? `${PROJECT_SKILLS} and ${CLAUDE_SKILLS}` : PROJECT_SKILLS
@@ -597,8 +605,10 @@ function projectSkillsFinding({ differ, extra, claudeDiffer, managed }: ProjectS
   ].filter(Boolean).join(', and ')
   const message = `${what.charAt(0).toUpperCase()}${what.slice(1)}, so agents read guidance for another version.`
   const cli = names([...changed, ...extra]).filter(name => managed.has(name))
+  const foreign = unknown.filter(name => !managed.has(name))
   const fix = [
-    cli.length < changed.length + extra.length && REFRESH_AGENT_FILES,
+    names([...changed, ...retired]).some(name => !managed.has(name)) && REFRESH_AGENT_FILES,
+    foreign.length > 0 && `\`init\` never deletes ${nameList(foreign)}: if your team wrote it, give it a name that doesn't start with "nuxt-backend"; if it came with another version, delete it.`,
     cli.length > 0 && `The skills CLI manages ${nameList(cli)} (skills-lock.json), and \`init\` leaves them to it: ${SKILLS_CLI_FIX}.`,
   ].filter(Boolean).join(' ')
   return finding('agent-files', 'warn', message, fix)

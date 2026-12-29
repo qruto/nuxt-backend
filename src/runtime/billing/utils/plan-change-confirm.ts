@@ -27,8 +27,8 @@ export interface PlanChangeTarget {
 }
 
 /**
- * How a switch goes: `'now'` at once, `'period_end'` when the paid year
- * runs out (`useBilling().changeOf` says which), `'checkout'` for a gifted
+ * How a switch goes: `'now'` at once, `'period_end'` when the period
+ * paid for runs out (`useBilling().changeOf` says which), `'checkout'` for a gifted
  * plan's holder, whose switch is a checkout of the plan that ends the gift.
  */
 export type PlanChangeApplies = PlanChangePreview['applies'] | 'checkout'
@@ -44,9 +44,7 @@ interface PriceKey { plan: string, interval: PricingInterval | null }
 /**
  * How a confirmed switch settles: the period's difference charged or
  * credited at once, as the confirmation says it is. Sent with every switch
- * the packaged components make, so the organization's
- * own default, which may defer the charge to the next invoice or schedule
- * the switch for the period's end, never makes the words untrue.
+ * the packaged components make.
  */
 export const CONFIRMED_PRORATION = 'invoice' satisfies ClientProrationBehavior
 
@@ -73,7 +71,7 @@ interface ChangeWords {
 
 /**
  * When a switch happens and how it settles, in the reader's words: at once
- * with the period's difference settled now, or at the paid year's end; in
+ * with the period's difference settled now, or at the paid period's end; in
  * a trial, carrying the trial over, ending it with a first payment, or
  * waiting for its end. A gifted plan's holder reads that theirs is a
  * checkout that ends the gift. `''` for a switch there is nothing to say

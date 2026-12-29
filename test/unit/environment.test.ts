@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stage as appEnvironment } from 'nuxt-backend/app'
 import { backendEnvironment, contactMailbox, logsOtp, undeliverableReason } from '../../src/convex/core/delivery'
-import { BACKEND_ENVIRONMENTS, billingEnvironment, isLive, logsSignInCodes, parseBackendEnvironment, publishesDevInbox, trustsLocalOrigins } from '../../src/convex/core/environment'
+import { BACKEND_ENVIRONMENTS, billingEnvironment, isLive, logsSignInCodes, parseBackendEnvironment, publishesDevInbox, requiresPasskeyOnlyAdmins, trustsLocalOrigins } from '../../src/convex/core/environment'
 import { devInboxFinding, type ProductionPosture } from '../../src/cli/posture'
 
 // BACKEND_ENVIRONMENT is the one variable that says what kind of deployment
@@ -128,6 +128,15 @@ describe('the dev inbox\'s page reader', () => {
     expect(publishesDevInbox(undefined, '1')).toBe(false)
     expect(publishesDevInbox('development', undefined)).toBe(false)
     expect(publishesDevInbox('development', 'true')).toBe(false)
+  })
+})
+
+describe('administrators use a passkey', () => {
+  it('on a sandbox, and on a preview whose dev inbox is public', () => {
+    const asked = (inbox: string | undefined) => [...BACKEND_ENVIRONMENTS, undefined].filter(kind => requiresPasskeyOnlyAdmins(kind, inbox))
+    expect(asked('1')).toEqual(['preview', 'sandbox'])
+    expect(asked(undefined)).toEqual(['sandbox'])
+    expect(asked('true')).toEqual(['sandbox'])
   })
 })
 

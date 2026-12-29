@@ -188,6 +188,10 @@ describe('pricing on the fake provider, end to end', () => {
     const { plans } = await pricing()
     expect(plans.find(plan => plan.key === 'pro')!.prices).toMatchObject({ month: expect.anything(), year: expect.anything() })
     const ada = await subscribed('pro:year')
+    // Its trial gives a month's credits, and its first payment the year's.
+    expect(await balance(ada)).toBe(500)
+    await fake.handle(new Request(`${FAKE}/_fake/clock`, { method: 'POST', body: JSON.stringify({ action: 'end-trial' }) }))
+    await fake.idle()
     expect(await balance(ada)).toBe(6000)
     const orders = Object.keys(fake.state.orders).length
 

@@ -1,6 +1,6 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, inject, watch, type ComputedRef } from 'vue'
-import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
+import { computed, watch, type ComputedRef } from 'vue'
+import { useMutation } from 'nuxt-convex-module/client'
 import { useAuthSession } from '../utils/auth-session'
 import { unwrapAuth } from '../utils/auth-result'
 import { useActions } from '../../core/utils/actions'
@@ -8,7 +8,9 @@ import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
+import { useSessionGate } from '../../core/utils/session-gate'
 import { useBackendNamespace } from '../../core/utils/namespace'
+import { parseUserAgent } from '../../../convex/core/user-agent'
 
 /** One of the signed-in user's device sessions (mirrors the `listSessions` query). */
 export interface SessionInfo {
@@ -92,13 +94,7 @@ export function useSessions(options: UseSessionsOptions = {}): UseSessionsReturn
   const { client } = useAuthSession()
   const authApi = useBackendNamespace<SessionsApi>('auth', 'useSessions', options.api)
 
-  // Gate the query on auth state, read via `inject` so the composable still
-  // works without the auth integration. While the session is still being
-  // read (server rendering included) nobody is signed in yet, but nobody is
-  // signed out either: the list is unknown, not empty.
-  const auth = inject(ConvexAuthStateKey, null)
-  const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const authLoading = computed(() => auth != null && auth.isLoading.value)
+  const { signedOut, authLoading } = useSessionGate()
 
   const read = useLiveQuery(authApi.listSessions, () => (signedOut.value ? 'skip' : {}))
   // A query can't read the clock, so the server returns expired rows too.
@@ -142,33 +138,6 @@ export function useSessions(options: UseSessionsOptions = {}): UseSessionsReturn
       unwrapAuth(await client.revokeOtherSessions())
     }),
   }
-}
-
-/**
- * The browser and the operating system a user agent names, each `null`
- * when nothing in it is recognisable. Product names, so no language's.
- *
- * @internal
- */
-export function parseUserAgent(userAgent?: string | null): { browser: string | null, os: string | null } {
-  if (!userAgent) return { browser: null, os: null }
-  const browser = /firefox/i.test(userAgent)
-    ? 'Firefox'
-    : /edg/i.test(userAgent)
-      ? 'Edge'
-      : /chrome/i.test(userAgent)
-        ? 'Chrome'
-        : /safari/i.test(userAgent) ? 'Safari' : null
-  const os = /mac os/i.test(userAgent)
-    ? 'macOS'
-    : /windows/i.test(userAgent)
-      ? 'Windows'
-      : /linux/i.test(userAgent)
-        ? 'Linux'
-        : /iphone|ipad/i.test(userAgent)
-          ? 'iOS'
-          : /android/i.test(userAgent) ? 'Android' : null
-  return { browser, os }
 }
 
 /**

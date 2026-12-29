@@ -98,6 +98,10 @@ const PRICING_LABELS = {
   finishingPurchase: 'Finishing your purchase…',
   // Back from a checkout whose payment the provider says failed.
   paymentFailed: 'Your payment didn\'t go through. You weren\'t charged, and you can try again.',
+  // A plan the app's earlier payment provider still bills, which a plan bought here does not end. {plan} is its name, or `formerPlan` where the app no longer knows it.
+  formerPlan: 'Your earlier plan',
+  formerBilled: '{plan} is still paid through {provider}, our previous payment provider, and buying a plan here doesn\'t end it. To cancel it, use the link in the receipts {provider} emailed you.',
+  formerContact: 'Can\'t find it? Contact us',
   // Cancelling takes one step: what ends when, and the one button that cancels.
   confirmTitle: 'Cancel the plan',
   confirmEnds: 'The plan ends on {date}. Everything it includes stays until then.',
@@ -112,8 +116,8 @@ const PRICING_LABELS = {
     year: '{plan}, billed yearly',
   },
   changeNow: '{price} from now on. The switch happens at once, and the difference for this period is settled now.',
-  changeLater: '{price} from {date}. The year you paid for runs out first: the switch happens when it ends.',
-  changeLaterPeriod: '{price} once the year you paid for runs out: the switch happens when it ends.',
+  changeLater: '{price} from {date}. The period you paid for runs out first: the switch happens when it ends.',
+  changeLaterPeriod: '{price} once the period you paid for runs out: the switch happens when it ends.',
   // During a trial: the trial carries over to the new plan, or the switch ends it with a first payment, or a switch that waits happens when it ends.
   changeTrial: '{price} from now on. The switch happens at once and your trial carries over: nothing is charged until it ends.',
   changeTrialEnds: '{price} from now on. The switch happens at once and ends your trial, so the first payment is charged now.',
