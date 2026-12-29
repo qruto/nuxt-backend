@@ -27,7 +27,7 @@ import { registrationBackend } from '../helpers/registration-backend'
 // yet: its adapter is tested on its own, in
 // test/unit/billing-provider-stripe.test.ts.
 
-export const SITE = 'http://localhost:3000'
+const SITE = 'http://localhost:3000'
 
 export const CATALOG: Catalog = {
   currency: 'usd',
@@ -134,7 +134,7 @@ const testApp = backendTest(defineSchema({}), { ...scaffold, [`${SCAFFOLD}_gener
 export const tripwires = { armed: new Set<string>(), ran: [] as string[], /** The orders whose soft opt-in was asked for. */ optIns: [] as unknown[] }
 
 /** The templates the suite's billing sent, with their data. */
-export const sentEmails: Array<{ name: string, data: unknown }> = []
+const sentEmails: Array<{ name: string, data: unknown }> = []
 
 /** The subscription changes the app's `billing:event` hook heard, in the suites that record them here. */
 export const heardChanges: string[] = []

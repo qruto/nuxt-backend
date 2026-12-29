@@ -51,7 +51,7 @@ export function subscriptionRead(plan: string, fields: Partial<Subscription> = {
 }
 
 /** A price of a plan, sold as `productId`. */
-export function priceRead(productId: string, fields: Partial<Price> = {}): Price {
+function priceRead(productId: string, fields: Partial<Price> = {}): Price {
   return { productId, amount: 900, currency: 'usd', monthly: 900, ...fields }
 }
 

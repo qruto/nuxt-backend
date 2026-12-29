@@ -12,7 +12,7 @@
 //
 // No imports: content.config.ts and plain Node (the lookups) load it.
 
-export interface DocsCapability {
+interface DocsCapability {
   /** The frontmatter value: `capability: billing`. */
   id: string
   /** The section's heading on the Feature map. */

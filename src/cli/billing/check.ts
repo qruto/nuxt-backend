@@ -14,7 +14,7 @@ import { deploymentBackendEnvironment } from '../../env-push'
 import type { Environment, SyncLogEntry } from './provider'
 
 /** What `billing check` puts in its envelope's `data`. */
-export interface BillingCheckData {
+interface BillingCheckData {
   /** The billing environment read: the sandbox, or production; null when the plan could not be made. */
   environment: BillingSyncReport['environment'] | null
   /** Doctor's billing findings. */
@@ -92,7 +92,7 @@ export async function billingCheck(rootDir: string, { prod }: { prod: boolean })
  * The lines `billing check` prints at a terminal: each billing finding,
  * each difference, then what to run next, or that billing matches.
  */
-export function formatBillingCheck({ data, errors, next }: Awaited<ReturnType<typeof billingCheck>>): string[] {
+function formatBillingCheck({ data, errors, next }: Awaited<ReturnType<typeof billingCheck>>): string[] {
   const icon = { pass: '✓', warn: '⚠', fail: '✗' } as const
   const unplanned = errors.find(error => error.code === 'billing-unplanned')
   return [

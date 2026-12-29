@@ -596,7 +596,7 @@ function assertVisitMay(request: AuthHookCtx): void {
  * way, from the session's `createdAt`. An impersonated session never gets
  * here: every row that asks for a recent sign-in refuses a visit first.
  */
-export function assertRecentSignIn(session: RequestSession, ms: number): void {
+function assertRecentSignIn(session: RequestSession, ms: number): void {
   const signedInAt = new Date((session as SignedInSession).session.createdAt).getTime()
   if (Number.isFinite(signedInAt) && Date.now() - signedInAt <= ms) return
   throw authRefusal('reauthentication_required')

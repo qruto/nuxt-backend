@@ -349,10 +349,10 @@ export function stillShipped(target: string): boolean {
 }
 
 /** The ejected file's path for a message, relative to the current directory. */
-export const shown = (rootDir: string, file: string) => relative(process.cwd(), join(rootDir, file)) || file
+const shown = (rootDir: string, file: string) => relative(process.cwd(), join(rootDir, file)) || file
 
 /** One thing `eject --list` names. */
-export interface EjectTarget {
+interface EjectTarget {
   /** What `eject` takes: `PricingPlanCard`, `page:pricing`, `email:invite`, `api`. */
   target: string
   kind: Ejectable['kind'] | 'api'

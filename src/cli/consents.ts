@@ -65,7 +65,7 @@ function lacksUrl(declaration: Node): boolean {
  * The required kinds the `defineBackend` call declares, and which of them have
  * no `url`; `null` when the declaration can't be read from the source.
  */
-export function requiredConsentUrls(program: Node): { required: string[], withoutUrl: string[] } | null {
+function requiredConsentUrls(program: Node): { required: string[], withoutUrl: string[] } | null {
   for (const call of declaringCalls(program)) {
     const consents = consentsOf(call)
     if (!consents) continue

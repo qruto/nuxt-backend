@@ -95,7 +95,7 @@ function signInWindow(declared: boolean | number | undefined, fallback: number |
  * says what it answers, so a client reads its type from the validator, and
  * Convex checks every answer against it.
  */
-export type FunctionBuilder<FuncType extends 'query' | 'mutation' | 'action', Ctx, Visibility extends FunctionVisibility, Declared> = <
+type FunctionBuilder<FuncType extends 'query' | 'mutation' | 'action', Ctx, Visibility extends FunctionVisibility, Declared> = <
   // `void` as Convex's own builders take it: a function that names no `args`.
   // eslint-disable-next-line @typescript-eslint/no-invalid-void-type
   ArgsValidator extends PropertyValidators | void | GenericValidator,

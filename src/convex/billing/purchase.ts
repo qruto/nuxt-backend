@@ -31,7 +31,7 @@ import { clip } from '../core/text.js'
  * earlier releases wrote stay reserved, and the `utm_` prefix is too: the
  * package writes it from {@link Campaign}.
  */
-export const RESERVED_METADATA_KEYS = ['userId', 'gift', 'giftId', 'phase', 'recipientEmail', 'purchaserUserId', 'giftRecipient', 'openedBy', 'emailOptOut', 'referralId', CONSENT_METADATA_KEYS.at, CONSENT_METADATA_KEYS.version] as const
+const RESERVED_METADATA_KEYS = ['userId', 'gift', 'giftId', 'phase', 'recipientEmail', 'purchaserUserId', 'giftRecipient', 'openedBy', 'emailOptOut', 'referralId', CONSENT_METADATA_KEYS.at, CONSENT_METADATA_KEYS.version] as const
 
 /**
  * The checkout metadata key the soft opt-in's box travels in: `'true'`
@@ -42,7 +42,7 @@ export const RESERVED_METADATA_KEYS = ['userId', 'gift', 'giftId', 'phase', 'rec
 export const EMAIL_OPT_OUT_METADATA = 'emailOptOut'
 
 /** The prefix of the attribution keys the package writes. */
-export const CAMPAIGN_METADATA_PREFIX = 'utm_'
+const CAMPAIGN_METADATA_PREFIX = 'utm_'
 
 /** The provider's own limits on a metadata key and a string value. */
 const METADATA_KEY_LENGTH = 40
@@ -54,7 +54,7 @@ const CAMPAIGN_VALUE_LENGTH = 100
 /** A discount code longer than this is no code the provider issues. */
 const DISCOUNT_CODE_LENGTH = 64
 /** The longest trial the server may grant at checkout, in days. */
-export const MAX_TRIAL_DAYS = 30
+const MAX_TRIAL_DAYS = 30
 
 /**
  * Trial units in days. Days and weeks only: the provider counts a month as a

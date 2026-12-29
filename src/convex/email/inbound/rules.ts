@@ -11,7 +11,7 @@ export const CONTACT_MESSAGE_MIN = 10
 /** The longest message the contact form takes, in characters. */
 export const CONTACT_MESSAGE_MAX = 2000
 /** The longest name the contact form takes, in characters. */
-export const CONTACT_NAME_MAX = 100
+const CONTACT_NAME_MAX = 100
 
 /** How long a contact message and an inbound message are kept: 90 days. */
 export const INBOUND_RETENTION_MS = 90 * 24 * 60 * 60 * 1000
@@ -27,21 +27,21 @@ export const INBOUND_RECIPIENTS_MAX = 20
 /** The most messages the Inbox tab lists. */
 export const INBOX_CONSOLE_ROWS = 100
 /** The longest reply an administrator sends from the Inbox tab. */
-export const INBOX_REPLY_MAX = 10_000
+const INBOX_REPLY_MAX = 10_000
 
 /** The prefix of a reply address's local part: `reply-<token>@in.example.com`. */
-export const REPLY_PREFIX = 'reply-'
+const REPLY_PREFIX = 'reply-'
 /** The characters of a reply token: lower-case base 32, so an address that mail servers fold to lower case still matches. */
 const TOKEN_ALPHABET = 'abcdefghijklmnopqrstuvwxyz234567'
 /** A reply token's length: 16 characters of base 32, 80 bits. */
-export const REPLY_TOKEN_LENGTH = 16
+const REPLY_TOKEN_LENGTH = 16
 const REPLY_LOCAL = new RegExp(`^${REPLY_PREFIX}([a-z2-7]{${REPLY_TOKEN_LENGTH}})$`)
 
 /**
  * The names mail servers and people expect at a domain (RFC 2142, and the
  * usual neighbours): never given to a workspace as its address.
  */
-export const RESERVED_LOCAL_PARTS: readonly string[] = [
+const RESERVED_LOCAL_PARTS: readonly string[] = [
   'postmaster', 'abuse', 'hostmaster', 'webmaster', 'noc', 'security', 'mailer-daemon', 'root', 'admin', 'administrator',
   'info', 'support', 'sales', 'marketing', 'billing', 'help', 'contact', 'privacy', 'legal', 'noreply', 'no-reply', 'donotreply',
   'www', 'ftp', 'news', 'usenet', 'uucp', 'inbox', 'mail', 'email',

@@ -4,7 +4,7 @@ import { v } from 'convex/values'
 // counts them and the functions that hand them on.
 
 /** One account as the console lists it. */
-export const vAdminUser = v.object({
+const vAdminUser = v.object({
   id: v.string(),
   email: v.string(),
   name: v.string(),
@@ -33,7 +33,7 @@ export const vAdminUserDetail = v.object({
 })
 
 /** One workspace as the console lists it. */
-export const vAdminWorkspace = v.object({ id: v.string(), name: v.string(), slug: v.string(), logo: v.union(v.string(), v.null()), createdAt: v.number() })
+const vAdminWorkspace = v.object({ id: v.string(), name: v.string(), slug: v.string(), logo: v.union(v.string(), v.null()), createdAt: v.number() })
 
 /** One page of workspaces. */
 export const vAdminWorkspacePage = v.object({ page: v.array(vAdminWorkspace), isDone: v.boolean(), continueCursor: v.string() })

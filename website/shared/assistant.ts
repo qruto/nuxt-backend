@@ -76,7 +76,7 @@ export const ASSISTANT_MAX_HISTORY = 24_000
 export const ASSISTANT_MAX_TURNS = 12
 
 /** A turn of the conversation as the model takes it: its text alone. */
-export interface AssistantTurn {
+interface AssistantTurn {
   role: 'user' | 'assistant'
   content: string
 }
@@ -96,7 +96,7 @@ export const ASSISTANT_TOO_LONG: AssistantRefusal = {
 }
 
 /** What the endpoint reads of a request before its body. */
-export interface AssistantCaller {
+interface AssistantCaller {
   method: string
   contentType?: string
   /** `Sec-Fetch-Site`, which every current browser sends. */

@@ -19,7 +19,7 @@ export const SOURCE_MAP_ENV = ['SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_PROJEC
  * read as it is and never renamed or asked for. `MONITORING_DSN` is filled
  * from it, in the app and (`env push`) on the deployment.
  */
-export const INTEGRATION_DSN_ENV = 'NEXT_PUBLIC_SENTRY_DSN'
+const INTEGRATION_DSN_ENV = 'NEXT_PUBLIC_SENTRY_DSN'
 
 /**
  * The platform's own names the monitoring layer reads as they are, never
@@ -64,7 +64,7 @@ export function sdkServesTunnel(version: string | null): boolean {
 }
 
 /** Whether the app deploys to Vercel: a build there, or a project linked here (`vercel link`). */
-export function deploysToVercel(rootDir: string, env: Readonly<Record<string, string | undefined>>): boolean {
+function deploysToVercel(rootDir: string, env: Readonly<Record<string, string | undefined>>): boolean {
   return Boolean(env.VERCEL) || existsSync(join(rootDir, '.vercel', 'project.json'))
 }
 

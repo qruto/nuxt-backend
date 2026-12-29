@@ -16,7 +16,7 @@ export class BackendClientChunkError extends Error {
 export type BackendClientStatus = 'unavailable' | 'deferred' | 'loaded'
 
 /** Loads the client once; `status()` says, without loading anything, where it stands. */
-export interface BackendClientLoader {
+interface BackendClientLoader {
   (): Promise<void>
   status: () => BackendClientStatus
 }

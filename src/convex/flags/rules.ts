@@ -13,13 +13,13 @@
 // same side of a rollout.
 
 /** The longest flag key. */
-export const FLAG_KEY_MAX = 64
+const FLAG_KEY_MAX = 64
 
 /** The most ids (or plan keys) one target list of an override names. */
 export const MAX_FLAG_TARGETS = 100
 
 /** The longest id or plan key a target list takes. */
-export const FLAG_TARGET_MAX = 128
+const FLAG_TARGET_MAX = 128
 
 /** The longest maintenance message, in characters. */
 export const MAX_MAINTENANCE_MESSAGE = 280

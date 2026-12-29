@@ -6,10 +6,10 @@
 import { clientOf } from './ip.js'
 
 /** The fewest random bytes a token may have: 128 bits, out of reach of guessing. */
-export const MIN_TOKEN_BYTES = 16
+const MIN_TOKEN_BYTES = 16
 
 /** The most random bytes a token may have. */
-export const MAX_TOKEN_BYTES = 1024
+const MAX_TOKEN_BYTES = 1024
 
 /** Bytes as unpadded base64url. */
 export function base64url(bytes: Uint8Array): string {

@@ -59,7 +59,7 @@ const GLOBAL_ARGS = {
 } as const satisfies ArgsDef
 
 /** What a command's `run` is given. */
-export interface CommandRun<T extends ArgsDef> {
+interface CommandRun<T extends ArgsDef> {
   args: ParsedArgs<T & Omit<typeof GLOBAL_ARGS, keyof T>>
   rawArgs: readonly string[]
   /** The project directory `--cwd` names. */

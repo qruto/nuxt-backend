@@ -9,7 +9,7 @@ import { useAdminChanges } from '../../utils/admin-changes'
 // A reply runs behind a recent sign-in, its outcome in the tab's message.
 
 /** The kinds a message comes from, in the order the filter lists them. */
-export const INBOX_KINDS = ['contact', 'support', 'reply', 'workspace'] as const
+const INBOX_KINDS = ['contact', 'support', 'reply', 'workspace'] as const
 
 /**
  * The Inbox tab, as state and actions.

@@ -65,7 +65,7 @@ const CODE_LENGTH = 10
 const LINK_LENGTH = 26
 
 /** The most characters a code or token is read with: anything longer is no ticket. */
-export const INVITE_INPUT_MAX = 64
+const INVITE_INPUT_MAX = 64
 /** The longest label, in characters. */
 export const INVITE_LABEL_MAX = 64
 /** The most uses one code or link takes. */

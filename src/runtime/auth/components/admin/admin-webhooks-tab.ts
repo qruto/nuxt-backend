@@ -10,10 +10,10 @@ import { useAdminChanges } from '../../utils/admin-changes'
 // message.
 
 /** The services the filter lists. */
-export const WEBHOOK_SERVICES = ['billing', 'email'] as const
+const WEBHOOK_SERVICES = ['billing', 'email'] as const
 
 /** A key that tells one row of the log from every other. */
-export function deliveryKey(row: Pick<WebhookDelivery, 'service' | 'deliveryId' | 'outcome' | 'receivedAt'>): string {
+function deliveryKey(row: Pick<WebhookDelivery, 'service' | 'deliveryId' | 'outcome' | 'receivedAt'>): string {
   return `${row.service}:${row.outcome}:${row.deliveryId}:${row.receivedAt}`
 }
 

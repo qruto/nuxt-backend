@@ -25,7 +25,7 @@ interface RevenueRows {
 }
 
 /** The start of the period `at` falls in: its UTC day, its ISO week (from Monday) or its month. */
-export function periodStartOf(at: number, interval: RevenueInterval): number {
+function periodStartOf(at: number, interval: RevenueInterval): number {
   const day = at - (((at % DAY_MS) + DAY_MS) % DAY_MS)
   if (interval === 'day') return day
   if (interval === 'week') return day - ((new Date(day).getUTCDay() + 6) % 7) * DAY_MS
@@ -56,7 +56,7 @@ const rate = (part: number, whole: number): number | null => whole > 0 ? part / 
  * and checkouts. `monthly` is what a subscription's amount is a month of:
  * a yearly plan's twelfth.
  */
-export function revenueOf(rows: RevenueRows, window: { since: number, until: number, interval: RevenueInterval }, currency: string, monthly: (productId: string, amount: number) => number): Pick<AdminRevenue, 'totals' | 'periods'> {
+function revenueOf(rows: RevenueRows, window: { since: number, until: number, interval: RevenueInterval }, currency: string, monthly: (productId: string, amount: number) => number): Pick<AdminRevenue, 'totals' | 'periods'> {
   const paid = rows.subscriptions.filter(row => !row.free && row.status !== 'incomplete')
   const live = (at: number) => paid.filter(row => row.createdAt < at && (row.endedAt === null || row.endedAt >= at))
   const recurring = (at: number) => live(at).reduce((sum, row) => sum + (row.amount !== null && row.currency?.toLowerCase() === currency ? monthly(row.productId, row.amount) : 0), 0)
@@ -91,7 +91,7 @@ export function revenueOf(rows: RevenueRows, window: { since: number, until: num
 }
 
 /** What each meter consumed, per period, from the usage the records keep. */
-export function usageOf(rows: RevenueRows['usage'], meters: Array<[string, string]>, window: { since: number, until: number, interval: RevenueInterval }): MeterUsage[] {
+function usageOf(rows: RevenueRows['usage'], meters: Array<[string, string]>, window: { since: number, until: number, interval: RevenueInterval }): MeterUsage[] {
   return meters.map(([meter, meterId]) => {
     const spends = rows.filter(row => row.meterId === meterId)
     const periods: MeterUsage['periods'] = []

@@ -11,7 +11,7 @@ import { readSiteUrl } from '../site-url'
 // skip this server.
 
 /** What the bot check said: a person, a bot, nothing (no check runs here), or that it failed to run. */
-export type BotVerdict = 'human' | 'bot' | 'unchecked' | 'unavailable'
+type BotVerdict = 'human' | 'bot' | 'unchecked' | 'unavailable'
 
 /** Said once per server: a proof secret here, no check to sign after, and no challenge beside it. */
 let unsignedWarned = false
@@ -39,7 +39,7 @@ function hasChallenge(): boolean {
  * error's too, so only a plain yes or no counts as a verdict. Anywhere else no check runs: off Vercel, the
  * challenge does the work, on the deployment.
  */
-export async function botVerdict(): Promise<BotVerdict> {
+async function botVerdict(): Promise<BotVerdict> {
   if (import.meta.dev) return 'human'
   if (process.env.VERCEL !== '1') {
     if (proofSecret() && !unsignedWarned && !hasChallenge()) {
@@ -71,7 +71,7 @@ export async function botVerdict(): Promise<BotVerdict> {
 }
 
 /** The secret the app's server signs proofs with, the same `PROTECTION_PROOF_SECRET` the deployment holds. */
-export function proofSecret(): string | undefined {
+function proofSecret(): string | undefined {
   return process.env.PROTECTION_PROOF_SECRET || undefined
 }
 
@@ -80,7 +80,7 @@ export function proofSecret(): string | undefined {
  * the auth proxy forwards to, which the deployment reads as its own
  * `CONVEX_SITE_URL`.
  */
-export function serverAudience(): string {
+function serverAudience(): string {
   return proofAudience(readSiteUrl() ?? process.env.NUXT_PUBLIC_BACKEND_SITE_URL)
 }
 

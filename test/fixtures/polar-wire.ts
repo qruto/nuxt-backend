@@ -7,7 +7,7 @@ import { fromWire, toWire } from './polar-fake/client'
 // goes over the wire, not which function made it.
 
 /** What a mocked call answers: an object of the API, or the refusal of one. */
-export type WireAnswer = { ok: boolean, value?: unknown, error?: unknown }
+type WireAnswer = { ok: boolean, value?: unknown, error?: unknown }
 type Json = Record<string, unknown>
 type Call = (request: Json) => Promise<WireAnswer>
 

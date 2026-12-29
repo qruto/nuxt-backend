@@ -91,7 +91,7 @@ export async function projectEnvDefaultNames(rootDir: string, type: EnvDefaultTy
 }
 
 /** `convex env default set --type <type> NAME`, the value on its stdin (see `setDeploymentEnv`). */
-export async function setProjectEnvDefault(rootDir: string, type: EnvDefaultType, name: string, value: string): Promise<void> {
+async function setProjectEnvDefault(rootDir: string, type: EnvDefaultType, name: string, value: string): Promise<void> {
   await runConvex(rootDir, ['env', 'default', 'set', '--type', type, name], { input: value })
 }
 

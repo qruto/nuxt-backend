@@ -32,7 +32,7 @@ export interface PushKeys {
 export const PUSH_PAYLOAD_MAX = 3993
 
 /** How long a push service keeps a message for a device that is offline, in seconds. */
-export const PUSH_TTL_SECONDS = 24 * 60 * 60
+const PUSH_TTL_SECONDS = 24 * 60 * 60
 
 /** How long a push service has to answer one message: a person picks the host, so none may hold the delivery open. */
 const PUSH_TIMEOUT_MS = 10_000
@@ -184,7 +184,7 @@ export interface PushMessage {
 }
 
 /** A message as the bytes the device decrypts. Declarative Web Push wants `web_push: 8030` beside the notification. */
-export function pushPayload(message: PushMessage): Uint8Array {
+function pushPayload(message: PushMessage): Uint8Array {
   const notification = { title: message.title, ...(message.body ? { body: message.body } : {}), navigate: message.navigate, ...(message.lang ? { lang: message.lang } : {}) }
   return encoder.encode(JSON.stringify({ web_push: 8030, notification }))
 }

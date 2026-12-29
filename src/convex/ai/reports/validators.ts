@@ -11,7 +11,7 @@ const vCrime = v.object({ at: v.number(), by: v.string(), note: v.optional(v.str
 const vAction = v.union(v.literal('hidden'), v.literal('dismissed'))
 
 /** What the app's `describe` says of a subject, as the functions hand it on. */
-export const vDescribed = v.object({ title: v.string(), url: v.optional(v.string()), authorId: v.optional(v.string()), files: v.optional(v.array(v.string())) })
+const vDescribed = v.object({ title: v.string(), url: v.optional(v.string()), authorId: v.optional(v.string()), files: v.optional(v.array(v.string())) })
 
 /** One report or notice as the Reports tab shows it. */
 export const vReportView = v.object({

@@ -75,10 +75,10 @@ export const DEFAULT_THRESHOLDS: Readonly<Record<ModerationCategory, number>> = 
 const SEXUAL: readonly ModerationCategory[] = ['sexual', 'suggestive', 'minors_sexual']
 
 /** The threshold every sexual category takes by default at a prompt or an output, where no hash list can help. */
-export const STRICT_SEXUAL_THRESHOLD = 0.05
+const STRICT_SEXUAL_THRESHOLD = 0.05
 
 /** How far below a threshold a score still asks for a second opinion, unless its provider's scale is coarser (`ProviderReading.step`). */
-export const GRAY_BAND = 0.15
+const GRAY_BAND = 0.15
 
 /**
  * The thresholds one check runs on. On a prompt or an output the sexual

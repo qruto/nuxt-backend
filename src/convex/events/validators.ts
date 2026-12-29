@@ -21,7 +21,7 @@ const vParty = v.object({
 })
 
 /** One entry of a page of activity. */
-export const vAuditEntry = v.object({
+const vAuditEntry = v.object({
   id: v.string(),
   type: v.string(),
   at: v.number(),

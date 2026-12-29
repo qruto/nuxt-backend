@@ -42,7 +42,7 @@ export const FUNNEL_OTHER = 'other'
 export const FUNNEL_VALUES_MAX = 20
 
 /** The longest value a dimension keeps, in characters. */
-export const FUNNEL_VALUE_MAX = 64
+const FUNNEL_VALUE_MAX = 64
 
 /** The most weeks the funnel and its cohorts read back. */
 export const FUNNEL_WEEKS_MAX = 26

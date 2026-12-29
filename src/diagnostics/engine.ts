@@ -256,7 +256,7 @@ export function reportedCapabilities(capabilities: readonly CapabilityStatus[]):
 }
 
 /** A run of the engine as `doctor --json` reports it. */
-export function doctorData({ findings, report, project }: Diagnosis): DoctorData {
+function doctorData({ findings, report, project }: Diagnosis): DoctorData {
   return {
     project,
     status: report.status,

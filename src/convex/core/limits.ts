@@ -13,7 +13,7 @@ import { DEFAULT_LIMITS } from './rate-limit.js'
 // account or the billing entity they act for, worked out here.
 
 /** One limit as it stands for the caller, as `getRateLimit` answers it. */
-export const vRateLimitState = v.object({
+const vRateLimitState = v.object({
   kind: v.union(v.literal('token bucket'), v.literal('fixed window')),
   /** Calls it gives back per `period`. */
   rate: v.number(),

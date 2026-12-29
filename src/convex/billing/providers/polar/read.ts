@@ -16,7 +16,7 @@ const raw = (value: unknown): Raw | null => typeof value === 'object' && value !
  * for good: one set to end at the period's end stays `active` with
  * `cancel_at_period_end` until then.
  */
-export const POLAR_STATUSES: Readonly<Record<string, SubscriptionStatus>> = {
+const POLAR_STATUSES: Readonly<Record<string, SubscriptionStatus>> = {
   incomplete: 'incomplete',
   incomplete_expired: 'ended',
   trialing: 'trialing',

@@ -36,7 +36,7 @@ function isReadout(value: unknown): value is EmailProviderReadout {
 }
 
 /** Whether the Convex CLI's output is the posture `posture:email` reports. */
-export function isEmailPosture(value: unknown): value is EmailPosture {
+function isEmailPosture(value: unknown): value is EmailPosture {
   if (typeof value !== 'object' || value === null) return false
   const { sender, provider } = value as Record<string, unknown>
   const senderOk = sender === 'unset' || sender === 'malformed' || (typeof sender === 'object' && sender !== null && typeof (sender as { domain?: unknown }).domain === 'string')

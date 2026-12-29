@@ -16,9 +16,9 @@ export const WAITLIST_STATUSES = ['waiting', 'admitted', 'declined', 'joined'] a
 export type WaitlistQuestions = Readonly<Record<string, readonly string[]>>
 
 /** The most questions an app asks. */
-export const WAITLIST_QUESTIONS_MAX = 5
+const WAITLIST_QUESTIONS_MAX = 5
 /** The most choices one question offers. */
-export const WAITLIST_CHOICES_MAX = 20
+const WAITLIST_CHOICES_MAX = 20
 /** The longest source, in characters (`landing`, `launch-week`). */
 export const WAITLIST_SOURCE_MAX = 64
 /** The longest note an administrator keeps on an entry. */
@@ -57,10 +57,10 @@ export interface WaitlistBoostRule {
 }
 
 /** The package's rule: a day for each friend, up to ten, and nothing for the friend. */
-export const DEFAULT_BOOST: WaitlistBoostRule = { perFriend: DAY_MS, cap: 10, welcome: 0 }
+const DEFAULT_BOOST: WaitlistBoostRule = { perFriend: DAY_MS, cap: 10, welcome: 0 }
 
 /** The most a single friend, or a welcome, may be worth: a year. */
-export const WAITLIST_BOOST_MAX_MS = 365 * DAY_MS
+const WAITLIST_BOOST_MAX_MS = 365 * DAY_MS
 
 /**
  * The waitlist's rule, checked, as the sign-in gate and the waitlist domain

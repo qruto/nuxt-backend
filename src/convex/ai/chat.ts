@@ -145,10 +145,10 @@ export interface Chat {
 }
 
 /** The most messages of a thread a reply reads as its context. */
-export const CHAT_CONTEXT_MESSAGES = 20
+const CHAT_CONTEXT_MESSAGES = 20
 
 /** The longest message a person may send, in characters. */
-export const CHAT_MESSAGE_MAX = 20_000
+const CHAT_MESSAGE_MAX = 20_000
 
 /** How many threads the list shows. */
 const THREADS_MAX = 100

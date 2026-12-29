@@ -7,7 +7,7 @@ import { defineBindings } from '../../core/utils/bindings'
 export type { JobProvenance } from '../../../convex/ai/provenance/index'
 
 /** Where a person checks a file's content credentials: the Content Authenticity Initiative's verifier. */
-export const CONTENT_CREDENTIALS_VERIFIER = 'https://verify.contentauthenticity.org/'
+const CONTENT_CREDENTIALS_VERIFIER = 'https://verify.contentauthenticity.org/'
 
 /** Whether a URL carries a signature (`storage.signedUrl`, a cloud store's presigned link): a key to a private file, never handed to a third party. */
 function isSigned(url: string): boolean {

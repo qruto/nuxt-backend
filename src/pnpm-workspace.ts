@@ -20,7 +20,7 @@ import { readTextIfPresent } from './source-text'
 // pnpm 11 warns about a `permissions` key it does not know on every install,
 // so the entry is written only for a pnpm that reads it.
 
-export const PNPM_WORKSPACE = 'pnpm-workspace.yaml'
+const PNPM_WORKSPACE = 'pnpm-workspace.yaml'
 
 /**
  * What happened to the denial: `created`, a new `pnpm-workspace.yaml` that

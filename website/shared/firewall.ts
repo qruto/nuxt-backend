@@ -15,7 +15,7 @@ import { ASSISTANT_API_PATH, ASSISTANT_RATE_LIMIT } from './assistant'
 import { DOCS_MCP_PATH, DOCS_MCP_RATE_LIMIT, DOCS_MCP_ROUTE, isDocsMcpHost } from './docs-mcp'
 
 /** A Firewall rule the site checks: its id, what it counts, and the budget its dashboard rule sets per IP. */
-export interface FirewallRule {
+interface FirewallRule {
   /** The rate limit id: the dashboard rule's `@vercel/firewall` condition names it. */
   id: string
   /** What the rule counts, in the docs' words. */
@@ -37,7 +37,7 @@ export const FIREWALL_RULES = {
 } as const satisfies Record<string, FirewallRule>
 
 /** A Firewall rule's id. */
-export type FirewallRuleId = keyof typeof FIREWALL_RULES
+type FirewallRuleId = keyof typeof FIREWALL_RULES
 
 /** How long a check waits for the Firewall before it lets the request through, in milliseconds. */
 export const FIREWALL_TIMEOUT = 1_000
