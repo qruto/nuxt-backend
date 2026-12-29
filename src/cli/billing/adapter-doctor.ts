@@ -96,7 +96,7 @@ async function promotionFindings(rootDir: string, catalog: Catalog, name: Adapte
   const synced = await loadGenerated(rootDir).then(map => map[environment]?.[name]?.discounts ?? {}, () => ({}))
   // One that ended before it was made is left out by the sync too.
   const ended = (key: string) => new Date(catalog.discounts?.[key]?.endsAt ?? Number.NaN).getTime() <= Date.now()
-  const missing = promotions.filter(key => !(key in synced) && !ended(key))
+  const missing = promotions.filter(key => !Object.hasOwn(synced, key) && !ended(key))
   if (missing.length === 0) return []
   return [finding(
     'billing-adapter-promotions',

@@ -180,6 +180,19 @@ describe('the catalog\'s discounts on a provider that holds them', () => {
     expect(writes.filter(write => write.startsWith('discount'))).toHaveLength(1)
   })
 
+  it('leaves one that has ended as it is: its code went off with it, and Stripe makes none for it again', async () => {
+    const { client, writes } = promoting()
+    const ends: Catalog = { ...PROMOTED, discounts: { stay: { ...PROMOTED.discounts!.stay!, code: 'STAY', endsAt: '2030-01-01' } } }
+    const first = await syncAdapterCatalog(ends, options('stripe'), client)
+    const held = (await client.discounts!.list()).map(discount => ({ ...discount, code: null }))
+    const later = { ...keeping(client, first.ids), discounts: { ...client.discounts!, list: async () => held } }
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2030-01-02') })
+    const second = await syncAdapterCatalog(ends, options('stripe', { previous: first.ids }), later).finally(() => vi.useRealTimers())
+    // The warning says that a public code has no total limit, at every sync.
+    expect(second.log.filter(entry => entry.kind === 'discount').map(entry => entry.action)).toEqual(['warn', 'exists'])
+    expect(writes.filter(write => write.startsWith('discount'))).toHaveLength(1)
+  })
+
   it('leaves out one that ended before it was made, and refuses to move a running one\'s end into the past', async () => {
     const { client, writes } = promoting()
     const ended: Catalog = { ...PROMOTED, discounts: { stay: { ...PROMOTED.discounts!.stay!, endsAt: '2026-02-01' } } }

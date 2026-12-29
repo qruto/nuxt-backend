@@ -188,9 +188,15 @@ const sortedIds = (ids: string[]) => [...ids].sort().join()
 /** The terms that may always change, each with the catalog's name for it in the log. */
 const MUTABLE_TERMS = { name: 'name', code: 'code', startsAt: 'startsAt', endsAt: 'endsAt', maxRedemptions: 'maxRedemptions', productIds: 'products' } as const
 
-/** The terms the catalog moved that may always change: name, code, dates, cap and products. */
+/**
+ * The terms the catalog moved that may always change: name, code, dates,
+ * cap and products. One that has ended keeps no code where the provider
+ * turns it off then (Stripe, which makes none for it again): no change.
+ */
 function mutableChanges(live: HeldDiscount, wanted: WantedDiscount): Array<keyof typeof MUTABLE_TERMS> {
-  return (Object.keys(MUTABLE_TERMS) as Array<keyof typeof MUTABLE_TERMS>).filter(term => term === 'productIds'
+  const ended = live.code === null && wanted.endsAt !== null && wanted.endsAt <= Date.now()
+  const terms = (Object.keys(MUTABLE_TERMS) as Array<keyof typeof MUTABLE_TERMS>).filter(term => term !== 'code' || !ended)
+  return terms.filter(term => term === 'productIds'
     ? sortedIds(live.productIds) !== sortedIds(wanted.productIds)
     : live[term] !== wanted[term])
 }
