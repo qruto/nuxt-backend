@@ -31,6 +31,49 @@ const typeAwareRules = /** @satisfies {import('eslint').Linter.RulesRecord} */ (
   '@typescript-eslint/no-deprecated': 'error',
 })
 
+// Two Convex rules print the component's table types anew for every file they
+// check, to know a database query by its type. Those types are huge, and all
+// files share one program, so that alone was 84% of a lint run. Each type is
+// printed once instead: a checker answers the same for the same type.
+const printing = new WeakSet()
+/** @param {{ program?: import('typescript').Program | null } | undefined} services */
+function printTypesOnce(services) {
+  const checker = services?.program?.getTypeChecker()
+  if (!checker || printing.has(checker)) return
+  printing.add(checker)
+  const print = checker.typeToString
+  const printed = new WeakMap()
+  checker.typeToString = (type, ...rest) => {
+    if (rest.length > 0) return print(type, ...rest)
+    if (!printed.has(type)) printed.set(type, print(type))
+    return printed.get(type)
+  }
+}
+
+/** @type {import('eslint').ESLint.Plugin} */
+const printTypesOncePlugin = {
+  rules: {
+    on: {
+      create(context) {
+        printTypesOnce(/** @type {import('eslint').SourceCode} */ (context.sourceCode).parserServices)
+        return {}
+      },
+    },
+  },
+}
+
+/**
+ * The package's preset, with {@link printTypesOnce} ahead of its rules.
+ * @type {import('eslint').Linter.Config[]}
+ */
+const convexRules = backendEslint({ functionsDir: 'src/convex' }).map(config => config.plugins
+  ? {
+      ...config,
+      plugins: { ...config.plugins, 'print-types-once': printTypesOncePlugin },
+      rules: { 'print-types-once/on': 'error', ...config.rules },
+    }
+  : config)
+
 // Run `npx @eslint/config-inspector` to inspect the resolved config interactively
 export default createConfigForNuxt({
   features: {
@@ -104,7 +147,7 @@ export default createConfigForNuxt({
     // Convex code, so the rule set consumers get is the one this code passes.
     // Imported from source: CI lints before anything is built, and Node strips
     // the types.
-    ...backendEslint({ functionsDir: 'src/convex' }),
+    ...convexRules,
     // The preset leaves out the files the package writes into an app. Two of
     // those names are sources here: the HTTP router and the auth config.
     { ignores: ['!src/convex/auth.config.ts', '!src/convex/http.ts'] },
