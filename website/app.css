@@ -270,9 +270,10 @@ html.light { color-scheme: light; }
   :where(a, button).plaque:active { translate: 0 1px; }
 
   h1, h2, h3 { text-wrap: balance; }
-  /* A long name in a heading breaks on a phone instead of widening the page. */
-  :where(h1, h2, h3) code { overflow-wrap: anywhere; }
   p, li { text-wrap: pretty; }
+  /* A long name, in code or not, breaks on a phone instead of widening the page. */
+  :where(h1, h2, h3, p, li, dd) { overflow-wrap: break-word; }
+  :where(h1, h2, h3) code { overflow-wrap: anywhere; }
 
   input, code, pre, time, .font-mono { font-variant-numeric: tabular-nums; }
 
