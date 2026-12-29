@@ -7,6 +7,7 @@ import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { onLastSignInSettled } from '../utils/last-sign-in'
 import type { SignInMethod } from '../../../convex/core/constants.js'
 import { useAuthSession } from '../utils/auth-session'
+import { isRecoverySession } from '../utils/recovery-session'
 import { loginBindings, type LoginBindings } from '../utils/login-bindings'
 import { useLabels } from '../../core/composables/use-labels'
 import { canSavePasskey } from '../utils/passkey-signals'
@@ -267,6 +268,13 @@ export function useLoginFlow(options: UseLoginFlowOptions = {}): UseLoginFlowRet
   const recovering = ref(false)
   // A recovery code on its way: its answer holds the only copy of the next one, so the flow waits for it.
   let isSpendingRecovery = false
+  // A session such a code opened earlier (the page was reloaded since) still has its passkey to save, and nothing else to do.
+  watch(() => isRecoverySession(auth.session.value?.data), (isRecovery) => {
+    if (!isRecovery || recovering.value || isSpendingRecovery) return
+    recovering.value = true
+    settling = true
+    step.value = 'passkey-offer'
+  }, { immediate: true, flush: 'sync' })
 
   const validate = (value: string): true | string | undefined => checkEmail(options.validateEmail, value)
   const emailValid = computed(() => validate(email.value) === true)

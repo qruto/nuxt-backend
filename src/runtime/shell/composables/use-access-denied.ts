@@ -1,10 +1,11 @@
 import { computed, type ComputedRef, type MaybeRefOrGetter, readonly, ref, type Ref, shallowRef, toValue } from 'vue'
-import { clearError, navigateTo, useError, useRoute, useRuntimeConfig } from '#imports'
+import { clearError, navigateTo, useError, useNuxtApp, useRoute, useRuntimeConfig } from '#imports'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { type BackendLabels, type LabelOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { ACCESS_DENIED_REASONS, type AccessDeniedReason } from '../../auth/utils/access-rules'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import { accessDeniedData, sitePath } from '../../auth/utils/page-access'
+import { signInPath } from '../../auth/utils/page-rules'
 import { shareablePath } from '../../auth/utils/session-end'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
@@ -76,7 +77,10 @@ export function useAccessDenied(options: UseAccessDeniedOptions = {}): UseAccess
   }
   const auth = useAuthSession()
   const labels = useLabels('access', () => toValue(options.labels))
-  const loginPath = usePagePath('login')
+  // With the packaged page off, the app's own, where the page guard sends people too.
+  const packagedLogin = usePagePath('login')
+  const localePath = (useNuxtApp() as { $localePath?: (path: string) => string }).$localePath
+  const loginPath = computed(() => packagedLogin.value ?? (localePath?.(signInPath(undefined)) || signInPath(undefined)))
   const settingsPath = usePagePath('settings')
   const afterSignIn = (useRuntimeConfig().public.backend as { redirects?: { afterSignIn?: string } } | undefined)?.redirects?.afterSignIn ?? '/'
   const route = useRoute()
@@ -112,7 +116,7 @@ export function useAccessDenied(options: UseAccessDeniedOptions = {}): UseAccess
     }
     options.onSignedOut?.()
     try {
-      await go(`${loginPath.value ?? ''}?redirect=${encodeURIComponent(path.value)}`)
+      await go(`${loginPath.value}?redirect=${encodeURIComponent(path.value)}`)
     }
     finally {
       isPending.value = false
