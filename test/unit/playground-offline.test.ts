@@ -13,6 +13,9 @@ import { backendPresent, forgetPresence, OFFLINE_PATH, offlineRedirect, PRESENT_
 // elsewhere that is slow or failing for a moment is no reason to turn
 // visitors away, so only nothing listening counts there.
 
+const nitro = vi.hoisted(() => ({ siteUrl: undefined as string | undefined }))
+vi.mock('nitropack/runtime', () => ({ useRuntimeConfig: () => ({ public: { convex: { siteUrl: nitro.siteUrl } } }) }))
+
 const LOCAL = 'http://127.0.0.1:3211'
 const REMOTE = 'https://happy-otter-123.convex.site'
 
@@ -44,7 +47,7 @@ describe('GET /api/playground/status', () => {
 
   /** The route as the site serves it, for a build whose deployment is at `siteUrl`. */
   function serve(siteUrl: string | undefined, probe: () => Promise<unknown>) {
-    vi.stubGlobal('useRuntimeConfig', () => ({ public: { convex: { siteUrl } } }))
+    nitro.siteUrl = siteUrl
     vi.stubGlobal('$fetch', probe)
     const handle = toWebHandler(createApp().use(playgroundStatus))
     return async () => {

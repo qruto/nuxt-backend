@@ -1,4 +1,5 @@
 import { defineEventHandler, setResponseHeader } from 'h3'
+import { useRuntimeConfig } from 'nitropack/runtime'
 import { backendLive } from '../../../shared/backend-probe'
 
 // Whether the playground's deployment answers: the header's Playground LED.
@@ -12,6 +13,6 @@ import { backendLive } from '../../../shared/backend-probe'
 // playground that went down long ago is not shown as live.
 export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'cache-control', 'public, s-maxage=60, stale-while-revalidate=60')
-  const siteUrl = useRuntimeConfig(event).public.convex?.siteUrl
+  const { siteUrl } = (useRuntimeConfig(event).public.convex ?? {}) as { siteUrl?: string }
   return { live: siteUrl ? await backendLive(siteUrl, $fetch as never) : false }
 })
