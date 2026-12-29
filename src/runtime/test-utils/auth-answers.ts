@@ -139,6 +139,11 @@ const organizationAnswers: Record<string, (mock: MockBackend, args: Args) => unk
     if (mock.state.activeWorkspace === workspace.id) mock.state.activeWorkspace = mock.state.workspaces[0]?.id ?? null
     return memberOf(mock, workspace)
   },
+  'organization.getActiveMember': (mock) => {
+    const workspace = activeWorkspaceOf(mock)
+    if (!workspace) throw refused(400, 'BAD_REQUEST', 'NO_ACTIVE_ORGANIZATION', 'No active organization')
+    return memberOf(mock, workspace)
+  },
   'organization.getActiveMemberRole': (mock, { query }) => {
     const workspace = workspaceById(mock, query?.organizationId ?? mock.state.activeWorkspace)
     if (!workspace) throw refused(403, 'FORBIDDEN', 'YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION', 'You are not a member of this organization')

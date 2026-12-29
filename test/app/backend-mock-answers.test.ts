@@ -118,6 +118,27 @@ describe('the mock\'s workspace answers', () => {
   })
 })
 
+describe('the mock\'s role answers', () => {
+  it('names the active membership, and refuses without an active workspace', async () => {
+    const backend = mockBackend({ user: {}, workspaces: [{ id: 'ws1', name: 'Acme', role: 'admin' }] })
+    const client = inSetup(() => useAuth()).client
+    await expect(client.organization.getActiveMember()).resolves.toMatchObject({ data: { role: 'admin' }, error: null })
+    backend.state.activeWorkspace = null
+    await expect(client.organization.getActiveMember()).resolves.toMatchObject({ data: null, error: { status: 400, code: 'NO_ACTIVE_ORGANIZATION' } })
+  })
+
+  it('answers both role checks at once, by the roles the client knows', () => {
+    const backend = mockBackend({ user: {} })
+    const client = inSetup(() => useAuth()).client
+    const may = (role: string) => client.organization.checkRolePermission({ role: role as 'member', permissions: { invitation: ['create'] } })
+    expect([may('owner'), may('member'), may('member,admin')]).toEqual([true, false, true])
+    const ban = (role: string) => client.admin.checkRolePermission({ role: role as 'user', permissions: { user: ['ban'] } })
+    expect([ban('admin'), ban('user'), ban('admin,editor')]).toEqual([true, false, true])
+    backend.stub('organization.checkRolePermission', () => true)
+    expect(may('member')).toBe(true)
+  })
+})
+
 describe('the mock\'s account answers', () => {
   it('saves the account\'s own fields, and keeps the account until the email confirms its deletion', async () => {
     const backend = mockBackend({ user: { name: 'Ada' } })
