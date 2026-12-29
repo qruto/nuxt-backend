@@ -8,6 +8,8 @@ const ADMIN_LABELS = {
   // The heading and the page's document title.
   title: 'Admin',
   tabsLabel: 'Admin sections',
+  // The link to the security page, shown to an administrator who needs a passkey here (under the errors.forbidden_passkey_only_admin text).
+  openSecurity: 'Open security settings',
   // One per tab of the console, by its key.
   tabs: {
     users: 'Users',

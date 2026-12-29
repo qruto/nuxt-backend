@@ -158,8 +158,8 @@ export interface HealthAuth {
 
 /**
  * Whether the caller is an administrator: a person's own session, its
- * account holding an admin role (read fresh) or named by id, and on a sandbox the package's admin
- * rule (a passkey-only account, signed in to this session with a passkey).
+ * account holding an admin role (read fresh) or named by id, and where administrators use a passkey, the
+ * package's rule for it (`passkeyOnlyAdminRefusal`).
  */
 async function isAdmin(ctx: GenericActionCtx<GenericDataModel>, auth: HealthAuth | undefined, administrators: Administrators): Promise<boolean> {
   if (!auth?.safeGetAuthUser) return false

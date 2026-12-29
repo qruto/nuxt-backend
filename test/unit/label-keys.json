@@ -438,6 +438,7 @@
   "audit.other": ["actor", "type"],
   "admin.title": [],
   "admin.tabsLabel": [],
+  "admin.openSecurity": [],
   "admin.tabs.users": [],
   "admin.tabs.workspaces": [],
   "admin.tabs.activity": [],

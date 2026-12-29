@@ -16,8 +16,8 @@ const ERROR_LABELS = {
   forbidden_not_billing_manager: 'Only the workspace\'s owner and admins manage its billing.',
   forbidden_impersonating: 'An administrator acting as this account can\'t do this.',
   forbidden_admin_target: 'You can\'t do this to an administrator\'s account.',
-  // A sandbox deployment (a public demo) admits only a passkey-only administrator.
-  forbidden_passkey_only_admin: 'On this demo, administrators sign in with a passkey, on an account that signs in with passkeys only. Turn on passkey-only sign-in in your security settings, then sign in again with your passkey.',
+  // A sandbox deployment, and a preview with a public dev inbox: administrators use a passkey. The admin page shows it too.
+  forbidden_passkey_only_admin: 'Here, administrators use a passkey. In your security settings, add a passkey and turn on passkey-only sign-in, then sign in again with the passkey.',
   forbidden_sign_in_refused: 'Sign-in is by invitation right now.',
   forbidden_too_many_attempts: 'Too many wrong codes. Ask for a new one.',
   forbidden_bot_check: 'We couldn\'t confirm you\'re a person. Try again.',

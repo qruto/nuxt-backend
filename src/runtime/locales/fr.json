@@ -638,6 +638,7 @@
     "admin": {
       "title": "Administration",
       "tabsLabel": "Sections d’administration",
+      "openSecurity": "Ouvrir les paramètres de sécurité",
       "tabs": {
         "users": "Utilisateurs",
         "workspaces": "Espaces de travail",
@@ -2768,7 +2769,7 @@
       "forbidden_not_billing_manager": "Seuls le propriétaire et les administrateurs de l’espace de travail gèrent sa facturation.",
       "forbidden_impersonating": "Un administrateur qui agit au nom de ce compte ne peut pas faire cela.",
       "forbidden_admin_target": "Impossible sur le compte d’un administrateur.",
-      "forbidden_passkey_only_admin": "Sur cette démo, les administrateurs se connectent avec une clé d’accès, sur un compte qui se connecte uniquement avec des clés d’accès. Activez la connexion uniquement avec des clés d’accès dans vos paramètres de sécurité, puis reconnectez-vous avec votre clé d’accès.",
+      "forbidden_passkey_only_admin": "Ici, les administrateurs utilisent une clé d’accès. Dans vos paramètres de sécurité, ajoutez une clé d’accès et activez la connexion uniquement avec des clés d’accès, puis reconnectez-vous avec la clé d’accès.",
       "forbidden_sign_in_refused": "La connexion se fait sur invitation pour le moment.",
       "forbidden_too_many_attempts": "Trop de codes erronés. Demandez-en un nouveau.",
       "forbidden_bot_check": "Nous n’avons pas pu confirmer que vous êtes une personne. Réessayez.",

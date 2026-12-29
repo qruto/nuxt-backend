@@ -638,6 +638,7 @@
     "admin": {
       "title": "Admin",
       "tabsLabel": "Admin-Bereiche",
+      "openSecurity": "Sicherheitseinstellungen öffnen",
       "tabs": {
         "users": "Nutzer",
         "workspaces": "Workspaces",
@@ -2768,7 +2769,7 @@
       "forbidden_not_billing_manager": "Nur Inhaber und Admins des Workspaces verwalten die Abrechnung.",
       "forbidden_impersonating": "Ein Administrator, der für dieses Konto handelt, kann das nicht tun.",
       "forbidden_admin_target": "Bei einem Administratorkonto ist das nicht möglich.",
-      "forbidden_passkey_only_admin": "In dieser Demo melden sich Administratoren mit einem Passkey an, bei einem Konto, das sich nur mit Passkeys anmeldet. Aktivieren Sie die Anmeldung nur mit Passkeys in Ihren Sicherheitseinstellungen und melden Sie sich dann erneut mit Ihrem Passkey an.",
+      "forbidden_passkey_only_admin": "Hier verwenden Administratoren einen Passkey. Fügen Sie in Ihren Sicherheitseinstellungen einen Passkey hinzu, aktivieren Sie die Anmeldung nur mit Passkeys und melden Sie sich dann erneut mit dem Passkey an.",
       "forbidden_sign_in_refused": "Die Anmeldung ist derzeit nur mit Einladung möglich.",
       "forbidden_too_many_attempts": "Zu viele falsche Codes. Fordern Sie einen neuen an.",
       "forbidden_bot_check": "Wir konnten nicht bestätigen, dass Sie ein Mensch sind. Versuchen Sie es erneut.",

@@ -9,12 +9,11 @@ import type { AdminUserPage } from 'nuxt-backend/auth'
 import { setupAdmin } from '#hub/admin'
 import { createFunctions } from '#hub/functions'
 
-// A sandbox deployment is a public demo whose dev inbox anyone may read: an
-// administrator there must be passkey-only and signed in to this session with
-// a passkey, so a sign-in code read from that inbox never reaches the admin
-// tier or the admin console — not even through a session the code opened
-// before the account turned passkey-only. Every other
-// deployment lets any administrator in.
+// Where the dev inbox is public (a sandbox, and a preview with
+// `EMAIL_DEV_INBOX=1`), administrators use a passkey: the account is
+// passkey-only and this session was signed in to with a passkey, whichever
+// came first, the session, the role or the switch. Every other deployment
+// lets any administrator in.
 
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 const admin = setupAdmin(components as never)
@@ -26,13 +25,14 @@ const touch = tiers.admin.mutation({ args: { note: v.string() }, returns: v.stri
 const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './admin.js': () => Promise.resolve(admin.api),
-  './tiers.js': () => Promise.resolve({ whoAmI, touch }),
+  './tiers.js': () => Promise.resolve({ whoAmI, touch, setUserRole: tiers.setUserRole }),
 })
 
 const listAdminUsers = makeFunctionReference<'query', Record<string, unknown>, AdminUserPage | null>('admin:listAdminUsers')
 const getAdminFunnel = makeFunctionReference<'query', { weeks: number, until?: number }, unknown>('admin:getAdminFunnel')
 const whoAmIRef = makeFunctionReference<'query', Record<string, never>, string>('tiers:whoAmI')
 const touchRef = makeFunctionReference<'mutation', { note: string }, string>('tiers:touch')
+const setUserRoleRef = makeFunctionReference<'mutation', { email: string, role: string }, null>('tiers:setUserRole')
 const page = { numItems: 10, cursor: null }
 
 let t: ReturnType<typeof testApp>
@@ -51,9 +51,22 @@ async function refusal(call: Promise<unknown>) {
   return getBackendError(error)
 }
 
-describe('on a sandbox deployment', () => {
+describe.each([['a sandbox deployment', 'sandbox', ''], ['a preview with a public dev inbox', 'preview', '1']])('on %s', (_name, environment, inbox) => {
   beforeEach(() => {
-    vi.stubEnv('BACKEND_ENVIRONMENT', 'sandbox')
+    vi.stubEnv('BACKEND_ENVIRONMENT', environment)
+    vi.stubEnv('EMAIL_DEV_INBOX', inbox)
+  })
+
+  test('the first administrator gets in with a passkey, by the role the deployment\'s owner gives', async () => {
+    const early = await asUser(t, { email: 'ada@example.com', workspace: false, signInMethod: 'email-otp' })
+    await t.mutation(setUserRoleRef, { email: 'ada@example.com', role: 'admin' })
+    // The session from before the role stays an ordinary person's.
+    expect(await refusal(early.query(whoAmIRef, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'passkey_only_admin' } })
+
+    const keyed = await asUser(t, { email: 'grace@example.com', workspace: false, passkeyOnly: true, signInMethod: 'passkey' })
+    expect(await refusal(keyed.query(whoAmIRef, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'role' } })
+    await t.mutation(setUserRoleRef, { email: 'grace@example.com', role: 'admin' })
+    expect(await keyed.query(whoAmIRef, {})).toBe(keyed.userId)
   })
 
   test('the admin tier refuses an administrator who still signs in with codes', async () => {
@@ -93,8 +106,9 @@ describe('on a sandbox deployment', () => {
 })
 
 describe('on every other deployment', () => {
-  test.each(['development', 'preview', 'production', ''])('an administrator who signs in with codes is let in (%s)', async (environment) => {
+  test.each([['development', '1'], ['development', ''], ['preview', ''], ['production', '1'], ['production', ''], ['', '1'], ['', '']])('an administrator who signs in with codes is let in (%s, EMAIL_DEV_INBOX=%s)', async (environment, inbox) => {
     vi.stubEnv('BACKEND_ENVIRONMENT', environment)
+    vi.stubEnv('EMAIL_DEV_INBOX', inbox)
     const root = await asUser(t, { role: 'admin', workspace: false })
     expect(await root.query(whoAmIRef, {})).toBe(root.userId)
     expect(await root.query(listAdminUsers, { paginationOpts: page })).not.toBeNull()

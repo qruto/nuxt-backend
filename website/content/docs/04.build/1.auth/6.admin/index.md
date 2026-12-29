@@ -28,7 +28,7 @@ In a script, where nothing can answer a question, use this:
 npx convex run backend:setUserRole '{"email":"you@example.com","role":"admin"}'
 ```
 
-No browser can call that function. If your app isn't open to everyone yet, run `doctor --fix` once before you sign in too: it lets your address in ([Launch phases](/docs/build/growth/launch#change-the-phase)).
+No browser can call that function. On a demo, or a preview with a public dev inbox, [set up a passkey first](#where-administrators-use-a-passkey). If your app isn't open to everyone yet, run `doctor --fix` once before you sign in too: it lets your address in ([Launch phases](/docs/build/growth/launch#change-the-phase)).
 
 ## The tabs
 
@@ -242,9 +242,11 @@ Everyone named there can open `/admin`, use the actions above and call your own 
 
 If you leave `admin` out, as in `adminRoles: ['operator']`, accounts that still have the `admin` role become ordinary ones: they can't list, change, ban or visit accounts, or give anyone a role. If you pass `roles` of your own in `auth.admin`, those say what each role may do.
 
-## Administrators of a public demo
+## Where administrators use a passkey
 
-On a `sandbox` deployment, anyone can read sign-in codes in the dev inbox. So an administrator there must use a passkey: save one, turn on passkey-only at `/security`, and sign in again with it. Until then, everything on this page is refused as `forbidden`, reason `passkey_only_admin` ([What a demo refuses](/docs/ship/deploy/previews#what-a-demo-refuses)).
+An emailed code proves who owns an address only when the inbox is private. So on a `sandbox` deployment, and on a preview with a public dev inbox (`EMAIL_DEV_INBOX=1`), administrators use a passkey: save one, turn on passkey-only at `/security`, and sign in again with it ([the steps, in order](/docs/ship/deploy/previews#become-the-administrator-of-a-preview)).
+
+Until then, the session works as an ordinary person's. `/admin` says how to get in, and everything on this page is refused as `forbidden`, reason `passkey_only_admin`. It makes no difference whether the account took the role before or after it signed in. Production and local development ask for no passkey.
 
 ## Test it
 

@@ -564,6 +564,20 @@ describe('<AdminWorkspaces>', () => {
 })
 
 describe('the admin console', () => {
+  it('shows an administrator whose session needs a passkey how to get in, in place of the tabs', async () => {
+    const before = me.value
+    me.value = { ...before, administrator: true, administratorNeedsPasskey: true }
+    const wrapper = mount(AdminConsole as never, { attachTo: document.body, global: { provide, stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } } }) as VueWrapper
+    mounted.push(wrapper)
+    await flushPromises()
+    expect(wrapper.find('[data-admin="passkey"]').text()).toBe('Here, administrators use a passkey. In your security settings, add a passkey and turn on passkey-only sign-in, then sign in again with the passkey.')
+    expect(wrapper.find('a[href="/security"]').text()).toBe('Open security settings')
+    expect(wrapper.findAll('[role="tab"]')).toHaveLength(0)
+    me.value = before
+    await flushPromises()
+    expect(wrapper.findAll('[role="tab"]').length).toBeGreaterThan(0)
+  })
+
   it('moves between tabs with the arrow keys, Home and End, and loads each panel when its tab opens', async () => {
     answers.set(key('admin:listAdminUsers', firstPage()), page([account('ada')]))
     const wrapper = render(AdminConsole)
