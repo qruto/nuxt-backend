@@ -6,6 +6,7 @@ import { logBackend } from '../core/log.js'
 import type { CatalogDiscounts } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
 import { productOfItem } from './catalog-keys.js'
+import { planChangeRule } from './plan-change.js'
 import type { UpdatedSubscription, RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingDiscounts, SubscriptionTarget } from './types/options.js'
 import type { BillingDomain } from './types/surface.js'
@@ -192,16 +193,15 @@ export function createSubscriptions(
     return updated
   }
 
-  /**
-   * Whether a plan change leaves a yearly price for a monthly one. A
-   * yearly price grants its whole year's credits when the year starts, so
-   * such a change waits for the paid year's end: made at once, it would
-   * hand back most of the year's price while the year's credits stay spent.
-   */
-  const leavesPaidYear = async (ctx: RunWriteCtx, from: string, to: Pick<ProductView, 'interval'>): Promise<boolean> => {
-    if (to.interval !== 'month') return false
-    const current = await reads.product(ctx, from)
-    return current?.interval === 'year'
+  /** Whether a plan change waits for the end of the period paid for ({@link planChangeRule}). */
+  const waitsForPeriodEnd = async (ctx: RunWriteCtx, subscription: BillingSubscription, to: ProductView): Promise<boolean> => {
+    const from = await reads.product(ctx, subscription.productId)
+    const { amount, currency } = subscription
+    const price = to.prices.find(entry => entry.currency === currency?.toLowerCase())
+    return planChangeRule({ interval: from?.interval, amount, currency }, { interval: to.interval, ...price }, {
+      trial: subscription.status === 'trialing' || (subscription.trialEnd ?? 0) > Date.now(),
+      scheduledChanges: adapter.capabilities.scheduledChanges,
+    }) !== null
   }
 
   /**
@@ -232,8 +232,8 @@ export function createSubscriptions(
       if (!target?.interval) {
         throw backendError('invalid_input', { field: 'plan' }, '[nuxt-backend] changePlan: `plan` is no recurring plan that `npx nuxt-backend billing sync` has loaded yet.')
       }
-      // From a yearly price to a monthly one: at the paid year's end, whatever proration was asked for.
-      atPeriodEnd ||= await leavesPaidYear(ctx, subscription.productId, target)
+      // A cheaper price, or a monthly one after a yearly one: at the paid period's end, whatever proration was asked for.
+      atPeriodEnd ||= await waitsForPeriodEnd(ctx, subscription, target)
       if (atPeriodEnd) requireCapability('scheduledChanges', 'change a plan at the period\'s end')
     }, true)
   }

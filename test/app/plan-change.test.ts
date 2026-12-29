@@ -17,7 +17,7 @@ const { default: WorkspaceSettings } = await import('../../src/runtime/auth/comp
 // A plan change, previewed and confirmed, over the backend mock: what
 // `useBilling().changeOf` says a switch made with `proration: 'invoice'`
 // does (a yearly price left for a monthly one waits for the paid year's
-// end, anything else applies at once and settles the period now; during a
+// end and a cheaper price for the paid period's, anything else applies at once and settles the period now; during a
 // trial the trial carries over, or ends with a first payment), the one
 // confirmation <PricingTable> and the plan section of <WorkspaceSettings>
 // ask before `changePlan`, which then passes that proration whatever the
@@ -119,6 +119,22 @@ describe('useBilling().changeOf', () => {
     expect(billing.changeOf(to('pro'))).toMatchObject({ plan: 'pro', applies: 'period_end', rule: 'paid_year' })
   })
 
+  it('waits for the paid period\'s end when the price charges less than the subscription does, and says so', async () => {
+    subscribedTo('prod_team', { amount: 2900, currency: 'usd' })
+    const billing = await billingState()
+    const cheaper = { plan: 'pro', interval: 'month' as const, amount: 900, currency: 'usd' }
+    expect(billing.changeOf(cheaper)).toEqual({ plan: 'pro', interval: 'month', fromInterval: 'month', applies: 'period_end', appliesAt: new Date(PERIOD_END), proration: 'none', trial: false, rule: 'cheaper' })
+    // More money now, an equal price, one in another currency or with no amount: at once.
+    for (const more of [{ interval: 'year' as const, amount: 9000 }, { amount: 2900 }, { currency: 'eur' }, { amount: undefined }]) {
+      expect(billing.changeOf({ ...cheaper, ...more })).toMatchObject({ applies: 'now', rule: null })
+    }
+  })
+
+  it('takes a cheaper price at once in a trial, where nothing was paid', async () => {
+    subscribedTo('prod_team', { ...trialing(3), amount: 2900, currency: 'usd' })
+    expect((await billingState()).changeOf({ plan: 'pro', interval: 'month', amount: 900, currency: 'usd' })).toMatchObject({ applies: 'now', trial: true, rule: null })
+  })
+
   it('applies any other change at once, settling the period now', async () => {
     subscribedTo('prod_pro')
     const billing = await billingState()
@@ -205,7 +221,7 @@ describe('<PricingTable>\'s switch confirmation', () => {
     await card(wrapper, 'Team').find('[data-pricing="plan-action"]').trigger('click')
     expect(part(wrapper, 'pricing', 'change-confirm').attributes('data-applies')).toBe('period_end')
     const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(PERIOD_END))
-    expect(part(wrapper, 'pricing', 'change-when').text()).toBe(`$29/mo from ${date}. The year you paid for runs out first: the switch happens when it ends.`)
+    expect(part(wrapper, 'pricing', 'change-when').text()).toBe(`$29/mo from ${date}. The period you paid for runs out first: the switch happens when it ends.`)
   })
 
   it('names no payment on the button of a switch that charges nothing now: a cheaper plan, a paid year, a trial that carries over', async () => {
@@ -356,7 +372,7 @@ describe('the plan section\'s switch and pause', () => {
     await part(wrapper, 'settings', 'change-plan').trigger('click')
     await part(wrapper, 'settings', 'switch-select').setValue('team:month')
     const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(PERIOD_END))
-    expect(part(wrapper, 'settings', 'change-when').text()).toContain(`from ${date}. The year you paid for runs out first`)
+    expect(part(wrapper, 'settings', 'change-when').text()).toContain(`from ${date}. The period you paid for runs out first`)
     await part(wrapper, 'settings', 'confirm-change').trigger('click')
     await flushPromises()
     expect(part(wrapper, 'settings', 'message').text()).toBe(`On ${date}, the plan switches to Team, billed monthly.`)

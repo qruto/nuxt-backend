@@ -27,7 +27,7 @@ import type { BackendError } from '../../core/utils/backend-error'
  *
  * A subscriber's switch to another plan or billing period asks first, in
  * one step: the price it moves to, when the switch happens (a yearly price
- * left for a monthly one waits for the paid year's end) and how the
+ * left for a monthly one, or a dearer price for a cheaper one, waits for the paid period's end) and how the
  * period's difference is settled (`useBilling().changeOf`), then switches
  * settling it at once (`proration: 'invoice'`), whatever the provider's
  * default. The price it states is in the subscription's own currency,

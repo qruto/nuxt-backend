@@ -521,9 +521,11 @@ describe('plan quotas, on the fake provider', () => {
     expect(await ada.mutation(fn<'mutation'>('projects:create'), { amount: 500 })).toEqual(projects('unlimited', 510))
     // Its other quota is still a number.
     expect(await refusal(ada.mutation(fn<'mutation'>('projects:create'), { quota: 'exports', amount: 6 }))).toMatchObject({ code: 'quota_exceeded', data: { limit: 5, plans: [] } })
-    // Back down below what is held: nothing more fits until enough is released.
-    await ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro' })
+    // Back down below what is held: the paid period keeps its limit, then nothing more fits until enough is released.
+    await ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro', proration: 'invoice' })
     await settle()
+    expect(await quotas(ada)).toMatchObject({ projects: { limit: 'unlimited', used: 510 } })
+    await clock('renew')
     expect(await quotas(ada)).toMatchObject({ projects: { limit: 10, used: 510 } })
     expect(await refusal(ada.mutation(fn<'mutation'>('projects:create'), {}))).toMatchObject({ code: 'quota_exceeded', data: { limit: 10, used: 510, plans: ['team'] } })
   })

@@ -8,6 +8,7 @@ import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { addMonths, type CatalogInterval, type MeterUnit } from '../../../convex/billing/catalog.js'
+import { planChangeRule } from '../../../convex/billing/plan-change.js'
 import type { Billing, EntitlementBenefit, EntitlementMeter, PricedTrial, Pricing, Quota, Subscription } from '../../../convex/billing/types/records.js'
 import type { CancellationReason, ClientProrationBehavior } from '../../../convex/billing/types/base.js'
 import type { Order } from '../../../convex/billing/types/options.js'
@@ -141,11 +142,12 @@ export interface PlanChangePreview {
    */
   trial: boolean
   /**
-   * Why it waits, when it does: `'paid_year'` for a yearly price left for a
-   * monthly one, which runs out the year paid for (that price granted the
-   * year's credits up front). `null` for a change made at once.
+   * Why it waits, when it does: `'cheaper'` for a price that charges less
+   * than the subscription does now, `'paid_year'` for a yearly price left
+   * for a monthly one. Either runs out the period paid for, whose credits
+   * were granted up front. `null` for a change made at once.
    */
-  rule: 'paid_year' | null
+  rule: 'cheaper' | 'paid_year' | null
 }
 
 /** A price's own trial, as the pricing lists it. */
@@ -630,17 +632,20 @@ export interface UseBillingReturn {
    * effect, how the period's difference is settled, and why — before
    * `changePlan(price, { proration: 'invoice' })` makes it: what a
    * confirmation step says. Name the `interval`: this reads no catalog, so
-   * it cannot tell a plan's only price. Pass the price's `trial` as `usePricing()`
-   * lists it, so a trial carried over is told from one that ends; without
-   * it a running trial reads as carried over. A yearly price left for a
-   * monthly one waits for the paid year's end; any other change applies at
-   * once, settling the period's difference then, or during a trial
-   * carrying the trial over when the new plan has one. `null` without a
+   * it cannot tell a plan's only price. Pass the price's `trial`, `amount`
+   * and `currency` as `usePricing()` lists them, so a trial carried over is
+   * told from one that ends, and a cheaper price from a dearer one; without
+   * them a running trial reads as carried over, and a cheaper price as one
+   * taken at once. A price that charges less in the subscription's
+   * currency, and a yearly price left for a monthly one, wait for the end
+   * of the period paid for; any other change applies at once, settling the
+   * period's difference then, or during a trial carrying the trial over
+   * when the new plan has one. `null` without a
    * paid subscription to change (none, the free plan, a gifted pass, still
    * loading), and for the price it is already on. Reactive: call it inside
    * a `computed` or the template.
    */
-  changeOf: (price: Required<PlanPrice> & { trial?: PricedTrial | null }) => PlanChangePreview | null
+  changeOf: (price: Required<PlanPrice> & { trial?: PricedTrial | null, amount?: number, currency?: string }) => PlanChangePreview | null
   /**
    * Open a checkout for one item of the catalog — a plan at an interval
    * (`{ plan: 'pro', interval: 'year' }`) or a credit pack
@@ -651,9 +656,10 @@ export interface UseBillingReturn {
   portal: (options?: { returnUrl?: string, redirect?: boolean }) => Promise<string>
   /**
    * Switch the active subscription to another plan or interval
-   * (`{ plan: 'team', interval: 'year' }`). From a yearly price to a
-   * monthly one the switch waits for the paid year's end, whatever
-   * `proration` says: it reads back as `pendingChange`. Without
+   * (`{ plan: 'team', interval: 'year' }`). To a price that charges less,
+   * and from a yearly price to a monthly one, the switch waits for the end
+   * of the period paid for, whatever `proration` says: it reads back as
+   * `pendingChange`. Without
    * `proration` the organization's default settles it; `changeOf`
    * describes the switch made with `proration: 'invoice'`, as the packaged
    * confirmations make it.
@@ -827,9 +833,10 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     const { interval } = price
     if (subscription.plan === price.plan && (subscription.interval ?? 'month') === interval) return null
     const fromInterval = subscription.interval ?? undefined
-    const waits = fromInterval === 'year' && interval === 'month'
     const now = Date.now()
     const trial = subscription.status === 'trialing' || (subscription.trialEnd ?? 0) > now
+    const rule = planChangeRule(subscription, price, { trial, scheduledChanges: capabilities.value?.scheduledChanges !== false })
+    const waits = rule !== null
     // During a trial the provider carries it over to a plan with a trial of
     // its own, counted from the trial's start; else the trial ends and the
     // new plan's first period is charged. A price whose trial is not given keeps it.
@@ -842,7 +849,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
       appliesAt: waits ? toDate(subscription.currentPeriodEnd) : null,
       proration: waits || (trial && trialCarries) ? 'none' : 'now',
       trial,
-      rule: waits ? 'paid_year' : null,
+      rule,
     }
   }
 
