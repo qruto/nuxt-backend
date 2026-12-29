@@ -889,7 +889,7 @@ describe('useGifts', () => {
   })
 
   it('never claims a gift its recipient did not ask for', async () => {
-    const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: null })
+    const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(null)
     seed(store => store.setQuery(listGiftsRef, { direction: 'received' }, [paidGift]))
     await mountWithConvex(
       client,
@@ -901,41 +901,29 @@ describe('useGifts', () => {
     expect(actionSpy).not.toHaveBeenCalled()
   })
 
-  it('claim(giftId) claims one gift, returning to this page; true when the server confirmed it', async () => {
-    const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: null })
+  it('claim(giftId) claims one gift, and opens nothing', async () => {
+    const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(null)
     const openSpy = stubNewTab()
     const { result } = await mountWithConvex(
       client,
       () => useGifts({ api: giftsApi }),
       { provide: authedProvide },
     )
-    expect(await result.claim('gift-1')).toBe(true)
-    expect(actionSpy).toHaveBeenCalledWith(claimGiftRef, { giftId: 'gift-1', successUrl: window.location.href })
+    await result.claim('gift-1')
+    expect(actionSpy).toHaveBeenCalledWith(claimGiftRef, { giftId: 'gift-1' })
     expect(openSpy).not.toHaveBeenCalled()
   })
 
-  it('claim(giftId) opens the provider\'s $0 checkout when the pack needs one, and resolves false', async () => {
-    vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://checkout.test/claim' })
-    const openSpy = stubNewTab()
-    const { result } = await mountWithConvex(
-      client,
-      () => useGifts({ api: giftsApi }),
-      { provide: authedProvide },
-    )
-    expect(await result.claim('gift-1')).toBe(false)
-    expectOpenedInNewTab(openSpy, 'https://checkout.test/claim')
-  })
-
   it('counts a claim toward isPending; a failed one rejects and lands in error', async () => {
-    let settle!: (value: { url: null }) => void
+    let settle!: (value: null) => void
     const actionSpy = vi.spyOn(client, 'action').mockImplementationOnce(() => new Promise((resolve) => {
       settle = resolve as never
     }))
     const { result } = await mountWithConvex(client, () => useGifts({ api: giftsApi }), { provide: authedProvide })
     const claiming = result.claim('gift-1')
     expect(result.isPending.value).toBe(true)
-    settle({ url: null })
-    expect(await claiming).toBe(true)
+    settle(null)
+    await claiming
     expect(result.isPending.value).toBe(false)
     expect(result).not.toHaveProperty('isClaiming')
 
@@ -1011,10 +999,10 @@ describe('useGifts', () => {
   })
 
   it('claims into the workspace it is told, and into none by default', async () => {
-    const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: null })
+    const actionSpy = vi.spyOn(client, 'action').mockResolvedValue(null)
     const { result } = await mountWithConvex(client, () => useGifts({ api: giftsApi }), { provide: authedProvide })
     await result.claim('gift-1', { workspaceId: 'org-team' })
-    expect(actionSpy).toHaveBeenLastCalledWith(claimGiftRef, { giftId: 'gift-1', successUrl: window.location.href, workspaceId: 'org-team' })
+    expect(actionSpy).toHaveBeenLastCalledWith(claimGiftRef, { giftId: 'gift-1', workspaceId: 'org-team' })
   })
 })
 

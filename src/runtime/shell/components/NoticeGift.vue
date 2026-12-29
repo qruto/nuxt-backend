@@ -75,12 +75,11 @@ async function claim(giftId: string): Promise<void> {
   received.value = null
   failed.value = null
   try {
-    if (await gifts.claim(giftId)) {
-      received.value = plan ? 'plan' : 'credits'
-      emit('claimed', 1)
-      keepFocus = hadFocus
-      void nextTick(settleFocus)
-    }
+    await gifts.claim(giftId)
+    received.value = plan ? 'plan' : 'credits'
+    emit('claimed', 1)
+    keepFocus = hadFocus
+    void nextTick(settleFocus)
   }
   catch (error) {
     failed.value = () => labels.errorMessage(error, t('claimFailed'))

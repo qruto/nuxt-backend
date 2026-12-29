@@ -6,7 +6,6 @@ import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import { openUrl } from '../../core/utils/open-url'
 import { createGiftCheckout, notConfigured } from './billing-provider'
 import type { BillingApi, GiftOptions, ReceivedGift, SentGift } from './use-billing'
 
@@ -17,10 +16,6 @@ export interface UseGiftsOptions {
 
 /** Per-call options for {@link UseGiftsReturn.claim}. */
 export interface ClaimGiftOptions {
-  /** Has no effect: a claim opens no checkout. */
-  successUrl?: string
-  /** Has no effect: a claim opens no checkout. */
-  redirect?: boolean
   /**
    * The workspace to receive the gift into, one the person manages (an owner
    * or an admin of it). Omitted, it goes to their personal workspace. A plan
@@ -63,11 +58,11 @@ export interface UseGiftsReturn {
   /**
    * Claim one gift into a workspace the signed-in user manages (their
    * personal one by default). The session's email must be verified. Resolves
-   * `true` when the server confirmed the claim: the credits or the plan
-   * arrive a moment later, reactively. A claim opens no checkout. Rejects
-   * with the refusal on failure, which `error` also holds.
+   * once the server confirmed the claim: the credits or the plan arrive a
+   * moment later, reactively. Rejects with the refusal on failure, which
+   * `error` also holds.
    */
-  claim: (giftId: string, options?: ClaimGiftOptions) => Promise<boolean>
+  claim: (giftId: string, options?: ClaimGiftOptions) => Promise<void>
   /** Send a sent gift's notice again. Refused once it is claimed or refunded, and more than once an hour. */
   resend: (giftId: string) => Promise<void>
   /** Address an unclaimed gift to someone else, under the same checks as a new gift. */
@@ -136,17 +131,6 @@ export function useGifts(options: UseGiftsOptions = {}): UseGiftsReturn {
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
 
-  const claim = (giftId: string, claimOptions: ClaimGiftOptions = {}): Promise<boolean> => run(async () => {
-    if (!runClaim) {
-      throw missingFunction('claimGift', 'useGifts()', 'billing')
-    }
-    const successUrl = claimOptions.successUrl ?? (typeof window === 'undefined' ? undefined : window.location.href)
-    const { url } = await runClaim({ giftId, ...(successUrl ? { successUrl } : {}), ...(claimOptions.workspaceId ? { workspaceId: claimOptions.workspaceId } : {}) })
-    if (url === null) return true
-    openUrl(url, { redirect: claimOptions.redirect })
-    return false
-  })
-
   const combined = combineState({ reads: [read, sentRead], actions: actions, ...(auth ? { session: auth } : {}) })
   return {
     received,
@@ -157,7 +141,10 @@ export function useGifts(options: UseGiftsOptions = {}): UseGiftsReturn {
     isPending,
     error: combined.error,
     send: (item, sendOptions) => run(() => checkout(item, sendOptions)),
-    claim,
+    claim: (giftId, claimOptions = {}) => run(async () => {
+      if (!runClaim) throw missingFunction('claimGift', 'useGifts()', 'billing')
+      await runClaim({ giftId, ...(claimOptions.workspaceId ? { workspaceId: claimOptions.workspaceId } : {}) })
+    }),
     resend: giftId => run(async () => {
       if (!runResend) notConfigured('resend a gift')
       await runResend({ giftId })

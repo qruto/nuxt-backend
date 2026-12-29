@@ -1828,7 +1828,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await recipient.query(fn<'query'>('backend:listGifts'), { direction: 'received' })).toMatchObject([{ id: giftId, plan: 'pro', months: 1, status: 'paid' }])
       const writes = api.calls.filter(call => call.method !== 'GET').length
 
-      expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId, workspaceId: recipient.workspaceId })).toEqual({ url: null })
+      expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId, workspaceId: recipient.workspaceId })).toBeNull()
 
       // Pro, held by the pass, which no price bills: its features and its month of credits, and no call to the provider.
       expect(await current(recipient)).toMatchObject({ id: `pass:${giftId}`, plan: 'pro', interval: null, status: 'active' })
@@ -2007,13 +2007,13 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           expect(await grantedTo(`gift:${giftId}`)).toBeNull()
           const recipient = await signUp({ email: RECIPIENT })
           expect(await recipient.query(fn<'query'>('backend:listGifts'), { direction: 'received' })).toMatchObject([{ id: giftId, pack: 'credits100', status: 'paid' }])
-          expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId })).toEqual({ url: null })
+          expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId })).toBeNull()
           expect(await credits(recipient)).toBe(100)
           // The claim granted the pack in the ledger, under the gift's key, to the recipient's workspace.
           expect(await grantedTo(`gift:${giftId}`)).toBe(recipient.workspaceId)
           expect(await grantedTo(`order:${fixture.name}:pi_gift:credits`)).toBeNull()
           // A second claim, and a redelivered purchase, grant nothing more.
-          expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId })).toEqual({ url: null })
+          expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId })).toBeNull()
           await deliver(events.pack(ada.workspaceId!, 'pi_gift', { giftId }))
           expect(await credits(recipient)).toBe(100)
           expect(await credits(ada)).toBe(130)
@@ -2096,7 +2096,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           pack.credits.units = 150
           try {
             const recipient = await signUp({ email: RECIPIENT })
-            expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId })).toEqual({ url: null })
+            expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId })).toBeNull()
             expect(await credits(recipient)).toBe(100)
           }
           finally {
@@ -2113,7 +2113,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           expect(await refusal(claim())).toMatchObject({ code: 'forbidden', data: { reason: 'gift_refunded' } })
           if (!events.disputeClosed) return
           await deliver(events.disputeClosed('pi_gift', 'won'))
-          expect(await claim()).toEqual({ url: null })
+          expect(await claim()).toBeNull()
           expect(await credits(recipient)).toBe(100)
         })
 

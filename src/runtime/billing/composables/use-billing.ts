@@ -245,7 +245,7 @@ export interface BillingApi {
   syncEntitlements?: FunctionReference<'action', 'public', { checkoutId?: string }, null>
   createGiftCheckout?: FunctionReference<'action', 'public', GiftCheckoutArgs, { url: string }>
   listGifts?: FunctionReference<'query', 'public', { direction: 'received' | 'sent' }, ReceivedGift[] | SentGift[] | null>
-  claimGift?: FunctionReference<'action', 'public', { giftId: string, successUrl?: string, workspaceId?: string }, { url: string | null }>
+  claimGift?: FunctionReference<'action', 'public', { giftId: string, workspaceId?: string }, null>
   resendGift?: FunctionReference<'action', 'public', { giftId: string }, null>
   changeGiftRecipient?: FunctionReference<'action', 'public', { giftId: string, recipientEmail: string }, null>
   rescheduleGift?: FunctionReference<'action', 'public', { giftId: string, deliverAt: number }, null>

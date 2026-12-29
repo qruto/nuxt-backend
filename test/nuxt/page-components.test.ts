@@ -349,7 +349,7 @@ const gifts = {
   unclaimed: computed(() => giftList.value),
   isLoading: computed(() => false),
   isPending: computed(() => giftClaiming.value),
-  claim: vi.fn(async () => true),
+  claim: vi.fn(async () => {}),
 }
 vi.mock('../../src/runtime/billing/composables/use-gifts', () => ({ useGifts: () => gifts }))
 vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({ useWorkspace: () => organization }))
@@ -2879,8 +2879,8 @@ describe('GiftClaimBanner', () => {
 
   it('is busy while a claim is in flight, keeps focus, then announces the claim', async () => {
     giftList.value = [{ id: 'g1', status: 'paid', purchaserName: 'Grace', createdAt: 1 }]
-    let release!: (value: boolean) => void
-    gifts.claim.mockImplementationOnce(() => new Promise<boolean>((resolve) => {
+    let release!: () => void
+    gifts.claim.mockImplementationOnce(() => new Promise<void>((resolve) => {
       release = resolve
     }))
     const wrapper = mount(GiftClaimBanner, { attachTo: document.body })
@@ -2893,7 +2893,7 @@ describe('GiftClaimBanner', () => {
     expect(document.activeElement).toBe(button.element)
     await button.trigger('click')
     expect(gifts.claim).toHaveBeenCalledTimes(1)
-    release(true)
+    release()
     await flushPromises()
     expect(gifts.claim).toHaveBeenCalledWith('g1')
     expect(wrapper.emitted('claimed')).toEqual([[1]])
@@ -2980,7 +2980,6 @@ describe('GiftClaimBanner', () => {
     gifts.claim.mockImplementationOnce(async () => {
       giftList.value = []
       await nextTick()
-      return true
     })
     const wrapper = mount(GiftClaimBanner, { attachTo: document.body })
     const button = wrapper.find('[data-gift="claim"]')
@@ -2997,8 +2996,8 @@ describe('GiftClaimBanner', () => {
   it('keeps the place of someone who moved on while the claim ran', async () => {
     giftList.value = [{ id: 'g1', status: 'paid', purchaserName: 'Grace', createdAt: 1 }]
     const outside = document.body.appendChild(document.createElement('button'))
-    let release!: (value: boolean) => void
-    gifts.claim.mockImplementationOnce(() => new Promise<boolean>((resolve) => {
+    let release!: () => void
+    gifts.claim.mockImplementationOnce(() => new Promise<void>((resolve) => {
       release = resolve
     }))
     const wrapper = mount(GiftClaimBanner, { attachTo: document.body })
@@ -3006,7 +3005,7 @@ describe('GiftClaimBanner', () => {
     ;(button.element as HTMLElement).focus()
     await button.trigger('click')
     outside.focus()
-    release(true)
+    release()
     giftList.value = []
     await flushPromises()
     expect(document.activeElement).toBe(outside)
@@ -3022,16 +3021,6 @@ describe('GiftClaimBanner', () => {
     await flushPromises()
     expect(wrapper.find('[data-gift="error"]').attributes('role')).toBe('alert')
     expect(wrapper.emitted('error')).toHaveLength(1)
-  })
-
-  it('says nothing was claimed yet when the claim opened the provider\'s checkout', async () => {
-    giftList.value = [{ id: 'g1', status: 'paid', purchaserName: 'Grace', createdAt: 1 }]
-    gifts.claim.mockResolvedValueOnce(false)
-    const wrapper = mount(GiftClaimBanner)
-    await wrapper.find('[data-gift="claim"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.emitted('claimed')).toBeUndefined()
-    expect(wrapper.find('[data-gift="claimed"]').exists()).toBe(false)
   })
 })
 

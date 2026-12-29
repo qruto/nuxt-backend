@@ -169,6 +169,16 @@ agent files and skills.
 | `spendCredits({ name })` | `spendCredits({ meter })` | reshaped | a spend that names no `meter` (nor `meterId`) throws, where 0.7 charged and recorded nothing |
 | `refundCredits({ metadata })` | — | removed | it was never stored: delete it |
 
+## [Receiving a gift opens no checkout](https://nuxt-backend.dev/docs/operate/releases/upgrade#receiving-a-gift-opens-no-checkout)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `useGifts().claim(giftId, { successUrl, redirect })` | `useGifts().claim(giftId)` | reshaped | delete both options, which did nothing (`workspaceId` stays), and any test of the answer: it resolves with nothing once the gift is received, and rejects when it is refused |
+| `useGiftList().claim(giftId)` | `useGiftList().claim(giftId)` | reshaped | it resolves `true` when the gift was received and `false` when not, where 0.7 gave `'claimed'` and `null`; `'opened'` never came |
+| `GiftClaimOutcome` | — | removed | `useGiftList().claim()` resolves a boolean |
+| `api.backend.claimGift` | `api.backend.claimGift` | reshaped | it refuses `successUrl` and answers `null`, where 0.7 answered `{ url: null }` |
+| `backend.gift.claimOpened` | — | removed | nothing showed it: delete your wording or translation of it |
+
 ## [A component's own composable is imported from `#backend/headless`](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-components-own-composable-is-imported-from-backendheadless)
 
 | Was | Now | Change | Note |
@@ -259,3 +269,4 @@ agent files and skills.
 | `purchaserEmail` | `purchaserUserId` | removed | an optional field of `Gift` that 0.7 never wrote |
 | `billingCustomerId` | `purchaserEntityId` | removed | an optional field of `Gift` that 0.7 never wrote |
 | `discountId` | — | removed | an optional field of `Gift` that 0.7 never wrote; the `discountId` of a checkout stays |
+| `claimOrderId` | — | removed | an optional field of `Gift` that 0.7 never wrote |

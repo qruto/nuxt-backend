@@ -1407,7 +1407,7 @@ interface UseGiftsReturn {
   isPending: ComputedRef<boolean>
   error: ComputedRef<BackendError | null>
   send: (item: string, options: SendGiftOptions) => Promise<string>
-  claim: (giftId: string, options?: ClaimGiftOptions) => Promise<boolean>
+  claim: (giftId: string, options?: ClaimGiftOptions) => Promise<void>
   resend: (giftId: string) => Promise<void>
   changeRecipient: (giftId: string, recipientEmail: string) => Promise<void>
   reschedule: (giftId: string, deliverAt: number | Date) => Promise<void>
@@ -1424,8 +1424,6 @@ interface SendGiftOptions extends GiftOptions {
 
 // Per-call options for UseGiftsReturn.claim
 interface ClaimGiftOptions {
-  successUrl?: string // Has no effect
-  redirect?: boolean // Has no effect
   workspaceId?: string // The workspace to receive the gift into, one the person manages
 }
 

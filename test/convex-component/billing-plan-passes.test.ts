@@ -265,7 +265,7 @@ async function claimed(email: string, months = 1) {
   const ada = await purchaser()
   const gift = await sendPass(ada, email, months)
   const recipient = await onFree(email)
-  expect(await claim(recipient, gift.id)).toEqual({ url: null })
+  expect(await claim(recipient, gift.id)).toBeNull()
   await settle()
   const endsAt = (await current(recipient))!.pass!.endsAt
   return { ada, gift, recipient, endsAt }
@@ -321,7 +321,7 @@ describe('claiming a plan pass', { timeout: 30_000 }, () => {
     const other = await seedWorkspace(t)
     await t.mutation(components.backend.adapter.create, { input: { model: 'member', data: { organizationId: other, userId: recipient.userId, role: 'owner', createdAt: Date.now() } } } as never)
     expect(await startFree(other)).toBe('started')
-    expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId: left.id, workspaceId: other })).toEqual({ url: null })
+    expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId: left.id, workspaceId: other })).toBeNull()
     expect(await t.query(components.backend.gifts.activePass, { entityId: other })).toMatchObject({ id: left.id, plan: 'pro' })
   })
 
@@ -337,7 +337,7 @@ describe('claiming a plan pass', { timeout: 30_000 }, () => {
 
     // A minute on, its hold lapsed: the retry takes the gift.
     vi.setSystemTime(Date.now() + 61_000)
-    expect(await claim(recipient, gift.id)).toEqual({ url: null })
+    expect(await claim(recipient, gift.id)).toBeNull()
     expect(await current(recipient)).toMatchObject({ id: `pass:${gift.id}`, pass: { plan: 'pro', months: 3 } })
     expect((await received(recipient)).find(entry => entry.id === gift.id)).toMatchObject({ status: 'claimed' })
   })
@@ -446,7 +446,7 @@ describe('a running pass', { timeout: 60_000 }, () => {
     // Still running, the next is refused.
     expect((await refusal(claim(recipient, next.id)))?.code).toBe('forbidden')
     vi.setSystemTime(endsAt + 1000)
-    expect(await claim(recipient, next.id)).toEqual({ url: null })
+    expect(await claim(recipient, next.id)).toBeNull()
     await settle()
     expect(await current(recipient)).toMatchObject({ id: `pass:${next.id}`, pass: { plan: 'pro' } })
   })

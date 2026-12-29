@@ -4732,7 +4732,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           admittedAt?: number;
           amount?: number;
           billingOrderId?: string;
-          claimOrderId?: string;
           claimedAt?: number;
           claimedByUserId?: string;
           claimedEntityId?: string;
@@ -4780,7 +4779,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           admittedAt?: number;
           amount?: number;
           billingOrderId?: string;
-          claimOrderId?: string;
           claimedAt?: number;
           claimedByUserId?: string;
           claimedEntityId?: string;
@@ -4828,7 +4826,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           admittedAt?: number;
           amount?: number;
           billingOrderId?: string;
-          claimOrderId?: string;
           claimedAt?: number;
           claimedByUserId?: string;
           claimedEntityId?: string;
@@ -4876,7 +4873,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           admittedAt?: number;
           amount?: number;
           billingOrderId?: string;
-          claimOrderId?: string;
           claimedAt?: number;
           claimedByUserId?: string;
           claimedEntityId?: string;
@@ -4918,12 +4914,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       markClaimed: FunctionReference<
         "mutation",
         "internal",
-        {
-          claimOrderId?: string;
-          entityId: string;
-          giftId: string;
-          userId: string;
-        },
+        { entityId: string; giftId: string; userId: string },
         null,
         Name
       >;
