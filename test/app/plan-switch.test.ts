@@ -249,10 +249,12 @@ describe('usePlanSwitch: the confirmation', () => {
     expect([change.applies.value, change.paysNow.value]).toEqual(['now', true])
   })
 
-  it('offers no cheaper plan where the provider would make the change at once', async () => {
+  it('makes a cheaper plan start now, with nothing to pay, where the provider keeps no change for later', async () => {
     const backend = subscribedTo('prod_team', { amount: 2900, currency: 'usd' })
     backend.state.queries['backend:getBilling'] = { ...billingRead({ subscription: subscriptionRead('team', { id: 'sub_1', interval: 'month', currentPeriodEnd: Date.parse(PERIOD_END), amount: 2900, currency: 'usd' }) }), capabilities: BILLING_CAPABILITIES.creem }
-    expect(prices(await planChange())).toEqual(['pro year'])
+    const change = await planChange()
+    change.open(change.targetFor('pro', 'month')!)
+    expect([change.applies.value, change.paysNow.value]).toEqual(['now', false])
   })
 
   it('says what becomes of a trial: it carries over, or ends with a first payment', async () => {

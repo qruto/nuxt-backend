@@ -572,15 +572,16 @@ export interface BillingDomain {
   applyDiscount: (ctx: RunWriteCtx, options: ApplyDiscountOptions) => Promise<UpdatedSubscription>
   /**
    * Switch a subscription to another plan of the catalog, optionally
-   * choosing how the mid-period difference is settled. A switch to a cheaper
-   * price, or from a yearly price to a monthly one, is scheduled for the end
-   * of the period paid for (`next_period`) whatever `proration` says: the
-   * period's credits were granted when it was paid, so an immediate switch
-   * would refund the price while those credits stay spent. In a trial, which
-   * nobody paid for, a cheaper price starts at once. A provider that schedules no change
-   * (`capabilities.scheduledChanges`: Creem) refuses it, as it does
-   * `next_period`: `unavailable`, reason `provider_unsupported`. Call from
-   * an **action**; the
+   * choosing how the mid-period difference is settled. A switch to a price
+   * that charges less, or from a yearly price to a monthly one, is
+   * scheduled for the end of the period paid for (`next_period`) whatever
+   * `proration` says: that period's credits were granted up front, so an
+   * immediate switch would hand back money while they stay spent. During a
+   * trial a cheaper price is taken at once. A provider that schedules no
+   * change (`capabilities.scheduledChanges`: Creem) takes a cheaper price
+   * at once too, and refuses a yearly price left for a monthly one, as it
+   * does `next_period`: `unavailable`, reason `provider_unsupported`. Call
+   * from an **action**; the
    * packaged `changePlan` function does it for the caller, with the
    * prorations a client may pick.
    */

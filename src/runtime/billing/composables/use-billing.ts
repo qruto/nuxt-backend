@@ -142,12 +142,12 @@ export interface PlanChangePreview {
    */
   trial: boolean
   /**
-   * Why it waits, when it does: `'paid_year'` for a yearly price left for a
-   * monthly one, `'cheaper'` for a move to a cheaper price. Both run out the
-   * period paid for, whose credits were granted when it was paid. `null`
-   * for a change made at once.
+   * Why it waits, when it does: `'cheaper'` for a price that charges less
+   * than the subscription does now, `'paid_year'` for a yearly price left
+   * for a monthly one. Either runs out the period paid for, whose credits
+   * were granted up front. `null` for a change made at once.
    */
-  rule: 'paid_year' | 'cheaper' | null
+  rule: 'cheaper' | 'paid_year' | null
 }
 
 type EmptyArgs = Record<string, never>
@@ -609,19 +609,20 @@ export interface UseBillingReturn {
    * effect, how the period's difference is settled, and why — before
    * `changePlan(price, { proration: 'invoice' })` makes it: what a
    * confirmation step says. Name the `interval`: this reads no catalog, so
-   * it cannot tell a plan's only price. Pass the price's `amount` and `trial`
-   * as `usePricing()` lists them, the amount in the subscription's currency:
-   * without the one, a cheaper price reads as a change made at once, and
-   * without the other, a running trial as carried over. A cheaper price, and
-   * a yearly one left for a monthly one, waits for the end of the period
-   * paid for; any other change applies at
-   * once, settling the period's difference then, or during a trial
-   * carrying the trial over when the new plan has one. `null` without a
+   * it cannot tell a plan's only price. Pass the price's `trial`, `amount`
+   * and `currency` as `usePricing()` lists them, so a trial carried over is
+   * told from one that ends, and a cheaper price from a dearer one; without
+   * them a running trial reads as carried over, and a cheaper price as one
+   * taken at once. A price that charges less in the subscription's
+   * currency, and a yearly price left for a monthly one, wait for the end
+   * of the period paid for; any other change applies at once, settling the
+   * period's difference then, or during a trial carrying the trial over
+   * when the new plan has one. `null` without a
    * paid subscription to change (none, the free plan, a gifted pass, still
    * loading), and for the price it is already on. Reactive: call it inside
    * a `computed` or the template.
    */
-  changeOf: (price: Required<PlanPrice> & { amount?: number, trial?: PricedTrial | null }) => PlanChangePreview | null
+  changeOf: (price: Required<PlanPrice> & { trial?: PricedTrial | null, amount?: number, currency?: string }) => PlanChangePreview | null
   /**
    * Open a checkout for one item of the catalog — a plan at an interval
    * (`{ plan: 'pro', interval: 'year' }`) or a credit pack
@@ -804,7 +805,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
   // Who may buy and manage, as the server decides it on every billing call.
   const { canManage, saveOffers, softOptIn, capabilities, pause: canPause } = useBillingAccess(billing.getBilling)
 
-  const changeOf: UseBillingReturn['changeOf'] = price => previewPlanChange(held.value, price, held.value?.amount, capabilities.value?.endsTrial !== false)
+  const changeOf: UseBillingReturn['changeOf'] = price => previewPlanChange(held.value, price, capabilities.value)
 
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions

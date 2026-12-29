@@ -211,11 +211,14 @@ export function createSubscriptions(
   /** Whether a change of the subscription to a product waits for the end of the period paid for ({@link planChangeRule}). */
   const waitsForPeriod = async (ctx: RunQueryCtx, subscription: BillingSubscription, to: Pick<ProductView, 'interval' | 'prices'>): Promise<boolean> => {
     const current = await reads.product(ctx, subscription.productId)
-    const own = to.prices.find(price => price.currency === subscription.currency)
+    const own = to.prices.find(price => price.currency === subscription.currency?.toLowerCase())
     // Billed in a currency the catalog doesn't price (Dodo converts it): the catalog's own prices compare.
     const price = own ?? to.prices[0]
-    const from = own ? subscription.amount : current?.prices.find(entry => entry.currency === price?.currency)?.amount
-    return planChangeRule({ interval: current?.interval, amount: from }, { interval: to.interval, amount: price?.amount }, inTrial(subscription)) !== null
+    const from = own ? subscription : current?.prices.find(entry => entry.currency === price?.currency)
+    return planChangeRule({ interval: current?.interval, amount: from?.amount, currency: from?.currency }, { interval: to.interval, amount: price?.amount, currency: price?.currency }, {
+      trial: inTrial(subscription),
+      scheduledChanges: adapter.capabilities.scheduledChanges,
+    }) !== null
   }
 
   /**
@@ -247,7 +250,7 @@ export function createSubscriptions(
       if (!target?.interval) {
         throw backendError('invalid_input', { field: 'plan' }, '[nuxt-backend] changePlan: `plan` is no recurring plan that `npx nuxt-backend billing sync` has loaded yet.')
       }
-      // To a cheaper price, or from a yearly one to a monthly one: at the paid period's end, whatever proration was asked for.
+      // A cheaper price, or a monthly one after a yearly one: at the paid period's end, whatever proration was asked for.
       atPeriodEnd ||= await waitsForPeriod(ctx, subscription, target)
       if (atPeriodEnd) requireCapability('scheduledChanges', 'change a plan at the period\'s end')
       // A trial carries over to a plan whose own would still run; else the change ends it, where the provider can.

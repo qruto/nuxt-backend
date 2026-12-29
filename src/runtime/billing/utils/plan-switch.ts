@@ -160,7 +160,7 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
   function previewOf(at: { plan: string, interval: PricingInterval }, price: Pick<Price, 'amount' | 'currency'> | undefined): PlanChangePreview | null {
     const listed = plans.value?.find(entry => entry.key === at.plan)?.prices[at.interval]
     // The price's own trial decides whether a running one carries over; a price not listed leaves it open.
-    return previewPlanChange(held.value, { ...at, amount: price?.amount, ...(listed ? { trial: listed.trial ?? null } : {}) }, price && amountIn(price.currency), billing.capabilities.value?.endsTrial !== false)
+    return previewPlanChange(held.value, { ...at, ...(price ? { amount: price.amount, currency: price.currency } : {}), ...(listed ? { trial: listed.trial ?? null } : {}) }, billing.capabilities.value, price && { amount: amountIn(price.currency), currency: price.currency })
   }
 
   const pending = computed(() => billing.pendingChange.value)
@@ -169,7 +169,7 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
     if (price.archived) return undefined
     const at = { plan: plan.key, interval }
     if ((!gifted.value && samePrice(at, held.value ?? null)) || samePrice(at, pending.value)) return undefined
-    // A provider that schedules no change (Creem) refuses one that waits for the paid period's end.
+    // A provider that schedules no change (Creem) refuses one that waits for the paid year's end.
     if (!gifted.value && billing.capabilities.value?.scheduledChanges === false && previewOf(at, price)?.applies === 'period_end') return undefined
     return {
       ...at,
@@ -207,7 +207,7 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
     if (preview.value?.proration !== 'now') return false
     const to = pricedAt(target.value)
     const from = to && amountIn(to.currency)
-    // A price that is no dearer charges nothing; one that can't be compared counts as a charge.
+    // A cheaper price taken at once credits the difference; one that can't be compared counts as a charge.
     return preview.value.trial || from == null || to === undefined || to.amount > from
   })
   const actions = useActions()

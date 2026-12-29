@@ -1558,7 +1558,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect((await current(ada))?.pendingChange).toBeNull()
     })
 
-    test('keeps a move to a cheaper plan for the end of the paid period, whose credits may be spent already', async () => {
+    test(BILLING_CAPABILITIES[fixture.name].scheduledChanges ? 'keeps a move to a cheaper plan for the end of the paid period, whose credits may be spent already' : 'makes a move to a cheaper plan at once, which the provider cannot keep for later', async () => {
       const ada = await freeAda()
       const subscription = events.yearly(ada.workspaceId!)
       api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
@@ -1570,10 +1570,9 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: { plan: 'basic', interval: 'year' } })
       }
       else {
-        // The provider would make it at once, and give back money for the credits.
-        expect(cheaper).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_unsupported' } })
-        expect(api.calls.slice(asked).filter(call => call.method !== 'GET')).toEqual([])
-        expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: null })
+        expect(cheaper).toBeNull()
+        expect(api.calls.slice(asked).filter(call => call.method !== 'GET')).toHaveLength(1)
+        expect(await current(ada)).toMatchObject({ pendingChange: null })
       }
     })
 

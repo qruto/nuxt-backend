@@ -189,6 +189,13 @@ agent files and skills.
 |---|---|---|---|
 | `npx nuxt-backend billing sync` | `npx nuxt-backend billing sync` | reshaped | on Stripe it also writes each currency the catalog prices, its promotions and `taxBehavior`: run it before the deploy, and turn off a promotion code made by hand first |
 
+## [A cheaper plan starts when the paid period ends](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-cheaper-plan-starts-when-the-paid-period-ends)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `changePlan(price, { proration })` | `changePlan(price, { proration }), at the end of the paid period for a cheaper plan` | reshaped | a move to a cheaper price made at once is now a `pendingChange`, but on Creem, which keeps no change for later |
+| `changeOf({ plan, interval })` | `changeOf({ plan, interval, amount, currency })` | reshaped | a cheaper price waits for the end of the period paid for (`rule: 'cheaper'`): without the price's `amount` and `currency` it reads as a switch made now |
+
 ## [An email series' finished runs are removed](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-email-series-finished-runs-are-removed)
 
 | Was | Now | Change | Note |
@@ -299,13 +306,6 @@ agent files and skills.
 | `spendCredits({ metadata, timestamp })` | `spendCredits({ metadata, timestamp }), kept in the usage history` | reshaped | both are kept and shown, where 0.7 dropped them: check that the notes hold nothing a member of the workspace must not read, and that no text is over 500 characters |
 | `spendCredits({ name })` | `spendCredits({ meter })` | reshaped | a spend that names no `meter` (nor `meterId`) throws, where 0.7 charged and recorded nothing |
 | `refundCredits({ metadata })` | — | removed | it was never stored: delete it |
-
-## [A move to a cheaper plan waits for the end of the paid period](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-move-to-a-cheaper-plan-waits-for-the-end-of-the-paid-period)
-
-| Was | Now | Change | Note |
-|---|---|---|---|
-| `changePlan(price, { proration })` | `changePlan(price, { proration }), at the end of the paid period for a cheaper plan` | reshaped | a move to a cheaper price made at once is now a `pendingChange`, and is refused on Creem |
-| `changeOf({ plan, interval })` | `changeOf({ plan, interval, amount })` | reshaped | without the price's `amount`, a cheaper plan reads as a change made at once |
 
 ## [A component's own composable is imported from `#backend/headless`](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-components-own-composable-is-imported-from-backendheadless)
 

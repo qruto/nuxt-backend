@@ -27,8 +27,8 @@ export interface PlanChangeTarget {
 }
 
 /**
- * How a switch goes: `'now'` at once, `'period_end'` when the paid period
- * runs out (`useBilling().changeOf` says which), `'checkout'` for a gifted
+ * How a switch goes: `'now'` at once, `'period_end'` when the period
+ * paid for runs out (`useBilling().changeOf` says which), `'checkout'` for a gifted
  * plan's holder, whose switch is a checkout of the plan that ends the gift.
  */
 export type PlanChangeApplies = PlanChangePreview['applies'] | 'checkout'
