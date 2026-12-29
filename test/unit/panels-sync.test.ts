@@ -2,8 +2,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { addSiteSource, addTryModels, BASE, BASE_LINE, drift, expected, mountRoutes, mountSiteComponents, OWNED, SITE_MODELS, SITE_MOUNT, SITE_SOURCE, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
+import { addNotesQuota, addSiteSource, addStream, addTryModels, BASE, BASE_LINE, drift, expected, mountRoutes, mountSiteComponents, OWNED, SITE_MODELS, SITE_MOUNTS, SITE_QUOTAS, SITE_SOURCE, SITE_STREAM, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
 import { routes as templateRoutes } from '../../templates/panels/backend/routes'
+import siteCatalog from '../../website/backend/billing.catalog'
 import { routes as siteRoutes } from '../../website/backend/routes'
 import { MODULE_PAGES } from '../../website/shared/module-pages'
 import { mountPanelsPages, PANELS_BASE } from '../../website/shared/panels'
@@ -43,7 +44,7 @@ describe('the sync', () => {
   })
 
   it('keeps the site\'s own files in place, and writes none of them', () => {
-    const own = ['nuxt.config.ts', 'app.config.ts', 'pages/login.vue', 'pages/playground/offline.vue', 'middleware/playground-offline.global.ts', 'backend/counter.ts', 'backend/personas.ts', 'backend/tryModels.ts', 'backend/billing.generated.ts', 'backend/config.generated.ts', 'backend/_generated/api.d.ts']
+    const own = ['nuxt.config.ts', 'app.config.ts', 'pages/login.vue', 'pages/playground/offline.vue', 'middleware/playground-offline.global.ts', 'backend/counter.ts', 'backend/helper.ts', 'backend/library.ts', 'backend/script.ts', 'backend/votes.ts', 'backend/writersRoom.ts', 'backend/personas.ts', 'backend/tryModels.ts', 'backend/billing.generated.ts', 'backend/config.generated.ts', 'backend/_generated/api.d.ts']
     for (const file of own) {
       expect(existsSync(join(TARGET, file)), file).toBe(true)
       expect(OWNED.some(pattern => pattern.test(file)), file).toBe(true)
@@ -74,15 +75,39 @@ describe('the mount', () => {
     expect(() => mountRoutes('export const base = \'/x\'\n')).toThrow(BASE_LINE)
   })
 
-  it('mounts the docs demos\' sharded counter beside Panels\' components, which mount none', () => {
+  it('mounts what the docs demos\' counter and the writers\' room need beside Panels\' components, which mount none of it', () => {
     const template = read('templates/panels/backend/convex.config.ts')
-    expect(template).not.toContain(SITE_MOUNT.from)
     const site = read('website/backend/convex.config.ts')
     expect(site).toBe(mountSiteComponents(template))
-    expect(site).toContain(`import ${SITE_MOUNT.local} from '${SITE_MOUNT.from}'\n`)
-    expect(site.split('\n').filter(line => line.startsWith('app.use(')).at(-1)).toBe(`app.use(${SITE_MOUNT.local})`)
-    expect(read('website/backend/counter.ts')).toContain(`components.${SITE_MOUNT.local}`)
+    expect(SITE_MOUNTS.map(({ local }) => local)).toEqual(['shardedCounter', 'agent', 'rag', 'persistentTextStreaming'])
+    for (const { local, from } of SITE_MOUNTS) {
+      expect(template).not.toContain(from)
+      expect(site).toContain(`import ${local} from '${from}'\n`)
+    }
+    const used = (text: string) => text.split('\n').filter(line => line.startsWith('app.use('))
+    expect(used(site)).toEqual([...used(template), ...SITE_MOUNTS.map(({ local }) => `app.use(${local})`)])
+    for (const file of ['counter', 'votes']) expect(read(`website/backend/${file}.ts`)).toContain('components.shardedCounter')
     expect(() => mountSiteComponents('export default 1\n')).toThrow(/app\.use/)
+  })
+
+  it('gives each plan its notes, which the template\'s catalog has none of', () => {
+    const template = read('templates/panels/backend/billing.catalog.ts')
+    expect(template).not.toContain('quotas')
+    const site = read('website/backend/billing.catalog.ts')
+    expect(site).toBe(addNotesQuota(template))
+    for (const { after, line } of SITE_QUOTAS) expect(site).toContain(`${after}\n${line}\n`)
+    expect(siteCatalog.plans.free.quotas).toEqual({ notes: 3 })
+    expect(siteCatalog.plans.studio.quotas).toEqual({ notes: 'unlimited' })
+    expect(() => addNotesQuota('export default 1\n')).toThrow(/meters/)
+  })
+
+  it('loads the writers\' room\'s stream with the route that writes it, in a file the package no longer manages', () => {
+    const template = read('templates/panels/backend/http.ts')
+    expect(template).not.toContain(SITE_STREAM)
+    const site = read('website/backend/http.ts')
+    expect(site).toBe(addStream(template))
+    expect(site).toBe(`import './backend'\n${SITE_STREAM}\n\nexport { default } from 'nuxt-backend/http'\n`)
+    expect(() => addStream('import \'./backend\'\n')).toThrow(/managed/)
   })
 
   it('loads the try kit\'s prepared models beside Panels\' jobs, which have none', () => {
