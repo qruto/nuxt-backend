@@ -276,6 +276,11 @@ const testing = {
     args: { jobId: v.string(), at: v.number() },
     handler: async (ctx, { jobId, at }) => ctx.db.patch(jobId as never, { charging: at } as never),
   }),
+  /** A refund whose action died an hour ago, before it said how it went. */
+  setDeadRefund: mutationGeneric({
+    args: { jobId: v.string() },
+    handler: async (ctx, { jobId }) => ctx.db.patch(jobId as never, { refundOwed: 'pending', refundAt: Date.now() - 60 * MINUTE } as never),
+  }),
   /** The same, its job failed an hour ago. */
   setDead: mutationGeneric({
     args: { jobId: v.string() },
@@ -736,6 +741,29 @@ describe('the billing a job owes', () => {
     await t.action(ref.billJob, { op: 'refund', jobId })
     expect(provider.refunds).toHaveLength(1)
     expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
+  })
+
+  test('a refund whose try never answered is sent again by the queue\'s own sweep, paused or not', async () => {
+    const t = withTesting(testApp())
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    misbehave.refund = true
+    const { jobId } = await ada.mutation(ref.start, { kind: 'doomed', args: {} })
+    await drain(t)
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(95)
+    misbehave.refund = false
+    await pause(t, true)
+    await t.mutation(backendTesting.setDeadRefund, { jobId })
+
+    await t.mutation(backendTesting.sweep, {})
+    await drain(t)
+    expect(await row(t, jobId)).toMatchObject({ status: 'failed', refunded: true })
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
+    // Paid back: the next sweep finds nothing to send.
+    const sent = provider.refunds.length
+    await t.mutation(backendTesting.sweep, {})
+    await drain(t)
+    expect(provider.refunds).toHaveLength(sent)
   })
 })
 

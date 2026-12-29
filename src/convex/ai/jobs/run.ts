@@ -292,8 +292,9 @@ export function createRun(core: QueueCore, { billStep, chargeMade, requireRefund
   /** Whether this transaction has read so much that a pick after it needs one of its own: a stalled job's end reads its row several times, and a large one is up to 1 MiB. */
   const readMuch = async (ctx: Ctx): Promise<boolean> => (await ctx.meta.getTransactionMetrics()).bytesRead.used > PICK_READS
 
-  /** Fail the running jobs whose lease ran out, then fill the free slots. */
+  /** Try the refunds again whose last try never answered, fail the running jobs whose lease ran out, then fill the free slots. */
   const runPick = async (ctx: Ctx): Promise<void> => {
+    for (const jobId of await ctx.runMutation(queue.retakeRefunds, {})) await scheduleRefund(ctx, jobId)
     for (const stalled of await ctx.runQuery(queue.stalled, { now: Date.now() })) {
       await failStalled(ctx, stalled)
       if (await readMuch(ctx)) {

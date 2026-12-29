@@ -5602,6 +5602,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
+      retakeRefunds: FunctionReference<"mutation", "internal", {}, Array<string>, Name>;
       stalled: FunctionReference<
         "query",
         "internal",

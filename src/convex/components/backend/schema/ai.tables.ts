@@ -476,6 +476,8 @@ export const jobTables = {
     .index('by_userId', ['userId'])
     .index('by_visitor_and_status', ['visitor', 'status'])
     .index('by_workflowId', ['workflowId'])
+    // The refunds under way, the longest unanswered first: what the sweep tries again.
+    .index('by_refundOwed_and_refundAt', ['refundOwed', 'refundAt'])
     .index('by_deadLetter_and_endedAt', ['deadLetter', 'endedAt'])
     .index('by_status_and_endedAt', ['status', 'endedAt']),
   /**

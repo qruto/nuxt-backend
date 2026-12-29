@@ -379,8 +379,8 @@ export function windowStartOf(now: number, period: number): number {
   return Math.floor(now / period) * period
 }
 
-/** How long a refund's try may stay unanswered before a retry treats it as given up. */
-const REFUND_STALE_MS = 60 * 60 * 1000
+/** How long a refund's try may stay unanswered before it is taken for dead, and the refund tried again. */
+export const REFUND_STALE_MS = 60 * 60 * 1000
 
 /** Whether a failed job's refund is being tried now: a retry waits for it, so it never runs on credits about to go back. */
 export function refundInFlight(job: { refundOwed?: 'pending' | 'given_up', refundAt?: number }, now = Date.now()): boolean {

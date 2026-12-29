@@ -14,6 +14,7 @@ import {
   type PickState,
   type QueuePolicy,
   rankOf,
+  REFUND_STALE_MS,
   refundInFlight,
   resolveTiers,
   type ResolvedTier,
@@ -79,6 +80,9 @@ const MIB = 1024 * 1024
  * and a start that fails, a pick of such jobs stays below it.
  */
 const LINE_BYTES = 2.5 * MIB
+/** The dead refunds one run takes over, and the bytes it reads of them: the next sweep takes the rest. */
+const REFUND_BATCH = 20
+const REFUND_BYTES = MIB / 2
 
 /** The same for a read that starts and writes nothing. */
 const VIEW_BYTES = 8 * MIB
@@ -649,8 +653,8 @@ async function writeStarts(ctx: MutationCtx, policy: QueuePolicy, row: Doc<'jobQ
  * from crons.ts as a backstop: wake the app's queue when a running job's
  * lease ran out, paused or not, so a stall still ends and is heard, or when
  * jobs wait beside a free slot in a line that runs (a switch turned back
- * on, a plan that changed). It reads and returns otherwise, and does
- * nothing in an app with no queue.
+ * on, a plan that changed), or when a refund's try never answered. It reads
+ * and returns otherwise, and does nothing in an app with no queue.
  */
 export const sweep = internalMutation({
   args: {},
@@ -663,10 +667,11 @@ export const sweep = internalMutation({
     const stalled = running.some(job => job.leaseUntil !== undefined && job.leaseUntil < now)
     const waiting = await firstWaiting(ctx)
     const free = (row.concurrency ?? Number.POSITIVE_INFINITY) > running.length
-    if (stalled || (!row.paused && waiting && free)) await ctx.scheduler.runAfter(0, row.wake as FunctionHandle<'mutation', { op: 'pick' }>, { op: 'pick' })
+    const unanswered = await deadRefunds(ctx, now).first()
+    if (stalled || unanswered || (!row.paused && waiting && free)) await ctx.scheduler.runAfter(0, row.wake as FunctionHandle<'mutation', { op: 'pick' }>, { op: 'pick' })
     // Keep the chain going while there is work. Without any it ends here:
     // `sweepAt` is past, so the next job arms a new one.
-    if (running.length > 0 || (waiting && !row.paused)) await armSweep(ctx)
+    if (running.length > 0 || unanswered || (waiting && !row.paused)) await armSweep(ctx)
     return null
   },
 })
@@ -912,6 +917,25 @@ export const refundTried = mutation({
     else if (outcome === 'retry') await ctx.db.patch('jobs', job._id, { refundAt: at ?? Date.now() })
     else await ctx.db.patch('jobs', job._id, { refundOwed: 'given_up' })
     return true
+  },
+})
+
+/** The refunds whose try never answered (its action died, and a scheduled action runs once), the longest waiting first. */
+const deadRefunds = (ctx: QueryCtx, now: number) => ctx.db.query('jobs').withIndex('by_refundOwed_and_refundAt', q => q.eq('refundOwed', 'pending').lte('refundAt', now - REFUND_STALE_MS))
+
+/**
+ * Take over the refunds whose try never answered: each counts as tried from
+ * now, and the caller schedules it in the same transaction. The refund's own
+ * key keeps one that did land from paying twice.
+ */
+export const retakeRefunds = mutation({
+  args: {},
+  returns: v.array(v.string()),
+  handler: async (ctx) => {
+    const now = Date.now()
+    const dead = await readJobs(deadRefunds(ctx, now), REFUND_BATCH, REFUND_BYTES)
+    for (const job of dead) await ctx.db.patch('jobs', job._id, { refundAt: now })
+    return dead.map(job => job._id as string)
   },
 })
 
