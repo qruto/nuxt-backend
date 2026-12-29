@@ -9,7 +9,7 @@ import { consentMetadata, consentVersion } from './consent.js'
 import { BillingHttpError } from './providers/types.js'
 import { outsideCatalog, productOfItem } from './catalog-keys.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
-import type { BillingCustomers } from './customers.js'
+import { type BillingCustomers, TRIAL_HOLD_MS } from './customers.js'
 import type { CatalogDiscounts, KeyedDiscount } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
@@ -407,7 +407,9 @@ export function createCheckoutFunctions(
    * checkout: the discount the program named, locked on, or its trial
    * days, kept on the referral as it was claimed. Only for the entity the
    * person pays for (their own, not a workspace someone else owns), and
-   * only while the referral waits for their first payment; a discount that
+   * only while the referral waits for their first payment. A discount is held
+   * for the entity's checkout, so no other workspace of theirs gets it too;
+   * one that
    * does not apply to the checkout's product, and a trial on a checkout
    * that sells no plan, are left for another checkout.
    */
@@ -426,7 +428,9 @@ export function createCheckoutFunctions(
       logBackend('warn', 'referrals.reward_unavailable', 'A referral promised a discount the catalog does not have, so the checkout opened at the regular price.')
       return undefined
     }
-    return found.productIds.includes(options.productId) ? { discount: found } : undefined
+    if (!found.productIds.includes(options.productId)) return undefined
+    // Held as long as the checkout can be paid: only Polar takes the catalog's discounts, and its page lives an hour.
+    return await ctx.runMutation(components.backend.referrals.holdOffer, { userId, entityId: entity.id, holdMs: TRIAL_HOLD_MS }) ? { discount: found } : undefined
   }
 
   /**

@@ -22,7 +22,7 @@ import { hasAnyRole } from '../core/policy.js'
  * takes no payment after an hour: Polar's own limit, and what the adapter
  * asks of Stripe and Dodo. A hold this old was abandoned.
  */
-const TRIAL_HOLD_MS = 65 * 60 * 1000
+export const TRIAL_HOLD_MS = 65 * 60 * 1000
 
 /** The hold on Creem, which neither says when a page ends nor takes an end for one: a day. */
 const TRIAL_HOLD_OPEN_MS = 24 * 60 * 60 * 1000

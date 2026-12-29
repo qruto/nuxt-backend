@@ -7457,6 +7457,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
+      holdOffer: FunctionReference<
+        "mutation",
+        "internal",
+        { entityId: string; holdMs: number; userId: string },
+        boolean,
+        Name
+      >;
       offerFor: FunctionReference<
         "query",
         "internal",

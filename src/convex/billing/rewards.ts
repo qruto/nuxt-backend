@@ -6,6 +6,7 @@ import type { BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { CatalogDiscounts, KeyedDiscount } from './discounts.js'
 import { giftCaller } from './gift-access.js'
+import { BILLING_PROVIDER_NAMES } from './providers/types.js'
 import type { BillingPasses } from './passes.js'
 import type { PurchaseRules } from './purchase.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
@@ -75,16 +76,21 @@ export function createRewards(
     if (config.resolveEntity) {
       throw backendError('not_ready', { reason: 'custom_entity' }, '[nuxt-backend] referral rewards go to the person\'s own billing entity, which an app\'s own `resolveEntity` hides from the program. Drop `resolveEntity`, or grant the reward in your own code.')
     }
-    const user = await ctx.runQuery(findOne, { model: 'user', where: [{ field: '_id', value: userId }] }) as { email?: string, banned?: boolean | null } | null
-    if (!user?.email || user.banned) return null
+    const user = await ctx.runQuery(findOne, { model: 'user', where: [{ field: '_id', value: userId }] }) as { email?: string, banned?: boolean | null, banExpires?: number | null } | null
+    // A ban that ran out counts as lifted, though the account keeps its mark until the next sign-in.
+    if (!user?.email || (user.banned && !(user.banExpires && user.banExpires <= Date.now()))) return null
     if (billTo === 'user') return { userId, entityId: userId, email: user.email.toLowerCase() }
     const entityId = await ctx.runQuery(components.backend.gifts.personalEntity, { userId, orOwned: true })
     return entityId ? { userId, entityId, email: user.email.toLowerCase() } : 'no_workspace'
   }
 
   const orderIsSound: BillingRewards['orderIsSound'] = async (ctx, orderId) => {
-    const order = await ctx.runQuery(components.backend.records.orderOf, { provider: adapter.name, orderId })
-    return order?.status === 'paid' && order.refundedAmount === 0
+    // An order paid before the app changed its provider is held under the former one.
+    for (const provider of [adapter.name, ...BILLING_PROVIDER_NAMES.filter(name => name !== adapter.name)]) {
+      const order = await ctx.runQuery(components.backend.records.orderOf, { provider, orderId })
+      if (order) return order.status === 'paid' && order.refundedAmount === 0
+    }
+    return false
   }
 
   const grantPack: BillingRewards['grantPack'] = async (ctx, { referralId, to, pack }) => {

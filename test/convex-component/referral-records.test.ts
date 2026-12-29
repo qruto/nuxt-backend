@@ -89,6 +89,17 @@ describe('the sweep\'s reach', () => {
   })
 })
 
+test('holds the promised discount for one entity\'s checkout at a time, until its page is over', async () => {
+  const friend = await claimed(await codeOf(await account('ada@example.com')), 'grace@example.com')
+  const hold = (entityId: string, holdMs = 60_000) => t.mutation(api.referrals.holdOffer, { userId: friend.userId, entityId, holdMs })
+  expect(await hold('org_1')).toBe(true)
+  expect(await hold('org_2')).toBe(false)
+  expect(await hold('org_1')).toBe(true)
+  expect(await hold('org_2', 0)).toBe(true)
+  await pay(friend.userId)
+  expect(await hold('org_2')).toBe(false)
+})
+
 describe('the flagged queue', () => {
   test('a flag first found at the payment goes back to an administrator, released before or not', async () => {
     const ada = await account('ada@example.com')
@@ -105,6 +116,25 @@ describe('the flagged queue', () => {
     const view = await t.query(api.referrals.consoleRows, {})
     expect(view.flagged).toEqual([expect.objectContaining({ id: friend.id, state: 'held', released: false, flags: expect.arrayContaining(['burst', 'same_network']) })])
     expect((await t.query(api.referrals.due, { now: Date.now() + 15 * DAY })).ids).not.toContain(friend.id)
+  })
+
+  test('loses a flagged referral the referrer paid for, and lets go of one that was voided while it waited', async () => {
+    const ada = await account('ada@example.com')
+    const code = await codeOf(ada)
+    for (const name of ['a', 'b', 'c', 'd', 'e']) await claimed(code, `${name}@example.com`)
+    const friend = await claimed(code, 'grace@example.com')
+    expect((await t.query(api.referrals.consoleRows, {})).totals.flagged).toBe(1)
+    await t.mutation(api.referrals.orderPaid, { ownerId: friend.userId, entityId: ada, orderId: 'order-self' })
+    const empty = { flagged: [], totals: expect.objectContaining({ voided: 1, flagged: 0 }) }
+    expect(await t.query(api.referrals.consoleRows, {})).toMatchObject(empty)
+    // One left in the queue by an earlier version.
+    await t.run(async (ctx) => {
+      await ctx.db.patch(ctx.db.normalizeId('referrals', friend.id)!, { review: true })
+      const counter = await ctx.db.query('referralCounters').filter(q => q.eq(q.field('key'), 'total:flagged')).first()
+      await ctx.db.patch(counter!._id, { count: 1 })
+    })
+    expect(await t.mutation(api.referrals.resolveFlag, { id: friend.id, resolution: 'void' })).toBe(true)
+    expect(await t.query(api.referrals.consoleRows, {})).toMatchObject(empty)
   })
 
   test('lists a flagged referral however many claims came after it', async () => {

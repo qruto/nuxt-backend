@@ -329,6 +329,23 @@ describe('the grant', () => {
     expect(await creditsOf(ada)).toBe(0)
   })
 
+  test('is paid to a referrer whose ban ran out, and for an order paid under the app\'s former provider', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await payPro(await friendOf(await codeOf(ada), 'grace@example.com'))
+    await t.mutation(components.backend.adapter.updateOne, { input: { model: 'user', where: [{ field: '_id', value: ada.userId }], update: { banned: true, banExpires: Date.now() + DAY } } } as never)
+    const former = await t.runInComponent('backend', async (ctx) => {
+      const orders = await ctx.db.query('billingOrders').collect()
+      for (const order of orders) await ctx.db.patch(order._id, { provider: 'stripe' } as never)
+      return orders.length
+    })
+    expect(former).toBe(1)
+    vi.setSystemTime(Date.now() + 20 * DAY)
+    await sweep()
+    await settle()
+    expect(await mine(ada)).toMatchObject({ held: 0, rewarded: 1 })
+    expect(await creditsOf(ada)).toBe(500)
+  })
+
   test('of free months waits for the end of a paid plan\'s period: the referral stays held, the referrer\'s renewal where it was', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await payPro(ada)

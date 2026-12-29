@@ -123,6 +123,7 @@ export interface BillingComponents {
     /** The referral program: what the first paid checkout and the order webhooks ask of it. */
     referrals: {
       offerFor: FunctionReference<'query', 'internal', { userId: string }, { id: string, discount?: string, trialDays?: number } | null>
+      holdOffer: FunctionReference<'mutation', 'internal', { userId: string, entityId: string, holdMs: number }, boolean>
       orderPaid: FunctionReference<'mutation', 'internal', { ownerId: string, entityId: string, orderId: string }, { id: string, holdUntil: number } | null>
       orderRefunded: FunctionReference<'mutation', 'internal', { orderId: string }, string | null>
     }
