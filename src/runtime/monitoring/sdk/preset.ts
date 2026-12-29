@@ -81,8 +81,8 @@ function scrubBreadcrumb<Crumb extends Record<string, unknown>>(crumb: Crumb): C
  * replaced, a request's cookies and body and its visitor's address dropped, a user
  * kept by its id alone. Spans stream one by one (the SDK's default
  * `traceLifecycle`), so `beforeSendSpan` scrubs them: no transaction is
- * built. A feedback report skips `beforeSend`; {@link scrubbingIntegration}
- * scrubs it.
+ * built. A feedback report and a replay skip `beforeSend`;
+ * {@link scrubbingIntegration} scrubs them.
  */
 export const SCRUBBING = {
   beforeSend: <Event extends object>(event: Event): Event => scrubEvent(event as never) as Event,
@@ -93,20 +93,23 @@ export const SCRUBBING = {
 
 /** What the integration needs of the SDK's client: its last hook on an event, after every event processor. */
 interface ScrubbedClient {
-  on: (hook: 'postprocessEvent', callback: (event: { type?: string }) => void) => unknown
+  on: (hook: 'postprocessEvent', callback: (event: { type?: string, urls?: unknown }) => void) => unknown
 }
 
 /**
- * The integration that scrubs a feedback report, which no `before…`
- * callback sees: its page's URL, its request and its breadcrumbs, the
- * moment every event processor is done with it.
+ * The integration that scrubs a feedback report and the event a replay
+ * travels with, which no `before…` callback sees: its page's URL, its
+ * request and its breadcrumbs, and the pages a replay visited, the moment
+ * every event processor is done with it.
  */
 export function scrubbingIntegration(): { name: string, setup: (client: ScrubbedClient) => void } {
   return {
     name: 'NuxtBackendScrubbing',
     setup(client) {
       client.on('postprocessEvent', (event) => {
-        if (event.type === 'feedback') scrubEvent(event as never)
+        if (event.type !== 'feedback' && event.type !== 'replay_event') return
+        scrubEvent(event as never)
+        if (Array.isArray(event.urls)) event.urls = event.urls.map(url => scrubText(String(url)))
       })
     },
   }
@@ -119,7 +122,7 @@ export const LOG_LEVELS = ['warn', 'error'] as const
  * Session replay, once a visitor allowed it: nothing sent until an error
  * (`replaysOnErrorSampleRate`), then the minute before it and the rest of
  * that visit, until 15 idle minutes or an hour end its session; every text,
- * input and medium masked.
+ * input and medium masked. What it records is scrubbed in `./replay.ts`.
  */
 export const REPLAY = {
   sampling: { replaysSessionSampleRate: 0, replaysOnErrorSampleRate: 1 },

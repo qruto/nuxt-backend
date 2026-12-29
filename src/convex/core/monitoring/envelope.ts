@@ -227,13 +227,13 @@ const PARAM_VALUE = /(["'])(?:(?!\1)[^\\\n]|\\.)+\1|(\\+["'])(?:(?!\2)(?:[^\\\n]
 /** A value's opening quote, one that does not close at once: where nothing closes it, the value runs to the end of the line. */
 const OPEN_QUOTE = /(\\*["'])(?!\1)[^\n]*/y
 
-/** A part of a path as long as a random token: `/s/<token>`, also percent-encoded in a query. A file's name has an extension. */
-const PATH_PART = /(?<=\/|%2F)[\w-]{22,}(?!\.?[\w-])/gi
+/** A part of a URL as long as a random token: `/s/<token>`, `#<token>` or a parameter's value, also percent-encoded in a query. A file's name has an extension. */
+const URL_PART = /(?<=[/#=]|%2F|%23|%3D)[\w-]{22,}(?!\.?[\w-])/gi
 /** The ids payment providers give what an owner looks up there. */
 const PROVIDER_ID = /^(?:ch|cs|cus|evt|in|pay|pdt|pi|price|prod|req|sub)_/
 
 /**
- * Whether a part of a path reads as a secret token: as long as one, with
+ * Whether a part of a URL reads as a secret token: as long as one, with
  * capitals, small letters and digits mixed, as `randomToken()` and the auth
  * library make them. A page's name, a slug, a UUID, a hash and a Convex id
  * hold one case.
@@ -292,7 +292,7 @@ function scrubParams(text: string): string {
 /**
  * A text with the personal data and secrets a report must not carry
  * replaced: email addresses (`[email]`), bearer and basic credentials, a
- * random token in a path (`/s/<token>`), and the value of every parameter, field or header whose name says it is a
+ * random token in a URL (`/s/<token>`, `#<token>`), and the value of every parameter, field or header whose name says it is a
  * secret (`token`, `invite_token`, `accessToken`, `code`, `api_key`,
  * `signature`, …), written `name=value`, `name="value"`, `"name":"value"`
  * or `name: value`, also in a URL carried percent-encoded in another. A text
@@ -304,7 +304,7 @@ export function scrubText(text: string): string {
   return scrubParams(read
     .replace(EMAIL, '[email]')
     .replace(BEARER, (_match, scheme: string) => `${scheme} ${FILTERED}`)
-    .replace(PATH_PART, part => isToken(part) ? FILTERED : part))
+    .replace(URL_PART, part => isToken(part) ? FILTERED : part))
 }
 
 /** A value scrubbed where it is text, objects and arrays walked, a field whose name says it is a secret replaced; anything else as it is. */

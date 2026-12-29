@@ -160,6 +160,14 @@ export function storageAllows(value: string | undefined, purpose: StoragePurpose
   return allowedFor(value, userId)?.includes(purpose) ?? false
 }
 
+/** A choice with what `other` does not allow taken away, still whose it was; the choice itself when nothing is. */
+export function narrowChoice(value: string | undefined, other: string): string | undefined {
+  const [allowed, others] = [parseStorage(value), parseStorage(other)]
+  if (!value || !allowed || !others || allowed.every(purpose => others.includes(purpose))) return value
+  const [, ...owner] = value.split(OWNER_SIGN)
+  return [encodeStorage(allowed.filter(purpose => others.includes(purpose))), ...owner].join(OWNER_SIGN)
+}
+
 /** The cookie's value in a `Cookie` request header, or `undefined`. */
 export function storageFromCookieHeader(header: string | null | undefined): string | undefined {
   for (const pair of (header ?? '').split(';')) {
