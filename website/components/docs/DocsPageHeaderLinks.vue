@@ -4,7 +4,8 @@ import { docsMcpUrl } from '#shared/docs-mcp'
 
 // Docus 5.15.0's DocsPageHeaderLinks (test/docs/docus-copies.test.ts pins
 // the source), changed: the buttons are one key in two parts, down while the page
-// is copied, and the two MCP items, which
+// is copied, the menu's icons are drawn ahead (IconsAhead.vue), and the two MCP
+// items, which
 // point at this site's /mcp, give way to one that copies the docs MCP's URL
 // (shared/docs-mcp.ts), for the site this deploy names, as the server card
 // and llms.txt give it.
@@ -65,6 +66,7 @@ async function copyPage() {
           name="i-lucide-chevron-down"
           class="size-3.5"
         />
+        <IconsAhead :names="items.map(item => item.icon)" />
       </button>
     </UDropdownMenu>
   </span>

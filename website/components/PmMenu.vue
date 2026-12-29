@@ -13,7 +13,8 @@ import { PACKAGE_MANAGERS } from '~~/shared/pm'
  * checked.
  */
 const { pm, choose } = usePackageManager()
-const icons = useAppConfig().ui.prose.codeIcon as Record<string, string>
+const { ui } = useAppConfig()
+const icons = ui.prose.codeIcon as Record<string, string>
 const items = computed(() => PACKAGE_MANAGERS.map(name => ({
   type: 'checkbox' as const,
   label: name,
@@ -55,6 +56,7 @@ const early = useEarlyPress('package-manager', () => {
         class="size-3 opacity-70"
         aria-hidden="true"
       />
+      <IconsAhead :names="[ui.icons.check]" />
     </button>
   </UDropdownMenu>
 </template>

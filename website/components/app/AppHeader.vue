@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { ContentNavigationItem } from '@nuxt/content'
+
 // Docus 5.15.0's AppHeader (test/docs/docus-copies.test.ts pins the
 // source), changed: every control looks like what it does, and what does the
 // same looks the same. What leads somewhere is lettering (Docs, Playground,
@@ -9,12 +11,17 @@
 // light/dark toggle: the scheme is the operating system's. The menu toggle
 // is the site's IconMenuToggle, which says whether the menu is open
 // (`aria-expanded`) and moves with the site's motion; pressed before the page
-// is alive, it opens the menu as soon as it is. A status region says
+// is alive, it opens the menu as soon as it is. The icons of the search and
+// of the drawer are drawn ahead (IconsAhead.vue). A status region says
 // when the reader picks another package manager (usePackageManager).
 const { isEnabled: isAssistantEnabled } = useAssistant()
 const { isEnabled, locales } = useDocusI18n()
 const { subNavigationMode } = useSubNavigation()
 const { announcement } = usePackageManager()
+
+const { icons } = useAppConfig().ui
+const navigation = inject<Ref<ContentNavigationItem[]>>('navigation')
+const ahead = computed(() => [icons.close, ...(navigation?.value ?? []).map(item => item.icon as string | undefined)])
 
 const menuOpen = ref(false)
 const early = useEarlyPress('menu', () => {
@@ -67,6 +74,7 @@ const early = useEarlyPress('menu', () => {
         compact
         class="lg:hidden"
       />
+      <IconsAhead :names="ahead" />
     </template>
 
     <template #toggle="{ open, toggle }">
