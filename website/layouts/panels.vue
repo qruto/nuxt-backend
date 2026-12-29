@@ -21,6 +21,9 @@ const credits = useCredits({ meter: 'credits' })
       <NuxtLink :to="{ name: 'strips' }">
         Strips
       </NuxtLink>
+      <NuxtLink :to="{ name: 'writers-room' }">
+        Writers' room
+      </NuxtLink>
       <NuxtLink
         v-if="pricing"
         :to="pricing"

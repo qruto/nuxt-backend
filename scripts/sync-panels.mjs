@@ -13,7 +13,8 @@
 //
 // - `app/layouts/default.vue` becomes `layouts/panels.vue`: the site's
 //   default layout is the docs', and its nuxt.config gives every
-//   /playground route the Panels layout;
+//   /playground route the Panels layout. Its menu also links to the
+//   writers' room (`pages/playground/writers-room.vue`), the site's own page;
 // - `app/pages/index.vue` becomes `pages/playground/index.vue`, the landing;
 //   the other pages keep their paths and the site's `pages:extend` hook
 //   mounts them under /playground (website/shared/panels.ts);
@@ -90,7 +91,7 @@ export const TEMPLATE_ONLY = [
 /**
  * Site files the sync never writes nor removes. Its config and its own
  * pages, the docs demos' counter (`::demo-counter`), the writers' room (its
- * chat, library, script and vote, and the rules the first three share), the
+ * page, chat, library, script and vote, and the rules they share), the
  * try kit's seeding functions and prepared models, and what is generated for
  * the site's own deployment and config (codegen, the billing ids, the config
  * the module writes from its nuxt.config and app.config). components/ is the docs' too: only the files Panels has
@@ -101,7 +102,7 @@ export const OWNED = [
   /^app\.config\.ts$/,
   /^pages\/login\.vue$/,
   /^pages\/\[\[lang\]\]\//,
-  /^pages\/playground\/offline\.vue$/,
+  /^pages\/playground\/(offline|writers-room)\.vue$/,
   /^middleware\/playground-offline\.global\.ts$/,
   /^backend\/_generated\//,
   /^backend\/tsconfig\.json$/,
@@ -230,8 +231,24 @@ export function addStream(text) {
   return lines.slice(1).join('\n')
 }
 
+/** What the menu of the site's layouts/panels.vue links to beside the template's pages: the writers' room, the site's own. */
+export const SITE_LINK = `      <NuxtLink :to="{ name: 'writers-room' }">
+        Writers' room
+      </NuxtLink>`
+
+/** The site's layouts/panels.vue: the template's default layout, with {@link SITE_LINK} after the first link of its menu. */
+export function addRoomLink(text) {
+  const lines = text.split('\n')
+  const menu = lineAt(lines, '    <template #nav>', 'app/layouts/default.vue')
+  const first = lines.indexOf('      </NuxtLink>', menu)
+  if (first === -1) throw new Error('templates/panels/app/layouts/default.vue must link to a page from its menu')
+  lines.splice(first + 1, 0, SITE_LINK)
+  return lines.join('\n')
+}
+
 /** The template files the site's copy changes, each with how. */
 const SITE_EDITS = {
+  'app/layouts/default.vue': addRoomLink,
   'backend/backend.ts': addSiteSource,
   'backend/routes.ts': mountRoutes,
   'backend/convex.config.ts': mountSiteComponents,

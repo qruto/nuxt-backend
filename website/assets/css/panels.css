@@ -301,3 +301,54 @@
   [data-shell='root'] [data-shell='nav'] a { flex: none; }
   [data-shell='root'] [data-shell='switcher-name'] { display: block; max-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+/* ── The writers' room ──────────────────────────────────────────────────────
+   The site's own page (pages/playground/writers-room.vue, components/room/):
+   the chat beside the notes it reads, the script across both. */
+[data-shell='root'] .room { display: grid; gap: 1.75rem; align-items: start; }
+[data-shell='root'] .room > section { min-width: 0; }
+[data-shell='root'] .room :is(textarea, input:not([type='checkbox'])) { box-sizing: border-box; width: 100%; padding: 0.6rem 0.8rem; border: 0; border-radius: var(--r-sm); background: var(--well); box-shadow: var(--slot); color: var(--ink); font: inherit; resize: vertical; }
+[data-shell='root'] .room :is(textarea, input)::placeholder { color: var(--ink-faint); }
+[data-shell='root'] .room textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[data-shell='root'] .room label { font-size: 0.92rem; font-weight: 600; }
+[data-shell='root'] .room details label { display: grid; gap: 0.35rem; align-items: start; }
+[data-shell='root'] .room details form { width: 100%; justify-items: start; }
+@media (min-width: 60rem) {
+  [data-shell='root'] .room { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  [data-shell='root'] .room > :last-child { grid-column: 1 / -1; }
+}
+
+/* The chat: what the person said is a well on their side, what the helper
+   answers is plain text on the plate. */
+[data-shell='root'] .room-chat { align-self: stretch; }
+[data-shell='root'] .room-log { display: flex; flex: 1 1 auto; flex-direction: column; gap: 1rem; width: 100%; min-height: 18rem; max-height: 30rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+[data-shell='root'] .room-log:focus-visible { outline: 2px solid var(--focus); outline-offset: 6px; border-radius: var(--r-sm); }
+[data-shell='root'] .room-line { max-width: 46ch; white-space: pre-line; text-wrap: pretty; }
+[data-shell='root'] .room-line[data-role='user'] { align-self: flex-end; max-width: 85%; padding: 0.6rem 0.9rem; border-radius: var(--r) var(--r) var(--r-xs, 6px) var(--r); background: var(--well); box-shadow: var(--slot); }
+[data-shell='root'] .room-start { display: grid; gap: 0.6rem; justify-items: start; margin-block: auto; }
+[data-shell='root'] .room-start button { height: auto; text-align: start; }
+
+/* A row's own text button: a thread to open, a note to remove. */
+[data-shell='root'] :is(.room-thread, .room-quiet) { min-height: 2.25rem; padding: 0.35rem 0.6rem; border: 0; border-radius: var(--r-sm); background: none; box-shadow: none; color: var(--ink-dim); font-weight: 500; translate: none; }
+[data-shell='root'] :is(.room-thread, .room-quiet):hover { background: var(--well); color: var(--ink); }
+[data-shell='root'] .room-thread { flex: 1; min-width: 0; margin-inline-start: -0.6rem; overflow: hidden; color: var(--ink); text-align: start; text-overflow: ellipsis; white-space: nowrap; }
+[data-shell='root'] .room-thread[aria-current='true'] { color: var(--ok); font-weight: 700; }
+
+/* A passage a question found, and the three frames a script fills. */
+[data-shell='root'] .room-passage { display: grid; gap: 0.3rem; margin: 0; padding: 0.8rem 1rem; border-radius: var(--r); background: var(--well); box-shadow: var(--slot); }
+[data-shell='root'] .room-panels { display: grid; gap: 1rem; width: 100%; margin: 0; padding: 0; list-style: none; }
+[data-shell='root'] .room-panels > li { display: grid; align-content: start; gap: 0.35rem; min-height: 8.5rem; padding: 0.9rem 1rem; border: 0; border-radius: var(--r); background: var(--well); box-shadow: var(--slot); text-wrap: pretty; }
+@media (min-width: 40rem) { [data-shell='root'] .room-panels { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* The vote: an idea to press, its share of the votes as a groove, its count. */
+[data-shell='root'] .room-vote > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem 1rem; border: 0; }
+[data-shell='root'] .room-vote button { height: auto; text-align: start; }
+[data-shell='root'] .room-vote button[data-voted] { border-color: var(--go-seam); color: var(--ok); }
+[data-shell='root'] .room-bar { grid-row: 2; height: 6px; border-radius: 999px; background: var(--sink); box-shadow: var(--slot); overflow: hidden; }
+[data-shell='root'] .room-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--ok); transition: width 300ms var(--ease-out, ease-out); }
+[data-shell='root'] .room-vote .muted { align-self: center; min-width: 5rem; text-align: end; }
+@media (min-width: 40rem) {
+  [data-shell='root'] .room-vote > li { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr) auto; align-items: center; }
+  [data-shell='root'] .room-bar { grid-row: auto; }
+}
+@media (prefers-reduced-motion: reduce) { [data-shell='root'] .room-bar > span { transition: none; } }

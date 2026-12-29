@@ -314,7 +314,7 @@ function pageGoKeys(page: string): string[] {
   return found
 }
 
-// The site's own playground pages (the offline page; the rest is Panels,
+// The site's own playground pages (the offline page and the writers' room; the rest is Panels,
 // synced from templates/panels in the template's own look) are built from
 // the parts (design.md §10): no CSS of their own, labels from the `stamp`
 // part, and one lit GO key at most, on the page's main action.
@@ -322,7 +322,7 @@ describe('the site\'s playground pages', () => {
   const pages = walk('website/pages/playground', ['.vue']).filter(file => !synced.has(file.slice(file.indexOf('website/') + 'website/'.length))).map(file => [file.slice(file.indexOf('website/')), file] as const)
 
   it('are there', () => {
-    expect(pages.map(([label]) => label)).toEqual(['website/pages/playground/offline.vue'])
+    expect(pages.map(([label]) => label)).toEqual(['website/pages/playground/offline.vue', 'website/pages/playground/writers-room.vue'])
   })
 
   it.each(pages)('%s has no style block and no uppercase of its own', (_label, file) => {

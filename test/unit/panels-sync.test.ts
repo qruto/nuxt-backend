@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { addNotesQuota, addSiteSource, addStream, addTryModels, BASE, BASE_LINE, drift, expected, mountRoutes, mountSiteComponents, OWNED, SITE_MODELS, SITE_MOUNTS, SITE_QUOTAS, SITE_SOURCE, SITE_STREAM, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
+import { addNotesQuota, addRoomLink, addSiteSource, addStream, addTryModels, BASE, BASE_LINE, drift, expected, mountRoutes, mountSiteComponents, OWNED, SITE_LINK, SITE_MODELS, SITE_MOUNTS, SITE_QUOTAS, SITE_SOURCE, SITE_STREAM, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
 import { routes as templateRoutes } from '../../templates/panels/backend/routes'
 import siteCatalog from '../../website/backend/billing.catalog'
 import { routes as siteRoutes } from '../../website/backend/routes'
@@ -44,7 +44,7 @@ describe('the sync', () => {
   })
 
   it('keeps the site\'s own files in place, and writes none of them', () => {
-    const own = ['nuxt.config.ts', 'app.config.ts', 'pages/login.vue', 'pages/playground/offline.vue', 'middleware/playground-offline.global.ts', 'backend/counter.ts', 'backend/helper.ts', 'backend/library.ts', 'backend/script.ts', 'backend/votes.ts', 'backend/writersRoom.ts', 'backend/personas.ts', 'backend/tryModels.ts', 'backend/billing.generated.ts', 'backend/config.generated.ts', 'backend/_generated/api.d.ts']
+    const own = ['nuxt.config.ts', 'app.config.ts', 'pages/login.vue', 'pages/playground/offline.vue', 'pages/playground/writers-room.vue', 'middleware/playground-offline.global.ts', 'backend/counter.ts', 'backend/helper.ts', 'backend/library.ts', 'backend/script.ts', 'backend/votes.ts', 'backend/writersRoom.ts', 'backend/personas.ts', 'backend/tryModels.ts', 'backend/billing.generated.ts', 'backend/config.generated.ts', 'backend/_generated/api.d.ts']
     for (const file of own) {
       expect(existsSync(join(TARGET, file)), file).toBe(true)
       expect(OWNED.some(pattern => pattern.test(file)), file).toBe(true)
@@ -88,6 +88,18 @@ describe('the mount', () => {
     expect(used(site)).toEqual([...used(template), ...SITE_MOUNTS.map(({ local }) => `app.use(${local})`)])
     for (const file of ['counter', 'votes']) expect(read(`website/backend/${file}.ts`)).toContain('components.shardedCounter')
     expect(() => mountSiteComponents('export default 1\n')).toThrow(/app\.use/)
+  })
+
+  it('links the menu to the writers\' room, which only the site has', () => {
+    const template = read('templates/panels/app/layouts/default.vue')
+    expect(template).not.toContain('writers-room')
+    const site = read('website/layouts/panels.vue')
+    expect(site).toBe(addRoomLink(template))
+    const names = [...site.slice(site.indexOf('#nav')).matchAll(/<NuxtLink :to="\{ name: '([^']+)'/g)].map(([, name]) => name)
+    expect(names.slice(0, 2)).toEqual(['strips', 'writers-room'])
+    expect(site).toContain(SITE_LINK)
+    expect(() => addRoomLink('<template />\n')).toThrow(/#nav/)
+    expect(() => addRoomLink('    <template #nav>\n')).toThrow(/link/)
   })
 
   it('gives each plan its notes, which the template\'s catalog has none of', () => {
