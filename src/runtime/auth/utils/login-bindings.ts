@@ -84,6 +84,8 @@ export function loginBindings(context: LoginBindingsContext): LoginBindings {
     }
   }
   const busy = () => busyAttributes(context.isPending.value)
+  /** A press while a step runs does nothing, as its `aria-disabled` says. */
+  const pressed = (press: () => unknown) => () => (context.isPending.value ? undefined : press())
   return {
     get emailInput() {
       return {
@@ -113,11 +115,11 @@ export function loginBindings(context: LoginBindingsContext): LoginBindings {
         'type': 'button',
         ...busy(),
         'aria-describedby': context.lastMethod.value === 'passkey' ? context.ids.lastUsed : undefined,
-        'onClick': () => context.signInWithPasskey(),
+        'onClick': pressed(() => context.signInWithPasskey()),
       }
     },
     get back() {
-      return { type: 'button', ...busy(), onClick: () => context.goTo(PREVIOUS[context.step.value]) }
+      return { type: 'button', ...busy(), onClick: pressed(() => context.goTo(PREVIOUS[context.step.value])) }
     },
     get status() {
       const failure = context.errorText()
