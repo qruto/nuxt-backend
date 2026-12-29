@@ -575,11 +575,11 @@ built, so a page says when the code is not there yet. Two frontmatter pairs do i
 the unit of the release plan that closes the gap:
 
 - `status: planned` and `plannedBy: <UNIT>`: the feature is not built yet. The page gets an
-  unlit Planned chip and a callout first in its body ("Arrives in 0.2.0: described here so you
+  unlit Planned chip and a callout first in its body ("Arrives in 0.8.0: described here so you
   can see the whole package, and not in the playground yet").
 - `status: changing` and `changedBy: <UNIT>`: the feature is built, and the page shows its API
   as the release reshapes it (renamed, simplified, moved). The page gets an amber Changing chip
-  and a callout ("Describes the 0.2.0 API. The code still has the previous one until RENAME
+  and a callout ("Describes the 0.8.0 API. The code still has the previous one until RENAME
   lands").
 
 ```md

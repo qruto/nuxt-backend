@@ -8,12 +8,13 @@ import manifest from '../../src/convex/api.manifest.json'
 // An app has `defineBackend({ ai, account, … })` in backend/backend.ts,
 // and its functions deploy as `backend:<name>`. What the package tells a
 // person (a message, a finding, a doc comment the API reference prints) must
-// name those, never a 0.6 helper, file or function path: the app has none of
+// name those, never a helper, file or function path of the wiring they
+// replaced (a file and a `setupX` per domain): the app has none of
 // them. The internal functions keep their names; only text is read here.
 
 const root = join(import.meta.dirname, '../..')
 
-/** What 0.6's scaffold had a file for: `backend/email.ts`, `setupEmail`, `email:syncEmail`. */
+/** What had a file and a setup of its own: `backend/email.ts`, `setupEmail`, `email:syncEmail`. */
 const MODULES = ['access', 'account', 'admin', 'ai', 'audit', 'auth', 'billing', 'email', 'flags', 'functions', 'notifications', 'rateLimiter', 'referrals', 'storage', 'waitlist', 'webhooks', 'workflows'].join('|')
 
 /** The component's own functions, which are still called by module: `convex run --component backend email:inbox`. */
@@ -30,7 +31,7 @@ const OLD = [
   new RegExp(`(?<![\\w/])backend/(?:${MODULES})\\.ts\\b`, 'g'),
   new RegExp(`\\b(?:${MODULES}):(?:${packaged})\\b`, 'g'),
   new RegExp(`\\b(?:api|internal)\\.(?:${MODULES})\\.(?:${packaged})\\b`, 'g'),
-  // What 0.6's `setupX` returned, for an app to re-export: `email.api`. Not `auth.api`, which is Better Auth's own.
+  // What a `setupX` returned, for an app to re-export: `email.api`. Not `auth.api`, which is Better Auth's own.
   new RegExp(`(?<![\\w.])(?!auth\\b)(?:${MODULES})\\.api\\b`, 'g'),
 ]
 
@@ -61,9 +62,8 @@ function saidIn(file: string, source: string): string[] {
   return said
 }
 
-/** Where a 0.6 name belongs: what moves an app off it. */
-const ABOUT_0_6 = [
-  /^src\/guidance\/renames\//,
+/** Where an old name belongs. */
+const EXEMPT = [
   // Reads which helpers an app imports: `setupBilling` is still exported.
   /^src\/convex-config\.ts$/,
   // The first form of each name, which the single-domain component tests read.
@@ -71,14 +71,14 @@ const ABOUT_0_6 = [
 ]
 
 /**
- * Files that still name 0.6, each with how many it may: lower a number as
+ * Files that still say an old name, each with how many it may: lower a number as
  * you fix a file, and take the line out at none. Add none.
  */
 const REMAINING: Readonly<Record<string, number>> = {}
 
 const found = new Map(globSync(['src/**/*.{ts,mjs,vue,json}', 'devtools-client-app/app/**/*.{ts,vue}'], { cwd: root })
   .map(file => file.replaceAll('\\', '/'))
-  .filter(file => !file.includes('/_generated/') && !ABOUT_0_6.some(path => path.test(file)))
+  .filter(file => !file.includes('/_generated/') && !EXEMPT.some(path => path.test(file)))
   .map(file => [file, saidIn(file, readFileSync(join(root, file), 'utf8')).flatMap(oldNames)] as const)
   .filter(([, names]) => names.length > 0))
 
@@ -91,7 +91,7 @@ describe('what the package says to an app', () => {
     expect(oldNames('nuxt-backend/email, src/convex/components/backend/email.ts, backend:syncEmail, access:staleInvites')).toEqual([])
   })
 
-  it('names no 0.6 helper, file or function path', () => {
+  it('names no old helper, file or function path', () => {
     const over = [...found].filter(([file, names]) => names.length > (REMAINING[file] ?? 0)).map(([file, names]) => `${file}: ${[...new Set(names)].join(', ')} (${names.length})`)
     expect(over, 'name the key of `defineBackend`, backend/backend.ts or `backend:<name>` instead').toEqual([])
   })

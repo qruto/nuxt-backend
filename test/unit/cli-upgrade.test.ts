@@ -533,7 +533,7 @@ describe('what it refuses, before it reads or writes anything', () => {
     setUpWith('0.6.0')
     const before = snapshot()
     const envelope = await upgradeEnvelope(...args)
-    expect(envelope).toMatchObject({ ok: false, errors: [{ code: 'version-too-old', message: expect.stringContaining('AGENTS.md says the app was set up with nuxt-backend 0.6.0'), fix: 'npx nuxt-backend@0.7.2 upgrade' }] })
+    expect(envelope).toMatchObject({ ok: false, errors: [{ code: 'version-too-old', message: expect.stringMatching(/AGENTS\.md says the app was set up with nuxt-backend 0\.6\.0.*`billing sync` and `billing resync` if the app bills/), fix: 'npx nuxt-backend@0.7.2 upgrade' }] })
     expect(process.exitCode).toBe(2)
     expect(snapshot()).toEqual(before)
     expect(runConvex).not.toHaveBeenCalled()

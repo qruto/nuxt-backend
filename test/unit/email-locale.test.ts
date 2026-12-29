@@ -287,7 +287,7 @@ describe('the notice decision email', () => {
   })
 })
 
-describe('the labels app config sets (labels.generated.ts)', () => {
+describe('the labels app config sets (config.generated.ts)', () => {
   const t = (locale: string, options: { labels?: AppLabels, messages?: Record<string, Record<string, unknown>> } = {}) => emailTranslate(options.messages, locale, 'en', options.labels)
 
   it('word a package key before the messages and the package\'s translation, as the pages read them', async () => {

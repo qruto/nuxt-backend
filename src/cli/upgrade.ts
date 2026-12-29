@@ -53,13 +53,18 @@ function lockReport(difference: LockDifference | undefined): UpgradeData['api'] 
   }
 }
 
-/** The last release that moves an app from before 0.7: its files, its stored data and its billing. */
+/**
+ * The last release that moves an app from before 0.7: its files, its stored
+ * data and its billing. Its migrations clear the fields this version's schema
+ * dropped (Convex refuses a push while a row holds one), and its `billing
+ * resync` carries over the credits and passes this version would not find.
+ */
 const LAST_BEFORE = 'nuxt-backend@0.7.2'
 
 /** Refuse an app set up with a release before 0.7, which this version has no move for. */
 function refuseOlderApp(from: string | undefined): void {
   if (!from || !/^0\.[0-6](?:\.|$)/.test(from)) return
-  throw refusal(`AGENTS.md says the app was set up with nuxt-backend ${from}, and this version upgrades an app from 0.7 on: ${LAST_BEFORE} is the last one that moves an older app's files, data and billing. Run \`npx ${LAST_BEFORE} upgrade\` first and take every step it names. Its \`init --agents\` puts the new version in AGENTS.md.`, { code: 'version-too-old', fix: `npx ${LAST_BEFORE} upgrade` })
+  throw refusal(`AGENTS.md says the app was set up with nuxt-backend ${from}, and this version upgrades an app from 0.7 on: ${LAST_BEFORE} is the last one that moves an older app's files, data and billing. Run \`npx ${LAST_BEFORE} upgrade\` first and take every step it names, in production too: \`billing sync\` and \`billing resync\` if the app bills. Convex refuses to deploy this version over data that was not migrated, and credits that were not carried over are lost. \`init --agents\` then puts the new version in AGENTS.md.`, { code: 'version-too-old', fix: `npx ${LAST_BEFORE} upgrade` })
 }
 
 /**
@@ -137,6 +142,7 @@ export const upgrade = withContract('upgrade', {
   exitCodes: {
     0: 'done: the scaffold repaired; the data migrated, still migrating, waiting for a push, or skipped with no dev deployment; the account deletions an earlier release left without a call scheduled again',
     1: 'a data migration failed, an account deletion could not be scheduled again, or with `--prod`, production could not be migrated',
+    2: 'the app was set up before 0.7 (`version-too-old`): 0.7.2 upgrades it first',
   },
 }, {
   meta: { name: 'upgrade', description: 'Move the app to the installed version: repair the scaffold as doctor --fix does, rewrite api.lock.json, run the package\'s data migrations, and schedule again the account deletions an earlier release left without a call. It rewrites none of the app\'s code, and names the steps left in order, billing resync among them, without running them' },

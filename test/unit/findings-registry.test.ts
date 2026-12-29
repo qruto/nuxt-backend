@@ -105,10 +105,8 @@ describe('the findings in the docs', () => {
     const kept = Object.keys(published).filter(id => id in FINDINGS)
     expect(kept.length).toBeGreaterThan(30)
     expect(kept.filter(id => FINDINGS[id as FindingId].capability !== published[id])).toEqual([])
-    // Went with what it checked: the variables of releases before 0.7.
-    const withTheirSubject = ['deployment-removed-env']
     const renamed = new Set(RENAMES.map(entry => entry.from))
-    expect(Object.keys(published).filter(id => !kept.includes(id) && !renamed.has(id) && !withTheirSubject.includes(id))).toEqual([])
+    expect(Object.keys(published).filter(id => !kept.includes(id) && !renamed.has(id))).toEqual([])
   })
 
   it('never drops a capability 0.7.2 published', () => {

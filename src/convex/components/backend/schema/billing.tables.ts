@@ -539,8 +539,7 @@ export const billingTables = {
   // claimed of the quota, kept at zero after a release, so erasing the
   // entity finds every key it counted. A row without one registers a key
   // the storage module counts a holder's files or bytes under, which a quota
-  // read adds to the claims. `count` is absent on an old row, whose
-  // count was kept elsewhere and not carried over: it reads 0.
+  // read adds to the claims. `count` is absent on an old row, and reads 0.
   billingQuotaKeys: defineTable(v.union(
     v.object({ userId: v.string(), key: v.string(), count: v.optional(v.number()) }),
     v.object({ key: v.string(), source: v.union(v.literal('files'), v.literal('bytes')) }),

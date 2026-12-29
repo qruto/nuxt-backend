@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { headingAnchor } from '../../scripts/agent-guidance.mjs'
 import { sentenceCase, styled, styledFiles, wordy } from '../../scripts/docs-style.mjs'
 import { LABELS } from '#hub/labels'
-import { aheadOfCode, at, contentFile, contentRoute, frontmatter, GENERATED_REFERENCE, read, readModuleSources, walk, withoutOldNames } from './helpers'
+import { aheadOfCode, at, contentFile, contentRoute, frontmatter, GENERATED_REFERENCE, read, readModuleSources, walk } from './helpers'
 
 // The page contract: what every docs page owes a reader whatever it covers —
 // the house style, a kind, a stability chip where the surface is experimental,
@@ -214,10 +214,9 @@ const NAME_EXEMPT = ['/docs/operate/releases/upgrade', '/docs/operate/releases/c
 /**
  * A page's text as the name pins read it: the Feature map's generated rows
  * left out, since each repeats another page's description, and that page is
- * held to the code where it is written (or skipped, while ahead of it). So are
- * the old names of a "0.6 | 0.7" table.
+ * held to the code where it is written (or skipped, while ahead of it).
  */
-const pinnedText = (file: string) => withoutOldNames(read(file)).replace(/<!-- generated:feature-map [\s\S]*?<!-- \/generated:feature-map -->/, '')
+const pinnedText = (file: string) => read(file).replace(/<!-- generated:feature-map [\s\S]*?<!-- \/generated:feature-map -->/, '')
 
 /** The members of the `defineBackend` instance under a name that is a label group too. */
 const INSTANCE_MEMBERS = new Set(['ai.defineQueue', 'ai.meteredAction'])
@@ -275,8 +274,6 @@ describe('API names', () => {
         if (scope === 'backend' && !Object.hasOwn(LABELS, path!.split('.')[0]!)) continue
         // A member of the instance whose domain shares a label group's name, as `backend.ai` does.
         if (scope === 'backend' && INSTANCE_MEMBERS.has(path!)) continue
-        // `labels.generated.ts` is the file the module writes, not a key.
-        if (scope === 'labels' && path!.split('.')[0] === 'generated') continue
         if (!exists(path!)) unknown.add(`${scope}.${path}`)
       }
     }

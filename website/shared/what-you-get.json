@@ -1657,10 +1657,6 @@
           "to": "/docs/reference/cli/diagnostics#deployment-backend-environment"
         },
         {
-          "name": "deployment-removed-env",
-          "to": "/docs/reference/cli/diagnostics#deployment-removed-env"
-        },
-        {
           "name": "env-defaults",
           "to": "/docs/reference/cli/diagnostics#env-defaults"
         }
@@ -1742,9 +1738,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "120 in all",
+          "name": "119 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "120 findings in all"
+          "label": "119 findings in all"
         }
       ]
     }

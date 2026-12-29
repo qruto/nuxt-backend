@@ -16,8 +16,9 @@ a public name says so in the changelog, with the edit to make, and you make it.
 
 An app on 0.6 or earlier moves to 0.7.2 first, with the steps on the
 [Upgrade page as 0.7.2 published it](https://github.com/qruto/nuxt-backend/blob/v0.7.2/website/content/docs/07.operate/9.releases/3.upgrade.md),
-in production too: this version has neither 0.7's data migrations nor its renames, and `upgrade`
-refuses such an app.
+in production too: its `upgrade`, its `billing resync` until the log says `billing.resync_done`, and
+its `billing sync --prod --yes`. This version has neither 0.7's data migrations nor its renames, and
+`upgrade` refuses such an app (`version-too-old`).
 
 ## The steps, in order
 

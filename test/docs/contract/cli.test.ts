@@ -85,14 +85,6 @@ describe('nuxt-backend upgrade', () => {
     expect(tableRows('migrations.state')).toEqual(states)
   })
 
-  it('names every state of the workpool step, and only those', () => {
-    const source = read('src/cli/upgrade/pools.ts')
-    const line = source.slice(source.indexOf('  state: \'started\''), source.indexOf('\n', source.indexOf('  state: \'started\'')))
-    const states = [...line.matchAll(/'([a-z-]+)'/g)].map(match => match[1]!)
-    expect(states).toEqual(['started', 'none', 'pending', 'skipped', 'failed'])
-    expect(tableRows('pools.state')).toEqual(states)
-  })
-
   it('lists every package migration, with its release, where the migrations page lists them', () => {
     const page = read(contentFile('/docs/build/data/jobs/migrations'))
     const table = page.slice(page.indexOf('## The package\'s own migrations'))

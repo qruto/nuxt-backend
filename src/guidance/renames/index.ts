@@ -9,9 +9,8 @@
  * new one in the installed package.
  *
  * The entries live in fragments, a folder per release and a file per domain
- * (`0.8/billing.ts`), each a `readonly Rename[]`,
- * with the release's section headings in its `sections.ts`. This file
- * composes them into {@link RENAMES}, and `map.ts` has the shape
+ * (`0.8/billing.ts`), each a `readonly Rename[]`, with the release's
+ * section headings in its `sections.ts`. This file composes them into {@link RENAMES}, and `map.ts` has the shape
  * `renames.json` holds them in.
  *
  * It is reference data. `nuxt-backend upgrade` rewrites none of an app's
@@ -31,7 +30,7 @@ import { INBOUND_RENAMES, SEQUENCE_RENAMES } from './0.8/email'
 import { JOIN_RENAMES, REAUTHENTICATION_RENAMES, SESSION_RENAMES, SLUG_RENAMES } from './0.8/auth'
 import { ACCESS_RENAMES } from './0.8/access'
 import { BILLING_KEY_RENAMES, PACK_WITHDRAWAL_RENAMES, PLAN_CHANGE_RENAMES, STRIPE_CATALOG_RENAMES } from './0.8/billing'
-import { TARGET_RENAMES } from './0.8/cli'
+import { LAST_OF_0_6_RENAMES, TARGET_RENAMES } from './0.8/cli'
 import { RETENTION_RENAMES } from './0.8/data'
 import { DEVTOOLS_RENAMES } from './0.8/devtools'
 import { HEADLESS_RENAMES } from './0.8/headless'
@@ -118,4 +117,4 @@ export function sectionUrl(section: string): string {
 }
 
 /** Every rename, newest release first, and a release's sections in the order of the Upgrade page. */
-export const RENAMES: readonly Rename[] = [...JOIN_RENAMES, ...PACK_WITHDRAWAL_RENAMES, ...STRIPE_CATALOG_RENAMES, ...PLAN_CHANGE_RENAMES, ...SEQUENCE_RENAMES, ...REAUTHENTICATION_RENAMES, ...ACCESS_RENAMES, ...BILLING_KEY_RENAMES, ...SLUG_RENAMES, ...AI_RENAMES, ...INBOUND_RENAMES, ...SPEND_RENAMES, ...HEADLESS_RENAMES, ...LIMITS_RENAMES, ...SESSION_RENAMES, ...RETENTION_RENAMES, ...DEVTOOLS_RENAMES, ...SERVER_RENAMES, ...TARGET_RENAMES]
+export const RENAMES: readonly Rename[] = [...JOIN_RENAMES, ...PACK_WITHDRAWAL_RENAMES, ...STRIPE_CATALOG_RENAMES, ...PLAN_CHANGE_RENAMES, ...SEQUENCE_RENAMES, ...REAUTHENTICATION_RENAMES, ...ACCESS_RENAMES, ...BILLING_KEY_RENAMES, ...SLUG_RENAMES, ...AI_RENAMES, ...INBOUND_RENAMES, ...SPEND_RENAMES, ...HEADLESS_RENAMES, ...LIMITS_RENAMES, ...SESSION_RENAMES, ...RETENTION_RENAMES, ...DEVTOOLS_RENAMES, ...SERVER_RENAMES, ...TARGET_RENAMES, ...LAST_OF_0_6_RENAMES]

@@ -56,7 +56,8 @@ export function packRenames(renames: readonly Rename[]): RenameMap {
     sections[key] ??= { title: entry.section, url: sectionUrl(entry.section) }
     return { ...entry, section: key, ...(entry.scope ? { scope: nameScope(entry.scope) } : {}) }
   })
-  return { sections, scopes: { ...SCOPES }, renames: rows }
+  const used = new Set(rows.flatMap(entry => entry.scope ?? []))
+  return { sections, scopes: Object.fromEntries(Object.entries(SCOPES).filter(([name]) => used.has(name))), renames: rows }
 }
 
 /** The entries of a rename map, each with its section's title and link and the globs of its scope in full. */
