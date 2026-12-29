@@ -15,14 +15,15 @@ import { loadCatalog } from './doctor'
 // sandbox) the provider refuses every call that names a linked customer until
 // its link is gone. The reset syncs the catalog first, so a sync that is
 // refused leaves everything as it was; then it clears the customer links,
-// the subscriptions and the entitlement cache, and puts every billing entity
-// back on the free plan, in the new organization.
+// the subscriptions, the entitlements and the credit grants, and puts every
+// billing entity back on the free plan, in the new organization.
 
-/** What the reset clears: the customer links and the subscriptions the backend keeps, then the cache derived from them. */
+/** What the reset clears: the customer links and the subscriptions the backend keeps, then the entitlements with their balances, and the grants that filled those: one left would keep its month's credits from being granted again. */
 export const RESET_TABLES = [
   { component: 'backend', table: 'billingCustomers' },
   { component: 'backend', table: 'billingSubscriptions' },
   { component: 'backend', table: 'billingEntitlements' },
+  { component: 'backend', table: 'billingCreditGrants' },
 ] as const
 
 /** What `billing reset` did, or would do. */

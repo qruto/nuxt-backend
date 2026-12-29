@@ -99,17 +99,19 @@ describe('billing reset — the reset', () => {
       ['import', '--component', 'backend', '--table', 'billingCustomers', '--replace', '--yes', '--format', 'jsonArray'],
       ['import', '--component', 'backend', '--table', 'billingSubscriptions', '--replace', '--yes', '--format', 'jsonArray'],
       ['run', '--component', 'backend', 'billing:clear'],
+      ['import', '--component', 'backend', '--table', 'billingCreditGrants', '--replace', '--yes', '--format', 'jsonArray'],
       ['run', 'backend:startFreePlan'],
     ])
     expect(deployment.calls.at(-1)!.at(-1)).toBe('{}')
     // An empty file replaces each table: nothing is imported.
-    expect(deployment.imported.map(text => JSON.parse(text))).toEqual([[], []])
+    expect(deployment.imported.map(text => JSON.parse(text))).toEqual([[], [], []])
     expect(data).toEqual({
       sync: syncReport(),
       cleared: [
         { component: 'backend', table: 'billingCustomers', status: 'cleared' },
         { component: 'backend', table: 'billingSubscriptions', status: 'cleared' },
         { component: 'backend', table: 'billingEntitlements', status: 'cleared' },
+        { component: 'backend', table: 'billingCreditGrants', status: 'cleared' },
       ],
       freePlan: { status: 'queued' },
     })
@@ -134,7 +136,7 @@ describe('billing reset — the reset', () => {
     deployment.failing = 'billingSubscriptions'
     const { exitCode, data } = await ended(runBillingReset(rootDir, deps()))
     expect(exitCode).toBe(1)
-    expect(data!.cleared.map(entry => entry.status)).toEqual(['cleared', 'failed', 'skipped'])
+    expect(data!.cleared.map(entry => entry.status)).toEqual(['cleared', 'failed', 'skipped', 'skipped'])
     expect(data!.cleared[1]!.note).toContain('backend:billingSubscriptions could not be cleared')
     expect(data!.freePlan).toEqual({ status: 'skipped', note: 'the billing data was not cleared' })
     expect(deployment.calls.some(args => args.includes('billing:clear') || args.includes('backend:startFreePlan'))).toBe(false)
@@ -158,7 +160,7 @@ describe('billing reset — its contract', () => {
     const { exitCode, data } = await ended(runBillingReset(rootDir, { ...options, dryRun: true }))
     expect(exitCode).toBe(0)
     expect(options.sync).toHaveBeenCalledWith(rootDir, { environment: 'sandbox', dryRun: true }, expect.anything())
-    expect(data).toMatchObject({ cleared: [{ status: 'planned' }, { status: 'planned' }, { status: 'planned' }], freePlan: { status: 'planned' } })
+    expect(data).toMatchObject({ cleared: [{ status: 'planned' }, { status: 'planned' }, { status: 'planned' }, { status: 'planned' }], freePlan: { status: 'planned' } })
     expect(lines.join('\n')).toContain('Would clear backend:billingCustomers')
     expect(deployment.calls).toEqual([])
   })
