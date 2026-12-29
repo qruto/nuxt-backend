@@ -133,9 +133,13 @@ describe('the session', () => {
     await nextTick()
     expect(auth.authVersion.value).toBe('session-u2')
 
+    const page = await mountSuspended(defineComponent({ render: () => [h(Authenticated, () => 'in'), h(Unauthenticated, () => 'out')] }))
+    expect(page.text()).toBe('in')
     backend.fail('useSession', { status: 500, message: 'Down' })
     await nextTick()
     expect(auth.isAuthenticated.value).toBe(false)
+    // The state every read that waits for a sign-in goes by, too.
+    expect(page.text()).toBe('out')
   })
 
   it('answers a stubbed auth call with its data, and a failed one as Better Auth does', async () => {
