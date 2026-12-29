@@ -1,5 +1,6 @@
 import type { Auth, FunctionReference } from 'convex/server'
 import { resolveBackendPaths } from '../core/paths.js'
+import { teamAddresses } from '../core/address.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { adapterFailure } from './adapter.js'
@@ -112,6 +113,7 @@ export function createLifecycle(
 ) {
   const lifecycle = config.lifecycle ?? {}
   refuseInvalidLifecycle(lifecycle)
+  const notify = teamAddresses(typeof lifecycle.withdrawal === 'object' ? lifecycle.withdrawal.notify : undefined, 'defineBackend({ billing: { lifecycle: { withdrawal } } }): `notify`')
   const settingsPath = resolveBackendPaths(config.paths, 'defineBackend').settings
   const records = components.backend.subscriptions
 
@@ -343,6 +345,28 @@ export function createLifecycle(
   }
 
   /**
+   * What follows a plan's withdrawal once its subscription ended: its
+   * credits leave the balance, and the addresses `notify` names are told
+   * what was paid and used, for the refund they owe. The withdrawal stands
+   * whatever fails here: the subscription's end takes the credits too, and
+   * the admin console lists the refund.
+   */
+  const settlePlan = async (ctx: RunWriteCtx, purchase: { subscriptionId: string, productId: string, since: number, withdrawnAt: number }): Promise<void> => {
+    const { subscriptionId, productId, since, withdrawnAt } = purchase
+    const unsettled = (what: string) => (error: unknown) => {
+      logBackend('error', 'billing.withdrawal_unsettled', `A withdrawal from subscription ${subscriptionId} went through, but ${what}: refund it within 14 days.`, error)
+      return null
+    }
+    const refund = await ctx.runMutation(records.settleWithdrawal, { provider: adapter.name, subscriptionId, since }).catch(unsettled('what its unused credits come to could not be worked out'))
+    if (notify.length === 0) return
+    const plan = await nameOf(ctx, productId).catch(() => '') || productId
+    for (const email of notify) {
+      await config.email.sendTemplate(ctx, 'withdrawalReceived', { email, plan, withdrawnAt, subscriptionId, refund: refund ?? null }, { idempotencyKey: `nuxt-backend:withdrawal-received:${subscriptionId}:${email}` })
+        .catch(unsettled('an address `notify` names could not be told'))
+    }
+  }
+
+  /**
    * Log a withdrawal's refund that did not go through. One whose outcome
    * nobody knows, or that waits behind another, may still arrive: paid by
    * hand too, the buyer would have it twice.
@@ -418,9 +442,9 @@ export function createLifecycle(
    * Withdraw from a purchase inside its withdrawal period. A credit pack,
    * by its `orderId`: `withdrawPack`. A plan: the withdrawal is recorded
    * with its date and time, the subscription ends at once at the provider
-   * (`endWithdrawn`), and the caller gets a receipt by email. The refund is an
-   * administrator's (`billing.refundOrder`), less what was used: the
-   * `billing.contract_withdrawn` event tells them.
+   * (`endWithdrawn`), its credits leave the balance, and the caller gets a
+   * receipt by email. The refund is an administrator's
+   * (`billing.refundOrder`), less what was used: `settlePlan` tells them.
    */
   const withdraw = async (ctx: RunWriteCtx & { auth?: Auth }, { orderId, ...options }: SubscriptionTarget & { orderId?: string } = {}): Promise<{ withdrawnAt: number }> => {
     if (orderId !== undefined) {
@@ -440,6 +464,7 @@ export function createLifecycle(
     await endWithdrawn(ctx, subscription.id)
     await recordEvent(ctx, entityId, { type: 'billing.contract_withdrawn', targetId: subscription.id, data: { productId: subscription.productId } })
     await sendReceipt(ctx, caller, { id: subscription.id, productId: subscription.productId, withdrawnAt })
+    await settlePlan(ctx, { subscriptionId: subscription.id, productId: subscription.productId, since: open.startedAt, withdrawnAt })
     return { withdrawnAt }
   }
 

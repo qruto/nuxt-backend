@@ -189,6 +189,15 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         nextPack: 'Кредиты, которые вы не использовали, списаны с баланса. Мы вернём {amount} на исходный способ оплаты в течение 14 дней.',
         nextPackOpen: 'Кредиты, которые вы не использовали, списаны с баланса. Причитающийся возврат будет отправлен на исходный способ оплаты в течение 14 дней.',
       },
+      withdrawalReceived: {
+        subject: 'Нужно вернуть деньги: отказ от тарифа {plan}',
+        intro: 'Человек отказался от тарифа {plan} {at} (UTC). Тариф и его кредиты прекращены.',
+        paid: 'За него заплатили {amount}.',
+        unpaid: 'Оплаты за него в записях нет. Проверьте у платёжного провайдера.',
+        used: 'Использовано кредитов: {used} из {total}. За неиспользованные приходится {amount}.',
+        share: 'Удержать долю за использованное можно, только если при оплате человек попросил начать сразу и знал, что заплатит за это. Иначе верните всё.',
+        next: 'Отправьте возврат у платёжного провайдера до {until}. Подписка: {id}.',
+      },
       purchaseConfirmation: {
         subject: 'Ваша покупка: {item}',
         intro: 'Вы купили {item} {at} (UTC).',
@@ -707,6 +716,15 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         next: 'Der Tarif ist beendet. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.',
         nextPack: 'Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Wir erstatten {amount} innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode.',
         nextPackOpen: 'Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.',
+      },
+      withdrawalReceived: {
+        subject: 'Erstattung fällig: Widerruf von {plan}',
+        intro: 'Jemand hat den Tarif {plan} am {at} (UTC) widerrufen. Der Tarif und seine Credits sind beendet.',
+        paid: 'Bezahlt wurden {amount}.',
+        unpaid: 'Dazu ist keine Zahlung erfasst. Prüfen Sie es bei Ihrem Zahlungsanbieter.',
+        used: 'Genutzt wurden {used} von {total} Credits. Auf die nicht genutzten entfallen {amount}.',
+        share: 'Behalten Sie einen Anteil für die Nutzung nur, wenn die Person beim Kauf den sofortigen Beginn verlangt hat und wusste, dass sie dafür zahlt. Erstatten Sie sonst alles.',
+        next: 'Senden Sie die Erstattung bis {until} bei Ihrem Zahlungsanbieter. Das Abonnement ist {id}.',
       },
       purchaseConfirmation: {
         subject: 'Ihr Kauf: {item}',
@@ -1227,6 +1245,15 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         nextPack: 'Los créditos que no habías usado han salido de tu saldo. Reembolsamos {amount} al método de pago original en un plazo de 14 días.',
         nextPackOpen: 'Los créditos que no habías usado han salido de tu saldo. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.',
       },
+      withdrawalReceived: {
+        subject: 'Reembolso pendiente: desistimiento de {plan}',
+        intro: 'Alguien desistió del plan {plan} el {at} (UTC). El plan y sus créditos han terminado.',
+        paid: 'Pagó {amount}.',
+        unpaid: 'No consta ningún pago. Compruébalo en tu proveedor de pagos.',
+        used: 'Usó {used} de {total} créditos, así que a los no usados les corresponden {amount}.',
+        share: 'Quédate con una parte por lo usado solo si al pagar pidió que el plan empezara de inmediato y sabía que pagaría por ello. Si no, reembolsa todo.',
+        next: 'Envía el reembolso en tu proveedor de pagos antes de que acabe el {until}. La suscripción es {id}.',
+      },
       purchaseConfirmation: {
         subject: 'Tu compra: {item}',
         intro: 'Compraste {item} el {at} (UTC).',
@@ -1745,6 +1772,15 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         next: 'Le forfait a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.',
         nextPack: 'Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Nous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.',
         nextPackOpen: 'Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.',
+      },
+      withdrawalReceived: {
+        subject: 'Remboursement dû : rétractation du forfait {plan}',
+        intro: 'Une personne s’est rétractée du forfait {plan} le {at} (UTC). Le forfait et ses crédits ont pris fin.',
+        paid: 'Elle a payé {amount}.',
+        unpaid: 'Aucun paiement n’est enregistré. Vérifiez auprès de votre prestataire de paiement.',
+        used: 'Elle a utilisé {used} crédits sur {total}. Les crédits non utilisés représentent {amount}.',
+        share: 'Ne gardez une part pour l’utilisation que si elle a demandé, lors du paiement, un début immédiat en sachant qu’elle le paierait. Sinon, remboursez tout.',
+        next: 'Envoyez le remboursement chez votre prestataire de paiement au plus tard le {until}. L’abonnement est {id}.',
       },
       purchaseConfirmation: {
         subject: 'Votre achat : {item}',

@@ -8172,6 +8172,22 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
+      settleWithdrawal: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          since: number;
+          subscriptionId: string;
+        },
+        null | {
+          credits: { total: number; unused: number };
+          currency: string;
+          due: number | null;
+          paid: number;
+        },
+        Name
+      >;
       takeOffer: FunctionReference<
         "mutation",
         "internal",

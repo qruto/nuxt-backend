@@ -1228,7 +1228,7 @@
         "offersHint": "Les offres proposées lors de la résiliation, selon le motif donné par la personne, et si elle les a acceptées.",
         "offersEmpty": "Aucune offre de rétention pour l’instant.",
         "withdrawalsTitle": "Rétractations",
-        "withdrawalsHint": "Chaque achat a pris fin immédiatement. C’est à vous d’envoyer le remboursement d’un forfait sous 14 jours, déduction faite de ce que la personne a utilisé. Celui d’un pack de crédits part tout seul : envoyez-le vous-même là où c’est indiqué.",
+        "withdrawalsHint": "Chaque achat a pris fin immédiatement. C’est à vous d’envoyer le remboursement d’un forfait sous 14 jours : le montant correspond aux crédits non utilisés. Une personne qui n’a pas demandé un début immédiat récupère tout. Celui d’un pack de crédits part tout seul : envoyez-le vous-même là où c’est indiqué.",
         "withdrawalsEmpty": "Aucune rétractation.",
         "consentsTitle": "Preuves de consentement au renouvellement",
         "consentsHint": "Ce que chaque paiement avec renouvellement a affiché et qui l’a accepté, conservé au moins trois ans.",
@@ -1249,6 +1249,7 @@
         },
         "refunds": {
           "manual": "À envoyer par vous",
+          "proposed": "À envoyer par vous : {amount}",
           "due": "Envoyez {amount}",
           "sent": "Envoyé",
           "none": "Rien à rembourser"
@@ -3076,6 +3077,15 @@
         "next": "Le forfait a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.",
         "nextPack": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Nous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.",
         "nextPackOpen": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours."
+      },
+      "withdrawalReceived": {
+        "subject": "Remboursement dû : rétractation du forfait {plan}",
+        "intro": "Une personne s’est rétractée du forfait {plan} le {at} (UTC). Le forfait et ses crédits ont pris fin.",
+        "paid": "Elle a payé {amount}.",
+        "unpaid": "Aucun paiement n’est enregistré. Vérifiez auprès de votre prestataire de paiement.",
+        "used": "Elle a utilisé {used} crédits sur {total}. Les crédits non utilisés représentent {amount}.",
+        "share": "Ne gardez une part pour l’utilisation que si elle a demandé, lors du paiement, un début immédiat en sachant qu’elle le paierait. Sinon, remboursez tout.",
+        "next": "Envoyez le remboursement chez votre prestataire de paiement au plus tard le {until}. L’abonnement est {id}."
       },
       "purchaseConfirmation": {
         "subject": "Votre achat : {item}",

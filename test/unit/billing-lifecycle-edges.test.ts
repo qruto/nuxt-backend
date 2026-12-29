@@ -30,7 +30,7 @@ const components = {
     referrals: { offerFor: ref('referrals.offerFor'), orderPaid: ref('referrals.orderPaid'), orderRefunded: ref('referrals.orderRefunded') },
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, ref(name)])),
     gifts: Object.fromEntries(['create', 'activePass', 'get', 'trialPassTaken', 'startTrialPass', 'registerSweep'].map(name => [name, ref(`gifts.${name}`)])),
-    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'isMarked', 'markOnce', 'recordWithdrawal', 'dropWithdrawal', 'withdrawalOf', 'withdrawablePacks', 'withdrawPack', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
+    subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'isMarked', 'markOnce', 'recordWithdrawal', 'dropWithdrawal', 'settleWithdrawal', 'withdrawalOf', 'withdrawablePacks', 'withdrawPack', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
     records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'recordCheckout', 'dropCheckout'].map(name => [name, ref(`records.${name}`)])),
     ledger: { setPlanState: ref('ledger.setPlanState') },
     consents: { latest: ref('consents.latest') },
@@ -306,6 +306,29 @@ describe('the withdrawal', () => {
       expect(sent).toHaveLength(1)
       expect(errorLines()).toContainEqual(expect.stringContaining('billing.withdrawal_unconfirmed'))
     })
+  })
+
+  it('tells each address `notify` names once what was paid and used, for the refund they owe', async () => {
+    withSubscriptions([recent])
+    const refund = { paid: 2900, due: 2175, currency: 'usd', credits: { total: 100, unused: 75 } }
+    const ctx = makeCtx({ 'lifecycle.recordWithdrawal': true, 'lifecycle.settleWithdrawal': refund })
+    const { withdrawnAt } = await invoke(make({ withdrawal: { notify: ['billing@acme.com', ' Billing@acme.com', 'legal@acme.com'] } }).api.withdraw)(ctx, {}) as { withdrawnAt: number }
+    expect(ctx.calls).toContainEqual(['ref:lifecycle.settleWithdrawal', { provider: 'polar', subscriptionId: 'sub_1', since: recent.createdAt }])
+    expect(sent.filter(mail => mail.name === 'withdrawalReceived')).toEqual(['billing@acme.com', 'legal@acme.com'].map(address => ({
+      name: 'withdrawalReceived', data: { email: address, plan: 'Pro', withdrawnAt, subscriptionId: 'sub_1', refund },
+    })))
+  })
+
+  it('stands, and still tells the next address, when one can\'t be told, and says so in the log', async () => {
+    withSubscriptions([recent])
+    email.sendTemplate.mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new Error('provider down'))
+    expect(await invoke(make({ withdrawal: { notify: ['billing@acme.com', 'legal@acme.com'] } }).api.withdraw)(makeCtx({ 'lifecycle.recordWithdrawal': true }), {})).toEqual({ withdrawnAt: expect.any(Number) })
+    expect(errorLines()).toContainEqual(expect.stringContaining('billing.withdrawal_unsettled'))
+    expect(sent).toEqual([{ name: 'withdrawalReceived', data: expect.objectContaining({ email: 'legal@acme.com', refund: null }) }])
+  })
+
+  it('refuses a `notify` that is no address as the backend is defined', () => {
+    expect(() => make({ withdrawal: { notify: 'Billing <billing@acme.com>' } })).toThrow(/`notify` holds "billing <billing@acme.com>", which is not an email address/)
   })
 
   it('sends no receipt to a caller whose sign-in carries no email', async () => {

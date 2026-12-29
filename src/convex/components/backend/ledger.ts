@@ -1013,10 +1013,34 @@ export async function takeUnusedPack(ctx: MutationCtx, order: Pick<Doc<'billingO
   }
 }
 
-/** End a subscription's plan credits: what is left of each open plan grant it or one of its orders made lapses. Again, nothing more. */
+/**
+ * End a subscription's plan credits: what is left of each open plan grant it
+ * or one of its orders made lapses. Credits that roll over stay, but those
+ * of a plan its buyer withdrew from: their money goes back. Again, nothing
+ * more.
+ */
 export async function lapseSubscriptionIn(ctx: MutationCtx, provider: string, entityId: string, subscriptionId: string): Promise<void> {
   const orders = new Set((await ctx.db.query('billingOrders').withIndex('subscriptionId_paidAt', q => q.eq('subscriptionId', subscriptionId)).collect()).filter(order => order.provider === provider).map(order => order.orderId))
-  await lapseWhere(ctx, entityId, grant => grant.subscriptionId === subscriptionId || (grant.orderId !== undefined && orders.has(grant.orderId)))
+  const withdrawn = await ctx.db.query('billingWithdrawals').withIndex('subscriptionId', q => q.eq('subscriptionId', subscriptionId)).first() !== null
+  await lapseWhere(ctx, entityId, grant => grant.subscriptionId === subscriptionId || (grant.orderId !== undefined && orders.has(grant.orderId)), withdrawn)
+}
+
+/**
+ * The credits a plan's paid `orders` bought, once the plan ended, and how
+ * many of them were not used. Of a yearly plan granted by the month, the
+ * order paid for twelve such months: those that never came count as not used.
+ */
+export async function planCreditsOf(ctx: { db: QueryCtx['db'] }, subscriptionId: string, orders: ReadonlySet<string>): Promise<PackCredits> {
+  const grants = await ctx.db.query('billingCreditGrants').withIndex('subscriptionId_at', q => q.eq('subscriptionId', subscriptionId)).order('desc').take(PLAN_GRANTS_READ)
+  const credits: PackCredits = { total: 0, kept: 0, unused: 0 }
+  for (const grant of grants) {
+    if (grant.source !== 'plan' || grant.orderId === undefined || !orders.has(grant.orderId)) continue
+    const ahead = monthKey(grant.externalId) === null ? 0 : grant.amount * 11
+    credits.total += grant.amount + ahead
+    credits.kept += grant.amount - (grant.takenBack ?? 0) + ahead
+    credits.unused += (grant.closed ?? 0) + ahead
+  }
+  return credits
 }
 
 /** Lapse what is left of each open plan grant of the entity that `match` picks; a second call lapses nothing more. */

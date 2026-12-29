@@ -1228,7 +1228,7 @@
         "offersHint": "The offers the cancel flow made, for the reason the person gave, and whether they took it.",
         "offersEmpty": "No save offers yet.",
         "withdrawalsTitle": "Withdrawals",
-        "withdrawalsHint": "Each purchase ended at once. A plan's refund, less what the person used, is yours to send within 14 days. A credit pack's goes out by itself: send it yourself where it says so.",
+        "withdrawalsHint": "Each purchase ended at once. A plan's refund is yours to send within 14 days: the amount is what the unused credits come to. Someone who didn't ask for the plan to start at once gets everything back. A credit pack's goes out by itself: send it yourself where it says so.",
         "withdrawalsEmpty": "No withdrawals.",
         "consentsTitle": "Renewal consent proofs",
         "consentsHint": "What each renewing checkout showed and who agreed to it, kept at least three years.",
@@ -1249,6 +1249,7 @@
         },
         "refunds": {
           "manual": "Yours to send",
+          "proposed": "Yours to send: {amount}",
           "due": "Send {amount}",
           "sent": "Sent",
           "none": "Nothing due"
@@ -3076,6 +3077,15 @@
         "next": "The plan has ended. Any refund due is sent to the original payment method within 14 days.",
         "nextPack": "The credits you had not used have left your balance. We refund {amount} to the original payment method within 14 days.",
         "nextPackOpen": "The credits you had not used have left your balance. Any refund due is sent to the original payment method within 14 days."
+      },
+      "withdrawalReceived": {
+        "subject": "Refund due: a withdrawal from {plan}",
+        "intro": "Someone withdrew from the {plan} plan on {at} (UTC). The plan and its credits have ended.",
+        "paid": "They paid {amount}.",
+        "unpaid": "No payment for it is on record. Check with your billing provider.",
+        "used": "They used {used} of {total} credits, so the unused ones come to {amount}.",
+        "share": "Keep a share for what they used only if they asked at checkout for the plan to start at once and knew they would pay for it. Otherwise, refund everything.",
+        "next": "Send the refund at your billing provider by {until}. The subscription is {id}."
       },
       "purchaseConfirmation": {
         "subject": "Your purchase: {item}",

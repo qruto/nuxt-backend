@@ -183,6 +183,12 @@ agent files and skills.
 | `DIGITAL_CONSENT` | `DIGITAL_CONSENT` | reshaped | its text, which `digitalConsent: true` records, now keeps the right to withdraw for unused credits: show that text beside a checkout of your own. For digital content, such as an e-book, use `DIGITAL_CONTENT_CONSENT` with `digitalConsent: 'content'` |
 | `api.backend.getWithdrawal` | `api.backend.getWithdrawal` | reshaped | it answers `periods`, a list of plans and packs (`kind`), in place of `period` |
 
+## [A withdrawn plan's credits leave at once](https://nuxt-backend.dev/docs/operate/releases/upgrade#a-withdrawn-plans-credits-leave-at-once)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `lifecycle: { withdrawal: true }` | `lifecycle: { withdrawal: { notify: 'billing@panels.example' } }` | reshaped | `true` still works and tells nobody: `notify` names the addresses emailed about each plan you owe a refund for. Either way, a withdrawn plan's rollover credits now leave with it |
+
 ## [Stripe sells in every currency you price, and takes your promotions](https://nuxt-backend.dev/docs/operate/releases/upgrade#stripe-sells-in-every-currency-you-price-and-takes-your-promotions)
 
 | Was | Now | Change | Note |

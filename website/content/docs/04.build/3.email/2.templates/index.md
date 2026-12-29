@@ -91,7 +91,7 @@ Return `blocks` to keep the layout, or `html` and `text` to write the whole emai
 | `accountBanned` | An administrator banned the account: until when, why, and [how to contest it](/docs/build/auth/admin#what-an-administrator-may-do). |
 | `deletionScheduled`, `deletionCanceled` | An account is about to be deleted, or is kept after all. |
 | `topicConfirmation` | Someone must confirm that they want a [newsletter](/docs/build/email/preferences#double-opt-in). |
-| `gift`, `giftPassEnding`, `renewalReminder`, `withdrawalReceipt` | Gifts and subscriptions. |
+| `gift`, `giftPassEnding`, `renewalReminder`, `withdrawalReceipt`, `withdrawalReceived` | Gifts and subscriptions. |
 | `purchaseConfirmation` | Someone bought credits and [gave up the right to withdraw](/docs/ship/compliance/subscriptions). |
 | `waitlistConfirmation`, `waitlistFriendJoined`, `waitlistAdmitted` | The [waitlist](/docs/build/growth/launch/waitlist). |
 | `reportReceived`, `noticeReceived`, `noticeDecided`, `contentRestricted`, `appealDecided` | [Reports](/docs/ship/compliance/moderation) about content. |
