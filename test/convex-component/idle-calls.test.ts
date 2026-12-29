@@ -77,7 +77,7 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'auth/account/index.ts eraseByName': { idle: 'never', ends: 'when the account is erased, or after its attempts' },
   'email/notifications/index.ts self': { idle: 'never', ends: 'when a push is delivered, or after its attempts' },
   'ai/jobs/run.ts RUN_QUEUE': { idle: 'never', ends: 'a claim at sign-up: after its attempts; a job\'s end: once, with a hook that hears of it' },
-  'ai/jobs/queue.ts BILL_JOB': { idle: 'never', ends: 'when the refund is made, or after its attempts' },
+  'ai/jobs/queue.ts BILL_JOB': { idle: 'never', ends: 'a refund: when it is made, or after its attempts; a low balance a canceled job left: once' },
 
   // Runs when something is due: a subscription's own change, an open checkout's expiry, an effect's retry.
   'components/backend/pipeline.ts handle': { idle: 'never', ends: 'when no effect, checkout or subscription waits for a time' },

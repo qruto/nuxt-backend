@@ -409,8 +409,8 @@ interface BackendHooks {
   }) => unknown
   // After a job of the queue ended
   'job:ended'?: (ctx: GenericMutationCtx<GenericDataModel>, job: JobEnd) => unknown
-  // After a metered AI call took the balance from above `ai.credits.lowBalanceThreshold` to it or
-  // below
+  // After a metered AI call or a job's charge took the balance from above
+  // `ai.credits.lowBalanceThreshold` to it or below
   'credits:low'?: (ctx: GenericActionCtx<GenericDataModel>, event: {
     entityId: string
     userId: string
@@ -421,7 +421,7 @@ interface BackendHooks {
     spent: number
     threshold?: number
   }) => unknown
-  // After a metered AI call took the balance from above zero to zero or below
+  // After a metered AI call or a job's charge took the balance from above zero to zero or below
   'credits:exhausted'?: (ctx: GenericActionCtx<GenericDataModel>, event: {
     entityId: string
     userId: string

@@ -199,12 +199,12 @@ export interface BackendHooks {
    */
   'job:ended'?: (ctx: GenericMutationCtx<RegisteredDataModel>, job: JobEnd) => unknown
   /**
-   * After a metered AI call took the balance from above
+   * After a metered AI call or a job's charge took the balance from above
    * `ai.credits.lowBalanceThreshold` to it or below. A later spend that
    * stays below is silent. Needs the `ai` key, and the threshold.
    *
    * @guarantee
-   * - Runs: in the action that settled the spend
+   * - Runs: in the action that settled the spend; for a job canceled after it made something, in one of its own, scheduled by the charge
    * - Delivery: once per crossing of the threshold downwards; two spends that settle across it at the same moment can both report it
    * - Order: after the spend settles
    * - When it throws: logged as `ai.balance_hook_failed` and swallowed; the spend stays settled
@@ -212,11 +212,11 @@ export interface BackendHooks {
    */
   'credits:low'?: (ctx: GenericActionCtx<RegisteredDataModel>, event: { entityId: string, userId: string, meter?: string, meterId?: string, balance: number, previousBalance: number, spent: number, threshold?: number }) => unknown
   /**
-   * After a metered AI call took the balance from above zero to zero or
+   * After a metered AI call or a job's charge took the balance from above zero to zero or
    * below. Needs the `ai` key.
    *
    * @guarantee
-   * - Runs: in the action that settled the spend
+   * - Runs: in the action that settled the spend; for a job canceled after it made something, in one of its own, scheduled by the charge
    * - Delivery: once per crossing from a positive balance to zero or below; two spends that settle across it at the same moment can both report it
    * - Order: after the spend settles, and after `'credits:low'` when one spend crosses both
    * - When it throws: logged as `ai.balance_hook_failed` and swallowed; the spend stays settled
