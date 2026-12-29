@@ -3083,6 +3083,7 @@
         "intro": "Alguien desistió del plan {plan} el {at} (UTC). El plan y sus créditos han terminado.",
         "paid": "Pagó {amount}.",
         "unpaid": "No consta ningún pago. Compruébalo en tu proveedor de pagos.",
+        "unknown": "No se pudo leer lo que pagó y usó. Busca el pago en tu proveedor de pagos.",
         "used": "Usó {used} de {total} créditos, así que a los no usados les corresponden {amount}.",
         "share": "Quédate con una parte por lo usado solo si al pagar pidió que el plan empezara de inmediato y sabía que pagaría por ello. Si no, reembolsa todo.",
         "next": "Envía el reembolso en tu proveedor de pagos antes de que acabe el {until}. La suscripción es {id}."

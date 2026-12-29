@@ -160,6 +160,7 @@ const EMAIL_LABELS = {
     intro: 'Someone withdrew from the {plan} plan on {at} (UTC). The plan and its credits have ended.',
     paid: 'They paid {amount}.',
     unpaid: 'No payment for it is on record. Check with your billing provider.',
+    unknown: 'What they paid and used could not be read. Look the payment up at your billing provider.',
     used: 'They used {used} of {total} credits, so the unused ones come to {amount}.',
     share: 'Keep a share for what they used only if they asked at checkout for the plan to start at once and knew they would pay for it. Otherwise, refund everything.',
     next: 'Send the refund at your billing provider by {until}. The subscription is {id}.',

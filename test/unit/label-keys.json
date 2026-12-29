@@ -1327,6 +1327,7 @@
   "email.withdrawalReceived.intro": ["at", "plan"],
   "email.withdrawalReceived.paid": ["amount"],
   "email.withdrawalReceived.unpaid": [],
+  "email.withdrawalReceived.unknown": [],
   "email.withdrawalReceived.used": ["amount", "total", "used"],
   "email.withdrawalReceived.share": [],
   "email.withdrawalReceived.next": ["id", "until"],

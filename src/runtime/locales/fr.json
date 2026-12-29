@@ -3083,6 +3083,7 @@
         "intro": "Une personne s’est rétractée du forfait {plan} le {at} (UTC). Le forfait et ses crédits ont pris fin.",
         "paid": "Elle a payé {amount}.",
         "unpaid": "Aucun paiement n’est enregistré. Vérifiez auprès de votre prestataire de paiement.",
+        "unknown": "Impossible de lire ce qu’elle a payé et utilisé. Cherchez le paiement chez votre prestataire de paiement.",
         "used": "Elle a utilisé {used} crédits sur {total}. Les crédits non utilisés représentent {amount}.",
         "share": "Ne gardez une part pour l’utilisation que si elle a demandé, lors du paiement, un début immédiat en sachant qu’elle le paierait. Sinon, remboursez tout.",
         "next": "Envoyez le remboursement chez votre prestataire de paiement au plus tard le {until}. L’abonnement est {id}."

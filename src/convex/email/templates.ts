@@ -334,10 +334,11 @@ export interface WithdrawalReceivedEmailData {
   /**
    * What was paid for the plan and is not refunded yet, in the currency's
    * smallest unit, tax included; the credits it bought and how many of them
-   * were not used; and `due`, what those come to, `null` for a plan without
-   * credits. `null` where no payment is on record.
+   * were used; and `due`, what the others come to, less what was refunded,
+   * `null` for a plan without credits. `null` where no payment is on
+   * record, `'unknown'` where the records could not be read.
    */
-  refund: { paid: number, due: number | null, currency: string, credits: { total: number, unused: number } } | null
+  refund: { paid: number, due: number | null, currency: string, credits: { total: number, used: number } } | 'unknown' | null
 }
 
 /**
@@ -1116,7 +1117,7 @@ export const EMAIL_PREVIEW_SAMPLES: readonly PreviewSample[] = [
   { key: 'gift', template: 'gift', note: 'To a gift\'s recipient, once it is delivered.', data: site => ({ recipientEmail: 'grace@example.com', purchaserName: SAMPLE_NAME, item: '500 credits', claimUrl: `${site}/` }) } satisfies PreviewSample<'gift'>,
   { key: 'renewalReminder', template: 'renewalReminder', note: 'Once a year, to the billing managers of a plan renewing every month.', data: site => ({ email: SAMPLE_EMAIL, plan: 'Pro', amount: 2900, currency: 'usd', interval: 'month', intervalCount: 1, renewsAt: Date.UTC(2027, 0, 15), manageUrl: `${site}/settings` }) } satisfies PreviewSample<'renewalReminder'>,
   { key: 'withdrawalReceipt', template: 'withdrawalReceipt', note: 'To the person who pressed the withdrawal button.', data: () => ({ email: SAMPLE_EMAIL, plan: 'Pro', withdrawnAt: Date.UTC(2027, 0, 15, 14, 2) }) } satisfies PreviewSample<'withdrawalReceipt'>,
-  { key: 'withdrawalReceived', template: 'withdrawalReceived', note: 'To the addresses `billing.lifecycle.withdrawal.notify` names, as a person withdraws from a plan.', data: () => ({ email: SAMPLE_EMAIL, plan: 'Pro', withdrawnAt: Date.UTC(2027, 0, 15, 14, 2), subscriptionId: 'sub_sample', refund: { paid: 2900, due: 2175, currency: 'usd', credits: { total: 100, unused: 75 } } }) } satisfies PreviewSample<'withdrawalReceived'>,
+  { key: 'withdrawalReceived', template: 'withdrawalReceived', note: 'To the addresses `billing.lifecycle.withdrawal.notify` names, as a person withdraws from a plan.', data: () => ({ email: SAMPLE_EMAIL, plan: 'Pro', withdrawnAt: Date.UTC(2027, 0, 15, 14, 2), subscriptionId: 'sub_sample', refund: { paid: 2900, due: 2175, currency: 'usd', credits: { total: 100, used: 25 } } }) } satisfies PreviewSample<'withdrawalReceived'>,
   { key: 'purchaseConfirmation', template: 'purchaseConfirmation', note: 'To the buyer of a credit pack whose checkout recorded what they agreed to.', data: site => ({ email: SAMPLE_EMAIL, item: '500 credits', paidAt: Date.UTC(2027, 0, 15, 14, 2), withdrawal: { until: Date.UTC(2027, 1, 2, 12), url: `${site}/settings` } }) } satisfies PreviewSample<'purchaseConfirmation'>,
   { key: 'giftPassEnding', template: 'giftPassEnding', note: 'To a workspace\'s billing managers, a week before a plan pass ends.', data: site => ({ email: SAMPLE_EMAIL, plan: 'Pro', workspace: 'Analytical Engines', endsAt: Date.UTC(2027, 0, 15), keepUrl: `${site}/settings` }) } satisfies PreviewSample<'giftPassEnding'>,
   {

@@ -1027,18 +1027,17 @@ export async function lapseSubscriptionIn(ctx: MutationCtx, provider: string, en
 
 /**
  * The credits a plan's paid `orders` bought, once the plan ended, and how
- * many of them were not used. Of a yearly plan granted by the month, the
- * order paid for twelve such months: those that never came count as not used.
+ * many of them were used: neither left at the end nor taken back by a refund.
+ * Of a yearly plan granted by the month, the order paid for twelve such
+ * months, and nothing was used of those that never came.
  */
-export async function planCreditsOf(ctx: { db: QueryCtx['db'] }, subscriptionId: string, orders: ReadonlySet<string>): Promise<PackCredits> {
+export async function planCreditsOf(ctx: { db: QueryCtx['db'] }, subscriptionId: string, orders: ReadonlySet<string>): Promise<{ total: number, used: number }> {
   const grants = await ctx.db.query('billingCreditGrants').withIndex('subscriptionId_at', q => q.eq('subscriptionId', subscriptionId)).order('desc').take(PLAN_GRANTS_READ)
-  const credits: PackCredits = { total: 0, kept: 0, unused: 0 }
+  const credits = { total: 0, used: 0 }
   for (const grant of grants) {
     if (grant.source !== 'plan' || grant.orderId === undefined || !orders.has(grant.orderId)) continue
-    const ahead = monthKey(grant.externalId) === null ? 0 : grant.amount * 11
-    credits.total += grant.amount + ahead
-    credits.kept += grant.amount - (grant.takenBack ?? 0) + ahead
-    credits.unused += (grant.closed ?? 0) + ahead
+    credits.total += grant.amount * (monthKey(grant.externalId) === null ? 1 : 12)
+    credits.used += grant.amount - (grant.takenBack ?? 0) - (grant.closed ?? 0)
   }
   return credits
 }

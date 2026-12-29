@@ -1353,6 +1353,7 @@ describe('the Billing tab', () => {
       { entityId: 'org_1', subscriptionId: 'sub_1', orderId: null, userId: 'u1', plan: 'Pro', at: AT, refund: null },
       { entityId: 'org_1', subscriptionId: 'sub_2', orderId: null, userId: 'u1', plan: 'Pro', at: AT, refund: { due: 2175, currency: 'eur', sent: false } },
       { entityId: 'org_1', subscriptionId: 'sub_3', orderId: null, userId: 'u1', plan: 'Pro', at: AT, refund: { due: 0, currency: 'eur', sent: true } },
+      { entityId: 'org_1', subscriptionId: 'sub_4', orderId: null, userId: 'u1', plan: 'Pro', at: AT, refund: { due: 0, currency: 'eur', sent: false } },
       { entityId: 'org_1', subscriptionId: null, orderId: 'ord_1', userId: 'u1', plan: '60 coins', at: AT, refund: { due: 1125, currency: 'eur', sent: false } },
       { entityId: 'org_1', subscriptionId: null, orderId: 'ord_2', userId: 'u1', plan: '60 coins', at: AT, refund: { due: 1499, currency: 'eur', sent: true } },
       { entityId: 'org_1', subscriptionId: null, orderId: 'ord_3', userId: 'u1', plan: '60 coins', at: AT, refund: { due: null, currency: 'eur', sent: false } },
@@ -1383,7 +1384,7 @@ describe('the Billing tab', () => {
       ['org_1', 'Not using it enough', 'Pause for 2 months', 'Not taken'],
     ])
     expect(offers.map(row => row.attributes('data-state'))).toEqual(['accepted', 'declined'])
-    expect(wrapper.findAll('[data-admin="billing-refund"]').map(cell => cell.text())).toEqual(['Yours to send', 'Yours to send: €21.75', 'Sent', 'Send €11.25', 'Sent', 'Yours to send'])
+    expect(wrapper.findAll('[data-admin="billing-refund"]').map(cell => cell.text())).toEqual(['Yours to send', 'Yours to send: €21.75', 'Sent', 'Yours to send: €0', 'Send €11.25', 'Sent', 'Yours to send'])
     expect(wrapper.find('[data-admin="billing-withdrawals"] a').attributes('href')).toBe('?tab=users&user=u1')
     expect(wrapper.find('[data-admin="billing-consents"] tbody tr').findAll('td').map(cell => cell.text()).slice(1, 4)).toEqual(['Pro', '$29 every month', '2026-10-01'])
     wrapper.unmount()

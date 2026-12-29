@@ -353,16 +353,24 @@ export function createLifecycle(
    */
   const settlePlan = async (ctx: RunWriteCtx, purchase: { subscriptionId: string, productId: string, since: number, withdrawnAt: number }): Promise<void> => {
     const { subscriptionId, productId, since, withdrawnAt } = purchase
-    const unsettled = (what: string) => (error: unknown) => {
+    const unsettled = (what: string, error?: unknown) =>
       logBackend('error', 'billing.withdrawal_unsettled', `A withdrawal from subscription ${subscriptionId} went through, but ${what}: refund it within 14 days.`, error)
-      return null
-    }
-    const refund = await ctx.runMutation(records.settleWithdrawal, { provider: adapter.name, subscriptionId, since }).catch(unsettled('what its unused credits come to could not be worked out'))
+    const refund = await ctx.runMutation(records.settleWithdrawal, { provider: adapter.name, subscriptionId, since }).catch((error: unknown) => {
+      unsettled('what its unused credits come to could not be worked out', error)
+      return 'unknown' as const
+    })
     if (notify.length === 0) return
     const plan = await nameOf(ctx, productId).catch(() => '') || productId
     for (const email of notify) {
-      await config.email.sendTemplate(ctx, 'withdrawalReceived', { email, plan, withdrawnAt, subscriptionId, refund: refund ?? null }, { idempotencyKey: `nuxt-backend:withdrawal-received:${subscriptionId}:${email}` })
-        .catch(unsettled('an address `notify` names could not be told'))
+      const untold = 'an address `notify` names could not be told'
+      try {
+        // No id: the deployment has no email key, or the address is one the provider refuses.
+        const id = await config.email.sendTemplate(ctx, 'withdrawalReceived', { email, plan, withdrawnAt, subscriptionId, refund }, { idempotencyKey: `nuxt-backend:withdrawal-received:${subscriptionId}:${email}` })
+        if (id === null) unsettled(untold)
+      }
+      catch (error) {
+        unsettled(untold, error)
+      }
     }
   }
 

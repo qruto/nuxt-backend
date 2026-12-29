@@ -3083,6 +3083,7 @@
         "intro": "Jemand hat den Tarif {plan} am {at} (UTC) widerrufen. Der Tarif und seine Credits sind beendet.",
         "paid": "Bezahlt wurden {amount}.",
         "unpaid": "Dazu ist keine Zahlung erfasst. Prüfen Sie es bei Ihrem Zahlungsanbieter.",
+        "unknown": "Was bezahlt und genutzt wurde, ließ sich nicht lesen. Suchen Sie die Zahlung bei Ihrem Zahlungsanbieter.",
         "used": "Genutzt wurden {used} von {total} Credits. Auf die nicht genutzten entfallen {amount}.",
         "share": "Behalten Sie einen Anteil für die Nutzung nur, wenn die Person beim Kauf den sofortigen Beginn verlangt hat und wusste, dass sie dafür zahlt. Erstatten Sie sonst alles.",
         "next": "Senden Sie die Erstattung bis {until} bei Ihrem Zahlungsanbieter. Das Abonnement ist {id}."

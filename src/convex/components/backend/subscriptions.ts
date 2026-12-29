@@ -228,12 +228,13 @@ export const withdrawalOf = query({
  * Settle the withdrawal from a plan once its subscription ended: what is
  * left of its credits leaves the balance, those that roll over too, and the
  * withdrawal keeps what the credits not used come to of what was paid since
- * `since`, the purchase. The share is a proposal: how much goes back is an
- * administrator's to say. `null` where no payment is known.
+ * `since`, the purchase, less what was refunded of it already. The share is a
+ * proposal: how much goes back is an administrator's to say. `null` where no
+ * payment is known.
  */
 export const settleWithdrawal = mutation({
   args: { provider: vBillingProvider, subscriptionId: v.string(), since: v.number() },
-  returns: v.union(v.null(), v.object({ paid: v.number(), due: v.union(v.number(), v.null()), currency: v.string(), credits: v.object({ total: v.number(), unused: v.number() }) })),
+  returns: v.union(v.null(), v.object({ paid: v.number(), due: v.union(v.number(), v.null()), currency: v.string(), credits: v.object({ total: v.number(), used: v.number() }) })),
   handler: async (ctx, { provider, subscriptionId, since }) => {
     const row = await ctx.db.query('billingWithdrawals').withIndex('subscriptionId', q => q.eq('subscriptionId', subscriptionId)).first()
     if (!row) return null
@@ -245,9 +246,10 @@ export const settleWithdrawal = mutation({
     const amount = orders.reduce((total, order) => total + order.amount, 0)
     const refundedAmount = orders.reduce((total, order) => total + order.refundedAmount, 0)
     const credits = await planCreditsOf(ctx, subscriptionId, new Set(orders.map(order => order.orderId)))
-    const due = credits.total > 0 ? owedFor({ amount, refundedAmount }, credits, true) : null
-    await ctx.db.patch('billingWithdrawals', row._id, { refund: { provider, credits: credits.unused, due, currency, before: await refundedOf(ctx, provider, subscriptionId) } })
-    return { paid: amount - refundedAmount, due, currency, credits: { total: credits.total, unused: credits.unused } }
+    const unused = credits.total - credits.used
+    const due = credits.total > 0 ? Math.max(0, Math.ceil(amount * unused / credits.total) - refundedAmount) : null
+    await ctx.db.patch('billingWithdrawals', row._id, { refund: { provider, credits: unused, due, currency, before: await refundedOf(ctx, provider, subscriptionId) } })
+    return { paid: amount - refundedAmount, due, currency, credits }
   },
 })
 
@@ -273,7 +275,7 @@ async function withdrawable(ctx: { db: QueryCtx['db'] }, order: Doc<'billingOrde
  * asked for them at once (`askedAtOnce`): they may owe nothing for those, and
  * how much goes back is an administrator's to say.
  */
-function owedFor(order: Pick<Doc<'billingOrders'>, 'amount' | 'refundedAmount'>, { total, kept, unused }: PackCredits, askedAtOnce: boolean): number | null {
+function owedFor(order: Doc<'billingOrders'>, { total, kept, unused }: PackCredits, askedAtOnce: boolean): number | null {
   if (unused < kept && !askedAtOnce) return null
   return Math.min(order.amount - order.refundedAmount, Math.ceil(order.amount * unused / total))
 }
