@@ -223,7 +223,10 @@ export function useAdminDirectory(options: UseAdminDirectoryOptions = {}): UseAd
 
   /** A detail: `null` signed out, refused (`forbidden` in `error`) or when nothing is asked for, `undefined` while read. */
   const detailOf = <T>(asked: ComputedRef<string | null>, query: LiveQuery<T | null>) => computed<T | null | undefined>(() => {
-    if (signedOut.value || !asked.value || query.error.value?.code === 'forbidden') return null
+    if (!asked.value) return null
+    // A new session is on its way (signing in again, for one): the account is not gone.
+    if (authLoading.value) return undefined
+    if (signedOut.value || query.error.value?.code === 'forbidden') return null
     return query.data.value
   })
 

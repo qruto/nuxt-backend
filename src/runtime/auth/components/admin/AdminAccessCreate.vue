@@ -10,7 +10,7 @@
 import type { AccessTab } from './admin-access-tab'
 
 const props = defineProps<{ tab: AccessTab }>()
-const { id, t, busy, running, create, copy, shown, copied } = props.tab
+const { id, t, busy, running, create, copy, shown, copied, hasLinks } = props.tab
 const { kind, label, maxUses, expires } = props.tab.form
 </script>
 
@@ -23,7 +23,12 @@ const { kind, label, maxUses, expires } = props.tab.form
       {{ t('access.kind') }}
       <select v-model="kind">
         <option value="code">{{ t('access.kinds.code') }}</option>
-        <option value="link">{{ t('access.kinds.link') }}</option>
+        <option
+          v-if="hasLinks"
+          value="link"
+        >
+          {{ t('access.kinds.link') }}
+        </option>
       </select>
     </label>
     <label>

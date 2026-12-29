@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, reactive, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import { useNuxtApp } from '#imports'
+import { useNuxtApp, useRuntimeConfig } from '#imports'
 import type { AdminUser, AdminUserDetail, AdminUserPage, AdminWorkspaceDetail, AdminWorkspacePage } from 'nuxt-backend/auth'
 import { ConvexError } from 'convex/values'
 import { withoutComments } from '../helpers/html'
@@ -32,6 +32,8 @@ const asked: Array<{ query: string, args: unknown }> = []
 const key = (query: string, args: unknown) => `${query}@${JSON.stringify(args)}`
 
 const me = ref<Record<string, unknown> | null>({ id: 'u_root', email: 'root@example.com', role: 'admin' })
+/** The deployment is getting to know a new session, as after a sign-in. */
+const authLoading = ref(false)
 const sessionData = ref<Record<string, unknown> | null>({ id: 's1' })
 const client = {
   admin: {
@@ -88,6 +90,8 @@ vi.mock('nuxt-convex-module/client', async original => ({
 
 // A sensitive action runs as it came: the re-authentication is useReauthentication's own test.
 const reauthenticated = vi.fn()
+/** What happens while an action waits for that sign-in. */
+let meanwhile: (() => Promise<void>) | null = null
 vi.mock('../../src/runtime/auth/composables/use-reauthentication', () => ({
   useReauthentication: () => ({
     isRequired: computed(() => false),
@@ -100,6 +104,7 @@ vi.mock('../../src/runtime/auth/composables/use-reauthentication', () => ({
     cancel: vi.fn(),
     withReauthentication: async <T>(action: () => Promise<T>) => {
       reauthenticated()
+      if (meanwhile) await meanwhile()
       return action()
     },
   }),
@@ -133,7 +138,7 @@ const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
 
 const api = { listAdminUsers: 'admin:listAdminUsers', getAdminUser: 'admin:getAdminUser', listAdminWorkspaces: 'admin:listAdminWorkspaces', getAdminWorkspace: 'admin:getAdminWorkspace' } as never
 const provide = {
-  [ConvexAuthStateKey as symbol]: { isAuthenticated: computed(() => me.value !== null), isLoading: computed(() => false) },
+  [ConvexAuthStateKey as symbol]: { isAuthenticated: computed(() => me.value !== null && !authLoading.value), isLoading: computed(() => authLoading.value) },
   [BackendApiKey as symbol]: { admin: api, flags: { listAdminFlags: 'flags:listAdminFlags', setFlag: 'flags:setFlag' } },
 }
 const AT = Date.parse('2026-10-01T10:00:00.000Z')
@@ -190,6 +195,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   answers.clear()
   asked.length = 0
+  authLoading.value = false
+  meanwhile = null
   me.value = { id: 'u_root', email: 'root@example.com', role: 'admin' }
   sessionData.value = { id: 's1' }
 })
@@ -442,6 +449,28 @@ describe('<AdminUsers>', () => {
     expect(client.admin.banUser).toHaveBeenCalledWith({ userId: 'grace', banReason: 'Spam', banExpiresIn: 604_800 })
     expect(wrapper.find('[data-admin="message"][role="status"]').text()).toBe('The account is banned.')
     expect(wrapper.emitted('banned')).toEqual([['grace']])
+  })
+
+  it('keeps the drawer and what was picked through the sign-in an action asks for, and says it worked', async () => {
+    answers.set(key('admin:getAdminUser', { userId: 'grace' }), detail(account('grace')))
+    answers.set(key('admin:listAdminUsers', firstPage()), page([account('grace')]))
+    const wrapper = render(AdminUsers)
+    await wrapper.find('[data-admin="view"]').trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-admin="select-role"]').setValue('admin')
+    meanwhile = async () => {
+      authLoading.value = true
+      await flushPromises()
+      expect(wrapper.find('[data-admin="drawer"]').exists()).toBe(true)
+      authLoading.value = false
+      await flushPromises()
+    }
+    await wrapper.find('[data-admin="role-form"]').trigger('submit')
+    await vi.waitFor(() => expect(client.admin.setRole).toHaveBeenCalledWith({ userId: 'grace', role: 'admin' }))
+    await flushPromises()
+    expect(wrapper.find<HTMLSelectElement>('[data-admin="select-role"]').element.value).toBe('admin')
+    expect(wrapper.find('[data-admin="message"][role="status"]').exists()).toBe(true)
+    expect(wrapper.emitted('role-changed')).toEqual([['grace', 'admin']])
   })
 
   it('keeps a pressed button focusable and says it waits', async () => {
@@ -938,6 +967,26 @@ describe('the Access tab', () => {
     wrapper.unmount()
   })
 
+  it('offers no access link while the app has no page to open one', async () => {
+    const config = useRuntimeConfig().public as Record<string, unknown>
+    const before = config.backend as Record<string, unknown> | undefined
+    const kinds = async () => {
+      const wrapper = access()
+      await flushPromises()
+      const values = wrapper.findAll<HTMLOptionElement>('[data-admin="access-create"] option').map(option => option.element.value)
+      wrapper.unmount()
+      return values
+    }
+    expect(await kinds()).toEqual(['code', 'link'])
+    config.backend = { ...before, pages: { invite: false } }
+    try {
+      expect(await kinds()).toEqual(['code'])
+    }
+    finally {
+      config.backend = before
+    }
+  })
+
   it('makes a code and shows it once; lists codes without ever the code, and invitations by address', async () => {
     setFlagCall.mockResolvedValueOnce({ id: 'i2', code: '7KQ2M-XW9PA' } as never)
     const wrapper = access()
@@ -1057,6 +1106,34 @@ describe('the Waitlist tab', () => {
     await wrapper.find('[data-admin="waitlist-decline"]').trigger('click')
     await flushPromises()
     expect(setFlagCall).toHaveBeenLastCalledWith({ ids: ['e3'] })
+    wrapper.unmount()
+  })
+
+  it('declines nobody a wave admitted while the question was open, and asks nothing while another change runs', async () => {
+    let answer!: (yes: boolean) => void
+    const confirm = vi.fn(() => new Promise<boolean>(resolve => (answer = resolve)))
+    const wrapper = waitlistTab({ confirm }, { status: 'waiting' })
+    await flushPromises()
+    const boxes = wrapper.findAll('[data-admin="waitlist-table"] tbody input[type="checkbox"]')
+    await boxes[0]!.setValue(true)
+    await boxes[1]!.setValue(true)
+    setFlagCall.mockResolvedValueOnce({ declined: 1 } as never)
+    await wrapper.find('[data-admin="waitlist-decline"]').trigger('click')
+    // Another administrator's wave admits the first.
+    answers.set(key('waitlist:getAdminWaitlist', { status: 'waiting' }), waitlistConsole({ entries: [waitlistConsole().entries[1]!] }))
+    await flushPromises()
+    answer(true)
+    await flushPromises()
+    expect(setFlagCall.mock.calls).toEqual([[{ ids: ['e2'] }]])
+
+    let admit!: (value: unknown) => void
+    setFlagCall.mockImplementationOnce(() => new Promise(resolve => (admit = resolve as never)) as never)
+    await wrapper.find('[data-admin="waitlist-table"] tbody input[type="checkbox"]').setValue(true)
+    await wrapper.find('[data-admin="waitlist-wave"]').trigger('submit')
+    await wrapper.find('[data-admin="waitlist-decline"]').trigger('click')
+    expect(confirm).toHaveBeenCalledOnce()
+    admit({ admitted: 0 })
+    await flushPromises()
     wrapper.unmount()
   })
 

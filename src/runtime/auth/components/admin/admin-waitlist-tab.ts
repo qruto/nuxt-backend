@@ -73,10 +73,14 @@ export function useWaitlistTab(confirm?: () => ConfirmFn | undefined) {
   }
 
   async function decline(abuse: boolean) {
-    if (!selected.value.length) return
+    if (running.value || !selected.value.length) return
     const ids = selected.value
     if (!(await confirmed(t(abuse ? 'waitlist.abuseConfirm' : 'waitlist.declineConfirm', { count: ids.length })))) return
-    const result = await change(abuse ? 'abuse' : 'decline', () => waitlist.decline(ids, { abuse }), count => t('waitlist.declined', { count }))
+    // The question and a sign-in take a while: only what is still ticked goes, never one a wave admitted meanwhile.
+    const result = await change(abuse ? 'abuse' : 'decline', async () => {
+      const still = ids.filter(entryId => selected.value.includes(entryId))
+      return still.length ? waitlist.decline(still, { abuse }) : 0
+    }, count => t('waitlist.declined', { count }))
     if (result !== undefined) selected.value = []
   }
 

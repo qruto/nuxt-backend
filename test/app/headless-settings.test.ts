@@ -200,6 +200,25 @@ describe('useAdminUsers', () => {
     expect(users.own({ id: 'user-1' })).toBe(true)
   })
 
+  it('starts each account on its own role, and saves none before the account is read', async () => {
+    backend.stub('admin.setRole', () => ({ user: {} }))
+    const users = await setup(() => useAdminUsers())
+    const [grace, alan] = users.items.value as [AdminUser, AdminUser]
+    delete backend.state.queries['backend:getAdminUser']
+    users.open('grace')
+    users.role.value = 'admin'
+    users.open('alan')
+    expect(users.role.value).toBe('user')
+    await expect(users.saveRole(alan)).resolves.toBe(false)
+    backend.state.queries['backend:getAdminUser'] = { user: grace, workspaces: [], sessions: [], truncated: false, ticket: null }
+    await flushPromises()
+    users.open('grace')
+    users.role.value = 'admin'
+    await flushPromises()
+    await expect(users.saveRole(grace)).resolves.toBe(true)
+    expect(backend.callsTo('admin.setRole')).toEqual([{ userId: 'grace', role: 'admin' }])
+  })
+
   it('signs an account out everywhere, and says so', async () => {
     backend.stub('admin.revokeUserSessions', () => ({ success: true }))
     const users = await setup(() => useAdminUsers())
