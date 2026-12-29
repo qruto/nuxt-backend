@@ -8,8 +8,10 @@ const route = useRoute()
 const { data: strip, error } = await useAsyncQuery(api.strips.get, () => ({ id: route.params.id as string }))
 useSeoMeta({ title: () => strip.value?.idea ?? 'Strip' })
 const { errorMessage } = useLabels('errors')
-// Nobody reports a strip of their own: they can leave it undrawn or unshared.
-const { user } = useAuth()
+// Only the author shares a strip (backend/backend.ts), and nobody reports one of
+// their own: they can leave it undrawn or unshared. An administrator reads a
+// strip of any workspace, with none of their own open too.
+const { user, isAdmin } = useAuth()
 // On the demo a canned idea is a copy of panels drawn once (backend/demo.ts).
 const demo = useQuery(api.demo.status, {})
 </script>
@@ -31,7 +33,7 @@ const demo = useQuery(api.demo.status, {})
       </p>
       <StripDrawing :strip="strip" />
       <ShareStrip
-        v-if="strip.status === 'ready'"
+        v-if="strip.status === 'ready' && user?.id === strip.authorId"
         :strip-id="strip._id"
       />
       <StripViewers :strip-id="strip._id" />
@@ -40,6 +42,10 @@ const demo = useQuery(api.demo.status, {})
         :strip-id="strip._id"
       />
     </template>
+    <ReviewStrip
+      v-else-if="isAdmin"
+      :strip-id="String(route.params.id)"
+    />
     <template v-else-if="error">
       <h1>Strip</h1>
       <p role="alert">

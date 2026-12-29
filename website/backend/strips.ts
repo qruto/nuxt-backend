@@ -5,7 +5,7 @@ import { api, internal } from './_generated/api'
 import type { Doc } from './_generated/dataModel'
 import { internalMutation, internalQuery, type MutationCtx, query, type QueryCtx } from './_generated/server'
 import { cannedIdea, cannedPanels, isDemo } from './demo'
-import { backend, member } from './backend'
+import { admin, backend, member } from './backend'
 import { jobs } from './jobs'
 import schema from './schema'
 
@@ -353,7 +353,8 @@ export const retry = member.mutation({
 })
 
 // The public page's read: a strip by its share link's token. It runs without
-// a signed-in user, and returns only what the page shows.
+// a signed-in user, and returns only what the page shows, with the id a report
+// names, and whether the reader is the author, who has nothing to report.
 export const shared = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
@@ -362,7 +363,27 @@ export const shared = query({
     const strip = id ? await ctx.db.get('strips', id) : null
     if (!strip || strip.status !== 'ready' || strip.hidden) return null
     const panels = await withUrls(ctx, strip.panels)
-    return { idea: strip.idea, panels: panels.map(({ caption, url }) => ({ caption, url })) }
+    const reader = await ctx.auth.getUserIdentity()
+    return { id: strip._id, idea: strip.idea, mine: reader?.subject === strip.authorId, panels: panels.map(({ caption, url }) => ({ caption, url })) }
+  },
+})
+
+// A strip as an administrator reviews it: the Reports tab links to the
+// strip's own page, and whoever decides is rarely in its workspace. A hidden
+// strip reads too, because an appeal comes after the strip was hidden.
+export const review = admin.query({
+  args: { id: v.string() },
+  returns: v.union(v.object({ idea: v.string(), hidden: v.boolean(), photoUrl: v.union(v.string(), v.null()), panels: stripView.fields.panels }), v.null()),
+  handler: async (ctx, { id }) => {
+    const known = ctx.db.normalizeId('strips', id)
+    const strip = known && await ctx.db.get('strips', known)
+    if (!strip) return null
+    return {
+      idea: strip.idea,
+      hidden: strip.hidden === true,
+      photoUrl: strip.photoId ? await storage.fileUrl(ctx, strip.photoId) : null,
+      panels: await withUrls(ctx, strip.panels),
+    }
   },
 })
 

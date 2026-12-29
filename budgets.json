@@ -61,11 +61,11 @@
     "measured": {
       "start": {
         "pages": 19,
-        "words": 25097
+        "words": 25340
       },
       "build": {
         "pages": 88,
-        "words": 107363
+        "words": 107388
       },
       "test": {
         "pages": 7,
@@ -73,7 +73,7 @@
       },
       "ship": {
         "pages": 18,
-        "words": 31655
+        "words": 31656
       },
       "operate": {
         "pages": 9,
@@ -87,7 +87,7 @@
     "ceiling": {
       "start": {
         "pages": 20,
-        "words": 26400
+        "words": 26700
       },
       "build": {
         "pages": 93,
