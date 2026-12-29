@@ -52,6 +52,21 @@ const reports: ReportsOptions = {
 const admin = setupAdmin(components as never, { email: email as never, reports })
 // The same duties for an app that gives no `locate`.
 const unlocated = setupAdmin(components as never, { email: email as never, reports: { describe: reports.describe, hide: reports.hide } })
+// An app told of every report, which hides a thing reported as child sexual abuse at once.
+let hideBreaks = false
+const holding = setupAdmin(components as never, {
+  email: email as never,
+  reports: {
+    ...reports,
+    hide: async (ctx, { id }) => {
+      if (hideBreaks) throw new Error('hide broke')
+      await ctx.db.patch(id, { hidden: true })
+    },
+    restore: async (ctx, { id }) => ctx.db.patch(id, { hidden: false }),
+    notify: ['Owner@example.com', 'owner@example.com'],
+    holdFor: ['child_abuse'],
+  },
+})
 const audit = setupAudit(components as never)
 
 const appSchema = defineSchema({
@@ -80,6 +95,11 @@ const testApp = backendTest(appSchema, {
   './plain.js': () => Promise.resolve(unlocated.api),
   './audit.js': () => Promise.resolve(audit.api),
   './strips.js': () => Promise.resolve({ createStrip, createDraft, ban }),
+})
+const holdingApp = backendTest(appSchema, {
+  './_generated/api.js': () => Promise.resolve({}),
+  './admin.js': () => Promise.resolve(holding.api),
+  './strips.js': () => Promise.resolve({ createStrip }),
 })
 
 type Subject = { table: string, id: string }
@@ -123,6 +143,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   sent.length = 0
   failNext = false
+  hideBreaks = false
   email.sendTemplate.mockClear()
   vi.stubEnv('SITE_URL', 'https://app.example.com')
 })
@@ -307,6 +328,91 @@ describe('an appeal on a thing since deleted', () => {
     sent.length = 0
     await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'uphold', reason: 'Kept.' })
     expect(sent).toEqual([{ name: 'appealDecided', data: { email: 'ada@example.com', title: '', outcome: 'upheld', reason: 'Kept.' }, options: expect.any(Object) }])
+  })
+})
+
+describe('a report that cannot wait', () => {
+  const told = () => sent.filter(mail => mail.name === 'reportReceived')
+  const shown = async (t: ReturnType<typeof testApp>, id: string) => !(await t.run(ctx => ctx.db.get(id as never)) as { hidden?: boolean }).hidden
+
+  test('of child sexual abuse hides the thing at once, tells the owner, and shows it again once dismissed', async () => {
+    const t = holdingApp()
+    const author = await asUser(t, { email: 'ada@example.com' })
+    const reporter = await asUser(t)
+    const root = await asUser(t, { role: 'admin' })
+    const id = await author.mutation(strips.create, { idea: 'A fox' })
+    const subject = { table: 'strips', id }
+    await reporter.mutation(ref.reportContent, { subject, reason: 'child_abuse', details: 'Look at page two.' })
+
+    expect(await shown(t, id)).toBe(false)
+    expect(told()).toEqual([{ name: 'reportReceived', data: { email: 'owner@example.com', reason: 'child_abuse', urgent: true, held: true, title: 'A fox', siteUrl: 'https://app.example.com' }, options: { idempotencyKey: expect.stringContaining(`strips:${id}:child_abuse:`) } }])
+    // Neither who reported it nor their words travel by email, and the author hears nothing before a person decides.
+    expect(JSON.stringify(sent)).not.toContain(reporter.userId)
+    expect(JSON.stringify(sent)).not.toContain('page two')
+    expect(sent.map(mail => mail.data.email)).not.toContain('ada@example.com')
+    expect(vi.mocked(console.error).mock.calls.flat().join(' ')).toContain('reports.urgent')
+    expect((await root.query(ref.getAdminReports, {}))!.subjects).toEqual([expect.objectContaining({ subject, heldAt: expect.any(Number) })])
+
+    await root.mutation(ref.decideReport, { subject, action: 'dismiss', reason: 'A family at the beach.' })
+    expect(await shown(t, id)).toBe(true)
+
+    // A person looked at it: reporting it again tells the owner and hides nothing.
+    await reporter.mutation(ref.reportContent, { subject, reason: 'child_abuse' })
+    expect(await shown(t, id)).toBe(true)
+    expect(told().at(-1)!.data).toMatchObject({ held: false })
+    expect((await root.query(ref.getAdminReports, {}))!.subjects).toEqual([expect.objectContaining({ subject, heldAt: null })])
+  })
+
+  test('through the public form hides the thing its link points at, with no name given', async () => {
+    const t = holdingApp()
+    const author = await asUser(t)
+    const root = await asUser(t, { role: 'admin' })
+    const id = await author.mutation(strips.create, { idea: 'A fox' })
+    await t.action(ref.sendNotice, notice({ url: `https://app.example.com/strips/${id}`, reason: 'child_abuse', name: undefined, email: undefined }))
+    expect(await shown(t, id)).toBe(false)
+    expect(told()).toHaveLength(1)
+    await root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'hide', reason: 'It is what the report says.', ground: 'illegal' })
+    expect(await shown(t, id)).toBe(false)
+  })
+
+  test('that points at nothing of the app reaches the owner all the same', async () => {
+    const t = holdingApp()
+    await t.action(ref.sendNotice, notice({ url: 'https://elsewhere.example.com/photo', reason: 'child_abuse', name: undefined, email: undefined }))
+    expect(told()).toEqual([expect.objectContaining({ data: { email: 'owner@example.com', reason: 'child_abuse', urgent: true, held: false, siteUrl: 'https://app.example.com' } })])
+  })
+
+  test('for any other reason tells the owner and hides nothing', async () => {
+    const t = holdingApp()
+    const author = await asUser(t)
+    const reporter = await asUser(t)
+    const root = await asUser(t, { role: 'admin' })
+    const id = await author.mutation(strips.create, { idea: 'A fox' })
+    await reporter.mutation(ref.reportContent, { subject: { table: 'strips', id }, reason: 'spam' })
+    expect(await shown(t, id)).toBe(true)
+    expect(told()).toHaveLength(1)
+    expect(vi.mocked(console.error)).not.toHaveBeenCalled()
+    await root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'dismiss', reason: 'Not spam.' })
+    expect(await shown(t, id)).toBe(true)
+  })
+
+  test('is filed when hide throws, and says the thing is still shown', async () => {
+    const t = holdingApp()
+    const author = await asUser(t)
+    const reporter = await asUser(t)
+    const root = await asUser(t, { role: 'admin' })
+    const id = await author.mutation(strips.create, { idea: 'A fox' })
+    hideBreaks = true
+    await reporter.mutation(ref.reportContent, { subject: { table: 'strips', id }, reason: 'child_abuse' })
+    expect(told()[0]!.data).toMatchObject({ held: false })
+    expect(vi.mocked(console.error).mock.calls.flat().join(' ')).toContain('reports.hold_failed')
+    expect((await root.query(ref.getAdminReports, {}))!.subjects).toEqual([expect.objectContaining({ open: 1, heldAt: null })])
+  })
+
+  test('is set up with addresses and reasons that exist, and a way to show the thing again', () => {
+    const setup = (more: Partial<ReportsOptions>) => () => setupAdmin(components as never, { email: email as never, reports: { ...reports, ...more } })
+    expect(setup({ notify: 'owner' })).toThrow(/`notify` holds "owner"/)
+    expect(setup({ holdFor: ['child_abuse'] })).toThrow(/`holdFor` needs `restore`/)
+    expect(setup({ holdFor: ['csam' as never], restore: () => {} })).toThrow(/`holdFor` names "csam"/)
   })
 })
 

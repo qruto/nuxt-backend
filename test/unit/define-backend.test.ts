@@ -207,7 +207,7 @@ describe('defineBackend()', () => {
       expect(thrownBy(() => fn._handler({}, {})), name).toEqual(unconfigured('admin'))
       expect(messageOf(() => fn._handler({}, {})), name).toBe(`[nuxt-backend] ${name} needs the \`admin.reports\` key in defineBackend (backend/backend.ts). If it is there, this deployment still runs an earlier push.`)
     }
-    expect(namesNeeding('admin.reports')).toEqual(['appealDecision', 'decideAppeal', 'decideReport', 'flagCrime', 'getAdminReports', 'getAppeal', 'reportContent', 'sendNotice'])
+    expect(namesNeeding('admin.reports')).toEqual(['appealDecision', 'decideAppeal', 'decideReport', 'flagCrime', 'getAdminReports', 'getAppeal', 'receiveNotice', 'reportContent', 'sendNotice'])
     expect(namesNeeding('access.memberTickets')).toEqual(['getMemberTicket', 'issueMemberTicket'])
     for (const name of namesNeeding('access.memberTickets')) expect(thrownBy(() => registered((loaded.api as Record<string, unknown>)[name])._handler({}, {})), name).toEqual(unconfigured('access'))
   })

@@ -7425,6 +7425,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         {
           decisionId: string;
+          held: boolean;
           intimate: boolean;
           notice: boolean;
           notifiers: Array<{
@@ -7467,6 +7468,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         {
           details: string;
           notifier: { email?: string; locale?: string; name?: string };
+          placed?: boolean;
           reason:
             | "abuse"
             | "sexual"
@@ -7515,6 +7517,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         boolean,
         Name
       >;
+      hold: FunctionReference<
+        "mutation",
+        "internal",
+        { held: boolean; subject: { id: string; table: string } },
+        boolean,
+        Name
+      >;
       reportsConsole: FunctionReference<
         "query",
         "internal",
@@ -7554,6 +7563,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           }>;
           subjects: Array<{
             crime: { at: number; by: string; note?: string } | null;
+            heldAt: number | null;
             id: string;
             intimateAt: number | null;
             notices: Array<{

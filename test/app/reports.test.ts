@@ -26,8 +26,8 @@ const HOUR = 60 * 60 * 1000
 const notice = { id: 'n1', kind: 'notice', reason: 'intimate', details: 'This is me, shared without my consent.', url: 'https://app.example.com/strips/s1', notifier: { name: 'Grace Hopper', email: 'grace@example.com' }, signature: 'Grace Hopper', crime: null, createdAt: Date.now() - HOUR }
 const reports = {
   subjects: [
-    { subject: { table: 'strips', id: 's1' }, described: { title: 'A beach photo', url: '/strips/s1', authorId: 'u1' }, author: { id: 'u1', email: 'ada@example.com' }, open: 2, reasons: { intimate: 1, sexual: 1 }, notices: [notice], deadline: Date.now() + 47 * HOUR, crime: null, updatedAt: Date.now() },
-    { subject: { table: 'strips', id: 's2' }, described: null, author: null, open: 1, reasons: { spam: 1 }, notices: [], deadline: null, crime: { at: Date.now(), by: 'admin-1' }, updatedAt: Date.now() },
+    { subject: { table: 'strips', id: 's1' }, described: { title: 'A beach photo', url: '/strips/s1', authorId: 'u1' }, author: { id: 'u1', email: 'ada@example.com' }, open: 2, reasons: { intimate: 1, sexual: 1 }, notices: [notice], deadline: Date.now() + 47 * HOUR, crime: null, heldAt: Date.now() - HOUR, updatedAt: Date.now() },
+    { subject: { table: 'strips', id: 's2' }, described: null, author: null, open: 1, reasons: { spam: 1 }, notices: [], deadline: null, crime: { at: Date.now(), by: 'admin-1' }, heldAt: null, updatedAt: Date.now() },
   ],
   notices: [],
   appeals: [{ id: 'a1', text: 'It is my own photo.', createdAt: Date.now(), decision: { action: 'hidden', reason: 'Nudity.', at: Date.now() - HOUR }, subject: { table: 'strips', id: 's3' }, described: { title: 'Self-portrait' } }],
@@ -46,6 +46,7 @@ describe('the Reports tab', () => {
     expect(text).toContain('Intimate image without consent (1)')
     expect(text).toContain('By ada@example.com')
     expect(text).toContain('Decide by')
+    expect(tab.findAll('[data-admin="reports-held"]').map(line => line.text())).toEqual([expect.stringMatching(/^Hidden since .+, until you decide$/)])
     expect(text).toContain('From Grace Hopper, grace@example.com')
     expect(text).toContain('Signed by Grace Hopper')
     expect(text).toContain('This content is gone.')

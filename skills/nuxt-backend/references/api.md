@@ -352,6 +352,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `previewAnnouncement` | `backend:previewAnnouncement`: a public mutation of email. |
 | `previewEmails` | `backend:previewEmails`: an internal query of email. |
 | `publishAnnouncement` | `backend:publishAnnouncement`: a public mutation of email. |
+| `receiveNotice` | `backend:receiveNotice`: an internal mutation of admin, with the `admin.reports` key. |
 | `recordSource` | `backend:recordSource`: a public mutation of events. |
 | `recordTimeZone` | `backend:recordTimeZone`: a public mutation of email. |
 | `refundOrder` | `backend:refundOrder`: a public action of billing, with the `billing` key. |

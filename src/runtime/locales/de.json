@@ -1250,6 +1250,7 @@
         "deadline": "Entscheiden bis {date}",
         "overdue": "Überfällig seit {date}",
         "crime": "Am {date} für die Behörden markiert",
+        "held": "Seit {date} verborgen, bis Sie entscheiden",
         "reasons": {
           "illegal": "Rechtswidrig",
           "intimate": "Intimes Bild ohne Einwilligung",
@@ -3043,6 +3044,17 @@
         "subject": "Sie sind dabei",
         "intro": "Sie sind dabei. Registrieren Sie sich mit der E-Mail-Adresse, mit der Sie sich auf die Warteliste gesetzt haben.",
         "action": "Registrieren"
+      },
+      "reportReceived": {
+        "subject": "Neue Meldung zu prüfen",
+        "urgent": "Dringend: Eine Meldung braucht jetzt eine Entscheidung",
+        "intro": "Jemand hat einen Inhalt in Ihrer App gemeldet.",
+        "childAbuse": "Jemand hat einen Inhalt in Ihrer App als sexuellen Missbrauch von Kindern gemeldet. Laden Sie ihn nicht herunter, kopieren Sie ihn nicht und leiten Sie ihn nicht weiter.",
+        "intimate": "Jemand hat ein ohne Einwilligung geteiltes intimes Bild gemeldet. Entscheiden Sie innerhalb von 48 Stunden darüber.",
+        "title": "Der Inhalt: {title}.",
+        "unplaced": "Der Link in der Meldung passt zu nichts in Ihrer App.",
+        "held": "Er ist verborgen, bis Sie entscheiden.",
+        "next": "Öffnen Sie zum Entscheiden den Tab „Meldungen“ der Admin-Konsole auf {site}."
       },
       "noticeReceived": {
         "subject": "Wir haben Ihre Meldung erhalten",

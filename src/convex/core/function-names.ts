@@ -46,6 +46,9 @@ export let NOTIFICATION_DELIVERY_FUNCTION = 'notifications:runDelivery'
 /** The function the audit trail schedules the app's `'event:recorded'` hook through. */
 export let RUN_HOOKS_FUNCTION = 'events:runHooks'
 
+/** The function the public report form files its notice through, in the app's own mutation. */
+export let RECEIVE_NOTICE_FUNCTION = 'admin:receiveNotice'
+
 /* eslint-enable import/no-mutable-exports */
 
 /** Where the app exports a function the package calls by name, for a message about one that is missing: the star of `backend/backend.ts`. */
@@ -73,4 +76,5 @@ export function nameFunctionsUnderBackend(): void {
   ACCESS_INVITATION_FUNCTION = underBackend(ACCESS_INVITATION_FUNCTION)
   NOTIFICATION_DELIVERY_FUNCTION = underBackend(NOTIFICATION_DELIVERY_FUNCTION)
   RUN_HOOKS_FUNCTION = underBackend(RUN_HOOKS_FUNCTION)
+  RECEIVE_NOTICE_FUNCTION = underBackend(RECEIVE_NOTICE_FUNCTION)
 }

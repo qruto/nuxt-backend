@@ -1250,6 +1250,7 @@
         "deadline": "Resolver antes del {date}",
         "overdue": "Vencida desde el {date}",
         "crime": "Marcado para las autoridades el {date}",
+        "held": "Oculto desde el {date}, hasta que decidas",
         "reasons": {
           "illegal": "Ilegal",
           "intimate": "Imagen íntima sin consentimiento",
@@ -3043,6 +3044,17 @@
         "subject": "Ya tienes acceso",
         "intro": "Ya tienes acceso. Regístrate con la dirección de correo con la que te uniste.",
         "action": "Registrarte"
+      },
+      "reportReceived": {
+        "subject": "Nueva denuncia por revisar",
+        "urgent": "Urgente: una denuncia que decidir ahora",
+        "intro": "Alguien denunció contenido de tu aplicación.",
+        "childAbuse": "Alguien denunció contenido de tu aplicación como abuso sexual infantil. No lo descargues, copies ni reenvíes.",
+        "intimate": "Alguien denunció una imagen íntima compartida sin consentimiento. Decide en un plazo de 48 horas.",
+        "title": "El contenido: {title}.",
+        "unplaced": "El enlace de la denuncia no corresponde a nada de tu aplicación.",
+        "held": "Está oculto hasta que decidas.",
+        "next": "Para decidir, abre la pestaña Denuncias de la consola de administración en {site}."
       },
       "noticeReceived": {
         "subject": "Recibimos tu denuncia",

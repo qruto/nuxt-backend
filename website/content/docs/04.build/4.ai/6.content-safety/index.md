@@ -166,6 +166,8 @@ admin: {
     },
     hide: async (ctx, { id }) => ctx.db.patch('strips', id as Id<'strips'>, { hidden: true }),
     restore: async (ctx, { id }) => ctx.db.patch('strips', id as Id<'strips'>, { hidden: false }),
+    notify: 'safety@panels.example',
+    holdFor: ['child_abuse'],
   },
 },
 ```
@@ -173,6 +175,8 @@ admin: {
 - `describe` says what a thing is. Return `null` for anything people may not report.
 - `hide` and `restore` change your own row. Your queries must leave hidden rows out.
 - `locate(ctx, url)` is optional. It finds the thing behind a link, for reports sent through the [public form](/docs/ship/compliance/moderation).
+- `notify` is optional: one address or several, told of each report as it comes. Child sexual abuse and intimate images are marked urgent. The email never says who reported it, or what they wrote.
+- `holdFor` is optional: the reasons that hide a thing as soon as it is reported. If you dismiss the reports, `restore` shows it again. Once you decided on a thing, a new report no longer hides it by itself.
 
 The [admin console](/docs/build/auth/admin) then has a **Reports** tab, at `/admin?tab=reports`. Requests to remove an intimate image come first, with a deadline of 48 hours, and then what was reported most. For each one, an administrator gives a reason and the ground, your terms or the law, and can:
 

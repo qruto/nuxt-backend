@@ -29,18 +29,23 @@ export const vReportView = v.object({
 /** One report or notice, with its removal deadline when it asks for one. */
 const vReportNotice = vReportView.extend({ deadline: v.union(v.number(), v.null()) })
 
+/** What the component and the tab both say of a reported thing, beside its reports. */
+export const vSubjectState = v.object({
+  open: v.number(),
+  reasons: v.record(v.string(), v.number()),
+  crime: v.union(vCrime, v.null()),
+  heldAt: v.union(v.number(), v.null()),
+  updatedAt: v.number(),
+})
+
 /** Everything the Reports tab shows. */
 export const vReportsConsole = v.object({
-  subjects: v.array(v.object({
+  subjects: v.array(vSubjectState.extend({
     subject: vSubject,
     described: v.union(vDescribed, v.null()),
     author: v.union(v.object({ id: v.string(), email: v.union(v.string(), v.null()) }), v.null()),
-    open: v.number(),
-    reasons: v.record(v.string(), v.number()),
     notices: v.array(vReportNotice),
     deadline: v.union(v.number(), v.null()),
-    crime: v.union(vCrime, v.null()),
-    updatedAt: v.number(),
   })),
   notices: v.array(vReportNotice),
   appeals: v.array(v.object({

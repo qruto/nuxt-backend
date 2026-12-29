@@ -734,8 +734,14 @@ interface ReportsOptions<DM extends GenericDataModel = GenericDataModel> {
   restore?: (ctx: GenericMutationCtx<DM>, subject: ReportSubject<DM>) => unknown // Show it again
   // The thing a notice's link points at, for a notice sent without one
   locate?: (ctx: GenericQueryCtx<DM>, url: URL) => Promise<{ … } | null> | { table: string, id: string } | null
+  // The addresses told of every report as it comes, one or several
+  notify?: string | readonly string[]
+  // The reasons that hide a thing as soon as it is reported, before a person decides
+  holdFor?: readonly ReportReason[]
 }
 ```
+
+Uses [`ReportReason`](#reportreason).
 
 ### AdminReports
 

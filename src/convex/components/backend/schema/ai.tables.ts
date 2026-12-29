@@ -254,6 +254,8 @@ export const reportTables = {
     intimateAt: v.optional(v.number()),
     /** Flagged as a suspected crime that threatens life or safety (DSA Art. 18): who flagged it, when, and a note. */
     crime: v.optional(v.object({ at: v.number(), by: v.string(), note: v.optional(v.string()) })),
+    /** When a report hid it until someone decides (`holdFor`). */
+    heldAt: v.optional(v.number()),
     /** Its latest decision. */
     decisionId: v.optional(v.id('reportDecisions')),
     updatedAt: v.number(),

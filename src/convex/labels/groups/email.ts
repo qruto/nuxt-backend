@@ -197,6 +197,17 @@ const EMAIL_LABELS = {
     action: 'Sign up',
   },
   // A notice through the report page: its receipt and its outcome (DSA Art. 16).
+  reportReceived: {
+    subject: 'New report to review',
+    urgent: 'Urgent: a report to decide now',
+    intro: 'Someone reported content in your app.',
+    childAbuse: 'Someone reported content in your app as child sexual abuse. Do not download, copy or forward it.',
+    intimate: 'Someone reported an intimate image shared without consent. Decide on it within 48 hours.',
+    title: 'The content: {title}.',
+    unplaced: 'The report gives a link that matches nothing in your app.',
+    held: 'It is hidden until you decide.',
+    next: 'Open the Reports tab of the admin console on {site} to decide.',
+  },
   noticeReceived: {
     subject: 'We received your report',
     intro: 'We received your report about {url}.',

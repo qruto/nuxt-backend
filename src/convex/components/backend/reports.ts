@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { APPEAL_WINDOW_MS } from '../../core/constants.js'
-import { vReportView } from '../../ai/reports/validators.js'
+import { vReportView, vSubjectState } from '../../ai/reports/validators.js'
 import { ERASED_PREFIX } from './parties.js'
 import { vDecisionAction, vDecisionGround, vReportReason } from './schema.js'
 
@@ -28,7 +28,6 @@ const SUBJECT_CLOSE_MAX = 1000
 
 const vSubject = v.object({ table: v.string(), id: v.string() })
 const vNotifier = v.object({ name: v.optional(v.string()), email: v.optional(v.string()), locale: v.optional(v.string()) })
-const vCrime = v.object({ at: v.number(), by: v.string(), note: v.optional(v.string()) })
 
 /** A decision's author, or `null` for none or one since erased: nobody to write to. */
 function authorOf(decision: Doc<'reportDecisions'>): string | null {
@@ -97,9 +96,9 @@ function hintedNotices(ctx: QueryCtx, subject: { table: string, id: string }): P
 
 /**
  * A notice from the public form. The subject it names comes from anyone, so
- * it is not trusted to make a subject: the notice joins one someone reported
- * before (checked then), and otherwise waits on its own with the subject as
- * its hint, for the app's `describe` to place. Returns its id.
+ * it makes a subject only when the app's `describe` knows it (`placed`).
+ * Without that, the notice joins one someone reported before (checked then),
+ * and otherwise waits on its own with the subject as its hint. Returns its id.
  */
 export const fileNotice = mutation({
   args: {
@@ -109,11 +108,13 @@ export const fileNotice = mutation({
     details: v.string(),
     notifier: vNotifier,
     signature: v.optional(v.string()),
+    /** The app's `describe` knows the subject. */
+    placed: v.optional(v.boolean()),
   },
   returns: v.string(),
-  handler: async (ctx, { subject, url, reason, details, notifier, signature }) => {
+  handler: async (ctx, { subject, url, reason, details, notifier, signature, placed }) => {
     const now = Date.now()
-    const row = subject && await subjectOf(ctx, subject) ? await openSubject(ctx, subject) : null
+    const row = subject && (placed || await subjectOf(ctx, subject)) ? await openSubject(ctx, subject) : null
     const id = await ctx.db.insert('reports', {
       ...(row ? { subject: row._id } : subject ? { hint: subject } : {}),
       kind: 'notice',
@@ -127,6 +128,22 @@ export const fileNotice = mutation({
     })
     if (row) await countReport(ctx, row, reason, now)
     return id
+  },
+})
+
+/**
+ * Mark a reported subject hidden until someone decides on it, or no longer.
+ * Answers whether it is held now: one a person decided on before is not, so
+ * nobody hides it again by reporting it again.
+ */
+export const hold = mutation({
+  args: { subject: vSubject, held: v.boolean() },
+  returns: v.boolean(),
+  handler: async (ctx, { subject, held }) => {
+    const row = await subjectOf(ctx, subject)
+    if (!row || (held && row.decisionId)) return false
+    if (!held || row.heldAt === undefined) await ctx.db.patch('reportSubjects', row._id, { heldAt: held ? Date.now() : undefined })
+    return held
   },
 })
 
@@ -183,15 +200,11 @@ async function subjectReports(ctx: QueryCtx, subject: Id<'reportSubjects'>) {
 export const reportsConsole = query({
   args: {},
   returns: v.object({
-    subjects: v.array(v.object({
+    subjects: v.array(vSubjectState.extend({
       table: v.string(),
       id: v.string(),
-      open: v.number(),
-      reasons: v.record(v.string(), v.number()),
       notices: v.array(vReportView),
       intimateAt: v.union(v.number(), v.null()),
-      crime: v.union(vCrime, v.null()),
-      updatedAt: v.number(),
     })),
     notices: v.array(vUnplacedView),
     appeals: v.array(v.object({
@@ -211,7 +224,7 @@ export const reportsConsole = query({
       if (seen.has(row._id) || subjects.length >= REPORTS_CONSOLE_ROWS || row.open === 0) continue
       seen.add(row._id)
       const { reasons, notices } = await subjectReports(ctx, row._id)
-      subjects.push({ table: row.table, id: row.subjectId, open: row.open, reasons, notices, intimateAt: row.intimateAt ?? null, crime: row.crime ?? null, updatedAt: row.updatedAt })
+      subjects.push({ table: row.table, id: row.subjectId, open: row.open, reasons, notices, intimateAt: row.intimateAt ?? null, crime: row.crime ?? null, heldAt: row.heldAt ?? null, updatedAt: row.updatedAt })
     }
     const unplaced = await unplacedRows(ctx)
     const appeals = []
@@ -236,6 +249,8 @@ const vDecided = v.object({
   decisionId: v.string(),
   reports: v.number(),
   notifiers: v.array(v.object({ email: v.string(), name: v.optional(v.string()), locale: v.optional(v.string()), url: v.optional(v.string()) })),
+  /** Its report hid it before anyone decided. */
+  held: v.boolean(),
   intimate: v.boolean(),
   notice: v.boolean(),
 })
@@ -287,8 +302,8 @@ async function decideSubject(ctx: MutationCtx, subject: { table: string, id: str
   }
   const closed = await closeReports(ctx, open, decision.action, decision.at)
   const decisionId = await ctx.db.insert('reportDecisions', { subject: row._id, ...decision })
-  await ctx.db.patch('reportSubjects', row._id, { status: decision.action, open: 0, intimateAt: undefined, decisionId, updatedAt: decision.at })
-  return { decisionId: decisionId as string, reports: open.length, ...closed }
+  await ctx.db.patch('reportSubjects', row._id, { status: decision.action, open: 0, intimateAt: undefined, heldAt: undefined, decisionId, updatedAt: decision.at })
+  return { decisionId: decisionId as string, reports: open.length, held: row.heldAt !== undefined, ...closed }
 }
 
 /**
@@ -317,7 +332,7 @@ export const decide = mutation({
     if (!row) return null
     const closed = await closeReports(ctx, [row], action, at)
     const decisionId = await ctx.db.insert('reportDecisions', { notice: row._id, action, reason, ground, by, at })
-    return { decisionId, reports: 1, ...closed }
+    return { decisionId, reports: 1, held: false, ...closed }
   },
 })
 
