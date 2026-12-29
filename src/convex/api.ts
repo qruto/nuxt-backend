@@ -230,6 +230,8 @@ export const previewAnnouncement: PackagedApi['previewAnnouncement'] = /* @__PUR
 export const previewEmails: PackagedApi['previewEmails'] = /* @__PURE__ */ forward('email', 'previewEmails', 'query', 'internal')
 /** `backend:publishAnnouncement`: a public mutation of email. */
 export const publishAnnouncement: PackagedApi['publishAnnouncement'] = /* @__PURE__ */ forward('email', 'publishAnnouncement', 'mutation', 'public')
+/** `backend:receiveNotice`: an internal mutation of admin, with the `admin.reports` key. */
+export const receiveNotice: PackagedApi['receiveNotice'] = /* @__PURE__ */ forward('admin', 'receiveNotice', 'mutation', 'internal', 'admin.reports')
 /** `backend:recordSource`: a public mutation of events. */
 export const recordSource: PackagedApi['recordSource'] = /* @__PURE__ */ forward('events', 'recordSource', 'mutation', 'public')
 /** `backend:recordTimeZone`: a public mutation of email. */
