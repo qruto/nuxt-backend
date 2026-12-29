@@ -147,6 +147,22 @@ describe('the client field renames', () => {
       ],
       skips: ['export const billing = setupBilling(components, {\n  catalog,\n})\nexport const email = setupEmail(components, { rateLimiter })'],
     },
+    // 0.6 gave each call its own list of administrators.
+    'adminRoles': {
+      finds: [
+        'export const email = setupEmail(components, { adminRoles: [\'support\'] })',
+        'setupAdmin(components, {\n  createAuth,\n  adminUserIds: [\'user_1\'],\n})',
+        'export const backend = defineBackend({ ...config, email: { adminRoles } })',
+      ],
+      skips: ['export const backend = defineBackend({ ...config, admin: { roles: [\'support\'] } })'],
+    },
+    'setupEmail({ events })': {
+      finds: [
+        'setupEmail(components, {\n  events: {\n    \'email.bounced\': async (ctx, event) => {},\n  },\n})',
+        'setupEmail(components, { events: { "inbox.email.received": async (ctx, event) => {} } })',
+      ],
+      skips: ['hooks: { \'email:event\': async (ctx, event) => {} }', 'if (event.type === \'email.bounced\') return'],
+    },
     'useContactForm().signedIn': {
       finds: [
         sfc('const { signedIn } = useContactForm()', '<p v-if="!signedIn" />'),
