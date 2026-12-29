@@ -734,7 +734,7 @@
         "deployment-auth-secret",
         "env-defaults"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "SITE_URL": {
       "capability": "auth",
@@ -748,7 +748,7 @@
         "deployment-site-url",
         "env-defaults"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "BACKEND_ENVIRONMENT": {
       "capability": "data",
@@ -760,7 +760,7 @@
       "checkedBy": [
         "deployment-backend-environment"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_API_KEY": {
       "capability": "email",
@@ -772,7 +772,7 @@
         "email-transport",
         "deployment-email-api-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_FROM": {
       "capability": "email",
@@ -784,7 +784,7 @@
       "checkedBy": [
         "deployment-email-from"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_MARKETING_FROM": {
       "capability": "email",
@@ -794,7 +794,7 @@
       "example": "Acme News <news@news.acme.com>",
       "without": "marketing mail goes from EMAIL_FROM",
       "checkedBy": [],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_REGION": {
       "capability": "email",
@@ -804,7 +804,7 @@
       "example": "eu-west-1",
       "without": "the provider's default region",
       "checkedBy": [],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_WEBHOOK_SECRET": {
       "capability": "email",
@@ -817,7 +817,7 @@
         "deployment-email-webhook-secret",
         "email-webhook-route"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "EMAIL_DEV_INBOX": {
       "capability": "email",
@@ -829,7 +829,7 @@
       "checkedBy": [
         "deployment-email-dev-inbox"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "BILLING_PROVIDER": {
       "capability": "billing",
@@ -839,7 +839,7 @@
       "example": "polar",
       "without": "billing sells through Polar, on the Convex component the package builds billing on",
       "checkedBy": [],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "BILLING_ACCESS_TOKEN": {
       "capability": "billing",
@@ -852,7 +852,7 @@
         "deployment-billing-access-token",
         "billing-organization"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "BILLING_WEBHOOK_SECRET": {
       "capability": "billing",
@@ -865,7 +865,7 @@
         "deployment-billing-webhook-secret",
         "billing-webhook-route"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "AI_GATEWAY_API_KEY": {
       "capability": "ai",
@@ -876,7 +876,7 @@
       "checkedBy": [
         "deployment-ai-gateway-api-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "CONTENT_SAFETY_ENDPOINT": {
       "capability": "ai",
@@ -887,7 +887,7 @@
       "checkedBy": [
         "deployment-content-safety-endpoint"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "CONTENT_SAFETY_KEY": {
       "capability": "ai",
@@ -898,7 +898,7 @@
       "checkedBy": [
         "deployment-content-safety-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "SECOND_OPINION_KEY": {
       "capability": "ai",
@@ -909,7 +909,7 @@
       "checkedBy": [
         "deployment-second-opinion-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "KNOWN_ABUSE_KEY": {
       "capability": "ai",
@@ -920,7 +920,7 @@
       "checkedBy": [
         "deployment-known-abuse-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PROVENANCE_PRIVATE_KEY": {
       "capability": "ai",
@@ -931,7 +931,7 @@
       "checkedBy": [
         "deployment-provenance-private-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PROVENANCE_CERTIFICATE": {
       "capability": "ai",
@@ -942,7 +942,7 @@
       "checkedBy": [
         "deployment-provenance-certificate"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PUSH_PUBLIC_KEY": {
       "capability": "notifications",
@@ -953,7 +953,7 @@
       "checkedBy": [
         "deployment-push-public-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PUSH_PRIVATE_KEY": {
       "capability": "notifications",
@@ -964,7 +964,7 @@
       "checkedBy": [
         "deployment-push-private-key"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PROTECTION_PROOF_SECRET": {
       "capability": "protection",
@@ -977,7 +977,7 @@
         "protection-proof",
         "bot-protection"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PROTECTION_CLIENT_IP_HEADER": {
       "capability": "protection",
@@ -987,7 +987,7 @@
       "example": "cf-connecting-ip",
       "without": "the app's server takes a visitor's address from the connection, or behind a proxy on a private network from the last public entry of `x-forwarded-for`: behind a CDN, that is the CDN's address, so visitors share one rate limit per address. On Vercel, Cloudflare, Netlify, Deno Deploy and AWS Lambda it reads the header the host writes. A server built with Nitro's `bun` or `deno-server` preset is not told who connects, so it reads no address, and visitors share that limit too",
       "checkedBy": [],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "PROTECTION_CHALLENGE_SECRET_KEY": {
       "capability": "protection",
@@ -1000,7 +1000,7 @@
         "protection-challenge-keys",
         "bot-protection"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "MONITORING_DSN": {
       "capability": "monitoring",
@@ -1013,7 +1013,7 @@
         "deployment-monitoring-dsn",
         "monitoring-app"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "NUXT_PUBLIC_BACKEND_URL": {
       "capability": "data",
@@ -1025,7 +1025,7 @@
       "checkedBy": [
         "backend-site-url"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "NUXT_PUBLIC_BACKEND_SITE_URL": {
       "capability": "data",
@@ -1038,7 +1038,7 @@
         "backend-site-url",
         "site-auth-proxy"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
     "NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY": {
       "capability": "protection",
@@ -1050,7 +1050,7 @@
       "checkedBy": [
         "protection-challenge-keys"
       ],
-      "url": "/docs/reference/configuration/environment-variables#every-variable"
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
     }
   },
   "composables": {
@@ -1997,42 +1997,42 @@
       "tab": "Ship",
       "tier": "stable",
       "summary": "The processors an app on the package hands personal data to, as a table: who, what each handles, where, and its agreement.",
-      "url": "/docs/reference/components/shell#legalprocessors",
+      "url": "/docs/reference/components/legal#legalprocessors",
       "entry": "## `<LegalProcessors>`\n\nThe processors an app on the package hands personal data to, as a table: who, what each handles, where, and its agreement. The ones of the capabilities the app uses come from src/convex/auth/account/legal.ts, each where `appConfig.backend.legal.locations` says, then the app's own (`appConfig.backend.legal.processors`). The privacy and subprocessors pages show it; a Content page of your own does too, globally registered for Markdown, so your policy lists what the app runs. The logic is `useLegalProcessors`, so markup of your own can do the same.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/shell/components/LegalProcessors.vue` |\n| Rendered by | the `/legal/accessibility` page (`pages.accessibility`) and the `/legal/privacy` page (`pages.privacy`) and the `/legal/subprocessors` page (`pages.subprocessors`) and the `/legal/terms` page (`pages.terms`), inside their components |\n| Family | `data-legal` |\n| Labels | [`legal`](/docs/reference/configuration/labels#legal) |\n| Slots | none |\n| Events | none |\n| States | ready |\n| Parts | none: swap the whole component |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `labels` | `LabelGroupOverrides<'legal'>` | none | Copy for this table, over `appConfig.backend.labels.legal` and the translations. |\n\n**Accessibility:** A table whose column headers and row headers (each processor's name) are `th` cells with their scope, so a screen reader names the column and the processor of every cell; it scrolls sideways inside its own box on a narrow screen rather than squeezing; each agreement is a link that says it is one, described by its processor's name, so a column of them reads apart."
     },
     "LegalStorage": {
       "tab": "Ship",
       "tier": "stable",
       "summary": "Every cookie and storage key the package writes for the capabilities the app uses, then the app's own (`appConfig.backend.legal.storage`), as a table: its name, where it lives, what it is for, how long it lasts, and whether it waits for the person's permission.",
-      "url": "/docs/reference/components/shell#legalstorage",
+      "url": "/docs/reference/components/legal#legalstorage",
       "entry": "## `<LegalStorage>`\n\nEvery cookie and storage key the package writes for the capabilities the app uses, then the app's own (`appConfig.backend.legal.storage`), as a table: its name, where it lives, what it is for, how long it lasts, and whether it waits for the person's permission. The privacy page shows it; a Content page of your own does too, globally registered for Markdown, so your cookie policy lists what the app writes. The logic is `useLegalStorage`, so markup of your own can do the same.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/shell/components/LegalStorage.vue` |\n| Rendered by | the `/legal/accessibility` page (`pages.accessibility`) and the `/legal/privacy` page (`pages.privacy`) and the `/legal/subprocessors` page (`pages.subprocessors`) and the `/legal/terms` page (`pages.terms`), inside their components |\n| Family | `data-legal` |\n| Labels | [`legal`](/docs/reference/configuration/labels#legal) |\n| Slots | none |\n| Events | none |\n| States | ready |\n| Parts | none: swap the whole component |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `labels` | `LabelGroupOverrides<'legal'>` | none | Copy for this table, over `appConfig.backend.labels.legal` and the translations. |\n\n**Accessibility:** A table whose column headers and row headers (each cookie's or key's name, as code) are `th` cells with their scope; whether an item waits for permission is a word in its own column, never a colour."
     },
     "LegalDetail": {
       "tab": "Ship",
       "tier": "stable",
       "summary": "One of the company details `appConfig.backend.legal` holds, inside a sentence of yours: the company, its address and phone, the contact, the data protection officer, the registration number, the share capital, the VAT line, the publication director, the host or the consumer mediator.",
-      "url": "/docs/reference/components/shell#legaldetail",
+      "url": "/docs/reference/components/legal#legaldetail",
       "entry": "## `<LegalDetail>`\n\nOne of the company details `appConfig.backend.legal` holds, inside a sentence of yours: the company, its address and phone, the contact, the data protection officer, the registration number, the share capital, the VAT line, the publication director, the host or the consumer mediator. The contact and the officer are links when they are an address or a URL, the phone a `tel:` link, and the mediator links its site. Write a detail once in app config, and every page that names it says the same, a Content page included: it is globally registered for Markdown. Unset, it renders nothing; in development it marks the gap, so an unfinished page never passes for a finished one. The logic is `useLegalDetail`, so markup of your own can do the same.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/shell/components/LegalDetail.vue` |\n| Rendered by | no ready-made page: place it yourself |\n| Family | `data-legal` |\n| Labels | [`legal`](/docs/reference/configuration/labels#legal) |\n| Slots | none |\n| Events | none |\n| States | ready, missing |\n| Parts | none: swap the whole component |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `field` | `LegalDetailField` | required | Which detail: `company`, `address`, `contact`, `dpo`, `phone`, `registration`, `capital`, `vat`, `director`, `host` or `mediator`. |\n| `labels` | `LabelGroupOverrides<'legal'>` | none | Copy for the development mark, over `appConfig.backend.labels.legal` and the translations. |\n\n**Accessibility:** Inline text inside the sentence it completes; a contact is a link whose name is the address itself, and a link that leaves the site opens apart; an unset detail renders nothing, and in development a marked note naming the key."
     },
     "LegalVersion": {
       "tab": "Ship",
       "tier": "stable",
       "summary": "The version of one of your documents, as `defineBackend({ account: { consents } })` declares it in `backend/backend.ts`: the version the consent ledger records when someone agrees, so the page and the record never disagree.",
-      "url": "/docs/reference/components/shell#legalversion",
+      "url": "/docs/reference/components/legal#legalversion",
       "entry": "## `<LegalVersion>`\n\nThe version of one of your documents, as `defineBackend({ account: { consents } })` declares it in `backend/backend.ts`: the version the consent ledger records when someone agrees, so the page and the record never disagree. Raise it there, and every page that prints it follows, a Content page included: it is globally registered for Markdown. Until the deployment answers, and for a kind it does not declare, it renders nothing; in development it marks a kind it does not declare. The logic is `useLegalVersion`, so markup of your own can do the same.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/shell/components/LegalVersion.vue` |\n| Rendered by | no ready-made page: place it yourself |\n| Family | `data-legal` |\n| Labels | [`legal`](/docs/reference/configuration/labels#legal) |\n| Slots | none |\n| Events | none |\n| States | ready, empty |\n| Parts | none: swap the whole component |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `kind` | `string` | required | The consent kind whose version to print: `privacy`, `terms`, or a kind of yours. |\n| `labels` | `LabelGroupOverrides<'legal'>` | none | Copy for the development mark, over `appConfig.backend.labels.legal` and the translations. |\n\n**Accessibility:** Inline text inside the sentence it completes, rendered only once the deployment answers, so it never reads a placeholder; in development a marked note names a kind the backend does not declare."
     },
     "LegalContactPoints": {
       "tab": "Ship",
       "tier": "stable",
       "summary": "The single points of contact the EU Digital Services Act asks every host to name: one for the authorities of the member states, the Commission and the Board (Art. 11), one for the people who use the app (Art. 12, `legal.contact` unless you name another), and the languages you answer in, from `appConfig.backend.legal.contactPoints`.",
-      "url": "/docs/reference/components/shell#legalcontactpoints",
+      "url": "/docs/reference/components/legal#legalcontactpoints",
       "entry": "## `<LegalContactPoints>`\n\nThe single points of contact the EU Digital Services Act asks every host to name: one for the authorities of the member states, the Commission and the Board (Art. 11), one for the people who use the app (Art. 12, `legal.contact` unless you name another), and the languages you answer in, from `appConfig.backend.legal.contactPoints`. The terms page shows it; a Content page of your own does too, globally registered for Markdown. With no contact set, it renders nothing. The logic is `useLegalContactPoints`, so markup of your own can do the same.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/shell/components/LegalContactPoints.vue` |\n| Rendered by | the `/legal/accessibility` page (`pages.accessibility`) and the `/legal/privacy` page (`pages.privacy`) and the `/legal/subprocessors` page (`pages.subprocessors`) and the `/legal/terms` page (`pages.terms`), inside their components |\n| Family | `data-legal` |\n| Labels | [`legal`](/docs/reference/configuration/labels#legal) |\n| Slots | none |\n| Events | none |\n| States | ready, empty |\n| Parts | none: swap the whole component |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `labels` | `LabelGroupOverrides<'legal'>` | none | Copy for this list, over `appConfig.backend.labels.legal` and the translations. |\n| `except` | `ReadonlyArray<'authorities' \\| 'users'>` | none | Points to leave out, for a page that names them already: the terms page leaves out the users' point when it is `legal.contact`, which it names in a sentence. |\n\n**Accessibility:** A description list whose terms say who each contact is for and whose details hold the contact, a link whose name is the address itself; the languages are words in the reader's language, never flags; with no contact set it renders nothing."
     },
     "LegalModeration": {
       "tab": "Ship",
       "tier": "stable",
       "summary": "How content is moderated, as the EU Digital Services Act asks a host's terms to say (Art. 14): a person on your team decides every report, every notice and every appeal, through the admin console's Reports tab; and the automated tools that check content (`appConfig.backend.legal.moderation`), each with what it checks and whether its verdict takes effect on its own or waits for a person.",
-      "url": "/docs/reference/components/shell#legalmoderation",
+      "url": "/docs/reference/components/legal#legalmoderation",
       "entry": "## `<LegalModeration>`\n\nHow content is moderated, as the EU Digital Services Act asks a host's terms to say (Art. 14): a person on your team decides every report, every notice and every appeal, through the admin console's Reports tab; and the automated tools that check content (`appConfig.backend.legal.moderation`), each with what it checks and whether its verdict takes effect on its own or waits for a person. The terms page shows it; a Content page of your own does too, globally registered for Markdown. The logic is `useLegalModeration`, so markup of your own can do the same.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/shell/components/LegalModeration.vue` |\n| Rendered by | the `/legal/accessibility` page (`pages.accessibility`) and the `/legal/privacy` page (`pages.privacy`) and the `/legal/subprocessors` page (`pages.subprocessors`) and the `/legal/terms` page (`pages.terms`), inside their components |\n| Family | `data-legal` |\n| Labels | [`legal`](/docs/reference/configuration/labels#legal) |\n| Slots | none |\n| Events | none |\n| States | ready |\n| Parts | none: swap the whole component |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `labels` | `LabelGroupOverrides<'legal'>` | none | Copy for this statement, over `appConfig.backend.labels.legal` and the translations. |\n\n**Accessibility:** Plain sentences, then a table whose column headers and row headers (each tool's name) are `th` cells with their scope; how a tool decides is a word in its own column, never a colour."
     }
   }

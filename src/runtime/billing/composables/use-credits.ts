@@ -74,7 +74,7 @@ export interface UseCreditsReturn {
   error: ComputedRef<BackendError | null>
   /** Buy a credit pack, by its catalog key (`'credits500'`), via checkout — returns the URL. Rejects on failure, which `error` also holds. */
   topUp: (pack: string, options?: CheckoutOptions) => Promise<string>
-  /** Refresh the cached balance from the provider (e.g. right after a top-up completes). Rejects on failure, and when the backend does not export `syncEntitlements`. */
+  /** Work out the plan and its credits again from the billing records your deployment keeps. It reads nothing from the provider: `npx nuxt-backend billing resync` does that for a missed webhook. Rejects on failure, and when the backend does not export `syncEntitlements`. */
   refresh: () => Promise<void>
 }
 

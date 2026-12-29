@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { hexToOklch, inGamut, SIGNALS, srgbPairs, tierLch, tokensCss } from '../../scripts/wide-gamut.mjs'
+import { hexToOklch, inGamut, SIGNALS, srgbPairs, tier, tierLch, tokensCss } from '../../scripts/wide-gamut.mjs'
 
 // The shipped stylesheets are data, not code: nothing imports them at test
 // time, so the contract is checked on the files themselves.
@@ -46,17 +46,42 @@ describe('component tokens', () => {
 
   it('speaks the three-signal vocabulary: the accent is the ok green', () => {
     expect(defaults['--bk-accent']).toBe(defaults['--bk-ok'])
-    expect(defaults['--bk-accent']).toBe('light-dark(#116632, #4ade80)')
+    expect(defaults['--bk-accent']).toBe('light-dark(#006f31, #4ade80)')
     expect(defaults['--bk-on-accent']).toBe('light-dark(#ffffff, #052912)')
-    expect(defaults['--bk-warn']).toBe('light-dark(#6d5600, #facc15)')
-    expect(defaults['--bk-error']).toBe('light-dark(#a1302d, #f87171)')
+    expect(defaults['--bk-warn']).toBe('light-dark(#a73f00, #facc15)')
+    expect(defaults['--bk-error']).toBe('light-dark(#be0013, #f87171)')
   })
 
-  it('takes each signal pair from the website house ramps (500 on light, 400 on dark)', () => {
-    for (const token of ['--bk-accent', '--bk-warn', '--bk-error']) {
+  it('shares its lit signals and its light hues with the website', () => {
+    // The site draws on its own light grounds, with inks of its own
+    // (website/app.css maps every --bk-* token onto them).
+    const inks = [...site.matchAll(/--color-(?:green|amber|red)-500:\s*(#[0-9a-f]{6})/g)].map(([, hex]) => hexToOklch(hex!)[2]!)
+    expect(inks).toHaveLength(3)
+    for (const [index, token] of ['--bk-accent', '--bk-warn', '--bk-error'].entries()) {
       const [, light, dark] = defaults[token]!.match(LIGHT_DARK_PAIR)!
-      expect(site, `${token} light`).toMatch(new RegExp(`--color-[a-z]+-500:\\s*${light}\\b`))
+      expect(Math.abs(hexToOklch(light!)[2]! - inks[index]!), `${token} light hue`).toBeLessThan(1.5)
       expect(site, `${token} dark`).toMatch(new RegExp(`--color-[a-z]+-400:\\s*${dark}\\b`))
+    }
+  })
+
+  // Each screen: how it reads a channel, and what a channel weighs in luminance.
+  const gamma = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+  const rec2020 = (value: number) => (value < 0.08124 ? value / 4.5 : ((value + 0.0992968) / 1.0992968) ** (1 / 0.45))
+  it.each([
+    ['sRGB', gamma, [0.2126, 0.7152, 0.0722]],
+    ['display-p3', gamma, [0.229, 0.6917, 0.0793]],
+    ['rec2020', rec2020, [0.2627, 0.678, 0.0593]],
+  ] as const)('keeps each light signal readable where the components put it, on a %s screen: on the page, and on a tint of itself', (gamut, linear, weights) => {
+    const channels = (hex: string) => [1, 3, 5].map(at => Number.parseInt(hex.slice(at, at + 2), 16) / 255)
+    const luminance = (rgb: number[]) => rgb.reduce((sum, value, at) => sum + linear(value) * weights[at]!, 0)
+    const page = channels('#f4f4f5')
+    for (const token of ['--bk-accent', '--bk-warn', '--bk-error']) {
+      const hex = defaults[token]!.match(LIGHT_DARK_PAIR)![1]!
+      const signal = gamut === 'sRGB' ? channels(hex) : tier(hex, gamut).match(/[\d.]+/g)!.slice(-3).map(Number)
+      const tint = signal.map((value, at) => value * 0.15 + page[at]! * 0.85)
+      expect((luminance(tint) + 0.05) / (luminance(signal) + 0.05), `${token} on its 15% tint over a light grey page`).toBeGreaterThanOrEqual(4.5)
+      // White text on the filled button.
+      expect(1.05 / (luminance(signal) + 0.05), `white on ${token}`).toBeGreaterThanOrEqual(4.5)
     }
   })
 

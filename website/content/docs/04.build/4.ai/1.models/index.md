@@ -67,7 +67,7 @@ cost: { estimate: 20, creditsPerUsd: 100, round: 'up', minimum: 1 }
 | `round`, `minimum` | Whole credits, and the least a run costs. |
 | `prices` | [Token prices](/docs/build/ai/metered-actions#token-pricing) for models that don't report their cost. |
 
-If a call doesn't say what it cost and has no price, or its provider didn't count the tokens, the whole estimate is charged, so a call is never free by accident. If every model call in a run fails, all the credits go back. You still pay the provider for the tokens it used.
+The whole estimate is charged if a call doesn't say what it cost and has no price, or if its provider didn't count the tokens. So a call is never free by accident. If every model call in a run fails, all the credits go back. You still pay the provider for the tokens it used.
 
 This needs a meter that counts amounts, which is what `meters: { credits: {} }` in your catalog gives you.
 
@@ -84,7 +84,7 @@ Credits already limit what a workspace spends. These limits protect you as well:
 
 ### Limit calls
 
-Each workspace may make 30 AI calls a minute, with a burst of 10. Change that, or add a limit of your own and name it in an action's `limit`:
+Each workspace may make 30 AI calls a minute, and at most 10 of them at once (the burst). Change that, or add a limit of your own and name it in an action's `limit`:
 
 ```ts [backend/backend.ts]
 limits: {
@@ -113,7 +113,7 @@ export const backend = defineBackend({
 })
 ```
 
-`budget` is the most credits one workspace can spend in a period, even if it has more. While a call runs, its whole estimate counts, and what it didn't spend goes back to the budget. Make the budget larger than your largest estimate, or that call can never run.
+`budget` is the most credits one workspace can spend in a period, even if it has more. While a call runs, its whole estimate counts, and what it didn't spend goes back to the budget. Make the budget at least as large as your largest estimate, or that call can never run.
 
 Jobs have [a budget of their own](/docs/build/ai/jobs/priority#cap-what-an-owner-spends-per-day).
 
@@ -121,7 +121,7 @@ Jobs have [a budget of their own](/docs/build/ai/jobs/priority#cap-what-an-owner
 
 `spendLimit` is the most your whole app may cost you in one day, in dollars. When it is reached, the app pauses AI, records `ai.spend_limit_reached`, and raises an [alert](/docs/operate/monitoring#alerts). At midnight UTC, AI starts again by itself.
 
-It counts what the gateway reports: actions, streams, chat, jobs, document search and content checks. Calls with your own provider key report nothing, so they don't count. Calls that already run when the limit is reached still finish, so a day can end a little above it.
+It counts what the gateway reports: actions, streams, chat, jobs, document search and content checks. Calls with your own provider key report nothing, so they don't count. Calls that are already running when the limit is reached still finish, so a day can end a little above it.
 
 An administrator can switch AI on again by hand the same day. The limit works again the next day, whatever was switched by hand before.
 

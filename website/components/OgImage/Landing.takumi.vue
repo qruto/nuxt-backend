@@ -5,7 +5,7 @@
  * an app component wins over the layer's). The docs plate is
  * Plate.takumi.vue.
  *
- * The same gunmetal slab, with the nameplate as the subject: the house mark
+ * The same machined slab, with the nameplate as the subject: the house mark
  * and the wordmark at display size, the page's title engraved under them,
  * and the three signals lit along the top, the only chroma on the card.
  * Engraving is two stacked text layers under the ink (utils/og-plate.ts).

@@ -14,55 +14,55 @@
       "items": [
         {
           "name": "BACKEND_ENVIRONMENT",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "AI_GATEWAY_API_KEY",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "CONTENT_SAFETY_ENDPOINT",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "CONTENT_SAFETY_KEY",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "SECOND_OPINION_KEY",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "KNOWN_ABUSE_KEY",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "PROVENANCE_PRIVATE_KEY",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "PROVENANCE_CERTIFICATE",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "PUSH_PUBLIC_KEY",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "PUSH_PRIVATE_KEY",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "MONITORING_DSN",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "NUXT_PUBLIC_BACKEND_URL",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "NUXT_PUBLIC_BACKEND_SITE_URL",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         }
       ]
     },
@@ -436,27 +436,27 @@
       "items": [
         {
           "name": "AUTH_SECRET",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "SITE_URL",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "PROTECTION_PROOF_SECRET",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "PROTECTION_CLIENT_IP_HEADER",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "PROTECTION_CHALLENGE_SECRET_KEY",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         }
       ]
     },
@@ -721,15 +721,15 @@
       "items": [
         {
           "name": "BILLING_PROVIDER",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "BILLING_ACCESS_TOKEN",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "BILLING_WEBHOOK_SECRET",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         }
       ]
     },
@@ -973,27 +973,27 @@
       "items": [
         {
           "name": "EMAIL_API_KEY",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "EMAIL_FROM",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "EMAIL_MARKETING_FROM",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "EMAIL_REGION",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "EMAIL_WEBHOOK_SECRET",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "EMAIL_DEV_INBOX",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         }
       ]
     },
@@ -1478,27 +1478,27 @@
         },
         {
           "name": "<LegalProcessors>",
-          "to": "/docs/reference/components/shell#legalprocessors"
+          "to": "/docs/reference/components/legal#legalprocessors"
         },
         {
           "name": "<LegalStorage>",
-          "to": "/docs/reference/components/shell#legalstorage"
+          "to": "/docs/reference/components/legal#legalstorage"
         },
         {
           "name": "<LegalDetail>",
-          "to": "/docs/reference/components/shell#legaldetail"
+          "to": "/docs/reference/components/legal#legaldetail"
         },
         {
           "name": "<LegalVersion>",
-          "to": "/docs/reference/components/shell#legalversion"
+          "to": "/docs/reference/components/legal#legalversion"
         },
         {
           "name": "<LegalContactPoints>",
-          "to": "/docs/reference/components/shell#legalcontactpoints"
+          "to": "/docs/reference/components/legal#legalcontactpoints"
         },
         {
           "name": "<LegalModeration>",
-          "to": "/docs/reference/components/shell#legalmoderation"
+          "to": "/docs/reference/components/legal#legalmoderation"
         }
       ]
     },
@@ -1559,27 +1559,27 @@
       "items": [
         {
           "name": "<LegalProcessors>",
-          "to": "/docs/reference/components/shell#legalprocessors"
+          "to": "/docs/reference/components/legal#legalprocessors"
         },
         {
           "name": "<LegalStorage>",
-          "to": "/docs/reference/components/shell#legalstorage"
+          "to": "/docs/reference/components/legal#legalstorage"
         },
         {
           "name": "<LegalDetail>",
-          "to": "/docs/reference/components/shell#legaldetail"
+          "to": "/docs/reference/components/legal#legaldetail"
         },
         {
           "name": "<LegalVersion>",
-          "to": "/docs/reference/components/shell#legalversion"
+          "to": "/docs/reference/components/legal#legalversion"
         },
         {
           "name": "<LegalContactPoints>",
-          "to": "/docs/reference/components/shell#legalcontactpoints"
+          "to": "/docs/reference/components/legal#legalcontactpoints"
         },
         {
           "name": "<LegalModeration>",
-          "to": "/docs/reference/components/shell#legalmoderation"
+          "to": "/docs/reference/components/legal#legalmoderation"
         }
       ]
     },
@@ -1733,7 +1733,7 @@
       "items": [
         {
           "name": "28 in all",
-          "to": "/docs/reference/configuration/environment-variables#every-variable",
+          "to": "/docs/reference/configuration/environment-variables#the-registry",
           "label": "28 environment variables in all"
         }
       ]
@@ -2456,27 +2456,27 @@
         },
         {
           "name": "<LegalProcessors>",
-          "to": "/docs/reference/components/shell#legalprocessors"
+          "to": "/docs/reference/components/legal#legalprocessors"
         },
         {
           "name": "<LegalStorage>",
-          "to": "/docs/reference/components/shell#legalstorage"
+          "to": "/docs/reference/components/legal#legalstorage"
         },
         {
           "name": "<LegalDetail>",
-          "to": "/docs/reference/components/shell#legaldetail"
+          "to": "/docs/reference/components/legal#legaldetail"
         },
         {
           "name": "<LegalVersion>",
-          "to": "/docs/reference/components/shell#legalversion"
+          "to": "/docs/reference/components/legal#legalversion"
         },
         {
           "name": "<LegalContactPoints>",
-          "to": "/docs/reference/components/shell#legalcontactpoints"
+          "to": "/docs/reference/components/legal#legalcontactpoints"
         },
         {
           "name": "<LegalModeration>",
-          "to": "/docs/reference/components/shell#legalmoderation"
+          "to": "/docs/reference/components/legal#legalmoderation"
         }
       ]
     },
@@ -2485,19 +2485,19 @@
       "items": [
         {
           "name": "AUTH_SECRET",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "SITE_URL",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "BACKEND_ENVIRONMENT",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
           "name": "EMAIL_DEV_INBOX",
-          "to": "/docs/reference/configuration/environment-variables#every-variable"
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
         }
       ]
     },

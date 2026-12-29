@@ -13,6 +13,8 @@ You can change everything the package shows. Start with the lightest way that do
 
 ## Pick a way
 
+Each row gives you more to change, and more to maintain, than the one above it:
+
 | You want to change | Use | What becomes yours |
 |---|---|---|
 | Nothing | The [packaged pages](/docs/build/ui#the-pages-you-have) | Nothing. |
@@ -54,7 +56,9 @@ Your copy is used right away in place of the packaged one. An email is also list
 
 A parameter in an address is written the way Nuxt names files: `page:referral`, at `/r/:code`, becomes `app/pages/r/[code].vue`. If no file name can give the address, such as `/r/:code(\d+)`, the command says so and writes nothing.
 
-Some pages are only a frame around a component that you can't eject: `admin`, `accessibility`, `invite`, `keepAccount`, `privacy`, `referral`, `report`, `subprocessors`, `terms`, `unsubscribe` and `waitlist`. Their copy lets you change what is around it. To change what is inside, use labels, or build the page with [the composables](/docs/build/ui/customize/parts#build-on-the-composables). For the admin console, `AdminUsers` and `AdminWorkspaces` are [components of their own](/docs/build/auth/admin#build-your-own-admin-page).
+Some pages are only a frame around a component that you can't eject: `admin`, `accessibility`, `invite`, `keepAccount`, `privacy`, `referral`, `report`, `subprocessors`, `terms`, `unsubscribe` and `waitlist`. Their copy lets you change what is around it. To change what is inside, use labels, or build the page with [the composables](/docs/build/ui/customize/parts#build-on-the-composables).
+
+For the admin console, `AdminUsers` and `AdminWorkspaces` are [components of their own](/docs/build/auth/admin#build-your-own-admin-page).
 
 An existing file is never overwritten, unless you add `--force`. To go back, delete your copy.
 

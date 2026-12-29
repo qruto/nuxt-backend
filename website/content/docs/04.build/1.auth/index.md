@@ -10,9 +10,9 @@ navigation:
   icon: i-lucide-compass
 ---
 
-Auth answers two questions for every request: who is this, and what may they do. People sign in with a code sent to their email, or with a passkey. There are no passwords, social sign-in or magic links ([why](/docs/start/concepts/principles#email-codes-and-passkeys-only)). Your pages and backend functions each say in one line who may use them.
+Auth answers two questions for every request: who is this, and what may they do. People sign in with a code sent to their email, or with a passkey: a key their device keeps, unlocked with a fingerprint, a face or a PIN. There are no passwords, social sign-in or magic links ([why](/docs/start/concepts/principles#email-codes-and-passkeys-only)). Your pages and backend functions each say in one line who may use them.
 
-It is always on, and a new app already has the pages: `/login`, `/profile`, `/security`, `/settings` for workspaces, and `/admin` for you.
+Auth is always on, and a new app already has the pages: `/login`, `/profile`, `/security`, `/settings` for workspaces, and `/admin` for you.
 
 ## Your first protected page
 
@@ -43,11 +43,13 @@ export const greeting = user.query({
 })
 ```
 
-A signed-out caller is refused before the handler runs. While you develop, sign-in codes print in the terminal that runs `nuxt-backend dev`.
+A signed-out caller is refused before the handler runs.
+
+To try it, open `/studio` and sign in. While you develop, the code prints in the terminal that runs `nuxt-backend dev`.
 
 ## How it fits together
 
-Auth runs inside your own Convex deployment, on [Better Auth](https://www.better-auth.com). It stores accounts, sessions and workspaces in the package's own tables next to your data, and no other auth service is involved.
+Auth runs inside your own Convex deployment, on the open-source library [Better Auth](https://www.better-auth.com). It stores accounts, sessions and workspaces in the package's own tables next to your data, and no other auth service is involved. These are its parts, in the order a person meets them:
 
 1. **Sign in.** `/login` asks for an address, emails a code, then offers to save a passkey. The first sign-in creates the account and its personal workspace.
 2. **Work in a workspace.** Every account has at least one. The one a person is working in now is the **active workspace**, and their session records which one that is.
@@ -57,11 +59,13 @@ Auth runs inside your own Convex deployment, on [Better Auth](https://www.better
 
 ## Before you go live
 
+Production needs three things from you:
+
 - Set `AUTH_SECRET` and `SITE_URL` on the production deployment, and the `EMAIL_*` variables that deliver the codes ([Resend](/docs/build/email/resend)).
 - Turn on a [bot check](/docs/build/auth/sign-in/bots#create-the-account), so nobody can make your app email strangers.
 - [Make yourself an administrator](/docs/build/auth/admin#make-the-first-administrator).
 
-`npx nuxt-backend doctor --only auth` names whatever is missing.
+`npx nuxt-backend doctor --prod --only auth,email,protection` names whatever is missing.
 
 ## Where to go next
 

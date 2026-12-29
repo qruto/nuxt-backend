@@ -8,21 +8,29 @@ import { main } from '../../src/cli/main'
 import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import { BILLING_PROVIDER_NAMES } from '../../src/convex/billing/providers/types'
 import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities'
+import { CAPABILITIES } from '../../src/convex/core/capabilities/registry'
 import { FINDINGS } from '../../src/diagnostics/findings'
+import { docsClient, docsTools } from '../../src/mcp/docs'
+import { projectTools } from '../../src/mcp/project'
+import { writeTools } from '../../src/mcp/writes'
 import { TASK_SKILLS } from '../../src/guidance/skills'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { useCopy } from '../../website/composables/useCopy'
 import * as shared from '../../website/shared/console'
-import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_CAPABILITIES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_TALLY, inWords } from '../../website/shared/home'
-import { CONSOLE_DETENTS, CONSOLE_PHONE_ROWS, consoleCommand, consoleTranscript, foldsOnPhone, INSTALL_COMMAND, typedRows, type ConsoleDetent } from '../../website/shared/console'
+import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_AGENTS, HOME_CALLS, HOME_CAPABILITIES, HOME_FEATURES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_GROUPS, HOME_MCP_TOOLS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_SKILLS, HOME_TALLY, HOME_WIRES, inWords } from '../../website/shared/home'
+import { CONSOLE_RUNS, consoleCommand, type ConsoleRun } from '../../website/shared/console'
+import * as pixels from '../../website/shared/pixels'
+import { CAPABILITY_ICONS, PASSKEY_ICON } from '../../website/shared/pixels'
+import { CAPABILITY_MOTION } from '../../website/shared/pixel-motion'
+import { convertCommand, PACKAGE_MANAGERS, runWith } from '../../website/shared/pm'
 import { SITE } from '../../website/shared/site'
 import { withoutComments } from '../helpers/html'
 import { BACKEND_CALL, namedComponents, reachableComponents, siteComponents } from './components'
 import { contentFile, frontmatter, read, walk } from './helpers'
-import { component, homeConsole, lcdRowCount, parts, renderComponent } from './sfc'
+import { component, homeConsole, npm, parts, renderComponent } from './sfc'
 
 // The homepage says what the package does in its own words and shows its
-// CLI's real output, so both are held to the code: each dial detent is what
+// CLI's real output, so both are held to the code: each of its keys shows what
 // `doctor --only <capability>` prints for a configured app, line for line; the
 // install line is the Quickstart's; and the site's one description is the
 // same everywhere. Nothing on it is live: it never loads the backend
@@ -45,6 +53,16 @@ vi.mock('../../src/cli/billing', async original => ({
   ...await original<typeof import('../../src/cli/billing')>(),
   readBillingOrganizationState: async () => ({ slug: 'acme', allowMultipleSubscriptions: false, prorationBehavior: 'next_period', benefitRevocationGracePeriod: 0, preventTrialAbuse: true, portal: { updatePlan: true, pause: false }, featureKindByKey: {}, memberModel: true, membersReadable: true, customerEmailsOff: [], productByKey: {} }),
 }))
+
+/** What the terminal prints for a run, line by line: each finding, its fix indented under a warning, a blank line and the summary. */
+function transcript({ lines }: ConsoleRun): string[] {
+  const problems = lines.filter(line => line.status !== 'pass')
+  return [
+    ...lines.flatMap(line => [`${{ pass: '✓', warn: '⚠', fail: '✗' }[line.status]} ${line.title}: ${line.message}`, ...(line.fixHint ? [`    ↳ ${line.fixHint}`] : [])]),
+    '',
+    problems.length ? `${problems.length} finding${problems.length === 1 ? '' : 's'}: ${problems.map(line => line.id).join(', ')}` : `${lines.length} check${lines.length === 1 ? '' : 's'} ✓`,
+  ]
+}
 
 describe('the console', () => {
   let app: string
@@ -79,114 +97,57 @@ describe('the console', () => {
     return log.mock.calls.map(call => call.join(' ')).join('\n').split('\n')
   }
 
-  it.each(CONSOLE_DETENTS.map(detent => [detent.capability, detent] as const))('%s: shows what `doctor --only` prints, every line in order, and its summary', async (capability, detent) => {
+  it.each(CONSOLE_RUNS.map(run => [run.capability, run] as const))('%s: shows what `doctor --only` prints, every line in order, and its summary', async (capability, run) => {
     expect(CAPABILITY_NAMES).toContain(capability)
-    expect(consoleCommand(detent)).toBe(`npx nuxt-backend doctor --only ${capability}`)
-    expect(consoleTranscript(detent)).toEqual(await doctor(capability))
+    expect(consoleCommand(run)).toBe(`npx nuxt-backend doctor --only ${capability}`)
+    expect(transcript(run)).toEqual(await doctor(capability))
   }, 30_000)
 
-  it.each(CONSOLE_DETENTS.map(detent => [detent.capability, detent] as const))('%s: links to docs that exist', (_capability, detent) => {
-    expect(() => contentFile(detent.docs)).not.toThrow()
+  it.each(CONSOLE_RUNS.map(run => [run.capability, run] as const))('%s: links to docs that exist', (_capability, run) => {
+    expect(() => contentFile(run.docs)).not.toThrow()
   })
 
-  it('has a detent for each capability a configured app checks clean', () => {
-    expect(CONSOLE_DETENTS.map(detent => detent.capability)).toEqual(['auth', 'billing', 'email', 'ai', 'protection', 'monitoring'])
+  it('has a key for each capability a configured app checks clean', () => {
+    expect(CONSOLE_RUNS.map(run => run.capability)).toEqual(['auth', 'billing', 'email', 'ai', 'protection', 'monitoring'])
   })
 
-  // The untyped rest of every row stays in the page, invisible, so the LCD
-  // has the whole transcript's size from the first character typed.
-  it('types without changing what the rows hold', () => {
-    const texts = ['$ npx nuxt-backend doctor --only email', '✓ Email transport: on.', '', '1 check ✓']
-    const total = texts.join('').length
-    for (let typed = 0; typed <= total + 4; typed += 3) {
-      const rows = typedRows(texts, typed)
-      expect(rows.map(row => row.shown + row.rest)).toEqual(texts)
-      expect(rows.map(row => row.shown).join('').length).toBe(Math.min(typed, total))
-    }
-    expect(typedRows(texts, Number.POSITIVE_INFINITY).map(row => row.rest)).toEqual(['', '', '', ''])
+  it('says of every clean run what is in order, and of the others leaves it to the finding', () => {
+    for (const run of CONSOLE_RUNS) expect(Boolean(run.clear), run.capability).toBe(run.lines.every(line => line.status === 'pass'))
   })
 })
-
-const detent = (capability: string) => CONSOLE_DETENTS.find(entry => entry.capability === capability)!
 
 /** Server-rendered markup without the fragment comments Vue marks it with. */
 const markup = (html: string) => html.split('<!--[-->').join('').split('<!--]-->').join('')
 
-/** The home console rendered with `capability` on the dial, from the page's detents or `from`. */
-async function renderConsole(capability: string, from?: readonly ConsoleDetent[]): Promise<string> {
+/** The home console rendered with `capability`'s key down, from the page's runs or `from`. */
+async function renderConsole(capability: string, from?: readonly ConsoleRun[]): Promise<string> {
   const { root, components } = homeConsole(capability, from)
   return markup(await renderComponent(root, {}, components))
 }
 
-/** The command line the hero, the agents section and the closing mill in. */
-const commandSlot = () => component('website/components/home/CommandSlot.vue', { '~~/shared/console': shared }, { useCopy })
+/** The command line, as the agents section and the closing mill it in. */
+const commandLine = () => ({
+  HomeCommandLine: component('website/components/home/CommandLine.vue', npm.modules, npm.globals),
+  CopyKey: component('website/components/CopyKey.vue', { '~~/shared/pixels': pixels }, { useCopy }),
+})
 
-/** A row's text: its markup with every tag stripped, until none is left. */
-function textOf(html: string): string {
-  let text = html
-  for (let previous = ''; previous !== text;) {
-    previous = text
-    text = text.replace(/<[^>]*>/g, '')
-  }
-  return text
-}
+describe('the doctor on its glass', () => {
+  const words = (html: string) => withoutComments(html).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
 
-/** The rows the LCD draws, in order: each one's classes and text. */
-function lcdRows(html: string): Array<{ classes: string[], text: string }> {
-  return [...html.matchAll(/<div class="(lcd-row[^"]*)"[^>]*>([\s\S]*?)<\/div>/g)]
-    .map(([, classes, inner]) => ({ classes: classes!.split(' '), text: textOf(inner!) }))
-}
-
-// A phone shows a long transcript folded to its first six rows and the
-// summary, with a key that shows the rest; from `sm` up nothing folds, and
-// a screen reader always gets the whole of it.
-describe('the console on a phone', () => {
-  it('folds every row past the first six but the summary, and nothing that fits', () => {
-    expect(CONSOLE_PHONE_ROWS).toBe(6)
-    for (const entry of CONSOLE_DETENTS) {
-      const count = lcdRowCount(entry.capability)
-      const folded = Array.from({ length: count }, (_, index) => index).filter(index => foldsOnPhone(index, count))
-      const expected = count > 7 ? Array.from({ length: count - 7 }, (_, index) => index + 6) : []
-      expect(folded, entry.capability).toEqual(expected)
-    }
-    expect(CONSOLE_DETENTS.filter(entry => lcdRowCount(entry.capability) > 7).map(entry => entry.capability)).toEqual(['billing', 'email', 'ai'])
+  it('shows how many checks passed, and the finding with its fix', async () => {
+    const billing = CONSOLE_RUNS.find(run => run.capability === 'billing')!
+    const finding = billing.lines.find(line => line.status !== 'pass')!
+    const html = words(await renderConsole('billing'))
+    expect(html).toContain(`${billing.lines.length - 1}/${billing.lines.length} 1 to do`)
+    expect(html).toContain(finding.title)
+    expect(html).toContain(finding.fixHint!.replaceAll('`', '').replaceAll('\'', '&#39;').slice(0, 20))
   })
 
-  it('draws a long transcript folded below sm only, with the fold marked above the summary', async () => {
-    const rows = lcdRows(await renderConsole('billing'))
-    const drawn = rows.filter(row => !row.classes.includes('sm:hidden'))
-    expect(drawn).toHaveLength(lcdRowCount('billing'))
-    expect(drawn.map(row => row.classes.includes('max-sm:hidden'))).toEqual(drawn.map((_, index) => index >= 6 && index < drawn.length - 1))
-    // Every fold is a phone variant, so a wider screen draws what it did.
-    expect(rows.flatMap(row => row.classes).filter(name => /hidden/.test(name) && !/^(?:max-sm:|sm:)hidden$/.test(name))).toEqual([])
-    const mark = rows.findIndex(row => row.classes.includes('sm:hidden'))
-    expect(mark).toBe(rows.length - 2)
-    expect(rows[mark]!.text.trim()).toBe('…')
-  })
-
-  it('puts a key under the glass that says how many lines there are and controls the LCD', async () => {
-    const html = await renderConsole('billing')
-    // The key's label, without the comments a server render leaves around a slot.
-    const key = html.match(/<button[^>]*aria-controls="([^"]+)"[^>]*>((?:<!--[^>]*-->|[^<])*)<\/button>/)
-    expect(withoutComments(key![2]!).trim()).toBe(`Show all ${lcdRowCount('billing')} lines`)
-    expect(key?.[0]).toContain('aria-pressed="false"')
-    expect(key?.[0]).toMatch(/class="[^"]*\bsm:hidden\b/)
-    const lcd = html.match(new RegExp(`<div[^>]*\\bid="${key![1]}"[^>]*>`))?.[0]
-    expect(lcd).toContain('aria-label="Doctor output"')
-  })
-
-  it('reads a screen reader every line of the transcript, folded or not', async () => {
-    const html = await renderConsole('billing')
-    const read = [...(html.match(/<ol class="sr-only">([\s\S]*?)<\/ol>/)?.[1] ?? '').matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, text]) => text!.trim())
-    expect(read).toEqual([`$ ${consoleCommand(detent('billing'))}`, ...consoleTranscript(detent('billing')).filter(Boolean)].map(line => line.trim().replace(/'/g, '&#39;').replace(/"/g, '&quot;')))
-  })
-
-  it('folds nothing and draws no key when the transcript fits', async () => {
-    // Every detent the page has folds; a short transcript stands in.
-    const short: ConsoleDetent = { capability: 'agents', label: 'Agents', docs: '/docs/start/agents', lines: [{ id: 'agent-login-path', status: 'pass', title: 'Agent sign-in route', message: 'Agent authorizations and the sign-in page agree on /login.' }] }
-    const html = await renderConsole('agents', [short])
-    expect(lcdRows(html)).toHaveLength(3)
-    expect(html).not.toMatch(/max-sm:hidden|Show all/)
+  it('says a clean run is clear', async () => {
+    const auth = CONSOLE_RUNS.find(run => run.capability === 'auth')!
+    const html = words(await renderConsole('auth', [auth]))
+    expect(html).toContain(`${auth.lines.length}/${auth.lines.length} All clear`)
+    expect(html).toContain(auth.clear!)
   })
 })
 
@@ -195,24 +156,30 @@ describe('the install line', () => {
   // existing-app tab, beside the starter template's.
   it('is the Quickstart\'s first command for an existing app', () => {
     const quickstart = read(contentFile('/docs/start/quickstart'))
-    const existingApp = quickstart.match(/```bash \[existing app\]\n([^\n]+)/)?.[1]
-    expect(existingApp).toBe(INSTALL_COMMAND)
+    const existingApp = quickstart.match(/label="Existing app"[^\n]*\n```bash\n([^\n]+)/)?.[1]
+    expect(existingApp).toBe(SITE.install)
   })
 
   // Clipped, it lost the package name on every phone, and most in the
   // closing plate, which leaves it less room than the hero.
-  it('wraps where it does not fit, and the pill is as wide as its line', () => {
-    const slot = read('website/components/home/CommandSlot.vue')
-    const root = slot.match(/<template>\s*<div class="([^"]+)"/)?.[1]
-    const line = slot.match(/<code class="([^"]+)"/)?.[1]
-    expect(root?.split(' ')).toContain('inline-flex')
+  it('wraps where it does not fit', () => {
+    const source = read('website/components/home/CommandLine.vue')
+    const line = source.match(/<code\s+class="([^"]+)"/)?.[1]
     expect(line?.split(' ')).toContain('wrap-anywhere')
     expect(line?.split(' ')).not.toContain('truncate')
     expect(line).not.toMatch(/whitespace-nowrap|text-nowrap/)
   })
 
+  // The line shows and copies the reader's own package manager, and only the
+  // word that runs a binary changes: what the docs' converter says too.
+  it('and the other commands read for every package manager as the docs convert them', () => {
+    for (const command of [SITE.install, AGENT_FILES_COMMAND, ...CONSOLE_RUNS.map(consoleCommand)]) {
+      for (const pm of PACKAGE_MANAGERS) expect(runWith(pm, command), pm).toBe(convertCommand(command, pm))
+    }
+  })
+
   it('says how a copy went, in a status a screen reader reads once', () => {
-    expect(read('website/components/home/CommandSlot.vue')).toMatch(/role="status"/)
+    expect(read('website/components/CopyKey.vue')).toMatch(/role="status"/)
   })
 
   it('copies, or says it could not, then falls quiet', async () => {
@@ -222,10 +189,10 @@ describe('the install line', () => {
     const scope = effectScope()
     try {
       const { state, copy } = scope.run(() => useCopy(1600))!
-      await copy(INSTALL_COMMAND)
-      expect(writeText).toHaveBeenCalledWith(INSTALL_COMMAND)
+      await copy(SITE.install)
+      expect(writeText).toHaveBeenCalledWith(SITE.install)
       expect(state.value).toBe('copied')
-      await copy(INSTALL_COMMAND)
+      await copy(SITE.install)
       expect(state.value).toBe('failed')
       vi.advanceTimersByTime(1600)
       expect(state.value).toBe('idle')
@@ -238,18 +205,61 @@ describe('the install line', () => {
   })
 })
 
-// The other sections are made of the parts the hero and the console
-// are (website/design.md §6): labels are `stamp`s, titles are
-// cut, panels are plaques and wells are slots, with no recipe of their own.
+// The other sections are made of the shared parts (website/design.md §6),
+// with no recipe of their own: the screens are `lcd`s, what is lit on them
+// is `px`, and a title outside them is a SectionHead.
 describe('the sections around the console', () => {
   const LEGACY = ['engraved', 'engraved-sm', 'embossed', 'embossed-sm', 'noise', 'hbtn', 'hbtn--primary', 'eyebrow']
-  it.each(['Capabilities', 'Wiring', 'Providers', 'Agents', 'ClosingCta'])('%s has no style block, no hand-rolled label and no legacy recipe', (name) => {
+  it.each(['Features', 'Capabilities', 'Wiring', 'Providers', 'Agents', 'ClosingCta'])('%s has no style block, no hand-rolled label and no legacy recipe', (name) => {
     const source = read(`website/components/home/${name}.vue`)
     expect(source).not.toMatch(/<style\b|text-transform|\buppercase\b|letter-spacing|tracking-/)
     const classes = [...source.matchAll(/\sclass="([^"]*)"/g)].flatMap(([, list]) => list!.split(/\s+/))
     expect(classes.filter(name => LEGACY.includes(name))).toEqual([])
-    expect(classes).toContain('stamp')
-    expect(classes).toContain('plaque')
+    expect(/<Lcd\b|<HomeInstrument\b|<LazyHomeAgentSession\b/.test(source) || classes.includes('lcd'), 'shows a screen').toBe(true)
+    expect(source.includes('<HomeSectionHead') || /<h2 [\s\S]*?class="px block"/.test(source), 'has its title').toBe(true)
+  })
+})
+
+describe('the features at work', () => {
+  it('are each a capability of the registry, once, with a docs page of its own', () => {
+    const names = HOME_FEATURES.map(feature => feature.capability)
+    expect(new Set(names).size).toBe(names.length)
+    for (const { capability, docs } of HOME_FEATURES) {
+      expect(CAPABILITY_NAMES).toContain(capability)
+      expect(() => contentFile(docs), docs).not.toThrow()
+    }
+  })
+
+  // The code line is the docs' own call, so a rename in the API fails here.
+  it.each(HOME_FEATURES.map(feature => [feature.capability, feature] as const))('%s names a call its docs make', (capability, { docs }) => {
+    const code = HOME_CALLS[capability]
+    const call = code.match(/backend\.\w+\.\w+|use\w+|definePageMeta/)?.[0]
+    expect(call).toBeDefined()
+    const folder = contentFile(docs).replace(/\/index\.md$/, '')
+    const pages = folder.endsWith('.md') ? [folder] : walk(folder, ['.md'])
+    expect(pages.map(file => read(file)).join('\n')).toContain(call!)
+  })
+
+  it('have an icon of nine rows by nine dots per capability', () => {
+    expect(Object.keys(CAPABILITY_ICONS)).toEqual(CAPABILITY_NAMES)
+    for (const [name, icon] of Object.entries({ ...CAPABILITY_ICONS, passkey: PASSKEY_ICON })) {
+      expect(icon, name).toHaveLength(9)
+      for (const row of icon) expect(row, name).toMatch(/^[#.]{9}$/)
+    }
+  })
+
+  // Each moves in its own way (shared/pixel-motion.ts), through whole frames.
+  it('have a motion of their own per icon', () => {
+    expect(Object.keys(CAPABILITY_MOTION).sort()).toEqual([...CAPABILITY_NAMES].sort())
+    const played = Object.entries(CAPABILITY_MOTION).map(([name, frames]) => {
+      expect(frames.length, name).toBeGreaterThan(1)
+      for (const frame of frames) {
+        expect(frame, name).toHaveLength(9)
+        for (const row of frame) expect(row, name).toMatch(/^[#.]{9}$/)
+      }
+      return JSON.stringify(frames)
+    })
+    expect(new Set(played).size).toBe(played.length)
   })
 })
 
@@ -267,19 +277,35 @@ describe('the capabilities', () => {
     expect(said).not.toBe('planned')
   })
 
-  it('and the billing providers are counted over the hero\'s title from the registries', () => {
+  it('stand in groups of one size, each group used', () => {
+    const sizes = HOME_GROUPS.map(group => HOME_CAPABILITIES.filter(entry => entry.group === group).length)
+    expect(new Set(sizes).size).toBe(1)
+    expect(sizes[0]).toBeGreaterThan(1)
+  })
+
+  // A plate names who runs the service: the registry's own providers, less
+  // the libraries among them, and every billing provider where one is Polar.
+  it.each(HOME_CAPABILITIES.map(entry => [entry.capability, entry] as const))('%s names who runs it as the registry does', (capability, { by }) => {
+    const providers: string[] = CAPABILITIES[capability as keyof typeof CAPABILITIES].providers.map(provider => provider.name)
+    const names = by.map(provider => provider.name)
+    if (capability === 'billing' || capability === 'analytics') expect(names).toEqual(HOME_PROVIDERS.map(provider => provider.name))
+    else expect(names.filter(name => !providers.includes(name))).toEqual([])
+    expect(names.length).toBeGreaterThan(0)
+  })
+
+  it('and the billing providers are counted from the registries', () => {
     expect(HOME_TALLY).toBe(`One module · ${inWords(CAPABILITY_NAMES.length)} capabilities · ${inWords(BILLING_PROVIDER_NAMES.length)} billing providers`)
-    expect(read('website/components/home/Hero.vue')).toContain('<span class="stamp">{{ HOME_TALLY }}</span>')
   })
 })
 
 describe('the wiring', () => {
   const page = read('website/content/index.md')
 
-  it('shows the starter\'s backend.ts, whole', () => {
+  it('shows every line of code of the starter\'s backend.ts', () => {
     const shown = page.match(/::home-wiring\n[\s\S]*?```ts \[backend\/backend\.ts\]\n([\s\S]*?)\n```/)?.[1]
-    expect(shown).toBe(read('templates/starter/backend/backend.ts').trimEnd())
-    expect(shown).toContain('defineBackend(config)')
+    const code = (text: string) => text.split('\n').filter(line => line && !line.startsWith('//'))
+    expect(code(shown!)).toEqual(code(read('templates/starter/backend/backend.ts')))
+    expect(shown).not.toContain('//')
   })
 
   it('names every file init writes, once, and one as the app\'s own', () => {
@@ -288,9 +314,25 @@ describe('the wiring', () => {
     for (const file of HOME_FILES.find(group => group.owner === 'Managed')!.files) expect(read(`templates/starter/backend/${file}`), file).toMatch(/^\/\/ nuxt-backend: managed/)
   })
 
-  it('counts the public functions the starter\'s lock lists', () => {
+  it('counts what each line of code brings, in the file\'s order', () => {
+    const code = read('templates/starter/backend/backend.ts').split('\n').filter(line => line.startsWith('export'))
+    expect(HOME_WIRES.map(wire => wire.line)).toEqual(code)
+    expect(HOME_WIRES.at(-1)!.count).toBe(HOME_WIRES.at(-1)!.line.match(/\{([^}]*)\}/)![1]!.split(',').length)
+  })
+
+  it('counts the public functions the starter\'s lock lists, each in one group', () => {
     const lock = JSON.parse(read('templates/starter/backend/api.lock.json')) as { functions: Record<string, string> }
     expect(HOME_FUNCTIONS).toBe(Object.keys(lock.functions).length)
+    const groups = HOME_WIRES[0]!.parts.map(part => 'count' in part ? part.count : Number.NaN)
+    expect(groups.reduce((sum, count) => sum + count, 0)).toBe(HOME_FUNCTIONS)
+    expect(groups, 'the largest first').toEqual([...groups].sort((a, b) => b - a))
+  })
+
+  it('names the keys and the builders the file\'s own comments and code name', () => {
+    const code = read('templates/starter/backend/backend.ts')
+    const [, setup, builders] = HOME_WIRES
+    expect(setup!.parts.map(part => part.name)).toEqual([...code.match(/or to change one: ([^\n]+)/)![1]!.matchAll(/`(\w+)`/g)].map(([, key]) => key))
+    expect(builders!.parts.map(part => part.name)).toEqual(builders!.line.match(/\{([^}]*)\}/)![1]!.split(',').map(name => name.trim()))
   })
 })
 
@@ -302,19 +344,22 @@ describe('the providers', () => {
     expect(values).toEqual({
       'Pause a subscription': of(({ pause }) => ({ 'until-date': 'Until a date', 'until-resumed': 'Until resumed', 'none': 'No' })[pause]),
       'Refunds': of(({ refunds }) => ({ partial: 'Any amount', full: 'Whole orders', none: 'No' })[refunds]),
-      'Invoices': of(({ invoices }) => ({ link: 'Hosted page', pdf: 'PDF', none: 'By email only' })[invoices]),
-      'Meters at the provider': of(({ meters }) => meters ? 'Yes' : 'No'),
+      'Invoices': of(({ invoices }) => ({ link: 'Hosted page', pdf: 'PDF', none: 'By email' })[invoices]),
+      'Usage billing past the credits': of(({ meters }) => meters ? 'Yes' : 'No'),
       'Several currencies': of(({ currencies }) => currencies ? 'Yes' : 'No'),
     })
   })
 
-  // Nothing here may read as proven on a provider: the table is the code's
-  // own answer, and the page it links marks what no sandbox has run.
-  it('say the table is what the adapters support, and link the matrix that marks what has not run', () => {
-    const source = read('website/components/home/Providers.vue').replace(/\s+/g, ' ')
-    expect(source).toContain('what each adapter supports in code')
+  it('know the default one: the only one whose docs are not experimental', () => {
+    for (const { id, name, standard } of HOME_PROVIDERS) expect(frontmatter(read(contentFile(`/docs/build/billing/providers/${id}`))).status !== 'experimental', name).toBe(standard)
+  })
+
+  // Every lamp is the code's own answer, and the glass says which provider is
+  // the default and which the docs still call experimental.
+  it('say the status of the one picked, and lead to the whole matrix', () => {
+    const source = read('website/components/home/Providers.vue')
     expect(source).toContain('to="/docs/build/billing/providers"')
-    expect(frontmatter(read(contentFile('/docs/build/billing/providers'))).status === 'experimental').toBe(source.includes('<span class="stamp">Experimental</span>'))
+    expect(source).toContain('picked.standard ? \'Default\' : \'Experimental\'')
   })
 })
 
@@ -326,6 +371,7 @@ describe('the figures and the commands', () => {
 
   it('count the task skills the package ships', () => {
     expect(HOME_AGENT_TOOLS.map(tool => tool.body).join(' ')).toContain(`${inWords(TASK_SKILLS.length)} task skills`)
+    expect(HOME_SKILLS).toEqual(TASK_SKILLS.map(skill => skill.name.replace('nuxt-backend-', '')))
   })
 
   // A number typed into a block goes stale with the next release.
@@ -337,21 +383,42 @@ describe('the figures and the commands', () => {
     }
   })
 
+  it('name the developer MCP server\'s tools, and which of them write', () => {
+    const tools = [...projectTools(), ...docsTools(docsClient()), ...writeTools()]
+    expect([...HOME_MCP_TOOLS.reads].sort()).toEqual(tools.filter(tool => tool.readOnly).map(tool => tool.name).sort())
+    expect([...HOME_MCP_TOOLS.writes].sort()).toEqual(tools.filter(tool => !tool.readOnly).map(tool => tool.name).sort())
+  })
+
+  it('name the coding agents the docs do', () => {
+    const page = read(contentFile('/docs/start/agents'))
+    for (const { name } of HOME_AGENTS) expect(page).toContain(name)
+  })
+
   it('run commands the CLI has', () => {
     const said = [...walk('website/components/home', ['.vue']).map(file => read(file)), read('website/shared/home.ts')].join('\n')
     const commands = [...said.matchAll(/npx nuxt-backend ([a-z]+)/g)].map(([, command]) => command!)
     expect(AGENT_FILES_COMMAND).toBe('npx nuxt-backend init --agents')
-    expect(new Set(commands)).toEqual(new Set(['doctor', 'init', 'mcp']))
+    expect(new Set(commands)).toEqual(new Set(['doctor', 'init']))
     for (const command of commands) expect(Object.keys(main.subCommands!)).toContain(command)
   })
 
   it('link to docs that exist', () => {
     const links = [
       ...HOME_AGENT_TOOLS.map(tool => tool.link.to),
+      ...HOME_FEATURES.map(feature => feature.docs),
+      ...HOME_WIRES.map(wire => wire.docs),
       ...walk('website/components/home', ['.vue']).flatMap(file => [...read(file).matchAll(/\sto="(\/docs\/[^"]+)"/g)].map(([, to]) => to!)),
     ]
     expect(links.length).toBeGreaterThan(8)
     for (const to of links) expect(() => contentFile(to.split('#')[0]!), to).not.toThrow()
+  })
+
+  // The words under a screen, a phrase of a paragraph, or the book on a
+  // screen: never the same green "read more" under every block.
+  it('lead to the docs from every block that has a page, without a "read more"', () => {
+    const way = { Features: '<HomeWords', Agents: '<HomeWords', Doctor: '<DocsLink', Wiring: '<HomeManual', Providers: '<HomeManual' }
+    for (const [name, part] of Object.entries(way)) expect(read(`website/components/home/${name}.vue`), name).toContain(part)
+    for (const file of walk('website/components/home', ['.vue'])) expect(read(file), file).not.toMatch(/read more/i)
   })
 })
 
@@ -367,30 +434,31 @@ describe('the closing', () => {
   })
 
   it('gets started where the hero does: the Quickstart', () => {
-    const hero = read('website/components/home/Hero.vue')
-    const go = hero.match(/<Key\s+to="([^"]+)"\s+signal="go"/)?.[1]
-    expect(go).toBe('/docs/start/quickstart')
-    expect(closing).toMatch(new RegExp(`<Key\\s+to="${go}">`))
+    const start = read('website/components/home/Hero.vue').match(/<Key\s+to="([^"]+)"/)?.[1]
+    expect(start).toBe('/docs/start/quickstart')
+    expect(closing).toMatch(new RegExp(`<Key\\s+to="${start}"`))
   })
 
-  // GO is the one primary key on a page (design.md §6): the hero's.
-  it('leaves the page\'s one GO key to the hero', () => {
+  // GO is the one primary key on a page (design.md §6): it takes the reader
+  // from the hero to the Quickstart, and what copies is a CopyKey.
+  it('leaves the page\'s one GO key to the hero\'s way in', () => {
     const lit = walk('website/components/home', ['.vue']).filter(file => /signal="go"/.test(read(file)))
     expect(lit.map(file => file.slice(file.lastIndexOf('/') + 1))).toEqual(['Hero.vue'])
+    expect(read('website/components/home/Hero.vue')).toMatch(/<Key\s+to="\/docs\/start\/quickstart"\s+signal="go"/)
     expect(read('website/components/home/Hero.vue').match(/signal="go"/g)).toHaveLength(1)
   })
 
-  // The send-off is cut into the plate as the hero's title is: one `cut`
-  // per line, each repeating its text for the floor.
-  it('cuts its title into the plate, a line at a time', async () => {
-    const html = markup(await renderComponent(component('website/components/home/ClosingCta.vue', { '~~/shared/site': { SITE } }), {}, { ...parts(), HomeCommandSlot: commandSlot() }))
+  // The send-off is lit on the glass as the hero's title is, a line at a
+  // time, with the cursor after the last.
+  it('lights its title on the glass, a line at a time', async () => {
+    const html = markup(await renderComponent(component('website/components/home/ClosingCta.vue', { '~~/shared/console': shared, '~~/shared/pixels': pixels, '~~/shared/site': { SITE } }), {}, { ...parts(), ...commandLine(), HomePixels: component('website/components/home/Pixels.vue') }))
     const title = html.match(/<h2[^>]*>([\s\S]*?)<\/h2>/)?.[1] ?? ''
-    const lines = [...title.matchAll(/<span class="cut" data-text="([^"]+)">([^<]+)<\/span>/g)].map(([, floor, text]) => [floor, text])
+    const lines = [...title.matchAll(/<span class="px block">([^<]+)</g)].map(([, text]) => text!)
     // A word joiner holds the package name together on a phone; it reads as nothing.
     expect(title).toContain('nuxt-\u2060backend')
-    expect(lines.map(line => line.map(text => text!.replace('\u2060', '')))).toEqual([['Install the module.', 'Install the module.'], ['Run nuxt-backend dev. Ship.', 'Run nuxt-backend dev. Ship.']])
+    expect(lines.map(text => text.replace('\u2060', ''))).toEqual(['Install the module', 'Run nuxt-backend dev', 'Ship'])
+    expect(title.match(/class="caret"/g)).toHaveLength(1)
     expect(html).toContain('aria-label="Copy the install command"')
-    expect(html).toContain('<span class="stamp">Ready in one command</span>')
   })
 })
 
@@ -400,9 +468,9 @@ describe('the backend client', () => {
   const blocks = namedComponents(read('website/content/index.md'))
 
   it('is never loaded by the homepage, nor by the chrome around every page', () => {
-    expect(blocks).toEqual(['HomeHero', 'HomeCapabilities', 'HomeWiring', 'HomeProviders', 'HomeConsole', 'HomeAgents', 'HomeClosingCta'])
+    expect(blocks).toEqual(['HomeHero', 'HomeFeatures', 'HomeCapabilities', 'HomeWiring', 'HomeConsole', 'HomeProviders', 'HomeAgents', 'HomeClosingCta'])
     const reached = reachableComponents([...blocks, ...chrome], components)
-    expect([...reached.keys()]).toContain('HomeCommandSlot')
+    expect([...reached.keys()]).toContain('HomeCommandLine')
     for (const [name, file] of reached) {
       expect(name, 'a live block').not.toMatch(/^(?:DeferredBackend|Live|Demo)/)
       expect(read(file), `${name} calls for the backend client`).not.toMatch(BACKEND_CALL)
@@ -417,7 +485,9 @@ describe('the backend client', () => {
     const files = walk('website/components', ['.vue']).filter(file => /\/components\/(?:app|docs|home)\//.test(file))
     const links = files.flatMap(file => (read(file).match(/<(?:Key|NuxtLink|ULink)\b[^>]*>/g) ?? []).map(tag => [file, tag] as const))
     const intoPlayground = links.filter(([file, tag]) => /\sto="\/(?:playground|login)\b/.test(tag) || file.endsWith('/DocsPageKeys.vue'))
-    expect(intoPlayground.length).toBeGreaterThanOrEqual(4)
+    expect(intoPlayground.length).toBeGreaterThanOrEqual(3)
+    // A phrase that links (DocsLink) carries it for every place it is used in.
+    expect(read('website/components/DocsLink.vue')).toContain('prefetch-on="interaction"')
     for (const [file, tag] of intoPlayground) expect(tag, file).toContain('prefetch-on="interaction"')
   })
 })
@@ -431,6 +501,16 @@ describe('the site description', () => {
   })
 })
 
+// A title is a name, and a name takes no full stop.
+describe('the titles on the page', () => {
+  it('end without a full stop', () => {
+    const files = walk('website/components/home', ['.vue']).map(file => read(file))
+    const titles = files.flatMap(source => [...source.matchAll(/<HomeSectionHead\s+:?title="([^"]+)"/g)].map(([, title]) => title!.replaceAll('`', '')))
+    expect(titles).toHaveLength(6)
+    for (const title of [...titles, SITE.title, ...SITE.closing, ...HOME_FEATURES.map(feature => feature.title), ...HOME_AGENT_TOOLS.map(tool => tool.title)]) expect(title).not.toMatch(/\.$/)
+  })
+})
+
 describe('the homepage title', () => {
   const template = read('website/app.config.ts').match(/titleTemplate: '([^']+)'/)?.[1]
 
@@ -441,9 +521,13 @@ describe('the homepage title', () => {
     expect(read('website/components/home/Hero.vue')).toContain('SITE.title.split(\', \')')
   })
 
-  // The hero's paragraph is the one the homepage's Markdown for agents opens with.
-  it('leads with the paragraph in shared/site.ts', () => {
-    expect(read('website/components/home/Hero.vue')).toContain('{{ SITE.lead }}')
+  // The hero sets the paragraph the homepage's Markdown for agents opens with
+  // as a list of names, so the two say the same things in the same order.
+  it('is followed by the names in the paragraph of shared/site.ts', () => {
+    const hero = read('website/components/home/Hero.vue')
+    expect(hero).toContain('v-for="name in SITE.names"')
+    const names = (sentence: string) => sentence.replace(/\.$/, '').split(/, | and an /).map(name => name.toLowerCase())
+    expect(SITE.lead.split(' for your client app. ').flatMap(names)).toEqual(SITE.names.map(name => name.toLowerCase()))
   })
 
   it('reads as one title: what it does, what it runs on, the name once', () => {

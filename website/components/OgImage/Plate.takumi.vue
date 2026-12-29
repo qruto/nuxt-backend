@@ -5,7 +5,7 @@
  * nuxt-og-image's Takumi renderer (`.takumi.vue` picks it). The homepage has
  * its own, Landing.takumi.vue.
  *
- * A gunmetal slab on the gunmetal ground (website/design.md §2), with the
+ * A machined slab on the dark ground (website/design.md §2), with the
  * page's tab stamped at the top, its title and description engraved in the
  * middle, and at the foot the nameplate (the house mark and the wordmark)
  * beside a lit strip. Engraving is two stacked text layers under the ink

@@ -48,7 +48,7 @@ describe('doctor --prod\'s thresholds', () => {
   const complaint = percent(EMAIL_LIMITS.complaint)
 
   it('states the provider\'s bounce and complaint limits as the check applies them', () => {
-    const pages = ['website/content/docs/04.build/3.email/3.delivery/index.md', 'website/content/docs/06.ship/index.md']
+    const pages = ['website/content/docs/04.build/3.email/3.delivery.md', 'website/content/docs/06.ship/index.md']
     for (const text of [...pages.map(read), FINDING_DOCS['email-reputation']!.checks]) {
       expect(text).toContain(bounce)
       expect(text).toContain(complaint)

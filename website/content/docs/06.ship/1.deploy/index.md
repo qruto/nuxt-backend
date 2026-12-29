@@ -29,7 +29,7 @@ Before you run it, you need:
 The command asks for what it needs. It doesn't show a key as you enter it, keeps it in memory, and writes it only to your deployment. Then it does these steps:
 
 1. **Deployment.** Finds your production deployment. If there is none, it asks before it creates one.
-2. **Values.** Sets `BACKEND_ENVIRONMENT=production`, your address as `SITE_URL`, and the keys you gave. It makes production's own secrets. It never copies them from `.env.local`.
+2. **Values.** Sets `BACKEND_ENVIRONMENT=production`, your address as `SITE_URL`, and the keys you gave. It makes production's own secrets, and never copies them from `.env.local`.
 3. **Backend.** Pushes `backend/` to production.
 4. **Billing.** Creates your [catalog](/docs/build/billing/catalog) and the webhook at the provider. If this writes new ids to `backend/billing.generated.ts`, commit that file.
 5. **Data.** Runs the package's data migrations.
@@ -79,10 +79,10 @@ Each build pushes the backend first, then builds the app against it, then runs t
 | Netlify | **Site configuration**, **Build and deploy** | **Site configuration**, **Environment variables** |
 | Cloudflare | The project's build settings | **Variables and Secrets** |
 
-On a first build it fills in `AUTH_SECRET` and `SITE_URL` if production has none. Off Vercel, put `SITE_URL` in the host's values, because only Vercel tells the build its address. It leaves `BACKEND_ENVIRONMENT` alone: until you set it, every provider stays in its test mode.
+On a first build, the command fills in `AUTH_SECRET` and `SITE_URL` if production has none. Off Vercel, put `SITE_URL` in the host's values, because only Vercel tells the build its address. The command leaves `BACKEND_ENVIRONMENT` alone: until you set it, every provider stays in its test mode.
 
 ::note
-Convex's own command works too. It doesn't set those two values or run the migrations, so run `npx nuxt-backend upgrade --prod --yes` after you update the package:
+Convex's own command works too. It doesn't set `AUTH_SECRET` and `SITE_URL`, or run the migrations, so run `npx nuxt-backend upgrade --prod --yes` after you update the package:
 
 ```bash
 npx convex deploy --cmd 'npm run build' --cmd-url-env-var-name NUXT_PUBLIC_BACKEND_URL
@@ -192,7 +192,7 @@ The app works out the address of the HTTP routes, `https://<slug>.convex.site`, 
 
 ## Where it runs
 
-The app deploys like any Nuxt 4 app. Some hosts are checked with it:
+The app deploys like any Nuxt 4 app. The table says which hosts the package is checked on:
 
 | Host | Checked | What to know |
 |---|---|---|
@@ -206,7 +206,9 @@ Put `PROTECTION_PROOF_SECRET` on both sides, and check that your host passes on 
 
 ## Custom domains and self-hosting
 
-A Convex deployment has two addresses. Your app talks to `https://<slug>.convex.cloud`. Sign-in, webhooks and the AI stream answer on `https://<slug>.convex.site`. The app works out the second from the first. With your own domain, or your own server, it can't, so you set both.
+A Convex deployment has two addresses. Your app talks to `https://<slug>.convex.cloud`. Sign-in, webhooks and the AI stream answer on `https://<slug>.convex.site`.
+
+The app works out the second from the first. With your own domain, or your own server, it can't, so you set both.
 
 ### Put your own domain in front
 

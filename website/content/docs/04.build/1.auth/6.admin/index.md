@@ -32,6 +32,8 @@ No browser can call that function. On a demo, or a preview with a public dev inb
 
 ## The tabs
 
+Some tabs are always there, and others appear once your app uses the feature behind them:
+
 | Tab | What you do there | Shown |
 |---|---|---|
 | Users | Find an account by its address. See its devices and workspaces, change its role, ban it, or visit it. | Always |
@@ -56,6 +58,8 @@ No browser can call that function. On a demo, or a preview with a public dev inb
 The last column names a key of `defineBackend`, or the file a tab needs. You can [add tabs of your own](#add-your-own-admin-tabs).
 
 ## What an administrator may do
+
+The Users tab has a button for each of these, which calls the route beside it:
 
 | Action | Route | Asks for a recent sign-in |
 |---|---|---|
@@ -86,7 +90,7 @@ To help someone, look at the app from their account. "Impersonate" in the Users 
 - **Never to another administrator.** The console refuses with reason `admin_target`.
 - **Always recorded.** The trail names you for the visit and everything done in it. The person sees in their own activity that an administrator acted as them, without your name.
 
-During a visit you can look at everything the person can, and do some harmless things: change their name or picture, switch, create or rename a workspace, and cancel or decline an invitation.
+During a visit you can look at everything the person can. You can also do some harmless things: change their name or picture, switch, create or rename a workspace, and cancel or decline an invitation.
 
 You can't do anything that touches their security, money or membership. That includes changing passkeys or the email address, deleting or exporting the account, inviting or removing people, buying something and spending credits. Everything that isn't explicitly allowed is refused as `forbidden`, reason `impersonating`.
 
@@ -96,7 +100,7 @@ You can't do anything that touches their security, money or membership. That inc
 
 ## Review reports
 
-The Reports tab collects content that people reported, with the most reported first. Hide it, dismiss the report, or open the author's account. Each decision asks for a recent sign-in and is recorded, without naming who reported it.
+The Reports tab collects content that people reported, with the most reported first. For each one, hide the content, dismiss the report, or open the author's account. Each decision asks for a recent sign-in and is recorded, without naming who reported it.
 
 The tab appears once you tell it how to show and hide your content, under `admin.reports` in `defineBackend`. [Keep content safe](/docs/build/ai/content-safety#review-reports) sets that up, and [Moderate user content](/docs/ship/compliance/moderation) explains the legal duties it helps with, such as appeals and the 48-hour limit for intimate images.
 
@@ -134,7 +138,7 @@ Behind it are four functions, which you can also call as `api.backend.<name>`:
 
 ::field-group
   :::field{name="listAdminUsers" type="query"}
-  A page of accounts, newest first. `search` matches part of the address. A word of it, or the whole, finds an account of any age. A part from the middle of a word is looked for a few hundred accounts at a time, so a page can be empty while `isDone` is `false`: ask for the next one.
+  A page of accounts, newest first. `search` matches part of the address. A word of it, or the whole, finds an account of any age. A part from the middle of a word is looked for a few hundred accounts at a time. So a page can be empty while `isDone` is `false`: ask for the next one.
   :::
 
   :::field{name="getAdminUser" type="query"}
@@ -240,15 +244,17 @@ export const backend = defineBackend({
 
 Everyone named there can open `/admin`, use the actions above and call your own `admin` functions. In your own pages, `auth: { admin: true }` and `useAuth().isAdmin` ask the same question. Don't check `role: 'admin'` instead: it misses everyone else on this list.
 
-If you leave `admin` out, as in `adminRoles: ['operator']`, accounts that still have the `admin` role become ordinary ones: they can't list, change, ban or visit accounts, or give anyone a role. If you pass `roles` of your own in `auth.admin`, those say what each role may do.
+If you leave `admin` out, as in `adminRoles: ['operator']`, accounts that still have the `admin` role become ordinary ones. They can't list, change, ban or visit accounts, or give anyone a role. If you pass `roles` of your own in `auth.admin`, those say what each role may do.
 
 ## Where administrators use a passkey
 
-An emailed code proves who owns an address only when the inbox is private. So on a `sandbox` deployment, and on a preview with a public dev inbox (`EMAIL_DEV_INBOX=1`), administrators use a passkey: save one, turn on passkey-only at `/security`, and sign in again with it ([the steps, in order](/docs/ship/deploy/previews#become-the-administrator-of-a-preview)).
+An emailed code proves who owns an address only when the inbox is private. So on a `sandbox` deployment, and on a preview with a public dev inbox (`EMAIL_DEV_INBOX=1`), administrators use a passkey. Save one, turn on passkey-only at `/security`, and sign in again with it ([the steps, in order](/docs/ship/deploy/previews#become-the-administrator-of-a-preview)).
 
 Until then, the session works as an ordinary person's. `/admin` says how to get in, and everything on this page is refused as `forbidden`, reason `passkey_only_admin`. It makes no difference whether the account took the role before or after it signed in. Production and local development ask for no passkey.
 
 ## Test it
+
+This test lists the accounts as an administrator, and is refused as anyone else:
 
 ```ts [backend/admin.test.ts]
 import { asUser, backendTest } from 'nuxt-backend/test'
@@ -269,6 +275,8 @@ test('only an administrator can list accounts', async () => {
 ```
 
 ## Good to know
+
+Three things to plan for when you add pages to the console:
 
 - **A page with a parameter**, such as `/admin/strips/[id]`, can't be a tab. Make the list page the tab and link to the detail. The list stays selected.
 - **Your own `app/pages/admin.vue` replaces the console,** tab bar and guard included. The module then warns about each page under `/admin` without `auth`, in a build too. Give it `auth: { admin: true, hidden: true }`, or `auth: false` if everyone may open it.

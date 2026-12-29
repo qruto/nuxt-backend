@@ -1,10 +1,11 @@
 import { CORE_SKILL, TASK_SKILLS } from '../../src/guidance/skills'
-import { AGENT_PROMPT, AGENT_PROVIDERS } from './agent-prompt'
+import { AGENT_PROVIDERS } from './agent-links'
+import { AGENT_PROMPT } from './agent-prompt'
 import { CORE_SKILL_URL, DOCS_FOR_AGENTS, skillsAddCommand, tabOf } from './agent-surfaces'
-import { CONSOLE_DETENTS, consoleCommand, INSTALL_COMMAND } from './console'
+import { CONSOLE_RUNS, consoleCommand } from './console'
 import { DOCS_MCP_PAGE, DOCS_MCP_URL } from './docs-mcp'
 import { DOCS_VERSION } from './docs-version'
-import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_CAPABILITIES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_SERVICES, HOME_TALLY, inWordsCapitalized } from './home'
+import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_CALLS, HOME_CAPABILITIES, HOME_FEATURES, HOME_FILE_NOTES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_GROUPS, HOME_MCP_TOOLS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_WIRES, HOME_TALLY, inWordsCapitalized, isExperimental } from './home'
 import { pageKeys, type PageKeyFields } from './page-keys'
 import { PM_NOTE, PM_TAG } from './pm'
 import { SITE } from './site'
@@ -59,11 +60,17 @@ const BLOCK_FILLERS: Fillers = {
   ],
 }
 
+/** Names as prose lists them: `a`, `a or b`, `a, b or c`. */
+const orList = (names: readonly string[]): string => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
+
+/** Names of code with commas between. */
+const codeList = (names: readonly string[]): MinimarkNode[] => names.flatMap((name, i): MinimarkNode[] => [...(i ? [', '] : []), code(name)])
+
 /**
  * What each block of the homepage (content/index.md) stands for. The
  * homepage is a console of Vue blocks with no prose of their own, so this
  * is what `/raw/index.md` and the head of `/llms-full.txt` say: what the
- * package is, its capabilities and services, the file that wires them, the
+ * package is, the features it shows at work, its capabilities and who runs each, the file that wires them, the
  * billing providers, the doctor, the agent kit and the install. A block that
  * holds children of its own, as the wiring's code, keeps them after this.
  */
@@ -71,7 +78,7 @@ const HOME_FILLERS: Fillers = {
   'home-hero': () => [
     ['p', {}, SITE.lead],
     ['p', {}, `${HOME_TALLY}.`],
-    ['p', {}, 'Install it with ', code(INSTALL_COMMAND), ', or hand the install to a coding agent with this prompt:'],
+    ['p', {}, 'Install it with ', code(SITE.install), ', or hand the install to a coding agent with this prompt:'],
     ['pre', { language: 'text', code: AGENT_PROMPT }, code(AGENT_PROMPT)],
     ['ul', {},
       item(link('/docs/start/quickstart', 'Quickstart'), ': from an empty Nuxt app to a running backend.'),
@@ -80,41 +87,49 @@ const HOME_FILLERS: Fillers = {
   ],
   'home-console': () => [
     ['h2', {}, 'One command checks it all'],
-    ['p', {}, code('npx nuxt-backend doctor'), ` checks every capability and prints one finding per check, with a fix under each warning. It can report ${HOME_FINDINGS.all} findings; with `, code('--prod'), ` it checks the production deployment, and ${HOME_FINDINGS.failProduction} of them fail the run instead of warning. `, code('--only <capability>'), ' checks one capability and ', code('--json'), ' prints the report for a script or an agent.'],
-    ['ul', {}, ...CONSOLE_DETENTS.map(detent => item(code(consoleCommand(detent)), `: ${detent.lines.length} check${detent.lines.length === 1 ? '' : 's'}, `, link(detent.docs, `the ${detent.label} docs`)))],
-    ['p', {}, link('/docs/reference/cli#doctor', 'The doctor reference'), ' lists every check and its fix.'],
+    ['p', {}, code('npx nuxt-backend doctor'), ` checks your whole setup and names the next step. It reads the project, the deployment and the providers, can report ${HOME_FINDINGS.all} findings, and prints a fix under each. With `, code('--fix'), ' it makes the changes it can, and asks before each. With ', code('--prod'), ` it checks the production deployment, where ${HOME_FINDINGS.failProduction} findings hold a release in CI until they are cleared. `, code('--only <capability>'), ' checks one capability and ', code('--json'), ' prints the report for a script or an agent.'],
+    ['ul', {}, ...CONSOLE_RUNS.map(run => item(code(consoleCommand(run)), `: ${run.lines.length} check${run.lines.length === 1 ? '' : 's'}, `, link(run.docs, `the ${run.label} docs`)))],
+    ['p', {}, link('/docs/test/doctor', 'Diagnose your setup'), ' says how to read a finding, and ', link('/docs/reference/cli#doctor', 'the reference'), ' lists every check and its fix.'],
+  ],
+  'home-features': () => [
+    ['h2', {}, 'Ready on day one'],
+    ['ul', {}, ...HOME_FEATURES.map(feature => item(link(feature.docs, feature.title), `${isExperimental(feature.capability) ? ' (experimental)' : ''}: ${feature.body} `, code(HOME_CALLS[feature.capability])))],
   ],
   'home-capabilities': () => [
-    ['h2', {}, 'Everything behind a client app'],
-    ['p', {}, `${inWordsCapitalized(HOME_CAPABILITIES.length)} `, link('/docs/reference/capabilities', 'capabilities'), ', each a part of the backend a product needs before its first user signs in:'],
-    ['ul', {}, ...HOME_CAPABILITIES.map(entry => item(link(entry.docs, entry.title), `: ${entry.gives}${entry.status === 'available' ? '' : ` (${entry.status})`}.`))],
-    ['p', {}, 'Under the hood, one API over all of these services; your code calls the package, and the package calls them:'],
-    ['ul', {}, ...HOME_SERVICES.map(service => item(service.name, `: ${service.gives}.`))],
+    ['h2', {}, `${inWordsCapitalized(HOME_CAPABILITIES.length)} services, one API`],
+    ['p', {}, `${inWordsCapitalized(HOME_CAPABILITIES.length)} `, link('/docs/reference/capabilities', 'capabilities'), ', each a service a client app needs, and who runs it. Your code calls the package, and the package calls the provider:'],
+    ...HOME_GROUPS.flatMap((group): MinimarkNode[] => [
+      ['h3', {}, group],
+      ['ul', {}, ...HOME_CAPABILITIES.filter(entry => entry.group === group).map(entry => item(link(entry.docs, entry.title), `${entry.status === 'available' ? '' : ` (${entry.status})`}: ${entry.gives}. Runs on ${orList(entry.by.map(provider => provider.name))}.`))],
+    ]),
   ],
   'home-wiring': () => [
     ['h2', {}, 'One file wires it all'],
     ['p', {}, 'One line of ', code('backend/backend.ts'), ` deploys the package's ${HOME_FUNCTIONS} public functions, and pages call each as `, code('api.backend.<name>'), '. Billing and AI turn on when their key is added to ', code('defineBackend'), '. The files ', code('npx nuxt-backend init'), ' writes into ', code('backend/'), ', by who writes them after that:'],
-    ['ul', {}, ...HOME_FILES.map(({ owner, files, what }) => item(`${owner}: `, ...files.flatMap((file, i): MinimarkNode[] => [...(i ? [', '] : []), code(file)]), `. ${what}`))],
-    ['p', {}, link('/docs/reference/configuration/project-files', 'Project files'), ' says what each holds. This is ', code('backend.ts'), ' as the starter has it:'],
+    ['ul', {}, ...HOME_FILES.map(({ owner, files }) => item(`${owner}: `, ...codeList(files), `. ${HOME_FILE_NOTES[owner]}`))],
+    ['p', {}, 'Its three lines of code:'],
+    ['ul', {}, ...HOME_WIRES.map(wire => item(code(wire.line), `: ${wire.count} ${wire.unit}. ${wire.what} ${wire.parts.map(part => 'count' in part ? `${part.name}: ${part.count}` : `${part.name}: ${part.what}`).join('; ')}.`))],
+    ['p', {}, link('/docs/reference/configuration/project-files', 'Project files'), ' says what each holds. This is ', code('backend.ts'), ', without its comments, as the starter has it:'],
   ],
   'home-providers': () => [
-    ['h2', {}, 'Choose who sells for you'],
-    ['p', {}, `${inWordsCapitalized(HOME_PROVIDERS.length)} billing providers (experimental), each a merchant of record: the seller in its own name, who collects and remits the sales tax. `, code('BILLING_PROVIDER'), ' picks one, and your code stays the same. What each adapter supports in code:'],
-    ['ul', {}, ...HOME_PROVIDERS.map(({ id, name }) => item(`${name}: ${HOME_PROVIDER_ROWS.map(row => `${row.name.toLowerCase()}: ${row.cells.find(cell => cell.provider === id)!.text.toLowerCase().replace('pdf', 'PDF')}`).join('; ')}.`))],
+    ['h2', {}, 'Pick your billing provider'],
+    ['p', {}, `${inWordsCapitalized(HOME_PROVIDERS.length)} billing providers, each a merchant of record: the seller in its own name, who collects and remits the sales tax. `, code('BILLING_PROVIDER'), ' picks one, and your code stays the same. What each adapter supports in code:'],
+    ['ul', {}, ...HOME_PROVIDERS.map(({ id, name, standard }) => item(`${name} (${standard ? 'the default' : 'experimental'}): ${HOME_PROVIDER_ROWS.map(row => `${row.name.toLowerCase()}: ${row.cells.find(cell => cell.provider === id)!.text.toLowerCase().replace('pdf', 'PDF')}`).join('; ')}.`))],
     ['p', {}, link('/docs/build/billing/providers', 'The full matrix'), ' has every row, and marks each cell that has not run on the provider\'s sandbox yet.'],
   ],
   'home-agents': () => [
     ['h2', {}, 'Your agent knows the way'],
     ['p', {}, code(AGENT_FILES_COMMAND), ' writes the skills, an ', code('AGENTS.md'), ' section and the MCP server into an app that has the package.'],
     ['ul', {}, ...HOME_AGENT_TOOLS.map(tool => item(tool.title, ': ', tool.body, ' ', link(tool.link.to, tool.link.label), '.'))],
+    ['p', {}, 'The MCP server reads with ', ...codeList(HOME_MCP_TOOLS.reads), ', and writes with ', ...codeList(HOME_MCP_TOOLS.writes), '.'],
     ['p', {}, 'A coding agent that builds an app on the package reads its skills: the core, ', code(CORE_SKILL.name), ', with the rules, the CLI and the env, and a task skill for each part of the app:'],
     ['ul', {}, ...TASK_SKILLS.map(({ name, covers }) => item(link(`/.well-known/skills/${name}/SKILL.md`, code(name)), `: ${covers}`))],
     ['p', {}, 'Outside an app, install them with ', code(skillsAddCommand(SITE.url)), '. ', link('/docs/start/agents', 'Skills and agent files'), ' covers what each holds, and ', link(DOCS_FOR_AGENTS, 'Docs for agents'), ' lists everything this site serves to agents.'],
     ['p', {}, 'These docs answer as MCP tools too, read-only and with no sign-in: ', code(DOCS_MCP_URL), '. ', link(DOCS_MCP_PAGE, 'Docs MCP'), ' lists the tools and connects a client.'],
   ],
   'home-closing-cta': () => [
-    ['h2', {}, SITE.closing.join(' ').replaceAll('\u2060', '')],
-    ['p', {}, 'Add the module with ', code(INSTALL_COMMAND), '. The first ', code('npx nuxt-backend dev'), ' writes the backend\'s files and fills in the environment. Open the app and sign in with the code in the terminal.'],
+    ['h2', {}, SITE.closing.join(', ').replace(/, \w/g, start => start.toLowerCase()).replaceAll('\u2060', '')],
+    ['p', {}, 'Add the module with ', code(SITE.install), '. The first ', code('npx nuxt-backend dev'), ' writes the backend\'s files and fills in the environment. Open the app and sign in with the code in the terminal.'],
   ],
 }
 
@@ -128,7 +143,8 @@ function expand(node: MinimarkNode, fillers: Fillers): void {
 
 /** Fill one block of the homepage, its own children kept after the text. */
 function fillHome(node: MinimarkNode): void {
-  if (typeof node !== 'string') node.splice(2, 0, ...(HOME_FILLERS[node[0]]?.(node[1]) ?? []))
+  if (typeof node === 'string') return
+  node.splice(2, 0, ...(HOME_FILLERS[node[0]]?.(node[1]) ?? []))
 }
 
 /** The nodes of a parsed page body, or nothing when it is not one. */

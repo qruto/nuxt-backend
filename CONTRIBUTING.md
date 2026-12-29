@@ -289,7 +289,7 @@ Each column is checked:
 | `family` | `data-<family>` on its root and every element it renders (phrasing such as `<strong>` and `<code>` inside a hooked element excepted) | the contract test |
 | `labels` | Its words from that label group, and a `labels` prop | the contract test, `test/unit/label-literals.test.ts` |
 | `states` | Something deliberate for each: `loading` and `pending` mark the waiting part `aria-busy` (loading with a status in words), `empty` is a polite `role="status"`, `error` is a `role="alert"` with no empty note beside it, `refused` shows no control the server would refuse (the staging's `absent` selectors) | the contract test, which renders each state |
-| `a11y` | Every control named by the words it shows (never a separate `aria-label` with words of its own, which an override or a translation would leave behind); a repeated control in a group named by what it acts on (`aria-labelledby` on its name), which also describes it; a busy button `aria-disabled`, not `disabled`, saying what it waits for, with a status announcing it; focus moves only on a step the person started | the contract test, and the [Accessibility](https://nuxt-backend.dev/docs/build/ui/accessibility) page, which `test/docs/component-contract.test.ts` holds to the row |
+| `a11y` | Every control named by the words it shows (never a separate `aria-label` with words of its own, which an override or a translation would leave behind); a repeated control in a group named by what it acts on (`aria-labelledby` on its name), which also describes it; a busy button `aria-disabled`, not `disabled`, saying what it waits for, with a status announcing it; focus moves only on a step the person started | the contract test, and the component's section of the [Components reference](https://nuxt-backend.dev/docs/reference/components), which `test/docs/component-contract.test.ts` holds to the row |
 
 The contract test stages each state through the composables the component reads (`STAGING` in
 the test); a new state is a new arrangement there. The browser side is the axe-core smoke in
@@ -593,7 +593,7 @@ plannedBy: NOTIFY
 ---
 ```
 
-The chip links to the statuses of the Feature map (`/docs/start/feature-map`). The callout is
+The chip links to the statuses of the Feature map (`/docs/reference/feature-map`). The callout is
 also what the site's search and the Markdown twin carry; the sidebar shows a badge, the twin's
 header says `Status: planned` or `Status: changing`, and the page's `llms.txt` description
 opens with its marker (`website/shared/planned.ts` holds the wording). Write the page as the
@@ -651,6 +651,9 @@ contract:
 - **Sentence case** for titles and h1–h3 headings, with proper nouns, acronyms and code kept as
   they are. `pnpm docs:style` (part of `pnpm generate`) applies it; add a name to
   `PROPER_NOUNS` in `scripts/docs-style.mjs` when it lowercases one.
+- **A piece at a time:** a sentence has at most 30 words, a paragraph 5 sentences and a code
+  sample 35 lines (`LIMITS` in the same script), without filler such as "easy" or "just".
+  `pnpm docs:style` lists what is over. Split a long sample with a sentence between its parts.
 - **A kind** on every page, and the chip exactly where the surface is experimental.
 - **A short sidebar:** at most seven entries in a group, order prefixes of one width per folder,
   routes of plain words, and no provider's name in a navigation title.

@@ -82,22 +82,18 @@ export default defineNuxtConfig({
   },
   devtools: { enabled: true },
   app: {
-    // A cross-fade between pages. Nuxt skips it under
-    // `prefers-reduced-motion: reduce`.
-    viewTransition: true,
     head: {
       meta: [
         { name: 'color-scheme', content: 'light dark' },
-        // The page ground per scheme; plugins/theme-color.client.ts follows
-        // the mode a visitor picks.
+        // The page ground per scheme.
         { key: 'theme-color-dark', name: 'theme-color', content: THEME_COLOR.dark, media: '(prefers-color-scheme: dark)' },
         { key: 'theme-color-light', name: 'theme-color', content: THEME_COLOR.light, media: '(prefers-color-scheme: light)' },
         { name: 'apple-mobile-web-app-title', content: 'Nuxt backend' },
       ],
-      // The favicon set generated from the house mark (`pnpm run icons:generate`
-      // rasterises `public/favicon.svg`, the flat variant of `public/logo.svg`):
-      // a 96px PNG for browsers that ignore SVG icons, the vector itself, the
-      // ICO for legacy consumers, the iOS touch icon, and the web manifest.
+      // The favicon set, which `pnpm icons:generate` draws from the house mark
+      // (`shared/mark.ts`): a 96px PNG for browsers that ignore SVG icons, the
+      // vector itself, the ICO for legacy consumers, the iOS touch icon, and
+      // the web manifest.
       //
       // `tagPriority` is load-bearing. Docus's own `app/app.vue` hardcodes a
       // keyless `useHead({ link: [{ rel: 'icon', href: '/favicon.ico' }] })`
@@ -129,9 +125,9 @@ export default defineNuxtConfig({
     // indexable.
     indexable: process.env.VERCEL_ENV !== 'preview',
   },
-  // The visitor's colour mode, under a key of this site's own: another
-  // Nuxt app on the same origin (localhost) keeps its choice.
-  colorMode: { storageKey: 'nuxt-backend-color-mode' },
+  // The scheme is the operating system's: the site has no toggle. The key is
+  // one the toggle it once had never wrote, so an old pick holds nobody.
+  colorMode: { storageKey: 'nuxt-backend-scheme' },
   // Use Node's built-in `node:sqlite` for Nuxt Content's local DB instead of the
   // `better-sqlite3` native addon — no node-gyp compile, no prebuilds, no
   // `allowBuilds` entry. Requires Node >= 22.5 at build & runtime (we pin >=24).
@@ -271,6 +267,10 @@ export default defineNuxtConfig({
   // after Tailwind + Nuxt UI), so it isn't listed in `css` to avoid a double import.
   // Sonda reads source maps to report true post-minify/tree-shake sizes.
   sourcemap: { client: analyze },
+  // A cross-fade between pages, and a title's flight (plugins/title-flight.client.ts).
+  // `app.viewTransition` alone adds no plugin. Nuxt skips it under
+  // `prefers-reduced-motion: reduce`.
+  experimental: { viewTransition: true },
   compatibilityDate: '2026-10-14',
   telemetry: false,
   // The playground is Panels in its own shell (layouts/panels.vue, the
@@ -452,12 +452,15 @@ export default defineNuxtConfig({
   },
   // Docus bundles every icon the client may draw, found by scanning sources —
   // but Nuxt Icon's scan skips `.ts`, and the agent links name their brand
-  // icons in shared/agent-prompt.ts. Unbundled, an icon the client drew first
+  // icons in shared/agent-links.ts. Unbundled, an icon the client drew first
   // (a tab switch, a client-side page change) stayed blank until it was
-  // fetched.
+  // fetched. `i-brand-*` are the makers' own marks that no icon set carries.
   icon: {
+    customCollections: [{ prefix: 'brand', dir: './assets/brand' }],
     clientBundle: {
-      scan: { globInclude: ['**/*.{vue,jsx,tsx,md,mdc,mdx,yml,yaml,ts}'] },
+      // The second pattern: `*` skips a file whose name starts with a dot, and
+      // the tabs and the sidebar's groups name their icons in those.
+      scan: { globInclude: ['**/*.{vue,jsx,tsx,md,mdc,mdx,yml,yaml,ts}', '**/.navigation.yml'] },
     },
   },
   // llms.txt / llms-full.txt (nuxt-llms, registered by Docus). Docus defaults

@@ -20,15 +20,19 @@ export const list = member.query({
 })
 ```
 
+`member` lets in only members of the active [workspace](/docs/build/auth/workspaces). On the page, `useQuery` reads the list and keeps it up to date. It waits, with `'skip'`, until the person is signed in:
+
 ```ts
 const strips = useQuery(api.strips.list, () => (isAuthenticated.value ? {} : 'skip'))
 ```
 
-`member` lets in only members of the active workspace. There is no API route to write, no cache to refresh and no polling. [Your data](/docs/build/data/your-data) has the whole example, ready to copy.
+There is no API route to write, no cache to refresh and no polling. [Your data](/docs/build/data/your-data) has the whole example, ready to copy.
 
-Your database and your functions run on [Convex](/docs/build/data/convex). You don't have to know it: these pages explain what you need. And nothing here hides it, so all of [its documentation](https://docs.convex.dev) applies to your code.
+Your database and your functions run on [Convex](/docs/build/data/convex). You don't have to know it: these pages explain what you need. You can also use all of it directly, as [its documentation](https://docs.convex.dev) describes.
 
 ## Start here
+
+Read the first two in order, and the others when you need them:
 
 ::card-group
   :::card{icon="i-lucide-table-2" title="Your data" to="/docs/build/data/your-data"}
@@ -58,6 +62,8 @@ Your database and your functions run on [Convex](/docs/build/data/convex). You d
 
 ## Files
 
+Photos and other files that people upload, kept beside your rows:
+
 ::card-group
   :::card{icon="i-lucide-folder-up" title="Files" to="/docs/build/data/files"}
   Keep a photo with its row, delete it with its row, and [show it](/docs/build/data/files#show-images) at the right size.
@@ -73,6 +79,8 @@ Your database and your functions run on [Convex](/docs/build/data/convex). You d
 ::
 
 ## In the background
+
+Work that nobody has to wait for:
 
 ::card-group
   :::card{icon="i-lucide-timer" title="Background work" to="/docs/build/data/jobs"}

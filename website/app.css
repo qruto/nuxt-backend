@@ -1,20 +1,21 @@
 /* ════════════════════════════════════════════════════════════════
    nuxt-backend.dev: the site's stylesheet
    ----------------------------------------------------------------
-   Gunmetal with three signals and no brand colour (design.md). The
+   A dark machine room, its screens and three signals; no brand colour (design.md). The
    tokens (grounds, inks, signals, depth ladders) live in
    assets/css/tokens.css; this file holds the ramps Tailwind and Nuxt
    UI read, the bridges into Docus's chrome, and the shared utilities
    the homepage, the docs and the playground are built from.
 
    Depth encodes state: a raised face is at rest or selected, a well
-   holds input or a readout, a pressed key is in. Light comes from the
-   top-left. Docus's color-mode toggle drives the scheme through the
-   `html.dark` / `html.light` bridge below; every token follows it.
+   holds input or a readout, a pressed key is in. Light comes from straight
+   above. The scheme is the operating system's; color mode writes it as
+   `html.dark` / `html.light`, which the bridge below reads.
    ════════════════════════════════════════════════════════════════ */
 @import "./assets/css/tokens.css";
 @import "./assets/css/depth.css";
 @import "./assets/css/console.css";
+@import "./assets/css/flights.css";
 @import "./assets/css/panels.css";
 
 /* ════════════════════════════════════════════════════════════════
@@ -141,9 +142,9 @@
    scripts/check-website-css.mjs fails the build if the built CSS loses
    one.
 
-   - zinc is the gunmetal: the light grounds at 50–300, the dark ones
-     at 700–950. Anchors: 100 = the light face, 200 = between the
-     light ground and its wells, 800 = the dark face, 900 = the dark
+   - zinc is the metal: the light grounds at 50–300, the dark ones at
+     700–950. Anchors: 50 = the light face, 100 = the light ground,
+     200 = between it and its wells, 800 = the dark face, 900 = the dark
      ground, 950 = the dark well.
    - green, amber and red are the signals. 400 is the lit signal and
      the dark theme's text; 500 is the light theme's text, deep enough
@@ -165,59 +166,59 @@
   --font-mono: "Martian Mono", "Martian Mono Fallback", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-lcd: "Handjet", "Martian Mono", ui-monospace, monospace;
 
-  --color-zinc-50:  #f6f7f9;
-  --color-zinc-100: #ebedef;
-  --color-zinc-200: #d3d6da;
-  --color-zinc-300: #b7bac0;
-  --color-zinc-400: #9fa3ad;
-  --color-zinc-500: #70747d;
-  --color-zinc-600: #575b62;
-  --color-zinc-700: #42464e;
-  --color-zinc-800: #33373e;
-  --color-zinc-900: #26292e;
-  --color-zinc-950: #1c1e22;
+  --color-zinc-50:  #f9fbf9;
+  --color-zinc-100: #eef1ee;
+  --color-zinc-200: #dbe2dd;
+  --color-zinc-300: #bcc5bf;
+  --color-zinc-400: #a3ada6;
+  --color-zinc-500: #6e7972;
+  --color-zinc-600: #525c55;
+  --color-zinc-700: #353d38;
+  --color-zinc-800: #1d2420;
+  --color-zinc-900: #0c100e;
+  --color-zinc-950: #070a08;
 
   --color-green-50:  #f0fdf4;
   --color-green-100: #dcfce7;
   --color-green-200: #bbf7d0;
   --color-green-300: #86efac;
   --color-green-400: #4ade80;   /* the lit signal, dark text */
-  --color-green-500: #116632;   /* light text */
-  --color-green-600: #025727;
-  --color-green-700: #00481c;
-  --color-green-800: #003a12;
-  --color-green-900: #012c0b;
-  --color-green-950: #011c07;
+  --color-green-500: #007936;   /* light text */
+  --color-green-600: #01662c;
+  --color-green-700: #005322;
+  --color-green-800: #014019;
+  --color-green-900: #002f10;
+  --color-green-950: #001d07;
 
   --color-amber-50:  #fefce8;
   --color-amber-100: #fef9c3;
   --color-amber-200: #fef08a;
   --color-amber-300: #fde68a;
   --color-amber-400: #facc15;   /* the lit signal, dark text */
-  --color-amber-500: #6d5600;   /* light text: a text-safe yellow on a light ground is olive */
-  --color-amber-600: #5e4800;
-  --color-amber-700: #4f3b00;
-  --color-amber-800: #402e00;
-  --color-amber-900: #322200;
-  --color-amber-950: #1f1500;
+  --color-amber-500: #b04300;   /* light text: a text-safe yellow at its own hue is olive and an amber is brown, so the text is a burnt orange */
+  --color-amber-600: #963800;
+  --color-amber-700: #7a2d00;
+  --color-amber-800: #602300;
+  --color-amber-900: #461900;
+  --color-amber-950: #280e00;
 
   --color-red-50:  #fef2f2;
   --color-red-100: #fee2e2;
   --color-red-200: #fecaca;
   --color-red-300: #fca5a5;
   --color-red-400: #f87171;     /* the lit signal, dark text */
-  --color-red-500: #a1302d;     /* light text */
-  --color-red-600: #8d2423;
-  --color-red-700: #791919;
-  --color-red-800: #660c0f;
-  --color-red-900: #540005;
-  --color-red-950: #3b0000;
+  --color-red-500: #c90f1a;     /* light text */
+  --color-red-600: #ac0311;
+  --color-red-700: #90000c;
+  --color-red-800: #720309;
+  --color-red-900: #530305;
+  --color-red-950: #320102;
 }
 
 /* Nuxt UI's own tokens, bridged onto ours. Nuxt UI declares them in a
    cascade layer (white for light `--ui-bg`, neutral shades for text);
    these unlayered declarations win in both schemes, so the docs chrome
-   sits on the gunmetal ground and reads in the site's inks. */
+   sits on the ground and reads in the site's inks. */
 :root {
   --ui-radius: 0.5rem;
   --ui-bg: var(--bg);
@@ -228,13 +229,13 @@
   --ui-text-dimmed: var(--ink-faint);
   /* The hairline Nuxt UI draws its borders with, and so do the packaged
      components (the module maps `--bk-edge` onto it): the site's stronger
-     edge, so a control's outline stays visible on the gunmetal ground. */
+     edge, so a control's outline stays visible on the ground. */
   --ui-border: var(--edge-hi);
 }
 
-/* Bridge: make the `light-dark()` tokens follow Docus's color-mode
-   toggle (the `.dark` / `.light` class on <html>), not just the OS
-   preference, so the header switch drives the whole site. */
+/* Bridge: the `light-dark()` tokens follow the scheme Docus's color mode
+   sets on <html> (`.dark` / `.light`): the operating system's here, and
+   the one a browser test forces. */
 html.dark { color-scheme: dark; }
 html.light { color-scheme: light; }
 
@@ -259,6 +260,10 @@ html.light { color-scheme: light; }
   :where(h1, h2, h3, .font-display) { font-stretch: 112%; }
   /* Martian Mono is a wide mono; code and labels take a narrower cut. */
   :where(code, pre, kbd, samp) { font-stretch: 87.5%; }
+
+  /* A press goes down: whatever can be clicked, and has no press of its own,
+     sinks a pixel and dims under the finger. A key has its own (`k`). */
+  :where(a, button, summary, [role=tab]):where(:not(.k, :disabled)):active { filter: brightness(0.84); translate: 0 1px; }
 
   h1, h2, h3 { text-wrap: balance; }
   /* A long name in a heading breaks on a phone instead of widening the page. */
@@ -318,8 +323,8 @@ html.light { color-scheme: light; }
 
 html { scrollbar-color: var(--edge-hi) transparent; scrollbar-width: thin; }
 
-/* The whole site sits on one gunmetal ground: a light ray from the top-left
-   and a fine grain over `--bg` (tokens.css `--matte-bg`). */
+/* The whole site sits on one ground: light falling from above and a fine
+   grain over `--bg` (tokens.css `--matte-bg`). */
 body {
   margin: 0;
   background: var(--matte-bg);
@@ -343,6 +348,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
+    animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -381,36 +387,71 @@ a, button, summary, [role="button"], label { touch-action: manipulation; }
    block WITH a filename the button sits on the plate, so the plate takes the
    inset; on a block without one it sits on the code, so the `pre` does. */
 div.code-plate { padding-right: 3.25rem; }
-div:not(:has(> .code-plate)) > pre.slot { padding-right: 3.25rem; }
+div:not(:has(> .code-plate)) > pre.lcd-page { padding-right: 3.25rem; }
+
+/* The docs assistant's field over a page. Docus's AssistantFloatingInput
+   takes no styling from outside (test/docs/docus-copies.test.ts pins its
+   source), so it is found by its form: a small plate that stays still, with
+   the key that sends set in it. The panel's field is in app.config.ts. */
+form.pointer-events-none {
+  [data-slot='root'] { scale: none; }
+
+  input {
+    height: 48px;
+    padding-inline: 18px 112px;
+    border-radius: var(--r);
+    background: var(--bg);
+    box-shadow:
+      inset 0 1px 0 light-dark(#fff, rgb(255 255 255 / 0.08)),
+      0 0 0 1px var(--seam),
+      0 10px 28px light-dark(rgb(13 38 32 / 0.16), rgb(0 0 0 / 0.5));
+    outline-offset: 2px;
+
+    &:focus-visible { outline: 2px solid var(--focus); }
+  }
+
+  button {
+    --k-h: 34px;
+    --k-r: 7px;
+    @apply k k-go;
+    width: 34px;
+    padding: 0;
+  }
+}
 
 /* ════════════════════════════════════════════════════════════════
    The reader's package manager (shared/pm.ts)
    ----------------------------------------------------------------
-   A converted block renders npm, pnpm, yarn and bun (PmCode.vue), and
-   the header's key all four marks (AppHeaderBottomRight.vue);
-   `html[data-pm]`, which the head script sets before the first paint,
-   says which one shows, and npm does while it is absent. The picker's
-   key for it (PmChoice.vue) is down as a pressed `k` is, before the
-   page hydrates and its `aria-checked` follows.
+   A converted block renders every manager's form (PmCode.vue), a
+   command line its runner in all of them (PmRun.vue) and the header all the
+   names (PmMenu.vue); `html[data-pm]`, which the head script sets before
+   the first paint, says which one shows, and npm does while it is absent.
+   The picker's key for it (PmChoice.vue) is down as a pressed `k` is,
+   before the page hydrates and its `aria-checked` follows.
    ════════════════════════════════════════════════════════════════ */
-[data-pm-variant]:not([data-pm-variant='npm']),
-:root[data-pm='pnpm'] [data-pm-variant='npm'],
-:root[data-pm='yarn'] [data-pm-variant='npm'],
-:root[data-pm='bun'] [data-pm-variant='npm'] { display: none; }
-:root[data-pm='pnpm'] [data-pm-variant='pnpm'],
-:root[data-pm='yarn'] [data-pm-variant='yarn'],
-:root[data-pm='bun'] [data-pm-variant='bun'] { display: block; }
+:root:not([data-pm]) [data-pm-variant]:not([data-pm-variant='npm']),
+:root[data-pm='npm'] [data-pm-variant]:not([data-pm-variant='npm']),
+:root[data-pm='pnpm'] [data-pm-variant]:not([data-pm-variant='pnpm']),
+:root[data-pm='yarn'] [data-pm-variant]:not([data-pm-variant='yarn']),
+:root[data-pm='bun'] [data-pm-variant]:not([data-pm-variant='bun']),
+:root[data-pm='deno'] [data-pm-variant]:not([data-pm-variant='deno']),
+:root[data-pm='aube'] [data-pm-variant]:not([data-pm-variant='aube']),
+:root[data-pm='nub'] [data-pm-variant]:not([data-pm-variant='nub']),
+:root[data-pm='upm'] [data-pm-variant]:not([data-pm-variant='upm']) { display: none; }
 
-/* The variants hang under the picker's plate, as a code block under its filename. */
+/* The block's own margin is the wrapper's. */
 .pm-code [data-pm-variant] > div { margin: 0; }
-.pm-code [data-pm-variant] pre { border-start-start-radius: 0; border-start-end-radius: 0; }
 
 :root:not([data-pm]) [data-pm-option='npm'],
 :root[data-pm='npm'] [data-pm-option='npm'],
 :root[data-pm='pnpm'] [data-pm-option='pnpm'],
 :root[data-pm='yarn'] [data-pm-option='yarn'],
-:root[data-pm='bun'] [data-pm-option='bun'] {
-  transform: translateY(2px);
+:root[data-pm='bun'] [data-pm-option='bun'],
+:root[data-pm='deno'] [data-pm-option='deno'],
+:root[data-pm='aube'] [data-pm-option='aube'],
+:root[data-pm='nub'] [data-pm-option='nub'],
+:root[data-pm='upm'] [data-pm-option='upm'] {
+  transform: translateY(var(--k-drop, 2px));
   background: var(--k-face-down, var(--key-down));
   box-shadow: var(--k-shadow-down, var(--key-shadow-down));
   color: var(--k-ink-current, var(--ok));
@@ -423,9 +464,9 @@ div:not(:has(> .code-plate)) > pre.slot { padding-right: 3.25rem; }
    out-specifies these rules), or this switch cannot reach them. */
 @media (prefers-contrast: more) {
   :root { --emboss-icon: none; }
-  .cut, .cut-deep, .cut-sm, .engr, .engr-lt { color: var(--ink); text-shadow: none; }
-  .cut::after, .cut-deep::after { content: none; }
-  .emb, .emb-sm, kbd { text-shadow: none; }
+  .engr, .engr-lt { color: var(--ink); text-shadow: none; }
+  .emb { color: var(--ink); background: none; filter: none; }
+  .emb-sm, kbd { text-shadow: none; }
 }
 /* QA hooks (plugins/qa.client.ts): `?qa=contrast` stamps `html.qa-contrast`
    so the kill-switch above can be exercised without flipping an OS setting —
@@ -433,26 +474,14 @@ div:not(:has(> .code-plate)) > pre.slot { padding-right: 3.25rem; }
    for components that read it; there is no global rule for it here (reduced
    motion stays on `prefers-reduced-motion` above). */
 html.qa-contrast { --emboss-icon: none; }
-html.qa-contrast :is(.cut, .cut-deep, .cut-sm, .engr, .engr-lt) { color: var(--ink); text-shadow: none; }
-html.qa-contrast :is(.cut, .cut-deep)::after { content: none; }
-html.qa-contrast :is(.emb, .emb-sm, kbd) { text-shadow: none; }
+html.qa-contrast :is(.engr, .engr-lt) { color: var(--ink); text-shadow: none; }
+html.qa-contrast .emb { color: var(--ink); background: none; filter: none; }
+html.qa-contrast :is(.emb-sm, kbd) { text-shadow: none; }
 
-/* The homepage console folds up into place as it scrolls in, where the
-   browser runs animations off the scroll position (animation-timeline).
-   Elsewhere, and under reduced motion, it simply sits there. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .home-fold {
-      transform-origin: 50% 100%;
-      animation: home-fold linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 70%;
-    }
-  }
-}
-@keyframes home-fold {
-  from { opacity: 0.4; transform: perspective(1200px) rotateX(14deg) translateY(24px); }
-  to { opacity: 1; transform: none; }
+/* A raised title is lettered by its background, which a printer leaves out
+   and forced colours replace: both get the ink. */
+@media print, (forced-colors: active) {
+  .emb { color: var(--ink); background: none; filter: none; }
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -460,26 +489,54 @@ html.qa-contrast :is(.emb, .emb-sm, kbd) { text-shadow: none; }
    ----------------------------------------------------------------
    The docs chrome is themed NATIVELY: the parts travel through
    `app.config.ts` `ui.*` slot overrides (design.md §Chrome map: header →
-   bar, search → slot slot-pill, pre → slot, cards → plaque, callouts →
+   bar, pre → lcd lcd-page, cards → plaque, callouts →
    carved, footer → seam …). Raw CSS selectors remain ONLY where Nuxt UI
    exposes no slot: the TOC link ::before layer and kbd. (Inline code
    outside the docs prose is an element default, in the base layer.)
    ════════════════════════════════════════════════════════════════ */
 
-/* Left sidebar + right TOC links. One metaphor: ACTIVE = pressed — the
+/* The sidebar's links, in a `nav`: the assistant's panel is an aside too, and
+   the links in its answers are plain. One metaphor: ACTIVE = pressed — the
    control latches INTO the material; hover = a hairline lift. The link
    ships a `::before` background layer (inset, z-[-1], rounded) we carve.
    The green active label stays crisp on the pressed slot — a signal is
-   never engraved. */
-aside a { transition: color 0.18s var(--ease-out); }
-aside a:hover::before {
+   never engraved. Beside it runs the link's `::after`, a lamp's tube: it
+   lights from its middle out under the pointer, and stays lit beside the
+   page the reader is on. */
+aside nav a { transition: color 0.18s var(--ease-out); }
+aside nav a:hover::before {
   background: var(--surface);
   box-shadow: var(--elev-0);
 }
-aside a.text-primary::before {
+aside nav a.text-primary::before {
   background: var(--sink);
   box-shadow: var(--inset-1);
 }
+aside nav a::after, [data-menu-item] > a::after {
+  content: "";
+  position: absolute;
+  border-radius: 3px;
+  background: var(--ok-lit);
+  box-shadow: 0 0 6px var(--ok-bloom), 0 0 16px color-mix(in srgb, var(--ok-bloom) 70%, transparent);
+  opacity: 0;
+  transition: scale 0.26s var(--ease-out), opacity 0.16s ease;
+}
+aside nav li li a::after {
+  inset: 4px auto 4px -7px;
+  width: 3px;
+  scale: 1 0;
+}
+aside nav a:hover::after { opacity: 0.7; scale: 1 0.5; }
+aside nav a.text-primary::after { opacity: 1; scale: 1; }
+
+/* The docs' tabs, in the header: the same tube, under each. */
+[data-menu-item] > a::after {
+  inset: auto 10px -9px;
+  height: 3px;
+  scale: 0 1;
+}
+[data-menu-item] > a:hover::after { opacity: 0.7; scale: 0.5 1; }
+[data-menu-item] > a[data-active]::after { opacity: 1; scale: 1; }
 
 /* kbd → a raised keycap. Outside the layers, unlike the element defaults
    above: Nuxt UI's Kbd draws an inset ring with a utility, and the keycap
@@ -491,10 +548,11 @@ aside a.text-primary::before {
 /* ── nuxt-backend components: depth-palette bridge ──────────────────────────
    Rung 2 of the customization ladder: one token override re-themes every
    packaged component, whose outermost element is marked `data-backend`.
-   Scoped under `.bk-depth` so the vanilla playground pages
-   (/playground/vanilla/*) keep the zero-config look, which on this Nuxt UI
-   site is the module's own bridge onto Nuxt UI's tokens. */
-.bk-depth :where([data-backend]) {
+   Scoped under `.bk-depth` and the playground's shell, which reads the
+   tokens itself too. */
+.bk-depth :where([data-backend]),
+[data-shell='root'],
+[data-shell='root'] :where([data-backend]) {
   --bk-accent: var(--ok);
   --bk-on-accent: var(--on-ok);
   --bk-muted: var(--ink-dim);
@@ -505,5 +563,6 @@ aside a.text-primary::before {
   --bk-warn: var(--warn);
   --bk-radius: var(--r-sm);
   /* A button drawn as a button is a key on this site. */
+  --bk-radius-control: var(--r-sm);
   --bk-shadow-control: var(--elev-0);
 }

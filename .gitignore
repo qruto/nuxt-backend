@@ -3,7 +3,8 @@ node_modules
 pnpm-debug.log*
 
 # Logs
-*.log*
+*.log
+*.log.*
 
 # Temp directories
 .temp

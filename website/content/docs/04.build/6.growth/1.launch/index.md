@@ -43,6 +43,8 @@ It asks for your address and admits it. Sign in with that address, then run the 
 
 ## Show the phase on your pages
 
+`useAccessPhase()` gives you the current phase, so your landing page can show the waitlist form, the way in for invited people, or the sign-up:
+
 ```vue [app/pages/index.vue]
 <script setup lang="ts">
 const { phase } = useAccessPhase()
@@ -74,7 +76,7 @@ In a closed phase, a new person needs a ticket. Each of these is one:
 | An invite code or an access link | [An administrator](/docs/build/growth/launch/invites), or [a member who brings friends](/docs/build/growth/launch/invites#let-members-bring-friends) |
 | An invitation by address | [An administrator](/docs/build/growth/launch/invites#invite-people-by-address) |
 | An admitted place on the waitlist | [A wave](/docs/build/growth/launch/waitlist#admit-in-waves) |
-| An invitation to a workspace | [A member](/docs/build/auth/workspaces#invite-people), for up to ten new people |
+| An invitation to a workspace | [A member](/docs/build/auth/workspaces#invite-people) |
 | A gift | [Someone who paid for it](/docs/build/growth/offers/gifts), for one new person |
 | An address on one of your domains | `domains` |
 
@@ -82,7 +84,7 @@ The tickets that belong to an address count once a sign-in code proves the perso
 
 Each account can bring up to ten new people through workspace invitations. Someone a member brought in, through one or through [a member's link](/docs/build/growth/launch/invites#let-members-bring-friends), can bring nobody. To change the number, set `workspaceInvitations` under `access`. With `false`, these invitations let no new person in.
 
-If you closed your app with a `canSignIn` function of your own until now, delete that check. It also refuses invited people and gift recipients, and the phases don't. Keep [`canSignIn`](/docs/build/auth/setup#gate-who-signs-in) for rules the phases don't know. It still runs after them, and gets the kind of `ticket`.
+If a `canSignIn` function of your own kept your app closed until now, delete that check. It would refuse invited people and gift recipients too, and the phases let them in. Keep [`canSignIn`](/docs/build/auth/setup#gate-who-signs-in) for rules the phases don't know. It still runs after them, and receives the kind of ticket as `ticket`.
 
 ## An example launch
 

@@ -25,7 +25,7 @@ strips: defineTable({
 })
 ```
 
-Send the photo to a mutation of yours. `backend.storage.store` checks it and keeps it:
+Then send the photo to a mutation of yours. `backend.storage.store` checks it and keeps it:
 
 ```ts [backend/strips.ts]
 import { backendError } from 'nuxt-backend/server'
@@ -45,6 +45,8 @@ export const setPhoto = member.mutation({
   },
 })
 ```
+
+This component sends the photo that the person picks. [`<StorageImage>`](#show-images) shows the one that is stored:
 
 ```vue [app/components/StripPhoto.vue]
 <script setup lang="ts">
@@ -81,6 +83,8 @@ A function call can send up to 16 MiB. For larger files, a progress bar or a rea
 
 ## Who owns a file
 
+The owner you give to `store` decides who can open the file, and what deletes it:
+
 | You store it with | Who can open it | Deleted with |
 |---|---|---|
 | `{ userId }` | That person. | Their account. |
@@ -109,7 +113,7 @@ defineProps<{ photoId: string }>()
 </template>
 ```
 
-The `missing` slot shows when the file was deleted, or when [the person doesn't own it](#who-owns-a-file). Other attributes go to the `<img>`. Write an `alt` that says what the picture shows, or `alt=""` if it is decoration.
+The `missing` slot shows when the file was deleted, or when [the person may not open it](#who-owns-a-file). Other attributes go to the `<img>`. Write an `alt` that says what the picture shows, or `alt=""` if it is decoration.
 
 ### Resize for each page
 
@@ -162,7 +166,7 @@ The URL from `fileUrl` and `getFileUrl` works for everyone who has it, until the
 
 ### Serve a private file for a while
 
-For a paid download, or a photo in a support chat, create a link that ends by itself:
+For a paid download, or a photo in a support chat, create a link that stops working after a time you set:
 
 ```ts [backend/strips.ts]
 import { backendError, HOUR } from 'nuxt-backend/server'
@@ -182,7 +186,7 @@ export const downloadUrl = member.query({
 
 `ttl` is one hour unless you set it, and seven days at most. The link works for at least that long, and up to half as long again. A page that stays open gets a new link in time when `ttl` is an hour or more. After that, or once the file is deleted, it answers 404.
 
-- **An open page stays fresh.** A live query gets a new link before the old one ends, as long as `ttl` is at least an hour and less than a day. With a `ttl` of a day or more, the link isn't renewed while the page is open.
+- **An open page stays fresh.** A live query gets a new link before the old one ends. That works for a `ttl` of at least an hour and less than a day. With a `ttl` of a day or more, the link isn't renewed while the page is open.
 - **A page with many images** loads each of them again every half `ttl`, when it gets a new link. Use a longer `ttl`, such as six hours.
 - **Only images are shown in the browser.** Every other type is downloaded, and so is an SVG, because it can contain scripts.
 - **Don't use it with `<NuxtImg>` for secret images:** the resized copy can outlive the link.
@@ -227,16 +231,21 @@ The file is deleted within an hour of that time. Until then it can be opened as 
 
 ## What is cleaned up for you
 
+The package deletes files that nobody needs any more:
+
 - **Forgotten uploads.** A file that was uploaded but never kept is deleted after a day.
 - **Files that failed the check** are deleted at once.
 - **A deleted account.** Its files go too, and so do those of its personal workspace and of any workspace where the person was the only member. A shared workspace keeps its files.
-- **A data export** includes the person's files ([Export and delete an account](/docs/build/auth/accounts/data)).
 
-This covers only files kept with `backend.storage`. Files you store with Convex's own `ctx.storage` are yours to delete, export and protect.
+A person's [data export](/docs/build/auth/accounts/data) includes their files.
+
+All of this covers only files kept with `backend.storage`. Files you store with Convex's own `ctx.storage` are yours to delete, export and protect.
 
 A row that still points to a deleted file gets `null` instead of a URL, and `<StorageImage>` shows its `missing` slot.
 
 ## Test it
+
+Put a small image in `backend/fixtures/photo.png`. This test stores it with a strip, deletes the strip, and checks that the photo is gone:
 
 ```ts [backend/strips.test.ts]
 import { readFile } from 'node:fs/promises'
@@ -258,8 +267,6 @@ test('deleting a strip deletes its photo', async () => {
   expect(await author.query(api.backend.getFileUrl, { storageId: photoId as Id<'_storage'> })).toBeNull()
 })
 ```
-
-Put a small image in `backend/fixtures/photo.png` first.
 
 ## In this section
 

@@ -8,7 +8,7 @@ navigation:
   icon: i-lucide-scale
 ---
 
-An app that people sign in to, pay for and create in meets seven areas of law. For each one, this section says what the law asks, what the package does, and what you must decide or do yourself.
+An app where people sign in, pay and create things touches seven areas of law. For each one, this section says what the law asks, what the package does, and what you must decide or do yourself.
 
 ::warning
 **Not legal advice.** These pages summarize primary sources as they read on 2026-10-25, and link each one. Laws differ by country and change often. Confirm what applies to your app with a lawyer before you launch.
@@ -26,7 +26,13 @@ An app that people sign in to, pay for and create in meets seven areas of law. F
 | Subscriptions | You sell plans that renew | [Consumer Rights Directive Art. 11a](https://eur-lex.europa.eu/eli/dir/2023/2673/oj), California's [automatic renewal law](https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=BPC&sectionNum=17602) | [Subscriptions](/docs/ship/compliance/subscriptions) |
 | Minimum age | Children could sign up | [COPPA Rule](https://www.ecfr.gov/current/title-16/chapter-I/subchapter-C/part-312), [GDPR Art. 8](https://eur-lex.europa.eu/eli/reg/2016/679/oj) | [Minimum age](/docs/build/auth/accounts/consents#what-the-law-asks-about-age) |
 
-Other laws are out of scope here: sector rules such as health, finance and education, the UK's children's code, US state privacy laws other than California's, the Cyber Resilience Act and export controls.
+These laws are out of scope here:
+
+- sector rules, such as those for health, finance and education
+- the UK's children's code
+- US state privacy laws other than California's
+- the Cyber Resilience Act
+- export controls
 
 ## Who answers for what
 
@@ -60,7 +66,7 @@ The package is code that runs on your accounts. It is no party to any of this. I
 
 Work through these before you launch:
 
-1. Read [Privacy](/docs/ship/compliance/privacy). It lists what each table and each provider holds, for your privacy notice.
+1. Read [Privacy](/docs/ship/compliance/privacy). Then take what each table holds from [Personal data](/docs/ship/compliance/personal-data) for your privacy notice.
 2. [Set a minimum age](/docs/build/auth/accounts/consents#what-the-law-asks-about-age) that fits your users.
 3. Check your own pages for [accessibility](/docs/ship/compliance/accessibility), and publish a statement.
 4. If your app generates content, [label it](/docs/ship/compliance/ai-transparency).

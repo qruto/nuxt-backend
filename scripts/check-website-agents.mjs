@@ -52,11 +52,11 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { AGENT_SKILLS, CORE_SKILL } from '../src/guidance/skills.ts'
 import { ASSISTANT_API_PATH, assistantEnabled } from '../website/shared/assistant.ts'
-import { INSTALL_COMMAND } from '../website/shared/console.ts'
 import { DOCS_MCP_NAME, DOCS_MCP_PAGE, DOCS_MCP_PATH, DOCS_MCP_RATE_LIMIT, DOCS_MCP_ROUTE, DOCS_MCP_TOOLS, docsMcpHost, docsMcpUrl, MCP_SERVER_CARD_PATH } from '../website/shared/docs-mcp.ts'
 import { BUILD_GROUPS, DOCS_REDIRECTS, DOCS_SOURCES, DOCS_TABS, docsPageRedirects, docsRedirect, REFERENCE_ROUTE } from '../website/shared/docs-routes.ts'
 import { DOCS_VERSION } from '../website/shared/docs-version.ts'
 import { markedDescription } from '../website/shared/planned.ts'
+import { SITE } from '../website/shared/site.ts'
 import { docsFiles } from './lib/docs-pages.mjs'
 import { frontmatter } from './lib/frontmatter.mjs'
 import { serveBuild } from './lib/serve-website.mjs'
@@ -307,7 +307,7 @@ async function checkHome({ get, fail }) {
   }
   const body = await response.text()
   if (/<home-|::home-/.test(body)) fail('/raw/index.md still holds the homepage\'s component tags')
-  if (!body.includes(INSTALL_COMMAND)) fail(`/raw/index.md does not give the install command, ${INSTALL_COMMAND}`)
+  if (!body.includes(SITE.install)) fail(`/raw/index.md does not give the install command, ${SITE.install}`)
   const unnamed = AGENT_SKILLS.map(skill => skill.name).filter(name => !body.includes(`\`${name}\``))
   if (unnamed.length) fail(`/raw/index.md does not name the skills ${unnamed.join(', ')}`)
   if (!body.includes(docsMcpUrl())) fail(`/raw/index.md does not give the docs MCP's URL, ${docsMcpUrl()}`)

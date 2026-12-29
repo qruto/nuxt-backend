@@ -1,6 +1,6 @@
 ---
 title: Grow your app
-description: "Launch step by step, make offers, keep people coming back, and see what works. Each part follows the law by default and stores nothing on a visitor's device."
+description: "Launch step by step, make offers, keep people coming back, and see what works. Each part follows the law by default, and none sets a tracking cookie."
 kind: landing
 capability: billing
 navigation:
@@ -11,6 +11,8 @@ navigation:
 You need none of this on the first day. Take each part when its moment comes: a waitlist before you open, an offer when you sell, an email when people go quiet.
 
 ## Launch
+
+Decide who can sign up while you build and test.
 
 ::card-group
   :::card{icon="i-lucide-door-open" title="Launch in phases" to="/docs/build/growth/launch"}
@@ -27,6 +29,8 @@ You need none of this on the first day. Take each part when its moment comes: a 
 ::
 
 ## Offers
+
+Sell at a lower price for a while, let people buy for a friend, or reward them for bringing one.
 
 ::card-group
   :::card{icon="i-lucide-badge-percent" title="Run a promotion" to="/docs/build/growth/offers"}
@@ -48,6 +52,8 @@ You need none of this on the first day. Take each part when its moment comes: a 
 
 ## Engage
 
+Help new people get started, write to them later, and let them leave in one step.
+
 ::card-group
   :::card{icon="i-lucide-sparkles" title="Guide people to their first result" to="/docs/build/growth/engage#guide-people-to-their-first-result"}
   A short welcome and a checklist that ticks itself off.
@@ -67,6 +73,8 @@ You need none of this on the first day. Take each part when its moment comes: a 
 ::
 
 ## Measure
+
+See which of these bring people who pay.
 
 ::card-group
   :::card{icon="i-lucide-filter" title="Measure growth" to="/docs/build/growth/measure"}

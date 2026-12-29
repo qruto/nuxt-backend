@@ -1,0 +1,79 @@
+/* What flies from one state of the site into the next, by view transitions:
+   the search's field into its screen (components/app/AppSearch.vue), and a
+   service's title into its docs page (plugins/title-flight.client.ts). A
+   name is on an element only while it flies, and on one element at a time.
+   No browser without view transitions, and no reader who asks for less
+   motion, starts one. */
+
+/* ── The search ─────────────────────────────────────────────────── */
+
+html[data-search-flight] {
+  .search-field { view-transition-name: search; }
+  .search-field [data-slot='label'] { view-transition-name: search-text; }
+  .search-field [data-slot='leadingIcon'] { view-transition-name: search-icon; }
+}
+
+html[data-search-flight]:has(.search-screen) {
+  .search-field, .search-field :is([data-slot='label'], [data-slot='leadingIcon']) { view-transition-name: none; }
+  .search-screen { view-transition-name: search; }
+  .search-screen [data-slot='input'] input { view-transition-name: search-text; }
+  .search-screen [data-slot='input'] > [data-slot='leading'] [data-slot='leadingIcon'] { view-transition-name: search-icon; }
+}
+
+::view-transition-group(search),
+::view-transition-group(search-text),
+::view-transition-group(search-icon) {
+  animation-duration: 0.36s;
+  animation-timing-function: var(--ease-out);
+}
+
+/* The glass grows, and what is on it stays at its own size. */
+::view-transition-group(search) {
+  overflow: clip;
+  border-radius: 16px;
+  background: var(--lcd-page);
+}
+
+::view-transition-old(search),
+::view-transition-new(search) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: 0 0;
+}
+
+/* The same words in the same letters: they scale by their height alone, so
+   one lies on the other all the way. */
+::view-transition-old(search-text),
+::view-transition-new(search-text),
+::view-transition-old(page-title),
+::view-transition-new(page-title) {
+  width: auto;
+  height: 100%;
+}
+
+/* The search's screen, in a browser where the header's cannot fly into it:
+   it comes down from there. Nuxt UI centres it with `translate`, so these
+   move `transform` alone, and nothing here repaints it: its cast is too wide
+   to draw again on every frame. */
+@supports not (view-transition-name: none) {
+  .search-screen[data-state='open'] { animation: search-in 240ms var(--ease-out); }
+  .search-screen[data-state='closed'] { animation: search-out 160ms var(--ease-out); }
+}
+
+@keyframes search-in {
+  from { opacity: 0; transform: translateY(-28px) scale(0.96); }
+}
+
+@keyframes search-out {
+  to { opacity: 0; transform: translateY(-14px) scale(0.98); }
+}
+
+/* ── A title ────────────────────────────────────────────────────── */
+
+html[data-title-flight] main h1[data-slot='title'] { view-transition-name: page-title; }
+
+::view-transition-group(page-title) {
+  animation-duration: 0.42s;
+  animation-timing-function: var(--ease-out);
+}

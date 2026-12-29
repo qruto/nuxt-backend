@@ -1,6 +1,6 @@
-import { convertBlock, OTHER_PACKAGE_MANAGERS, PACKAGE_MANAGERS, PM_TAG, type OtherPackageManager } from './pm'
+import { convertBlock, OTHER_PACKAGE_MANAGERS, PACKAGE_MANAGERS, PM_TAG, RUNNERS, type OtherPackageManager } from './pm'
 
-// Every bash block whose commands all convert (shared/pm.ts) becomes a
+// Every bash block whose commands convert (shared/pm.ts) becomes a
 // `pm-code` block as the build parses the page (modules/docs-pages.ts):
 //
 //   ['pm-code', { variants, preClass }, <the npm pre, as parsed>]
@@ -74,7 +74,7 @@ function classAt(tokens: Token[], at: number): string | undefined {
   return undefined
 }
 
-const COMMANDS = new Set(['npm', 'npx', ...PACKAGE_MANAGERS, 'bunx'])
+const COMMANDS = new Set(['npx', ...PACKAGE_MANAGERS, ...Object.values(RUNNERS)])
 
 /**
  * A converted line as tokens. What it shares with the npm line at either

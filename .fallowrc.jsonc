@@ -18,6 +18,8 @@
     "website/server/**/*.ts",
     // The website's dev-only layer, which nuxt.config.ts extends under `$development` by path.
     "website/dev/pages/**/*.vue",
+    // Its modules' runtime files, which each names with `resolve()`.
+    "website/dev/modules/*/runtime/**/*.{ts,vue,css}",
     // The apps the module and e2e tests boot: Nuxt reads `app.vue` by convention.
     "test/fixtures/registration/app.vue",
     "test/fixtures/lazy-build/app.vue",
@@ -70,6 +72,7 @@
     "publint",
     "@arethetypeswrong/cli",
     "@convex-dev/sharded-counter", // website/package.json has it; test/convex-component/website-counter.test.ts mounts it to run the site's counters
+    "tailwindcss", // what `@apply` in website/assets/css/panels.css asks for; it comes with the docs site's Docus layer
     "playwright-core", // the e2e project's browser, which `scripts/check-website-browser.mjs` opens the built site with in CI
     "@iconify-json/carbon", // the DevTools panel's icons; UnoCSS loads the set by name at build time
     // The docs site's Vercel modules, installed by name in a Vercel build

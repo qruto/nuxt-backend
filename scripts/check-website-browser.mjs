@@ -12,7 +12,9 @@
 //   followed from each prerendered one: a docs page to the next, and the
 //   homepage to the playground and from there to sign-in. Each opens in the
 //   running app, with no reload.
-// - The policy blocks no script on the way, inline handlers included.
+// - The policy blocks no script on the way, inline handlers included, and no
+//   icon: one that the build did not bundle is asked for at Iconify's API,
+//   which the policy refuses, and its place stays empty.
 // - No page rendered at build time has `'strict-dynamic'` in its policy, even
 //   one that starts (see `pageFailures`).
 //
@@ -58,7 +60,7 @@ function readPage() {
   return {
     started: Boolean(nuxt) && !nuxt.isHydrating,
     error: error ? `${error.statusCode ?? error.status ?? ''} ${error.message ?? ''}`.trim() : undefined,
-    blocked: [...new Set(window.__blocked)].filter(line => line.startsWith('script-src')),
+    blocked: [...new Set(window.__blocked)].filter(line => line.startsWith('script-src') || line.includes('iconify')),
     // Only a page rendered at build time has its policy in the HTML.
     policy: document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content,
   }
@@ -163,7 +165,7 @@ async function main() {
       process.exitCode = 1
       return
     }
-    console.log(`${site} in ${name}: the homepage, the docs and the playground start, their links open in the app, and the policy blocks no script.`)
+    console.log(`${site} in ${name}: the homepage, the docs and the playground start, their links open in the app, and the policy blocks no script and no icon.`)
   }
   finally {
     await browser.close()

@@ -1,14 +1,15 @@
 <script setup lang="ts">
 // Docus 5.15.0's AppHeader (test/docs/docus-copies.test.ts pins the
-// source), changed: the keys (Docs · Playground · Agents · GitHub) and the
-// version chip take the right side from lg up, the phone menu is a drawer
-// that carries them, and Docus's GitHub button is gone (GitHub is a key).
-// The search field takes the width the logo and the keys leave. The menu
-// toggle is the site's IconMenuToggle, which says whether the menu is open
-// (`aria-expanded`) and moves with the site's motion. A status region
-// says when the reader picks another package manager (usePackageManager).
-const { forced: forcedColorMode } = useDocusColorMode()
-
+// source), changed: every control looks like what it does, and what does the
+// same looks the same. What leads somewhere is lettering (Docs, Playground,
+// the release's menu, GitHub's mark), and what holds something of the
+// reader's is a well (the search, the package manager). From lg up the
+// places stand beside the logo, the search in the middle and the rest at the
+// right; below lg a drawer carries them. There is no
+// light/dark toggle: the scheme is the operating system's. The menu toggle
+// is the site's IconMenuToggle, which says whether the menu is open
+// (`aria-expanded`) and moves with the site's motion. A status region says
+// when the reader picks another package manager (usePackageManager).
 const { isEnabled: isAssistantEnabled } = useAssistant()
 const { isEnabled, locales } = useDocusI18n()
 const { subNavigationMode } = useSubNavigation()
@@ -18,13 +19,14 @@ const { announcement } = usePackageManager()
 <template>
   <UHeader
     mode="drawer"
-    :ui="{ left: 'lg:flex-none', center: 'flex-1 max-w-sm mx-auto', right: 'lg:flex-none' }"
+    :ui="{ left: 'gap-5 lg:flex-none [&>a]:flex', center: 'flex-1 max-w-md mx-auto', right: 'lg:flex-none' }"
     :class="{ 'flex flex-col': subNavigationMode === 'header' }"
   >
     <AppHeaderCenter />
 
     <template #left>
       <AppHeaderLeft />
+      <AppHeaderKeys class="max-lg:hidden" />
     </template>
 
     <template #right>
@@ -36,7 +38,7 @@ const { announcement } = usePackageManager()
       <AppHeaderCTA />
 
       <template v-if="isAssistantEnabled">
-        <LazyAssistantChat />
+        <LazyAssistantChat hydrate-on-idle />
       </template>
 
       <template v-if="isEnabled && locales.length > 1">
@@ -54,15 +56,10 @@ const { announcement } = usePackageManager()
         />
       </template>
 
-      <UContentSearchButton class="lg:hidden" />
-
-      <ClientOnly v-if="!forcedColorMode">
-        <UColorModeButton />
-
-        <template #fallback>
-          <div class="h-8 w-8 animate-pulse rounded-md bg-neutral-200 dark:bg-neutral-800" />
-        </template>
-      </ClientOnly>
+      <SearchField
+        compact
+        class="lg:hidden"
+      />
     </template>
 
     <template #toggle="{ open, toggle }">

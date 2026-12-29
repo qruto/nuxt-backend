@@ -144,7 +144,7 @@ function errorMeanings() {
   return Object.fromEntries([...flat.matchAll(/^- `(\w+)` — ([\s\S]*?)(?=\n- `|\n\s*$)/gm)].map(([, code, meaning]) => [code, oneLine(meaning).replace(/^\w/, letter => letter.toUpperCase())]))
 }
 
-/** The route a docs file is served at: `docs/04.build/2.billing/6.credits/index.md` → `/docs/build/billing/credits`. */
+/** The route a docs file is served at: `docs/04.build/2.billing/6.credits.md` → `/docs/build/billing/credits`. */
 function docsRoute(file) {
   const segments = file.slice('website/content/'.length).replace(/\.md$/, '').split('/').map(segment => segment.replace(/^\d+\./, ''))
   if (segments.at(-1) === 'index') segments.pop()

@@ -192,7 +192,7 @@ describe('eject', () => {
   })
 
   it('writes the invite email the Templates page shows', async () => {
-    const page = readFileSync(join(import.meta.dirname, '../../website/content/docs/04.build/3.email/2.templates/index.md'), 'utf8')
+    const page = readFileSync(join(import.meta.dirname, '../../website/content/docs/04.build/3.email/2.templates.md'), 'utf8')
     const shown = page.match(/```ts \[backend\/emails\/invite\.ts\]\n([\s\S]*?)```/)![1]!
     await eject(root, 'email:invite')
     expect(read('backend/emails/invite.ts').replace(`@${version}`, '@0.2.0')).toBe(shown)

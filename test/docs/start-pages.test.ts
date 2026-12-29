@@ -124,7 +124,7 @@ describe('the Start tab', () => {
   const ROUTES = [
     '/docs/start',
     '/docs/start/quickstart',
-    '/docs/start/feature-map',
+    '/docs/reference/feature-map',
     '/docs/start/roadmap',
     '/docs/start/installation',
     '/docs/start/templates',
@@ -161,7 +161,7 @@ describe('the Start tab', () => {
     const intro = read(contentFile('/docs/start'))
     for (const heading of ['Day one', 'Is it for you', 'What it is not']) expect(intro).toContain(`\n## ${heading}\n`)
     expect(intro).toContain('(/docs/reference/capabilities#what-powers-each)')
-    expect(intro).toContain('to="/docs/start/feature-map"')
+    expect(intro).toContain('to="/docs/reference/feature-map"')
     expect(intro).toContain('(/docs/start/roadmap)')
   })
 

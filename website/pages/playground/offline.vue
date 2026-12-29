@@ -31,12 +31,9 @@ const retry = returnPath(useRoute().query.from)
         v-if="configured"
         class="grid gap-2"
       >
-        <EngravedTitle
-          as="h1"
-          text="The backend is not answering"
-          size="sm"
-          class="font-display text-2xl font-bold"
-        />
+        <h1 class="emb font-display text-2xl leading-tight font-bold">
+          The backend is not answering
+        </h1>
         <p
           v-if="local"
           class="text-(--ink-dim)"
@@ -58,12 +55,9 @@ const retry = returnPath(useRoute().query.from)
         v-else
         class="grid gap-2"
       >
-        <EngravedTitle
-          as="h1"
-          text="No backend on this deployment"
-          size="sm"
-          class="font-display text-2xl font-bold"
-        />
+        <h1 class="emb font-display text-2xl leading-tight font-bold">
+          No backend on this deployment
+        </h1>
         <p class="text-(--ink-dim)">
           This build serves the docs only — it was made without a Convex
           deployment, so the live demos have nothing to talk to. The playground

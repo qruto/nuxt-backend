@@ -2,7 +2,7 @@
 /**
  * Every part of the vocabulary on one page (design.md §Parts), served by
  * `nuxt dev` only: nuxt.config.ts ignores this file in production builds.
- * Toggle the theme with Docus's switch or `?qa=dark` / `?qa=light`, and
+ * Pick the theme with `?qa=dark` or `?qa=light`, and
  * check `?qa=contrast` for the relief kill-switch. test/docs/design-parts.test.ts
  * fails when a part is declared but missing here.
  */
@@ -10,7 +10,9 @@ definePageMeta({ layout: false, header: false, footer: false })
 useSeoMeta({ title: 'Parts', robots: 'noindex, nofollow' })
 
 const pressed = ref(true)
-const detent = ref('auth')
+const flipped = ref(true)
+const level = ref(40)
+const CODE = ['import { config } from \'./config.generated\'', 'export * from \'nuxt-backend/api\''] as const
 </script>
 
 <template>
@@ -18,11 +20,9 @@ const detent = ref('auth')
     <div class="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-12">
       <header class="grid gap-3">
         <span class="stamp">nuxt-backend.dev · dev only</span>
-        <EngravedTitle
-          as="h1"
-          text="Parts"
-          class="text-6xl font-extrabold uppercase"
-        />
+        <h1 class="emb font-display text-6xl leading-none font-bold">
+          Parts
+        </h1>
         <p class="max-w-[68ch] text-(--ink-dim)">
           The vocabulary every page is built from: faces, wells, chrome, relief, keys, lights and the LCD. Each is one class; modifiers set what the part reads.
         </p>
@@ -90,9 +90,14 @@ const detent = ref('auth')
           <span class="flex gap-2">
             <Key
               size="nav"
+              class="k-flat"
               to="/__parts"
+            >k-flat</Key>
+            <Key
+              size="nav"
+              class="k-flat"
+              to="/docs"
             >Docs</Key>
-            <Key size="nav">Playground</Key>
           </span>
         </div>
         <div class="min-w-0">
@@ -114,19 +119,6 @@ const detent = ref('auth')
           Relief
         </h2>
         <div class="plaque grid gap-5 p-6">
-          <span
-            class="cut-deep font-display text-6xl font-bold uppercase [font-stretch:118%]"
-            data-text="cut-deep: the hero"
-          >cut-deep: the hero</span>
-          <EngravedTitle
-            text="The backend, machined"
-            class="text-5xl font-extrabold uppercase [font-stretch:118%]"
-          />
-          <EngravedTitle
-            size="sm"
-            text="cut-sm: a page title"
-            class="text-3xl font-bold"
-          />
           <p class="emb text-3xl font-bold">
             emb: a section title
           </p>
@@ -256,36 +248,170 @@ const detent = ref('auth')
 
       <section class="grid gap-4">
         <h2 class="stamp">
-          The LCD and the console
+          The LCD
         </h2>
-        <Console>
-          <template #display>
-            <Lcd label="doctor output">
-              <div class="lcd-row">
-                <span class="pxled led-ok" /><span class="px text-xl">auth ......... ok</span>
-              </div>
-              <div class="lcd-row">
-                <span class="pxled led-warn" /><span class="px led-warn text-xl">billing ...... webhook secret unset</span>
-              </div>
-              <div class="lcd-row">
-                <span class="pxled led-err" /><span class="px led-err text-xl">email ........ domain unverified</span>
-              </div>
-            </Lcd>
-          </template>
-          <template #dial>
-            <Dial
-              v-model="detent"
-              :options="[{ value: 'auth', label: 'Auth' }, { value: 'billing', label: 'Billing' }, { value: 'email', label: 'Email' }]"
-              label="Service"
-            />
-          </template>
-          <template #keys>
-            <Key signal="go">
-              Init
+        <Lcd label="doctor output">
+          <div class="lcd-row">
+            <span class="pxled led-ok" /><span class="px text-xl">auth ......... ok</span>
+          </div>
+          <div class="lcd-row">
+            <span class="pxled led-warn" /><span class="px led-warn text-xl">billing ...... webhook secret unset</span>
+          </div>
+          <div class="lcd-row">
+            <span class="pxled led-err" /><span class="px led-err text-xl">email ........ domain unverified</span>
+          </div>
+          <div class="mt-4 flex gap-1.5">
+            <Key
+              size="xs"
+              pressed
+            >
+              down
             </Key>
-            <Key>Doctor</Key>
-          </template>
-        </Console>
+            <Key size="xs">
+              a key on the glass
+            </Key>
+          </div>
+        </Lcd>
+      </section>
+
+      <section class="grid gap-4">
+        <h2 class="stamp">
+          The screens
+        </h2>
+        <div class="grid gap-8 md:grid-cols-2">
+          <div class="lcd lcd-cast grid gap-4 p-5">
+            <p class="relative w-fit text-7xl leading-none">
+              <span
+                class="px px-ghost"
+                aria-hidden="true"
+              >888</span><span class="px px-big absolute inset-0 text-end">72</span>
+            </p>
+            <p class="px px-soft text-2xl">
+              A tone under the title
+            </p>
+            <ul class="series text-(--lcd-ink)">
+              <li
+                v-for="name in ['A few names', 'on one line', 'a pixel between two']"
+                :key="name"
+              >
+                {{ name }}
+              </li>
+            </ul>
+            <p class="power-on text-xl">
+              <span class="px">$ npx nuxt-backend dev</span><span class="caret" />
+            </p>
+          </div>
+          <div class="lcd lcd-warn grid content-between gap-4 p-5">
+            <p class="px text-4xl leading-none">
+              experimental
+            </p>
+            <div class="slot flex items-center justify-between p-(--gap) ps-5 font-mono text-xl [--gap:8px] [--slot-r:18px]">
+              npx a-command
+              <CopyKey
+                text="npx a-command"
+                name="command"
+              />
+            </div>
+            <div class="dots h-20" />
+            <p class="text-sm text-(--lcd-ink)">
+              Reading text on the glass, without a glow.
+            </p>
+          </div>
+        </div>
+        <div class="lcd lcd-page p-5">
+          <p class="text-sm text-(--lcd-ink)">
+            A screen read line by line: code, a menu, the search.
+          </p>
+        </div>
+        <div class="lcd lcd-bare p-5">
+          <span class="px text-2xl">A screen from edge to edge</span>
+        </div>
+        <label class="flex items-center gap-3 font-mono text-sm">
+          <input
+            v-model="flipped"
+            type="checkbox"
+            role="switch"
+            class="flip"
+          >
+          pause_checkout
+        </label>
+        <input
+          v-model.number="level"
+          type="range"
+          min="0"
+          max="100"
+          class="fader max-w-sm"
+          aria-label="Share of people"
+          :style="{ '--level': level / 100 }"
+        >
+        <pre class="lines slot p-4 font-mono text-sm"><span
+          v-for="(code, index) in CODE"
+          :key="code"
+          class="line block"
+          :line="index + 1"
+          :data-lit="index === 1 ? '' : undefined"
+        >{{ code }}</span></pre>
+        <div class="lcd overflow-hidden p-5">
+          <span class="sail pxled block" />
+          <span class="swell block h-1 bg-[linear-gradient(90deg,var(--ok-lit)_4px,transparent_0)] bg-[length:var(--run)_100%] [--run:28px]" />
+          <svg
+            viewBox="0 0 100 10"
+            class="h-4 w-full"
+            aria-hidden="true"
+          ><path
+            class="trace stroke-(--ok-lit)"
+            d="M0 5H100"
+            pathLength="1"
+          /></svg>
+        </div>
+        <span class="digit grid size-8 place-items-center text-xl font-bold">1</span>
+        <span class="recede plaque p-4">Tilts away as it leaves</span>
+        <div class="flex flex-wrap gap-3">
+          <span class="lcd px lcd-hue hue-green p-4">Access</span>
+          <span class="lcd px lcd-hue hue-cyan p-4">Data</span>
+          <span class="lcd px lcd-hue hue-orange p-4">Customers</span>
+          <span class="lcd px lcd-hue hue-pink p-4">Operations</span>
+          <span class="lcd px lcd-hue hue-red p-4">Problems</span>
+          <span class="cap size-14 [--cap:#635bff]" />
+        </div>
+        <div class="socket hue-orange max-w-sm">
+          <span class="lcd px lcd-hue p-6">A screen and its keys, level</span>
+          <div class="bank grid-flow-row! grid-cols-3">
+            <p class="col-span-3 px-5 py-3 text-sm">
+              What is no key has the same face.
+            </p>
+            <button
+              v-for="key in ['One', 'Two', 'Off']"
+              :key="key"
+              type="button"
+              class="k"
+              :aria-pressed="key === 'Two'"
+              :disabled="key === 'Off'"
+            >
+              {{ key }}
+            </button>
+          </div>
+        </div>
+        <div class="lcd max-w-sm p-5">
+          <ul class="menu grid">
+            <li
+              v-for="row in ['A row', 'The row under the pointer']"
+              :key="row"
+              data-slot="item"
+              :data-highlighted="row === 'A row' ? undefined : ''"
+              class="relative z-0 p-2 before:absolute before:inset-px before:-z-1 before:rounded-md"
+            >
+              {{ row }}
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="groove bay">
+        <h2 class="rise emb font-display text-4xl font-bold">
+          A section's groove, margins and heading
+        </h2>
+        <p>The rest of it, one item away.</p>
       </section>
     </div>
   </main>

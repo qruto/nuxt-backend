@@ -8,7 +8,7 @@ navigation:
   icon: i-lucide-compass
 ---
 
-A new app already sends email: sign-in codes, a welcome, invitations. It also has an inbox where people see what happened while they were away. You add your own messages with one call:
+A new app comes with its first emails: sign-in codes, a welcome, invitations. It also has an inbox where people see what happened while they were away. You add your own messages with one call:
 
 ```ts [backend/strips.ts]
 await backend.email.send(ctx, {
@@ -18,9 +18,11 @@ await backend.email.send(ctx, {
 })
 ```
 
-There is nothing to set up to begin. In development, sign-in codes print in your terminal. When you want to send real email, add a [Resend](/docs/build/email/resend) key.
+You don't need to set anything up to start: in development, sign-in codes print in your terminal. Every other email needs a [Resend](/docs/build/email/resend) key.
 
 ## What is sent for you
+
+These messages go out without any code of yours. The last column links to the page that changes them:
 
 | Message | When | Change it |
 |---|---|---|
@@ -100,6 +102,6 @@ This list is made from the code. Each name links to its reference.
 ## Not included
 
 - **Sending from the browser.** No public function takes a recipient. If one did, anyone could send mail from your domain to any address.
-- **Writing to people a user names.** Apart from invitations and gifts, the app never emails someone without an account because a user asked it to.
+- **Writing to someone a member names.** Apart from invitations and gifts, the app never emails a person without an account because a member asked it to.
 - **Your billing provider's emails.** Receipts and payment reminders stay with the provider, so people get each of them once.
 - **Legal advice.** [Follow email law](/docs/ship/compliance/email-law) lists the duties that come with marketing email.

@@ -2,9 +2,11 @@
 import { DOCS_VERSION } from '~~/shared/docs-version'
 
 /**
- * The release line these docs describe, as a chip with its light: amber
- * while the line is not on npm yet, green once `DOCS_VERSION.released`
- * flips. Its menu leads to the release pages and the package.
+ * The release line these docs describe: lettering with an arrow, like the
+ * places at the left, because its menu leads somewhere, to the release pages,
+ * npm and GitHub. It sets nothing, which is what the field beside it is for
+ * (PmMenu.vue). An amber light stands before a line that is not on npm yet
+ * (`DOCS_VERSION.released`).
  */
 const { github } = useAppConfig()
 const repository = github ? github.url : undefined
@@ -31,10 +33,18 @@ const items = [
   >
     <button
       type="button"
-      class="k k-xs"
+      class="k k-nav k-flat gap-1.5! normal-case! tracking-normal! [--k-fs:13px]"
     >
-      <Led :tone="DOCS_VERSION.released ? 'ok' : 'warn'" />
-      v{{ DOCS_VERSION.line }}<span class="sr-only">, {{ status }}</span>
+      <Led
+        v-if="!DOCS_VERSION.released"
+        tone="warn"
+      />
+      <span>v{{ DOCS_VERSION.line }}</span><span class="sr-only">, {{ status }}</span>
+      <UIcon
+        name="i-lucide-chevron-down"
+        class="size-3.5"
+        aria-hidden="true"
+      />
     </button>
   </UDropdownMenu>
 </template>

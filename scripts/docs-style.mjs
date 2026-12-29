@@ -7,9 +7,9 @@
  * (DevTools, OAuth), code, or a quoted string (an error message or a log line,
  * quoted as it reads). Fenced code is never touched.
  *
- * `pnpm docs:style` rewrites the files; test/docs/docs-style.test.ts fails
- * while any of them would change, so a rebase that brings old headings back
- * only needs the command re-run.
+ * `pnpm docs:style` rewrites the files, and lists the prose and the samples
+ * that are too long to read in one go (LIMITS), which only a writer can fix.
+ * test/docs/page-contract.test.ts fails while either has work left.
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -32,6 +32,15 @@ export const PROPER_NOUNS = [
 
 /** Pages written by a generator: their headings come from elsewhere. */
 const GENERATED = [/\/10\.reference\/10\.api\//, /\/07\.operate\/9\.releases\/[12]\.(?:changelog|stability)\.md$/]
+
+/** What a reader takes in at once: words in a sentence, sentences in a paragraph, lines in a code sample. */
+export const LIMITS = { sentence: 30, paragraph: 5, sample: 35 }
+
+/** Words that say how a reader should feel about a step, or that add nothing. Quoted, they are someone else's. */
+const FILLER = /\b(?:easy|easily|simple|simply|quick|quickly|very|just|really|the user)\b/gi
+
+/** Pages whose prose is the code's own: the label defaults, and what `doctor` prints. The release notes keep their words. */
+const QUOTED = [/\/05\.configuration\/5\.labels\.md$/, /\/10\.reference\/[^/]+\/1\.diagnostics\.md$/, /\/07\.operate\/9\.releases\//]
 
 /** Sentence case for one line of title text. */
 export function sentenceCase(text) {
@@ -90,6 +99,56 @@ export function styled(file, text) {
   }).join('\n')
 }
 
+/** What is too long, or filler, in one line of prose: a paragraph, or a list item. */
+function proseFindings(line) {
+  if (/^\s*(?:[|#<]|::|[a-z-]+: )/.test(line)) return []
+  const text = line.replace(/`[^`]*`/g, 'x').replace(/\]\([^)]*\)/g, ']').replace(/\*\*/g, '')
+  const item = /^\s*(?:[-*]|\d+\.)\s+/.exec(text)?.[0] ?? ''
+  const sentences = text.slice(item.length).split(/(?<=[.!?:])\s+(?=[A-Z`x[*])/)
+  return [
+    ...sentences.map(sentence => sentence.split(/\s+/).length).filter(words => words > LIMITS.sentence).map(words => `a sentence of ${words} words`),
+    ...!item && sentences.length > LIMITS.paragraph ? [`a paragraph of ${sentences.length} sentences`] : [],
+    ...(text.replace(/"[^"]*"/g, '').match(FILLER) ?? []).map(word => `"${word}"`),
+  ]
+}
+
+/** What is wrong with a code sample of so many lines; `Infinity` for a fence that never closes. */
+function sampleFindings(length) {
+  if (length === Infinity) return ['a sample that never closes']
+  return length > LIMITS.sample ? [`a sample of ${length} lines`] : []
+}
+
+/** The hand-written lines of a page with their numbers, a code sample as one line and its `length`. */
+function* handWritten(lines) {
+  let generated = false
+  for (let index = lines.indexOf('---', 1) + 1; index < lines.length; index++) {
+    const line = lines[index]
+    const at = index + 1
+    if (line.startsWith('<!-- generated:')) generated = true
+    if (line.startsWith('<!-- /generated:')) generated = false
+    const fence = /^\s*(`{3,})/.exec(line)?.[1]
+    if (fence) {
+      const close = lines.slice(at).findIndex(each => /^\s*`+\s*$/.test(each) && each.trim().length >= fence.length)
+      index = close === -1 ? Infinity : at + close
+    }
+    if (!generated) yield { at, line, length: fence && index - at }
+  }
+}
+
+/**
+ * What a hand-written page asks its reader to take in at once: sentences,
+ * paragraphs and samples over LIMITS, and filler words, as `<line>: <what>`.
+ * A paragraph is one line, as everywhere in the docs. Tables, headings,
+ * components and generated regions are left alone.
+ */
+export function wordy(file, text) {
+  if (!file.endsWith('.md') || QUOTED.some(pattern => pattern.test(`/${file}`))) return []
+  return [...handWritten(text.split('\n'))].flatMap(({ at, line, length }) => {
+    const found = length === undefined ? proseFindings(line) : sampleFindings(length)
+    return found.map(what => `${at}: ${what}`)
+  })
+}
+
 /**
  * Every hand-written docs file the style applies to: tracked or new (not
  * ignored), and still on disk, so a page added or moved and not yet
@@ -112,6 +171,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       writeFileSync(path, next)
       changed++
     }
+    for (const what of wordy(file, next)) console.log(`${file}:${what}`)
   }
   console.log(`docs-style: ${changed} file(s) restyled`)
 }

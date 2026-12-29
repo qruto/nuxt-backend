@@ -89,7 +89,7 @@ describe('pages ahead of the code', () => {
 describe('the Feature map', () => {
   const map = read(FEATURE_MAP_FILE)
   const sections = [...map.matchAll(/^## (.+)$/gm)].map(([, title]) => title!)
-  const legend = map.slice(map.indexOf('## Statuses')).split('\n\n')[1]!.split('\n').slice(2).map(line => line.split('|')[1]!.trim())
+  const legend = map.slice(map.indexOf('| Status |', map.indexOf('## Statuses'))).split('\n\n')[0]!.split('\n').slice(2).map(line => line.split('|')[1]!.trim())
 
   it('is the page the chips link to, with the anchor they name', () => {
     expect(contentRoute(FEATURE_MAP_FILE)).toBe(FEATURE_MAP)

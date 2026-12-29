@@ -13,14 +13,17 @@ const { activePromotion: promotion } = usePricing({ discount: LAUNCH_CODE })
 </script>
 
 <template>
-  <div class="page">
+  <div class="page cover">
     <h1>Panels</h1>
     <p>
       Turn an idea and a photo into a three-panel comic strip, drawn by a
       model, and share it by a link anyone can open.
     </p>
     <p>
-      <NuxtLink :to="{ name: 'strips' }">
+      <NuxtLink
+        :to="{ name: 'strips' }"
+        class="primary"
+      >
         {{ isSignedIn ? 'Open your strips' : 'Sign in to start a strip' }}
       </NuxtLink>
     </p>
@@ -29,7 +32,7 @@ const { activePromotion: promotion } = usePricing({ discount: LAUNCH_CODE })
         Studio, paid monthly, is {{ promotion.percentOff }}% off for the first {{ promotion.months }} months
       </NuxtLink>
     </p>
-    <p>
+    <p class="muted">
       Panels is the app the
       <a href="https://nuxt-backend.dev/docs/start/tutorial">nuxt-backend tutorial</a>
       builds, part by part.

@@ -18,7 +18,8 @@ const SHADOWS: Record<string, [upstream: string, sha256: string]> = {
   'website/components/app/AppHeader.vue': ['app/components/app/AppHeader.vue', '34c4def5643765d0'],
   'website/components/app/AppHeaderBody.vue': ['app/components/app/AppHeaderBody.vue', '58af51854f28f7ef'],
   'website/components/app/AppHeaderBottom.vue': ['app/components/app/AppHeaderBottom.vue', '740c40e029b39e51'],
-  'website/components/app/AppHeaderBottomRight.vue': ['app/components/app/AppHeaderBottomRight.vue', 'acc43dd168ab619a'],
+  'website/components/app/AppHeaderCenter.vue': ['app/components/app/AppHeaderCenter.vue', '751e13685a23587e'],
+  'website/components/app/AppFooterRight.vue': ['app/components/app/AppFooterRight.vue', 'd22468fa7c49a8a6'],
   'website/components/app/AppHeaderCTA.vue': ['app/components/app/AppHeaderCTA.vue', 'acc43dd168ab619a'],
   'website/components/app/AppHeaderLogo.vue': ['app/components/app/AppHeaderLogo.vue', '3cf724a235c0c06f'],
   'website/components/app/AppSearch.vue': ['app/components/app/AppSearch.vue', 'b022ce21b9eb057f'],
@@ -36,6 +37,7 @@ const DEPENDS: Record<string, [reliedOn: string, sha256: string]> = {
   'app/components/app/AppHeaderLeft.vue': ['the logo link\'s only accessible name, `header.title`: AppHeaderLogo\'s mark is hidden from assistive technology and its wordmark drops out below 420px', '02b3f61019af6548'],
   'app/templates/landing.vue': ['the homepage\'s <title> and social card, both from `seo.title` (SITE.seoTitle)', '722a1fe5604e8a80'],
   'app/error.vue': ['website/error.vue, which imports it by this path (Docus has no exports map) for every error but the page guard\'s 403, with the one `error` prop', 'abc0ccea3d9bbbfb'],
+  'modules/assistant/runtime/components/AssistantFloatingInput.vue': ['app.css, which finds its form by `pointer-events-none` and styles the `input` and the `button` in it', '3362e80aaf7c0f7c'],
   'server/api/__sitemap__/urls.ts': ['the sitemap\'s `lastmod`, read from `meta.modifiedAt`, which modules/docs-pages.ts stamps', '52eb23417d3584e6'],
 }
 

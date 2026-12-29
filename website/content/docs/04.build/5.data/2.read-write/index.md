@@ -11,7 +11,7 @@ navigation:
   icon: i-lucide-zap
 ---
 
-Your backend functions come in three kinds, and each has a composable:
+A page calls your backend functions through composables, and what it reads stays up to date by itself. Functions come in three kinds, and each has its own composable:
 
 | Function | What it's for | Call it with |
 |---|---|---|
@@ -67,7 +67,7 @@ const strip = useQuery(api.strips.get, () => (selected.value ? { id: selected.va
 
 **Skip a `user`, `member` or `admin` query until `useAuth().isAuthenticated` is `true`,** as in the first example. When a page loads, the session is known a moment before the connection to the backend is signed in. A query sent in that moment is refused as `unauthenticated`. The package's own composables already wait.
 
-**`useAsyncQuery` on a server-rendered page needs no such guard:** the server reads as the signed-in person. Don't add one there, because `isAuthenticated` is `false` on the server, so the server would read nothing. A page that renders only in the browser (`ssr: false`) does need the same `'skip'`. Without it, `unauthenticated` shows for a moment before the data.
+**[`useAsyncQuery`](/docs/build/data/read-write/server-rendering) on a server-rendered page needs no such guard:** the server reads as the signed-in person. Don't add one there: `isAuthenticated` is `false` on the server, which would then read nothing. A page that renders only in the browser (`ssr: false`) does need the same `'skip'`. Without it, `unauthenticated` shows for a moment before the data.
 
 ### When a query fails
 
@@ -174,6 +174,8 @@ export const listPaginated = member.query({
 })
 ```
 
+On the page, `usePaginatedQuery` loads the first 20 rows, and `loadMore` adds the next 20:
+
 ```vue [app/components/AllStrips.vue]
 <script setup lang="ts">
 import { api } from '#backend/api'
@@ -211,7 +213,7 @@ strips: defineTable({
   .searchIndex('search_title', { searchField: 'title', filterFields: ['workspaceId'] }),
 ```
 
-`filterFields` are the fields a search can be limited by. Then search with `search` from `nuxt-backend/data`. It checks the names of your index and fields as you type:
+`filterFields` are the fields a search can be limited by. Then search with `search` from `nuxt-backend/data`. TypeScript checks the names of your index and fields as you type:
 
 ```ts [backend/strips.ts]
 import { search } from 'nuxt-backend/data'
@@ -251,7 +253,7 @@ const { results, isLoading, error } = useSearch(api.strips.find, term)
 
 Convex matches whole words, and the beginning of the last one. The best matches come first, and one search reads at most 1,024 rows ([limits](https://docs.convex.dev/search/text-search#limits)).
 
-For data that everyone may read, `backend.search.define` writes the whole query for you. It takes `{ query, limit }`:
+For data that everyone may read, `backend.search.define` writes the whole query for you. The function it makes takes `{ query, limit }`:
 
 ```ts [backend/posts.ts]
 import { backend } from './backend'
