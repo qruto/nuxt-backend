@@ -193,6 +193,9 @@ export interface HomeWire {
   count: number
   unit: string
   what: string
+  /** The page about it, and what that page covers in a few words. */
+  docs: string
+  about: string
   /** What it brings, part by part: a group of functions with its size, or a name an app writes with what it does. */
   parts: ReadonlyArray<{ name: string, count: number } | { name: string, what: string }>
 }
@@ -205,6 +208,8 @@ export const HOME_WIRES: readonly HomeWire[] = [
     count: HOME_FUNCTIONS,
     unit: 'functions',
     what: 'Written for you and deployed with your app: sign-in, billing, email, files and the admin console.',
+    docs: '/docs/reference/backend',
+    about: 'the packaged functions',
     parts: FUNCTION_GROUPS.map(({ name, domains }) => ({ name, count: domains.reduce((sum, domain) => sum + FACTS.functions[domain], 0) })),
   },
   {
@@ -213,6 +218,8 @@ export const HOME_WIRES: readonly HomeWire[] = [
     count: 1,
     unit: 'call',
     what: 'Your paths, brand and labels are in it already. Add a key to turn on more.',
+    docs: '/docs/reference/backend#the-options',
+    about: 'the options of defineBackend',
     parts: [
       { name: 'billing', what: 'Plans, credits and checkout' },
       { name: 'ai', what: 'Model calls paid in credits' },
@@ -228,6 +235,8 @@ export const HOME_WIRES: readonly HomeWire[] = [
     count: 3,
     unit: 'builders',
     what: 'For the functions you write, each named for who may call them.',
+    docs: '/docs/build/auth/access#pick-a-builder',
+    about: 'who may call a function',
     parts: [
       { name: 'user', what: 'Anyone signed in' },
       { name: 'member', what: 'A member of the active workspace' },

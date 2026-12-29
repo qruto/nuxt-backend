@@ -26,11 +26,12 @@ const arc = (index: number, count: number) => ({ 'pathLength': count * 10, 'stro
   <section class="groove bay">
     <div class="grid grid-cols-[minmax(0,1fr)] items-center gap-(--space-item) lg:grid-cols-2 xl:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
       <div class="grid gap-(--space-part) lg:order-last">
-        <HomeSectionHead
-          title="One command checks it all"
-          to="/docs/test/doctor"
-        >
-          <code>doctor</code> reads your project, your deployment and your providers, and names the next step.
+        <HomeSectionHead title="One command checks it all">
+          <code>doctor</code> reads your project, your deployment and your providers, and
+          <DocsLink
+            to="/docs/test/doctor"
+            words="names the next step"
+          />.
           Add <code class="whitespace-nowrap">--fix</code>, and it makes the change once you agree.
         </HomeSectionHead>
         <HomeCommandLine

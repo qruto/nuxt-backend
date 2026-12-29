@@ -6,7 +6,8 @@ import { COPY_ICONS } from '~~/shared/pixels'
  * The billing providers as a choice: four marks, each a cap in its maker's
  * own colour, over the one thing a choice changes, a variable. Under it a
  * lamp for each thing the provider's adapter supports, lit or dark, and said
- * in words to a screen reader. The answers are the capability matrix's, read
+ * in words to a screen reader, and a book that opens the picked provider's
+ * page (Manual.vue). The answers are the capability matrix's, read
  * from the registry the server checks before it calls a provider; the docs
  * have the matrix whole.
  */
@@ -25,12 +26,12 @@ const lamps = computed(() => HOME_PROVIDER_ROWS.map(row => ({ short: row.short, 
 <template>
   <section class="groove bay">
     <div class="grid grid-cols-[minmax(0,1fr)] items-center gap-(--space-item) lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <HomeSectionHead
-        title="Pick your billing provider"
-        to="/docs/build/billing/providers"
-      >
-        {{ inWordsCapitalized(HOME_PROVIDERS.length) }} merchants of record: each sells in its own name and remits the
-        sales tax. One variable picks yours. Your code stays the same.
+      <HomeSectionHead title="Pick your billing provider">
+        <DocsLink
+          to="/docs/build/billing/providers"
+          :words="`${inWordsCapitalized(HOME_PROVIDERS.length)} merchants of record`"
+        />:
+        each sells in its own name and remits the sales tax. One variable picks yours. Your code stays the same.
       </HomeSectionHead>
 
       <div class="rise lcd p-2">
@@ -69,19 +70,25 @@ const lamps = computed(() => HOME_PROVIDER_ROWS.map(row => ({ short: row.short, 
             <span class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-sm text-(--lcd-ink)">BILLING_PROVIDER=<span>{{ picked.standard ? 'Default' : 'Experimental' }}</span></span>
             <span class="px px-big text-[clamp(5rem,10vw,8.5rem)] leading-[0.76]">{{ picked.id }}</span>
           </p>
-          <ul class="flex flex-wrap gap-x-6 gap-y-3">
-            <li
-              v-for="lamp in lamps"
-              :key="lamp.short"
-              class="flex items-center gap-2 text-sm text-(--lcd-ink)"
-            >
-              <HomePixels
-                :icon="lamp.supported ? COPY_ICONS.copied : COPY_ICONS.failed"
-                class="size-3.5"
-                :class="{ 'opacity-45': !lamp.supported }"
-              /><span>{{ lamp.short }}<span class="sr-only">: {{ lamp.text }}</span></span>
-            </li>
-          </ul>
+          <div class="flex items-end justify-between gap-6">
+            <ul class="flex flex-wrap gap-x-6 gap-y-3">
+              <li
+                v-for="lamp in lamps"
+                :key="lamp.short"
+                class="flex items-center gap-2 text-sm text-(--lcd-ink)"
+              >
+                <HomePixels
+                  :icon="lamp.supported ? COPY_ICONS.copied : COPY_ICONS.failed"
+                  class="size-3.5"
+                  :class="{ 'opacity-45': !lamp.supported }"
+                /><span>{{ lamp.short }}<span class="sr-only">: {{ lamp.text }}</span></span>
+              </li>
+            </ul>
+            <HomeManual
+              :to="`/docs/build/billing/providers/${picked.id}`"
+              :about="picked.name"
+            />
+          </div>
         </div>
       </div>
     </div>

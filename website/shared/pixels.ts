@@ -42,7 +42,7 @@ export const COPY_ICONS = {
   failed: icon('......... .#.....#. ..#...#.. ...#.#... ....#.... ...#.#... ..#...#.. .#.....#. .........'),
 } as const
 
-/** Where a title leads (components/DocsLink.vue): an arrow, seven dots by seven. */
+/** Where a title leads (components/home/Words.vue): an arrow, seven dots by seven. */
 export const GO_ICON = icon('...#... ....#.. .....#. ####### .....#. ....#.. ...#...')
 
 /** A container ship under way: the closing's "Ship". */
