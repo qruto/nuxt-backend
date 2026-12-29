@@ -524,7 +524,8 @@ describe('a gift bought on a deployment the provider sends no webhooks to', () =
     const open = () => ada.action(fn<'action'>('backend:createCheckout'), { pack: 'credits500', origin: SITE, successUrl: `${SITE}/billing` }) as Promise<{ url: string }>
     const { url } = await open()
     const checkoutId = new URL(url).pathname.split('/').at(-1)!
-    await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
+    const paid = await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
+    const key = new URL(paid.headers.get('location')!, FAKE).searchParams.get('checkout_return')!
     await settle()
     orderOf(checkoutId).status = 'pending'
     // A second click while the payment clears: refused, never the paid page again.
@@ -545,6 +546,18 @@ describe('a gift bought on a deployment the provider sends no webhooks to', () =
     expect(asked).toHaveLength(1)
     await t.action(internalFn('backend:runBillingEffects'), {})
     expect(asked).toHaveLength(1)
+
+    // A bank debit may take two weeks: the checkout stays held, and is then let go with no word of an abandonment.
+    const lapsed = Date.now()
+    const held = async (days: number) => {
+      while (Date.now() < lapsed + days * 24 * 60 * 60_000) {
+        vi.setSystemTime(Date.now() + 24 * 60 * 60_000)
+        await t.action(internalFn('backend:runBillingEffects'), {})
+      }
+      return (await t.query(components.backend.records.checkoutOf, { key }))?.status
+    }
+    expect(await held(5)).toBe('open')
+    expect(await held(15)).toBe('expired')
   })
 
   test('settles only the caller\'s own gift', async () => {

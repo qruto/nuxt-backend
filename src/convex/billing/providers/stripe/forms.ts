@@ -8,6 +8,17 @@ import { stripeListed, stripeObject } from './read.js'
 
 type Raw = Record<string, unknown>
 
+/** The languages Checkout is shown in: https://docs.stripe.com/api/checkout/sessions/create#create_checkout_session-locale (read 2026-12-29). */
+const LOCALES = ['ar', 'bg', 'cs', 'da', 'de', 'el', 'en', 'en-GB', 'es', 'es-419', 'et', 'fi', 'fil', 'fr', 'fr-CA', 'he', 'hr', 'hu', 'id', 'it', 'ja', 'ko', 'lt', 'lv', 'ms', 'mt', 'nb', 'nl', 'pl', 'pt', 'pt-BR', 'ro', 'ru', 'sk', 'sl', 'sv', 'th', 'tr', 'vi', 'zh', 'zh-HK', 'zh-TW']
+
+/** A language tag as Checkout takes one: itself, else its language without the region, else the browser's (`auto`). */
+function stripeLocale(tag: string | undefined): string | undefined {
+  if (!tag) return undefined
+  const known = (wanted: string | undefined) => LOCALES.find(locale => locale.toLowerCase() === wanted)
+  const wanted = tag.toLowerCase().replaceAll('_', '-')
+  return known(wanted) ?? known(wanted.split('-')[0]) ?? 'auto'
+}
+
 /**
  * A Checkout Session under Managed Payments. The entity rides in the
  * metadata of the session and of what it makes (the subscription, or the
@@ -27,7 +38,7 @@ export function stripeCheckoutForm(input: CheckoutInput, discount: Raw | undefin
     client_reference_id: input.entity.id,
     // A one-time buyer needs a customer too, for the portal and for a refund's receipt later.
     ...(input.customerId ? { customer: input.customerId } : { customer_email: input.entity.email, customer_creation: subscription ? undefined : 'always' }),
-    locale: input.locale,
+    locale: stripeLocale(input.locale),
     metadata,
     // Stripe's own is a day: a trial's page ends while the trial is held for it.
     expires_at: subscription && input.trialDays ? Math.floor((Date.now() + TRIAL_CHECKOUT_MS) / 1000) : undefined,

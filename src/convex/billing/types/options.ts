@@ -94,7 +94,7 @@ export interface Order {
   subscriptionId: string | null
   /** The number on its invoice: Polar's, and Stripe's for a subscription's charge; `null` where the provider gives none with the order. */
   invoiceNumber: string | null
-  /** Whether `backend.billing.getInvoiceUrl` has an invoice to link. Not on Creem, which emails each receipt. */
+  /** Whether `backend.billing.getInvoiceUrl` has an invoice to link. Not on Creem, which emails each receipt, nor for a one-time order on Stripe that charged nothing. */
   hasInvoice: boolean
 }
 

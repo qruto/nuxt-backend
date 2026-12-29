@@ -6525,7 +6525,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           orderId?: null | string;
           provider: "polar" | "stripe" | "dodo" | "creem";
           quiet?: boolean;
-          status: "completed" | "expired" | "unread";
+          status: "completed" | "expired" | "processing" | "unread";
         },
         boolean,
         Name

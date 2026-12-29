@@ -483,11 +483,12 @@ export const sweepCheckouts = mutation({
  * What the provider said of an open checkout (`key`), when the sweep, a
  * return or a reuse asked: `completed` (by `orderId`, where it said),
  * `expired` (abandoned, unless `quiet` or it charged nothing: `amount`),
- * or `unread`: the provider could not be asked, and it is asked again in
- * an hour. Answers whether it wrote an abandonment.
+ * `processing` (paid, its payment not settled yet: asked again in an hour,
+ * and never given up on by the sweep), or `unread`: the provider could not
+ * be asked, and it is asked again in an hour. Answers whether it wrote an abandonment.
  */
 export const settleCheckout = mutation({
-  args: { provider: vBillingProvider, key: v.string(), status: v.union(v.literal('completed'), v.literal('expired'), v.literal('unread')), orderId: v.optional(vNullableString), amount: v.optional(v.union(v.null(), v.number())), quiet: v.optional(v.boolean()) },
+  args: { provider: vBillingProvider, key: v.string(), status: v.union(v.literal('completed'), v.literal('expired'), v.literal('processing'), v.literal('unread')), orderId: v.optional(vNullableString), amount: v.optional(v.union(v.null(), v.number())), quiet: v.optional(v.boolean()) },
   returns: v.boolean(),
   handler: async (ctx, { provider, key, status, orderId, amount, quiet }) => {
     const row = await ctx.db.query('billingCheckouts').withIndex('key', q => q.eq('key', key)).first()
@@ -499,7 +500,7 @@ export const settleCheckout = mutation({
     }
     if (status === 'expired') return expireCheckout(ctx, row, now, quiet === true, amount ?? null)
     // Past the sweep's reach until the next read, and never handed out again meanwhile: a reuse asks the provider first.
-    await ctx.db.patch('billingCheckouts', row._id, { expiresAt: now + CHECKOUT_RECHECK_MS - CHECKOUT_EXPIRY_GRACE_MS, lapsedAt: row.lapsedAt ?? row.expiresAt })
+    await ctx.db.patch('billingCheckouts', row._id, { expiresAt: now + CHECKOUT_RECHECK_MS - CHECKOUT_EXPIRY_GRACE_MS, lapsedAt: status === 'processing' ? now : row.lapsedAt ?? row.expiresAt })
     return false
   },
 })
