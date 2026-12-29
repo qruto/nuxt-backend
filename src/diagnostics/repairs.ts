@@ -59,7 +59,8 @@ export const PROVIDER_SETTINGS: Repair = {
   name: 'provider settings',
   run: async ({ rootDir, prod, confirm, print, wants }) => {
     print('[nuxt-backend] doctor --fix: provider settings')
-    await fixProviderSettings(rootDir, { prod, confirm, print, billing: wants('billing'), email: wants('email') })
+    const { failed } = await fixProviderSettings(rootDir, { prod, confirm, print, billing: wants('billing'), email: wants('email') })
+    return failed.length > 0 ? { failed: true } : undefined
   },
 }
 

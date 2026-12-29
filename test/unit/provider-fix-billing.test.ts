@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixProviderSettings } from '../../src/cli/provider-fix'
+import { PROVIDER_SETTINGS } from '../../src/diagnostics/repairs'
 import { BILLING_WEBHOOK_PROVISION_EVENTS } from '#hub/catalog'
 import type { EmailSyncReport } from '../../src/convex/email/sync'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
@@ -75,7 +76,7 @@ describe('doctor --fix at the billing provider', () => {
       'Turn on the trial reminder, so a customer hears before a trial turns into a charge.',
       expect.stringMatching(/^Turn the provider's .+ customer emails back on\.$/),
     ])
-    expect(report).toEqual({ applied: ['trial-abuse'], skipped: ['trial-reminders', 'customer-emails'], reenabled: [] })
+    expect(report).toEqual({ applied: ['trial-abuse'], skipped: ['trial-reminders', 'customer-emails'], reenabled: [], failed: [] })
     expect(organization().subscriptionSettings).toMatchObject({ preventTrialAbuse: true })
     // The emails nobody confirmed stay off at the provider.
     expect(Object.values(organization().customerEmailSettings ?? { orderConfirmation: false }).every(on => on === false)).toBe(true)
@@ -108,12 +109,25 @@ describe('doctor --fix at the billing provider', () => {
     expect(lines[0]).toBe('[nuxt-backend] doctor --fix: the billing webhook endpoint stays off: its route does not answer the probe yet. Fix the route (doctor\'s billing-webhook-route), then run doctor --fix again.')
   })
 
+  it('fails the repair when the provider refuses a change, and names the one it took before', async () => {
+    disabledEndpoint()
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init)
+      return request.method === 'PATCH' && request.url.includes('/webhooks/') ? Response.json({ detail: 'Not permitted' }, { status: 403 }) : fake.handle(request)
+    })
+    const outcome = await PROVIDER_SETTINGS.run({ rootDir, prod: false, interactive: false, confirm: async ({ description }) => /trial abuse|webhook endpoint/.test(description), print, wants: capability => capability === 'billing' })
+    expect(outcome).toEqual({ failed: true })
+    expect(organization().subscriptionSettings).toMatchObject({ preventTrialAbuse: true })
+    expect(lines).toContain('[nuxt-backend] doctor --fix: billing provider: Turn on trial abuse prevention, so one customer cannot start the same trial again.')
+    expect(lines.join('\n')).toContain('the billing provider refused a change')
+  })
+
   it('leaves the provider alone without a token, or without a catalog, and asks nothing', async () => {
     const reached = vi.fn(fake.handle)
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => reached(new Request(input, init)))
     const confirm = vi.fn(async () => true)
     writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\n')
-    expect(await fixProviderSettings(rootDir, { prod: false, confirm, print, email: false })).toEqual({ applied: [], skipped: [], reenabled: [] })
+    expect(await fixProviderSettings(rootDir, { prod: false, confirm, print, email: false })).toEqual({ applied: [], skipped: [], reenabled: [], failed: [] })
     // Production's token is the shell's alone: the one in .env.local is development's.
     writeFileSync(join(rootDir, '.env.local'), 'BILLING_ACCESS_TOKEN=polar_oat_sandbox\n')
     expect((await fixProviderSettings(rootDir, { prod: true, confirm, print, email: false })).applied).toEqual([])

@@ -862,6 +862,13 @@ describe('email sync', () => {
       expect(await t.action(syncRef, { webhook: 'https://api.panels.example/email/events' })).toMatchObject({ webhook: { state: 'updated', id: 'wh_custom' } })
     })
 
+    test('leaves its own alone too for `email sync --webhook off`, and still checks the inbox', async () => {
+      sdk.webhooks.mockResolvedValue({ data: { data: [other, own] }, error: null })
+      expect(await t.action(syncRef, { webhook: 'off' })).toMatchObject({ inbox: 'found', webhook: { state: 'ok', id: null, added: [] }, todo: [] })
+      expect(sdk.webhooks).not.toHaveBeenCalled()
+      expect(sdk.webhookUpdate).not.toHaveBeenCalled()
+    })
+
     test('fails when the provider refuses the list, rather than call the webhook missing', async () => {
       sdk.webhooks.mockResolvedValue({ data: null, error: { name: 'rate_limit_exceeded', message: 'slow down', statusCode: 429 } })
       await expect(t.action(syncRef, {})).rejects.toThrow('list the webhooks')

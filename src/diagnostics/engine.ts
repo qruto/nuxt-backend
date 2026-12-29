@@ -90,6 +90,8 @@ export interface Diagnosis {
   findings: PreflightFinding[]
   report: StatusReport
   project: ProjectVersions
+  /** The capabilities the run was limited to: a repair it suggests is limited to them too. */
+  only?: readonly CapabilityName[]
 }
 
 /** The range of nuxt-backend the app's package.json asks for. */
@@ -141,6 +143,7 @@ export async function diagnose(rootDir: string, scope: DoctorScope): Promise<Dia
     findings,
     report: { deployment, status: healthStatus(states), capabilities, summary: capabilitySummary(states) },
     project: { package: requestedRange(rootDir), installed: installedVersion(rootDir), backend: null },
+    ...(scope.only?.length ? { only: scope.only } : {}),
   }
 }
 
@@ -268,11 +271,12 @@ export type DoctorEnvelope = Envelope<DoctorData>
 
 /**
  * The commands that fix a run's failing findings: `doctor --fix` when it
- * repairs one of them, and the push the function contract waits for.
+ * repairs one of them, limited to the capabilities the run covered, and
+ * the push the function contract waits for.
  */
-function nextCommands(failing: readonly Finding[], prod: boolean): string[] {
+function nextCommands(failing: readonly Finding[], { prod, only }: { prod: boolean, only: Diagnosis['only'] }): string[] {
   return [
-    ...failing.some(finding => finding.fixable) ? [`npx nuxt-backend doctor --fix${prod ? ' --prod --yes' : ''}`] : [],
+    ...failing.some(finding => finding.fixable) ? [`npx nuxt-backend doctor --fix${only ? ` --only ${only.join(',')}` : ''}${prod ? ' --prod --yes' : ''}`] : [],
     ...failing.some(finding => finding.id === 'function-contract') ? [prod ? DEPLOY_COMMAND : 'npx nuxt-backend dev'] : [],
   ]
 }
@@ -291,7 +295,7 @@ export function doctorOutcome(diagnosis: Diagnosis, { prod, repairs, failedRepai
       ...failing.map(({ id, message, fix, docs }): Failure => ({ code: id, message, fix, docs })),
       ...failedRepairs.map((name): Failure => ({ code: 'repair-failed', message: `doctor --fix: the ${name} repair failed; its progress lines say why` })),
     ],
-    next: nextCommands(failing, prod),
+    next: nextCommands(failing, { prod, only: diagnosis.only }),
   }
 }
 

@@ -45,9 +45,10 @@ export const PM_NOTE = 'Commands use npm; use your project\'s package manager.'
 /**
  * Binaries an app built on the package has installed: `npx` runs the local
  * copy, so the other managers run it too (`pnpm nuxt-backend`, `bunx
- * convex`), never `dlx`, which would download another version.
+ * convex`), never `dlx`, which would download another version: Playwright
+ * refuses to run beside a second copy of itself.
  */
-const LOCAL_BINS = new Set(['nuxt-backend', 'convex', 'nuxi', 'nuxt', 'eslint', 'vitest', 'vue-tsc'])
+const LOCAL_BINS = new Set(['nuxt-backend', 'convex', 'nuxi', 'nuxt', 'eslint', 'vitest', 'vue-tsc', 'playwright'])
 
 /**
  * Commands pnpm and yarn answer themselves: a script of one of these names

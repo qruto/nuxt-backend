@@ -117,6 +117,14 @@ describe('on the deployment', () => {
       expect(flow.codeFor(ADA)).toMatch(/^\d{6}$/)
     })
 
+    it('answers doctor\'s probe, which names no address, so that it can tell one secret from another', async () => {
+      const { flow, secret } = await proofFlow()
+      vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => flow.auth.handler(new Request(url, init))))
+      expect(await probeProof(SITE, secret)).toBe('accepted')
+      expect(await probeProof(SITE, newSecret())).toBe('refused')
+      expect(flow.sent).toHaveLength(0)
+    })
+
     it('refuses a proof signed under another secret, for another route, address or deployment, or more than a minute ago', async () => {
       const { flow, secret } = await proofFlow()
       const cases = {
@@ -833,6 +841,17 @@ describe('doctor', () => {
       }))
       expect((await byId({ env: { PROTECTION_PROOF_SECRET: newSecret() }, deployed: ['PROTECTION_PROOF_SECRET'] }))['protection-proof']).toMatchObject({ status: 'warn' })
       vi.stubGlobal('fetch', vi.fn(async () => new Response('Not found', { status: 404 })))
+      expect(await probeProof(SITE, newSecret())).toBe('unreachable')
+    })
+
+    it.each([
+      ['a failing deployment', () => Response.json({ message: 'Server Error' }, { status: 500 })],
+      ['a deployment that is away', () => new Response('Unavailable', { status: 503 })],
+      ['another site\'s page', () => new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html' } })],
+      ['another site\'s refusal in HTML', () => new Response('<!doctype html>', { status: 400 })],
+      ['a redirect', () => Response.redirect('https://elsewhere.example/', 307)],
+    ])('takes %s for no answer: nothing read the proof', async (_case, answer) => {
+      vi.stubGlobal('fetch', vi.fn(async () => answer()))
       expect(await probeProof(SITE, newSecret())).toBe('unreachable')
     })
 

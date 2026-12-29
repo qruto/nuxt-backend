@@ -115,7 +115,7 @@ export function deploymentLabel(url: string | null, prod: boolean): string {
 }
 
 /** Whether the provider could never deliver to `url`: it is on this machine. */
-function isLoopback(url: string): boolean {
+export function isLoopback(url: string): boolean {
   try {
     const { hostname } = new URL(url)
     return hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '[::1]' || hostname === '0.0.0.0' || /^127\./.test(hostname)
@@ -161,7 +161,7 @@ export function planWebhook(option: string | undefined, { prod, deployment, env 
   const target = option ? { url: option } : derivedWebhookUrl(deployment, env, flag)
   if (!('url' in target)) return unavailable(target)
   const mismatch = deploymentMismatch(target.url, deployment.url, flag)
-  if (mismatch) return { refusal: mismatch }
+  if (mismatch) return { refusal: `${mismatch}. Pass --webhook with that deployment's URL, or correct the site URL in the env.` }
   if (deployment.envNames === null) {
     return unavailable({
       reason: `the deployment's env could not be read (\`npx convex env list${flag}\` failed), so where the endpoint's secret goes could not be checked.`,
@@ -197,11 +197,11 @@ function derivedWebhookUrl(deployment: SyncDeployment, env: Record<string, strin
 
 /**
  * A `.convex.site` endpoint belongs to one deployment, so its secret has to
- * be stored on that one: the refusal when it would go to another.
+ * be stored on that one: why it cannot be had when it would go to another.
  */
-function deploymentMismatch(url: string, deploymentUrl: string | null, flag: string): string | null {
+export function deploymentMismatch(url: string, deploymentUrl: string | null, flag: string): string | null {
   const endpointSlug = CLOUD_SITE_URL.exec(url)?.[1]
   const deploymentSlug = deploymentUrl ? CLOUD_URL.exec(deploymentUrl)?.[1] : undefined
   if (!endpointSlug || !deploymentSlug || endpointSlug === deploymentSlug) return null
-  return `The webhook URL ${url} is deployment ${endpointSlug}'s, but its secret would be stored on ${deploymentSlug}, the deployment \`convex env set${flag}\` writes. Pass --webhook with ${deploymentSlug}'s URL, or correct the site URL in the env.`
+  return `The webhook URL ${url} is deployment ${endpointSlug}'s, but its secret would be stored on ${deploymentSlug}, the deployment \`convex env set${flag}\` writes`
 }

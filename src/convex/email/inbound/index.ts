@@ -824,7 +824,7 @@ export function createInbound(deps: InboundDeps) {
   const syncInbound = fn.action('syncInbound', {
     policy: { access: 'internal' },
     // A dry run reads what is there and changes nothing: `doctor --fix` asks with it first.
-    // `webhook` is the URL `email sync --webhook` named; without it, the route on the deployment's own site.
+    // `webhook` is what `email sync --webhook` said: a URL, or `off`, which leaves the webhook alone. Without it, the route on the deployment's own site.
     args: { dryRun: v.optional(v.boolean()), webhook: v.optional(v.string()) },
     returns: vInboundSyncReport,
     handler: async (_ctx, { dryRun = false, webhook = 'auto' }): Promise<InboundSyncReport> => {
@@ -836,7 +836,7 @@ export function createInbound(deps: InboundDeps) {
       const client = providerClient()
       const domainHeld = await syncDomain(client, report, support.slice(support.lastIndexOf('@') + 1))
       await syncInbox(client, report, support, { domainHeld, dryRun })
-      await syncWebhook(client, report, { url: webhookUrl(webhook), dryRun })
+      if (webhook !== 'off') await syncWebhook(client, report, { url: webhookUrl(webhook), dryRun })
       return report
     },
   })

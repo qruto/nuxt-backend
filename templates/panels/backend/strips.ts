@@ -1,4 +1,4 @@
-import { backendError } from 'nuxt-backend/server'
+import { backendError, HOUR } from 'nuxt-backend/server'
 import { generateText, type LanguageModel } from 'ai'
 import { v } from 'convex/values'
 import { api, internal } from './_generated/api'
@@ -161,12 +161,14 @@ export const checkPhoto = internalQuery({
 
 // A photo is unclaimed until this keeps it: claiming checks the file and the
 // quota, and ties the file to its owner, so an export or an erasure finds it.
+// The photo it replaces goes first, so a full quota has room for the new one;
+// a refused claim rolls the whole mutation back, and the strip keeps the old.
 export const keepPhoto = internalMutation({
   args: { id: v.id('strips'), photoId: v.string(), userId: v.string(), workspaceId: v.string() },
   handler: async (ctx, { id, photoId, userId, workspaceId }) => {
     const strip = ownDraft(await ctx.db.get('strips', id), workspaceId)
-    await storage.claim(ctx, photoId, { userId, workspaceId })
     if (strip.photoId) await storage.release(ctx, strip.photoId)
+    await storage.claim(ctx, photoId, { userId, workspaceId })
     await ctx.db.patch('strips', id, { photoId })
   },
 })
@@ -180,8 +182,10 @@ export const keepPhoto = internalMutation({
 // `quota_exceeded`), acceptUpload deletes it at once rather than leaving it
 // for the daily sweep of unclaimed files. Any other failure (another
 // workspace's strip, a provider down) says nothing about the file, so it
-// stays for a retry.
+// stays for a retry. The app pays for each check, so each takes a turn from
+// the `ai` rate limit: 30 a minute for one person.
 export const attachPhoto = member.action({
+  limit: 'ai',
   args: { id: v.id('strips'), photoId: v.string() },
   returns: v.null(),
   handler: async (ctx, { id, photoId }) => {
@@ -248,12 +252,15 @@ export async function panelFor(model: LanguageModel, caption: string, photo: str
 }
 
 // A step takes a turn from its model's limit before it runs, and
-// `ctx.model()` returns that model through the AI gateway.
+// `ctx.model()` returns that model through the AI gateway. An administrator
+// can put a failed job back in line after the strip let go of it
+// (strips.retry): that job stops here, and its credits are refunded.
 export const writeCaptions = jobs.step({
   model: 'openai/gpt-5-mini',
   args: { stripId: v.id('strips') },
   handler: async (ctx, { stripId }) => {
     const strip: Doc<'strips'> = await ctx.runQuery(internal.strips.read, { id: stripId })
+    if (strip.jobId !== ctx.job.id) throw new Error('The strip is no longer this job\'s')
     return captionsFor(ctx.model(), strip.idea)
   },
 })
@@ -381,7 +388,9 @@ export const dropPanels = internalMutation({
 // The public page's read: a strip by its share link's token. It runs without
 // a signed-in user, and returns only what the page shows. A strip is its
 // workspace's, so the link reads nothing once its author is no longer a
-// member.
+// member. Its images' addresses end by themselves, within three hours, so
+// whoever kept one loses it soon after the link is turned off or the strip
+// hidden; the page, while it is open and may read the strip, gets new ones.
 export const shared = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
@@ -390,16 +399,17 @@ export const shared = query({
     const strip = id ? await ctx.db.get('strips', id) : null
     if (!strip || strip.status !== 'ready' || strip.hidden) return null
     if (!await isMember(ctx, strip.workspaceId, strip.authorId)) return null
-    const panels = await withUrls(ctx, strip)
-    return { idea: strip.idea, panels: panels.map(({ caption, url }) => ({ caption, url })) }
+    const panels = strip.panels.map(async ({ caption, imageId }) => ({ caption, url: await storage.signedUrl(ctx, imageId, { ttl: 2 * HOUR }) }))
+    return { idea: strip.idea, panels: await Promise.all(panels) }
   },
 })
 
 /**
  * Delete a strip with what hangs off it, in the caller's transaction: its
  * photo, its panels (unless they are the demo cache's), its share link, and
- * the strip-ready notifications that link to it. The demo's nightly reset
- * (demo.ts) runs it for each old strip.
+ * the strip-ready notifications that link to it. Its room empties right
+ * after, on its own (presence.ts). The demo's nightly reset (demo.ts) runs
+ * it for each old strip.
  */
 export async function deleteStrip(ctx: MutationCtx, strip: Doc<'strips'>) {
   await storage.release(ctx, strip.photoId)
@@ -409,6 +419,7 @@ export async function deleteStrip(ctx: MutationCtx, strip: Doc<'strips'>) {
   await storage.revokeShareLink(ctx, 'strips', strip._id)
   // A strip notifies its author alone: one call, of up to 200, forgets it.
   await notifications.forget(ctx, { kind: 'app.strip_ready', target: strip._id })
+  await ctx.scheduler.runAfter(0, internal.presence.leaveRoom, { roomId: `strip:${strip._id}` })
 }
 
 // An account's strips join its export and its erasure (the `account` key of backend.ts): the

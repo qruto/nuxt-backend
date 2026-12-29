@@ -4,7 +4,7 @@ import { readEnvFiles } from '../../deployment'
 import { finding, type PreflightFinding } from '../findings'
 import { type BackendFile, setsOption } from '../../backend-file'
 import { aiFeatures } from '../../named-models'
-import type { ProtectionDoctorInput } from '../../cli/protection'
+import { PROD_SECRET_HINT, type ProtectionDoctorInput } from '../../cli/protection'
 import { shellEnv } from '../../shell-env'
 
 /**
@@ -19,7 +19,9 @@ export function guestJobsFinding(rootDir: string, deployed: readonly string[], {
     'protection-guest-jobs',
     'warn',
     'A job queue lets signed-out visitors start jobs (`guest`), but PROTECTION_PROOF_SECRET is not set on the deployment: no proof names a visitor, so every guest job is refused.',
-    `Add PROTECTION_PROOF_SECRET to .env.local and run \`npx nuxt-backend env push${prod ? ' --prod --yes' : ''}\`; the Nuxt server needs the same value.`,
+    prod
+      ? `${PROD_SECRET_HINT} Where the app has no BotID (off Vercel, say), set the challenge keys too: with the secret alone, production refuses every sign-in code request.`
+      : 'Add PROTECTION_PROOF_SECRET to .env.local and run `npx nuxt-backend env push`; the Nuxt server needs the same value.',
   )]
 }
 

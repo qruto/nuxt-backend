@@ -90,13 +90,13 @@ export async function runEmailSync(rootDir: string, { prod = false, dryRun = fal
  * Run the deployment's inbound sync (the support inbox, its domain, the
  * webhook's inbound events): `null` when it has no `backend:syncInbound`. A
  * dry run (`doctor --fix`'s plan) changes nothing. The sync itself passes
- * the webhook's URL only when `--webhook` named one, so a backend that
+ * what `--webhook` says (a URL, or `off`) only when it was given, so a backend that
  * takes no argument still runs it.
  */
 export async function runInboundSync(rootDir: string, { prod = false, dryRun = false, webhook }: { prod?: boolean, dryRun?: boolean, webhook?: string } = {}, run: typeof runConvex = runConvex): Promise<InboundSyncReport | null> {
   let stdout: string
   try {
-    ({ stdout } = await run(rootDir, ['run', ...deploymentFlags({ prod }), 'backend:syncInbound', JSON.stringify({ ...(dryRun ? { dryRun } : {}), ...(webhook && webhook !== 'off' ? { webhook } : {}) })]))
+    ({ stdout } = await run(rootDir, ['run', ...deploymentFlags({ prod }), 'backend:syncInbound', JSON.stringify({ ...(dryRun ? { dryRun } : {}), ...(webhook ? { webhook } : {}) })]))
   }
   catch (error) {
     if (namesNoFunction(error)) return null
@@ -105,13 +105,19 @@ export async function runInboundSync(rootDir: string, { prod = false, dryRun = f
   return JSON.parse(stdout) as InboundSyncReport
 }
 
+/** What became of the webhook's inbound events: left alone when it was not looked for, which `--webhook off` asks. */
+function inboundWebhookLine({ state, id, added }: InboundSyncReport['webhook']): string {
+  if (state === 'ok' && !id) return '  skipped       webhook   inbound events (--webhook off)'
+  const events = added.length ? ` — ${state === 'would-update' ? 'would add' : 'added'} ${added.join(', ')}` : ''
+  return `  ${(state === 'ok' ? 'exists' : state).padEnd(13)} webhook   inbound events${events}`
+}
+
 /** The inbound sync's report as lines a person reads. */
 export function inboundSyncLines(report: InboundSyncReport): string[] {
   if (!report.support) return ['  ·             inbox     none: defineBackend({ email: { inbound: { support } } }) names no support address']
   const lines = [`  ${(report.inbox ?? 'missing').padEnd(13)} inbox     ${report.support}`]
   if (report.domain) lines.push(`  ·             domain    ${report.domain.name}: ${report.domain.status}, receiving ${report.domain.receiving ? 'on' : 'off'}`)
-  const { webhook } = report
-  lines.push(`  ${(webhook.state === 'ok' ? 'exists' : webhook.state).padEnd(13)} webhook   inbound events${webhook.added.length ? ` — ${webhook.state === 'would-update' ? 'would add' : 'added'} ${webhook.added.join(', ')}` : ''}`)
+  lines.push(inboundWebhookLine(report.webhook))
   for (const todo of report.todo) lines.push(`  todo          inbound   ${todo}`)
   return lines
 }

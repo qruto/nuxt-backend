@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { runDoctorChecks } from '../../src/diagnostics/engine'
+import { diagnose, doctorOutcome, runDoctorChecks } from '../../src/diagnostics/engine'
+import { guestJobsFinding } from '../../src/diagnostics/checks/protection'
 import { devInboxFinding } from '../../src/cli/posture'
 import { aiFeatures, mountsComponent, usesProvenance } from '../../src/named-models'
 
@@ -81,6 +82,15 @@ describe('ai-components', () => {
     app({ 'chat.ts': CHAT })
     const found = (await runDoctorChecks(rootDir, { prod: true, only: ['ai'], deployedNames: ['AUTH_SECRET', 'SITE_URL'] })).find(entry => entry.id === 'ai-components')
     expect(found?.status).toBe('fail')
+  })
+})
+
+describe('the repair a run suggests', () => {
+  it('is limited to the capabilities the run covered, so a check of one never repairs the rest', async () => {
+    app({})
+    const next = async (prod: boolean, only?: ['auth', 'data']) => doctorOutcome(await diagnose(rootDir, { prod, deployedNames: [], ...(only ? { only } : {}) }), { prod }).next
+    expect(await next(true, ['auth', 'data'])).toContain('npx nuxt-backend doctor --fix --only auth,data --prod --yes')
+    expect(await next(true)).toContain('npx nuxt-backend doctor --fix --prod --yes')
   })
 })
 
@@ -189,6 +199,15 @@ describe('protection-guest-jobs', () => {
     expect(await findingOf('protection-guest-jobs', ['protection'])).toMatchObject({ status: 'warn' })
     deployed.names = 'AUTH_SECRET\nSITE_URL\nPROTECTION_PROOF_SECRET\n'
     expect(await findingOf('protection-guest-jobs', ['protection'])).toMatchObject({ status: 'pass' })
+  })
+
+  it('never sends production\'s secret through env push, which refuses it', () => {
+    app({ 'jobs.ts': GUESTS })
+    const [dev] = guestJobsFinding(rootDir, [], { prod: false })
+    const [prod] = guestJobsFinding(rootDir, [], { prod: true })
+    expect(dev!.fixHint).toContain('env push')
+    expect(prod!.fixHint).toContain('npx convex env set --prod PROTECTION_PROOF_SECRET')
+    expect(prod!.fixHint).not.toMatch(/env push|\.env\.local/)
   })
 
   it('says nothing for a queue no visitor may use', async () => {

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { applyProviderChanges, billingEndpointFindings, planEndpointChanges, planSettingChanges } from '../../src/cli/billing/settings'
 import { polarProvider } from '../../src/cli/billing/provider'
 import { PROVIDER_EMAILS, type ProviderAccount, type ProviderEmail } from '../../src/convex/billing/providers/objects'
+import { Interrupted } from '../../src/cli/failure'
 import { changeConfirmation, fixProviderSettings, syncEmailOnFix } from '../../src/cli/provider-fix'
 import { BILLING_WEBHOOK_PROVISION_EVENTS, type Catalog } from '#hub/catalog'
 import type { EmailSyncReport } from '../../src/convex/email/sync'
@@ -124,15 +125,15 @@ describe('fixProviderSettings', () => {
 
   it('turns the email webhook back on once its route answers the probe and the change is confirmed', async () => {
     const asked: unknown[] = []
-    const emailSync = vi.fn(async (_root: string, options: unknown) => {
+    const emailSync = vi.fn(async (_root: string, options?: { dryRun?: boolean }) => {
       asked.push(options)
-      return disabled
+      return options?.dryRun ? disabled : { ...disabled, webhook: { ...disabled.webhook, enabled: true, changed: 'enabled' as const } }
     })
     const lines: string[] = []
     const report = await fixProviderSettings('/nowhere', { prod: false, confirm: async () => true, print: line => lines.push(line), billing: false }, { probe: async () => ({ state: 'mounted' }), emailSync })
     // The read and the change are both the webhook's alone: no topic, segment or flow is made here.
     expect(asked).toEqual([{ prod: false, dryRun: true, enableWebhook: true }, { prod: false, enableWebhook: true }])
-    expect(report).toEqual({ applied: ['email-webhook-enabled'], skipped: [], reenabled: ['email'] })
+    expect(report).toEqual({ applied: ['email-webhook-enabled'], skipped: [], reenabled: ['email'], failed: [] })
     expect(lines.join('\n')).toContain('replay')
   })
 
@@ -159,8 +160,26 @@ describe('fixProviderSettings', () => {
     const failing = await fixProviderSettings('/nowhere', { prod: false, confirm: async () => true, print: () => {}, billing: false }, { probe: async () => ({ state: 'missing', status: 404 }), emailSync })
     expect(failing.applied).toEqual([])
     const unconfirmed = await fixProviderSettings('/nowhere', { prod: false, confirm: async () => false, print: () => {}, billing: false }, { probe: async () => ({ state: 'mounted' }), emailSync })
-    expect(unconfirmed).toEqual({ applied: [], skipped: ['email-webhook-enabled'], reenabled: [] })
+    expect(unconfirmed).toEqual({ applied: [], skipped: ['email-webhook-enabled'], reenabled: [], failed: [] })
     expect(emailSync).toHaveBeenCalledTimes(2)
+  })
+
+  it('counts a webhook the sync did not turn back on as failed, never as applied', async () => {
+    const lines: string[] = []
+    const report = await fixProviderSettings('/nowhere', { prod: false, confirm: async () => true, print: line => lines.push(line), billing: false }, {
+      probe: async () => ({ state: 'mounted' }),
+      emailSync: async (_root, options) => options?.dryRun ? disabled : { ...disabled, webhook: { ...disabled.webhook, action: 'missing' } },
+    })
+    expect(report).toEqual({ applied: [], skipped: [], reenabled: [], failed: ['email'] })
+    expect(lines.join('\n')).toContain('was not turned back on')
+  })
+
+  it('ends at Ctrl-C, and asks nothing more', async () => {
+    const confirm = vi.fn(async () => {
+      throw new Interrupted()
+    })
+    await expect(fixProviderSettings('/nowhere', { prod: false, confirm, print: () => {}, billing: false }, { probe: async () => ({ state: 'mounted' }), emailSync: async () => disabled })).rejects.toBeInstanceOf(Interrupted)
+    expect(confirm).toHaveBeenCalledOnce()
   })
 })
 
