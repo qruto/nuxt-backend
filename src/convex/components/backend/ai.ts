@@ -4,24 +4,38 @@ import type { Doc, Id } from './_generated/dataModel.js'
 import { internal } from './_generated/api.js'
 import { action, internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { releaseReservation, renewHold } from './billing.js'
-import { vAiDocument, vAiRequest } from './schema.js'
+import { vAiDocument, vAiRequest, vAiStreamStatus } from './schema.js'
 import { fileOwnerOf, fileSha256, keepGenerated } from './storage.js'
 
 /**
- * Metered-stream request plumbing (see `aiTables` in `schema.ts`): `start`
- * inserts a row after reserving credits, the HTTP dispatcher loads it by
- * stream id and claims it, and settlement/release mirror the credit
- * reservation's fate.
+ * Metered streams (see `aiTables` in `schema.ts`): `start` makes the
+ * request and its stream after reserving credits, the HTTP dispatcher loads
+ * the request by stream id, claims it, saves the text as it is written and
+ * finishes both. Nothing looks for streams left behind: each request has a
+ * timer of its own, which ends the one it is armed for and is cancelled
+ * with it.
  * Public component functions — reachable only through the parent app, never
  * by browser clients (the `email.send` pattern).
  */
 
+/** The longest a stream's run can take: an action's 30 minutes, and one more. Past it, its writer is dead. */
+const RUN_MS = 31 * 60 * 1000
+
+/** The most pieces one stream's text is kept in: all of them fit one read, at the 1,000 characters a piece holds at most. */
+const TEXT_PIECES = 4000
+
+/** Pieces deleted in one transaction. */
+const TEXT_BATCH = 500
+
+/** Make a request with its stream, and answer the stream's id. `expireAfter` ends one nobody opened by then, in ms; without it, it waits. */
 export const createRequest = mutation({
-  args: vAiRequest.omit('status', 'createdAt'),
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    await ctx.db.insert('aiRequests', { ...args, status: 'reserved', createdAt: Date.now() })
-    return null
+  args: vAiRequest.omit('streamId', 'status', 'createdAt', 'timer').extend({ expireAfter: v.optional(v.number()) }),
+  returns: v.id('aiStreams'),
+  handler: async (ctx, { expireAfter, ...request }) => {
+    const streamId = await ctx.db.insert('aiStreams', { status: 'pending' })
+    const timer = expireAfter === undefined ? undefined : await ctx.scheduler.runAfter(expireAfter, internal.ai.expireRequest, { streamId })
+    await ctx.db.insert('aiRequests', { ...request, streamId, status: 'reserved', createdAt: Date.now(), timer })
+    return streamId
   },
 })
 
@@ -41,13 +55,93 @@ function requestOf(ctx: QueryCtx, streamId: string) {
   return ctx.db.query('aiRequests').withIndex('streamId', q => q.eq('streamId', streamId)).unique()
 }
 
-/** What a request keeps once it is over: whose stream it was, and how to delete its text. */
+/** A stream by the id a page holds, or `null` for one that was deleted, or that this component never made. */
+async function streamOf(ctx: QueryCtx, streamId: string): Promise<Doc<'aiStreams'> | null> {
+  const id = ctx.db.normalizeId('aiStreams', streamId)
+  return id ? await ctx.db.get('aiStreams', id) : null
+}
+
+/** A stream's pieces, in the order they were written. */
+function piecesOf(ctx: QueryCtx, streamId: Id<'aiStreams'>) {
+  return ctx.db.query('aiStreamText').withIndex('streamId_order', q => q.eq('streamId', streamId))
+}
+
+/** Whether a request may still be opened, or runs. */
+const isOpen = ({ status }: Doc<'aiRequests'>) => status === 'reserved' || status === 'streaming'
+
+/** What a request keeps once it is over: whose stream it was. */
 const over = (status: 'settled' | 'released') => ({ status, args: '' })
 
-/** Delete a stream's text with its row, in the background: it lives in the app's streaming component. */
-export async function dropStream(ctx: MutationCtx, row: Doc<'aiRequests'>): Promise<undefined> {
-  if (row.remove) await ctx.scheduler.runAfter(0, row.remove as FunctionHandle<'mutation', { streamId: string }>, { streamId: row.streamId })
+/** Move a request and its stream on, and let go of the timer that waited for it. */
+async function advance(ctx: MutationCtx, row: Doc<'aiRequests'>, request: Partial<Doc<'aiRequests'>>, status: Doc<'aiStreams'>['status']): Promise<void> {
+  if (row.timer) await ctx.scheduler.cancel(row.timer)
+  await ctx.db.patch('aiRequests', row._id, { timer: undefined, ...request })
+  const stream = await streamOf(ctx, row.streamId)
+  if (stream) await ctx.db.patch('aiStreams', stream._id, { status })
 }
+
+/** End a request nobody will finish: its credits go back, and its stream reads `timeout`. */
+async function expire(ctx: MutationCtx, row: Doc<'aiRequests'>): Promise<void> {
+  await releaseReservation(ctx, row.entityId, row.externalId)
+  await advance(ctx, row, over('released'), 'timeout')
+}
+
+/**
+ * Delete a request's stream with it: its row now, so nothing is read or
+ * written under its id any more, and its text in the background, a batch
+ * at a time.
+ */
+export async function dropStream(ctx: MutationCtx, row: Doc<'aiRequests'>): Promise<undefined> {
+  const stream = await streamOf(ctx, row.streamId)
+  if (!stream) return
+  await ctx.db.delete('aiStreams', stream._id)
+  await ctx.scheduler.runAfter(0, internal.ai.dropText, { streamId: stream._id })
+}
+
+/** Delete one batch of a removed stream's text, and schedule the next while any is left. */
+export const dropText = internalMutation({
+  args: { streamId: v.id('aiStreams') },
+  returns: v.null(),
+  handler: async (ctx, { streamId }) => {
+    const pieces = await piecesOf(ctx, streamId).take(TEXT_BATCH)
+    for (const piece of pieces) await ctx.db.delete('aiStreamText', piece._id)
+    if (pieces.length === TEXT_BATCH) await ctx.scheduler.runAfter(0, internal.ai.dropText, { streamId })
+    return null
+  },
+})
+
+/**
+ * Save one piece of a stream's text. Its writer numbers them, being the one
+ * run that claimed the stream. Refused once the stream ended or its account
+ * was erased, which stops a run nobody reads any more.
+ */
+export const appendText = mutation({
+  args: { streamId: v.string(), order: v.number(), text: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { streamId, order, text }) => {
+    const stream = await streamOf(ctx, streamId)
+    if (stream?.status !== 'streaming') throw new Error('[nuxt-backend] ai.stream: the stream ended before its text did: it was deleted, or its time ran out.')
+    if (order >= TEXT_PIECES) throw new Error(`[nuxt-backend] ai.stream: a stream's text is kept in at most ${TEXT_PIECES} pieces, and this one is longer.`)
+    await ctx.db.insert('aiStreamText', { streamId: stream._id, order, text })
+    return null
+  },
+})
+
+/**
+ * A stream's text so far, and where it is. One that is gone (its account
+ * erased, its text past its retention, kept by a release before 0.8) reads
+ * as failed, so a saved link to it breaks no page.
+ */
+export const readStream = query({
+  args: { streamId: v.string() },
+  returns: v.object({ text: v.string(), status: vAiStreamStatus }),
+  handler: async (ctx, { streamId }) => {
+    const stream = await streamOf(ctx, streamId)
+    if (!stream) return { text: '', status: 'error' as const }
+    const pieces = await piecesOf(ctx, stream._id).take(TEXT_PIECES)
+    return { text: pieces.map(piece => piece.text).join(''), status: stream.status }
+  },
+})
 
 /**
  * Claim a reserved request for the one dispatch that runs its model:
@@ -55,6 +149,7 @@ export async function dropStream(ctx: MutationCtx, row: Doc<'aiRequests'>): Prom
  * dispatches of the same stream id cannot both win and both run the model
  * on one charge). The credits it holds are held for the whole run from here;
  * when they went back already, the request is `expired`, and nothing runs.
+ * A run that dies says nothing, so the timer armed here ends its stream.
  */
 export const claimRequest = mutation({
   args: { streamId: v.string() },
@@ -62,48 +157,41 @@ export const claimRequest = mutation({
   handler: async (ctx, { streamId }) => {
     const row = await requestOf(ctx, streamId)
     if (row?.status !== 'reserved') return 'taken'
-    const held = row.meterId === undefined || await renewHold(ctx, row.entityId, row.externalId)
-    if (!held) await releaseReservation(ctx, row.entityId, row.externalId)
-    await ctx.db.patch('aiRequests', row._id, held ? { status: 'streaming' } : over('released'))
-    return held ? 'claimed' : 'expired'
+    if (row.meterId !== undefined && !await renewHold(ctx, row.entityId, row.externalId)) {
+      await expire(ctx, row)
+      return 'expired'
+    }
+    const timer = await ctx.scheduler.runAfter(RUN_MS, internal.ai.expireRequest, { streamId })
+    await advance(ctx, row, { status: 'streaming', timer }, 'streaming')
+    return 'claimed'
   },
 })
 
-/**
- * Give back the credits of a request nobody opened: what the timer `start`
- * arms calls. One that was claimed keeps its hold, which its run settles.
- */
-export const expireRequest = mutation({
+/** What a request's timer runs: end a request nobody opened, or one whose writer died. */
+export const expireRequest = internalMutation({
   args: { streamId: v.string() },
   returns: v.null(),
   handler: async (ctx, { streamId }) => {
     const row = await requestOf(ctx, streamId)
-    if (row?.status !== 'reserved') return null
-    await releaseReservation(ctx, row.entityId, row.externalId)
-    await ctx.db.patch('aiRequests', row._id, over('released'))
+    // The timer is this very run: there is nothing to cancel.
+    if (row && isOpen(row)) await expire(ctx, { ...row, timer: undefined })
     return null
   },
 })
 
-/** Move a reserved or streaming request to its final status; a no-op once it has one. */
-function markRequest(status: 'settled' | 'released') {
-  return mutation({
-    args: { streamId: v.string() },
-    returns: v.null(),
-    handler: async (ctx, { streamId }) => {
-      const row = await requestOf(ctx, streamId)
-      if (row && (row.status === 'reserved' || row.status === 'streaming')) await ctx.db.patch('aiRequests', row._id, over(status))
-      return null
-    },
-  })
-}
-
-export const markSettled = markRequest('settled')
-
-export const markReleased = markRequest('released')
+/** Finish a request and its stream: what became of its credits, and of its text. A no-op once it is over. */
+export const finishRequest = mutation({
+  args: { streamId: v.string(), credits: v.union(v.literal('settled'), v.literal('released')), text: v.union(v.literal('done'), v.literal('error')) },
+  returns: v.null(),
+  handler: async (ctx, { streamId, credits, text }) => {
+    const row = await requestOf(ctx, streamId)
+    if (row && isOpen(row)) await advance(ctx, row, over(credits), text)
+    return null
+  },
+})
 
 /**
- * Prune request plumbing older than `beforeMs` (rows are not a ledger).
+ * Prune request plumbing older than `beforeMs` (rows are not a ledger), with the streams.
  *
  * Reset plumbing for tests and dev deployments, reachable as
  * `components.backend.ai.clear`.
@@ -114,7 +202,9 @@ export const clear = mutation({
   handler: async (ctx, { beforeMs }) => {
     const cutoff = beforeMs ?? Date.now()
     for await (const row of ctx.db.query('aiRequests')) {
-      if (row.createdAt < cutoff) await ctx.db.delete('aiRequests', row._id)
+      if (row.createdAt >= cutoff) continue
+      await dropStream(ctx, row)
+      await ctx.db.delete('aiRequests', row._id)
     }
     return null
   },

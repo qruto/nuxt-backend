@@ -2120,7 +2120,7 @@
           "kept": "Un jour après sa dernière requête."
         },
         "aiRequests": {
-          "holds": "Les flux d’IA facturés à l’usage lancés par un compte : les arguments de chacun pendant son exécution, et son texte, que conserve le composant de streaming.",
+          "holds": "Les flux d’IA facturés à l’usage lancés par un compte : les arguments de chacun pendant son exécution, et son texte.",
           "kept": "30 jours après son lancement ; une semaine s’il ne s’est jamais terminé."
         },
         "jobs": {

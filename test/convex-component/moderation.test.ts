@@ -30,7 +30,7 @@ import { withoutJobSweep } from '../helpers/job-sweep'
 // (`block`, `escalate`, `log`) decides what a flag refuses, which flags an
 // administrator looks at, and how long the flags are kept for the Flags tab.
 
-const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'>, rateLimiter: never, workflow: never, persistentTextStreaming: never }
+const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'>, rateLimiter: never, workflow: never }
 const backend = components.backend
 const METER_ID = 'm1'
 

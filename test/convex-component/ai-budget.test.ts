@@ -16,7 +16,7 @@ import { setupRateLimiter } from '#hub/rate-limit'
 const DAY = 24 * 60 * 60_000
 const METER_ID = 'm1'
 const WORKSPACE = 'org_1'
-const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'>, rateLimiter: never, persistentTextStreaming: never }
+const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'>, rateLimiter: never }
 const backend = components.backend
 
 const billing = {

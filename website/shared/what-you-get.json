@@ -86,6 +86,10 @@
           "to": "/docs/reference/cli/diagnostics#managed-files"
         },
         {
+          "name": "stream-imports",
+          "to": "/docs/reference/cli/diagnostics#stream-imports"
+        },
+        {
           "name": "api-lock",
           "to": "/docs/reference/cli/diagnostics#api-lock"
         },
@@ -1738,9 +1742,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "119 in all",
+          "name": "120 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "119 findings in all"
+          "label": "120 findings in all"
         }
       ]
     }

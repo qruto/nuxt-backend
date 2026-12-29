@@ -18,7 +18,6 @@ import actionCache from '@convex-dev/action-cache/test'
 import aggregate from '@convex-dev/aggregate/test'
 import batchWorker from '@convex-dev/batch-worker/test'
 import migrations from '@convex-dev/migrations/test'
-import persistentTextStreaming from '@convex-dev/persistent-text-streaming/test'
 import rateLimiter from '@convex-dev/rate-limiter/test'
 import resend from '@convex-dev/resend/test'
 import workflow from '@convex-dev/workflow/test'
@@ -132,10 +131,9 @@ function register<Schema extends AnySchema>(
 /**
  * Your app under test: a fresh convex-test instance per call, with the
  * `backend` component and every component the scaffolded `convex.config.ts`
- * mounts (the action cache, aggregate, migrations, persistent text
- * streaming, the billing provider, the rate limiter, workflows and the
- * workpool) registered under the names it mounts them by,
- * and the Agent and RAG components (`agent`, `rag`) when the app installs
+ * mounts (the action cache, aggregate, migrations, the billing provider,
+ * the rate limiter, workflows and the workpool) registered under the names
+ * it mounts them by, and the Agent and RAG components (`agent`, `rag`) when the app installs
  * them.
  * Call it once per test, so no test sees another's rows.
  *
@@ -204,7 +202,6 @@ export function backendTest<Schema extends AnySchema>(
     actionCache.register(any)
     aggregate.register(any)
     migrations.register(any)
-    persistentTextStreaming.register(any)
     rateLimiter.register(any)
     workflow.register(any)
     workpool.register(any)

@@ -7,7 +7,7 @@ import { resolveFunctionsDir, STANDARD_FUNCTIONS_DIR } from './functions-dir'
 import { runsConvexAuth } from './convex-auth'
 import { MANAGED_MARKER, managedFiles, type ManagedState, syncManagedFiles } from './managed-files'
 import { BACKEND_FILE } from './backend-file'
-import { definesStream, withoutComments } from './backend-sources'
+import { withoutComments } from './backend-sources'
 import { BACKEND_FILE_TEMPLATES, DEFAULT_INDEX_PAGE_TEMPLATE, DEFAULT_LAYOUT_TEMPLATE, managedTemplates } from './templates'
 
 export interface ScaffoldOptions {
@@ -74,8 +74,8 @@ function writeConvexJson(rootDir: string, functionsDir: string, log: (message: s
 /**
  * Keep the managed files current in an app that has its `backend.ts`:
  * write one that is missing and rewrite one that holds another text of the
- * package's (an earlier version's, or the one for an app that did not
- * stream yet), which is what `dev` and `deploy` do before they push. One a
+ * package's (an earlier version's, or an `http.ts` for other stream files
+ * than the app has now), which is what `dev` and `deploy` do before they push. One a
  * person edited, or made their own, is left alone. Returns the files it
  * wrote, relative to `rootDir`.
  */
@@ -89,10 +89,10 @@ export function keepManagedFiles(rootDir: string, log: (message: string) => void
 }
 
 /**
- * While `nuxt-backend dev` runs: mount the streaming component as soon as
- * a file of the functions directory defines an `ai.stream`, so the push of
- * that file is followed by one that mounts what it needs. The mount goes
- * again at the next start, not in the middle of an edit. Returns the stop.
+ * While `nuxt-backend dev` runs: keep `http.ts` importing each file that
+ * defines an `ai.stream`, so the push of a new one is followed by one whose
+ * `/ai/stream` knows it, and a file that is deleted leaves no import that
+ * fails the push. Returns the stop.
  */
 export function watchManagedFiles(rootDir: string, log: (message: string) => void): () => void {
   let timer: NodeJS.Timeout | undefined
@@ -100,7 +100,7 @@ export function watchManagedFiles(rootDir: string, log: (message: string) => voi
     clearTimeout(timer)
     timer = setTimeout(() => {
       try {
-        if (definesStream(rootDir)) keepManagedFiles(rootDir, log)
+        keepManagedFiles(rootDir, log)
       }
       catch (error) {
         // An uncaught one would end `dev` and leave Convex and Nuxt running.

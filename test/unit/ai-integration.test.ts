@@ -3,22 +3,19 @@ import { v } from 'convex/values'
 import { priceTokens } from 'nuxt-backend/ai'
 import type { CreditsBalanceEvent } from '../../src/convex/ai/config'
 import { setupAi, type AiComponents } from '#hub/ai'
+import { createAiContext } from '../../src/convex/ai/context'
+import { createMetering } from '../../src/convex/ai/metering'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { BILLING_SETTLE } from '../../src/convex/billing/context'
 import type { SettleOutcome } from '#hub/billing-records'
 import type { Reservation } from 'nuxt-backend/billing'
 import { backendError } from '#hub/errors'
 
-vi.mock('convex/server', async original => ({ ...await original<typeof import('convex/server')>(), createFunctionHandle: async () => 'function://handle' }))
-
 const components = {
   backend: {
     ai: {
       createRequest: 'ref:ai.createRequest',
       getByStream: 'ref:ai.getByStream',
-      expireRequest: 'ref:ai.expireRequest',
-      markSettled: 'ref:ai.markSettled',
-      markReleased: 'ref:ai.markReleased',
     },
     billing: {
       finalize: 'ref:billing.finalize',
@@ -29,7 +26,6 @@ const components = {
     adapter: { findOne: 'ref:adapter.findOne' },
     flags: { get: 'ref:flags.get' },
   },
-  persistentTextStreaming: { lib: { createStream: 'ref:pts.createStream' } },
 } as unknown as AiComponents
 
 function makeBilling(overrides: Partial<Billing> = {}): Billing {
@@ -66,7 +62,7 @@ const identityCtx = (finalizeOutcome: Partial<FinalizeOutcome> = {}) => ({
     if (ref === 'ref:billing.finalize') {
       return { settled: true, released: 0, balance: 10, balanceBefore: 11, ...finalizeOutcome } satisfies FinalizeOutcome
     }
-    return ref === 'ref:pts.createStream' ? 'stream_1' : null
+    return ref === 'ref:ai.createRequest' ? 'stream_1' : null
   }),
   // The caller's account and session, as the builder reads them fresh before a write: present, not banned, not ended.
   runQuery: vi.fn(async (_ref: unknown, args?: { model?: string }) => (args?.model === 'user' ? { role: 'user' } : args?.model === 'session' ? { userId: 'user_1' } : null)),
@@ -780,31 +776,19 @@ describe('setupAi().stream', () => {
     expect(() => ai.stream(definition)).toThrow(/Duplicate ai.stream name/)
   })
 
-  it('schedules an auto-release for the reservation and records the job', async () => {
-    const ai = setupAi(components, { billing: makeBilling() })
-    const { start } = ai.stream({ name: 'timed', meter: 'credits', args: {}, handler: async () => {} })
-    const ctx = identityCtx()
-
-    await invoke(start, ctx, {})
-
-    expect(ctx.scheduler.runAfter).toHaveBeenCalledWith(5 * 60 * 1000, 'ref:ai.expireRequest', { streamId: expect.any(String) })
-    expect(ctx.runMutation).toHaveBeenCalledWith('ref:billing.attachReleaseJob', {
-      userId: 'org_1',
-      externalId: 'ext_1',
-      jobId: 'job_1',
-    })
-  })
-
-  it('honours a custom timeout and skips the timer when disabled', async () => {
-    const timed = setupAi(components, { billing: makeBilling(), streamTimeout: 30_000 })
-    const timedCtx = identityCtx()
-    await invoke(timed.stream({ name: 'a', meter: 'credits', args: {}, handler: async () => {} }).start, timedCtx, {})
-    expect(timedCtx.scheduler.runAfter).toHaveBeenCalledWith(30_000, 'ref:ai.expireRequest', expect.anything())
-
-    const untimed = setupAi(components, { billing: makeBilling(), streamTimeout: false })
-    const untimedCtx = identityCtx()
-    await invoke(untimed.stream({ name: 'b', meter: 'credits', args: {}, handler: async () => {} }).start, untimedCtx, {})
-    expect(untimedCtx.scheduler.runAfter).not.toHaveBeenCalled()
+  it('creates the stream with the wait after which nobody can open it: five minutes, the app\'s `streamTimeout`, or none', async () => {
+    const waits = async (meter: 'credits' | false, options: { streamTimeout?: number | false }) => {
+      const ctx = identityCtx()
+      const { start } = setupAi(components, { billing: makeBilling(), ...options }).stream({ name: 'timed', meter, args: {}, handler: async () => {} })
+      expect(await invoke(start, ctx, {})).toEqual({ streamId: 'stream_1' })
+      // One write makes the request, its stream and its timer: nothing else is armed.
+      expect(ctx.scheduler.runAfter).not.toHaveBeenCalled()
+      return (ctx.runMutation.mock.calls.find(([ref]) => ref === 'ref:ai.createRequest')![1] as { expireAfter?: number }).expireAfter
+    }
+    expect(await waits('credits', {})).toBe(5 * 60 * 1000)
+    expect(await waits(false, {})).toBe(5 * 60 * 1000)
+    expect(await waits('credits', { streamTimeout: 30_000 })).toBe(30_000)
+    expect(await waits('credits', { streamTimeout: false })).toBeUndefined()
   })
 
   it('gives the credits back when the stream cannot be created', async () => {
@@ -820,35 +804,35 @@ describe('setupAi().stream', () => {
     await expect(invoke(ai.stream({ name: 'uncreated', meter: 'credits', args: {}, handler: async () => {} }).start, ctx, {})).rejects.toThrow('write conflict')
     expect(billing.releaseSpend).toHaveBeenCalledOnce()
   })
+})
 
-  it('still starts the stream when the timer cannot be armed', async () => {
+describe('the release of a run that settles in another function', () => {
+  const armed = async (reserved: boolean, options: { streamTimeout?: number | false } = {}, ctx = identityCtx()) => {
+    const { armRelease } = createMetering(createAiContext(components, { billing: makeBilling(), ...options }))
+    await armRelease(ctx as never, { entityId: 'org_1', externalId: 'ext_1', reserved, value: 1 })
+    return ctx
+  }
+
+  it('is armed for five minutes and kept with the reservation, whose settle cancels it', async () => {
+    const ctx = await armed(true)
+    expect(ctx.scheduler.runAfter).toHaveBeenCalledWith(5 * 60 * 1000, 'ref:billing.release', { userId: 'org_1', externalId: 'ext_1' })
+    expect(ctx.runMutation).toHaveBeenCalledWith('ref:billing.attachReleaseJob', { userId: 'org_1', externalId: 'ext_1', jobId: 'job_1' })
+  })
+
+  it('is not armed when nothing is held, or with `streamTimeout: false`', async () => {
+    expect((await armed(false)).scheduler.runAfter).not.toHaveBeenCalled()
+    expect((await armed(true, { streamTimeout: false })).scheduler.runAfter).not.toHaveBeenCalled()
+  })
+
+  it('fails nothing when it cannot be armed: the hold lapses by itself', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const ai = setupAi(components, { billing: makeBilling() })
     const ctx = identityCtx()
     ctx.scheduler.runAfter = vi.fn(async () => {
       throw new Error('scheduling refused')
     }) as never
-
-    const started = await invoke(ai.stream({ name: 'fragile', meter: 'credits', args: {}, handler: async () => {} }).start, ctx, {})
-
-    expect(started).toEqual({ streamId: 'stream_1' })
+    await armed(true, {}, ctx)
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('Could not schedule the reservation release'), expect.any(Error))
     warn.mockRestore()
-  })
-
-  it('leaves an unmetered stream without a timer — there is nothing held', async () => {
-    const ai = setupAi(components, {
-      billing: makeBilling({
-        reserveCredits: vi.fn(async () => (
-          { entityId: 'org_1', externalId: 'e', reserved: false, value: 1 } as Reservation
-        )) as never,
-      }),
-    })
-    const ctx = identityCtx()
-
-    await invoke(ai.stream({ name: 'free', meter: false, args: {}, handler: async () => {} }).start, ctx, {})
-
-    expect(ctx.scheduler.runAfter).not.toHaveBeenCalled()
   })
 })
 

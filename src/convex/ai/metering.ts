@@ -265,7 +265,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
     // The spend is charged whatever happens next, so nothing below may throw:
     // a caller that caught it would release what was spent.
     try {
-      // The stream's abandon timer has nothing left to release.
+      // The run's release timer has nothing left to release.
       if (outcome.releaseJobId) await ctx.scheduler.cancel(outcome.releaseJobId as GenericId<'_scheduled_functions'>)
       await balance.tell(ctx, { ...reservation, userId: usage.userId }, outcome)
     }
@@ -276,24 +276,21 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
 
   /**
    * Arm the release of a reservation that settles in another function than
-   * the one that reserved it (a stream, a chat reply): if that function never
-   * runs or dies mid-flight, the credits come back after `streamTimeout`,
-   * while the reservation is still live. The settle cancels it. A stream's
-   * (`streamId`) come back only while nobody has opened it: from then on
-   * they are held for its run.
+   * the one that reserved it (a chat reply, a document to embed): if that
+   * function never runs or dies mid-flight, the credits come back after
+   * `streamTimeout`, while the reservation is still live. The settle cancels
+   * it. A stream's request has a timer of its own.
    */
-  const armRelease = async (ctx: Pick<ActionRunCtx, 'scheduler' | 'runMutation'>, reservation: Reservation, streamId?: string): Promise<void> => {
+  const armRelease = async (ctx: Pick<ActionRunCtx, 'scheduler' | 'runMutation'>, reservation: Reservation): Promise<void> => {
     if (!reservation.reserved || streamTimeout === false) return
     try {
-      const jobId = streamId === undefined
-        ? await ctx.scheduler.runAfter(streamTimeout, cache.release, { userId: reservation.entityId, externalId: reservation.externalId })
-        : await ctx.scheduler.runAfter(streamTimeout, requests.expireRequest, { streamId })
+      const jobId = await ctx.scheduler.runAfter(streamTimeout, cache.release, { userId: reservation.entityId, externalId: reservation.externalId })
       await ctx.runMutation(cache.attachReleaseJob, { userId: reservation.entityId, externalId: reservation.externalId, jobId })
     }
     catch (error) {
       // The timer is a safety net, never a precondition: the work must not
       // fail because it could not be armed.
-      logBackend('warn', 'ai.stream_release_unscheduled', 'Could not schedule the reservation release: the credits of a stream that never finishes come back once its hold lapses.', error)
+      logBackend('warn', 'ai.stream_release_unscheduled', 'Could not schedule the reservation release: the credits of a run that never finishes come back once its hold lapses.', error)
     }
   }
 

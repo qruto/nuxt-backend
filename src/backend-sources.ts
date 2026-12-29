@@ -1,12 +1,13 @@
 /**
  * The source files of an app's functions directory, and what their text
- * alone tells the CLI: whether the app streams, which decides a mount of
- * `convex.config.ts`.
+ * alone tells the CLI: which of them define an `ai.stream`, each of which
+ * `http.ts` has to load for `/ai/stream` to find its streams.
  */
 import { existsSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, dirname, join, relative, sep } from 'node:path'
+import { programOf, sourceAt } from './backend-file'
 import { resolveFunctionsDir } from './functions-dir'
-import { readTextIfPresent } from './source-text'
+import { type Node, parse, readTextIfPresent } from './source-text'
 
 /** Every source file under `dir`, generated code and dependencies aside. */
 export function sourceFiles(dir: string): string[] {
@@ -43,10 +44,59 @@ const AI_FORMS = { stream: aiForms('stream'), chat: aiForms('chat'), knowledge: 
 /** Whether `code`, its comments blanked out, defines something with `ai.<call>`. */
 export const definesWithAi = (code: string, call: keyof typeof AI_FORMS): boolean => AI_FORMS[call].some(form => form.test(code))
 
-/** Whether a file of the app's functions directory defines an `ai.stream`, which needs the `persistentTextStreaming` component mounted. */
-export function definesStream(rootDir: string): boolean {
-  return sourceFiles(join(rootDir, resolveFunctionsDir(rootDir))).some((file) => {
-    // A file can go between the listing and its read: a checkout, a rebase.
-    return definesWithAi(withoutComments(readTextIfPresent(file) ?? ''), 'stream')
-  })
+/** The code of a source file, its comments blanked out; empty for one that went since it was listed (a checkout, a rebase). */
+const codeOf = (path: string) => withoutComments(readTextIfPresent(path) ?? '')
+
+/** A `"use node"` file, whichever directives stand before that one. */
+const USE_NODE = /^\s*(?:(?:'[^'\n]*'|"[^"\n]*")[\s;]*)*?['"]use node['"]/
+
+/** A file that defines an `ai.stream`, and how `http.ts` imports it: `./ai/story`. */
+export interface StreamFile {
+  path: string
+  specifier: string
+}
+
+/**
+ * The files of the app's functions directory that define an `ai.stream`,
+ * by name. `backend.ts` and `http.ts` load themselves, and a file
+ * `http.ts` must not load is none: one with a second dot in its name
+ * (`story.test.ts`), which Convex leaves out, and a `"use node"` one, which
+ * can hold no stream.
+ */
+export function streamFiles(rootDir: string): StreamFile[] {
+  const dir = join(rootDir, resolveFunctionsDir(rootDir))
+  return sourceFiles(dir)
+    .filter(path => /^[^.]+\.[jt]s$/.test(basename(path)))
+    .map(path => ({ path, specifier: `./${relative(dir, path).split(sep).join('/').replace(/\.[jt]s$/, '')}` }))
+    .filter(({ path, specifier }) => {
+      if (specifier === './backend' || specifier === './http') return false
+      const code = codeOf(path)
+      return definesWithAi(code, 'stream') && !USE_NODE.test(code)
+    })
+    .sort((left, right) => left.specifier < right.specifier ? -1 : 1)
+}
+
+/** The module an import or a re-export loads when the file runs: none for one of types alone, which leaves nothing in the code. */
+function loadedModule(statement: Node): string | undefined {
+  const isType = ({ importKind, exportKind }: Node) => importKind === 'type' || exportKind === 'type'
+  const names = statement.specifiers as Node[] | undefined
+  if (isType(statement) || (names?.length && names.every(isType))) return undefined
+  return (statement.source as Node | null | undefined)?.value as string | undefined
+}
+
+/** Every file `entry` loads: itself, and those its relative imports and re-exports lead to. */
+export async function loadedFiles(entry: string): Promise<ReadonlySet<string>> {
+  const magicast = await import('magicast')
+  const loaded = new Set([entry])
+  // A set is walked in the order it is filled, the files added on the way included.
+  for (const path of loaded) {
+    const parsed = parse(magicast, readTextIfPresent(path) ?? '')
+    // A file that doesn't parse stops the push, which says where.
+    if (typeof parsed === 'string') continue
+    for (const statement of programOf(parsed).body as Node[]) {
+      const file = sourceAt(dirname(path), loadedModule(statement) ?? '')
+      if (file) loaded.add(file)
+    }
+  }
+  return loaded
 }

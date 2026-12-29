@@ -158,6 +158,14 @@ agent files and skills.
 |---|---|---|---|
 | `ctx.storeImage()` | `ctx.storeImage() with a bitmap` | reshaped | an SVG a model drew is stored as `application/octet-stream`, which a browser downloads: turn it into a PNG first |
 
+## [An AI stream needs no component of its own](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-ai-stream-needs-no-component-of-its-own)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `@convex-dev/persistent-text-streaming/convex.config` | — | removed | the `backend` component keeps a stream's text: in a `convex.config.ts` of your own, delete the import, which the package no longer installs |
+| `app.use(persistentTextStreaming)` | — | removed | the managed `convex.config.ts` leaves it out by itself: delete the line from one of your own |
+| `http.ts` | `http.ts with an import for each file that calls ai.stream` | reshaped | the managed file does it by itself; in one of your own, `npx nuxt-backend doctor` names each missing import |
+
 ## [An AI stream's text is kept for 30 days](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-ai-streams-text-is-kept-for-30-days)
 
 | Was | Now | Change | Note |
