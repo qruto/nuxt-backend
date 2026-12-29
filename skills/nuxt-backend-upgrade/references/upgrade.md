@@ -54,6 +54,12 @@ agent files and skills.
 | `Proration` | — | removed | the type, from `nuxt-backend/billing`: its one value that did something is `atPeriodEnd: true` |
 | `changeOf({ plan, interval })` | `changeOf({ plan, interval, amount, currency })` | reshaped | a cheaper price waits for the end of the period paid for (`rule: 'cheaper'`): without the price's `amount` and `currency` it reads as a switch made now |
 
+## [The low-credits email needs a threshold](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-low-credits-email-needs-a-threshold)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `creditsLow` | `creditsLow, with ai.credits.lowBalanceThreshold` | reshaped | without the threshold the push fails: 0.7 took the flow and never sent it |
+
 ## [An email series' finished runs are removed](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-email-series-finished-runs-are-removed)
 
 | Was | Now | Change | Note |

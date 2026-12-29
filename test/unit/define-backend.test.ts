@@ -438,6 +438,17 @@ describe('the hooks', () => {
     expect(() => defineBackend({ billing: {} as never, ai: { credits: { lowBalanceThreshold: 10 } } as never, hooks: { 'credits:low': () => {}, 'job:ended': () => {}, 'billing:event': () => {} } })).not.toThrow()
   })
 
+  it('a `creditsLow` email that could never be sent fails the push, as its hook does', async () => {
+    const { defineBackend, resetBackend } = await fresh()
+    for (const ai of [undefined, {}, { credits: {} }]) {
+      expect(() => defineBackend({ billing: {} as never, ...(ai ? { ai: ai as never } : {}), email: { lifecycle: { creditsLow: true } } })).toThrow('the `creditsLow` lifecycle email needs `ai.credits.lowBalanceThreshold`')
+    }
+    // Not named, it is off, and the other flows need no threshold.
+    expect(() => defineBackend({ email: { lifecycle: { creditsLow: undefined, welcome: true } } })).not.toThrow()
+    resetBackend()
+    expect(() => defineBackend({ billing: {} as never, ai: { credits: { lowBalanceThreshold: 10 } } as never, email: { lifecycle: { creditsLow: true } } })).not.toThrow()
+  })
+
   it('no hook leaves auth its own default, and auth is handed access and account', async () => {
     const options = await authOptionsFor(undefined)
     expect(options).not.toHaveProperty('onUserCreated')

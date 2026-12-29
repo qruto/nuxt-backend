@@ -523,6 +523,12 @@ function checkedHooks(options: BackendOptions): BackendHooks {
   return hooks
 }
 
+/** Refuse a `creditsLow` email with no balance to be sent at: the low balance is recorded nowhere without one. */
+function checkLifecycleEmails({ ai, email }: BackendOptions): void {
+  if (email?.lifecycle?.creditsLow === undefined || ai?.credits?.lowBalanceThreshold !== undefined) return
+  throw new TypeError('[nuxt-backend] defineBackend: the `creditsLow` lifecycle email needs `ai.credits.lowBalanceThreshold`: the balance it is sent at.')
+}
+
 /**
  * What the access domain is built with. Access is always on here, so its
  * default must not close an app that never asked: no `access` key is the
@@ -606,6 +612,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const { paths, brand, labels } = options
   const configured = configuredDomains(options)
   const hooks = checkedHooks(options)
+  checkLifecycleEmails(options)
   const administrators = administratorsOf(options.admin)
 
   const limits = setupRateLimiter(components, checkedLimits(options.limits))
