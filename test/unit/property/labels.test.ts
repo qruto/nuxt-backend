@@ -32,12 +32,9 @@ const params = fc.array(fc.tuple(name, value), { maxLength: 5 }).map((pairs) => 
 
 describe('formatLabel', () => {
   it('fills each placeholder that has a parameter with its value, verbatim, and leaves the rest as written', async () => {
-    // The formatter trims the message before it fills it in, so a value with
-    // spaces at an edge keeps them. Fenced in `<…>`, the message has no edge
-    // to trim, and the filled-in text is compared as it is.
     await fc.assert(fc.property(segments, params, (parts, given) => {
       const filled = parts.map(part => ('text' in part ? part.text : Object.hasOwn(given, part.name) ? String(given[part.name]) : `{${part.name}}`)).join('')
-      expect(formatLabel(`<${message(parts)}>`, given)).toBe(`<${filled}>`)
+      expect(formatLabel(message(parts), given)).toBe(filled)
     }), {
       // Once failing draws: a value of spaces at the end, and an empty one after a space.
       examples: [
@@ -47,14 +44,16 @@ describe('formatLabel', () => {
     })
   })
 
-  it('trims the message before it fills it in, so a value keeps its spaces', () => {
-    expect(formatLabel('{email}', { email: ' ' })).toBe(' ')
-    expect(formatLabel(' a {email} ', { email: '' })).toBe('a ')
+  it('drops the spaces around a `|`, and keeps those at the edges of the message and of a value', () => {
+    expect(formatLabel(' a month')).toBe(' a month')
+    expect(formatLabel(' a {email} ', { email: '' })).toBe(' a  ')
+    expect(formatLabel(' one | {email} ', { count: 1 })).toBe(' one')
+    expect(formatLabel(' one | {email} ', { count: 2, email: ' ' })).toBe('  ')
   })
 
-  it('returns a message with no placeholders and one form unchanged, but trimmed', async () => {
+  it('returns a message with no placeholders and one form unchanged', async () => {
     await fc.assert(fc.property(text, params, (plain, given) => {
-      expect(formatLabel(plain, given)).toBe(plain.trim())
+      expect(formatLabel(plain, given)).toBe(plain)
     }))
   })
 
@@ -62,16 +61,16 @@ describe('formatLabel', () => {
     const form = text.filter(value => value.trim() !== '')
     await fc.assert(fc.property(form, form, form, fc.integer({ min: -1000, max: 1000 }), (none, single, many, count) => {
       const amount = Math.abs(count)
-      expect(formatLabel(`${single} | ${many}`, { count })).toBe(amount === 1 ? single.trim() : many.trim())
-      expect(formatLabel(`${none} | ${single} | ${many}`, { count })).toBe([none, single, many][Math.min(amount, 2)]!.trim())
+      expect(formatLabel(`${single} | ${many}`, { count })).toBe(amount === 1 ? single.trimEnd() : many.trimStart())
+      expect(formatLabel(`${none} | ${single} | ${many}`, { count })).toBe([none.trimEnd(), single.trim(), many.trimStart()][Math.min(amount, 2)])
     }))
   })
 
   it('takes the last form for a count that is not a whole number, and the first without one', async () => {
     const form = text.filter(value => value.trim() !== '')
     await fc.assert(fc.property(form, form, fc.double({ noNaN: true, noDefaultInfinity: true }).filter(count => !Number.isInteger(count)), (single, many, count) => {
-      expect(formatLabel(`${single} | ${many}`, { count })).toBe(many.trim())
-      expect(formatLabel(`${single} | ${many}`, {})).toBe(single.trim())
+      expect(formatLabel(`${single} | ${many}`, { count })).toBe(many.trimStart())
+      expect(formatLabel(`${single} | ${many}`, {})).toBe(single.trimEnd())
     }))
   })
 

@@ -1057,6 +1057,10 @@ describe('with a DSN set and the SDK installed', () => {
     expect(ourPlugins(nuxt).filter(src => /[\\/]monitoring[\\/]sdk[\\/](?:eager|idle)\.client(?:\.ts)?$/.test(src)).map(src => basename(src, '.ts'))).toEqual(['eager.client'])
   })
 
+  it('answers the browser\'s reports from the app', () => {
+    expect(nitroPlugins(getNuxt()).filter(plugin => /[\\/]monitoring[\\/]sdk[\\/]tunnel\.server(?:\.ts)?$/.test(plugin))).toHaveLength(1)
+  })
+
   describe('in a build that drops the SDK\'s tracing', () => {
     const getIdle = useBoot({ sentry: { bundleSizeOptimizations: { excludeTracing: true } } })
 

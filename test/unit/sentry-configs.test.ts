@@ -12,7 +12,9 @@ const sdk = vi.hoisted(() => ({
   ready: undefined as undefined | (() => void),
   hooks: new Map<string, (error: unknown, instance?: unknown, info?: string) => void>(),
   /** `serveTunnelIntegration`, or `undefined` as an SDK before 11.10 has it. */
-  serveTunnel: undefined as undefined | ((options?: { allowedDsns?: string[] }) => unknown),
+  serveTunnel: undefined as undefined | ((options?: { allowedDsns?: string[], intercept?: boolean }) => unknown),
+  /** `handleTunnelRequestIfMatched`, or `undefined` as an SDK before 11.10 has it. */
+  answerTunnel: undefined as undefined | ((request: Request) => Promise<Response> | undefined),
   monitoring: { dsn: 'https://key@o7.ingest.monitor.test/42', environment: 'production', tunnel: true } as Record<string, unknown>,
 }))
 
@@ -24,6 +26,9 @@ vi.mock('@sentry/nuxt', () => ({
   get serveTunnelIntegration() {
     return sdk.serveTunnel
   },
+  get handleTunnelRequestIfMatched() {
+    return sdk.answerTunnel
+  },
 }))
 vi.mock('#imports', () => ({
   useRuntimeConfig: () => ({ app: { baseURL: '/', buildAssetsDir: '/_nuxt/', cdnURL: '' }, public: { backend: { monitoring: sdk.monitoring } } }),
@@ -31,7 +36,7 @@ vi.mock('#imports', () => ({
   isNuxtError: (error: unknown) => typeof error === 'object' && error !== null && '__nuxt_error' in error,
   onNuxtReady: (run: () => void) => void (sdk.ready = run),
 }))
-vi.mock('nuxt/server', () => ({ useRuntimeConfig: () => ({ public: { backend: { monitoring: sdk.monitoring } } }) }))
+vi.mock('nuxt/server', () => ({ defineEventHandler: (handler: unknown) => handler, useRuntimeConfig: () => ({ public: { backend: { monitoring: sdk.monitoring } } }) }))
 
 /** The options the config file at `path` passed to `init`, loaded fresh. */
 async function initOf(file: 'client' | 'server' | 'idle server'): Promise<Record<string, unknown>> {
@@ -50,6 +55,7 @@ const names = (options: Record<string, unknown>) => (options.integrations as { n
 
 afterEach(() => {
   sdk.serveTunnel = undefined
+  sdk.answerTunnel = undefined
   sdk.captured = []
   sdk.ready = undefined
   sdk.hooks.clear()
@@ -68,10 +74,10 @@ describe('the package\'s browser config', () => {
 })
 
 describe('the package\'s server config', () => {
-  it('answers the tunnel for the DSN the build gave the browser, and no other', async () => {
+  it('sets up the tunnel for the DSN the build gave the browser, and no other, and leaves its requests to the app', async () => {
     sdk.serveTunnel = vi.fn((options?: { allowedDsns?: string[] }) => ({ name: 'ServeTunnel', options }))
     const options = await initOf('server')
-    expect(sdk.serveTunnel).toHaveBeenCalledWith({ allowedDsns: ['https://key@o7.ingest.monitor.test/42'] })
+    expect(sdk.serveTunnel).toHaveBeenCalledWith({ intercept: false, allowedDsns: ['https://key@o7.ingest.monitor.test/42'] })
     expect(names(options)).toContain('ServeTunnel')
   })
 
@@ -130,5 +136,47 @@ describe('the package\'s browser start at idle', () => {
     page.dispatchEvent(Object.assign(new Event('error'), { error: new Error('the SDK\'s') }))
     expect(sdk.captured).toHaveLength(3)
     vi.unstubAllGlobals()
+  })
+})
+
+describe('the tunnel\'s handler', () => {
+  /** The app's layers once the plugin ran, beside one of the app's own. */
+  async function layers(): Promise<{ route: string, handler: unknown }[]> {
+    vi.resetModules()
+    const { default: plugin } = await import('../../src/runtime/monitoring/sdk/tunnel.server')
+    const stack = [{ route: '/', handler: 'the app' as unknown }]
+    plugin({ h3App: { stack } })
+    return stack
+  }
+
+  /** What the handler answers a request to the app with. */
+  async function answer(method: string): Promise<unknown> {
+    const [{ handler } = { handler: undefined }] = await layers()
+    return await (handler as (event: { req: Request }) => unknown)({ req: new Request('https://app.test/report', { method }) })
+  }
+
+  // An app's own middleware may refuse a visitor who isn't signed in: their reports go first.
+  it('runs before every other handler of the app', async () => {
+    const stack = await layers()
+    expect(stack).toHaveLength(2)
+    expect(stack[1]!.handler).toBe('the app')
+  })
+
+  // The SDK's own answer, ahead of the app, leaves a Vercel function open until its time limit.
+  it('answers a report as the app\'s own response', async () => {
+    const forwarded = new Response('{}')
+    sdk.answerTunnel = vi.fn(() => Promise.resolve(forwarded))
+    expect(await answer('POST')).toBe(forwarded)
+  })
+
+  it('leaves every other request to the app', async () => {
+    sdk.answerTunnel = vi.fn(() => undefined)
+    expect(await answer('POST')).toBeUndefined()
+    expect(await answer('GET')).toBeUndefined()
+    expect(sdk.answerTunnel).toHaveBeenCalledOnce()
+  })
+
+  it('answers nothing on an SDK before 11.10', async () => {
+    expect(await answer('POST')).toBeUndefined()
   })
 })

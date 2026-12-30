@@ -100,6 +100,8 @@ Update soon if you use one of these.
 - **After "Confirm it's you"**, the action the person started finishes by itself.
 - **Prices stay on the page** while a new currency or promotion loads.
 - **Notifications**: the bell shows its unread count again, and the panel fits a phone.
+- **Error reports on Vercel**: with Sentry on, each report from a browser kept a function open until its time limit. Now the request ends with the answer. A `sentry.server.config.ts` of your own needs [one option](https://nuxt-backend.dev/docs/operate/monitoring#customize-the-sdk) for it.
+- **A label of your own** keeps the spaces at its edges, as in vue-i18n: `' a month'` used to lose the first one.
 - **Two theme tokens**, `--bk-background-accent` and `--bk-background-control`, set the faces of buttons.
 - **[Panels](https://nuxt-backend.dev/playground)**, the example app, has a writers' room with a streamed chat, document search and a public vote. Its template can open in launch phases.
 - **Images are checked on the Vercel AI Gateway too**, with no setting to add.
