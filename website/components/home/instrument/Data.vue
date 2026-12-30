@@ -13,8 +13,8 @@ const START: readonly Message[] = [
   { by: 1, text: 'It came the moment I saved.' },
 ]
 const OFFERS = [
-  ['Can I change the title?', 'More rain, please.', 'Then we ship it.'],
-  ['Go on, I see it as you save.', 'Done. Look now.', 'Shipped!'],
+  ['A new title?', 'More rain, please.', 'Then we ship it.'],
+  ['Yes, go on.', 'Done. Look now.', 'Shipped!'],
 ] as const
 /** The most a screen has room for. */
 const ROOM = 5

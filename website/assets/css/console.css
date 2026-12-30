@@ -255,13 +255,19 @@
   & > .k {
     --k-r: 0px;
     --k-h: var(--bank-h, 52px);
-    --k-px: 10px;
+    --k-px: 5px;
+    --k-gap: 7px;
     --k-drop: 0px;
     --k-shadow: var(--raised);
     --k-shadow-down: inset 0 1px 1px var(--dent), inset 0 -1px 1px var(--lit);
     --k-leak: 0 0 #0000, 0 0 #0000;
 
     border: 0;
+
+    /* An icon is whole or, on the narrowest phones, not there: the label is what
+       a key has to say. */
+    & > .iconify { flex: none; }
+    @media (width < 22rem) { & > .iconify { display: none; } }
 
     &:focus-visible { outline-offset: -4px; }
 

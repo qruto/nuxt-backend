@@ -43,7 +43,7 @@ usePlayOnce(root, { blank: () => (at.value = 0), play })
 <template>
   <div
     ref="root"
-    class="socket grid-cols-[minmax(0,1fr)]"
+    class="socket @container grid-cols-[minmax(0,1fr)]"
   >
     <div
       class="lcd grid min-h-[30rem] grid-cols-[minmax(0,1fr)] content-start gap-6 p-6 sm:min-h-[29rem] sm:p-8"
@@ -68,12 +68,12 @@ usePlayOnce(root, { blank: () => (at.value = 0), play })
           </p>
           <div
             v-if="index === 1"
-            class="slot overflow-x-auto py-4 font-mono text-xs leading-relaxed text-(--lcd-ink) sm:ms-6 sm:text-[13px]"
+            class="slot py-4 font-mono text-xs leading-relaxed text-(--lcd-ink) sm:ms-6 sm:text-[13px]"
           >
             <p
               v-for="(line, number) in session.wrote"
               :key="number"
-              class="px-4 whitespace-pre transition-opacity duration-150 max-sm:ps-13 max-sm:-indent-9 max-sm:whitespace-pre-wrap"
+              class="ps-13 pe-4 -indent-9 whitespace-pre-wrap transition-opacity duration-150"
               :class="{ 'opacity-0': number >= lines }"
             >
               <span
@@ -92,7 +92,7 @@ usePlayOnce(root, { blank: () => (at.value = 0), play })
       </p>
     </div>
     <div
-      class="bank grid-flow-row! grid-cols-2 sm:grid-cols-4"
+      class="bank grid-flow-row! grid-cols-2 @min-[42rem]:grid-cols-4"
       role="group"
       aria-label="Requests to try"
     >

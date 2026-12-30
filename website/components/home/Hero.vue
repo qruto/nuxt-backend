@@ -32,7 +32,7 @@ const [first, second] = SITE.title.split(', ')
         class="dots absolute inset-0 [mask:linear-gradient(200deg,#000,transparent_62%)]"
         aria-hidden="true"
       />
-      <div class="@container relative grid gap-11 sm:gap-14">
+      <div class="@container relative grid grid-cols-[minmax(0,1fr)] gap-11 sm:gap-14">
         <div class="relative grid gap-9">
           <h1 class="px-big power-on text-[19.6cqw] leading-[0.8] uppercase sm:text-[13.9cqw]">
             <span class="px block">{{ first }},</span>
@@ -57,7 +57,7 @@ const [first, second] = SITE.title.split(', ')
           </ul>
         </div>
 
-        <div class="grid gap-4">
+        <div class="grid grid-cols-[minmax(0,1fr)] gap-4">
           <HomeCommandLine
             :command="SITE.install"
             name="install command"
@@ -76,7 +76,7 @@ const [first, second] = SITE.title.split(', ')
           />
         </div>
 
-        <div class="grid items-center gap-x-10 gap-y-8 @3xl:grid-cols-[minmax(0,1fr)_auto]">
+        <div class="grid grid-cols-[minmax(0,1fr)] items-center gap-x-10 gap-y-8 @3xl:grid-cols-[minmax(0,1fr)_auto]">
           <ul class="series gap-y-1! text-(--lcd-ink) sm:text-lg @3xl:max-w-[44rem]">
             <li
               v-for="name in SITE.names"
@@ -96,7 +96,7 @@ const [first, second] = SITE.title.split(', ')
             <Key
               to="/playground"
               prefetch-on="interaction"
-              class="[--k-h:50px] [--k-px:20px] [--k-r:var(--r)]"
+              class="[--k-h:50px] [--k-px:20px] [--k-r:var(--r)] max-sm:[--k-px:8px]"
             >
               Open the playground
             </Key>
