@@ -1,5 +1,5 @@
 import type { BillingContext } from './context.js'
-import { CONSENT_METADATA_KEYS } from './consent.js'
+import { CONSENT_METADATA_KEYS, EMAIL_OPT_OUT_METADATA } from './consent.js'
 import { readEnv, backendEnvironment } from '../core/delivery.js'
 import { noCatalog } from './catalog-keys.js'
 import { passProductOf } from './passes.js'
@@ -31,15 +31,7 @@ import { clip } from '../core/text.js'
  * earlier releases wrote stay reserved, and the `utm_` prefix is too: the
  * package writes it from {@link Campaign}.
  */
-const RESERVED_METADATA_KEYS = ['userId', 'gift', 'giftId', 'phase', 'recipientEmail', 'purchaserUserId', 'giftRecipient', 'openedBy', 'emailOptOut', 'referralId', CONSENT_METADATA_KEYS.at, CONSENT_METADATA_KEYS.version] as const
-
-/**
- * The checkout metadata key the soft opt-in's box travels in: `'true'`
- * when the person ticked "Don't email me", `'false'` when the checkout
- * showed the box and they left it. Absent when no box was shown, and then
- * the paid order joins no topic.
- */
-export const EMAIL_OPT_OUT_METADATA = 'emailOptOut'
+const RESERVED_METADATA_KEYS = ['userId', 'gift', 'giftId', 'phase', 'recipientEmail', 'purchaserUserId', 'giftRecipient', 'openedBy', EMAIL_OPT_OUT_METADATA, 'referralId', CONSENT_METADATA_KEYS.at, CONSENT_METADATA_KEYS.version] as const
 
 /** The prefix of the attribution keys the package writes. */
 const CAMPAIGN_METADATA_PREFIX = 'utm_'

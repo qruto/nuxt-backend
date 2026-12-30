@@ -57,7 +57,7 @@ Every flow also leaves no `handler_error`, `unreadable` or `refused` delivery. A
 
 ## 5. Cancel and reactivate
 
-Settings, **Cancel plan**, **Confirm cancellation**. Then **Keep plan**.
+Settings, **Cancel plan**, **Cancel my plan**, **Confirm cancellation**. Then **Keep plan**.
 
 **Proof:** `cancelAtPeriodEnd` turns true, then false. `status` stays `active`, and the balance does not move. Settings reads "Cancels at period end" in between. Notice "A subscription was canceled". The provider's own subscription agrees (`api GET`).
 
@@ -100,11 +100,11 @@ Pick the delivery of the pack's payment in `/playground/admin`, tab **Webhooks**
 1. Press **Replay**. On Polar the page answers "The provider will send it again." On the other three it is refused: the provider offers it in its dashboard only.
 2. On those three, resend the same event from the dashboard (`providers.md`).
 
-**Proof:** no new row in `webhookDeliveries`. The `webhookTallies` row of `billing` with outcome `duplicate` has this `deliveryId`, and its `count` is one more (1 after a quiet spell). Orders, grants, balance and notices are as before. Where the provider gives a resend a new id, `webhookDeliveries` gets a row that says `ok`, and nothing else moves.
+**Proof:** no new row in `webhookDeliveries`, and none in `webhookTallies`: billing answers a delivery it has already handled with "Already processed" and counts nothing. Orders, grants, balance and notices are as before. Where the provider gives a resend a new id, `webhookDeliveries` gets a row that says `ok`, and nothing else moves.
 
 ## 10. Trial start and trial to paid
 
-The catalog has no trial. Add one, and let `pnpm dev` push it:
+Put the trial back, one day long, and let the dev server push it:
 
 ```ts
 // website/backend/billing.catalog.ts, in `studio`

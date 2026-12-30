@@ -62,10 +62,10 @@ describe('the product rows adapter mode writes for pricing, features and quotas'
   test('grants a plan its features, its quotas and its credits per cycle, a year\'s on the yearly price', () => {
     expect(row('price_pro')).toMatchObject({ features: [{ key: 'priority', name: 'Priority queue' }], quotas: { projects: 'unlimited' } })
     expect(benefitsOf(row('price_pro')).map(benefit => benefit.metadata)).toEqual([{ key: 'priority' }, { key: 'pro-quotas', quota_projects: 'unlimited' }, { key: 'pro-credits' }])
-    expect(row('price_pro').credits).toEqual({ meter: 'credits', units: 400, rollover: false })
-    expect(row('price_pro_y').credits).toEqual({ meter: 'credits', units: 4800, rollover: false })
+    expect(row('price_pro').credits).toEqual({ meter: 'credits', units: 400, rollover: false, interval: 'month' })
+    expect(row('price_pro_y').credits).toEqual({ meter: 'credits', units: 4800, rollover: false, interval: 'year' })
     // On a monthly meter cycle a yearly price grants a month's at a time.
-    expect(row('price_team_y').credits).toEqual({ meter: 'credits', units: 1000, rollover: true })
+    expect(row('price_team_y').credits).toEqual({ meter: 'credits', units: 1000, rollover: true, interval: 'month' })
   })
 
   test('makes the free plan free and counts its welcome credits as none of its own, and a pack its credits once, kept', () => {

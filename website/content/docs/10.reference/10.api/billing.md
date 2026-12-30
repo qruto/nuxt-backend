@@ -361,6 +361,8 @@ interface ProviderSubscription {
   customerId: string // The provider's customer
   entityId: string | null // The entity the checkout named
   checkoutKey?: string // The `billingCheckouts` key of the app's checkout it was paid through
+  // The ended subscription the buyer took again in the provider's own portal
+  resubscribedFrom?: string
   productId: string
   status: SubscriptionStatus
   cancelAtPeriodEnd: boolean // Whether it ends at the period's end instead of renewing

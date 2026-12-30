@@ -196,7 +196,11 @@ export function commerceRoutes(context: ApiContext): Route[] {
       flows.setDiscount(subscription, text(body, 'discount_id'))
       if (!text(body, 'product_id')) return
     }
-    if (text(body, 'product_id')) return flows.changePlan(subscription, text(body, 'product_id')!, text(body, 'proration_behavior'))
+    if (text(body, 'product_id')) {
+      flows.changePlan(subscription, text(body, 'product_id')!, text(body, 'proration_behavior'))
+      if (body.trial_end === 'now') flows.endTrial(subscription)
+      return
+    }
     if (typeof body.pause_at_period_end === 'boolean') return flows.setPaused(subscription, body.pause_at_period_end, timeOf(body, 'resumes_at'))
     if (body.resume === true) return flows.setPaused(subscription, false, null)
     if (body.trial_end === 'now') return flows.endTrial(subscription)

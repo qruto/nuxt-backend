@@ -46,6 +46,7 @@ export const vBillingCapabilities = v.object({
   features: v.boolean(),
   catalog: v.boolean(),
   currencies: v.boolean(),
+  gifts: v.boolean(),
   prefillName: v.boolean(),
   erasure: v.boolean(),
   replay: v.boolean(),
@@ -150,6 +151,7 @@ const vPricedCredits = v.object({
   unit: v.optional(vMeterUnit),
   units: v.number(),
   rollover: v.boolean(),
+  interval: v.optional(literals(['month', 'year'] as const)),
 })
 
 const vPricedOffer = v.object({ amount: v.number(), off: v.number() })

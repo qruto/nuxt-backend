@@ -100,6 +100,8 @@ describe('listAdminWebhooks — which rows can be replayed', () => {
   const paid = { service: 'billing', deliveryId: 'wh_1', type: 'order.paid', outcome: 'ok', receivedAt: 3 }
   const sent = { service: 'email', deliveryId: 'msg_1', type: 'email.sent', outcome: 'ok', receivedAt: 2 }
   const tally = { service: 'email', deliveryId: 'msg_x', outcome: 'invalid_signature', receivedAt: 1, count: 4 }
+  // Read by the package when a buyer came back: no provider sent it, so none can send it again.
+  const read = { service: 'billing', deliveryId: 'return:key_1', type: 'checkout.returned', outcome: 'ok', receivedAt: 0 }
   afterEach(() => {
     vi.unstubAllEnvs()
   })
@@ -119,10 +121,10 @@ describe('listAdminWebhooks — which rows can be replayed', () => {
     const webhooks = setupWebhooks(components)
     const ctx = {
       auth: { getUserIdentity: vi.fn(async () => admin) },
-      runQuery: vi.fn(async (ref: unknown, args?: unknown) => ref === listRecent ? [paid, sent, tally] : ref === findOne ? authTables(args, admin) : null),
+      runQuery: vi.fn(async (ref: unknown, args?: unknown) => ref === listRecent ? [paid, sent, tally, read] : ref === findOne ? authTables(args, admin) : null),
     }
     const rows = await (webhooks.api.listAdminWebhooks as unknown as Handler)._handler(ctx, {}) as Array<{ canReplay: boolean }>
-    expect(rows.map(row => row.canReplay)).toEqual(expected)
+    expect(rows.map(row => row.canReplay)).toEqual([...expected, false])
   })
 })
 

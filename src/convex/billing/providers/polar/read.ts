@@ -59,7 +59,8 @@ export function polarSubscription(value: unknown): ProviderSubscription | null {
   const customerId = str(data.customer_id)
   const productId = str(data.product_id)
   const status = typeof data.status === 'string' ? POLAR_STATUSES[data.status] : undefined
-  const currentPeriodStart = millis(data.current_period_start)
+  // A switch inside a trial starts `current_period_start` anew (sandbox, 2026-12-30): a trial's period starts where the trial does.
+  const currentPeriodStart = (status === 'trialing' ? millis(data.trial_start) : null) ?? millis(data.current_period_start)
   const updatedAt = versionOf(data)
   if (!id || !customerId || !productId || !status || currentPeriodStart === null || updatedAt === null) return null
   const ended = status === 'ended'

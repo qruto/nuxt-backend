@@ -884,6 +884,26 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     backendConfig.billing.plans = [{ key: 'starter' }, { key: 'pro', features: ['premium'] }, { key: 'ultra' }]
   })
 
+  it.each([
+    // The unit's own word comes from the app's language, English here.
+    ['en', '2400 credits / year', '500 credits / month'],
+    ['de', '2400 credits / Jahr', '500 credits / Monat'],
+    ['es', '2400 credits al año', '500 credits al mes'],
+    ['fr', '2400 credits / an', '500 credits / mois'],
+    ['ru', '2400 credits в год', '500 credits в месяц'],
+  ])('says how often a yearly plan grants its credits, the year\'s at once or each month\'s (%s)', async (locale, atOnce, eachMonth) => {
+    const { backend } = (await import(`../../src/runtime/locales/${locale}.json`) as { default: { backend: { pricing: Record<string, unknown> } } }).default
+    // Pro grants the year's credits at once, Ultra a month's at a time (`meterCycle: 'month'`).
+    const plans = yearly()
+    Object.assign(plans[1]!.prices.year!.credits!, { interval: 'year' })
+    Object.assign(plans[2]!.prices.year!.credits!, { units: 500, interval: 'month' })
+    pricingPlans.value = plans
+    const wrapper = mount(PricingTable, { props: { interval: 'year', labels: backend.pricing as never } })
+    const credits = (index: number) => wrapper.findAll('[data-pricing="plan"]')[index]!.find('[data-feature="credits"]').text()
+    expect([credits(1), credits(2)]).toEqual([atOnce, eachMonth])
+    wrapper.unmount()
+  })
+
   it('switches between monthly and yearly prices with a radio group, and says what a year saves', async () => {
     pricingPlans.value = yearly()
     const wrapper = mount(PricingTable, { attachTo: document.body })

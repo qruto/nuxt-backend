@@ -23,7 +23,7 @@ import type { ProviderOrder, Refund, ProviderSubscription } from './providers/re
 import { BillingHttpError } from './providers/types.js'
 import type { createRefunds } from './refunds.js'
 import type { RewardOrders } from './referral-orders.js'
-import type { BillingSubscription } from './reads.js'
+import { type BillingSubscription, LIVE_STATUSES } from './reads.js'
 import type { RunWriteCtx } from './types/base.js'
 import type { BillingEvent, BillingEventHook } from './types/setup.js'
 
@@ -175,17 +175,26 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     'billing.subscription_revoked': (effect, _records, productId) => ({ targetId: effect.subscriptionId ?? '', data: { productId } }),
   }
 
-  /** Whether a late effect's news is no longer so: {@link OVERTAKEN}, or the end of a subscription whose entity has taken another since, which must not be asked back. */
+  /** Whether another plan of the entity's runs at the provider the app sells through, the free one aside. */
+  const holdsAnother = async (ctx: RunWriteCtx, { entityId, subscriptionId }: PendingEffect): Promise<boolean> =>
+    (await reads.ownSubscriptions(ctx, entityId)).some(other => other.id !== subscriptionId && other.productId !== freePlan?.productId && other.endedAt === null && LIVE_STATUSES.has(other.status))
+
+  /**
+   * Whether an effect's news is not so: a late one's that is {@link OVERTAKEN},
+   * or the end of a subscription whose entity has taken another since, which
+   * must not be asked back. Where the app sells one plan, that end is no news
+   * however soon it is told: the provider's word of it came late.
+   */
   const overtaken = async (ctx: RunWriteCtx, effect: PendingEffect, subscription: EffectRecords['subscription']): Promise<boolean> => {
-    if (!isLate(effect) || !subscription) return false
-    if (effect.kind === 'subscription.ended') return (await reads.subscriptions(ctx, effect.entityId)).some(other => other.id !== effect.subscriptionId && other.endedAt === null && ['trialing', 'active', 'past_due', 'paused'].includes(other.status))
-    return OVERTAKEN[effect.kind]?.(subscription) ?? false
+    if (!subscription) return false
+    if (effect.kind === 'subscription.ended') return (onePlan || isLate(effect)) && await holdsAnother(ctx, effect)
+    return isLate(effect) && (OVERTAKEN[effect.kind]?.(subscription) ?? false)
   }
 
   /**
    * The activity trail's entry for an effect, which sends its notifications and
    * starts its lifecycle emails. A late one is dated when the change was, and
-   * one {@link overtaken} since is recorded alone: it did happen, but it is no news.
+   * one {@link overtaken} is recorded alone: it did happen, but it is no news.
    */
   const recordActivity = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
     const type = activityOf(effect.kind)
@@ -197,8 +206,8 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     const entry = (ACTIVITY_ENTRIES[type] ?? ACTIVITY_ENTRIES['billing.subscription_revoked']!)(effect, records, productId)
     if (!entry) return
     // An extra subscription's changes stay on the trail: its person hears of it once ({@link noteExtra}).
-    const quiet = records.subscription?.extra === true
-    const late = quiet || isLate(effect) ? { at: effect.createdAt, overtaken: quiet || await overtaken(ctx, effect, records.subscription) } : undefined
+    const quiet = records.subscription?.extra === true || await overtaken(ctx, effect, records.subscription)
+    const late = quiet || isLate(effect) ? { at: effect.createdAt, overtaken: quiet } : undefined
     // Each builder writes its type's own fields: the cast names one type for the call.
     await recordEvent(ctx, effect.entityId, { type: type as 'billing.subscription_revoked', actor: entry.actor ?? null, targetId: entry.targetId, data: entry.data as { productId: string } }, late)
   }
@@ -213,14 +222,15 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
 
   /**
    * An extra subscription (the pipeline's `extra`: a second plan paid from a
-   * checkout opened before the first one was) ended at the provider. Every
+   * checkout opened before the first one was, or taken again in the
+   * provider's portal) ended at the provider. Every
    * change of it asks again, so one the provider would not cancel is tried
    * at its next charge too.
    */
   const endExtra = async (effect: PendingEffect): Promise<void> => {
     const { kind, subscriptionId } = effect
     if (kind === 'subscription.ended' || subscriptionId === undefined || !await cancelIf(subscriptionId, status => status !== 'ended')) return
-    logBackend('warn', 'billing.extra_subscription_ended', `Subscription ${subscriptionId} of billing entity ${effect.entityId} started beside a paid one, from a checkout opened before that one was paid. It was cancelled at ${effect.provider}, and what was paid for it is refunded.`)
+    logBackend('warn', 'billing.extra_subscription_ended', `Subscription ${subscriptionId} of billing entity ${effect.entityId} started beside a paid one: from a checkout opened before that one was paid, or taken again in the provider's portal. It was cancelled at ${effect.provider}, and what was paid for it is refunded.`)
   }
 
   /** What was paid for an extra subscription, refunded whole. Tried again until the provider took it; one refunded already is done. */
@@ -458,6 +468,10 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     const loop: ReadLoop = { provider, now: Date.now, apply: args => ctx.runMutation(pipeline.applyDelivery, { ...args, type, catalog, onePlan, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }) }
     await readAndApply(loop, { provider: adapter.name, deliveryId, sentAt: receivedAt, ordering: 'refetch', events: [{ type: 'ignored', providerType: type, refetch: { kind: 'subscription', id: subscriptionId } }] }, receivedAt)
   }
+
+  /** One subscription as the provider holds it now, applied to the records: for a call that found them behind. */
+  const readSubscription = (ctx: RunWriteCtx, subscriptionId: string): Promise<void> =>
+    applySubscriptionRead(ctx, adapter.client(), subscriptionId, { deliveryId: `read:${subscriptionId}:${Date.now()}`, type: 'subscription.read' })
 
   /**
    * The subscriptions due to change with no delivery to say so (a trial's
@@ -710,5 +724,5 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     return customerId !== null
   }
 
-  return { runBillingEffects, webhookHandler, rebuildSubscriptions, finishCheckout, askCheckout, cycle: cycle.cycle }
+  return { runBillingEffects, webhookHandler, rebuildSubscriptions, readSubscription, finishCheckout, askCheckout, cycle: cycle.cycle }
 }

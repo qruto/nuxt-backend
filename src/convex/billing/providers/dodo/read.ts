@@ -43,30 +43,30 @@ const STATUSES: Readonly<Record<string, SubscriptionStatus>> = {
   expired: 'ended',
 }
 
-/** Slack between a subscription's creation and the start of its first period, which Dodo sets a moment apart. */
-const FIRST_PERIOD_SLACK_MS = 60_000
 /** Slack between a trial's nominal end and the first charge, which Dodo dates some seconds after it. */
 const TRIAL_SLACK_MS = 3_600_000
 
 /**
  * A subscription's trial: whether it still runs, and when it ends. Dodo
- * has no trial status and no trial end: a trial is the first period of an
- * `active` subscription with `trial_period_days`. It runs while that
- * period was never charged (`previous_billing_date` is still the creation:
- * a charge moves it) and the next charge is still the trial's own end,
- * `trial_period_days` after the creation. Never `next_billing_date` alone:
- * a paid subscription whose next billing date is moved back inside that
- * window is no trial again (#292).
+ * has no trial status: a trial is the first period of an `active`
+ * subscription with `trial_period_days`, which a plan change that ends the
+ * trial sets to 0. It runs while the next charge is the trial's own end:
+ * `trial_end`, which moves to the day the trial ended once it is over (the
+ * API answers it, Dodo's reference does not name it: read on the test host
+ * 2026-12-29), else `trial_period_days` after the creation. Never told by
+ * `previous_billing_date`: every plan change moves that, one that charges
+ * nothing and one whose charge was declined too, while the trial runs on.
  */
 function trialOf(data: Raw, createdAt: number, nextBilling: number | null): { trialing: boolean, trialEnd: number | null } {
   const days = num(data.trial_period_days) ?? 0
-  if (days <= 0) return { trialing: false, trialEnd: null }
+  const named = millis(data.trial_end)
+  if (days <= 0) return { trialing: false, trialEnd: trialEndOf(data.status, named) }
   const nominalEnd = createdAt + days * DAY
-  const charged = millis(data.previous_billing_date)
-  const firstPeriod = charged === null || Math.abs(charged - createdAt) <= FIRST_PERIOD_SLACK_MS
-  const trialing = data.status === 'active' && firstPeriod && nextBilling !== null && nextBilling <= nominalEnd + TRIAL_SLACK_MS
-  // While it runs, the trial ends with the first charge, which Dodo dates itself.
-  return { trialing, trialEnd: trialEndOf(data.status, trialing ? nextBilling : nominalEnd) }
+  const active = data.status === 'active'
+  const trialing = active && nextBilling !== null && nextBilling <= (named ?? nominalEnd + TRIAL_SLACK_MS)
+  // While it runs, the trial ends with the first charge, which Dodo dates itself. One charged before its day ended with that charge.
+  const over = active ? Math.min(nominalEnd, millis(data.previous_billing_date) ?? nominalEnd) : nominalEnd
+  return { trialing, trialEnd: trialEndOf(data.status, trialing ? nextBilling : named ?? over) }
 }
 
 /** The plan change Dodo holds for a later date: at its own date, else at the next billing date. */
@@ -84,7 +84,8 @@ const endedAtOf = (data: Raw, createdAt: number, nextBilling: number | null): nu
  * A subscription: `GET /subscriptions/{id}`, an item of the list, the
  * answer to a `PATCH`, or a `subscription.*` payload. The period is
  * `previous_billing_date` to `next_billing_date`; one never billed began
- * when it was made.
+ * when it was made, and so did one in its trial, whatever plan changes
+ * moved that date since.
  */
 export function readDodoSubscription(value: unknown): ProviderSubscription | null {
   const data = raw(value)
@@ -109,7 +110,7 @@ export function readDodoSubscription(value: unknown): ProviderSubscription | nul
     cancelAtPeriodEnd: !ended && data.cancel_at_next_billing_date === true,
     ...cancelReasonOf(data.cancellation_feedback),
     startedAt: createdAt,
-    currentPeriodStart: millis(data.previous_billing_date) ?? createdAt,
+    currentPeriodStart: (trialing ? null : millis(data.previous_billing_date)) ?? createdAt,
     currentPeriodEnd: ended ? null : nextBilling,
     trialEnd,
     endedAt: ended ? endedAtOf(data, createdAt, nextBilling) : null,

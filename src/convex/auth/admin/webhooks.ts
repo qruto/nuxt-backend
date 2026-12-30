@@ -28,7 +28,8 @@ export interface WebhookDelivery extends LoggedDelivery {
   /**
    * Whether `replayWebhook` can have it sent again: a verified delivery, of a
    * provider whose API does it (`capabilities.replay`; the email provider's
-   * does), on a production or development deployment.
+   * does), on a production or development deployment. Never one the package
+   * read from the provider itself, such as a returned checkout's.
    */
   canReplay: boolean
 }
@@ -139,7 +140,8 @@ function replayable(): (row: LoggedDelivery) => boolean {
   const provider = readEnv('BILLING_PROVIDER')?.trim().toLowerCase() || 'polar'
   const billing = Object.entries(BILLING_CAPABILITIES).some(([name, { replay }]) => name === provider && replay)
   // A tally counts requests refused before any signature verified: there is nothing to send again.
-  return row => row.count === undefined && (row.service !== 'billing' || billing)
+  // Nor is there for what the package read from the provider itself (`return:<key>`, `resync:…`): no provider's id has a colon.
+  return row => row.count === undefined && (row.service !== 'billing' || (billing && !row.deliveryId.includes(':')))
 }
 
 /**

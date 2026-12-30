@@ -78,6 +78,8 @@ export function useWithdrawalButton(options: UseWithdrawalButtonOptions = {}): U
   const withdrawal = useWithdrawal()
   const labels = useLabels('withdrawal', () => toValue(options.labels))
   const { t, locale } = labels
+  // What the settings call a plan the catalog no longer names.
+  const settings = useLabels('settings')
   const base = useId()
   const confirming = ref(false)
   // The thrown value, kept so its words come from the labels with the button's fallback.
@@ -103,7 +105,7 @@ export function useWithdrawalButton(options: UseWithdrawalButtonOptions = {}): U
   const pricing = usePricing({ server: false, enabled: () => withdrawal.isOpen.value })
   const nameOf = (purchase: Withdrawal) => {
     const [key, sold] = purchase.kind === 'pack' ? [purchase.pack, pricing.packs.value] : [purchase.plan, pricing.plans.value]
-    return sold?.find(product => product.key === key)?.name ?? key ?? ''
+    return sold?.find(product => product.key === key)?.name ?? key ?? (purchase.kind === 'pack' ? purchase.orderId : settings.t('unknownPlan'))
   }
 
   // In the app's language, else English, as the labels around it: never the visitor's runtime default.

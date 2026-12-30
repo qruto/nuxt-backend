@@ -50,6 +50,7 @@ What each can do here, from the code:
 | Open an invoice from your app (`invoices`) | Yes | Yes | Yes | No, sent by email |
 | Discounts (`discounts`) | From your catalog, and codes | From your catalog, and codes | Codes made in its dashboard | Codes made in its dashboard |
 | Several currencies (`currencies`) | Yes | Yes | No | No |
+| Gifts (`gifts`) | Yes | Yes | Yes | No |
 | Bill usage past the credits (`meters`) | Yes | No | No | No |
 | Products made by `billing sync` (`catalog`) | Yes | Yes | Yes | Yes |
 | Features listed in its dashboard too (`features`) | Yes | No | No | No |

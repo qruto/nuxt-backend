@@ -74,12 +74,35 @@ describe('useWorkspaceSettings', () => {
 
   it('switches the plan to a price, saying how it went and telling its caller', async () => {
     const backend = holding(subscriptionRead('pro'))
-    backend.stub('backend:changePlan', () => null)
+    backend.stub('backend:changePlan', () => {
+      backend.state.queries['backend:getBilling'] = billingRead({ subscription: subscriptionRead('team') })
+      return null
+    })
     const onPlanChanged = vi.fn()
     const settings = await read({ onPlanChanged })
     await settings.context.value.switchPlan({ plan: 'team', interval: 'month' })
     expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: 'sub_pro', plan: 'team', interval: 'month' }])
     expect(onPlanChanged).toHaveBeenCalledExactlyOnceWith('team', 'month')
+    expect(settings.message.value).toEqual({ ok: true, text: 'The plan is now Team, billed monthly.' })
+  })
+
+  // Dodo's sandbox, 2026-12-29: the card was declined 17 seconds after "The plan is now Atelier".
+  it('claims no new plan while the provider has yet to charge for it, and says so once it reads back', async () => {
+    const backend = holding(subscriptionRead('pro'))
+    backend.stub('backend:changePlan', () => null)
+    const settings = await read()
+    vi.useFakeTimers()
+    try {
+      const switching = settings.context.value.switchPlan({ plan: 'team', interval: 'month' })
+      await vi.advanceTimersByTimeAsync(2000)
+      await switching
+    }
+    finally {
+      vi.useRealTimers()
+    }
+    expect(settings.message.value).toEqual({ ok: true, text: 'Team, billed monthly starts once its payment goes through. Nothing changes until then.' })
+    backend.state.queries['backend:getBilling'] = billingRead({ subscription: subscriptionRead('team') })
+    await flushPromises()
     expect(settings.message.value).toEqual({ ok: true, text: 'The plan is now Team, billed monthly.' })
   })
 

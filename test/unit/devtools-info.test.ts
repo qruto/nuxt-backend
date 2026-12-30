@@ -153,7 +153,7 @@ describe('buildDevtoolsInfo', () => {
       ['analytics', 'missing'],
       ['hosting', 'missing'],
     ])
-    expect(local.capabilities.find(capability => capability.name === 'billing')).toMatchObject({ providers: ['Polar'], devtools: 'billing', docsUrl: 'https://nuxt-backend.dev/docs/build/billing', top: { id: 'billing-access', status: 'warn' } })
+    expect(local.capabilities.find(capability => capability.name === 'billing')).toMatchObject({ providers: ['Polar', 'Stripe', 'Dodo Payments', 'Creem'], devtools: 'billing', docsUrl: 'https://nuxt-backend.dev/docs/build/billing', top: { id: 'billing-access', status: 'warn' } })
 
     const read = { status: 'ok' as const, readAt: 1, names: envTier(name => ['AUTH_SECRET', 'SITE_URL', 'EMAIL_API_KEY'].includes(name)) }
     const route = finding('email-webhook-route', 'fail', '/email/events is not mounted on the deployment.')

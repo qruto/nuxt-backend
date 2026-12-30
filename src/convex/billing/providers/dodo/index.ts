@@ -271,9 +271,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
     // new plan's whole price is charged there in place of the renewal. With `prevent_change` a
     // failed charge keeps the current plan. Either one replaces a change scheduled before it.
     changePlan: async ({ subscriptionId, productId, proration, trial }) => {
-      // Free for the rest of a trial only while that trial runs: the provider's own state says so.
-      const running = proration === 'immediately' && trial !== undefined && (await getSubscription('plan change', subscriptionId)).status === 'trialing'
-      const now = !running ? 'prorated_immediately' : trial === 'keep' ? 'do_not_bill' : 'full_immediately'
+      const now = trial === undefined ? 'prorated_immediately' : trial === 'keep' ? 'do_not_bill' : 'full_immediately'
       await call('plan change', {
         method: 'POST',
         path: `subscriptions/${id(subscriptionId)}/change-plan`,

@@ -233,6 +233,16 @@ describe('<WithdrawalButton> of a credit pack', () => {
     expect(part(wrapper, 'done').exists()).toBe(true)
   })
 
+  it('names a purchase the catalog no longer sells: a plan as the settings do, a pack by its order', async () => {
+    holds(pack({ pack: null }), { ...plan, plan: null })
+    const wrapper = await button()
+    await part(wrapper, 'button').trigger('click')
+    expect(wrapper.findAll('[data-withdrawal="choice"]').map(choice => choice.text())).toEqual([
+      expect.stringMatching(/^ord_1, until /),
+      `Unknown plan, until ${lastDay(plan.endsAt)}`,
+    ])
+  })
+
   it('names no amount where an administrator works it out', async () => {
     holds(pack({ refund: null }))
     const wrapper = await button()

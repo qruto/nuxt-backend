@@ -197,6 +197,20 @@ describe('useReauthentication', () => {
     expect(action).toHaveBeenCalledTimes(4)
   })
 
+  it('tries it again where the old session, ended by the sign-in, reads as signed out', async () => {
+    refetch.mockImplementationOnce(async () => {})
+    const { reauth, wrapper } = setup()
+    mounted.push(wrapper)
+    const signedOut = () => backendError('unauthenticated')
+    const action = vi.fn().mockRejectedValueOnce(refusal()).mockRejectedValueOnce(signedOut()).mockResolvedValueOnce('replayed')
+    const result = reauth.withReauthentication(action)
+    await flushPromises()
+    reauth.otp.value = '123456'
+    await reauth.verifyCode()
+    expect(await result).toBe('replayed')
+    expect(action).toHaveBeenCalledTimes(3)
+  })
+
   it('gives up after a few tries, with the refusal as it came', async () => {
     refetch.mockImplementationOnce(async () => {})
     const { reauth, wrapper } = setup()

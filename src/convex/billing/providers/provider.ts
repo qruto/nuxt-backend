@@ -48,6 +48,8 @@ export interface BillingCapabilities {
   catalog: boolean
   /** Whether one product can be priced in several currencies and the checkout can pick one. */
   currencies: boolean
+  /** Whether a credit pack or a plan pass can be sold as a gift. Not on Creem: its page always takes a discount code, so a gift could be bought for less and given whole. */
+  gifts: boolean
   /** Whether the checkout takes the buyer's name to prefill beside the email (`CheckoutInput.name`): Polar `customer_name`, Dodo `customer.name`. Stripe's and Creem's checkouts take an email only. */
   prefillName: boolean
   /** Whether `customers.delete` exists: Polar (with `anonymize`) and Stripe. Dodo and Creem have no delete endpoint; an erasure records why the provider's copy stays. */
@@ -127,10 +129,10 @@ export interface ChangePlanInput {
    * What an immediate change does to a trial that runs: `keep` leaves its
    * end where it is and charges nothing (Stripe `trial_end`, Dodo
    * `do_not_bill`), `end` charges the new plan's first period now (Stripe
-   * `trial_end: now`, Dodo `full_immediately`). The adapter reads the
-   * subscription first: one no longer in its trial is settled as
-   * `proration` says. Polar's products hold their trials, and it decides
-   * the same by itself. Never asked where `capabilities.trialChanges` is
+   * and Polar `trial_end: now`, Dodo `full_immediately`). Given only for a
+   * subscription the caller has just read as in its trial, so `keep` never
+   * turns into a charge. Polar's products hold their trials, so it keeps one
+   * by itself. Never asked where `capabilities.trialChanges` is
    * `false` (Creem).
    */
   trial?: 'keep' | 'end'

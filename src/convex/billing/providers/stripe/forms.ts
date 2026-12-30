@@ -51,10 +51,10 @@ export function stripeCheckoutForm(input: CheckoutInput, discount: Raw | undefin
   }
 }
 
-/** What a plan change made now says of a trial that runs: its end as it is, or now, with the new price's first invoice. Nothing for a subscription in none. */
+/** What a plan change made now says of a trial that runs: its end as it is, or now, with the new price's first invoice. One that ended a moment ago keeps its past end, which Stripe refuses, charging nothing. */
 export function stripeTrialEnd(subscription: Raw | null | undefined, trial: ChangePlanInput['trial']): Raw {
-  if (!trial || subscription?.status !== 'trialing') return {}
-  return { trial_end: trial === 'end' ? 'now' : num(subscription.trial_end) ?? undefined }
+  if (trial === 'keep') return { trial_end: num(subscription?.trial_end) ?? undefined }
+  return trial === 'end' && subscription?.status === 'trialing' ? { trial_end: 'now' } : {}
 }
 
 /** A price's tax treatment as Stripe takes it: nothing for `location`, which is the account's own setting. */

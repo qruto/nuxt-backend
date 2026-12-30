@@ -100,7 +100,7 @@ interface Stored {
  * is of the catalog's free product now, so it is no paid plan. `activated`:
  * it was `active` at least once, so a trial's first charge has been paid.
  */
-export type SubscriptionRow = Fields<Omit<ProviderSubscription, 'id' | 'entityId' | 'checkoutKey' | 'cancellationReason' | 'updatedAt'> & Stored & { subscriptionId: string, entityId: string, free: boolean, activated: boolean }>
+export type SubscriptionRow = Fields<Omit<ProviderSubscription, 'id' | 'entityId' | 'checkoutKey' | 'resubscribedFrom' | 'cancellationReason' | 'updatedAt'> & Stored & { subscriptionId: string, entityId: string, free: boolean, activated: boolean }>
 
 /** An order's stored state: `billingOrderFields` with what was taken back of it, and whether its payment was announced. */
 export type OrderRow = Fields<Omit<ProviderOrder, 'id' | 'entityId' | 'checkoutKey' | 'updatedAt'> & Stored & {
@@ -301,11 +301,37 @@ const repeat = <Row>(stored: number, version: number): Applied<Row> => version >
 /** Whether a delivery's state sits at the row's own version, where it cannot be ordered against it. */
 const unordered = (row: Stored, incoming: { version: number, source: StateSource }): boolean => incoming.source === 'delivery' && incoming.version === row.providerUpdatedAt
 
+/**
+ * The end on record of a trial the provider names no more. It ended where
+ * the paid period starts at the latest (Creem keeps no end of its own after
+ * an end-trial, #292), so a later one on record, whatever the row's status
+ * was, closes there. It stays on record after.
+ */
+function keptTrialEnd(row: SubscriptionRow | null, { status, currentPeriodStart: paidFrom }: Pick<SubscriptionRow, 'status' | 'currentPeriodStart'>): number | null {
+  const stored = row?.trialEnd ?? null
+  if (status === 'trialing' || status === 'ended') return stored
+  if (row?.status === 'trialing') return paidFrom
+  return stored === null || paidFrom === null ? stored : Math.min(stored, paidFrom)
+}
+
+/**
+ * When the paid period of `state` began. One of the row's own product and
+ * end is the period the row holds already, which began when it was first
+ * said to: Dodo moves `previous_billing_date` on a plan change it then
+ * declines, and nothing was paid for from there (test host, 2026-12-29).
+ * What follows a trial is never the trial's own period.
+ */
+function periodStartOf(row: SubscriptionRow | null, state: Pick<SubscriptionRow, 'productId' | 'status' | 'currentPeriodStart' | 'currentPeriodEnd'>): number {
+  const { currentPeriodStart: start, currentPeriodEnd: end } = state
+  if (row === null || row.productId !== state.productId || end === null || row.currentPeriodEnd !== end) return start
+  return row.status === 'trialing' && state.status !== 'trialing' ? start : Math.min(row.currentPeriodStart, start)
+}
+
 /** The row a subscription state would be stored as. */
 function subscriptionRowOf(row: SubscriptionRow | null, incoming: IncomingSubscription): SubscriptionRow {
-  const { id, entityId: _claimed, checkoutKey: _key, cancellationReason: _reason, updatedAt: _updatedAt, ...state } = incoming.subscription
-  // A trial the provider names no more ended where the paid period starts (Creem keeps no end of its own after an end-trial, #292), and stays on record after.
-  const trialEnd = state.trialEnd ?? (row?.status === 'trialing' && state.status !== 'trialing' && state.status !== 'ended' ? state.currentPeriodStart : row?.trialEnd ?? null)
+  const { id, entityId: _claimed, checkoutKey: _key, resubscribedFrom: _again, cancellationReason: _reason, updatedAt: _updatedAt, ...read } = incoming.subscription
+  const state = { ...read, currentPeriodStart: periodStartOf(row, read) }
+  const trialEnd = state.trialEnd ?? keptTrialEnd(row, state)
   // A start does not move: the first one named stands.
   const startedAt = row?.startedAt ?? state.startedAt
   return {

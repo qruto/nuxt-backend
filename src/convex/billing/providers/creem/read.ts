@@ -1,3 +1,4 @@
+import { CONSENT_METADATA_KEYS, EMAIL_OPT_OUT_METADATA } from '../../consent.js'
 import { claimOf, idOf, loggableId, millis, num, startOf, str, stringMetadata } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
 import type { ProviderEvent, ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
@@ -55,6 +56,22 @@ function priceOf(data: Raw): Pick<ProviderSubscription, 'amount' | 'currency'> {
 }
 
 /**
+ * The metadata key of a subscription that its buyer took again in Creem's
+ * portal, which names the ended one. Creem copies all of that one's metadata
+ * beside it (test store, 2026-12-29).
+ */
+const RESUBSCRIBED_KEY = 'resubscribed_from_subscription_id'
+
+/** What the boxes under the app's own checkout said: the consent to start at once, and the objection to emails. */
+const BOX_KEYS: ReadonlySet<string> = new Set([CONSENT_METADATA_KEYS.at, CONSENT_METADATA_KEYS.version, EMAIL_OPT_OUT_METADATA])
+
+/** The metadata a subscription's order keeps. A copy ({@link RESUBSCRIBED_KEY}) says nothing of the boxes: Creem's portal showed the buyer none. */
+function orderMetadata(value: unknown): Record<string, string> {
+  const metadata = stringMetadata(value)
+  return metadata[RESUBSCRIBED_KEY] ? Object.fromEntries(Object.entries(metadata).filter(([key]) => !BOX_KEYS.has(key))) : metadata
+}
+
+/**
  * A subscription. Creem has no field for a trial's end: a trial is the
  * subscription's current period (the sandbox's one-day trial ran from
  * `current_period_start_date` for a day), so `trialEnd` is the period's end
@@ -64,6 +81,7 @@ function priceOf(data: Raw): Pick<ProviderSubscription, 'amount' | 'currency'> {
 export function readCreemSubscription(value: unknown): ProviderSubscription | null {
   const data = raw(value)
   if (!data) return null
+  const resubscribedFrom = stringMetadata(data.metadata)[RESUBSCRIBED_KEY]
   const id = str(data.id)
   const customerId = idOf(data.customer)
   const productId = idOf(data.product)
@@ -78,6 +96,7 @@ export function readCreemSubscription(value: unknown): ProviderSubscription | nu
     id,
     customerId,
     ...claimOf(data.metadata),
+    ...(resubscribedFrom ? { resubscribedFrom } : {}),
     productId,
     status,
     cancelAtPeriodEnd: data.status === 'scheduled_cancel',
@@ -176,7 +195,7 @@ export function creemOrder(value: unknown, of: unknown = null): ProviderOrder | 
     periodStart,
     periodEnd: creemTime(data.period_end),
     paidAt,
-    metadata: stringMetadata(subscription?.metadata),
+    metadata: orderMetadata(subscription?.metadata),
     updatedAt: null,
   }
 }
@@ -278,10 +297,12 @@ const paid: Read = (object) => {
   const read = readCreemSubscription(object)
   if (!read) return [unread(object.id, 'subscription')]
   // One that names the plan it is leaving says nothing of what was paid for: the charge is read by its id too.
-  const order = creemBehindCharge(object) ? null : creemOrder(object.last_transaction, object)
+  const behind = creemBehindCharge(object)
+  const order = behind ? null : creemOrder(object.last_transaction, object)
   if (order) return [{ type: 'order.paid', order, subscription: read, version: read.updatedAt }]
-  // The state is whole and the charge is not: the first is applied, the second read by its id.
-  return [{ type: 'subscription.updated', subscription: read, version: read.updatedAt }, unread(object.last_transaction_id ?? raw(object.last_transaction)?.id, 'order')]
+  // The state is whole and the charge is not: the first is applied, the second read by its id. Behind its charge, the delivery is as Creem sends it, and no fault to log.
+  const charge = unread(object.last_transaction_id ?? raw(object.last_transaction)?.id, 'order')
+  return [{ type: 'subscription.updated', subscription: read, version: read.updatedAt }, behind && charge.refetch ? { type: 'ignored', refetch: charge.refetch } : charge]
 }
 
 // A subscription's first charge arrives as `subscription.paid` too, so only

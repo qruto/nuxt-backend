@@ -10,6 +10,7 @@ import { getBackendError } from '#hub/errors'
 import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import type { Billing } from '#hub/billing-records'
 import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
+import { polarCall } from '../fixtures/polar-fake/client'
 import { signingSecret } from '../helpers/secrets'
 
 // The billing read and the actions keyed by catalog key, end to end on the
@@ -204,6 +205,30 @@ describe('getBilling', () => {
     expect(read.subscription!.currentPeriodEnd! - read.subscription!.currentPeriodStart).toBeGreaterThan(360 * 86_400_000)
     expect(read.subscriptions).toEqual([read.subscription])
     expect(read.credits).toEqual([expect.objectContaining({ meter: 'credits', balance: 6000 })])
+  })
+
+  // The sandbox run of 2026-12-29 read "Plan Free", with nothing to cancel, for someone the provider went on charging.
+  // One at nothing (an old free product, a full discount) bars a checkout too, so it has to show as well.
+  test.each([1000, 0])('reads a plan the catalog does not name, at %i, as the one held, which its buyer can switch from and cancel', async (priceAmount) => {
+    const ada = await onFree()
+    await pay((await checkout(ada, { plan: 'pro' })).url)
+    const { id } = (await billing(ada))!.subscription!
+    // The buyer picked another product of the organization in the provider's portal; a plan deleted from the catalog reads the same.
+    const made = await polarCall<{ id: string }>('POST', 'products', { name: 'Old Pro', recurringInterval: 'month', prices: [{ amountType: 'fixed', priceAmount, priceCurrency: 'usd' }] })
+    if (!made.ok) throw made.error
+    expect(await polarCall('PATCH', `subscriptions/${id}`, { productId: made.value.id })).toMatchObject({ ok: true })
+    await drain()
+    const held = (await billing(ada))!
+    expect(held).toMatchObject({ plan: made.value.id, subscription: { id, plan: made.value.id, interval: null, status: 'active', amount: priceAmount }, canManage: true })
+    expect(held.subscription).not.toHaveProperty('free')
+
+    expect(await ada.action(fn<'action'>('backend:cancelSubscription'), {})).toMatchObject({ canceled: true })
+    await drain()
+    expect((await billing(ada))!.subscription).toMatchObject({ id, cancelAtPeriodEnd: true })
+    await ada.action(fn<'action'>('backend:uncancelSubscription'), {})
+    await ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro' })
+    await drain()
+    expect((await billing(ada))!).toMatchObject({ plan: 'pro', subscription: { id, plan: 'pro', interval: 'month' } })
   })
 })
 

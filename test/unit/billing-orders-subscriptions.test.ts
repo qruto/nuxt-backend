@@ -176,6 +176,7 @@ function polarSubscription(id: string, body: Record<string, unknown>) {
     cancel_at_period_end: body.cancel_at_period_end ?? row.cancelAtPeriodEnd,
     current_period_start: iso(row.currentPeriodStart),
     current_period_end: iso(row.currentPeriodEnd),
+    trial_end: iso(row.trialEnd),
     ended_at: body.revoke ? new Date().toISOString() : null,
     amount: row.amount,
     currency: row.currency,
@@ -200,7 +201,7 @@ async function polarApi(input: RequestInfo | URL, init?: RequestInit): Promise<R
     const made = typeof answer === 'function' ? (answer as (call: ApiCall) => unknown)(call) : answer
     return made instanceof Response ? made.clone() : json(made)
   }
-  if (subscriptionId && call.method === 'PATCH') return json(polarSubscription(subscriptionId, call.body))
+  if (subscriptionId && (call.method === 'PATCH' || call.method === 'GET')) return json(polarSubscription(subscriptionId, call.body))
   if (route === 'POST customers') return json({ id: 'cus_team' })
   if (route === 'POST checkouts') return json({ id: 'co_1', url: 'https://checkout/1', client_secret: 'cs_1', expires_at: new Date(Date.now() + DAY).toISOString() })
   if (route === 'PATCH checkouts/client/cs_1') return json({})
@@ -253,12 +254,27 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
     ['a dearer plan, at the price it is billed', { productId: 'prod_b', amount: 1900 }, 'next_period'],
     ['a dearer plan, billed in a currency the catalog does not price', { productId: 'prod_b', amount: 164_000, currency: 'inr' }, 'next_period'],
     ['the same plan at a price no longer sold', { productId: 'prod_b', amount: 500 }, 'invoice'],
-    ['a dearer plan in its trial, which nobody paid for', { productId: 'prod_b', amount: 1900, status: 'trialing', trialEnd: Date.now() + DAY }, 'invoice'],
-  ])('changePlan to a cheaper plan from %s is asked of the provider as it should be', async (_, held, sent) => {
+    ['a plan the catalog does not name, at the price it is billed', { productId: 'prod_gone', amount: 1900 }, 'next_period'],
+    // Dodo converts the price: what was paid can't be told, so the paid period runs out first.
+    ['a plan the catalog does not name, billed in a currency it does not price', { productId: 'prod_gone', amount: 3388, currency: 'eur' }, 'next_period'],
+    ['such a plan in its trial', { productId: 'prod_gone', amount: 3388, currency: 'eur', status: 'trialing', trialEnd: Date.now() + DAY }, 'invoice', { trial_end: 'now' }],
+    ['a dearer plan in its trial, which nobody paid for', { productId: 'prod_b', amount: 1900, status: 'trialing', trialEnd: Date.now() + DAY }, 'invoice', { trial_end: 'now' }],
+  ])('changePlan to a cheaper plan from %s is asked of the provider as it should be', async (_, held, sent, more?: { trial_end: string }) => {
     const billing = make()
     withSubscriptions([{ ...liveSubscription, ...held }])
     await billing.changePlan(makeCtx() as never, { plan: 'a' })
-    expect(patched()).toEqual([['sub_1', { product_id: 'prod_a', proration_behavior: sent }]])
+    expect(patched()).toEqual([['sub_1', { product_id: 'prod_a', proration_behavior: sent, ...more }]])
+  })
+
+  it.each([
+    ['the provider says so', { status: 'active', trial_end: new Date(Date.now() - 1000).toISOString() }],
+    ['its end is past, and the provider has not moved on yet', { status: 'trialing', trial_end: new Date(Date.now() - 1000).toISOString() }],
+  ])('refuses a switch the page called a trial\'s once the trial is over (%s), and asks nothing of the provider', async (_, now) => {
+    const billing = make()
+    withSubscriptions([{ ...liveSubscription, status: 'trialing', trialEnd: Date.now() + DAY }])
+    api.answers['GET subscriptions'] = () => ({ ...polarSubscription('sub_1', {}), ...now })
+    await expect(billing.changePlan(makeCtx() as never, { plan: 'b' })).rejects.toMatchObject({ data: { code: 'invalid_input', field: 'subscriptionId', reason: 'trial_ended' } })
+    expect(patched()).toEqual([])
   })
 
   it('refuses a switch to a credit pack\'s key, and to a plan no sync has loaded', async () => {
@@ -478,6 +494,14 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
     const refusal = await billing.resumeSubscription(makeCtx() as never).catch((error: unknown) => error)
     expect(refusal).toMatchObject({ message: expect.stringMatching(/\[nuxt-backend\] Billing is temporarily unavailable/), data: { code: 'unavailable', reason: 'provider_refused' } })
     expect(String((refusal as Error).message)).not.toContain('ada@example.com')
+  })
+
+  it('says a plan change whose card was declined is not paid, and leaves another refusal as it was', async () => {
+    const billing = make()
+    withSubscriptions()
+    api.answers['PATCH subscriptions'] = json({ error: 'PaymentFailed', detail: 'Payment failed' }, 402)
+    await expect(billing.changePlan(makeCtx() as never, { plan: 'b' })).rejects.toMatchObject({ data: { code: 'not_ready', reason: 'not_paid' } })
+    await expect(billing.cancelSubscription(makeCtx() as never)).rejects.toMatchObject({ data: { code: 'unavailable', reason: 'provider_refused' } })
   })
 })
 

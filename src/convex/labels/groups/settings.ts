@@ -97,6 +97,8 @@ const SETTINGS_LABELS = {
   switchingPlan: 'Switching the plan…',
   keepCurrent: 'Not now',
   switched: 'The plan is now {plan}.',
+  // Where the provider charges after its answer, and switches the plan once that is paid.
+  switchPaying: '{plan} starts once its payment goes through. Nothing changes until then.',
   switchScheduled: 'On {date}, the plan switches to {plan}.',
   switchScheduledPeriod: 'The plan switches to {plan} when the period you paid for runs out.',
   // Pausing: from the period's end, for one to three months, then it resumes by itself.

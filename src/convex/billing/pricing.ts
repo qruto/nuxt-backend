@@ -56,7 +56,7 @@ function creditsOf({ credits }: ProductView, { meterNames, meterUnits }: Pick<Pr
   if (!credits) return undefined
   const meter = meterNames.get(credits.meter)
   const unit = meter === undefined ? undefined : meterUnits?.get(meter)
-  return { ...(meter === undefined ? {} : { meter }), ...(unit ? { unit } : {}), units: credits.units, rollover: credits.rollover }
+  return { ...(meter === undefined ? {} : { meter }), ...(unit ? { unit } : {}), units: credits.units, rollover: credits.rollover, ...(credits.interval ? { interval: credits.interval } : {}) }
 }
 
 function trialOf({ trial }: ProductView): PricedTrial | undefined {

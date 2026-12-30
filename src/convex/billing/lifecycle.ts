@@ -11,8 +11,7 @@ import type { BillingFreePlan } from './free-plan.js'
 import { addMonths, type CatalogInterval } from './catalog.js'
 import { packOfProduct, planOfProduct } from './catalog-keys.js'
 import type { BillingPasses } from './passes.js'
-import { EMAIL_OPT_OUT_METADATA } from './purchase.js'
-import { consentOfOrder } from './consent.js'
+import { consentOfOrder, EMAIL_OPT_OUT_METADATA } from './consent.js'
 import { type BillingSubscriptions, CANCELLATION_COMMENT_MAX } from './subscriptions.js'
 import type { ProviderOrder } from './providers/records.js'
 import { type createRefunds, outcomeUnknown } from './refunds.js'
@@ -120,11 +119,11 @@ export function createLifecycle(
   /** A product's catalog plan and the interval it prices, or `null` for one the catalog does not name. */
   const planOf = (productId: string) => planOfProduct(catalogIds, productId)
 
-  /** A product's name as the app sells it: its plan's, else the provider's. */
+  /** A product's name as the app sells it: its plan's, else its own, else the provider's id of one the catalog doesn't name. */
   const nameOf = async (ctx: RunQueryCtx, productId: string): Promise<string> => {
     const plan = planOf(productId)?.plan
     if (plan) return await passes.planName(ctx, plan)
-    return (await reads.product(ctx, productId))?.name ?? ''
+    return (await reads.product(ctx, productId))?.name ?? productId
   }
 
   /**

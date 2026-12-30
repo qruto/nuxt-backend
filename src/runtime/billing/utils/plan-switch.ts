@@ -1,7 +1,8 @@
-import { computed, ref, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { computed, ref, toValue, triggerRef, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { CATALOG_INTERVALS } from '../../../convex/billing/catalog.js'
 import type { Plan, Price } from '../../../convex/billing/types/records.js'
 import { useActions } from '../../core/utils/actions'
+import { backendError } from '../../../convex/core/errors.js'
 import type { BackendError } from '../../core/utils/backend-error'
 import { formatMoney, formatDate } from '../../core/utils/format'
 import { useLabels, type BackendLabels, type LabelGroupOverrides, type LabelKey } from '../../core/composables/use-labels'
@@ -87,7 +88,7 @@ export interface PlanSwitch {
    * call threw, `error` holds it too, and the confirmation stays open.
    */
   confirm: (options?: CheckoutOptions) => Promise<void>
-  /** Switch to `plan` at `interval`, past any confirmation. */
+  /** Switch to `plan` at `interval`. Where the open confirmation is about that price and a trial that covered it ran out meanwhile, it is refused as `trial_ended`, and `when` says what it does now. */
   switchTo: (plan: string, interval: PricingInterval) => Promise<void>
   /** `true` until the switch's prices are known (`false` without a plan to switch from, and once the read failed). */
   isLoading: ComputedRef<boolean>
@@ -151,7 +152,7 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
   /** What a renewal costs now, in `code`: billed in a currency the catalog doesn't price (Dodo converts it), the catalog's price of its plan. */
   function amountIn(code: string): number | null | undefined {
     const subscription = held.value
-    if (!subscription || subscription.currency === code) return subscription?.amount
+    if (!subscription || (subscription.currency === code && subscription.amount !== null)) return subscription?.amount
     const price = plans.value?.find(plan => plan.key === subscription.plan)?.prices[subscription.interval ?? 'month']
     return price?.currency === code ? price.amount : null
   }
@@ -219,7 +220,17 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
   /** The currency the pricing shows a plan's price in. */
   const currencyOf = (key: string, interval: PricingInterval) => plans.value?.find(entry => entry.key === key)?.prices[interval]?.currency
 
-  const switchTo = (plan: string, interval: PricingInterval) => run(() => billing.changePlan({ plan, interval }, shownSubscription(billing)), { silent: true })
+  /** Refuse the switch the open confirmation is about where its words, as old as the confirmation, no longer hold: a trial that covered it ran out meanwhile. They are said again then. */
+  function requireSaid(at: { plan: string, interval: PricingInterval }): void {
+    if (!samePrice(target.value, at)) return
+    const said = preview.value
+    triggerRef(target)
+    if (said?.trial && preview.value?.proration !== said.proration) throw backendError('invalid_input', { field: 'subscriptionId', reason: 'trial_ended' })
+  }
+  const switchTo = (plan: string, interval: PricingInterval) => run(async () => {
+    requireSaid({ plan, interval })
+    await billing.changePlan({ plan, interval }, shownSubscription(billing))
+  }, { silent: true })
 
   return {
     targets,

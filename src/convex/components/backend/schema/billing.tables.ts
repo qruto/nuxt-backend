@@ -673,8 +673,9 @@ export const billingTables = {
   // date, or when the app first saw it where the provider names none;
   // `wakeAt` the next time its state changes with no delivery to say so (a
   // trial's end, a pause's end), for which one write is scheduled; `extra` a
-  // second plan bought from a checkout opened before the first one was paid:
-  // it gives nothing, and the outbox cancels and refunds it.
+  // second plan bought from a checkout opened before the first one was paid,
+  // or taken again in the provider's portal: it gives nothing, and the
+  // outbox cancels and refunds it.
   billingSubscriptions: defineTable({
     ...billingSubscriptionFields,
     createdAt: v.number(),

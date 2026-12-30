@@ -141,10 +141,12 @@ export interface PlanChangePreview {
   /**
    * Why it waits, when it does: `'cheaper'` for a price that charges less
    * than the subscription does now, `'paid_year'` for a yearly price left
-   * for a monthly one. Either runs out the period paid for, whose credits
-   * were granted up front. `null` for a change made at once.
+   * for a monthly one, `'unknown_price'` where what the subscription charges
+   * now can't be told, as for a plan the catalog no longer names. Each runs
+   * out the period paid for, whose credits were granted up front. `null`
+   * for a change made at once.
    */
-  rule: 'cheaper' | 'paid_year' | null
+  rule: 'cheaper' | 'paid_year' | 'unknown_price' | null
 }
 
 type EmptyArgs = Record<string, never>

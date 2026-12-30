@@ -23,8 +23,9 @@ export function trialHoldsPlan(subscription: Subscription | null | undefined, ca
 /**
  * What a switch of `subscription` to `price` would do
  * (`useBilling().changeOf`). `from` is what a renewal costs now, the
- * subscription's own amount unless given: where an amount is unknown, or
- * the two are in different currencies, no price reads as cheaper. `null` for
+ * subscription's own amount unless given: one that is unknown waits, as the
+ * server does; a price given without an amount, or in another currency, is
+ * not compared. `null` for
  * a switch there is none to make: from the free plan or a pass, to the price
  * it is on, or in a trial where the provider's `capabilities` take none.
  */

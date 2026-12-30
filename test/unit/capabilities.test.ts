@@ -302,7 +302,7 @@ describe('a capability\'s status', () => {
       name: 'billing',
       title: 'Billing',
       state: 'test',
-      providers: ['Polar'],
+      providers: ['Polar', 'Stripe', 'Dodo Payments', 'Creem'],
       missingEnv: ['BILLING_WEBHOOK_SECRET'],
       findings: { pass: 1, warn: 2, fail: 0 },
       docsUrl: 'https://nuxt-backend.dev/docs/build/billing',

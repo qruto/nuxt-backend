@@ -37,8 +37,8 @@ export interface ProviderEntity {
  * - `incomplete`: created, first payment not settled. Polar and Stripe
  *   `incomplete`, Dodo `pending`. Grants nothing.
  * - `trialing`: Polar, Stripe and Creem say so. Dodo has no trial status:
- *   its adapter derives it from an uncharged first period
- *   (`previous_billing_date == created_at`) and the trial's own end.
+ *   its adapter derives it from the trial's days and a next charge that
+ *   is still the trial's own end.
  * - `active`: paid up. One set to end at the period's end stays `active`
  *   with `cancelAtPeriodEnd` (Creem's `scheduled_cancel`, Dodo's
  *   `cancel_at_next_billing_date`, Polar's and Stripe's `cancel_at_period_end`).
@@ -82,6 +82,8 @@ export interface ProviderSubscription {
   entityId: string | null
   /** The `billingCheckouts` key of the app's checkout it was paid through: absent for one sold outside the app, and what proves the claim where the provider knows a customer by the address (Dodo, Creem). */
   checkoutKey?: string
+  /** The ended subscription the buyer took again in the provider's own portal, which copies that one's metadata, its `checkoutKey` too: no checkout of the app's sold this one. */
+  resubscribedFrom?: string
   productId: string
   status: SubscriptionStatus
   /** Whether it ends at the period's end instead of renewing. */

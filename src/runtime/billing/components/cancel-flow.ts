@@ -151,7 +151,8 @@ export function useCancelFlow(options: UseCancelFlowOptions = {}): UseCancelFlow
   const date = (value: number | null) => value === null ? '' : formatDate(value, { dateStyle: 'long' }, locale.value)
   // The plan an offer names, as the catalog names it: read in the browser, once an offer names one.
   const pricing = usePricing({ server: false, enabled: () => offer.value !== null && 'plan' in offer.value && offer.value.plan != null })
-  const planName = (key: string | null) => (key ? pricing.plans.value?.find(plan => plan.key === key)?.name : undefined) ?? key ?? ''
+  const settings = useLabels('settings')
+  const planName = (key: string | null) => (key ? pricing.plans.value?.find(plan => plan.key === key)?.name : undefined) ?? key ?? settings.t('unknownPlan')
 
   // The flow is about one plan: another workspace's, or another subscription, starts it again.
   let asked = 0

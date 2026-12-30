@@ -407,14 +407,17 @@ interface PeriodGrant {
 /** The bounds of a paid period, or of a yearly plan's month in it. */
 interface Period { start: number, end: number }
 
+/** What a grant is looked up by: a period, or a month by its start alone. */
+interface PeriodAt { start: number, end?: number }
+
 /** Whether `grant` was made for `period`: by its own bounds, or for one of 0.7, which holds none, by the cycle of the meter it is open on. The provider's own two times, so a period that stayed is the same to the millisecond. */
-const madeFor = (grant: Doc<'billingCreditGrants'>, meter: MeterState | undefined, { start, end }: Period): boolean => {
+const madeFor = (grant: Doc<'billingCreditGrants'>, meter: MeterState | undefined, { start, end }: PeriodAt): boolean => {
   const { cycleStart, cycleEnd } = grant.cycleStart !== undefined ? grant : grant.closed === undefined && meter ? meter : {}
-  return cycleStart === start && cycleEnd === end
+  return cycleStart === start && (end === undefined || cycleEnd === end)
 }
 
 /** What a subscription's plans granted of a meter in one paid period, in the order it was paid for. */
-async function periodGrants(ctx: MutationCtx, { userId, meterId, subscriptionId }: PlanGrants, period: Period): Promise<PeriodGrant[]> {
+async function periodGrants(ctx: MutationCtx, { userId, meterId, subscriptionId }: PlanGrants, period: PeriodAt): Promise<PeriodGrant[]> {
   const meter = (await entitlementRow(ctx, userId)).meters.find(entry => entry.meterId === meterId)
   const latest = await ctx.db.query('billingCreditGrants').withIndex('subscriptionId_at', q => q.eq('subscriptionId', subscriptionId)).order('desc').take(PLAN_GRANTS_READ)
   const made = latest.filter(grant => grant.userId === userId && grant.meterId === meterId && grant.source === 'plan' && madeFor(grant, meter, period))
@@ -501,14 +504,19 @@ export async function changeWithin(ctx: MutationCtx, charge: Doc<'billingOrders'
  * {@link changeWithin} for a yearly plan's month, which the credit cycle
  * grants rather than an order: the months the subscription's other plans
  * have in the same month stay. A monthly plan's credits are none of them:
- * the year is a new period, paid in full. The change counts from its order, or from
+ * the year is a new period, paid in full. But a trial's are, while nothing
+ * is paid: a switch to a yearly plan inside it brings back none of the
+ * credits spent. One subscription's months are the same by their start: a
+ * trial's last one ends with it, and Polar counts that end again at each
+ * switch. The change counts from its order, or from
  * now while that one has not landed: `payMonths` (pipeline.ts) then names
  * it as the month's payer. `null` with no other plan's month.
  */
 async function monthWithin(ctx: MutationCtx, { userId, meterId, amount, paidBy, cycleStart, cycleEnd }: GrantCreditsArgs, order: Doc<'billingOrders'> | null): Promise<PeriodChange & { payer: Doc<'billingOrders'> | null } | null> {
   if (!paidBy || cycleStart === undefined || cycleEnd === undefined) return null
   const period = { start: cycleStart, end: cycleEnd }
-  const held = (await periodGrants(ctx, { userId, meterId, subscriptionId: paidBy.subscriptionId }, period)).filter(each => monthKey(each.grant.externalId) !== null)
+  const unpaid = order === null || order.amount === 0
+  const held = (await periodGrants(ctx, { userId, meterId, subscriptionId: paidBy.subscriptionId }, { start: cycleStart })).filter(({ grant }) => monthKey(grant.externalId) !== null || (unpaid && grant.trial === true))
   if (held.length === 0) return null
   const payer = order && !held.some(each => each.grant.orderId === order.orderId) ? order : null
   return { amount: shareLeft(amount - mostOf(held), period, payer?.paidAt ?? Date.now()), onTop: true, payer }

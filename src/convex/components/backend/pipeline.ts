@@ -1,7 +1,7 @@
 import type { FunctionHandle } from 'convex/server'
 import { type Infer, v } from 'convex/values'
 import { subscriptionEffects, wakeAtOf } from '../../billing/pipeline/apply.js'
-import type { ApplyDeliveryArgs, Effect, LedgerMove, OrderRow, RefundRow, SubscriptionRow } from '../../billing/pipeline/apply.js'
+import type { ApplyDeliveryArgs, Effect, LedgerMove, OrderRow, Refetch, RefundRow, SubscriptionRow } from '../../billing/pipeline/apply.js'
 import { type DeliveryStore, type DeliveryWrites, planDelivery } from '../../billing/pipeline/deliver.js'
 import { isPlannedDue, plannedRetryAt, plannedRunAt } from '../../billing/pipeline/planned.js'
 import type { BillingProviderName } from '../../billing/providers/types.js'
@@ -32,6 +32,7 @@ const vSubscription = v.object({
   customerId: v.string(),
   entityId: vNullableString,
   checkoutKey: v.optional(v.string()),
+  resubscribedFrom: v.optional(v.string()),
   productId: v.string(),
   status: v.union(v.literal('incomplete'), v.literal('trialing'), v.literal('active'), v.literal('past_due'), v.literal('paused'), v.literal('ended')),
   cancelAtPeriodEnd: v.boolean(),
@@ -364,20 +365,33 @@ export const opensStart = (createdAt: number, startedAt: number): boolean => cre
 /** How late a new subscription's first delivery may come and still end it as an extra one: a provider sends one again for up to three days. */
 const EXTRA_WITHIN_MS = 3 * 86_400_000
 
-/** What a delivery says, for the checkout a subscription of it was sold through. */
-type Said = Pick<ApplyDeliveryArgs, 'events' | 'reads'>
-
-/** The app's checkout a subscription of the delivery was sold through, by the key it carries: `null` for one made in the provider's dashboard or by a payment link. */
-async function checkoutBehind(ctx: MutationCtx, { events, reads = [] }: Said, subscriptionId: string): Promise<Doc<'billingCheckouts'> | null> {
-  const states = [...reads, ...events].flatMap(event => event.type === 'subscription.updated' ? [event.subscription] : event.type === 'order.paid' && event.subscription ? [event.subscription.subscription] : [])
-  const key = states.find(state => state.id === subscriptionId && state.checkoutKey !== undefined)?.checkoutKey
-  return key === undefined ? null : ctx.db.query('billingCheckouts').withIndex('key', q => q.eq('key', key)).first()
+/** What a delivery says, and the subscriptions it writes: what a second plan is judged by. */
+interface Said extends Pick<ApplyDeliveryArgs, 'events' | 'reads' | 'unreadable'> {
+  written: SubscriptionRow[]
 }
+
+/** Where a subscription was sold: the app's `checkout`, or the provider's portal, where the buyer took the ended subscription `resubscribedFrom` again. Neither for one made in the provider's dashboard or by a payment link. */
+interface Sold {
+  checkout?: Doc<'billingCheckouts'> | null
+  resubscribedFrom?: string
+}
+
+/** Where a subscription of the delivery was sold, by what it carries. */
+async function soldBy(ctx: MutationCtx, { events, reads = [] }: Said, subscriptionId: string): Promise<Sold> {
+  const states = [...reads, ...events].flatMap(event => event.type === 'subscription.updated' ? [event.subscription] : event.type === 'order.paid' && event.subscription ? [event.subscription.subscription] : [])
+  const { checkoutKey: key, resubscribedFrom } = states.find(state => state.id === subscriptionId && (state.checkoutKey ?? state.resubscribedFrom) !== undefined) ?? {}
+  // The key a portal copied is the ended subscription's.
+  if (resubscribedFrom !== undefined) return { resubscribedFrom }
+  return key === undefined ? {} : { checkout: await ctx.db.query('billingCheckouts').withIndex('key', q => q.eq('key', key)).first() }
+}
+
+/** Whether a subscription that started then may still be ended as an extra one. */
+const startedNow = (row: SubscriptionRow, now: number): boolean => (row.startedAt ?? now) >= now - EXTRA_WITHIN_MS
 
 /** Whether a checkout started this subscription, now: opened for its entity shortly before the start, and not the start of another one, whose id a change of plan replaced. */
 async function startedBy(ctx: MutationCtx, checkout: Doc<'billingCheckouts'>, row: SubscriptionRow, now: number): Promise<boolean> {
   const startedAt = row.startedAt ?? now
-  if (checkout.provider !== row.provider || checkout.entityId !== row.entityId || startedAt < now - EXTRA_WITHIN_MS || !opensStart(checkout.createdAt, startedAt)) return false
+  if (checkout.provider !== row.provider || checkout.entityId !== row.entityId || !startedNow(row, now) || !opensStart(checkout.createdAt, startedAt)) return false
   const { orderId, subscriptionId = row.subscriptionId } = checkout
   if (subscriptionId !== row.subscriptionId) return false
   const order = orderId === undefined ? null : await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', row.provider).eq('orderId', orderId)).unique()
@@ -385,28 +399,56 @@ async function startedBy(ctx: MutationCtx, checkout: Doc<'billingCheckouts'>, ro
 }
 
 /**
- * Whether a subscription that starts is an extra one: its entity has a paid
- * one running at the provider already, as two checkouts opened side by side
- * were both paid, where the app sells one plan. It never gives the plan or
- * its credits, and its effects cancel and refund it. One no checkout of the
- * app's started (made in the provider's dashboard on purpose) is never
- * extra, nor one beside a trial or a plan whose payment fails: the buyer may
- * mean it to take that one's place.
+ * The plans that make a subscription that starts an extra one: its entity's
+ * paid ones, running at the provider already, where the app sells one plan.
+ * Two checkouts opened side by side were both paid, or the buyer took an
+ * ended plan again in the provider's portal, which knows no such rule. An
+ * extra one never gives the plan or its credits, and its effects cancel and
+ * refund it: so the provider is asked about the others first
+ * ({@link unheard}), as the end of one may not have arrived yet. One
+ * made in the provider's dashboard on purpose is never extra, nor one beside
+ * a trial or a plan whose payment fails: the buyer may mean it to take that
+ * one's place. The subscription taken again is over, whether or not its end
+ * has arrived.
  */
-async function isSecond(ctx: MutationCtx, checkout: Doc<'billingCheckouts'> | null, row: SubscriptionRow, now: number): Promise<boolean> {
-  if (!checkout || row.free || row.status === 'ended') return false
+async function plansBeside(ctx: MutationCtx, { checkout, resubscribedFrom }: Sold, row: SubscriptionRow, written: SubscriptionRow[], now: number): Promise<string[]> {
+  if ((!checkout && !resubscribedFrom) || row.free || row.status === 'ended') return []
   const running = await ctx.db.query('billingSubscriptions').withIndex('entityId_endedAt', q => q.eq('entityId', row.entityId).eq('endedAt', null)).collect()
-  if (!running.some(each => each.provider === row.provider && each.subscriptionId !== row.subscriptionId && !each.free && !each.extra && (each.status === 'active' || each.status === 'paused'))) return false
-  return startedBy(ctx, checkout, row, now)
+  const beside = running.filter(each => each.provider === row.provider && each.subscriptionId !== row.subscriptionId && each.subscriptionId !== resubscribedFrom && !each.free && !each.extra).filter((each) => {
+    // As this delivery writes it, whichever of the two is written first.
+    const { status } = written.find(({ subscriptionId }) => subscriptionId === each.subscriptionId) ?? each
+    return status === 'active' || status === 'paused'
+  })
+  if (beside.length === 0 || !await (checkout ? startedBy(ctx, checkout, row, now) : startedNow(row, now))) return []
+  return beside.map(each => each.subscriptionId)
 }
 
-/** Whether a subscription's row is an extra one's ({@link isSecond}): judged as it starts, until its first charge, and kept from then on. `said` is `null` where nothing is judged (several plans allowed, a rebuild). */
+/** Whether a subscription only starts: until its first charge, it is judged. */
+const isStarting = async (ctx: MutationCtx, stored: Doc<'billingSubscriptions'> | null, subscriptionId: string): Promise<boolean> =>
+  stored === null || (stored.status === 'incomplete' && !await ctx.db.query('billingOrders').withIndex('subscriptionId_paidAt', q => q.eq('subscriptionId', subscriptionId)).first())
+
+/** What to read before a delivery is written: the plans that would make a subscription of it an extra one ({@link plansBeside}), but for those read for it already, or whose read failed for good. */
+async function unheard(ctx: MutationCtx, provider: BillingProviderName, said: Said | null, now: number): Promise<Refetch[]> {
+  if (!said) return []
+  const { reads = [], unreadable = [] } = said
+  const heard = new Set([
+    ...reads.flatMap(read => read.type === 'subscription.updated' ? [read.subscription.id] : []),
+    ...unreadable.flatMap(event => event.kind === 'subscription' ? [event.objectId] : []),
+  ])
+  const ids = new Set<string>()
+  for (const row of said.written) {
+    if (!await isStarting(ctx, await subscriptionDoc(ctx, provider, row.subscriptionId), row.subscriptionId)) continue
+    for (const id of await plansBeside(ctx, await soldBy(ctx, said, row.subscriptionId), row, said.written, now)) if (!heard.has(id)) ids.add(id)
+  }
+  return [...ids].map(id => ({ kind: 'subscription', id }))
+}
+
+/** Whether a subscription's row is an extra one's ({@link plansBeside}): judged as it starts and kept from then on. `said` is `null` where nothing is judged (several plans allowed, a rebuild). */
 async function extraOf(ctx: MutationCtx, stored: Doc<'billingSubscriptions'> | null, row: SubscriptionRow, said: Said | null, now: number): Promise<true | undefined> {
-  const starting = stored === null || (stored.status === 'incomplete' && !await ctx.db.query('billingOrders').withIndex('subscriptionId_paidAt', q => q.eq('subscriptionId', row.subscriptionId)).first())
-  if (!said || !starting) return stored?.extra
-  const checkout = await checkoutBehind(ctx, said, row.subscriptionId)
-  if (checkout?.entityId === row.entityId && checkout.subscriptionId === undefined) await ctx.db.patch('billingCheckouts', checkout._id, { subscriptionId: row.subscriptionId })
-  return await isSecond(ctx, checkout, row, now) || undefined
+  if (!said || !await isStarting(ctx, stored, row.subscriptionId)) return stored?.extra
+  const sold = await soldBy(ctx, said, row.subscriptionId)
+  if (sold.checkout?.entityId === row.entityId && sold.checkout.subscriptionId === undefined) await ctx.db.patch('billingCheckouts', sold.checkout._id, { subscriptionId: row.subscriptionId })
+  return (await plansBeside(ctx, sold, row, said.written, now)).length > 0 || undefined
 }
 
 /** How long a subscription read at its `wakeAt` that the provider has not moved on yet waits for the next read. */
@@ -490,7 +532,7 @@ async function grantPlan(ctx: MutationCtx, order: Doc<'billingOrders'> | null, g
   else await grantCreditsIn(ctx, { ...grant, ...(returnsTo.anew ? {} : { orderId: returnsTo.grant.orderId }), returnsTo })
 }
 
-/** Whether a subscription is an extra one ({@link isSecond}), which grants nothing. */
+/** Whether a subscription is an extra one ({@link plansBeside}), which grants nothing. */
 async function isExtra(ctx: MutationCtx, provider: BillingProviderName, subscriptionId: string | null): Promise<boolean> {
   if (subscriptionId === null) return false
   return (await subscriptionDoc(ctx, provider, subscriptionId))?.extra === true
@@ -709,7 +751,7 @@ export const applyDelivery = mutation({
     runEffects: v.optional(v.string()),
     /** A rebuild (`billing resync`): the rows and the ledger are written, and nothing goes into the outbox, as nothing happened that the app has not heard. */
     quiet: v.optional(v.boolean()),
-    /** The app sells one plan at a time (no `multipleSubscriptions`): a second one bought beside a paid one is ended ({@link isSecond}). */
+    /** The app sells one plan at a time (no `multipleSubscriptions`): a second one bought beside a paid one is ended ({@link plansBeside}). */
     onePlan: v.optional(v.boolean()),
   },
   returns: vApplyDeliveryResult,
@@ -719,7 +761,10 @@ export const applyDelivery = mutation({
     const { result, writes } = await planDelivery(tableStore(ctx, provider, kinds), { service: 'billing', provider, ...delivery }, productId => free.has(productId))
     if (!writes) return result
     const now = Date.now()
-    const wake = await writeRows(ctx, provider, writes, onePlan && !quiet ? delivery : null, now)
+    const said = onePlan && !quiet ? { ...delivery, written: writes.subscriptions } : null
+    const refetch = await unheard(ctx, provider, said, now)
+    if (refetch.length > 0) return { ...result, effects: 0, refetch, claimed: false }
+    const wake = await writeRows(ctx, provider, writes, said, now)
     for (const { customerId, entityId } of writes.links) await ctx.db.insert('billingCustomers', { provider, customerId, entityId, kind: kinds.get(entityId) ?? 'user', createdAt: now })
     const effects = await settleLedger(ctx, provider, catalog, writes)
     if (!quiet) await writeEffects(ctx, effects, now)
@@ -727,17 +772,21 @@ export const applyDelivery = mutation({
     if (!quiet && writes.effects.length + noticed > 0 && runEffects) await scheduleRunner(ctx, runEffects, now)
     // A subscription that changes on its own later (a trial's end) is read then: the runner waits for it.
     if (wake !== null && runEffects) await scheduleRunner(ctx, runEffects, wake)
-    const logged = deliveryNote(result.outcomes, writes)
-    if (logged.outcome === 'refused') {
-      logBackend('warn', 'billing.delivery_refused', `A delivery from ${provider} (${type ?? 'billing'}, ${delivery.deliveryId}) was refused: the app's records do not show which billing entity it is for, so nobody got anything. If it was sold through a payment link or in the dashboard, refund it there, and open the checkout from the app instead. For an account deleted since, nothing is left to do.`)
-    }
     if (!quiet && await paidForNothing(ctx, delivery, result.outcomes)) {
       await needsAttention(ctx, 'billing_delivery', `Someone paid at ${provider} and got nothing: the app could not tell whose order it is, or could not read it. Find it in the admin console's Webhooks tab, then give them what they bought, or refund it at ${provider}.`)
     }
-    await logDelivery(ctx, { service: 'billing', sender: provider, deliveryId: delivery.deliveryId, ...(type === undefined ? {} : { type }), ...logged }, now)
+    await noteDelivery(ctx, { sender: provider, deliveryId: delivery.deliveryId, type }, deliveryNote(result.outcomes, writes), now)
     return result
   },
 })
+
+/** Keep a delivery that wrote in the delivery log, and say so in the app's own log when it was refused. */
+async function noteDelivery(ctx: MutationCtx, { sender, deliveryId, type }: { sender: BillingProviderName, deliveryId: string, type: string | undefined }, noted: ReturnType<typeof deliveryNote>, now: number): Promise<void> {
+  if (noted.outcome === 'refused') {
+    logBackend('warn', 'billing.delivery_refused', `A delivery from ${sender} (${type ?? 'billing'}, ${deliveryId}) was refused: the app's records do not show which billing entity it is for, so nobody got anything. If it was sold through a payment link or in the dashboard, refund it there, and open the checkout from the app instead. For an account deleted since, nothing is left to do.`)
+  }
+  await logDelivery(ctx, { service: 'billing', sender, deliveryId, ...(type === undefined ? {} : { type }), ...noted }, now)
+}
 
 /** Whether a delivery was a paid order that gave nobody anything: refused, though not for an entity deleted since, or unreadable. */
 async function paidForNothing(ctx: MutationCtx, { events, reads = [], unreadable = [] }: Pick<ApplyDeliveryArgs, 'events' | 'reads' | 'unreadable'>, outcomes: string[]): Promise<boolean> {

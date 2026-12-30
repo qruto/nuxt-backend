@@ -554,6 +554,7 @@ const pricing = {
     return offer && !(offer.startsAt && Date.parse(offer.startsAt) > now) && !(offer.endsAt && Date.parse(offer.endsAt) <= now) ? offer : undefined
   }),
   requested: computed(() => undefined),
+  capabilities: computed(() => undefined),
   successUrlFor: () => undefined,
   interval: computed(() => ((world.plans.value ?? []).some(plan => plan.prices.month) ? 'month' : 'year')),
   launched: computed(() => world.launched.value),

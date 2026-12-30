@@ -195,7 +195,9 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
     getOrder: async orderId => readAs('order read', polarOrder(await getOrder(orderId))),
     // Paid ones only: a pending or void order of the list is nothing the package keeps.
     listOrders: (customerId, cursor) => pageOf<ProviderOrder>(call, { operation: 'order list', path: 'orders/', query: { customer_id: customerId }, read: polarOrder, keep: polarOrderPaid }, cursor),
-    changePlan: ({ subscriptionId, productId, proration }) => patchSubscription('plan change', subscriptionId, { product_id: productId, proration_behavior: proration === 'immediately' ? 'invoice' : 'next_period' }),
+    // A trial the change ends is ended by the same call: Polar then charges at once, and a declined card (402) leaves the plan and its trial as they were.
+    // Left to end by itself, it is charged some 15 minutes after Polar called the new plan active (sandbox, 2026-12-30).
+    changePlan: ({ subscriptionId, productId, proration, trial }) => patchSubscription('plan change', subscriptionId, { product_id: productId, proration_behavior: proration === 'immediately' ? 'invoice' : 'next_period', trial_end: trial === 'end' ? 'now' : undefined }),
     cancelPlanChange: subscriptionId => patchSubscription('plan change cancellation', subscriptionId, { pending_update: null }),
     cancelSubscription: (subscriptionId, options) => patchSubscription('cancellation', subscriptionId, {
       ...(options?.immediately ? { revoke: true } : { cancel_at_period_end: true }),
