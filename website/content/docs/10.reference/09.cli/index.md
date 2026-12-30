@@ -156,7 +156,7 @@ It refuses to start when `CONVEX_DEPLOY_KEY` or `CONVEX_DEPLOYMENT` selects prod
 
 <!-- generated:cli-dev (pnpm docs:lookups, from src/cli/contract.ts) -->
 
-**Side effects:** writes project files; writes the dev deployment. **Exit codes:** `0` Convex and Nuxt stopped cleanly; `1` no deployment could be set up, or Convex failed (its own exit code is passed on); `3` the first run needs a Convex login, and nobody is at a terminal: sign in, or pass `--anonymous`.
+**Side effects:** writes project files; writes the dev deployment. **Exit codes:** `0` Convex and Nuxt stopped cleanly; `1` no deployment could be set up, its variables could not be written, or Convex failed (its own exit code is passed on); `3` the first run needs a Convex login, and nobody is at a terminal: sign in, or pass `--anonymous`.
 
 <!-- /generated:cli-dev -->
 

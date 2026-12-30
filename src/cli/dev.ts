@@ -24,9 +24,12 @@
  * on macOS, Linux and Windows.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { connect } from 'node:net'
 import { delimiter, join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { spawnConvex } from '../convex-cli'
 import { configuredDeployment, isEnvProvisioned, markEnvProvisioned, runEnvPush, selectedDeployment, type EnvPushRunResult, type SelectedDeployment } from '../env-push'
+import { deriveDeploymentUrls, isLocalDeploymentId } from '../deployment'
 import { finding, type PreflightFinding } from '../diagnostics/findings'
 import { keepManagedFiles, scaffoldBackendFiles, watchManagedFiles } from '../scaffold'
 import { resolveFunctionsDir } from '../functions-dir'
@@ -168,20 +171,61 @@ export function devScriptFinding(rootDir: string): PreflightFinding[] {
 /** What `convex` exits with when SIGINT stopped it: a Ctrl-C, or a stop this process passed on. */
 const INTERRUPTED = 130
 
+/** How long the local backend of a finished `convex dev --once` has to stop. */
+const BACKEND_STOP_LIMIT = 10_000
+
+/** Whether something on this machine takes connections at `url`'s port. */
+function listens(url: string): Promise<boolean> {
+  const { hostname, port } = new URL(url)
+  return new Promise((resolve) => {
+    const socket = connect({ host: hostname, port: Number(port) })
+    const settle = (open: boolean) => {
+      socket.destroy()
+      resolve(open)
+    }
+    socket.once('connect', () => settle(true))
+    socket.once('error', () => settle(false))
+  })
+}
+
+/**
+ * Wait for the local backend `convex dev --once` ran on to stop answering.
+ * Convex asks it to stop and exits without waiting; a `convex env list` that
+ * finds it still answering starts no backend of its own, and fails or hangs
+ * when that one goes. False when a Ctrl-C ended the wait.
+ */
+async function localBackendStopped(rootDir: string, deployment: string | null): Promise<boolean> {
+  const url = isLocalDeploymentId(deployment) ? deriveDeploymentUrls(rootDir)?.url : undefined
+  if (!url) return true
+  let interrupted = false
+  const interrupt = () => {
+    interrupted = true
+  }
+  process.on('SIGINT', interrupt)
+  try {
+    const deadline = Date.now() + BACKEND_STOP_LIMIT
+    while (!interrupted && Date.now() < deadline && await listens(url)) await sleep(100)
+  }
+  finally {
+    process.off('SIGINT', interrupt)
+  }
+  return !interrupted
+}
+
 /**
  * The deployment this run is for: the dev one the env selects, else the one
  * `CONVEX_DEPLOYMENT` names, else one set up with `convex dev --once` (the
- * login and project prompts happen there). `null` when that run ended
- * without one, `INTERRUPTED` when it was stopped.
+ * login and project prompts happen there), which is `created`. `null` when
+ * that run ended without one, `INTERRUPTED` when it was stopped.
  */
-async function attachDeployment(rootDir: string, selected: SelectedDeployment, env: NodeJS.ProcessEnv, steps: DevSteps, anonymous: boolean): Promise<string | null | typeof INTERRUPTED> {
+async function attachDeployment(rootDir: string, selected: SelectedDeployment, env: NodeJS.ProcessEnv, steps: DevSteps, anonymous: boolean): Promise<{ deployment: string, created: boolean } | null | typeof INTERRUPTED> {
   const named = configuredDeployment(rootDir)
   const configured = selected.name ?? named
   if (configured) {
     if (anonymous && !configured.startsWith('anonymous:')) {
       steps.log(`--anonymous: ${configured === named ? 'CONVEX_DEPLOYMENT' : 'the env here'} already names ${configured}, and this run uses it. Remove it from .env.local to start on an account-free local deployment instead.`)
     }
-    return configured
+    return { deployment: configured, created: false }
   }
   steps.log(anonymous
     ? 'No Convex deployment yet: `convex dev --once` starts an account-free local one. `npx convex login` moves it into your account later.'
@@ -192,31 +236,40 @@ async function attachDeployment(rootDir: string, selected: SelectedDeployment, e
   const code = await steps.convex(['dev', '--once', '--typecheck', 'disable'], env)
   // Asked to stop: provisioning and starting now would undo that.
   if (code === INTERRUPTED) return INTERRUPTED
-  return configuredDeployment(rootDir)
+  const deployment = configuredDeployment(rootDir)
+  if (!await localBackendStopped(rootDir, deployment)) return INTERRUPTED
+  return deployment === null ? null : { deployment, created: true }
 }
 
 /**
  * `env push` on a dev deployment, once: a clean run leaves the shared marker.
  * One refused because the env selects another deployment says why and leaves
- * no marker.
+ * no marker. False when a name could not be written, or none could be read.
  */
-async function provisionEnv(rootDir: string, deployment: string, steps: DevSteps): Promise<void> {
-  if (isEnvProvisioned(rootDir, deployment)) return
+async function provisionEnv(rootDir: string, deployment: string, steps: DevSteps): Promise<boolean> {
+  if (isEnvProvisioned(rootDir, deployment)) return true
   const { kind, why } = await selectedDeployment(rootDir)
   if (kind !== 'dev') {
     if (why) steps.log(`env push skipped: ${why}`)
-    return
+    return true
   }
+  let failed = false
   const run = await steps.envPush().catch((error: unknown) => {
     steps.log(`env push failed: ${error instanceof Error ? error.message : String(error)}`)
+    failed = true
     return null
   })
-  if (!run) return
+  if (!run) {
+    if (!failed) steps.log(`env push failed: the variables ${deployment} holds could not be read.`)
+    return false
+  }
   for (const { action, outcome, error } of run.results) {
     if (outcome === 'set') steps.log(`env push: ${action.name} — ${action.detail}`)
     else if (outcome === 'failed') steps.log(`env push: ${action.name} failed — ${error}`)
   }
-  if (run.results.every(result => result.outcome !== 'failed')) markEnvProvisioned(rootDir, deployment)
+  if (run.results.some(result => result.outcome === 'failed')) return false
+  markEnvProvisioned(rootDir, deployment)
+  return true
 }
 
 /** Whether the first run would have to ask for a login and a project: no deployment yet, and nothing in the shell, `.env.local` or `.env` that stands in for a person. */
@@ -244,13 +297,18 @@ export async function runDev(rootDir: string, nuxtArgs: readonly string[], steps
   // A managed file an earlier version wrote takes this version's text before the push.
   else keepManagedFiles(rootDir, steps.log)
 
-  const deployment = await attachDeployment(rootDir, selected, env, steps, anonymous)
-  if (deployment === INTERRUPTED) return INTERRUPTED
-  if (!deployment) {
+  const attached = await attachDeployment(rootDir, selected, env, steps, anonymous)
+  if (attached === INTERRUPTED) return INTERRUPTED
+  if (!attached) {
     steps.log('No deployment is configured, so there is nothing to start against. Run `npx convex dev` once to set one up, then run this again.')
     return 1
   }
-  await provisionEnv(rootDir, deployment, steps)
+  const { deployment, created } = attached
+  // Convex would wait for the names a new deployment lacks, and never start Nuxt.
+  if (!await provisionEnv(rootDir, deployment, steps) && created) {
+    steps.log(`${deployment} is set up, but not its variables, and Convex starts nothing without AUTH_SECRET and SITE_URL. Run this command again: it goes on from here.`)
+    return 1
+  }
   const stopWatching = watchManagedFiles(rootDir, steps.log)
   return steps.convex(['dev', '--start', nuxtDevCommand(nuxtArgs)], env).finally(stopWatching)
 }
@@ -260,7 +318,7 @@ export const dev = withContract('dev', {
   data: null,
   exitCodes: {
     0: 'Convex and Nuxt stopped cleanly',
-    1: 'no deployment could be set up, or Convex failed (its own exit code is passed on)',
+    1: 'no deployment could be set up, its variables could not be written, or Convex failed (its own exit code is passed on)',
     3: 'the first run needs a Convex login, and nobody is at a terminal: sign in, or pass `--anonymous`',
   },
 }, {

@@ -1,4 +1,5 @@
 import { type ChildProcess, spawnSync } from 'node:child_process'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 /** The signals that end a process without running its `exit` listeners. */
 const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
@@ -71,6 +72,29 @@ export function endWithProcess<T extends ChildProcess>(child: T): T {
   child.once('exit', ended)
   child.once('error', ended)
   return child
+}
+
+/** Whether something still runs in the group `child` led (see {@link OWN_GROUP}). Always false on Windows, which has no groups. */
+function groupRuns(child: ChildProcess): boolean {
+  if (child.pid === undefined || process.platform === 'win32') return false
+  try {
+    return process.kill(-child.pid, 0)
+  }
+  catch (error) {
+    // Any other error says that it cannot be signalled, not that it is gone.
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH'
+  }
+}
+
+/**
+ * Resolves once what `child` started in its group has ended too, or after
+ * `limit` milliseconds. The Convex CLI only asks the local backend it started
+ * to stop, and exits before it has: the next command would find that backend
+ * still answering, take it for its own and lose it halfway.
+ */
+export async function groupEnded(child: ChildProcess, limit = STOP_GRACE): Promise<void> {
+  const deadline = Date.now() + limit
+  while (groupRuns(child) && Date.now() < deadline) await sleep(50)
 }
 
 /** How long a child has to end after SIGTERM. */

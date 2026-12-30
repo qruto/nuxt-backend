@@ -36,6 +36,16 @@ backend.on('spawn', () => require('node:fs').writeFileSync(process.argv.at(-1), 
 setTimeout(() => {}, 60_000)
 `
 
+/** A CLI that asks its backend to stop and exits at once, as the Convex CLI does; the backend takes half a second to. */
+const CLI_LEAVING_BACKEND = `
+const backend = require('node:child_process').spawn(process.execPath, ['-e', "process.on('SIGTERM', () => setTimeout(() => process.exit(0), 500)); process.stdout.write('up'); setTimeout(() => {}, 60_000)"], { stdio: ['ignore', 'pipe', 'ignore'] })
+backend.stdout.once('data', () => {
+  require('node:fs').writeFileSync(process.argv.at(-1), String(backend.pid))
+  backend.kill('SIGTERM')
+  process.exit(0)
+})
+`
+
 let rootDir: string
 let pidFile: string
 const started: ChildProcess[] = []
@@ -120,6 +130,15 @@ describe('the local backend a Convex CLI run started', () => {
     await vi.waitFor(() => expect(existsSync(pidFile) && cliPid() > 0).toBe(true), { timeout: 10_000 })
     expect(await run).toMatchObject({ timedOut: true })
     await vi.waitFor(() => expect(alive(cliPid())).toBe(false), { timeout: 5_000 })
+  })
+})
+
+// The next run would take the one still stopping for a running backend, and lose it halfway.
+describe('a local backend that outlasts the Convex CLI run that started it', () => {
+  it.skipIf(process.platform === 'win32')('has ended by the time the run settles', { timeout: 20_000 }, async () => {
+    writeFileSync(join(rootDir, 'node_modules/convex/bin/main.js'), CLI_LEAVING_BACKEND)
+    await runConvex(rootDir, ['env', 'list', pidFile])
+    expect(alive(cliPid())).toBe(false)
   })
 })
 
