@@ -158,7 +158,7 @@ const AUDIT_LABELS = {
       rewarded: '{actor} granted a referral reward',
     },
     email: {
-      bounced: '{actor} could not deliver an email to {subject}',
+      bounced: '{actor} couldn\'t deliver an email to {subject}',
       suppression_lifted: '{actor} lifted an email suppression',
     },
     webhook: {
@@ -169,8 +169,8 @@ const AUDIT_LABELS = {
       activated: '{actor} got a first result',
       data_exported: '{actor} exported the account data',
       deletion_scheduled: '{actor} asked to delete the account',
-      deletion_canceled: '{actor} kept the account, cancelling its deletion',
-      erasure_failed: '{actor} could not finish erasing a deleted account',
+      deletion_canceled: '{actor} kept the account, canceling its deletion',
+      erasure_failed: '{actor} couldn\'t finish erasing a deleted account',
     },
   },
   other: '{actor}: {type}',

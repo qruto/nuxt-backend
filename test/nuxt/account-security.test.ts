@@ -447,7 +447,7 @@ describe('useSessions', () => {
     const sessions = withSessions({ listSessions: 'auth:listSessions' } as never)
     await expect(sessions.revoke('s-other')).rejects.toThrow('needs `revokeSession`')
     // Production words it for a person; development says what to export.
-    expect(sessions.error.value?.message).toBe('Something went wrong.')
+    expect(sessions.error.value?.message).toBe('Something went wrong. Try again in a moment.')
     diagnostics.enabled = true
     try {
       await expect(sessions.revoke('s-other')).rejects.toThrow('needs `revokeSession`')
@@ -519,7 +519,7 @@ describe('useSessions', () => {
     client.revokeOtherSessions.mockResolvedValueOnce({ error: { message: 'nope' } })
     await expect(sessions.revokeOthers()).rejects.toThrow('nope')
     // The auth client's own text stays on what was thrown; `error` words it for the person.
-    expect(sessions.error.value?.message).toBe('Something went wrong.')
+    expect(sessions.error.value?.message).toBe('Something went wrong. Try again in a moment.')
 
     client.revokeOtherSessions.mockResolvedValueOnce({ error: { status: 429, statusText: 'Too Many Requests', message: 'Too many requests', retryAfter: 5000 } })
     await expect(sessions.revokeOthers()).rejects.toThrow()
@@ -644,7 +644,7 @@ describe('useEmailChange', () => {
     await expect(change.confirmCurrent()).resolves.toBeUndefined()
     expect(change.step.value).toBe('confirm-current')
     // A body without a code is no refusal the catalog knows: its text is the auth client's, not the person's.
-    expect(change.error.value?.message).toBe('Something went wrong.')
+    expect(change.error.value?.message).toBe('Something went wrong. Try again in a moment.')
     expect(change.isPending.value).toBe(false)
 
     client.emailOtp.requestEmailChange.mockResolvedValueOnce({ data: null, error: { status: 429, retryAfter: 61_000, statusText: 'Too Many Requests' } })

@@ -22,7 +22,7 @@ const CREDITS_LABELS = {
   // The action that buys the pack preselected for the shortfall.
   topUpPack: 'Buy {pack}',
   toppingUp: 'Opening checkout…',
-  topUpFailed: 'Could not start the top-up',
+  topUpFailed: 'Couldn\'t start the top-up. Try again.',
   dismiss: 'Dismiss',
 } satisfies LabelTree
 

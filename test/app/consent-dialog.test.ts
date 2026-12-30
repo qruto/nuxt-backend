@@ -67,7 +67,7 @@ describe('the consent dialog', () => {
     await open('/studio')
     document.querySelector<HTMLButtonElement>('[data-consent="sign-out"]')!.click()
     await flushPromises()
-    expect(document.querySelector('[data-consent="error"]')?.textContent?.trim()).toBe('Could not sign you out. Try again.')
+    expect(document.querySelector('[data-consent="error"]')?.textContent?.trim()).toBe('Couldn\'t sign you out. Try again.')
     expect(dialog()).not.toBeNull()
   })
 })
