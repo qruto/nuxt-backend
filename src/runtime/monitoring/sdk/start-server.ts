@@ -10,10 +10,12 @@
 // same way the backend's do: BACKEND_ENVIRONMENT when the host sets it (a
 // `sandbox` demo), else the host's own (`VERCEL_ENV`). The preset
 // (./preset.ts) scrubs what leaves and sends console warnings and errors as
-// log lines. `serveTunnelIntegration` answers the browser's managed tunnel
-// (`tunnel: true` in the client config): it forwards the envelopes of its own
+// log lines. `serveTunnelIntegration` sets up the browser's managed tunnel
+// (`tunnel: true` in the client config): it takes the envelopes of its own
 // DSN and of the one the build gave the browser, when the server's env names
-// another, and no other. It ships from 11.10: on an older SDK the export is
+// another, and no other. The package's handler answers them (./tunnel.ts),
+// not the SDK ahead of the app (`intercept: false`, which an SDK before 11.12
+// ignores). It ships from 11.10: on an older SDK the export is
 // missing, and the server starts without it (the module then sends the
 // browser straight to the ingest).
 import * as Sentry from '@sentry/nuxt'
@@ -36,7 +38,7 @@ export function startServerSdk(): void {
     integrations: [
       Sentry.consoleLoggingIntegration({ levels: [...LOG_LEVELS] }),
       scrubbingIntegration(),
-      ...(typeof serveTunnel === 'function' ? [serveTunnel(built ? { allowedDsns: [built] } : undefined)] : []),
+      ...(typeof serveTunnel === 'function' ? [serveTunnel({ intercept: false, ...built ? { allowedDsns: [built] } : {} })] : []),
     ],
   })
 }

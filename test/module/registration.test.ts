@@ -1057,6 +1057,13 @@ describe('with a DSN set and the SDK installed', () => {
     expect(ourPlugins(nuxt).filter(src => /[\\/]monitoring[\\/]sdk[\\/](?:eager|idle)\.client(?:\.ts)?$/.test(src)).map(src => basename(src, '.ts'))).toEqual(['eager.client'])
   })
 
+  // A security module's rate limit or markup check would otherwise read a report first.
+  it('answers the browser\'s reports from the app, ahead of every module\'s middleware', () => {
+    const middleware = getNuxt().options.serverHandlers.filter(handler => handler.middleware)
+    expect(middleware.length).toBeGreaterThan(1)
+    expect(middleware[0]!.handler).toMatch(/[\\/]monitoring[\\/]sdk[\\/]tunnel(?:\.ts)?$/)
+  })
+
   describe('in a build that drops the SDK\'s tracing', () => {
     const getIdle = useBoot({ sentry: { bundleSizeOptimizations: { excludeTracing: true } } })
 
