@@ -49,6 +49,12 @@ describe('the label registry', () => {
     }
   })
 
+  it('keeps the spaces at the edges of a label the app words, as vue-i18n does', () => {
+    const words = createI18n({ legacy: false, locale: 'en', messages: { en: { month: ' a month', codes: ' one code | {count} codes ' } } })
+    expect(formatLabel(' a month')).toBe(words.global.t('month'))
+    expect(formatLabel(' one code | {count} codes ', { count: 3 })).toBe(words.global.t('codes', { count: 3 }, 3))
+  })
+
   it('picks the last form for a count that is not a whole number', () => {
     expect(formatLabel('one credit | {count} credits', { count: 1.5 })).toBe('1.5 credits')
     expect(formatLabel('no credits | one credit | {count} credits', { count: 1.5 })).toBe('1.5 credits')

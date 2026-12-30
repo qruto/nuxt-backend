@@ -30,14 +30,18 @@ function pluralIndex(forms: number, count: number): number {
 
 /**
  * Fill in one message: choose the plural form by `params.count` when the
- * message has several (`one code | {count} codes`), then replace each
+ * message has several (`one code | {count} codes`: the spaces around a `|`
+ * are no part of a form, those at the message's edges are), then replace each
  * `{name}` with its value. A placeholder without a value stays as written,
  * so a missing parameter shows up instead of vanishing. The syntax is the
  * part of vue-i18n's the labels use: `{name}` written without spaces, and
  * `|` between forms; linked messages and literals are not read.
  */
 export function formatLabel(message: string, params: LabelParams = {}): string {
-  const forms = message.split('|').map(form => form.trim())
+  const forms = message.split('|').map((form, index, all) => {
+    const start = index > 0 ? form.trimStart() : form
+    return index < all.length - 1 ? start.trimEnd() : start
+  })
   const count = typeof params.count === 'number' ? params.count : Number(params.count)
   const chosen = forms.length > 1 && Number.isFinite(count) ? forms[pluralIndex(forms.length, count)]! : forms[0]!
   // Own parameters only: `{constructor}` without a `constructor` parameter
