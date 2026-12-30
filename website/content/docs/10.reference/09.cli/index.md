@@ -52,11 +52,11 @@ Under `--json`, every command but `dev` and `mcp` prints one document of the sam
   "schema": "https://nuxt-backend.dev/schemas/doctor.json",
   "ok": false,
   "command": "doctor",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "dryRun": false,
   "deployment": { "kind": "production", "id": "prod:calm-fox-456" },
   "data": {
-    "project": { "package": "^0.7.0", "installed": "0.7.0", "backend": "0.7.0" },
+    "project": { "package": "^0.8.0", "installed": "0.8.0", "backend": "0.8.0" },
     "status": "failing",
     "capabilities": [{ "name": "billing", "state": "failing", "missingEnv": ["BILLING_ACCESS_TOKEN"], "top": { "id": "billing-access", "status": "fail" } }],
     "findings": [{ "id": "billing-access", "capability": "billing", "status": "fail", "message": "BILLING_ACCESS_TOKEN is not set", "fixable": false }],
@@ -182,7 +182,7 @@ Check the project, the deployment and the providers, and print each capability's
 
 ```text
 nuxt-backend doctor · dev:happy-otter-123 (cloud dev deployment)
-nuxt-backend 0.7.2 installed
+nuxt-backend 0.8.0 installed
 
 ◐ auth          test       Better Auth: sign-in codes print in the dev console, or reach the email provider's test addresses
 ◐ data          test       Convex: runs on the cloud dev deployment
