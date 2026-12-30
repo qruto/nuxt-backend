@@ -193,6 +193,7 @@ export function registerMonitoring(resolver: Resolver, nuxt: Nuxt, wiring: Monit
     addPlugin({ src: resolver.resolve(`${SDK_DIR}/observe.client`), mode: 'client' })
     const capture = resolver.resolve(`${SDK_DIR}/capture.server`)
     addNitroPlugin({ nitro2: capture, nitro3: capture })
+    answerTunnel(resolver, wiring, isStatic)
     if (path.direct) {
       // Reports that go straight to the ingest need its origin in the
       // security headers: the policy plugin adds it (src/nuxt/security.ts).
@@ -217,6 +218,15 @@ export function registerMonitoring(resolver: Resolver, nuxt: Nuxt, wiring: Monit
 }
 
 /**
+ * Answer the browser's reports from the app, for the package's server config
+ * and for one of the app's own that leaves them to it. Static files have no
+ * server to answer.
+ */
+function answerTunnel(resolver: Resolver, wiring: Pick<MonitoringWiring, 'tunnel'>, isStatic: boolean): void {
+  if (wiring.tunnel && !isStatic) addNitroPlugin({ nitro2: resolver.resolve(`${SDK_DIR}/tunnel.server`) })
+}
+
+/**
  * Say once at build time when the browser's reports skip the managed tunnel:
  * an SDK too old for it, or a config file of the app's own that the
  * package's other config can't pair with.
@@ -227,10 +237,10 @@ function warnOnDirectReports(wiring: MonitoringWiring, own: { client: boolean, s
     return
   }
   if (own.server && !own.client) {
-    logger.warn('Monitoring: the app has its own sentry.server.config, so the package\'s browser config sends its reports straight to the ingest (its origin let out in connect-src) rather than through a tunnel nothing may answer. For the tunnel, add Sentry.serveTunnelIntegration() to your server config and a sentry.client.config with tunnel: true.')
+    logger.warn('Monitoring: the app has its own sentry.server.config, so the package\'s browser config sends its reports straight to the ingest (its origin let out in connect-src) rather than through a tunnel nothing may answer. For the tunnel, add Sentry.serveTunnelIntegration({ intercept: false }) to your server config and a sentry.client.config with tunnel: true.')
   }
   else if (own.client) {
-    logger.warn('Monitoring: the app has its own sentry.client.config: the security headers let the ingest of the DSN the module reads (MONITORING_DSN) out in connect-src; a DSN of another origin in your config needs that origin listed there. Set tunnel: true in it to report through the managed tunnel' + (own.server ? ', with Sentry.serveTunnelIntegration() in your server config.' : ', which the package\'s server config answers.'))
+    logger.warn('Monitoring: the app has its own sentry.client.config: the security headers let the ingest of the DSN the module reads (MONITORING_DSN) out in connect-src; a DSN of another origin in your config needs that origin listed there. Set tunnel: true in it to report through the managed tunnel' + (own.server ? ', with Sentry.serveTunnelIntegration({ intercept: false }) in your server config.' : ', which the package\'s server config answers.'))
   }
 }
 
