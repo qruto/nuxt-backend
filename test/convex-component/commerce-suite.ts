@@ -473,9 +473,9 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         return { ada, first, keys }
       }
       const refunded = () => api.calls.filter(call => call.path === 'refunds' && call.method === 'POST')
+      const inbox = async (ada: Caller) => (await t.query(components.backend.notifications.list, { userId: ada.userId, paginationOpts: { numItems: 100, cursor: null } })).page
       /** What Ada's inbox says of the billing since the first plan's own news. */
-      const told = async (ada: Caller) => (await t.query(components.backend.notifications.list, { userId: ada.userId, paginationOpts: { numItems: 100, cursor: null } }))
-        .page.filter(entry => entry.targetId?.includes('second') || entry.type === 'billing.extra_subscription_ended').map(entry => entry.type)
+      const told = async (ada: Caller) => (await inbox(ada)).filter(entry => entry.targetId?.includes('second') || entry.type === 'billing.extra_subscription_ended').map(entry => entry.type)
       const trail = async (ada: Caller) => (await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: ada.workspaceId!, viewerId: ada.userId }, paginationOpts: { numItems: 100, cursor: null } }))
         .page.filter(entry => entry.type === 'billing.extra_subscription_ended')
 
@@ -517,6 +517,20 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         }
       })
 
+      test('is the plan that runs where the first one is over at the provider, whose end arrives later and is no news', async () => {
+        const { ada, first, keys } = await paidFirst()
+        const second = sold(ada, 'year', 'sub_second', keys[1])
+        for (const event of [events.ended(first), events.created(second)]) fixture.hold(event, api)
+        for (const event of [events.created(second), events.charge(second, 'order_second'), events.ended(first)]) expect((await deliver(event)).status).toBe(200)
+        expect([cancelled('sub_first'), cancelled('sub_second'), refunded().length]).toEqual([0, 0, 0])
+        expect(await current(ada)).toMatchObject({ id: 'sub_second', status: 'active' })
+        const news = async () => (await inbox(ada)).filter(entry => entry.type === 'billing.subscription_revoked').map(entry => entry.targetId)
+        expect(await news()).toEqual([])
+        // The end of the one that runs is.
+        await deliver(events.ended(second))
+        expect(await news()).toEqual([expect.stringContaining('sub_second')])
+      })
+
       test('stays when no checkout of the app\'s sold it, or it took the first one\'s place', async () => {
         const { ada, keys } = await paidFirst()
         // Made in the provider's dashboard for a customer the app knows: with no key.
@@ -527,12 +541,12 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
 
       if (fixture.name === 'creem') {
         // The payment run of 2026-12-29: a person took an ended plan again in Creem's portal beside the one that ran, and paid for both.
-        test('taken again in Creem\'s portal is cancelled and refunded beside a plan that runs, and is a plan like any other, with no consent, once none does', async () => {
+        test('taken again in Creem\'s portal is cancelled and refunded beside a plan that runs, and is a plan like any other, with neither box ticked, once none does', async () => {
           const { ada, first, keys } = await paidFirst()
           const again = (id: string) => {
             const plan = sold(ada, 'year', id, keys[1])
             // Creem copies the ended subscription's metadata, and names it.
-            return { ...plan, metadata: { ...plan.metadata, digitalConsentAt: '2026-01-01T00:00:00.000Z', digitalConsentVersion: '2026-01-01', resubscribed_from_subscription_id: 'sub_before' } }
+            return { ...plan, metadata: { ...plan.metadata, digitalConsentAt: '2026-01-01T00:00:00.000Z', digitalConsentVersion: '2026-01-01', emailOptOut: 'false', resubscribed_from_subscription_id: 'sub_before' } }
           }
           await deliver(events.created(sold(ada, 'year', 'sub_before', keys[1])))
           await deliver(events.ended(sold(ada, 'year', 'sub_before', keys[1])))
@@ -550,7 +564,8 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           expect([cancelled('sub_third'), (await current(ada))?.id]).toEqual([0, 'sub_third'])
           const { order } = await t.query(components.backend.records.effectRecords, { provider: 'creem', orderId: 'order_third' })
           expect(order?.metadata).toMatchObject({ checkout_key: keys[1] })
-          expect(order?.metadata).not.toHaveProperty('digitalConsentAt')
+          // The boxes of the first checkout: Creem's portal showed neither.
+          expect(Object.keys(order!.metadata).filter(key => key.startsWith('digitalConsent') || key === 'emailOptOut')).toEqual([])
         })
       }
     })

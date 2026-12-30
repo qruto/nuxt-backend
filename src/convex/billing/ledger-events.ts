@@ -23,7 +23,7 @@ import type { ProviderOrder, Refund, ProviderSubscription } from './providers/re
 import { BillingHttpError } from './providers/types.js'
 import type { createRefunds } from './refunds.js'
 import type { RewardOrders } from './referral-orders.js'
-import type { BillingSubscription } from './reads.js'
+import { type BillingSubscription, LIVE_STATUSES } from './reads.js'
 import type { RunWriteCtx } from './types/base.js'
 import type { BillingEvent, BillingEventHook } from './types/setup.js'
 
@@ -175,17 +175,26 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     'billing.subscription_revoked': (effect, _records, productId) => ({ targetId: effect.subscriptionId ?? '', data: { productId } }),
   }
 
-  /** Whether a late effect's news is no longer so: {@link OVERTAKEN}, or the end of a subscription whose entity has taken another since, which must not be asked back. */
+  /** Whether another plan of the entity's runs at the provider the app sells through, the free one aside. */
+  const holdsAnother = async (ctx: RunWriteCtx, { entityId, subscriptionId }: PendingEffect): Promise<boolean> =>
+    (await reads.ownSubscriptions(ctx, entityId)).some(other => other.id !== subscriptionId && other.productId !== freePlan?.productId && other.endedAt === null && LIVE_STATUSES.has(other.status))
+
+  /**
+   * Whether an effect's news is not so: a late one's that is {@link OVERTAKEN},
+   * or the end of a subscription whose entity has taken another since, which
+   * must not be asked back. Where the app sells one plan, that end is no news
+   * however soon it is told: the provider's word of it came late.
+   */
   const overtaken = async (ctx: RunWriteCtx, effect: PendingEffect, subscription: EffectRecords['subscription']): Promise<boolean> => {
-    if (!isLate(effect) || !subscription) return false
-    if (effect.kind === 'subscription.ended') return (await reads.subscriptions(ctx, effect.entityId)).some(other => other.id !== effect.subscriptionId && other.endedAt === null && ['trialing', 'active', 'past_due', 'paused'].includes(other.status))
-    return OVERTAKEN[effect.kind]?.(subscription) ?? false
+    if (!subscription) return false
+    if (effect.kind === 'subscription.ended') return (onePlan || isLate(effect)) && await holdsAnother(ctx, effect)
+    return isLate(effect) && (OVERTAKEN[effect.kind]?.(subscription) ?? false)
   }
 
   /**
    * The activity trail's entry for an effect, which sends its notifications and
    * starts its lifecycle emails. A late one is dated when the change was, and
-   * one {@link overtaken} since is recorded alone: it did happen, but it is no news.
+   * one {@link overtaken} is recorded alone: it did happen, but it is no news.
    */
   const recordActivity = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
     const type = activityOf(effect.kind)
@@ -197,8 +206,8 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     const entry = (ACTIVITY_ENTRIES[type] ?? ACTIVITY_ENTRIES['billing.subscription_revoked']!)(effect, records, productId)
     if (!entry) return
     // An extra subscription's changes stay on the trail: its person hears of it once ({@link noteExtra}).
-    const quiet = records.subscription?.extra === true
-    const late = quiet || isLate(effect) ? { at: effect.createdAt, overtaken: quiet || await overtaken(ctx, effect, records.subscription) } : undefined
+    const quiet = records.subscription?.extra === true || await overtaken(ctx, effect, records.subscription)
+    const late = quiet || isLate(effect) ? { at: effect.createdAt, overtaken: quiet } : undefined
     // Each builder writes its type's own fields: the cast names one type for the call.
     await recordEvent(ctx, effect.entityId, { type: type as 'billing.subscription_revoked', actor: entry.actor ?? null, targetId: entry.targetId, data: entry.data as { productId: string } }, late)
   }

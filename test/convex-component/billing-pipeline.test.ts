@@ -1001,9 +1001,16 @@ describe('applyDelivery: a second plan paid from a checkout opened before the fi
   const second = (patch: Partial<ProviderSubscription> = {}) => subscription({ id: 'sub_2', productId: 'prod_pro_year', checkoutKey: 'key_2', startedAt: now, currentPeriodStart: now, currentPeriodEnd: now + 365 * DAY, updatedAt: now, ...patch })
   const charge = () => order({ id: 'ord_2', productId: 'prod_pro_year', subscriptionId: 'sub_2', periodStart: now, periodEnd: now + 365 * DAY, paidAt: now, updatedAt: now })
   /** The second plan's start and its charge, applied; whether it is an extra one. */
-  const start = async (state = second(), rest: Partial<Args> = {}) => {
+  const start = async (state = second(), rest: Partial<Args> = {}, first: ProviderSubscription | null = subscription()) => {
     const events = [updated(state, now), paid(charge(), now)]
-    await apply('wh_second', events, { onePlan: true, reads: [asRead(events[0]!)], ...rest })
+    const reads = [asRead(events[0]!)]
+    // What the provider says of the first one, asked before the second is judged.
+    const { refetch } = await apply('wh_second', events, { onePlan: true, reads, ...rest })
+    if (refetch.length > 0) {
+      expect(refetch).toEqual([{ kind: 'subscription', id: 'sub_1' }])
+      expect(await t.run(async ctx => (await ctx.db.query('billingSubscriptions').collect()).map(each => each.subscriptionId))).toEqual(['sub_1'])
+      await apply('wh_second', events, { onePlan: true, reads: [...reads, ...first ? [asRead(updated(first, first.updatedAt ?? now))] : []], ...first ? {} : { unreadable: [{ providerType: 'subscription read', objectId: 'sub_1', kind: 'subscription' as const }] }, ...rest })
+    }
     return t.run(async ctx => (await ctx.db.query('billingSubscriptions').collect()).find(each => each.subscriptionId === 'sub_2')?.extra ?? false)
   }
 
@@ -1056,7 +1063,28 @@ describe('applyDelivery: a second plan paid from a checkout opened before the fi
     await t.run(async (ctx) => {
       for (const row of await ctx.db.query('billingCheckouts').collect()) await ctx.db.patch('billingCheckouts', row._id, { subscriptionId: 'sub_0' })
     })
-    expect(await start(second({ resubscribed: true }))).toBe(true)
+    expect(await start(second({ resubscribedFrom: 'sub_0' }))).toBe(true)
+  })
+
+  test('is a plan like any other when it takes the place of the one taken again, whose end arrives later', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    expect(await start(second({ resubscribedFrom: 'sub_1' }))).toBe(false)
+    await apply('wh_first_ended', [updated(subscription({ status: 'ended', endedAt: now - 1, updatedAt: now + 1 }), now + 1)], { onePlan: true })
+    expect(await t.run(async ctx => (await ctx.db.query('billingSubscriptions').collect()).map(each => [each.subscriptionId, each.status, each.extra ?? false]))).toEqual([['sub_1', 'ended', false], ['sub_2', 'active', false]])
+  })
+
+  test.each(['key_2', 'sub_0'])('is a plan like any other when the provider says that the first one is over, whose end has not arrived (sold by %s)', async (sold) => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    await checkout('key_2')
+    const over = subscription({ status: 'ended', endedAt: now - 1, updatedAt: now - 1 })
+    expect(await start(second(sold === 'sub_0' ? { resubscribedFrom: sold } : {}), {}, over)).toBe(false)
+    expect(await t.run(async ctx => (await ctx.db.query('billingSubscriptions').collect()).map(each => [each.subscriptionId, each.status, each.extra ?? false]))).toEqual([['sub_1', 'ended', false], ['sub_2', 'active', false]])
+  })
+
+  test('is an extra one by the records alone where the provider can\'t be read about the first', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    await checkout('key_2')
+    expect(await start(undefined, {}, null)).toBe(true)
   })
 
   test.each<[string, Partial<ProviderSubscription>, Partial<Args>]>([
@@ -1064,7 +1092,7 @@ describe('applyDelivery: a second plan paid from a checkout opened before the fi
     ['it started long ago', { startedAt: now - 5 * DAY }, {}],
   ])('taken again in the provider\'s portal, is a plan like any other where %s', async (_case, patch, rest) => {
     await known('wh_1', subscription(), T0, [paid(order(), T0)])
-    expect(await start(second({ resubscribed: true, ...patch }), rest)).toBe(false)
+    expect(await start(second({ resubscribedFrom: 'sub_0', ...patch }), rest)).toBe(false)
   })
 
   test('is a plan like any other beside one a former provider still charges', async () => {

@@ -22,7 +22,7 @@ For one provider or one flow, do steps 1 to 3, then only its cells.
 
 Choose where to run:
 
-- **On this machine**, when the cloud deployment is busy, close to its plan's limits, or older than the code. `PORTLESS=0 pnpm try` in a tab of its own, then browse the `http://localhost:<port>` it prints. It needs `.env.sandbox`, and nobody pushes to it but you. Every `provider.mjs` command takes `--local`, and `npx convex` runs in `website/`. No provider can reach this machine, so `listen` brings the events (step 3).
+- **On this machine**, when the cloud deployment is busy, close to its plan's limits, or older than the code. `PORTLESS=0 pnpm try` in a tab of its own, then browse the `http://localhost:<port>` it prints. It needs `.env.sandbox`, and nobody pushes to it but you. It starts only with Polar or no provider set: after a run on another one, `npx convex env remove BILLING_PROVIDER` in `website/` first, then `switch` again. Every `provider.mjs` command takes `--local`, and `npx convex` runs in `website/`. No provider can reach this machine, so `listen` brings the events (step 3).
 - **On the cloud dev deployment**, for the mails and the provider's own delivery and retries. It needs `.env.local` and `.env.sandbox` at the root of this checkout, and a deployment nobody else is pushing to.
 
 For the cloud deployment:

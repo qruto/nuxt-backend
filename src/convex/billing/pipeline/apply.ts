@@ -100,7 +100,7 @@ interface Stored {
  * is of the catalog's free product now, so it is no paid plan. `activated`:
  * it was `active` at least once, so a trial's first charge has been paid.
  */
-export type SubscriptionRow = Fields<Omit<ProviderSubscription, 'id' | 'entityId' | 'checkoutKey' | 'resubscribed' | 'cancellationReason' | 'updatedAt'> & Stored & { subscriptionId: string, entityId: string, free: boolean, activated: boolean }>
+export type SubscriptionRow = Fields<Omit<ProviderSubscription, 'id' | 'entityId' | 'checkoutKey' | 'resubscribedFrom' | 'cancellationReason' | 'updatedAt'> & Stored & { subscriptionId: string, entityId: string, free: boolean, activated: boolean }>
 
 /** An order's stored state: `billingOrderFields` with what was taken back of it, and whether its payment was announced. */
 export type OrderRow = Fields<Omit<ProviderOrder, 'id' | 'entityId' | 'checkoutKey' | 'updatedAt'> & Stored & {
@@ -303,7 +303,7 @@ const unordered = (row: Stored, incoming: { version: number, source: StateSource
 
 /** The row a subscription state would be stored as. */
 function subscriptionRowOf(row: SubscriptionRow | null, incoming: IncomingSubscription): SubscriptionRow {
-  const { id, entityId: _claimed, checkoutKey: _key, resubscribed: _again, cancellationReason: _reason, updatedAt: _updatedAt, ...state } = incoming.subscription
+  const { id, entityId: _claimed, checkoutKey: _key, resubscribedFrom: _again, cancellationReason: _reason, updatedAt: _updatedAt, ...state } = incoming.subscription
   // A trial the provider names no more ended where the paid period starts (Creem keeps no end of its own after an end-trial, #292), and stays on record after.
   const trialEnd = state.trialEnd ?? (row?.status === 'trialing' && state.status !== 'trialing' && state.status !== 'ended' ? state.currentPeriodStart : row?.trialEnd ?? null)
   // A start does not move: the first one named stands.

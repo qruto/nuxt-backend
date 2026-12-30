@@ -1,4 +1,4 @@
-import { CONSENT_METADATA_KEYS } from '../../consent.js'
+import { CONSENT_METADATA_KEYS, EMAIL_OPT_OUT_METADATA } from '../../consent.js'
 import { claimOf, idOf, loggableId, millis, num, startOf, str, stringMetadata } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
 import type { ProviderEvent, ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
@@ -62,12 +62,13 @@ function priceOf(data: Raw): Pick<ProviderSubscription, 'amount' | 'currency'> {
  */
 const RESUBSCRIBED_KEY = 'resubscribed_from_subscription_id'
 
-/** The metadata a subscription's order keeps. A copy ({@link RESUBSCRIBED_KEY}) says nothing of the buyer's consent: Creem's portal showed them no box. */
+/** What the boxes under the app's own checkout said: the consent to start at once, and the objection to emails. */
+const BOX_KEYS: ReadonlySet<string> = new Set([CONSENT_METADATA_KEYS.at, CONSENT_METADATA_KEYS.version, EMAIL_OPT_OUT_METADATA])
+
+/** The metadata a subscription's order keeps. A copy ({@link RESUBSCRIBED_KEY}) says nothing of the boxes: Creem's portal showed the buyer none. */
 function orderMetadata(value: unknown): Record<string, string> {
   const metadata = stringMetadata(value)
-  if (!metadata[RESUBSCRIBED_KEY]) return metadata
-  const { [CONSENT_METADATA_KEYS.at]: _at, [CONSENT_METADATA_KEYS.version]: _version, ...copied } = metadata
-  return copied
+  return metadata[RESUBSCRIBED_KEY] ? Object.fromEntries(Object.entries(metadata).filter(([key]) => !BOX_KEYS.has(key))) : metadata
 }
 
 /**
@@ -80,6 +81,7 @@ function orderMetadata(value: unknown): Record<string, string> {
 export function readCreemSubscription(value: unknown): ProviderSubscription | null {
   const data = raw(value)
   if (!data) return null
+  const resubscribedFrom = stringMetadata(data.metadata)[RESUBSCRIBED_KEY]
   const id = str(data.id)
   const customerId = idOf(data.customer)
   const productId = idOf(data.product)
@@ -94,7 +96,7 @@ export function readCreemSubscription(value: unknown): ProviderSubscription | nu
     id,
     customerId,
     ...claimOf(data.metadata),
-    ...(stringMetadata(data.metadata)[RESUBSCRIBED_KEY] ? { resubscribed: true as const } : {}),
+    ...(resubscribedFrom ? { resubscribedFrom } : {}),
     productId,
     status,
     cancelAtPeriodEnd: data.status === 'scheduled_cancel',

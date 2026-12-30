@@ -73,6 +73,14 @@ export type DigitalConsent = keyof typeof CONSENTS
 /** The metadata keys the proof travels under: the package's own, so a checkout's metadata may not set them. */
 export const CONSENT_METADATA_KEYS = { at: 'digitalConsentAt', version: 'digitalConsentVersion' } as const
 
+/**
+ * The checkout metadata key the soft opt-in's box travels in: `'true'`
+ * when the person ticked "Don't email me", `'false'` when the checkout
+ * showed the box and they left it. Absent when no box was shown, and then
+ * the paid order joins no topic.
+ */
+export const EMAIL_OPT_OUT_METADATA = 'emailOptOut'
+
 /** What the buyer agreed to, and when, by the server's clock. */
 export interface DigitalConsentProof {
   /** When the checkout they ticked it for opened, epoch ms. */
