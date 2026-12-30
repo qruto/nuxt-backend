@@ -1,5 +1,110 @@
 # Changelog
 
+## v0.8.0
+
+[compare changes](https://github.com/qruto/nuxt-backend/compare/v0.7.2...v0.8.0)
+
+### 🚀 Enhancements
+
+- ⚠️  Import component composables by name, and move the Backend tab to DevTools 4 (0.8) ([#416](https://github.com/qruto/nuxt-backend/pull/416))
+- ⚠️  Confirm with an authenticator app, and the last fixes and docs for 0.8.0 ([#422](https://github.com/qruto/nuxt-backend/pull/422))
+
+#### AI
+
+- ⚠️  Keep an AI stream's text in the backend component ([#448](https://github.com/qruto/nuxt-backend/pull/448))
+
+#### Billing
+
+- ⚠️  Let EU buyers withdraw from a credit pack ([#426](https://github.com/qruto/nuxt-backend/pull/426))
+- Sell in every catalog currency and run its promotions on Stripe ([#429](https://github.com/qruto/nuxt-backend/pull/429))
+- ⚠️  Start a cheaper plan when the paid period ends ([#431](https://github.com/qruto/nuxt-backend/pull/431))
+- ⚠️  Tell the team about a plan to refund, and take its credits at once ([#437](https://github.com/qruto/nuxt-backend/pull/437))
+- Ask a plan's buyer before it starts, and refund by their answer ([#440](https://github.com/qruto/nuxt-backend/pull/440))
+- ⚠️  Drop changePlan's proration, and refuse emails that could never be sent ([#442](https://github.com/qruto/nuxt-backend/pull/442))
+- ⚠️  Receive a gift without checkout options, and drop the last leftovers ([#445](https://github.com/qruto/nuxt-backend/pull/445))
+
+#### Website
+
+- Redesign the site and restructure the docs ([#427](https://github.com/qruto/nuxt-backend/pull/427))
+- Open the writers' room and launch phases in the playground ([#446](https://github.com/qruto/nuxt-backend/pull/446))
+- One depth system for the site, and a calmer landing page ([#444](https://github.com/qruto/nuxt-backend/pull/444))
+- One colour to a screen, smaller keys, and an agent's install up front ([#453](https://github.com/qruto/nuxt-backend/pull/453))
+
+#### Panels
+
+- Strips as cards, drawing without an AI key, and one-click sign-in ([#423](https://github.com/qruto/nuxt-backend/pull/423))
+
+#### Reports
+
+- Email the team about a report, and hide the gravest at once ([#432](https://github.com/qruto/nuxt-backend/pull/432))
+
+### 🩹 Fixes
+
+- ⚠️  Harden sessions, billing, email, jobs and CLI writes for 0.8.0 ([#425](https://github.com/qruto/nuxt-backend/pull/425))
+
+#### AI
+
+- Report a low credit balance when a job's charge takes it down ([#447](https://github.com/qruto/nuxt-backend/pull/447))
+
+#### Billing
+
+- Refuse a used-up Polar discount before the buyer pays ([#424](https://github.com/qruto/nuxt-backend/pull/424))
+- Grant the plan paid for when a Creem subscription changes interval ([#436](https://github.com/qruto/nuxt-backend/pull/436))
+- Come back to the app from the billing portal ([#449](https://github.com/qruto/nuxt-backend/pull/449))
+- Name each refund's own amount in its notice ([#450](https://github.com/qruto/nuxt-backend/pull/450))
+- What the payment runs on all four providers found ([#454](https://github.com/qruto/nuxt-backend/pull/454))
+
+#### Website
+
+- Repair links, phone controls and reading on the new docs site ([#451](https://github.com/qruto/nuxt-backend/pull/451))
+- Keep names whole in the docs tables on a phone ([#452](https://github.com/qruto/nuxt-backend/pull/452))
+
+#### Deps
+
+- ⚠️  Require nuxt-convex-module 0.17.1 ([#443](https://github.com/qruto/nuxt-backend/pull/443))
+
+#### Panels
+
+- Make reports of a strip work from the link to the decision ([#430](https://github.com/qruto/nuxt-backend/pull/430))
+- Say a strip is loading until the page knows who reads it ([#435](https://github.com/qruto/nuxt-backend/pull/435))
+
+### 📖 Documentation
+
+- Show the Credits and Pricing pages past their live demo ([#434](https://github.com/qruto/nuxt-backend/pull/434))
+- Correct the composables' comments, and explain every webhook outcome ([#441](https://github.com/qruto/nuxt-backend/pull/441))
+
+### 🏡 Chore
+
+- Move to fallow 4.1 and check the whole codebase ([#433](https://github.com/qruto/nuxt-backend/pull/433))
+- ⚠️  Drop support for upgrading from 0.6 ([#438](https://github.com/qruto/nuxt-backend/pull/438))
+
+### 🤖 CI
+
+- Make the weekly checks report real drift only ([#428](https://github.com/qruto/nuxt-backend/pull/428))
+- Lint in a quarter of the time ([#439](https://github.com/qruto/nuxt-backend/pull/439))
+
+#### Deps
+
+- Bump codecov/codecov-action from 7.1.1 to 7.2.0 in the actions group across 1 directory ([#419](https://github.com/qruto/nuxt-backend/pull/419))
+
+#### ⚠️ Breaking Changes
+
+- ⚠️  Import component composables by name, and move the Backend tab to DevTools 4 (0.8) ([#416](https://github.com/qruto/nuxt-backend/pull/416))
+- ⚠️  Confirm with an authenticator app, and the last fixes and docs for 0.8.0 ([#422](https://github.com/qruto/nuxt-backend/pull/422))
+- **Billing:** ⚠️  Let EU buyers withdraw from a credit pack ([#426](https://github.com/qruto/nuxt-backend/pull/426))
+- **Billing:** ⚠️  Start a cheaper plan when the paid period ends ([#431](https://github.com/qruto/nuxt-backend/pull/431))
+- **Billing:** ⚠️  Tell the team about a plan to refund, and take its credits at once ([#437](https://github.com/qruto/nuxt-backend/pull/437))
+- **Billing:** ⚠️  Drop changePlan's proration, and refuse emails that could never be sent ([#442](https://github.com/qruto/nuxt-backend/pull/442))
+- **Billing:** ⚠️  Receive a gift without checkout options, and drop the last leftovers ([#445](https://github.com/qruto/nuxt-backend/pull/445))
+- **AI:** ⚠️  Keep an AI stream's text in the backend component ([#448](https://github.com/qruto/nuxt-backend/pull/448))
+- ⚠️  Harden sessions, billing, email, jobs and CLI writes for 0.8.0 ([#425](https://github.com/qruto/nuxt-backend/pull/425))
+- **deps:** ⚠️  Require nuxt-convex-module 0.17.1 ([#443](https://github.com/qruto/nuxt-backend/pull/443))
+- ⚠️  Drop support for upgrading from 0.6 ([#438](https://github.com/qruto/nuxt-backend/pull/438))
+
+### ❤️ Contributors
+
+- Slava Razum ([@slavarazum](https://github.com/slavarazum))
+
 ## v0.7.2
 
 [compare changes](https://github.com/qruto/nuxt-backend/compare/v0.7.1...v0.7.2)
