@@ -33,6 +33,7 @@ const early = useEarlyPress('menu', () => {
   <UHeader
     v-model:open="menuOpen"
     mode="drawer"
+    :menu="{ inset: true }"
     :ui="{ left: 'gap-5 lg:flex-none [&>a]:flex', center: 'flex-1 max-w-md mx-auto', right: 'lg:flex-none', container: '[--k-tube:17px]' }"
     :class="{ 'flex flex-col': subNavigationMode === 'header' }"
   >

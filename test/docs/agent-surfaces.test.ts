@@ -232,6 +232,7 @@ describe('the twins', () => {
     const nodes = page.value as Node[]
     expect(nodes.some(node => Array.isArray(node) && node[0].startsWith('home-'))).toBe(false)
     const words = text(nodes)
+    expect(words).toContain('npm create nuxt@latest my-app -- -t gh:qruto/nuxt-backend/templates/starter')
     expect(words).toContain('npx nuxt module add nuxt-backend')
     expect(words).toContain('npx nuxt-backend doctor --only billing')
     expect(words).toContain('Press a key, it already works')

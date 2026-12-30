@@ -28,7 +28,7 @@ const picked = computed(() => HOME_PROVIDERS.find(provider => provider.id === id
         sell for you and remit the sales tax. One variable picks yours, and your code stays the same.
       </HomeSectionHead>
 
-      <div class="rise socket @container">
+      <div class="stand socket @container">
         <div class="lcd grid grid-cols-[minmax(0,1fr)] gap-6 p-5 pt-7 sm:p-8">
           <p
             class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2"

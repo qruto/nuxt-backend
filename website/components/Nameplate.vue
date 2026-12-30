@@ -22,7 +22,7 @@ const props = withDefaults(defineProps<{
       class="grid min-w-0 gap-1"
       :class="{ 'max-[520px]:sr-only': props.compact }"
     >
-      <span class="font-display text-[1.02rem] leading-none font-bold tracking-[0.01em] whitespace-nowrap emb-sm [font-stretch:118%]">nuxt-backend</span>
+      <span class="font-display text-[1.02rem] leading-none whitespace-nowrap emb-sm">nuxt-backend</span>
       <span class="stamp max-[380px]:sr-only">{{ props.sub }}</span>
     </span>
   </span>

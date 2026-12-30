@@ -33,7 +33,7 @@
   --surface:    light-dark(#ffffff, #181e1b);
   --surface-hi: light-dark(#ffffff, #212824);
   --sink:       light-dark(#dff0e5, #0a120d);
-  --seam:       light-dark(#add0ba, #1b2a21);
+  --seam:       light-dark(#add0ba, #25342b);
 
   /* Keys (the parts vocabulary builds on these): a face lit from above,
      the same face pressed in, and its lettering. `light-dark()` takes
@@ -51,13 +51,17 @@
      it casts, the shade under the lip of a cut, and the lit lip below it. The
      glass and the GO key have the same six in their own colour (console.css),
      and the recipes at the foot of this file draw every one of them alike. */
-  --lit:      light-dark(#ffffff, rgb(200 255 220 / 0.22));
-  --foot:     light-dark(rgb(9 74 38 / 0.13), rgb(2 12 7 / 0.50));
-  --key-wall: light-dark(#b3c4ba, #0a1a10);
-  --cast:     light-dark(rgb(9 74 38 / 0.13), rgb(2 12 7 / 0.45));
+  --lit:      light-dark(#ffffff, rgb(222 255 234 / 0.28));
+  --foot:     light-dark(rgb(9 74 38 / 0.13), rgb(2 12 7 / 0.20));
+  --key-wall: light-dark(#b3c4ba, #1c2f24);
+  --cast:     light-dark(rgb(9 74 38 / 0.13), rgb(120 220 160 / 0.10));
   --dent:     light-dark(rgb(9 74 38 / 0.24), rgb(2 12 7 / 0.62));
   --lip:      light-dark(#ffffff, rgb(200 255 220 / 0.10));
-  --rim:      light-dark(rgb(9 74 38 / 0.16), rgb(2 12 7 / 0.55));
+  --rim:      light-dark(rgb(9 74 38 / 0.16), rgb(170 255 205 / 0.09));
+  /* The thin line round a face, which says where it ends: its own colour, a
+     little lighter by night and a little deeper by day. The light along the top
+     lies on it. */
+  --line:     light-dark(rgb(9 74 38 / 0.16), rgb(170 255 205 / 0.13));
   /* Lettering on a key that warns or destroys: the soft shade, which holds
      4.5:1 on the whole key face. */
   --key-warn-ink: light-dark(var(--color-amber-600), var(--color-amber-300));
@@ -80,9 +84,9 @@
     0 14px 28px light-dark(rgb(9 74 38 / 0.04), rgb(2 12 7 / 0.42)),
     0 40px 72px light-dark(rgb(9 74 38 / 0.02), rgb(2 12 7 / 0.36));
   --unit-bevel: linear-gradient(180deg,
-    light-dark(rgb(9 74 38 / 0.08), rgb(200 255 220 / 0.26)),
-    light-dark(rgb(9 74 38 / 0.10), rgb(200 255 220 / 0.12)) 40%,
-    light-dark(rgb(9 74 38 / 0.16), rgb(200 255 220 / 0.08)));
+    light-dark(rgb(9 74 38 / 0.10), rgb(222 255 234 / 0.34)),
+    light-dark(rgb(9 74 38 / 0.14), rgb(170 255 205 / 0.17)) 30%,
+    light-dark(rgb(9 74 38 / 0.20), rgb(170 255 205 / 0.12)));
   /* A milled slot: darkest at the near wall. */
   --slot-near:   light-dark(#d5ebdd, #0a130e);
   --slot-mid:    light-dark(#ddefe3, #0d1711);
@@ -223,6 +227,13 @@
   /* Focus is green: "go here". */
   --focus:      var(--ok);
 
+  /* A line between two things is a cut in the metal: a dark line, where the
+     upper edge is in shade, and right under it a light one, where the lower
+     edge catches the light. */
+  --cut:     light-dark(rgb(9 74 38 / 0.24), rgb(0 5 2 / 0.90));
+  --cut-lip: light-dark(#ffffff, rgb(200 255 220 / 0.13));
+  /* The page under a sheet that lies over it. */
+  --veil:    light-dark(rgb(9 74 38 / 0.26), rgb(0 5 2 / 0.72));
   /* Hairlines between rows, headers and panels. */
   --edge:    light-dark(rgb(9 74 38 / 0.15), rgb(255 255 255 / 0.07));
   --edge-hi: light-dark(rgb(9 74 38 / 0.24), rgb(255 255 255 / 0.12));
@@ -335,16 +346,15 @@
      dark one: the edge along the top is the lightest, the face is in the
      middle, and the wall is the darkest. `emb-sm` is the same in one ink, for a
      title that carries more than letters (a rule, a link, code). */
-  --emb-ink:  light-dark(#0f5229, #dbe4de);
-  --emb-hi:   light-dark(#188048, #eefaf2);
-  --emb-lo:   light-dark(#14703a, #a9cdb6);
-  --emb-rim:  light-dark(#93edb4, #ffffff);
-  --emb-wall: light-dark(#083d1d, #2c4a38);
-  --emb-cast: light-dark(rgb(9 74 38 / 0.28), rgb(2 12 7 / 0.90));
+  --emb-ink:  light-dark(#137a40, #e2efe7);
+  --emb-hi:   light-dark(#168048, #ffffff);
+  --emb-lo:   light-dark(#0e5a31, #a9d6b9);
+  --emb-line: light-dark(#0a4a25, #2a7549);
+  --emb-wall: light-dark(#7fd3a0, #143a25);
+  --emb-cast: light-dark(rgb(9 74 38 / 0.22), rgb(2 12 7 / 0.60));
   --emb-sm:
-    0 -0.025em 0 var(--emb-rim),
-    0 0.05em 0 var(--emb-wall),
-    0 0.1em 0.08em var(--emb-cast);
+    0 0.07em 0 var(--emb-wall),
+    0 0.12em 0.1em var(--emb-cast);
   --engr:
     0 1px 0 light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.08)),
     0 -1px 0 light-dark(rgb(9 74 38 / 0.18), rgb(2 12 7 / 0.70));
@@ -360,7 +370,7 @@
      around it, a contact shadow and a cast. */
   --plaque:
     inset 0 1px 0 light-dark(rgb(255 255 255 / 1), rgb(255 255 255 / 0.11)),
-    inset 0 0 0 1px light-dark(rgb(9 74 38 / 0.15), rgb(200 255 220 / 0.07)),
+    inset 0 0 0 1px var(--line),
     0 1px 0 light-dark(rgb(9 74 38 / 0.11), rgb(2 12 7 / 0.55)),
     0 3px 6px light-dark(rgb(9 74 38 / 0.05), rgb(2 12 7 / 0.34)),
     0 12px 24px light-dark(rgb(9 74 38 / 0.045), rgb(2 12 7 / 0.26));
@@ -448,6 +458,9 @@
   --light: var(--bloom, var(--ok-bloom));
   /* The palest tint of the light: what a lit edge is, by day, in place of white. */
   --pale: color-mix(in oklab, var(--light) 9%, #fff);
+  /* By night the light from above is a pale tint of the glass's colour too: the
+     colour itself along a top edge is one more line of the drawing, not light. */
+  --glint: color-mix(in oklab, var(--light) 38%, #fff);
   /* And its own shade, half way to the glyphs and as vivid as either: every
      line, wall and cast by day is of it. The glyph's colour itself, thinned over
      the glass, comes out grey. */
@@ -456,14 +469,17 @@
   --sink: light-dark(color-mix(in oklab, color-mix(in oklab, var(--tone) 20%, var(--light)) 46%, transparent), color-mix(in srgb, color-mix(in oklab, var(--light) 9%, #020503) 62%, transparent));
   /* The six. A wall is its key's own colour, deeper than the foot of its face,
      and no more: a vivid one is a bar under a pale key. */
-  --lit: light-dark(var(--pale), color-mix(in srgb, var(--light) 34%, transparent));
-  --foot: light-dark(color-mix(in srgb, var(--shade) 34%, transparent), rgb(2 12 7 / 0.44));
-  --key-wall: light-dark(color-mix(in oklab, var(--shade) 78%, #fff), color-mix(in oklab, var(--light) 15%, #04120a));
-  --cast: light-dark(color-mix(in srgb, var(--shade) 34%, transparent), rgb(2 12 7 / 0.45));
+  --lit: light-dark(var(--pale), color-mix(in srgb, var(--glint) 42%, transparent));
+  --foot: light-dark(color-mix(in srgb, var(--shade) 34%, transparent), rgb(2 12 7 / 0.22));
+  --key-wall: light-dark(color-mix(in oklab, var(--shade) 78%, #fff), color-mix(in oklab, var(--light) 26%, #04120a));
+  --cast: light-dark(color-mix(in srgb, var(--shade) 34%, transparent), color-mix(in srgb, var(--light) 14%, transparent));
   --dent: light-dark(color-mix(in srgb, var(--shade) 72%, transparent), rgb(2 12 7 / 0.75));
   --lip: light-dark(color-mix(in srgb, var(--pale) 85%, transparent), rgb(200 255 220 / 0.12));
-  --rim: light-dark(color-mix(in srgb, var(--shade) 78%, transparent), color-mix(in srgb, var(--light) 16%, transparent));
-  --seam: light-dark(color-mix(in oklab, var(--shade) 52%, #fff), color-mix(in oklab, var(--light) 14%, #04120a));
+  --rim: light-dark(color-mix(in srgb, var(--shade) 78%, transparent), color-mix(in srgb, var(--light) 18%, transparent));
+  --line: light-dark(color-mix(in srgb, var(--shade) 62%, transparent), color-mix(in srgb, var(--light) 26%, transparent));
+  --seam: light-dark(color-mix(in oklab, var(--shade) 52%, #fff), color-mix(in oklab, var(--light) 30%, #0a1810));
+  --cut: light-dark(color-mix(in srgb, var(--shade) 60%, transparent), rgb(0 5 2 / 0.78));
+  --cut-lip: light-dark(var(--pale), color-mix(in srgb, var(--glint) 20%, transparent));
   --key-ink: var(--hue-ink, var(--lcd-ink));
   --key-face: linear-gradient(180deg,
     light-dark(color-mix(in oklab, var(--light) 18%, #fff), color-mix(in oklab, var(--light) 38%, #18211c)),

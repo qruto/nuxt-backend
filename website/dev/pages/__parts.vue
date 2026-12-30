@@ -36,7 +36,7 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
     <div class="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-12">
       <header class="grid gap-3">
         <span class="stamp">nuxt-backend.dev · dev only</span>
-        <h1 class="emb font-display text-6xl leading-none font-bold">
+        <h1 class="emb font-display text-6xl leading-none">
           Parts
         </h1>
         <p class="max-w-[68ch] text-(--ink-dim)">
@@ -112,13 +112,13 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
           </li>
         </ul>
         <div class="flex flex-wrap items-baseline gap-x-10 gap-y-4">
-          <span class="emb font-display text-5xl font-bold">Title</span>
-          <span class="emb-sm font-display text-2xl font-bold">Small title</span>
+          <span class="emb font-display text-5xl">Title</span>
+          <span class="emb-sm font-display text-2xl">Small title</span>
           <span
             v-for="hue in SCREENS"
             :key="hue"
             :class="hue"
-          ><span class="emb emb-hue block font-display text-2xl font-bold">A screen's title</span></span>
+          ><span class="emb emb-hue block font-display text-2xl">A screen's title</span></span>
           <span class="lcd px-5 py-3"><span class="px text-5xl">Glyphs</span></span>
         </div>
       </section>
@@ -204,7 +204,7 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
         <div class="seam px-5 py-4">
           <span class="stamp">seam</span>
         </div>
-        <p class="rule-carved emb-sm pb-2 font-display text-xl font-semibold">
+        <p class="rule-carved emb-sm pb-2 font-display text-xl">
           A heading over a <span class="stamp">rule-carved</span> groove
         </p>
       </section>
@@ -474,7 +474,50 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
           /></svg>
         </div>
         <span class="digit grid size-8 place-items-center text-xl font-bold">1</span>
-        <span class="recede plaque p-4">Tilts away as it leaves</span>
+        <span class="recede plaque p-4">Leans back as it leaves</span>
+        <span class="drift plaque p-4 [--drift:2rem]">Passes slower than the page</span>
+        <span class="headway" />
+        <div class="lcd stand max-w-sm p-5">
+          <p>Stands up as it comes into view, and so do its wires.</p>
+          <svg
+            viewBox="0 0 100 10"
+            class="sprout h-4 w-full"
+            aria-hidden="true"
+          ><path
+            class="stroke-(--ok-lit)"
+            d="M20 10V0M50 10V0M80 10V0"
+          /></svg>
+          <div class="mt-4 flex flex-wrap gap-4">
+            <button
+              type="button"
+              class="k k-lcd"
+            >
+              A key of pixels
+            </button>
+            <button
+              type="button"
+              class="k k-lcd k-lcd-on"
+            >
+              The one to press
+            </button>
+            <button
+              type="button"
+              class="k k-lcd"
+              aria-pressed="true"
+            >
+              Down
+            </button>
+          </div>
+        </div>
+        <div class="flex gap-4">
+          <span
+            v-for="(card, nth) in ['Dealt', 'one', 'by one']"
+            :key="card"
+            class="keycap deal p-4"
+            :style="{ '--nth': nth }"
+          >{{ card }}</span>
+        </div>
+        <span class="unit unit-float p-4">A sheet over the page</span>
         <div class="flex flex-wrap gap-3">
           <span class="lcd px lcd-hue hue-green p-4">Access</span>
           <span class="lcd px lcd-hue hue-cyan p-4">Data</span>
@@ -527,7 +570,7 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
       </section>
 
       <section class="groove bay">
-        <h2 class="rise emb font-display text-4xl font-bold">
+        <h2 class="rise emb font-display text-4xl">
           A section's groove, margins and heading
         </h2>
         <p>The rest of it, one item away.</p>

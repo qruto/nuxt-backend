@@ -36,7 +36,10 @@ const panels = ORDER.map(capability => ({
         class="rise grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--space-part) lg:row-span-2 lg:grid-rows-subgrid"
         :class="panel.hue"
       >
-        <HomeInstrument :capability="panel.capability" />
+        <HomeInstrument
+          :capability="panel.capability"
+          class="stand"
+        />
         <HomeWords
           :to="panel.docs"
           :title="panel.title"

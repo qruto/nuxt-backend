@@ -25,7 +25,7 @@
     .page { max-width: var(--measure); margin: 0 auto; display: flex; flex-direction: column; gap: 1.75rem; }
     nav a { color: inherit; }
     h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; line-height: 1.06; }
-    h2 { color: var(--emb-ink); font-size: 1.25rem; font-weight: 700; line-height: 1.2; text-shadow: var(--emb-sm); }
+    h2 { @apply font-display emb-sm; font-size: 1.45rem; font-size-adjust: 0.55; font-weight: 400; line-height: 1.15; }
     section { border-radius: var(--r-lg); padding: var(--plate); display: flex; flex-direction: column; align-items: flex-start; gap: 0.9rem; background: var(--grad-plaque); box-shadow: var(--plaque); }
     button { min-height: 2.75rem; padding: 0.5rem 1rem; border-radius: var(--r-sm); border: 1px solid var(--seam); background: var(--key-face); box-shadow: var(--key-shadow); color: var(--key-ink); font: inherit; font-weight: 600; cursor: pointer; }
     button:active { translate: 0 1px; background: var(--key-down); box-shadow: var(--key-shadow-down); }
@@ -44,7 +44,7 @@
     section > :is(form, .panels) { width: 100%; }
     ul { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
     li { display: flex; align-items: center; gap: 0.6rem; padding-block: 0.6rem; }
-    li + li { border-top: 1px solid var(--edge-hi); }
+    li + li { border-top: 1px solid var(--cut); box-shadow: inset 0 1px 0 var(--cut-lip); }
     p a, li a { color: var(--ok); text-underline-offset: 4px; }
     .muted a { color: var(--ok); }
     p a:hover, li a:hover { text-decoration: underline; }
@@ -308,8 +308,8 @@
 [data-shell='root'] [data-admin='panel'] :is([data-admin='title'], [data-admin='list']) { width: 100%; }
 /* A tab is one plate: the parts of it are ruled off, not plates of their own. */
 [data-shell='root'] [data-admin='panel'] section section { align-self: stretch; padding: 0; border-radius: 0; background: none; box-shadow: none; }
-[data-shell='root'] [data-admin='panel'] section > :not(:first-child):is(section) { padding-block-start: 1.5rem; margin-block-start: 0.6rem; border-block-start: 1px solid var(--seam); }
-[data-shell='root'] [data-admin='panel'] :is(h2, h3) { font-size: 1.15rem; font-weight: 700; }
+[data-shell='root'] [data-admin='panel'] section > :not(:first-child):is(section) { padding-block-start: 1.5rem; margin-block-start: 0.6rem; border-block-start: 1px solid var(--cut); box-shadow: inset 0 1px 0 var(--cut-lip); }
+[data-shell='root'] [data-admin='panel'] :is(h2, h3) { font-size: 1.35rem; }
 [data-shell='root'] [data-admin='panel'] form { align-self: stretch; }
 [data-shell='root'] [data-admin='announcements-publish'] { align-self: flex-start; }
 [data-shell='root'] [data-admin='panel'] form > :is(p, [data-admin='hint']) { flex-basis: 100%; }

@@ -45,7 +45,7 @@ const turned = ref(false)
           :aria-hidden="turned"
         >
           <div class="grid grid-rows-[auto_auto_auto_minmax(0,1fr)] gap-3 p-5">
-            <p class="font-display text-xl leading-tight font-bold [font-stretch:112%]">
+            <p class="font-display text-xl leading-tight">
               {{ TITLE }}
             </p>
             <p class="text-sm leading-snug opacity-85">

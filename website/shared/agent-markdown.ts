@@ -78,7 +78,7 @@ const HOME_FILLERS: Fillers = {
   'home-hero': () => [
     ['p', {}, SITE.lead],
     ['p', {}, `${HOME_TALLY}.`],
-    ['p', {}, 'Install it with ', code(SITE.install), ', or hand the install to a coding agent with this prompt:'],
+    ['p', {}, 'Start a new app from the starter with ', code(SITE.starter.npm), ', or add the package to an app you have with ', code(SITE.install), '. To hand the install to a coding agent, give it this prompt:'],
     ['pre', { language: 'text', code: AGENT_PROMPT }, code(AGENT_PROMPT)],
     ['ul', {},
       item(link('/docs/start/quickstart', 'Quickstart'), ': from an empty Nuxt app to a running backend.'),
@@ -172,6 +172,8 @@ function unwrap(nodes: MinimarkNode[]): void {
     if (typeof node === 'string') continue
     const children = node.slice(2) as MinimarkNode[]
     unwrap(children)
+    // What the build wrote on a table is for the page's styles (modules/docs-pages.ts).
+    if (node[0] === 'table') delete node[1].style
     if (FILLED.has(node[0])) nodes.splice(i, 1, ...children)
     else node.splice(2, node.length - 2, ...children)
   }

@@ -113,7 +113,8 @@ export default defineAppConfig({
     // relief) instead of losing to them in the stylesheet's order. It
     // replaces only what is named before it: a class that follows the part
     // in the slot string survives. `carved` and `seam` draw only an edge,
-    // so they keep a tinted background; `stamp` sets a whole label's type.
+    // so they keep a tinted background, and `rule-carved` is the line under
+    // something, in place of its border; `stamp` sets a whole label's type.
     // Modifiers (`k-xs`, `slot-pill`, `led-warn` …) only set custom
     // properties and belong to no group. test/docs/design-parts.test.ts keeps
     // these lists equal to the parts the stylesheets declare.
@@ -123,12 +124,14 @@ export default defineAppConfig({
           classGroups: {
             'depth': ['k', 'unit', 'plaque', 'bank', 'slot', 'lcd', 'socket', 'bar', 'code-plate', 'digit'],
             'depth-edge': ['carved', 'seam'],
+            'depth-cut': ['rule-carved'],
             'relief': ['emb', 'emb-sm', 'engr', 'engr-lt'],
             'label': ['stamp'],
           },
           conflictingClassGroups: {
             'depth': ['bg-color', 'bg-image', 'shadow', 'shadow-color', 'inset-shadow', 'inset-shadow-color', 'ring-w', 'ring-color', 'inset-ring-w', 'backdrop-blur', ...RADIUS, ...BORDER],
             'depth-edge': ['shadow', 'shadow-color', 'inset-shadow', 'inset-shadow-color', 'ring-w', 'ring-color', 'inset-ring-w'],
+            'depth-cut': ['shadow', 'shadow-color', 'ring-w', 'ring-color', ...BORDER],
             'relief': ['text-color', 'text-shadow', 'text-shadow-color'],
             'label': ['font-family', 'font-size', 'font-weight', 'font-stretch', 'tracking', 'text-transform', 'text-color', 'leading'],
           },
@@ -146,9 +149,10 @@ export default defineAppConfig({
     dropdownMenu: {
       slots: {
         content: 'lcd menu [--lcd-r:var(--r)] [--lcd-cast:0_12px_32px_light-dark(rgb(9_74_38/0.2),rgb(2_12_7/0.5))] min-w-44 flex flex-col origin-(--reka-dropdown-menu-content-transform-origin) max-h-(--reka-dropdown-menu-content-available-height) data-[state=open]:animate-[menu-in_220ms_var(--ease-out)] data-[state=closed]:animate-[menu-out_120ms_var(--ease-out)]',
-        viewport: 'relative divide-y divide-(--ok-lit)/18 scroll-py-1 overflow-y-auto flex-1',
+        viewport: 'relative divide-y-0 [&>*+*]:seam scroll-py-1 overflow-y-auto flex-1',
         label: 'stamp w-full flex items-center text-(--lcd-ink)!',
       },
+      variants: { size: { md: { item: 'font-display text-base/5' } } },
     },
     // A page and its list of sections: the list wide enough for a heading,
     // the text narrow enough to read. The sidebar keeps one width, 16rem in
@@ -170,11 +174,28 @@ export default defineAppConfig({
       ],
     },
     pageHeader: {
-      slots: { title: 'emb font-display font-bold leading-[1.1] sm:text-4xl' },
+      slots: { root: 'rule-carved', title: 'emb font-display leading-none sm:text-4xl' },
+    },
+    // A line between two things is a cut: dark, and light right below it.
+    separator: {
+      compoundVariants: [{ orientation: 'horizontal', color: 'neutral', class: { border: 'rule-carved' } }],
+    },
+    navigationMenu: { slots: { link: 'font-display text-base/5' } },
+    breadcrumb: { slots: { link: 'font-display text-base/5' } },
+    // A sheet that comes from an edge of a small screen stands off it on every
+    // side: a slab in its whole frame, over a page gone dark.
+    drawer: {
+      slots: { overlay: 'bg-(--veil)', title: 'font-display text-lg/6 emb-sm', handle: 'bg-(--edge-hi)!' },
+      variants: { inset: { true: { content: 'unit unit-float fixed! rounded-(--r-lg)' } } },
+      compoundVariants: [
+        { direction: 'bottom', inset: true, class: { content: 'inset-x-2.5 bottom-[max(0.625rem,env(safe-area-inset-bottom))]' } },
+        { direction: 'left', inset: true, class: { content: 'inset-y-2.5 left-2.5' } },
+        { direction: 'right', inset: true, class: { content: 'inset-y-2.5 right-2.5' } },
+      ],
     },
     contentToc: {
       slots: {
-        trigger: 'font-display emb-sm',
+        trigger: 'font-display text-base/5 emb-sm',
         link: 'transition-[color,translate] duration-200 hover:translate-x-1',
         // Its box cuts what leaves it: room for the light of the line below.
         content: '-mx-5 px-5 -my-4 py-4',
@@ -189,6 +210,7 @@ export default defineAppConfig({
     chatPromptSubmit: { slots: { base: 'k k-go k-xs text-(--go-ink)' } },
     contentNavigation: {
       slots: {
+        link: 'font-display text-base/5',
         // Docus's string, at the pixel icons' own size: 18px, three quarters
         // of their grid, is a whole number of pixels on a dense screen.
         linkLeadingIcon: 'size-4.5 mx-px',
@@ -201,8 +223,8 @@ export default defineAppConfig({
       // The page you are on sits in a milled pill.
       compoundVariants: [{ variant: 'link', active: true, class: { link: 'slot' } }],
     },
-    pageLinks: { slots: { title: 'font-display emb-sm', linkLeadingIcon: 'size-4.5' } },
-    contentSurround: { slots: { link: 'plaque' } },
+    pageLinks: { slots: { title: 'font-display text-base/5 emb-sm', link: 'font-display text-base/5', linkLeadingIcon: 'size-4.5' } },
+    contentSurround: { slots: { link: 'plaque', linkTitle: 'font-display text-lg/6 emb-sm' } },
     footer: { slots: { root: 'seam' } },
     // The page that is not there: its number on a small screen, its title
     // raised as every page's, and the way home a GO key.
@@ -221,17 +243,19 @@ export default defineAppConfig({
         orientation: 'horizontal',
         variant: 'link',
         class: {
-          list: 'slot slot-pill mb-0 w-fit self-start max-w-full gap-1 overflow-x-auto p-1',
+          list: 'slot slot-pill mb-0 w-fit self-start max-w-full gap-1 overflow-x-auto overscroll-x-contain p-1',
           indicator: 'hidden',
-          trigger: 'rounded-full px-4 font-semibold data-[state=active]:plaque data-[state=active]:text-(--ok) after:hidden!',
+          trigger: 'rounded-full px-4 font-display text-base/5 data-[state=active]:plaque data-[state=active]:text-(--ok) after:hidden!',
         },
       }],
     },
     prose: {
-      h1: { slots: { base: 'emb font-display font-bold leading-[1.1]' } },
-      h2: { slots: { base: 'font-display font-semibold tracking-[0.01em] pb-2 rule-carved emb-sm relative after:absolute after:start-0 after:-bottom-0.5 after:h-[3px] after:w-9 after:strip' } },
-      h3: { slots: { base: 'font-display font-medium tracking-[0.01em] text-(--emb-ink)' } },
-      h4: { slots: { base: 'text-(--emb-ink)' } },
+      h1: { slots: { base: 'emb font-display leading-none' } },
+      h2: { slots: { base: 'font-display text-[1.65rem]/8 pb-2 rule-carved emb-sm relative after:absolute after:start-0 after:-bottom-0.5 after:h-[3px] after:w-9 after:strip' } },
+      h3: { slots: { base: 'font-display text-[1.35rem]/7 emb-sm' } },
+      h4: { slots: { base: 'font-display text-lg/6 emb-sm' } },
+      hr: { base: 'border-0 rule-carved' },
+      accordion: { slots: { item: 'rule-carved last:border-b-0 last:shadow-none', trigger: 'font-display text-lg/6' } },
       // Code is on a screen, like everything the package prints, under a
       // plate of the same colour with its file's name.
       // The screen is positioned and comes after its copy button, so the button is lifted over it.
@@ -250,11 +274,11 @@ export default defineAppConfig({
       },
       // A table is a plate: its head stamped, a hairline between rows, and
       // the row under the pointer lit.
-      table: { slots: { root: 'unit [--r-lg:var(--r)]', base: 'rounded-none' } },
+      table: { slots: { root: 'unit overscroll-x-contain [--r-lg:var(--r)]', base: 'rounded-none' } },
       thead: { base: 'bg-transparent' },
-      tr: { base: '[&>td]:transition-colors [&:hover>td]:bg-(--ok-lit)/7 [&:last-child>td]:border-b-0' },
-      th: { base: 'border-0 border-b font-display [font-stretch:108%] text-(--ink)' },
-      td: { base: 'border-0 border-b' },
+      tr: { base: '[&>td]:transition-colors [&:hover>td]:bg-(--ok-lit)/7 [&:last-child>td]:border-b-0 [&:last-child>td]:shadow-none' },
+      th: { base: 'border-0 first:border-s-0 rule-carved font-display text-base/5 text-(--ink)' },
+      td: { base: 'border-0 first:border-s-0 rule-carved' },
       // Inline, where Nuxt UI draws a block: a line may break after a block
       // whatever follows it, and a comma or a full stop after a name began
       // the next line. A name cut in two has a whole chip on each line. In a
@@ -267,7 +291,7 @@ export default defineAppConfig({
         base: 'inline box-decoration-clone max-sm:[td:first-child>&:only-child]:inline-block',
         variants: { color: { neutral: 'slot slot-xs' } },
       },
-      card: { slots: { base: 'plaque', title: 'font-display font-semibold emb-sm' } },
+      card: { slots: { base: 'plaque', title: 'font-display text-lg/6 emb-sm' } },
       // Shadow-only carve: the callout keeps its tinted ground, a pressed
       // well with a tube at its edge lit in the callout's own signal.
       callout: {

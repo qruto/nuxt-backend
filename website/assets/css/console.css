@@ -35,12 +35,15 @@
   color: var(--k-ink, var(--key-ink));
   font-family: var(--k-font, var(--font-mono));
   font-size: var(--k-fs, 11px);
+  font-size-adjust: var(--k-adjust, none);
   font-weight: 600;
+  font-synthesis-weight: none;
   font-stretch: 100%;
   line-height: 1;
   letter-spacing: var(--k-track, 0.1em);
   text-transform: var(--k-case, uppercase);
   text-decoration: none;
+  text-shadow: var(--k-glow, none);
   white-space: nowrap;
   cursor: pointer;
   transition: box-shadow 0.18s ease, transform 0.1s ease, color 0.18s ease;
@@ -117,10 +120,47 @@
 /* A key with a name on it, written as its owner writes it: a maker, an agent,
    a part of the app. Its picture stands before the name. */
 @utility k-name {
-  --k-fs: 13px;
-  --k-font: var(--font-sans);
-  --k-track: normal;
+  --k-fs: 14px;
+  --k-font: var(--font-display);
+  --k-adjust: 0.55;
+  --k-track: 0.01em;
   --k-case: none;
+}
+
+/* A key on a screen is no key of metal: the screen draws it, in its own pixels
+   and its own light. A line of pixels round it, with the corner pixel left out,
+   a thin tint of the glyphs' colour inside, brighter at its top, and its label
+   in the screen's lettering. Pressed, or for the one answer the screen expects
+   (`k-lcd-on`), the whole of it is lit and its label is cut out of the light. */
+@utility k-lcd {
+  --k-lit: linear-gradient(180deg, var(--go-hi), var(--go-lo)) border-box;
+  --k-font: var(--font-lcd);
+  --k-fs: 22px;
+  --k-track: 0.03em;
+  --k-case: none;
+  --k-r: 0px;
+  --k-drop: 0px;
+  --k-seam: transparent;
+  --k-ink: var(--k-lcd-ink, var(--tone));
+  --k-ink-down: var(--go-ink);
+  --k-ink-current: var(--go-ink);
+  --k-face: var(--k-lcd-face, linear-gradient(180deg, light-dark(color-mix(in srgb, var(--pale) 80%, transparent), color-mix(in srgb, var(--tone) 24%, transparent)), light-dark(color-mix(in srgb, var(--pale) 26%, transparent), color-mix(in srgb, var(--tone) 9%, transparent))) border-box);
+  --k-face-lit: var(--k-lcd-face-lit, linear-gradient(180deg, light-dark(var(--pale), color-mix(in srgb, var(--tone) 40%, transparent)), light-dark(color-mix(in srgb, var(--pale) 70%, transparent), color-mix(in srgb, var(--tone) 24%, transparent))) border-box);
+  --k-face-down: var(--k-lit);
+  --k-shadow: 0 -2px 0 var(--k-lcd-line, color-mix(in srgb, var(--tone) 74%, transparent)), 2px 0 0 var(--k-lcd-line, color-mix(in srgb, var(--tone) 56%, transparent)), 0 2px 0 var(--k-lcd-line, color-mix(in srgb, var(--tone) 48%, transparent)), -2px 0 0 var(--k-lcd-line, color-mix(in srgb, var(--tone) 56%, transparent));
+  --k-shadow-down: 0 -2px 0 var(--go-hi), 2px 0 0 var(--go-lo), 0 2px 0 var(--go-lo), -2px 0 0 var(--go-lo);
+  --k-leak: 0 0 #0000, 0 0 16px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 38%, transparent));
+  --k-glow: var(--k-lcd-glow, 0 0 6px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 60%, transparent)));
+  --raised: var(--k-shadow);
+  --lip: transparent;
+}
+
+@utility k-lcd-on {
+  --k-lcd-ink: var(--go-ink);
+  --k-lcd-face: linear-gradient(180deg, var(--go-hi), var(--go-lo)) border-box;
+  --k-lcd-face-lit: linear-gradient(rgb(255 255 255 / 0.2) 0 0) border-box, linear-gradient(180deg, var(--go-hi), var(--go-lo)) border-box;
+  --k-lcd-line: var(--go-lo);
+  --k-lcd-glow: none;
 }
 
 /* Lettering on the plate with no key around it: a place to go, where a key
@@ -172,7 +212,7 @@
   --lit: var(--go-rim);
   --foot: color-mix(in srgb, var(--go-wall) 55%, transparent);
   --key-wall: var(--go-wall);
-  --cast: light-dark(color-mix(in srgb, var(--go-wall) 26%, transparent), rgb(2 12 7 / 0.45));
+  --cast: color-mix(in srgb, var(--go-wall) 26%, transparent);
   --dent: color-mix(in srgb, var(--go-wall) 70%, rgb(2 12 7 / 0.5));
   --k-shadow: var(--key-shadow), 0 0 18px light-dark(transparent, color-mix(in srgb, #4ade80 28%, transparent));
   --k-shadow-down: var(--key-shadow-down), 0 0 8px light-dark(transparent, color-mix(in srgb, #4ade80 26%, transparent));
@@ -264,10 +304,16 @@
 
     border: 0;
 
-    /* An icon is whole or, on the narrowest phones, not there: the label is what
-       a key has to say. */
+    /* On a phone an icon stands over its label: beside it, either one is at the
+       very edge of the key. */
     & > .iconify { flex: none; }
-    @media (width < 22rem) { & > .iconify { display: none; } }
+    @media (width < 30rem) {
+      &:has(> .iconify) {
+        --k-dir: column;
+        --k-gap: 6px;
+        --k-h: max(var(--bank-h, 0px), 64px);
+      }
+    }
 
     &:focus-visible { outline-offset: -4px; }
 
@@ -422,9 +468,10 @@
   color: var(--c, var(--ok-lit));
   box-shadow:
     var(--lcd-relief,
-      inset 0 0 0 1px light-dark(color-mix(in srgb, var(--shade) 62%, transparent), transparent),
-      inset 0 2px 1px light-dark(var(--pale), color-mix(in srgb, var(--light) 26%, transparent)),
-      inset 0 -2px 1px light-dark(color-mix(in srgb, var(--shade) 42%, transparent), rgb(2 12 7 / 0.42))),
+      inset 0 1px 1px light-dark(var(--pale), color-mix(in srgb, var(--glint) 52%, transparent)),
+      inset 0 0 0 1px var(--line),
+      inset 0 2px 1px light-dark(var(--pale), color-mix(in srgb, var(--glint) 12%, transparent)),
+      inset 0 -2px 1px light-dark(color-mix(in srgb, var(--shade) 42%, transparent), rgb(2 12 7 / 0.30))),
     var(--lcd-frame, var(--recess-lip)),
     var(--lcd-cast, 0 0 26px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 7%, transparent)));
 
@@ -607,8 +654,8 @@
   --lcd-face: var(--lcd-page), linear-gradient(transparent, transparent);
   --lcd-scan: light-dark(transparent, rgb(0 0 0 / 0.20));
   --lcd-relief:
-    inset 0 1px 0 light-dark(#fff, rgb(200 255 220 / 0.12)),
-    inset 0 0 0 1px light-dark(rgb(9 74 38 / 0.05), transparent);
+    inset 0 1px 0 var(--lit),
+    inset 0 0 0 1px light-dark(rgb(9 74 38 / 0.14), var(--line));
   --lcd-cast: 0 0 0 transparent;
 }
 
@@ -616,8 +663,8 @@
    top and deeper at its foot, with no line down the window's own sides. */
 @utility lcd-bare {
   --lcd-relief:
-    inset 0 2px 1px light-dark(var(--pale), color-mix(in srgb, var(--light) 26%, transparent)),
-    inset 0 -2px 1px light-dark(color-mix(in srgb, var(--shade) 42%, transparent), rgb(2 12 7 / 0.42));
+    inset 0 2px 1px light-dark(var(--pale), color-mix(in srgb, var(--glint) 30%, transparent)),
+    inset 0 -2px 1px light-dark(color-mix(in srgb, var(--shade) 42%, transparent), rgb(2 12 7 / 0.30));
   --lcd-r: 0px;
   --lcd-rim: 0px;
   --lcd-frame: 0 0 #0000;
@@ -992,7 +1039,7 @@
    timeline. All of it is decoration: under reduced motion, and where a
    browser has no such timeline, everything stands in its place. */
 
-/* The first screen steps back as the page leaves it. */
+/* The first screen leans back as the page leaves it. */
 @utility recede {
   @supports (animation-timeline: view()) and (animation-range: entry) {
     @media (prefers-reduced-motion: no-preference) {
@@ -1005,7 +1052,50 @@
 }
 
 @keyframes recede {
-  to { transform: perspective(1400px) rotateX(-12deg) scale(0.9); opacity: 0.35; }
+  to { transform: perspective(1400px) rotateX(14deg) scale(0.92); opacity: 0.35; }
+}
+
+/* A part of the first screen that lies nearer than the rest, or further: the
+   first turn of the wheel takes it `--drift` ahead of its screen, or behind. */
+@utility drift {
+  @supports (animation-timeline: view()) and (animation-range: entry) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: drift linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 44rem;
+    }
+  }
+}
+
+@keyframes drift {
+  to { translate: 0 var(--drift, -1.75rem); }
+}
+
+/* How far down the page the reader is: a line of light along the foot of the
+   header, as long as the part of the page behind them. There is no line where
+   there is nothing to draw it. */
+@utility headway {
+  display: none;
+  position: fixed;
+  z-index: 51;
+  inset: calc(var(--ui-header-height) - 1px) 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--ok-lit) 30%);
+  box-shadow: 0 0 8px var(--ok-bloom);
+  pointer-events: none;
+
+  @supports (animation-timeline: view()) and (animation-range: entry) {
+    @media (prefers-reduced-motion: no-preference) {
+      display: block;
+      transform-origin: 0 50%;
+      animation: headway linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+}
+
+@keyframes headway {
+  from { scale: 0 1; }
 }
 
 /* What comes into view: it comes up straight, from `--rise` below, over the
@@ -1023,6 +1113,64 @@
 
 @keyframes rise {
   from { opacity: 0.2; translate: 0 var(--rise, 2.5rem); }
+}
+
+/* A screen that rides the page as on a drum: it rolls up from under the
+   window's foot until it stands straight, and rolls away over the top. It is
+   straight all the while it is worked, and never wider than its place. Its
+   way through the window is `--screen`, for what moves on the screen: a screen
+   cuts what leaves it, so `view()` in it would be the way through the screen. */
+@utility stand {
+  view-timeline: --screen;
+
+  @supports (animation-timeline: view()) and (animation-range: entry) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: stand linear both, lean ease-in both;
+      animation-timeline: view(), view();
+      animation-range: entry 0% entry 25rem, exit calc(100% - 15rem) exit 100%;
+    }
+  }
+}
+
+@keyframes stand {
+  from { transform: perspective(1200px) rotateX(-22deg) scale(0.9); }
+}
+
+@keyframes lean {
+  to { transform: perspective(1200px) rotateX(20deg) scale(0.92); }
+}
+
+/* The cards of a row, turned over one after another as the flaps of a
+   departures board are. `--nth` says which of its row a card is. */
+@utility deal {
+  @supports (animation-timeline: view()) and (animation-range: entry) {
+    @media (prefers-reduced-motion: no-preference) {
+      transform-origin: 50% 0;
+      animation: deal var(--ease-out) both;
+      animation-timeline: view();
+      animation-range: entry calc(var(--nth, 0) * 3.5rem) entry calc(13rem + var(--nth, 0) * 3.5rem);
+    }
+  }
+}
+
+@keyframes deal {
+  from { transform: perspective(900px) rotateX(-68deg); opacity: 0; }
+}
+
+/* Wires on a screen that stands up (`stand`): they grow from their root, at the
+   foot of the drawing, to its top. */
+@utility sprout {
+  @supports (animation-timeline: view()) and (animation-range: entry) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: sprout linear both;
+      animation-timeline: --screen;
+      animation-range: entry 45% cover 48%;
+    }
+  }
+}
+
+@keyframes sprout {
+  from { clip-path: inset(100% 0 0); }
 }
 
 /* ── Under way ──────────────────────────────────────────────────── */

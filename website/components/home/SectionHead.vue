@@ -11,7 +11,7 @@ const props = defineProps<{ title: string }>()
 
 <template>
   <header class="rise @container grid w-full max-w-[44rem] gap-5">
-    <h2 class="emb font-display text-[clamp(1.9rem,min(4vw,8.4cqw),3.1rem)] leading-[1.1] font-bold text-balance [font-stretch:112%]">
+    <h2 class="emb font-display text-[clamp(1.9rem,min(4vw,8.4cqw),3.1rem)] leading-[1.1] text-balance">
       {{ props.title }}
     </h2>
     <p

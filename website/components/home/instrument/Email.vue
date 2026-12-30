@@ -64,8 +64,7 @@ usePlayOnce(root, { blank: () => (stops.value = READERS.map(() => 0)), play: () 
             class="size-6"
           /><span class="px text-3xl leading-none">Panels</span>
           <Key
-            size="xs"
-            class="ms-auto"
+            class="k-lcd ms-auto [--k-h:30px] [--k-px:10px]"
             :loading="moving"
             @click="send()"
           >
@@ -86,7 +85,7 @@ usePlayOnce(root, { blank: () => (stops.value = READERS.map(() => 0)), play: () 
           <p class="max-w-[48ch] text-(--lcd-ink) text-pretty">
             {{ reader.body }}
           </p>
-          <span class="k k-go normal-case! tracking-normal! [--k-fs:14px] [--k-h:38px] font-sans!">{{ reader.open }}</span>
+          <span class="k k-lcd k-lcd-on mx-0.5">{{ reader.open }}</span>
         </div>
         <p
           class="text-xs leading-relaxed text-(--lcd-ink)"

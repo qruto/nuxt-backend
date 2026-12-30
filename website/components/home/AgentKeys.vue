@@ -16,7 +16,7 @@ const agents = HOME_AGENTS.map(({ name, icon }) => ({ name, icon, href: AGENT_PR
 <template>
   <ul
     aria-label="Install with an agent"
-    class="flex flex-wrap items-center gap-2 [--k-h:38px] [--k-px:13px] [--k-r:var(--r-sm)]"
+    class="flex flex-wrap items-center gap-2 [--k-h:38px] in-[.lcd]:gap-3 [--k-px:13px] [--k-r:var(--r-sm)]"
   >
     <li
       v-for="agent in agents"
@@ -25,7 +25,7 @@ const agents = HOME_AGENTS.map(({ name, icon }) => ({ name, icon, href: AGENT_PR
       <a
         :href="agent.href"
         :aria-label="`Install with ${agent.name}`"
-        class="k k-name"
+        class="k k-name in-[.lcd]:k-lcd in-[.lcd]:[--k-r:0px]"
       >
         <UIcon
           :name="agent.icon"

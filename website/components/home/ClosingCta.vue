@@ -10,8 +10,8 @@ import { SITE } from '~~/shared/site'
  * does, the install line and the way in; and under both the water, on which a
  * container ship sails across, over and over, a dot at a time. It moves for as
  * long as it is in sight, so a press on the water drops its anchor and stills
- * the sea. The hero holds the page's one GO key, so the key here is of the
- * glass.
+ * the sea. The way in is lit before it is pressed, as the hero's is: it is the
+ * same one.
  */
 const anchored = ref(false)
 </script>
@@ -42,7 +42,7 @@ const anchored = ref(false)
           />
           <Key
             to="/docs/start/quickstart"
-            class="[--k-h:46px] [--k-px:22px] [--k-r:var(--r-sm)]"
+            class="k-lcd k-lcd-on ms-0.5 [--k-fs:26px] [--k-h:46px] [--k-px:22px]"
           >
             Get started
           </Key>

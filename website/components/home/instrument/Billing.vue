@@ -75,7 +75,7 @@ function refill() {
           <span class="px min-w-[1.35em] text-6xl leading-[0.8] tabular-nums">{{ balance - held }}</span>
           <button
             type="button"
-            class="k w-(--k-h) px-0! [--k-h:36px]"
+            class="k k-lcd w-(--k-h) px-0! [--k-h:34px]"
             aria-label="Buy a pack of credits"
             :disabled="busy || balance === FULL"
             @click="refill"

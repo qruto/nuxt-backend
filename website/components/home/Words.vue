@@ -18,7 +18,7 @@ const props = defineProps<{ to: string, title: string, way: HomeKey }>()
 
 <template>
   <div class="group/words relative -my-3 grid grid-rows-[auto_1fr_auto] justify-items-start gap-y-(--space-near) rounded-(--r) px-3 py-3 has-focus-visible:outline-2 has-focus-visible:outline-(--focus)">
-    <h3 class="flex flex-wrap items-center gap-x-4 gap-y-2 font-display leading-tight font-bold [font-stretch:112%]">
+    <h3 class="flex flex-wrap items-center gap-x-4 gap-y-2 font-display leading-tight">
       <NuxtLink
         :to="props.to"
         class="decoration-(--c) decoration-2 underline-offset-[0.24em] outline-none group-hover/words:underline after:absolute after:inset-0 active:translate-none active:filter-none"

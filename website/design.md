@@ -3,7 +3,8 @@
 The site is a machine room lit by its own screens: near-black metal, green
 lettering on glass, three signals and no brand colour. By day the same room is
 clean and the palest green, and its screens are lit still: green glass with dark
-green lettering, the brightest thing on the page. The type is Anybody, Martian Mono and Handjet. This file is the *why* and the *how*; the values live in code:
+green lettering, the brightest thing on the page. The titles are Jersey 20, drawn in pixels as the
+icons are, and the rest of the type is Anybody, Martian Mono and Handjet. This file is the *why* and the *how*; the values live in code:
 
 | What | Where |
 | --- | --- |
@@ -194,12 +195,12 @@ rewrites the table):
 | `--engrave-ink-sm` | ground | 5.70:1 | 5.72:1 | 4.5:1 |
 | `--engrave-ink-sm` | raised | 5.63:1 | 5.81:1 | 4.5:1 |
 | `--engrave-ink-sm` | well | 5.61:1 | 6.46:1 | 4.5:1 |
-| `--emb-ink` | ground | 8.71:1 | 12.46:1 | 4.5:1 (raised titles) |
-| `--emb-ink` | raised | 8.61:1 | 11.10:1 | 4.5:1 (raised titles) |
-| `--emb-hi` | ground | 4.66:1 | 15.11:1 | 4.5:1 (raised titles) |
-| `--emb-hi` | raised | 4.61:1 | 13.46:1 | 4.5:1 (raised titles) |
-| `--emb-lo` | ground | 5.77:1 | 9.33:1 | 4.5:1 (raised titles) |
-| `--emb-lo` | raised | 5.71:1 | 8.31:1 | 4.5:1 (raised titles) |
+| `--emb-ink` | ground | 5.07:1 | 13.68:1 | 4.5:1 (raised titles) |
+| `--emb-ink` | raised | 5.01:1 | 12.18:1 | 4.5:1 (raised titles) |
+| `--emb-hi` | ground | 4.67:1 | 16.19:1 | 4.5:1 (raised titles) |
+| `--emb-hi` | raised | 4.61:1 | 14.43:1 | 4.5:1 (raised titles) |
+| `--emb-lo` | ground | 7.79:1 | 10.03:1 | 4.5:1 (raised titles) |
+| `--emb-lo` | raised | 7.70:1 | 8.94:1 | 4.5:1 (raised titles) |
 | `--focus` | ground | 5.20:1 | 9.29:1 | 3:1 (focus ring) |
 | `--focus` | raised | 5.14:1 | 8.28:1 | 3:1 (focus ring) |
 | `--focus` | well | 4.68:1 | 10.90:1 | 3:1 (focus ring) |
@@ -258,28 +259,36 @@ test.
 
 | Face | Role | Width |
 | --- | --- | --- |
-| **Anybody** | display and prose (`--font-sans`, `--font-display`) | 112 % on h1–h3; 118 % on the wordmark; 100 % in prose |
+| **Jersey 20** | titles, menus, the wordmark, the names on keys and tabs (`--font-display`) | one width, one weight |
+| **Anybody** | prose (`--font-sans`) | 100 % |
 | **Martian Mono** | code, labels, keys, tables (`--font-mono`) | 87.5 % in code; 100 % in labels and keys |
 | **Handjet** | the LCD's glyphs only (`--font-lcd`) | — |
 
-These three are the only families on the site (the design-parts test holds
-it). @nuxt/fonts self-hosts them with their width axis; `check-website-css`
-fails the build when the axis goes missing. The widths of h1–h3 and of code
-are element defaults in Tailwind's base layer (app.css), so a part or a
-utility that sets its own width wins: `stamp` and `k` at 100 %, the wordmark's
-118 %.
+These four are the only families on the site (the design-parts test holds
+it). @nuxt/fonts self-hosts them, Anybody and Martian Mono with their width axis; `check-website-css`
+fails the build when the axis goes missing. The width of code
+is an element default in Tailwind's base layer (app.css), so a part or a
+utility that sets its own width wins: `stamp` and `k` at 100 %.
 
-While a face loads, each stack falls back on a metric-matched local face: a
+**What names a thing is drawn in the pixels of its icon.** A title, an entry of
+a menu, a tab and a key with a name on it stand beside Pixelarticons, so they
+are lettered in `font-display`. The face has one weight, so nothing in it is ever
+bold: a title is told from the text by its size, its relief and its colour. Its
+letters are small for their size, so `font-size-adjust` sets them as tall as
+the prose's (app.css). A sentence is never set in it.
+
+While a face loads, each prose and code stack falls back on a metric-matched local face: a
 system face scaled to the web font's average glyph width at that width and
-weight (on capitals for the uppercase 118 %), with the web font's ascent and descent, so a line keeps its length and
-its height and the page does not reflow when the font lands. app.css writes
+weight, with the web font's ascent and descent, so a line keeps its length and
+its height and the page does not reflow when the font lands. A title falls back on
+the system's own face, held to its height by `font-size-adjust`. app.css writes
 `Anybody Fallback` and `Martian Mono Fallback`, one face per width the site
 sets and per weight band (@nuxt/fonts writes none for a global family);
 @nuxt/fonts writes Handjet's. `check-website-css` fails the build when one goes
 missing.
 
 - Prose: Anybody 400/500, sentence case, about 68 characters to a line.
-- Headings h1–h3: sentence case (`pnpm docs:style`), Anybody wide, and no full
+- Headings h1–h4: sentence case (`pnpm docs:style`), `font-display`, and no full
   stop: a title is a name.
 - **The way into the docs belongs to the block it is in**, and no block has a
   "read more" of its own: a key says what the reader does next, with a picture
@@ -317,6 +326,8 @@ which is written once, at the foot of tokens.css:
 | `--lit` · `--foot` | the light along a face's top edge, and the shade where it turns away at its foot |
 | `--key-wall` · `--cast` | the wall a key stands on, and what it casts |
 | `--dent` · `--lip` · `--rim` | the shade under the top edge of a cut, the lit lip below it, and the line around it |
+| `--line` | the thin frame round a face, of the face's own colour |
+| `--cut` · `--cut-lip` | a line between two parts: a dark pixel, and the light it lets by under it |
 
 | Recipe | Level | Geometry |
 | --- | --- | --- |
@@ -327,8 +338,8 @@ which is written once, at the foot of tokens.css:
 
 Metal has the six at the top of tokens.css, a coloured ground works out its own
 at the foot of it, and the GO key's are in console.css, so a pale key and the
-green one beside it are one key in two colours. A `slot` on the glass is cut in the glass and a `k` is moulded of it:
-there is no second recipe for a control on a screen. A new part takes a recipe;
+green one beside it are one key in two colours. A `slot` on the glass is cut in the glass, and a key on it is no key at all: the
+screen draws it (`k-lcd`), as it draws everything else on it. A new part takes a recipe;
 it never writes a shadow of its own. `/__parts` shows the levels side by side on
 every material.
 
@@ -337,6 +348,16 @@ and one of shade at its foot, and a cut the same two the other way up. A foot
 heavier than the top is all one sees of a small key, and a dark bar under a pale
 one makes it look thick. What is pressed or current goes down a pixel and has
 the two swapped: it reads as pushed in, not as painted.
+
+**Every block has a thin frame, of its own colour.** One pixel of `--line` round
+a plate, a key and a screen, a step deeper than the face: the block then ends
+where it ends on any ground. The light on it is not a second frame. A screen's
+top edge is its palest tint and dies away down its sides, because the light
+comes from above.
+
+**A line between two parts is a cut.** The dark pixel is on top and the lit one
+under it (`--cut` over `--cut-lip`), as light from above draws a groove. A lone
+light line on metal is a scratch, and a lone dark one is a print.
 
 **An edge is crisp.** A lit edge, the foot of a glass, the step of a cut and the
 wall under a key are bands of one colour, one or two pixels high and softened by
@@ -451,7 +472,7 @@ properties its part reads, so parts and modifiers compose in any order
 | Part | What it is | Modifiers |
 | --- | --- | --- |
 | `plaque` | the raised panel; a link or button plaque lifts on hover and rings green on focus | — |
-| `unit` | the console slab, with a bevelled rim | — |
+| `unit` | the console slab, with a bevelled rim | `unit-float` (a sheet over the page, from an edge of a small screen: light along its whole frame, and a cast on every side) |
 | `bank` | the keys that work a screen as one strip, a hairline between two, `--bank-h` high, level with the glass beside it in a `socket`; what is no key in it (a fader, a folder's list) has the same face | — |
 | `slot` | a milled well: inputs, readouts, code; rings green on focus (a code block that scrolls takes focus) | `slot-pill` (fully round), `slot-xs` (shallow, small radius) |
 | `carved` | the slot's shadow alone, for a tinted well | — |
@@ -460,7 +481,7 @@ properties its part reads, so parts and modifiers compose in any order
 | `seam` | the footer's cut | — |
 | `rule-carved` | a machined groove under a heading: a hairline with a lit lip below (the prose h2) | — |
 | `code-plate` | a code block's filename plate, of the screen's own colour | — |
-| `k` | a key: 40px, mono uppercase lettering; down when `:active`, `.k-down`, `aria-pressed` or `aria-current` (then lettered green, or in its signal's ink: `--k-ink-current`) | `k-nav` (34px, 44px on touch), `k-xs` (28px), `k-cap` (a square with one sign on it: a shortcut, the lens in the search), `k-name` (a name as its owner writes it, after its picture), `k-flat` (lettering with no key around it, a lit strip under it when current, `--k-tube` below its edge, which grows from its middle under the pointer: a place to go), `k-go` (lit green, the one primary), `k-warn`, `k-err` |
+| `k` | a key: 40px, mono uppercase lettering; down when `:active`, `.k-down`, `aria-pressed` or `aria-current` (then lettered green, or in its signal's ink: `--k-ink-current`) | `k-nav` (34px, 44px on touch), `k-xs` (28px), `k-cap` (a square with one sign on it: a shortcut, the lens in the search), `k-name` (a name as its owner writes it, after its picture), `k-lcd` (a key a screen draws, in its pixels and its light: a line of pixels round it with no corners, a tint of the glyphs' colour inside, a label in Handjet; pressed, the whole of it is lit and the label is cut out), `k-lcd-on` (with it, the one answer the screen expects, lit before it is pressed), `k-flat` (lettering with no key around it, a lit strip under it when current, `--k-tube` below its edge, which grows from its middle under the pointer: a place to go), `k-go` (lit green, the one primary), `k-warn`, `k-err` |
 | `keycap` | a key as large as a card, moulded in its group's colour (`hue-*`): a service on the homepage. Nothing on it is lit, so it is no screen, and no scan line runs over it | — |
 | `led` | an LED: a dome lit from above, a thin ring of its own colour, deeper, and no halo | `led-ok`, `led-warn`, `led-err`, `led-off`, `led-lg`, `led-pulse`, `led-square` (a second meaning's shape) |
 | `strip` | a tritium strip, lying flat: a 3px tube, white along its middle and deeper at both walls. Every lit line of the chrome is one: under the current place in the header, beside the page in the sidebar and the section in the contents, under an h2, at the edge of a callout | `strip-v` (standing), `strip-ok`, `strip-warn`, `strip-err` |
@@ -485,8 +506,13 @@ properties its part reads, so parts and modifiers compose in any order
 | `menu` | a list that opens as a screen: its rows come on one by one, and light under the pointer | — |
 | `bay` | a section of the homepage: the site's column, its margins and the distance between its parts (§8) | — |
 | `groove` | the light between two sections, which runs out from its middle as the next one scrolls in and dies away at both ends, glow and all. By day it is a cut a pixel deep with a white lip, and only its middle has a breath of green | — |
-| `rise` | what comes into view: it comes up straight, from `--rise` below, with its row on one line. Nothing tilts, or flies in from a side | — |
-| `recede` | the first screen, which tilts back and dims as the page leaves it | — |
+| `rise` | words that come into view: they come up straight, from `--rise` below, with their row on one line | — |
+| `stand` | a screen that comes into view: it lies on its back and stands up as the page brings it, and leans away as it leaves at the top. It names its own timeline `--screen`, for what moves on it | — |
+| `sprout` | wires on a screen that stands up: they grow from their root to their top (`--screen`) | — |
+| `deal` | cards of a row, turned face up one after another: `--nth` is the card's place in it | — |
+| `drift` | what is not at the depth of a screen's words: it passes faster than the page, or slower when `--drift` is positive, and is that far from its place by the end of the first screen | — |
+| `headway` | how far down the page the reader is: a line of light along the header's foot | — |
+| `recede` | the first screen, which leans back and dims as the page leaves it | — |
 | `digit` | a number on a small screen of its own: a step of a walkthrough | — |
 
 The relief parts are in §7. The components wrap the parts that take props:
@@ -529,13 +555,17 @@ Tailwind's scan finds every part it must emit.
 | --- | --- | --- |
 | `emb` | a page's or a section's title, raised off the metal: a face that darkens toward its foot, a lit edge along its top and a wall a twentieth of an em deep, all in `em`. By day a title is deep green, as the letters on the first screen are, and casts a pale tint of the same green: a dark shade under a dark letter only makes the letter fatter. At night the letter is pale, so its wall is the dark one, with one soft cast under it | `--emb-hi` to `--emb-lo` |
 | `emb-hue` | with `emb`, a title in the colour of the screen it belongs to (`hue-*`): the words under a demo, a group of services. Its edge, its wall and its cast are of that colour too | `--c` |
-| `emb-sm` | the same relief in one ink, for a title that carries more than letters (a rule, a link, code) or is small: a group in the sidebar, the head of the contents, a panel. A smaller heading (h3, h4) has the ink alone, with no relief | `--emb-ink` |
+| `emb-sm` | the same relief in one ink, for a title that carries more than letters (a rule, a link, code) or is small: h2 to h4, a group in the sidebar, the head of the contents, a panel | `--emb-ink` |
 | `engr` | an engraved label at any size | `--engrave-ink-sm` (4.5:1) |
 | `engr-lt` | the same cut in a brighter ink | `--ink-dim` |
 | `stamp` | the uppercase mono label | `--ink-dim` |
 
 - **A text-shadow never counts toward contrast.** Each relief part sets an ink
   that clears its bar on its own, re-derived on faces and in wells.
+- A raised title has a thin line round its letters (`--emb-line`), of its own
+  colour and deeper. It is a stroke that lies under the letters (`paint-order`),
+  half a pixel to a pixel wide: a wider one fills the pixels between two strokes of
+  a letter, and by day the word turns into a blot.
 - `emb` paints its face through the text (`background-clip`), one line (`lh`)
   tall, so a title that wraps is lit line by line; its shadows are
   `drop-shadow`s, because a text-shadow would lie over the face.
@@ -579,6 +609,10 @@ far from the edge of a tablet as from its neighbour:
   the docs', and the block's title leads there. The doctor's terminal is the one
   transcript, because what it prints is the feature, and every line of it is what
   the command prints (`shared/console.ts`).
+- **The first screen says how to start, and a new app comes first.** One command
+  makes it from the starter, in the reader's own package manager, and a switch
+  of two keys puts the prompt for an agent in its place (`home/Install.vue`).
+  Under it, smaller, is the line for an app that is there already.
 - Glass needs margins too: 24px on a service's screen, 32px on a demo's, 72px on
   the hero.
 - **No two blocks show the same thing.** Each has one display of its own, drawn
@@ -603,12 +637,13 @@ overrides where Nuxt UI has a slot:
 | `header.root` | `bar` |
 | `pageHeader.title` | `font-display emb` |
 | `prose.h1` · `prose.h2` | `emb` · `emb-sm` with a carved rule |
-| `prose.h3` · `prose.h4` | the titles' ink, `--emb-ink` |
+| `prose.h3` · `prose.h4` | `emb-sm` |
+| `drawer.content` (a phone's menus) | `unit unit-float`, 10px from every edge of the screen it comes to |
 | `prose.pre` | `lcd lcd-page` + `code-plate`: code is on a screen, under a plate of its colour with its file's name |
 | `prose.codeGroup` | `code-plate`, the chosen file in a `slot slot-xs` |
 | `tabs` | a `slot slot-pill` of keys, the chosen one a `plaque` lettered green |
 | `prose.steps` | the step's number is a `digit` |
-| `prose.table` | a `unit`, its head stamped into the metal, a hairline between rows |
+| `prose.table` | a `unit`, its head stamped into the metal, a cut between rows. On a phone a table of three columns and more has no columns: each row is a card with its first cell on top, and each value has its column's name before it, which `modules/docs-pages.ts` writes on the table |
 | `prose.code` | `slot slot-xs` |
 | `prose.callout` | `carved`, a `strip` at its edge lit in its own signal |
 | `prose.card` · `contentSurround.link` | `plaque` |
@@ -642,8 +677,9 @@ Where a slot is not enough, the site shadows the Docus component
   as lit screens, from the control that opened them, and a press before the page
   is alive opens them too (`shared/early-press.ts` keeps it until then). The six tabs below are lit
   underneath as the places are. GitHub is its mark. There is no light/dark toggle. Below `lg` a
-  drawer carries all of it above the six tabs; the menu toggle folds its three
-  bars in CSS.
+  drawer carries all of it above the six tabs, with the package manager as one
+  line that opens its list; the menu toggle folds its three
+  bars in CSS. The wordmark stands beside the mark at every width.
 - **The page header** carries the trail, a `stamp` chip for the page's kind
   and an amber-lit Experimental chip, then the `k k-xs` keys: Try live
   (with the playground's LED), API, Source and Copy page.
@@ -716,8 +752,12 @@ key.
 - An LED breathes (`led-pulse`) beside a thing that runs while the reader looks
   at it, a live demo or a job. One that says a thing is up is steady, as in the
   header. Nothing else moves at rest.
-- The homepage moves with the reader's scroll (`recede`, `rise`,
-  `groove`): CSS on a view timeline, off the main thread. A
+- The homepage moves with the reader's scroll, and each kind of thing in its own
+  way: a screen stands up (`stand`), the service cards are dealt (`deal`), wires
+  grow (`sprout`), words come up (`rise`), the first screen's pictures go
+  ahead of its words and its dots stay behind (`drift`), and a line of light under the header says how far down
+  the page one is (`headway`). All of it is CSS on a scroll or a view timeline, off
+  the main thread, and goes back as the reader does. A
   browser without one, and a reader who asks for less motion, sees every part
   in its place. An entrance ends low on the screen, before the part is
   where it is read.
@@ -793,7 +833,7 @@ a component does nothing for it but say what it is: its role,
   or an element default lands outside the base layer.
 - **The ratchet** (`test/docs/design-parts.test.ts`): scoped `<style>` blocks
   and hand-rolled uppercase labels in the site's components only go down; the
-  site uses three font families; the parts files hold nothing but `@utility`
+  site uses four font families, and no part has the name of a Tailwind utility; the parts files hold nothing but `@utility`
   parts, keyframes and registered properties.
 - **Screenshots**: a website PR carries 390 and 1280 px, light and dark.
 

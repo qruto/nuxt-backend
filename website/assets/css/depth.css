@@ -39,25 +39,27 @@
   }
 }
 
-/* The console slab: heavier than a plaque, with a rim drawn by a masked
-   gradient border, brightest along the top. */
+/* The console slab: heavier than a plaque, in a thin frame that is brightest
+   along the top. The frame is the slab's own border, painted by the lower of
+   its two grounds, so it stays where it is when what is on the slab scrolls. */
 @utility unit {
   position: relative;
+  border: 1px solid transparent;
   border-radius: var(--r-lg);
-  background: linear-gradient(180deg, var(--surface-hi) 0%, var(--surface) 40%, var(--unit-lo) 100%);
+  background:
+    linear-gradient(180deg, var(--surface-hi) 0%, var(--surface) 40%, var(--unit-lo) 100%) padding-box,
+    var(--unit-bevel) border-box;
   box-shadow: var(--unit-shadow);
+}
 
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    padding: 1px;
-    border-radius: inherit;
-    background: var(--unit-bevel);
-    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    mask-composite: exclude;
-    pointer-events: none;
-  }
+/* A slab over the page, not on it: a sheet that comes from an edge of a small
+   screen. Light all along its frame, and a cast on every side. */
+@utility unit-float {
+  --unit-shadow:
+    inset 0 1px 0 var(--lit),
+    0 0 0 1px light-dark(rgb(9 74 38 / 0.10), rgb(0 5 2 / 0.60)),
+    0 3px 8px light-dark(rgb(9 74 38 / 0.16), rgb(0 5 2 / 0.50)),
+    0 18px 48px light-dark(rgb(9 74 38 / 0.24), rgb(0 5 2 / 0.70));
 }
 
 /* ── Wells ──────────────────────────────────────────────────────── */
@@ -137,9 +139,7 @@
    seam and a lit lip below. Opaque, so it needs no backdrop blur. */
 @utility bar {
   background-color: var(--bg);
-  box-shadow:
-    0 1px 0 var(--seam),
-    0 2px 0 light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.04));
+  box-shadow: 0 1px 0 var(--cut), 0 2px 0 var(--cut-lip);
 
   /* A phone's browser may draw the page behind the status bar, above the
      place where the header sticks: the header's own ground goes on up there,
@@ -158,21 +158,22 @@
     background-image: linear-gradient(180deg, light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.05)), transparent 60%);
     box-shadow:
       inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.07)),
-      0 1px 0 var(--seam),
-      0 2px 0 light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.04));
+      0 1px 0 var(--cut),
+      0 2px 0 var(--cut-lip);
   }
 }
 
 /* The footer: a seam cut above it. */
 @utility seam {
-  border-top: 1px solid var(--seam);
-  box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.05));
+  border-top: 1px solid var(--cut);
+  box-shadow: inset 0 1px 0 var(--cut-lip);
 }
 
-/* A machined groove under a heading: a hairline with a lit lip below. */
+/* A line cut under something, a heading or a row: a dark line and, right
+   below it, a light one. */
 @utility rule-carved {
-  border-bottom: 1px solid var(--edge-hi);
-  box-shadow: 0 1px 0 light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.06));
+  border-bottom: 1px solid var(--cut);
+  box-shadow: 0 1px 0 var(--cut-lip);
 }
 
 /* A code block's filename bar: a plate on the screen's upper edge, of the
@@ -183,7 +184,7 @@
     light-dark(color-mix(in oklab, var(--light) 30%, #fff), color-mix(in oklab, var(--light) 9%, #121915)));
   border-color: transparent;
   border-radius: var(--r) var(--r) 0 0;
-  box-shadow: inset 0 0 0 1px var(--seam), inset 0 2px 0 var(--lit);
+  box-shadow: inset 0 1px 0 var(--lit), inset 0 0 0 1px var(--line);
   color: var(--lcd-ink);
 }
 
@@ -192,18 +193,19 @@
    an ink that clears its bar on its own (design.md §Palette). */
 
 /* A title, raised off the metal and lit from above: a face that
-   darkens toward its foot, line by line (`lh`), a lit edge along the top of
-   every letter, a wall under it and a cast, the parts a key has. The shadows
-   are the glyphs' own (`drop-shadow`): a text-shadow would lie over a face
-   painted through the text. */
+   darkens toward its foot, line by line (`lh`), a thin line round every letter,
+   which parts it from the ground, a wall under it and a cast, the parts a key
+   has. The line and the shadows are the glyphs' own (`drop-shadow`): a stroke
+   or a text-shadow would lie over a face painted through the text. */
 @utility emb {
   color: transparent;
   background: linear-gradient(180deg, var(--emb-hi) 24%, var(--emb-lo) 90%) 0 0 / 100% 1lh;
   background-clip: text;
   filter:
-    drop-shadow(0 -0.025em 0 var(--emb-rim))
-    drop-shadow(0 0.05em 0 var(--emb-wall))
-    drop-shadow(0 0.05em 0.05em var(--emb-cast));
+    drop-shadow(max(0.6px, 0.022em) max(0.6px, 0.022em) 0 var(--emb-line))
+    drop-shadow(min(-0.6px, -0.022em) min(-0.6px, -0.022em) 0 var(--emb-line))
+    drop-shadow(0 0.055em 0 var(--emb-wall))
+    drop-shadow(0 0.05em 0.06em var(--emb-cast));
 }
 
 /* A raised title in the colour of the screen it belongs to (`hue-*`): its
@@ -211,16 +213,24 @@
 @utility emb-hue {
   --emb-hi: light-dark(color-mix(in oklab, var(--c) 82%, var(--bloom)), color-mix(in oklab, var(--c) 42%, #fff));
   --emb-lo: var(--c);
-  --emb-rim: light-dark(color-mix(in oklab, var(--bloom) 48%, #fff), #fff);
-  --emb-wall: light-dark(color-mix(in oklab, var(--c) 58%, #04120a), color-mix(in oklab, var(--c) 30%, #04120a));
-  --emb-cast: light-dark(color-mix(in srgb, var(--c) 30%, transparent), rgb(2 12 7 / 0.90));
+  --emb-line: light-dark(color-mix(in oklab, var(--c) 72%, #04120a), color-mix(in oklab, var(--c) 48%, #04120a));
+  --emb-wall: light-dark(color-mix(in oklab, var(--bloom) 58%, #fff), color-mix(in oklab, var(--c) 24%, #04120a));
+  --emb-cast: light-dark(color-mix(in srgb, var(--c) 24%, transparent), rgb(2 12 7 / 0.60));
 }
 
 /* The same relief in one ink, for a title that carries more than letters: a
-   `filter` would give its rule and its link a wall too. */
+   `filter` would give its rule and its link a wall too. The line round its
+   letters is a stroke that lies under them, and code in it has none. */
 @utility emb-sm {
   color: var(--emb-ink);
   text-shadow: var(--emb-sm);
+  -webkit-text-stroke: max(0.7px, 0.036em) var(--emb-line);
+  paint-order: stroke fill;
+
+  & code {
+    -webkit-text-stroke: 0;
+    text-shadow: none;
+  }
 }
 
 /* An engraved label at any size: section stamps, the table of contents. */

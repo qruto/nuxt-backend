@@ -35,7 +35,7 @@ const openGroup = computed(() => sidebarNavigation.value.find(item => item.child
     :navigation="sidebarNavigation"
   >
     <template #link-title="{ link }">
-      <span :class="link.children?.length ? 'block text-start font-display font-bold leading-normal whitespace-normal emb-sm' : undefined">{{ link.title }}</span>
+      <span :class="link.children?.length ? 'block text-start font-display leading-normal whitespace-normal emb-sm' : undefined">{{ link.title }}</span>
     </template>
     <template #link-trailing="{ link, ui }">
       <Led

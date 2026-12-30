@@ -388,8 +388,8 @@ export default defineNuxtConfig({
     },
   },
   // Self-hosted webfonts. Families are declared in app.css's `@theme` block as
-  // `--font-sans` and `--font-display` (Anybody), `--font-mono` (Martian Mono)
-  // and `--font-lcd` (Handjet); @nuxt/fonts scans those declarations,
+  // `--font-sans` (Anybody), `--font-display` (Jersey 20), `--font-mono`
+  // (Martian Mono) and `--font-lcd` (Handjet); @nuxt/fonts scans those declarations,
   // downloads the faces at build time and serves them from `/_nuxt/fonts/`.
   //
   // Providers are pinned rather than discovered: @nuxt/fonts walks its
@@ -397,13 +397,14 @@ export default defineNuxtConfig({
   // resolving a family somewhere else. Nothing sits in `public/fonts`: the
   // social cards read the same faces as the pages (see `global` below).
   //
-  // Anybody and Martian Mono are variable in weight and width: display runs
-  // Anybody wide, prose at its normal width, and code and labels take Martian
-  // Mono's narrower cuts. Google serves the width axis only when it is asked
+  // Anybody and Martian Mono are variable in weight and width: the social
+  // cards run Anybody wide, prose has it at its normal width, and code and
+  // labels take Martian Mono's narrower cuts. Google serves the width axis only when it is asked
   // for, through unifont's `experimental.variableAxis` (a family-level
   // `experimental` key is not forwarded; `providerOptions.google` is).
   // scripts/check-website-css.mjs fails the build when the built faces lose
-  // the axis. Handjet is the LCD's face and nothing else.
+  // the axis. Handjet is the LCD's face and nothing else,
+  // and Jersey 20, in pixels as the icons are, the titles' and the menus'.
   //
   // No `<link rel="preload" as="font">`. nuxt-security computes its SRI
   // hashes in `nitro:build:before`, but @nuxt/fonts writes the real font
@@ -450,6 +451,7 @@ export default defineNuxtConfig({
         providerOptions: { google: { experimental: { variableAxis: { wdth: [['75', '112.5']] } } } },
       },
       { name: 'Handjet', provider: 'google', weights: [500, 700], styles: ['normal'] },
+      { name: 'Jersey 20', provider: 'google', weights: [400], styles: ['normal'] },
     ],
   },
   // Docus bundles every icon the client may draw, found by scanning sources —

@@ -112,7 +112,7 @@ usePlayOnce(root, {
               <span class="pxled" />Signed in with {{ way }}
               <button
                 type="button"
-                class="k k-xs ms-auto"
+                class="k k-lcd ms-auto [--k-h:30px] [--k-px:10px]"
                 @click="signOut"
               >
                 Sign out
@@ -133,7 +133,7 @@ usePlayOnce(root, {
             aria-hidden="true"
           >
             <p class="grid gap-1">
-              <span class="font-display text-lg leading-tight font-bold [font-stretch:108%]">Use your passkey?</span>
+              <span class="font-display text-lg leading-tight">Use your passkey?</span>
               <span class="text-sm">Sign in to Panels as {{ PERSON.email }}</span>
             </p>
             <span class="relative grid size-24 place-items-center">

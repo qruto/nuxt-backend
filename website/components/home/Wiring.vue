@@ -46,7 +46,7 @@ watch(at, light, { flush: 'post' })
       Pick one to see what it does.
     </HomeSectionHead>
 
-    <div class="rise socket lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+    <div class="stand socket lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
       <div
         ref="code"
         class="lines grid min-w-0 rounded-(--lcd-r) lg:[--bottom:var(--corner)] lg:[--end:var(--joint)] max-sm:[&_button]:hidden [&_.code-plate]:hidden [&_[data-wire]]:cursor-pointer [&_pre]:h-full [&_pre]:rounded-[inherit]! [&_pre]:[--lcd-rim:0px]! [&_pre]:px-2! [&_pre]:py-6! [&_pre]:text-xs [&_pre]:leading-[2] sm:[&_pre]:px-6! sm:[&_pre]:py-9! sm:[&_pre]:text-sm sm:[&_pre]:leading-[2.3] lg:[&_pre]:leading-[3.1] xl:[&_pre]:text-base max-sm:[&_.line:not([data-wire])]:hidden [&>div]:my-0! [&>div]:h-full [&>div]:rounded-[inherit]"
@@ -57,7 +57,7 @@ watch(at, light, { flush: 'post' })
 
       <div class="lcd grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] gap-7 p-6 sm:p-8 lg:[--start:var(--joint)] lg:[--top:var(--corner)]">
         <div
-          class="flex flex-wrap gap-2 [--k-h:36px] [--k-px:13px] [--k-r:var(--r-sm)]"
+          class="flex flex-wrap gap-3 px-0.5 [--k-h:36px] [--k-px:13px]"
           role="group"
           aria-label="Lines of the file"
         >
@@ -65,7 +65,7 @@ watch(at, light, { flush: 'post' })
             v-for="(entry, index) in HOME_WIRES"
             :key="entry.tab"
             type="button"
-            class="k k-name"
+            class="k k-lcd"
             :aria-pressed="index === at"
             @click="at = index"
           >

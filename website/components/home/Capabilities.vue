@@ -57,16 +57,17 @@ useIntersectionObserver(modules, (entries) => {
         class="grid gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-[minmax(0,0.6fr)_repeat(3,minmax(0,1fr))]"
         :class="GROUP_HUES[group.name]"
       >
-        <h3 class="px-1 font-display text-2xl leading-tight font-bold [font-stretch:112%] max-sm:mb-1 md:max-xl:col-span-3 xl:pt-6">
+        <h3 class="px-1 font-display text-2xl leading-tight max-sm:mb-1 md:max-xl:col-span-3 xl:pt-6">
           <span class="emb emb-hue block">{{ group.name }}</span>
         </h3>
         <NuxtLink
-          v-for="entry in group.services"
+          v-for="(entry, nth) in group.services"
           :key="entry.capability"
           ref="modules"
           :to="entry.docs"
           :data-capability="entry.capability"
-          class="keycap grid grid-rows-[auto_1fr_auto] p-5 sm:p-6"
+          class="keycap deal grid grid-rows-[auto_1fr_auto] p-5 sm:p-6"
+          :style="{ '--nth': nth }"
           @pointerenter="play(entry.capability)"
           @focus="play(entry.capability)"
         >

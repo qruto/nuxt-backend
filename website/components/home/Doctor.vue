@@ -77,7 +77,7 @@ usePlayOnce(root, { blank: clear, play: () => type(false) })
 
       <div
         ref="root"
-        class="rise socket"
+        class="stand socket"
         :class="{ 'lcd-warn': amber }"
       >
         <div

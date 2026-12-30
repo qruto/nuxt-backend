@@ -25,7 +25,23 @@ export const SITE = {
    * keeps `nuxt-backend` whole where a phone wraps the title.
    */
   closing: ['Install the module', 'Run nuxt-\u2060backend dev', 'Ship'],
-  /** The install line the hero and the closing show: the Quickstart's first command. */
+  /**
+   * What the hero opens on: the Quickstart's first command, which makes a new
+   * app from the starter. In every package manager's own words, as the docs'
+   * converter (shared/pm.ts) has them, which is too much code for a homepage;
+   * test/docs/homepage.test.ts holds the two equal.
+   */
+  starter: {
+    npm: 'npm create nuxt@latest my-app -- -t gh:qruto/nuxt-backend/templates/starter',
+    pnpm: 'pnpm create nuxt@latest my-app -t gh:qruto/nuxt-backend/templates/starter',
+    yarn: 'yarn create nuxt my-app -t gh:qruto/nuxt-backend/templates/starter',
+    bun: 'bun create nuxt@latest my-app --template=gh:qruto/nuxt-backend/templates/starter',
+    deno: 'deno create npm:nuxt@latest my-app -- -t gh:qruto/nuxt-backend/templates/starter',
+    aube: 'aube create nuxt@latest my-app -t gh:qruto/nuxt-backend/templates/starter',
+    nub: 'nub create nuxt@latest my-app -t gh:qruto/nuxt-backend/templates/starter',
+    upm: 'upm create nuxt@latest my-app -- -t gh:qruto/nuxt-backend/templates/starter',
+  },
+  /** The line that adds the package to an app that is there already: the Quickstart's other tab. */
   install: 'npx nuxt module add nuxt-backend',
   description: 'The all-in-one backend for client apps on Nuxt and Convex. Sign-in with codes and passkeys, workspaces, plans and credits, email and notifications, AI jobs, files and an admin console, from one package.',
 } as const

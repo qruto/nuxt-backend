@@ -165,12 +165,17 @@ describe('the doctor on its glass', () => {
 })
 
 describe('the install line', () => {
-  // The hero installs into an app you already have: the Quickstart's
-  // existing-app tab, beside the starter template's.
-  it('is the Quickstart\'s first command for an existing app', () => {
+  // The hero opens on a new app, and has the line for one that is there
+  // already under it: the Quickstart's two tabs.
+  it.each([['New app', SITE.starter.npm], ['Existing app', SITE.install]])('is the Quickstart\'s first command for "%s"', (label, command) => {
     const quickstart = read(contentFile('/docs/start/quickstart'))
-    const existingApp = quickstart.match(/label="Existing app"[^\n]*\n```bash\n([^\n]+)/)?.[1]
-    expect(existingApp).toBe(SITE.install)
+    expect(quickstart.match(new RegExp(`label="${label}"[^\\n]*\\n\`\`\`bash\\n([^\\n]+)`))?.[1]).toBe(command)
+  })
+
+  // The converter is too much code for the homepage, so the site keeps the
+  // starter's command written out for every package manager.
+  it('starts an app with every package manager as the docs convert it', () => {
+    expect(SITE.starter).toEqual(Object.fromEntries(PACKAGE_MANAGERS.map(pm => [pm, convertCommand(SITE.starter.npm, pm)])))
   })
 
   // Clipped, it lost the package name on every phone, and most in the
@@ -408,9 +413,10 @@ describe('the figures and the commands', () => {
   })
 
   it('offer the install by an agent on the first screen, with a key for each and the prompt for any other', () => {
-    const hero = read('website/components/home/Hero.vue')
-    expect(hero).toContain('<HomeAgentKeys')
-    expect(hero).toContain('<HomePromptLine')
+    expect(read('website/components/home/Hero.vue')).toContain('<HomeInstall')
+    const install = read('website/components/home/Install.vue')
+    expect(install).toContain('<HomeAgentKeys')
+    expect(install).toContain('<HomePromptLine')
     expect(read('website/components/home/PromptLine.vue')).toContain(':text="AGENT_PROMPT"')
     const links = new Set(AGENT_PROVIDERS.map(provider => provider.agent))
     for (const { name } of HOME_AGENTS) expect(links).toContain(name)
@@ -474,13 +480,14 @@ describe('the closing', () => {
     expect(closing).toMatch(new RegExp(`<Key\\s+to="${start}"`))
   })
 
-  // GO is the one primary key on a page (design.md §6): it takes the reader
-  // from the hero to the Quickstart, and what copies is a CopyKey.
-  it('leaves the page\'s one GO key to the hero\'s way in', () => {
-    const lit = walk('website/components/home', ['.vue']).filter(file => /signal="go"/.test(read(file)))
-    expect(lit.map(file => file.slice(file.lastIndexOf('/') + 1))).toEqual(['Hero.vue'])
-    expect(read('website/components/home/Hero.vue')).toMatch(/<Key\s+to="\/docs\/start\/quickstart"\s+signal="go"/)
-    expect(read('website/components/home/Hero.vue').match(/signal="go"/g)).toHaveLength(1)
+  // One key of a block is lit before it is pressed (design.md §6). On the
+  // homepage it is the way in, on the first screen and on the last, and what
+  // copies is a CopyKey.
+  it('lights the way in and no other link', () => {
+    const lit = walk('website/components/home', ['.vue']).flatMap(file => [...read(file).matchAll(/<Key\s[^>]*>/g)].map(([tag]) => tag).filter(tag => /\bk-lcd-on\b|signal="go"/.test(tag)))
+    expect(lit).toHaveLength(2)
+    for (const tag of lit) expect(tag).toMatch(/^<Key\s+to="\/docs\/start\/quickstart"/)
+    for (const name of ['Hero', 'ClosingCta']) expect(read(`website/components/home/${name}.vue`), name).toContain('k-lcd-on')
   })
 
   // The send-off is lit on the glass as the hero's title is, a line at a

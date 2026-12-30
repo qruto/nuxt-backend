@@ -30,26 +30,32 @@ import { HOME_AGENT_TOOLS } from '~~/shared/home'
         </div>
       </div>
 
-      <LazyHomeAgentSession :hydrate-on-visible="{ rootMargin: '300px' }" />
+      <LazyHomeAgentSession
+        :hydrate-on-visible="{ rootMargin: '300px' }"
+        class="stand"
+      />
     </div>
 
     <ul class="grid gap-x-(--space-part) gap-y-(--space-item) lg:grid-cols-3">
       <li
         v-for="(tool, index) in HOME_AGENT_TOOLS"
         :key="tool.title"
-        class="hue-green grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--space-part) lg:row-span-2 lg:grid-rows-subgrid"
+        class="rise hue-green grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--space-part) lg:row-span-2 lg:grid-rows-subgrid"
       >
         <LazyHomeAgentSkills
           v-if="index === 0"
           :hydrate-on-visible="{ rootMargin: '300px' }"
+          class="stand"
         />
         <LazyHomeAgentMcp
           v-else-if="index === 1"
           :hydrate-on-visible="{ rootMargin: '300px' }"
+          class="stand"
         />
         <LazyHomeAgentDocs
           v-else
           :hydrate-on-visible="{ rootMargin: '300px' }"
+          class="stand"
         />
         <HomeWords
           :to="tool.docs"

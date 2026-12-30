@@ -31,7 +31,7 @@ const INK = { ok: 'text-(--ok)!', warn: 'text-(--warn)!', err: 'text-(--err)!', 
   >
     <header
       v-if="props.label || props.title || slots.actions || slots.header"
-      class="mx-1 flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 border-b border-(--edge) px-[0.95rem] py-2.5"
+      class="mx-1 flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 rule-carved px-[0.95rem] py-2.5"
     >
       <slot name="header">
         <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">

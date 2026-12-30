@@ -48,7 +48,7 @@ function focusPicked(event: Event) {
 
 <template>
   <div
-    class="xl:hidden sticky top-(--ui-header-height) z-10 bg-default/75 backdrop-blur -mx-4 lg:mx-0 p-2 border-b border-dashed border-default flex justify-between lg:justify-end"
+    class="xl:hidden sticky top-(--ui-header-height) z-10 bg-default/85 backdrop-blur -mx-(--gutter) lg:mx-0 p-2 rule-carved flex justify-between lg:justify-end"
   >
     <UDrawer
       v-model:open="menuDrawerOpen"
@@ -65,7 +65,7 @@ function focusPicked(event: Event) {
         color="neutral"
         variant="ghost"
         square
-        class="lg:hidden"
+        class="font-display text-base/5 lg:hidden"
         :aria-label="t('docs.menu')"
       />
 
@@ -99,6 +99,7 @@ function focusPicked(event: Event) {
         color="neutral"
         variant="link"
         square
+        class="font-display text-base/5"
         :aria-label="t('docs.toc')"
       />
 

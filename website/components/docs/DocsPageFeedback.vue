@@ -34,7 +34,7 @@ const discussion = computed(() => {
   >
     <p
       :id="labelId"
-      class="mb-3 font-display text-sm font-semibold emb-sm"
+      class="mb-3 font-display text-sm emb-sm"
     >
       Was this helpful?
     </p>
