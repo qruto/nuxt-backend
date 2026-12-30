@@ -252,6 +252,27 @@ describe('<PricingTable>\'s switch confirmation', () => {
     expect(part(ends, 'pricing', 'confirm-change').text()).toBe('Switch and pay now')
   })
 
+  it('switches nothing once the trial that covered the switch ran out under the open confirmation, and says what it costs now', async () => {
+    const backend = subscribedTo('prod_pro', trialing(3), withTrial('team', 4))
+    const wrapper = await table()
+    await card(wrapper, 'Team').find('[data-pricing="plan-action"]').trigger('click')
+    expect(part(wrapper, 'pricing', 'change-when').text()).toContain('nothing is charged until it ends')
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * DAY })
+    try {
+      await part(wrapper, 'pricing', 'confirm-change').trigger('click')
+      await flushPromises()
+      expect(backend.callsTo('backend:changePlan')).toEqual([])
+      expect(part(wrapper, 'pricing', 'change-when').text()).toContain('the first payment is charged now')
+      expect(wrapper.text()).toContain('Your trial no longer covers this switch')
+      await part(wrapper, 'pricing', 'confirm-change').trigger('click')
+      await flushPromises()
+      expect(backend.callsTo('backend:changePlan')).toHaveLength(1)
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('states the price in the subscription\'s currency, which the provider keeps, on a page in another', async () => {
     const backend = subscribedTo('prod_pro', { currency: 'usd' })
     backend.state.queries['backend:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? inEuros() : PRICING)
@@ -323,6 +344,11 @@ describe('the plan section\'s switch and pause', () => {
 
   it('lists every other price on sale, says what switching to one does, and switches on the confirmation', async () => {
     const backend = subscribedTo('prod_pro')
+    // The backend's own records hold the new plan by the time the call returns.
+    backend.stub('backend:changePlan', () => {
+      backend.state.queries['backend:getBilling'] = holding(subscriptionRead('pro', { id: 'sub_1', interval: 'year', currentPeriodEnd: Date.parse(PERIOD_END) }))
+      return null
+    })
     const wrapper = await section()
     const toggle = part(wrapper, 'settings', 'change-plan')
     expect(toggle.text()).toBe('Change plan')
@@ -338,6 +364,25 @@ describe('the plan section\'s switch and pause', () => {
     expect(wrapper.emitted('plan-changed')).toEqual([['pro', 'year']])
     expect(part(wrapper, 'settings', 'message').text()).toBe('The plan is now Pro, billed yearly.')
     expect(part(wrapper, 'settings', 'switch-picker').exists()).toBe(false)
+  })
+
+  it('switches nothing once the trial that covered the switch ran out under the open confirmation, and says what it costs now', async () => {
+    const backend = subscribedTo('prod_pro', trialing(3), withTrial('team', 4))
+    const wrapper = await section()
+    await part(wrapper, 'settings', 'change-plan').trigger('click')
+    await part(wrapper, 'settings', 'switch-select').setValue('team:month')
+    expect(part(wrapper, 'settings', 'change-when').text()).toContain('nothing is charged until it ends')
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * DAY })
+    try {
+      await part(wrapper, 'settings', 'confirm-change').trigger('click')
+      await flushPromises()
+      expect(backend.callsTo('backend:changePlan')).toEqual([])
+      expect(part(wrapper, 'settings', 'change-when').text()).toContain('the first payment is charged now')
+      expect(part(wrapper, 'settings', 'message').text()).toContain('Your trial no longer covers this switch')
+    }
+    finally {
+      vi.useRealTimers()
+    }
   })
 
   it('prices the switch in the subscription\'s currency, which the provider keeps, not the one the visitor\'s country suggests', async () => {

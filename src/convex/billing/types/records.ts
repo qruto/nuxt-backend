@@ -357,6 +357,8 @@ export interface PricedCredits {
   units: number
   /** Whether unspent units carry over into the next cycle. */
   rollover: boolean
+  /** How often a plan grants them: each month on a yearly price too, with the catalog's `meterCycle: 'month'`. Absent on a pack. */
+  interval?: 'month' | 'year'
 }
 
 /** A free trial a plan's price opens with, as the provider holds it. */

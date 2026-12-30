@@ -20,8 +20,14 @@ describe('planChangeRule', () => {
     expect(planChangeRule(usd(2900), usd(9000, 'year'), paid)).toBeNull()
   })
 
-  it('compares no unknown amount, and none in another currency', () => {
-    expect(planChangeRule(usd(null), usd(900), paid)).toBeNull()
+  // Dodo's sandbox, 2026-12-29: a plan out of the catalog, billed in euros, went to a cheaper one at once.
+  it('waits where what the subscription charges now is unknown, but in a trial', () => {
+    expect(planChangeRule(usd(null), usd(900), paid)).toBe('unknown_price')
+    expect(planChangeRule({}, usd(9000, 'year'), paid)).toBe('unknown_price')
+    expect(planChangeRule(usd(null), usd(900), { trial: true })).toBeNull()
+  })
+
+  it('compares with no price to move to, and with none in another currency, never', () => {
     expect(planChangeRule(usd(2900), { interval: 'month' }, paid)).toBeNull()
     expect(planChangeRule(usd(2900), { ...usd(900), currency: 'eur' }, paid)).toBeNull()
     expect(planChangeRule({ ...usd(2900), currency: 'USD' }, usd(900), paid)).toBe('cheaper')

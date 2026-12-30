@@ -100,7 +100,7 @@ Pick the delivery of the pack's payment in `/playground/admin`, tab **Webhooks**
 1. Press **Replay**. On Polar the page answers "The provider will send it again." On the other three it is refused: the provider offers it in its dashboard only.
 2. On those three, resend the same event from the dashboard (`providers.md`).
 
-**Proof:** no new row in `webhookDeliveries`. The `webhookTallies` row of `billing` with outcome `duplicate` has this `deliveryId`, and its `count` is one more (1 after a quiet spell). Orders, grants, balance and notices are as before. Where the provider gives a resend a new id, `webhookDeliveries` gets a row that says `ok`, and nothing else moves.
+**Proof:** no new row in `webhookDeliveries`, and none in `webhookTallies`: billing answers a delivery it has already handled with "Already processed" and counts nothing. Orders, grants, balance and notices are as before. Where the provider gives a resend a new id, `webhookDeliveries` gets a row that says `ok`, and nothing else moves.
 
 ## 10. Trial start and trial to paid
 

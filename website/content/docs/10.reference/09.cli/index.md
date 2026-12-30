@@ -187,14 +187,14 @@ nuxt-backend 0.7.2 installed
 ◐ auth          test       Better Auth: sign-in codes print in the dev console, or reach the email provider's test addresses
 ◐ data          test       Convex: runs on the cloud dev deployment
 ◐ jobs          test       Convex: runs on the cloud dev deployment
-○ billing       missing    Polar: BILLING_ACCESS_TOKEN is not set
+○ billing       missing    Polar, Stripe, Dodo Payments, Creem: BILLING_ACCESS_TOKEN is not set
 ◐ email         test       Resend: BACKEND_ENVIRONMENT is development: only the provider's test addresses receive mail
 ◐ notifications test       Web Push: runs on the cloud dev deployment
-○ ai            missing    AI SDK, Convex AI Gateway, Vercel AI Gateway, Polar: its credits need billing: BILLING_ACCESS_TOKEN is not set
+○ ai            missing    AI SDK, Convex AI Gateway, Vercel AI Gateway: its credits need billing: BILLING_ACCESS_TOKEN is not set
 ◐ protection    test       Vercel BotID, Cloudflare Turnstile: test mode: the dev server's bot check answers human, as BotID does in development
 ◐ monitoring    test       Sentry: no DSN is set, so errors go to the dev server's local error log (DevTools › Monitoring)
 ● flags         live       Convex: flags are evaluated in your own functions: their defaults from code, and the overrides stored on the deployment
-○ analytics     missing    Polar: the Revenue view needs billing: BILLING_ACCESS_TOKEN is not set
+○ analytics     missing    Convex: the Revenue view needs billing: BILLING_ACCESS_TOKEN is not set
 ○ hosting       missing    Vercel: no production deployment yet
 
 1 live · 7 test · 4 missing

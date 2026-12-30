@@ -124,7 +124,11 @@ await cancelPlanChange() // take back a change that waits for the period's end
 
 A change that happens at once also settles the difference at once. Someone who moves up keeps the credits they have left and gets [the difference for the time that is left](/docs/build/billing/credits#when-credits-arrive-and-expire).
 
-Two changes wait for the end of the paid period: to a cheaper price, and from yearly to monthly. Until then people keep the plan they paid for, and its credits, and `cancelPlanChange()` takes the change back. In a trial nothing is paid yet, so a cheaper price starts at once there. A change from yearly to monthly waits for the trial's end.
+Two changes wait for the end of the paid period: to a cheaper price, and from yearly to monthly. Until then people keep the plan they paid for, and its credits, and `cancelPlanChange()` takes the change back.
+
+One more change waits: from a plan your catalog no longer names, billed in a currency your catalog doesn't use. Your app can't tell if the new price is cheaper there.
+
+In a trial nothing is paid yet, so a cheaper price starts at once there. A change from yearly to monthly waits for the trial's end.
 
 This is the same with every provider. Creem can't keep a change for later, so [your backend keeps it](/docs/build/billing/providers/creem#good-to-know) there.
 

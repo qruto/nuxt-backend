@@ -1,3 +1,4 @@
+import { until } from '@vueuse/core'
 import { computed, nextTick, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { addMonths } from '../../../convex/billing/catalog.js'
 import type { EntitlementBenefit } from '../../../convex/billing/types/records.js'
@@ -41,6 +42,9 @@ export type WorkspaceBillingState = 'loading' | 'error' | 'free' | PlanState
 
 /** The lengths of a pause the section offers, in months from the period's end. */
 const PAUSE_MONTHS = [1, 2, 3] as const
+
+/** How long a switch made at once waits for the new plan to read back: past it, the provider has yet to charge for it. */
+const SWITCH_READS_BACK_MS = 2000
 
 /**
  * One thing a billing manager can do with the plan, as the billing section
@@ -385,14 +389,18 @@ export function createBillingSection(context: BillingSectionContext): BillingSec
     const option = switchOptions.value.find(entry => samePrice(entry, price))
     const preview = plan.change.previewFor(price.plan, price.interval)
     const name = option?.name ?? context.planName(price.plan) ?? t('unknownPlan')
+    const isHeld = () => samePrice(context.billing.subscription.value, price)
     return run('switch', () => t('switchingPlan'), async () => {
       await plan.change.switchTo(price.plan, price.interval)
+      // The new plan reads back a moment after the answer, or once it is paid where the provider charges later (Dodo).
+      if (preview?.applies !== 'period_end') await until(isHeld).toBe(true, { timeout: SWITCH_READS_BACK_MS })
       switchOpen.value = false
       change.settle()
       void nextTick(() => returnFocus(stateLine.value))
       notify('plan-changed', price.plan, price.interval)
     }, () => {
-      if (preview?.applies !== 'period_end') return t('switched', { plan: name })
+      // A trial that carries over charges nothing: there is no payment to wait for.
+      if (preview?.applies !== 'period_end') return t(isHeld() || preview?.proration === 'none' ? 'switched' : 'switchPaying', { plan: name })
       const when = preview.appliesAt ? date(preview.appliesAt) : null
       return when ? t('switchScheduled', { plan: name, date: when }) : t('switchScheduledPeriod', { plan: name })
     })

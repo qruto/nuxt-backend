@@ -21,6 +21,7 @@ const WORDS = {
   invoices: { says: 'Open an invoice from your app', values: { link: 'Yes', pdf: 'Yes', none: 'No, sent by email' } },
   discounts: { says: 'Discounts', values: { catalog: 'From your catalog, and codes', codes: 'Codes made in its dashboard', none: 'No' } },
   currencies: { says: 'Several currencies', values: YES_NO },
+  gifts: { says: 'Gifts', values: YES_NO },
   meters: { says: 'Bill usage past the credits', values: YES_NO },
   catalog: { says: 'Products made by `billing sync`', values: YES_NO },
   features: { says: 'Features listed in its dashboard too', values: YES_NO },

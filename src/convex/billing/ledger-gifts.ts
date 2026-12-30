@@ -3,7 +3,7 @@ import { RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
 import { backendError, getBackendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { withCheckoutReturn } from './checkout.js'
-import { adapterCall, adapterFailure, type BillingAdapter, notOffered, pricesManyCurrencies } from './adapter.js'
+import { adapterCall, adapterFailure, type BillingAdapter, pricesManyCurrencies } from './adapter.js'
 import type { BillingContext } from './context.js'
 import { notRecipient } from './gift-access.js'
 import { outcomeUnknown } from './refunds.js'
@@ -58,12 +58,11 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
 
   /**
    * Refuse what the provider can't sell as a gift: a currency picked at
-   * checkout where it takes none, and any gift on Creem, whose hosted page
-   * always takes a discount code, so a gift could be bought for less and
-   * given whole.
+   * checkout where it takes none, and any gift where its page always takes a
+   * discount code (Creem).
    */
   const requireSupported = (args: { currency?: string }): void => {
-    if (name === 'creem') throw notOffered(name, 'a gift')
+    context.requireCapability('gifts', 'sell a gift')
     if (args.currency !== undefined && pricesManyCurrencies(adapter.catalog)) context.requireCapability('currencies', 'choose the currency at checkout')
   }
 

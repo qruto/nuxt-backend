@@ -469,6 +469,10 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     await readAndApply(loop, { provider: adapter.name, deliveryId, sentAt: receivedAt, ordering: 'refetch', events: [{ type: 'ignored', providerType: type, refetch: { kind: 'subscription', id: subscriptionId } }] }, receivedAt)
   }
 
+  /** One subscription as the provider holds it now, applied to the records: for a call that found them behind. */
+  const readSubscription = (ctx: RunWriteCtx, subscriptionId: string): Promise<void> =>
+    applySubscriptionRead(ctx, adapter.client(), subscriptionId, { deliveryId: `read:${subscriptionId}:${Date.now()}`, type: 'subscription.read' })
+
   /**
    * The subscriptions due to change with no delivery to say so (a trial's
    * end, a pause's end: `wakeAt`), each read from the provider and applied
@@ -720,5 +724,5 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     return customerId !== null
   }
 
-  return { runBillingEffects, webhookHandler, rebuildSubscriptions, finishCheckout, askCheckout, cycle: cycle.cycle }
+  return { runBillingEffects, webhookHandler, rebuildSubscriptions, readSubscription, finishCheckout, askCheckout, cycle: cycle.cycle }
 }

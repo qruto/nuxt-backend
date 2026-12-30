@@ -1005,6 +1005,7 @@ interface BillingCapabilities {
   features: boolean
   catalog: boolean
   currencies: boolean
+  gifts: boolean
   prefillName: boolean
   erasure: boolean
   replay: boolean
@@ -1030,7 +1031,7 @@ interface PlanChangePreview {
   appliesAt: Date | null
   proration: 'now' | 'none'
   trial: boolean
-  rule: 'cheaper' | 'paid_year' | null
+  rule: 'cheaper' | 'paid_year' | 'unknown_price' | null
 }
 
 // A plan's price, by its keys
@@ -1568,6 +1569,7 @@ interface PricedCredits {
   unit?: MeterUnit
   units: number
   rollover: boolean
+  interval?: 'month' | 'year'
 }
 
 // Options for usePricing

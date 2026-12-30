@@ -9,7 +9,7 @@ import { buildPricing, type PricingSources } from '../../src/convex/billing/pric
 type Row = Parameters<typeof buildPricing>[0][number]
 
 /** A product of the catalog, a pack unless it has an interval. */
-function row(id: string, { amount = 1000, currency = 'usd', credits, ...fields }: Partial<Omit<Row, 'credits'>> & { amount?: number, currency?: string, credits?: { units: number, rollover?: boolean, meter?: string } } = {}): Row {
+function row(id: string, { amount = 1000, currency = 'usd', credits, ...fields }: Partial<Omit<Row, 'credits'>> & { amount?: number, currency?: string, credits?: { units: number, rollover?: boolean, meter?: string, interval?: 'month' | 'year' } } = {}): Row {
   return {
     id,
     key: id,
@@ -84,10 +84,12 @@ describe('buildPricing', () => {
 
   it('names a plan\'s features, and the credits of each price', () => {
     const pricing = buildPricing([
-      row('p', { interval: 'month', credits: { units: 500, rollover: false }, features: [{ key: 'priority', name: 'Priority support' }] }),
-    ], sources({ pro: 'p' }))
+      row('p', { interval: 'month', credits: { units: 500, rollover: false, interval: 'month' }, features: [{ key: 'priority', name: 'Priority support' }] }),
+      row('pack', { credits: { units: 100 } }),
+    ], sources({ pro: 'p', pack: 'pack' }))
     expect(pricing.plans[0]!.features).toEqual(['Priority support'])
-    expect(pricing.plans[0]!.prices.month!.credits).toEqual({ meter: 'credits', units: 500, rollover: false })
+    expect(pricing.plans[0]!.prices.month!.credits).toEqual({ meter: 'credits', units: 500, rollover: false, interval: 'month' })
+    expect(pricing.packs[0]!.credits).toEqual({ meter: 'credits', units: 100, rollover: true })
   })
 
   it('lists the key every price on sale grants a gate by, credits included, as featureKeys', () => {

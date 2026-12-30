@@ -399,7 +399,7 @@ export function createFlows({ state, models, deliveries, now }: FlowContext) {
     revoke(subscriptionGrants(subscription.id))
     Object.assign(subscription, { productId: next.id, ...priceOf(next), pendingUpdate: null, modifiedAt: now() })
     for (const grant of grantProduct(subscription.customerId, next, { subscriptionId: subscription.id, orderId: null })) emit('benefit_grant.created', models.benefitGrant(grant))
-    if (subscription.amount > before) chargePeriod(subscription, 'subscription_update', subscription.amount - before)
+    if (subscription.status !== 'trialing' && subscription.amount > before) chargePeriod(subscription, 'subscription_update', subscription.amount - before)
   }
 
   /**

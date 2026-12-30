@@ -91,6 +91,7 @@ export function setupBilling(
   const { createCheckout, checkout } = createCheckoutFunctions(context, rules, customers, freePlan, catalogDiscounts, lifecycle, ledgerEvents.askCheckout)
   const functions = createBillingFunctions(context, entitlements, subscriptions, history, customers, quotas, freePlan, lifecycle, revenue, ledgerEvents.finishCheckout)
   freePlan.hooks.localStart = ledgerEvents.cycle
+  subscriptions.hooks.readAgain = ledgerEvents.readSubscription
   // A resync reads the subscriptions back from the provider before the plan.
   const { resyncEntitlements } = createResync(context, entitlements, ledgerEvents.rebuildSubscriptions)
   const { hasFeature, requireFeature, activePlans } = createFeatures(context, pricing)

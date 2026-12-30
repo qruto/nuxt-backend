@@ -248,6 +248,16 @@ describe('usePlanSwitch: the confirmation', () => {
     expect([change.applies.value, change.paysNow.value]).toEqual(['now', true])
   })
 
+  // Dodo's sandbox, 2026-12-29: the switch was announced, and made, at once.
+  it('says a switch from a plan the catalog does not name, billed in a converted currency, waits for the paid period\'s end', async () => {
+    const charged = { interval: null, amount: 3388, currency: 'eur' }
+    const backend = subscribedTo('prod_gone', charged)
+    backend.state.queries['backend:getBilling'] = { ...billingRead({ subscription: subscriptionRead('prod_gone', { id: 'sub_1', currentPeriodEnd: Date.parse(PERIOD_END), ...charged }) }), capabilities: BILLING_CAPABILITIES.dodo }
+    const change = await planChange()
+    change.open(change.targetFor('pro', 'month')!)
+    expect([change.applies.value, change.preview.value?.rule, change.paysNow.value]).toEqual(['period_end', 'unknown_price', false])
+  })
+
   it('says a cheaper plan waits for the period to end where the backend keeps the change, as elsewhere', async () => {
     const backend = subscribedTo('prod_team', { amount: 2900, currency: 'usd' })
     backend.state.queries['backend:getBilling'] = { ...billingRead({ subscription: subscriptionRead('team', { id: 'sub_1', interval: 'month', currentPeriodEnd: Date.parse(PERIOD_END), amount: 2900, currency: 'usd' }) }), capabilities: BILLING_CAPABILITIES.creem }
@@ -271,6 +281,30 @@ describe('usePlanSwitch: the confirmation', () => {
     ends.open(ends.targetFor('team', 'month')!)
     expect(ends.when.value).toBe('$29/mo from now on. The switch happens at once and ends your trial, so the first payment is charged now.')
     expect(ends.paysNow.value).toBe(true)
+  })
+
+  it('makes no switch it called free once the trial ran out under the open confirmation, and says what it costs now', async () => {
+    const start = Date.now() - 3 * DAY
+    const backend = subscribedTo('prod_pro', { status: 'trialing', startedAt: start, trialEnd: start + 14 * DAY })
+    const withTrial: Pricing = { ...PRICING, plans: PRICING.plans.map(entry => (entry.key === 'team' ? { ...entry, prices: { month: { ...entry.prices.month!, trial: { interval: 'day', count: 4 } } } } : entry)) }
+    backend.state.queries['backend:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? inEuros() : withTrial)
+    const change = await planChange()
+    change.open(change.targetFor('team', 'month')!)
+    expect(change.when.value).toContain('nothing is charged until it ends')
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * DAY })
+    try {
+      await expect(change.confirm()).rejects.toMatchObject({ data: { reason: 'trial_ended' } })
+      expect(backend.callsTo('backend:changePlan')).toEqual([])
+      expect(change.error.value).toMatchObject({ code: 'invalid_input', data: { reason: 'trial_ended' } })
+      expect(change.when.value).toContain('the first payment is charged now')
+      // Read again, it goes.
+      backend.stub('backend:changePlan', () => null)
+      await change.confirm()
+      expect(backend.callsTo('backend:changePlan')).toHaveLength(1)
+    }
+    finally {
+      vi.useRealTimers()
+    }
   })
 
   it('offers no switch during a trial where the provider makes none, and does once it is over', async () => {

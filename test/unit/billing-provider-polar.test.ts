@@ -707,6 +707,9 @@ describe('polar on the wire', () => {
     }
     await patched(adapter.changePlan({ subscriptionId: 'sub_1', productId: 'prod_b', proration: 'immediately' }))
     await patched(adapter.changePlan({ subscriptionId: 'sub_1', productId: 'prod_b', proration: 'next_period' }))
+    // Inside a trial: one that goes on, and one the change ends, charged in the same call.
+    await patched(adapter.changePlan({ subscriptionId: 'sub_1', productId: 'prod_b', proration: 'immediately', trial: 'keep' }))
+    await patched(adapter.changePlan({ subscriptionId: 'sub_1', productId: 'prod_b', proration: 'immediately', trial: 'end' }))
     await patched(adapter.cancelPlanChange('sub_1'))
     await patched(adapter.cancelSubscription('sub_1', { reason: 'too_expensive', comment: 'later' }))
     await patched(adapter.cancelSubscription('sub_1', { immediately: true }))
@@ -717,6 +720,8 @@ describe('polar on the wire', () => {
     expect(patches).toEqual([
       { product_id: 'prod_b', proration_behavior: 'invoice' },
       { product_id: 'prod_b', proration_behavior: 'next_period' },
+      { product_id: 'prod_b', proration_behavior: 'invoice' },
+      { product_id: 'prod_b', proration_behavior: 'invoice', trial_end: 'now' },
       { pending_update: null },
       { cancel_at_period_end: true, customer_cancellation_reason: 'too_expensive', customer_cancellation_comment: 'later' },
       { revoke: true },

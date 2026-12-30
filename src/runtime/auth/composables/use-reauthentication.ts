@@ -251,7 +251,9 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
 
   /**
    * The action after a new sign-in: tried once more, and a moment later while
-   * the connection still carries the old token. Any other outcome is final.
+   * the connection still carries the old token, which reads as an old sign-in
+   * or, where the action reads the session, as none: the new one ended it.
+   * Any other outcome is final.
    */
   async function again<T>(action: () => Promise<T>): Promise<T> {
     for (let attempt = 1; ; attempt++) {
@@ -259,7 +261,7 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
         return await action()
       }
       catch (stale) {
-        if (attempt >= RETRIES || !wantsSignIn(stale)) throw stale
+        if (attempt >= RETRIES || !(wantsSignIn(stale) || getBackendError(stale)?.code === 'unauthenticated')) throw stale
         await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS))
       }
     }

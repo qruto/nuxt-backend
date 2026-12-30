@@ -219,9 +219,30 @@ describe('a subscription\'s state', () => {
     const { row, effects } = run([read(1, { status: 'trialing', ...trial }), delivered(2, { status: 'past_due', ...trial }), delivered(3, trial), delivered(4, { status: 'past_due', ...trial }), delivered(5, trial)])
     expect(effects).toEqual(['subscription.created', 'subscription.past_due', 'subscription.recovered', 'subscription.activated', 'subscription.past_due', 'subscription.recovered'])
     expect(row.activated).toBe(true)
+    // A paid state that names no trial closes one the row still holds, whatever its status was: there is no trial after the paid period began.
+    const paid = { status: 'active', trialEnd: null, currentPeriodStart: T0 + DAY, currentPeriodEnd: T0 + 32 * DAY } as const
+    const stale = run([read(1, { status: 'active', trialEnd: T0 + 7 * DAY }), delivered(2, paid)]).row
+    expect(stale).toMatchObject({ status: 'active', trialEnd: T0 + DAY })
+    // One that was over by then keeps its own end.
+    expect(run([read(1, { status: 'active', trialEnd: T0 - DAY }), delivered(2, paid)]).row).toMatchObject({ trialEnd: T0 - DAY })
     // One first seen past its trial was charged before the records knew it.
     expect(run([read(1, { status: 'past_due' }), delivered(2)]).effects).toEqual(['subscription.created', 'subscription.recovered'])
     expect(run([read(1, { status: 'past_due', ...trial }), delivered(2, trial)]).effects).toEqual(['subscription.created', 'subscription.recovered', 'subscription.activated'])
+  })
+
+  it('keeps the start of a paid period while its plan and its end stay, and never takes a trial for the paid one', () => {
+    const moved = { currentPeriodStart: T0 + DAY, currentPeriodEnd: T0 + 30 * DAY }
+    const paid = { currentPeriodStart: T0, currentPeriodEnd: T0 + 30 * DAY }
+    const declined = run([read(1, paid), delivered(2, moved)])
+    expect(declined.row).toMatchObject(paid)
+    expect(declined.effects).toEqual(['subscription.created'])
+    // Another plan, or another end, is another period.
+    expect(run([read(1, paid), delivered(2, { ...moved, productId: 'prod_team' })]).row).toMatchObject(moved)
+    const renewed = run([read(1, paid), delivered(2, { currentPeriodStart: T0 + 30 * DAY, currentPeriodEnd: T0 + 60 * DAY })])
+    expect(renewed.row.currentPeriodStart).toBe(T0 + 30 * DAY)
+    expect(renewed.effects).toEqual(['subscription.created', 'subscription.renewed'])
+    // A trial and what is paid after it can end together where the provider names no trial any more.
+    expect(run([read(1, { status: 'trialing', trialEnd: paid.currentPeriodEnd, ...paid }), delivered(2, { status: 'active', trialEnd: null, ...moved })]).row).toMatchObject({ ...moved, trialEnd: T0 + DAY })
   })
 
   it('names a pending change scheduled again for another product or another day, and not one that stayed (review)', () => {

@@ -253,6 +253,23 @@ export function createSubscriptions(
     return updated
   }
 
+  /** What the records' own reader lends: a subscription read from the provider again, and applied. */
+  const hooks: { readAgain?: (ctx: RunWriteCtx, subscriptionId: string) => Promise<void> } = {}
+
+  /**
+   * Refuse a switch the page described as a trial's (nothing charged until
+   * it ends, or the first period now) once the provider says that the trial
+   * is over: made then, it would charge what nobody was told. Nothing is
+   * asked of the provider, and the record is read again, so the page says
+   * what the switch does now.
+   */
+  const requireTrial = async (ctx: RunWriteCtx, subscriptionId: string): Promise<void> => {
+    const read = await adapterCall('plan change', () => adapter.client().getSubscription(subscriptionId))
+    if (read.status === 'trialing' && (read.trialEnd === null || read.trialEnd > Date.now())) return
+    await hooks.readAgain?.(ctx, subscriptionId).catch(error => logBackend('warn', 'billing.provider_failed', 'A trial that ended could not be read again; the next subscription webhook records it.', error))
+    throw backendError('invalid_input', { field: 'subscriptionId', reason: 'trial_ended' }, '[nuxt-backend] changePlan: the trial ended before this switch, so nothing was asked of the provider. Show what the switch costs now, then ask again.')
+  }
+
   const inTrial = (subscription: BillingSubscription): boolean => subscription.status === 'trialing' || (subscription.trialEnd ?? 0) > Date.now()
 
   /** Whether a change of the subscription to a product waits for the end of the period paid for ({@link planChangeRule}). */
@@ -261,7 +278,7 @@ export function createSubscriptions(
     const own = to.prices.find(price => price.currency === subscription.currency?.toLowerCase())
     // Billed in a currency the catalog doesn't price (Dodo converts it): the catalog's own prices compare.
     const price = own ?? to.prices[0]
-    const from = own ? subscription : current?.prices.find(entry => entry.currency === price?.currency)
+    const from = own && subscription.amount != null ? subscription : current?.prices.find(entry => entry.currency === price?.currency)
     return planChangeRule({ interval: current?.interval, amount: from?.amount, currency: from?.currency }, { interval: to.interval, amount: price?.amount, currency: price?.currency }, { trial: inTrial(subscription) }) !== null
   }
 
@@ -297,10 +314,13 @@ export function createSubscriptions(
       if (!target?.interval) {
         throw backendError('invalid_input', { field: 'plan' }, '[nuxt-backend] changePlan: `plan` is no recurring plan that `npx nuxt-backend billing sync` has loaded yet.')
       }
-      // A cheaper price, or a monthly one after a yearly one: at the paid period's end, asked for or not.
+      // A cheaper price, a monthly one after a yearly one, or no telling: at the paid period's end, asked for or not.
       atPeriodEnd ||= await waitsForPeriod(ctx, subscription, target)
       // A trial carries over to a plan whose own would still run; else the change ends it.
-      if (!atPeriodEnd && inTrial(subscription)) trial = trialRunsAt(target.trial, subscription.createdAt, Date.now()) ? 'keep' : 'end'
+      if (!atPeriodEnd && inTrial(subscription)) {
+        await requireTrial(ctx, subscription.id)
+        trial = trialRunsAt(target.trial, subscription.createdAt, Date.now()) ? 'keep' : 'end'
+      }
     }, true)
   }
 
@@ -379,7 +399,7 @@ export function createSubscriptions(
     return applyChange(ctx, entityId, subscription, { kind: 'discount', discountId: found?.id ?? null }, 'discount change')
   }
 
-  return { discounts, applyDiscount, withChanges, waitsForPeriod, subscriptionToChange, resolveSubscription, changePlan, cancelSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }
+  return { hooks, discounts, applyDiscount, withChanges, waitsForPeriod, subscriptionToChange, resolveSubscription, changePlan, cancelSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }
 }
 
 export type BillingSubscriptions = ReturnType<typeof createSubscriptions>

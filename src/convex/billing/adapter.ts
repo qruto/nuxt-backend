@@ -41,7 +41,7 @@ export interface ProductView {
   /** What the plan allows of each quota. */
   quotas: Record<string, number | 'unlimited'>
   /** The credits it grants: each cycle of a plan, once for a pack. The free plan's welcome credits are none. */
-  credits: { meter: string, units: number, rollover: boolean } | null
+  credits: { meter: string, units: number, rollover: boolean, interval?: CatalogInterval } | null
 }
 
 /** Adapter mode as one billing instance resolved it. */
@@ -200,8 +200,9 @@ export function soldGrants(products: ProductView[]): ReadonlyMap<string, SoldBen
 
 /** The credits a plan's product at `interval` grants each cycle: none for welcome credits (`once`), which the runtime grants. */
 function planCredits({ credits, meterCycle }: CatalogPlan, interval: CatalogInterval): ProductView['credits'] {
-  const units = credits && !credits.once ? planCreditUnits(credits, interval === 'year' && meterCycle === 'month' ? 'month' : interval) : undefined
-  return credits && units ? { meter: credits.meter, units, rollover: credits.rollover ?? false } : null
+  const cycle = interval === 'year' && meterCycle === 'month' ? 'month' : interval
+  const units = credits && !credits.once ? planCreditUnits(credits, cycle) : undefined
+  return credits && units ? { meter: credits.meter, units, rollover: credits.rollover ?? false, interval: cycle } : null
 }
 
 /** One price of a product; US dollars where the catalog names no currency. */
@@ -370,7 +371,8 @@ export const discountHolds = (): Error => backendError('invalid_input', { field:
  * `provider_unsupported` for a call the provider has no API for (its hint
  * kept, which names what to do instead), `refund_refused` for a refund the
  * provider declines for good (its code and what to do in the message: a
- * retry changes nothing), else `provider_refused`.
+ * retry changes nothing), else `provider_refused`. A plan change whose
+ * payment was declined is `not_ready`, reason `not_paid`.
  */
 export function adapterFailure(error: unknown, operation: string): Error {
   if (error instanceof BillingUnsupportedError) {
@@ -381,6 +383,8 @@ export function adapterFailure(error: unknown, operation: string): Error {
     return backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${(error as BillingHttpError).provider} declined the ${operation} (${(error as BillingHttpError).code}): ${declined}`)
   }
   if (operation === 'plan change' && error instanceof BillingHttpError && error.code === 'subscription_has_active_discount') return discountHolds()
+  // The card was declined for the difference (Polar): the plan stays as it was.
+  if (operation === 'plan change' && error instanceof BillingHttpError && error.statusCode === 402) return backendError('not_ready', { reason: 'not_paid' }, `[nuxt-backend] changePlan: ${error.provider} could not charge for the change, so the plan stays as it was.`)
   // A discount the provider turns down for good (ended, used up, held already) is the caller's to hear.
   if (operation === 'discount change' && error instanceof BillingHttpError && !error.retryable && error.statusCode >= 400) {
     return backendError('invalid_input', { field: 'discount' }, `[nuxt-backend] applyDiscount: the provider refused the discount — it has ended, is used up, or the subscription holds it already.`)

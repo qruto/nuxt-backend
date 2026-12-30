@@ -80,7 +80,7 @@ On this machine, add `--local` to each, and hand the events over from a terminal
 node $P stripe listen --local      # until Ctrl-C, which puts the provider's side back
 ```
 
-Stop it before the next switch. Dodo has no `listen`: its events reach this machine only through its own CLI.
+Stop it before the next switch. Dodo's events come through its own CLI, so `listen` takes its path too: `npm pack dodopayments-cli` in an empty folder outside the repository (a download: ask first), unpack it, and give `<folder>/package/dist/index.js` as the last argument. The script runs it with the test key and an empty home, and removes the endpoint it leaves at Dodo.
 
 The sync writes product ids to `website/backend/billing.generated.ts`, and the running `pnpm dev` pushes them. Read the provider's part of `references/providers.md` before you go on: its webhook, its cards, its limits.
 

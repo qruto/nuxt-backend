@@ -93,7 +93,7 @@ const unit = useMeterUnit()
         data-pricing="plan-feature"
         data-feature="credits"
       >
-        {{ t(`credits.${plan.interval}` as never, { count: plan.credits.units, unit: unit.word(plan.credits.unit, plan.credits.units) }) }}
+        {{ t(`credits.${plan.credits.interval ?? plan.interval}` as never, { count: plan.credits.units, unit: unit.word(plan.credits.unit, plan.credits.units) }) }}
       </li>
       <li
         v-for="feature in plan.features ?? []"

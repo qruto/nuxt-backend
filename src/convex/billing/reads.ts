@@ -41,9 +41,6 @@ export interface BillingSubscription {
   resumesAt: number | null
 }
 
-/** The entity's current subscription with its product and catalog key, as the current one is read. */
-export type CurrentSubscription = BillingSubscription & { productKey: string | undefined, product: ProductView }
-
 export interface BillingReads {
   /** Every subscription of the entity at every provider, ended ones included, but for an extra one: it was never a plan of the entity's. */
   subscriptions: (ctx: RunQueryCtx, entityId: string) => Promise<BillingSubscription[]>
@@ -51,8 +48,13 @@ export interface BillingReads {
   everySubscription: (ctx: RunQueryCtx, entityId: string) => Promise<BillingSubscription[]>
   /** Those at the provider the app bills with: the only ones it can change, and the ones the one-plan rule counts. */
   ownSubscriptions: (ctx: RunQueryCtx, entityId: string) => Promise<BillingSubscription[]>
-  /** The one not ended at the provider the app bills with, none for a trial past its end. */
-  current: (ctx: RunQueryCtx, entityId: string) => Promise<CurrentSubscription | null>
+  /**
+   * The one not ended at the provider the app bills with, none for a trial
+   * past its end. One on a product the catalog doesn't name counts as well,
+   * whatever it costs now: it bars another checkout, and its buyer has to
+   * see it to leave it.
+   */
+  current: (ctx: RunQueryCtx, entityId: string) => Promise<BillingSubscription | null>
   product: (ctx: RunQueryCtx, productId: string) => Promise<ProductView | null>
   products: (ctx: RunQueryCtx, options?: { includeArchived?: boolean }) => Promise<ProductView[]>
   /** The entity's customer id at the provider, `null` before its first checkout. */
@@ -114,7 +116,6 @@ function trialOver(subscription: { status: string, trialEnd: number | null }, no
 }
 
 export function createBillingReads(adapter: BillingAdapter, components: BillingComponents): BillingReads {
-  const products = adapter.ids.products
   const byId = new Map(adapter.products.map(row => [row.id, row]))
   const records = components.backend.records
   const rowsOf = (ctx: RunQueryCtx, entityId: string): Promise<SubscriptionRecord[]> => ctx.runQuery(records.subscriptionsOf, { entityId })
@@ -129,11 +130,7 @@ export function createBillingReads(adapter: BillingAdapter, components: BillingC
     current: async (ctx, entityId) => {
       const now = Date.now()
       const subscription = (await ownSubscriptions(ctx, entityId)).find(row => row.endedAt == null && LIVE_STATUSES.has(row.status))
-      if (!subscription || trialOver(subscription, now)) return null
-      const product = byId.get(subscription.productId)
-      if (!product) return null
-      const productKey = products ? Object.keys(products).find(key => products[key] === subscription.productId) : undefined
-      return { ...subscription, productKey, product }
+      return !subscription || trialOver(subscription, now) ? null : subscription
     },
     product: async (_ctx, productId) => byId.get(productId) ?? null,
     products: async (_ctx, options) => [...byId.values()].filter(row => options?.includeArchived || !row.archived),

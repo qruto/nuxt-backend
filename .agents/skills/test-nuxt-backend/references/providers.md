@@ -1,6 +1,6 @@
 # The four providers
 
-Ran on 0.7 on 2026-12-16: every flow on Polar, Stripe and Dodo but the dashboard resends (9 on Stripe and Dodo). Creem ran on the code of 0.8 on 2026-12-29, all but flow 7 and the dashboard resend. **proven**: the recipe ran on the sandbox here. **documented**: the provider's docs say so, and nobody has run it here. **unknown**: neither.
+Ran on the code of 0.8 on 2026-12-29: every flow on all four, but a resend asked of the provider (9), flow 7 on Creem, and the disputes on Dodo and Creem. **proven**: the recipe ran on the sandbox here. **documented**: the provider's docs say so, and nobody has run it here. **unknown**: neither.
 
 On every provider:
 
@@ -37,12 +37,16 @@ A thing the capability table lacks is refused as `unavailable`, reason `provider
 
 - **Cards:** Stripe's test cards. Good `4242 4242 4242 4242`, second good `5555 5555 5555 4444`, declined `4000 0000 0000 0002`, fails at the next charge `4000 0000 0000 0341`, disputed `4000 0000 0000 0259`. Any future date, any CVC. A dispute is lost with `api POST /v1/disputes/<id>/accept`; only the dashboard can counter one.
 - **Several workspaces of one person** are several customers at Polar, of type `team`, each with the person as its owner.
-- **The checkout** keeps its country in a list of its own: open it and click the entry. Typing the name lands in another field.
+- **The checkout** keeps its country in a list of its own: open it, scroll to the entry and click it. Typing the name lands in another field. The price includes the tax, so an order's `amount` is the price.
 - **Webhook:** `billing sync` makes the endpoint and stores its secret. A secret from before 2026-09-08 does not verify: the endpoint reads `uses_standard_webhook_signature: false`. Then `node $P polar cli env rotate BILLING_WEBHOOK_SECRET`.
-- **Force a renewal** (proven): `api PATCH /v1/subscriptions/<sub> '{"current_billing_period_end":"<two minutes ahead>"}'`. The period moves at once, and the order and its charge come about fifteen minutes later. Refused while `past_due`.
+- **Force a renewal** (proven): `api PATCH /v1/subscriptions/<sub> '{"current_billing_period_end":"<two minutes ahead>"}'`. The period moves at once, and the order and its charge come about fifteen minutes later. Refused while `past_due`. After a plan change, take a subscription that never had the target plan: the shortened period leaves the old order paid until its real end, so the renewal grants nothing new.
+- **Another card:** added in the portal, it becomes the subscription's by itself.
 - **Recover** (proven): **Retry payment** in the portal, with a saved card or another one.
+- **Second plan** (proven 2026-12-29): two checkouts opened before either is paid. The second is canceled and refunded whole within seconds. With one plan running, Polar itself refuses to pay another. Its portal has no Resubscribe.
+- **Change plan in the portal** lists every plan of the organization, the ones outside the catalog too. Under the organization's `prorate` setting a dearer plan starts with no order, and its extra credits never come: `doctor` says which setting to take.
 - **Trial:** shorten with `'{"trial_end":"<five minutes ahead>"}'`, end with `'{"trial_end":"now"}'` (proven: one order at once). If the charge fails, the subscription stays `trialing`.
-- **Replay:** the app's **Replay** button. Same id, so it answers `Already processed` and the counts hold (`api GET "/v1/webhooks/deliveries?endpoint_id=<endpoint>"` shows it).
+- **Plan changes on trial** (proven 2026-12-30): a free one starts `current_period_start` anew and counts `trial_end` again from `trial_start`, which stays. One that ends the trial goes out with `"trial_end":"now"` and is charged within seconds. With 0341 it answers 402 and changes nothing. Without that field Polar calls the new plan `active` at once and charges 15 minutes later.
+- **Replay:** the app's **Replay** button, on a deployment that Polar reaches. The events of `listen` belong to no endpoint, so there Polar answers 404. Same id, so it answers `Already processed` and the counts hold (`api GET "/v1/webhooks/deliveries?endpoint_id=<endpoint>"` shows it).
 - **Overage:** only what a spend takes past the balance reaches Polar's meter, as one event (`api GET "/v1/events/?customer_id=<customer>"`).
 - **Mails:** Polar sends its own, the past-due one with a portal link.
 
@@ -63,12 +67,13 @@ A thing the capability table lacks is refused as `unavailable`, reason `provider
 ## Dodo
 
 - **Cards:** good `4242 4242 4242 4242`, declined `4000 0000 0000 0002`, both `06/32`, CVV `123`. Fails at the next charge: `4000 0000 0000 0341`, `12/34`, `123`.
-- **The checkout** has four layouts (a first plan, a plan after a failed one, a plan for a customer who paid, a pack) and locks the email field: take a screenshot of each. It charges in the buyer's currency (EUR for a catalog in USD).
+- **The checkout** has four layouts (a first plan, a plan after a failed one, a plan for a customer who paid, a pack) and locks the email field: take a screenshot of each. It charges in the buyer's currency (EUR for a catalog in USD), the tax on top of the price, so an order never reads the catalog's amount.
 - **A declined card** sends the buyer back to the app, with `status=failed` in the address.
 - **Webhook:** `billing sync` makes the endpoint and stores its secret.
-- **Force a renewal** (proven): `api PATCH /subscriptions/<sub> '{"next_billing_date":"<two minutes ahead>"}'`. It charges within seconds. A plan change charges about half a minute after the app's call.
+- **Force a renewal** (proven): `api PATCH /subscriptions/<sub> '{"next_billing_date":"<two minutes ahead>"}'`. The dates move within seconds, the charge follows 20 to 45 seconds later. A plan change charges 17 to 55 seconds after the app's call: read the payment before you believe the page, and give a declined card (0341) that long too.
 - **Failing card:** portal, **Add Payment Method**. **Recover** (proven): choose the good card, **Confirm Changes**. Dodo's `on_hold` is our `past_due`.
-- **Trial:** no field for its end. The renewal call above ends it, so flows 10 and 11 are the same call: give `trial-a` its whole day if you can.
+- **Trial:** `trial_end` is its end, on the API and in every webhook, `null` for a plan sold without one. A paid plan change sets it to the moment of the call; a free or a declined one leaves it. `trial_period_days` stays above 0 on a trial that ran out, and `previous_billing_date` moves on every plan change, also on one that is declined: neither says that anything was paid. The renewal call above ends a trial, so flows 10 and 11 are the same call: give `trial-a` its whole day if you can.
+- **Plan changes on trial** (proven): monthly to yearly, which charges nothing and keeps the trial, then a dearer plan without a trial, which charges the whole price and ends it. Try the second with 0341 before the good card, and read the balance after each.
 - **Resend:** the webhook's **Logs** tab, **Replay**. Whether the id stays is not documented: write down what you see.
 
 ## Creem
@@ -92,5 +97,7 @@ A thing the capability table lacks is refused as `unavailable`, reason `provider
 
 - Dodo: a card update made an order of 0 and a fresh 400 credits (flow 6).
 - Dodo: one failed renewal, two `past_due` effects (flow 7). A trial that was read from `next_billing_date` (flow 10).
+- Dodo: a paid plan change still "On trial" (flow 10). "The plan is now …" before the charge, also when it is declined (flow 4). A cheaper plan at once for someone on a plan the catalog doesn't name.
+- Polar: a switch that ends a trial, called done 15 minutes before its charge (flow 4).
 - Creem: no subscription row right after the checkout (flow 1). "On trial" after an early end (flow 11).
 - All but Polar: a red banner in Settings. Creem: an **Invoice** button, though it has no invoice link.

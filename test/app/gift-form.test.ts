@@ -7,6 +7,7 @@ import { backendError } from '#hub/errors'
 import type { Plan, Pricing } from '#hub/billing-records'
 import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { failedCheckout } from '../../src/runtime/billing/utils/checkout-return'
+import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import { useGiftForm, type UseGiftFormReturn } from '../../src/runtime/billing/composables/use-gift-form'
 import { registerComponents } from '../helpers/register-components'
 import { inRuntimeLocale } from '../helpers/runtime-locale'
@@ -57,8 +58,8 @@ const PRICING: Pricing = {
   currencies: ['usd'],
 }
 
-function backend(signedIn = true): MockBackend {
-  const mock = mockBackend({ ...(signedIn ? { user: {} } : {}), queries: { 'backend:getPricing': PRICING, 'backend:listGifts': [] } })
+function backend(signedIn = true, pricing: Pricing = PRICING): MockBackend {
+  const mock = mockBackend({ ...(signedIn ? { user: {} } : {}), queries: { 'backend:getPricing': pricing, 'backend:listGifts': [] } })
   mock.stub('backend:createGiftCheckout', () => ({ url: 'https://checkout.example.com/gift' }))
   return mock
 }
@@ -119,6 +120,15 @@ describe('useGiftForm', () => {
     backend()
     // A length the plan is not gifted for moves to its first.
     expect((await form('/gifts?plan=pro&months=7')).months.value).toBe(1)
+  })
+
+  it('offers nothing to give where the provider sells no gifts (Creem), though the packs and plans are on sale', async () => {
+    backend(true, { ...PRICING, capabilities: BILLING_CAPABILITIES.creem })
+    const gift = await form('/gifts?plan=pro&months=3')
+    expect([gift.isReady.value, gift.kinds.value, gift.choice.value]).toEqual([true, [], null])
+    const wrapper = await mountSuspended(GiftForm, { route: '/gifts' })
+    await flushPromises()
+    expect([wrapper.find('[data-gift="form"]').exists(), wrapper.find('[data-gift="nothing"]').exists()]).toEqual([false, true])
   })
 
   it('checks the purchaser out for a pass, with the note, the day, the currency, and a return to this page with ?sent=1', async () => {

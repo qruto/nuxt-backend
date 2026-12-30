@@ -55,7 +55,7 @@ export interface GiftChoice {
 export interface UseGiftFormReturn {
   /** What the gift holds; starts as a pass when the address names a plan (`?plan=`), else a pack. */
   kind: Ref<GiftKind>
-  /** The kinds on sale: `pack` with a pack to give, `pass` with a giftable plan. */
+  /** The kinds on sale: `pack` with a pack to give, `pass` with a giftable plan. None where the provider sells no gifts (Creem). */
   kinds: ComputedRef<GiftKind[]>
   /** The credit packs on sale, in catalog order. */
   packs: ComputedRef<Pack[]>
@@ -155,8 +155,10 @@ export function useGiftForm(options: UseGiftFormOptions = {}): UseGiftFormReturn
   const locale = useActiveLocale()
   const query = (name: string) => (typeof route.query[name] === 'string' ? route.query[name] as string : undefined)
 
-  const packs = computed(() => pricing.packs.value ?? [])
-  const plans = computed(() => (pricing.plans.value ?? []).filter(plan => !plan.free && !plan.retired && (plan.gift?.lengths.length ?? 0) > 0))
+  // Nothing to give where the provider sells no gifts: the checkout would only be refused.
+  const offered = <Item>(items: Item[] | undefined): Item[] => (pricing.capabilities.value?.gifts === false ? [] : items ?? [])
+  const packs = computed(() => offered(pricing.packs.value))
+  const plans = computed(() => offered(pricing.plans.value).filter(plan => !plan.free && !plan.retired && (plan.gift?.lengths.length ?? 0) > 0))
   const kinds = computed<GiftKind[]>(() => [...(packs.value.length > 0 ? ['pack' as const] : []), ...(plans.value.length > 0 ? ['pass' as const] : [])])
 
   // What the person (or the address) picked; what the form holds is that

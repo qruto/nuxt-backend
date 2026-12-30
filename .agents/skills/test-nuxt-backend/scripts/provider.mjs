@@ -8,6 +8,7 @@
  *   provider.mjs <provider> cli <nuxt-backend arguments…>
  *   provider.mjs <provider> api <METHOD> <path> [json]
  *   provider.mjs <polar|stripe|creem> listen --local
+ *   provider.mjs dodo listen --local <dodopayments-cli/dist/index.js>
  *   provider.mjs creem store [--replace]
  *
  * It acts on the cloud dev deployment of the root `.env.local`, or with
@@ -15,14 +16,17 @@
  * (`website/.env.local`). Either has to be in `development`, and a live key
  * is refused. No provider reaches this machine, so `listen` hands the local
  * deployment the provider's events as they come, signed as the provider
- * signs them, until Ctrl-C. `api` makes no refund: a refund goes through `backend:refundOrder`.
+ * signs them, until Ctrl-C. Dodo's come through its own CLI, a copy of which
+ * you name; it runs with the test key and an empty home. `api` makes no refund: a refund goes through `backend:refundOrder`.
  * `store` makes a Creem test store without an account and keeps its key in
  * `.env.sandbox`; on Creem, `switch` makes the webhook endpoint too, which
  * `billing sync` does not.
  */
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
-import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -53,7 +57,7 @@ function readEnv(name) {
 const onThisMachine = process.argv.includes('--local')
 const [name, command, ...rest] = process.argv.slice(2).filter(arg => arg !== '--local')
 const provider = Object.hasOwn(PROVIDERS, name ?? '') ? PROVIDERS[name] : undefined
-if (!provider || !['switch', 'cli', 'api', 'listen', 'store'].includes(command) || (command === 'store' && name !== 'creem') || (command === 'listen' && !(onThisMachine && ['polar', 'stripe', 'creem'].includes(name)))) stop('Usage: provider.mjs <polar|stripe|dodo|creem> [--local] switch [--dry-run] | cli <arguments…> | api <METHOD> <path> [json] | store [--replace] (creem)')
+if (!provider || !['switch', 'cli', 'api', 'listen', 'store'].includes(command) || (command === 'store' && name !== 'creem') || (command === 'listen' && !(onThisMachine && (name !== 'dodo' || existsSync(rest[0] ?? ''))))) stop('Usage: provider.mjs <polar|stripe|dodo|creem> [--local] switch [--dry-run] | cli <arguments…> | api <METHOD> <path> [json] | listen (--local; for dodo, the path of its CLI too) | store [--replace] (creem)')
 
 /** Where the Convex CLI finds the deployment: the site keeps the one on this machine. */
 const home = onThisMachine ? join(root, 'website') : root
@@ -149,6 +153,12 @@ async function ask(path, { method = 'GET', body, signal } = {}) {
 /** A secret made here, for a provider whose events are signed here: `whsec_` and the base64 of its bytes. */
 const madeSecret = () => `whsec_${randomBytes(32).toString('base64')}`
 
+/** The headers of one event in the Standard Webhooks scheme, under a `whsec_` secret. */
+function standardWebhook(secret, { id, body }, time) {
+  const signature = createHmac('sha256', Buffer.from(secret.slice('whsec_'.length), 'base64')).update(`${id}.${time}.${body}`).digest('base64')
+  return { 'webhook-id': id, 'webhook-timestamp': String(time), 'webhook-signature': `v1,${signature}` }
+}
+
 /**
  * How each provider's events reach this machine: `open` answers the signing
  * secret, `next` the events since the last call, `sign` the headers of one
@@ -187,7 +197,6 @@ const SOURCES = {
   // Polar's own stream, which its CLI listens on too. The key it signs with is no Standard Webhooks secret, so they are signed again here.
   polar: () => {
     const secret = madeSecret()
-    const key = Buffer.from(secret.slice('whsec_'.length), 'base64')
     const arrived = []
     const closing = new AbortController()
     const read = async () => {
@@ -202,7 +211,9 @@ const SOURCES = {
           const body = payload?.payload ?? payload
           if (!body) continue
           const text = typeof body === 'string' ? body : JSON.stringify(body)
-          arrived.push({ id: headers['webhook-id'] ?? payload.webhook_event_id, type: JSON.parse(text).type, body: text })
+          const event = { id: headers['webhook-id'] ?? payload.webhook_event_id, type: JSON.parse(text).type, body: text }
+          // The stream has lines of its own too, which are no webhook.
+          if (event.id && event.type) arrived.push(event)
         }
       }
     }
@@ -217,8 +228,44 @@ const SOURCES = {
         return secret
       },
       next: async () => arrived.splice(0),
-      sign: ({ id, body }, time) => ({ 'webhook-id': id, 'webhook-timestamp': String(time), 'webhook-signature': `v1,${createHmac('sha256', key).update(`${id}.${time}.${body}`).digest('base64')}` }),
+      sign: (event, time) => standardWebhook(secret, event, time),
       close: async () => closing.abort(),
+    }
+  },
+  // Dodo's CLI posts each event to a door of ours. It writes the body anew, which breaks Dodo's signature, so they are signed again here.
+  dodo: () => {
+    const secret = madeSecret()
+    const relay = 'https://wsserver.dodopayments.tech/'
+    const arrived = []
+    const folder = mkdtempSync(join(tmpdir(), 'dodo-cli-'))
+    const relays = async () => (await (await ask('/webhooks?limit=100')).json()).data.filter(({ url }) => url === relay).map(({ id }) => id)
+    let found = []
+    let program
+    const door = createServer(async (request, response) => {
+      const chunks = await request.toArray()
+      const body = Buffer.concat(chunks).toString('utf8')
+      const event = { id: request.headers['webhook-id'], type: JSON.parse(body).type, body }
+      if (event.id && event.type) arrived.push(event)
+      response.end('{}')
+    })
+    return {
+      async open() {
+        found = await relays()
+        await new Promise(done => door.listen(0, '127.0.0.1', done))
+        // Its own environment: the test key, and none of this shell.
+        program = spawn(process.execPath, [resolve(rest[0]), 'wh', 'listen', `http://127.0.0.1:${door.address().port}/`], { cwd: folder, env: { PATH: process.env.PATH, HOME: folder, DODO_CONFIG_DIR: folder, DODO_PAYMENTS_ENVIRONMENT: 'test_mode', DODO_PAYMENTS_API_KEY: accessToken }, stdio: ['ignore', 'ignore', 'inherit'] })
+        program.once('exit', code => console.log(`Dodo's CLI ended (${code}); start \`listen\` again.`))
+        return secret
+      },
+      next: async () => arrived.splice(0),
+      sign: (event, time) => standardWebhook(secret, event, time),
+      async close() {
+        program?.removeAllListeners('exit').kill()
+        door.close()
+        rmSync(folder, { recursive: true, force: true })
+        // The CLI leaves the endpoint it made at Dodo; one that was there before stays.
+        for (const id of (await relays()).filter(id => !found.includes(id))) await ask(`/webhooks/${id}`, { method: 'DELETE' })
+      },
     }
   },
   // An endpoint in Creem's `cli` mode holds its events until they are fetched and acknowledged; they come signed.

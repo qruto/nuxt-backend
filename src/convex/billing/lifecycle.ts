@@ -119,11 +119,11 @@ export function createLifecycle(
   /** A product's catalog plan and the interval it prices, or `null` for one the catalog does not name. */
   const planOf = (productId: string) => planOfProduct(catalogIds, productId)
 
-  /** A product's name as the app sells it: its plan's, else the provider's. */
+  /** A product's name as the app sells it: its plan's, else its own, else the provider's id of one the catalog doesn't name. */
   const nameOf = async (ctx: RunQueryCtx, productId: string): Promise<string> => {
     const plan = planOf(productId)?.plan
     if (plan) return await passes.planName(ctx, plan)
-    return (await reads.product(ctx, productId))?.name ?? ''
+    return (await reads.product(ctx, productId))?.name ?? productId
   }
 
   /**

@@ -60,7 +60,12 @@ export const CAPABILITIES = {
   billing: {
     title: 'Billing',
     purpose: 'Plans with monthly and yearly prices, prepaid credits, a server-rendered pricing page, feature gates, gifts and the customer portal, from a catalog in code.',
-    providers: [{ name: 'Polar', gives: 'products, checkout, subscriptions, meters and the customer portal' }],
+    providers: [
+      { name: 'Polar', gives: 'products, checkout, subscriptions and the customer portal, unless `BILLING_PROVIDER` names another' },
+      { name: 'Stripe', gives: 'the same, through Managed Payments' },
+      { name: 'Dodo Payments', gives: 'the same' },
+      { name: 'Creem', gives: 'the same' },
+    ],
     development: 'the billing provider\'s sandbox, with a test card',
     env: ['BILLING_PROVIDER', 'BILLING_ACCESS_TOKEN', 'BILLING_WEBHOOK_SECRET'],
     findings: ['billing'],
@@ -100,7 +105,6 @@ export const CAPABILITIES = {
       { name: 'AI SDK', gives: 'model calls and streams, by provider/model id' },
       { name: 'Convex AI Gateway', gives: 'every provider\'s models on a paid Convex plan, billed to the team with no key, and the cost of each call' },
       { name: 'Vercel AI Gateway', gives: 'one key for every provider\'s models, and the cost of each call; defineBackend({ ai: { gateway } }) picks between the two' },
-      { name: 'Polar', gives: 'the credit meters each call spends' },
     ],
     development: 'the models themselves, through the Convex AI Gateway or a Vercel AI Gateway key, and credits from the billing sandbox',
     env: ['AI_GATEWAY_API_KEY', 'PROVENANCE_PRIVATE_KEY', 'PROVENANCE_CERTIFICATE', 'CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY', 'SECOND_OPINION_KEY', 'KNOWN_ABUSE_KEY'],
@@ -166,7 +170,7 @@ export const CAPABILITIES = {
   analytics: {
     title: 'Analytics',
     purpose: 'Revenue metrics in the admin console: recurring revenue, subscriptions and churn, checkouts, usage per meter and the cancel flow\'s save offers, summed from the records billing keeps.',
-    providers: [{ name: 'Polar', gives: 'the orders, subscriptions, checkouts and usage that billing records from it' }],
+    providers: [{ name: 'Convex', gives: 'the records billing keeps of orders, subscriptions, checkouts and usage, whichever provider sells' }],
     development: 'the records of the purchases made in the billing sandbox with a test card',
     env: [],
     findings: ['analytics'],

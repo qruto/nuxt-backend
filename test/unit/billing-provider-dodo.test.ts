@@ -430,8 +430,8 @@ describe('dodo, as the test host recorded it', () => {
     expect(await adapter.getSubscription(text(sub.yearly.subscription_id))).toMatchObject({ status: 'active', productId: STUDIO_YEARLY, pendingChange: { productId: STUDIO, appliesAt: time('2027-12-05T23:11:33.528Z') } })
     // Cancelled at once: over, since the moment it was cancelled, with no period left and no change pending.
     expect(await adapter.getSubscription(text(sub.cancelled.subscription_id))).toMatchObject({ status: 'ended', endedAt: time(sub.cancelled.cancelled_at), currentPeriodEnd: null, cancelAtPeriodEnd: false, pendingChange: null })
-    // Bought with a day's trial and charged since: active, and the trial ended a day after it was made.
-    expect(await adapter.getSubscription(text(sub.trial.subscription_id))).toMatchObject({ status: 'active', trialEnd: time(sub.trial.created_at) + DAY, entityId: entityOf(sub.trial) })
+    // Bought with a day's trial and charged since, before the day was over: active, and the trial over no later than that charge.
+    expect(await adapter.getSubscription(text(sub.trial.subscription_id))).toMatchObject({ status: 'active', trialEnd: time(sub.trial.previous_billing_date), entityId: entityOf(sub.trial) })
   })
 
   it('reads why the customer cancelled, when they said', () => {
@@ -562,15 +562,15 @@ describe('dodo, as the test host recorded it', () => {
   })
 
   // The suite lists this case as `later`: here it is.
-  it('Dodo: a trial is told from an uncharged first period and the trial\'s own end, never from next_billing_date alone (Dec 8, #292)', async () => {
+  it('Dodo: a trial is told from its days and its own end, never from next_billing_date alone (Dec 8, #292)', async () => {
     const created = '2026-12-08T15:01:45.195395Z'
     const trial = (over: Json): Json => ({ ...sub.trial, created_at: created, trial_period_days: 1, ...over })
     // As the subscription was when it was made: the first period, not charged, ending with the trial.
     const first = { previous_billing_date: '2026-12-08T15:01:45.195870Z', next_billing_date: '2026-12-09T15:01:48.492988Z' }
     expect(await subscriptionOf(trial(first))).toMatchObject({ status: 'trialing', trialEnd: time('2026-12-09T15:01:48.492Z'), currentPeriodStart: time('2026-12-08T15:01:45.195Z'), currentPeriodEnd: time('2026-12-09T15:01:48.492Z') })
     expect(await subscriptionOf(trial({ ...first, previous_billing_date: null }))).toMatchObject({ status: 'trialing', currentPeriodStart: time(created) })
-    // Charged during the trial's day, with the next charge moved inside it too: paid, whatever the next billing date says.
-    expect(await subscriptionOf(trial({ previous_billing_date: '2026-12-08T15:05:15Z', next_billing_date: '2026-12-08T15:07:00Z' }))).toMatchObject({ status: 'active', trialEnd: time(created) + DAY })
+    // Charged during the trial's day, with the next charge moved inside it too: paid, as Dodo dates the trial's end at that charge.
+    expect(await subscriptionOf(trial({ previous_billing_date: '2026-12-08T15:05:15Z', next_billing_date: '2026-12-08T15:07:00Z', trial_end: '2026-12-08T15:04:54.584666Z' }))).toMatchObject({ status: 'active', trialEnd: time('2026-12-08T15:04:54.584Z') })
     // Charged at the trial's end, and on its second period.
     expect(await subscriptionOf(trial({ previous_billing_date: '2026-12-09T15:01:48Z', next_billing_date: '2027-01-09T15:01:48Z' }))).toMatchObject({ status: 'active', trialEnd: time(created) + DAY })
     // The first period of a subscription with no trial is paid for.
@@ -586,6 +586,23 @@ describe('dodo, as the test host recorded it', () => {
     // The recorded one, as the API answers it now: its service period of the trial ended where its first `next_billing_date` was.
     expect((pay.trialStart.service_periods as Json[])[0]!.ends_at).toBe(first.next_billing_date)
     expect(await subscriptionOf(sub.trial)).toMatchObject({ status: 'active' })
+  })
+
+  it('a plan change inside a trial leaves it running, one that was declined too, though Dodo moves `previous_billing_date` (Dec 29)', async () => {
+    // As the test host answered them, with and without the trial's own dates.
+    const kept = { ...sub.trial, created_at: '2026-12-29T23:38:29.767862Z', previous_billing_date: '2026-12-29T23:41:05.275837Z', next_billing_date: '2026-12-30T23:38:32.002163Z', trial_period_days: 1 }
+    const running = { status: 'trialing', currentPeriodStart: time('2026-12-29T23:38:29.767Z'), currentPeriodEnd: time('2026-12-30T23:38:32.002Z'), trialEnd: time('2026-12-30T23:38:32.002Z') }
+    expect(await subscriptionOf(kept)).toMatchObject(running)
+    expect(await subscriptionOf({ ...kept, trial_start: '2026-12-29T23:38:32.002163Z', trial_end: '2026-12-30T23:38:32.002163Z' })).toMatchObject(running)
+    // A change that ended the trial with a payment: no days are left, and the trial's end is that moment.
+    const paid = { ...sub.trial, created_at: '2026-12-29T23:00:37.040667Z', previous_billing_date: '2026-12-29T23:02:12Z', next_billing_date: '2027-01-29T23:02:12Z', trial_period_days: 0 }
+    expect(await subscriptionOf({ ...paid, trial_end: '2026-12-29T23:01:37.520733Z' })).toMatchObject({ status: 'active', currentPeriodStart: time('2026-12-29T23:02:12Z'), trialEnd: time('2026-12-29T23:01:37.520Z') })
+    expect(await subscriptionOf(paid)).toMatchObject({ status: 'active', trialEnd: null })
+    // One sold without a trial names none.
+    expect(await subscriptionOf({ ...sub.trial, created_at: '2026-12-29T23:20:48.760766Z', previous_billing_date: '2026-12-29T23:20:48.760766Z', next_billing_date: '2027-01-29T23:20:48Z', trial_period_days: 0, trial_start: null, trial_end: null })).toMatchObject({ status: 'active', trialEnd: null })
+    // One that ran out by itself keeps its days: charged since, its end is past.
+    const over = { ...sub.trial, created_at: '2026-12-08T15:01:45.195395Z', previous_billing_date: '2026-12-08T17:00:41Z', next_billing_date: '2027-01-08T17:02:25.586374Z', trial_period_days: 1, trial_end: '2026-12-08T15:04:54.584666Z' }
+    expect(await subscriptionOf(over)).toMatchObject({ status: 'active', currentPeriodStart: time('2026-12-08T17:00:41Z'), trialEnd: time('2026-12-08T15:04:54.584Z') })
   })
 
   // The suite lists this case as `later`: here it is.
@@ -679,7 +696,7 @@ describe('dodo, as the test host recorded it', () => {
     expect(await paid(pay.trialStart)).toEqual(['applied'])
     // The trial ends and the first period is charged.
     expect(await moved('subscription.renewed', periodOf(pay.renewal))).toEqual(['applied'])
-    expect(rows.subscriptions.get(id)).toMatchObject({ status: 'active', currentPeriodStart: time(periodOf(pay.renewal).previous_billing_date), trialEnd: time(sub.trial.created_at) + DAY })
+    expect(rows.subscriptions.get(id)).toMatchObject({ status: 'active', currentPeriodStart: time(periodOf(pay.renewal).previous_billing_date), trialEnd: time(periodOf(pay.renewal).previous_billing_date) })
     expect(await paid(pay.renewal)).toEqual(['applied'])
     // A renewal.
     expect(await moved('subscription.renewed', periodOf(secondRenewal))).toEqual(['applied'])
@@ -812,10 +829,10 @@ describe('dodo, on the wire', () => {
     expect(sentBody(sent[0]!)).toEqual({ product_id: 'pdt_b', quantity: 1, proration_billing_mode: 'prorated_immediately', effective_at: 'immediately', on_payment_failure: 'prevent_change', cancel_scheduled_change_plan: true })
     await adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'next_period' })
     expect(sentBody(sent[2]!)).toEqual({ product_id: 'pdt_b', quantity: 1, proration_billing_mode: 'full_immediately', effective_at: 'next_billing_date', on_payment_failure: 'prevent_change', cancel_scheduled_change_plan: true })
-    // Free in a trial, but only while Dodo itself says one runs.
+    // In a trial, which the caller read as running: free, or its end with a first payment.
     await adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'immediately', trial: 'keep' })
-    expect(calls().slice(4)).toEqual(['GET /subscriptions/sub_1', 'POST /subscriptions/sub_1/change-plan', 'GET /subscriptions/sub_1'])
-    expect(sentBody(sent[5]!)).toMatchObject({ proration_billing_mode: 'prorated_immediately' })
+    await adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'immediately', trial: 'end' })
+    expect([sent[4]!, sent[6]!].map(request => sentBody(request).proration_billing_mode)).toEqual(['do_not_bill', 'full_immediately'])
     // A change Dodo refuses is not followed by a read.
     const refusing = dodo(() => refused(422, 'INVALID_REQUEST'))
     expect(await rejection(refusing.adapter.changePlan({ subscriptionId: 'sub_1', productId: 'pdt_b', proration: 'immediately' }))).toMatchObject({ statusCode: 422, code: 'INVALID_REQUEST' })
