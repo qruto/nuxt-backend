@@ -140,12 +140,27 @@ describe('the package\'s browser start at idle', () => {
 })
 
 describe('the tunnel\'s handler', () => {
+  /** The app's layers once the plugin ran, beside one of the app's own. */
+  async function layers(): Promise<{ route: string, handler: unknown }[]> {
+    vi.resetModules()
+    const { default: plugin } = await import('../../src/runtime/monitoring/sdk/tunnel.server')
+    const stack = [{ route: '/', handler: 'the app' as unknown }]
+    plugin({ h3App: { stack } })
+    return stack
+  }
+
   /** What the handler answers a request to the app with. */
   async function answer(method: string): Promise<unknown> {
-    vi.resetModules()
-    const { default: handler } = await import('../../src/runtime/monitoring/sdk/tunnel')
-    return await (handler as unknown as (event: { req: Request }) => unknown)({ req: new Request('https://app.test/report', { method }) })
+    const [{ handler } = { handler: undefined }] = await layers()
+    return await (handler as (event: { req: Request }) => unknown)({ req: new Request('https://app.test/report', { method }) })
   }
+
+  // An app's own middleware may refuse a visitor who isn't signed in: their reports go first.
+  it('runs before every other handler of the app', async () => {
+    const stack = await layers()
+    expect(stack).toHaveLength(2)
+    expect(stack[1]!.handler).toBe('the app')
+  })
 
   // The SDK's own answer, ahead of the app, leaves a Vercel function open until its time limit.
   it('answers a report as the app\'s own response', async () => {

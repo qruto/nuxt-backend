@@ -13,7 +13,7 @@
 // log lines. `serveTunnelIntegration` sets up the browser's managed tunnel
 // (`tunnel: true` in the client config): it takes the envelopes of its own
 // DSN and of the one the build gave the browser, when the server's env names
-// another, and no other. The package's handler answers them (./tunnel.ts),
+// another, and no other. The package's handler answers them (./tunnel.server.ts),
 // not the SDK ahead of the app (`intercept: false`, which an SDK before 11.12
 // ignores). It ships from 11.10: on an older SDK the export is
 // missing, and the server starts without it (the module then sends the

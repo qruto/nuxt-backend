@@ -193,8 +193,7 @@ export function registerMonitoring(resolver: Resolver, nuxt: Nuxt, wiring: Monit
     addPlugin({ src: resolver.resolve(`${SDK_DIR}/observe.client`), mode: 'client' })
     const capture = resolver.resolve(`${SDK_DIR}/capture.server`)
     addNitroPlugin({ nitro2: capture, nitro3: capture })
-    // An app's own server config can leave its tunnel to it too.
-    answerTunnel(resolver, nuxt, wiring)
+    answerTunnel(resolver, wiring, isStatic)
     if (path.direct) {
       // Reports that go straight to the ingest need its origin in the
       // security headers: the policy plugin adds it (src/nuxt/security.ts).
@@ -219,15 +218,12 @@ export function registerMonitoring(resolver: Resolver, nuxt: Nuxt, wiring: Monit
 }
 
 /**
- * Answer the browser's reports from the app, before any other middleware a
- * module added: a security module would count them towards its rate limit, or
- * refuse one for the markup it quotes. Static files have no server to answer.
+ * Answer the browser's reports from the app, for the package's server config
+ * and for one of the app's own that leaves them to it. Static files have no
+ * server to answer.
  */
-function answerTunnel(resolver: Resolver, nuxt: Nuxt, wiring: Pick<MonitoringWiring, 'tunnel'>): void {
-  if (!wiring.tunnel || staticBuild(nuxt)) return
-  addServerHandler({ middleware: true, handler: { nuxt: resolver.resolve(`${SDK_DIR}/tunnel`) } })
-  const { serverHandlers } = nuxt.options
-  serverHandlers.unshift(serverHandlers.pop()!)
+function answerTunnel(resolver: Resolver, wiring: Pick<MonitoringWiring, 'tunnel'>, isStatic: boolean): void {
+  if (wiring.tunnel && !isStatic) addNitroPlugin({ nitro2: resolver.resolve(`${SDK_DIR}/tunnel.server`) })
 }
 
 /**
