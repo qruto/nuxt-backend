@@ -5,7 +5,7 @@ kind: how-to
 capability: tools
 navigation:
   title: Overview
-  icon: i-lucide-sparkles
+  icon: i-pixelarticons-robot
 ---
 
 Your agent can install the package and build on it. Open your project in Claude Code, Codex, Cursor or Copilot, and paste the prompt from [Installation](/docs/start/installation#install). The agent adds the package, starts the app without an account and checks that you can sign in. It asks before it uses an account of yours, and it never prints a secret.

@@ -206,6 +206,16 @@
     drop-shadow(0 0.05em 0.05em var(--emb-cast));
 }
 
+/* A raised title in the colour of the screen it belongs to (`hue-*`): its
+   face, its edge, its wall and its cast are all of that colour. */
+@utility emb-hue {
+  --emb-hi: light-dark(color-mix(in oklab, var(--c) 82%, var(--bloom)), color-mix(in oklab, var(--c) 42%, #fff));
+  --emb-lo: var(--c);
+  --emb-rim: light-dark(color-mix(in oklab, var(--bloom) 48%, #fff), #fff);
+  --emb-wall: light-dark(color-mix(in oklab, var(--c) 58%, #04120a), color-mix(in oklab, var(--c) 30%, #04120a));
+  --emb-cast: light-dark(color-mix(in srgb, var(--c) 30%, transparent), rgb(2 12 7 / 0.90));
+}
+
 /* The same relief in one ink, for a title that carries more than letters: a
    `filter` would give its rule and its link a wall too. */
 @utility emb-sm {

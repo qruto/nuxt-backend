@@ -9,7 +9,7 @@ related:
   - /docs/operate/troubleshooting
 navigation:
   title: Overview
-  icon: i-lucide-radar
+  icon: i-pixelarticons-bullseye
 ---
 
 Two things are worth setting up before your first real visitor: [error reports and an uptime check](/docs/operate/monitoring). They tell you about a problem before your customers do. Everything else on this page already runs.
@@ -38,23 +38,23 @@ Work in this order, so the damage stops before you look for the cause:
 ## In this section
 
 ::card-group
-  :::card{icon="i-lucide-activity" title="Errors and uptime" to="/docs/operate/monitoring"}
+  :::card{icon="i-pixelarticons-chart-line" title="Errors and uptime" to="/docs/operate/monitoring"}
   Sentry, reports from the browser, the server and the backend, alerts, and the health endpoint.
   :::
 
-  :::card{icon="i-lucide-toggle-right" title="Flags and kill switches" to="/docs/operate/flags"}
+  :::card{icon="i-pixelarticons-toggle-right" title="Flags and kill switches" to="/docs/operate/flags"}
   Show a feature to some people first, and switch a whole service off.
   :::
 
-  :::card{icon="i-lucide-siren" title="Incidents and backups" to="/docs/operate/runbooks"}
+  :::card{icon="i-pixelarticons-siren" title="Incidents and backups" to="/docs/operate/runbooks"}
   Steps for webhooks that fail, a secret that leaked, a provider that is down. How to back up, restore and roll back.
   :::
 
-  :::card{icon="i-lucide-life-buoy" title="Troubleshooting" to="/docs/operate/troubleshooting"}
+  :::card{icon="i-pixelarticons-bug" title="Troubleshooting" to="/docs/operate/troubleshooting"}
   Fixes by what you see, every log code, and where to ask.
   :::
 
-  :::card{icon="i-lucide-package-check" title="Upgrade" to="/docs/operate/releases/upgrade"}
+  :::card{icon="i-pixelarticons-arrow-up-box" title="Upgrade" to="/docs/operate/releases/upgrade"}
   How to move to a new release. The [changelog](/docs/operate/releases/changelog) says what changed, and [Stability](/docs/operate/releases/stability) what stays.
   :::
 ::

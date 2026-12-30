@@ -16,9 +16,9 @@ interface Item { label: string, icon?: string, type?: 'label', to?: string, targ
 const items: Item[][] = [
   [{ type: 'label' as const, label: `${DOCS_VERSION.line} · ${status}` }],
   [
-    { label: 'Changelog', icon: 'i-lucide-scroll-text', to: '/docs/operate/releases/changelog' },
-    { label: 'Stability', icon: 'i-lucide-shield-check', to: '/docs/operate/releases/stability' },
-    { label: 'Upgrade', icon: 'i-lucide-arrow-up-circle', to: '/docs/operate/releases/upgrade' },
+    { label: 'Changelog', icon: 'i-pixelarticons-script-text', to: '/docs/operate/releases/changelog' },
+    { label: 'Stability', icon: 'i-pixelarticons-shield', to: '/docs/operate/releases/stability' },
+    { label: 'Upgrade', icon: 'i-pixelarticons-arrow-up-box', to: '/docs/operate/releases/upgrade' },
   ],
   [
     { label: 'npm', icon: 'i-simple-icons-npm', to: 'https://www.npmjs.com/package/nuxt-backend', target: '_blank' as const },
@@ -49,7 +49,7 @@ const early = useEarlyPress('release', () => {
       />
       <span>v{{ DOCS_VERSION.line }}</span><span class="sr-only">, {{ status }}</span>
       <UIcon
-        name="i-lucide-chevron-down"
+        name="i-pixelarticons-chevron-down"
         class="size-3.5"
         aria-hidden="true"
       />

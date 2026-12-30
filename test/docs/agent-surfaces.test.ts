@@ -237,7 +237,7 @@ describe('the twins', () => {
     expect(words).toContain('Press a key, it already works')
     expect(words).toContain('Twelve services, one API')
     expect(words).toMatch(/One file wires it all[\s\S]*as the starter has it:[\s\S]*defineBackend\(config\)[\s\S]*Pick your billing provider/)
-    expect(words).toContain('Your agent knows the way')
+    expect(words).toContain('Say what to build, and your coding agent builds it')
     expect(words).toContain(skillsAddCommand(SITE_COPY.url))
     for (const line of SITE_COPY.closing) expect(words.toLowerCase()).toContain(line.replaceAll('\u2060', '').toLowerCase())
     for (const { name } of TASK_SKILLS) expect(words, name).toContain(name)

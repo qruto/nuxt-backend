@@ -24,11 +24,11 @@ const markdownLink = computed(() => import.meta.client ? `${window.location.orig
 const prompt = computed(() => encodeURIComponent(`Read ${markdownLink.value} so I can ask questions about it.`))
 
 const items = computed(() => [
-  { label: t('docs.copy.link'), icon: 'i-lucide-link', onSelect: () => void copy(markdownLink.value) },
+  { label: t('docs.copy.link'), icon: 'i-pixelarticons-link', onSelect: () => void copy(markdownLink.value) },
   { label: t('docs.copy.view'), icon: 'i-simple-icons:markdown', target: '_blank' as const, to: markdownLink.value },
   { label: t('docs.copy.gpt'), icon: 'i-simple-icons:openai', target: '_blank' as const, to: `https://chatgpt.com/?hints=search&q=${prompt.value}` },
   { label: t('docs.copy.claude'), icon: 'i-simple-icons:anthropic', target: '_blank' as const, to: `https://claude.ai/new?q=${prompt.value}` },
-  { label: 'Copy docs MCP URL', icon: 'i-lucide-plug', onSelect: () => void copy(docsMcpUrl(site.url)) },
+  { label: 'Copy docs MCP URL', icon: 'i-pixelarticons-plug', onSelect: () => void copy(docsMcpUrl(site.url)) },
 ])
 
 // Under its tick the key has just done it, and cannot be pressed.
@@ -48,7 +48,7 @@ async function copyPage() {
       @click="copyPage"
     >
       <UIcon
-        :name="copied ? 'i-lucide-check' : 'i-lucide-copy'"
+        :name="copied ? 'i-pixelarticons-check' : 'i-pixelarticons-copy'"
         class="size-3.5"
       />
       {{ t('docs.copy.page') }}
@@ -63,7 +63,7 @@ async function copyPage() {
         aria-label="More ways to read this page"
       >
         <UIcon
-          name="i-lucide-chevron-down"
+          name="i-pixelarticons-chevron-down"
           class="size-3.5"
         />
         <IconsAhead :names="items.map(item => item.icon)" />

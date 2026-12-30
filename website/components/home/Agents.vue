@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { AGENT_PROMPT } from '~~/shared/agent-prompt'
 import { HOME_AGENT_TOOLS } from '~~/shared/home'
 
 /**
- * For coding agents: the prompt that hands one the install, beside a session
- * on the glass in which an agent builds a feature with the package. The
- * prompt shows its first lines and copies whole, and a key per agent opens it
- * there (AgentKeys.vue). Under them, what the agent
- * gets, each as one thing to look at: a tree of skills, a question before a
- * write, a page that turns into Markdown.
+ * For coding agents: what the section is about, said to the person who has
+ * one, beside a session on the glass that takes four requests and builds each
+ * with the package. Under the words the prompt that hands an agent the install
+ * (PromptLine.vue), and a key per agent that opens it there (AgentKeys.vue).
+ * Below them, what the agent gets, each as one thing to look at: a tree of
+ * skills, a question before a write, a page that turns into Markdown.
  */
 </script>
 
@@ -16,25 +15,17 @@ import { HOME_AGENT_TOOLS } from '~~/shared/home'
   <section class="groove bay gap-(--space-item)">
     <div class="grid grid-cols-[minmax(0,1fr)] items-center gap-x-(--space-col) gap-y-(--space-head) lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--space-part)">
-        <HomeSectionHead title="Your agent knows the way">
-          Give it the install prompt. It <DocsLink
+        <HomeSectionHead title="Say what to build, and your coding agent builds&nbsp;it">
+          Claude Code, Codex, Cursor and Copilot <DocsLink
             to="/docs/start/agents"
-            words="learns the package's rules"
+            words="learn the package"
           />
-          and names, and checks its own work.
+          from this prompt. Then ask for a plan, an email or a paid AI answer in your own words: the agent writes the
+          code and runs <code>doctor</code> to check it.
         </HomeSectionHead>
 
         <div class="grid grid-cols-[minmax(0,1fr)] gap-5">
-          <div class="slot flex items-center gap-4 p-(--gap) ps-5 [--gap:8px] [--k-h:40px] [--slot-r:calc(var(--r-sm)+var(--gap))]">
-            <p class="line-clamp-2 min-w-0 font-mono text-xs leading-relaxed text-(--ink-dim) sm:text-sm">
-              {{ AGENT_PROMPT }}
-            </p>
-            <CopyKey
-              :text="AGENT_PROMPT"
-              name="prompt"
-              class="ms-auto"
-            />
-          </div>
+          <HomePromptLine />
           <HomeAgentKeys class="pointer-coarse:hidden" />
         </div>
       </div>
@@ -46,7 +37,7 @@ import { HOME_AGENT_TOOLS } from '~~/shared/home'
       <li
         v-for="(tool, index) in HOME_AGENT_TOOLS"
         :key="tool.title"
-        class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--space-part) lg:row-span-2 lg:grid-rows-subgrid"
+        class="hue-green grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--space-part) lg:row-span-2 lg:grid-rows-subgrid"
       >
         <LazyHomeAgentSkills
           v-if="index === 0"
@@ -61,8 +52,9 @@ import { HOME_AGENT_TOOLS } from '~~/shared/home'
           :hydrate-on-visible="{ rootMargin: '300px' }"
         />
         <HomeWords
-          :to="tool.link.to"
+          :to="tool.docs"
           :title="tool.title"
+          :way="tool.key"
           class="text-xl"
         >
           {{ tool.body }}

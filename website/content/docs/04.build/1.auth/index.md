@@ -7,7 +7,7 @@ api: /docs/reference/api/auth
 source: src/convex/auth/index.ts
 navigation:
   title: Overview
-  icon: i-lucide-compass
+  icon: i-pixelarticons-compass
 ---
 
 Auth answers two questions for every request: who is this, and what may they do. People sign in with a code sent to their email, or with a passkey: a key their device keeps, unlocked with a fingerprint, a face or a PIN. There are no passwords, social sign-in or magic links ([why](/docs/start/concepts/principles#email-codes-and-passkeys-only)). Your pages and backend functions each say in one line who may use them.
@@ -70,27 +70,27 @@ Production needs three things from you:
 ## Where to go next
 
 ::card-group
-  :::card{icon="i-lucide-log-in" title="Sign users in" to="/docs/build/auth/sign-in"}
+  :::card{icon="i-pixelarticons-login" title="Sign users in" to="/docs/build/auth/sign-in"}
   Codes, passkeys and the session in your pages. Then [your own sign-in page](/docs/build/auth/sign-in/custom-page) and [bot checks](/docs/build/auth/sign-in/bots).
   :::
 
-  :::card{icon="i-lucide-lock-keyhole" title="Control access" to="/docs/build/auth/access"}
+  :::card{icon="i-pixelarticons-lock" title="Control access" to="/docs/build/auth/access"}
   Roles, [page rules](/docs/build/auth/access/pages), [function builders](/docs/build/auth/access#protect-backend-functions) and [a recent sign-in](/docs/build/auth/access/step-up) for sensitive actions.
   :::
 
-  :::card{icon="i-lucide-circle-user" title="Accounts" to="/docs/build/auth/accounts"}
+  :::card{icon="i-pixelarticons-avatar-circle" title="Accounts" to="/docs/build/auth/accounts"}
   Profiles, [passkeys and devices](/docs/build/auth/accounts#manage-passkeys-and-sessions), [export and deletion](/docs/build/auth/accounts/data), and [consents](/docs/build/auth/accounts/consents).
   :::
 
-  :::card{icon="i-lucide-users" title="Workspaces" to="/docs/build/auth/workspaces"}
+  :::card{icon="i-pixelarticons-users" title="Workspaces" to="/docs/build/auth/workspaces"}
   Shared spaces with invitations, members and built-in roles.
   :::
 
-  :::card{icon="i-lucide-user-cog" title="Admin console" to="/docs/build/auth/admin"}
+  :::card{icon="i-pixelarticons-crown" title="Admin console" to="/docs/build/auth/admin"}
   Every account and workspace at `/admin`, the [activity trail](/docs/build/auth/admin/audit-log), and [tabs of your own](/docs/build/auth/admin#add-your-own-admin-tabs).
   :::
 
-  :::card{icon="i-lucide-settings-2" title="Set up and hooks" to="/docs/build/auth/setup"}
+  :::card{icon="i-pixelarticons-key" title="Set up and hooks" to="/docs/build/auth/setup"}
   The `auth` key of `defineBackend`: who may sign in, and your code when an account is created or deleted.
   :::
 ::

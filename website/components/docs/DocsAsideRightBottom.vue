@@ -26,7 +26,7 @@ const related = computed(() => {
   return (page.value?.related ?? []).map(path => ({
     label: pages.find(item => item.path === path)?.title ?? path,
     to: path,
-    icon: 'i-lucide-arrow-right',
+    icon: 'i-pixelarticons-arrow-right',
   }))
 })
 
@@ -34,7 +34,7 @@ const showExplainWithAi = computed(() => {
   return isEnabled.value && appConfig.assistant?.explainWithAi === true && !isStudioExpanded.value
 })
 
-const explainIcon = computed(() => appConfig.assistant?.icons?.explain || 'i-lucide-brain')
+const explainIcon = computed(() => appConfig.assistant?.icons?.explain || 'i-pixelarticons-lightbulb')
 
 /** The groups the block shows, in order; each opens with a separator, but a standalone block's first. */
 const groups = computed(() => [

@@ -20,6 +20,7 @@ import * as shared from '../../website/shared/console'
 import { AGENT_PROVIDERS } from '../../website/shared/agent-links'
 import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_AGENTS, HOME_CALLS, HOME_CAPABILITIES, HOME_FEATURES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_GROUPS, HOME_MCP_TOOLS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_SKILLS, HOME_TALLY, HOME_WIRES, inWords } from '../../website/shared/home'
 import { CONSOLE_RUNS, consoleCommand, type ConsoleRun } from '../../website/shared/console'
+import { SESSIONS } from '../../website/shared/home-sessions'
 import * as pixels from '../../website/shared/pixels'
 import { CAPABILITY_ICONS, PASSKEY_ICON } from '../../website/shared/pixels'
 import { CAPABILITY_MOTION } from '../../website/shared/pixel-motion'
@@ -112,8 +113,12 @@ describe('the console', () => {
     expect(CONSOLE_RUNS.map(run => run.capability)).toEqual(['auth', 'billing', 'email', 'ai', 'protection', 'monitoring'])
   })
 
-  it('says of every clean run what is in order, and of the others leaves it to the finding', () => {
-    for (const run of CONSOLE_RUNS) expect(Boolean(run.clear), run.capability).toBe(run.lines.every(line => line.status === 'pass'))
+  // The terminal opens on the run with something to do, so there has to be one,
+  // and a clean one beside it to show what the end of the work looks like.
+  it('has a run with a finding, and its fix, and clean ones', () => {
+    const findings = CONSOLE_RUNS.flatMap(run => run.lines.filter(line => line.status !== 'pass'))
+    expect(findings).toHaveLength(1)
+    expect(findings[0]!.fixHint).toBeTruthy()
   })
 })
 
@@ -134,21 +139,28 @@ const commandLine = () => ({
 
 describe('the doctor on its glass', () => {
   const words = (html: string) => withoutComments(html).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
+    .replaceAll('&#39;', '\'').replaceAll('&quot;', '"').replaceAll('&amp;', '&')
 
-  it('shows how many checks passed, and the finding with its fix', async () => {
-    const billing = CONSOLE_RUNS.find(run => run.capability === 'billing')!
-    const finding = billing.lines.find(line => line.status !== 'pass')!
-    const html = words(await renderConsole('billing'))
-    expect(html).toContain(`${billing.lines.length - 1}/${billing.lines.length} 1 to do`)
-    expect(html).toContain(finding.title)
-    expect(html).toContain(finding.fixHint!.replaceAll('`', '').replaceAll('\'', '&#39;').slice(0, 20))
+  // The page is served with the run already out, and it is the terminal's own
+  // words: the command, every line, and the summary, which `the console` above
+  // holds to what the doctor prints.
+  it.each(CONSOLE_RUNS.map(run => [run.capability, run] as const))('%s: prints the command and what it answers, word for word', async (capability, run) => {
+    const said = words(await renderConsole(capability, [run]))
+    expect(said).toContain(`${consoleCommand(run)} `)
+    const plain = transcript(run).map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean)
+    let from = 0
+    for (const line of plain) {
+      const at = said.indexOf(line, from)
+      expect(at, line).toBeGreaterThan(-1)
+      from = at + line.length
+    }
   })
 
-  it('says a clean run is clear', async () => {
-    const auth = CONSOLE_RUNS.find(run => run.capability === 'auth')!
-    const html = words(await renderConsole('auth', [auth]))
-    expect(html).toContain(`${auth.lines.length}/${auth.lines.length} All clear`)
-    expect(html).toContain(auth.clear!)
+  // One colour to a screen: amber is the glass's, never a line's.
+  it('turns the whole device amber for a finding, and stays green for a clean run', async () => {
+    const lit = async (capability: string) => (await renderConsole(capability)).match(/class="[^"]*\blcd-warn\b[^"]*"/g)?.length ?? 0
+    expect(await lit('billing')).toBe(2)
+    expect(await lit('auth')).toBe(0)
   })
 })
 
@@ -216,7 +228,7 @@ describe('the sections around the console', () => {
     expect(source).not.toMatch(/<style\b|text-transform|\buppercase\b|letter-spacing|tracking-/)
     const classes = [...source.matchAll(/\sclass="([^"]*)"/g)].flatMap(([, list]) => list!.split(/\s+/))
     expect(classes.filter(name => LEGACY.includes(name))).toEqual([])
-    expect(/<Lcd\b|<HomeInstrument\b|<LazyHomeAgentSession\b/.test(source) || classes.includes('lcd'), 'shows a screen').toBe(true)
+    expect(/<Lcd\b|<HomeInstrument\b|<LazyHomeAgentSession\b/.test(source) || classes.some(name => name === 'lcd' || name === 'keycap'), 'shows a screen, or the services as keys').toBe(true)
     expect(source.includes('<HomeSectionHead') || /<h2 [\s\S]*?class="px block"/.test(source), 'has its title').toBe(true)
   })
 })
@@ -398,9 +410,23 @@ describe('the figures and the commands', () => {
   it('offer the install by an agent on the first screen, with a key for each and the prompt for any other', () => {
     const hero = read('website/components/home/Hero.vue')
     expect(hero).toContain('<HomeAgentKeys')
-    expect(hero).toContain(':text="AGENT_PROMPT"')
+    expect(hero).toContain('<HomePromptLine')
+    expect(read('website/components/home/PromptLine.vue')).toContain(':text="AGENT_PROMPT"')
     const links = new Set(AGENT_PROVIDERS.map(provider => provider.agent))
     for (const { name } of HOME_AGENTS) expect(links).toContain(name)
+  })
+
+  // What the agent on the screen does is what the docs tell it to: a task
+  // skill, the docs' own lines in order on one page, and a check that says
+  // something about them.
+  it.each(SESSIONS.map(session => [session.key, session] as const))('%s: plays a session the docs would write', (_key, session) => {
+    expect(HOME_SKILLS).toContain(session.skill)
+    const pages = walk('website/content/docs', ['.md']).map(file => read(file).split('\n').map(line => line.trim()))
+    const written = session.wrote.map(line => line.trim())
+    const inOrder = (page: string[]) => written.reduce((from, line) => from < 0 ? -1 : page.findIndex((text, index) => index >= from && text.includes(line)) + 1 || -1, 0) > 0
+    expect(pages.some(inOrder), written.join(' ⏎ ')).toBe(true)
+    const [, only] = session.check.match(/^doctor(?: --only (\w+))?$/)!
+    if (only) expect(CONSOLE_RUNS.map(run => run.capability)).toContain(only)
   })
 
   it('run commands the CLI has', () => {
@@ -413,7 +439,7 @@ describe('the figures and the commands', () => {
 
   it('link to docs that exist', () => {
     const links = [
-      ...HOME_AGENT_TOOLS.map(tool => tool.link.to),
+      ...HOME_AGENT_TOOLS.map(tool => tool.docs),
       ...HOME_FEATURES.map(feature => feature.docs),
       ...HOME_WIRES.map(wire => wire.docs),
       ...walk('website/components/home', ['.vue']).flatMap(file => [...read(file).matchAll(/\sto="(\/docs\/[^"]+)"/g)].map(([, to]) => to!)),

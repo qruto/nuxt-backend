@@ -107,7 +107,7 @@ const links = computed(() => useFts
     :transition="false"
     placeholder="Search the docs"
     :ui="{
-      modal: 'search-screen lcd lcd-page menu [--lcd-cast:0_24px_60px_light-dark(rgb(16_37_26/0.14),rgb(0_0_0/0.45))] fixed! top-3 -translate-y-0! origin-top will-change-transform sm:top-[9dvh] divide-(--ok-lit)/18',
+      modal: 'search-screen lcd menu [--lcd-cast:0_24px_60px_light-dark(rgb(9_74_38/0.14),rgb(0_0_0/0.45))] fixed! top-3 -translate-y-0! origin-top will-change-transform sm:top-[9dvh] divide-(--ok-lit)/18',
       input: 'h-16 [&>input]:h-16 [&>input]:font-(family-name:--font-lcd) [&>input]:text-2xl [&>input]:font-bold [&>input]:tracking-[0.04em] [&>input]:text-(--ok-lit) [&>input]:caret-(--ok-lit) [&>input]:placeholder:text-(--ok-lit)/75',
       label: 'stamp text-(--lcd-ink)!',
       itemLabel: 'text-base',

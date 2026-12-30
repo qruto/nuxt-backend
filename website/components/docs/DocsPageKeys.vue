@@ -16,7 +16,7 @@ const keys = computed(() => pageKeys(props.page))
 const status = usePlaygroundStatus()
 
 const LED = { live: 'ok', down: 'err', unknown: 'ok' } as const
-const ICON = { api: 'i-lucide-book-open', source: 'i-simple-icons-github' } as const
+const ICON = { api: 'i-pixelarticons-book-open', source: 'i-simple-icons-github' } as const
 </script>
 
 <template>

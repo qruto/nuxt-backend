@@ -3,11 +3,14 @@ import { HOME_WIRES, inWordsCapitalized } from '~~/shared/home'
 
 /**
  * The one file a reader writes, and what each line of it brings: the code at
- * a size that reads across a room, and a screen that says one thing in one
- * large figure with a book that opens the page about it (Manual.vue). Pick a
- * line in the code, or by its small key over the figure, which is what the
- * keyboard has. Every line's words are laid in one place, the longest of them giving
- * it its size, so nothing moves from one line to the next. The rest of the folder, and every function by name, are the docs'.
+ * a size that reads across a room, and beside it a readout of the line picked:
+ * how many things it brings, and what they are, a row each. A group of
+ * functions has a cell per function, so the longest bar is the largest group;
+ * a key or a builder has what it is for. Pick a line in the code, or by its
+ * small key over the figure, which is what the keyboard has. Every line's
+ * readout is laid in one place, the longest of them giving it its size, so
+ * nothing moves from one line to the next. Every function by name is the
+ * docs', behind the key at the foot (Manual.vue).
  * A phone shows the three lines alone, without the imports over them.
  * The code is the block's slot: the starter's `backend.ts` without its
  * comments, which `pnpm docs:lookups` writes into content/index.md, coloured
@@ -43,16 +46,16 @@ watch(at, light, { flush: 'post' })
       Pick one to see what it does.
     </HomeSectionHead>
 
-    <div class="rise socket lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+    <div class="rise socket lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
       <div
         ref="code"
-        class="lines grid min-w-0 rounded-(--lcd-r) lg:[--bottom:var(--corner)] lg:[--end:var(--joint)] max-sm:[&_button]:hidden [&_.code-plate]:hidden [&_[data-wire]]:cursor-pointer [&_pre]:h-full [&_pre]:rounded-[inherit]! [&_pre]:[--lcd-rim:0px]! [&_pre]:px-2! [&_pre]:py-6! [&_pre]:text-xs [&_pre]:leading-[2] sm:[&_pre]:px-6! sm:[&_pre]:py-9! sm:[&_pre]:text-sm sm:[&_pre]:leading-[2.3] xl:[&_pre]:text-base max-sm:[&_.line:not([data-wire])]:hidden [&>div]:my-0! [&>div]:h-full [&>div]:rounded-[inherit]"
+        class="lines grid min-w-0 rounded-(--lcd-r) lg:[--bottom:var(--corner)] lg:[--end:var(--joint)] max-sm:[&_button]:hidden [&_.code-plate]:hidden [&_[data-wire]]:cursor-pointer [&_pre]:h-full [&_pre]:rounded-[inherit]! [&_pre]:[--lcd-rim:0px]! [&_pre]:px-2! [&_pre]:py-6! [&_pre]:text-xs [&_pre]:leading-[2] sm:[&_pre]:px-6! sm:[&_pre]:py-9! sm:[&_pre]:text-sm sm:[&_pre]:leading-[2.3] lg:[&_pre]:leading-[3.1] xl:[&_pre]:text-base max-sm:[&_.line:not([data-wire])]:hidden [&>div]:my-0! [&>div]:h-full [&>div]:rounded-[inherit]"
         @click="pick"
       >
         <slot />
       </div>
 
-      <div class="lcd grid min-h-64 grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] gap-9 p-6 sm:p-9 lg:min-h-96 lg:[--start:var(--joint)] lg:[--top:var(--corner)]">
+      <div class="lcd grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] gap-7 p-6 sm:p-8 lg:[--start:var(--joint)] lg:[--top:var(--corner)]">
         <div
           class="flex flex-wrap gap-2 [--k-h:36px] [--k-px:13px] [--k-r:var(--r-sm)]"
           role="group"
@@ -71,29 +74,46 @@ watch(at, light, { flush: 'post' })
         </div>
 
         <div
-          class="grid grid-rows-[1fr_auto] *:[grid-area:1/1/3/2]"
+          class="grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto] *:[grid-area:1/1/4/2]"
           role="status"
         >
           <div
             v-for="(entry, index) in HOME_WIRES"
             :key="entry.unit"
-            class="grid grid-rows-subgrid gap-8 transition-opacity duration-200"
+            class="grid grid-cols-[minmax(0,1fr)] grid-rows-subgrid gap-6 transition-opacity duration-200"
             :class="{ 'invisible opacity-0': index !== at }"
           >
-            <p class="grid content-start gap-2">
-              <span class="px px-big text-[clamp(6.5rem,13vw,10.5rem)] leading-[0.76]">{{ entry.count }}</span>
-              <span class="px text-4xl leading-none">{{ entry.unit }}</span>
+            <p class="flex items-end gap-4">
+              <span class="px px-big text-[clamp(5rem,9vw,7.5rem)] leading-[0.76]">{{ entry.count }}</span>
+              <span class="px text-3xl leading-[0.8]">{{ entry.unit }}</span>
             </p>
-            <div class="flex items-start justify-between gap-6">
-              <p class="max-w-[34ch] text-base leading-snug text-(--lcd-ink) text-pretty">
-                {{ entry.what }}
-              </p>
-              <HomeManual
-                :to="entry.docs"
-                :about="entry.about"
-                class="self-end"
-              />
-            </div>
+            <ul class="grid content-start gap-y-2 text-sm leading-snug text-(--lcd-ink) [--cell:2px] sm:[--cell:4px]">
+              <li
+                v-for="part in entry.parts"
+                :key="part.name"
+                class="grid items-center gap-x-3 sm:gap-x-4"
+                :class="'count' in part ? 'grid-cols-[minmax(0,1fr)_calc(var(--cell)*30)_1.4rem]' : 'grid-cols-[4.6rem_minmax(0,1fr)]'"
+              >
+                <template v-if="'count' in part">
+                  <span class="truncate">{{ part.name }}</span>
+                  <span
+                    class="h-2.5 w-[calc(var(--cell)*var(--count))] bg-[repeating-linear-gradient(90deg,var(--ok-lit)_0_calc(var(--cell)*0.75),transparent_0_var(--cell))]"
+                    :style="{ '--count': part.count }"
+                    aria-hidden="true"
+                  />
+                  <span class="px -translate-y-px text-end text-lg leading-none">{{ part.count }}</span>
+                </template>
+                <template v-else>
+                  <span class="px text-xl leading-none">{{ part.name }}</span>
+                  <span>{{ part.what }}</span>
+                </template>
+              </li>
+            </ul>
+            <HomeManual
+              :to="entry.docs"
+              :way="entry.key"
+              class="mt-1"
+            />
           </div>
         </div>
       </div>

@@ -133,7 +133,7 @@ const editLink = computed(() => {
             color="neutral"
             :to="editLink"
             target="_blank"
-            icon="i-lucide-pen"
+            icon="i-pixelarticons-edit"
             :ui="{ leadingIcon: 'size-4' }"
           >
             {{ t('docs.edit') }}
@@ -145,7 +145,7 @@ const editLink = computed(() => {
               color="neutral"
               :to="`${github.url}/issues/new/choose`"
               target="_blank"
-              icon="i-lucide-alert-circle"
+              icon="i-pixelarticons-warning-diamond"
               :ui="{ leadingIcon: 'size-4' }"
             >
               {{ t('docs.report') }}

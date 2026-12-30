@@ -24,15 +24,12 @@ export interface ConsoleRun {
   /** Where the docs of that capability start. */
   docs: string
   lines: ConsoleLine[]
-  /** What a clean run says, for a reader. */
-  clear?: string
 }
 
 export const CONSOLE_RUNS: ConsoleRun[] = [
   {
     capability: 'auth',
     label: 'Auth',
-    clear: 'The keys, the addresses and the page paths agree.',
     docs: '/docs/build/auth',
     lines: [
       { id: 'auth-secret', status: 'pass', title: 'Auth secret', message: 'AUTH_SECRET is set on the deployment (its value is not visible here).' },
@@ -63,7 +60,6 @@ export const CONSOLE_RUNS: ConsoleRun[] = [
   {
     capability: 'email',
     label: 'Email',
-    clear: 'The key, the sender and the webhooks are set.',
     docs: '/docs/build/email',
     lines: [
       { id: 'email-transport', status: 'pass', title: 'Email transport', message: 'EMAIL_API_KEY set on the deployment — transactional email is on.' },
@@ -77,7 +73,6 @@ export const CONSOLE_RUNS: ConsoleRun[] = [
   {
     capability: 'ai',
     label: 'AI',
-    clear: 'The model access, the moderation and the stream are ready.',
     docs: '/docs/build/ai',
     lines: [
       { id: 'deployment-ai-gateway-api-key', status: 'pass', title: 'Deployment AI_GATEWAY_API_KEY', message: 'AI_GATEWAY_API_KEY is not set, and no backend file names a provider/model id that needs a model route.' },
@@ -96,7 +91,6 @@ export const CONSOLE_RUNS: ConsoleRun[] = [
   {
     capability: 'protection',
     label: 'Protection',
-    clear: 'Ready for development. Before a launch, --prod asks for a bot check.',
     docs: '/docs/build/auth/sign-in/bots',
     lines: [
       { id: 'bot-protection', status: 'pass', title: 'Bot protection', message: 'No bot check on this development deployment; production needs one (doctor --prod says so).' },
@@ -107,7 +101,6 @@ export const CONSOLE_RUNS: ConsoleRun[] = [
   {
     capability: 'monitoring',
     label: 'Monitoring',
-    clear: 'In development, errors go to a log on your machine.',
     docs: '/docs/operate/monitoring',
     lines: [
       { id: 'deployment-monitoring-dsn', status: 'pass', title: 'Deployment MONITORING_DSN', message: 'MONITORING_DSN is not set on this dev deployment: the backend reports nothing, and the dev server\'s local error log stands in.' },

@@ -161,7 +161,7 @@ usePlayOnce(root, {
                 />
               </svg>
               <UIcon
-                :name="step === 'read' ? 'i-lucide-check' : 'i-lucide-fingerprint'"
+                :name="step === 'read' ? 'i-pixelarticons-check' : 'i-pixelarticons-key-solid'"
                 class="size-13"
               />
             </span>
@@ -192,7 +192,7 @@ usePlayOnce(root, {
             @click="usePasskey"
           >
             <UIcon
-              name="i-lucide-fingerprint"
+              name="i-pixelarticons-key-solid"
               class="size-10"
             />Passkey
           </button>

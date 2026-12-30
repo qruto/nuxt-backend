@@ -231,6 +231,13 @@
      components (the module maps `--bk-edge` onto it): the site's stronger
      edge, so a control's outline stays visible on the ground. */
   --ui-border: var(--edge-hi);
+  /* Its tints and its other hairlines, by day in the green of the site's own
+     edges and wells: the ramp's pale steps are grey beside them. */
+  --ui-bg-muted: light-dark(var(--key-lo), var(--color-zinc-800));
+  --ui-bg-elevated: light-dark(var(--slot-far), var(--color-zinc-800));
+  --ui-bg-accented: light-dark(var(--slot-near), var(--color-zinc-700));
+  --ui-border-muted: light-dark(var(--edge), var(--color-zinc-700));
+  --ui-border-accented: light-dark(var(--seam), var(--color-zinc-700));
 }
 
 /* Bridge: the `light-dark()` tokens follow the scheme Docus's color mode
@@ -416,7 +423,7 @@ form.pointer-events-none {
     box-shadow:
       inset 0 1px 0 light-dark(#fff, rgb(255 255 255 / 0.08)),
       0 0 0 1px var(--seam),
-      0 10px 28px light-dark(rgb(16 37 26 / 0.16), rgb(0 0 0 / 0.5));
+      0 10px 28px light-dark(rgb(9 74 38 / 0.16), rgb(0 0 0 / 0.5));
     outline-offset: 2px;
 
     &:focus-visible { outline: 2px solid var(--focus); }
@@ -463,7 +470,7 @@ form.pointer-events-none {
 :root[data-pm='aube'] [data-pm-option='aube'],
 :root[data-pm='nub'] [data-pm-option='nub'],
 :root[data-pm='upm'] [data-pm-option='upm'] {
-  transform: translateY(var(--k-drop, 2px));
+  transform: translateY(var(--k-drop, 1px));
   background: var(--k-face-down, var(--key-down));
   box-shadow: var(--k-shadow-down, var(--key-shadow-down));
   color: var(--k-ink-current, var(--ok));
@@ -512,8 +519,8 @@ html.qa-contrast :is(.emb-sm, kbd) { text-shadow: none; }
    control latches INTO the material; hover = a hairline lift. The link
    ships a `::before` background layer (inset, z-[-1], rounded) we carve.
    The green active label stays crisp on the pressed slot — a signal is
-   never engraved. Beside it runs the link's `::after`, a lamp's tube: it
-   lights from its middle out under the pointer, and stays lit beside the
+   never engraved. Beside it runs the link's `::after`, a lit `strip`: it
+   comes on from its middle out under the pointer, and stays lit beside the
    page the reader is on. */
 aside nav a { transition: color 0.18s var(--ease-out); }
 aside nav a:hover::before {
@@ -525,15 +532,14 @@ aside nav a.text-primary::before {
   box-shadow: var(--inset-1);
 }
 aside nav a::after, [data-menu-item] > a::after {
+  @apply strip;
   content: "";
   position: absolute;
-  border-radius: 3px;
-  background: var(--ok-lit);
-  box-shadow: 0 0 6px var(--ok-bloom), 0 0 16px color-mix(in srgb, var(--ok-bloom) 70%, transparent);
   opacity: 0;
   transition: scale 0.26s var(--ease-out), opacity 0.16s ease;
 }
 aside nav li li a::after {
+  --strip-axis: 90deg;
   inset: 4px auto 4px -7px;
   width: 3px;
   scale: 1 0;
@@ -541,9 +547,9 @@ aside nav li li a::after {
 aside nav a:hover::after { opacity: 0.7; scale: 1 0.5; }
 aside nav a.text-primary::after { opacity: 1; scale: 1; }
 
-/* The docs' tabs, in the header: the same tube, under each. */
+/* The docs' tabs, in the header: the same strip, on the seam under each. */
 [data-menu-item] > a::after {
-  inset: auto 10px -9px;
+  inset: auto 10px -10px;
   height: 3px;
   scale: 0 1;
 }
@@ -578,7 +584,7 @@ aside nav a.text-primary::after { opacity: 1; scale: 1; }
   --bk-background-control: var(--key-face);
   --bk-shadow-control: var(--key-shadow);
   --bk-shadow-control-active: var(--key-shadow-down);
-  --bk-offset-control-active: 0 2px;
+  --bk-offset-control-active: 0 1px;
   /* The one main button is the GO key, lettered in its own ink. */
   --bk-background-accent: linear-gradient(180deg, var(--go-hi), var(--go-lo));
   --bk-on-accent: var(--go-ink);

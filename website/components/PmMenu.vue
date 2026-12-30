@@ -52,7 +52,7 @@ const early = useEarlyPress('package-manager', () => {
         class="size-3.5"
       />{{ name }}</span></span>
       <UIcon
-        name="i-lucide-chevrons-up-down"
+        name="i-pixelarticons-chevrons-vertical"
         class="size-3 opacity-70"
         aria-hidden="true"
       />

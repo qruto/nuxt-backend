@@ -114,7 +114,7 @@ usePlayOnce(root, {
               :aria-label="`Send as ${PEOPLE[screen]}`"
             >
               <UIcon
-                name="i-lucide-arrow-up"
+                name="i-pixelarticons-arrow-up"
                 class="size-4.5"
               />
             </button>

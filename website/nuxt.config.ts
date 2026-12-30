@@ -80,7 +80,9 @@ export default defineNuxtConfig({
   $development: {
     extends: ['./dev'],
   },
-  devtools: { enabled: true },
+  // Not on the shared address (`pnpm dev:lan`): the dock asks every browser to
+  // be let in, and a tablet that isn't gets a chip saying "Unauthorized".
+  devtools: { enabled: !process.env.PORTLESS_LAN },
   app: {
     head: {
       meta: [

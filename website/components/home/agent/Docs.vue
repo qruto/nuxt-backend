@@ -28,7 +28,7 @@ const turned = ref(false)
           :class="turned ? 'bg-(--ok) text-(--on-ok)' : 'text-(--ok)'"
         >.md</span>
         <UIcon
-          name="i-lucide-refresh-cw"
+          name="i-pixelarticons-reload"
           class="ms-auto size-4 shrink-0 transition-transform duration-500"
           :class="{ 'rotate-180': turned }"
         />

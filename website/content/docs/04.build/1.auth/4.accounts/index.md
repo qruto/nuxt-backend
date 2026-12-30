@@ -8,7 +8,7 @@ api: /docs/reference/api/composables#useemailchange
 source: src/runtime/auth/components/account/ProfileSettings.vue
 navigation:
   title: Profile
-  icon: i-lucide-circle-user
+  icon: i-pixelarticons-avatar-circle
 ---
 
 People can look after their own account without writing to you. A new app already has two pages for it:

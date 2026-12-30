@@ -105,10 +105,10 @@ export function badgeStatus(page: Record<string, unknown>): void {
 }
 
 /** The callout a planned page opens with, as a parsed node. */
-export const PLANNED_CALLOUT = ['callout', { icon: 'i-lucide-hammer', color: 'neutral' }, ['p', {}, ['strong', {}, 'Planned.'], ` ${PLANNED_NOTE} The `, ['a', { href: FEATURE_MAP }, 'Feature map'], ' shows what is built.']] as const
+export const PLANNED_CALLOUT = ['callout', { icon: 'i-pixelarticons-tools', color: 'neutral' }, ['p', {}, ['strong', {}, 'Planned.'], ` ${PLANNED_NOTE} The `, ['a', { href: FEATURE_MAP }, 'Feature map'], ' shows what is built.']] as const
 
 /** The callout a changing page opens with, as a parsed node, naming the unit that brings the code to it. */
-export const changingCallout = (unit: string) => ['callout', { icon: 'i-lucide-git-compare-arrows', color: 'warning' }, ['p', {}, ['strong', {}, 'Changing.'], ` ${changingNote(unit)} The `, ['a', { href: FEATURE_MAP }, 'Feature map'], ' shows what each unit changes.']] as const
+export const changingCallout = (unit: string) => ['callout', { icon: 'i-pixelarticons-sync', color: 'warning' }, ['p', {}, ['strong', {}, 'Changing.'], ` ${changingNote(unit)} The `, ['a', { href: FEATURE_MAP }, 'Feature map'], ' shows what each unit changes.']] as const
 
 /** The callout a page's release marker opens it with, if it has one. */
 function markerCallout(page: { status?: unknown, changedBy?: unknown }): readonly unknown[] | undefined {

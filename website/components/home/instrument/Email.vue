@@ -60,7 +60,7 @@ usePlayOnce(root, { blank: () => (stops.value = READERS.map(() => 0)), play: () 
       >
         <p class="flex items-center gap-3">
           <UIcon
-            name="i-lucide-cloud-rain"
+            name="i-pixelarticons-cloud"
             class="size-6"
           /><span class="px text-3xl leading-none">Panels</span>
           <Key
@@ -71,7 +71,7 @@ usePlayOnce(root, { blank: () => (stops.value = READERS.map(() => 0)), play: () 
           >
             <UIcon
               v-if="!moving"
-              name="i-lucide-send"
+              name="i-pixelarticons-send"
               class="size-3.5"
             />Send
           </Key>

@@ -9,7 +9,7 @@ api: /docs/reference/api/ai
 source: src/convex/ai/models.ts
 navigation:
   title: Models
-  icon: i-lucide-boxes
+  icon: i-pixelarticons-cpu
 ---
 
 You name a model as `provider/model`, such as `openai/gpt-5-mini` or `anthropic/claude-sonnet-5.6`. The same code works for all of them, so you can switch by changing the name.

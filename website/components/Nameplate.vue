@@ -17,7 +17,7 @@ const props = withDefaults(defineProps<{
 
 <template>
   <span class="inline-flex min-w-0 items-center gap-2.5">
-    <Mark class="size-8 flex-none" />
+    <Mark />
     <span
       class="grid min-w-0 gap-1"
       :class="{ 'max-[520px]:sr-only': props.compact }"

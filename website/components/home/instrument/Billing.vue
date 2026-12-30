@@ -81,7 +81,7 @@ function refill() {
             @click="refill"
           >
             <UIcon
-              name="i-lucide-plus"
+              name="i-pixelarticons-plus"
               class="size-5"
             />
           </button>
@@ -142,7 +142,7 @@ function refill() {
         >
           <UIcon
             v-if="!busy"
-            name="i-lucide-image"
+            name="i-pixelarticons-image"
             class="size-4"
           />Make a picture
         </Key>
@@ -151,7 +151,7 @@ function refill() {
           @click="draw(false)"
         >
           <UIcon
-            name="i-lucide-undo-2"
+            name="i-pixelarticons-undo"
             class="size-4"
           />Stop half way
         </Key>

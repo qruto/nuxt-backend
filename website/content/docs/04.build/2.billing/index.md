@@ -7,7 +7,7 @@ api: /docs/reference/api/billing
 source: src/convex/billing/index.ts
 navigation:
   title: Overview
-  icon: i-lucide-compass
+  icon: i-pixelarticons-compass
 ---
 
 You write what you sell in one file. A command pushes it to your payment provider, and your app has a pricing page, a checkout and a live balance:
@@ -106,31 +106,31 @@ Generated from the code, each name linked to its reference:
 ## In this section
 
 ::card-group
-  :::card{icon="i-lucide-plug" title="Set up billing" to="/docs/build/billing/setup"}
+  :::card{icon="i-pixelarticons-plug" title="Set up billing" to="/docs/build/billing/setup"}
   Turn it on, decide who pays and who may buy, and go live.
   :::
 
-  :::card{icon="i-lucide-file-code-2" title="Define and sync your catalog" to="/docs/build/billing/catalog"}
+  :::card{icon="i-pixelarticons-notebook" title="Define and sync your catalog" to="/docs/build/billing/catalog"}
   Plans, packs, features and limits in one file.
   :::
 
-  :::card{icon="i-lucide-tags" title="Customize the pricing page" to="/docs/build/billing/pricing-page"}
+  :::card{icon="i-pixelarticons-label-alt-multiple" title="Customize the pricing page" to="/docs/build/billing/pricing-page"}
   The ready-made page, or one of your own.
   :::
 
-  :::card{icon="i-lucide-credit-card" title="Manage subscriptions" to="/docs/build/billing/subscriptions"}
+  :::card{icon="i-pixelarticons-credit-card" title="Manage subscriptions" to="/docs/build/billing/subscriptions"}
   Checkout, plan changes, paid features, limits and invoices.
   :::
 
-  :::card{icon="i-lucide-coins" title="Sell credits and top-ups" to="/docs/build/billing/credits"}
+  :::card{icon="i-pixelarticons-coins" title="Sell credits and top-ups" to="/docs/build/billing/credits"}
   Show a balance, sell packs, and spend from your functions.
   :::
 
-  :::card{icon="i-lucide-zap" title="React to billing events" to="/docs/build/billing/events"}
+  :::card{icon="i-pixelarticons-zap" title="React to billing events" to="/docs/build/billing/events"}
   Run your code when someone pays, and see who emails whom.
   :::
 
-  :::card{icon="i-lucide-store" title="Choose a provider" to="/docs/build/billing/providers"}
+  :::card{icon="i-pixelarticons-store" title="Choose a provider" to="/docs/build/billing/providers"}
   Polar, Stripe, Dodo or Creem: what each can do.
   :::
 ::

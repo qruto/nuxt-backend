@@ -9,7 +9,8 @@ import { GROUP_HUES, HOME_CAPABILITIES, HOME_FEATURES, isExperimental } from '~~
  * far away. Every one is
  * built the same way, so two of a row share every line. A screen is lit in
  * the colour of its group, as its icon is on the first screen and its
- * service in the next section (Capabilities.vue).
+ * service in the next section (Capabilities.vue), and so are its title and
+ * the key that opens its docs.
  */
 const ORDER = ['auth', 'billing', 'ai', 'flags', 'email', 'data'] as const
 const panels = ORDER.map(capability => ({
@@ -33,14 +34,13 @@ const panels = ORDER.map(capability => ({
         v-for="panel in panels"
         :key="panel.capability"
         class="rise grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--space-part) lg:row-span-2 lg:grid-rows-subgrid"
+        :class="panel.hue"
       >
-        <HomeInstrument
-          :capability="panel.capability"
-          :class="panel.hue"
-        />
+        <HomeInstrument :capability="panel.capability" />
         <HomeWords
           :to="panel.docs"
           :title="panel.title"
+          :way="panel.key"
           class="text-2xl"
         >
           <template

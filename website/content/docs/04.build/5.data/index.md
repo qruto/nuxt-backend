@@ -5,7 +5,7 @@ kind: landing
 playground: /playground/strips
 navigation:
   title: Overview
-  icon: i-lucide-database
+  icon: i-pixelarticons-database
 ---
 
 Here you build your app's own features. You describe a table, write a function that reads it, and show the result on a page. When the data changes, every open page changes with it.
@@ -35,27 +35,27 @@ Your database and your functions run on [Convex](/docs/build/data/convex). You d
 Read the first two in order, and the others when you need them:
 
 ::card-group
-  :::card{icon="i-lucide-table-2" title="Your data" to="/docs/build/data/your-data"}
+  :::card{icon="i-pixelarticons-table" title="Your data" to="/docs/build/data/your-data"}
   Add a table, and functions that only let the right people in.
   :::
 
-  :::card{icon="i-lucide-zap" title="Query and update data" to="/docs/build/data/read-write"}
+  :::card{icon="i-pixelarticons-zap" title="Query and update data" to="/docs/build/data/read-write"}
   Live reads, writes, long lists, search, and a dropped connection.
   :::
 
-  :::card{icon="i-lucide-server" title="Render data on the server" to="/docs/build/data/read-write/server-rendering"}
+  :::card{icon="i-pixelarticons-server" title="Render data on the server" to="/docs/build/data/read-write/server-rendering"}
   Pages that arrive with their data, and then go live.
   :::
 
-  :::card{icon="i-lucide-octagon-alert" title="Handle errors" to="/docs/build/data/read-write/errors"}
+  :::card{icon="i-pixelarticons-warning-diamond" title="Handle errors" to="/docs/build/data/read-write/errors"}
   Why a call was refused, and what to offer instead.
   :::
 
-  :::card{icon="i-lucide-sigma" title="Keep counts and sums" to="/docs/build/data/read-write/aggregates"}
+  :::card{icon="i-pixelarticons-calculator" title="Keep counts and sums" to="/docs/build/data/read-write/aggregates"}
   Numbers that stay fast however much data you have.
   :::
 
-  :::card{icon="i-lucide-users" title="Show who is here" to="/docs/build/data/read-write/presence"}
+  :::card{icon="i-pixelarticons-users" title="Show who is here" to="/docs/build/data/read-write/presence"}
   The other people who have the same page open.
   :::
 ::
@@ -65,15 +65,15 @@ Read the first two in order, and the others when you need them:
 Photos and other files that people upload, kept beside your rows:
 
 ::card-group
-  :::card{icon="i-lucide-folder-up" title="Files" to="/docs/build/data/files"}
+  :::card{icon="i-pixelarticons-files" title="Files" to="/docs/build/data/files"}
   Keep a photo with its row, delete it with its row, and [show it](/docs/build/data/files#show-images) at the right size.
   :::
 
-  :::card{icon="i-lucide-file-check" title="Accept checked uploads" to="/docs/build/data/files/checked-uploads"}
+  :::card{icon="i-pixelarticons-image" title="Accept checked uploads" to="/docs/build/data/files/checked-uploads"}
   Sizes, types and quotas, large files, and a ready-made field.
   :::
 
-  :::card{icon="i-lucide-link" title="Share by link" to="/docs/build/data/files/share-links"}
+  :::card{icon="i-pixelarticons-link" title="Share by link" to="/docs/build/data/files/share-links"}
   A public page for one row, that its owner turns on and off.
   :::
 ::
@@ -83,19 +83,19 @@ Photos and other files that people upload, kept beside your rows:
 Work that nobody has to wait for:
 
 ::card-group
-  :::card{icon="i-lucide-timer" title="Background work" to="/docs/build/data/jobs"}
+  :::card{icon="i-pixelarticons-clock" title="Background work" to="/docs/build/data/jobs"}
   Run something later, on a schedule, or a few at a time.
   :::
 
-  :::card{icon="i-lucide-workflow" title="Run a durable workflow" to="/docs/build/data/jobs/workflows"}
+  :::card{icon="i-pixelarticons-git-merge" title="Run a durable workflow" to="/docs/build/data/jobs/workflows"}
   Several steps that must all happen, over minutes or days.
   :::
 
-  :::card{icon="i-lucide-arrow-right-left" title="Migrate data" to="/docs/build/data/jobs/migrations"}
+  :::card{icon="i-pixelarticons-sync" title="Migrate data" to="/docs/build/data/jobs/migrations"}
   Change rows that already exist while the app keeps running.
   :::
 
-  :::card{icon="i-lucide-hourglass" title="Delete old data on a schedule" to="/docs/build/data/retention"}
+  :::card{icon="i-pixelarticons-hourglass" title="Delete old data on a schedule" to="/docs/build/data/retention"}
   Keep rows only as long as you need them.
   :::
 ::

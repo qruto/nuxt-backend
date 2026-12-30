@@ -74,14 +74,14 @@ const picked = computed(() => skills[at.value]!)
       >
         <span
           class="grid size-10 place-items-center rounded-(--r-sm)"
-          :class="index === at ? 'bg-linear-to-b from-(--go-hi) to-(--go-lo) shadow-[inset_0_1px_0_var(--go-rim),0_2px_0_var(--go-wall)] [--glyph:var(--go-ink)]' : '[background:var(--key-face)] shadow-(--key-shadow)'"
+          :class="index === at ? 'bg-linear-to-b from-(--go-hi) to-(--go-lo) shadow-[inset_0_1px_1px_var(--go-rim),0_1px_0_var(--go-wall)] [--glyph:var(--go-ink)]' : '[background:var(--key-face)] shadow-(--key-shadow)'"
         ><HomePixels
           :icon="skill.icon"
           class="size-6"
         /></span>
         <span class="px rounded bg-(--lcd-ground) px-1 text-base leading-none">{{ skill.label }}</span>
       </button>
-      <span class="px absolute inset-x-0 bottom-2.5 mx-auto w-fit rounded-lg bg-linear-to-b from-(--go-hi) to-(--go-lo) px-3.5 py-1.5 text-lg leading-none shadow-[inset_0_1px_0_var(--go-rim),0_2px_0_var(--go-wall)] [--glyph:var(--go-ink)] [--px-glow:none]">nuxt-backend</span>
+      <span class="px absolute inset-x-0 bottom-2.5 mx-auto w-fit rounded-lg bg-linear-to-b from-(--go-hi) to-(--go-lo) px-3.5 py-1.5 text-lg leading-none shadow-[inset_0_1px_1px_var(--go-rim),0_1px_0_var(--go-wall)] [--glyph:var(--go-ink)] [--px-glow:none]">nuxt-backend</span>
     </div>
   </div>
 </template>

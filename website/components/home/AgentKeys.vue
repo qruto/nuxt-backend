@@ -5,9 +5,10 @@ import { HOME_AGENTS } from '~~/shared/home'
 /**
  * The install by an agent: a key for each one the docs name, which opens it
  * with the install prompt typed in and sends nothing. The links are the
- * Installation page's (shared/agent-links.ts), each agent's first. The default
- * slot is for a key more, the one that copies the prompt for any other agent.
- * A phone has none of these apps, so there that key is all.
+ * Installation page's (shared/agent-links.ts), each agent's first. The prompt
+ * itself is beside them, in a well with the key that copies it for any other
+ * agent (PromptLine.vue). A phone or a tablet has none of these apps, so there
+ * the well is all.
  */
 const agents = HOME_AGENTS.map(({ name, icon }) => ({ name, icon, href: AGENT_PROVIDERS.find(provider => provider.agent === name)!.links[0]!.href }))
 </script>
@@ -20,7 +21,6 @@ const agents = HOME_AGENTS.map(({ name, icon }) => ({ name, icon, href: AGENT_PR
     <li
       v-for="agent in agents"
       :key="agent.name"
-      class="pointer-coarse:hidden"
     >
       <a
         :href="agent.href"
@@ -33,6 +33,5 @@ const agents = HOME_AGENTS.map(({ name, icon }) => ({ name, icon, href: AGENT_PR
         />{{ agent.name }}
       </a>
     </li>
-    <slot />
   </ul>
 </template>

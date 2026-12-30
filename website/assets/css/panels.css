@@ -25,10 +25,10 @@
     .page { max-width: var(--measure); margin: 0 auto; display: flex; flex-direction: column; gap: 1.75rem; }
     nav a { color: inherit; }
     h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; line-height: 1.06; }
-    h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
+    h2 { color: var(--emb-ink); font-size: 1.25rem; font-weight: 700; line-height: 1.2; text-shadow: var(--emb-sm); }
     section { border-radius: var(--r-lg); padding: var(--plate); display: flex; flex-direction: column; align-items: flex-start; gap: 0.9rem; background: var(--grad-plaque); box-shadow: var(--plaque); }
     button { min-height: 2.75rem; padding: 0.5rem 1rem; border-radius: var(--r-sm); border: 1px solid var(--seam); background: var(--key-face); box-shadow: var(--key-shadow); color: var(--key-ink); font: inherit; font-weight: 600; cursor: pointer; }
-    button:active { translate: 0 2px; background: var(--key-down); box-shadow: var(--key-shadow-down); }
+    button:active { translate: 0 1px; background: var(--key-down); box-shadow: var(--key-shadow-down); }
     button.primary { background: linear-gradient(180deg, var(--go-hi), var(--go-lo)); border-color: var(--go-seam); color: var(--go-ink); font-weight: 600; }
     a.primary { display: inline-block; padding: 0.8rem 1.4rem; border-radius: var(--r-sm); border: 1px solid var(--go-seam); background: linear-gradient(180deg, var(--go-hi), var(--go-lo)); box-shadow: var(--key-shadow); color: var(--go-ink); font-weight: 600; text-decoration: none; }
     input, select { padding: 0.55rem 0.8rem; border-radius: var(--r-sm); border: 0; background: var(--well); box-shadow: var(--slot); color: inherit; font: inherit; }
@@ -102,7 +102,9 @@
 /* What Panels makes, on the free half of the glass: three frames of the
    tutorial's own idea, "A cat learns to surf". */
 @media (min-width: 64rem) {
-  [data-shell='root'] .cover { position: relative; padding-inline-end: 50%; }
+  /* Half of the glass, which stops growing at 72rem: a share of the window
+     would go on, and squeeze the title until it broke in two. */
+  [data-shell='root'] .cover { position: relative; padding-inline-end: min(50%, 36rem); }
   [data-shell='root'] .cover::before {
     content: "";
     position: absolute;
@@ -123,9 +125,59 @@
 [data-shell='root'] [data-shell='brand'] a { @apply lcd px; display: block; padding: 0.3rem 0.75rem 0.35rem; --lcd-r: var(--r-sm); --lcd-rim: 3px; font-size: 1.4rem; line-height: 1; }
 [data-shell='root'] [data-shell='nav'] { gap: 0; }
 [data-shell='root'] [data-shell='nav'] a { @apply k k-nav k-flat; }
+/* In one row with the app's name, a place is lit on the header's own seam. */
+@media (min-width: 75.01rem) { [data-shell='root'] [data-shell='nav'] a { --k-tube: 16px; } }
 [data-shell='root'] :is([data-shell='account-button'], [data-shell='switcher-button']) { border-color: var(--seam); background: var(--key-face); }
-[data-shell='root'] :is([data-shell='brand'] a, a.primary, button):hover { filter: brightness(1.08); }
-[data-shell='root'] :is([data-shell='brand'] a, a.primary, button):active { filter: brightness(0.9); }
+[data-shell='root'] :is([data-shell='brand'] a, a.primary, button):hover { filter: brightness(1.05); }
+
+/* The one main thing to press, Panels' own or a packaged page's, is the GO
+   key: the same green face, on a wall of the same green. */
+[data-shell='root'] :is(
+  .primary,
+  [data-shell='sign-in'],
+  [data-shell='create-submit'],
+  [data-auth='submit'],
+  [data-auth='passkey-sign-in'],
+  [data-auth='passkey-add'],
+  [data-reauthenticate='passkey'],
+  [data-reauthenticate='verify'],
+  [data-onboarding='next'],
+  [data-onboarding='send'],
+  [data-onboarding='accept'],
+  [data-profile='save'],
+  [data-profile='submit'],
+  [data-security='add-passkey'],
+  [data-security='passkey-only-on'],
+  [data-security='two-factor-start'],
+  [data-security='two-factor-confirm'],
+  [data-invitation='accept'],
+  [data-settings='create'],
+  [data-settings='resume'],
+  [data-settings='uncancel'],
+  [data-settings='keep-gifted'],
+  [data-settings='confirm-change'],
+  [data-settings='confirm-pause'],
+  [data-gift='send'],
+  [data-gift='claim'],
+  [data-pricing='confirm-change'],
+  [data-pricing='plan-action'][data-intent],
+  [data-upgrade='action'],
+  [data-quota='action'],
+  [data-credits='action'],
+  [data-past-due='action'],
+  [data-confirm='accept'],
+  [data-contact='submit'],
+  [data-contact='another'],
+  [data-source='submit'],
+  [data-access='home']
+):not([data-intent='downgrade'], [data-intent='current']) {
+  @apply k-go;
+
+  border: 1px solid var(--go-seam);
+  box-shadow: var(--key-shadow);
+
+  &:active { translate: 0 1px; box-shadow: var(--key-shadow-down); }
+}
 
 /* A menu floats over the page on the site's own raised face. */
 [data-shell='root'] :is([data-shell$='-panel'], [data-notifications='panel']) { padding: 0.6rem; border-radius: var(--r-lg); background: var(--surface-hi); box-shadow: var(--elev-4); color: var(--ink); }
@@ -184,10 +236,13 @@
   background: var(--grad-plaque);
   box-shadow: var(--plaque);
 }
+/* A page's title is raised, as the docs' are; the cover's is lit glass. */
+[data-shell='root'] h1:not(.cover *) { @apply emb; }
 /* Every plate's title is one size, in the words' own case. */
 [data-shell='root'] :is([data-settings='section-title'], [data-security='section-title'], [data-account='section-title'], [data-history='header'], [data-usage='header'], [data-audit='header'], [data-activation='title'], [data-referral='title'], [data-gift='form-title'], [data-gift='section-title'], [data-preferences='title'], [data-onboarding='step-title']) {
+  @apply emb-sm;
+
   margin: 0;
-  color: var(--ink);
   font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.2;
@@ -226,7 +281,7 @@
 [data-shell='root'] [data-pricing='table'] > [data-pricing='digital-consent'] { margin: 0.5rem 0 -0.5rem; color: var(--ink-dim); }
 [data-shell='root'] [data-pricing='plan'][data-current] { outline: 2px solid var(--ok); outline-offset: -2px; }
 [data-shell='root'] [data-pricing='plan-price'] { font-size: 2.5rem; line-height: 1.1; letter-spacing: normal; }
-[data-shell='root'] [data-pricing='plan-name'] { font-size: 1.25rem; font-weight: 700; }
+[data-shell='root'] [data-pricing='plan-name'] { @apply emb-sm; font-size: 1.25rem; font-weight: 700; }
 [data-shell='root'] [data-pricing='plan-feature'] { border: 0; padding: 0; }
 [data-shell='root'] [data-pricing='plan-features'] { gap: 0.5rem; font-size: 0.95rem; }
 
@@ -284,7 +339,7 @@
 [data-shell='root'] :is([data-credits='banner'], [data-announcement='banner'], [data-impersonation='banner'], [data-past-due='banner'], [data-maintenance='banner'], [data-deletion='notice'], [data-gift='banner']) { --lamp: var(--warn-lit); display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; padding: 0.7rem 0.8rem 0.7rem 1.1rem; border: 0; border-radius: var(--r); background: var(--grad-plaque); box-shadow: var(--plaque); color: var(--ink); }
 [data-shell='root'] :is([data-gift='banner'], [data-announcement='banner']) { --lamp: var(--ok-lit); }
 [data-shell='root'] :is([data-past-due='banner'], [data-deletion='notice']) { --lamp: var(--err-lit); }
-[data-shell='root'] :is([data-credits='banner'], [data-announcement='banner'], [data-impersonation='banner'], [data-past-due='banner'], [data-maintenance='banner'], [data-deletion='notice'], [data-gift='banner'])::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--lamp); box-shadow: 0 0 8px var(--lamp); }
+[data-shell='root'] :is([data-credits='banner'], [data-announcement='banner'], [data-impersonation='banner'], [data-past-due='banner'], [data-maintenance='banner'], [data-deletion='notice'], [data-gift='banner'])::before { --c: var(--lamp); --bloom: var(--lamp); --led-size: 8px; @apply led; content: ""; }
 
 /* The balance in the header: a figure in a well. */
 [data-shell='root'] [data-shell='end'] > a:not([data-shell]) { @apply slot; --slot-r: var(--r-sm); padding: 0.45rem 0.75rem; color: var(--ink); font-size: 0.9rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; text-decoration: none; white-space: nowrap; }

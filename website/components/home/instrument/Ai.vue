@@ -7,9 +7,9 @@
  */
 const NOTE = 'The rain stops at four. Every light on the rack is green, and the night shift is having tea.'
 const ACTIONS = [
-  { name: 'Shorten', icon: 'i-lucide-scissors', answer: 'Dry by four. All green. Tea time.' },
-  { name: 'In French', icon: 'i-lucide-languages', answer: 'La pluie cesse à quatre heures. Tous les voyants sont verts, et l\'équipe de nuit prend le thé.' },
-  { name: 'Name it', icon: 'i-lucide-type', answer: 'Tea at four, and every light green' },
+  { name: 'Shorten', icon: 'i-pixelarticons-scissors', answer: 'Dry by four. All green. Tea time.' },
+  { name: 'In French', icon: 'i-pixelarticons-languages', answer: 'La pluie cesse à quatre heures. Tous les voyants sont verts, et l\'équipe de nuit prend le thé.' },
+  { name: 'Name it', icon: 'i-pixelarticons-text-start-t', answer: 'Tea at four, and every light green' },
 ] as const
 const CHECKS = ['Person', 'Rate', 'Budget', 'Credits'] as const
 const COST = 2

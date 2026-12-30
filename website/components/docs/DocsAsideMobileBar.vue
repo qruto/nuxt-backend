@@ -61,7 +61,7 @@ function focusPicked(event: Event) {
     >
       <UButton
         :label="t('docs.menu')"
-        icon="i-lucide-text-align-start"
+        icon="i-pixelarticons-text-align-left"
         color="neutral"
         variant="ghost"
         square
@@ -77,7 +77,7 @@ function focusPicked(event: Event) {
           :variant="contentNavVariants.variant ?? 'link'"
           :color="contentNavVariants.color"
           default-open
-          trailing-icon="i-lucide-chevron-right"
+          trailing-icon="i-pixelarticons-chevron-right"
           :ui="{ linkTrailingIcon: 'group-data-[state=open]:rotate-90' }"
         />
       </template>
@@ -95,7 +95,7 @@ function focusPicked(event: Event) {
     >
       <UButton
         :label="t('docs.toc')"
-        trailing-icon="i-lucide-chevron-right"
+        trailing-icon="i-pixelarticons-chevron-right"
         color="neutral"
         variant="link"
         square

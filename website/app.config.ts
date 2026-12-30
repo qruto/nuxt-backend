@@ -79,6 +79,32 @@ export default defineAppConfig({
       error: 'red',
       neutral: 'zinc',
     },
+    // The icons are drawn in pixels, as the screens' own are (Pixelarticons):
+    // here the ones Nuxt UI and Docus draw by themselves. The set has no arrow
+    // for a link that leaves the site but the boxed one.
+    icons: {
+      arrowDown: 'i-pixelarticons-arrow-down',
+      arrowLeft: 'i-pixelarticons-arrow-left',
+      arrowRight: 'i-pixelarticons-arrow-right',
+      arrowUp: 'i-pixelarticons-arrow-up',
+      caution: 'i-pixelarticons-warning-diamond',
+      check: 'i-pixelarticons-check',
+      chevronDown: 'i-pixelarticons-chevron-down',
+      chevronLeft: 'i-pixelarticons-chevron-left',
+      chevronRight: 'i-pixelarticons-chevron-right',
+      chevronUp: 'i-pixelarticons-chevron-up',
+      close: 'i-pixelarticons-close',
+      copy: 'i-pixelarticons-copy',
+      copyCheck: 'i-pixelarticons-check',
+      external: 'i-pixelarticons-external-link',
+      hash: 'i-pixelarticons-hash',
+      info: 'i-pixelarticons-circle-info',
+      menu: 'i-pixelarticons-menu',
+      search: 'i-pixelarticons-search',
+      success: 'i-pixelarticons-checkbox-on',
+      tip: 'i-pixelarticons-lightbulb',
+      warning: 'i-pixelarticons-warning-diamond',
+    },
     // The parts (assets/css/depth.css, console.css) are Tailwind utilities,
     // so in a Nuxt UI slot string they meet the component's own classes. A
     // part's class group conflicts with what the part draws, so the part,
@@ -119,7 +145,7 @@ export default defineAppConfig({
     // A menu is a small screen that opens out of its key (`menu`).
     dropdownMenu: {
       slots: {
-        content: 'lcd lcd-page menu [--lcd-r:var(--r)] [--lcd-cast:0_12px_32px_light-dark(rgb(16_37_26/0.12),rgb(0_0_0/0.45))] min-w-44 flex flex-col origin-(--reka-dropdown-menu-content-transform-origin) max-h-(--reka-dropdown-menu-content-available-height) data-[state=open]:animate-[menu-in_220ms_var(--ease-out)] data-[state=closed]:animate-[menu-out_120ms_var(--ease-out)]',
+        content: 'lcd menu [--lcd-r:var(--r)] [--lcd-cast:0_12px_32px_light-dark(rgb(9_74_38/0.2),rgb(2_12_7/0.5))] min-w-44 flex flex-col origin-(--reka-dropdown-menu-content-transform-origin) max-h-(--reka-dropdown-menu-content-available-height) data-[state=open]:animate-[menu-in_220ms_var(--ease-out)] data-[state=closed]:animate-[menu-out_120ms_var(--ease-out)]',
         viewport: 'relative divide-y divide-(--ok-lit)/18 scroll-py-1 overflow-y-auto flex-1',
         label: 'stamp w-full flex items-center text-(--lcd-ink)!',
       },
@@ -148,12 +174,12 @@ export default defineAppConfig({
     },
     contentToc: {
       slots: {
-        trigger: 'engr uppercase tracking-[0.08em] text-xs',
+        trigger: 'font-display emb-sm',
         link: 'transition-[color,translate] duration-200 hover:translate-x-1',
         // Its box cuts what leaves it: room for the light of the line below.
         content: '-mx-5 px-5 -my-4 py-4',
         // The part of the page on screen, lit on the list's own line.
-        indicatorActive: 'mt-4 w-[3px]! -translate-x-px rounded-full bg-(--ok-lit)! shadow-[0_0_6px_var(--ok-bloom),0_0_16px_var(--ok-bloom)]',
+        indicatorActive: 'mt-4 w-[3px]! -translate-x-px strip strip-v',
       },
       // Nuxt UI masks the other variant's line to 1px, light and all.
       defaultVariants: { highlightVariant: 'straight' },
@@ -163,8 +189,9 @@ export default defineAppConfig({
     chatPromptSubmit: { slots: { base: 'k k-go k-xs text-(--go-ink)' } },
     contentNavigation: {
       slots: {
-        // Docus's string, kept.
-        linkLeadingIcon: 'size-4 mx-0.5',
+        // Docus's string, at the pixel icons' own size: 18px, three quarters
+        // of their grid, is a whole number of pixels on a dense screen.
+        linkLeadingIcon: 'size-4.5 mx-px',
         // Docus hides the trailing slot; the sidebar's groups collapse, so
         // their chevrons show, and so does an Experimental badge.
         linkTrailing: 'ms-auto inline-flex gap-1.5 items-center',
@@ -172,10 +199,20 @@ export default defineAppConfig({
         linkTitle: 'text-clip text-pretty',
       },
       // The page you are on sits in a milled pill.
-      compoundVariants: [{ variant: 'link', active: true, class: { link: 'slot slot-pill' } }],
+      compoundVariants: [{ variant: 'link', active: true, class: { link: 'slot' } }],
     },
+    pageLinks: { slots: { title: 'font-display emb-sm', linkLeadingIcon: 'size-4.5' } },
     contentSurround: { slots: { link: 'plaque' } },
     footer: { slots: { root: 'seam' } },
+    // The page that is not there: its number on a small screen, its title
+    // raised as every page's, and the way home a GO key.
+    error: {
+      slots: {
+        statusCode: 'lcd px px-big mb-7 px-6 pt-4 pb-3 text-7xl leading-[0.8] [--lcd-r:var(--r-lg)]',
+        statusMessage: 'mt-0 font-display emb',
+        links: '[&>button]:k [&>button]:k-go',
+      },
+    },
     // Tabs are keys in one well: the chosen one stands up and lights. Drawn
     // on the tab itself, not on Nuxt UI's indicator, which a page served
     // without JavaScript does not have yet.
@@ -192,7 +229,7 @@ export default defineAppConfig({
     },
     prose: {
       h1: { slots: { base: 'emb font-display font-bold leading-[1.1]' } },
-      h2: { slots: { base: 'font-display font-semibold tracking-[0.01em] pb-2 rule-carved emb-sm relative after:absolute after:start-0 after:-bottom-0.5 after:h-[3px] after:w-9 after:rounded-full after:bg-(--ok-lit) after:shadow-[0_0_6px_var(--ok-bloom),0_0_16px_var(--ok-bloom)]' } },
+      h2: { slots: { base: 'font-display font-semibold tracking-[0.01em] pb-2 rule-carved emb-sm relative after:absolute after:start-0 after:-bottom-0.5 after:h-[3px] after:w-9 after:strip' } },
       h3: { slots: { base: 'font-display font-medium tracking-[0.01em] text-(--emb-ink)' } },
       h4: { slots: { base: 'text-(--emb-ink)' } },
       // Code is on a screen, like everything the package prints, under a
@@ -234,7 +271,7 @@ export default defineAppConfig({
       // Shadow-only carve: the callout keeps its tinted ground, a pressed
       // well with a tube at its edge lit in the callout's own signal.
       callout: {
-        slots: { base: 'carved rounded-[10px] ps-7 before:absolute before:inset-y-3 before:start-3 before:w-[3px] before:rounded-full before:bg-(--c,var(--ink-faint)) before:shadow-[0_0_10px_var(--bloom,transparent)]' },
+        slots: { base: 'carved rounded-[10px] ps-7 before:absolute before:inset-y-3 before:start-3 before:w-[3px] before:strip before:strip-v' },
         variants: { color: { primary: { base: 'led-ok' }, success: { base: 'led-ok' }, secondary: { base: 'led-warn' }, info: { base: 'led-warn' }, warning: { base: 'led-warn' }, error: { base: 'led-err' } } },
       },
       // Code-block filename / package-manager marks. Nuxt UI's default map
@@ -258,18 +295,18 @@ export default defineAppConfig({
         'vue': 'i-simple-icons-vuedotjs',
         'md': 'i-simple-icons-markdown',
         'json': 'i-simple-icons-json',
-        'css': 'i-lucide-palette',
-        'ini': 'i-lucide-sliders-horizontal',
-        'yml': 'i-lucide-file-code',
-        'yaml': 'i-lucide-file-code',
+        'css': 'i-pixelarticons-colors-swatch',
+        'ini': 'i-pixelarticons-sliders-horizontal',
+        'yml': 'i-pixelarticons-file-text',
+        'yaml': 'i-pixelarticons-file-text',
         'npm': 'i-simple-icons-npm',
         'npx': 'i-simple-icons-npm',
         'pnpm': 'i-simple-icons-pnpm',
         'yarn': 'i-simple-icons-yarn',
         'bun': 'i-simple-icons-bun',
         'deno': 'i-simple-icons-deno',
-        'aube': 'i-lucide-sunrise',
-        'nub': 'i-lucide-package',
+        'aube': 'i-pixelarticons-sun-alt',
+        'nub': 'i-pixelarticons-package',
         'upm': 'i-simple-icons-unjs',
         'nuxt': 'i-simple-icons-nuxt',
         'nuxt.config.ts': 'i-simple-icons-nuxt',
@@ -280,10 +317,10 @@ export default defineAppConfig({
         'eslint.config.mjs': 'i-simple-icons-eslint',
         'eslint.config.ts': 'i-simple-icons-eslint',
         'tsconfig.json': 'i-simple-icons-typescript',
-        '.npmrc': 'i-lucide-sliders-horizontal',
-        '.env': 'i-lucide-file-key',
-        '.env.local': 'i-lucide-file-key',
-        '.env.example': 'i-lucide-file-key',
+        '.npmrc': 'i-pixelarticons-sliders-horizontal',
+        '.env': 'i-pixelarticons-key',
+        '.env.local': 'i-pixelarticons-key',
+        '.env.example': 'i-pixelarticons-key',
       },
     },
   },
@@ -346,7 +383,7 @@ export default defineAppConfig({
           target: '_blank',
         },
         {
-          icon: 'i-lucide-shield-check',
+          icon: 'i-pixelarticons-shield',
           label: 'Better Auth docs',
           to: 'https://www.better-auth.com',
           target: '_blank',

@@ -1,46 +1,66 @@
 <script setup lang="ts">
+import { SESSIONS } from '~~/shared/home-sessions'
+
 /**
  * A coding agent at work on the glass: what the person asked for, the three
- * things the agent does with the package, and the lines it writes. It plays
- * once as it comes into view.
+ * things the agent does with the package, the lines it writes and what the
+ * person has at the end. The keys under it are four requests, and each plays
+ * its own session (shared/home-sessions.ts). It plays once by itself as it
+ * comes into view.
  */
-const ASKED = 'Sell a Pro plan with 400 credits a month'
-const STEPS = [
-  { did: 'Read', what: 'the billing skill' },
-  { did: 'Wrote', what: 'billing.catalog.ts' },
-  { did: 'Ran', what: 'doctor, all checks passed' },
-] as const
-const WROTE = ['pro: {', '  name: \'Pro\',', '  prices: { month: 1200 },', '  credits: { meter: \'credits\', units: 400 },', '},'] as const
-const DONE = 'Pro is on your pricing page. Everyone on it gets their credits each month.'
+const picked = ref(0)
+const session = computed(() => SESSIONS[picked.value]!)
+const steps = computed(() => [
+  { did: 'Read', what: `the ${session.value.skill} skill` },
+  { did: 'Wrote', what: session.value.file },
+  { did: 'Ran', what: `${session.value.check}, all checks passed` },
+])
 
 /** How far the session is: the steps, the lines under the second, and the answer. */
 const END = 9
 const at = ref(END)
 /** The step each beat belongs to: the read, the write with its lines, the run, the answer. */
-const step = computed(() => at.value < 2 ? at.value : at.value < 2 + WROTE.length ? 2 : 3)
+const step = computed(() => at.value < 2 ? at.value : at.value < 7 ? 2 : 3)
 const lines = computed(() => at.value - 1)
+const said = ref('')
 const { run } = useSequence()
+const play = (announce = false) => run(Array.from({ length: END }, (_, index) => [[450, 1100, 1260, 1420, 1580, 1740, 1900, 2600, 3100][index]!, () => {
+  at.value = index + 1
+  if (announce && at.value === END) said.value = `${session.value.asked}. ${session.value.done}`
+}] as const))
+async function ask(index: number) {
+  picked.value = index
+  said.value = ''
+  at.value = 0
+  // Emptied on the page first, so the same request asked again is read out again.
+  await nextTick()
+  play(true)
+}
 const root = useTemplateRef<HTMLElement>('root')
-usePlayOnce(root, {
-  blank: () => (at.value = 0),
-  play: () => run(Array.from({ length: END }, (_, index) => [[500, 1300, 1500, 1700, 1900, 2100, 2300, 3100, 3700][index]!, () => (at.value = index + 1)] as const)),
-})
+usePlayOnce(root, { blank: () => (at.value = 0), play })
 </script>
 
 <template>
-  <div ref="root">
-    <Lcd
-      label="An agent session"
-      class="content-start gap-8 p-6! sm:p-9!"
+  <div
+    ref="root"
+    class="socket grid-cols-[minmax(0,1fr)]"
+  >
+    <div
+      class="lcd grid min-h-[30rem] grid-cols-[minmax(0,1fr)] content-start gap-6 p-6 sm:min-h-[29rem] sm:p-8"
+      role="group"
+      aria-label="An agent session"
     >
-      <p class="px text-[clamp(1.6rem,3.2vw,2.5rem)] leading-none text-balance">
-        &gt; {{ ASKED }}
+      <p class="px text-[clamp(1.6rem,3vw,2.3rem)] leading-none text-balance">
+        <span
+          class="opacity-55"
+          aria-hidden="true"
+        >&gt; </span>{{ session.asked }}
       </p>
       <ol class="grid gap-3">
         <li
-          v-for="(entry, index) in STEPS"
+          v-for="(entry, index) in steps"
           :key="entry.did"
-          class="grid gap-3 transition-opacity duration-200"
+          class="grid grid-cols-[minmax(0,1fr)] gap-3 transition-opacity duration-200"
           :class="{ 'opacity-0': index >= step }"
         >
           <p class="grid grid-cols-[auto_3.6rem_minmax(0,1fr)] items-center gap-3">
@@ -51,9 +71,9 @@ usePlayOnce(root, {
             class="slot overflow-x-auto py-4 font-mono text-xs leading-relaxed text-(--lcd-ink) sm:ms-6 sm:text-[13px]"
           >
             <p
-              v-for="(line, number) in WROTE"
+              v-for="(line, number) in session.wrote"
               :key="number"
-              class="px-4 whitespace-pre max-sm:ps-13 max-sm:-indent-9 max-sm:whitespace-pre-wrap transition-opacity duration-150"
+              class="px-4 whitespace-pre transition-opacity duration-150 max-sm:ps-13 max-sm:-indent-9 max-sm:whitespace-pre-wrap"
               :class="{ 'opacity-0': number >= lines }"
             >
               <span
@@ -68,8 +88,33 @@ usePlayOnce(root, {
         class="max-w-[52ch] font-sans text-base leading-relaxed text-(--lcd-ink) transition-opacity duration-200"
         :class="{ 'opacity-0': at < END }"
       >
-        {{ DONE }}
+        {{ session.done }}
       </p>
-    </Lcd>
+    </div>
+    <div
+      class="bank grid-flow-row! grid-cols-2 sm:grid-cols-4"
+      role="group"
+      aria-label="Requests to try"
+    >
+      <button
+        v-for="(entry, index) in SESSIONS"
+        :key="entry.key"
+        type="button"
+        class="k k-name [--k-px:6px]!"
+        :aria-pressed="index === picked"
+        @click="ask(index)"
+      >
+        <UIcon
+          :name="entry.icon"
+          class="size-4"
+        />{{ entry.key }}
+      </button>
+    </div>
+    <p
+      class="sr-only"
+      role="status"
+    >
+      {{ said }}
+    </p>
   </div>
 </template>

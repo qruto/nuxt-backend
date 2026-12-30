@@ -8,7 +8,7 @@ api: /docs/reference/api/composables#usebilling
 source: src/runtime/billing/composables/use-billing.ts
 navigation:
   title: Manage
-  icon: i-lucide-credit-card
+  icon: i-pixelarticons-credit-card
 ---
 
 Your app already has a billing section on `/settings`. It shows the plan, and lets the workspace's owner and admins change, pause or cancel it. To put it on a page of yours:

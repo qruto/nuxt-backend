@@ -17,7 +17,7 @@
 /* A machined key: a face lit from above on a wall of its own metal, mono
    uppercase lettering. Pressed (`:active`, `.k-down`, `aria-pressed`,
    or `aria-current`: `page` on its own page, `true` anywhere in its
-   section) it drops 2px into the plate; a current key also lights its
+   section) it drops 1px into the plate; a current key also lights its
    label green, unless its signal letters it (`--k-ink-current`). */
 @utility k {
   position: relative;
@@ -62,7 +62,7 @@
   }
 
   &:is(:active, .k-down, [aria-pressed='true'], [aria-current='page'], [aria-current='true']) {
-    transform: translateY(var(--k-drop, 2px));
+    transform: translateY(var(--k-drop, 1px));
     background: var(--k-face-down, var(--key-down));
     box-shadow: 0 0 #0000, 0 0 #0000, var(--k-shadow-down, var(--key-shadow-down));
     color: var(--k-ink-down, var(--k-ink, var(--key-ink)));
@@ -83,9 +83,12 @@
     outline-offset: 3px;
   }
 
-  /* A key held down (`.k-down`) is not faded: it has just done its work. */
+  /* A key that does nothing now keeps its face, level with the plate, and dims
+     its lettering: faded whole it would look like glass. One held down
+     (`.k-down`) has just done its work, and does neither. */
   &:is(:disabled, [aria-disabled='true']):not(.k-down) {
-    opacity: 0.5;
+    box-shadow: 0 0 #0000, 0 0 #0000, var(--raised), 0 0 0 transparent, 0 1px 1px var(--lip);
+    color: color-mix(in srgb, var(--k-ink, var(--key-ink)) 52%, transparent);
     cursor: not-allowed;
     transform: none;
   }
@@ -121,8 +124,9 @@
 }
 
 /* Lettering on the plate with no key around it: a place to go, where a key
-   does something. A tube under it lights from its middle out as the pointer
-   comes, and stays lit under the place the reader is in. */
+   does something. A strip under it lights from its middle out as the pointer
+   comes, and stays lit under the place the reader is in: `--k-tube` below the
+   lettering's own edge, which in a header is on the seam the header ends with. */
 @utility k-flat {
   --k-px: 12px;
   --k-drop: 0px;
@@ -139,11 +143,11 @@
   &::after {
     content: "";
     position: absolute;
-    inset: auto 12px 2px;
-    height: 2px;
-    border-radius: 2px;
-    background: var(--ok-lit);
-    box-shadow: 0 0 6px light-dark(transparent, var(--ok-bloom));
+    inset: auto 12px calc(-1 * var(--k-tube, -2px));
+    height: 3px;
+    border-radius: 5px;
+    background: linear-gradient(180deg, color-mix(in oklab, var(--ok-lit) 78%, #04120a), color-mix(in oklab, var(--ok-lit) 48%, #fff) 50%, color-mix(in oklab, var(--ok-lit) 78%, #04120a));
+    box-shadow: 0 0 8px light-dark(transparent, color-mix(in srgb, var(--ok-lit) 55%, transparent));
     opacity: 0;
     scale: 0 1;
     transition: scale 0.28s var(--ease-out), opacity 0.16s ease;
@@ -174,6 +178,13 @@
   --k-shadow-down: var(--key-shadow-down), 0 0 8px light-dark(transparent, color-mix(in srgb, #4ade80 26%, transparent));
 }
 
+/* A square cap with one sign on it: a key drawn in a well, or a shortcut. */
+@utility k-cap {
+  --k-px: 0px;
+  --k-r: var(--r-xs);
+  min-width: var(--k-h);
+}
+
 /* A key that warns, and one that destroys: the face stays metal, the
    lettering takes the signal, current or not. */
 @utility k-warn {
@@ -184,6 +195,40 @@
 @utility k-err {
   --k-ink: var(--key-err-ink);
   --k-ink-current: var(--key-err-ink);
+}
+
+/* A key as large as a card, moulded in the colour of its group (`hue-*`): what
+   it opens is written on it, with who runs it at its foot. It stands on a wall
+   of its own colour and goes down as any key does. It is no screen: nothing on
+   it is lit, and no line runs over its face. */
+@utility keycap {
+  position: relative;
+  border: 1px solid var(--seam);
+  border-radius: var(--r-lg);
+  background: linear-gradient(180deg, var(--hue-lit), var(--hue-ground) 58%, color-mix(in oklab, var(--hue-foot) 55%, var(--hue-ground)));
+  box-shadow: 0 0 #0000, var(--raised), 0 2px 0 var(--key-wall), 0 4px 7px var(--cast);
+  color: var(--hue-ink);
+  --px-glow: 0 1px 0 light-dark(var(--pale), transparent);
+  transition: box-shadow 0.18s ease, transform 0.1s ease;
+
+  @media (hover: hover) {
+    &:hover {
+      transition-duration: 0s, 0.1s;
+      background: linear-gradient(light-dark(rgb(255 255 255 / 0.42), color-mix(in srgb, var(--light) 12%, transparent)) 0 0), linear-gradient(180deg, var(--hue-lit), var(--hue-ground) 58%, var(--hue-foot));
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent), var(--raised), 0 2px 0 var(--key-wall), 0 4px 7px var(--cast);
+    }
+  }
+
+  &:active {
+    transition-duration: 0.05s;
+    transform: translateY(2px);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent), inset 0 1px 1px var(--dent), inset 0 -1px 1px var(--lit), 0 0 0 var(--key-wall), 0 1px 1px var(--lip);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--c);
+    outline-offset: 4px;
+  }
 }
 
 /* Keys joined into one: a strip of them moulded in a single face, parted by a
@@ -213,36 +258,32 @@
     --k-px: 10px;
     --k-drop: 0px;
     --k-shadow: var(--raised);
-    --k-shadow-down: inset 0 2px 3px var(--dent), inset 0 0 0 0 transparent;
+    --k-shadow-down: inset 0 1px 1px var(--dent), inset 0 -1px 1px var(--lit);
     --k-leak: 0 0 #0000, 0 0 #0000;
 
     border: 0;
 
     &:focus-visible { outline-offset: -4px; }
 
-    /* Its lettering dims, not its face: the seam under it would show through. */
-    &:is(:disabled, [aria-disabled='true']) {
-      --k-ink: var(--ink-faint);
-
-      opacity: 1;
-    }
+    &:is(:disabled, [aria-disabled='true']):not(.k-down) { box-shadow: var(--k-shadow); }
   }
 }
 
 /* ── Lights ─────────────────────────────────────────────────────── */
 
-/* An LED: a white-hot core in a body of its own light, a thin ring of the
-   same colour where the dome meets the plate, and a halo no wider than the
-   lamp. No black in it anywhere: a shaded lamp reads as a blot of paint.
-   `led-lg` is the larger lamp. */
+/* An LED: a dome lit from above, pale at its top and its own light below,
+   with a thin ring of the same colour, deeper, where it meets the plate. It has
+   no halo, at any size: a blurred lamp looks out of focus. No black in it
+   anywhere: a shaded lamp reads as a blot of paint. `led-lg` is the larger
+   lamp. */
 @utility led {
   display: inline-block;
   flex-shrink: 0;
   width: var(--led-size, 7px);
   height: var(--led-size, 7px);
   border-radius: var(--led-r, 50%);
-  background: var(--led-face, radial-gradient(circle at 50% 38%, #fff 8%, color-mix(in oklab, var(--bloom, var(--ok-bloom)) 55%, #fff) 34%, var(--bloom, var(--ok-bloom)) 68%));
-  box-shadow: var(--led-glow, 0 0 0 1px color-mix(in srgb, var(--c, var(--ok-lit)) 45%, transparent), 0 0 6px color-mix(in srgb, var(--bloom, var(--ok-bloom)) 65%, transparent));
+  background: var(--led-face, radial-gradient(circle at 50% 30%, color-mix(in oklab, var(--bloom, var(--ok-bloom)) 40%, #fff), var(--bloom, var(--ok-bloom)) 70%));
+  box-shadow: var(--led-glow, inset 0 0 0 1px color-mix(in oklab, var(--c, var(--ok-lit)) 74%, #04120a), 0 1px 0 var(--lip));
 }
 
 @utility led-lg {
@@ -288,23 +329,27 @@
   --bloom: transparent;
   --glyph: var(--led-off);
   --led-face: var(--led-off);
-  --led-glow: inset 0 1px 1px light-dark(rgb(16 37 26 / 0.22), rgb(2 12 7 / 0.6)), 0 1px 0 light-dark(rgb(255 255 255 / 0.9), transparent);
+  --led-glow: inset 0 1px 1px light-dark(rgb(9 74 38 / 0.22), rgb(2 12 7 / 0.6)), 0 1px 0 light-dark(rgb(255 255 255 / 0.9), transparent);
 }
 
 @keyframes led-pulse {
   50% { filter: brightness(0.8); opacity: 0.75; }
 }
 
-/* A tritium strip: a lit tube whose shine runs across its short side.
-   `strip` lies flat; `strip-v` stands. Size it with width and height. */
+/* A tritium strip: a thin tube with its light inside, white along its middle
+   and deeper at both walls, as a lamp is (`led`). At night it lights the metal
+   beside it; by day it does not, because a blur of colour on a pale page is a
+   stain. Every lit line of the chrome is one: under the place the reader is
+   in, beside the page and the section, at the edge of a callout. `strip` lies
+   flat; `strip-v` stands. Size it with width and height, 3px at the least. */
 @utility strip {
   display: block;
   border-radius: 5px;
   background: linear-gradient(var(--strip-axis, 180deg),
-    var(--c, var(--ok-lit)) 18%,
-    color-mix(in srgb, var(--c, var(--ok-lit)), #fff 72%) 50%,
-    var(--c, var(--ok-lit)) 82%);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--c, var(--ok-lit)) 60%, transparent);
+    color-mix(in oklab, var(--c, var(--ok-lit)) 78%, #04120a),
+    color-mix(in oklab, var(--c, var(--ok-lit)) 48%, #fff) 50%,
+    color-mix(in oklab, var(--c, var(--ok-lit)) 78%, #04120a));
+  box-shadow: 0 0 8px light-dark(transparent, color-mix(in srgb, var(--c, var(--ok-lit)) 55%, transparent));
 }
 
 @utility strip-v {
@@ -371,9 +416,9 @@
   color: var(--c, var(--ok-lit));
   box-shadow:
     var(--lcd-relief,
-      inset 0 0 0 1px light-dark(color-mix(in srgb, var(--tone) 38%, transparent), transparent),
-      inset 0 2px 0 light-dark(var(--pale), color-mix(in srgb, var(--light) 26%, transparent)),
-      inset 0 -3px 0 light-dark(color-mix(in srgb, var(--tone) 18%, transparent), rgb(2 12 7 / 0.38))),
+      inset 0 0 0 1px light-dark(color-mix(in srgb, var(--shade) 62%, transparent), transparent),
+      inset 0 2px 1px light-dark(var(--pale), color-mix(in srgb, var(--light) 26%, transparent)),
+      inset 0 -2px 1px light-dark(color-mix(in srgb, var(--shade) 42%, transparent), rgb(2 12 7 / 0.42))),
     var(--lcd-frame, var(--recess-lip)),
     var(--lcd-cast, 0 0 26px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 7%, transparent)));
 
@@ -417,6 +462,10 @@
       &:hover::before { --glow: 1; }
     }
   }
+
+  /* A key stands on the glass, so the lines of the glass don't run over it: they
+     would make a solid face look like one more thing the screen shows. */
+  & .k { z-index: 1; }
 
   &::after {
     content: "";
@@ -476,6 +525,8 @@
 @utility lcd-warn {
   --c: var(--warn-lit);
   --bloom: var(--warn-bloom);
+  --glyph: var(--warn-lit);
+  --hue-ink: var(--lcd-amber-ink);
   --lcd-face: var(--lcd-amber-glass);
   --lcd-ink: var(--lcd-amber-ink);
 }
@@ -551,12 +602,16 @@
   --lcd-scan: light-dark(transparent, rgb(0 0 0 / 0.20));
   --lcd-relief:
     inset 0 1px 0 light-dark(#fff, rgb(200 255 220 / 0.12)),
-    inset 0 0 0 1px light-dark(rgb(16 37 26 / 0.05), transparent);
+    inset 0 0 0 1px light-dark(rgb(9 74 38 / 0.05), transparent);
   --lcd-cast: 0 0 0 transparent;
 }
 
-/* A screen with no bezel, for one that runs from edge to edge. */
+/* A screen with no bezel, for one that runs from edge to edge: lit along its
+   top and deeper at its foot, with no line down the window's own sides. */
 @utility lcd-bare {
+  --lcd-relief:
+    inset 0 2px 1px light-dark(var(--pale), color-mix(in srgb, var(--light) 26%, transparent)),
+    inset 0 -2px 1px light-dark(color-mix(in srgb, var(--shade) 42%, transparent), rgb(2 12 7 / 0.42));
   --lcd-r: 0px;
   --lcd-rim: 0px;
   --lcd-frame: 0 0 #0000;
@@ -569,8 +624,10 @@
    its rows in variants, after any slot class, so they are named here. */
 @utility menu {
   --lcd-rim: 1px;
-  --lcd-edge: linear-gradient(light-dark(#a5d9b8, #2b3a31) 0 0);
+  --lcd-edge: linear-gradient(light-dark(#5fce8a, #2b3a31) 0 0);
   --lcd-frame: 0 0 #0000;
+  /* The row of the page the reader is on: a tint of the glass. */
+  --ui-bg-elevated: color-mix(in srgb, var(--light) 16%, transparent);
 
   [data-slot='item'] {
     color: var(--lcd-ink);
@@ -582,8 +639,8 @@
       color: var(--lcd-ink);
 
       &::before {
-        background: color-mix(in srgb, var(--light) 24%, transparent);
-        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 55%, transparent);
+        background: light-dark(var(--sink), color-mix(in srgb, var(--light) 24%, transparent));
+        box-shadow: var(--slot);
       }
     }
 
@@ -635,7 +692,7 @@
   text-shadow: var(--px-glow,
     0 0 max(5px, 0.05em) light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 70%, transparent)),
     0 0 max(16px, 0.2em) light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 40%, transparent)),
-    0 0.028em 0 light-dark(color-mix(in srgb, var(--glyph, var(--c, var(--ok-lit))) 26%, transparent), transparent));
+    0 max(1px, 0.028em) 0 light-dark(color-mix(in srgb, color-mix(in oklab, var(--glyph, var(--c, var(--ok-lit))) 40%, var(--bloom, var(--ok-bloom))) 52%, transparent), transparent));
 }
 
 /* A green glyph of 24px or more: brighter by day, where its size carries it. */
@@ -776,8 +833,8 @@
   width: 10px;
   height: 10px;
   border-radius: 3px;
-  background: var(--led-face, radial-gradient(circle at 50% 40%, #fff 10%, color-mix(in oklab, var(--bloom, var(--ok-bloom)) 60%, #fff) 45%, var(--bloom, var(--ok-bloom)) 80%));
-  box-shadow: var(--led-glow, 0 0 0 1px color-mix(in srgb, var(--c, var(--ok-lit)) 55%, transparent), 0 0 6px color-mix(in srgb, var(--bloom, var(--ok-bloom)) 60%, transparent));
+  background: var(--led-face, radial-gradient(circle at 50% 30%, color-mix(in oklab, var(--bloom, var(--ok-bloom)) 40%, #fff), var(--bloom, var(--ok-bloom)) 70%));
+  box-shadow: var(--led-glow, inset 0 0 0 1px color-mix(in oklab, var(--c, var(--ok-lit)) 74%, #04120a), 0 1px 0 var(--lip));
 }
 
 /* ── The fader ──────────────────────────────────────────────────── */
@@ -799,7 +856,7 @@
   &:hover { --fader-shadow: var(--key-shadow), 0 0 0 4px color-mix(in srgb, var(--c, var(--ok-lit)) 22%, transparent); }
 
   &:active {
-    --fader-shadow: var(--raised), 0 2px 0 var(--key-wall), 0 7px 10px var(--cast), 0 0 0 7px color-mix(in srgb, var(--c, var(--ok-lit)) 26%, transparent);
+    --fader-shadow: var(--raised), 0 1px 0 var(--key-wall), 0 6px 9px var(--cast), 0 0 0 7px color-mix(in srgb, var(--c, var(--ok-lit)) 26%, transparent);
     cursor: grabbing;
   }
 
@@ -1032,7 +1089,7 @@
     inset 0 1px 0 rgb(255 255 255 / 0.6),
     inset 0 -1px 1px color-mix(in oklab, var(--cap), black 34%),
     0 2px 0 color-mix(in oklab, var(--cap), black 34%),
-    0 2px 0 4px light-dark(rgb(16 37 26 / 0.11), rgb(2 12 7 / 0.60)),
+    0 2px 0 4px light-dark(rgb(9 74 38 / 0.11), rgb(2 12 7 / 0.60)),
     0 3px 0 4px light-dark(rgb(255 255 255 / 0.8), rgb(200 255 220 / 0.14));
 
   & > * { filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.25)); }

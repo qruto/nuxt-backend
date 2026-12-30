@@ -7,7 +7,7 @@ playground: /playground/admin
 source: src/convex/access/index.ts
 navigation:
   title: Launch phases
-  icon: i-lucide-door-open
+  icon: i-pixelarticons-party-popper
 ---
 
 By default anyone can sign up. Add the `access` key, and your app opens in three phases instead:

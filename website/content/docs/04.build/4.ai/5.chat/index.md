@@ -9,7 +9,7 @@ api: /docs/reference/api/ai
 source: src/convex/ai/chat.ts
 navigation:
   title: Chat
-  icon: i-lucide-messages-square
+  icon: i-pixelarticons-message-text
 ---
 
 A chat is a conversation between one person and a model that follows your instructions, such as a writing helper. The messages stay in your database, so the conversation is the same on every device.
