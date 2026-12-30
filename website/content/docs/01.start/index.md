@@ -145,7 +145,7 @@ Four things people expect at first, and what is true instead:
 
 <!-- generated:docs-line (pnpm docs:lookups, from website/shared/docs-version.ts) -->
 
-These docs describe the `0.7.x` line.
+These docs describe the `0.8.x` line.
 
 <!-- /generated:docs-line -->
 

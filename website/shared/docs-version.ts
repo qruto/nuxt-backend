@@ -8,4 +8,4 @@
  * nowhere; main holds the released line and serves nuxt-backend.dev
  * (website/README.md).
  */
-export const DOCS_VERSION = { line: '0.7.x', released: true } as const
+export const DOCS_VERSION = { line: '0.8.x', released: true } as const

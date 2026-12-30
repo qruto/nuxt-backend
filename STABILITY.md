@@ -6,8 +6,8 @@ What a version number of `nuxt-backend` promises, which parts may still move, an
 
 Every capability the package is designed to ship is in it, and covered by the test suite. It has not carried much production traffic yet. `1.0` is the same promise after production use: it needs no new features, only the miles.
 
-- **A patch release** (`0.7.x`) never changes a public name or what it does, except to fix a bug.
-- **A minor release** (`0.8`, `0.9`) may change one. The change goes through the [deprecation cycle](#deprecation), and the changelog and the [Upgrade page](https://nuxt-backend.dev/docs/operate/releases/upgrade) say so.
+- **A patch release** (`0.8.x`) never changes a public name or what it does, except to fix a bug.
+- **A minor release** (`0.9`, `0.10`) may change one. The change goes through the [deprecation cycle](#deprecation), and the changelog and the [Upgrade page](https://nuxt-backend.dev/docs/operate/releases/upgrade) say so.
 - **From `1.0`**, patch and minor releases only add. A removal waits for a major.
 
 ## What is public
