@@ -4,15 +4,13 @@ import type { LabelGroupOverrides } from '../../core/composables/use-labels'
 import type { NotificationInboxSlots } from './notification-inbox'
 
 /**
- * What the app told a person, in the app: a button whose accessible name
- * carries the unread count, and the list it opens on the browser's own
- * popover, newest first. Opening a notification marks it read; the list
- * marks every one read at once and loads older ones on request. Every
- * event the backend records about the person reaches it live, worded in the
- * active language, with nothing to wire per kind. Renders nothing for a
- * signed-out visitor, or while an administrator acts as the account. The
- * logic is `useNotificationInbox`, so markup of
- * your own can do the same with its bindings.
+ * What the app told a person: a button with the unread count, and the list
+ * it opens. The newest come first, opening a notification marks it read, and
+ * the person can mark every one read or load older ones. Every event the
+ * backend records about the person reaches it live, in the active language,
+ * with no setup per kind. It renders nothing for a signed-out visitor, or
+ * while an administrator acts as the account. To write your own markup, use
+ * `useNotificationInbox` with its bindings.
  *
  * @example
  * ```vue

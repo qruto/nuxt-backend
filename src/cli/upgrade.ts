@@ -138,11 +138,11 @@ export const upgrade = withContract('upgrade', {
     '--prod --yes': ['writes project files', 'writes production'],
   },
   confirms: 'the production data is migrated, and the accounts whose deletion an earlier release left past its date are erased',
-  data: '`{ from, to, scaffold: { written, changes, diffs }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, erasures: { state, deletions, due, retries, sweeps, reason } }`: `migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`, and it counts accounts, never names one (0 until the deployment is read); `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `{ ejected: [{ target, file, from, to, changes, diff }] }`',
+  data: '`{ from, to, scaffold: { written, changes, diffs }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, erasures: { state, deletions, due, retries, sweeps, reason } }`.\n\n`migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`. `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`. `erasures` counts accounts and never names one, and its counts are 0 until the deployment is read. `scaffold.diffs` is there with `--dry-run` only.\n\nWith `--diff`, `data` is `{ ejected: [{ target, file, from, to, changes, diff }] }`',
   exitCodes: {
-    0: 'done: the scaffold repaired; the data migrated, still migrating, waiting for a push, or skipped with no dev deployment; the account deletions an earlier release left without a call scheduled again',
-    1: 'a data migration failed, an account deletion could not be scheduled again, or with `--prod`, production could not be migrated',
-    2: 'the app was set up before 0.7 (`version-too-old`): 0.7.2 upgrades it first',
+    0: 'the scaffold is repaired, and account deletions an earlier release left without a call are scheduled again. The data is migrated, still migrating, waiting for a push, or skipped because there is no dev deployment',
+    1: 'a data migration failed, an account deletion could not be scheduled again, or production could not be migrated (`--prod`)',
+    2: 'the app was set up before 0.7 (`version-too-old`): upgrade it to 0.7.2 first',
   },
 }, {
   meta: { name: 'upgrade', description: 'Move the app to the installed version: repair the scaffold as doctor --fix does, rewrite api.lock.json, run the package\'s data migrations, and schedule again the account deletions an earlier release left without a call. It rewrites none of the app\'s code, and names the steps left in order, billing resync among them, without running them' },

@@ -536,7 +536,7 @@ describe('the homepage title', () => {
     const hero = read('website/components/home/Hero.vue')
     expect(hero).toContain('v-for="name in SITE.names"')
     const names = (sentence: string) => sentence.replace(/\.$/, '').split(/, | and an /).map(name => name.toLowerCase())
-    expect(SITE.lead.split(' for your client app. ').flatMap(names)).toEqual(SITE.names.map(name => name.toLowerCase()))
+    expect(SITE.lead.split(' for your app. ').flatMap(names)).toEqual(SITE.names.map(name => name.toLowerCase()))
   })
 
   it('reads as one title: what it does, what it runs on, the name once', () => {

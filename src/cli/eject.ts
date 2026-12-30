@@ -374,10 +374,10 @@ async function listTargets(rootDir: string): Promise<Outcome<EjectTarget[]>> {
 export const ejectCommand = withContract('eject', {
   sideEffects: ['writes project files'],
   byFlag: { '--list': ['reads only'] },
-  data: '`{ target, version, written, todo? }`: each file it wrote, with the version stamped in it; with `--list`, `[{ target, kind, ejected }]`',
+  data: '`{ target, version, written, todo? }`. `written` lists the files it wrote, each stamped with `version`. With `--list`, `data` is `[{ target, kind, ejected }]`',
   exitCodes: {
     0: 'the source was copied',
-    2: 'no target, an unknown one, a file is in the way and `--force` was not given, or no page file gives the path nuxt.config sets',
+    2: 'no target or an unknown one, a file in the way without `--force`, or no page file that gives the path nuxt.config sets',
   },
 }, {
   meta: { name: 'eject', description: 'Copy a part\'s, a page\'s or an email\'s packaged source into the app, stamped with its version, so the app owns it; api lists the packaged functions backend.ts exports, by name' },

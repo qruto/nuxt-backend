@@ -18,7 +18,7 @@ export const SITE = {
   /** What the package brings, then what it is: the names at the hero's foot. */
   names: ['Sign-in', 'Workspaces', 'Plans and credits', 'Email', 'AI jobs', 'Files', 'Admin console', 'One Nuxt module', 'One Convex component', 'One API'],
   /** The same as a paragraph, which the homepage's Markdown for agents opens with. */
-  lead: 'Sign-in, workspaces, plans and credits, email, AI jobs, files and an admin console for your client app. One Nuxt module, one Convex component, one API.',
+  lead: 'Sign-in, workspaces, plans and credits, email, AI jobs, files and an admin console for your app. One Nuxt module, one Convex component, one API.',
   /**
    * The closing plate's send-off, a line at a time (components/home/ClosingCta.vue),
    * which the homepage's Markdown for agents closes with too. A word joiner

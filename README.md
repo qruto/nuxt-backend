@@ -14,9 +14,9 @@
 [![License][license-src]][license-href]
 [![OpenSSF Scorecard][scorecard-src]][scorecard-href]
 
-One [Nuxt](https://nuxt.com) module that gives an app its complete backend: sign-in, workspaces, plans and credits, email, notifications, metered AI, and the pages that use them. Install it, and people can sign in to your app and pay for it before you write your first feature.
+One [Nuxt](https://nuxt.com) module that gives an app its complete backend: sign-in, workspaces, plans and credits, email, notifications, metered AI, and the pages that use them. Install it, and people can sign in to your app. Add a price list and a billing provider's token, and they can pay for it.
 
-It runs on [Convex](https://convex.dev), [Better Auth](https://www.better-auth.com), [Polar](https://polar.sh), [Resend](https://resend.com), [Vercel](https://vercel.com) and [Sentry](https://sentry.io). Your code calls `useBilling()` or `api.backend.<name>`, never a provider's API. In development each provider runs in its own test mode, so you build against the real thing and no money moves.
+It runs on [Convex](https://convex.dev), a live database with server functions, with [Better Auth](https://www.better-auth.com) inside. Add the others when you need them: [Polar](https://polar.sh) to sell, [Resend](https://resend.com) for email, [Vercel](https://vercel.com) or another host to go live, and [Sentry](https://sentry.io) for error reports. Your code calls `useBilling()` or `api.backend.<name>`, never a provider's API. In development each provider runs in its own test mode, so you build against the real thing and no money moves.
 
 **Documentation:** [nuxt-backend.dev](https://nuxt-backend.dev/docs/start), with a [live playground](https://nuxt-backend.dev/playground).
 
@@ -52,7 +52,7 @@ npx nuxt-backend dev --anonymous
 
 ```bash
 npx nuxt module add nuxt-backend
-npm run dev
+npx nuxt-backend dev --anonymous
 ```
 
 Open `http://localhost:3000/login` and sign in. With no email provider connected, the code prints in your terminal. The first run sets the variables it needs, so there is nothing to copy into `.env`.
@@ -71,7 +71,7 @@ The [Quickstart](https://nuxt-backend.dev/docs/start/quickstart) goes on to sell
 
 ## How it works
 
-One file sets up the whole backend. `init` writes it for you:
+`backend/` is your Convex functions folder, and one file in it sets up the whole backend. `init` writes it for you:
 
 ```ts
 // backend/backend.ts

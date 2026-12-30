@@ -62,9 +62,10 @@ export interface UseConsentPromptReturn {
 }
 
 /**
- * `<ConsentPrompt>` without its markup: the consents a person has not given
- * at their current version, the age when it was never answered, and the
- * optional storage question after them, answered one at a time.
+ * `<ConsentPrompt>` without its markup: what the person still has to answer,
+ * one question at a time. It asks for the consents they have not given at
+ * their current version, and for the age when it was never answered. The
+ * optional storage question comes after them.
  *
  * @example
  * ```ts

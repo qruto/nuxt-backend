@@ -398,9 +398,9 @@ export async function runBillingSync(rootDir: string, options: BillingSyncComman
 export const billingSync = withContract('billing sync', {
   sideEffects: ['writes provider accounts', 'writes project files', 'writes the dev deployment'],
   byFlag: { '--prod --yes': ['writes provider accounts', 'writes project files', 'writes production'] },
-  data: '`{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`: `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`, and `webhook.secret` `stored`, `kept`, `not-stored` or `none`, never the value',
+  data: '`{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`. `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`. `webhook.secret` is `stored`, `kept`, `not-stored` or `none`, never the value',
   exitCodes: {
-    0: 'synced, or nothing to do; a webhook endpoint it skipped is reported, not fatal',
+    0: 'synced, or nothing to do: a webhook endpoint it skipped is reported, and is no failure',
     1: 'a product was refused, a discount\'s per-customer limit did not take, or the webhook\'s secret could not be stored',
     3: 'no `BILLING_ACCESS_TOKEN` here',
     4: 'the provider did not answer',
@@ -435,7 +435,7 @@ export const billingSync = withContract('billing sync', {
 
 export const billingReset = withContract('billing reset', {
   sideEffects: ['writes provider accounts', 'writes project files', 'writes the dev deployment'],
-  data: '`{ sync, cleared: [{ component, table, status, note? }], freePlan: { status, note? } }`: `sync` is the `data` of `billing sync`, a table\'s `status` is `cleared`, `planned`, `failed` or `skipped`, and the free plan\'s `queued`, `planned`, `skipped` or `failed`',
+  data: '`{ sync, cleared: [{ component, table, status, note? }], freePlan: { status, note? } }`. `sync` is the `data` of `billing sync`. A table\'s `status` is `cleared`, `planned`, `failed` or `skipped`. The free plan\'s is `queued`, `planned`, `skipped` or `failed`',
   exitCodes: {
     1: 'a table could not be cleared, or the free plan could not be queued',
     2: '`--prod`, any deployment but a dev one, or one that bills in production',
@@ -454,9 +454,9 @@ export const billingReset = withContract('billing reset', {
 export const billingResync = withContract('billing resync', {
   sideEffects: ['writes the dev deployment'],
   byFlag: { '--prod --yes': ['writes production'] },
-  data: '`{ status, queued, more, entities: [{ id, outcome }] }`: `status` is `queued` (every billing entity, the first page counted in `queued`, with `more` after it), `synced` (each one `--entity` names) or `planned`, and an entity\'s `outcome` `synced`, `gone`, `failed` or `planned`; the deployment logs each entity a sweep gives up on (`billing.resync_failed`) and the tally at the end (`billing.resync_done`)',
+  data: '`{ status, queued, more, entities: [{ id, outcome }] }`. `status` is `queued` for a sweep of every billing entity, `synced` when `--entity` names them, or `planned`. `queued` counts the first page of a sweep, and `more` says whether others follow. An entity\'s `outcome` is `synced`, `gone`, `failed` or `planned`.\n\nA sweep runs on the deployment, which logs each entity it gives up on (`billing.resync_failed`) and the totals at the end (`billing.resync_done`)',
   exitCodes: {
-    0: 'the entitlements are read again: queued on the deployment, or done for each entity `--entity` names',
+    0: 'the entitlements are queued to be read again, or were read again for each entity `--entity` names',
     4: 'the deployment did not answer, or the provider kept refusing an entity `--entity` names',
   },
 }, {

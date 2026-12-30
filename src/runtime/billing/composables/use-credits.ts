@@ -80,12 +80,12 @@ export interface UseCreditsReturn {
 }
 
 /**
- * Reactive prepaid-credit balance for the current user, plus a `topUp()` checkout
- * and a `refresh()` re-sync. Credits live in the credit ledger: a plan grants the
- * credits of its period, a credit pack is a one-time product whose order tops the
- * balance up, and server-side consumption draws it down. Reads the ledger's
- * balance via `getCredits`. Zero-arg via the auto-provided
- * `api.backend`; pass `{ api }` to override.
+ * The person's prepaid-credit balance, live, with a `topUp()` checkout and a
+ * `refresh()` re-sync. Credits are in the credit ledger: a plan grants the
+ * credits of its period, and a credit pack is a one-time product whose order
+ * tops the balance up. What the server consumes draws it down. The balance
+ * is read through `getCredits`. It works with no arguments through the
+ * auto-provided `api.backend`, or pass `{ api }` to override it.
  *
  * Alongside the balance it exposes what a credits UI actually needs to say:
  * the current `cycle`, whether the remainder `expiresAtCycleEnd`, and the

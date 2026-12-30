@@ -1,6 +1,6 @@
 ---
 title: Build your app
-description: "The seven groups you build a client app from: auth and accounts, billing, email and notifications, AI, data and files, growth, and the UI."
+description: "The seven groups you build an app from: auth and accounts, billing, email and notifications, AI, data and files, growth, and the UI."
 kind: landing
 capability: tools
 navigation:

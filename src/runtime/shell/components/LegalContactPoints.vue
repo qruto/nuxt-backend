@@ -4,13 +4,15 @@ import { useLegalContactPoints } from '../composables/use-legal'
 
 /**
  * The single points of contact the EU Digital Services Act asks every host
- * to name: one for the authorities of the member states, the Commission
- * and the Board (Art. 11), one for the people who use the app (Art. 12,
- * `legal.contact` unless you name another), and the languages you answer
- * in, from `appConfig.backend.legal.contactPoints`. The terms page shows
- * it; a Content page of your own does too, globally registered for
- * Markdown. With no contact set, it renders nothing.
- * The logic is `useLegalContactPoints`, so markup of your own can do the same.
+ * to name. One is for the authorities of the member states, the Commission
+ * and the Board (Art. 11), and one for the people who use the app (Art. 12).
+ * They come from `appConfig.backend.legal.contactPoints`, with the languages
+ * you answer in, and people reach you at `legal.contact` unless you name
+ * another. The terms page shows them, and a Content page of yours can too,
+ * because it's registered globally for Markdown. To write your own markup,
+ * use `useLegalContactPoints`.
+ *
+ * With no contact set, it renders nothing.
  *
  * @example
  * ```md

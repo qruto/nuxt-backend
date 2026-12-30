@@ -1,6 +1,6 @@
 ---
 title: Files
-description: "Let people upload photos and files, keep each one with the row it belongs to, show images in the right size, give out links that end, and know what is cleaned up for you."
+description: "Let people upload photos and files, and keep each one with the row it belongs to. Show images in the right size, give out links that end, and know what is cleaned up for you."
 kind: how-to
 capability: data
 navigation:

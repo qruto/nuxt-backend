@@ -175,9 +175,9 @@ export interface CatalogIds {
    */
   free?: string
   /**
-   * The free plan's welcome credits (`credits: { once: true }` in the
-   * catalog): the meter they land on and how many, granted once per person
-   * as the first billing entity they own first starts on the free plan.
+   * The free plan's welcome credits (`credits: { once: true }` in the catalog):
+   * their meter, and how many. Each person gets them once, when the first
+   * billing entity they own first starts on the free plan.
    */
   welcome?: { meter: string, units: number }
   /**

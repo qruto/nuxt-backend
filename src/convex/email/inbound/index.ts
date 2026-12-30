@@ -98,7 +98,7 @@ export interface InboundOptions {
    * - Runs: in the webhook's HTTP action, after the message is verified and stored
    * - Delivery: at least once: a message already handled answers 200 without running it again, but one whose hook threw is redelivered
    * - Order: as the provider delivers: no order across messages
-   * - When it throws: logged as `handler_error`, answered 500, and the provider delivers the message again, which spends no limit twice; the stored copy is not duplicated, and the message's other recipients get their turn
+   * - When it throws: logged as `handler_error` and answered 500. The provider delivers the message again, which spends no limit twice. The stored copy is not duplicated, and the message's other recipients get their turn
    * - Idempotency: key what it writes on `message.id`
    */
   onReply?: (ctx: HookCtx, event: { userId: string, thread: string, message: InboundMessage }) => Promise<void>
@@ -112,7 +112,7 @@ export interface InboundOptions {
    * - Runs: in the webhook's HTTP action, after the message is verified and stored
    * - Delivery: at least once: a message already handled answers 200 without running it again, but one whose hook threw is redelivered
    * - Order: as the provider delivers: no order across messages
-   * - When it throws: logged as `handler_error`, answered 500, and the provider delivers the message again, which spends no limit twice; the stored copy is not duplicated, and the message's other recipients get their turn
+   * - When it throws: logged as `handler_error` and answered 500. The provider delivers the message again, which spends no limit twice. The stored copy is not duplicated, and the message's other recipients get their turn
    * - Idempotency: key what it writes on `message.id`
    */
   onWorkspaceMail?: (ctx: HookCtx, event: { workspaceId: string, slug: string, message: InboundMessage }) => Promise<void>

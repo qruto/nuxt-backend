@@ -125,11 +125,11 @@ function waitsOn(capability: CapabilityName, { state, reason }: { state: Capabil
 
 export const add = withContract('add', {
   sideEffects: ['writes project files'],
-  data: '`{ capability, state, files, env: [{ name, set }] }`: `state` is `live`, `test`, `missing` or `failing`, `files` those it wrote, and `set` whether a name is set here; values never appear',
+  data: '`{ capability, state, files, env: [{ name, set }] }`. `state` is `live`, `test`, `missing` or `failing`. `files` lists the files it wrote, and `set` says whether a name is set here. Values never appear',
   exitCodes: {
-    0: 'the capability is live or test, or its secret is set here and waits for `env push`',
+    0: 'the capability is `live` or `test`, or its secret is set here and still needs `env push`',
     1: 'one of the capability\'s checks failed',
-    3: 'it waits on a secret, or a step, only a person can give',
+    3: 'it needs a secret, or a step, that only a person can give',
   },
 }, {
   meta: { name: 'add', description: 'Turn a capability on: write its config, its env names and the files it cannot do without, then run doctor --only for it. Safe to run again. A secret is never a flag: add names the one to put in .env.local' },

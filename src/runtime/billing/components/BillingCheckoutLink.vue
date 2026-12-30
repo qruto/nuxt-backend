@@ -7,22 +7,19 @@ import type { BackendError } from '../../core/utils/backend-error'
 import type { BillingLinkSlots } from './billing-links'
 
 /**
- * A link that opens a checkout for the caller's billing entity. The session
- * is created on click, through the app's `createCheckout`, so the
- * server checks every input then — never on render, where each page view
- * would open a checkout nobody uses. It returns to the current page unless
- * `success-url` says otherwise, and opens in the same tab unless `redirect`
- * is `false`. A refusal (a key the catalog does not name, a signed-out visitor) is
- * emitted as `error`, the `BackendError`. It renders nothing for
- * a caller the server says manages none of the billing (`useBilling().canManage`).
- * While a topic of the app's takes the EU soft opt-in
- * (`useBilling().softOptIn`), the soft opt-in's notice and its "Don't
- * email me" box (`PricingEmailOptOut`) follow the link, and its checkout
- * says whether the box was ticked. A link that sells a pack has the
- * consent box before it (`PricingDigitalConsent`), unless
- * `appConfig.backend.billing.digitalConsent` is `false` or `digital-consent`
- * carries the answer of a box of your own.
- * The logic is `useBillingCheckoutLink`, so markup of your own can do the same.
+ * A link that opens a checkout for a plan or a credit pack, for the caller's
+ * billing entity. The click creates the session through the app's
+ * `createCheckout`, so rendering the link opens no checkout, and a refusal
+ * is emitted as `error` (a `BackendError`). It renders nothing for a caller
+ * who manages no billing (`useBilling().canManage`). While the app takes the
+ * EU soft opt-in (`useBilling().softOptIn`), a notice and a "Don't email me"
+ * box follow the link, and the checkout says whether the box was ticked. To
+ * write your own markup, use `useBillingCheckoutLink`.
+ *
+ * The server checks every input on the click: a key the catalog does not
+ * name is refused, and so is a signed-out visitor. The soft opt-in's box is
+ * the part `PricingEmailOptOut`, and the consent box before the link is
+ * `PricingDigitalConsent`.
  *
  * @example
  * ```vue
@@ -40,7 +37,7 @@ const props = withDefaults(defineProps<{
   interval?: CatalogInterval
   /** The credit pack to sell instead, by its catalog key (`'credits500'`). */
   pack?: string
-  /** Whether the buyer ticked the box labelled `DIGITAL_CONSENT.text` for a credit pack or `PLAN_CONSENT.text` for a plan, or `'content'` for a pack's labelled `DIGITAL_CONTENT_CONSENT.text`. `false` is refused. */
+  /** Whether the buyer ticked a consent box of your own: the one labelled `DIGITAL_CONSENT.text` for a credit pack, or `PLAN_CONSENT.text` for a plan. Pass `'content'` for a pack's box labelled `DIGITAL_CONTENT_CONSENT.text`. `false` is refused. Left out, the link shows its own box while `appConfig.backend.billing.digitalConsent` (packs) or `planConsent` (plans) asks for one. */
   digitalConsent?: boolean | 'content'
   /** Your own metadata keys; the server refuses the ones the package reads back. */
   metadata?: Record<string, string>
@@ -51,7 +48,7 @@ const props = withDefaults(defineProps<{
   discount?: string
   /** Campaign attribution, stored as `utm_*` metadata. */
   utm?: Campaign
-  /** Where the buyer lands afterwards, on the site's own origin. Defaults to the current page. */
+  /** Where the buyer returns afterwards, on the site's own origin. Defaults to the current page. */
   successUrl?: string
   /**
    * Open in the same tab (the default). `false` opens a new tab, which a

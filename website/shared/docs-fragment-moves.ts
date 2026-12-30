@@ -545,7 +545,7 @@ export const DOCS_FRAGMENT_MOVES: Record<string, string> = {
   '/docs/build/email/sending#check-it-works': '/docs/build/email/sending#test-it',
   '/docs/build/email/sending#auth-emails-go-through-your-instance': '/docs/build/email/templates#change-one-email',
   '/docs/build/email/sending#what-happens-when': '/docs/build/email/sending#if-something-goes-wrong',
-  '/docs/build/email/sending#limits': '/docs/build/email/sending#options',
+  '/docs/build/email/sending#limits': '/docs/build/email/sending#message-options',
   '/docs/build/email/templates#the-templates': '/docs/build/email/templates#change-one-email',
   '/docs/build/email/templates#override-a-template': '/docs/build/email/templates#change-one-email',
   '/docs/build/email/templates#the-welcome-email': '/docs/build/email/templates#change-one-email',
@@ -715,8 +715,8 @@ export const DOCS_FRAGMENT_MOVES: Record<string, string> = {
   '/docs/build/data/files/share-links#what-is-stored': '/docs/build/data/files/share-links#say-what-can-be-shared',
   '/docs/build/data/files#who-does-what': '/docs/build/data/files#who-owns-a-file',
   '/docs/build/data/retention#define-a-rule': '/docs/build/data/retention',
-  '/docs/build/data/retention#schedule-it': '/docs/build/data/retention#options',
-  '/docs/build/data/retention#how-a-pass-runs': '/docs/build/data/retention#options',
+  '/docs/build/data/retention#schedule-it': '/docs/build/data/retention#retention-options',
+  '/docs/build/data/retention#how-a-pass-runs': '/docs/build/data/retention#retention-options',
   '/docs/build/data/jobs/workflows#set-it-up': '/docs/build/data/jobs/workflows#define-a-workflow',
   '/docs/build/data/jobs/workflows#start-and-stop-a-run': '/docs/build/data/jobs/workflows#define-a-workflow',
   '/docs/build/data/jobs/workflows#email-sequences': '/docs/build/data/jobs/workflows#send-several-emails-over-time',
@@ -975,4 +975,12 @@ export const DOCS_FRAGMENT_MOVES: Record<string, string> = {
   '/docs/reference/components/shell#legalmoderation': '/docs/reference/components/legal#legalmoderation',
   // Email › Web push: American spelling, as everywhere else. Released versions name the old anchor in an error.
   '/docs/build/email/notifications/web-push#colours-maskable-icons-and-other-paths': '/docs/build/email/notifications/web-push#colors-maskable-icons-and-other-paths',
+
+  // 0.8: headings that said only "Limits", "Usage" or "Options" name what they are about.
+  '/docs/start/agents/docs-for-agents#limits': '/docs/start/agents/docs-for-agents#request-limits',
+  '/docs/build/auth/sign-in#limits': '/docs/build/auth/sign-in#limits-on-codes-and-attempts',
+  '/docs/build/billing/subscriptions/orders#usage': '/docs/build/billing/subscriptions/orders#show-credit-usage',
+  '/docs/build/email/sending#options': '/docs/build/email/sending#message-options',
+  '/docs/build/data/read-write/presence#limits': '/docs/build/data/read-write/presence#room-limits',
+  '/docs/build/data/retention#options': '/docs/build/data/retention#retention-options',
 }

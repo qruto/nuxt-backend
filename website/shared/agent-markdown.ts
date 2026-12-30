@@ -97,7 +97,7 @@ const HOME_FILLERS: Fillers = {
   ],
   'home-capabilities': () => [
     ['h2', {}, `${inWordsCapitalized(HOME_CAPABILITIES.length)} services, one API`],
-    ['p', {}, `${inWordsCapitalized(HOME_CAPABILITIES.length)} `, link('/docs/reference/capabilities', 'capabilities'), ', each a service a client app needs, and who runs it. Your code calls the package, and the package calls the provider:'],
+    ['p', {}, `${inWordsCapitalized(HOME_CAPABILITIES.length)} `, link('/docs/reference/capabilities', 'capabilities'), ', each a service an app needs, and who runs it. Your code calls the package, and the package calls the provider:'],
     ...HOME_GROUPS.flatMap((group): MinimarkNode[] => [
       ['h3', {}, group],
       ['ul', {}, ...HOME_CAPABILITIES.filter(entry => entry.group === group).map(entry => item(link(entry.docs, entry.title), `${entry.status === 'available' ? '' : ` (${entry.status})`}: ${entry.gives}. Runs on ${orList(entry.by.map(provider => provider.name))}.`))],
@@ -113,7 +113,7 @@ const HOME_FILLERS: Fillers = {
   ],
   'home-providers': () => [
     ['h2', {}, 'Pick your billing provider'],
-    ['p', {}, `${inWordsCapitalized(HOME_PROVIDERS.length)} billing providers, each a merchant of record: the seller in its own name, who collects and remits the sales tax. `, code('BILLING_PROVIDER'), ' picks one, and your code stays the same. What each adapter supports in code:'],
+    ['p', {}, `${inWordsCapitalized(HOME_PROVIDERS.length)} billing providers, each a merchant of record: the seller in its own name, who collects and pays the sales tax. `, code('BILLING_PROVIDER'), ' picks one, and your code stays the same. What each adapter supports in code:'],
     ['ul', {}, ...HOME_PROVIDERS.map(({ id, name, standard }) => item(`${name} (${standard ? 'the default' : 'experimental'}): ${HOME_PROVIDER_ROWS.map(row => `${row.name.toLowerCase()}: ${row.cells.find(cell => cell.provider === id)!.text.toLowerCase().replace('pdf', 'PDF')}`).join('; ')}.`))],
     ['p', {}, link('/docs/build/billing/providers', 'The full matrix'), ' has every row, and marks each cell that has not run on the provider\'s sandbox yet.'],
   ],

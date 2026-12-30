@@ -1,6 +1,6 @@
 ---
 title: Notify people
-description: "An inbox in your header that tells people what happened while they were away, and one entry to tell them about events of your own: in the app, by email and on their phone."
+description: "Show people what happened while they were away, in an inbox in your header. Tell them about events of your own with one entry: in the app, by email and on their phone."
 kind: how-to
 capability: notifications
 navigation:

@@ -67,13 +67,12 @@ export interface UseSignInAlertsReturn {
 const keyOf = (alert: SignInAlert) => `${alert.at}:${alert.sessionId ?? ''}`
 
 /**
- * What an account shows around its sign-ins, without the markup: the
- * latest sign-ins from a device it had not used before, and with its
- * recovery code (the ones the person is also emailed about), each with its
- * device and time, and a button that signs that device out while it is
- * still signed in and is not this browser. `<SecuritySettings>`' Alerts
- * section is this with the package's markup. Reads `listSignInAlerts` and
- * the session functions of `backend/backend.ts`.
+ * An account's latest sign-ins from a new device or with its recovery code,
+ * each with its device and time. They are the ones the person is also
+ * emailed about. A button signs that device out, while it is still signed in
+ * and is not this browser. `<SecuritySettings>`' Alerts section is this with
+ * the package's markup. It reads `listSignInAlerts` and the session
+ * functions of `backend/backend.ts`.
  *
  * @example
  * ```vue

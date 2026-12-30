@@ -186,7 +186,7 @@ An action never throws. The flow stays on its step with the reason in `error`, s
 | `forbidden`, reason `under_age` | The person is under your minimum age. |
 | [`unavailable`](/docs/reference/backend/errors#unavailable) | Anything else, such as email that isn't set up. |
 
-## Limits
+## Limits on codes and attempts
 
 These are the defaults, and [Tune rate limits](/docs/ship/security/rate-limits) shows how to change them:
 

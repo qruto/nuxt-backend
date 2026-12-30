@@ -167,10 +167,10 @@ function useOwnRead(data: Ref<unknown>, account: () => string | null): ComputedR
 
 /**
  * What a signed-in person agreed to, and the consent manager for optional
- * storage. Declare the kinds in `defineBackend({ account: { consents } })`; read them
- * here for a settings page of your own, grant and withdraw opt-ins, and
- * read or change which optional storage this browser allows.
- * `<ConsentPrompt>` is built on it.
+ * storage. Declare the kinds in `defineBackend({ account: { consents } })`.
+ * For a settings page of your own, read them here, and grant or withdraw
+ * opt-ins. You can also read or change which optional storage this browser
+ * allows. `<ConsentPrompt>` is built on it.
  *
  * @example
  * ```vue

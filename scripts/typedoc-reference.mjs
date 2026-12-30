@@ -70,8 +70,8 @@ const AREAS = /** @type {Record<string, string>} */ ({
 const SHARED = /** @type {Record<string, string>} */ ({
   api: 'the backend functions it calls. Pass your own to replace the packaged ones',
   error: 'why the last action or read failed, else `null`',
-  isLoading: '`true` until the first read has landed or failed',
-  isReady: '`true` once the first read has landed',
+  isLoading: '`true` until the first read has arrived or failed',
+  isReady: '`true` once the first read has arrived',
   isPending: '`true` while an action runs',
 })
 

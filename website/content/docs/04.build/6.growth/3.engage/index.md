@@ -1,6 +1,6 @@
 ---
 title: Keep people engaged
-description: "Lead new people to their first result with a welcome and a checklist, write to them at the right moment, tell them what's new, and let them cancel in one step."
+description: "Lead new people to their first result with a welcome and a checklist. Write to them at the right moment, tell them what's new, and let them cancel in one step."
 kind: how-to
 capability: auth
 playground: /playground/strips
