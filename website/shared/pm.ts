@@ -202,15 +202,16 @@ function createWith([initializer, ...more]: string[], pm: OtherPackageManager): 
   if (!initializer || !match) return null
   // upm hands `create` to npm itself.
   if (pm === 'upm') return ['upm', 'create', initializer, ...more]
-  // npm needs `--` before the initializer's own flags; the others pass
-  // everything after it straight through.
+  // npm needs `--` before the initializer's own flags; the others, all but
+  // Deno, pass everything after the initializer straight through.
   const at = more.indexOf('--')
   const passed = at === -1 ? more : more.toSpliced(at, 1)
   if (pm === 'bun') {
     const flags = bunCreateArguments(initializer, passed)
     return flags && ['bun', 'create', initializer, ...flags]
   }
-  if (pm === 'deno') return ['deno', 'create', `npm:${initializer}`, ...(passed.some(isFlag) ? more : passed)]
+  // Deno takes one name, and hands on what stands after `--`, the directory too.
+  if (pm === 'deno') return ['deno', 'create', `npm:${initializer}`, ...(passed.length ? ['--', ...passed] : [])]
   if (pm !== 'yarn') return [pm, 'create', initializer, ...passed]
   // `yarn create` takes no version: it always runs the latest.
   const version = match[1]

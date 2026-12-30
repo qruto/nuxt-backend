@@ -103,7 +103,8 @@ describe('the project\'s own CLIs', () => {
 })
 
 // Spelled as each one's own docs spell it: docs.deno.com, aube.jdx.dev,
-// nubjs.com and upm's README; Deno's as nuxt.com writes it too.
+// nubjs.com and upm's README. `deno create` as the CLI itself takes it (2.7 to
+// 2.9): "unexpected argument" for a directory before the `--`.
 describe('deno, aube, nub and upm', () => {
   it.each([
     ['npx nuxt module add nuxt-backend', 'deno x nuxt module add nuxt-backend', 'aubx nuxt module add nuxt-backend', 'nubx nuxt module add nuxt-backend', 'upx nuxt module add nuxt-backend'],
@@ -115,7 +116,7 @@ describe('deno, aube, nub and upm', () => {
     ['npm uninstall x', 'deno remove x', 'aube remove x', 'nub remove x', 'upm remove x'],
     ['npm run dev', 'deno task dev', 'aube run dev', 'nub run dev', 'upm run dev'],
     ['npm run dev -- --port 3001', 'deno task dev --port 3001', 'aube run dev --port 3001', 'nub run dev --port 3001', 'upm run dev --port 3001'],
-    ['npm create nuxt@latest my-app -- -t x', 'deno create npm:nuxt@latest my-app -- -t x', 'aube create nuxt@latest my-app -t x', 'nub create nuxt@latest my-app -t x', 'upm create nuxt@latest my-app -- -t x'],
+    ['npm create nuxt@latest my-app -- -t x', 'deno create npm:nuxt@latest -- my-app -t x', 'aube create nuxt@latest my-app -t x', 'nub create nuxt@latest my-app -t x', 'upm create nuxt@latest my-app -- -t x'],
   ])('%s', (npm, ...others) => {
     expect(PACKAGE_MANAGERS.slice(4).map(pm => convertCommand(npm, pm))).toEqual(others)
   })

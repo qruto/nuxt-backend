@@ -418,7 +418,9 @@ form.pointer-events-none {
    A table of three columns or more has no room there. Each of its
    rows becomes a card: the first cell is its title, and every other
    one says which column it is from (modules/docs-pages.ts writes
-   their names on the table). Nothing on a page scrolls sideways.
+   their names on the table). Safari's accessibility tree has each
+   name before its value, so the header row is not read a second
+   time. Nothing on a page scrolls sideways.
    Outside the layers, where it wins over the cells' own classes.
    ════════════════════════════════════════════════════════════════ */
 @media (width < 40rem) {

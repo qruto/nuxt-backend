@@ -36,7 +36,7 @@ export const SITE = {
     pnpm: 'pnpm create nuxt@latest my-app -t gh:qruto/nuxt-backend/templates/starter',
     yarn: 'yarn create nuxt my-app -t gh:qruto/nuxt-backend/templates/starter',
     bun: 'bun create nuxt@latest my-app --template=gh:qruto/nuxt-backend/templates/starter',
-    deno: 'deno create npm:nuxt@latest my-app -- -t gh:qruto/nuxt-backend/templates/starter',
+    deno: 'deno create npm:nuxt@latest -- my-app -t gh:qruto/nuxt-backend/templates/starter',
     aube: 'aube create nuxt@latest my-app -t gh:qruto/nuxt-backend/templates/starter',
     nub: 'nub create nuxt@latest my-app -t gh:qruto/nuxt-backend/templates/starter',
     upm: 'upm create nuxt@latest my-app -- -t gh:qruto/nuxt-backend/templates/starter',
