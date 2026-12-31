@@ -70,6 +70,7 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'outgoing.dropDeliveries': { idle: 'never', ends: 'when the log of a removed webhook address is empty' },
   'outgoing.giveUp': { idle: 'never', ends: 'when nothing waits for a webhook address that is off' },
   'outgoing.recover': { idle: 'never', ends: 'when every failed delivery asked for was sent again' },
+  'outgoing.resume': { idle: 'never', ends: 'after a restore: when every webhook address has its handle again' },
   'outgoing.wake': { idle: 'never', ends: 'when no delivery waits for a try: ten for each at most' },
   'core/retention.ts next': { idle: 'never', ends: 'when no row is past the rule' },
   'billing/resync.ts reference': { idle: 'never', ends: 'when every entity was read again' },
