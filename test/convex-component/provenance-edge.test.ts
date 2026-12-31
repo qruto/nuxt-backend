@@ -38,6 +38,18 @@ const billing = {
 const rateLimiter = setupRateLimiter(components as never)
 // No generator name: the manifest names the app by SITE_URL's host.
 const ai = setupAi(components as never, { billing, rateLimiter, provenance: true })
+/** What the app's watermark got, and an app that has one: a byte after the picture's end stands for it. */
+const watermarked: string[] = []
+const withWatermark = setupAi(components as never, {
+  billing,
+  rateLimiter,
+  provenance: {
+    watermark: async (_ctx, { bytes, type, model }) => {
+      watermarked.push(`${type} by ${model}`)
+      return new Uint8Array([...bytes, 0x57])
+    },
+  },
+})
 
 /** What the action is handed to store: the file, in the shape a test names, and the options as they come. */
 const store = ai.meteredAction({
@@ -59,6 +71,13 @@ const store = ai.meteredAction({
     return await ctx.storeImage(file as never, { ...(inputs !== undefined ? { inputs } : {}), ...(sourceType !== undefined ? { sourceType } : {}) })
   },
 })
+const storeWatermarked = withWatermark.meteredAction({
+  meter: false,
+  model: 'test/image',
+  args: { bytes: v.bytes() },
+  returns: v.id('_storage'),
+  handler: async (ctx, { bytes }) => ctx.storeImage(new Uint8Array(bytes)),
+})
 /** An action that names no model, in an app whose setupAi names none: nothing says what made the image. */
 const unattributed = ai.meteredAction({
   meter: false,
@@ -70,7 +89,7 @@ const provenanceOf = queryGeneric({ args: { storageId: v.string() }, handler: as
 
 const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
-  './covers.js': () => Promise.resolve({ store, unattributed, provenanceOf }),
+  './covers.js': () => Promise.resolve({ store, storeWatermarked, unattributed, provenanceOf }),
 })
 type App = ReturnType<typeof testApp>
 
@@ -89,6 +108,7 @@ function appUnderTest(): App {
 
 const ref = {
   store: makeFunctionReference<'action', { shape: string, bytes?: ArrayBuffer, inputs?: unknown, sourceType?: unknown }, string>('covers:store'),
+  storeWatermarked: makeFunctionReference<'action', { bytes: ArrayBuffer }, string>('covers:storeWatermarked'),
   unattributed: makeFunctionReference<'action', Record<string, never>, string>('covers:unattributed'),
   provenanceOf: makeFunctionReference<'query', { storageId: string }, Record<string, unknown> | null>('covers:provenanceOf'),
 }
@@ -156,6 +176,9 @@ describe('an image that came with content credentials of its own', () => {
     const ada = await asUser(t)
     const storageId = await ada.action(ref.store, { shape: 'sdk', bytes: signed.slice().buffer })
     expect(await storedBytes(t, storageId)).toEqual(signed)
+    watermarked.length = 0
+    expect(await storedBytes(t, await ada.action(ref.storeWatermarked, { bytes: signed.slice().buffer }))).toEqual(signed)
+    expect(watermarked).toEqual([])
     expect(await contentTypeOf(t, storageId)).toBe('image/png')
     expect(await ada.query(ref.provenanceOf, { storageId })).toMatchObject({ models: ['test/image'] })
     expect(warnings()).toContain('carried content credentials of its own')
@@ -267,5 +290,20 @@ describe('what ctx.storeImage records', () => {
     const storageId = await ada.action(ref.unattributed, {})
     expect(await ada.query(ref.provenanceOf, { storageId })).toEqual({ models: [], finishedAt: expect.any(Number), inputs: [] })
     expect(await stored(t, storageId)).toContain('caBX')
+  })
+})
+
+describe('the app\'s watermark', () => {
+  test('goes in before the signature, in a format that takes none too, and never into a drawing', async () => {
+    watermarked.length = 0
+    const t = appUnderTest()
+    const ada = await asUser(t)
+    const signed = await stored(t, await ada.action(ref.storeWatermarked, { bytes: PNG.slice().buffer }))
+    expect(signed).toContain('caBX')
+    expect(signed.endsWith('W')).toBe(true)
+    const gif = await stored(t, await ada.action(ref.storeWatermarked, { bytes: GIF.slice().buffer }))
+    expect(gif).toBe(`${new TextDecoder().decode(GIF)}W`)
+    await ada.action(ref.storeWatermarked, { bytes: new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>').buffer })
+    expect(watermarked).toEqual(['image/png by test/image', 'image/gif by test/image'])
   })
 })

@@ -1,12 +1,15 @@
 import type { FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
 import type { GenericId } from 'convex/values'
+import { firstTime } from './first-time.js'
 import { DIGITAL_SOURCE_TYPES, FORMAT_WRITERS, type FormatWriter, sniffFormat } from './formats.js'
 import { type CredentialsProblem, readCredentials, type SigningCredentials, writeManifest } from './manifest.js'
 import { mediaWriterOf } from './media-formats.js'
-import { logBackend } from '../../core/log.js'
+import { stamperOf } from './timestamp.js'
+import { type Watermark, withWatermark } from './watermark.js'
 import { toHex } from '../../core/tokens.js'
 import { isRasterImage, sniffContentType } from '../../data/files.js'
 import type { ModelCall } from '../models.js'
+import { logBackend } from '../../core/log.js'
 
 // Content credentials on what a model made (`defineBackend({ ai: { provenance } })`, EU AI
 // Act Art. 50): `ctx.storeImage` writes the IPTC digital source type into a
@@ -17,10 +20,25 @@ import type { ModelCall } from '../models.js'
 // it does an upload `storage.claim` kept. The manifest is written and signed
 // here, in the step's own runtime, with Web Crypto (src/convex/ai/provenance).
 
-/** `defineBackend({ ai: { provenance } })`: `true` for the defaults, or the generator name each manifest shows. */
+/** `defineBackend({ ai: { provenance } })`: `true` for the defaults, or how each file is marked. */
 export type ProvenanceConfig = boolean | {
   /** The generator name each manifest shows: your app's name. Default: `SITE_URL`'s host. */
   name?: string
+  /**
+   * The time-stamping authority (RFC 3161) that says when each manifest was
+   * signed, so it stays valid once your certificate expires: its URL, or
+   * `false` for none. It gets a hash of the signature, never the file.
+   * Default: DigiCert's public one, on a deployment in the cloud.
+   */
+  timestamp?: string | false
+  /**
+   * Puts an invisible watermark into each image, video or sound before it is
+   * signed: the second mark the EU's code of practice asks for, which a
+   * screenshot keeps. Answer the whole file. Not called for a file that came
+   * with content credentials of its own. When it fails, the file is stored
+   * without the watermark, and the log says so.
+   */
+  watermark?: Watermark
 }
 
 /** What made a result: the models its calls went to, when it finished, and the ids of its inputs. */
@@ -105,9 +123,13 @@ export interface ProvenanceRefs {
 const MAX_INPUT_LENGTH = 200
 const MAX_INPUTS = 50
 
+/** What the app set, `true` being nothing. */
+const optionsOf = (config: ProvenanceConfig): Exclude<ProvenanceConfig, boolean> => typeof config === 'object' ? config : {}
+
 /** The generator name a manifest shows: `provenance.name`, else the app's host. */
 function generatorName(config: ProvenanceConfig): string {
-  if (typeof config === 'object' && config.name?.trim()) return config.name.trim()
+  const name = optionsOf(config).name?.trim()
+  if (name) return name
   try {
     return new URL(process.env.SITE_URL ?? '').host || 'nuxt-backend'
   }
@@ -131,14 +153,6 @@ const PROBLEMS: Record<CredentialsProblem, string> = {
   unreadable: 'PROVENANCE_PRIVATE_KEY is no PKCS #8 PEM key, or PROVENANCE_CERTIFICATE no PEM certificate',
   unsupported: 'PROVENANCE_PRIVATE_KEY is neither a P-256, a P-384 nor an RSA key',
   mismatch: 'PROVENANCE_PRIVATE_KEY does not match the first certificate of PROVENANCE_CERTIFICATE',
-}
-
-/** Each warning once per isolate: every image would say the same. */
-const warned = new Set<string>()
-function firstTime(message: string): boolean {
-  if (warned.has(message)) return false
-  warned.add(message)
-  return true
 }
 
 function checkedInputs(inputs: unknown, call: 'storeImage' | 'storeMedia'): string[] {
@@ -170,6 +184,9 @@ export interface ImageStoreScope {
 /** What a file is marked with: the generator's name, the model that made it, and the IPTC source type. */
 interface MarkFacts { generator: string, model?: string, sourceType: keyof typeof DIGITAL_SOURCE_TYPES }
 
+/** How a store marks its files: with what the app set, in the run's context. */
+interface Marking { ctx: StoreCtx, config: ProvenanceConfig, facts: MarkFacts }
+
 /** The file with the source type in its XMP, or as it is when its metadata takes no more: the model was paid for, so its store never fails here. */
 function markSource(writer: FormatWriter, bytes: Uint8Array, sourceType: string, what: string): Uint8Array {
   try {
@@ -197,7 +214,7 @@ function hasManifest(writer: FormatWriter, bytes: Uint8Array): boolean {
  * manifest when the deployment has a key. One that carries credentials of
  * its own is kept as it is.
  */
-async function marked(writer: FormatWriter, bytes: Uint8Array, facts: MarkFacts, { what, format }: { what: string, format: string }): Promise<{ bytes: Uint8Array, manifest?: string }> {
+async function marked(writer: FormatWriter, bytes: Uint8Array, { config, facts }: Marking, { what, format }: { what: string, format: string }): Promise<{ bytes: Uint8Array, manifest?: string }> {
   if (hasManifest(writer, bytes)) {
     const message = `A generated ${format} carried content credentials of its own (the model's), which were kept as they are: a second manifest would break their hash. Its provenance record was written.`
     if (firstTime(message)) logBackend('warn', 'ai.provenance_skipped', message)
@@ -213,7 +230,7 @@ async function marked(writer: FormatWriter, bytes: Uint8Array, facts: MarkFacts,
     return { bytes: sourced }
   }
   try {
-    const signed = await writeManifest(sourced, writer, { generator: facts.generator, model: facts.model, when: new Date(), sourceType }, credentials)
+    const signed = await writeManifest(sourced, writer, { generator: facts.generator, model: facts.model, when: new Date(), sourceType }, credentials, stamperOf(optionsOf(config).timestamp))
     return { bytes: signed.bytes, manifest: signed.label }
   }
   catch (error) {
@@ -223,6 +240,13 @@ async function marked(writer: FormatWriter, bytes: Uint8Array, facts: MarkFacts,
   }
 }
 
+/** The file with the app's watermark, unless it came with credentials of its own, which a change would break. */
+async function watermarked(writer: FormatWriter | null | undefined, bytes: Uint8Array, type: string | null | undefined, { ctx, config, facts }: Marking): Promise<Uint8Array> {
+  // An SVG and an unknown file hold no pixels to mark.
+  if (!type || type === 'image/svg+xml' || (writer && hasManifest(writer, bytes))) return bytes
+  return withWatermark(ctx, optionsOf(config).watermark, { bytes, type, ...(facts.model ? { model: facts.model } : {}) }, sniffContentType)
+}
+
 /**
  * The image with its credentials, and the type it is kept with. A format
  * C2PA writing here does not take is kept as it is. The type is read from
@@ -230,9 +254,11 @@ async function marked(writer: FormatWriter, bytes: Uint8Array, facts: MarkFacts,
  * image (an SVG can carry script) is stored with none, so a browser
  * downloads it and never opens it as a page.
  */
-async function markedImage(bytes: Uint8Array, facts: MarkFacts): Promise<{ bytes: Uint8Array, type?: string, manifest?: string }> {
+async function markedImage(file: Uint8Array, marking: Marking): Promise<{ bytes: Uint8Array, type?: string, manifest?: string }> {
+  const came = sniffFormat(file)
+  const bytes = await watermarked(came ? FORMAT_WRITERS[came] : null, file, came ?? sniffContentType(file), marking)
   const format = sniffFormat(bytes)
-  if (format) return { ...await marked(FORMAT_WRITERS[format], bytes, facts, { what: 'image', format }), type: format }
+  if (format) return { ...await marked(FORMAT_WRITERS[format], bytes, marking, { what: 'image', format }), type: format }
   const type = sniffContentType(bytes)
   const message = `A generated ${type ?? 'file of an unknown type'} was stored without content credentials: JPEG, PNG and WebP carry them. Its provenance record was written.`
   if (firstTime(message)) logBackend('warn', 'ai.provenance_skipped', message)
@@ -243,10 +269,11 @@ async function markedImage(bytes: Uint8Array, facts: MarkFacts): Promise<{ bytes
 const MAX_MARKED_MEDIA_BYTES = 12 * 1024 * 1024
 
 /** The video or sound with its credentials. A format that takes none, or a file too large to rewrite in a function's memory, is kept as it is. */
-async function markedMedia(bytes: Uint8Array, type: string | undefined, facts: MarkFacts): Promise<{ bytes: Uint8Array, manifest?: string }> {
+async function markedMedia(file: Uint8Array, type: string | undefined, marking: Marking): Promise<{ bytes: Uint8Array, manifest?: string }> {
   const what = type?.startsWith('video/') ? 'video' : 'sound'
+  const bytes = await watermarked(mediaWriterOf(file), file, type, marking)
   const writer = mediaWriterOf(bytes)
-  if (writer && bytes.length <= MAX_MARKED_MEDIA_BYTES) return await marked(writer, bytes, facts, { what, format: type ?? what })
+  if (writer && bytes.length <= MAX_MARKED_MEDIA_BYTES) return await marked(writer, bytes, marking, { what, format: type ?? what })
   const message = writer
     ? `A generated ${what} over ${MAX_MARKED_MEDIA_BYTES / 1024 / 1024} MB was stored without content credentials: a function has no memory to rewrite it. Its provenance record was written.`
     : `A generated ${type ?? 'sound of an unknown type'} was stored without content credentials: MP4, MOV, M4A, MP3 and WAV carry them. Its provenance record was written.`
@@ -271,7 +298,7 @@ export function imageStore(ctx: StoreCtx, config: ProvenanceConfig | undefined, 
     // The generator: the model the call names, else the last image model called, else the last model called.
     const imageModel = scope.calls.filter(call => call.state === 'finished' && call.kind === 'image').at(-1)?.model
     const generator = options.model ?? imageModel ?? models.at(-1)
-    const stored = await markedImage(bytes, { generator: generatorName(config), model: generator, sourceType })
+    const stored = await markedImage(bytes, { ctx, config, facts: { generator: generatorName(config), model: generator, sourceType } })
     return await keepBytes(ctx, rows, stored.bytes, {
       ...(stored.type ? { contentType: stored.type } : {}),
       ...whose(scope),
@@ -294,7 +321,7 @@ export function mediaStore(ctx: StoreCtx, config: ProvenanceConfig | undefined, 
     const kind = contentType?.startsWith('video/') ? 'video' : 'speech'
     const model = scope.calls.filter(call => call.state === 'finished' && call.kind === kind).at(-1)?.model ?? models.at(-1)
     const sourceType = 'trainedAlgorithmicMedia'
-    const stored = config ? await markedMedia(bytes, contentType, { generator: generatorName(config), model, sourceType }) : { bytes, manifest: undefined }
+    const stored = config ? await markedMedia(bytes, contentType, { ctx, config, facts: { generator: generatorName(config), model, sourceType } }) : { bytes, manifest: undefined }
     return await keepBytes(ctx, rows, stored.bytes, {
       ...(contentType ? { contentType } : {}),
       ...whose(scope),

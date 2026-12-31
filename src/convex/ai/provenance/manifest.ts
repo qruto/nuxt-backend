@@ -5,7 +5,8 @@
  * hard binding over every byte but the store's own (`c2pa.hash.data`, or
  * `c2pa.hash.bmff.v3` for an MP4), a `c2pa.claim.v2` naming both, and a
  * COSE_Sign1 signature of the claim with the app's key, its certificate
- * chain in the protected header.
+ * chain in the protected header, and a time-stamping authority's token over
+ * the signature in the unprotected one.
  *
  * Pure Web Crypto and byte work, so it runs in Convex's default runtime,
  * inside the step that made the file: no Node.js action, no native code.
@@ -19,6 +20,7 @@ import { certificatePublicKey, pemBlocks, privateKeyAlgorithm, type SigningAlgor
 import type { FormatWriter, PlacedStore } from './formats.js'
 import { cborSuperbox, JUMBF_TYPES, superbox } from './jumbf.js'
 import { bmffBoxes, C2PA_UUID, isHashedBox } from './media-formats.js'
+import { timestampHeader } from './timestamp.js'
 
 /** The key and certificate chain manifests are signed with. */
 export interface SigningCredentials {
@@ -79,6 +81,15 @@ export interface ManifestFacts {
   when: Date
   /** The IPTC digital source type's URI. */
   sourceType: string
+}
+
+/** Asks a time-stamping authority for its token over a signature, which it gets as the countersignature structure to hash: `null` when there is none to have, and the manifest is written without. */
+export type Stamper = (toStamp: Uint8Array) => Promise<Uint8Array | null>
+
+/** How the claim is signed: the signature's bytes, and its token. A manifest that is never stamped keeps no room for one. */
+interface Signer {
+  sign: (toSign: Uint8Array) => Promise<Uint8Array>
+  stamp?: Stamper
 }
 
 const SHA256_LENGTH = 32
@@ -168,7 +179,7 @@ function hashOf(binding: FormatWriter['binding'], { before, container, after }: 
 }
 
 /** The manifest store, every part in place: its size never depends on the hash or signature values, only their lengths. */
-async function assemble(draft: Draft, facts: ManifestFacts, credentials: SigningCredentials, binding: HashAssertion, sign: (claim: Uint8Array) => Promise<Uint8Array>) {
+async function assemble(draft: Draft, facts: ManifestFacts, credentials: SigningCredentials, binding: HashAssertion, signer: Signer) {
   const assertionsStore = superbox(JUMBF_TYPES.assertions, 'c2pa.assertions', [draft.actions, binding.box])
   const claim = encodeCbor({
     instanceID: draft.instanceId,
@@ -180,7 +191,7 @@ async function assemble(draft: Draft, facts: ManifestFacts, credentials: Signing
     ],
     alg: 'sha256',
   })
-  const signature = await coseSign1(claim, credentials, sign)
+  const signature = await coseSign1(claim, credentials, signer)
   const manifest = superbox(JUMBF_TYPES.manifest, draft.label, [
     assertionsStore,
     cborSuperbox(JUMBF_TYPES.claim, 'c2pa.claim.v2', claim),
@@ -190,26 +201,29 @@ async function assemble(draft: Draft, facts: ManifestFacts, credentials: Signing
 }
 
 /** COSE_Sign1 (tag 18) over the claim, detached: the claim is the payload, the chain in the protected header. */
-async function coseSign1(claim: Uint8Array, { algorithm, chain }: SigningCredentials, sign: (toSign: Uint8Array) => Promise<Uint8Array>): Promise<Uint8Array> {
+async function coseSign1(claim: Uint8Array, { algorithm, chain }: SigningCredentials, { sign, stamp }: Signer): Promise<Uint8Array> {
   const protectedHeader = encodeCbor(new Map<number, never>([
     [1, algorithm.cose as never],
     [33, (chain.length === 1 ? chain[0]! : chain) as never],
   ]))
   const toSign = encodeCbor(['Signature1', protectedHeader, new Uint8Array(0), claim])
   const signature = await sign(toSign)
-  return encodeCbor(new Tagged(18, [protectedHeader, {}, null, signature]))
+  // C2PA's `sigTst2`: the token countersigns the signature, itself as CBOR.
+  const unprotectedHeader = stamp ? timestampHeader(await stamp(encodeCbor(['CounterSignature', protectedHeader, new Uint8Array(0), encodeCbor(signature)]))) : {}
+  return encodeCbor(new Tagged(18, [protectedHeader, unprotectedHeader, null, signature]))
 }
 
 /**
  * The file with its content credentials written in: `bytes` (already
  * carrying its XMP) and a signed manifest store placed where its format
- * keeps one, the hash covering every other byte.
+ * keeps one, the hash covering every other byte. With `stamp`, the signature
+ * carries the token it answers.
  */
-export async function writeManifest(bytes: Uint8Array, writer: FormatWriter, facts: ManifestFacts, credentials: SigningCredentials): Promise<{ bytes: Uint8Array, label: string }> {
+export async function writeManifest(bytes: Uint8Array, writer: FormatWriter, facts: ManifestFacts, credentials: SigningCredentials, stamp?: Stamper): Promise<{ bytes: Uint8Array, label: string }> {
   const label = `urn:c2pa:${uuid()}`
   const draft: Draft = { label, instanceId: `xmp:iid:${uuid()}`, actions: actionsAssertion(facts) }
   const signatureLength = (await crypto.subtle.sign(credentials.algorithm.signParams, credentials.key, new Uint8Array(1))).byteLength
-  const placeholder = async () => new Uint8Array(signatureLength)
+  const placeholder: Signer = { sign: async () => new Uint8Array(signatureLength), ...(stamp ? { stamp: async () => null } : {}) }
   const bind = (placed: PlacedStore, hash: Uint8Array, pad: number) => writer.binding === 'bmff' ? bmffHash(hash) : dataHash(placed, hash, pad)
   const zeros = new Uint8Array(SHA256_LENGTH)
 
@@ -226,8 +240,10 @@ export async function writeManifest(bytes: Uint8Array, writer: FormatWriter, fac
     if (pass >= 4) pad += 1
   }
 
-  const store = await assemble(draft, facts, credentials, bind(placed, hashOf(writer.binding, placed), pad), async toSign =>
-    new Uint8Array(await crypto.subtle.sign(credentials.algorithm.signParams, credentials.key, source(toSign))))
+  const store = await assemble(draft, facts, credentials, bind(placed, hashOf(writer.binding, placed), pad), {
+    sign: async toSign => new Uint8Array(await crypto.subtle.sign(credentials.algorithm.signParams, credentials.key, source(toSign))),
+    ...(stamp ? { stamp } : {}),
+  })
   const signed = writer.insertStore(bytes, store)
   if (signed.container.length !== placed.container.length) throw new Error('C2PA: the manifest store changed size between its passes.')
   return { bytes: concatBytes([...signed.before, signed.container, ...signed.after]), label }

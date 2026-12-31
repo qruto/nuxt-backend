@@ -95,7 +95,7 @@ Install `ai` (the AI SDK) and the gateway's provider first.
 - [Add chat](https://nuxt-backend.dev/docs/build/ai/chat): Give each person a conversation with an AI model. Replies appear as they are written, are paid for in credits, and are still there after a reload. Reach for `nuxt-backend/ai`.
 - [Choose moderation providers](https://nuxt-backend.dev/docs/build/ai/content-safety/providers): Check images with Azure, ask OpenAI about close calls, and stop known child abuse material with Project Arachnid Shield. And give people the reasons for each decision.
 - [Keep content safe](https://nuxt-backend.dev/docs/build/ai/content-safety): Check prompts and uploads before you spend money on them, let people report what slips through, and decide about reports in the admin console.
-- [Label AI-generated content](https://nuxt-backend.dev/docs/build/ai/provenance): Say what a model made: in the file, where software can read it, and on the page, where people can. For images, with signed content credentials.
+- [Label AI-generated content](https://nuxt-backend.dev/docs/build/ai/provenance): Say what a model made: in the file, where software can read it, and on the page, where people can. For images, video and sound, with signed content credentials.
 <!-- /generated:tasks -->
 
 ## The API

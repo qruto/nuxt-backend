@@ -363,7 +363,8 @@ export interface SetupAiConfig {
    * `PROVENANCE_PRIVATE_KEY` and the IPTC `trainedAlgorithmicMedia` digital
    * source type, and a provenance record of the models, the time and its
    * inputs' ids; job results carry `provenance`. `true` for the defaults,
-   * `{ name }` for the generator name each manifest shows.
+   * `{ name, timestamp, watermark }` for the generator name each manifest
+   * shows, who says when it was signed, and an invisible watermark.
    */
   provenance?: ProvenanceConfig
   /**
