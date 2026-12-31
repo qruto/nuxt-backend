@@ -18,7 +18,7 @@
  * never overwritten.
  */
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { readTextIfPresent } from './source-text'
 import { dirname, join } from 'node:path'
 import { CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, DEV_ONLY_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './convex/core/env-registry'
@@ -545,6 +545,14 @@ export function markEnvProvisioned(rootDir: string, deployment: string): void {
   const marker = envProvisionedMarker(rootDir, deployment)
   mkdirSync(dirname(marker), { recursive: true })
   writeFileSync(marker, new Date().toISOString())
+}
+
+/**
+ * Drop the marker of a deployment just set up: the Convex CLI names a new
+ * local deployment like the one before it, whose marker may still be here.
+ */
+export function forgetEnvProvisioned(rootDir: string, deployment: string): void {
+  rmSync(envProvisionedMarker(rootDir, deployment), { force: true })
 }
 
 /**
