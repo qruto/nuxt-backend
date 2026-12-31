@@ -114,7 +114,7 @@ export function workspaceFunctions<DM extends GenericDataModel>({ components, fn
     args: {},
     returns: v.union(vWorkspacesView, v.null()),
     handler: async (ctx): Promise<WorkspacesView | null> => {
-      const { activeOrganizationId } = await ctx.auth.getUserIdentity() as { activeOrganizationId?: string | null }
+      const { activeOrganizationId } = await identityOf(ctx) as unknown as { activeOrganizationId?: string | null }
       return await ctx.runQuery(refs.overview, { userId: await callerId(ctx), activeId: activeOrganizationId ?? null })
     },
   })
