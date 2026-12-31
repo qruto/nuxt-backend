@@ -47,17 +47,22 @@ export function setupHelpers() {
 
 const COMPONENT_API = 'src/convex/components/backend/_generated/component.ts'
 
-/** The functions the component exposes, by module: each one's name and kind, read from its generated `ComponentApi`. */
+/** The functions of a module of `ComponentApi`, and of the modules in it: a folder of the component is a module of modules (`rateLimiter.lib`). */
+function functionsOf(module, type) {
+  return type.members.filter(ts.isPropertySignature).flatMap((member) => {
+    const name = member.name.getText()
+    if (ts.isTypeLiteralNode(member.type)) return functionsOf(`${module}.${name}`, member.type)
+    const kind = member.type.typeArguments?.[0]?.getText().replace(/"/g, '')
+    if (!kind) throw new Error(`${COMPONENT_API}: ${module}.${name} is no function`)
+    return { module, name, kind }
+  })
+}
+
+/** The functions the component exposes: each one's module, name and kind, read from its generated `ComponentApi`. */
 function componentFunctions() {
   const alias = sourceOf(COMPONENT_API).statements.find(statement => ts.isTypeAliasDeclaration(statement) && statement.name.text === 'ComponentApi')
   if (!alias || !ts.isTypeLiteralNode(alias.type)) throw new Error(`${COMPONENT_API}: no ComponentApi type literal`)
-  return alias.type.members.filter(ts.isPropertySignature).map(module => ({
-    module: module.name.getText(),
-    functions: module.type.members.filter(ts.isPropertySignature).map(member => ({
-      name: member.name.getText(),
-      kind: member.type.typeArguments?.[0]?.getText().replace(/"/g, '') ?? 'unknown',
-    })),
-  }))
+  return alias.type.members.filter(ts.isPropertySignature).flatMap(member => functionsOf(member.name.getText(), member.type))
 }
 
 /**
@@ -70,10 +75,10 @@ export const APP_CALLABLE = {
 
 /** One row per component function: its module, kind, and whether app code calls it. */
 export function componentFunctionsTable() {
-  const rows = componentFunctions().flatMap(({ module, functions }) => functions.map(({ name, kind }) => {
+  const rows = componentFunctions().map(({ module, name, kind }) => {
     const callable = APP_CALLABLE[`${module}.${name}`]
     return [code(module), code(name), kind, callable ? `Yes, ${callable}` : 'No']
-  }))
+  })
   return table(['Module', 'Function', 'Kind', 'App code calls it'], rows)
 }
 
