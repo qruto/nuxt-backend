@@ -470,6 +470,18 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           title: 'Деньги за заказ возвращены',
           body: 'Возвращено: {amount}.',
         },
+        order_disputed: {
+          title: 'Платёж оспаривается',
+          body: 'Банк проверяет платёж на {amount}. Полученные за него кредиты пока сняты с баланса.',
+        },
+        dispute_won: {
+          title: 'Оспоренный платёж подтверждён',
+          body: 'Банк подтвердил платёж на {amount}. Полученные за него кредиты снова на балансе.',
+        },
+        dispute_lost: {
+          title: 'Оспоренный платёж возвращён',
+          body: 'Банк вернул {amount}. Полученные за этот платёж кредиты на баланс не вернутся.',
+        },
         credits_low: {
           title: 'Запас {unit} подходит к концу',
           body: 'Осталось в пространстве {workspace}: {balance} {unit}.',
@@ -1074,6 +1086,18 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         order_refunded: {
           title: 'Eine Bestellung wurde erstattet',
           body: '{amount} wurden erstattet.',
+        },
+        order_disputed: {
+          title: 'Eine Zahlung wurde angefochten',
+          body: 'Eine Bank prüft eine Zahlung über {amount}. Credits daraus sind solange abgezogen.',
+        },
+        dispute_won: {
+          title: 'Eine angefochtene Zahlung bleibt bestehen',
+          body: 'Die Bank hat eine Zahlung über {amount} bestätigt. Credits daraus sind wieder da.',
+        },
+        dispute_lost: {
+          title: 'Eine angefochtene Zahlung wurde zurückgebucht',
+          body: 'Die Bank hat {amount} zurückgebucht. Credits aus dieser Zahlung bleiben abgezogen.',
         },
         credits_low: {
           title: 'Die {unit} werden knapp',
@@ -1680,6 +1704,18 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
           title: 'Se reembolsó un pedido',
           body: 'Se reembolsaron {amount}.',
         },
+        order_disputed: {
+          title: 'Un pago está en disputa',
+          body: 'Un banco está revisando un pago de {amount}. Los créditos que dio se retiran mientras tanto.',
+        },
+        dispute_won: {
+          title: 'Un pago en disputa sigue en pie',
+          body: 'El banco confirmó un pago de {amount}. Los créditos que dio han vuelto.',
+        },
+        dispute_lost: {
+          title: 'Un pago en disputa se devolvió',
+          body: 'El banco devolvió {amount}. Los créditos de ese pago siguen retirados.',
+        },
         credits_low: {
           title: 'Saldo bajo de {unit}',
           body: 'Saldo restante en {workspace}: {balance} {unit}.',
@@ -2284,6 +2320,18 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         order_refunded: {
           title: 'Une commande a été remboursée',
           body: '{amount} ont été remboursés.',
+        },
+        order_disputed: {
+          title: 'Un paiement est contesté',
+          body: 'Une banque vérifie un paiement de {amount}. Les crédits qu’il a apportés sont retirés en attendant.',
+        },
+        dispute_won: {
+          title: 'Un paiement contesté est confirmé',
+          body: 'La banque a confirmé un paiement de {amount}. Les crédits qu’il a apportés sont de retour.',
+        },
+        dispute_lost: {
+          title: 'Un paiement contesté a été remboursé',
+          body: 'La banque a rendu {amount}. Les crédits de ce paiement restent retirés.',
         },
         credits_low: {
           title: 'Vos {unit} s’épuisent',

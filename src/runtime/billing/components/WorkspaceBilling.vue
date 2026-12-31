@@ -93,6 +93,7 @@ const press = (key: string, action: () => unknown) => (pending(key) ? undefined 
 // A gifted plan has no card to cancel: the one offer is to keep it.
 const keepOffered = computed(() => section.actions.value.includes('keep-gifted'))
 const cancellable = section.plan.cancellable
+const held = computed(() => (cancellable.value ? section.plan.change.holdReason.value : null))
 /**
  * What "Cancel plan" opens: the one-step group, or, with save offers on,
  * `<CancelFlow>` (one optional question and at most one offer, "Cancel my
@@ -288,6 +289,13 @@ const ownedTitle = view.partId('owned', 'title')
             {{ action.text }}
           </button>
         </div>
+        <!-- Where "Change plan" would be, while a trial holds the plan. -->
+        <p
+          v-if="held"
+          data-settings="plan-hint"
+        >
+          {{ held }}
+        </p>
         <WorkspaceBillingSwitch />
         <WorkspaceBillingPause />
         <component

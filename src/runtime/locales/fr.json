@@ -366,6 +366,7 @@
         "month": "Passer à la facturation mensuelle",
         "year": "Passer à la facturation annuelle"
       },
+      "afterTrial": "Vous pourrez changer de forfait à la fin de votre essai.",
       "scheduled": "Commence le {date}",
       "cancel": "Résilier le forfait",
       "uncancel": "Conserver le forfait",
@@ -840,6 +841,9 @@
           "extra_subscription_ended": "{actor} : deuxième forfait résilié et remboursé",
           "order_paid": "{actor} : paiement enregistré",
           "order_refunded": "{actor} : remboursement enregistré",
+          "order_disputed": "{actor} : contestation d’un paiement enregistrée",
+          "dispute_won": "{actor} : contestation gagnée enregistrée",
+          "dispute_lost": "{actor} : contestation perdue enregistrée",
           "refund_issued": "{actor} : remboursement effectué",
           "credits_low": "{actor} : crédits arrivés au seuil bas",
           "credits_exhausted": "{actor} : crédits épuisés",
@@ -2863,6 +2867,18 @@
         "order_refunded": {
           "title": "Une commande a été remboursée",
           "body": "{amount} ont été remboursés."
+        },
+        "order_disputed": {
+          "title": "Un paiement est contesté",
+          "body": "Une banque vérifie un paiement de {amount}. Les crédits qu’il a apportés sont retirés en attendant."
+        },
+        "dispute_won": {
+          "title": "Un paiement contesté est confirmé",
+          "body": "La banque a confirmé un paiement de {amount}. Les crédits qu’il a apportés sont de retour."
+        },
+        "dispute_lost": {
+          "title": "Un paiement contesté a été remboursé",
+          "body": "La banque a rendu {amount}. Les crédits de ce paiement restent retirés."
         },
         "credits_low": {
           "title": "Vos {unit} s’épuisent",

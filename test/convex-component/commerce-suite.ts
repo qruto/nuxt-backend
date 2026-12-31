@@ -3687,6 +3687,11 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(await credits(ada)).toBe(130)
         return ada
       }
+      /** What the activity trail, and the notice it sends, say of the disputes, oldest first. */
+      const disputesTold = async (caller: Caller) => {
+        const { page } = await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: caller.workspaceId!, viewerId: caller.userId }, paginationOpts: { numItems: 100, cursor: null } })
+        return page.filter(entry => entry.type.includes('dispute')).map(entry => [entry.type, entry.targetId]).reverse()
+      }
       const orderOf = async (caller: Caller) => ((await caller.action(fn<'action'>('backend:listOrders'), {}) as { items: Array<{ status: string, amount: number, refundedAmount: number }> }).items)[0]
 
       test('follow the share refunded, whichever part comes first and however often', async () => {
@@ -3754,6 +3759,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         await deliver(events.dispute('pi_pack_1'))
         expect(await credits(ada)).toBe(30)
         expect(await orderOf(ada)).toMatchObject({ status: 'disputed' })
+        expect(await disputesTold(ada)).toEqual([['billing.order_disputed', 'pi_pack_1']])
         // Creem sends no outcome: what the dispute took stays taken.
         if (!events.disputeClosed) return
         await deliver(events.disputeClosed('pi_pack_1', 'won'))
@@ -3769,6 +3775,8 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(await credits(ada)).toBe(90)
         await deliver(events.disputeClosed('pi_pack_2', 'lost'))
         expect(await credits(ada)).toBe(90)
+        // Each end told once, though a delivery came twice.
+        expect(await disputesTold(ada)).toEqual([['billing.order_disputed', 'pi_pack_1'], ['billing.dispute_won', 'pi_pack_1'], ['billing.order_disputed', 'pi_pack_2'], ['billing.dispute_lost', 'pi_pack_2']])
       })
 
       if (fixture.name !== 'creem') {

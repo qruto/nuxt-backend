@@ -366,6 +366,7 @@
         "month": "Zu monatlicher Abrechnung wechseln",
         "year": "Zu jährlicher Abrechnung wechseln"
       },
+      "afterTrial": "Sie können den Tarif wechseln, sobald Ihre Testphase endet.",
       "scheduled": "Beginnt am {date}",
       "cancel": "Tarif kündigen",
       "uncancel": "Tarif behalten",
@@ -840,6 +841,9 @@
           "extra_subscription_ended": "{actor}: einen zweiten Tarif gekündigt und erstattet",
           "order_paid": "{actor}: eine Zahlung erfasst",
           "order_refunded": "{actor}: eine Erstattung erfasst",
+          "order_disputed": "{actor}: eine angefochtene Zahlung erfasst",
+          "dispute_won": "{actor}: eine gewonnene Anfechtung erfasst",
+          "dispute_lost": "{actor}: eine verlorene Anfechtung erfasst",
           "refund_issued": "{actor}: eine Erstattung veranlasst",
           "credits_low": "{actor}: Credits bis zur Warnschwelle verbraucht",
           "credits_exhausted": "{actor}: Credits aufgebraucht",
@@ -2863,6 +2867,18 @@
         "order_refunded": {
           "title": "Eine Bestellung wurde erstattet",
           "body": "{amount} wurden erstattet."
+        },
+        "order_disputed": {
+          "title": "Eine Zahlung wurde angefochten",
+          "body": "Eine Bank prüft eine Zahlung über {amount}. Credits daraus sind solange abgezogen."
+        },
+        "dispute_won": {
+          "title": "Eine angefochtene Zahlung bleibt bestehen",
+          "body": "Die Bank hat eine Zahlung über {amount} bestätigt. Credits daraus sind wieder da."
+        },
+        "dispute_lost": {
+          "title": "Eine angefochtene Zahlung wurde zurückgebucht",
+          "body": "Die Bank hat {amount} zurückgebucht. Credits aus dieser Zahlung bleiben abgezogen."
         },
         "credits_low": {
           "title": "Die {unit} werden knapp",

@@ -60,6 +60,8 @@ export interface PlanSwitch {
    * to it, which a card shows no switch button for.
    */
   targetFor: (plan: string, interval: PricingInterval) => PlanSwitchTarget | null | undefined
+  /** Why no switch can be made yet, in the reader's words, for the switch's place: the provider changes no plan while a trial runs (Creem). `null` when one can, or there is no plan to switch from. */
+  holdReason: ComputedRef<string | null>
   /** When a change scheduled for the period's end moves the subscription to `plan` at `interval`, else `null`. */
   scheduledFor: (plan: string, interval: PricingInterval) => Date | null
   /** What a switch to `plan` at `interval` would do, as `preview` says it for the one that is open. */
@@ -179,7 +181,8 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
   }
   // A plan held for good is no subscription to switch: another plan is a checkout of its own.
   const subscribed = () => billing.isSubscribed.value && !held.value?.owned
-  const switches = () => enabled() && subscribed() && !trialHoldsPlan(held.value, billing.capabilities.value)
+  const heldByTrial = () => subscribed() && !gifted.value && trialHoldsPlan(held.value, billing.capabilities.value)
+  const switches = () => enabled() && subscribed() && !heldByTrial()
 
   function targetFor(key: string, interval: PricingInterval): PlanSwitchTarget | null | undefined {
     if (!switches()) return undefined
@@ -239,6 +242,7 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
     targets,
     targetFor,
     previewFor,
+    holdReason: computed(() => (heldByTrial() ? t('afterTrial') : null)),
     scheduledFor: (plan, interval) => (samePrice(pending.value, { plan, interval }) ? pending.value!.appliesAt : null),
     target,
     preview,

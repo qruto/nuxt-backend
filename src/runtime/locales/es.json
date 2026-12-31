@@ -366,6 +366,7 @@
         "month": "Cambiar a facturación mensual",
         "year": "Cambiar a facturación anual"
       },
+      "afterTrial": "Podrás cambiar de plan cuando termine tu prueba.",
       "scheduled": "Empieza el {date}",
       "cancel": "Cancelar plan",
       "uncancel": "Mantener plan",
@@ -840,6 +841,9 @@
           "extra_subscription_ended": "{actor} canceló y reembolsó un segundo plan",
           "order_paid": "{actor} registró un pago",
           "order_refunded": "{actor} registró un reembolso",
+          "order_disputed": "{actor} registró un pago en disputa",
+          "dispute_won": "{actor} registró una disputa ganada",
+          "dispute_lost": "{actor} registró una disputa perdida",
           "refund_issued": "{actor} emitió un reembolso",
           "credits_low": "{actor} dejó los créditos en el umbral de aviso",
           "credits_exhausted": "{actor} agotó los créditos",
@@ -2863,6 +2867,18 @@
         "order_refunded": {
           "title": "Se reembolsó un pedido",
           "body": "Se reembolsaron {amount}."
+        },
+        "order_disputed": {
+          "title": "Un pago está en disputa",
+          "body": "Un banco está revisando un pago de {amount}. Los créditos que dio se retiran mientras tanto."
+        },
+        "dispute_won": {
+          "title": "Un pago en disputa sigue en pie",
+          "body": "El banco confirmó un pago de {amount}. Los créditos que dio han vuelto."
+        },
+        "dispute_lost": {
+          "title": "Un pago en disputa se devolvió",
+          "body": "El banco devolvió {amount}. Los créditos de ese pago siguen retirados."
         },
         "credits_low": {
           "title": "Saldo bajo de {unit}",

@@ -366,6 +366,7 @@
         "month": "Switch to monthly billing",
         "year": "Switch to yearly billing"
       },
+      "afterTrial": "You can change plans once your trial ends.",
       "scheduled": "Starts on {date}",
       "cancel": "Cancel plan",
       "uncancel": "Keep plan",
@@ -840,6 +841,9 @@
           "extra_subscription_ended": "{actor} canceled and refunded a second plan",
           "order_paid": "{actor} recorded a payment",
           "order_refunded": "{actor} recorded a refund",
+          "order_disputed": "{actor} recorded a disputed payment",
+          "dispute_won": "{actor} recorded a won dispute",
+          "dispute_lost": "{actor} recorded a lost dispute",
           "refund_issued": "{actor} issued a refund",
           "credits_low": "{actor} brought the credits to their low mark",
           "credits_exhausted": "{actor} used up the credits",
@@ -2863,6 +2867,18 @@
         "order_refunded": {
           "title": "An order was refunded",
           "body": "{amount} was refunded."
+        },
+        "order_disputed": {
+          "title": "A payment is in dispute",
+          "body": "A bank is checking a payment of {amount}. Any credits it gave are taken back for now."
+        },
+        "dispute_won": {
+          "title": "A disputed payment stands",
+          "body": "The bank confirmed a payment of {amount}. Any credits it gave are back."
+        },
+        "dispute_lost": {
+          "title": "A disputed payment was returned",
+          "body": "The bank returned {amount}. Any credits that payment gave stay off the balance."
         },
         "credits_low": {
           "title": "Running low on {unit}",

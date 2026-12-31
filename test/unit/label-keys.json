@@ -200,6 +200,7 @@
   "pricing.downgrade": ["plan"],
   "pricing.switchInterval.month": [],
   "pricing.switchInterval.year": [],
+  "pricing.afterTrial": [],
   "pricing.scheduled": ["date"],
   "pricing.cancel": [],
   "pricing.uncancel": [],
@@ -2825,5 +2826,14 @@
   "email.cancellationLeft.reasons.refused": [],
   "email.cancellationLeft.plan": ["id", "plan"],
   "email.cancellationLeft.planEnds": ["date", "id", "plan"],
-  "email.cancellationLeft.next": []
+  "email.cancellationLeft.next": [],
+  "audit.events.billing.order_disputed": ["actor"],
+  "audit.events.billing.dispute_won": ["actor"],
+  "audit.events.billing.dispute_lost": ["actor"],
+  "notifications.billing.order_disputed.title": [],
+  "notifications.billing.order_disputed.body": ["amount"],
+  "notifications.billing.dispute_won.title": [],
+  "notifications.billing.dispute_won.body": ["amount"],
+  "notifications.billing.dispute_lost.title": [],
+  "notifications.billing.dispute_lost.body": ["amount"]
 }

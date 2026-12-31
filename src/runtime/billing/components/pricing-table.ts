@@ -171,7 +171,7 @@ export type PlanAction
   = | { kind: 'slot' }
     | { kind: 'sign-in', href: string, text: string }
     | { kind: 'none' }
-    | { kind: 'note', hook: 'plan-returns' | 'plan-scheduled' | 'plan-owned', text: string }
+    | { kind: 'note', hook: 'plan-returns' | 'plan-scheduled' | 'plan-owned' | 'plan-held', text: string }
     | { kind: 'cancel' }
     | { kind: 'change', intent: string, idle: string, busy: string, target: PlanChangeTarget }
     | { kind: 'button', intent: string, idle: string, busy: string, run: () => unknown, trial?: boolean, unavailable?: boolean }

@@ -71,7 +71,7 @@ describe('the notification kinds', () => {
     for (const type of Object.keys(NOTIFICATION_KINDS).filter(type => type.startsWith('auth.'))) {
       expect(isTransactional({}, type), type).toBe(true)
     }
-    for (const type of ['billing.subscription_past_due', 'billing.order_paid', 'billing.order_refunded']) expect(isTransactional({}, type), type).toBe(true)
+    for (const type of ['billing.subscription_past_due', 'billing.order_paid', 'billing.order_refunded', 'billing.order_disputed', 'billing.dispute_won', 'billing.dispute_lost']) expect(isTransactional({}, type), type).toBe(true)
     for (const type of ['workspace.member_removed', 'billing.credits_low', 'gift.claimed']) expect(isTransactional({}, type), type).toBe(false)
   })
 
