@@ -428,14 +428,17 @@ describe('a local deployment set up again under the same name', () => {
     expect(isEnvProvisioned(rootDir, NAME)).toBe(true)
   })
 
-  it('gets its env on the next run when the first one was interrupted', async () => {
+  it.each([
+    ['was interrupted', async () => 130],
+    ['died with its terminal', async () => Promise.reject(new Error('nothing after this runs'))],
+  ])('gets its env on the next run when the first one %s', async (_label, end) => {
     const first = recordingSteps({
-      convex: async () => {
+      convex: () => {
         createLocalDeployment(NAME)
-        return 130
+        return end()
       },
     })
-    expect(await runDev(rootDir, [], first.steps, { anonymous: true })).toBe(130)
+    await runDev(rootDir, [], first.steps, { anonymous: true }).catch(() => {})
 
     const { steps, convexCalls } = recordingSteps()
     expect(await runDev(rootDir, [], steps, { anonymous: true })).toBe(0)
