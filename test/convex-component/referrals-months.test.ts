@@ -34,7 +34,7 @@ const { CATALOG } = vi.hoisted(() => ({ CATALOG: {
     pro: { name: 'Pro', prices: { month: 1200 }, credits: { meter: 'credits', units: 500 }, gift: { months: [1, 3] } },
     team: { name: 'Team', prices: { month: 3000 }, credits: { meter: 'credits', units: 2000 } },
   },
-  packs: { credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } } },
+  packs: { credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } }, lifetime: { name: 'Pro for life', price: 24900, plan: 'pro' } },
 } as Catalog }))
 
 vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
@@ -45,10 +45,10 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
   return {
     products: {
       sandbox: { polar: {
-        products: { free: product('free'), pro: product('pro'), team: product('team'), credits500: product('credits500') },
+        products: { free: product('free'), pro: product('pro'), team: product('team'), credits500: product('credits500'), lifetime: product('lifetime') },
         plans: { free: { month: product('free') }, pro: { month: product('pro') }, team: { month: product('team') } },
         free: 'free',
-        packs: ['credits500'],
+        packs: ['credits500', 'lifetime'],
         passes: { pro: { months: { 1: product('pro-gift-1'), 3: product('pro-gift-3') } } },
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
       } },
@@ -210,6 +210,29 @@ describe('free months for the referrer', () => {
     const next = (await passOf(ada))!
     expect(next).toMatchObject({ plan: 'pro', endsAt: addMonths(Date.now(), 1) })
     expect(next.startedAt).toBeGreaterThan(pass.endsAt)
+  })
+
+  test('of a plan the referrer bought for good wait, and start once that purchase is refunded', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const { url } = await ada.action(fn<'action'>('backend:createCheckout'), { pack: 'lifetime', origin: SITE, successUrl: `${SITE}/billing` }) as { url: string }
+    await pay(url)
+    await friendWhoPays(await codeOf(ada), 'grace@example.com')
+    vi.setSystemTime(Date.now() + 20 * DAY)
+    await sweep()
+    expect(await mine(ada)).toMatchObject({ rewarded: 0, held: 1 })
+    expect(await passOf(ada)).toBeUndefined()
+    // Looked at again in a month, not at every sweep.
+    const [referral] = (await mine(ada))!.referrals
+    expect(await dueAt(Date.now() + 29 * DAY, referral!.id)).toBe(false)
+    const order = Object.values(fake.state.orders).find(order => order.productId === ids.products.lifetime)!
+    await fake.handle(new Request(`${FAKE}/v1/refunds`, { method: 'POST', headers: { 'authorization': 'Bearer polar_oat_fake', 'content-type': 'application/json' }, body: JSON.stringify({ order_id: order.id, reason: 'customer_request', amount: 24900 }) }))
+    await fake.idle()
+    await t.action(internalFn('backend:runBillingEffects'), {})
+    expect(await planOf(ada)).toEqual(['free'])
+    vi.setSystemTime(Date.now() + 30 * DAY)
+    await sweep()
+    expect(await mine(ada)).toMatchObject({ rewarded: 1, held: 0 })
+    expect(await passOf(ada)).toMatchObject({ plan: 'pro', months: 1 })
   })
 
   test('on a paid plan wait until its period ends, its renewal date where it was', async () => {

@@ -414,6 +414,28 @@ describe('a spend\'s overage, as the reservation counts it', () => {
   })
 })
 
+describe('a pack owned for good', () => {
+  const { ledger, packs } = api
+  const owned = (entityId: string) => t.query(packs.owned, { entityId })
+
+  test('is given once per gift, to whoever claimed it first', async () => {
+    expect(await t.mutation(packs.own, { entityId: 'w1', pack: 'lifetime', at: 1, giftId: 'gift_1' })).toBe('w1')
+    expect(await t.mutation(packs.own, { entityId: 'w2', pack: 'lifetime', at: 2, giftId: 'gift_1' })).toBe('w1')
+    expect([(await owned('w1')).length, await owned('w2')]).toEqual([1, []])
+  })
+
+  test('has a month of credits only while it is owned', async () => {
+    await t.mutation(packs.own, { entityId: 'w1', pack: 'lifetime', at: 1, giftId: 'gift_1' })
+    const { id } = (await owned('w1'))[0]!
+    const month = (externalId: string) => t.mutation(ledger.grantCredits, { userId: 'w1', meterId: 'credits', amount: 500, externalId, source: 'plan', rollover: false, owned: id })
+    expect((await month(`owned:${id}:1`)).granted).toBe(true)
+    // Given back while the cycle read it as owned.
+    await t.run(async ctx => ctx.db.patch('billingOwnedPacks', id as never, { endedAt: 2 }))
+    expect((await month(`owned:${id}:2`)).granted).toBe(false)
+    expect((await t.mutation(ledger.grantCredits, { userId: 'w1', meterId: 'credits', amount: 500, externalId: 'owned:none:1', source: 'plan', rollover: false, owned: 'none' })).granted).toBe(false)
+  })
+})
+
 describe('a plan pass\'s credits and its end', () => {
   const gifts = api.gifts
   const ledger = api.ledger
