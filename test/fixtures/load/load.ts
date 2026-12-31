@@ -1,3 +1,4 @@
+import { MINUTE, RateLimiter } from '@convex-dev/rate-limiter'
 import { v } from 'convex/values'
 import { components, internal } from './_generated/api'
 import { internalAction, internalMutation, internalQuery } from './_generated/server'
@@ -5,7 +6,7 @@ import { internalAction, internalMutation, internalQuery } from './_generated/se
 import { backend } from './backend'
 
 // What scripts/measure-load.mjs adds to its copy of templates/panels: the
-// people it acts as, and three functions of Convex's own to compare with.
+// people it acts as, and functions of Convex's own to compare with.
 
 const vPerson = v.object({ userId: v.string(), sessionId: v.string(), workspaceId: v.string(), email: v.string(), name: v.string() })
 const { adapter, ledger } = components.backend
@@ -38,6 +39,19 @@ export const notify = internalMutation({
   returns: v.null(),
   handler: async (ctx, { userId, workspaceId }) => {
     await backend.events.recordBackendEvent(ctx, { type: 'app.strip_ready', subjectId: userId, entityId: workspaceId, targetId: crypto.randomUUID() })
+    return null
+  },
+})
+
+const limiter = new RateLimiter(components.rateLimiter, {})
+
+/** A rate-limit check, and after it so many calls into the package's component that each look for one row: what one more boundary between components adds to a check. */
+export const limited = internalMutation({
+  args: { through: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { through }) => {
+    await limiter.limit(ctx, 'load', { config: { kind: 'token bucket', rate: 10_000, period: MINUTE } })
+    for (let call = 0; call < through; call++) await ctx.runQuery(components.backend.flags.get, { key: `load-${call}` })
     return null
   },
 })

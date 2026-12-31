@@ -211,10 +211,12 @@ const READS = ['getBilling', 'getCredits', 'getFeatures', 'getPricing', 'getFlag
 const PAGE = { paginationOpts: { numItems: 25, cursor: null } }
 const ADMIN_READS = { listAdminUsers: PAGE, listAdminWorkspaces: PAGE, listAdminActivity: PAGE, getAdminFunnel: { weeks: 8 }, getAdminBilling: {}, getAdminCosts: { since: Date.now() - 30 * 24 * 60 * 60_000 }, getAdminReports: {}, getAdminWaitlist: {}, getAdminReferrals: {} }
 
-/** What one call of each function costs, made once to warm it and then `TIMES` times. */
+/** What one call of each function costs, over `TIMES` calls after a first one: an account's first event counts it as active, once. */
 const TIMES = 5
 async function costOfCalls(record, calls) {
   const rows = []
+  for (const { run } of calls) await run(TIMES).catch(() => {})
+  await record.settle()
   for (const { name, run } of calls) {
     let failure
     const { ran } = await record.during(async () => {
@@ -242,6 +244,8 @@ function singleCalls(address, person, admin) {
     { name: 'plain read', run: () => call(service, 'query', 'load:plainRead', own) },
     { name: 'plain write', run: () => call(service, 'mutation', 'load:plainWrite', own) },
     { name: 'plain action, two writes', run: () => call(service, 'action', 'load:plainAction', own) },
+    { name: 'one rate-limit check', run: () => call(service, 'mutation', 'load:limited', { through: 0 }) },
+    { name: 'the same, and ten component calls', run: () => call(service, 'mutation', 'load:limited', { through: 10 }) },
     { name: 'metered action, one credit', run: time => call(asPerson, 'action', 'backend:transform', { prompt: `call ${time}` }) },
     { name: 'event with a notification', run: () => call(service, 'mutation', 'load:notify', own) },
     { name: 'app list (strips:list)', run: () => call(asPerson, 'query', 'strips:list') },
