@@ -1513,15 +1513,19 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         await deliver(events.charge(subscription, 'order_year_1'))
         await runScheduledNow()
         expect(await credits(ada)).toBe(400)
-        // A year on the subscription renews, and the cycle grants the new period's month before its order arrives.
+        await spend(ada, 3)
+        // A year on the subscription renews: the new period's month waits for its order.
         // Ten days into the renewed year, the same calendar month the old one ended in.
         vi.setSystemTime(Date.UTC(2028, 0, 20, 12))
         const renewed = events.renewed(subscription, Date.UTC(2029, 0, 10, 12))
         expect((await deliver(events.updated(renewed))).status).toBe(200)
         await runScheduledNow()
-        expect(await credits(ada)).toBe(400)
-        // Last year's order delivered again claims none of the new period's months.
+        expect(await credits(ada)).toBe(397)
+        // Last year's order delivered again pays for none of the new period's months.
         expect((await deliver(events.charge(subscription, 'order_year_1'))).status).toBe(200)
+        await runScheduledNow()
+        await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
+        expect(await credits(ada)).toBe(397)
         expect((await deliver(events.charge(renewed, 'order_year_2'))).status).toBe(200)
         await runScheduledNow()
         expect(await credits(ada)).toBe(400)
@@ -1534,6 +1538,45 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         vi.setSystemTime(Date.UTC(2028, 1, 10, 12))
         await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
         expect(await credits(ada)).toBe(0)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
+    test('grants a renewed yearly plan\'s month once its renewal is paid, though the charge failed first, and once', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
+      try {
+        const ada = await freeAda()
+        const subscription = events.renewed(events.yearly(ada.workspaceId!), Date.UTC(2028, 0, 10, 12))
+        const id = String(subscription.id ?? subscription.subscription_id)
+        const deliverAs = async (state: Record<string, unknown>) => {
+          api.subscriptions[id] = state
+          expect((await deliver(events.updated(state))).status).toBe(200)
+          await runScheduledNow()
+        }
+        api.subscriptions[id] = subscription
+        await deliver(events.created(subscription))
+        await deliver(events.charge(subscription, 'order_year_1'))
+        await runScheduledNow()
+        await spend(ada, 3)
+        vi.setSystemTime(Date.UTC(2028, 0, 10, 13))
+        const renewed = events.renewed(subscription, Date.UTC(2029, 0, 10, 12))
+        await deliverAs(renewed)
+        expect(await credits(ada)).toBe(397)
+        await deliverAs({ ...renewed, status: 'past_due' })
+        expect(await credits(ada)).toBe(397)
+        // The card is good again: active first, then its order.
+        vi.setSystemTime(Date.UTC(2028, 0, 12, 13))
+        await deliverAs(renewed)
+        expect(await credits(ada)).toBe(397)
+        expect((await deliver(events.charge(renewed, 'order_year_2'))).status).toBe(200)
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(400)
+        await spend(ada, 3)
+        await deliverAs(renewed)
+        await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
+        expect(await credits(ada)).toBe(397)
       }
       finally {
         vi.useRealTimers()
