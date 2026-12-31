@@ -198,6 +198,8 @@ export default defineAppConfig({
         { direction: 'right', inset: true, class: { content: 'inset-y-2.5 right-2.5' } },
       ],
     },
+    // Whatever stands over the page leaves the same page behind it.
+    modal: { variants: { overlay: { true: { overlay: 'bg-(--veil)' } } } },
     contentToc: {
       slots: {
         trigger: 'font-display text-base/5 emb-sm',

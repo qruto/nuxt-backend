@@ -16,7 +16,9 @@ import { HOME_WIRES, inWordsCapitalized } from '~~/shared/home'
  * the scroll goes down the file, line by line: what each one brings is what the
  * section has to say. A pick goes to its own place in that scroll, which moves
  * nothing on the page, so the two never disagree.
- * A phone shows the three lines alone, without the imports over them.
+ * A phone shows the three lines alone, without the imports over them and the
+ * empty ones between: by their places in the file, so they are there before the
+ * page is alive.
  * The code is the block's slot: the starter's `backend.ts` without its
  * comments, which `pnpm docs:lookups` writes into content/index.md, coloured
  * as the page is built, so no highlighter loads here.
@@ -84,7 +86,7 @@ watch(at, light, { flush: 'post' })
       >
         <div
           ref="code"
-          class="lines grid min-w-0 rounded-(--lcd-r) lg:[--bottom:var(--corner)] lg:[--end:var(--joint)] max-sm:[&_button]:hidden [&_.code-plate]:hidden [&_[data-wire]]:cursor-pointer [&_pre]:h-full [&_pre]:rounded-[inherit]! [&_pre]:[--lcd-rim:0px]! [&_pre]:px-2! [&_pre]:py-6! [&_pre]:text-xs [&_pre]:leading-[2] sm:[&_pre]:px-6! sm:[&_pre]:py-9! sm:[&_pre]:text-sm sm:[&_pre]:leading-[2.3] lg:[&_pre]:leading-[3.1] xl:[&_pre]:text-base max-sm:[&_.line:not([data-wire])]:hidden [&>div]:my-0! [&>div]:h-full [&>div]:rounded-[inherit]"
+          class="lines grid min-w-0 rounded-(--lcd-r) lg:[--bottom:var(--corner)] lg:[--end:var(--joint)] max-sm:[&_button]:hidden [&_.code-plate]:hidden [&_[data-wire]]:cursor-pointer [&_pre]:h-full [&_pre]:rounded-[inherit]! [&_pre]:[--lcd-rim:0px]! [&_pre]:px-2! [&_pre]:py-6! [&_pre]:text-xs [&_pre]:leading-[2] sm:[&_pre]:px-6! sm:[&_pre]:py-9! sm:[&_pre]:text-sm sm:[&_pre]:leading-[2.3] lg:[&_pre]:leading-[3.1] xl:[&_pre]:text-base max-sm:[&_.line:is(:nth-child(-n+3),:nth-child(odd))]:hidden [&>div]:my-0! [&>div]:h-full [&>div]:rounded-[inherit]"
           @click="pick"
         >
           <slot />

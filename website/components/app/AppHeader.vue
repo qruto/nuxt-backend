@@ -71,10 +71,8 @@ const early = useEarlyPress('menu', () => {
         />
       </template>
 
-      <SearchField
-        compact
-        class="lg:hidden"
-      />
+      <!-- On a phone, what the name and the two keys beside it leave: down to the lens alone. -->
+      <SearchField class="w-[clamp(2.75rem,100vw-17.75rem,6.75rem)] shrink-0 sm:w-56 lg:hidden" />
       <IconsAhead :names="ahead" />
     </template>
 

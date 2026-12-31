@@ -165,8 +165,8 @@ describe('the doctor on its glass', () => {
 })
 
 describe('the install line', () => {
-  // The hero opens on a new app, and has the line for one that is there
-  // already under it: the Quickstart's two tabs.
+  // The hero opens on a new app, and the tab beside it has the line for one
+  // that is there already: the Quickstart's two tabs.
   it.each([['New app', SITE.starter.npm], ['Existing app', SITE.install]])('is the Quickstart\'s first command for "%s"', (label, command) => {
     const quickstart = read(contentFile('/docs/start/quickstart'))
     expect(quickstart.match(new RegExp(`label="${label}"[^\\n]*\\n\`\`\`bash\\n([^\\n]+)`))?.[1]).toBe(command)
@@ -326,6 +326,13 @@ describe('the wiring', () => {
     expect(shown).not.toContain('//')
   })
 
+  // A phone hides the rest by their places in the file, before the page is alive.
+  it('shows the three lines alone on a phone', () => {
+    const file = page.match(/```ts \[backend\/backend\.ts\]\n([\s\S]*?)\n```/)![1]!.split('\n')
+    expect(read('website/components/home/Wiring.vue')).toContain('max-sm:[&_.line:is(:nth-child(-n+3),:nth-child(odd))]:hidden')
+    expect(file.filter((_line, index) => index >= 3 && index % 2 === 1)).toEqual(HOME_WIRES.map(wire => wire.line))
+  })
+
   it('names every file init writes, once, and one as the app\'s own', () => {
     expect(HOME_FILES.flatMap(group => group.files).sort()).toEqual(Object.keys(BACKEND_FILE_TEMPLATES).sort())
     expect(HOME_FILES.find(group => group.owner === 'Yours')?.files).toEqual(['backend.ts'])
@@ -412,10 +419,10 @@ describe('the figures and the commands', () => {
     for (const { name } of HOME_AGENTS) expect(page).toContain(name)
   })
 
-  it('offer the install by an agent on the first screen, with a key for each and the prompt for any other', () => {
+  it('offer the install by an agent on the first screen, and a key for each where the agents are', () => {
     expect(read('website/components/home/Hero.vue')).toContain('<HomeInstall')
     const install = read('website/components/home/Install.vue')
-    expect(install).toContain('<HomeAgentKeys')
+    expect(read('website/components/home/Agents.vue')).toContain('<HomeAgentKeys')
     expect(install).toContain('<HomePromptLine')
     expect(read('website/components/home/PromptLine.vue')).toContain(':text="AGENT_PROMPT"')
     const links = new Set(AGENT_PROVIDERS.map(provider => provider.agent))

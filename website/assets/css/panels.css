@@ -280,7 +280,7 @@
 [data-shell='root'] [data-pricing='plan'][data-current] { outline: 2px solid var(--ok); outline-offset: -2px; }
 [data-shell='root'] [data-pricing='plan-price'] { font-size: 2.5rem; line-height: 1.1; letter-spacing: normal; }
 [data-shell='root'] [data-pricing='plan-name'] { @apply emb-sm; font-size: 1.25rem; font-weight: 700; }
-[data-shell='root'] [data-pricing='plan-feature'] { border: 0; padding: 0; }
+[data-shell='root'] [data-pricing='plan-feature'] { border: 0; padding: 0; box-shadow: none; }
 [data-shell='root'] [data-pricing='plan-features'] { gap: 0.5rem; font-size: 0.95rem; }
 
 /* The period is one switch of two: a well, and the chosen one a key in it. */

@@ -328,13 +328,14 @@ which is written once, at the foot of tokens.css:
 | `--dent` · `--lip` · `--rim` | the shade under the top edge of a cut, the lit lip below it, and the line around it |
 | `--line` | the thin frame round a face, of the face's own colour |
 | `--cut` · `--cut-lip` | a line between two parts: a dark pixel, and the light it lets by under it |
+| `--fall` | how far down a face the light from above comes: 9rem at most, however tall the face is |
 
 | Recipe | Level | Geometry |
 | --- | --- | --- |
 | `--slot` | −1 | a 1px `--rim` all round, a 2px step of `--dent` under the top edge, a 1px `--lip` under the cut |
 | `--raised` | 1 | a 1px `--lit` top edge, a 1px `--foot` |
 | `--key-shadow` | 2 | `--raised` on a 1px `--key-wall`, and a 3px `--cast` |
-| `--key-shadow-down` | 2, pressed | a 1px `--dent` under the top edge, a 1px `--lit` at the foot, and no wall |
+| `--key-shadow-down` | 2, pressed | a 1px `--dent` under the top edge, a 1px `--lip` at the foot, and no wall |
 
 Metal has the six at the top of tokens.css, a coloured ground works out its own
 at the foot of it, and the GO key's are in console.css, so a pale key and the
@@ -347,13 +348,21 @@ every material.
 and one of shade at its foot, and a cut the same two the other way up. A foot
 heavier than the top is all one sees of a small key, and a dark bar under a pale
 one makes it look thick. What is pressed or current goes down a pixel and has
-the two swapped: it reads as pushed in, not as painted.
+the two swapped: it reads as pushed in, not as painted. The shade at the top of
+a recess is only a little deeper than its rim, or the rim looks thick on one side
+and missing on the other.
+
+**Light has a length, not a share.** A face is lit along its top and is its own
+colour below that, after `--fall` at the latest. A gradient in percent alone
+stretches with the block, so a search as tall as the screen would be lit to its
+middle. A recipe writes `min(45%, var(--fall))`.
 
 **Every block has a thin frame, of its own colour.** One pixel of `--line` round
 a plate, a key and a screen, a step deeper than the face: the block then ends
 where it ends on any ground. The light on it is not a second frame. A screen's
 top edge is its palest tint and dies away down its sides, because the light
-comes from above.
+comes from above. A sheet that floats over the page, a menu or a drawer, has one
+even frame all round.
 
 **A line between two parts is a cut.** The dark pixel is on top and the lit one
 under it (`--cut` over `--cut-lip`), as light from above draws a groove. A lone
@@ -478,7 +487,7 @@ properties its part reads, so parts and modifiers compose in any order
 | Part | What it is | Modifiers |
 | --- | --- | --- |
 | `plaque` | the raised panel; a link or button plaque lifts on hover and rings green on focus | — |
-| `unit` | the console slab, with a bevelled rim | `unit-float` (a sheet over the page, from an edge of a small screen: light along its whole frame, and a cast on every side) |
+| `unit` | the console slab, with a bevelled rim | `unit-float` (a sheet over the page, from an edge of a small screen: one even frame, and a cast on every side) |
 | `bank` | the keys that work a screen as one strip, a hairline between two, `--bank-h` high, level with the glass beside it in a `socket`; what is no key in it (a fader, a folder's list) has the same face | — |
 | `slot` | a milled well: inputs, readouts, code; rings green on focus (a code block that scrolls takes focus) | `slot-pill` (fully round), `slot-xs` (shallow, small radius) |
 | `carved` | the slot's shadow alone, for a tinted well | — |
@@ -491,7 +500,7 @@ properties its part reads, so parts and modifiers compose in any order
 | `keycap` | a key as large as a card, moulded in its group's colour (`hue-*`): a service on the homepage. Nothing on it is lit, so it is no screen, and no scan line runs over it | — |
 | `place` | an entry in a list of places, the docs' tabs and sidebar: lettering a hair off the plate, which comes up around it under the pointer. It is drawn on the `::before` Nuxt UI's links have | `place-at` (the one the reader is in: a recess) |
 | `tab` | a tab standing on the well it fills. The open one is one piece with the well: one floor, one rim, and a curve where the two meet. It is a radio's label, so it takes the arrow keys and answers before the page is alive | on what holds both, `tabbed` (a floor nothing shows through, so the two can overlap); `--tab-h`, `--tab-px`, `--tab-fs` |
-| `dial` | with `slot`, the search as a receiver's dial: a scale along its foot and a lit needle (its `i`) that comes to the pointer, with the scale lit round it | `--rest` (where the needle stands) |
+| `dial` | with `slot`, the search as a receiver's dial: a scale along its foot and a lit needle (its `i`) that comes to the pointer, with the scale lit round it | `dial-small` (a phone's: the lens and a short scale, whose needle runs along it once as the page opens); `--rest` (where the needle stands) |
 | `led` | an LED: a dome lit from above, a thin ring of its own colour, deeper, and no halo | `led-ok`, `led-warn`, `led-err`, `led-off`, `led-lg`, `led-pulse`, `led-square` (a second meaning's shape) |
 | `strip` | a tritium strip, lying flat: a 3px tube, white along its middle and deeper at both walls. Every lit line of the chrome is one, and each lies on an edge: beside the section in the contents, under an h2, at the edge of a callout | `strip-v` (standing), `strip-ok`, `strip-warn`, `strip-err` |
 | `lcd` | a display in a socket cut in the face around it, its glass convex and scanned, lit by night and by day; its corner follows the face's `--gap`; anything on it that is not a glyph is lit green, or takes `--lcd-ink` when it is a sentence to read | `lcd-warn` (the amber glass, for what waits for a person), `lcd-page` (code: near-white glass by day), `lcd-cast` (the widest glow at night, on the first screen only), `lcd-bare` (no socket, edge to edge: the homepage's last block) |
@@ -620,10 +629,11 @@ far from the edge of a tablet as from its neighbour:
   transcript, because what it prints is the feature, and every line of it is what
   the command prints (`shared/console.ts`).
 - **The first screen says how to start, and a new app comes first.** One command
-  makes it from the starter, in the reader's own package manager, and a tab beside
-  it opens the prompt for an agent (`home/Install.vue`). From a tablet up the
-  command is one line, whichever manager writes it: its size comes from its length.
-  Under it, smaller, is the line for an app that is there already.
+  makes it from the starter, in the reader's own package manager. A tab beside it
+  has the line for an app that is there already, and the third the prompt for an
+  agent (`home/Install.vue`). The three share one well, so the screen has one field
+  and one key that copies. From a tablet up the command is one line, whichever
+  manager writes it: its size comes from its length.
 - Glass needs margins too: 24px on a service's screen, 32px on a demo's, 72px on
   the hero.
 - **No two blocks show the same thing.** Each has one display of its own, drawn
@@ -677,7 +687,8 @@ Where a slot is not enough, the site shadows the Docus component
   The search is what a reader fills, so it is a **well**, and the only one in the
   bar. It is a receiver's `dial`: a scale along its foot, and a needle that comes to
   the pointer as one turns a radio to a station. The lens and the shortcut are
-  lettered on it, with no key or cap inside the well. The mark stands on a small screen of its own (`<Mark>`), lit as every
+  lettered on it, with no key or cap inside the well. A phone has room for the lens
+  and a short scale (`dial-small`), and a finger's 44px to press. The mark stands on a small screen of its own (`<Mark>`), lit as every
   other. The package manager (`<PmMenu>`) is a plain key
   (`k k-nav`) with its picture, its name and a select's pair of arrows: a setting
   one changes once is never as loud as the page's own way in. It changes every
