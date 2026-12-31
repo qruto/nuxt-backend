@@ -9,6 +9,7 @@ import { canPrompt } from '../contract'
 import { CommandFailure, refusal } from '../failure'
 import { copyName, inPrivateFolder, makeCopy, readSnapshot, SNAPSHOT_TIMEOUT_MS } from './copy'
 import { decryptFile, PRIVATE_KEY_NAME, publicKeyOf, readPublicKeys, SealedCopy } from './keys'
+import { resume, startQueues, type StoppedWorkflow, underWay } from './resume'
 import type { Snapshot, SnapshotTable } from './snapshot'
 
 // Putting a copy back. The copy is opened and read whole before anything on
@@ -18,8 +19,6 @@ import type { Snapshot, SnapshotTable } from './snapshot'
 /** The tables the comparison below reads, in the package's own component. */
 const ACCOUNTS = 'backend/user'
 const SIGNING_KEYS = 'backend/jwks'
-/** Where `@convex-dev/batch-worker` keeps its queues: the workpool, the workflows, the emails and the rate limiter each nest one. */
-const QUEUES = /(?:^|\/)batchWorker\/workers$/
 
 /** What `backup restore` did, or under `--dry-run` would do. */
 export interface BackupRestoreReport {
@@ -31,6 +30,8 @@ export interface BackupRestoreReport {
   safetyCopy: string | null
   /** The ids of the accounts the copy brought back: the deployment had deleted them since. `null` when the two were not compared. */
   returned: string[] | null
+  /** The workflows of the copy that can't go on in this deployment, because the copy is another one's; `null` when the app was not asked. */
+  stoppedWorkflows: StoppedWorkflow[] | null
 }
 
 /** The private key: from the env, else `.env.local`, else asked for at the terminal, where it is not echoed. */
@@ -70,24 +71,6 @@ async function known(snapshot: Snapshot): Promise<Known> {
   return { accounts: await ids(ACCOUNTS), signingKeys: await ids(SIGNING_KEYS) }
 }
 
-/** A queue that runs jobs: the component that keeps it, such as `workflow/workpool/batchWorker`, and its name there. */
-interface Queue {
-  component: string
-  name: string
-}
-
-/** The queues of a copy, but for one the app had stopped itself. */
-async function queuesOf(snapshot: Snapshot, tables: readonly SnapshotTable[]): Promise<Queue[]> {
-  const queues: Queue[] = []
-  for (const { name: table } of tables) {
-    if (!QUEUES.test(table)) continue
-    for await (const { name, status } of snapshot.documents(table)) {
-      if ((status as { kind?: string } | undefined)?.kind !== 'stopped') queues.push({ component: table.replace(/\/workers$/, ''), name: String(name) })
-    }
-  }
-  return queues
-}
-
 /** The accounts of the copy the deployment had no more. None when they have no account in common: the copy is another deployment's. */
 function returnedAccounts(copy: Known, before: Known): string[] {
   const gone = [...copy.accounts].filter(id => !before.accounts.has(id))
@@ -112,16 +95,19 @@ export async function restoreCopy(rootDir: string, file: string, { prod, dryRun,
     await open(path, plain, privateKey)
     const copy = await readSnapshot(plain, 'the copy', async (snapshot) => {
       const tables = await snapshot.tables()
-      return { tables, files: snapshot.withFiles ? snapshot.files : null, queues: await queuesOf(snapshot, tables), ...await known(snapshot) }
+      return { tables, files: snapshot.withFiles ? snapshot.files : null, underWay: await underWay(snapshot, tables), ...await known(snapshot) }
     })
     print(contents(copy))
-    const report: BackupRestoreReport = { tables: copy.tables, files: copy.files, safetyCopy: null, returned: null }
+    const report: BackupRestoreReport = { tables: copy.tables, files: copy.files, safetyCopy: null, returned: null, stoppedWorkflows: null }
     if (dryRun) return { report, next: [] }
 
     const before = safetyCopy ? await copyBefore(rootDir, { prod, files: copy.files !== null, privateKey, print }) : undefined
     print(`[nuxt-backend] backup restore: replacing everything the ${prod ? 'production' : 'dev'} deployment holds…`)
     await runConvex(rootDir, ['import', ...deploymentFlags({ prod }), '--replace-all', '-y', plain], { timeout: SNAPSHOT_TIMEOUT_MS })
-    const next = [...await startQueues(rootDir, prod, copy.queues, print), ...await nextSteps(rootDir, prod)]
+    const waiting = await startQueues(rootDir, prod, copy.underWay.queues, print)
+    const { stopped, left } = await resume(rootDir, prod, copy.underWay.workflows, print)
+    report.stoppedWorkflows = stopped
+    const next = [...waiting, ...left, ...await nextSteps(rootDir, prod)]
     if (!before) return { report, next }
 
     if (copy.signingKeys.size > 0 && ![...copy.signingKeys].some(id => before.signingKeys.has(id))) await dropSigningKeys(rootDir, prod, print)
@@ -143,29 +129,6 @@ async function copyBefore(rootDir: string, { prod, files, privateKey, print }: {
   const { seen } = await makeCopy(rootDir, { prod, files, out: file, publicKeys: publicKeys?.length ? publicKeys : [await publicKeyOf(privateKey)] }, known)
   print(`[nuxt-backend] backup restore: what the deployment holds now is in ${file}, to undo this restore with`)
   return { file, ...seen! }
-}
-
-/**
- * Start each queue. Its row came with the copy, the run it had scheduled did
- * not, and a queue that says it is running ignores every job that asks it to:
- * emails, workflows and jobs would wait for good. Answers the commands for
- * those that did not start: the data is back, so the restore goes on.
- */
-async function startQueues(rootDir: string, prod: boolean, queues: readonly Queue[], print: (line: string) => void): Promise<string[]> {
-  const left: string[] = []
-  for (const { component, name } of queues) {
-    const flags = [...deploymentFlags({ prod }), '--component', component]
-    const input = JSON.stringify({ name })
-    try {
-      await runConvex(rootDir, ['run', ...flags, 'lib:kick', input])
-    }
-    catch {
-      left.push(`npx convex run ${flags.join(' ')} lib:kick '${input}'`)
-    }
-  }
-  if (queues.length > left.length) print(`[nuxt-backend] backup restore: started ${queues.length - left.length} job ${queues.length - left.length === 1 ? 'queue' : 'queues'} again`)
-  if (left.length > 0) print(`[nuxt-backend] backup restore: the data is back, but ${left.length} job ${left.length === 1 ? 'queue' : 'queues'} did not start, so what waits there stays there. Run what is listed next.`)
-  return left
 }
 
 /**

@@ -82,7 +82,8 @@
         "tables",
         "files",
         "safetyCopy",
-        "returned"
+        "returned",
+        "stoppedWorkflows"
       ],
       "properties": {
         "tables": {
@@ -113,6 +114,20 @@
               "type": "array",
               "items": {
                 "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stoppedWorkflows": {
+          "description": "The workflows of the copy that can't go on in this deployment, because the copy is another one's; `null` when the app was not asked.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/StoppedWorkflow"
               }
             },
             {
@@ -195,6 +210,25 @@
         },
         "rows": {
           "description": "How many documents it holds.",
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "StoppedWorkflow": {
+      "description": "Workflows that can't go on in the deployment they were put back in.",
+      "type": "object",
+      "required": [
+        "name",
+        "runs"
+      ],
+      "properties": {
+        "name": {
+          "description": "The workflow's function, as `module:name`.",
+          "type": "string"
+        },
+        "runs": {
+          "description": "How many runs of it stopped.",
           "type": "number"
         }
       },

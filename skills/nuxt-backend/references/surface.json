@@ -210,6 +210,7 @@
         "rescheduleGift",
         "resendGift",
         "resolveReferral",
+        "resumeAfterRestore",
         "resumeSubscription",
         "resyncEntitlements",
         "reviewConnection",
@@ -1453,7 +1454,8 @@
       "listAdminActivity",
       "getActivation",
       "dismissActivation",
-      "runHooks"
+      "runHooks",
+      "resumeAfterRestore"
     ],
     "notifications": [
       "listNotifications",

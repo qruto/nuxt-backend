@@ -1,5 +1,5 @@
 import { type FileHandle, open } from 'node:fs/promises'
-import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream'
 import { crc32, createInflateRaw } from 'node:zlib'
 
 // What `convex export` writes, read without unpacking it: a ZIP with a
@@ -102,6 +102,9 @@ async function entriesOf(file: FileHandle): Promise<ZipEntry[]> {
   return entries
 }
 
+/** The bytes inflated. An error reaches the loop that reads them. A loop left early stops both streams, which only the callback hears of: unheard, it would end the command. */
+const inflated = (raw: AsyncIterable<Buffer>): AsyncIterable<Buffer> => pipeline(raw, createInflateRaw(), () => {})
+
 /** A file's bytes in the ZIP, inflated: held to the checksum the directory gives once they are all read. */
 async function* contentOf(file: FileHandle, entry: ZipEntry): AsyncGenerator<Buffer> {
   const header = await readAt(file, entry.offset, 30)
@@ -110,7 +113,7 @@ async function* contentOf(file: FileHandle, entry: ZipEntry): AsyncGenerator<Buf
   const raw = bytesAt(file, entry.offset + 30 + header.readUInt16LE(26) + header.readUInt16LE(28), entry.compressed)
   let crc = 0
   try {
-    const content: AsyncIterable<Buffer> = entry.method === 0 ? raw : Readable.from(raw).compose(createInflateRaw())
+    const content: AsyncIterable<Buffer> = entry.method === 0 ? raw : inflated(raw)
     for await (const chunk of content) {
       crc = crc32(chunk, crc)
       yield chunk

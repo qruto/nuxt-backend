@@ -47,6 +47,7 @@ import { claimBackend, type ForwardedFunction, isRegisteredFunction, type Option
 import { type BackendWebhooks, setupWebhooks, type WebhooksComponents, type WebhooksOptions } from './webhooks/index.js'
 import { leaveRooms, type BackendPresence, type PresenceComponents, type PresenceOptions, setupPresence } from './data/presence.js'
 import { type BackendSearch, createSearch } from './data/search.js'
+import { type RestoredComponents, setupRestored } from './data/restored.js'
 import { setupStorage, type Storage, type StorageComponents } from './data/storage.js'
 import { defineEmailSequence, type EmailSequenceStep, setupWorkflows, type WorkflowComponents } from './data/workflows.js'
 import { type Email, type EmailComponents, type EmailEvent, setupEmail, type SetupEmailOptions } from './email/index.js'
@@ -452,7 +453,7 @@ export interface Backend {
 /** Every component handle the packaged code reads, by its fixed mount name. */
 type AppComponents = AuthSetupComponents & AccountComponents & AdminComponents & AiComponents & AuditComponents
   & BillingComponents & EmailComponents & FlagsComponents & FunctionsComponents & NotificationsComponents
-  & RateLimiterComponents & WebhookLogComponents & WebhooksComponents & WorkflowComponents & AccessComponents & StorageComponents & ReferralComponents & PresenceComponents
+  & RateLimiterComponents & WebhookLogComponents & WebhooksComponents & WorkflowComponents & AccessComponents & StorageComponents & ReferralComponents & PresenceComponents & RestoredComponents
 
 /**
  * Collect one domain's functions under the one namespace. A name two
@@ -785,7 +786,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const forwarded = new Map<string, ForwardedFunction>()
   collect(forwarded, 'auth', { ...authApi, setUserRole })
   collect(forwarded, 'email', emailFunctions(email.api, options.email))
-  collectApis(forwarded, { account, admin, webhooks: webhookLog, notifications, events, access, waitlist, flags, limits: limitReads, permissions: setupPermissions(components, permissions), storage, billing, ai, referrals, presence, apiKeys, agents })
+  collectApis(forwarded, { account, admin, webhooks: webhookLog, notifications, events, access, waitlist, flags, limits: limitReads, permissions: setupPermissions(components, permissions), restored: setupRestored(components), storage, billing, ai, referrals, presence, apiKeys, agents })
 
   setBackend({
     forwarded,

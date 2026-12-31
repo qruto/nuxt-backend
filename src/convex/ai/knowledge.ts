@@ -1,5 +1,4 @@
 import {
-  createFunctionHandle,
   type FunctionReference,
   type GenericActionCtx,
   type GenericDataModel,
@@ -18,6 +17,7 @@ import { BILLING_ACCESS } from '../billing/context.js'
 import type { MeteredUsage, RunCtx } from './config.js'
 import type { AiContext } from './context.js'
 import { type AiEmbeddingModel, embeddingModelId, embeddingReachable, meteredEmbeddingModel, requireEmbeddingModel } from './embeddings.js'
+import { documentHandles } from './handles.js'
 import type { AiMetering } from './metering.js'
 import { type ModelCall, modelRefusal, refusalRouting } from './models.js'
 import { clip } from '../core/text.js'
@@ -332,10 +332,7 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
     const createRow = async (ctx: Pick<EmbedCtx, 'runMutation'>, document: { owner: string, addedBy: string, title: string, key?: string, characters: number }) => ctx.runMutation(rows.createDocument, {
       store,
       ...document,
-      remove: await createFunctionHandle(ragRefs.entries.deleteAsync),
-      read: await createFunctionHandle(ragRefs.chunks.list),
-      namespaces: await createFunctionHandle(ragRefs.namespaces.listNamespaceVersions),
-      removeNamespace: await createFunctionHandle(ragRefs.namespaces.deleteNamespaceSync),
+      ...await documentHandles(ragRefs),
     })
 
     // The workspace's library, read where a visit reads it too; adding, searching and removing spend or change it, and are the person's own.

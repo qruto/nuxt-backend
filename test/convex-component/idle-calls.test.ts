@@ -58,6 +58,8 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'webhooks.trim': { idle: 'never', ends: 'at once, while a full batch of the log has expired' },
   'lifecycle.sweep': { idle: 'never', ends: 'at once, while a full batch of steps is due' },
   'account.sweep': { idle: 'never', ends: 'when the erasure is done, or stopped after its attempts' },
+  'restored.renewThreads': { idle: 'never', ends: 'after a restore: when every chat has its handles again' },
+  'restored.renewDocuments': { idle: 'never', ends: 'after a restore: when every document has its handles again' },
   'audit.continueForgetting': { idle: 'never', ends: 'when the account has no trail left' },
   'ai.dropText': { idle: 'never', ends: 'when no piece of a removed stream\'s text is left' },
   'storage.removeMoreFiles': { idle: 'never', ends: 'when every file a removal names was looked at' },
