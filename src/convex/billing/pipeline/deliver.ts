@@ -170,9 +170,8 @@ class Planner {
 
   /**
    * A refund or a dispute. One in another currency than its order can't be
-   * measured against it, so the order is read first: up to 0.8.0 a Creem order
-   * paid in the buyer's currency was stored in the product's. Read once: if
-   * the two still differ, they are compared as they are.
+   * measured against it, so the order is read again first. Read once: if the
+   * two still differ, they are compared as they are.
    */
   private async refunded(incoming: IncomingRefund): Promise<DeliveredOutcome> {
     const stored = await this.draft.get('refunds', incoming.refund.id)

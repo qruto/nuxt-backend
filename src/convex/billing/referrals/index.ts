@@ -174,7 +174,7 @@ export interface ReferralsApi {
   /** Release or void a flagged referral's reward. An administrator's, in person, with a recent sign-in. */
   resolveReferral: RegisteredMutation<'public', { id: string, resolution: 'release' | 'void' }, Promise<{ resolved: boolean }>>
   /** The sweep that rewards what is due; woken by the component's cron. Internal. */
-  runReferralSweep: RegisteredAction<'internal', { op?: 'sweep' | 'register', referralId?: string }, Promise<null>>
+  runReferralSweep: RegisteredAction<'internal', { referralId?: string }, Promise<null>>
 }
 
 /** What the program is built from: the `referrals` key's options, and the billing instance. */
@@ -263,16 +263,12 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
     throw new TypeError('[nuxt-backend] referrals.rewards.referrer goes to the referrer\'s own billing entity, which `billing.resolveEntity` hides from the program. Drop one of the two from defineBackend in backend/backend.ts; without `referrals.rewards.referrer`, grant the referrer\'s reward in your own code.')
   }
   const refs = components.backend.referrals
-  const sweepReference = makeFunctionReference<'action'>(RUN_REFERRAL_SWEEP_FUNCTION) as unknown as FunctionReference<'action', 'internal', { op?: 'sweep', referralId?: string }>
-
-  const keepSweep = async (ctx: Pick<RunWriteCtx, 'runMutation'>): Promise<void> => {
-    await ctx.runMutation(refs.registerSweep, { wake: await createFunctionHandle(sweepReference) })
-  }
+  const sweepReference = makeFunctionReference<'action'>(RUN_REFERRAL_SWEEP_FUNCTION) as unknown as FunctionReference<'action', 'internal', { referralId?: string }>
 
   /** Keep the handle the component's sweep wakes the app by. Never fails what registers it. */
   const registerSweep = async (ctx: Pick<RunWriteCtx, 'runMutation'>): Promise<void> => {
     try {
-      await keepSweep(ctx)
+      await ctx.runMutation(refs.registerSweep, { wake: await createFunctionHandle(sweepReference) })
     }
     catch (error) {
       logBackend('warn', 'referrals.sweep_unregistered', 'The referral sweep could not be registered: backend/backend.ts must export it (`export * from \'nuxt-backend/api\'`), or no reward is granted when a hold ends.', error)
@@ -501,13 +497,8 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
   const runReferralSweep = fn.action('runReferralSweep', {
     policy: { access: 'internal' },
     returns: v.null(),
-    args: { op: v.optional(v.union(v.literal('sweep'), v.literal('register'))), referralId: v.optional(v.string()) },
-    handler: async (ctx, { op, referralId }): Promise<null> => {
-      // What `nuxt-backend upgrade` runs: the handle kept may name a function an earlier release deployed.
-      if (op === 'register') {
-        await keepSweep(ctx)
-        return null
-      }
+    args: { referralId: v.optional(v.string()) },
+    handler: async (ctx, { referralId }): Promise<null> => {
       if (referralId) {
         await rewardOne(ctx, referralId)
         return null

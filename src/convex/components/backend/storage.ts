@@ -294,7 +294,7 @@ export const check = internalAction({
     // as text/html would render as a page on the deployment's origin.
     const sha256 = await (stripped === bytes ? fileSha256(bytes) : sha256Of(stripped))
     const servedId = await ctx.storage.store(new Blob([stripped as BlobPart], { type: contentType }))
-    await ctx.runMutation(internal.storage.finishCheck, { storageId, outcome: { contentType, size: stripped.byteLength, servedId, sha256, uploaded: await sha256Of(bytes) } })
+    await ctx.runMutation(internal.storage.finishCheck, { storageId, outcome: { contentType, size: stripped.byteLength, servedId, sha256 } })
     return null
   },
 })
@@ -323,7 +323,7 @@ export const finishCheck = internalMutation({
     storageId: v.id('_storage'),
     outcome: v.union(
       v.object({ refused: v.literal(true) }),
-      v.object({ contentType: v.string(), size: v.number(), servedId: v.optional(v.id('_storage')), sha256: v.optional(v.string()), uploaded: v.optional(v.string()) }),
+      v.object({ contentType: v.string(), size: v.number(), servedId: v.optional(v.id('_storage')), sha256: v.optional(v.string()) }),
     ),
   },
   returns: v.null(),
@@ -347,15 +347,13 @@ export const finishCheck = internalMutation({
 })
 
 /**
- * Delete a checked file that a removed intimate image's hash blocks, its own
- * or that of the bytes as they were uploaded (a removal in 0.7 blocked an
- * image a model made by those), refused like a file of a type the app does
- * not keep; or one a removal named while
+ * Delete a checked file that a removed intimate image's hash blocks, refused
+ * like a file of a type the app does not keep; or one a removal named while
  * it was checked, blocking its stripped bytes and removing every copy of
  * them with it. Answers whether it went.
  */
-async function removedOnCheck(ctx: MutationCtx, record: Doc<'files'>, { servedId, sha256, uploaded }: { servedId?: Id<'_storage'>, sha256?: string, uploaded?: string }): Promise<boolean> {
-  if (!record.removal && !await isBlocked(ctx, sha256, uploaded)) return false
+async function removedOnCheck(ctx: MutationCtx, record: Doc<'files'>, { servedId, sha256 }: { servedId?: Id<'_storage'>, sha256?: string }): Promise<boolean> {
+  if (!record.removal && !await isBlocked(ctx, sha256)) return false
   if (servedId) await ctx.storage.delete(servedId)
   if (record.removal && sha256) await blockAndRemove(ctx, sha256, record.removal.decision)
   await deleteFile(ctx, record)

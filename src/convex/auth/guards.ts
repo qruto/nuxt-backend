@@ -118,10 +118,10 @@ const IMPERSONATION_FIELDS: Readonly<Record<string, readonly string[]>> = {
  * - `/email-otp/check-verification-otp`. It checks a code without using it
  *   up, and counts a wrong guess with a read and a separate write, which
  *   concurrent guesses outrun. Nothing in the package calls it.
- * - The link routes of email verification and email change. Every proof of a
- *   mailbox here is a code, so a link minted before an upgrade stops working,
- *   and no route mints a code outside the limits on the code routes (with
- *   the emailOTP plugin, a verification "email" is a code).
+ * - The link routes of email verification, email change and account deletion.
+ *   Every proof of a mailbox here is a code, so no route mints one outside
+ *   the limits on the code routes (with the emailOTP plugin, a verification
+ *   "email" is a code), and an account's deletion asks for its address typed.
  * - The password-reset code routes, unless the app turns passwords on
  *   (`emailAndPassword.enabled`). On a passwordless app they would email
  *   reset codes to any registered address, outside every limit, and set a
@@ -132,6 +132,7 @@ export function disabledRoutes(options: BetterAuthOptions): string[] {
     '/email-otp/check-verification-otp',
     '/send-verification-email',
     '/verify-email',
+    '/delete-user/callback',
     '/change-email',
     ...(options.emailAndPassword?.enabled ? [] : [...RESET_CODE_PATHS, RESET_PASSWORD_PATH]),
   ]
@@ -503,19 +504,13 @@ const ROUTE_CHECKS: Readonly<Record<string, {
   },
   // Deleting the account is immediate and final: after a recent sign-in
   // (its row) and a try of the account's own bucket, the account's address
-  // typed to confirm it. A body with a token is a confirmation link of an
-  // earlier release, which Better Auth checks on its own. The only owner of
-  // a workspace others belong to is refused, so none is left without one.
+  // typed to confirm it. The only owner of a workspace others belong to is
+  // refused, so none is left without one.
   '/delete-user': {
     then: async (guarded, session) => {
-      const { token } = bodyOf(guarded.request)
-      if (!confirmsAddress(guarded.request, session) && !(typeof token === 'string' && token !== '')) throw authRefusal('invalid_input', { field: 'confirmation' })
+      if (!confirmsAddress(guarded.request, session)) throw authRefusal('invalid_input', { field: 'confirmation' })
       await assertNotSoleOwner(guarded, session.user.id)
     },
-  },
-  // A confirmation link an earlier release emailed, until it expires: held to the same refusal.
-  '/delete-user/callback': {
-    then: async (guarded, session) => assertNotSoleOwner(guarded, session.user.id),
   },
   // What `data` may name: never a field a plugin keeps to its own routes, nor how another administrator signs in.
   '/admin/update-user': {
@@ -542,8 +537,8 @@ const ROUTE_CHECKS: Readonly<Record<string, {
  * Better Auth never deletes anything. The erasure runs at the end of the
  * grace period. The app's `user.deleteUser` rule holds first, as on the
  * route: its `beforeDelete` may refuse. `null` leaves the route to Better
- * Auth: another route, a rule that turns deletion off (404), a confirmation
- * link of an earlier release, or no instance to schedule with.
+ * Auth: another route, a rule that turns deletion off (404), or no instance
+ * to schedule with.
  */
 async function deferAccountDeletion<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, request: AuthHookCtx): Promise<unknown> {
   if (request.path !== '/delete-user' || !runtime?.account.scheduleDeletion) return null

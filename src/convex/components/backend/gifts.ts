@@ -773,7 +773,7 @@ export const sweep = internalMutation({
   handler: async (ctx) => {
     const row = await ctx.db.query('billingGiftSweep').first()
     if (!row) return null
-    if ((await dueTasks(ctx, Date.now(), 1)).length > 0) await ctx.scheduler.runAfter(0, row.wake as FunctionHandle<'action', { op: 'sweep' }>, { op: 'sweep' })
+    if ((await dueTasks(ctx, Date.now(), 1)).length > 0) await ctx.scheduler.runAfter(0, row.wake as FunctionHandle<'action', Record<string, never>>, {})
     return null
   },
 })

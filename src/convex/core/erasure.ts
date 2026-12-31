@@ -1,12 +1,9 @@
-// What the halves of an erasure agree on about the calls it waits on: the
-// component that keeps the rows, the app's `runErasure` that
-// schedules them, and the CLI that counts them (`upgrade`, `doctor`).
+// What the halves of an erasure agree on: the component that keeps the rows,
+// the app's `runErasure` that carries them out, and the CLI that counts the
+// ones whose call never came (`doctor`).
 
 /** How long past its date a scheduled deletion still waits on its call, before the call counts as lost: a day. */
 export const ERASURE_OVERDUE_MS = 24 * 60 * 60 * 1000
-
-/** How long a call scheduled again has to run, before its deletion counts as lost again. */
-export const ERASURE_RETIMED_MS = 60 * 60 * 1000
 
 /**
  * Past its quick retries, how many more rounds a participant of the app's
@@ -19,5 +16,5 @@ export const ERASURE_LATE_ROUNDS = 3
 /** What the `needs_attention` alert says of an erasure nothing tries any more. */
 export const ERASURE_ABANDONED = 'An erasure ran out of tries, so part of a deleted account or workspace is still stored. The `account.erasure_failed` lines of the log say which part, and what to run again. Fix the cause and run it within 30 days.'
 
-/** How many erasures that lost their call are counted, before the count says "or more". */
-export const ERASURE_LOST_COUNTED = 1000
+/** How many overdue deletions are read at once: past it, a count says "or more". */
+export const ERASURE_OVERDUE_COUNTED = 1000
