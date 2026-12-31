@@ -210,9 +210,10 @@
 
 /* Bridge: the `light-dark()` tokens follow the scheme Docus's color mode
    sets on <html> (`.dark` / `.light`): the operating system's here, and
-   the one a browser test forces. */
+   the one a browser test forces. `only`, because Safari's Adaptive Dark Mode
+   would darken a page that is light while the system is dark. */
 html.dark { color-scheme: dark; }
-html.light { color-scheme: light; }
+html.light { color-scheme: only light; }
 
 :root {
   accent-color: var(--ok);
@@ -352,13 +353,35 @@ a, button, summary, [role="button"], label { touch-action: manipulation; }
 
 /* The copy button is absolutely positioned at the block's top-right corner
    with no gutter reserved for it, and below `lg` it is permanently visible
-   (Nuxt UI only fades it in on hover from `lg` up). On a phone it therefore
-   landed ON the first line of code — over `--prod` in
-   `npx nuxt-backend doctor --prod`, for one. Reserve its lane instead: on a
-   block WITH a filename the button sits on the plate, so the plate takes the
-   inset; on a block without one it sits on the code, so the `pre` does. */
-div.code-plate { padding-right: 3.25rem; }
-div:not(:has(> .code-plate)) > pre.lcd-page { padding-right: 3.25rem; }
+   (Nuxt UI only fades it in on hover from `lg` up). On a block WITH a filename,
+   or in a group of them, the button sits on the plate, so the plate takes the
+   inset. On a block without one it would lie on the first line of code, over
+   `--prod` in `npx nuxt-backend doctor --prod`, for one. So that block keeps a
+   lane for it: the last letters scroll clear of it, and the glass lies over the
+   text there once more, so a longer line runs out before the button and not
+   under it. It runs out within half a letter, and where the lane does, or the
+   last letter stays pale. */
+:root { --copy-lane: 3.25rem; }
+div.code-plate { padding-right: var(--copy-lane); }
+div:not(:has(> .code-plate), .code-plate ~ *) > pre.lcd-page { padding-right: var(--copy-lane); }
+div:has(> pre.lcd-page):not(:has(> .code-plate), .code-plate ~ *)::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: calc(var(--r) - 1px);
+  background: var(--lcd-page);
+  mask: linear-gradient(270deg, #000 calc(var(--copy-lane) - 0.25rem), transparent var(--copy-lane));
+  pointer-events: none;
+}
+
+/* A prompt for an agent is sentences, not code: its lines may break, so it is
+   read whole. It is the block that stands before `:agent-prompt-links`. */
+div:has(+ .agent-prompt-links) > pre.lcd-page {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  & > code { width: auto; }
+}
 
 /* The docs assistant's field over a page. Docus's AssistantFloatingInput
    takes no styling from outside (test/docs/docus-copies.test.ts pins its
@@ -375,7 +398,7 @@ form.pointer-events-none {
     box-shadow:
       inset 0 1px 0 light-dark(#fff, rgb(255 255 255 / 0.08)),
       0 0 0 1px var(--seam),
-      0 10px 28px light-dark(rgb(9 74 38 / 0.16), rgb(0 0 0 / 0.5));
+      0 10px 28px light-dark(rgb(0 104 48 / 0.16), rgb(0 0 0 / 0.5));
     outline-offset: 2px;
 
     &:focus-visible { outline: 2px solid var(--focus); }

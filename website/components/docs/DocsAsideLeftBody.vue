@@ -3,7 +3,7 @@ import type { ContentNavigationItem } from '@nuxt/content'
 
 // Docus 5.15.0's DocsAsideLeftBody (test/docs/docus-copies.test.ts pins the
 // source), changed: groups collapse, and the one holding the page opens;
-// a group's name is a small raised title, and a light marks where an
+// a group's name is lettered in a title's green, and a light marks where an
 // experimental surface starts (amber), as utils/nav-badges.ts hoists the badges: the
 // sidebar has no room for the word.
 // Moving to a page in a closed group redraws the tree with that group open;
@@ -34,7 +34,7 @@ const openGroup = computed(() => sidebarNavigation.value.find(item => item.child
     :navigation="sidebarNavigation"
   >
     <template #link-title="{ link }">
-      <span :class="link.children?.length ? 'block text-start font-display leading-normal whitespace-normal emb-sm' : undefined">{{ link.title }}</span>
+      <span :class="link.children?.length ? 'block text-start font-display leading-normal whitespace-normal text-(--emb-ink)' : undefined">{{ link.title }}</span>
     </template>
     <template #link-trailing="{ link, ui }">
       <Led

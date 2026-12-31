@@ -6,14 +6,14 @@
 // ranks them again by weight, and keeps the best. The weights load with the
 // first search: their table of generated sections (shared/docs-routes.ts)
 // would otherwise sit in every page's initial JavaScript. It offers no
-// theme: the scheme is the operating system's. It opens as a screen that
-// comes down out of the header's field (assets/css/flights.css), in place of
-// Nuxt UI's own transition: it moves by itself, so the page behind it is not
-// drawn again, which Safari takes a second for. The dialog takes a moment to
+// theme: the scheme is the operating system's. The header's field itself comes
+// down and opens into it (assets/css/flights.css), in place of Nuxt UI's own
+// transition: it moves by itself, so the page behind it is not drawn again,
+// which Safari takes a second for. "/" opens it as well. The dialog takes a moment to
 // open, longer the first time, when its code loads: what the reader types in it
 // goes into the field all the same.
 import type { ContentNavigationItem, PageCollections } from '@nuxt/content'
-import { useEventListener, useTimeoutFn } from '@vueuse/core'
+import { useEventListener, useMediaQuery, useTimeoutFn } from '@vueuse/core'
 
 const props = defineProps<{
   navigation?: ContentNavigationItem[]
@@ -74,7 +74,9 @@ function catchTyping() {
     focus()
   }
 }
-watch(open, value => value ? catchTyping() : stopCatching(), { flush: 'sync' })
+// An early press has opened the search before this is here, so each of these
+// watchers also answers a dialog that is open already.
+watch(open, value => value ? catchTyping() : stopCatching(), { flush: 'sync', immediate: open.value })
 
 if (useFts) {
   // Once the screen has come on: opening the index is work for the main
@@ -85,14 +87,44 @@ if (useFts) {
   watch(open, value => value && start())
 }
 
-const links = computed(() => useFts
-  ? props.navigation?.filter(item => item.children?.length).map(item => ({
-      label: item.title,
-      icon: item.icon,
-      to: item.children![0]!.path,
-    }))
-  : undefined,
-)
+defineShortcuts({ '/': () => {
+  open.value = true
+} })
+
+// Where the header's field is, for the dialog to come out of and go back into.
+const measure = () => {
+  const field = [...document.querySelectorAll<HTMLElement>('.search-field')].find(({ offsetParent }) => offsetParent)
+  if (!field) return
+  const { left, top, width, height } = field.getBoundingClientRect()
+  const { style, clientWidth } = document.documentElement
+  style.setProperty('--field-x', `${left - clientWidth / 2}px`)
+  style.setProperty('--field-y', `${top}px`)
+  style.setProperty('--field-w', `${width}px`)
+  style.setProperty('--field-s', `${height / 56}`)
+}
+watch(open, measure, { flush: 'sync', immediate: open.value })
+
+// The dialog's prompt types as the field's does, two topics and no more: what
+// moves beside a list being read has to stop by itself within five seconds.
+const { typed, type } = useSearchPrompt()
+watch(() => open.value && !term.value, empty => type(empty ? 2 : 0), { immediate: open.value })
+
+/** The docs' own tabs, each with what is in it, and what readers come for. */
+const groups = computed(() => [
+  {
+    id: 'sections',
+    label: 'Sections',
+    items: props.navigation?.filter(item => item.children?.length).map(({ title, icon, children }) => ({
+      label: title,
+      icon: icon as string,
+      to: children![0]!.path,
+      description: children!.slice(1, 4).map(child => child.title).join(', '),
+    })) ?? [],
+  },
+  { id: 'topics', label: 'Often looked for', items: term.value ? [] : SEARCH_TOPICS.slice(0, 6) },
+])
+
+const keyboard = useMediaQuery('(hover: hover) and (width >= 40rem)')
 </script>
 
 <template>
@@ -101,16 +133,42 @@ const links = computed(() => useFts
     :files="files"
     :search="search"
     :search-status="searchStatus"
-    :links="links"
     :navigation="navigation"
+    :groups="useFts ? groups : undefined"
     :color-mode="false"
     :transition="false"
-    placeholder="Search the docs"
+    :placeholder="typed || ' '"
+    :input="{ 'aria-label': SEARCH_NAME }"
+    :close="{ class: 'k k-xs k-cap', size: 'xs' }"
+    class="search-screen lcd menu fixed! top-(--top) -translate-y-0! will-change-transform h-auto! max-h-[min(26rem,82dvh)] sm:max-h-[min(42rem,82dvh)]"
     :ui="{
-      modal: 'search-screen lcd menu [--lcd-cast:0_24px_60px_light-dark(rgb(9_74_38/0.14),rgb(0_0_0/0.45))] fixed! top-3 -translate-y-0! origin-top will-change-transform max-sm:h-[26rem]! sm:top-[9dvh] divide-(--ok-lit)/18',
-      input: 'h-16 [&>input]:h-16 [&>input]:font-(family-name:--font-lcd) [&>input]:text-2xl [&>input]:font-bold [&>input]:tracking-[0.04em] [&>input]:text-(--ok-lit) [&>input]:caret-(--ok-lit) [&>input]:placeholder:text-(--ok-lit)/75',
-      label: 'stamp text-(--lcd-ink)!',
-      itemLabel: 'text-base',
+      input: 'search-line h-14 [&>input]:h-14 [&>input]:ps-12 [&>input]:pe-14 [&>input]:font-display [&>input]:text-2xl [&>input]:text-(--lcd-ok) [&>input]:caret-(--ok-lit) [&>input]:placeholder:text-(--lcd-ok)/80',
+      group: 'p-2',
+      label: 'stamp px-2 pt-2.5 pb-2 text-(--lcd-ink)!',
+      item: 'items-center gap-3 px-2 py-1.5 before:rounded-(--r-sm)',
+      itemLabel: 'font-display text-base/5',
+      itemDescription: 'text-xs/4',
     }"
-  />
+  >
+    <template
+      v-if="keyboard"
+      #footer
+    >
+      <p class="flex items-center gap-5 px-2.5 py-1.5 text-xs text-(--lcd-ink)">
+        <span
+          v-for="[keys, does] in [[['arrowup', 'arrowdown'], 'Move'], [['enter'], 'Open'], [['escape'], 'Close']] as const"
+          :key="does"
+          class="flex items-center gap-1.5 last:ms-auto"
+        >
+          <UKbd
+            v-for="key in keys"
+            :key="key"
+            :value="key"
+            class="k k-cap pointer-events-none [--k-fs:11px] [--k-h:20px]"
+          />
+          {{ does }}
+        </span>
+      </p>
+    </template>
+  </LazyUContentSearch>
 </template>

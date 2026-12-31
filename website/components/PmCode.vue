@@ -35,17 +35,15 @@ const props = defineProps<{
         language="bash"
         :class="props.preClass"
       >
-        <span
+        <code><span
           v-for="(line, index) in variant.lines"
           :key="index"
           class="line"
-        >
-          <span
-            v-for="([token, text], at) in line"
-            :key="at"
-            :class="token || undefined"
-          >{{ text }}</span>
-        </span>
+        ><span
+          v-for="([token, text], at) in line"
+          :key="at"
+          :class="token || undefined"
+        >{{ text }}</span></span></code>
       </ProsePre>
     </div>
   </div>

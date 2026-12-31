@@ -111,7 +111,7 @@ export default defineAppConfig({
     // A menu is a small screen that opens out of its key (`menu`).
     dropdownMenu: {
       slots: {
-        content: 'lcd menu [--lcd-r:var(--r)] [--lcd-cast:0_12px_32px_light-dark(rgb(9_74_38/0.2),rgb(2_12_7/0.5))] min-w-44 flex flex-col origin-(--reka-dropdown-menu-content-transform-origin) max-h-(--reka-dropdown-menu-content-available-height) data-[state=open]:animate-[menu-in_220ms_var(--ease-out)] data-[state=closed]:animate-[menu-out_120ms_var(--ease-out)]',
+        content: 'lcd menu [--lcd-r:var(--r)] [--lcd-cast:0_12px_32px_light-dark(rgb(0_104_48/0.2),rgb(2_12_7/0.5))] min-w-44 flex flex-col origin-(--reka-dropdown-menu-content-transform-origin) max-h-(--reka-dropdown-menu-content-available-height) data-[state=open]:animate-[menu-in_220ms_var(--ease-out)] data-[state=closed]:animate-[menu-out_120ms_var(--ease-out)]',
         viewport: 'relative divide-y-0 [&>*+*]:seam scroll-py-1 overflow-y-auto flex-1',
         label: 'stamp w-full flex items-center text-(--lcd-ink)!',
       },
@@ -165,7 +165,7 @@ export default defineAppConfig({
     modal: { variants: { overlay: { true: { overlay: 'bg-(--veil)' } } } },
     contentToc: {
       slots: {
-        trigger: 'font-display text-base/5 emb-sm',
+        trigger: 'font-display text-base/5 text-(--emb-ink)',
         link: 'transition-[color,translate] duration-200 hover:translate-x-1',
         // Its box cuts what leaves it: room for the light of the line below.
         content: '-mx-5 px-5 -my-4 py-4',
@@ -194,7 +194,7 @@ export default defineAppConfig({
       compoundVariants: [{ variant: 'link', active: true, class: { link: 'place-at' } }],
       defaultVariants: { highlight: false },
     },
-    pageLinks: { slots: { title: 'font-display text-base/5 emb-sm', link: 'font-display text-base/5', linkLeadingIcon: 'size-4.5' } },
+    pageLinks: { slots: { title: 'font-display text-base/5 text-(--emb-ink)', link: 'font-display text-base/5', linkLeadingIcon: 'size-4.5' } },
     contentSurround: { slots: { link: 'plaque', linkTitle: 'font-display text-lg/6 emb-sm' } },
     footer: { slots: { root: 'seam' } },
     // The page that is not there: its number on a small screen, its title
@@ -231,7 +231,8 @@ export default defineAppConfig({
       // plate of the same colour with its file's name.
       // The screen is positioned and comes after its copy button, so the button is lifted over it.
       // While the button shows its tick it cannot be pressed.
-      pre: { slots: { base: 'lcd lcd-page [--lcd-r:var(--r)] [--lcd-rim:2px] text-(--lcd-ink)', header: 'code-plate', filename: 'wrap-anywhere', copy: 'z-1 has-[[class*=copy-check]]:pointer-events-none' } },
+      // A long line is not broken: the block scrolls (`lcd-page`).
+      pre: { slots: { base: 'lcd lcd-page whitespace-pre [--lcd-r:var(--r)] text-(--lcd-ink)', header: 'code-plate', filename: 'wrap-anywhere', copy: 'z-1 has-[[class*=copy-check]]:pointer-events-none' } },
       codeGroup: { slots: { list: 'code-plate', indicator: 'slot slot-xs' } },
       // A step's number is a digit on a small screen of its own.
       steps: {

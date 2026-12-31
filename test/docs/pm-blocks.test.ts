@@ -165,7 +165,7 @@ describe('<PmCode>', () => {
     expect([...html.matchAll(/data-pm-variant="(\w+)"/g)].map(([, name]) => name)).toEqual(['npm', ...pm.OTHER_PACKAGE_MANAGERS])
     expect(html).toMatch(/<div data-pm-variant="npm">(?:<!--\[-->)?npm install convex(?:<!--\]-->)?<\/div>/)
     for (const { code } of variants) expect(html).toContain(`data-copies="${code}"`)
-    expect(withoutComments(html)).toContain(`<pre class="${SHIKI}"><span class="line"><span class="s2JfK">pnpm</span>`)
+    expect(withoutComments(html)).toContain(`<pre class="${SHIKI}"><code><span class="line"><span class="s2JfK">pnpm</span>`)
   })
 
   // The reader picks once: in the header, or in the drawer where a phone's

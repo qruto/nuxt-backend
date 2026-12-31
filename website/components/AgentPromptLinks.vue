@@ -49,7 +49,7 @@ const items = computed(() => AGENT_PROVIDERS.map(provider => ({
 </script>
 
 <template>
-  <div class="@container my-4">
+  <div class="agent-prompt-links @container my-4">
     <p class="mb-2.5 text-sm text-muted">
       Or open it in your agent with the prompt typed in. Nothing runs until you press send.
     </p>

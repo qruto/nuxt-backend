@@ -2,12 +2,11 @@
  * A screen that can be pressed lights its pixels where the pointer is, and a
  * press sends a ring of them out from there (`lcd` in assets/css/console.css
  * draws both). This says where: `--x` and `--y` on the screen, and `--ring`,
- * how far the ring has come. The needle of the search goes there too (`dial`).
- * One set of listeners serves every page.
+ * how far the ring has come. One set of listeners serves every page.
  */
 export default defineNuxtPlugin(() => {
   const screenAt = ({ target }: Event) =>
-    target instanceof Element ? target.closest<HTMLElement>('a.lcd, button.lcd, .dial') : null
+    target instanceof Element ? target.closest<HTMLElement>('a.lcd, button.lcd') : null
 
   const point = (event: PointerEvent) => {
     const screen = screenAt(event)
@@ -20,7 +19,7 @@ export default defineNuxtPlugin(() => {
 
   // The light goes back to what the screen has by then: lit under a pointer, out under none.
   const ring = (screen: HTMLElement) => {
-    if (prefersStill() || !screen.matches('.lcd')) return
+    if (prefersStill()) return
     const reach = Math.hypot(screen.offsetWidth, screen.offsetHeight) + 80
     screen.animate(
       [{ '--ring': '0px', '--glow': 1 }, { '--glow': 1, 'offset': 0.5 }, { '--ring': `${reach}px` }],

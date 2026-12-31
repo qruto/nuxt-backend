@@ -158,21 +158,25 @@
   --k-seam: transparent;
   --k-face: transparent;
   --k-face-down: var(--sink) border-box;
-  --k-face-lit: var(--key-face);
+  --k-face-lit: var(--key-face) border-box;
   --k-shadow: 0 0 #0000, 0 0 #0000, 0 0 #0000;
   --k-shadow-down: var(--slot);
   --k-leak: 0 0 #0000, 0 0 #0000;
 
+  /* One line round it, on its own border: a second one, or a shaded foot inside
+     the first, is a double edge. */
   &:focus-visible {
     --k-ink: var(--ink);
-    --k-shadow: var(--raised), 0 0 0 1px var(--line);
+    --k-seam: var(--plate-line);
   }
   @media (hover: hover) {
     &:hover {
       --k-ink: var(--ink);
-      --k-shadow: var(--raised), 0 0 0 1px var(--line);
+      --k-seam: var(--plate-line);
     }
   }
+  /* Sunk, it has the line of its well. */
+  &:is(:active, .k-down, [aria-current], [aria-pressed='true'], [data-state='open']) { --k-seam: transparent; }
   &[data-state='open'] {
     background: var(--k-face-down);
     box-shadow: 0 0 #0000, 0 0 #0000, var(--k-shadow-down);
@@ -197,7 +201,7 @@
   @media (hover: hover) {
     &:hover {
       --up-face: var(--key-face);
-      --up-shadow: var(--raised), 0 0 0 1px var(--line);
+      --up-shadow: 0 0 #0000, 0 0 #0000, inset 0 0 0 1px var(--plate-line);
     }
   }
 }
@@ -290,13 +294,13 @@
   grid-auto-columns: minmax(0, 1fr);
   gap: 1px;
   overflow: clip;
-  border: 1px solid var(--seam);
+  border: var(--bank-rim, 1px) solid var(--seam);
   border-radius: var(--bank-r, var(--r-sm));
-  background: var(--seam);
+  background: var(--bank-line, var(--seam));
 
   & > :not(.k) {
     background: var(--key-face);
-    box-shadow: var(--raised);
+    box-shadow: var(--bank-relief, var(--raised));
   }
 
   & > .k {
@@ -305,7 +309,7 @@
     --k-px: 5px;
     --k-gap: 7px;
     --k-drop: 0px;
-    --k-shadow: var(--raised);
+    --k-shadow: var(--bank-relief, var(--raised));
     --k-shadow-down: inset 0 1px 0 var(--dent), inset 0 -1px 0 var(--lip);
     --k-leak: 0 0 #0000, 0 0 #0000;
 
@@ -474,7 +478,7 @@
   --bloom: transparent;
   --glyph: var(--led-off);
   --led-face: var(--led-off);
-  --led-glow: inset 0 1px 1px light-dark(rgb(9 74 38 / 0.22), rgb(2 12 7 / 0.6)), 0 1px 0 light-dark(rgb(255 255 255 / 0.9), transparent);
+  --led-glow: inset 0 1px 1px light-dark(rgb(0 104 48 / 0.22), rgb(2 12 7 / 0.6)), 0 1px 0 light-dark(rgb(255 255 255 / 0.9), transparent);
 }
 
 @keyframes led-pulse {
@@ -633,12 +637,12 @@
    is set here for both, and a signal (`lcd-warn`, `led-ok`) on each. */
 @utility socket {
   --gap: var(--socket, 8px);
-  --split: calc(var(--gap) / 2);
+  --split: var(--socket-split, calc(var(--gap) / 2));
   --lcd-rim: 0px;
   --lcd-frame: 0 0 #0000;
   --lcd-cast: 0 0 #0000;
   --corner: calc(var(--r-lg) - var(--gap));
-  --joint: 3px;
+  --joint: var(--socket-joint, 3px);
 
   & > :where(*) {
     --top: var(--corner);
@@ -656,10 +660,35 @@
   gap: var(--split);
   padding: var(--gap);
   border-radius: var(--r-lg);
-  background: var(--recess);
-  box-shadow:
+  background: var(--socket-floor, var(--recess));
+  box-shadow: var(--socket-relief,
     var(--recess-lip),
-    0 0 26px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 7%, transparent));
+    0 0 26px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 7%, transparent)));
+}
+
+/* A device drawn as a block of code is (`lcd-page`): one line a pixel wide round
+   its pieces and one between them, in their own colour, and no light, shade or
+   second line beside it. At night it still lights the page round it, and the
+   line between two keys is deeper than the keys: in the frame's own shade it
+   would be as light as their faces, and gone. */
+@utility socket-line {
+  --socket: 1px;
+  --socket-split: 1px;
+  --socket-joint: 0px;
+  --socket-floor: var(--frame);
+  --socket-relief: 0 0 26px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 7%, transparent));
+  --lcd-relief: 0 0 #0000;
+  --bank-rim: 0px;
+  --bank-line: light-dark(var(--seam), color-mix(in oklab, var(--light) 9%, #07100b));
+  --bank-relief: 0 0 #0000;
+}
+
+/* The same line round a screen that stands alone. */
+@utility lcd-line {
+  --lcd-rim: 1px;
+  --lcd-edge: linear-gradient(var(--frame) 0 0);
+  --lcd-frame: 0 0 #0000;
+  --lcd-relief: 0 0 #0000;
 }
 
 /* The amber screen: its glass, its glyphs and its reading text. */
@@ -734,18 +763,75 @@
   --lcd-cast: 0 0 56px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 10%, transparent));
 }
 
-/* A screen that is read line by line (code, a menu, the search): by day its
-   glass is near-white, so a long read never sits on colour. */
+/* The house mark: the first screen of the site, as small as a key. It has that
+   screen's frame and its glass, and the glass is a matrix: a pixel of it is a
+   unit of the chest, and the thin lines between the pixels run over the lit ones
+   and the unlit ones alike, so the chest is something the screen shows. A unit is
+   two pixels, or three of a dense screen's, so every edge is a whole one. */
+@utility lcd-mark {
+  --cell: 2px;
+  --gap-px: 1px;
+  --lcd-r: var(--r-sm);
+  --lcd-rim: 1px;
+  --lcd-face: linear-gradient(180deg, light-dark(#d6ffe0, var(--lcd-lit)), light-dark(#a5fbbd, var(--lcd-ground)) 5px, light-dark(#7df3a0, var(--lcd-foot)));
+  --lcd-edge: linear-gradient(light-dark(#35bf66, color-mix(in oklab, var(--light) 34%, #0a1810)) 0 0);
+  --lcd-frame: 0 1px 0 light-dark(color-mix(in oklab, var(--light) 34%, #fff), rgb(200 255 220 / 0.10));
+  --lcd-cast: 0 0 #0000;
+  --lcd-relief: inset 0 1px 0 light-dark(var(--pale), color-mix(in srgb, var(--glint) 30%, transparent));
+
+  @media (resolution >= 1.5dppx) { --gap-px: calc(2px / 3); --lcd-rim: 2px; }
+  @media (resolution >= 2dppx) { --cell: 1.5px; --gap-px: 0.5px; }
+  @media (resolution >= 2.5dppx) { --cell: calc(5px / 3); --gap-px: calc(1px / 3); }
+
+  & > svg {
+    width: calc(var(--cell) * 16);
+    height: calc(var(--cell) * 16);
+    overflow: visible;
+  }
+
+  /* The matrix starts where the chest does: in the middle of the glass. A plain
+     screen has two pixels to a unit, room for the lines one way only. */
+  &::after {
+    --mesh: light-dark(rgb(222 255 231 / 0.42), rgb(3 14 8 / 0.42));
+    background:
+      linear-gradient(90deg, var(--mesh-across, var(--mesh)) var(--gap-px), transparent 0),
+      linear-gradient(180deg, var(--mesh) var(--gap-px), transparent 0);
+    background-position: calc(50% + var(--cell) / 2) calc(50% + var(--cell) / 2);
+    background-size: var(--cell) var(--cell);
+
+    @media (resolution < 1.5dppx) { --mesh-across: transparent; }
+  }
+}
+
+/* A screen that is read line by line: code, a prompt. It has no socket: one
+   line of its own shade round it, a pixel wide on every side, and no light or
+   wall beside that line, which would make it two. Its depth is the glass's:
+   green by day, lit from above and deeper at its foot, and paler than the first
+   screen's, because it is read for longer. Its pixels are drawn on it, the lines
+   of a matrix both ways.
+   A long line runs past the edge and the glass scrolls sideways, never the page.
+   What lies over a screen would scroll away with the text, so the lines of the
+   pixels are in the glass itself, under the letters. */
 @utility lcd-page {
+  --lcd-rim: 1px;
+  --lcd-edge: linear-gradient(var(--frame) 0 0);
+  --lcd-frame: 0 0 #0000;
+  --lcd-relief: 0 0 #0000;
+  --lcd-cast: 0 0 #0000;
   --lcd-face: var(--lcd-page);
-  /* A thin frame is one colour all round: the socket's shade, which lies under
-     its upper wall, would fill the whole of its top edge. */
-  --lcd-edge: linear-gradient(light-dark(color-mix(in oklab, var(--shade) 40%, color-mix(in oklab, var(--light) 74%, #fff)), color-mix(in oklab, var(--light) 8%, #030604)) 0 0);
-  --lcd-scan: light-dark(transparent, rgb(0 0 0 / 0.20));
-  --lcd-relief:
-    inset 0 1px 0 var(--lit),
-    inset 0 0 0 1px light-dark(rgb(9 74 38 / 0.14), var(--line));
-  --lcd-cast: 0 0 0 transparent;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--tone) 40%, transparent) transparent;
+
+  &::after { content: none; }
+
+  /* Every line is as wide as the longest, so a marked one is lit to its end. */
+  & > code {
+    display: block;
+    width: max-content;
+    min-width: 100%;
+  }
 }
 
 /* A screen with no bezel, for one that runs from edge to edge: lit along its
@@ -769,6 +855,11 @@
   --lcd-edge: linear-gradient(light-dark(#5fce8a, color-mix(in oklab, var(--light) 34%, #14211a)) 0 0);
   --lcd-frame: 0 0 #0000;
   --lcd-relief: inset 0 1px 0 light-dark(var(--pale), color-mix(in srgb, var(--glint) 12%, transparent));
+  /* It opens from a white key or a field of the header, so by day its glass is
+     near-white: a green sheet out of a white
+     key is another part. */
+  --lcd-face: var(--lcd-sheet);
+  --lcd-scan: light-dark(transparent, rgb(2 12 7 / 0.20));
   /* The row of the page the reader is on: a tint of the glass. */
   --ui-bg-elevated: color-mix(in srgb, var(--light) 16%, transparent);
 
@@ -782,7 +873,7 @@
       color: var(--lcd-ink);
 
       &::before {
-        background: light-dark(var(--sink), color-mix(in srgb, var(--light) 24%, transparent));
+        background: light-dark(color-mix(in oklab, var(--light) 24%, #fff), color-mix(in srgb, var(--light) 24%, transparent));
         box-shadow: var(--slot);
       }
     }
@@ -797,6 +888,22 @@
     &:nth-child(4) { animation-delay: 0.09s; }
     &:nth-child(5) { animation-delay: 0.12s; }
     &:nth-child(n + 6) { animation-delay: 0.15s; }
+  }
+}
+
+/* The search's dialog is the header's field, opened out: its top line is the
+   field, a well of green glass with its matrix, and what it finds is under it on
+   the glass of a menu. */
+@utility search-screen {
+  display: flex;
+  flex-direction: column;
+
+  & .search-line {
+    background:
+      linear-gradient(90deg, light-dark(rgb(0 90 40 / 0.04), rgb(2 12 7 / 0.20)) 1px, transparent 1px) 0 0 / 3px 100%,
+      linear-gradient(0deg, light-dark(rgb(0 90 40 / 0.05), rgb(2 12 7 / 0.20)) 1px, transparent 1px) 0 0 / 100% 3px,
+      linear-gradient(180deg, light-dark(#c9f8d7, #0b130e), light-dark(#d8fbe2, #0f1913));
+    box-shadow: inset 0 2px 0 var(--dent), 0 1px 0 var(--cut);
   }
 }
 
@@ -815,7 +922,7 @@
 
 /* The unlit dots of a matrix display, behind what is lit. */
 @utility dots {
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--c, var(--ok-lit)) 17%, transparent) 1.3px, transparent 1.8px);
+  background-image: radial-gradient(circle, light-dark(color-mix(in srgb, var(--shade, var(--ok-bloom)) 22%, transparent), color-mix(in srgb, var(--c, var(--ok-lit)) 17%, transparent)) 1.3px, transparent 1.8px);
   background-size: var(--dot, 9px) var(--dot, 9px);
 }
 
@@ -921,80 +1028,6 @@
   52% { opacity: 0.8; }
   64% { opacity: 0.35; }
   100% { opacity: 1; }
-}
-
-/* ── The dial ───────────────────────────────────────────────────── */
-
-/* The search as the dial of a radio, where a reader tunes in to a page: one
-   well with nothing set in it, a scale cut along its foot and a lit needle that
-   stands before the words, as a cursor does. The needle goes where the pointer
-   is, or the finger (`--x`, plugins/screen-light.client.ts), and lights the scale
-   around it; left alone, it goes back. */
-@property --needle {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
-}
-
-@utility dial {
-  --needle: var(--rest, 2.75rem);
-  transition: --needle 0.16s var(--ease-out);
-  --tick: light-dark(rgb(9 74 38 / 0.30), rgb(170 255 205 / 0.24));
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
-
-  &::before, &::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: auto 14px 4px var(--scale-at, 14px);
-    height: var(--scale, 7px);
-    background:
-      repeating-linear-gradient(90deg, var(--tick) 0 1px, transparent 0 7px) 0 100% / 100% 57% no-repeat,
-      repeating-linear-gradient(90deg, var(--tick) 0 1px, transparent 0 35px) 0 0 / 100% 100% no-repeat;
-  }
-  &::after {
-    --tick: var(--ok-lit);
-    mask: radial-gradient(ellipse 3.5rem 100% at calc(var(--needle) - var(--scale-at, 14px)) 100%, #000, transparent);
-  }
-
-  /* The needle. */
-  & > i {
-    position: absolute;
-    inset: 9px auto 4px 0;
-    width: 2px;
-    border-radius: 2px;
-    background: var(--ok-lit);
-    translate: var(--needle);
-  }
-
-  &:active { --needle: var(--x, var(--rest, 2.75rem)); }
-  @media (hover: hover) {
-    &:hover { --needle: var(--x, var(--rest, 2.75rem)); }
-  }
-}
-
-/* The dial of a phone's header: the lens and beside it the scale, as tall as
-   the lens, for there are no words. The needle runs along it once as the page
-   comes on, and stops where it rests. The narrowest phone has the lens alone:
-   the rest is past the well's edge, and cut off there. */
-@utility dial-small {
-  --rest: 3.5rem;
-  --scale: 12px;
-  --scale-at: 40px;
-
-  &::before, &::after { bottom: calc(50% - 6px); }
-  & > i { inset: 25% auto 25% 0; }
-
-  @media (prefers-reduced-motion: no-preference) {
-    animation: dial-tune 1.1s var(--ease-out) 0.7s backwards;
-  }
-}
-
-@keyframes dial-tune {
-  0% { --needle: 41px; }
-  55% { --needle: 5.25rem; }
 }
 
 /* ── The flip switch ────────────────────────────────────────────── */
@@ -1384,7 +1417,7 @@
     inset 0 1px 0 rgb(255 255 255 / 0.6),
     inset 0 -1px 1px color-mix(in oklab, var(--cap), black 34%),
     0 2px 0 color-mix(in oklab, var(--cap), black 34%),
-    0 2px 0 4px light-dark(rgb(9 74 38 / 0.11), rgb(2 12 7 / 0.60)),
+    0 2px 0 4px light-dark(rgb(0 104 48 / 0.11), rgb(2 12 7 / 0.60)),
     0 3px 0 4px light-dark(rgb(255 255 255 / 0.8), rgb(200 255 220 / 0.14));
 
   & > * { filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.25)); }

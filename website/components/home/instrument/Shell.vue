@@ -11,7 +11,7 @@ const props = withDefaults(defineProps<{ said?: string }>(), { said: '' })
 </script>
 
 <template>
-  <div class="socket h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(23rem,1fr)]">
+  <div class="socket socket-line h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(23rem,1fr)]">
     <div class="grid grid-cols-[minmax(0,1fr)]">
       <slot />
     </div>

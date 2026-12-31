@@ -198,12 +198,7 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
             >Docs</Key>
           </span>
         </div>
-        <div class="slot dial flex h-11 items-center gap-3 px-4 [--rest:3rem]">
-          <i aria-hidden="true" /><span class="stamp">slot dial</span>
-        </div>
-        <div class="slot dial dial-small flex h-11 w-27 items-center px-4">
-          <i aria-hidden="true" />
-        </div>
+        <SearchField class="w-80" />
         <ul class="flex gap-1">
           <li
             v-for="part in ['place', 'place place-at']"
@@ -470,9 +465,26 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
             </p>
           </div>
         </div>
-        <div class="lcd lcd-page p-5">
-          <p class="text-sm text-(--lcd-ink)">
-            A screen read line by line: code, a menu, the search.
+        <div>
+          <div class="code-plate px-4 py-2 text-sm">
+            a-file.ts
+          </div>
+          <pre class="lcd lcd-page [--lcd-r:0_0_var(--r)_var(--r)] px-4 py-3 text-sm text-(--lcd-ink)"><code>A screen read line by line: code, a prompt. A line that is too long for it goes on past the edge, and the screen scrolls sideways.</code></pre>
+        </div>
+        <div class="socket socket-line">
+          <pre class="lcd lcd-page [--lcd-rim:0px]! px-4 py-3 text-sm text-(--lcd-ink)"><code>Code that shares its line</code></pre>
+          <p class="lcd px p-4">
+            with a screen
+          </p>
+        </div>
+        <span class="lcd lcd-line px p-4">A screen in one line</span>
+        <Mark class="lcd-mark" />
+        <div class="search-screen lcd menu">
+          <p class="search-line flex h-14 items-center px-4 font-display text-2xl text-(--lcd-ok)">
+            The search, opened out of its field
+          </p>
+          <p class="px-4 py-3 text-sm text-(--lcd-ink)">
+            What it finds, on the glass of a menu.
           </p>
         </div>
         <div class="lcd lcd-bare p-5">

@@ -176,14 +176,16 @@ describe('the install line', () => {
     expect(SITE.starter).toEqual(Object.fromEntries(PACKAGE_MANAGERS.map(pm => [pm, convertCommand(SITE.starter.npm, pm)])))
   })
 
-  // Clipped, it lost the package name on every phone, and most in the
-  // closing plate, which leaves it less room than the hero.
-  it('wraps where it does not fit', () => {
+  // A command is code: it never breaks. Clipped with no way to scroll, it lost
+  // the package name on every phone.
+  it('is one line that scrolls sideways where it does not fit, beside its key', () => {
     const source = read('website/components/home/CommandLine.vue')
-    const line = source.match(/<code\s+class="([^"]+)"/)?.[1]
-    expect(line?.split(' ')).toContain('wrap-anywhere')
-    expect(line?.split(' ')).not.toContain('truncate')
-    expect(line).not.toMatch(/whitespace-nowrap|text-nowrap/)
+    const [, well, line] = source.match(/<div\s+class="([^"]+)"\s+data-sideways\s*>\s*<code\s+class="([^"]+)"/) ?? []
+    expect(well?.split(' ')).toContain('overflow-x-auto')
+    expect(line?.split(' ')).toEqual(expect.arrayContaining(['w-max', 'whitespace-nowrap']))
+    expect(source).not.toMatch(/truncate|line-clamp|wrap-anywhere/)
+    expect(source.indexOf('</code>')).toBeLessThan(source.indexOf('<CopyKey'))
+    expect(read('website/plugins/code-scroll.client.ts')).toContain('[data-sideways]')
   })
 
   // The line shows and copies the reader's own package manager, and only the
