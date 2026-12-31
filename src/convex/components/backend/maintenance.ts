@@ -24,6 +24,7 @@ import { LIFECYCLE_RUN_RETENTION_MS, pruneLifecycleRuns } from './lifecycle.js'
 import { NOTIFICATION_READ_RETENTION_MS, NOTIFICATION_UNREAD_RETENTION_MS } from '../../email/notifications/rules.js'
 import { pruneDecisions } from './reports.js'
 import { reviveRunner } from './pipeline.js'
+import { dropEventDeliveries, outgoingLogEnd } from './outgoing.js'
 
 /**
  * The component's own housekeeping. Its cron (`crons.ts`) starts a pass every
@@ -397,6 +398,13 @@ export const MAINTENANCE_TASKS = {
     .withIndex('status_closedAt', q => q.eq('status', 'closed').lt('closedAt', startedAt - REPORT_RETENTION_MS))]),
 
   reportDecisions: async (ctx: MutationCtx, startedAt: number): Promise<Batch> => pruneDecisions(ctx, startedAt - REPORT_RETENTION_MS, DECISION_BATCH),
+
+  // The outgoing webhooks' log, 30 days on: an event with its body, and its delivery to each address.
+  outgoingEvents: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'outgoingEvents', [ctx.db.query('outgoingEvents')
+    .withIndex('by_creation_time', q => q.lt('_creationTime', outgoingLogEnd(startedAt)))], async (row) => {
+    await dropEventDeliveries(ctx, row._id)
+    return undefined
+  }),
 
   billingDeletions: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'billingDeletions', [ctx.db.query('billingDeletions')
     .withIndex('at', q => q.lt('at', startedAt - BILLING_DELETION_RETENTION_MS))]),

@@ -2296,6 +2296,10 @@
           "holds": "Les fichiers qu’un compte a envoyés et les images que ses tâches ont générées, avec leurs enregistrements de propriété (compte, espace de travail, taille, type) et leurs décomptes de quota, et les liens de partage qu’il a activés (la ligne partagée, jamais le jeton).",
           "kept": "Jusqu’à leur libération par l’application ou leur effacement ; un envoi que personne n’a réclamé, un jour."
         },
+        "webhooks": {
+          "holds": "Les adresses auxquelles un espace de travail fait envoyer ses événements, chacune avec sa description, les événements qu’elle reçoit et son secret de signature, ainsi que chaque événement envoyé, avec les données que l’application y a mises, et chaque tentative de livraison : quand, combien de temps elle a pris et ce que l’adresse a répondu.",
+          "kept": "Une adresse aussi longtemps que son espace de travail ; un événement et ses livraisons 30 jours."
+        },
         "exports": {
           "holds": "Les exports de données du compte, chacun un fichier accessible par un lien, et les parties zip qui regroupent ses fichiers à côté.",
           "kept": "Le fichier, une heure ; son enregistrement, un jour, pris en compte par la limite d’export."

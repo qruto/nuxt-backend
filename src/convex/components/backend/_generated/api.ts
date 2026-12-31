@@ -41,6 +41,7 @@ import type * as moderation from "../moderation.js";
 import type * as monitoring from "../monitoring.js";
 import type * as notifications from "../notifications.js";
 import type * as onboarding from "../onboarding.js";
+import type * as outgoing from "../outgoing.js";
 import type * as parties from "../parties.js";
 import type * as people from "../people.js";
 import type * as pipeline from "../pipeline.js";
@@ -109,6 +110,7 @@ const fullApi: ApiFromModules<{
   monitoring: typeof monitoring;
   notifications: typeof notifications;
   onboarding: typeof onboarding;
+  outgoing: typeof outgoing;
   parties: typeof parties;
   people: typeof people;
   pipeline: typeof pipeline;
@@ -171,4 +173,5 @@ export const components = componentsGeneric() as unknown as {
   rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
   workflow: import("@convex-dev/workflow/_generated/component.js").ComponentApi<"workflow">;
   planStarts: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"planStarts">;
+  outgoingPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"outgoingPool">;
 };

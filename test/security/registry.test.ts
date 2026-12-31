@@ -10,8 +10,8 @@ import { GROUPS, INVARIANTS } from '../../src/guidance/invariants'
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 
 describe('the guarantees', () => {
-  test('are S1 to S15, once each', () => {
-    expect(INVARIANTS.map(item => item.id).sort()).toEqual(Array.from({ length: 15 }, (_, index) => `S${index + 1}`).sort())
+  test('are S1 to S16, once each', () => {
+    expect(INVARIANTS.map(item => item.id).sort()).toEqual(Array.from({ length: 16 }, (_, index) => `S${index + 1}`).sort())
   })
 
   test('each sit in a group the page lists, and every group holds one', () => {

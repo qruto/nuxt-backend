@@ -466,6 +466,7 @@ export const GENERATED_SECTIONS: readonly string[] = [
   '/docs/ship/compliance/personal-data#reports',
   '/docs/ship/compliance/personal-data#suppressions',
   '/docs/ship/compliance/personal-data#waitlistdeclines',
+  '/docs/ship/compliance/personal-data#webhooks',
   '/docs/ship/compliance/personal-data#welcomecredits',
   '/docs/ship/compliance/personal-data#what-holds-nothing-of-a-person',
   '/docs/ship/compliance/personal-data#what-the-backend-keeps-of-a-person',

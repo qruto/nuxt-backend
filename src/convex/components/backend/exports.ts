@@ -172,6 +172,8 @@ export const EXPORT_LISTS = {
       ...ownedAlone.map(workspaceId => read('files', rows => rows.withIndex('workspaceId', q => q.eq('workspaceId', workspaceId)).order('desc'), exportedFile)),
     ],
   },
+  // Where the workspaces it is the only member of have their events sent; never the signing secret.
+  webhookAddresses: { source: 'webhooks', reads: ({ ownedAlone }) => ownedAlone.map(workspaceId => read('outgoingEndpoints', rows => rows.withIndex('workspaceId', q => q.eq('workspaceId', workspaceId)), ({ url, events, description, _creationTime }) => ({ url, events, description, createdAt: _creationTime }))) },
   activity: { source: 'audit', reads: ({ userId }) => [read('auditEvents', rows => rows.withIndex('subjectId_at', q => q.eq('subjectId', userId)).order('desc'), ownActivity)] },
   notifications: { source: 'notifications', reads: ({ userId }) => [read('notifications', rows => rows.withIndex('userId_at', q => q.eq('userId', userId)).order('desc'), exportedNotification)] },
   billingUsage: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingUsage', rows => rows.withIndex('userId_at', q => q.eq('userId', entityId)).order('desc'))) },

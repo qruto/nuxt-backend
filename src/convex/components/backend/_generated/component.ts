@@ -6067,6 +6067,186 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    outgoing: {
+      addEndpoint: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          description?: string;
+          events: Array<string>;
+          url: string;
+          workspaceId: string;
+        },
+        {
+          endpoint: {
+            createdAt: number;
+            description?: string;
+            events: Array<string>;
+            id: string;
+            off?: "paused" | "gone" | "failing" | "copied";
+            url: string;
+          };
+          secret: string;
+        },
+        Name
+      >;
+      getDelivery: FunctionReference<
+        "query",
+        "internal",
+        { deliveryId: string; workspaceId: string },
+        null | {
+          attempts: Array<{
+            at: number;
+            duration: number;
+            result:
+              | "ok"
+              | "status"
+              | "redirect"
+              | "gone"
+              | "timeout"
+              | "unreachable"
+              | "refused_address"
+              | "unresolved"
+              | "interrupted";
+            status?: number;
+          }>;
+          body: string;
+          createdAt: number;
+          endpointId: string;
+          eventId: string;
+          id: string;
+          nextTryAt?: number;
+          status: "pending" | "delivered" | "failed";
+          type: string;
+        },
+        Name
+      >;
+      listDeliveries: FunctionReference<
+        "query",
+        "internal",
+        {
+          endpointId: string;
+          paginationOpts: {
+            cursor: string | null;
+            endCursor?: string | null;
+            id?: number;
+            maximumBytesRead?: number;
+            maximumRowsRead?: number;
+            numItems: number;
+          };
+          status?: "pending" | "delivered" | "failed";
+          workspaceId: string;
+        },
+        {
+          continueCursor: string;
+          isDone: boolean;
+          page: Array<{
+            attempts: Array<{
+              at: number;
+              duration: number;
+              result:
+                | "ok"
+                | "status"
+                | "redirect"
+                | "gone"
+                | "timeout"
+                | "unreachable"
+                | "refused_address"
+                | "unresolved"
+                | "interrupted";
+              status?: number;
+            }>;
+            createdAt: number;
+            endpointId: string;
+            eventId: string;
+            id: string;
+            nextTryAt?: number;
+            status: "pending" | "delivered" | "failed";
+            type: string;
+          }>;
+          pageStatus?: "SplitRecommended" | "SplitRequired" | null;
+          splitCursor?: string | null;
+        },
+        Name
+      >;
+      listEndpoints: FunctionReference<
+        "query",
+        "internal",
+        { workspaceId: string },
+        Array<{
+          createdAt: number;
+          description?: string;
+          events: Array<string>;
+          id: string;
+          off?: "paused" | "gone" | "failing" | "copied";
+          url: string;
+        }>,
+        Name
+      >;
+      removeEndpoint: FunctionReference<
+        "mutation",
+        "internal",
+        { endpointId: string; workspaceId: string },
+        null,
+        Name
+      >;
+      replay: FunctionReference<
+        "mutation",
+        "internal",
+        { deliveryId: string; workspaceId: string },
+        null,
+        Name
+      >;
+      replayFailed: FunctionReference<
+        "mutation",
+        "internal",
+        { endpointId: string; since: number; workspaceId: string },
+        null,
+        Name
+      >;
+      rotateSecret: FunctionReference<
+        "mutation",
+        "internal",
+        { endpointId: string; overlapMs: number; workspaceId: string },
+        { secret: string },
+        Name
+      >;
+      send: FunctionReference<
+        "mutation",
+        "internal",
+        { body: string; key?: string; type: string; workspaceId: string },
+        { deliveries: number; eventId: string | null },
+        Name
+      >;
+      sendTest: FunctionReference<
+        "mutation",
+        "internal",
+        { body: string; endpointId: string; workspaceId: string },
+        { deliveryId: string },
+        Name
+      >;
+      updateEndpoint: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          description?: string | null;
+          endpointId: string;
+          events?: Array<string>;
+          paused?: boolean;
+          url?: string;
+          workspaceId: string;
+        },
+        {
+          createdAt: number;
+          description?: string;
+          events: Array<string>;
+          id: string;
+          off?: "paused" | "gone" | "failing" | "copied";
+          url: string;
+        },
+        Name
+      >;
+    };
     pipeline: {
       applyDelivery: FunctionReference<
         "mutation",

@@ -8,7 +8,7 @@ import { getBackendError } from '#hub/errors'
 import { setupAudit } from '#hub/audit'
 import { setupEmail } from '#hub/email'
 import { followSuppressionEvent, type Suppression, type SuppressionPage } from '../../src/convex/email/suppressions'
-import { setupWebhooks } from '../../src/convex/auth/admin/webhooks'
+import { setupWebhookLog } from '../../src/convex/auth/admin/webhooks'
 import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 import { NEW_DEVICE_EMAIL_INTERVAL_MS } from '../../src/convex/components/backend/devices'
 
@@ -21,7 +21,7 @@ import { NEW_DEVICE_EMAIL_INTERVAL_MS } from '../../src/convex/components/backen
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 const audit = setupAudit(components as never)
 const email = setupEmail(components as never, { audit })
-const webhooks = setupWebhooks(components as never, { audit })
+const webhooks = setupWebhookLog(components as never, { audit })
 
 const follow = mutationGeneric({
   args: { type: v.string(), payload: v.any() },

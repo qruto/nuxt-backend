@@ -22,7 +22,7 @@ import { setupAi } from './ai/setup.js'
 import { type Account, type AccountComponents, setupAccount, type SetupAccountOptions } from './auth/account/index.js'
 import { moderationProcessorsOf } from './auth/account/legal.js'
 import { type Admin, type AdminComponents, setupAdmin } from './auth/admin/index.js'
-import { setupWebhooks, type Webhooks, type WebhooksComponents } from './auth/admin/webhooks.js'
+import { setupWebhookLog, type WebhookLogComponents } from './auth/admin/webhooks.js'
 import { onEntityCreated } from './auth/entities.js'
 import { type AuthInstance, setupAuth } from './auth/index.js'
 import { type BackendWorkspaces, workspaceReads } from './auth/workspace-functions.js'
@@ -42,6 +42,7 @@ import type { BackendPaths } from './core/paths.js'
 import type { RegisteredDataModel } from './core/register.js'
 import { DEFAULT_LIMITS, type RateLimitConfig, type RateLimiterComponents, setupRateLimiter } from './core/rate-limit.js'
 import { claimBackend, type ForwardedFunction, isRegisteredFunction, type OptionalDomain, setBackend } from './core/registry.js'
+import { type BackendWebhooks, setupWebhooks, type WebhooksComponents, type WebhooksOptions } from './webhooks/index.js'
 import { leaveRooms, type BackendPresence, type PresenceComponents, type PresenceOptions, setupPresence } from './data/presence.js'
 import { type BackendSearch, createSearch } from './data/search.js'
 import { setupStorage, type Storage, type StorageComponents } from './data/storage.js'
@@ -306,6 +307,8 @@ export interface BackendOptions extends BackendConfig {
   referrals?: ReferralsOptions
   /** Who is here. Optional, and needs `@convex-dev/presence` installed and mounted: without the key, the presence functions answer `unavailable`. */
   presence?: PresenceOptions
+  /** Outgoing webhooks: the events your app tells its customers' own systems about. Optional: without the key, `backend.webhooks` answers `unavailable`. */
+  webhooks?: WebhooksOptions
   /** Only query, mutation and action builders of your own. */
   builders?: BackendBuilders
   /**
@@ -385,7 +388,8 @@ export interface Backend {
   access: BackendAccess
   flags: Flags<FlagDefinitions>
   storage: Storage<RegisteredDataModel>
-  webhooks: Webhooks
+  /** Outgoing webhooks: tell a customer's own systems what happened, signed and tried again. */
+  webhooks: BackendWebhooks
   billing: BillingDomain
   ai: BackendAi
   referrals: ReferralsDomain
@@ -396,7 +400,7 @@ export interface Backend {
 /** Every component handle the packaged code reads, by its fixed mount name. */
 type AppComponents = AuthSetupComponents & AccountComponents & AdminComponents & AiComponents & AuditComponents
   & BillingComponents & EmailComponents & FlagsComponents & FunctionsComponents & NotificationsComponents
-  & RateLimiterComponents & WebhooksComponents & WorkflowComponents & AccessComponents & StorageComponents & ReferralComponents & PresenceComponents
+  & RateLimiterComponents & WebhookLogComponents & WebhooksComponents & WorkflowComponents & AccessComponents & StorageComponents & ReferralComponents & PresenceComponents
 
 /**
  * Collect one domain's functions under the one namespace. A name two
@@ -419,7 +423,10 @@ function collectApis(into: Map<string, ForwardedFunction>, domains: Record<strin
 }
 
 /** The optional domains: each is built only once its key is in the options. */
-const OPTIONAL_DOMAINS = ['billing', 'ai', 'referrals', 'presence'] as const satisfies readonly OptionalDomain[]
+const OPTIONAL_DOMAINS = ['billing', 'ai', 'referrals', 'presence', 'webhooks'] as const satisfies readonly OptionalDomain[]
+
+/** `backend.webhooks`, once the app names its events. */
+const webhooksOf = (components: WebhooksComponents, options: WebhooksOptions | undefined): BackendWebhooks => options ? setupWebhooks(components, options) : dormant<BackendWebhooks>('webhooks')
 
 /**
  * The app's limits, checked when `backend.ts` is evaluated. The names are
@@ -647,7 +654,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames, forward: events.forward })
   // The report emails and the appeal link of `admin.reports` go through this call's email and paths.
   const admin = setupAdmin<RegisteredDataModel>(components, { ...options.admin, email, audit: events, paths, rateLimiter: limiter })
-  const webhooks = setupWebhooks(components, { ...administrators, ...routePaths(options.routes), audit: events })
+  const webhookLog = setupWebhookLog(components, { ...administrators, ...routePaths(options.routes), audit: events })
   const limitReads = setupLimits(components, { limiter: limits, names: limitNames, ...ownBilling })
   const flags = setupFlags(components, { flags: checkFlags(options.flags ?? {}), audit: events, ...ownBilling, ...administrators })
   const storage = setupStorage<RegisteredDataModel>(components, { ...options.storage, ...ownBilling, rateLimiter: limiter })
@@ -661,7 +668,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const forwarded = new Map<string, ForwardedFunction>()
   collect(forwarded, 'auth', { ...authApi, setUserRole })
   collect(forwarded, 'email', emailFunctions(email.api, options.email))
-  collectApis(forwarded, { account, admin, webhooks, notifications, events, access, waitlist, flags, limits: limitReads, storage, billing, ai, referrals, presence })
+  collectApis(forwarded, { account, admin, webhooks: webhookLog, notifications, events, access, waitlist, flags, limits: limitReads, storage, billing, ai, referrals, presence })
 
   setBackend({
     forwarded,
@@ -704,7 +711,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     access: Object.assign(access, { waitlist }),
     flags,
     storage,
-    webhooks,
+    webhooks: webhooksOf(components, options.webhooks),
     billing: billing ?? dormant<BillingDomain>('billing'),
     ai: ai ? Object.assign(ai, { defineQueue: (queue: JobQueueOptions = {}) => defineJobQueue(components, { ...queue, ai, onJobEnd: hooks['job:ended'] as QueueOptions['onJobEnd'] }) }) : dormant<BackendAi>('ai'),
     referrals: referrals ?? dormant<ReferralsDomain>('referrals'),

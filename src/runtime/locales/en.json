@@ -2296,6 +2296,10 @@
           "holds": "The files an account uploaded, and the images, videos and audio its jobs generated. Their owner records (account, workspace, size, type) and quota counts. The uploads it started and has not saved yet. The share links the account turned on: the shared row, never the token.",
           "kept": "Until released by the app or erased; an upload nobody claimed a day."
         },
+        "webhooks": {
+          "holds": "The addresses a workspace has its events sent to, each with its description, the events it gets and its signing secret. Every event sent, with the data your app put in it, and each try to deliver it: when, how long it took and how the address answered.",
+          "kept": "An address as long as its workspace; an event and its deliveries 30 days."
+        },
         "exports": {
           "holds": "The account's data exports, each a file behind a link, and the zip parts that bundle its files beside it.",
           "kept": "The file an hour; its record a day, which the export limit counts."

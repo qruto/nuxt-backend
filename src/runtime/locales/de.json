@@ -2296,6 +2296,10 @@
           "holds": "Die Dateien, die ein Konto hochgeladen hat, und die Bilder, die seine Aufträge erzeugt haben, mit ihren Eigentümereinträgen (Konto, Workspace, Größe, Typ) und Kontingentzählern sowie den Freigabelinks, die es aktiviert hat (die freigegebene Zeile, nie das Token).",
           "kept": "Bis die App sie freigibt oder sie gelöscht werden; ein Upload, den niemand übernommen hat, einen Tag."
         },
+        "webhooks": {
+          "holds": "Die Adressen, an die ein Workspace seine Ereignisse senden lässt, jeweils mit Beschreibung, ausgewählten Ereignissen und Signaturgeheimnis, sowie jedes gesendete Ereignis mit den Daten, die die App hineingelegt hat, und jeder Zustellversuch: wann, wie lange er dauerte und wie die Adresse geantwortet hat.",
+          "kept": "Eine Adresse so lange wie ihr Workspace; ein Ereignis und seine Zustellungen 30 Tage."
+        },
         "exports": {
           "holds": "Die Datenexporte des Kontos, jeweils eine Datei hinter einem Link, und die ZIP-Teile, die seine Dateien daneben bündeln.",
           "kept": "Die Datei eine Stunde; ihr Eintrag einen Tag, den das Exportlimit mitzählt."

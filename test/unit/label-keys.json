@@ -1791,6 +1791,8 @@
   "legal.data.emailContact.kept": [],
   "legal.data.files.holds": [],
   "legal.data.files.kept": [],
+  "legal.data.webhooks.holds": [],
+  "legal.data.webhooks.kept": [],
   "legal.data.exports.holds": [],
   "legal.data.exports.kept": [],
   "legal.data.deletions.holds": [],
