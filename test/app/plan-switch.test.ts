@@ -327,7 +327,7 @@ describe('usePlanSwitch: the confirmation', () => {
     change.open(change.targetFor('team', 'month')!)
     expect(change.applies.value).toBe('checkout')
     expect(change.preview.value).toBeNull()
-    expect(change.when.value).toBe('$29/mo from checkout on. Your gifted plan stops once you check out, and the time left on it does not carry over.')
+    expect(change.when.value).toBe('$29/mo from checkout on. Your gifted plan stops once you check out, and the time left on it doesn\'t carry over.')
     await change.confirm({ redirect: false })
     expect(backend.callsTo('backend:changePlan')).toEqual([])
     // In the currency its card shows, as the catalog prices more than one.

@@ -413,7 +413,7 @@ export const billingTables = {
     entityId: v.string(),
     used: v.boolean(),
     at: v.number(),
-    /** The subscription whose trial it was. Absent on a hold, and on a trial 0.7 recorded. */
+    /** The subscription whose trial it was. Absent on a hold. */
     subscriptionId: v.optional(v.string()),
   })
     .index('ownerUserId', ['ownerUserId']),
@@ -470,7 +470,6 @@ export const billingTables = {
      * for, and the credits the plan gives for a whole one. What a change of
      * plan inside that period adds is counted from them, so a grant that is
      * itself such an addition holds fewer credits than its `allowance`.
-     * Absent on a grant of 0.7, whose period is the meter's cycle.
      */
     cycleStart: v.optional(v.number()),
     cycleEnd: v.optional(v.number()),
@@ -663,8 +662,6 @@ export const billingTables = {
     createdAt: v.number(),
     /** When the provider said the customer was deleted (`customer.deleted`), or the erasure deleted it there. */
     deletedAt: v.optional(v.number()),
-    /** Marks a link an earlier release's data migration made. Written and read by nothing. */
-    carried: v.optional(v.literal(true)),
   })
     .index('entityId_provider', ['entityId', 'provider'])
     .index('provider_customerId', ['provider', 'customerId']),

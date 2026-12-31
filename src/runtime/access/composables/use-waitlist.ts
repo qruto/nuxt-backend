@@ -193,10 +193,10 @@ function referralFromAddress(route: ReturnType<typeof useRoute>): string | null 
 /**
  * Join the waitlist, and read a place in it, on markup of your own: the
  * steps `<WaitlistForm>` runs. `join` checks your questions' answers and the
- * bot check, then asks for a sign-in code; `verify` checks the code (the
- * double opt-in) and answers the person's place; `status` follows a place by
- * its status link; `leave` removes the entry. Steps never reject: a failure
- * is in `error`, with `retryAfter` for a rate limit.
+ * bot check, then asks for a sign-in code. `verify` checks the code (the
+ * double opt-in) and answers the person's place. `status` follows a place by
+ * its status link, and `leave` removes the entry. Steps never reject: a
+ * failure is in `error`, with `retryAfter` for a rate limit.
  *
  * @example
  * ```vue

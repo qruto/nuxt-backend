@@ -29,7 +29,7 @@ const REFERRAL_LABELS = {
   linkLabel: 'Your link',
   copy: 'Copy link',
   copied: 'Copied',
-  copyFailed: 'Your browser did not copy the link. Select it above and copy it.',
+  copyFailed: 'Your browser didn\'t copy the link. Select it above and copy it.',
   share: 'Share',
   claimed: '{count} friend signed up | {count} friends signed up',
   held: '{count} friend is waiting for the refund window | {count} friends are waiting for the refund window',
@@ -40,7 +40,7 @@ const REFERRAL_LABELS = {
   sharePagesNoteNoReward: 'A badge on a shared page links to your invitation link.',
   loading: 'Getting your link…',
   signedOut: 'Sign in to get your link.',
-  failed: 'Your link could not be read. Try again.',
+  failed: 'Couldn\'t read your link. Try again.',
   // The page a referral link opens.
   landing: {
     title: 'You\'re invited',
@@ -53,7 +53,7 @@ const REFERRAL_LABELS = {
     claim: 'Claim the invitation',
     claiming: 'Claiming…',
     claimed: 'Done. The invitation is yours.',
-    ignored: 'This invitation could not be used, and you can go on without it.',
+    ignored: 'This invitation couldn\'t be used. You can go on without it.',
     own: 'This is your own link.',
     invalid: 'This link no longer works.',
     checking: 'Checking the link…',

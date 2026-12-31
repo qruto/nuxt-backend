@@ -11,9 +11,9 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 
 | Composable | What it does |
 |---|---|
-| `useFlag()` | Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan, as `backend/backend.ts` declares the flag and the admin console overrides it. |
+| `useFlag()` | Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan. |
 | `useAdminFlags()` | The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listAdminFlags` and `setFlag` of `backend/backend.ts`. |
-| `useRateLimit()` | How much of a rate limit the signed-in person has left, live, before they run into it: a button that waits the limit out and counts the seconds, instead of a call that comes back `rate_limited`. |
+| `useRateLimit()` | How much of a rate limit the signed-in person has left, live, before they run into it. |
 | `useReportForm()` | A report about content of the app's, without its markup. |
 | `useReportAppeal()` | The appeal of a content decision, without its markup: the decision a `#appeal=<token>` link names, the appeal's state, and sending it once. |
 
@@ -25,21 +25,21 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 |---|---|
 | `useLegalProcessors()` | `<LegalProcessors>` without its markup: the processors an app hands personal data to, each with what it handles, where, and its agreement. |
 | `useLegalStorage()` | `<LegalStorage>` without its markup: the cookies and the browser storage an app keeps, for its cookie notice. |
-| `useLegalDetail()` | `<LegalDetail>` without its markup: one company detail from `appConfig.backend.legal`, the contact and the data protection officer as links when they are an address or a URL, the mediator as its name, linking its site. |
+| `useLegalDetail()` | `<LegalDetail>` without its markup: one company detail from `appConfig.backend.legal`. |
 | `useLegalVersion()` | `<LegalVersion>` without its markup: the version of one consent kind, the one the consent ledger records when someone agrees. |
-| `useLegalContactPoints()` | `<LegalContactPoints>` without its markup: the single points of contact the Digital Services Act asks every host to name (Art. 11 for authorities, Art. 12 for the people who use the app), from `appConfig.backend.legal.contactPoints`. |
-| `useLegalModeration()` | `<LegalModeration>` without its markup: the automated tools that check content, from `appConfig.backend.legal.moderation`, each with whether its verdict takes effect on its own or waits for a person (DSA Art. 14). |
+| `useLegalContactPoints()` | `<LegalContactPoints>` without its markup: the contacts the EU Digital Services Act asks every host to name. |
+| `useLegalModeration()` | `<LegalModeration>` without its markup: the automated tools that check content, from `appConfig.backend.legal.moderation`. |
 
 ## Components
 
 | Component | What it renders |
 |---|---|
-| `<LegalProcessors>` | The processors an app on the package hands personal data to, as a table: who, what each handles, where, and its agreement. |
-| `<LegalStorage>` | Every cookie and storage key the package writes for the capabilities the app uses, then the app's own (`appConfig.backend.legal.storage`), as a table: its name, where it lives, what it is for, how long it lasts, and whether it waits for the person's permission. |
-| `<LegalDetail>` | One of the company details `appConfig.backend.legal` holds, inside a sentence of yours: the company, its address and phone, the contact, the data protection officer, the registration number, the share capital, the VAT line, the publication director, the host or the consumer mediator. |
-| `<LegalVersion>` | The version of one of your documents, as `defineBackend({ account: { consents } })` declares it in `backend/backend.ts`: the version the consent ledger records when someone agrees, so the page and the record never disagree. |
-| `<LegalContactPoints>` | The single points of contact the EU Digital Services Act asks every host to name: one for the authorities of the member states, the Commission and the Board (Art. 11), one for the people who use the app (Art. 12, `legal.contact` unless you name another), and the languages you answer in, from `appConfig.backend.legal.contactPoints`. |
-| `<LegalModeration>` | How content is moderated, as the EU Digital Services Act asks a host's terms to say (Art. 14): a person on your team decides every report, every notice and every appeal, through the admin console's Reports tab; and the automated tools that check content (`appConfig.backend.legal.moderation`), each with what it checks and whether its verdict takes effect on its own or waits for a person. |
+| `<LegalProcessors>` | A table of the processors that handle your app's personal data. |
+| `<LegalStorage>` | A table of every cookie and storage key your app writes. |
+| `<LegalDetail>` | Prints one company detail from `appConfig.backend.legal`, such as the address or the VAT line, inside a sentence of yours. |
+| `<LegalVersion>` | Prints the version of one of your documents, such as the terms. |
+| `<LegalContactPoints>` | The single points of contact the EU Digital Services Act asks every host to name. |
+| `<LegalModeration>` | Says how content is moderated, as the EU Digital Services Act asks a host's terms to do (Art. 14). |
 
 ## Import paths
 
@@ -56,7 +56,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `BACKEND_FLAGS` | The package's own flags, which the package itself honors: three kill switches and the maintenance banner. |
 | `defineFlags()` | Declare the app's flags: each key with its default and what it turns on. |
 | `MAX_FLAG_TARGETS` | The most ids (or plan keys) one target list of an override names. |
-| `flagBucket()` | A subject's bucket for a flag, from 0 to `ROLLOUT_BUCKETS` − 1: a 32-bit FNV-1a hash of the flag's key and the subject's id, mixed by MurmurHash3's finalizer. |
+| `flagBucket()` | A subject's bucket for a flag, from 0 to `ROLLOUT_BUCKETS` − 1. |
 | `ROLLOUT_BUCKETS` | How finely a rollout is cut: a subject's bucket is one of this many, so a rollout takes hundredths of a percent. |
 
 Types: `AdminFlag`, `BackendFlag`, `FlagDefinition`, `FlagOverride`, `FlagSubject`, `FlagValues`.
@@ -114,7 +114,7 @@ Show each capability's state — live, test, missing or failing — and the vers
 - `--only`: Check only these capabilities, comma-separated: auth, data, jobs, billing, email, notifications, ai, protection, monitoring, flags, analytics, hosting
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ project, status, capabilities, findings, summary, repairs? }`: each finding is `{ id, capability, title, status, message, fix, docs, fixable }`; with `--fix`, `repairs` names the repairs made.
+`--json`: the envelope, whose `data` is `{ project, status, capabilities, findings, summary, repairs? }`. Each finding is `{ id, capability, title, status, message, fix, docs, fixable }`. With `--fix`, `repairs` names the repairs made.
 
 ### `npx nuxt-backend env push`
 
@@ -130,7 +130,7 @@ Sync backend env from .env(.local) to the Convex deployment (dev deployments als
 - `--yes`: Confirm the write to production
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ results: [{ name, action, detail, outcome, error? }], missingRequired }`; values never appear.
+`--json`: the envelope, whose `data` is `{ results: [{ name, action, detail, outcome, error? }], missingRequired }`. Values never appear.
 
 ### `npx nuxt-backend env rotate`
 
@@ -144,19 +144,19 @@ Rotate AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET with no downt
 - `--yes`: Confirm the write to production
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ name, steps: [{ step, outcome, note? }], state, retiresAt? }`: `outcome` is `done`, `planned`, `skipped` or `manual`, and `state` `rotating`, `rotated` or `unchanged`; values never appear.
+`--json`: the envelope, whose `data` is `{ name, steps: [{ step, outcome, note? }], state, retiresAt? }`. `outcome` is `done`, `planned`, `skipped` or `manual`. `state` is `rotating`, `rotated` or `unchanged`. Values never appear.
 
 ### `npx nuxt-backend deploy`
 
-Take production from nothing to a passing doctor --prod: link or create the production deployment, push its env, push the backend, sync the billing catalog, run the package's data migrations, register both webhooks, write the app's env into the Vercel project, then run doctor --prod. Safe to run again.
+Take production from nothing to a passing doctor --prod: link or create the production deployment, push its env, push the backend, sync the billing catalog, register both webhooks, write the app's env into the Vercel project, then run doctor --prod. Safe to run again.
 
 - `--cwd`: Project directory
 - `--dry-run`: Print every step it would take, and change nothing
 - `--sandbox`: A demo or staging app: set BACKEND_ENVIRONMENT=sandbox instead of production, and sync to the providers' test modes
-- `--build`: Run as the host's build command: put the env the first push needs on production (AUTH_SECRET, SITE_URL from the host), then convex deploy builds the app against the backend with the project's package manager; on production, then run the package's data migrations, and on a new preview put its env there first
+- `--build`: Run as the host's build command: put the env the first push needs on production (AUTH_SECRET, SITE_URL from the host), then convex deploy builds the app against the backend with the project's package manager; on a new preview, put its env there first
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`: `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`, `doctor` is `{ pass, warn, fail, failing }` or null; values never appear.
+`--json`: the envelope, whose `data` is `{ environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`. `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`. `doctor` is `{ pass, warn, fail, failing }` or null. Values never appear.
 
 ### `npx nuxt-backend analyze`
 
@@ -169,7 +169,7 @@ Measure the backend's Convex bundle and the Nuxt app's client and server bundles
 - `--max-server`: Fail when the Nuxt server bundle is larger
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ version, ranAt, bundles: [{ id, title, bytes, gzipBytes, sourceMapBytes, parts, packages, shares, insights, notes }], budgets: [{ bundle, flag, limit, bytes, over, grew }], failures: [{ half, message }] }`: `id` is `convex`, `client` or `server`, and `bytes` is the code without source maps.
+`--json`: the envelope, whose `data` is `{ version, ranAt, bundles: [{ id, title, bytes, gzipBytes, sourceMapBytes, parts, packages, shares, insights, notes }], budgets: [{ bundle, flag, limit, bytes, over, grew }], failures: [{ half, message }] }`. `id` is `convex`, `client` or `server`. `bytes` is the size of the code without source maps.
 
 ### `npx nuxt-backend mcp`
 
@@ -200,7 +200,7 @@ Run the developer MCP server for your coding agent over stdio: doctor, the capab
 
 | Name | Capability | Read on | Tier | Without it |
 |---|---|---|---|---|
-| `MONITORING_DSN` | monitoring | deployment | optional | the backend reports nothing: errors in its actions and its cron check-ins go nowhere (the browser and the Nuxt server report on the DSN the app reads, and in dev a local error log stands in) |
+| `MONITORING_DSN` | monitoring | deployment | optional | the backend reports nothing: errors in its actions and its cron check-ins go nowhere. The browser and the Nuxt server report on the DSN the app reads, and in dev a local error log stands in |
 
 ## Packaged functions
 

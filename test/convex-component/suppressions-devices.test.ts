@@ -7,8 +7,7 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { setupAudit } from '#hub/audit'
 import { setupEmail } from '#hub/email'
-import { createSuppressions, followSuppressionEvent, type Suppression, type SuppressionPage } from '../../src/convex/email/suppressions'
-import { packagedBuilders } from '../../src/convex/core/packaged'
+import { followSuppressionEvent, type Suppression, type SuppressionPage } from '../../src/convex/email/suppressions'
 import { setupWebhooks } from '../../src/convex/auth/admin/webhooks'
 import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 import { NEW_DEVICE_EMAIL_INTERVAL_MS } from '../../src/convex/components/backend/devices'
@@ -23,9 +22,6 @@ const components = componentsGeneric() as unknown as { backend: ComponentApi<'ba
 const audit = setupAudit(components as never)
 const email = setupEmail(components as never, { audit })
 const webhooks = setupWebhooks(components as never, { audit })
-
-// A backend component that keeps no suppression copy: the list answers `unavailable`, not an empty page.
-const bare = createSuppressions({ refs: undefined, findOne: components.backend.adapter.findOne as never, fn: packagedBuilders({ components: components as never }), audit: undefined })
 
 const follow = mutationGeneric({
   args: { type: v.string(), payload: v.any() },
@@ -54,7 +50,6 @@ const testApp = backendTest(defineSchema({}), {
     return { listSignInAlerts }
   },
   './webhooks.js': () => Promise.resolve({ ...webhooks.api }),
-  './bare.js': () => Promise.resolve({ listAdminSuppressions: bare.listAdminSuppressions }),
   './test.js': () => Promise.resolve({ follow, suppressed, see, record }),
 })
 type App = ReturnType<typeof testApp>
@@ -64,7 +59,6 @@ const suppressedRef = makeFunctionReference<'query', { email: string }, boolean>
 const seeRef = makeFunctionReference<'mutation', Record<string, unknown>, { alert: boolean, email: boolean }>('test:see')
 const recordRef = makeFunctionReference<'mutation', Record<string, unknown>, null>('test:record')
 const listAdminSuppressions = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, SuppressionPage>('email:listAdminSuppressions')
-const getBareSuppressions = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, SuppressionPage>('bare:listAdminSuppressions')
 const liftSuppression = makeFunctionReference<'action', { email: string }, { lifted: boolean }>('email:liftSuppression')
 const listSignInAlerts = makeFunctionReference<'query', Record<string, never>, Array<Record<string, unknown>> | null>('auth:listSignInAlerts')
 const listAdminWebhooks = makeFunctionReference<'query', { limit?: number }, Array<Record<string, unknown>>>('webhooks:listAdminWebhooks')
@@ -139,11 +133,6 @@ describe('the suppression copy', () => {
     expect(await refusal(visit.query(listAdminSuppressions, page))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
     const listed = await admin.query(listAdminSuppressions, page)
     expect(listed.page.map((row: Suppression) => [row.email, row.origin])).toEqual([['second@example.com', 'complaint'], ['first@example.com', 'bounce']])
-  })
-
-  test('answers unavailable, not an empty page, where the backend component keeps no copy', async () => {
-    const admin = await administrator()
-    expect(await refusal(admin.query(getBareSuppressions, page))).toMatchObject({ code: 'unavailable', data: { service: 'email', reason: 'unconfigured' } })
   })
 
   test('lifts through the provider, then the copy, recorded on the trail without the address', async () => {

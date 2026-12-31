@@ -1,9 +1,9 @@
 /**
- * A unified diff of two texts, line by line, which `nuxt-backend upgrade
- * --dry-run` prints for each file it would change: the format `git diff`
- * and `patch` read, with one line of context. The lines both texts start
- * and end with are set aside, and the rest is matched by their longest
- * common subsequence, which the repairs' few, local edits keep small.
+ * A unified diff of two texts, line by line, which `nuxt-backend eject
+ * --diff` prints for each ejected file: the format `git diff` and `patch`
+ * read, with one line of context. The lines both texts start and end with
+ * are set aside, and the rest is matched by their longest common
+ * subsequence.
  */
 
 interface Operation {

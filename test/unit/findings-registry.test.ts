@@ -7,13 +7,11 @@ import { applyProductionPosture, deploymentEnvId, finding, FINDINGS, type Findin
 import { schemaUrl } from '../../src/cli/contract'
 import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities'
 import { doctorEnvelope } from '../../src/diagnostics/engine'
-import { RENAMES } from '../../src/guidance/renames'
-import before from '../fixtures/upgrade/0.7.2/surface.json'
 import { schemaErrors } from '../helpers/json-schema'
 
 // The findings registry against everything that names a finding: the checks
-// that emit them, the env registry, the production posture, the docs pages,
-// the ids the last release published and the JSON Schema. The Diagnostics
+// that emit them, the env registry, the production posture, the docs pages
+// and the JSON Schema. The Diagnostics
 // page is generated from it (test/docs/docs-lookups.test.ts).
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
@@ -97,21 +95,6 @@ describe('the findings in the docs', () => {
 
   // Every id's Diagnostics entry, where /d/<id> lands, is generated from
   // this registry: test/docs/docs-lookups.test.ts holds the page to it.
-
-  // STABILITY.md promises the ids: the surface 0.7.2 published is the frozen
-  // list, and its diff with the registry is what a release renamed or dropped.
-  it('keeps every id 0.7.2 published, in its capability, or says in the rename map where it went', () => {
-    const published: Record<string, string> = before.findings
-    const kept = Object.keys(published).filter(id => id in FINDINGS)
-    expect(kept.length).toBeGreaterThan(30)
-    expect(kept.filter(id => FINDINGS[id as FindingId].capability !== published[id])).toEqual([])
-    const renamed = new Set(RENAMES.map(entry => entry.from))
-    expect(Object.keys(published).filter(id => !kept.includes(id) && !renamed.has(id))).toEqual([])
-  })
-
-  it('never drops a capability 0.7.2 published', () => {
-    expect(CAPABILITY_NAMES).toEqual(expect.arrayContaining(Object.keys(before.capabilities)))
-  })
 })
 
 describe('the JSON Schema', () => {

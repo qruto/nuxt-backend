@@ -99,7 +99,7 @@ export interface InboundOptions {
    * - Runs: in the webhook's HTTP action, after the message is verified and stored
    * - Delivery: at least once: a message already handled answers 200 without running it again, but one whose hook threw is redelivered
    * - Order: as the provider delivers: no order across messages
-   * - When it throws: logged as `handler_error`, answered 500, and the provider delivers the message again, which spends no limit twice; the stored copy is not duplicated, and the message's other recipients get their turn
+   * - When it throws: logged as `handler_error` and answered 500. The provider delivers the message again, which spends no limit twice. The stored copy is not duplicated, and the message's other recipients get their turn
    * - Idempotency: key what it writes on `message.id`
    */
   onReply?: (ctx: HookCtx, event: { userId: string, thread: string, message: InboundMessage }) => Promise<void>
@@ -113,7 +113,7 @@ export interface InboundOptions {
    * - Runs: in the webhook's HTTP action, after the message is verified and stored
    * - Delivery: at least once: a message already handled answers 200 without running it again, but one whose hook threw is redelivered
    * - Order: as the provider delivers: no order across messages
-   * - When it throws: logged as `handler_error`, answered 500, and the provider delivers the message again, which spends no limit twice; the stored copy is not duplicated, and the message's other recipients get their turn
+   * - When it throws: logged as `handler_error` and answered 500. The provider delivers the message again, which spends no limit twice. The stored copy is not duplicated, and the message's other recipients get their turn
    * - Idempotency: key what it writes on `message.id`
    */
   onWorkspaceMail?: (ctx: HookCtx, event: { workspaceId: string, slug: string, message: InboundMessage }) => Promise<void>
@@ -142,7 +142,7 @@ export interface InboxRow {
   /** The sender's address. */
   from: string | null
   name: string | null
-  /** Whether the sender's address is proven: a mail that passed DMARC. `false` for any other mail, whose sender may be forged, and for mail stored before 0.8; `null` for the contact form, where an address is only typed. */
+  /** Whether the sender's address is proven: a mail that passed DMARC. `false` for any other mail, whose sender may be forged; `null` for the contact form, where an address is only typed. */
   verified: boolean | null
   /** The account that sent it, when it was one. */
   account: { id: string, name: string, email: string } | null
@@ -155,7 +155,7 @@ export interface InboxRow {
   thread: string | null
   /** Whether an administrator can answer it here: it sits in the support inbox. */
   canReply: boolean
-  /** Where a reply goes: the addresses the message asks to be answered at, which may differ from `from`. `null` when it was not stored (a message from before 0.8, a contact message without an address). */
+  /** Where a reply goes: the addresses the message asks to be answered at, which may differ from `from`. `null` for a contact message without an address. */
   replyTo: string[] | null
   repliedAt: number | null
 }
@@ -331,7 +331,7 @@ function addressesOf(...lists: Array<string[] | undefined>) {
  */
 export function createInbound(deps: InboundDeps) {
   const { inbound, contact } = deps
-  const refs = deps.components.backend as unknown as Partial<InboundRefs>
+  const refs = deps.components.backend as unknown as InboundRefs
   const { fn } = deps
   const own = deps.components.rateLimiter
     ? new RateLimiter(deps.components.rateLimiter as never, { contact: DEFAULT_LIMITS.contact, contactGlobal: DEFAULT_LIMITS.contactGlobal, inboundMail: DEFAULT_LIMITS.inboundMail, inboundMailRecipient: DEFAULT_LIMITS.inboundMailRecipient, inboundMailGlobal: DEFAULT_LIMITS.inboundMailGlobal, admin: DEFAULT_LIMITS.admin })
@@ -340,14 +340,8 @@ export function createInbound(deps: InboundDeps) {
   const domain = inbound?.domain?.trim().toLowerCase()
   const support = inbound?.support?.trim().toLowerCase()
 
-  function component(): InboundRefs['inbound'] {
-    if (!refs.inbound) throw new TypeError('[nuxt-backend] The contact form and inbound mail need the current backend component: run `npx nuxt-backend upgrade` and deploy.')
-    return refs.inbound
-  }
-
-  const findUser = async (ctx: Pick<HookCtx, 'runQuery'>, field: '_id' | 'email', value: string) => refs.adapter
-    ? await ctx.runQuery(refs.adapter.findOne, { model: 'user', where: [{ field, value }] }) as { _id?: string, name?: string | null, email?: string, locale?: string | null, banned?: boolean | null } | null
-    : null
+  const findUser = async (ctx: Pick<HookCtx, 'runQuery'>, field: '_id' | 'email', value: string) =>
+    await ctx.runQuery(refs.adapter.findOne, { model: 'user', where: [{ field, value }] }) as { _id?: string, name?: string | null, email?: string, locale?: string | null, banned?: boolean | null } | null
 
   // --- The reply address ---------------------------------------------------
 
@@ -358,7 +352,7 @@ export function createInbound(deps: InboundDeps) {
   async function replyAddress(ctx: Pick<HookCtx, 'runMutation'>, options: { userId: string, thread: string }): Promise<string> {
     if (!domain) throw new TypeError('[nuxt-backend] email.replyAddress needs `defineBackend({ email: { inbound: { domain } } })`: the receiving domain the address lives on.')
     if (!options.userId || !options.thread) throw new TypeError('[nuxt-backend] email.replyAddress: name the person (`userId`) and the thread.')
-    const token = await ctx.runMutation(component().replyToken, { userId: options.userId, thread: options.thread })
+    const token = await ctx.runMutation(refs.inbound.replyToken, { userId: options.userId, thread: options.thread })
     return replyAddressFor(token, domain)
   }
 
@@ -416,7 +410,7 @@ export function createInbound(deps: InboundDeps) {
       // On a development deployment, the sandbox inbox; none where a public dev inbox would show it (contactMailbox).
       const to = contactMailbox(contact?.to)
       if (!support && contact?.to?.trim() && !to) logBackend('warn', 'email.contact_held', 'A contact message was stored and not sent to the team: its address is a test one, which this deployment\'s public dev inbox would show to anyone.')
-      await ctx.runMutation(component().storeContact, defined({
+      await ctx.runMutation(refs.inbound.storeContact, defined({
         userId: accountId ?? undefined,
         name,
         email: address || undefined,
@@ -484,10 +478,10 @@ export function createInbound(deps: InboundDeps) {
 
   /** Store a message once and run its hook unless the hook already finished with it. */
   async function deliver(ctx: HookCtx, stored: StoredInbound, hook: (() => Promise<void>) | undefined): Promise<void> {
-    const { id, handled } = await ctx.runMutation(component().recordInbound, { message: stored })
+    const { id, handled } = await ctx.runMutation(refs.inbound.recordInbound, { message: stored })
     if (handled) return
     if (hook) await hook()
-    await ctx.runMutation(component().markHandled, { id })
+    await ctx.runMutation(refs.inbound.markHandled, { id })
   }
 
   /** The provider's answer, or `null` when the message is already gone; any other refusal throws, so the provider delivers the event again. */
@@ -502,12 +496,12 @@ export function createInbound(deps: InboundDeps) {
 
   /** The recipients an earlier delivery of the same event stored, each with whether its hook finished. */
   async function storedFor(ctx: HookCtx, emailId: string): Promise<Map<string, boolean>> {
-    return new Map((await ctx.runQuery(component().storedInbound, { emailId })).map(({ to, handled }) => [to, handled]))
+    return new Map((await ctx.runQuery(refs.inbound.storedInbound, { emailId })).map(({ to, handled }) => [to, handled]))
   }
 
   /** What a reply address leads to: its token's owner, when the sender is that person and the account may still post; else why not. */
   async function acceptReply(ctx: HookCtx, token: string, sender: string) {
-    const owner = await ctx.runQuery(component().replyOf, { token })
+    const owner = await ctx.runQuery(refs.inbound.replyOf, { token })
     if (!owner) return 'unknown_recipient' as const
     const person = await findUser(ctx, '_id', owner.userId)
     if (!person?.email || normalizeEmail(person.email) !== sender) return 'sender_mismatch' as const
@@ -518,7 +512,7 @@ export function createInbound(deps: InboundDeps) {
 
   /** The workspace a slug leads to: the one that has it, or had it last. */
   async function acceptWorkspace(ctx: HookCtx, slug: string) {
-    const workspace = refs.slugs ? await ctx.runQuery(refs.slugs.resolve, { slug }) : null
+    const workspace = await ctx.runQuery(refs.slugs.resolve, { slug })
     return workspace ? { kind: 'workspace' as const, ...workspace } : 'unknown_recipient' as const
   }
 
@@ -711,7 +705,7 @@ export function createInbound(deps: InboundDeps) {
     if (checked.rejected) return reject('dmarc')
     // The copy of a contact message this deployment sent: its thread goes to its row in the Inbox tab, which the reference line at its foot finds. A row takes one thread, so a forged copy moves none.
     const ref = sender.address === parseAddress(readEnv('EMAIL_FROM'))?.address ? contactRefOf(text) : null
-    if (ref && await ctx.runMutation(component().linkContact, { ref, threadId, inboxEmailId: email.id })) return
+    if (ref && await ctx.runMutation(refs.inbound.linkContact, { ref, threadId, inboxEmailId: email.id })) return
     if (!stored && !await withinLimits(ctx, 'support', sender.address, checked.authentication)) return reject('rate_limited')
     await deliver(ctx, supportMessage(data, sender, { ...body, text }, checked), undefined)
   }
@@ -734,7 +728,7 @@ export function createInbound(deps: InboundDeps) {
     // Refused (`forbidden`) to anyone but an administrator now, in person.
     returns: vInboxConsole,
     handler: async (ctx): Promise<AdminInbox> => {
-      const rows = await ctx.runQuery(component().consoleRows, {})
+      const rows = await ctx.runQuery(refs.inbound.consoleRows, {})
       const accounts = new Map<string, { id: string, name: string, email: string } | null>()
       for (const id of new Set(rows.map(row => row.userId).filter((id): id is string => id !== null))) {
         const person = await findUser(ctx, '_id', id)
@@ -755,7 +749,7 @@ export function createInbound(deps: InboundDeps) {
       const adminId = await callerId(ctx)
       const reply = checkedReply(text)
       if (!reply) throw backendError('invalid_input', { field: 'text' }, '[nuxt-backend] replyToInbox: write the reply (at most 10,000 characters).')
-      const target = support ? await ctx.runQuery(component().replyTarget, { kind, id }) : null
+      const target = support ? await ctx.runQuery(refs.inbound.replyTarget, { kind, id }) : null
       if (!support || !target) throw backendError('invalid_input', { field: 'id', reason: support ? 'no_thread' : 'no_inbox' }, '[nuxt-backend] replyToInbox: this message is not a thread of the support inbox.')
       // An administrator's write, under the per-caller limit the admin routes spend.
       if (limiter) await limiter.limit(ctx as never, 'admin', { key: adminId, throws: true })
@@ -763,7 +757,7 @@ export function createInbound(deps: InboundDeps) {
       const idempotencyKey = `nuxt-backend:inbox-reply:${kind}:${id}:${await sha256Hex(reply)}`
       const { error } = await (await providerClient()).inboxes.threads.emails.reply({ emailAddress: support, threadId: target.threadId, emailId: target.inboxEmailId, text: reply }, { idempotencyKey })
       if (error) throw refused(error)
-      await ctx.runMutation(component().markReplied, { kind, id, by: adminId })
+      await ctx.runMutation(refs.inbound.markReplied, { kind, id, by: adminId })
       return null
     },
   })

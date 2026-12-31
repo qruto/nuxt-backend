@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import packageJson from '../../package.json' with { type: 'json' }
-import { headingAnchor } from '../../scripts/agent-guidance.mjs'
 import { COMPOSABLES_REFERENCE, REFERENCE_ROUTE, REFERENCE_SECTIONS } from '../../website/shared/docs-routes'
-import { contentRoute, GENERATED_REFERENCE, read, walk } from './helpers'
+import { contentRoute, GENERATED_REFERENCE, read, walk, headingAnchor } from './helpers'
 
 // The generated API reference (scripts/typedoc-reference.mjs): a page per
 // import path and one for the composables, each short enough to read whole.

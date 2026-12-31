@@ -144,7 +144,7 @@ export interface ShareableOptions<DM extends GenericDataModel, T extends TableNa
    * @guarantee
    * - Runs: in `enableShareLink`'s and `revokeShareLink`'s mutations and in `getShareLink`'s query, in their transaction, with the signed-in caller as `ctx.user`
    * - Delivery: once per `enableShareLink`; in `revokeShareLink` and `getShareLink` only when the row has a live link and the caller is not the one who shared it. A live `getShareLink` runs it again whenever what it read changes
-   * - Order: `enableShareLink` asks it after the caller is checked (signed in, account present, not banned) and the row is found (a missing row fails `invalid_input` first), before the link is written; `revokeShareLink` after the same caller check and the link read; `getShareLink` after the link read, with only the signed-in identity checked
+   * - Order: `enableShareLink` asks it after the caller is checked (signed in, account present, not banned) and the row is found, before the link is written. A missing row fails `invalid_input` first. `revokeShareLink` asks it after the same caller check and the link read. `getShareLink` asks it after the link read, with only the signed-in identity checked
    * - When it throws: `enableShareLink` and `revokeShareLink` fail with its error and change nothing; `getShareLink` reads a throw, a missing row included, as `false` and answers `null`
    * - Idempotency: a check: it may run many times for one row and caller, and writes nothing
    */
@@ -197,7 +197,7 @@ export interface AcceptUploadOptions<Kept> {
    * - Runs: in the action that calls `acceptUpload`, through the `ctx` your callback closed over (an internal query of yours, a rate limit)
    * - Delivery: once per `acceptUpload`; a person's retry calls `acceptUpload` again, and with it this
    * - Order: first, before the content check and `keep`
-   * - When it throws: `acceptUpload` throws its error, and neither the content check nor `keep` runs; an `invalid_input` on `file` or `images`, or a `quota_exceeded`, discards the upload, any other error keeps it for a retry. A check that returns `false` is refused as `invalid_input` on `file`, so the upload is discarded
+   * - When it throws: `acceptUpload` throws its error, and neither the content check nor `keep` runs. An `invalid_input` on `file` or `images`, or a `quota_exceeded`, discards the upload. Any other error keeps it for a retry. A check that returns `false` is refused as `invalid_input` on `file`, so the upload is discarded
    * - Idempotency: a check: it may run again for the same upload, so it should write nothing a second run would trip over
    */
   check?: () => boolean | null | void | Promise<boolean | null | void> // eslint-disable-line @typescript-eslint/no-invalid-void-type -- a check that returns nothing passes; `() => void` alone would admit any return, a rate limit's `{ ok: false }` included
@@ -214,7 +214,7 @@ export interface AcceptUploadOptions<Kept> {
    * - Runs: in the action that calls `acceptUpload`, through the `ctx` your callback closed over (`ctx.runMutation` of your mutation)
    * - Delivery: once per `acceptUpload` whose check and content check passed
    * - Order: last, after `check` and the content check passed
-   * - When it throws: `acceptUpload` throws its error; your mutation rolled back, the claim with it, so a refusal of the file (the claim's own `invalid_input` on `file`, the type or the size, or the quota's `quota_exceeded`) discards the upload, and any other error, an `invalid_input` on a field of yours among them, keeps it for a retry
+   * - When it throws: `acceptUpload` throws its error, and your mutation is rolled back, the claim with it. A refusal of the file discards the upload: the claim's own `invalid_input` on `file` (the type or the size), or the quota's `quota_exceeded`. Any other error keeps it for a retry, an `invalid_input` on a field of yours among them
    * - Idempotency: your mutation's transaction: its claim and your row commit together or not at all, and a second keep of a claimed upload is refused `upload_claimed`
    */
   keep: () => Kept | Promise<Kept>

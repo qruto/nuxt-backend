@@ -13,7 +13,6 @@ import { packageManagerOf } from './deploy/package-manager'
 import { ensureEmailWebhook } from './deploy/email-webhook'
 import { buildCommandAdvice, deployHost } from './deploy/host'
 import { runDeploy, type DeployBackend, type DeployReport } from './deploy/run'
-import { migrateDeployment } from './upgrade/data'
 
 /** The name of the deploy key `deploy` creates for the app's host. */
 const HOST_KEY_NAME = 'nuxt-backend-host'
@@ -61,24 +60,24 @@ export const deploy = withContract('deploy', {
   byFlag: {
     '--build': ['writes production', 'writes a preview deployment'],
   },
-  data: '`{ environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`: `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`, `doctor` is `{ pass, warn, fail, failing }` or null; values never appear',
+  data: '`{ environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`. `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`. `doctor` is `{ pass, warn, fail, failing }` or null. Values never appear',
   exitCodes: {
-    0: 'production passes `doctor --prod`, or a dry run',
+    0: 'production passes `doctor --prod`, or it was a dry run',
     1: 'a step or `doctor --prod` fails',
     3: 'it stopped at a step only you can take: a sign-in, the site URL, a live key',
   },
 }, {
-  meta: { name: 'deploy', description: 'Take production from nothing to a passing doctor --prod: link or create the production deployment, push its env, push the backend, sync the billing catalog, run the package\'s data migrations, register both webhooks, write the app\'s env into the Vercel project, then run doctor --prod. Safe to run again' },
+  meta: { name: 'deploy', description: 'Take production from nothing to a passing doctor --prod: link or create the production deployment, push its env, push the backend, sync the billing catalog, register both webhooks, write the app\'s env into the Vercel project, then run doctor --prod. Safe to run again' },
   args: {
     'dry-run': { type: 'boolean', description: 'Print every step it would take, and change nothing', default: false },
     'sandbox': { type: 'boolean', description: 'A demo or staging app: set BACKEND_ENVIRONMENT=sandbox instead of production, and sync to the providers\' test modes', default: false },
-    'build': { type: 'boolean', description: 'Run as the host\'s build command: put the env the first push needs on production (AUTH_SECRET, SITE_URL from the host), then convex deploy builds the app against the backend with the project\'s package manager; on production, then run the package\'s data migrations, and on a new preview put its env there first', default: false },
+    'build': { type: 'boolean', description: 'Run as the host\'s build command: put the env the first push needs on production (AUTH_SECRET, SITE_URL from the host), then convex deploy builds the app against the backend with the project\'s package manager; on a new preview, put its env there first', default: false },
   },
   async run({ args, rootDir, json, dryRun, print }): Promise<Outcome<DeployReport> | undefined> {
     if (args.build) {
       if (args.sandbox || dryRun || json) throw refusal('--build takes no other flag: it never sets BACKEND_ENVIRONMENT, it writes, and its output is the build\'s.')
       const print = (line: string) => console.error(line)
-      const code = await runBuild({ backend: convexBackend(rootDir, { json: false }), convexDeploy: deployArgs => spawnConvex(rootDir, deployArgs), env: process.env, packageManager: packageManagerOf(rootDir), migrate: () => migrateDeployment(rootDir, { prod: true, dryRun: false, print, command: 'deploy --build' }), print })
+      const code = await runBuild({ backend: convexBackend(rootDir, { json: false }), convexDeploy: deployArgs => spawnConvex(rootDir, deployArgs), env: process.env, packageManager: packageManagerOf(rootDir), print })
       // The host reads the build's own code, whatever it is.
       if (code !== 0) process.exitCode = code
       return undefined
@@ -94,7 +93,6 @@ export const deploy = withContract('deploy', {
       emailWebhook: (apiKey, url, options) => ensureEmailWebhook(apiKey, url, options),
       // The webhook is `emailWebhook`'s, which stores its secret: one made here would lose it.
       emailSync: ({ dryRun }) => runEmailSync(rootDir, { prod: true, dryRun, webhook: 'off' }),
-      migrate: ({ dryRun }) => migrateDeployment(rootDir, { prod: true, dryRun, print, command: 'deploy' }),
       doctor: () => runDoctorChecks(rootDir, { prod: true }),
       buildAdvice: host.kind === 'vercel' ? buildCommandAdvice(rootDir) : null,
       botCheck: botIdInstalled(rootDir),

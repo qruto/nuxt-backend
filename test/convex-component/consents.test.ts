@@ -115,7 +115,7 @@ describe('the consent ledger', () => {
   test('asks again after a version rises, and not for an optional kind', async () => {
     const ada = await asUser(t)
     await t.mutation(mutation('signUp'), { userId: ada.userId, email: ada.email })
-    // The terms were accepted at an earlier version (a decision after sign-up, as an older deployment wrote it).
+    // The terms were accepted at an earlier version (a decision after sign-up, before the version rose).
     vi.advanceTimersByTime(1000)
     await t.mutation(components.backend.consents.record, { userId: ada.userId, entries: [{ kind: 'terms', version: '2025-01-01', granted: true, source: 'prompt' }] })
     expect(await ada.query(getConsents, {})).toMatchObject({ missing: ['terms'] })

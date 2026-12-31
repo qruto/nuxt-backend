@@ -23,7 +23,7 @@
     "all": 120,
     "failProduction": 29
   },
-  "taskSkills": 9,
+  "taskSkills": 8,
   "files": {
     "own": [
       "backend.ts"

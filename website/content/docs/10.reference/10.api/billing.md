@@ -145,7 +145,8 @@ interface CatalogPlan {
   trial?: CatalogTrial // Free trial before the first charge, on every interval
   meterCycle?: 'month' // Grant the plan's credits a month at a time on its yearly price too
   usage?: CatalogUsagePrice[] // Metered prices charged on top of the fixed price, every cycle
-  gift?: CatalogPlanGift // Experimental. Make the plan giftable as a pass
+  // Experimental. Make the plan giftable as a pass, bought once for one of these lengths
+  gift?: CatalogPlanGift
   taxBehavior?: CatalogTaxBehavior // Tax treatment of the price
   customFields?: string[] // Checkout field keys to collect
   retired?: boolean // Retire the plan

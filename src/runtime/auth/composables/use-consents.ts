@@ -3,7 +3,7 @@ import { computed, getCurrentInstance, inject, ref, shallowRef, watch, type Comp
 import { tryUseNuxtApp, useState } from '#imports'
 import { useBetterAuth } from 'nuxt-convex-module/better-auth/client'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import { AGE_KIND, allowedFor, choiceOwner, encodeChoice, encodeStorage, parseStorage, STORAGE_PURPOSES, type CookieChoice, type StoragePurpose } from '../../../convex/auth/account/consent.js'
+import { AGE_KIND, allowedFor, encodeChoice, encodeStorage, STORAGE_PURPOSES, type CookieChoice, type StoragePurpose } from '../../../convex/auth/account/consent.js'
 import type { Consents, ConsentTerms } from '../../../convex/auth/account/index'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
@@ -167,10 +167,10 @@ function useOwnRead(data: Ref<unknown>, account: () => string | null): ComputedR
 
 /**
  * What a signed-in person agreed to, and the consent manager for optional
- * storage. Declare the kinds in `defineBackend({ account: { consents } })`; read them
- * here for a settings page of your own, grant and withdraw opt-ins, and
- * read or change which optional storage this browser allows.
- * `<ConsentPrompt>` is built on it.
+ * storage. Declare the kinds in `defineBackend({ account: { consents } })`.
+ * For a settings page of your own, read them here, and grant or withdraw
+ * opt-ins. You can also read or change which optional storage this browser
+ * allows. `<ConsentPrompt>` is built on it.
  *
  * @example
  * ```vue
@@ -289,9 +289,7 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
       })
       return
     }
-    // A choice that does not say whose it is may still only take away.
-    const here = value && choiceOwner(value) === null ? parseStorage(value) : theirs
-    const both = here === null ? fromLedger : here.filter(purpose => fromLedger.includes(purpose))
+    const both = theirs === null ? fromLedger : theirs.filter(purpose => fromLedger.includes(purpose))
     if (value !== encodeChoice(both, userId)) writeStorageChoice(cookie, both, userId, lastSignIn)
   }, { immediate: true })
 

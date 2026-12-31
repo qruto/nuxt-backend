@@ -28,9 +28,8 @@ npx nuxt-backend deploy --build
 ```
 
 with a production deploy key, `CONVEX_DEPLOY_KEY`, in the host's environment (the user makes it in
-the Convex dashboard). Each build pushes `backend/`, builds the app against it and runs the package's
-data migrations. Plain `npx convex deploy --cmd …` works too, but runs no migrations: follow it with
-`npx nuxt-backend upgrade --prod --yes` after a package update.
+the Convex dashboard). Each build pushes `backend/` and builds the app against it. Plain
+`npx convex deploy --cmd …` works too, once `AUTH_SECRET` and `SITE_URL` are set.
 
 - **On the host:** `CONVEX_DEPLOY_KEY`. The build sets `NUXT_PUBLIC_BACKEND_URL`;
   `NUXT_PUBLIC_BACKEND_SITE_URL` is for a custom domain or a self-hosted deployment.
@@ -148,7 +147,7 @@ unless the user asks. Overrides, rollouts, key rules and the audit trail are in
 - [Rotate secrets](https://nuxt-backend.dev/docs/ship/security/secrets): Replace the auth secret, the webhook secrets and the provider keys without signing anyone out or losing a webhook, and see what to do after a leak.
 - [Secure your supply chain](https://nuxt-backend.dev/docs/ship/security/supply-chain): Keep poisoned packages out of your app with a few install settings, a locked-down CI and a review of agent files. Then verify the nuxt-backend release you install.
 - [Make your app accessible under EU law](https://nuxt-backend.dev/docs/ship/compliance/accessibility): What the European Accessibility Act asks of an app sold to consumers in the EU, how to check your own pages, and how to publish an accessibility statement. Not legal advice.
-- [Disclose AI-generated content](https://nuxt-backend.dev/docs/ship/compliance/ai-transparency): What Article 50 of the EU AI Act asks of an app that generates content or chats with people, who answers for each duty, and how to label what a model made. Not legal advice.
+- [Disclose AI-generated content](https://nuxt-backend.dev/docs/ship/compliance/ai-transparency): What Article 50 of the EU AI Act asks of an app that generates content or chats with people. Covers who answers for each duty, and how to label what a model made. Not legal advice.
 - [Moderate user content](https://nuxt-backend.dev/docs/ship/compliance/moderation): Take reports about what people publish in your app, give reasons for each decision, and handle appeals, intimate images, crimes and known child abuse material. Not legal advice.
 - [Follow email law](https://nuxt-backend.dev/docs/ship/compliance/email-law): Learn when you may send marketing email, what it must contain, and what Gmail, Yahoo and Outlook ask before they deliver it. Not legal advice.
 - [Follow subscription law](https://nuxt-backend.dev/docs/ship/compliance/subscriptions): Follow the rules on withdrawal, renewal and cancelling when you sell plans, credits or digital content, and see what the package, your billing provider and you each do. Not legal advice.
@@ -159,6 +158,7 @@ unless the user asks. Overrides, rollouts, key rules and the audit trail are in
 - [Monitor errors and uptime](https://nuxt-backend.dev/docs/operate/monitoring): Connect Sentry to get a report when something breaks, an alert before a quota runs out, and a check that your app is up. Reach for `nuxt-backend/server`.
 - [Roll out features and pause services](https://nuxt-backend.dev/docs/operate/flags): Show a new feature to some people first, then to everyone, without a deploy. Pause sign-ups, checkout or AI with one switch when something goes wrong. Reach for `nuxt-backend/flags`.
 - [Respond to incidents and restore](https://nuxt-backend.dev/docs/operate/runbooks): Find the steps for what breaks in production, from webhooks that fail to a secret that leaked. Make a backup, restore it, and undo a deploy.
+- [Upgrade to a new version](https://nuxt-backend.dev/docs/operate/releases/upgrade): Move your app to a new release: install it, repair the project's files, check your code, then deploy.
 - [Monitor production](https://nuxt-backend.dev/docs/operate): Where to look once real people use your app: what is up, what failed, what it costs, and what to do about it.
 <!-- /generated:tasks -->
 

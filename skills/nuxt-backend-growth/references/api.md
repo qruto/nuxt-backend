@@ -11,12 +11,12 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 
 | Composable | What it does |
 |---|---|
-| `useCampaign()` | The campaign a visitor arrived with, read from the address: a campaign link's discount code and its UTM attribution, ready for checkout. |
-| `useGifts()` | Gifts, from both sides. |
+| `useCampaign()` | The campaign a visitor arrived with, read from the address: its discount code and UTM attribution, ready for checkout. |
+| `useGifts()` | Gifts, from both sides: what a person received, and what they sent. |
 | `useOnboarding()` | The first run at `/welcome` without its markup: the steps in order, where the person is, moving between them, and the stamp that ends it. |
 | `useActivation()` | The activation checklist without its markup: the first tasks `defineActivation` declares, which of them are done, the progress, and dismissing it. |
 | `useReferrals()` | A person's referral code, link and rewards: the data behind `<ReferralCard>`, for a page of your own. |
-| `useReferralInvite()` | The state of the page a referral link (`/r/<code>`) opens, headless: what the link offers, the sign-in that returns to the page, and the claim. |
+| `useReferralInvite()` | The page a referral link (`/r/<code>`) opens, without its markup: what the link offers, the sign-in that returns to the page, and the claim. |
 | `useAdminReferrals()` | The admin console's Referrals tab, as data: the program's totals, the top referrers, the flagged queue and one referrer's history, and the decision an administrator makes on a flagged referral. |
 
 ## Headless composables
@@ -25,20 +25,20 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 
 | Composable | What it does |
 |---|---|
-| `useGiftForm()` | The gift form without its markup: a credit pack or a plan pass with its length (the lengths the plan is gifted for, at their live prices), the recipient, a note and a delivery day, and the send, which signs a visitor in and brings them back, then opens the purchaser's checkout over `useGifts().send`. |
-| `useGiftList()` | The gift lists without their markup: what a person received and sent, with names, dates and states in their language, and every action over `useGifts()`, a cancel behind a recent sign-in. |
-| `useHowDidYouHear()` | "How did you hear about us?" without its markup: the answers offered, the one picked, an "Other" answer's own words, and keeping the answer (or the skip) once, with the first-touch campaign the address carries. |
+| `useGiftForm()` | `<GiftForm>` without its markup: what to give, who receives it and when, and the checkout that pays for it. |
+| `useGiftList()` | `<GiftList>` without its markup: the gifts a person received and sent, and every action on them. |
+| `useHowDidYouHear()` | `<HowDidYouHear>` without its markup: the answers offered, the one picked, and an "Other" answer's own words. |
 
 ## Components
 
 | Component | What it renders |
 |---|---|
-| `<OnboardingFlow>` | The first run a new account sees once, at `/welcome`: a few short steps. |
-| `<ActivationChecklist>` | The first tasks that lead to value, with progress, for a page of your app: the tasks `defineActivation` declares, each ticked off when its event is recorded, "2 of 4 done", a link per open task and a Dismiss button. |
-| `<HowDidYouHear>` | One optional question after sign-up: "How did you hear about us?". |
-| `<ReferralCard>` | A person's referral link, with copy and share buttons and the disclosure of the reward: the link is `/r/<code>` on this site, made the first time the card is read. |
-| `<GiftForm>` | The gift form: a credit pack or a plan pass with its length (the lengths the plan is gifted for, at their live prices), the recipient's email, a note and a delivery day, then the purchaser's own checkout (`useGifts().send`). |
-| `<GiftList>` | The gifts a person received, each to claim into a workspace they manage, and the gifts they sent, each with what they can still do until it is claimed: resend its notice, address it to someone else, date it again, or cancel it for a refund, asked first and behind a recent sign-in. |
+| `<OnboardingFlow>` | The first run a new account sees once, at `/welcome`, as a few short steps. |
+| `<ActivationChecklist>` | A checklist of the first tasks that lead to value, for a page of your app. |
+| `<HowDidYouHear>` | Asks one optional question after sign-up, "How did you hear about us?", with a Skip button. |
+| `<ReferralCard>` | A person's referral link, with copy and share buttons and what the reward is. |
+| `<GiftForm>` | The form for sending a gift: a credit pack, or a plan for a set length of time. |
+| `<GiftList>` | The gifts a person received and the gifts they sent. |
 
 ## Doctor findings
 

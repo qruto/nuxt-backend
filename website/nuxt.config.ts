@@ -57,9 +57,9 @@ export default defineNuxtConfig({
     // wires @sentry/nuxt (a dependency here) once a build sees a DSN, the
     // `NEXT_PUBLIC_SENTRY_DSN` Sentry's Vercel integration sets, or MONITORING_DSN.
     'nuxt-backend',
-    // Vercel's Web Analytics and Speed Insights (shared/vercel.ts): their
-    // official modules, cookie-free, in a build on Vercel only, where their
-    // scripts are served from the site's own origin.
+    // Vercel's Speed Insights (shared/vercel.ts): its official module,
+    // cookie-free, in a build on Vercel only, where its script is served
+    // from the site's own origin.
     ...insightsModules(process.env),
     Sonda({ enabled: analyze }),
     // Keeps `onServerPrefetch` in the client build, where Nuxt strips it by
@@ -285,9 +285,8 @@ export default defineNuxtConfig({
         license: 'MIT',
         version: DOCS_VERSION.line,
       },
-      // The public-surface manifest and the rename map (the core skill's
-      // files, which `skills` above serves and prerenders), the doctor
-      // report's schema and the page that lists all of it: in the discovery
+      // The public-surface manifest (the core skill's file, which `skills`
+      // above serves and prerenders), the doctor report's schema and the page that lists all of it: in the discovery
       // Link header, the API catalog and the Markdown 404.
       links: AGENT_LINKS,
     },

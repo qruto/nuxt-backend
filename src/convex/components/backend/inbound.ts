@@ -171,7 +171,7 @@ const vInbound = v.object({
   from: v.string(),
   fromName: v.optional(v.string()),
   dmarc: v.optional(v.string()),
-  replyTo: v.optional(v.array(v.string())),
+  replyTo: v.array(v.string()),
   subject: v.string(),
   text: v.optional(v.string()),
   attachments: v.array(v.object({ name: v.string(), size: v.optional(v.number()) })),
@@ -310,7 +310,7 @@ export const consoleRows = query({
         thread: row.thread ?? null,
         threadId: row.threadId ?? null,
         canReply: row.route === 'support' && Boolean(row.threadId && row.inboxEmailId),
-        replyTo: row.replyTo ?? null,
+        replyTo: row.replyTo,
         repliedAt: row.repliedAt ?? null,
       })),
     ]

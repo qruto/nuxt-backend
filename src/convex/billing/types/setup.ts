@@ -440,10 +440,10 @@ export interface SetupBillingConfig {
   adminUserIds?: readonly string[]
   /**
    * Decide who may receive a gift, before `createGiftCheckout` opens the
-   * purchaser's checkout — only addresses on your own domain, say, or only
-   * sandbox addresses on a public demo. It adds to the package's own rules,
-   * which always hold: no gift to the purchaser's own address, an earlier
-   * paid order of the purchaser's first, and `billing.giftLimit`.
+   * purchaser's checkout. For example, allow only addresses on your own domain,
+   * or only sandbox addresses on a public demo. It adds to the package's own
+   * rules, which always hold: no gift to the purchaser's own address, an
+   * earlier paid order of the purchaser's first, and `billing.giftLimit`.
    * Return `true` to allow, or a refusal whose `message` `createGiftCheckout`
    * throws as a `ConvexError`, so it reaches the purchaser even where
    * production redacts other errors (default: "This address can't receive

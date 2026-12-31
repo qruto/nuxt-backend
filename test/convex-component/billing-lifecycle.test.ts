@@ -499,7 +499,7 @@ describe('the reverse trial', () => {
     expect(Object.keys(fake.state.subscriptions)).toEqual([])
     // Its day: the gift sweep ends it, and the workspace is on the free plan.
     vi.setSystemTime(held.pass!.endsAt + 1000)
-    await t.action(internalFn('backend:runGiftSweep'), { op: 'sweep' })
+    await t.action(internalFn('backend:runGiftSweep'), {})
     await drain()
     expect(await current(ana)).toBeNull()
     expect(await t.query(components.backend.gifts.activePass, { entityId: ana.workspaceId! })).toBeNull()

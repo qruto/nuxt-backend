@@ -79,7 +79,6 @@
     // only (website/shared/vercel.ts); and its Firewall client and Docus's
     // assistant helpers, which test/docs/site-vercel.test.ts mocks by name
     // from the root (the website lists both).
-    "@vercel/analytics",
     "@vercel/speed-insights",
     "@vercel/firewall",
     "docus",

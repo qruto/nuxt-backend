@@ -7,15 +7,17 @@ import type { LabelGroupOverrides } from '../../core/composables/use-labels'
 import { type AppShellSlots, IN_APP_SHELL } from './app-shell'
 
 /**
- * The frame of a signed-in app, for your layout: a header with your brand
+ * The frame of a signed-in app, for your layout. Its header has your brand
  * and links, the workspace switcher, the notification bell and the account
- * menu, then the app-wide notices, then your page in the `<main>` landmark,
- * with the consent dialog and the connection status closing it, and the
- * "Confirm it's you" dialog of a sensitive action once one needs it. Signed out
- * it shows your brand, your links and a sign-in link. The menus are
- * disclosures on the browser's native popover, placed with CSS anchor
- * positioning. The packaged pages inside it leave the header, the notices
- * and the landmark to the shell. The logic is `useAppShell`.
+ * menu, or a sign-in link for a signed-out visitor. Below it are the
+ * app-wide notices, your page in the `<main>` landmark, the consent dialog
+ * and the connection status, and the "Confirm it's you" dialog once an
+ * action needs one. The packaged pages inside it leave the header, the
+ * notices and the landmark to the shell. To write your own markup, use
+ * `useAppShell`.
+ *
+ * The menus are disclosures on the browser's native popover, placed with CSS
+ * anchor positioning.
  *
  * @example
  * ```vue

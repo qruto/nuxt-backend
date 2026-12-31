@@ -955,8 +955,7 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
   // trail, else the component's own, which reads the accounts through the
   // adapter (none without it).
   const trail = options.audit ?? (components.backend.adapter ? setupAudit(components as never) : undefined)
-  // The suppression copy, in a backend component that keeps one.
-  const suppressionRefs = (components.backend as { suppressions?: SuppressionRefs }).suppressions
+  const suppressionRefs = components.backend.suppressions as unknown as SuppressionRefs
 
   /**
    * Record `email.bounced` for each account a bounced email went to, the app

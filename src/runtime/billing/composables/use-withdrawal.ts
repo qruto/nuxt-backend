@@ -55,12 +55,13 @@ export interface UseWithdrawalReturn {
 }
 
 /**
- * The EU withdrawal window: whether the signed-in billing manager's
- * purchase is still inside the withdrawal period of the Consumer Rights
- * Directive's Art. 9 (the 14 days after the purchase day), until when, and
- * the withdrawal itself, the function its Art. 11a asks for: what
- * `<WithdrawalButton>` is built on, for a section of your own around it. Reads `getWithdrawal`, live, and runs `withdraw`;
- * the read never throws and the action rejects.
+ * Whether a purchase can still be withdrawn from under EU law, until when,
+ * and the withdrawal itself. It covers the signed-in billing manager's
+ * purchase, inside the withdrawal period of the Consumer Rights Directive's
+ * Art. 9 (the 14 days after the purchase day). `<WithdrawalButton>`, the
+ * function its Art. 11a asks for, is built on it, and a section of your own
+ * can be too. It reads `getWithdrawal`, live, and runs `withdraw`. The read
+ * never throws, and the action rejects.
  *
  * @example
  * ```vue

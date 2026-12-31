@@ -51,8 +51,6 @@ src/runtime/locales/en.json linguist-generated
 src/convex/labels/translations.ts linguist-generated
 skills/*/references/api.md linguist-generated
 skills/nuxt-backend/references/surface.json linguist-generated
-skills/nuxt-backend/references/renames.json linguist-generated
-skills/nuxt-backend-upgrade/references/upgrade.md linguist-generated
 
 # The docs MCP's lookups: one JSON string per entry, each a whole Markdown
 # section on one line, so a line diff of it is one unreadable line per change.

@@ -3,12 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ejectCommand, packagedSource } from '../../src/cli/eject'
+import { packagedSource } from '../../src/cli/eject'
+import { ejectCommand } from '../../src/cli/eject-command'
 import { packageVersion } from '../../src/dirs'
 import type { Envelope } from '../../src/cli/contract'
 
 // `nuxt-backend eject` at the terminal: what it prints, where, and its exit
-// codes, against a real app directory; and where `upgrade` reads the
+// codes, against a real app directory; and where `--diff` reads the
 // packaged source of an older version from. cli-eject.test.ts holds what
 // the copies contain.
 
@@ -103,7 +104,7 @@ describe('nuxt-backend eject, the command', () => {
   })
 })
 
-describe('the packaged source upgrade diffs against', () => {
+describe('the packaged source eject --diff compares against', () => {
   const path = 'src/runtime/pages/pricing.vue'
 
   it('is the installed package\'s own file at the installed version, with no download', async () => {

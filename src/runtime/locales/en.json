@@ -17,7 +17,7 @@
       "verify": "Verify",
       "verifying": "Verifying…",
       "back": "Back",
-      "passkeyOffer": "Save a passkey on this device to sign in instantly next time.",
+      "passkeyOffer": "Save a passkey on this device, and sign in without a code next time.",
       "passkeyRequired": "Save a new passkey on this device to finish signing in.",
       "newRecoveryCode": "Your new recovery code: {code}. Keep it somewhere safe. It is shown once.",
       "lostPasskey": "Lost your passkey?",
@@ -105,7 +105,7 @@
     "security": {
       "title": "Security",
       "passkeys": "Passkeys",
-      "passkeysEmpty": "No passkeys yet — add one to sign in without codes.",
+      "passkeysEmpty": "No passkeys yet. Add one to sign in without codes.",
       "passkeysLoading": "Loading passkeys…",
       "addPasskey": "Add passkey on this device",
       "addingPasskey": "Adding the passkey…",
@@ -225,7 +225,7 @@
       "title": "Invitation",
       "loading": "Loading invitation…",
       "missing": "This invitation link is invalid or has expired.",
-      "failed": "Something went wrong: {message}",
+      "failed": "That didn't work. {message}",
       "invited": "{inviter} invited you to join {workspace}.",
       "invitedAs": "{inviter} invited you to join {workspace} as {role}.",
       "roles": {
@@ -330,7 +330,7 @@
       "changeTrial": "{price} from now on. The switch happens at once and your trial carries over: nothing is charged until it ends.",
       "changeTrialEnds": "{price} from now on. The switch happens at once and ends your trial, so the first payment is charged now.",
       "changeTrialLater": "{price} once your trial ends: the switch happens then.",
-      "changeGifted": "{price} from checkout on. Your gifted plan stops once you check out, and the time left on it does not carry over.",
+      "changeGifted": "{price} from checkout on. Your gifted plan stops once you check out, and the time left on it doesn't carry over.",
       "confirmChange": "Confirm switch",
       "payChange": "Switch and pay now",
       "switchingPlan": "Switching the plan…",
@@ -360,7 +360,7 @@
       "onTrial": "On trial",
       "trialEnds": "trial ends {date}",
       "pastDue": "Payment failed",
-      "pastDueHint": "The last payment did not go through. Update the payment method to keep the plan.",
+      "pastDueHint": "The last payment didn't go through. Update the payment method to keep the plan.",
       "paused": "Paused",
       "resumes": "resumes {date}",
       "ends": "ends {date}",
@@ -460,7 +460,7 @@
       "title": "Payments",
       "invoice": "Invoice",
       "invoiceOpening": "Opening the invoice…",
-      "invoiceFailed": "Could not open the invoice",
+      "invoiceFailed": "Couldn't open the invoice. Try again.",
       "statuses": {
         "pending": "Pending",
         "paid": "Paid",
@@ -628,7 +628,7 @@
           "rewarded": "{actor} granted a referral reward"
         },
         "email": {
-          "bounced": "{actor} could not deliver an email to {subject}",
+          "bounced": "{actor} couldn't deliver an email to {subject}",
           "suppression_lifted": "{actor} lifted an email suppression"
         },
         "webhook": {
@@ -639,8 +639,8 @@
           "activated": "{actor} got a first result",
           "data_exported": "{actor} exported the account data",
           "deletion_scheduled": "{actor} asked to delete the account",
-          "deletion_canceled": "{actor} kept the account, cancelling its deletion",
-          "erasure_failed": "{actor} could not finish erasing a deleted account"
+          "deletion_canceled": "{actor} kept the account, canceling its deletion",
+          "erasure_failed": "{actor} couldn't finish erasing a deleted account"
         }
       },
       "other": "{actor}: {type}"
@@ -711,7 +711,7 @@
       },
       "webhooks": {
         "refused": "Only administrators read the webhook log.",
-        "intro": "Every delivery the providers sent that verified, newest first. Replay asks the provider to send one again, signed, to the same route: a delivery already processed answers duplicate and changes nothing.",
+        "intro": "Every verified delivery from the providers, newest first. Replay asks the provider to send one again. If it was already processed, nothing changes.",
         "empty": "No delivery has arrived yet.",
         "filter": "Show",
         "all": "Both services",
@@ -782,7 +782,7 @@
         "direct": "Direct or unknown",
         "other": "Everything else",
         "noBreakdown": "Nobody in this window has a value here yet.",
-        "otherAnswers": "What people wrote under \"Somewhere else\"",
+        "otherAnswers": "What people wrote under “Somewhere else”",
         "cohorts": "Retention by sign-up week",
         "cohortWeek": "Week of",
         "cohortSize": "Signed up",
@@ -879,7 +879,7 @@
         "average": "An average job takes {seconds} s",
         "paused": "Paused: no job starts until you resume.",
         "pausedAi": "pause_ai is on: no job starts until it is turned off.",
-        "trimmed": "The concurrency is too low for every dedicated slot: the worst-listed paid tiers' slots are trimmed until one slot stays shared.",
+        "trimmed": "Too few jobs run at once to give every tier its dedicated slots. The lowest paid tiers lose theirs first, so that one slot stays shared.",
         "pause": "Pause",
         "resume": "Resume",
         "concurrency": "Jobs at once",
@@ -941,7 +941,7 @@
       "pageLoading": "Loading the page…",
       "newer": "Newer",
       "older": "Older",
-      "noneSoFar": "No match so far. \"{older}\" looks further back.",
+      "noneSoFar": "No match so far. “{older}” looks further back.",
       "close": "Close",
       "confirmAccept": "Confirm",
       "confirmCancel": "Cancel",
@@ -995,7 +995,7 @@
           "month": "Thirty days",
           "forever": "Until lifted"
         },
-        "banConfirm": "Ban {name}? Every session of theirs is signed out, they cannot sign in, and an email tells them.",
+        "banConfirm": "Ban {name}? Every session of theirs is signed out, they can't sign in, and an email tells them.",
         "banning": "Banning…",
         "bannedNote": "Banned. {reason}",
         "bannedUntilNote": "Banned until {date}. {reason}",
@@ -1080,7 +1080,7 @@
         "finding": "What to fix",
         "refresh": "Check again",
         "checking": "Checking…",
-        "unreachable": "The health check could not be read.",
+        "unreachable": "Couldn't read the health check. Check again in a moment.",
         "coarse": "Only the states show: the detail is for administrators."
       },
       "tickets": {
@@ -1143,7 +1143,7 @@
         "admitTitle": "Invite by address",
         "admitHint": "One address per line, or comma-separated, up to 500. No email is sent unless you ask: announce through a broadcast to people who opted in. Each invitation lasts 30 days.",
         "emailThem": "Email them",
-        "emailThemHint": "Each person gets a plain \"You're invited\" email with a one-click unsubscribe, about a hundred an hour.",
+        "emailThemHint": "Each person gets a plain “You're invited” email with a one-click unsubscribe, about a hundred an hour.",
         "emails": "Addresses",
         "admit": "Invite",
         "admitting": "Inviting…",
@@ -1209,13 +1209,13 @@
         "sendAtHint": "Leave empty to send now.",
         "send": "Send email",
         "sending": "Sending…",
-        "sendConfirm": "Send this email now to everyone in its audience who opted in? It goes out once and cannot be called back.",
+        "sendConfirm": "Send this email now to everyone in its audience who opted in? It goes out once and can't be called back.",
         "scheduleConfirm": "Send this email on {date} to everyone in its audience who opted in? It goes out once. You can cancel it until then.",
         "sent": "The email is on its way.",
         "notSent": "Nothing was sent: the email was canceled in the meantime.",
         "scheduled": "The email is scheduled.",
         "cancel": "Cancel email",
-        "cancelling": "Cancelling…",
+        "cancelling": "Canceling…",
         "cancelled": "The email is canceled.",
         "notCancelled": "Nothing was canceled: the email has already gone out, or was canceled before.",
         "testMode": "Emails go out only from production. Here, send yourself a preview.",
@@ -1322,7 +1322,7 @@
         "flagged": "Flagged. Tell the authority of the country concerned now.",
         "unplaced": "Notices about other links",
         "appeals": "Appeals",
-        "appealOf": "Appeal against hiding \"{title}\"",
+        "appealOf": "Appeal against hiding “{title}”",
         "appealText": "The author wrote",
         "uphold": "Keep the decision",
         "reverse": "Reverse it",
@@ -1387,7 +1387,7 @@
         "capsHint": "A wave is bounded by the sign-in codes the deployment allows and the email plan's daily quota.",
         "capCodes": "Sign-in codes left this hour: {left} of {limit}",
         "capEmails": "Emails today: {used} of {limit}",
-        "capUnknown": "Not known: the email provider's usage could not be read.",
+        "capUnknown": "Not known: couldn't read the email provider's usage.",
         "mirrorTitle": "Launch news",
         "mirrorDrift": "{count} contact has drifted from its entry and will be written again. | {count} contacts have drifted from their entries and will be written again.",
         "mirrorPending": "{count} contact is waiting to be written. | {count} contacts are waiting to be written.",
@@ -1456,8 +1456,8 @@
           "maintenance": "Maintenance banner"
         },
         "descriptions": {
-          "pause_signups": "New accounts are refused, invited and administrator-created ones included, before a sign-in code is sent; existing accounts sign in as before.",
-          "pause_checkout": "New checkouts, plan switches and gift purchases are refused; running plans, cancelling, the billing portal and gift claims keep working.",
+          "pause_signups": "New accounts are refused before a sign-in code is sent, invited and administrator-created ones included. Existing accounts sign in as before.",
+          "pause_checkout": "New checkouts, plan switches and gift purchases are refused. Running plans, canceling, the billing portal and gift claims keep working.",
           "pause_ai": "Metered model calls and streams are refused before any credits are reserved.",
           "maintenance": "A banner with your message shows on every page, after an administrator's visit and before announcements."
         },
@@ -1503,7 +1503,7 @@
     },
     "impersonation": {
       "label": "Administrator visit",
-      "message": "You are acting as {name}.",
+      "message": "You're acting as {name}.",
       "ends": "The visit ends at {time}.",
       "stop": "Stop impersonating",
       "stopping": "Returning to your account…"
@@ -1516,7 +1516,7 @@
       "label": "Announcement",
       "link": "Read more",
       "dismiss": "Dismiss",
-      "dismissFailed": "The announcement could not be dismissed. Try again."
+      "dismissFailed": "Couldn't dismiss the announcement. Try again."
     },
     "deletion": {
       "label": "Account deletion",
@@ -1542,7 +1542,7 @@
       "topUp": "Top up",
       "topUpPack": "Buy {pack}",
       "toppingUp": "Opening checkout…",
-      "topUpFailed": "Could not start the top-up",
+      "topUpFailed": "Couldn't start the top-up. Try again.",
       "dismiss": "Dismiss"
     },
     "upgrade": {
@@ -1606,7 +1606,7 @@
       "confirming": "Withdrawing…",
       "back": "Go back",
       "done": "We received your withdrawal on {at}. A receipt is on its way to your email.",
-      "failed": "The withdrawal did not go through. Try again."
+      "failed": "The withdrawal didn't go through. Try again."
     },
     "referral": {
       "title": "Invite friends",
@@ -1624,7 +1624,7 @@
       "linkLabel": "Your link",
       "copy": "Copy link",
       "copied": "Copied",
-      "copyFailed": "Your browser did not copy the link. Select it above and copy it.",
+      "copyFailed": "Your browser didn't copy the link. Select it above and copy it.",
       "share": "Share",
       "claimed": "{count} friend signed up | {count} friends signed up",
       "held": "{count} friend is waiting for the refund window | {count} friends are waiting for the refund window",
@@ -1634,7 +1634,7 @@
       "sharePagesNoteNoReward": "A badge on a shared page links to your invitation link.",
       "loading": "Getting your link…",
       "signedOut": "Sign in to get your link.",
-      "failed": "Your link could not be read. Try again.",
+      "failed": "Couldn't read your link. Try again.",
       "landing": {
         "title": "You're invited",
         "invitedBy": "{inviter} invited you.",
@@ -1646,7 +1646,7 @@
         "claim": "Claim the invitation",
         "claiming": "Claiming…",
         "claimed": "Done. The invitation is yours.",
-        "ignored": "This invitation could not be used, and you can go on without it.",
+        "ignored": "This invitation couldn't be used. You can go on without it.",
         "own": "This is your own link.",
         "invalid": "This link no longer works.",
         "checking": "Checking the link…",
@@ -1659,14 +1659,14 @@
     },
     "pastDue": {
       "label": "Payment failed",
-      "message": "Your last payment failed. The plan keeps working while it is retried; update the payment method to keep it.",
+      "message": "Your last payment failed. Your plan keeps working while the payment is retried. Update the payment method to keep the plan.",
       "action": "Update payment method",
       "opening": "Opening…"
     },
     "quota": {
       "loading": "Checking your plan's limits…",
-      "unavailable": "Your plan's limits could not be read.",
-      "reached": "You have used {used} of {limit} {quota}.",
+      "unavailable": "Couldn't read your plan's limits.",
+      "reached": "You've used {used} of {limit} {quota}.",
       "notIncluded": "Your plan includes no {quota}.",
       "needs": "This needs {amount}.",
       "availableOn": "More on {plans}.",
@@ -1681,7 +1681,7 @@
       "receivedTitle": "Received",
       "sentTitle": "Sent",
       "receivedEmpty": "No gifts for you yet.",
-      "sentEmpty": "You have not sent a gift yet.",
+      "sentEmpty": "You haven't sent a gift yet.",
       "formTitle": "Send a gift",
       "kind": "What to give",
       "kinds": {
@@ -1702,10 +1702,10 @@
       "sending": "Opening checkout…",
       "signInToSend": "Sign in to send a gift",
       "payHint": "You pay now. Until they receive it, you can change the date or the address, or cancel for a full refund.",
-      "sentBack": "Paid. The gift goes out on the day you picked; you will find it under Sent.",
+      "sentBack": "Paid. The gift goes out on the day you picked. You'll find it under Sent.",
       "paymentFailed": "Your payment didn't go through. You weren't charged, and you can try again.",
       "nothingToGive": "Nothing is on sale to give yet.",
-      "sendFailed": "The gift could not be sent",
+      "sendFailed": "Couldn't send the gift. Try again.",
       "soon": "Plans open soon, and gifts with them.",
       "itemPack": "{name}",
       "itemPass": "{count} month of {plan} | {count} months of {plan}",
@@ -1728,7 +1728,7 @@
       "resending": "Sending…",
       "resent": "The notice was sent again.",
       "changeRecipient": "Change recipient",
-      "newRecipient": "New recipient’s email",
+      "newRecipient": "New recipient's email",
       "saveRecipient": "Save recipient",
       "savingRecipient": "Saving…",
       "recipientChanged": "The gift now goes to the new address.",
@@ -1742,8 +1742,8 @@
       "canceled": "The gift was canceled and refunded.",
       "cancelConfirm": "Cancel the gift to {recipient} ({what})? The purchase is refunded in full, and they can no longer receive it.",
       "cancelKeep": "Keep the gift",
-      "cancelHint": "Canceling refunds the purchase in full. A claimed gift cannot be canceled.",
-      "actionFailed": "That did not work",
+      "cancelHint": "Canceling refunds the purchase in full. A claimed gift can't be canceled.",
+      "actionFailed": "That didn't work. Try again.",
       "received": "{sender} sent you a gift.",
       "receivedWithMessage": "{sender} sent you a gift: “{message}”",
       "someone": "Someone",
@@ -1751,7 +1751,7 @@
       "claiming": "Receiving…",
       "claimed": "Gift received. The {unit} arrive in a moment.",
       "claimedPass": "Gift received. Your plan starts now.",
-      "claimFailed": "Could not receive the gift"
+      "claimFailed": "Couldn't receive the gift. Try again."
     },
     "access": {
       "title": "You don't have access to this page",
@@ -1763,7 +1763,7 @@
       "switchWorkspace": "Switch workspace",
       "switchAccount": "Sign in with another account",
       "switchingAccount": "Signing out…",
-      "switchAccountFailed": "Could not sign out"
+      "switchAccountFailed": "Couldn't sign you out. Try again."
     },
     "waitlist": {
       "title": "Join the waitlist",
@@ -1859,8 +1859,8 @@
         "checking": "Checking the link…",
         "unknown": "This appeal link doesn't work. Check that you copied all of it.",
         "error": "We couldn't open your appeal. Try again later.",
-        "hidden": "On {date} we removed \"{title}\".",
-        "dismissed": "On {date} we decided to keep \"{title}\".",
+        "hidden": "On {date} we removed “{title}”.",
+        "dismissed": "On {date} we decided to keep “{title}”.",
         "untitled": "your content",
         "reason": "Our reason: {reason}",
         "until": "You can appeal until {date}.",
@@ -2073,40 +2073,40 @@
           "kept": "As long as the account; an invitation, answered or not, 30 days past its expiry."
         },
         "auth": {
-          "holds": "The account: name, address and the addresses it had before, language, app role and ban, and whether it finished the first run and dismissed the activation checklist; its sessions with their browser and network address; its passkeys; its authenticator app's secret and backup codes, encrypted under the auth secret; the sign-in and email-change codes waiting for its address, stored as keyed hashes.",
+          "holds": "The account itself: its name, its image, its address and the addresses it had before, its language, app role and ban. Whether it finished the first run and dismissed the activation checklist. Its passkeys, and its sessions with their browser and network address. Its authenticator app's secret and backup codes, encrypted under the auth secret. A keyed hash of its recovery code. How it last signed in, and whether it signs in with passkeys only or with an authenticator app too. The sign-in and email-change codes waiting for its address, stored as keyed hashes.",
           "kept": "As long as the account; a session a day past its expiry, a code an hour past its expiry."
         },
         "knownDevices": {
-          "holds": "The devices the account signed in from, for new-device alerts: a keyed hash of each device's browser, system and network range (never the fingerprint itself), the browser and system names, when it was first and last seen, whether its first sign-in was alerted, and the ids of the sessions an alerted device opened.",
+          "holds": "The devices the account signed in from, for new-device alerts. Each is a keyed hash of the device's browser, system and network range, never the fingerprint itself. Beside the hash are the browser and system names, when the device was first and last seen, and whether its first sign-in was alerted. An alerted device also keeps the ids of the sessions it opened.",
           "kept": "A year after the device was last seen; that the account signed in before, as long as the account."
         },
         "access": {
-          "holds": "The invitations by address an administrator made for the address, which ticket admitted the account while the app was closed (the redemption ledger, which names the member whose ticket admitted a friend), the codes and links it made as an administrator, its member tickets (a hash of each link, its uses and its end), and its waitlist entry: the address, its answers, its place, where it came from (the form, followed by the page address's utm_source and utm_campaign, which whoever made the link chose and may carry an identifier) and the state of its launch-news contact (the launch-news consent itself is on the consent ledger).",
-          "kept": "An invitation by address until it is used or revoked; the ticket record as long as the account; a member ticket until 30 days after it ended; a waitlist entry until the person leaves or is erased, and a join whose code never checked a day."
+          "holds": "The invitations by address an administrator made for the address, and the codes and links the account made as an administrator. Which ticket admitted the account while the app was closed: this redemption ledger names the member whose ticket admitted a friend. Its member tickets: a hash of each link, its uses and its end. Its waitlist entry: the address, its answers, its place, where it came from and the state of its launch-news contact. Where it came from is the form, followed by the page address's utm_source and utm_campaign. Whoever made the link chose those two, and they may carry an identifier. The launch-news consent itself is on the consent ledger.",
+          "kept": "An invitation by address until it is used or revoked. The ticket record as long as the account, and a member ticket until 30 days after it ended. A waitlist entry until the person leaves or is erased. A join whose code was never confirmed, a day."
         },
         "waitlistDeclines": {
-          "holds": "A keyed hash of the address of a person an administrator declined, whose waitlist entry is gone since (they left the list, or their data was erased), made with the auth secret, whether it was declined as abuse, and when: never the address, a name, the answers or the note.",
+          "holds": "A keyed hash, made with the auth secret, of the address of a person an administrator declined. It is kept once their waitlist entry is gone, because they left the list or their data was erased. Beside the hash are whether they were declined as abuse, and when. The record never has the address, a name, the answers or the note.",
           "kept": "A year after the entry was removed, or until an administrator invites the address or it gets an account."
         },
         "consents": {
-          "holds": "The consent ledger: one row for each time the account (or, before it signed up, a hash of its address) agreed to a document or an opt-in, withdrew it, or chose optional storage, with the kind, its version, the time and where it came from.",
+          "holds": "The consent ledger: one row for each time the account agreed to a document or an opt-in, withdrew it, or chose optional storage. Each row has the kind, its version, the time and where it came from. A row from before the account signed up is kept by a hash of its address.",
           "kept": "As long as the account; the rows of an address that never signed up until it is erased."
         },
         "referrals": {
-          "holds": "The account's share code, the referral that brought it (when it claimed one), and the referrals it brought, as states and times: claimed, held, rewarded or voided. Never who the other person is, an order or an amount. The counters hold totals per referrer and month, and the program's by state; the tallies how many referrals and rewards each referrer has.",
+          "holds": "The account's share code, the referral that brought it (when it claimed one), and the referrals it brought, as states and times: claimed, held, rewarded or voided. Never who the other person is, an order or an amount. The counters hold totals per referrer and month, and the program's totals by state. The tallies hold how many referrals and rewards each referrer has.",
           "kept": "As long as the account."
         },
         "billing": {
-          "holds": "The plans, features and credit balances of the account's billing entities, how much of each plan quota they hold, and their scheduled plan changes; their customer ids at the provider, subscriptions, checkouts, paid orders and refunds (amounts, tax, currency, who opened or asked for each, never a card), and the invoice files kept for them; the save offers the cancel flow made them, the trial the account used, and the last month its personal workspace got the free plan's credits. On Stripe, Dodo or Creem also the credit grants those orders made and the credits they spent.",
+          "holds": "The plans, features and credit balances of the account's billing entities, how much of each plan quota they hold, and their scheduled plan changes. Their customer ids at the provider, subscriptions, checkouts, paid orders and refunds: amounts, tax, currency, and who opened or asked for each, never a card. The invoice files kept for them. The save offers the cancel flow made them, the trial the account used, and the last month its personal workspace got the free plan's credits. On Stripe, Dodo or Creem, also the credit grants those orders made and the credits they spent.",
           "kept": "As long as the entity; a deletion mark 30 days."
         },
         "welcomeCredits": {
-          "holds": "A keyed hash of the address welcome credits went to (without tags and dots), made with the auth secret, and the billing entity that got them: never the address.",
+          "holds": "A keyed hash, made with the auth secret, of the address welcome credits went to, without its tags and dots. Beside the hash is the billing entity that got them. The record never has the address itself.",
           "kept": "A year after the credits were given."
         },
         "billingProofs": {
-          "holds": "Proof of the consent to a renewing subscription (the plan, the price and interval shown, the terms version, when and by whom) and of each EU withdrawal: when and by whom.",
-          "kept": "Three years, or a year after the subscription ended where that is later; a checkout's proof that started no subscription two days."
+          "holds": "Proof of the consent to a renewing subscription: the plan, the price and interval shown, the terms version, when and by whom. Proof of each EU withdrawal: when and by whom.",
+          "kept": "Three years, or a year after the subscription ended where that is later. The proof of a checkout that started no subscription, two days."
         },
         "gifts": {
           "holds": "The gifts the account bought, with the address it sent each to and its message, and the gifts sent to its address.",
@@ -2125,11 +2125,11 @@
           "kept": "30 days after it started; a week if it never finished."
         },
         "jobs": {
-          "holds": "The generation jobs an account or its workspace queued (the job's arguments, who started it, its progress, result and cost), the budget each owner used per window, and how many guest tries the browser the account signed up in used, by its visitor cookie's id.",
-          "kept": "Thirty days after a job ends, dead letters included; a budget window until its owner is erased; a browser's guest tries a year after its last, as long as the visitor cookie lasts."
+          "holds": "The generation jobs an account or its workspace queued: the job's arguments, who started it, its progress, result and cost. The budget each owner used per window. How many guest tries were used in the browser the account signed up in, by its visitor cookie's id.",
+          "kept": "Thirty days after a job ends, dead letters included. A budget window until its owner is erased. A browser's guest tries a year after its last, as long as the visitor cookie lasts."
         },
         "aiCosts": {
-          "holds": "What each person's AI calls cost a day: the job queue's, metered actions, streams, chat replies and knowledge embeddings, in US dollars and tokens, with the billing entity that paid.",
+          "holds": "What each person's AI calls cost a day, in US dollars and tokens, with the billing entity that paid. It counts the job queue's calls, metered actions, streams, chat replies and knowledge embeddings.",
           "kept": "90 days after the day."
         },
         "aiThreads": {
@@ -2141,7 +2141,7 @@
           "kept": "Until a member removes it, or its workspace goes."
         },
         "aiFlags": {
-          "holds": "What the safety classifier flagged in content an account sent: the categories, whether it was refused or escalated, the classifier and the policy, and the app's id and stage of what was checked, never the content.",
+          "holds": "What the safety classifier flagged in content an account sent, never the content itself. Each flag has the categories, whether the content was refused or escalated, and the classifier and the policy. It also has the app's id and stage of what was checked.",
           "kept": "The days the app keeps flags (moderation.log.ttl, 183 by default), or none with log: false."
         },
         "aiProvenance": {
@@ -2153,12 +2153,12 @@
           "kept": "365 days."
         },
         "notifications": {
-          "holds": "What the app told the account in its inbox: the kind of event, when, whether it was read and the workspace and thing it names, as ids, never the words, an address or a name; and the channels the account turned on or off for each kind.",
-          "kept": "A read notification 90 days after it was read, an unread one 365 days after it was recorded; a channel choice until the account changes it."
+          "holds": "What the app told the account in its inbox: the kind of event, when, whether it was read, and the workspace and thing it names. Those two are kept as ids, never the words, an address or a name. The channels the account turned on or off for each kind.",
+          "kept": "A read notification 90 days after it was read, an unread one 365 days after it was recorded. A channel choice until the account changes it."
         },
         "pushSubscriptions": {
           "holds": "Each device the account allowed web push on: the push service's address for it and the keys messages to it are encrypted with.",
-          "kept": "Until the session it was turned on in ends, the push service says the device is gone, the account subscribes a newer one past twenty, or the device is subscribed by another account."
+          "kept": "Until the session it was turned on in ends, or the push service says the device is gone. Also until another account subscribes the device, or the account subscribes a newer one past twenty."
         },
         "announcements": {
           "holds": "Which announcements the account dismissed, and, for an administrator, the announcements they published or sent, by account id.",
@@ -2166,26 +2166,26 @@
         },
         "lifecycle": {
           "holds": "Each lifecycle email flow the account is in: which email, when it is due, its address, and whether it was sent, skipped by a sending rule or stopped.",
-          "kept": "A finished run of a flow that may run again 90 days after it was due; the record of a flow sent once until the account is erased."
+          "kept": "A finished run of a flow that may run again, 90 days after it was due. The record of a flow sent once, until the account is erased."
         },
         "emailSequences": {
-          "holds": "Each series of emails the app started for the account: what it was started with (its id, address and name, as the app passes them) and the emails it has written.",
+          "holds": "Each series of emails the app started for the account, with the emails it has written. Also what the series was started with: the account's id, address and name, as the app passes them.",
           "kept": "Up to a day after the series ended."
         },
         "inbound": {
-          "holds": "The messages the account sent through the contact form, and the mail it (or its address) sent to the app: the sender's name and address, the addresses to answer at, the subject, the text, the names and sizes of the attachments; and the reply addresses made for it, each a random token with the thread it answers.",
+          "holds": "The messages the account sent through the contact form, and the mail it (or its address) sent to the app. Each has the sender's name and address, the addresses to answer at, the subject, the text, and the names and sizes of the attachments. The reply addresses made for the account, each a random token with the thread it answers.",
           "kept": "A message 90 days; a reply address a year after the last email it went out in."
         },
         "reports": {
           "holds": "The content the account reported in a click, and the notices sent from its address on the public form, with the notifier's name, address, language and typed signature. The decisions on content it wrote, with the text of its appeal. For an administrator, the decisions it made, the appeals it answered and the suspected crimes it flagged, by account id. The hashes of removed intimate images, which name no one.",
-          "kept": "A closed report or notice 548 days (18 months) after it was closed; a decision 548 days after it was made, with its appeal, once no appeal is open; a removed image's hash as long as the app keeps it."
+          "kept": "A closed report or notice 548 days (18 months) after it was closed. A decision, with its appeal, 548 days after it was made, once no appeal is open. A removed image's hash as long as the app keeps it."
         },
         "flags": {
           "holds": "The flags an administrator turned on for the account by its id.",
           "kept": "Until an administrator changes the flag."
         },
         "funnel": {
-          "holds": "How the growth funnel counts the account: its sign-up week, the invite, first campaign, referral code and promotion it came with, its answer to \"How did you hear about us?\" (with what it wrote under \"Somewhere else\"), the steps it reached and its last active week.",
+          "holds": "How the growth funnel counts the account: its sign-up week, the steps it reached and its last active week. The invite, first campaign, referral code and promotion it came with. Its answer to \"How did you hear about us?\", with what it wrote under \"Somewhere else\".",
           "kept": "Until the account is erased."
         },
         "email": {
@@ -2197,7 +2197,7 @@
           "kept": "7 days after a final status, 30 days without one."
         },
         "emailPreferences": {
-          "holds": "The address's choice for each email topic and how it was made, when it left all email, its time zone, when it last clicked an email or used the app, and when marketing mail went to it in the last 7 days.",
+          "holds": "The address's choice for each email topic and how it was made, and when it left all email. Its time zone, and when it last clicked an email or used the app. When marketing mail went to it in the last 7 days.",
           "kept": "Until the account is erased."
         },
         "emailContact": {
@@ -2205,11 +2205,11 @@
           "kept": "Until it is removed."
         },
         "suppressions": {
-          "holds": "The address, when the email provider stopped delivering to it after a hard bounce, a complaint or by hand: a copy of the provider's suppression list that sign-in reads before it sends a code.",
+          "holds": "The address, when the email provider stopped delivering to it after a hard bounce, a complaint or by hand. It is a copy of the provider's suppression list, which sign-in reads before it sends a code.",
           "kept": "While the provider suppresses the address; a week after it lifts the suppression."
         },
         "files": {
-          "holds": "The files an account uploaded and the images its jobs generated, with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token).",
+          "holds": "The files an account uploaded and the images its jobs generated. Their owner records (account, workspace, size, type) and quota counts. The share links the account turned on: the shared row, never the token.",
           "kept": "Until released by the app or erased; an upload nobody claimed a day."
         },
         "exports": {
@@ -2217,11 +2217,11 @@
           "kept": "The file an hour; its record a day, which the export limit counts."
         },
         "deletions": {
-          "holds": "A deletion waiting out its grace period: the account's id, when it was asked for and when it runs, and a keyed hash of the token in the \"keep my account\" link.",
+          "holds": "A deletion waiting out its grace period: the account's id, when it was asked for and when it runs. Also a keyed hash of the token in the \"keep my account\" link.",
           "kept": "Until the deletion is canceled or runs."
         },
         "erasures": {
-          "holds": "An erasure in progress: the account's id and address, and the workspaces it deletes; and the plan of the app's part (the billing customer, the email contact) while a participant of it is retried.",
+          "holds": "An erasure in progress: the account's id and address, and the workspaces it deletes. Also the plan of the app's part (the billing customer, the email contact), while a participant of it is retried.",
           "kept": "Until the erasure finishes; a failed one 30 days."
         },
         "monitoringUser": {
@@ -2415,7 +2415,7 @@
       "markingRead": "Marking as read…",
       "markRead": "Mark as read",
       "unreadMark": "Unread",
-      "emptyInbox": "You are all caught up.",
+      "emptyInbox": "You're all caught up.",
       "loadMore": "Show older",
       "loadingInbox": "Loading notifications…",
       "closeInbox": "Close",
@@ -2430,11 +2430,11 @@
       "auth": {
         "passkey_added": {
           "title": "A passkey was added",
-          "body": "If this was not you, remove it in your security settings."
+          "body": "If this wasn't you, remove it in your security settings."
         },
         "passkey_removed": {
           "title": "A passkey was removed",
-          "body": "If this was not you, review your security settings."
+          "body": "If this wasn't you, review your security settings."
         },
         "passkey_only_changed": {
           "title": "Passkey-only sign-in changed",
@@ -2442,15 +2442,15 @@
         },
         "two_factor_changed": {
           "title": "Your authenticator app was turned on or off",
-          "body": "If this was not you, review your security settings right away."
+          "body": "If this wasn't you, review your security settings right away."
         },
         "email_changed": {
           "title": "Your email address changed",
-          "body": "If this was not you, review your security settings right away."
+          "body": "If this wasn't you, review your security settings right away."
         },
         "new_device": {
           "title": "New sign-in to your account",
-          "body": "A device you had not used before signed in. If this was not you, sign it out in your security settings."
+          "body": "A new device signed in. If this wasn't you, sign it out in your security settings."
         }
       },
       "workspace": {
@@ -2544,8 +2544,8 @@
         },
         "claimed": {
           "title": "A gift was claimed",
-          "body": "It landed in {workspace}.",
-          "bodyYours": "It landed on your account."
+          "body": "It went to {workspace}.",
+          "bodyYours": "It went to your account."
         },
         "pass_started": {
           "title": "A plan pass started",
@@ -2590,7 +2590,7 @@
       "topicsEmpty": "There are no emails to choose from.",
       "pending": "Check your inbox to confirm.",
       "unsubscribeAll": "Unsubscribe from all",
-      "unsubscribedAll": "You will get no more of these emails.",
+      "unsubscribedAll": "You'll get no more of these emails.",
       "saved": "Saved.",
       "channelsTitle": "Notifications",
       "channelsIntro": "Choose where each kind of notification reaches you.",
@@ -2606,9 +2606,9 @@
         "leave": "Unsubscribe from {topic}",
         "leaveAll": "Unsubscribe from all emails",
         "leaving": "Unsubscribing…",
-        "done": "You are unsubscribed from {topic}.",
-        "doneAll": "You are unsubscribed from every email we send you.",
-        "invalid": "This link does not work. Open the link in the email again.",
+        "done": "You're unsubscribed from {topic}.",
+        "doneAll": "You're unsubscribed from every email we send you.",
+        "invalid": "This link doesn't work. Open the link in the email again.",
         "noToken": "This link has no code. Open the link in the email again.",
         "manage": "Manage your emails"
       },
@@ -2617,7 +2617,7 @@
         "intro": "Press the button to start receiving {topic}.",
         "action": "Confirm",
         "confirming": "Confirming…",
-        "done": "You are subscribed to {topic}.",
+        "done": "You're subscribed to {topic}.",
         "nothing": "There is nothing to confirm: the link was used already, or it lapsed. Ask again from your profile.",
         "noToken": "This link has no code. Open the link in the email again."
       }
@@ -2652,7 +2652,7 @@
         "signOut": "Sign out",
         "signingOut": "Signing out…",
         "signedOut": "You were signed out.",
-        "signOutFailed": "Could not sign you out. Try again."
+        "signOutFailed": "Couldn't sign you out. Try again."
       },
       "workspaces": {
         "menu": "{name}, switch workspace",
@@ -2667,12 +2667,12 @@
         "invitations": "{count} invitation waiting | {count} invitations waiting",
         "switching": "Switching…",
         "switched": "Switched to {name}.",
-        "switchFailed": "Could not switch workspaces. You are still in {name}.",
+        "switchFailed": "Couldn't switch workspaces. You're still in {name}.",
         "newName": "New workspace name",
         "create": "Create workspace",
         "creating": "Creating…",
         "created": "Workspace “{name}” created.",
-        "createFailed": "Could not create the workspace.",
+        "createFailed": "Couldn't create the workspace. Try again.",
         "manage": "Manage workspaces"
       }
     },
@@ -2686,7 +2686,7 @@
       "finish": "Get started",
       "skipAll": "Skip setup",
       "saving": "Saving…",
-      "done": "You are all set.",
+      "done": "You're all set.",
       "stepNames": {
         "profile": "About you",
         "workspace": "Your workspace",
@@ -2738,7 +2738,7 @@
       "dismissing": "Dismissing…",
       "dismissed": "Checklist dismissed.",
       "congratulations": "All done. You finished every first step.",
-      "readOnly": "You are viewing this account: its checklist cannot be changed."
+      "readOnly": "You're viewing this account: its checklist can't be changed."
     },
     "source": {
       "title": "How did you hear about us?",
@@ -2867,11 +2867,11 @@
       "invalid_input_appealed_already": "This decision was appealed already.",
       "invalid_input_removed_copy": "This file was removed from the app and can't be uploaded again.",
       "not_ready": "Nothing to show yet.",
-      "not_ready_no_customer": "Nothing to show yet — this opens after your first purchase.",
-      "not_ready_no_catalog": "Nothing to buy yet — this app has no plans or packs set up.",
+      "not_ready_no_customer": "Nothing to show yet. This opens after your first purchase.",
+      "not_ready_no_catalog": "Nothing to buy yet. This app has no plans or packs set up.",
       "not_ready_not_paid": "This isn't paid for yet. Nothing changes until it is.",
       "not_ready_payment_declined": "Your card was declined, so your plan hasn't changed. Update your card, then try again.",
-      "not_ready_not_synced": "Nothing to show yet — no credits have reached this account. Open billing to refresh, or get a credit pack.",
+      "not_ready_not_synced": "Nothing to show yet. No credits have reached this account. Open billing to refresh, or get a credit pack.",
       "not_ready_no_budget": "AI is turned off in this demo for now.",
       "not_ready_sandbox": "This app is a demo, so this is turned off here.",
       "not_ready_refund_pending": "A refund of this order is on its way, so this request refunded nothing. Try again later.",
@@ -2891,7 +2891,7 @@
       "unavailable_provider_unsupported": "The payment provider can't do this, so nothing changed.",
       "unavailable_stalled": "This job stopped responding. Your credits were refunded.",
       "unavailable_job_failed": "This job failed. Your credits were refunded.",
-      "unavailable_unexpected": "Something went wrong.",
+      "unavailable_unexpected": "Something went wrong. Try again in a moment.",
       "unavailable_ai": "AI features aren't available right now. Try again shortly.",
       "unavailable_billing": "Billing isn't available right now. Try again shortly.",
       "unavailable_checkout": "Purchases aren't available right now. Try again shortly.",
@@ -2985,7 +2985,7 @@
         "passkeyOnly": {
           "subject": "Sign in with your passkey",
           "intro": "Someone asked for a sign-in code for your account. Your account signs in with a passkey only, so no code was sent.",
-          "recover": "If you lost your passkey, choose \"Lost your passkey?\" on the sign-in page and use your recovery code. If you didn't ask, you can ignore this email."
+          "recover": "If you lost your passkey, choose “Lost your passkey?” on the sign-in page and use your recovery code. If you didn't ask, you can ignore this email."
         },
         "emailChange": {
           "subject": "Confirm your email change",
@@ -3001,7 +3001,7 @@
       },
       "newDevice": {
         "subject": "New sign-in to your account",
-        "intro": "Your account was just signed in from a device it had not used before.",
+        "intro": "Someone signed in to your account from a new device.",
         "warning": "If this wasn't you, sign that device out now.",
         "action": "Review your devices"
       },
@@ -3018,7 +3018,7 @@
       },
       "passkeyRecovered": {
         "subject": "Your recovery code was used",
-        "intro": "Your recovery code was just used to sign in to your account, and a new passkey must be saved before anything else.",
+        "intro": "Someone signed in to your account with your recovery code. They have to save a new passkey before they can do anything else.",
         "warning": "If this wasn't you, sign every other device out now.",
         "action": "Review your devices"
       },
@@ -3041,7 +3041,7 @@
         "subject": "Welcome aboard",
         "greeting": "Welcome!",
         "greetingNamed": "Welcome, {name}!",
-        "body": "Your account is ready — thanks for joining us."
+        "body": "Your account is ready. Thanks for joining us."
       },
       "invite": {
         "subject": "Join {workspace}",
@@ -3061,10 +3061,10 @@
       },
       "giftPassEnding": {
         "subject": "Your {plan} pass ends on {date}",
-        "intro": "The {plan} plan a friend gave {workspace} ends on {date}. Keep it and nothing changes; otherwise the workspace goes back to the free plan and keeps everything it made.",
+        "intro": "The {plan} plan a friend gave {workspace} ends on {date}. Keep it and nothing changes. Otherwise, the workspace goes back to the free plan and keeps everything it made.",
         "action": "Keep {plan}",
         "workspace": "your workspace",
-        "trialIntro": "The {plan} trial of {workspace} ends on {date}. Keep {plan} and nothing changes; otherwise the workspace goes back to the free plan and keeps everything it made."
+        "trialIntro": "The {plan} trial of {workspace} ends on {date}. Keep {plan} and nothing changes. Otherwise, the workspace goes back to the free plan and keeps everything it made."
       },
       "renewalReminder": {
         "subject": "Your {plan} plan renews automatically",
@@ -3130,7 +3130,7 @@
         "subject": "You're invited to {brand}",
         "intro": "{brand} invited you to try it before it opens to everyone. Sign in with this email address to start.",
         "action": "Sign in",
-        "why": "You get this email because someone at {brand} invited this address. If you did not expect it, ignore it: nothing happens.",
+        "why": "You get this email because someone at {brand} invited this address. If you didn't expect it, ignore it: nothing happens.",
         "privacy": "How {brand} handles your data: {url}"
       },
       "waitlistAdmitted": {
@@ -3169,7 +3169,7 @@
       },
       "contentRestricted": {
         "subject": "We removed your content",
-        "intro": "We removed \"{title}\". It is no longer shown to anyone.",
+        "intro": "We removed “{title}”. It is no longer shown to anyone.",
         "reason": "Why: {reason}",
         "notice": "We acted on a report sent through our report form.",
         "reports": "We acted on reports from people using the app.",
@@ -3182,8 +3182,8 @@
       },
       "appealDecided": {
         "subject": "Our decision on your appeal",
-        "upheld": "We reviewed your appeal about \"{title}\" and kept our decision.",
-        "reversed": "We reviewed your appeal about \"{title}\" and reversed our decision.",
+        "upheld": "We reviewed your appeal about “{title}” and kept our decision.",
+        "reversed": "We reviewed your appeal about “{title}” and reversed our decision.",
         "reason": "Why: {reason}",
         "redress": "If you disagree, you can take the decision to a certified out-of-court dispute settlement body or to a court."
       }

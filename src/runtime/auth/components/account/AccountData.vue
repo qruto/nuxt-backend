@@ -8,20 +8,20 @@ import { type AccountDataSection, type AccountDataSlotContext, type AccountDataS
 import { type BackendError, failureOf } from '../../../core/utils/backend-error'
 
 /**
- * The account's data rights: download everything the app keeps of the
- * account in one file, and delete the account, once the person typed their
- * address to confirm it. The deletion waits out a grace period: the section
- * then shows the date and a button that keeps the account. An action that
- * takes a recent sign-in asks for one through `<ReauthenticateDialog>`
- * (rendered here), then runs again.
- * The logic is `useAccountData`, so markup of your own can do the same,
- * beside a `<ReauthenticateDialog>` of its own for the deletion's recent
+ * The account's data rights: download everything the app keeps about it, or
+ * delete it. To delete the account, the person types their address to
+ * confirm. The deletion waits out a grace period, while the section shows
+ * its date and a button that keeps the account. An action that takes a
+ * recent sign-in asks for one through `<ReauthenticateDialog>` (rendered
+ * here), then runs again. To write your own markup, use `useAccountData`
+ * with a `<ReauthenticateDialog>` beside it, for the deletion's recent
  * sign-in.
  *
- * Markup on `data-account` hooks, built from parts (`AccountExport`,
- * `AccountDeletion`); replace any region through its slot, each receiving
- * {@link AccountDataSlotContext}. An administrator acting as the account
- * sees a note instead of either control: neither is theirs to use.
+ * It's built from the parts `AccountExport` and `AccountDeletion`. Style it
+ * by its `data-account` attributes, or replace a region through its slot,
+ * which receives `AccountDataSlotContext`. An administrator acting as the
+ * account sees a note instead of either control, because neither is theirs
+ * to use.
  *
  * @example
  * ```vue

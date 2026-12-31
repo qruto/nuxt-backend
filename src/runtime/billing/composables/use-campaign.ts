@@ -42,12 +42,12 @@ export function attributionOf(query: Record<string, unknown>): Campaign | undefi
 }
 
 /**
- * The campaign a visitor arrived with, read from the address: a campaign
- * link's discount code and its UTM attribution, ready for checkout. Read
- * only, and nothing is stored on the device — the values live in the URL,
- * which the sign-in redirect keeps, so a visitor who signs in on the way
- * still checks out with them. The provider stores the attribution on the
- * order and the subscription as `utm_*` metadata.
+ * The campaign a visitor arrived with, read from the address: its discount
+ * code and UTM attribution, ready for checkout. It only reads, and stores
+ * nothing on the device. The values stay in the URL, which the sign-in
+ * redirect keeps, so a visitor who signs in on the way still checks out with
+ * them. The provider stores the attribution on the order and the
+ * subscription as `utm_*` metadata.
  *
  * `<PricingTable>` reads it on its own; call it for a checkout button of
  * your own.

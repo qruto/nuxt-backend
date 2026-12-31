@@ -751,16 +751,17 @@ export interface GiftOptions {
 }
 
 /**
- * Reactive billing state plus the full subscription lifecycle — checkout,
- * portal, plan change and undoing a scheduled one, cancel (with its save
- * offer) and uncancel, pause/resume — linked to your auth user. Works with no arguments via the auto-provided `api.backend`
- * namespace; pass `{ api }` to override.
+ * The person's subscription, live, with checkout, the portal and every
+ * change to the plan. It changes plan and undoes a scheduled change, cancels
+ * (with its save offer) and undoes that, and pauses and resumes. The state
+ * is linked to your auth user. It works with no arguments through the
+ * auto-provided `api.backend` namespace. Pass `{ api }` to override it.
  *
- * Follows the composable conventions: the reads never throw (a failed read
- * shows in `error`), and every action resolves or rejects with the error the
- * call threw, mirrors it into `error` and counts toward `isPending`. Lifecycle
+ * Follows the composable conventions. The reads never throw: a failed read
+ * shows in `error`. Every action resolves or rejects with the error the call
+ * threw, mirrors it into `error` and counts toward `isPending`. Lifecycle
  * reads (`status`, `cancelAtPeriodEnd`, `trialEnd`, `resumesAt`,
- * `pendingChange`, …) come off the subscription record, and an action whose
+ * `pendingChange`, …) come off the subscription record. An action whose
  * function the backend has not deployed rejects only when it is called.
  *
  * @example

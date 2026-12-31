@@ -64,15 +64,15 @@ An existing file is never overwritten, unless you add `--force`. To go back, del
 
 ### Keep it up to date
 
-The first line of the copy says which version it came from. `npx nuxt-backend upgrade` compares, and tells you when the original has changed:
+The first line of the copy says which version it came from. `npx nuxt-backend eject --diff` compares every copy, and tells you when the original has changed:
 
 ```text
 Ejected files
   PricingPlanCard      0.7.0 → 0.8.0      2 upstream changes
-                       npx nuxt-backend upgrade --diff PricingPlanCard
+                       npx nuxt-backend eject --diff PricingPlanCard
 ```
 
-The second command shows the changes. It downloads the old version from jsDelivr, so it needs the network. Copy over the changes you want, then write the new version in the first line of your file.
+With a name, it shows the changes. It downloads the old version from jsDelivr, so it needs the network. Copy over the changes you want, then write the new version in the first line of your file.
 
 Nothing edits your copy for you, so fixes reach it only this way, including those for security and accessibility. Your copy imports what it needs from `#backend/runtime`, which [may change in any release](/docs/reference/nuxt#files-of-the-package).
 

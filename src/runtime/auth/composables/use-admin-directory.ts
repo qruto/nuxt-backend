@@ -130,15 +130,14 @@ const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 100
 
 /**
- * The admin console's data and actions: a paged, searchable list of every
- * account or every workspace, one account or workspace in full, and the
- * administrator's actions on an account. The reads are live queries over
- * `backend/backend.ts`, each answering only an administrator
- * whose role is read fresh; the actions are Better Auth's admin routes,
- * which the server holds to the sensitive-action table: setting a role,
- * banning, lifting a ban and impersonating take a recent sign-in
- * (`useReauthentication().withReauthentication` asks for one), and each
- * spends the per-caller `admin` limit.
+ * The admin console's data and actions: a paged, searchable list of accounts
+ * or workspaces, one in full, and an administrator's actions on an account.
+ * The reads are live queries over `backend/backend.ts`, each answering only
+ * an administrator whose role is read fresh. The actions are Better Auth's
+ * admin routes, which the server holds to the sensitive-action table.
+ * Setting a role, banning, lifting a ban and impersonating take a recent
+ * sign-in (`useReauthentication().withReauthentication` asks for one). Each
+ * action spends the per-caller `admin` limit.
  *
  * Workspaces are read-only: an administrator acts inside one by
  * impersonating a member. Reads never reject; a caller who is no

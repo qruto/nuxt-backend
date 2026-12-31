@@ -91,9 +91,9 @@ export interface UseLegalDetailReturn {
 
 /**
  * `<LegalDetail>` without its markup: one company detail from
- * `appConfig.backend.legal`, the contact and the data protection officer
- * as links when they are an address or a URL, the mediator as its name,
- * linking its site.
+ * `appConfig.backend.legal`. The contact and the data protection officer are
+ * links when they are an address or a URL. The mediator is its name, linking
+ * to its site.
  *
  * @example
  * ```ts
@@ -189,9 +189,9 @@ export interface UseLegalContactPointsReturn {
 }
 
 /**
- * `<LegalContactPoints>` without its markup: the single points of contact
- * the Digital Services Act asks every host to name (Art. 11 for
- * authorities, Art. 12 for the people who use the app), from
+ * `<LegalContactPoints>` without its markup: the contacts the EU Digital
+ * Services Act asks every host to name. One is for authorities (Art. 11) and
+ * one for the people who use the app (Art. 12), from
  * `appConfig.backend.legal.contactPoints`.
  *
  * @example
@@ -241,7 +241,7 @@ export interface UseLegalModerationReturn {
 
 /**
  * `<LegalModeration>` without its markup: the automated tools that check
- * content, from `appConfig.backend.legal.moderation`, each with whether its
+ * content, from `appConfig.backend.legal.moderation`. Each says whether its
  * verdict takes effect on its own or waits for a person (DSA Art. 14).
  *
  * @example

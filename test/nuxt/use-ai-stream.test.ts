@@ -18,7 +18,7 @@ const startRef = makeFunctionReference<'action'>('ai:startEcho')
 const bodyRef = makeFunctionReference<'query'>('ai:echoBody')
 const seedRef = makeFunctionReference<'mutation'>('seed:default')
 const url = 'https://site.test/ai/stream'
-const unexpected = { code: 'unavailable', data: { service: 'backend', reason: 'unexpected' }, message: 'Something went wrong.' }
+const unexpected = { code: 'unavailable', data: { service: 'backend', reason: 'unexpected' }, message: 'Something went wrong. Try again in a moment.' }
 
 let client: ConvexVueClient
 
@@ -216,7 +216,7 @@ describe('useAiStream', () => {
     endpoint.value = undefined
     await expect(result.start()).rejects.toThrow(/no stream endpoint/)
     // Production words it for a person; development says what to configure.
-    expect(result.error.value).toMatchObject({ code: 'unavailable', message: 'Something went wrong.' })
+    expect(result.error.value).toMatchObject({ code: 'unavailable', message: 'Something went wrong. Try again in a moment.' })
     diagnostics.enabled = true
     try {
       await expect(result.start()).rejects.toThrow(/no stream endpoint/)

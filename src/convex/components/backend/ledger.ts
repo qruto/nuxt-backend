@@ -412,17 +412,14 @@ interface Period { start: number, end: number }
 /** What a grant is looked up by: a period, or a month by its start alone. */
 interface PeriodAt { start: number, end?: number }
 
-/** Whether `grant` was made for `period`: by its own bounds, or for one of 0.7, which holds none, by the cycle of the meter it is open on. The provider's own two times, so a period that stayed is the same to the millisecond. */
-const madeFor = (grant: Doc<'billingCreditGrants'>, meter: MeterState | undefined, { start, end }: PeriodAt): boolean => {
-  const { cycleStart, cycleEnd } = grant.cycleStart !== undefined ? grant : grant.closed === undefined && meter ? meter : {}
-  return cycleStart === start && (end === undefined || cycleEnd === end)
-}
+/** Whether `grant` was made for `period`. The bounds are the provider's own two times, so a period that stayed is the same to the millisecond. */
+const madeFor = ({ cycleStart, cycleEnd }: Doc<'billingCreditGrants'>, { start, end }: PeriodAt): boolean =>
+  cycleStart === start && (end === undefined || cycleEnd === end)
 
 /** What a subscription's plans granted of a meter in one paid period, in the order it was paid for. */
 async function periodGrants(ctx: MutationCtx, { userId, meterId, subscriptionId }: PlanGrants, period: PeriodAt): Promise<PeriodGrant[]> {
-  const meter = (await entitlementRow(ctx, userId)).meters.find(entry => entry.meterId === meterId)
   const latest = await ctx.db.query('billingCreditGrants').withIndex('subscriptionId_at', q => q.eq('subscriptionId', subscriptionId)).order('desc').take(PLAN_GRANTS_READ)
-  const made = latest.filter(grant => grant.userId === userId && grant.meterId === meterId && grant.source === 'plan' && madeFor(grant, meter, period))
+  const made = latest.filter(grant => grant.userId === userId && grant.meterId === meterId && grant.source === 'plan' && madeFor(grant, period))
   const held = await Promise.all(made.map(async (grant) => {
     const order = await orderOf(ctx, subscriptionId, grant.orderId)
     return { grant, order, paidAt: order?.paidAt ?? grant.at, allowance: grant.allowance ?? basisOf(grant) }

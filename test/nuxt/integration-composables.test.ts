@@ -639,7 +639,7 @@ describe('useOrders', () => {
     vi.spyOn(client, 'action').mockRejectedValue(new Error('Provider unreachable'))
     const { result } = await mountWithConvex(client, () => useOrders({ api: ordersApi }), { provide: authedProvide })
     await flushPromises()
-    expect(result.error.value).toEqual({ code: 'unavailable', data: { service: 'backend', reason: 'unexpected' }, message: 'Something went wrong.' })
+    expect(result.error.value).toEqual({ code: 'unavailable', data: { service: 'backend', reason: 'unexpected' }, message: 'Something went wrong. Try again in a moment.' })
     expect(result.orders.value).toStrictEqual([])
     expect(result.isLoading.value).toBe(false)
   })

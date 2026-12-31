@@ -184,19 +184,21 @@ function useDetectedCurrency() {
 }
 
 /**
- * The app's plans and credit packs as a pricing page shows them — every
- * plan with its monthly and yearly price, what a year saves, its trial and
- * the credits it grants per cycle; every pack with its price per credit and
- * which is the best value — read through `backend:getPricing`, in
- * the visitor's currency where the catalog prices it. The figures are the
- * billing catalog's, as your deployment sells it, never a copy in the page.
- * It reads and sells nothing: `useBilling().checkout` sells, and
- * `usePricingTable` is the table that does both.
+ * The app's plans and credit packs, with their live prices, as a pricing
+ * page shows them. A plan has its monthly and yearly price, what a year
+ * saves, its trial and the credits it grants per cycle. A pack has its price
+ * per credit, and which one is the best value. They are read through
+ * `backend:getPricing`, in the visitor's currency where the catalog prices
+ * it. The figures are the billing catalog's, as your deployment sells it,
+ * never a copy in the page.
  *
- * Rendered on the server: the first read rides in the page's payload, so
+ * It sells nothing: `useBilling().checkout` sells, and `usePricingTable` is
+ * the table that does both.
+ *
+ * It renders on the server. The first read is part of the page's payload, so
  * `/pricing` arrives with its prices for a visitor and a crawler alike, and
- * the read then stays live. It is public — the same for everyone, signed in
- * or not.
+ * the read then stays live. It is public, and the same for everyone, signed
+ * in or not.
  *
  * @example
  * ```vue

@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, posix, relative } from 'node:path'
+import { dirname, join, posix } from 'node:path'
 import { emailTemplateFile, PACKAGED_EMAIL_TEMPLATES, type EmailTemplateName } from '../convex/email/templates'
 import { packageDir } from '../dirs'
 import { BACKEND_PAGE_DEFS, pageFile, resolvePagePath } from '../pages'
@@ -8,14 +8,13 @@ import { REGISTERED_UI, uiEntry, uiPath } from '../ui/registry'
 import { installedVersion } from '../agents'
 import { resolveFunctionsDir } from '../functions-dir'
 import { packagedFunctions } from '../api-lock'
-import { BACKEND_FILE, backendFileName, backendFileOf, readBackendFile } from '../backend-file'
+import { BACKEND_FILE, backendFileName, readBackendFile } from '../backend-file'
 import { addBackendOption, importLine, listPackagedFunctions } from '../backend-edit'
-import { type Outcome, withContract } from './contract'
 import { CommandFailure, refusal } from './failure'
 
 // `nuxt-backend eject <Part|page:<key>|email:<name>>`: the packaged source
 // copied into the app, stamped with the version it came from, so the app
-// owns it and `upgrade` can show what changed upstream since. A part or a
+// owns it and `eject --diff` can show what changed upstream since. A part or a
 // component lands in app/components/ under its own name (a same-named app
 // component replaces the packaged one everywhere), a page at its path in
 // app/pages/ (the one nuxt.config's `pages` gives it), an email in emails/ of the functions directory (backend/,
@@ -310,7 +309,7 @@ export function ejectedFiles(rootDir: string): EjectedFile[] {
   return found
 }
 
-/** The packaged source of one ejected file, as a version shipped it: what `upgrade` diffs. */
+/** The packaged source of one ejected file, as a version shipped it: what `eject --diff` compares. */
 export type PackagedSource = (version: string, path: string) => Promise<string | undefined>
 
 /** A packaged file at a version: the installed package's own, else the copy the npm CDN serves. */
@@ -347,56 +346,3 @@ export function stillShipped(target: string): boolean {
   if (target.startsWith('email:')) return target.slice('email:'.length) in PACKAGED_EMAIL_TEMPLATES
   return uiEntry(target) !== undefined
 }
-
-/** The ejected file's path for a message, relative to the current directory. */
-const shown = (rootDir: string, file: string) => relative(process.cwd(), join(rootDir, file)) || file
-
-/** One thing `eject --list` names. */
-interface EjectTarget {
-  /** What `eject` takes: `PricingPlanCard`, `page:pricing`, `email:invite`, `api`. */
-  target: string
-  kind: Ejectable['kind'] | 'api'
-  /** Whether the app holds its own copy, or for `api` its own list. */
-  ejected: boolean
-}
-
-/** Every target, with whether the app owns it already. */
-async function listTargets(rootDir: string): Promise<Outcome<EjectTarget[]>> {
-  const file = await backendFileOf(rootDir)
-  const ejected = new Set(ejectedFiles(rootDir).map(file => file.target))
-  const data: EjectTarget[] = [
-    ...ejectables(rootDir).map(({ target, kind }) => ({ target, kind, ejected: ejected.has(target) })),
-    { target: 'api', kind: 'api', ejected: file !== null && !file.star && file.listed.length > 0 },
-  ]
-  return { data, lines: data.map(entry => `${entry.ejected ? '✓' : ' '} ${entry.target.padEnd(28)} ${entry.kind}`) }
-}
-
-export const ejectCommand = withContract('eject', {
-  sideEffects: ['writes project files'],
-  byFlag: { '--list': ['reads only'] },
-  data: '`{ target, version, written, todo? }`: each file it wrote, with the version stamped in it; with `--list`, `[{ target, kind, ejected }]`',
-  exitCodes: {
-    0: 'the source was copied',
-    2: 'no target, an unknown one, a file is in the way and `--force` was not given, or no page file gives the path nuxt.config sets',
-  },
-}, {
-  meta: { name: 'eject', description: 'Copy a part\'s, a page\'s or an email\'s packaged source into the app, stamped with its version, so the app owns it; api lists the packaged functions backend.ts exports, by name' },
-  args: {
-    'target': { type: 'positional', description: 'A part or a component (`PricingPlanCard`), `page:<key>`, `email:<name>`, or `api`: backend.ts\'s star as the list of the functions it exports', required: false },
-    'list': { type: 'boolean', description: 'Print every name it can eject, and change nothing', default: false },
-    'force': { type: 'boolean', description: 'Overwrite a file of that name already in the app', default: false },
-    'dry-run': { type: 'boolean', description: 'Name the files it would write, and write none', default: false },
-  },
-  async run({ args, rootDir, dryRun }): Promise<Outcome<EjectReport | EjectTarget[]>> {
-    if (args.list) return listTargets(rootDir)
-    if (!args.target) throw refusal('name what to eject: a part or a component, page:<key>, email:<name> or api.', { code: 'usage', fix: 'npx nuxt-backend eject --list' })
-    const data = await eject(rootDir, args.target, { force: args.force, dryRun })
-    return {
-      data,
-      lines: [
-        ...data.written.map(file => `${dryRun ? '→' : '✔'} ${shown(rootDir, file).padEnd(40)} from nuxt-backend ${data.version}`),
-        ...data.todo ? [`  ↳ ${data.todo}`] : [],
-      ],
-    }
-  },
-})

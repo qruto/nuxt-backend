@@ -91,9 +91,9 @@ function inboxLines({ address, messages }: InboxReport): string[] {
 
 export const inbox = withContract('email inbox', {
   sideEffects: ['reads only'],
-  data: '`{ address, messages: [{ from, subject, receivedAt, code }], code }`: newest first, `code` the newest message\'s; bodies are never printed',
+  data: '`{ address, messages: [{ from, subject, receivedAt, code }], code }`. The newest message comes first, and `code` is its code. Bodies are never printed',
   exitCodes: {
-    0: 'the inbox was read; it may be empty (`code` null)',
+    0: 'the inbox was read, even if it is empty (`code` is null)',
     2: '`--prod`, a deployment that is not a dev one, or an address with no dev inbox',
   },
 }, {

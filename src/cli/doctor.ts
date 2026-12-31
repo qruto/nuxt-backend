@@ -52,10 +52,10 @@ export const doctor = withContract('doctor', {
     '--fix': ['writes project files', 'writes the dev deployment', 'writes provider accounts'],
     '--fix --prod --yes': ['writes project files', 'writes production', 'writes provider accounts'],
   },
-  data: '`{ project, status, capabilities, findings, summary, repairs? }`: each finding is `{ id, capability, title, status, message, fix, docs, fixable }`; with `--fix`, `repairs` names the repairs made',
+  data: '`{ project, status, capabilities, findings, summary, repairs? }`. Each finding is `{ id, capability, title, status, message, fix, docs, fixable }`. With `--fix`, `repairs` names the repairs made',
   exitCodes: {
-    0: 'no capability fails: missing and test are allowed',
-    1: 'one fails, since one of its findings does, or a repair `--fix` made failed',
+    0: 'no capability fails: `missing` and `test` are allowed',
+    1: 'a capability fails because one of its findings does, or a repair `--fix` made failed',
   },
 }, {
   meta: { name: 'doctor', description: 'Show each capability\'s state — live, test, missing or failing — and the versions, then check the project, the deployment and the providers' },
