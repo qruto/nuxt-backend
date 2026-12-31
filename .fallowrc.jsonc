@@ -48,11 +48,11 @@
     "src/runtime/monitoring/sdk/**/*.ts",
     // src/module.ts: the visitor's address for the billing provider's local pricing.
     "src/runtime/server/visitor-ip.ts",
+    // src/nuxt/program-paths.ts: the paths other programs call, handed on to the backend.
+    "src/runtime/server/forward.ts",
     // src/nuxt/installable.ts: the web push worker, and the web app manifest once the icons and the brand name are in place.
     "src/runtime/server/push-worker.ts",
     "src/runtime/server/manifest.ts",
-    // src/nuxt/program-paths.ts: the paths programs call, handed on to the backend.
-    "src/runtime/server/forward.ts",
     // backendVitest() (nuxt-backend/test-utils) aliases the Better Auth client to it.
     "src/runtime/test-utils/auth-client.ts"
   ],

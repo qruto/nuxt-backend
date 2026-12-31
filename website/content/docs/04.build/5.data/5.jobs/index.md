@@ -248,7 +248,7 @@ In the Convex dashboard, **Schedules** lists what waits and what each cron did l
 ## Related
 
 - [Run a durable workflow](/docs/build/data/jobs/workflows): several steps, over minutes or days.
-- [Send webhooks](/docs/build/data/jobs/webhooks): tell a customer's own systems what happened.
+- [Send webhooks](/docs/build/data/api/webhooks): tell a customer's own systems what happened.
 - [Delete old data on a schedule](/docs/build/data/retention): rows that are too old.
 - [Generation jobs](/docs/build/ai/jobs): AI work in line, paid with credits.
 - [Monitor errors and uptime](/docs/operate/monitoring): hear when a job fails.

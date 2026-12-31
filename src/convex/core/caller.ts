@@ -2,30 +2,28 @@ import type { UserIdentity } from 'convex/server'
 
 // Who a function runs for, answered in one place. A call is made by a
 // person, whose session token Convex checked, or by a program: a
-// workspace's API key, which the package checked itself (keys/). A program
-// has no token and no identity, so every check that needs a person refuses
-// it by itself.
+// workspace's API key (keys/) or a person's AI assistant (agents/), which
+// the package checked itself. A program has no identity, so every check that
+// needs a person refuses it by itself: an assistant acts for someone, and is
+// never taken for them by accident.
 //
 // Nothing else in the package reads `ctx.auth.getUserIdentity()`: a check
 // written against the token alone would have to learn of every later kind
 // of caller on its own. The linter holds src/convex to it.
-//
-// An assistant that acts for a person is another `kind` of program once
-// the package has one. It gets no identity either: nothing that asks for a
-// person's own session may let it in by accident.
 
 /** A program's call: what it is, the workspace it works in, and what it may do there, all read fresh for this call. */
 export interface ProgramCaller {
-  kind: 'key'
-  /** The key's id. */
+  /** `key`: a workspace's API key. `agent`: a person's AI assistant, connected over MCP. */
+  kind: 'key' | 'agent'
+  /** The id of the key, or of the connection. */
   id: string
-  /** The name its workspace gave it. */
+  /** The name its workspace gave the key, or the assistant gives itself. */
   name: string
   /** The one workspace it works in. */
   workspace: { id: string, slug: string, name: string }
   /** What it may do, each a name of `permissions` in `defineBackend`. */
   permissions: readonly string[]
-  /** The account behind it, who made the key: who pays for its calls with `billTo: 'user'`. */
+  /** The account behind it: who made the key, or the person the assistant acts for. It pays for the calls with `billTo: 'user'`. */
   userId: string
 }
 
@@ -67,7 +65,7 @@ export function programOf(ctx: object): ProgramCaller | undefined {
 /**
  * The one id a program is known by where an account's would stand: who
  * acted on the audit trail, whose a kept answer is, whose limit is spent.
- * `key:<id>`, which no account's id reads like.
+ * `key:<id>` or `agent:<id>`, which no account's id reads like.
  */
 export function callerKey({ kind, id }: Pick<ProgramCaller, 'kind' | 'id'>): string {
   return `${kind}:${id}`
@@ -75,7 +73,7 @@ export function callerKey({ kind, id }: Pick<ProgramCaller, 'kind' | 'id'>): str
 
 /** Whether an id is a program's ({@link callerKey}), not an account's. */
 export function isCallerKey(id: string): boolean {
-  return id.startsWith('key:')
+  return id.startsWith('key:') || id.startsWith('agent:')
 }
 
 /**
@@ -93,6 +91,12 @@ export async function callerIdOf(ctx: CallerCtx): Promise<string | undefined> {
 export function apiKeyOf(ctx: object): string | undefined {
   const program = programOf(ctx)
   return program?.kind === 'key' ? program.id : undefined
+}
+
+/** The account a call is made by or for: the person, or the one an assistant acts for. `undefined` for an API key, which stands for its workspace and not for who made it. */
+export function personOf(caller: Caller): string | undefined {
+  if (caller.kind === 'person') return caller.identity.subject
+  return caller.kind === 'agent' ? caller.userId : undefined
 }
 
 /** The claims of the person a call is made by; `null` with nobody signed in, and for a program. */

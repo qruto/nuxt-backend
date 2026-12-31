@@ -2,8 +2,8 @@ import { ConvexError, type Value } from 'convex/values'
 import { BACKEND_ERRORS, backendError, type BackendErrorCode, type BackendErrorData } from '../core/errors.js'
 
 // What a program is told when a call of the app's endpoints is refused,
-// whichever way it came in: over HTTP with an API key (`http.ts`), or by an
-// endpoint's name.
+// whichever way it came in: over HTTP with an API key (`http.ts`), or as a
+// tool of an AI assistant (`agents/tools.ts`).
 
 /** A refusal, in a program's terms. */
 export interface Refusal {

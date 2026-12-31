@@ -38,6 +38,7 @@ const PAGE_OF = {
   report: 'report',
   settings: 'settings',
   privacy: 'privacy',
+  connect: 'connect',
 } as const satisfies Record<keyof BackendPaths, string>
 
 /** Where nuxt.config writes each path, for a message: `backend.pages.auth`, `backend.pages.security`. */
@@ -62,5 +63,6 @@ export function backendPathsOf(source: PathsSource | undefined): BackendPaths {
     report: resolvePagePath(source?.pages, PAGE_OF.report),
     settings: resolvePagePath(source?.pages, PAGE_OF.settings),
     privacy: resolvePagePath(source?.pages, PAGE_OF.privacy),
+    connect: resolvePagePath(source?.pages, PAGE_OF.connect),
   }
 }

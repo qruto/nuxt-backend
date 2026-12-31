@@ -671,6 +671,7 @@ describe('the erasure sweep', () => {
       await ctx.db.insert('jobs', { kind: 'strip', args: { prompt: 'A cat on the moon' }, owner: personal, userId: gone, status: 'done', rank: 0, score: 0, joinedAt: now, cost: 1, budgetCounted: 0, charged: true, refunded: false, attempts: 1, retries: 0, result: { url: 'https://app.example.com/cat.png' }, endedAt: now })
       await ctx.db.insert('lifecycleRuns', { userId: gone, email: GONE, flow: 'tips', step: 0, dueAt: now, state: 'sent', once: false })
       await ctx.db.insert('funnelPeople', { userId: gone, signedUpAt: now, week: 0, answer: 'friend' })
+      await ctx.db.insert('agentConnections', { userId: gone, workspaceId: personal, app: { id: 'https://assistant.example/client.json', name: 'Desk Assistant', host: 'assistant.example' }, permissions: ['strips:read'], createdAt: now, lastUsedAt: now, expiresAt: now + 1000 })
       await ctx.db.insert('referralCodes', { code: 'GONE1', ownerKind: 'user', ownerId: gone, createdAt: now })
       await ctx.db.insert('aiDocuments', { store: 'docs', owner: personal, addedBy: gone, title: 'Handbook', status: 'ready', characters: 5, createdAt: now, remove: 'handle-remove', read: 'handle-read' })
     })

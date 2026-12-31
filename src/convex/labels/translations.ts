@@ -314,6 +314,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       actorApp: 'Приложение',
       actorErased: 'Бывший участник',
       actorKey: 'Ключ API',
+      actorAgent: 'ИИ-помощник',
       workspaceUnnamed: 'без названия',
       fallbackTitle: 'Новые события',
       emailOpen: 'Открыть',
@@ -342,6 +343,16 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         new_device: {
           title: 'Новый вход в ваш аккаунт',
           body: 'В аккаунт вошли с устройства, которое раньше не использовалось. Если это были не вы, завершите его сеанс в настройках безопасности.',
+        },
+      },
+      agent: {
+        connected: {
+          title: '{app} теперь может действовать за вас',
+          body: 'Вы подключили это приложение к пространству {workspace}. Если это были не вы, отключите его в разделе «Подключённые приложения» в настройках безопасности.',
+        },
+        token_reused: {
+          title: 'Приложение {app} отключено',
+          body: 'Копия его доступа могла попасть в чужие руки, поэтому доступ закрыт. Если вы ещё пользуетесь этим приложением, подключите его снова.',
         },
       },
       workspace: {
@@ -877,6 +888,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       actorApp: 'Die App',
       actorErased: 'Ein ehemaliges Mitglied',
       actorKey: 'Ein API-Schlüssel',
+      actorAgent: 'Ein KI-Assistent',
       workspaceUnnamed: 'einem Workspace',
       fallbackTitle: 'Neue Aktivität',
       emailOpen: 'Öffnen',
@@ -905,6 +917,16 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         new_device: {
           title: 'Neue Anmeldung bei Ihrem Konto',
           body: 'Ein bisher nicht verwendetes Gerät hat sich angemeldet. Falls Sie das nicht waren, melden Sie es in Ihren Sicherheitseinstellungen ab.',
+        },
+      },
+      agent: {
+        connected: {
+          title: '{app} kann jetzt für Sie handeln',
+          body: 'Sie haben die App mit {workspace} verbunden. Falls Sie das nicht waren, trennen Sie sie unter „Verbundene Apps“ in Ihren Sicherheitseinstellungen.',
+        },
+        token_reused: {
+          title: '{app} wurde getrennt',
+          body: 'Eine Kopie des Zugangs könnte in fremden Händen sein, deshalb wurde er gesperrt. Verbinden Sie die App erneut, wenn Sie sie noch nutzen.',
         },
       },
       workspace: {
@@ -1440,6 +1462,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       actorApp: 'La app',
       actorErased: 'Un antiguo miembro',
       actorKey: 'Una clave de API',
+      actorAgent: 'Un asistente de IA',
       workspaceUnnamed: 'un espacio de trabajo',
       fallbackTitle: 'Nueva actividad',
       emailOpen: 'Abrir',
@@ -1468,6 +1491,16 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         new_device: {
           title: 'Nuevo inicio de sesión en tu cuenta',
           body: 'Un dispositivo que no habías usado antes inició sesión. Si no fuiste tú, cierra su sesión en tu configuración de seguridad.',
+        },
+      },
+      agent: {
+        connected: {
+          title: '{app} ya puede actuar por ti',
+          body: 'Conectaste la aplicación a {workspace}. Si no fuiste tú, desconéctala en «Aplicaciones conectadas», en tu configuración de seguridad.',
+        },
+        token_reused: {
+          title: '{app} se ha desconectado',
+          body: 'Puede que alguien más tenga una copia de su acceso, así que lo hemos cortado. Conecta la aplicación de nuevo si todavía la usas.',
         },
       },
       workspace: {
@@ -2003,6 +2036,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       actorApp: 'L’application',
       actorErased: 'Un ancien membre',
       actorKey: 'Une clé API',
+      actorAgent: 'Un assistant IA',
       workspaceUnnamed: 'un espace de travail',
       fallbackTitle: 'Nouvelle activité',
       emailOpen: 'Ouvrir',
@@ -2031,6 +2065,16 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         new_device: {
           title: 'Nouvelle connexion à votre compte',
           body: 'Un appareil que vous n’aviez jamais utilisé s’est connecté. Si ce n’était pas vous, déconnectez-le dans vos paramètres de sécurité.',
+        },
+      },
+      agent: {
+        connected: {
+          title: '{app} peut maintenant agir pour vous',
+          body: 'Vous avez connecté cette application à {workspace}. Si ce n’était pas vous, déconnectez-la dans « Applications connectées », dans vos paramètres de sécurité.',
+        },
+        token_reused: {
+          title: '{app} a été déconnecté',
+          body: 'Une copie de son accès est peut-être entre d’autres mains : nous l’avons donc coupé. Reconnectez l’application si vous l’utilisez encore.',
         },
       },
       workspace: {

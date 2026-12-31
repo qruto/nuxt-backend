@@ -25,6 +25,16 @@ export const ROUTES: Record<string, 'webhook' | string> = {
   'GET /email/unsubscribe': 'the one-click unsubscribe page: a signed link is its authorization',
   'POST /email/unsubscribe': 'the one-click unsubscribe (RFC 8058): a signed link is its authorization',
   'GET /storage/*': 'the file route: a signed share link or the owner\'s session',
+  'POST /mcp': 'the AI assistants\' endpoint: a connection\'s access token, read on each call',
+  'GET /mcp': 'an older assistant asking for a stream: always 405',
+  'DELETE /mcp': 'an older assistant ending a session: always 405',
+  'POST /oauth/register': 'an AI assistant naming itself: nothing is kept, its id carries what it said, signed',
+  'POST /oauth/token': 'an AI assistant\'s tokens: a code with its PKCE verifier, or a refresh token, is its authorization',
+  'POST /oauth/revoke': 'an AI assistant signing itself out: the token is its authorization',
+  'GET /.well-known/oauth-authorization-server': 'where an AI assistant signs its person in: public by design',
+  'GET /.well-known/oauth-protected-resource': 'what the endpoint is: public by design',
+  'GET /.well-known/oauth-protected-resource/mcp': 'what the endpoint is: public by design',
+  ...Object.fromEntries(['/mcp', '/oauth/register', '/oauth/token', '/oauth/revoke', '/.well-known/oauth-authorization-server', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].map(path => [`OPTIONS ${path}`, 'an AI assistant in a browser: the CORS preflight'])),
   ...Object.fromEntries(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map(method => [`${method} /api/*`, 'the app\'s API: a workspace\'s API key, checked before anything else of the request is read (src/convex/keys/http.ts)'])),
 }
 

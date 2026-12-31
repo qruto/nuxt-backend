@@ -22,15 +22,21 @@ const api = (modules: string[]) => write('backend/_generated/api.d.ts', `declare
 
 describe('the build\'s capabilities', () => {
   it('has none but sign-in without a backend file', async () => {
-    expect(await detectCapabilities(app())).toEqual({ billing: false, notifications: false, reports: false, jobs: false, api: [] })
+    expect(await detectCapabilities(app())).toEqual({ billing: false, notifications: false, reports: false, jobs: false, agents: false, api: [] })
   })
 
   it('reads billing and reports from the options backend.ts spells out', async () => {
     app()
     backend('config')
-    expect(await detectCapabilities(root!)).toEqual({ billing: false, notifications: true, reports: false, jobs: false, api: [] })
+    expect(await detectCapabilities(root!)).toEqual({ billing: false, notifications: true, reports: false, jobs: false, agents: false, api: [] })
     backend('{ ...config, billing: { plans }, admin: { reports: true } }')
     expect(await detectCapabilities(root!)).toMatchObject({ billing: true, notifications: true, reports: true })
+  })
+
+  it('reads the assistants from the `agents` key', async () => {
+    app()
+    backend('{ ...config, agents: {} }')
+    expect((await detectCapabilities(root!)).agents).toBe(true)
   })
 
   it('finds the job queue in codegen\'s modules, not in the text of jobs.ts', async () => {

@@ -55,9 +55,9 @@ export type {
   NotifyOptions,
 } from './rules.js'
 
-/** Someone a notification names. `key`: one of the workspace's API keys, by its name. `administrator`: unnamed, to the account they acted on, and to everyone for what they did while acting as an account. `app`: nobody signed in. `erased`: an account since erased. */
+/** Someone a notification names. `key`: one of the workspace's API keys, by its name. `agent`: an AI assistant someone connected, by its name. `administrator`: unnamed, to the account they acted on, and to everyone for what they did while acting as an account. `app`: nobody signed in. `erased`: an account since erased. */
 export interface NotificationParty {
-  kind: 'you' | 'user' | 'key' | 'administrator' | 'app' | 'erased'
+  kind: 'you' | 'user' | 'key' | 'agent' | 'administrator' | 'app' | 'erased'
   name: string | null
 }
 
@@ -311,7 +311,7 @@ const PUSH_ATTEMPTS = 5
 const PUSH_RETRY_MAX_MS = 60 * 60 * 1000
 
 /** The words of a party, when the event names none by name. */
-const ACTOR_WORDS = { you: 'actorSomeone', user: 'actorSomeone', key: 'actorKey', administrator: 'actorAdministrator', app: 'actorApp', erased: 'actorErased' } as const
+const ACTOR_WORDS = { you: 'actorSomeone', user: 'actorSomeone', key: 'actorKey', agent: 'actorAgent', administrator: 'actorAdministrator', app: 'actorApp', erased: 'actorErased' } as const
 
 /** The names of the keys an event is about, as its words show them: people typed them too. */
 function keyNames({ label, labels }: Record<string, string | number | boolean | string[]>): Record<string, string> {

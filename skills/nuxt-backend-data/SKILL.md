@@ -103,6 +103,8 @@ The `storage` key of `defineBackend` changes that: `maxSize`, `accept`, `stripMe
 - In a handler, `ctx.workspace.id` is the key's workspace and `ctx.caller` the key. There is no
   `ctx.user`. Compare `row?.workspaceId` with it and throw `backendError('not_found')`.
 - `returns` is checked, and an undeclared field answers a 500: return named fields, not rows.
+- `tool: true` offers the endpoint to people's AI assistants too, with the `agents` key
+  (`{ destructive: false }` when it only adds). The model reads `summary`, `description` and `fields`.
 - `billing.spendCredits` and a job's `enqueue` charge the key's workspace. Long work answers a job id.
 - `Idempotency-Key`, limits per key, problem documents (RFC 9457) and `/api/v1/openapi.json` are
   built in. Owners and admins manage keys on `/settings` (`<ApiKeySettings>`, `useApiKeys`).
@@ -160,11 +162,11 @@ Several of these are Convex components the app mounts itself: install it, delete
 - [Delete old data on a schedule](https://nuxt-backend.dev/docs/build/data/retention): Keep rows only as long as you need them: a retention rule deletes a table's old rows every night, in small batches, with the files that belong to them. This page also shows how to store a secret token safely.
 - [Run a durable workflow](https://nuxt-backend.dev/docs/build/data/jobs/workflows): Run work of several steps that must all happen, with waits of minutes or days between them. A workflow remembers what is done, survives restarts and deploys, and shows its progress live on a page. Reach for `nuxt-backend/data`.
 - [Migrate data](https://nuxt-backend.dev/docs/build/data/jobs/migrations): Change rows that already exist while the app keeps running: try the migration first, run it in batches, and continue where it stopped. Then make a new field required without blocking the deploy.
-- [Send webhooks](https://nuxt-backend.dev/docs/build/data/jobs/webhooks): Tell a customer's own systems what happened in your app. Name your events, let a workspace add an address, and send: each event is signed, tried again for three days, and kept in a log. Reach for `nuxt-backend/events`.
 - [Background work](https://nuxt-backend.dev/docs/build/data/jobs): Run work after the request is over: once and later, on a schedule, or many jobs a few at a time. Also cache a slow call, and see what the package runs by itself.
 - [Convex](https://nuxt-backend.dev/docs/build/data/convex): Set up Convex, the service that runs your database and functions: the account, the region, development and production, the keys, adding a component, and what it costs.
 - [Write an endpoint](https://nuxt-backend.dev/docs/build/data/api/endpoints): Declare what a program can call with an API key: take input from the address and the body, change data once, charge credits, start long work, refuse a call, and add a version.
 - [Describe your API](https://nuxt-backend.dev/docs/build/data/api/description): Your API writes its own description, an OpenAPI file at /api/v1/openapi.json. Show it as a documentation page, make a client library from it, or keep it private.
+- [Send webhooks](https://nuxt-backend.dev/docs/build/data/api/webhooks): Tell a customer's own systems what happened in your app. Name your events, let a workspace add an address, and send: each event is signed, tried again for three days, and kept in a log. Reach for `nuxt-backend/events`.
 - [Let other programs in](https://nuxt-backend.dev/docs/build/data/api): Give a workspace API keys, so its own scripts and tools can read and change its data. You list what a key may call, and owners and admins make the keys on the settings page.
 <!-- /generated:tasks -->
 

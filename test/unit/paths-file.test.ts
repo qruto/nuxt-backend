@@ -12,7 +12,7 @@ import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 describe('the paths nuxt.config declares', () => {
   it('are each page\'s default path, and the default auth route, when it moves none', () => {
     expect(backendPathsOf(undefined)).toEqual(DEFAULT_BACKEND_PATHS)
-    expect(backendPathsOf({})).toEqual({ auth: '/api/auth', acceptInvitation: '/accept-invitation', keepAccount: '/account/keep', security: '/security', waitlist: '/waitlist', login: '/login', unsubscribe: '/unsubscribe', report: '/report', settings: '/settings', privacy: '/legal/privacy' })
+    expect(backendPathsOf({})).toEqual({ auth: '/api/auth', acceptInvitation: '/accept-invitation', keepAccount: '/account/keep', security: '/security', waitlist: '/waitlist', login: '/login', unsubscribe: '/unsubscribe', report: '/report', settings: '/settings', privacy: '/legal/privacy', connect: '/connect' })
   })
 
   it('default each page to the path the module mounts it at', () => {

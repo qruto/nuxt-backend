@@ -22,7 +22,7 @@ The package guards every part it adds to your app that an outsider can reach. Th
 | Bots signing up, or sending codes to strangers | A bot check before a code is sent | [Stop bots](/docs/build/auth/sign-in/bots) |
 | A stolen or forgotten session | A fresh sign-in before anything lasting, such as deleting the account | [Sessions](/docs/ship/security/access#sessions) |
 | A forged or repeated webhook | The signature is checked first, and each delivery runs once | [Webhooks](/docs/ship/security/webhooks) |
-| A customer's webhook address that leads into a private network | Only public `https` addresses are called, checked again before every request | [Addresses](/docs/build/data/jobs/webhooks#which-addresses-work) |
+| A customer's webhook address that leads into a private network | Only public `https` addresses are called, checked again before every request | [Addresses](/docs/build/data/api/webhooks#which-addresses-work) |
 | A browser choosing its own price, plan or account | The server decides all three. What the browser sends is a hint. | [Checkout](/docs/build/billing/subscriptions/checkout#what-the-server-decides) |
 | Scripted abuse of an endpoint | Rate limits on sign-in, invitations, AI calls and every write | [Rate limits](/docs/ship/security/rate-limits) |
 | A leaked secret | A rotation that signs nobody out | [Rotate secrets](/docs/ship/security/secrets) |

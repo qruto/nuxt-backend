@@ -34,6 +34,7 @@ const COMPOSERS = [
   'useAppShell',
   'useAuthForm',
   'useCancelFlow',
+  'useConnectApp',
   'useConnectionStatus',
   'useConsentPrompt',
   'useContactForm',

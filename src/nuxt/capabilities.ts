@@ -20,6 +20,8 @@ export interface BuildCapabilities {
   reports: boolean
   /** The functions directory has a `jobs` module: the Queue tab. */
   jobs: boolean
+  /** `defineBackend` has an `agents` key, or options the build cannot read: people connect their AI assistants. */
+  agents: boolean
   /** The versions of the API that other programs call, `v1` for the file `v1.ts`: none unless `defineBackend` has an `apiKeys` key, or options the build cannot read. */
   api: string[]
 }
@@ -46,6 +48,7 @@ export async function detectCapabilities(rootDir: string): Promise<BuildCapabili
     notifications: hasBackend,
     reports: hasBackend && setsOption(file, 'admin.reports') !== false,
     jobs: modules ? modules.includes('jobs') : existsSync(join(rootDir, functionsDir, 'jobs.ts')),
+    agents: hasBackend && setsOption(file, 'agents') !== false,
     api: issuesKeys ? readdirSync(join(rootDir, functionsDir)).flatMap(name => API_FILE.exec(name)?.[1] ?? []).sort() : [],
   }
 }

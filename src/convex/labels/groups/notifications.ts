@@ -39,6 +39,7 @@ const NOTIFICATIONS_LABELS = {
   actorApp: 'The app',
   actorErased: 'A former member',
   actorKey: 'An API key',
+  actorAgent: 'An AI assistant',
   workspaceUnnamed: 'a workspace',
   // A kind with no words of its own: an app's kind nobody wrote labels for.
   fallbackTitle: 'New activity',
@@ -52,6 +53,10 @@ const NOTIFICATIONS_LABELS = {
     two_factor_changed: { title: 'Your authenticator app was turned on or off', body: 'If this wasn\'t you, review your security settings right away.' },
     email_changed: { title: 'Your email address changed', body: 'If this wasn\'t you, review your security settings right away.' },
     new_device: { title: 'New sign-in to your account', body: 'A new device signed in. If this wasn\'t you, sign it out in your security settings.' },
+  },
+  agent: {
+    connected: { title: '{app} can now act for you', body: 'You connected it to {workspace}. If this wasn\'t you, disconnect it under Connected apps in your security settings.' },
+    token_reused: { title: '{app} was disconnected', body: 'A copy of its access may be in other hands, so it was cut off. Connect it again if you still use it.' },
   },
   workspace: {
     invitation_accepted: { title: '{actor} joined {workspace}', body: 'They accepted your invitation.' },

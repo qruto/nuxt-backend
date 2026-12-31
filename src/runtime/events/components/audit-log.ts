@@ -47,8 +47,8 @@ export function describeAuditEvent(labels: UseLabelsReturn<'audit'>, event: Audi
   const { t } = labels
   /** Someone an entry names, as a word of the sentence: capitalized as its actor, lower-case inside it. */
   const word = (party: AuditParty, group: 'actors' | 'subjects') =>
-    party.kind === 'key'
-      ? party.name ? t(`${group}.key` as AuditKey, { name: party.name }) : t(`${group}.keyUnnamed` as AuditKey)
+    party.kind === 'key' || party.kind === 'agent'
+      ? party.name ? t(`${group}.${party.kind}` as AuditKey, { name: party.name }) : t(`${group}.${party.kind}Unnamed` as AuditKey)
       : party.kind === 'user' ? party.name ?? t(`${group}.unknown` as AuditKey) : t(`${group}.${party.kind}` as AuditKey)
   /** A role, by its label, or as it came: a role of the app's own. */
   const roleWord = (role: string) => role.split(',').map(part => valueLabel(labels, 'audit', 'roles', part.trim())).join(', ')

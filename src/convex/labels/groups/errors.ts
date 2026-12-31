@@ -85,6 +85,7 @@ const ERROR_LABELS = {
   invalid_input_no_password: 'This app signs in with codes and passkeys: there is no password to reset.',
   invalid_input_comment: 'That comment is too long. Keep it to 500 characters.',
   invalid_input_reason: 'Give a reason.',
+  invalid_input_connect_expired: 'This request ran out. Go back to your assistant and connect it again.',
   invalid_input_digitalConsent: 'Tick the box first: your purchase starts at once, so we need your agreement to that.',
   invalid_input_goodFaith: 'Confirm that your report is accurate and made in good faith.',
   // A plan's lifecycle with nothing to act on: what the subscription already is.
@@ -139,6 +140,7 @@ const ERROR_LABELS = {
   // A preview, or a deployment whose BACKEND_ENVIRONMENT is unset or mistyped, refuses the same.
   not_ready_refund_pending: 'A refund of this order is on its way, so this request refunded nothing. Try again later.',
   not_ready_refund_pending_until: 'A refund of this order is on its way, so this request refunded nothing. Try again after {date}.',
+  not_ready_connected_apps_full: 'You have as many connected apps as an account can. Disconnect one you no longer use, then try again.',
   not_ready_environment: 'This is turned off on this deployment.',
   // A provider's refusal may pass on a retry; the other reasons need the deployment fixed.
   unavailable: 'This isn\'t available right now. Try again shortly.',

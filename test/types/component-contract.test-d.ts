@@ -75,6 +75,9 @@ interface Slots {
   // No slots: the button and the card render their parts by registered name.
   WithdrawalButton: Record<never, never>
   ReferralCard: Record<never, never>
+  // No slots: a consent page reads the same in every app, and the list of connected apps is swapped whole.
+  ConnectApp: Record<never, never>
+  ConnectedApps: Record<never, never>
   // No slots: the gift form and the gift lists are swapped whole.
   GiftForm: Record<never, never>
   GiftList: Record<never, never>

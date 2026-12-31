@@ -376,7 +376,7 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
     expect(target.searchParams.get('redirect')).toBe('/members-only')
   })
 
-  it('serves no agent endpoint and no OAuth discovery: the end-user MCP waits for the next release', async () => {
+  it('serves no endpoint for AI assistants and no OAuth discovery: its backend has no `agents`', async () => {
     for (const path of ['/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server']) {
       expect((await fetch(path)).status, path).toBe(404)
     }

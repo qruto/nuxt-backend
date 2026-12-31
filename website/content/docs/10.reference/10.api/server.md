@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/server"
-description: "The exports of nuxt-backend/server, as TypeScript: backendError, getBackendError, verifyHuman and 44 more."
+description: "The exports of nuxt-backend/server, as TypeScript: backendError, getBackendError, verifyHuman and 45 more."
 kind: reference
 navigation:
   title: "nuxt-backend/server"
@@ -17,7 +17,7 @@ navigation:
 Build the error for a refusal: `throw backendError('forbidden', { reason: 'role' })`. The data is checked against the code's validator, so a throw site cannot send a field the catalog does not list.
 
 ```ts
-function backendError<C extends 'unavailable' | 'unauthenticated' | 'forbidden' | …>(code: C, ...args: BackendErrorArgs<C>): ConvexError<BackendErrorPayload<C>>
+function backendError<C extends 'no_workspace' | 'unavailable' | 'unauthenticated' | …>(code: C, ...args: BackendErrorArgs<C>): ConvexError<BackendErrorPayload<C>>
 ```
 
 ### getBackendError()
@@ -176,7 +176,7 @@ const BACKEND_ERRORS: {
 The package's default rate limits.
 
 ```ts
-const DEFAULT_LIMITS: { emailOtp, emailOtpClient, emailOtpGlobal, emailOtpAttempt, emailChange, billingSync, ai, aiBudget, aiGlobal, admin, invitation, invitationGlobal, workspaceCreate, accountDelete, passkeySignIn, passkeySignInGlobal, signUpOtpGlobal, inviteCheck, inviteCheckGlobal, waitlistJoin, waitlistJoinGlobal, contact, contactGlobal, inboundMail, inboundMailRecipient, inboundMailGlobal, report, reportGlobal, reportAnonymousGlobal, write, upload, apiKey, apiWorkspace, apiKeyCreate }
+const DEFAULT_LIMITS: { emailOtp, emailOtpClient, emailOtpGlobal, emailOtpAttempt, emailChange, billingSync, ai, aiBudget, aiGlobal, admin, invitation, invitationGlobal, workspaceCreate, accountDelete, passkeySignIn, passkeySignInGlobal, signUpOtpGlobal, inviteCheck, inviteCheckGlobal, waitlistJoin, waitlistJoinGlobal, contact, contactGlobal, inboundMail, inboundMailRecipient, inboundMailGlobal, report, reportGlobal, reportAnonymousGlobal, write, upload, apiKey, apiWorkspace, apiKeyCreate, agentRequest, agentCall }
 ```
 
 ## Types
@@ -221,13 +221,13 @@ A program's call.
 
 ```ts
 interface ProgramCaller {
-  kind: 'key'
-  id: string // The key's id
-  name: string // The name its workspace gave it
+  kind: 'key' | 'agent' // `key`: a workspace's API key
+  id: string // The id of the key, or of the connection
+  name: string // The name its workspace gave the key
   workspace: { id: string, slug: string, name: string } // The one workspace it works in
   // What it may do, each a name of `permissions` in `defineBackend`
   permissions: readonly string[]
-  userId: string // The account behind it, who made the key
+  userId: string // The account behind it
 }
 ```
 
@@ -379,12 +379,16 @@ Who calls an endpoint, as its handler reads it.
 
 ```ts
 interface EndpointCaller {
-  caller: Pick<ProgramCaller, 'kind' | 'id' | 'name'> // The program that calls
+  // The program that calls
+  caller: { kind: 'key', id: string, name: string } | {
+    kind: 'agent'
+    id: string
+    name: string
+    userId: string
+  }
   workspace: { id: string, slug: string, name: string } // The workspace it works in
 }
 ```
-
-Uses [`ProgramCaller`](#programcaller).
 
 ### EndpointQueryCtx
 
@@ -418,7 +422,7 @@ interface QueryEndpointOptions<Args extends PropertyValidators, Returns extends 
 }
 ```
 
-Uses [`EndpointDefinition`](#endpointdefinition), [`EndpointQueryCtx`](#endpointqueryctx).
+Uses [`EndpointDefinition`](#endpointdefinition), [`EndpointQueryCtx`](#endpointqueryctx), [`ToolHints`](#toolhints).
 
 ### MutationEndpointOptions
 
@@ -428,14 +432,14 @@ What `key.mutation` takes.
 interface MutationEndpointOptions<Args extends PropertyValidators, Returns extends GenericValidator> extends EndpointDefinition {
   args: Args // What it takes
   returns: Returns // What it answers
-  // A limit it spends per caller, a name of `limits`, beside the `apiKey` and `apiWorkspace` ones
-  // every call spends
+  // A limit it spends, a name of `limits`, counted per API key, and per person for their AI
+  // assistants together
   limit?: string
   handler: (ctx: EndpointMutationCtx, args: ObjectType<Args>) => Infer<Returns> | Promise<Infer<Returns>>
 }
 ```
 
-Uses [`EndpointDefinition`](#endpointdefinition), [`EndpointMutationCtx`](#endpointmutationctx).
+Uses [`EndpointDefinition`](#endpointdefinition), [`EndpointMutationCtx`](#endpointmutationctx), [`ToolHints`](#toolhints).
 
 ### KeyBuilder
 
@@ -523,7 +527,21 @@ interface EndpointDefinition {
   fields?: Readonly<Record<string, string>>
   // A feature the workspace's plan must include, matched as `billing.requireFeature` matches it
   feature?: string
-  tool?: true // Offer it to people's AI assistants as a tool too
+  tool?: true | ToolHints // Offer it to people's AI assistants as a tool too
+}
+```
+
+Uses [`ToolHints`](#toolhints).
+
+### ToolHints
+
+What an assistant can't tell from a method and a path.
+
+```ts
+interface ToolHints {
+  destructive?: boolean // `false` when all it can do is add something
+  // `true` when it reaches people or services outside the app. Default `false`
+  openWorld?: boolean
 }
 ```
 
@@ -541,7 +559,7 @@ interface Endpoint<Kind extends 'query' | 'mutation' = 'query' | 'mutation'> ext
 }
 ```
 
-Uses [`EndpointDefinition`](#endpointdefinition).
+Uses [`EndpointDefinition`](#endpointdefinition), [`ToolHints`](#toolhints).
 
 ### ApiEndpoints
 
@@ -567,13 +585,13 @@ interface ApiRouteDescription {
   permission: string
   write: boolean // Whether it changes something
   feature?: string
-  tool?: true
+  tool?: true | ToolHints
   input: JsonSchema // What it takes, path, query and body together
   output: JsonSchema // What it answers
 }
 ```
 
-Uses [`JsonSchema`](#jsonschema).
+Uses [`ToolHints`](#toolhints), [`JsonSchema`](#jsonschema).
 
 ### Register
 
@@ -702,6 +720,9 @@ interface BackendOptions {
   ai?: AiOptions // AI
   referrals?: ReferralsOptions // Referrals
   presence?: PresenceOptions // Who is here
+  // AI assistants: with the key, people connect Claude, ChatGPT, Cursor and other MCP clients to
+  // the app, each to one workspace and with the `permissions` they allow
+  agents?: AgentsOptions
   apiKeys?: ApiKeysOptions // API keys, so other programs can call this app
   // Outgoing webhooks: the events your app tells its customers' own systems about
   webhooks?: WebhooksOptions
@@ -710,7 +731,7 @@ interface BackendOptions {
 }
 ```
 
-Uses [`AppLabels`](/docs/reference/api/email#applabels), [`BackendHooks`](#backendhooks), [`LimitsOptions`](#limitsoptions), [`AuthOptions`](/docs/reference/api/auth#authoptions), [`AccountOptions`](/docs/reference/api/auth#accountoptions), [`AdminOptions`](/docs/reference/api/auth#adminoptions), [`EmailOptions`](/docs/reference/api/email#emailoptions), [`NotificationsOptions`](/docs/reference/api/email#notificationsoptions), [`EventsOptions`](/docs/reference/api/events#eventsoptions), [`AccessOptions`](/docs/reference/api#accessoptions), [`StorageOptions`](/docs/reference/api/data#storageoptions), [`BillingOptions`](/docs/reference/api/billing#billingoptions), [`AiOptions`](/docs/reference/api/ai#aioptions), [`ReferralsOptions`](/docs/reference/api/billing#referralsoptions), [`PresenceOptions`](/docs/reference/api/data#presenceoptions), [`ApiKeysOptions`](#apikeysoptions), [`WebhooksOptions`](/docs/reference/api/events#webhooksoptions).
+Uses [`AppLabels`](/docs/reference/api/email#applabels), [`BackendHooks`](#backendhooks), [`LimitsOptions`](#limitsoptions), [`AuthOptions`](/docs/reference/api/auth#authoptions), [`AccountOptions`](/docs/reference/api/auth#accountoptions), [`AdminOptions`](/docs/reference/api/auth#adminoptions), [`EmailOptions`](/docs/reference/api/email#emailoptions), [`NotificationsOptions`](/docs/reference/api/email#notificationsoptions), [`EventsOptions`](/docs/reference/api/events#eventsoptions), [`AccessOptions`](/docs/reference/api#accessoptions), [`StorageOptions`](/docs/reference/api/data#storageoptions), [`BillingOptions`](/docs/reference/api/billing#billingoptions), [`AiOptions`](/docs/reference/api/ai#aioptions), [`ReferralsOptions`](/docs/reference/api/billing#referralsoptions), [`PresenceOptions`](/docs/reference/api/data#presenceoptions), [`AgentsOptions`](/docs/reference/api/auth#agentsoptions), [`ApiKeysOptions`](#apikeysoptions), [`WebhooksOptions`](/docs/reference/api/events#webhooksoptions).
 
 ### Backend
 

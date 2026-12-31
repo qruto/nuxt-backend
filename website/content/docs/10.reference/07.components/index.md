@@ -99,6 +99,8 @@ This table is generated from the rows that the contract tests check. It gives ea
 | `<WaitlistForm>` | `data-waitlist` | `waitlist` | `join`, `verify`, `status` | `joined`, `signed-in`, `left`, `error` | ready, verify-code, waitlisted, pending, error |
 | `<ProfileSettings>` | `data-profile` | `profile` | `identity`, `name`, `email`, `language`, `preferences`, `footer` | `name-saved`, `email-changed`, `error` | ready, confirm-current, pending, error |
 | `<SecuritySettings>` | `data-security` | `security` | `passkeys`, `passkey`, `two-factor`, `sessions`, `session`, `alerts`, `danger`, `footer` | `passkey-added`, `passkey-removed`, `two-factor-enabled`, `two-factor-disabled`, `session-revoked`, `sessions-revoked`, `signed-out`, `error` | ready, loading, pending, error |
+| `<ConnectApp>` | `data-connect` | `connect` | none | `allowed`, `declined`, `error` | loading, ready, pending, allowed, declined, returned, refused, error |
+| `<ConnectedApps>` | `data-connected-apps` | `connectedApps` | none | `disconnected`, `error` | loading, empty, ready, pending, error |
 | `<AcceptInvitation>` | `data-invitation` | `invitation` | `loading`, `ready`, `accepted`, `declined`, `missing`, `error` | `accepted`, `declined`, `error` | loading, ready, pending, accepted, declined, missing, error |
 | `<JoinWorkspace>` | `data-invitation` | `invitation` | `loading`, `ready`, `joined`, `member`, `closed`, `error` | `joined`, `error` | loading, ready, refused, pending, joined, member, closed, error |
 | `<ApiKeySettings>` | `data-api-keys` | `apiKeys` | `header`, `key` | `created`, `updated`, `replaced`, `revoked`, `error` | ready, empty, pending, error, refused |
@@ -159,6 +161,8 @@ Each component has a section on its family's page: the page that renders it, its
 | [`<OnboardingFlow>`](/docs/reference/components/account#onboardingflow) | Account | The first run a new account sees once, at `/welcome`, as a few short steps. |
 | [`<ActivationChecklist>`](/docs/reference/components/account#activationchecklist) | Account | A checklist of the first tasks that lead to value, for a page of your app. |
 | [`<HowDidYouHear>`](/docs/reference/components/account#howdidyouhear) | Account | Asks one optional question after sign-up, "How did you hear about us?", with a Skip button. |
+| [`<ConnectApp>`](/docs/reference/components/account#connectapp) | Account | Where a person allows an AI assistant to use the app for them, or refuses it. |
+| [`<ConnectedApps>`](/docs/reference/components/account#connectedapps) | Account | The AI assistants a person connected to the app, each with the workspace it works in, what it may do, when it last did something, and a button that ends its access at once. |
 | [`<AccountData>`](/docs/reference/components/account#accountdata) | Account | The account's data rights: download everything the app keeps about it, or delete it. |
 | [`<WorkspaceSettings>`](/docs/reference/components/workspaces#workspacesettings) | Workspaces and admin | Lists, creates and switches workspaces (`WorkspaceList`), manages the members (`WorkspaceMembers`), the invite link (`WorkspaceInviteLink`) and the plan (`WorkspaceBilling`), and tops up credits (`WorkspaceCredits`). |
 | [`<AcceptInvitation>`](/docs/reference/components/workspaces#acceptinvitation) | Workspaces and admin | Where an invited person accepts or declines a workspace invitation. |

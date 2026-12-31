@@ -78,7 +78,7 @@ Production needs three things from you:
   :::
 
   :::card{icon="i-pixelarticons-avatar-circle" title="Accounts" to="/docs/build/auth/accounts"}
-  Profiles, [passkeys and devices](/docs/build/auth/accounts#manage-passkeys-and-sessions), [export and deletion](/docs/build/auth/accounts/data), and [consents](/docs/build/auth/accounts/consents).
+  Profiles, [passkeys and devices](/docs/build/auth/accounts#manage-passkeys-and-sessions), [export and deletion](/docs/build/auth/accounts/data), [consents](/docs/build/auth/accounts/consents), and [AI assistants](/docs/build/auth/accounts/assistants) people connect.
   :::
 
   :::card{icon="i-pixelarticons-users" title="Workspaces" to="/docs/build/auth/workspaces"}

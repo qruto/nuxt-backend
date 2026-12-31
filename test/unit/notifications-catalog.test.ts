@@ -120,7 +120,7 @@ describe('the notification kinds', () => {
   })
 
   it('list a billing feature\'s kinds for choosing once the deployment used it, or as the app\'s kinds say', () => {
-    const none = { gifts: false, passes: false, trialPasses: false, referrals: false }
+    const none = { gifts: false, passes: false, trialPasses: false, referrals: false, agents: false }
     const listed = (features: typeof none | null, kinds: ReadonlySet<string> | null = null) => Object.keys(NOTIFICATION_KINDS).filter(type => listedKind(type, kinds, features))
     expect(listed(none)).not.toEqual(expect.arrayContaining(['billing.trial_pass_started']))
     for (const type of listed(none)) expect(type, type).not.toMatch(/^(?:gift|referral)\./)

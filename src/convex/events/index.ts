@@ -85,12 +85,13 @@ export interface AuditParty {
   /**
    * `you`: the reader. `user`: another account, by its name.
    * `key`: one of the workspace's API keys, by its name.
+   * `agent`: an AI assistant someone connected, by its name.
    * `administrator`: an administrator, unnamed to the account they acted on.
    * `app`: nobody signed in (a webhook, a job). `erased`: an account since
    * erased.
    */
-  kind: 'you' | 'user' | 'key' | 'administrator' | 'app' | 'erased'
-  /** The account's id, or `key:` and the key's. An erased account's is a random mark that says nothing about it and tells it from another; `null` for `administrator` and `app`. */
+  kind: 'you' | 'user' | 'key' | 'agent' | 'administrator' | 'app' | 'erased'
+  /** The account's id, or `key:` and the key's, or `agent:` and the connection's. An erased account's is a random mark that says nothing about it and tells it from another; `null` for `administrator` and `app`. */
   id: string | null
   name: string | null
 }
@@ -278,10 +279,21 @@ async function actorOf(ctx: AuditCtx): Promise<BackendEventActor | null> {
   }
 }
 
+/**
+ * The account an event is about when it names none: whoever acted. What an
+ * assistant did is about the person it acts for, who reads it in their own
+ * activity; what an API key did is about no account.
+ */
+function aboutOf(ctx: AuditCtx, actor: BackendEventActor | null): string | undefined {
+  if (!actor) return undefined
+  if (!isCallerKey(actor.userId)) return actor.userId
+  const program = programOf(ctx)
+  return program?.kind === 'agent' && callerKey(program) === actor.userId ? program.userId : undefined
+}
+
 /** The row an input becomes: every id resolved, and nothing left `undefined`. */
-function rowOf(event: BackendEventInput<BackendEventType | AppEventType>, actor: BackendEventActor | null): EventRow {
-  // What a program does is about no account, unless the event names one.
-  const subjectId = event.subjectId === undefined && actor && !isCallerKey(actor.userId) ? actor.userId : event.subjectId ?? undefined
+function rowOf(ctx: AuditCtx, event: BackendEventInput<BackendEventType | AppEventType>, actor: BackendEventActor | null): EventRow {
+  const subjectId = event.subjectId === undefined ? aboutOf(ctx, actor) : event.subjectId ?? undefined
   const fields: EventRow = {
     type: event.type,
     actorId: actor?.userId,
@@ -345,7 +357,7 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
 
   const recordBackendEvent: Audit['recordBackendEvent'] = async (ctx, event, late?: LateRecord) => {
     const actor = event.actor === undefined ? await actorOf(ctx) : event.actor
-    const row = rowOf(event as BackendEventInput<BackendEventType | AppEventType>, actor)
+    const row = rowOf(ctx, event as BackendEventInput<BackendEventType | AppEventType>, actor)
     const problem = eventProblem(row)
     if (problem) throw backendError('invalid_input', { field: problem.field, reason: problem.reason }, `[nuxt-backend] recordBackendEvent: ${problem.field} must be ${problem.reason}.`)
     const forwardTo = await forward(row.type)

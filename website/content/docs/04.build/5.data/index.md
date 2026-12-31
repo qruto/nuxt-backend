@@ -112,7 +112,7 @@ Work that nobody has to wait for:
   Change rows that already exist while the app keeps running.
   :::
 
-  :::card{icon="i-pixelarticons-send" title="Send webhooks" to="/docs/build/data/jobs/webhooks"}
+  :::card{icon="i-pixelarticons-send" title="Send webhooks" to="/docs/build/data/api/webhooks"}
   Tell a customer's own systems what happened in your app.
   :::
 

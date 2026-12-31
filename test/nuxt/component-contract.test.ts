@@ -179,6 +179,13 @@ const world = {
   waitlistPlace: ref<Record<string, unknown> | undefined>(undefined),
   waitlistPending: ref(false),
   waitlistError: ref<Failure | null>(null),
+  // An AI assistant's request on the consent page: how its check and the person's answer go. `hang` never settles.
+  connectReview: ref<'hang' | 'ask' | 'return' | 'refuse' | 'fail'>('ask'),
+  connectAnswer: ref<'hang' | 'ok'>('hang'),
+  // The assistants the person connected.
+  connectedApps: ref<Array<Record<string, unknown>> | undefined>(undefined),
+  connectedLoading: ref(false),
+  connectedError: ref<Failure | null>(null),
   // How this browser last signed in: the method whose button carries the mark.
   loginLastMethod: ref<string | null>('passkey'),
   loginPending: ref(false),
@@ -780,6 +787,39 @@ const ACTIVATION = {
   readOnly: false,
 }
 
+/** The consent page's three calls, as the world says they go; their references stand for `api.agents.*`. */
+const reviewRef = { name: 'reviewConnection' }
+const approveRef = { name: 'approveConnection' }
+const declineRef = { name: 'declineConnection' }
+const CONNECT_REQUEST = { app: { name: 'Claude', host: 'claude.ai' }, redirect: { host: 'claude.ai', local: false } }
+const reviewConnection = vi.fn(async () => {
+  if (world.connectReview.value === 'hang') return never()
+  if (world.connectReview.value === 'fail') throw backendError('unavailable', { service: 'backend', reason: 'down' }, 'It failed.')
+  if (world.connectReview.value === 'refuse') return { kind: 'refused', reason: 'unknown_app' }
+  if (world.connectReview.value === 'return') return { kind: 'return', ...CONNECT_REQUEST, url: 'https://claude.ai/callback?error=invalid_scope' }
+  return {
+    kind: 'ask',
+    ...CONNECT_REQUEST,
+    requestId: 'req_1',
+    permissions: [{ name: 'photos:read', label: 'See your photos' }, { name: 'photos:write', label: 'Add and change photos' }],
+    workspaces: [{ id: 'ws1', name: 'Personal', permissions: ['photos:read', 'photos:write'] }, { id: 'ws2', name: 'Acme', permissions: ['photos:read'] }],
+  }
+})
+const answerConnection = vi.fn(async (): Promise<{ url: string }> => {
+  if (world.connectAnswer.value === 'hang') return never()
+  return { url: 'https://claude.ai/callback?code=1' }
+})
+/** The assistants the person connected, as `useConnectedApps` reads them. */
+const connectedApps = {
+  apps: computed(() => world.connectedApps.value),
+  address: computed(() => 'https://app.example/mcp'),
+  isLoading: computed(() => world.connectedLoading.value),
+  isReady: computed(() => world.connectedApps.value !== undefined),
+  isPending: computed(() => false),
+  error: computed(() => world.connectedError.value),
+  disconnect: vi.fn(never),
+}
+
 /** The question's state, as `useHowDidYouHear` keeps it, driven by the world. */
 const sourceDone = ref(false)
 async function keepSource(): Promise<null> {
@@ -809,9 +849,9 @@ const sourceQuestion = {
 }
 
 /** Every action a component can start, each a mock: a second press of a busy button must call none of them. */
-const ACTIONS = [notifications, billing, credits, auth, admin, organization, inviteLink, orders, usage, gifts, loginFlow, waitlistFlow, consents, emailChange, passkeys, sessions, reauthentication, sourceQuestion]
+const ACTIONS = [notifications, billing, credits, auth, admin, organization, inviteLink, orders, usage, gifts, loginFlow, waitlistFlow, consents, emailChange, passkeys, sessions, reauthentication, sourceQuestion, connectedApps]
   .flatMap(composable => Object.entries(composable as Record<string, unknown>))
-  .concat([['checkoutLink', checkoutLink], ['portalSession', portalSession], ['submitContact', submitContact], ['completeOnboarding', completeOnboarding], ['dismissActivation', dismissActivation], ['joinWorkspace', joinWorkspace]])
+  .concat([['checkoutLink', checkoutLink], ['portalSession', portalSession], ['submitContact', submitContact], ['completeOnboarding', completeOnboarding], ['dismissActivation', dismissActivation], ['joinWorkspace', joinWorkspace], ['answerConnection', answerConnection]])
   .filter((entry): entry is [string, ReturnType<typeof vi.fn>] => vi.isMockFunction(entry[1]))
 
 vi.mock('../../src/runtime/billing/composables/use-billing', async importOriginal => ({
@@ -868,6 +908,12 @@ vi.mock('../../src/runtime/auth/composables/use-sessions', async importOriginal 
   ...await importOriginal<Record<string, unknown>>(),
   useSessions: () => sessions,
 }))
+vi.mock('../../src/runtime/auth/composables/use-connected-apps', () => ({ useConnectedApps: () => connectedApps }))
+// Where the consent page sends the browser once the person answered: nowhere here.
+vi.mock('../../src/runtime/core/utils/open-url', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), leaveTo: () => {} }))
+vi.mock('../../src/runtime/core/utils/session-gate', () => ({
+  useSessionGate: () => ({ signedOut: computed(() => !world.authed.value), authLoading: computed(() => world.authLoading.value) }),
+}))
 vi.mock('../../src/runtime/auth/composables/use-reauthentication', () => ({
   useReauthentication: () => reauthentication,
   useDialogTurn: () => ({ active: computed(() => true), outcome: () => null }),
@@ -881,7 +927,7 @@ vi.mock('../../src/runtime/flags/composables/use-flags', async importOriginal =>
 // The billing links' own seams: the namespace, who may manage, the checkout and the portal action.
 vi.mock('../../src/runtime/core/utils/reader', () => ({ claimsRefreshed: shallowRef(0), useReaderKey: () => computed(() => 'u1:') }))
 vi.mock('../../src/runtime/core/utils/namespace', () => ({
-  useBackendNamespace: () => ({ createPortal: {}, submitContactMessage: contactRef, getCancelFlow: cancelFlowRef, previewInviteLink: previewLinkRef, joinWorkspace: joinRef }),
+  useBackendNamespace: () => ({ createPortal: {}, submitContactMessage: contactRef, getCancelFlow: cancelFlowRef, previewInviteLink: previewLinkRef, joinWorkspace: joinRef, reviewConnection: reviewRef, approveConnection: approveRef, declineConnection: declineRef }),
   withoutWarning: <T>(_name: string, setup: () => T) => setup(),
   // The shell's seams: finishing the first run, the checklist, and a catalog that sells a plan.
   useApiNamespace: (name: string) => ({ account: { completeOnboarding: completeRef, getConsentTerms: consentTermsRef }, audit: { getActivation: activationRef, dismissActivation: dismissRef }, billing: { getPricing: {} }, referrals: {} } as Record<string, unknown>)[name],
@@ -922,8 +968,8 @@ vi.mock('@vueuse/core', async importOriginal => ({
 }))
 vi.mock('nuxt-convex-module/client', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
-  useAction: (reference: unknown) => (reference === contactRef ? submitContact : portalSession),
-  useMutation: (reference: unknown) => (reference === completeRef ? completeOnboarding : reference === joinRef ? joinWorkspace : dismissActivation),
+  useAction: (reference: unknown) => (reference === contactRef ? submitContact : reference === reviewRef ? reviewConnection : portalSession),
+  useMutation: (reference: unknown) => (reference === completeRef ? completeOnboarding : reference === joinRef ? joinWorkspace : reference === approveRef || reference === declineRef ? answerConnection : dismissActivation),
 }))
 vi.mock('../../src/runtime/data/composables/use-upload-queue', () => ({ useUploadQueue: uploadQueue }))
 
@@ -965,6 +1011,11 @@ const ADMIN_USERS = [
 const ADMIN_WORKSPACES = [
   { id: 'w1', name: 'Acme', slug: 'acme', logo: null, createdAt: Date.parse('2026-08-01') },
   { id: 'w2', name: 'Globex', slug: 'globex', logo: null, createdAt: Date.parse('2026-07-01') },
+]
+// One assistant in two workspaces: the workspace tells their "Disconnect" buttons apart.
+const CONNECTED_APPS = [
+  { id: 'con_1', app: { name: 'Claude', host: 'claude.ai' }, workspace: { id: 'ws1', name: 'Personal' }, permissions: [{ name: 'photos:read', label: 'See your photos' }], connectedAt: Date.parse('2026-08-01T10:00:00.000Z'), lastUsedAt: Date.parse('2026-08-02T10:00:00.000Z'), expiresAt: Date.parse('2099-01-01') },
+  { id: 'con_2', app: { name: 'Claude', host: null }, workspace: { id: 'ws2', name: 'Acme' }, permissions: [], connectedAt: Date.parse('2026-07-01T10:00:00.000Z'), lastUsedAt: Date.parse('2026-07-01T10:00:00.000Z'), expiresAt: Date.parse('2099-01-01') },
 ]
 const INVITATION = { id: 'inv_1', workspaceName: 'Acme', inviterEmail: 'grace@example.com', role: 'member', status: 'pending' }
 
@@ -1071,6 +1122,11 @@ function reset(): void {
   world.sessionsList.value = SESSIONS
   world.sessionsLoading.value = false
   world.sessionsError.value = null
+  world.connectReview.value = 'ask'
+  world.connectAnswer.value = 'hang'
+  world.connectedApps.value = CONNECTED_APPS
+  world.connectedLoading.value = false
+  world.connectedError.value = null
   world.reauthRequired.value = false
   world.reauthStep.value = 'choose'
   world.reauthPending.value = false
@@ -1113,6 +1169,10 @@ interface Staging {
 const click = (selector: string) => async (wrapper: VueWrapper) => {
   await wrapper.find(selector).trigger('click')
   await nextTick()
+}
+const submit = (selector: string) => async (wrapper: VueWrapper) => {
+  await wrapper.find(selector).trigger('submit')
+  await flushPromises()
 }
 const marker = (name: string) => () => h('i', { 'data-slot': name })
 /** The app's own content in a shell slot: it carries the shell's hook, as the app's markup around it does not need to. */
@@ -1194,6 +1254,41 @@ const STAGING: Record<ContractedComponent, Staging> = {
           world.sessionsError.value = failure()
         },
         shows: '[data-security="sessions-error"]',
+      },
+    },
+  },
+  ConnectApp: {
+    props: { query: '?client_id=claude' },
+    states: {
+      loading: { before: () => (world.connectReview.value = 'hang'), shows: '[data-connect="note"][role="status"]' },
+      ready: { shows: '[data-connect="permissions"] [data-connect="permission"] input[type="checkbox"]' },
+      pending: { busy: '[data-connect="allow"]', shows: '[data-connect="root"][aria-busy="true"]' },
+      allowed: { before: () => (world.connectAnswer.value = 'ok'), after: submit('[data-connect="form"]'), shows: '[data-connect="note"][role="status"]', absent: ['[data-connect="allow"]', '[data-connect="deny"]'] },
+      declined: { before: () => (world.connectAnswer.value = 'ok'), after: click('[data-connect="deny"]'), shows: '[data-connect="note"][role="status"]', absent: ['[data-connect="allow"]', '[data-connect="deny"]'] },
+      returned: { before: () => (world.connectReview.value = 'return'), shows: '[data-connect="note"][role="alert"]', absent: ['[data-connect="allow"]'] },
+      refused: { before: () => (world.connectReview.value = 'refuse'), shows: '[data-connect="note"][role="alert"]', absent: ['[data-connect="allow"]', '[data-connect="back"]'] },
+      error: { before: () => (world.connectReview.value = 'fail'), shows: '[data-connect="note"][role="alert"]', absent: ['[data-connect="allow"]'] },
+    },
+  },
+  ConnectedApps: {
+    props: { confirm: () => true },
+    states: {
+      loading: {
+        before: () => {
+          world.connectedApps.value = undefined
+          world.connectedLoading.value = true
+        },
+        shows: '[data-connected-apps="note"][role="status"]',
+      },
+      empty: { before: () => (world.connectedApps.value = []), shows: '[data-connected-apps="note"][role="status"]' },
+      ready: { shows: '[data-connected-apps="app"] [data-connected-apps="disconnect"]' },
+      pending: { busy: '[data-connected-apps="disconnect"]', shows: '[data-connected-apps="root"][aria-busy="true"]' },
+      error: {
+        before: () => {
+          world.connectedApps.value = undefined
+          world.connectedError.value = failure()
+        },
+        shows: '[data-connected-apps="note"][role="alert"]',
       },
     },
   },

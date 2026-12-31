@@ -419,20 +419,20 @@ describe('the billing features the channel list reads', () => {
   test('are off until the deployment sold a gift, ran a pass, started a reverse trial or claimed a referral', async () => {
     const backend = convexTest({ schema, modules: component.modules })
     const features = () => backend.query(api.notifications.features, {})
-    expect(await features()).toEqual({ gifts: false, passes: false, trialPasses: false, referrals: false })
+    expect(await features()).toEqual({ agents: false, gifts: false, passes: false, trialPasses: false, referrals: false })
     const now = Date.now()
     // A reverse trial: a pass with no purchaser.
     await backend.run(async ctx => void await ctx.db.insert('billingGifts', { recipientEmail: 'ada@example.com', purchaserUserId: '', productIds: ['p'], status: 'trial', plan: 'pro', createdAt: now, passStartedAt: now, passEndsAt: now + 1000, reverseTrial: true }))
-    expect(await features()).toEqual({ gifts: false, passes: true, trialPasses: true, referrals: false })
+    expect(await features()).toEqual({ agents: false, gifts: false, passes: true, trialPasses: true, referrals: false })
     await backend.run(async ctx => void await ctx.db.insert('billingGifts', { recipientEmail: 'grace@example.com', purchaserUserId: 'u1', productIds: ['p'], status: 'pending', createdAt: now }))
     await backend.run(async ctx => void await ctx.db.insert('referrals', { code: 'ADA00000', referrerId: 'u1', referredId: 'u2', state: 'claimed', terms: { holdMs: 1, caps: { perReferrer: null, perMonth: null } }, claimedAt: now }))
-    expect(await features()).toEqual({ gifts: true, passes: true, trialPasses: true, referrals: true })
+    expect(await features()).toEqual({ agents: false, gifts: true, passes: true, trialPasses: true, referrals: true })
   })
 
   test('count a pass that ended', async () => {
     const backend = convexTest({ schema, modules: component.modules })
     const now = Date.now()
     await backend.run(async ctx => void await ctx.db.insert('billingGifts', { recipientEmail: '', purchaserUserId: '', productIds: ['p'], status: 'reward', plan: 'pro', createdAt: now, passStartedAt: now, passEndsAt: now + 1000, passEndedAt: now + 1000 }))
-    expect(await backend.query(api.notifications.features, {})).toEqual({ gifts: false, passes: true, trialPasses: false, referrals: false })
+    expect(await backend.query(api.notifications.features, {})).toEqual({ agents: false, gifts: false, passes: true, trialPasses: false, referrals: false })
   })
 })

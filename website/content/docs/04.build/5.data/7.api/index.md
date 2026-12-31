@@ -152,5 +152,6 @@ It also has `create`, `replace` and `update`. Run those through [`withReauthenti
 
 - [Write an endpoint](/docs/build/data/api/endpoints): input, writes, credits, errors and versions.
 - [Describe your API](/docs/build/data/api/description): the file that documentation and client libraries are made from.
+- [Send webhooks](/docs/build/data/api/webhooks): the other way, your app tells a customer's system what happened.
 - [Workspaces](/docs/build/auth/workspaces): who is an owner or an admin.
 - [`<ApiKeySettings>`](/docs/reference/components/workspaces#apikeysettings): its props, slots and events.

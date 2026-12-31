@@ -21,7 +21,7 @@ const lowerFirst = text => text.replace(/^([A-Z])(?=[a-z])/, first => first.toLo
 
 /** The family pages, each with the components it documents, in registry order. */
 export const FAMILY_PAGES = {
-  account: ['AuthForm', 'WaitlistForm', 'ConsentPrompt', 'ReauthenticateDialog', 'ProfileSettings', 'SecuritySettings', 'AccountData', 'OnboardingFlow', 'ActivationChecklist', 'HowDidYouHear'],
+  account: ['AuthForm', 'WaitlistForm', 'ConsentPrompt', 'ReauthenticateDialog', 'ProfileSettings', 'SecuritySettings', 'AccountData', 'ConnectApp', 'ConnectedApps', 'OnboardingFlow', 'ActivationChecklist', 'HowDidYouHear'],
   workspaces: ['WorkspaceSettings', 'AcceptInvitation', 'JoinWorkspace', 'ApiKeySettings', 'AuditLog', 'AdminUsers', 'AdminWorkspaces'],
   billing: ['PricingTable', 'BillingCheckoutLink', 'BillingPortalLink', 'BillingHistory', 'UsageHistory', 'UpgradePrompt', 'CancelFlow', 'WithdrawalButton', 'GiftForm', 'GiftList', 'ReferralCard'],
   shell: ['Gate', 'BackendNotices', 'AccessDenied', 'ConnectionStatus', 'UploadField', 'NotificationInbox', 'ContactForm', 'AppShell', 'AiLabel'],

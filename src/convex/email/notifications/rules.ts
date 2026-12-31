@@ -38,15 +38,16 @@ export type NotificationAudience = 'subject' | 'inviter' | 'entity'
 export type NotificationDestination = 'profile' | 'security' | 'settings'
 
 /**
- * The billing feature a kind comes from, which an app may never use:
+ * The feature a kind comes from, which an app may never use:
  * - `gifts`: a gift someone bought (a credit pack, or a plan as a pass);
  * - `passes`: a plan pass, gifted, a reverse trial's or a referral reward's;
  * - `trialPasses`: a reverse trial (a catalog plan's `trial: { pass: true }`);
  * - `referrals`: the referral program (the referrals domain).
+ * - `agents`: AI assistants people connect (the agents domain).
  */
-export type NotificationFeature = 'gifts' | 'passes' | 'trialPasses' | 'referrals'
+export type NotificationFeature = 'gifts' | 'passes' | 'trialPasses' | 'referrals' | 'agents'
 
-/** Which billing features a deployment has used, as the channel list reads them. */
+/** Which of those features a deployment has used, as the channel list reads them. */
 export type NotificationFeatures = Record<NotificationFeature, boolean>
 
 /** What one kind of the package's catalog does as a notification. */
@@ -58,7 +59,7 @@ export interface NotificationKind {
   skipSelf?: true
   /** News about the account's own safety or money: its email and push skip the weekly cap and the quiet hours (`NotifyKind.transactional`). */
   transactional?: true
-  /** The billing feature that records it: the channel list leaves the kind out while the deployment has never used it. */
+  /** The feature that records it: the channel list leaves the kind out while the deployment has never used it. */
   feature?: NotificationFeature
 }
 
@@ -83,6 +84,8 @@ export const NOTIFICATION_KINDS = {
   'auth.two_factor_changed': SUBJECT_SECURITY,
   'auth.email_changed': SUBJECT_SECURITY,
   'auth.new_device': SUBJECT_SECURITY,
+  'agent.connected': { ...SUBJECT_SECURITY, feature: 'agents' },
+  'agent.token_reused': { ...SUBJECT_SECURITY, feature: 'agents' },
   'workspace.invitation_accepted': { audience: 'inviter', page: 'settings', skipSelf: true },
   'workspace.transferred': { audience: 'subject', page: 'settings', transactional: true },
   'workspace.member_removed': { audience: 'subject', page: 'settings', skipSelf: true },

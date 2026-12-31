@@ -42,6 +42,7 @@ A packaged function has one path, whatever it is about:
 | `permissions`, `apiKeys` | What programs may be allowed to do, and the keys that let them in. `apiKeys` needs `permissions` beside it ([API keys](/docs/build/data/api)). |
 | `billing` | Plans and credits. Without it there is no billing ([Billing](/docs/build/billing)). |
 | `ai`, `referrals` | Need `billing` beside them ([AI](/docs/build/ai), [Referrals](/docs/build/growth/offers/referrals)) |
+| `permissions`, `agents` | What an AI assistant may be allowed to do, and that people can connect one. Your endpoints with `tool` are its tools ([AI assistants](/docs/build/auth/accounts/assistants)). |
 | `routes` | Where the webhooks and the AI stream mount ([HTTP routes](/docs/reference/backend/http-routes)) |
 | `builders` | Query, mutation and action builders of your own, for triggers or a context of yours |
 

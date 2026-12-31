@@ -139,6 +139,45 @@ describe('templates/panels (production build)', { timeout: 60_000 }, () => {
     expect(html).toContain('href="/strips"')
   })
 
+  it('hands what an AI assistant asks for on to the backend, and its answer back, with nothing of a browser\'s session', async () => {
+    const challenge = `Bearer resource_metadata="${url('/.well-known/oauth-protected-resource/mcp')}"`
+    stub.route('POST /mcp', () => ({ status: 401, headers: { 'WWW-Authenticate': challenge }, body: { error: 'invalid_token' } }))
+    const before = stub.requests.length
+    const response = await fetch('/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'authorization': 'Bearer none', 'cookie': 'better-auth.session_token=xyz', 'mcp-method': 'server/discover' },
+      // Markup in a program's text is no attack: nuxt-security's XSS check stays off this path.
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'server/discover', params: { note: '<script>alert(1)</script>' } }),
+    })
+    expect(response.status).toBe(401)
+    expect(response.headers.get('www-authenticate')).toBe(challenge)
+    expect(await response.json()).toEqual({ error: 'invalid_token' })
+    const handed = stub.requests.slice(before).find(request => request.url === '/mcp')!
+    expect(handed.headers).toMatchObject({ 'authorization': 'Bearer none', 'mcp-method': 'server/discover' })
+    expect(handed.headers.cookie).toBeUndefined()
+  })
+
+  it('describes its sign-in to an assistant at the addresses the standard names', async () => {
+    for (const path of ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-authorization-server']) {
+      stub.route(`GET ${path}`, () => ({ body: { from: path } }))
+      const response = await fetch(path)
+      expect(await response.json(), path).toEqual({ from: path })
+      expect(response.headers.get('set-cookie'), path).toBeNull()
+    }
+  })
+
+  it('asks for a sign-in before anyone allows an assistant, and no other site can frame the page', async () => {
+    const request = '/connect?client_id=https%3A%2F%2Fclaude.ai%2Fclient.json&state=s1'
+    const response = await fetch(request, { redirect: 'manual' })
+    expect(response.status).toBe(302)
+    const target = new URL(response.headers.get('location')!, url('/'))
+    expect(target.pathname).toBe('/login')
+    expect(target.searchParams.get('redirect')).toBe(request)
+    expect(response.headers.get('x-frame-options')).toBe('DENY')
+    // The assistant's pop-up can still tell it the answer.
+    expect(response.headers.get('cross-origin-opener-policy')).toBe('unsafe-none')
+  })
+
   it('writes nothing into the template', () => {
     expect(gitStatus()).toEqual(statusBeforeBuild)
   })
