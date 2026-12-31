@@ -12,7 +12,8 @@
  *   (src/api-lock.ts).
  *
  * It writes the same files into `test/fixtures/zero-scaffold/backend`, the
- * app the component tests deploy, so that one never holds an older text.
+ * app the component tests deploy, so that one never holds an older text, and
+ * the lock into the other apps of the repository.
  *
  *   pnpm starter:generate            write them (part of `pnpm generate`, after `api:generate`)
  *   pnpm starter:generate --check    fail when one is stale
@@ -26,6 +27,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const STARTER_BACKEND = 'templates/starter/backend'
 /** The fixture app's functions directory, from the repository root. */
 export const FIXTURE_BACKEND = 'test/fixtures/zero-scaffold/backend'
+
+/** The other apps' functions directories: only their lock is written, the rest is each app's own. */
+const LOCKED_BACKENDS = ['templates/panels/backend', 'examples/advanced/backend']
 
 const source = path => import(pathToFileURL(join(ROOT, path)).href)
 
@@ -43,6 +47,7 @@ export async function starterFiles() {
     ...managed.map(([file, text]) => [`${FIXTURE_BACKEND}/${file}`, text]),
     [`${FIXTURE_BACKEND}/${CONFIG_FILE}`, renderConfigFile({ ...DEFAULT_CONFIG_PARTS, brand: { name: 'Notes' } })],
     [`${FIXTURE_BACKEND}/${LOCK_FILE}`, lock],
+    ...LOCKED_BACKENDS.map(directory => [`${directory}/${LOCK_FILE}`, lock]),
   ]
 }
 

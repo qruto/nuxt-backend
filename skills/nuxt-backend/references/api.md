@@ -342,6 +342,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `getWaitlistQuestions` | `backend:getWaitlistQuestions`: a public query of waitlist. |
 | `getWaitlistStatus` | `backend:getWaitlistStatus`: a public query of waitlist. |
 | `getWithdrawal` | `backend:getWithdrawal`: a public query of billing, with the `billing` key. |
+| `getWorkspaces` | `backend:getWorkspaces`: a public query of auth. |
 | `grantConsent` | `backend:grantConsent`: a public mutation of account. |
 | `handOverCustomer` | `backend:handOverCustomer`: an internal action of billing, with the `billing` key. |
 | `issueMemberTicket` | `backend:issueMemberTicket`: a public mutation of access, with the `access.memberTickets` key. |
@@ -446,7 +447,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 |---|---|
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInviteInput`, `WorkspaceOptions`, `WorkspacePerson`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`, `AgentsOptions`.
+Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `ReceivedInvitation`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInvitation`, `WorkspaceInviteInput`, `WorkspaceMember`, `WorkspaceOptions`, `WorkspacesView`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`, `AgentsOptions`.
 
 ### `nuxt-backend/billing`
 
@@ -1054,7 +1055,7 @@ The composables call these functions by name, `api.backend.<name>`. `export * fr
 [backend.md](backend.md) has what each public one takes and answers, and the methods of `backend`.
 Names agents guess instead: `api.backend.getAuthUser`, not `api.auth.getCurrentUser`; `api.backend.getBilling`, not `api.billing.getSubscription`; `api.backend.getCredits`, not `api.billing.getBalance`.
 
-- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`, `getInviteLink`, `createInviteLink`, `revokeInviteLink`, `previewInviteLink`, `joinWorkspace`, `transferWorkspace`
+- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`, `getWorkspaces`, `getInviteLink`, `createInviteLink`, `revokeInviteLink`, `previewInviteLink`, `joinWorkspace`, `transferWorkspace`
 - billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `handOverCustomer`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`
 - email: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `sendSequenceEmail`, `sweepSequence`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `listAnnouncements`, `dismissAnnouncement`, `getAdminAnnouncements`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `listAdminSuppressions`, `liftSuppression`
 - audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`, `runHooks`

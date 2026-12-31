@@ -21,6 +21,8 @@ enableAutoUnmount(afterEach)
 afterEach(() => mockBackend().reset())
 
 const DAY = 86_400_000
+/** A member of a workspace, with only what the test reads set apart. */
+const person = (id: string, userId: string, role: string) => ({ id, userId, role, joinedAt: 0, name: userId, email: `${userId}@example.com`, image: null })
 
 /** Run a composable inside a mounted component, as a page would. */
 function inSetup<T>(composable: () => T): T {
@@ -41,12 +43,12 @@ describe('the mock\'s workspace answers', () => {
       workspaces: [{
         id: 'ws1',
         name: 'Acme',
-        members: [{ id: 'm1', workspaceId: 'ws1', userId: 'u1', role: 'owner' }, { id: 'm2', workspaceId: 'ws1', userId: 'u2', role: 'member' }] as never,
-        invitations: [{ id: 'inv-1', email: 'grace@example.com', role: 'member', status: 'pending', workspaceId: 'ws1', inviterId: 'u1', expiresAt: Date.now() + DAY }],
+        members: [person('m1', 'u1', 'owner'), person('m2', 'u2', 'member')],
+        invitations: [{ id: 'inv-1', email: 'grace@example.com', role: 'member', workspaceId: 'ws1', inviterId: 'u1', expiresAt: Date.now() + DAY }],
       }],
     })
     const workspace = inSetup(() => useWorkspace())
-    expect(workspace.members.value.map(member => [member.userId, member.role, member.workspaceId])).toEqual([['u1', 'owner', 'ws1'], ['u2', 'member', 'ws1']])
+    expect(workspace.members.value.map(member => [member.userId, member.role])).toEqual([['u1', 'owner'], ['u2', 'member']])
     expect(workspace.invitations.value.map(invitation => invitation.email)).toEqual(['grace@example.com'])
 
     await workspace.cancelInvitation('inv-1')
@@ -56,7 +58,7 @@ describe('the mock\'s workspace answers', () => {
   })
 
   it('changes a workspace, a member\'s role and who is in it, as far as the account may', async () => {
-    const people = () => [{ id: 'm1', workspaceId: 'ws1', userId: 'u1', role: 'owner' }, { id: 'm2', workspaceId: 'ws1', userId: 'u2', role: 'member' }] as never
+    const people = () => [person('m1', 'u1', 'owner'), person('m2', 'u2', 'member')]
     const backend = mockBackend({ user: { id: 'u1' }, workspaces: [{ id: 'ws1', name: 'Acme', slug: 'acme', members: people() }, { id: 'ws2', name: 'Studio', slug: 'studio', role: 'member' }], activeWorkspace: 'ws1' })
     const workspace = inSetup(() => useWorkspace())
     await workspace.update({ name: ' Acme Inc ', logo: 'https://acme.dev/logo.svg' })
@@ -84,7 +86,7 @@ describe('the mock\'s workspace answers', () => {
       user: { id: 'u1' },
       workspaces: [
         { id: 'ws1', name: 'Personal' },
-        { id: 'ws2', name: 'Acme', members: [{ id: 'm1', workspaceId: 'ws2', userId: 'u1', role: 'owner' }, { id: 'm2', workspaceId: 'ws2', userId: 'u2', role: 'owner' }] as never },
+        { id: 'ws2', name: 'Acme', members: [person('m1', 'u1', 'owner'), person('m2', 'u2', 'owner')] },
       ],
       activeWorkspace: 'ws2',
     })
@@ -116,12 +118,13 @@ describe('the mock\'s workspace answers', () => {
   it('declines an invitation sent to the account, which leaves the list, and refuses to decline it twice', async () => {
     const backend = mockBackend({
       user: {},
-      invitations: [{ id: 'inv-1', email: 'ada@example.com', status: 'pending', workspaceId: 'ws9', inviterId: 'u9', expiresAt: Date.now() + DAY }],
+      invitations: [{ id: 'inv-1', email: 'ada@example.com', role: 'member', workspaceId: 'ws9', inviterId: 'u9', expiresAt: Date.now() + DAY }],
     })
     const workspace = inSetup(() => useWorkspace())
+    expect(workspace.receivedInvitations.value.map(({ workspaceName }) => workspaceName)).toEqual(['ws9'])
     await workspace.declineInvitation('inv-1')
-    expect(backend.state.invitations[0]!.status).toBe('rejected')
-    await expect(workspace.listReceivedInvitations()).resolves.toEqual([])
+    expect(backend.state.invitations).toEqual([])
+    expect(workspace.receivedInvitations.value).toEqual([])
     await expect(workspace.declineInvitation('inv-1')).rejects.toThrow()
     // Declining joins nothing.
     expect(backend.state.workspaces.map(entry => entry.id)).toEqual(['workspace-1'])
@@ -131,7 +134,7 @@ describe('the mock\'s workspace answers', () => {
     mockBackend({
       user: {},
       workspaces: [{ id: 'ws1', name: 'Personal' }, { id: 'ws2', name: 'Acme', slug: 'acme', role: 'member' }],
-      invitations: [{ id: 'inv-2', email: 'ada@example.com', role: 'admin', status: 'pending', workspaceId: 'ws2', inviterId: 'u9', inviterEmail: 'grace@example.com', expiresAt: Date.now() + DAY }],
+      invitations: [{ id: 'inv-2', email: 'ada@example.com', role: 'admin', workspaceId: 'ws2', inviterId: 'u9', inviterEmail: 'grace@example.com', expiresAt: Date.now() + DAY }],
     })
     const workspace = inSetup(() => useWorkspace())
     await expect(workspace.getInvitation('inv-2')).resolves.toMatchObject({ workspaceId: 'ws2', workspaceName: 'Acme', workspaceSlug: 'acme', inviterEmail: 'grace@example.com' })

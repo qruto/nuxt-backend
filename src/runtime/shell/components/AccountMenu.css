@@ -17,6 +17,11 @@
     font-weight: 700;
   }
 
+  /* Drawn, not written: as text, the initial would be a visible word the button's name lacks. */
+  [data-shell='avatar'][data-initials]::before {
+    content: attr(data-initials);
+  }
+
   [data-shell='avatar'] :where(img) {
     inline-size: 100%;
     block-size: 100%;

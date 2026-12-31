@@ -1,7 +1,8 @@
 import type { FunctionReference } from 'convex/server'
-import { inject, watch } from 'vue'
-import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
+import { watch } from 'vue'
+import { useMutation } from 'nuxt-convex-module/client'
 import { useApiNamespace } from '../../core/utils/namespace'
+import { useAuthState } from '../../core/utils/session-gate'
 
 /** The storage key of the day this tab last told the backend. */
 const SEEN_KEY = 'nuxt-backend:email-presence'
@@ -35,7 +36,7 @@ function markSeen(): void {
  */
 export function watchPresence(): void {
   const api = useApiNamespace<{ recordTimeZone?: FunctionReference<'mutation', 'public', { timeZone: string }, null> }>('email')
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   if (!api?.recordTimeZone || !auth) return
   const record = useMutation(api.recordTimeZone)
   watch(() => auth.isAuthenticated.value, (signedIn) => {

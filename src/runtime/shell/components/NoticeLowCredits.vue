@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed, h, inject, nextTick, ref, type Ref } from 'vue'
-import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
+import { computed, h, nextTick, ref, type Ref } from 'vue'
 import { backendAppConfigDefaults } from '../../config'
 import { busyAttributes } from '../../core/a11y'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
@@ -15,6 +14,7 @@ import { useMeterUnit } from '../../billing/utils/meter-unit'
 import { VNodes } from '../../core/utils/vnodes'
 import { type LowCreditsNoticeContext, turnedOff } from './notices'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
+import { useAuthState } from '../../core/utils/session-gate'
 
 /**
  * `<BackendNotices>`' running-low nudge: appears once the prepaid credit
@@ -65,7 +65,7 @@ const credits = useCredits({ meter: () => props.meter })
 // Before that, `balance` reads 0 (signed out, or not confirmed yet: the
 // server render, and the browser until its first answer), which is no
 // shortfall to report.
-const auth = inject(ConvexAuthStateKey, null)
+const auth = useAuthState()
 const confirmed = computed(() => auth == null || auth.isAuthenticated.value)
 const billing = useBilling()
 const config = useBackendConfig()

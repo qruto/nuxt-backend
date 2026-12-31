@@ -1,6 +1,6 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, type ComputedRef, inject, type MaybeRefOrGetter, ref, type Ref, toValue, useId } from 'vue'
-import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
+import { computed, type ComputedRef, type MaybeRefOrGetter, ref, type Ref, toValue, useId } from 'vue'
+import { useAction } from 'nuxt-convex-module/client'
 import { backendError } from '../../../convex/core/errors.js'
 import { CONTACT_MESSAGE_MAX, CONTACT_MESSAGE_MIN, contactProblem } from '../../../convex/email/inbound/rules.js'
 import { useActiveLocale } from '../../core/utils/active-locale'
@@ -11,6 +11,7 @@ import { useBackendNamespace } from '../../core/utils/namespace'
 import { useHumanCheck } from '../../protection/composables/use-human-check'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { missingFunction } from '../../core/utils/missing-function'
+import { useAuthState } from '../../core/utils/session-gate'
 
 /**
  * Where a contact form is: waiting for a message, sending one, done,
@@ -119,7 +120,7 @@ export interface UseContactFormReturn {
 export function useContactForm(options: UseContactFormOptions = {}): UseContactFormReturn {
   const labels = useLabels('contact', () => toValue(options.labels))
   const api = useBackendNamespace<ContactApiRefs>('email', 'useContactForm', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const human = useHumanCheck()
   const activeLocale = useActiveLocale()
   const run = api.submitContactMessage ? useAction(api.submitContactMessage) : null

@@ -19,6 +19,8 @@ let backend: MockBackend
 
 type Wrapper = Awaited<ReturnType<typeof mountSuspended>>
 const step = (wrapper: Wrapper) => wrapper.find('[data-onboarding="step"]').attributes('data-step')
+/** An invitation to the person, to the workspace `ws-<id>`. */
+const invitation = (id: string, workspaceName = `Team ${id}`) => ({ id: `inv-${id}`, email: 'ada@example.com', role: 'member', workspaceId: `ws-${id}`, workspaceName, inviterId: 'u9', expiresAt: Date.now() + 1e7 })
 const press = async (wrapper: Wrapper, selector: string) => {
   await wrapper.find(selector).trigger('click')
   await flushPromises()
@@ -28,10 +30,9 @@ beforeEach(() => {
   backend = mockBackend({ user: { name: '', email: 'ada@example.com' }, workspaces: [{ id: 'ws-1', name: 'Personal', slug: 'personal' }] })
   backend.state.queries['backend:getOnboarding'] = { onboardedAt: null }
   backend.stub('backend:completeOnboarding', () => ({ onboardedAt: 1_000 }))
-  backend.stub('organization.listUserInvitations', () => [])
   backend.stub('updateUser', () => ({ status: true }))
   backend.stub('organization.update', () => ({}))
-  backend.stub('organization.inviteMember', (args: { email: string }) => ({ id: 'inv-1', email: args.email, status: 'pending', workspaceId: 'ws-1', inviterId: 'user-1', expiresAt: 0 }))
+  backend.stub('organization.inviteMember', (args: { email: string }) => ({ id: 'inv-1', email: args.email, role: 'member', organizationId: 'ws-1', inviterId: 'user-1', expiresAt: 0 }))
 })
 
 describe('<OnboardingFlow>', () => {
@@ -128,21 +129,21 @@ describe('<OnboardingFlow>', () => {
   })
 
   it('offers a pending invitation on the workspace step, and joining it makes that workspace the active one', async () => {
-    backend.stub('organization.listUserInvitations', () => [{ id: 'inv-9', status: 'pending', workspaceId: 'ws-9', organizationName: 'Acme', email: 'ada@example.com' }])
-    backend.stub('organization.acceptInvitation', () => ({ member: { id: 'mem-1', organizationId: 'ws-9', userId: 'user-1', role: 'member' } }))
+    backend.state.invitations = [invitation('9', 'Acme')]
     const wrapper = await mountSuspended(OnboardingFlow, { props: { steps: ['workspace', 'teammates'] } })
     await flushPromises()
     expect(wrapper.find('[data-onboarding="invitation"] p').text()).toBe('You were invited to Acme.')
     await press(wrapper, '[data-onboarding="accept"]')
     expect(backend.callsTo('organization.acceptInvitation')).toEqual([{ invitationId: 'inv-9' }])
+    expect(backend.state.activeWorkspace).toBe('ws-9')
     expect(step(wrapper)).toBe('teammates')
     wrapper.unmount()
   })
 
   it('renames the person\'s own workspace, never the team\'s one they joined and have active', async () => {
     const team = { id: 'ws-9', name: 'Acme', slug: 'acme', createdAt: 0, role: 'admin', members: [
-      { id: 'mem-0', workspaceId: 'ws-9', userId: 'user-0', role: 'owner' },
-      { id: 'mem-1', workspaceId: 'ws-9', userId: 'user-1', role: 'admin' },
+      { id: 'mem-0', userId: 'user-0', role: 'owner', joinedAt: 0, name: 'Grace', email: 'grace@example.com', image: null },
+      { id: 'mem-1', userId: 'user-1', role: 'admin', joinedAt: 0, name: 'Ada', email: 'ada@example.com', image: null },
     ] }
     backend.state.workspaces = [{ id: 'ws-1', name: 'Ada\'s workspace', slug: 'personal-user-1', createdAt: 0, role: 'owner' }, team]
     backend.state.activeWorkspace = 'ws-9'
@@ -290,9 +291,7 @@ describe('steps of the app\'s own in <OnboardingFlow>', () => {
 
 describe('focus in <OnboardingFlow>', () => {
   it('moves to the next invitation once one is declined, then to the step\'s heading, then to the last words', async () => {
-    const invitation = (id: string) => ({ id, email: 'ada@example.com', status: 'pending', workspaceId: `ws-${id}`, workspaceName: `Team ${id}`, inviterId: 'u9', expiresAt: Date.now() + 1e7, role: 'member' })
-    backend.stub('organization.listUserInvitations', () => [invitation('a'), invitation('b')])
-    backend.stub('organization.rejectInvitation', () => ({}))
+    backend.state.invitations = [invitation('a'), invitation('b')]
     const wrapper = await mountSuspended(OnboardingFlow, { props: { steps: ['workspace'] }, attachTo: document.body })
     await flushPromises()
     const pressFirst = async (part: string) => {

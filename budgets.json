@@ -53,7 +53,7 @@
       },
       "build": {
         "pages": 96,
-        "words": 124508
+        "words": 124532
       },
       "test": {
         "pages": 7,
@@ -61,7 +61,7 @@
       },
       "ship": {
         "pages": 20,
-        "words": 36722
+        "words": 36912
       },
       "operate": {
         "pages": 9,
@@ -69,7 +69,7 @@
       },
       "reference": {
         "pages": 42,
-        "words": 150155
+        "words": 150534
       }
     },
     "ceiling": {
@@ -87,7 +87,7 @@
       },
       "ship": {
         "pages": 21,
-        "words": 38600
+        "words": 38800
       },
       "operate": {
         "pages": 10,
@@ -95,7 +95,7 @@
       },
       "reference": {
         "pages": 45,
-        "words": 158000
+        "words": 159000
       }
     }
   },

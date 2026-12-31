@@ -196,13 +196,6 @@ describe('the sidebar', () => {
 // `NuxtImg` and `NuxtPicture` are @nuxt/image's, which the `backend` image provider serves. `useStorage` is VueUse's.
 const NUXT_NAMES = new Set(['NuxtPage', 'NuxtLayout', 'NuxtLink', 'NuxtWelcome', 'ClientOnly', 'NuxtImg', 'NuxtPicture', 'useNuxtApp', 'useHead', 'useRoute', 'useRouter', 'useRuntimeConfig', 'useAppConfig', 'useState', 'useFetch', 'useAsyncData', 'useCookie', 'useRequestEvent', 'useRequestURL', 'useSeoMeta', 'useStorage'])
 
-/**
- * The auth client's workspace hooks (`useAuth().client.useActiveOrganization()`):
- * no auto-import, but the names the backend mock (nuxt-backend/test-utils)
- * fails a workspace read by.
- */
-const AUTH_CLIENT_HOOKS = new Set(['useListOrganizations', 'useActiveOrganization', 'useActiveMember'])
-
 /** Pages that name what no longer exists, or what an upstream package exports, on purpose. */
 const NAME_EXEMPT = ['/docs/operate/releases/upgrade', '/docs/operate/releases/changelog', '/docs/operate/releases/stability', '/docs/reference/ecosystem']
 
@@ -225,7 +218,7 @@ describe('API names', () => {
   const a11y = new Set([...read('src/runtime/core/a11y.ts').matchAll(/^export function (use[A-Z]\w*)/gm)].map(([, name]) => name!))
   // The components' own composables, which an app imports from `#backend/headless`.
   const headless = new Set([...read('src/runtime/headless.ts').matchAll(/^export \{([^}]+)\} from/gm)].flatMap(([, names]) => names!.split(',').map(name => name.trim())))
-  const known = (name: string) => ours.has(name) || headless.has(name) || base.has(name) || a11y.has(name) || NUXT_NAMES.has(name) || AUTH_CLIENT_HOOKS.has(name)
+  const known = (name: string) => ours.has(name) || headless.has(name) || base.has(name) || a11y.has(name) || NUXT_NAMES.has(name)
   const commands = new Set(['init', 'add', 'open', 'dev', 'check', 'doctor', 'env', 'billing', 'access', 'deploy', 'email', 'analyze', 'eject', 'backup', 'mcp'])
   const checked = handWritten.filter(file => !NAME_EXEMPT.includes(contentRoute(file)))
 

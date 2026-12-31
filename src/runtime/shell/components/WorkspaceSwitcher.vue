@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { usePopoverDisclosure } from '../composables/use-app-shell'
 import { usePagePath } from '../../core/composables/use-page-path'
 import type { WorkspaceSwitcherProps } from '../../parts'
@@ -19,8 +19,8 @@ const { t } = switcher.labels
 const settings = usePagePath('settings')
 
 const panel = ref<HTMLElement | null>(null)
-const menu = usePopoverDisclosure(() => void switcher.load())
-const waiting = computed(() => switcher.invitations.value ?? 0)
+const menu = usePopoverDisclosure()
+const waiting = switcher.invitations
 // The switch is done once the old workspace is no longer active: close the menu, and focus returns to its button.
 const close = () => panel.value?.hidePopover?.()
 const pick = async (id: string, isCurrent: boolean) => {
@@ -69,9 +69,7 @@ const create = async () => {
             <!-- The parts of the name are separate words to a screen reader, as they are on the screen. -->
             <span data-shell="workspace-name">{{ entry.name }}</span>{{ ' ' }}
             <span data-shell="workspace-slug">{{ entry.slug }}</span>{{ ' ' }}
-            <template v-if="entry.roleLabel">
-              <span data-shell="workspace-role">{{ entry.roleLabel }}</span>{{ ' ' }}
-            </template>
+            <span data-shell="workspace-role">{{ entry.roleLabel }}</span>{{ ' ' }}
             <span
               v-if="entry.isCurrent"
               data-shell="workspace-current"

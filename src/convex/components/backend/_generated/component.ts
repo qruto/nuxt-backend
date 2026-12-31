@@ -9235,7 +9235,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "query",
         "internal",
         { workspaceId: string },
-        null | { id: string; logo: null | string; name: string; slug: string },
+        null | {
+          createdAt: number;
+          id: string;
+          logo: null | string;
+          name: string;
+          slug: string;
+        },
         Name
       >;
       inviteLink: FunctionReference<
@@ -9261,6 +9267,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             joined: boolean;
             linkId: string;
             workspace: {
+              createdAt: number;
               id: string;
               logo: null | string;
               name: string;
@@ -9282,6 +9289,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           member: boolean;
           status: "valid" | "expired" | "used-up" | "revoked" | "unknown";
           workspace: {
+            createdAt: number;
             id: string;
             logo: null | string;
             name: string;
@@ -9295,6 +9303,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { userId: string },
         Array<{
+          createdAt: number;
           id: string;
           logo: null | string;
           name: string;
@@ -9309,12 +9318,58 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         { workspaceId: string },
         Array<{
           email: string;
+          id: string;
           image: null | string;
           joinedAt: number;
           name: string;
           role: string;
           userId: string;
         }>,
+        Name
+      >;
+      overview: FunctionReference<
+        "query",
+        "internal",
+        { activeId: null | string; userId: string },
+        {
+          current: null | {
+            id: string;
+            invitations: Array<{
+              email: string;
+              expiresAt: number;
+              id: string;
+              inviterId: string;
+              role: string;
+              workspaceId: string;
+            }>;
+            members: Array<{
+              email: string;
+              id: string;
+              image: null | string;
+              joinedAt: number;
+              name: string;
+              role: string;
+              userId: string;
+            }>;
+          };
+          received: Array<{
+            email: string;
+            expiresAt: number;
+            id: string;
+            inviterId: string;
+            role: string;
+            workspaceId: string;
+            workspaceName: string;
+          }>;
+          workspaces: Array<{
+            createdAt: number;
+            id: string;
+            logo: null | string;
+            name: string;
+            role: string;
+            slug: string;
+          }>;
+        },
         Name
       >;
       removeInviteLink: FunctionReference<

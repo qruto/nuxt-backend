@@ -190,6 +190,9 @@ export const tables = {
   })
     .index('organizationId', ['organizationId'])
     .index('email', ['email'])
+    // The open invitations of a workspace, and of an address, however many were answered (workspaces.ts).
+    .index('organizationId_status', ['organizationId', 'status'])
+    .index('email_status', ['email', 'status'])
     .index('role', ['role'])
     .index('status', ['status'])
     .index('inviterId', ['inviterId'])

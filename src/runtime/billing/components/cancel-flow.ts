@@ -1,5 +1,4 @@
-import { computed, type ComputedRef, inject, type MaybeRefOrGetter, nextTick, ref, type Ref, shallowRef, toValue, useId, watch } from 'vue'
-import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
+import { computed, type ComputedRef, type MaybeRefOrGetter, nextTick, ref, type Ref, shallowRef, toValue, useId, watch } from 'vue'
 import { toMajorUnits } from '../../../convex/core/money.js'
 import { busyAttributes } from '../../core/a11y'
 import type { CancellationReason } from '../../../convex/billing/types/base.js'
@@ -11,6 +10,7 @@ import { useLiveQuery } from '../../core/utils/live-query'
 import { useReaderKey } from '../../core/utils/reader'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
+import { useAuthState } from '../../core/utils/session-gate'
 
 /**
  * The provider's eight cancellation reasons, in the order `<CancelFlow>`
@@ -134,7 +134,7 @@ function money(amount: number, currency: string, locale: string | undefined): st
 export function useCancelFlow(options: UseCancelFlowOptions = {}): UseCancelFlowReturn {
   const billing = useBilling()
   const api = useBackendNamespace<BillingApi>('billing', 'CancelFlow')
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
   const read = api.getCancelFlow ? useLiveQuery(api.getCancelFlow, () => (signedOut.value ? 'skip' as const : { subscriptionId: toValue(options.subscriptionId) })) : null
   const labels = useLabels('cancelFlow', () => toValue(options.labels))

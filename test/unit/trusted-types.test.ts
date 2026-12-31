@@ -14,7 +14,8 @@ describe('the security defaults', () => {
       nonce: true,
       // Vite 8 ignores what it asks for, and warns on every build.
       removeLoggers: false,
-      headers: { contentSecurityPolicy: { 'worker-src': ['\'self\''], 'manifest-src': ['\'self\''], 'require-trusted-types-for': '\'script\'', 'trusted-types': ['vue', 'nuxt-backend', 'default'] } },
+      rateLimiter: { tokensPerInterval: 2000, interval: 300_000 },
+      headers: { permissionsPolicy: { fullscreen: '(self)' }, contentSecurityPolicy: { 'worker-src': ['\'self\''], 'manifest-src': ['\'self\''], 'require-trusted-types-for': '\'script\'', 'trusted-types': ['vue', 'nuxt-backend', 'default'] } },
     })
     expect(TRUSTED_TYPES_POLICIES).toContain('vue')
   })
@@ -33,10 +34,11 @@ describe('the security defaults', () => {
       headers: {
         contentSecurityPolicy: { 'worker-src': ['\'self\''], 'manifest-src': ['\'self\''], 'upgrade-insecure-requests': false },
         strictTransportSecurity: false,
+        permissionsPolicy: { fullscreen: '(self)' },
       },
     })
     const production = securityDefaults(false) as { headers: { contentSecurityPolicy: Record<string, unknown> } }
-    expect(production).not.toHaveProperty('rateLimiter')
+    expect(production).toHaveProperty('rateLimiter')
     expect(production.headers).not.toHaveProperty('strictTransportSecurity')
     expect(production.headers.contentSecurityPolicy).not.toHaveProperty('upgrade-insecure-requests')
   })
