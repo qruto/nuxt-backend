@@ -471,6 +471,12 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
           </div>
           <pre class="lcd lcd-page [--lcd-r:0_0_var(--r)_var(--r)] px-4 py-3 text-sm text-(--lcd-ink)"><code>A screen read line by line: code, a prompt. A line that is too long for it goes on past the edge, and the screen scrolls sideways.</code></pre>
         </div>
+        <div class="socket socket-line">
+          <pre class="lcd lcd-page [--lcd-rim:0px]! px-4 py-3 text-sm text-(--lcd-ink)"><code>Code that shares its line</code></pre>
+          <p class="lcd px p-4">
+            with a screen
+          </p>
+        </div>
         <Mark class="lcd-mark" />
         <div class="search-screen lcd menu">
           <p class="search-line flex h-14 items-center px-4 font-display text-2xl text-(--lcd-ok)">

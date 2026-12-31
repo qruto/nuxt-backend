@@ -82,7 +82,7 @@ watch(at, light, { flush: 'post' })
     >
       <div
         ref="glass"
-        class="stand socket lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"
+        class="stand socket socket-line lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"
       >
         <div
           ref="code"

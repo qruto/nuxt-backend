@@ -637,12 +637,12 @@
    is set here for both, and a signal (`lcd-warn`, `led-ok`) on each. */
 @utility socket {
   --gap: var(--socket, 8px);
-  --split: calc(var(--gap) / 2);
+  --split: var(--socket-split, calc(var(--gap) / 2));
   --lcd-rim: 0px;
   --lcd-frame: 0 0 #0000;
   --lcd-cast: 0 0 #0000;
   --corner: calc(var(--r-lg) - var(--gap));
-  --joint: 3px;
+  --joint: var(--socket-joint, 3px);
 
   & > :where(*) {
     --top: var(--corner);
@@ -660,10 +660,22 @@
   gap: var(--split);
   padding: var(--gap);
   border-radius: var(--r-lg);
-  background: var(--recess);
-  box-shadow:
+  background: var(--socket-floor, var(--recess));
+  box-shadow: var(--socket-relief,
     var(--recess-lip),
-    0 0 26px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 7%, transparent));
+    0 0 26px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 7%, transparent)));
+}
+
+/* Where one of the screens is code, the two are drawn as a block of code is
+   (`lcd-page`): one line a pixel wide round both and one between them, and
+   nothing beside it. */
+@utility socket-line {
+  --socket: 1px;
+  --socket-split: 1px;
+  --socket-joint: 0px;
+  --socket-floor: var(--frame);
+  --socket-relief: 0 0 #0000;
+  --lcd-relief: 0 0 #0000;
 }
 
 /* The amber screen: its glass, its glyphs and its reading text. */
