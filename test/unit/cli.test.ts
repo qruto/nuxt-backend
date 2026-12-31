@@ -257,13 +257,13 @@ describe('init — agent files', () => {
     })
   })
 
-  it('points a CLAUDE.md that ignores AGENTS.md at it, without editing it', async () => {
+  it('says that Claude Code reads a CLAUDE.md instead of AGENTS.md, without editing it', async () => {
     writeFileSync(join(rootDir, 'CLAUDE.md'), '# Claude\n')
 
     await run(['init'])
 
     expect(readFileSync(join(rootDir, 'CLAUDE.md'), 'utf-8')).toBe('# Claude\n')
-    expect(vi.mocked(console.log).mock.calls.flat().join('\n')).toContain('Add a line with `@AGENTS.md`')
+    expect(vi.mocked(console.log).mock.calls.flat().join('\n')).toContain('Claude Code reads CLAUDE.md instead of AGENTS.md. Add a line with `@AGENTS.md`')
   })
 })
 

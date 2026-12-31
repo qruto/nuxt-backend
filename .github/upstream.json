@@ -227,7 +227,7 @@
       "ask": "Let the Nuxt modules of @vercel/analytics and @vercel/speed-insights take options (an `enabled` flag, or skipping their script off Vercel): today each always injects it, a debug script from the CDN in dev and a `/_vercel/…` path no other host serves",
       "owner": "vercel/analytics",
       "blocks": "SITE",
-      "fallback": "website/nuxt.config.ts installs both modules in a Vercel build only (website/shared/vercel.ts)"
+      "fallback": "website/nuxt.config.ts installs the module it uses in a Vercel build only (website/shared/vercel.ts)"
     },
     {
       "ask": "Let the assistant's system prompt follow the MCP server it is pointed at, or take extra instructions from `docus.assistant`: it names only `list-pages` and `get-page`, whatever tools the server offers",

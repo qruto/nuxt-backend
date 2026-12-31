@@ -449,6 +449,24 @@ function answerOf(result) {
   }
 }
 
+/** What a client of the 2026-07-28 revision sends with every request: its version, and who it is. */
+const MODERN_VERSION = '2026-07-28'
+const MODERN_META = {
+  'io.modelcontextprotocol/protocolVersion': MODERN_VERSION,
+  'io.modelcontextprotocol/clientInfo': { name: 'nuxt-backend-agent-surfaces-check', version: '0' },
+  'io.modelcontextprotocol/clientCapabilities': {},
+}
+
+/** A client of the 2026-07-28 revision, which opens with no `initialize`: it learns what the server is, and calls a tool. */
+async function checkDocsMcpModern({ fail }, call) {
+  const ask = (method, params, headers) => rpc(call, method, { ...params, _meta: MODERN_META }, { 'mcp-protocol-version': MODERN_VERSION, 'mcp-method': method, ...headers })
+  const discovered = await ask('server/discover')
+  if (!discovered.body?.result?.supportedVersions?.includes(MODERN_VERSION)) return fail(`the docs MCP answered a ${MODERN_VERSION} client ${discovered.response.status}${discovered.body?.error ? ` (${discovered.body.error.message})` : ''}, not that it speaks that version`)
+  const name = 'get-env-var'
+  const { response, body } = await ask('tools/call', { name, arguments: { name: 'AUTH_SECRET' } }, { 'mcp-name': name })
+  if (answerOf(body?.result)?.name !== 'AUTH_SECRET') fail(`the docs MCP answered a ${MODERN_VERSION} client's ${name} ${response.status} ${(body?.error?.message ?? '').slice(0, 160)}`)
+}
+
 /** The docs host's MCP server card: the docs MCP, with no sign-in, and its tools. */
 async function checkDocsMcpCard({ fail, site }, onHost) {
   const card = await readCard(await onHost(MCP_SERVER_CARD_PATH), fail, `${MCP_SERVER_CARD_PATH} on ${docsMcpHost(site)}`)
@@ -526,7 +544,7 @@ async function checkDocsMcpDoors({ get, fail }, call) {
 }
 
 /**
- * The docs MCP on its host: it initializes, lists exactly its tools, each
+ * The docs MCP on its host: it answers a client of either protocol era, lists exactly its tools, each
  * read-only, and every tool answers against the built content, with no
  * sign-in. The site's own route answers too, a browser gets the page, a
  * batch is refused, the host is the docs MCP alone, and against a build a
@@ -545,6 +563,7 @@ export async function checkDocsMcp(context) {
     const where = live ? docsMcpUrl(site) : `${DOCS_MCP_PATH} on ${docsMcpHost(site)}`
     return fail(`the docs MCP at ${where} answered initialize ${initialize.response.status}${initialize.body?.error ? ` (${initialize.body.error.message})` : ''}, not its server info`)
   }
+  await checkDocsMcpModern(context, call)
   await checkDocsMcpList(context, call)
   await checkDocsMcpCalls(context, call)
   await checkDocsMcpDoors(context, call)
