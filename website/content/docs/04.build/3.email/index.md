@@ -5,7 +5,7 @@ kind: landing
 playground: /playground/notifications
 navigation:
   title: Overview
-  icon: i-lucide-compass
+  icon: i-pixelarticons-compass
 ---
 
 A new app comes with its first emails: sign-in codes, a welcome, invitations. It also has an inbox where people see what happened while they were away. You add your own messages with one call:
@@ -48,19 +48,19 @@ Only production sends to real people. Everywhere else, email goes to Resend's te
 ## Send
 
 ::card-group
-  :::card{icon="i-lucide-send" title="Send an email" to="/docs/build/email/sending"}
+  :::card{icon="i-pixelarticons-send" title="Send an email" to="/docs/build/email/sending"}
   Write to a person from your own functions.
   :::
 
-  :::card{icon="i-lucide-layout-template" title="Change the emails" to="/docs/build/email/templates"}
+  :::card{icon="i-pixelarticons-app-windows" title="Change the emails" to="/docs/build/email/templates"}
   Your logo and colors, your words, layouts of your own, and [each reader's language](/docs/build/email/templates#write-in-each-readers-language).
   :::
 
-  :::card{icon="i-lucide-mail-check" title="Track and improve delivery" to="/docs/build/email/delivery"}
+  :::card{icon="i-pixelarticons-mail-check" title="Track and improve delivery" to="/docs/build/email/delivery"}
   Show whether an email arrived, act when one bounces, and [reach the inbox](/docs/build/email/delivery#get-email-into-inboxes) with a domain of your own.
   :::
 
-  :::card{icon="i-lucide-sliders-horizontal" title="Let people choose their emails" to="/docs/build/email/preferences"}
+  :::card{icon="i-pixelarticons-sliders-horizontal" title="Let people choose their emails" to="/docs/build/email/preferences"}
   Newsletters people join on purpose and leave with one click.
   :::
 ::
@@ -68,11 +68,11 @@ Only production sends to real people. Everywhere else, email goes to Resend's te
 ## Receive
 
 ::card-group
-  :::card{icon="i-lucide-mail-open" title="Receive email" to="/docs/build/email/inbound"}
+  :::card{icon="i-pixelarticons-mail-open" title="Receive email" to="/docs/build/email/inbound"}
   Replies, a contact form, and one support inbox for your team.
   :::
 
-  :::card{icon="i-lucide-mail" title="Resend" to="/docs/build/email/resend"}
+  :::card{icon="i-simple-icons-resend" title="Resend" to="/docs/build/email/resend"}
   The account, the key, the domain, and what it costs.
   :::
 ::
@@ -80,11 +80,11 @@ Only production sends to real people. Everywhere else, email goes to Resend's te
 ## Notify
 
 ::card-group
-  :::card{icon="i-lucide-bell" title="Notify people" to="/docs/build/email/notifications"}
+  :::card{icon="i-pixelarticons-bell" title="Notify people" to="/docs/build/email/notifications"}
   An inbox in your header that fills itself, and [events of your own](/docs/build/email/notifications#notify-people-about-your-own-events).
   :::
 
-  :::card{icon="i-lucide-bell-ring" title="Send web push notifications" to="/docs/build/email/notifications/web-push"}
+  :::card{icon="i-pixelarticons-bell-ring" title="Send web push notifications" to="/docs/build/email/notifications/web-push"}
   Reach people while the app is closed, and make the app [installable](/docs/build/email/notifications/web-push#make-the-app-installable). On iPhone, push needs it.
   :::
 

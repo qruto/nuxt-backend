@@ -63,7 +63,7 @@ function keyLabel(current: DeferredBackendState, started: boolean): string | und
     class="plaque my-6"
     :aria-labelledby="titleId"
   >
-    <header class="mx-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-(--edge) px-[0.95rem] py-2.5">
+    <header class="mx-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rule-carved px-[0.95rem] py-2.5">
       <div class="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
         <span
           class="stamp inline-flex items-center gap-1.5"
@@ -125,7 +125,7 @@ function keyLabel(current: DeferredBackendState, started: boolean): string | und
     </div>
     <footer
       v-if="deployment || props.playground"
-      class="mx-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-(--edge) px-[0.95rem] py-2.5"
+      class="mx-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 seam px-[0.95rem] py-2.5"
     >
       <span
         v-if="deployment"

@@ -9,7 +9,7 @@ related:
   - /docs/test/e2e
 navigation:
   title: Overview
-  icon: i-lucide-flask-conical
+  icon: i-pixelarticons-potion
 ---
 
 Test a change at the lowest level that can catch the bug. Most tests need no deployment and no provider, and run in milliseconds. A few drive the real app on the providers' test modes.

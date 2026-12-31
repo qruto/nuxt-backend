@@ -8,7 +8,7 @@ api: /docs/reference/api/data
 playground: /playground/strips
 navigation:
   title: Query and update
-  icon: i-lucide-zap
+  icon: i-pixelarticons-zap
 ---
 
 A page calls your backend functions through composables, and what it reads stays up to date by itself. Functions come in three kinds, and each has its own composable:

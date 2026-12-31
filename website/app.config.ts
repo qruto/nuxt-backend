@@ -79,6 +79,32 @@ export default defineAppConfig({
       error: 'red',
       neutral: 'zinc',
     },
+    // The icons are drawn in pixels, as the screens' own are (Pixelarticons):
+    // here the ones Nuxt UI and Docus draw by themselves. The set has no arrow
+    // for a link that leaves the site but the boxed one.
+    icons: {
+      arrowDown: 'i-pixelarticons-arrow-down',
+      arrowLeft: 'i-pixelarticons-arrow-left',
+      arrowRight: 'i-pixelarticons-arrow-right',
+      arrowUp: 'i-pixelarticons-arrow-up',
+      caution: 'i-pixelarticons-warning-diamond',
+      check: 'i-pixelarticons-check',
+      chevronDown: 'i-pixelarticons-chevron-down',
+      chevronLeft: 'i-pixelarticons-chevron-left',
+      chevronRight: 'i-pixelarticons-chevron-right',
+      chevronUp: 'i-pixelarticons-chevron-up',
+      close: 'i-pixelarticons-close',
+      copy: 'i-pixelarticons-copy',
+      copyCheck: 'i-pixelarticons-check',
+      external: 'i-pixelarticons-external-link',
+      hash: 'i-pixelarticons-hash',
+      info: 'i-pixelarticons-circle-info',
+      menu: 'i-pixelarticons-menu',
+      search: 'i-pixelarticons-search',
+      success: 'i-pixelarticons-checkbox-on',
+      tip: 'i-pixelarticons-lightbulb',
+      warning: 'i-pixelarticons-warning-diamond',
+    },
     // The parts (assets/css/depth.css, console.css) are Tailwind utilities,
     // so in a Nuxt UI slot string they meet the component's own classes. A
     // part's class group conflicts with what the part draws, so the part,
@@ -87,7 +113,8 @@ export default defineAppConfig({
     // relief) instead of losing to them in the stylesheet's order. It
     // replaces only what is named before it: a class that follows the part
     // in the slot string survives. `carved` and `seam` draw only an edge,
-    // so they keep a tinted background; `stamp` sets a whole label's type.
+    // so they keep a tinted background, and `rule-carved` is the line under
+    // something, in place of its border; `stamp` sets a whole label's type.
     // Modifiers (`k-xs`, `slot-pill`, `led-warn` …) only set custom
     // properties and belong to no group. test/docs/design-parts.test.ts keeps
     // these lists equal to the parts the stylesheets declare.
@@ -97,12 +124,14 @@ export default defineAppConfig({
           classGroups: {
             'depth': ['k', 'unit', 'plaque', 'bank', 'slot', 'lcd', 'socket', 'bar', 'code-plate', 'digit'],
             'depth-edge': ['carved', 'seam'],
+            'depth-cut': ['rule-carved'],
             'relief': ['emb', 'emb-sm', 'engr', 'engr-lt'],
             'label': ['stamp'],
           },
           conflictingClassGroups: {
             'depth': ['bg-color', 'bg-image', 'shadow', 'shadow-color', 'inset-shadow', 'inset-shadow-color', 'ring-w', 'ring-color', 'inset-ring-w', 'backdrop-blur', ...RADIUS, ...BORDER],
             'depth-edge': ['shadow', 'shadow-color', 'inset-shadow', 'inset-shadow-color', 'ring-w', 'ring-color', 'inset-ring-w'],
+            'depth-cut': ['shadow', 'shadow-color', 'ring-w', 'ring-color', ...BORDER],
             'relief': ['text-color', 'text-shadow', 'text-shadow-color'],
             'label': ['font-family', 'font-size', 'font-weight', 'font-stretch', 'tracking', 'text-transform', 'text-color', 'leading'],
           },
@@ -119,10 +148,11 @@ export default defineAppConfig({
     // A menu is a small screen that opens out of its key (`menu`).
     dropdownMenu: {
       slots: {
-        content: 'lcd lcd-page menu [--lcd-r:var(--r)] [--lcd-cast:0_12px_32px_light-dark(rgb(16_37_26/0.12),rgb(0_0_0/0.45))] min-w-44 flex flex-col origin-(--reka-dropdown-menu-content-transform-origin) max-h-(--reka-dropdown-menu-content-available-height) data-[state=open]:animate-[menu-in_220ms_var(--ease-out)] data-[state=closed]:animate-[menu-out_120ms_var(--ease-out)]',
-        viewport: 'relative divide-y divide-(--ok-lit)/18 scroll-py-1 overflow-y-auto flex-1',
+        content: 'lcd menu [--lcd-r:var(--r)] [--lcd-cast:0_12px_32px_light-dark(rgb(9_74_38/0.2),rgb(2_12_7/0.5))] min-w-44 flex flex-col origin-(--reka-dropdown-menu-content-transform-origin) max-h-(--reka-dropdown-menu-content-available-height) data-[state=open]:animate-[menu-in_220ms_var(--ease-out)] data-[state=closed]:animate-[menu-out_120ms_var(--ease-out)]',
+        viewport: 'relative divide-y-0 [&>*+*]:seam scroll-py-1 overflow-y-auto flex-1',
         label: 'stamp w-full flex items-center text-(--lcd-ink)!',
       },
+      variants: { size: { md: { item: 'font-display text-base/5' } } },
     },
     // A page and its list of sections: the list wide enough for a heading,
     // the text narrow enough to read. The sidebar keeps one width, 16rem in
@@ -144,16 +174,40 @@ export default defineAppConfig({
       ],
     },
     pageHeader: {
-      slots: { title: 'emb font-display font-bold leading-[1.1] sm:text-4xl' },
+      slots: { root: 'rule-carved', title: 'emb font-display leading-none sm:text-4xl' },
     },
+    // A line between two things is a cut: dark, and light right below it.
+    separator: {
+      compoundVariants: [{ orientation: 'horizontal', color: 'neutral', class: { border: 'rule-carved' } }],
+    },
+    // The docs' tabs are places too, as the pages in the sidebar are.
+    navigationMenu: {
+      slots: { link: 'font-display text-base/5 place' },
+      compoundVariants: [{ variant: 'pill', active: true, class: { link: 'place-at' } }],
+      defaultVariants: { highlight: false },
+    },
+    breadcrumb: { slots: { link: 'font-display text-base/5' } },
+    // A sheet that comes from an edge of a small screen stands off it on every
+    // side: a slab in its whole frame, over a page gone dark.
+    drawer: {
+      slots: { overlay: 'bg-(--veil)', title: 'font-display text-lg/6 emb-sm', handle: 'bg-(--edge-hi)!' },
+      variants: { inset: { true: { content: 'unit unit-float fixed! rounded-(--r-lg)' } } },
+      compoundVariants: [
+        { direction: 'bottom', inset: true, class: { content: 'inset-x-2.5 bottom-[max(0.625rem,env(safe-area-inset-bottom))]' } },
+        { direction: 'left', inset: true, class: { content: 'inset-y-2.5 left-2.5' } },
+        { direction: 'right', inset: true, class: { content: 'inset-y-2.5 right-2.5' } },
+      ],
+    },
+    // Whatever stands over the page leaves the same page behind it.
+    modal: { variants: { overlay: { true: { overlay: 'bg-(--veil)' } } } },
     contentToc: {
       slots: {
-        trigger: 'engr uppercase tracking-[0.08em] text-xs',
+        trigger: 'font-display text-base/5 emb-sm',
         link: 'transition-[color,translate] duration-200 hover:translate-x-1',
         // Its box cuts what leaves it: room for the light of the line below.
         content: '-mx-5 px-5 -my-4 py-4',
         // The part of the page on screen, lit on the list's own line.
-        indicatorActive: 'mt-4 w-[3px]! -translate-x-px rounded-full bg-(--ok-lit)! shadow-[0_0_6px_var(--ok-bloom),0_0_16px_var(--ok-bloom)]',
+        indicatorActive: 'mt-4 w-[3px]! -translate-x-px strip strip-v',
       },
       // Nuxt UI masks the other variant's line to 1px, light and all.
       defaultVariants: { highlightVariant: 'straight' },
@@ -163,19 +217,32 @@ export default defineAppConfig({
     chatPromptSubmit: { slots: { base: 'k k-go k-xs text-(--go-ink)' } },
     contentNavigation: {
       slots: {
-        // Docus's string, kept.
-        linkLeadingIcon: 'size-4 mx-0.5',
+        link: 'font-display text-base/5 place',
+        // Docus's string, at the pixel icons' own size: 18px, three quarters
+        // of their grid, is a whole number of pixels on a dense screen.
+        linkLeadingIcon: 'size-4.5 mx-px',
         // Docus hides the trailing slot; the sidebar's groups collapse, so
         // their chevrons show, and so does an Experimental badge.
         linkTrailing: 'ms-auto inline-flex gap-1.5 items-center',
         // A name too long for its line takes a second one.
         linkTitle: 'text-clip text-pretty',
       },
-      // The page you are on sits in a milled pill.
-      compoundVariants: [{ variant: 'link', active: true, class: { link: 'slot slot-pill' } }],
+      // The page you are on is sunk in the plate, and nothing runs beside it.
+      compoundVariants: [{ variant: 'link', active: true, class: { link: 'place-at' } }],
+      defaultVariants: { highlight: false },
     },
-    contentSurround: { slots: { link: 'plaque' } },
+    pageLinks: { slots: { title: 'font-display text-base/5 emb-sm', link: 'font-display text-base/5', linkLeadingIcon: 'size-4.5' } },
+    contentSurround: { slots: { link: 'plaque', linkTitle: 'font-display text-lg/6 emb-sm' } },
     footer: { slots: { root: 'seam' } },
+    // The page that is not there: its number on a small screen, its title
+    // raised as every page's, and the way home a GO key.
+    error: {
+      slots: {
+        statusCode: 'lcd px px-big mb-7 px-6 pt-4 pb-3 text-7xl leading-[0.8] [--lcd-r:var(--r-lg)]',
+        statusMessage: 'mt-0 font-display emb',
+        links: '[&>button]:k [&>button]:k-go',
+      },
+    },
     // Tabs are keys in one well: the chosen one stands up and lights. Drawn
     // on the tab itself, not on Nuxt UI's indicator, which a page served
     // without JavaScript does not have yet.
@@ -184,17 +251,19 @@ export default defineAppConfig({
         orientation: 'horizontal',
         variant: 'link',
         class: {
-          list: 'slot slot-pill mb-0 w-fit self-start max-w-full gap-1 overflow-x-auto p-1',
+          list: 'slot slot-pill mb-0 w-fit self-start max-w-full gap-1 overflow-x-auto overscroll-x-contain p-1',
           indicator: 'hidden',
-          trigger: 'rounded-full px-4 font-semibold data-[state=active]:plaque data-[state=active]:text-(--ok) after:hidden!',
+          trigger: 'rounded-full px-4 font-display text-base/5 data-[state=active]:plaque data-[state=active]:text-(--ok) after:hidden!',
         },
       }],
     },
     prose: {
-      h1: { slots: { base: 'emb font-display font-bold leading-[1.1]' } },
-      h2: { slots: { base: 'font-display font-semibold tracking-[0.01em] pb-2 rule-carved emb-sm relative after:absolute after:start-0 after:-bottom-0.5 after:h-[3px] after:w-9 after:rounded-full after:bg-(--ok-lit) after:shadow-[0_0_6px_var(--ok-bloom),0_0_16px_var(--ok-bloom)]' } },
-      h3: { slots: { base: 'font-display font-medium tracking-[0.01em] text-(--emb-ink)' } },
-      h4: { slots: { base: 'text-(--emb-ink)' } },
+      h1: { slots: { base: 'emb font-display leading-none' } },
+      h2: { slots: { base: 'font-display text-[1.65rem]/8 pb-2 rule-carved emb-sm relative after:absolute after:start-0 after:-bottom-0.5 after:h-[3px] after:w-9 after:strip' } },
+      h3: { slots: { base: 'font-display text-[1.35rem]/7 emb-sm' } },
+      h4: { slots: { base: 'font-display text-lg/6 emb-sm' } },
+      hr: { base: 'border-0 rule-carved' },
+      accordion: { slots: { item: 'rule-carved last:border-b-0 last:shadow-none', trigger: 'font-display text-lg/6' } },
       // Code is on a screen, like everything the package prints, under a
       // plate of the same colour with its file's name.
       // The screen is positioned and comes after its copy button, so the button is lifted over it.
@@ -213,11 +282,11 @@ export default defineAppConfig({
       },
       // A table is a plate: its head stamped, a hairline between rows, and
       // the row under the pointer lit.
-      table: { slots: { root: 'unit [--r-lg:var(--r)]', base: 'rounded-none' } },
+      table: { slots: { root: 'unit overscroll-x-contain [--r-lg:var(--r)]', base: 'rounded-none' } },
       thead: { base: 'bg-transparent' },
-      tr: { base: '[&>td]:transition-colors [&:hover>td]:bg-(--ok-lit)/7 [&:last-child>td]:border-b-0' },
-      th: { base: 'border-0 border-b font-display [font-stretch:108%] text-(--ink)' },
-      td: { base: 'border-0 border-b' },
+      tr: { base: '[&>td]:transition-colors [&:hover>td]:bg-(--ok-lit)/7 [&:last-child>td]:border-b-0 [&:last-child>td]:shadow-none' },
+      th: { base: 'border-0 first:border-s-0 rule-carved font-display text-base/5 text-(--ink)' },
+      td: { base: 'border-0 first:border-s-0 rule-carved' },
       // Inline, where Nuxt UI draws a block: a line may break after a block
       // whatever follows it, and a comma or a full stop after a name began
       // the next line. A name cut in two has a whole chip on each line. In a
@@ -230,11 +299,11 @@ export default defineAppConfig({
         base: 'inline box-decoration-clone max-sm:[td:first-child>&:only-child]:inline-block',
         variants: { color: { neutral: 'slot slot-xs' } },
       },
-      card: { slots: { base: 'plaque', title: 'font-display font-semibold emb-sm' } },
+      card: { slots: { base: 'plaque', title: 'font-display text-lg/6 emb-sm' } },
       // Shadow-only carve: the callout keeps its tinted ground, a pressed
       // well with a tube at its edge lit in the callout's own signal.
       callout: {
-        slots: { base: 'carved rounded-[10px] ps-7 before:absolute before:inset-y-3 before:start-3 before:w-[3px] before:rounded-full before:bg-(--c,var(--ink-faint)) before:shadow-[0_0_10px_var(--bloom,transparent)]' },
+        slots: { base: 'carved rounded-[10px] ps-7 before:absolute before:inset-y-3 before:start-3 before:w-[3px] before:strip before:strip-v' },
         variants: { color: { primary: { base: 'led-ok' }, success: { base: 'led-ok' }, secondary: { base: 'led-warn' }, info: { base: 'led-warn' }, warning: { base: 'led-warn' }, error: { base: 'led-err' } } },
       },
       // Code-block filename / package-manager marks. Nuxt UI's default map
@@ -258,18 +327,18 @@ export default defineAppConfig({
         'vue': 'i-simple-icons-vuedotjs',
         'md': 'i-simple-icons-markdown',
         'json': 'i-simple-icons-json',
-        'css': 'i-lucide-palette',
-        'ini': 'i-lucide-sliders-horizontal',
-        'yml': 'i-lucide-file-code',
-        'yaml': 'i-lucide-file-code',
+        'css': 'i-pixelarticons-colors-swatch',
+        'ini': 'i-pixelarticons-sliders-horizontal',
+        'yml': 'i-pixelarticons-file-text',
+        'yaml': 'i-pixelarticons-file-text',
         'npm': 'i-simple-icons-npm',
         'npx': 'i-simple-icons-npm',
         'pnpm': 'i-simple-icons-pnpm',
         'yarn': 'i-simple-icons-yarn',
         'bun': 'i-simple-icons-bun',
         'deno': 'i-simple-icons-deno',
-        'aube': 'i-lucide-sunrise',
-        'nub': 'i-lucide-package',
+        'aube': 'i-pixelarticons-sun-alt',
+        'nub': 'i-pixelarticons-package',
         'upm': 'i-simple-icons-unjs',
         'nuxt': 'i-simple-icons-nuxt',
         'nuxt.config.ts': 'i-simple-icons-nuxt',
@@ -280,10 +349,10 @@ export default defineAppConfig({
         'eslint.config.mjs': 'i-simple-icons-eslint',
         'eslint.config.ts': 'i-simple-icons-eslint',
         'tsconfig.json': 'i-simple-icons-typescript',
-        '.npmrc': 'i-lucide-sliders-horizontal',
-        '.env': 'i-lucide-file-key',
-        '.env.local': 'i-lucide-file-key',
-        '.env.example': 'i-lucide-file-key',
+        '.npmrc': 'i-pixelarticons-sliders-horizontal',
+        '.env': 'i-pixelarticons-key',
+        '.env.local': 'i-pixelarticons-key',
+        '.env.example': 'i-pixelarticons-key',
       },
     },
   },
@@ -346,7 +415,7 @@ export default defineAppConfig({
           target: '_blank',
         },
         {
-          icon: 'i-lucide-shield-check',
+          icon: 'i-pixelarticons-shield',
           label: 'Better Auth docs',
           to: 'https://www.better-auth.com',
           target: '_blank',

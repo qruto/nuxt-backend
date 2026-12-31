@@ -51,6 +51,9 @@ export function parts(): Record<string, vue.Component> {
   return Object.fromEntries(['Key', 'Lcd', 'Led', 'Strip'].map(name => [name, component(`website/components/${name}.vue`)]))
 }
 
+/** The site's players of a sequence (composables/useSequence.ts), which never play here: what a component is served with is how it ends. */
+const still = { useSequence: () => ({ run: () => {} }), usePlayOnce: () => {} }
+
 /** What a component that follows the reader's package manager imports and calls, on npm. */
 export const npm = { modules: { '~~/shared/pm': pm }, globals: { usePackageManager: () => ({ pm: vue.ref('npm') }) } }
 
@@ -65,8 +68,8 @@ export function homeConsole(capability: string, from: readonly shared.ConsoleRun
   const quiet = (run: shared.ConsoleRun) => run.lines.every(line => line.status === 'pass')
   const runs = from.filter(run => run.capability === capability || quiet(run))
     .sort((a, b) => Number(b.capability === capability) - Number(a.capability === capability))
-  const root = component('website/components/home/Doctor.vue', { ...npm.modules, '~~/shared/console': { ...shared, CONSOLE_RUNS: runs }, '~~/shared/home': home, '~~/shared/pixels': pixels }, npm.globals)
-  return { root, components: { ...parts(), HomeSectionHead: component('website/components/home/SectionHead.vue'), DocsLink: vue.defineComponent({ props: { words: String }, setup: props => () => props.words }), HomePixels: vue.defineComponent(() => () => vue.h('svg')), HomeCommandLine: vue.defineComponent({ props: { command: String }, setup: props => () => vue.h('code', props.command) }) } }
+  const root = component('website/components/home/Doctor.vue', { ...npm.modules, '~~/shared/console': { ...shared, CONSOLE_RUNS: runs }, '~~/shared/home': home, '~~/shared/pixels': pixels }, { ...npm.globals, ...still })
+  return { root, components: { ...parts(), HomeSectionHead: component('website/components/home/SectionHead.vue'), PmRun: vue.defineComponent(() => () => 'npx'), DocsLink: vue.defineComponent({ props: { words: String }, setup: props => () => props.words }), HomePixels: vue.defineComponent(() => () => vue.h('svg')), HomeCommandLine: vue.defineComponent({ props: { command: String }, setup: props => () => vue.h('code', props.command) }) } }
 }
 
 /** `root` rendered on the server, with `components` registered by name. */

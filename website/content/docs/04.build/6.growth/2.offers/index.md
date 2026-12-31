@@ -8,7 +8,7 @@ api: /docs/reference/api/billing
 source: src/convex/billing/catalog.ts
 navigation:
   title: Promotions
-  icon: i-lucide-badge-percent
+  icon: i-pixelarticons-percent
 ---
 
 A promotion is a discount with its own terms: how much, for how long, on which plans, and until when people can take it. Write it in your [catalog](/docs/build/billing/catalog):

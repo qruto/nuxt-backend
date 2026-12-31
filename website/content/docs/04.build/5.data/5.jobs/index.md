@@ -5,7 +5,7 @@ kind: how-to
 capability: jobs
 navigation:
   title: Background work
-  icon: i-lucide-timer
+  icon: i-pixelarticons-clock
 ---
 
 Some work shouldn't keep a person waiting: sending a digest, calling a slow service, cleaning up. To run a function a little later, schedule it from any mutation or action:

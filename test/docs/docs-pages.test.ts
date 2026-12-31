@@ -119,6 +119,16 @@ describe('a parsed page', () => {
     expect(page.body.value).toEqual([list({ 'type': 'checkbox', 'disabled': true, 'aria-hidden': 'true' }), ['input', { type: 'text' }]])
   })
 
+  // On a phone each row of a wide table is a card (app.css), and a value is
+  // named by its column: the names travel on the table, as CSS strings.
+  it('names the columns of a wide table on it, and leaves a table of two as it is', () => {
+    const table = (...heads: unknown[]) => ['table', {}, ['thead', {}, ['tr', {}, ...heads.map(head => ['th', {}, head])]], ['tbody', {}]]
+    const page = { body: { type: 'minimark', value: [table('Option', ['code', {}, 'ctx.db'], 'The "default"'), table('Option', 'Default')] } }
+    enrichPage(page, undefined)
+    const styles = page.body.value.map(node => (node[1] as { style?: string }).style)
+    expect(styles).toEqual(['--c2:"ctx.db";--c3:"The \\"default\\""', undefined])
+  })
+
   it('opens with its header and keys in the Markdown agents read', async () => {
     const hooks = new Map<string, (event: unknown, page: Record<string, unknown>) => void>()
     const { default: plugin } = await import('../../website/server/plugins/agent-surfaces')

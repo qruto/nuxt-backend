@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { convertBlock, convertCommand, convertLines, isPackageManager, PACKAGE_MANAGERS, PM_HEAD_SCRIPT, PM_STORAGE_KEY } from '../../website/shared/pm'
+import { convertBlock, convertCommand, convertLines, DEFAULT_PACKAGE_MANAGER, isPackageManager, PACKAGE_MANAGERS, PM_HEAD_SCRIPT, PM_STORAGE_KEY } from '../../website/shared/pm'
 
 // The converter behind the docs' package-manager picker (website/shared/pm.ts):
 // an npm-form command to every other manager's form, or null when it
 // cannot say with confidence, so the block stays as written.
 
 /** A command as the four long-lived managers run it, npm first; the newer ones have a table of their own below. */
-const each = (command: string) => PACKAGE_MANAGERS.slice(0, 4).map(pm => convertCommand(command, pm))
+const each = (command: string) => (['npm', 'pnpm', 'yarn', 'bun'] as const).map(pm => convertCommand(command, pm))
 
 describe('installs', () => {
   it.each([
@@ -103,7 +103,8 @@ describe('the project\'s own CLIs', () => {
 })
 
 // Spelled as each one's own docs spell it: docs.deno.com, aube.jdx.dev,
-// nubjs.com and upm's README; Deno's as nuxt.com writes it too.
+// nubjs.com and upm's README. `deno create` as the CLI itself takes it (2.7 to
+// 2.9): "unexpected argument" for a directory before the `--`.
 describe('deno, aube, nub and upm', () => {
   it.each([
     ['npx nuxt module add nuxt-backend', 'deno x nuxt module add nuxt-backend', 'aubx nuxt module add nuxt-backend', 'nubx nuxt module add nuxt-backend', 'upx nuxt module add nuxt-backend'],
@@ -115,9 +116,9 @@ describe('deno, aube, nub and upm', () => {
     ['npm uninstall x', 'deno remove x', 'aube remove x', 'nub remove x', 'upm remove x'],
     ['npm run dev', 'deno task dev', 'aube run dev', 'nub run dev', 'upm run dev'],
     ['npm run dev -- --port 3001', 'deno task dev --port 3001', 'aube run dev --port 3001', 'nub run dev --port 3001', 'upm run dev --port 3001'],
-    ['npm create nuxt@latest my-app -- -t x', 'deno create npm:nuxt@latest my-app -- -t x', 'aube create nuxt@latest my-app -t x', 'nub create nuxt@latest my-app -t x', 'upm create nuxt@latest my-app -- -t x'],
+    ['npm create nuxt@latest my-app -- -t x', 'deno create npm:nuxt@latest -- my-app -t x', 'aube create nuxt@latest my-app -t x', 'nub create nuxt@latest my-app -t x', 'upm create nuxt@latest my-app -- -t x'],
   ])('%s', (npm, ...others) => {
-    expect(PACKAGE_MANAGERS.slice(4).map(pm => convertCommand(npm, pm))).toEqual(others)
+    expect((['deno', 'aube', 'nub', 'upm'] as const).map(pm => convertCommand(npm, pm))).toEqual(others)
   })
 
   it('leaves an address to npm where a manager installs from none', () => {
@@ -223,6 +224,9 @@ describe('the pick before the first paint', () => {
 
   it('knows every manager the picker offers', () => {
     expect(PACKAGE_MANAGERS.every(isPackageManager)).toBe(true)
+    // The list opens with the ones the site suggests, and shows the first until the reader picks.
+    expect(PACKAGE_MANAGERS.slice(0, 3)).toEqual(['pnpm', 'upm', 'npm'])
+    expect(DEFAULT_PACKAGE_MANAGER).toBe(PACKAGE_MANAGERS[0])
     expect(isPackageManager('cnpm')).toBe(false)
   })
 })

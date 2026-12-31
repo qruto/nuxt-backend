@@ -5,13 +5,15 @@ import type { ContentNavigationItem } from '@nuxt/content'
 // source), changed: every control looks like what it does, and what does the
 // same looks the same. What leads somewhere is lettering (Docs, Playground,
 // the release's menu, GitHub's mark), what is written in is a well (the
-// search), and a setting is a small screen (the package manager). From lg up the
+// search), and a setting is a key (the package manager). From lg up the
 // places stand beside the logo, the search in the middle and the rest at the
 // right; below lg a drawer carries them. There is no
 // light/dark toggle: the scheme is the operating system's. The menu toggle
 // is the site's IconMenuToggle, which says whether the menu is open
 // (`aria-expanded`) and moves with the site's motion; pressed before the page
-// is alive, it opens the menu as soon as it is. The icons of the search and
+// is alive, it opens the menu as soon as it is. The narrowest phones set the
+// keys closer, for the name is some 3px wider where a system rounds each
+// letter to a whole pixel (Linux). The icons of the search and
 // of the drawer are drawn ahead (IconsAhead.vue). A status region says
 // when the reader picks another package manager (usePackageManager).
 const { isEnabled: isAssistantEnabled } = useAssistant()
@@ -33,7 +35,8 @@ const early = useEarlyPress('menu', () => {
   <UHeader
     v-model:open="menuOpen"
     mode="drawer"
-    :ui="{ left: 'gap-5 lg:flex-none [&>a]:flex', center: 'flex-1 max-w-md mx-auto', right: 'lg:flex-none' }"
+    :menu="{ inset: true }"
+    :ui="{ container: 'gap-1.5 sm:gap-3', left: 'gap-5 lg:flex-none [&>a]:flex', center: 'flex-1 max-w-md mx-auto', right: 'max-[22.5rem]:gap-0.5 lg:flex-none' }"
     :class="{ 'flex flex-col': subNavigationMode === 'header' }"
   >
     <AppHeaderCenter />
@@ -70,10 +73,8 @@ const early = useEarlyPress('menu', () => {
         />
       </template>
 
-      <SearchField
-        compact
-        class="lg:hidden"
-      />
+      <!-- On a phone, what the name and the two keys beside it leave: down to the lens alone. -->
+      <SearchField class="w-[clamp(2.75rem,100vw-17.75rem,6.75rem)] shrink-0 sm:w-56 lg:hidden" />
       <IconsAhead :names="ahead" />
     </template>
 

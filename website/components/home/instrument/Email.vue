@@ -60,18 +60,17 @@ usePlayOnce(root, { blank: () => (stops.value = READERS.map(() => 0)), play: () 
       >
         <p class="flex items-center gap-3">
           <UIcon
-            name="i-lucide-cloud-rain"
+            name="i-pixelarticons-cloud"
             class="size-6"
           /><span class="px text-3xl leading-none">Panels</span>
           <Key
-            size="xs"
-            class="ms-auto"
+            class="k-lcd ms-auto [--k-h:30px] [--k-px:10px]"
             :loading="moving"
             @click="send()"
           >
             <UIcon
               v-if="!moving"
-              name="i-lucide-send"
+              name="i-pixelarticons-send"
               class="size-3.5"
             />Send
           </Key>
@@ -86,7 +85,7 @@ usePlayOnce(root, { blank: () => (stops.value = READERS.map(() => 0)), play: () 
           <p class="max-w-[48ch] text-(--lcd-ink) text-pretty">
             {{ reader.body }}
           </p>
-          <span class="k k-go normal-case! tracking-normal! [--k-fs:14px] [--k-h:38px] font-sans!">{{ reader.open }}</span>
+          <span class="k k-go">{{ reader.open }}</span>
         </div>
         <p
           class="text-xs leading-relaxed text-(--lcd-ink)"

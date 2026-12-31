@@ -5,7 +5,7 @@ kind: concept
 capability: tools
 navigation:
   title: Overview
-  icon: i-lucide-scale
+  icon: i-pixelarticons-university
 ---
 
 An app where people sign in, pay and create things touches seven areas of law. For each one, this section says what the law asks, what the package does, and what you must decide or do yourself.

@@ -6,7 +6,7 @@ capability: ui
 playground: /playground/pricing
 navigation:
   title: Overview
-  icon: i-lucide-compass
+  icon: i-pixelarticons-compass
 ---
 
 Install the module, and your app already has pages to sign in, buy a plan, manage a workspace and edit a profile. There is nothing to write. [Move one, or turn it off](#the-pages-you-have), with a line of config.
@@ -18,15 +18,15 @@ Each page is built from components that you can also place in pages of your own.
 ## In this section
 
 ::card-group
-  :::card{icon="i-lucide-panel-top" title="App shell and gate" to="/docs/build/ui/app-shell"}
+  :::card{icon="i-pixelarticons-window-frame" title="App shell and gate" to="/docs/build/ui/app-shell"}
   A header with your brand, the workspace, notifications and the account, notices below it, and [parts only some people see](/docs/build/ui/app-shell#show-parts-of-a-page-to-the-right-people).
   :::
 
-  :::card{icon="i-lucide-accessibility" title="Accessibility" to="/docs/build/ui/accessibility"}
+  :::card{icon="i-pixelarticons-human-arms-up" title="Accessibility" to="/docs/build/ui/accessibility"}
   What the components promise people with a keyboard or a screen reader.
   :::
 
-  :::card{icon="i-lucide-palette" title="Customize" to="/docs/build/ui/customize"}
+  :::card{icon="i-pixelarticons-colors-swatch" title="Customize" to="/docs/build/ui/customize"}
   Seven ways to change the look, the words and the markup, from the lightest.
   :::
 ::

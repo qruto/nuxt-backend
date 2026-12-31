@@ -36,7 +36,7 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
     <div class="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-12">
       <header class="grid gap-3">
         <span class="stamp">nuxt-backend.dev · dev only</span>
-        <h1 class="emb font-display text-6xl leading-none font-bold">
+        <h1 class="emb font-display text-6xl leading-none">
           Parts
         </h1>
         <p class="max-w-[68ch] text-(--ink-dim)">
@@ -112,8 +112,13 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
           </li>
         </ul>
         <div class="flex flex-wrap items-baseline gap-x-10 gap-y-4">
-          <span class="emb font-display text-5xl font-bold">Title</span>
-          <span class="emb-sm font-display text-2xl font-bold">Small title</span>
+          <span class="emb font-display text-5xl">Title</span>
+          <span class="emb-sm font-display text-2xl">Small title</span>
+          <span
+            v-for="hue in SCREENS"
+            :key="hue"
+            :class="hue"
+          ><span class="emb emb-hue block font-display text-2xl">A screen's title</span></span>
           <span class="lcd px-5 py-3"><span class="px text-5xl">Glyphs</span></span>
         </div>
       </section>
@@ -171,7 +176,10 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
         </div>
       </section>
 
-      <section class="grid gap-4">
+      <section
+        id="chrome"
+        class="grid gap-4"
+      >
         <h2 class="stamp">
           Chrome
         </h2>
@@ -190,6 +198,24 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
             >Docs</Key>
           </span>
         </div>
+        <div class="slot dial flex h-11 items-center gap-3 px-4 [--rest:3rem]">
+          <i aria-hidden="true" /><span class="stamp">slot dial</span>
+        </div>
+        <div class="slot dial dial-small flex h-11 w-27 items-center px-4">
+          <i aria-hidden="true" />
+        </div>
+        <ul class="flex gap-1">
+          <li
+            v-for="part in ['place', 'place place-at']"
+            :key="part"
+          >
+            <a
+              href="#chrome"
+              class="relative isolate block px-3 py-2 font-display text-base/5 before:absolute before:inset-0 before:-z-1 before:rounded-md"
+              :class="part === 'place' ? 'place text-(--ink-dim)' : 'place place-at text-(--ok)'"
+            >{{ part }}</a>
+          </li>
+        </ul>
         <div class="min-w-0">
           <div class="code-plate px-4 py-2 text-sm">
             <span class="stamp">code-plate</span>
@@ -199,7 +225,7 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
         <div class="seam px-5 py-4">
           <span class="stamp">seam</span>
         </div>
-        <p class="rule-carved emb-sm pb-2 font-display text-xl font-semibold">
+        <p class="rule-carved emb-sm pb-2 font-display text-xl">
           A heading over a <span class="stamp">rule-carved</span> groove
         </p>
       </section>
@@ -292,7 +318,21 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
               Copy
             </Key>
             <kbd class="k k-xs">⌘ K</kbd>
+            <kbd class="k k-cap [--k-h:24px]">⌘</kbd>
+            <kbd class="k k-cap k-down [--k-h:24px]">K</kbd>
           </div>
+        </div>
+        <div class="grid grid-cols-2 gap-5 lg:grid-cols-4">
+          <button
+            v-for="hue in SCREENS.slice(0, 4)"
+            :key="hue"
+            type="button"
+            class="keycap grid gap-3 p-5 text-start text-sm"
+            :class="hue"
+          >
+            <span class="px text-2xl leading-none">keycap</span>
+            What it opens, in the colour of its group
+          </button>
         </div>
       </section>
 
@@ -368,6 +408,28 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
         <h2 class="stamp">
           The screens
         </h2>
+        <div class="lcd p-6">
+          <div class="tabbed grid">
+            <fieldset class="flex">
+              <legend class="sr-only">
+                Tabs on a well
+              </legend>
+              <label
+                v-for="(name, index) in ['tab', 'another tab']"
+                :key="name"
+                class="tab"
+              ><input
+                type="radio"
+                name="parts-tab"
+                class="sr-only"
+                :checked="index === 0"
+              >{{ name }}</label>
+            </fieldset>
+            <div class="slot rounded-ss-none! p-5">
+              tabbed: the open tab and its well are one piece
+            </div>
+          </div>
+        </div>
         <div class="grid gap-8 md:grid-cols-2">
           <div class="lcd lcd-cast grid gap-4 p-5">
             <p class="relative w-fit text-7xl leading-none">
@@ -455,7 +517,58 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
           /></svg>
         </div>
         <span class="digit grid size-8 place-items-center text-xl font-bold">1</span>
-        <span class="recede plaque p-4">Tilts away as it leaves</span>
+        <span class="recede plaque p-4">Leans back as it leaves</span>
+        <div class="lcd stand max-w-sm p-5">
+          <p>Stands up as it comes into view, and so do its wires.</p>
+          <svg
+            viewBox="0 0 100 10"
+            class="sprout h-4 w-full"
+            aria-hidden="true"
+          ><path
+            class="stroke-(--ok-lit)"
+            d="M20 10V0M50 10V0M80 10V0"
+          /></svg>
+          <div class="mt-4 flex flex-wrap gap-4">
+            <button
+              type="button"
+              class="k k-lcd"
+            >
+              A key on a screen
+            </button>
+            <button
+              type="button"
+              class="k k-go"
+            >
+              The one to press
+            </button>
+            <button
+              type="button"
+              class="k k-lcd"
+              aria-pressed="true"
+            >
+              Down
+            </button>
+          </div>
+        </div>
+        <div class="flex gap-4">
+          <span
+            v-for="(card, nth) in ['Dealt', 'one', 'by one']"
+            :key="card"
+            class="keycap deal p-4"
+            :style="{ '--nth': nth }"
+          >{{ card }}</span>
+        </div>
+        <div class="scene [--after:20svh]">
+          <div class="lcd grid gap-1 p-5 text-2xl [view-timeline:--screen]">
+            <span
+              v-for="(line, nth) in ['Each line lights', 'as the reader', 'comes to it']"
+              :key="line"
+              class="px relay"
+              :style="{ '--nth': nth }"
+            >{{ line }}</span>
+          </div>
+        </div>
+        <span class="unit unit-float p-4">A sheet over the page</span>
         <div class="flex flex-wrap gap-3">
           <span class="lcd px lcd-hue hue-green p-4">Access</span>
           <span class="lcd px lcd-hue hue-cyan p-4">Data</span>
@@ -508,7 +621,7 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
       </section>
 
       <section class="groove bay">
-        <h2 class="rise emb font-display text-4xl font-bold">
+        <h2 class="emb font-display text-4xl">
           A section's groove, margins and heading
         </h2>
         <p>The rest of it, one item away.</p>

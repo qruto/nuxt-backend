@@ -20,6 +20,7 @@ import * as shared from '../../website/shared/console'
 import { AGENT_PROVIDERS } from '../../website/shared/agent-links'
 import { AGENT_FILES_COMMAND, HOME_AGENT_TOOLS, HOME_AGENTS, HOME_CALLS, HOME_CAPABILITIES, HOME_FEATURES, HOME_FILES, HOME_FINDINGS, HOME_FUNCTIONS, HOME_GROUPS, HOME_MCP_TOOLS, HOME_PROVIDER_ROWS, HOME_PROVIDERS, HOME_SKILLS, HOME_TALLY, HOME_WIRES, inWords } from '../../website/shared/home'
 import { CONSOLE_RUNS, consoleCommand, type ConsoleRun } from '../../website/shared/console'
+import { SESSIONS } from '../../website/shared/home-sessions'
 import * as pixels from '../../website/shared/pixels'
 import { CAPABILITY_ICONS, PASSKEY_ICON } from '../../website/shared/pixels'
 import { CAPABILITY_MOTION } from '../../website/shared/pixel-motion'
@@ -112,8 +113,12 @@ describe('the console', () => {
     expect(CONSOLE_RUNS.map(run => run.capability)).toEqual(['auth', 'billing', 'email', 'ai', 'protection', 'monitoring'])
   })
 
-  it('says of every clean run what is in order, and of the others leaves it to the finding', () => {
-    for (const run of CONSOLE_RUNS) expect(Boolean(run.clear), run.capability).toBe(run.lines.every(line => line.status === 'pass'))
+  // The terminal opens on the run with something to do, so there has to be one,
+  // and a clean one beside it to show what the end of the work looks like.
+  it('has a run with a finding, and its fix, and clean ones', () => {
+    const findings = CONSOLE_RUNS.flatMap(run => run.lines.filter(line => line.status !== 'pass'))
+    expect(findings).toHaveLength(1)
+    expect(findings[0]!.fixHint).toBeTruthy()
   })
 })
 
@@ -134,31 +139,43 @@ const commandLine = () => ({
 
 describe('the doctor on its glass', () => {
   const words = (html: string) => withoutComments(html).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
+    .replaceAll('&#39;', '\'').replaceAll('&quot;', '"').replaceAll('&amp;', '&')
 
-  it('shows how many checks passed, and the finding with its fix', async () => {
-    const billing = CONSOLE_RUNS.find(run => run.capability === 'billing')!
-    const finding = billing.lines.find(line => line.status !== 'pass')!
-    const html = words(await renderConsole('billing'))
-    expect(html).toContain(`${billing.lines.length - 1}/${billing.lines.length} 1 to do`)
-    expect(html).toContain(finding.title)
-    expect(html).toContain(finding.fixHint!.replaceAll('`', '').replaceAll('\'', '&#39;').slice(0, 20))
+  // The page is served with the run already out, and it is the terminal's own
+  // words: the command, every line, and the summary, which `the console` above
+  // holds to what the doctor prints.
+  it.each(CONSOLE_RUNS.map(run => [run.capability, run] as const))('%s: prints the command and what it answers, word for word', async (capability, run) => {
+    const said = words(await renderConsole(capability, [run]))
+    expect(said).toContain(`${consoleCommand(run)} `)
+    const plain = transcript(run).map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean)
+    let from = 0
+    for (const line of plain) {
+      const at = said.indexOf(line, from)
+      expect(at, line).toBeGreaterThan(-1)
+      from = at + line.length
+    }
   })
 
-  it('says a clean run is clear', async () => {
-    const auth = CONSOLE_RUNS.find(run => run.capability === 'auth')!
-    const html = words(await renderConsole('auth', [auth]))
-    expect(html).toContain(`${auth.lines.length}/${auth.lines.length} All clear`)
-    expect(html).toContain(auth.clear!)
+  // One colour to a screen: amber is the glass's, never a line's.
+  it('turns the whole device amber for a finding, and stays green for a clean run', async () => {
+    const lit = async (capability: string) => (await renderConsole(capability)).match(/class="[^"]*\blcd-warn\b[^"]*"/g)?.length ?? 0
+    expect(await lit('billing')).toBe(2)
+    expect(await lit('auth')).toBe(0)
   })
 })
 
 describe('the install line', () => {
-  // The hero installs into an app you already have: the Quickstart's
-  // existing-app tab, beside the starter template's.
-  it('is the Quickstart\'s first command for an existing app', () => {
+  // The hero opens on a new app, and the tab beside it has the line for one
+  // that is there already: the Quickstart's two tabs.
+  it.each([['New app', SITE.starter.npm], ['Existing app', SITE.install]])('is the Quickstart\'s first command for "%s"', (label, command) => {
     const quickstart = read(contentFile('/docs/start/quickstart'))
-    const existingApp = quickstart.match(/label="Existing app"[^\n]*\n```bash\n([^\n]+)/)?.[1]
-    expect(existingApp).toBe(SITE.install)
+    expect(quickstart.match(new RegExp(`label="${label}"[^\\n]*\\n\`\`\`bash\\n([^\\n]+)`))?.[1]).toBe(command)
+  })
+
+  // The converter is too much code for the homepage, so the site keeps the
+  // starter's command written out for every package manager.
+  it('starts an app with every package manager as the docs convert it', () => {
+    expect(SITE.starter).toEqual(Object.fromEntries(PACKAGE_MANAGERS.map(pm => [pm, convertCommand(SITE.starter.npm, pm)])))
   })
 
   // Clipped, it lost the package name on every phone, and most in the
@@ -216,8 +233,8 @@ describe('the sections around the console', () => {
     expect(source).not.toMatch(/<style\b|text-transform|\buppercase\b|letter-spacing|tracking-/)
     const classes = [...source.matchAll(/\sclass="([^"]*)"/g)].flatMap(([, list]) => list!.split(/\s+/))
     expect(classes.filter(name => LEGACY.includes(name))).toEqual([])
-    expect(/<Lcd\b|<HomeInstrument\b|<LazyHomeAgentSession\b/.test(source) || classes.includes('lcd'), 'shows a screen').toBe(true)
-    expect(source.includes('<HomeSectionHead') || /<h2 [\s\S]*?class="px block"/.test(source), 'has its title').toBe(true)
+    expect(/<Lcd\b|<HomeInstrument\b|<LazyHomeAgentSession\b/.test(source) || classes.some(name => name === 'lcd' || name === 'keycap'), 'shows a screen, or the services as keys').toBe(true)
+    expect(source.includes('<HomeSectionHead') || /<h2 [\s\S]*?class="px relay block"/.test(source), 'has its title').toBe(true)
   })
 })
 
@@ -309,6 +326,13 @@ describe('the wiring', () => {
     expect(shown).not.toContain('//')
   })
 
+  // A phone hides the rest by their places in the file, before the page is alive.
+  it('shows the three lines alone on a phone', () => {
+    const file = page.match(/```ts \[backend\/backend\.ts\]\n([\s\S]*?)\n```/)![1]!.split('\n')
+    expect(read('website/components/home/Wiring.vue')).toContain('max-sm:[&_.line:is(:nth-child(-n+3),:nth-child(odd))]:hidden')
+    expect(file.filter((_line, index) => index >= 3 && index % 2 === 1)).toEqual(HOME_WIRES.map(wire => wire.line))
+  })
+
   it('names every file init writes, once, and one as the app\'s own', () => {
     expect(HOME_FILES.flatMap(group => group.files).sort()).toEqual(Object.keys(BACKEND_FILE_TEMPLATES).sort())
     expect(HOME_FILES.find(group => group.owner === 'Yours')?.files).toEqual(['backend.ts'])
@@ -395,12 +419,27 @@ describe('the figures and the commands', () => {
     for (const { name } of HOME_AGENTS) expect(page).toContain(name)
   })
 
-  it('offer the install by an agent on the first screen, with a key for each and the prompt for any other', () => {
-    const hero = read('website/components/home/Hero.vue')
-    expect(hero).toContain('<HomeAgentKeys')
-    expect(hero).toContain(':text="AGENT_PROMPT"')
+  it('offer the install by an agent on the first screen, and a key for each where the agents are', () => {
+    expect(read('website/components/home/Hero.vue')).toContain('<HomeInstall')
+    const install = read('website/components/home/Install.vue')
+    expect(read('website/components/home/Agents.vue')).toContain('<HomeAgentKeys')
+    expect(install).toContain('<HomePromptLine')
+    expect(read('website/components/home/PromptLine.vue')).toContain(':text="AGENT_PROMPT"')
     const links = new Set(AGENT_PROVIDERS.map(provider => provider.agent))
     for (const { name } of HOME_AGENTS) expect(links).toContain(name)
+  })
+
+  // What the agent on the screen does is what the docs tell it to: a task
+  // skill, the docs' own lines in order on one page, and a check that says
+  // something about them.
+  it.each(SESSIONS.map(session => [session.key, session] as const))('%s: plays a session the docs would write', (_key, session) => {
+    expect(HOME_SKILLS).toContain(session.skill)
+    const pages = walk('website/content/docs', ['.md']).map(file => read(file).split('\n').map(line => line.trim()))
+    const written = session.wrote.map(line => line.trim())
+    const inOrder = (page: string[]) => written.reduce((from, line) => from < 0 ? -1 : page.findIndex((text, index) => index >= from && text.includes(line)) + 1 || -1, 0) > 0
+    expect(pages.some(inOrder), written.join(' ⏎ ')).toBe(true)
+    const [, only] = session.check.match(/^doctor(?: --only (\w+))?$/)!
+    if (only) expect(CONSOLE_RUNS.map(run => run.capability)).toContain(only)
   })
 
   it('run commands the CLI has', () => {
@@ -413,7 +452,7 @@ describe('the figures and the commands', () => {
 
   it('link to docs that exist', () => {
     const links = [
-      ...HOME_AGENT_TOOLS.map(tool => tool.link.to),
+      ...HOME_AGENT_TOOLS.map(tool => tool.docs),
       ...HOME_FEATURES.map(feature => feature.docs),
       ...HOME_WIRES.map(wire => wire.docs),
       ...walk('website/components/home', ['.vue']).flatMap(file => [...read(file).matchAll(/\sto="(\/docs\/[^"]+)"/g)].map(([, to]) => to!)),
@@ -448,13 +487,14 @@ describe('the closing', () => {
     expect(closing).toMatch(new RegExp(`<Key\\s+to="${start}"`))
   })
 
-  // GO is the one primary key on a page (design.md §6): it takes the reader
-  // from the hero to the Quickstart, and what copies is a CopyKey.
-  it('leaves the page\'s one GO key to the hero\'s way in', () => {
-    const lit = walk('website/components/home', ['.vue']).filter(file => /signal="go"/.test(read(file)))
-    expect(lit.map(file => file.slice(file.lastIndexOf('/') + 1))).toEqual(['Hero.vue'])
-    expect(read('website/components/home/Hero.vue')).toMatch(/<Key\s+to="\/docs\/start\/quickstart"\s+signal="go"/)
-    expect(read('website/components/home/Hero.vue').match(/signal="go"/g)).toHaveLength(1)
+  // One key of a block is lit before it is pressed (design.md §6). On the
+  // homepage it is the way in, on the first screen and on the last, and what
+  // copies is a CopyKey.
+  it('lights the way in and no other link', () => {
+    const lit = walk('website/components/home', ['.vue']).flatMap(file => [...read(file).matchAll(/<Key\s[^>]*>/g)].map(([tag]) => tag).filter(tag => /\bk-go\b|signal="go"/.test(tag)))
+    expect(lit).toHaveLength(2)
+    for (const tag of lit) expect(tag).toMatch(/^<Key\s+to="\/docs\/start\/quickstart"/)
+    for (const name of ['Hero', 'ClosingCta']) expect(read(`website/components/home/${name}.vue`), name).toContain('signal="go"')
   })
 
   // The send-off is lit on the glass as the hero's title is, a line at a
@@ -462,7 +502,7 @@ describe('the closing', () => {
   it('lights its title on the glass, a line at a time', async () => {
     const html = markup(await renderComponent(component('website/components/home/ClosingCta.vue', { '~~/shared/console': shared, '~~/shared/pixels': pixels, '~~/shared/site': { SITE } }), {}, { ...parts(), ...commandLine(), HomePixels: component('website/components/home/Pixels.vue') }))
     const title = html.match(/<h2[^>]*>([\s\S]*?)<\/h2>/)?.[1] ?? ''
-    const lines = [...title.matchAll(/<span class="px block">([^<]+)</g)].map(([, text]) => text!)
+    const lines = [...title.matchAll(/<span class="px relay block" style="--nth:\s?\d;?">([^<]+)</g)].map(([, text]) => text!)
     // A word joiner holds the package name together on a phone; it reads as nothing.
     expect(title).toContain('nuxt-\u2060backend')
     expect(lines.map(text => text.replace('\u2060', ''))).toEqual(['Install the module', 'Run nuxt-backend dev', 'Ship'])

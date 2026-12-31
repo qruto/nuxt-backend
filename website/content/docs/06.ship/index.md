@@ -10,7 +10,7 @@ related:
   - /docs/operate
 navigation:
   title: Overview and checklist
-  icon: i-lucide-compass
+  icon: i-pixelarticons-compass
 ---
 
 This tab takes your app from your machine to real people. Two commands do most of the work:
@@ -174,7 +174,7 @@ Run `npx nuxt-backend doctor --prod` again after every change of a value. [Monit
 ## Deploy
 
 ::card-group
-  :::card{icon="i-lucide-rocket" title="Deploy to production" to="/docs/ship/deploy"}
+  :::card{icon="i-pixelarticons-cloud-upload" title="Deploy to production" to="/docs/ship/deploy"}
   The command, the build command for your host, which values live where, and your own domain.
   :::
 
@@ -182,7 +182,7 @@ Run `npx nuxt-backend doctor --prod` again after every change of a value. [Monit
   Start from the template or your own project, and turn on what Vercel adds.
   :::
 
-  :::card{icon="i-lucide-git-branch" title="Previews and staging" to="/docs/ship/deploy/previews"}
+  :::card{icon="i-pixelarticons-git-branch" title="Previews and staging" to="/docs/ship/deploy/previews"}
   A backend of its own for every branch, and a demo on the test modes.
   :::
 
@@ -191,27 +191,27 @@ Run `npx nuxt-backend doctor --prod` again after every change of a value. [Monit
 ## Security
 
 ::card-group
-  :::card{icon="i-lucide-shield-check" title="Security" to="/docs/ship/security"}
+  :::card{icon="i-pixelarticons-shield" title="Security" to="/docs/ship/security"}
   What the package protects, what is yours, and how to report a problem.
   :::
 
-  :::card{icon="i-lucide-badge-check" title="Guarantees" to="/docs/ship/security/guarantees"}
+  :::card{icon="i-pixelarticons-shield" title="Guarantees" to="/docs/ship/security/guarantees"}
   Rules that always hold, each with the test that proves it.
   :::
 
-  :::card{icon="i-lucide-user-round-check" title="Who can do what" to="/docs/ship/security/access"}
+  :::card{icon="i-pixelarticons-contact" title="Who can do what" to="/docs/ship/security/access"}
   Sign-in, sessions, roles, and everything an outsider can reach.
   :::
 
-  :::card{icon="i-lucide-gauge" title="Rate limits" to="/docs/ship/security/rate-limits"}
+  :::card{icon="i-pixelarticons-speed-fast" title="Rate limits" to="/docs/ship/security/rate-limits"}
   The limits you have, and how to change one or add your own.
   :::
 
-  :::card{icon="i-lucide-webhook" title="Webhooks" to="/docs/ship/security/webhooks"}
+  :::card{icon="i-pixelarticons-cloud-download" title="Webhooks" to="/docs/ship/security/webhooks"}
   How an event is checked, and the log of what arrived.
   :::
 
-  :::card{icon="i-lucide-rotate-ccw-key" title="Secrets" to="/docs/ship/security/secrets"}
+  :::card{icon="i-pixelarticons-repeat" title="Secrets" to="/docs/ship/security/secrets"}
   Where each one is kept, and how to change it without an outage.
   :::
 ::
@@ -219,19 +219,19 @@ Run `npx nuxt-backend doctor --prod` again after every change of a value. [Monit
 ## Compliance
 
 ::card-group
-  :::card{icon="i-lucide-scale" title="Compliance" to="/docs/ship/compliance"}
+  :::card{icon="i-pixelarticons-university" title="Compliance" to="/docs/ship/compliance"}
   Which laws reach your app, and who answers for what.
   :::
 
-  :::card{icon="i-lucide-lock" title="Privacy" to="/docs/ship/compliance/privacy"}
+  :::card{icon="i-pixelarticons-hidden" title="Privacy" to="/docs/ship/compliance/privacy"}
   The legal pages, cookies, and what is stored about a person.
   :::
 
-  :::card{icon="i-lucide-flag" title="Moderation" to="/docs/ship/compliance/moderation"}
+  :::card{icon="i-pixelarticons-flag" title="Moderation" to="/docs/ship/compliance/moderation"}
   Reports, reasons and appeals, when people can post.
   :::
 
-  :::card{icon="i-lucide-receipt" title="Subscriptions" to="/docs/ship/compliance/subscriptions"}
+  :::card{icon="i-pixelarticons-receipt" title="Subscriptions" to="/docs/ship/compliance/subscriptions"}
   Withdrawal, renewals and cancelling.
   :::
 ::

@@ -7,7 +7,7 @@ status: experimental
 source: src/convex/billing/providers/index.ts
 navigation:
   title: Overview
-  icon: i-lucide-store
+  icon: i-pixelarticons-store
 ---
 
 A provider sells to your customers in its own name. It takes the card, pays the sales tax in each country, and sends the receipts. This is called a merchant of record.

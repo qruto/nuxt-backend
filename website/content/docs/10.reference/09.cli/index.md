@@ -6,7 +6,7 @@ capability: tools
 source: src/cli/contract.ts
 navigation:
   title: Commands
-  icon: i-lucide-terminal
+  icon: i-pixelarticons-terminal
 ---
 
 `npx nuxt-backend <command>` ships with the package. It sets up, runs, checks, deploys and upgrades your app from the terminal. This page has every command. The rules they all follow come first: flags, the `--json` envelope, exit codes and modes. Then each command has a section with its own flags, what it may change, what its `data` holds, and what an exit code means there beyond [the table](#exit-codes).

@@ -24,9 +24,9 @@ function flip() {
     @click="flip"
   >
     <UIcon
-      :name="on ? 'i-lucide-volume-2' : 'i-lucide-volume-off'"
+      :name="on ? 'i-pixelarticons-volume-3' : 'i-pixelarticons-volume-x'"
       class="size-5"
     />
-    <IconsAhead :names="['i-lucide-volume-2', 'i-lucide-volume-off']" />
+    <IconsAhead :names="['i-pixelarticons-volume-3', 'i-pixelarticons-volume-x']" />
   </button>
 </template>

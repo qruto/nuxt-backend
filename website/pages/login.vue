@@ -42,7 +42,7 @@ function fillIdentity(flow: Flow, address: string) {
         <template #header="flow">
           <div class="grid gap-4">
             <Nameplate sub="access" />
-            <h1 class="emb font-display text-2xl leading-tight font-bold">
+            <h1 class="emb font-display text-2xl leading-tight">
               Sign in
             </h1>
             <SandboxIdentities

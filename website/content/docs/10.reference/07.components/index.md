@@ -5,7 +5,7 @@ kind: reference
 source: test/nuxt/component-contract.ts
 navigation:
   title: Overview
-  icon: i-lucide-component
+  icon: i-pixelarticons-shapes
 ---
 
 This page lists every component the module adds to your app, by area, with a link to each one's section. They are auto-imported in every page and layout.
@@ -193,31 +193,31 @@ Each component has a section on its family's page: the page that renders it, its
 <!-- /generated:families -->
 
 ::card-group
-  :::card{icon="i-lucide-user-round" title="Account" to="/docs/reference/components/account"}
+  :::card{icon="i-pixelarticons-user" title="Account" to="/docs/reference/components/account"}
   Sign-in, the waitlist form, consents, profile, security and the account's data.
   :::
 
-  :::card{icon="i-lucide-building-2" title="Workspaces and admin" to="/docs/reference/components/workspaces"}
+  :::card{icon="i-pixelarticons-building" title="Workspaces and admin" to="/docs/reference/components/workspaces"}
   Workspace settings, the invitation page, the activity trail and the admin console.
   :::
 
-  :::card{icon="i-lucide-credit-card" title="Billing" to="/docs/reference/components/billing"}
+  :::card{icon="i-pixelarticons-credit-card" title="Billing" to="/docs/reference/components/billing"}
   Pricing, checkout and portal links, history, usage and the upgrade prompt.
   :::
 
-  :::card{icon="i-lucide-shield" title="Shell, gates and notices" to="/docs/reference/components/shell"}
+  :::card{icon="i-pixelarticons-shield" title="Shell, gates and notices" to="/docs/reference/components/shell"}
   The gate, the notice region, the app shell, the notification inbox, the upload field, the contact form, the access-denied page and the connection status.
   :::
 
-  :::card{icon="i-lucide-scale" title="Legal pages" to="/docs/reference/components/legal"}
+  :::card{icon="i-pixelarticons-university" title="Legal pages" to="/docs/reference/components/legal"}
   The processors, cookies, company details and versions for legal pages you write.
   :::
 
-  :::card{icon="i-lucide-palette" title="Tokens and data hooks" to="/docs/reference/components/theme-tokens"}
+  :::card{icon="i-pixelarticons-colors-swatch" title="Tokens and data hooks" to="/docs/reference/components/theme-tokens"}
   Every `--bk-*` token with its defaults, every `data-*` family, and the cascade layer.
   :::
 
-  :::card{icon="i-lucide-puzzle" title="Parts" to="/docs/reference/components/parts"}
+  :::card{icon="i-pixelarticons-blocks" title="Parts" to="/docs/reference/components/parts"}
   Every part the components are built from, with what it receives and the hook it keeps.
   :::
 ::

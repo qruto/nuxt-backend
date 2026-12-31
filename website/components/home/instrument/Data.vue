@@ -13,8 +13,8 @@ const START: readonly Message[] = [
   { by: 1, text: 'It came the moment I saved.' },
 ]
 const OFFERS = [
-  ['Can I change the title?', 'More rain, please.', 'Then we ship it.'],
-  ['Go on, I see it as you save.', 'Done. Look now.', 'Shipped!'],
+  ['A new title?', 'More rain, please.', 'Then we ship it.'],
+  ['Yes, go on.', 'Done. Look now.', 'Shipped!'],
 ] as const
 /** The most a screen has room for. */
 const ROOM = 5
@@ -96,7 +96,7 @@ usePlayOnce(root, {
             </p>
           </div>
           <form
-            class="slot flex h-12 items-center gap-2 ps-4 pe-1 focus-within:outline-2 focus-within:outline-(--c)"
+            class="slot flex h-12 items-center gap-2 ps-4 pe-1.5 focus-within:outline-2 focus-within:outline-(--c)"
             @submit.prevent="send(screen)"
           >
             <input
@@ -110,11 +110,11 @@ usePlayOnce(root, {
             >
             <button
               type="submit"
-              class="k w-(--k-h) shrink-0 px-0! [--k-h:38px]"
+              class="k k-lcd w-(--k-h) shrink-0 px-0! [--k-h:34px]"
               :aria-label="`Send as ${PEOPLE[screen]}`"
             >
               <UIcon
-                name="i-lucide-arrow-up"
+                name="i-pixelarticons-arrow-up"
                 class="size-4.5"
               />
             </button>

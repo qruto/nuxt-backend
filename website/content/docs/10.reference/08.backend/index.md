@@ -10,7 +10,7 @@ related:
   - /docs/reference/configuration/project-files
 navigation:
   title: Functions and access
-  icon: i-lucide-blocks
+  icon: i-pixelarticons-cloud-server
 ---
 
 One file, `backend/backend.ts`, holds the whole backend: a star export that deploys every packaged function, and one call, `defineBackend`, that sets them up ([Project files](/docs/reference/configuration/project-files)).

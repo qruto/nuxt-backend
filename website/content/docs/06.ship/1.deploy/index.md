@@ -9,7 +9,7 @@ related:
   - /docs/ship
   - /docs/reference/capabilities
 navigation:
-  icon: i-lucide-rocket
+  icon: i-pixelarticons-cloud-upload
 ---
 
 Your app has two halves. The **backend** runs on your production Convex deployment. The **Nuxt app** runs on your host and talks to it. One command sets up both:

@@ -30,6 +30,9 @@ import { wrapPmBlocks } from '../shared/pm-blocks'
 // - A checklist's boxes, hidden from screen readers: Markdown draws `- [ ]` as
 //   an input that is disabled and has no name, and the item's own text says
 //   all there is.
+// - The column names of a table of three columns or more, on the table: on a
+//   phone each of its rows is a card, whose cells say which column they are
+//   from (app.css).
 // - The last-updated date: the committer date of the last commit that
 //   touched the file. It fills `modifiedAt`, which the aside shows and the
 //   TechArticle JSON-LD carries as `dateModified`, and `meta.modifiedAt`,
@@ -105,10 +108,10 @@ export function badgeStatus(page: Record<string, unknown>): void {
 }
 
 /** The callout a planned page opens with, as a parsed node. */
-export const PLANNED_CALLOUT = ['callout', { icon: 'i-lucide-hammer', color: 'neutral' }, ['p', {}, ['strong', {}, 'Planned.'], ` ${PLANNED_NOTE} The `, ['a', { href: FEATURE_MAP }, 'Feature map'], ' shows what is built.']] as const
+export const PLANNED_CALLOUT = ['callout', { icon: 'i-pixelarticons-tools', color: 'neutral' }, ['p', {}, ['strong', {}, 'Planned.'], ` ${PLANNED_NOTE} The `, ['a', { href: FEATURE_MAP }, 'Feature map'], ' shows what is built.']] as const
 
 /** The callout a changing page opens with, as a parsed node, naming the unit that brings the code to it. */
-export const changingCallout = (unit: string) => ['callout', { icon: 'i-lucide-git-compare-arrows', color: 'warning' }, ['p', {}, ['strong', {}, 'Changing.'], ` ${changingNote(unit)} The `, ['a', { href: FEATURE_MAP }, 'Feature map'], ' shows what each unit changes.']] as const
+export const changingCallout = (unit: string) => ['callout', { icon: 'i-pixelarticons-sync', color: 'warning' }, ['p', {}, ['strong', {}, 'Changing.'], ` ${changingNote(unit)} The `, ['a', { href: FEATURE_MAP }, 'Feature map'], ' shows what each unit changes.']] as const
 
 /** The callout a page's release marker opens it with, if it has one. */
 function markerCallout(page: { status?: unknown, changedBy?: unknown }): readonly unknown[] | undefined {
@@ -163,11 +166,31 @@ function hideTaskBoxes(node: unknown): void {
   node.forEach(hideTaskBoxes)
 }
 
+/** The words of a parsed node, without its tags. */
+function textOf(node: unknown): string {
+  if (typeof node === 'string') return node
+  return Array.isArray(node) ? node.slice(2).map(textOf).join('') : ''
+}
+
+/** Write the column names of a parsed page's wide tables on them, as CSS strings, in place. */
+function labelTables(node: unknown): void {
+  if (!Array.isArray(node)) return
+  const [tag, props, head] = node as [unknown, Record<string, unknown> | undefined, unknown]
+  if (tag === 'table' && props && Array.isArray(head) && head[0] === 'thead') {
+    const names = (head[2] as unknown[]).slice(2).map(cell => textOf(cell).trim())
+    if (names.length > 2) props.style = names.map((name, i) => i ? `--c${i + 1}:"${name.replace(/["\\]/g, '\\$&')}"` : '').filter(Boolean).join(';')
+    return
+  }
+  node.forEach(labelTables)
+}
+
 /** What the build adds to a parsed page, in place (see the top of this file). */
 export function enrichPage(page: Record<string, unknown> & { body?: unknown }, date: string | undefined): void {
   expandForAgents(page.body)
   wrapCommands(page.body)
-  hideTaskBoxes((page.body as { value?: unknown } | undefined)?.value)
+  const nodes = (page.body as { value?: unknown } | undefined)?.value
+  hideTaskBoxes(nodes)
+  labelTables(nodes)
   noteMarker(page)
   badgeStatus(page)
   if (date) stampModifiedAt(page, date)

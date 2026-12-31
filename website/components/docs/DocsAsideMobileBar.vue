@@ -48,7 +48,7 @@ function focusPicked(event: Event) {
 
 <template>
   <div
-    class="xl:hidden sticky top-(--ui-header-height) z-10 bg-default/75 backdrop-blur -mx-4 lg:mx-0 p-2 border-b border-dashed border-default flex justify-between lg:justify-end"
+    class="xl:hidden sticky top-(--ui-header-height) z-10 bg-default/85 backdrop-blur -mx-(--gutter) lg:mx-0 p-2 rule-carved flex justify-between lg:justify-end"
   >
     <UDrawer
       v-model:open="menuDrawerOpen"
@@ -61,11 +61,11 @@ function focusPicked(event: Event) {
     >
       <UButton
         :label="t('docs.menu')"
-        icon="i-lucide-text-align-start"
+        icon="i-pixelarticons-text-align-left"
         color="neutral"
         variant="ghost"
         square
-        class="lg:hidden"
+        class="font-display text-base/5 lg:hidden"
         :aria-label="t('docs.menu')"
       />
 
@@ -77,7 +77,7 @@ function focusPicked(event: Event) {
           :variant="contentNavVariants.variant ?? 'link'"
           :color="contentNavVariants.color"
           default-open
-          trailing-icon="i-lucide-chevron-right"
+          trailing-icon="i-pixelarticons-chevron-right"
           :ui="{ linkTrailingIcon: 'group-data-[state=open]:rotate-90' }"
         />
       </template>
@@ -95,10 +95,11 @@ function focusPicked(event: Event) {
     >
       <UButton
         :label="t('docs.toc')"
-        trailing-icon="i-lucide-chevron-right"
+        trailing-icon="i-pixelarticons-chevron-right"
         color="neutral"
         variant="link"
         square
+        class="font-display text-base/5"
         :aria-label="t('docs.toc')"
       />
 
@@ -113,7 +114,7 @@ function focusPicked(event: Event) {
           :open="true"
           default-open
           :ui="{
-            root: '!mx-0 !px-1 top-0 overflow-visible',
+            root: '!mx-0 !px-1 top-0 overflow-visible bg-transparent! backdrop-blur-none!',
             container: '!pt-0 border-b-0',
             trailingIcon: 'hidden',
             bottom: 'flex flex-col',

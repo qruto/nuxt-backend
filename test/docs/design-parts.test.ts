@@ -9,7 +9,7 @@ const synced = new Set(expected().keys())
 // The parts vocabulary (website/design.md §Parts) and the ratchet that moves
 // the site onto it: the parts files hold only parts, every part is in the
 // gallery and the design doc, the merge groups name only parts, the site uses
-// three font families, and hand-written component CSS only goes down.
+// four font families, and hand-written component CSS only goes down.
 
 const PART_FILES = ['website/assets/css/depth.css', 'website/assets/css/console.css']
 
@@ -68,6 +68,17 @@ describe('the parts files', () => {
 
   it('declares each part once', () => {
     expect(new Set(names).size).toBe(names.length)
+  })
+
+  // Tailwind adds a part to its own utility of the same name rather than
+  // replacing it, so everything on the site with that class would wear both: a
+  // part called `grow` hid every flex item that grows. tailwind-merge's group
+  // ids name most of Tailwind's one-word utilities (`px` is the group of
+  // `px-4`, and no class by itself).
+  it('takes no name Tailwind has', () => {
+    const groups = read('node_modules/tailwind-merge/dist/types.d.ts').match(/type DefaultClassGroupIds = ([^;]+);/)![1]!.split('|').map(id => id.trim().replace(/^'|'$/g, ''))
+    expect(groups).toContain('grow')
+    expect(names.filter(name => groups.includes(name))).toEqual(['px'])
   })
 
   it.each(PART_FILES)('%s uses no @apply (a part is one complete recipe)', (file) => {
@@ -157,7 +168,7 @@ describe('the merge groups', () => {
 })
 
 describe('type', () => {
-  const FAMILIES = ['Anybody', 'Martian Mono', 'Handjet']
+  const FAMILIES = ['Anybody', 'Martian Mono', 'Handjet', 'Jersey 20']
   // The metric-matched faces a stack falls back on while its family loads (app.css).
   const FALLBACKS = FAMILIES.map(family => `${family} Fallback`)
   const GENERIC = new Set(['ui-sans-serif', 'system-ui', 'sans-serif', '-apple-system', 'Segoe UI', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace', 'inherit'])
@@ -165,7 +176,7 @@ describe('type', () => {
     ...walk('website', ['.css', '.vue'], path => /\/(?:node_modules|\.nuxt|\.output|\.data|content)(?:\/|$)/.test(path)),
   ]
 
-  it('loads exactly three families', () => {
+  it('loads exactly four families', () => {
     const config = read('website/nuxt.config.ts')
     const fonts = config.slice(config.indexOf('  fonts: {'), config.indexOf('\n  },', config.indexOf('  fonts: {')))
     expect([...fonts.matchAll(/name: '([^']+)'/g)].map(([, name]) => name)).toEqual(FAMILIES)

@@ -5,7 +5,7 @@ kind: reference
 capability: tools
 navigation:
   title: Overview
-  icon: i-lucide-terminal
+  icon: i-pixelarticons-terminal
 ---
 
 The module adds four things to your app. Two have pages of their own: every [composable](/docs/reference/nuxt/composables) with its signature, and the [conventions](/docs/reference/nuxt/conventions) they all follow. This page covers the other two: the calls your server code and your one-off code make, and the `#backend` import aliases.
