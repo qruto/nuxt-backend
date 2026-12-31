@@ -19,7 +19,7 @@ import type { BillingSubscriptions } from './subscriptions.js'
 import type { Billing, CreditBalance, EntitlementMeter, FormerPlan, PlanPass, OpenCheckout } from './types/records.js'
 import { type HeldSubscription, planOfProduct, subscriptionOf } from './catalog-keys.js'
 import type { RunWriteCtx } from './types/base.js'
-import { cancellationRequestArgs, vBilling, vAdminBilling, vCancellationReason as vReason, vCredits, vFeatures, vInterval, vOrdersPage, vRefund, vAdminRevenue, vUsagePage, vWithdrawal } from './validators.js'
+import { vBilling, vAdminBilling, vCancellationReason as vReason, vCancellationRequest, vCredits, vFeatures, vInterval, vOrdersPage, vRefund, vAdminRevenue, vUsagePage, vWithdrawal } from './validators.js'
 
 /** A save offer on the wire (types/lifecycle.ts `SaveOffer`). */
 const vSaveOffer = v.union(
@@ -455,7 +455,7 @@ export function createBillingFunctions(
   // The cancel page's send: anyone may cancel, signed in or not (§ 312k BGB), behind the bot check and limits of its own.
   const requestCancellation = fn.action('requestCancellation', {
     policy: { access: 'public' },
-    args: cancellationRequestArgs,
+    args: vCancellationRequest.fields,
     returns: v.object({ receivedAt: v.number() }),
     handler: (ctx, args) => lifecycle.cancellations.request(ctx, args),
   })
