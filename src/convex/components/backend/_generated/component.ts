@@ -3391,6 +3391,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           args: string;
           cost: number;
           createdAt: number;
+          deleteAt?: number;
           entityId: string;
           externalId: string;
           meterId?: string;
