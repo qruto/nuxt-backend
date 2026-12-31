@@ -1,7 +1,9 @@
 import { defineComponent } from 'convex/server'
 import { v } from 'convex/values'
 import aggregate from '@convex-dev/aggregate/convex.config'
+import rateLimiter from '@convex-dev/rate-limiter/convex.config'
 import resend from '@convex-dev/resend/convex.config'
+import workflow from '@convex-dev/workflow/convex.config'
 import workpool from '@convex-dev/workpool/convex.config'
 
 /**
@@ -34,10 +36,12 @@ import workpool from '@convex-dev/workpool/convex.config'
  * (`funnelCounts`) nested here, so the funnel needs nothing mounted beside
  * `backend` and nothing leaves the deployment.
  *
- * Billing — only the entitlement cache + gift records live here. The Polar
- * component operates over the app's auth + HTTP routes and can't be nested, so
- * it mounts at the app level (the scaffolded root `convex.config.ts` does
- * this — see `DEFAULT_CONVEX_CONFIG` in `src/templates.ts`).
+ * Limits, workflows and the free plan's queue — the app's code runs on these,
+ * and an app calls only the functions of what it mounts itself. So
+ * `rateLimiter/` and `workflow/` hold one forwarding function for each of the
+ * child's (see `forward.ts`), and the package hands `components.backend.rateLimiter`
+ * and `components.backend.workflow` to the children's own clients. An app
+ * that wants a queue or limits of its own mounts another.
  *
  * Components are isolated from the app's environment variables, so `backend`
  * declares the email config it needs here; the mounting app forwards the
@@ -66,5 +70,8 @@ component.use(resend)
 component.use(aggregate, { name: 'waitlistRank' })
 component.use(workpool, { name: 'waitlistMirror' })
 component.use(aggregate, { name: 'funnelCounts' })
+component.use(rateLimiter)
+component.use(workflow)
+component.use(workpool, { name: 'planStarts' })
 
 export default component

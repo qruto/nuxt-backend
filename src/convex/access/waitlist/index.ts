@@ -1,4 +1,3 @@
-import { RateLimiter } from '@convex-dev/rate-limiter'
 import type { FunctionReference, RegisteredAction, RegisteredMutation, RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import { admissionEmail, type AccessPhase } from '../tickets.js'
@@ -26,7 +25,6 @@ import type { Email } from '../../email/index.js'
 import { emailProvider } from '../../email/provider.js'
 import { verifyHuman } from '../../core/functions.js'
 import type { Access, AccessComponents, AccessCtx } from '../index.js'
-import { DEFAULT_LIMITS } from '../../core/rate-limit.js'
 import { callerId } from '../../core/packaged.js'
 import { vWaitlistCaps, vWaitlistConsole, vWaitlistQuestions, vWaitlistStatus, vWaitlistStatusView } from './validators.js'
 
@@ -267,10 +265,7 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
   const refs = access.internals.refs as WaitlistRefs & Record<string, unknown>
   const { secrets, builders: fn } = access.internals
   const audit = access.internals.audit
-  const own = components.rateLimiter
-    ? new RateLimiter(components.rateLimiter as never, { waitlistJoin: DEFAULT_LIMITS.waitlistJoin, waitlistJoinGlobal: DEFAULT_LIMITS.waitlistJoinGlobal, signUpOtpGlobal: DEFAULT_LIMITS.signUpOtpGlobal })
-    : undefined
-  const limiter = options.rateLimiter ?? own
+  const limiter = options.rateLimiter
 
   /** The entry a status token names, if the token was signed here. */
   const entryOf = async (token: string): Promise<string | null> => firstVerified(secrets(), value => readStatusToken(value, token))

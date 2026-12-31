@@ -263,8 +263,7 @@ interface JobQueueOptions {
   models?: Record<string, JobModelLimit> // Where each model's limit starts
   // How long a running job may go without a sign of life before it fails and is refunded
   stallAfter?: number
-  // The Workflow component the jobs run on. Default `components.workflow`
-  workflow?: WorkflowComponent
+  workflow?: WorkflowComponent // The Workflow component the jobs run on
   // Let a signed-out visitor start jobs of the kinds defined with `guest: true`, after
   // `verifyHuman` in the same mutation
   guest?: GuestJobs

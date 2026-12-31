@@ -1136,10 +1136,6 @@
           "to": "/docs/reference/cli/diagnostics#ai-stream-route"
         },
         {
-          "name": "ai-components",
-          "to": "/docs/reference/cli/diagnostics#ai-components"
-        },
-        {
           "name": "ai-spend-limit",
           "to": "/docs/reference/cli/diagnostics#ai-spend-limit"
         },
@@ -1733,9 +1729,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "120 in all",
+          "name": "119 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "120 in all: findings"
+          "label": "119 in all: findings"
         }
       ]
     }

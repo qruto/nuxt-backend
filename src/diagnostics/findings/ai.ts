@@ -8,8 +8,6 @@ import type { FindingEntries } from './types'
  */
 export const AI_FINDINGS = {
   'ai-stream-route': { title: 'AI stream route' },
-  // `ai.chat` and `ai.knowledge` run on Convex's Agent and RAG components, which the app mounts itself.
-  'ai-components': { title: 'Chat and knowledge components', prod: 'fail' },
   // A sandbox (a public demo) makes no model call without a daily spend limit.
   'ai-spend-limit': { title: 'AI spend limit on a sandbox', prod: 'fail' },
   // --prod only, off a sandbox: the AI domain's daily spendLimit, and the cap of each gateway the order sends calls through, which doctor does not read.

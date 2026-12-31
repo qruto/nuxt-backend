@@ -65,8 +65,6 @@ run `npx -y skills@1.7.0 add https://nuxt-backend.dev --skill nuxt-backend -y`,
 then follow .agents/skills/nuxt-backend/references/install.md.
 ```
 
-> **Strict pnpm:** add `publicHoistPattern: ['@convex-dev/*']` to `pnpm-workspace.yaml`, so Convex finds the bundled components ([Using strict pnpm](https://nuxt-backend.dev/docs/start/installation#using-strict-pnpm)).
-
 The [Quickstart](https://nuxt-backend.dev/docs/start/quickstart) goes on to sell credits in Polar's sandbox.
 
 ## How it works

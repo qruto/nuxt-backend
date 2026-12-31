@@ -12,16 +12,14 @@ import type { Email } from '../email/index.js'
  */
 export type { WorkflowId, WorkflowStatus } from '@convex-dev/workflow'
 
-/** The component reference accepted by WorkflowManager (`components.workflow`). */
+/** The component reference `WorkflowManager` takes. */
 type WorkflowComponent = ConstructorParameters<typeof WorkflowManager>[0]
 
-/**
- * The component handle the workflow manager reads from your generated `components`
- * object (the key is picked structurally — pass the whole object).
- */
+/** The `backend` component as the workflows read it: the workflow component nested in it. */
 export interface WorkflowComponents {
-  workflow: WorkflowComponent
+  backend: { workflow: WorkflowComponent }
 }
+
 /** The workpool options bag (`maxParallelism`, `defaultRetryBehavior`, ...). */
 type WorkpoolOptions = NonNullable<ConstructorParameters<typeof WorkflowManager>[1]>['workpoolOptions']
 
@@ -62,7 +60,7 @@ export function setupWorkflows(
   components: WorkflowComponents,
   options?: { workpoolOptions?: WorkpoolOptions },
 ): WorkflowManager {
-  return new WorkflowManager(components.workflow, {
+  return new WorkflowManager(components.backend.workflow, {
     workpoolOptions: { ...DEFAULT_WORKPOOL_OPTIONS, ...options?.workpoolOptions },
   })
 }

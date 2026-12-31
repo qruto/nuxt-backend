@@ -4,7 +4,6 @@ import type { Catalog, CatalogInterval } from '../catalog.js'
 import type { ProviderOrder, Refund, ProviderSubscription } from '../providers/records.js'
 import type { BillingProviderName } from '../providers/types.js'
 import type { CallerRule } from '../../core/policy.js'
-import type { Workpool } from '@convex-dev/workpool'
 import type { Email } from '../../email/index.js'
 import type { EmailPreferences } from '../../email/preferences/index.js'
 import type { BillingAudit } from '../activity.js'
@@ -41,19 +40,17 @@ export interface SaveOfferTerms {
  *
  * - `backend` — the package's all-in-one component: `billing` is the reactive
  *   entitlement cache, `gifts` the gift-purchase records, `email` (optional)
- *   delivers gift notifications, and `adapter` reads the workspace members
- *   and the roles every call is checked against, fresh.
- * - `workpool` — the queue the scaffold mounts: the free plan starts for
- *   each new billing entity through it, a few provider requests at a time.
+ *   delivers gift notifications, `adapter` reads the workspace members and
+ *   the roles every call is checked against, fresh, and `planStarts` is the
+ *   queue the free plan starts through.
  */
 export interface BillingComponents {
-  /**
-   * The workpool component the scaffold mounts. The free plan is started
-   * through it, so a wave of sign-ups queues its provider requests and
-   * retries a refused one; without it, through the scheduler.
-   */
-  workpool?: ConstructorParameters<typeof Workpool>[0]
   backend: {
+    /**
+     * The queue the free plan starts through: a wave of sign-ups makes a few
+     * provider requests at a time, and a refused one is retried.
+     */
+    planStarts: { enqueue: unknown }
     /**
      * The auth tables' adapter: a member's role and an account's role are
      * read through `findOne`; the free plan's backfill pages the workspaces

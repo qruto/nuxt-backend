@@ -15,7 +15,7 @@ export const SCAFFOLD_FINDINGS = {
   // What the override rule could not read, and stale `overrides` entries: never escalated.
   'api-exports': { title: 'Unchecked exports' },
   'dev-script': { title: 'Dev script', fixable: true },
-  'convex-config': { title: 'Mounts and routes', fixable: true },
+  'convex-config': { title: 'Component mounts' },
   // A push repairs it, which `doctor --fix` never makes: `next` names the push.
   'function-contract': { title: 'Function contract' },
   'agent-files': { title: 'Agent files' },
