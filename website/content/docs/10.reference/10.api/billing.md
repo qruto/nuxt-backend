@@ -747,6 +747,23 @@ interface AdminBilling {
     at: number
     refund: { … } | null
   }[]
+  // The cancellations sent through the cancel page
+  cancellations: {
+    id: string
+    kind: 'cause' | 'ordinary'
+    reason: string | null
+    name: string
+    email: string
+    contract: string
+    endsOn: string | null
+    receivedAt: number
+    entityId: string | null
+    subscriptionId: string | null
+    plan: string | null
+    scheduled: boolean
+    endsAt: number | null
+    left: CancellationLeft | null
+  }[]
   // The confirmed renewal consent proofs
   consents: {
     entityId: string

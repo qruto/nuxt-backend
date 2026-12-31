@@ -193,7 +193,7 @@ For one checkout, [pass `discount` from your own function](/docs/build/billing/s
 
 ## Put one on a subscription
 
-For someone who already pays, your server can take something off the next payments. This needs [Polar or Stripe](/docs/build/billing/providers#capabilities):
+On [Polar or Stripe](/docs/build/billing/providers#capabilities), your server can take something off the next payments of someone who already pays:
 
 ```ts [backend/offers.ts]
 import { v } from 'convex/values'

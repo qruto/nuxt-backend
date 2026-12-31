@@ -9,10 +9,9 @@ import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabil
 import { CUSTOMER_BY_ADDRESS } from '../../src/convex/billing/providers/types'
 import { consentMetadata, PLAN_CONSENT } from '../../src/convex/billing/consent'
 import type { Order } from '../../src/convex/billing/types/options'
-import type { Discount } from '../../src/convex/billing/types/records'
 import type { BillingEvent, SetupBillingConfig } from '../../src/convex/billing/types/setup'
 import type { BillingDomain } from '../../src/convex/billing/types/surface'
-import type { Billing } from '#hub/billing-records'
+import type { Billing, Discount } from '#hub/billing-records'
 import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import { seedRecordCustomer, seedSubscription } from '../helpers/billing-records'
 import { registrationBackend } from '../helpers/registration-backend'
@@ -2780,6 +2779,80 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       const renewal = events.charge(renewed, 'order_plan_2')
       await deliver({ ...renewal, object: carrying(renewal.object) })
       expect(sent()).toBe(before)
+    })
+
+    describe('the cancel page', () => {
+      /** Someone nobody signed in cancels, and the outbox deals with it. */
+      const declare = async (fields: Record<string, unknown> = {}) => {
+        const answer = await t.action(fn<'action'>('backend:requestCancellation'), { kind: 'ordinary', name: 'Ada', email: ' Ada@example.com ', contract: 'Pro plan', ...fields })
+        await t.action(internalFn('backend:runBillingEffects'), {})
+        return answer
+      }
+      const confirmed = () => sentEmails.filter(email => email.name === 'cancellationReceipt').map(email => email.data)
+      const left = () => sentEmails.filter(email => email.name === 'cancellationLeft').map(email => email.data)
+      const requests = () => api.calls.filter(fixture.lifecycle.cancel)
+      const cancellations = async () => {
+        const admin = await signUp({ email: `admin${crypto.randomUUID()}@example.com`, role: 'admin' })
+        return (await admin.query(fn<'query'>('backend:getAdminBilling'), {}) as { cancellations: Array<Record<string, unknown>> }).cancellations
+      }
+
+      test('takes only so many from one mailbox, whatever follows its +', async () => {
+        let refused: Awaited<ReturnType<typeof refusal>> = null
+        for (let call = 0; call < 20 && !refused; call++) refused = await refusal(declare({ email: `ada+${call}@example.com` }))
+        expect(refused).toMatchObject({ code: 'rate_limited', data: { limit: 'cancellation' } })
+        expect(await declare({ email: 'mo@example.com' })).toMatchObject({ receivedAt: expect.any(Number) })
+      })
+
+      test('ends the plan with its period for someone who is not signed in, and confirms it to the address on the account', async () => {
+        const { ada, subscription } = await subscribedAda()
+        const id = String(subscription.id ?? subscription.subscription_id)
+        const { currentPeriodEnd } = (await current(ada))!
+        expect(await declare()).toEqual({ receivedAt: expect.any(Number) })
+        expect(requests()).toHaveLength(1)
+        expect(confirmed()).toEqual([{
+          email: 'ada@example.com', kind: 'ordinary', name: 'Ada', contract: 'Pro plan', receivedAt: expect.any(Number),
+          plan: { name: expect.any(String), endsAt: currentPeriodEnd, manageUrl: `${SITE}/settings` },
+        }])
+        expect(left()).toEqual([])
+        expect(await cancellations()).toMatchObject([{ email: 'ada@example.com', entityId: ada.workspaceId, subscriptionId: id, scheduled: true, endsAt: currentPeriodEnd, left: null }])
+        // The workspace's trail says how the plan came to end, and names nobody: nobody signed in.
+        const trail = (await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: ada.workspaceId!, viewerId: ada.userId }, paginationOpts: { numItems: 100, cursor: null } })).page
+        expect(trail.filter(entry => entry.type === 'billing.cancellation_received')).toMatchObject([{ targetId: id }])
+        // The plan is still theirs until then, and its owner can undo it.
+        expect(await current(ada)).toMatchObject({ status: 'active' })
+      })
+
+      test('asks the provider nothing for a plan already set to end, and confirms that one too', async () => {
+        const { subscription } = await subscribedAda()
+        await declare()
+        // The provider answers it as it left it.
+        fixture.hold(events.updated({ ...api.subscriptions[String(subscription.id ?? subscription.subscription_id)] }), api)
+        const asked = requests().length
+        await declare()
+        expect(requests()).toHaveLength(asked)
+        expect(confirmed()).toHaveLength(2)
+        expect(confirmed()[1]).toMatchObject({ plan: { name: expect.any(String) } })
+      })
+
+      test('answers an address with no plan the same, tells its owner that a person looks into it, and leaves it to the team', async () => {
+        await subscribedAda()
+        expect(await declare({ email: 'nobody@example.com' })).toEqual({ receivedAt: expect.any(Number) })
+        expect(requests()).toEqual([])
+        expect(confirmed()).toMatchObject([{ email: 'nobody@example.com', plan: null }])
+        expect(left()).toMatchObject([{ email: 'billing@acme.com', from: 'nobody@example.com', left: 'no_plan', plan: null }])
+        expect(await cancellations()).toMatchObject([{ entityId: null, plan: null, scheduled: false, left: 'no_plan' }])
+      })
+
+      test('leaves an end past the paid period to the team, and one for cause once its plan is set to end', async () => {
+        await subscribedAda()
+        await declare({ endsOn: '2099-12-31' })
+        expect(requests()).toEqual([])
+        expect(confirmed()).toMatchObject([{ endsOn: '2099-12-31', plan: null }])
+        await declare({ kind: 'cause', reason: 'Down for two weeks.' })
+        expect(requests()).toHaveLength(1)
+        expect(confirmed()[1]).toMatchObject({ kind: 'cause', reason: 'Down for two weeks.', plan: { name: expect.any(String) } })
+        expect(left()).toMatchObject([{ left: 'later_end', plan: { scheduled: false } }, { left: 'cause', reason: 'Down for two weeks.', plan: { scheduled: true } }])
+      })
     })
 
     describe('the withdrawal from a credit pack', () => {

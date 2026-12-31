@@ -85,6 +85,8 @@ export const LOG_CODES = {
   'billing.withdrawal_unsettled': 'An EU withdrawal went through, but its refund could not be worked out, or the team not told that it is theirs to send: the admin console lists it.',
   'billing.withdrawal_receipt_failed': 'An EU withdrawal went through at the provider, but its receipt email could not be sent; the activity trail holds its date and time.',
   'billing.withdrawal_refund_failed': 'An EU withdrawal went through and its credits left the balance, but its refund did not go out, or nobody knows whether it did: check the order at the provider first, then send what is missing within 14 days. The Billing tab of the admin console has the amount.',
+  'billing.cancellation_left': 'A cancellation from the cancel page is the team\'s to handle, and the provider did not take it or an address `notify` names could not be told: the admin console lists it.',
+  'billing.cancellation_receipt_failed': 'A cancellation from the cancel page was received, but its confirmation could not be sent: the admin console has its date and time.',
   'billing.consent_unrecorded': 'A renewing checkout was created, but the proof of its renewal consent could not be kept.',
   'billing.customer_left': 'An account\'s erasure left its customer at a payment provider the app no longer sells through: cancel its subscriptions and delete it in that provider\'s dashboard.',
   'billing.customer_not_handed_over': 'A workspace changed hands, but the payment provider refused to change its customer\'s address, so receipts still go to the former owner: change it in the provider\'s dashboard. The line names the workspace and the customer.',

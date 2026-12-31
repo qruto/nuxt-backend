@@ -208,6 +208,8 @@ export interface BillingComponents {
      * outbox of what each change owes the app.
      */
     pipeline: ComponentApi['pipeline']
+    /** The cancellations declared on the cancel page. */
+    cancellations: ComponentApi['cancellations']
     /**
      * The records the pipeline keeps where the backend keeps them
      * (`BILLING_PROVIDER` stripe, dodo or creem): subscriptions, customers,
@@ -537,8 +539,9 @@ export interface SetupBillingConfig {
   /**
    * The billing lifecycle beyond the provider's own: save offers
    * by cancellation reason for the cancel flow, the abandoned-checkout
-   * hand-off, the annual renewal reminder for short cycles, and the EU
-   * withdrawal button. Each is off until named.
+   * hand-off, the annual renewal reminder for short cycles, the EU
+   * withdrawal button, and the cancel page of German law. Each is off until
+   * named.
    *
    * @example
    * ```ts

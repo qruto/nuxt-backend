@@ -20,6 +20,7 @@ import type * as apiKeys from "../apiKeys.js";
 import type * as audit from "../audit.js";
 import type * as billing from "../billing.js";
 import type * as bucket from "../bucket.js";
+import type * as cancellations from "../cancellations.js";
 import type * as consents from "../consents.js";
 import type * as costs from "../costs.js";
 import type * as crons from "../crons.js";
@@ -92,6 +93,7 @@ const fullApi: ApiFromModules<{
   audit: typeof audit;
   billing: typeof billing;
   bucket: typeof bucket;
+  cancellations: typeof cancellations;
   consents: typeof consents;
   costs: typeof costs;
   crons: typeof crons;

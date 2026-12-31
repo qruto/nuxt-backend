@@ -43,6 +43,7 @@ describe('resolvedBackendPages', () => {
       welcome: '/welcome',
       report: '/report',
       gifts: '/gifts',
+      cancel: '/cancel',
       referral: '/r/:code',
       privacy: '/legal/privacy',
       terms: '/legal/terms',

@@ -89,6 +89,7 @@ describe('eject', () => {
       acceptInvitation: 'app/pages/accept-invitation.vue',
       accessibility: 'app/pages/legal/accessibility.vue',
       admin: 'app/pages/admin.vue',
+      cancel: 'app/pages/cancel.vue',
       connect: 'app/pages/connect.vue',
       connectedApps: 'app/pages/connected-apps.vue',
       gifts: 'app/pages/gifts.vue',

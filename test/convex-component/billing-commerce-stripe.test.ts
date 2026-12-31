@@ -25,7 +25,7 @@ vi.mock('#hub/built-billing', async () => {
   nameFunctionsUnderBackend()
   const { CATALOG, promotions, recordEmails } = await import('./commerce-suite')
   const setupBilling: typeof source.setupBilling = (components, config) => {
-    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: { notify: 'billing@acme.com' }, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { stripe: { products: fixture.ids, discounts: promotions(fixture.ids.pro), meters: {} } } } })
+    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: { notify: 'billing@acme.com' }, cancelPage: { notify: 'billing@acme.com' }, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { stripe: { products: fixture.ids, discounts: promotions(fixture.ids.pro), meters: {} } } } })
     return fixture.billing
   }
   return { ...source, setupBilling }

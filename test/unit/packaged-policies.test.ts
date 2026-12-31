@@ -219,6 +219,7 @@ const EXPECTED: Record<string, string> = {
   recordSource: 'user+sensitive',
   recordTimeZone: 'user+sensitive',
   refundOrder: 'admin+recentSignIn',
+  requestCancellation: 'public',
   replayWebhook: 'admin+recentSignIn',
   replyToInbox: 'admin+recentSignIn',
   reportContent: 'user+sensitive',

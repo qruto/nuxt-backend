@@ -156,7 +156,7 @@ stub
   .route('GET /api/auth/list-sessions', () => ({ body: [SESSION] }))
   .route('GET /api/auth/organization/get-invitation', () => ({ body: { id: 'inv_1', organizationName: 'Acme', inviterEmail: 'grace@example.com', role: 'member', status: 'pending' } }))
 
-const app = prepareStarterVariant('screenshots', `billing: { catalog: {} }, permissions: { 'invoices:read': 'Read invoices', 'invoices:write': 'Create and change invoices' }, apiKeys: {}, agents: {}`)
+const app = prepareStarterVariant('screenshots', `billing: { catalog: {}, lifecycle: { cancelPage: true } }, permissions: { 'invoices:read': 'Read invoices', 'invoices:write': 'Create and change invoices' }, apiKeys: {}, agents: {}`)
 const rootDir = app.rootDir
 
 afterAll(async () => {
@@ -198,6 +198,7 @@ const READY: Record<string, string> = {
   admin: '[data-admin="user"]',
   connect: '[data-connect="permission"]',
   connectedApps: '[data-connected-apps="app"]',
+  cancel: '[data-cancel="form"]',
 }
 const shots = BACKEND_PAGE_DEFS.flatMap(def => WIDTHS.flatMap(width => SCHEMES.map(scheme => ({ key: def.key, path: pages[def.key], width, scheme }))))
 

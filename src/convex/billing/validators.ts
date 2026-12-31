@@ -1,5 +1,5 @@
 import { v } from 'convex/values'
-import { vBillingProvider, vEntitlementBenefit, vEntitlementMeter, vOrderReason, vOrderStatus, vSubscriptionStatus } from '../components/backend/schema.js'
+import { cancellationFields, vBillingProvider, vEntitlementBenefit, vEntitlementMeter, vOrderReason, vOrderStatus, vSubscriptionStatus } from '../components/backend/schema.js'
 import { REVENUE_INTERVALS, REVENUE_METRICS } from './types/revenue.js'
 
 // What billing's functions answer, one validator a shape: the package's
@@ -330,6 +330,12 @@ export const vWithdrawal = v.union(
   }),
 )
 
+/** What the cancel page sends (`CancellationRequest`). */
+export const cancellationRequestArgs = {
+  ...cancellationFields,
+  human: v.optional(v.union(v.string(), v.null())),
+}
+
 export const vAdminBilling = v.object({
   saveOffers: v.array(v.object({
     id: v.string(),
@@ -351,6 +357,22 @@ export const vAdminBilling = v.object({
     plan: v.string(),
     at: v.number(),
     refund: v.union(v.null(), v.object({ amount: v.union(v.number(), v.null()), currency: v.string(), status: v.union(v.literal('open'), v.literal('pending'), v.literal('sent'), v.literal('none')) })),
+  })),
+  cancellations: v.array(v.object({
+    id: v.string(),
+    kind: v.union(v.literal('ordinary'), v.literal('cause')),
+    reason: v.union(v.string(), v.null()),
+    name: v.string(),
+    email: v.string(),
+    contract: v.string(),
+    endsOn: v.union(v.string(), v.null()),
+    receivedAt: v.number(),
+    entityId: v.union(v.string(), v.null()),
+    subscriptionId: v.union(v.string(), v.null()),
+    plan: v.union(v.string(), v.null()),
+    scheduled: v.boolean(),
+    endsAt: v.union(v.number(), v.null()),
+    left: v.union(v.null(), v.literal('no_plan'), v.literal('several_plans'), v.literal('later_end'), v.literal('cause'), v.literal('refused')),
   })),
   consents: v.array(v.object({
     entityId: v.string(),

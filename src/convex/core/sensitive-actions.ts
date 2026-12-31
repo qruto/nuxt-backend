@@ -279,6 +279,8 @@ const ROWS = {
   // The cancel flow's offer, taken by the entity it was made to, and the EU withdrawal: never behind a recent sign-in, which would stand in a legal right's way.
   'backend:acceptSaveOffer': { ...OWN, limit: BILLING_SYNC },
   'backend:withdraw': { ...OWN, limit: { caller: 'billingSync' } },
+  // German law's cancellation button takes no account, and the plan it names only ends with its period: undone in the settings.
+  'backend:requestCancellation': { ...VISIT, limit: { address: 'cancellation', global: 'cancellationGlobal' } },
   'backend:uncancelSubscription': { ...OWN, limit: BILLING_SYNC },
   'backend:cancelPlanChange': { ...OWN, limit: BILLING_SYNC },
   'backend:pauseSubscription': { ...OWN, limit: BILLING_SYNC },

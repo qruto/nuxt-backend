@@ -103,7 +103,7 @@ export interface LedgerEventKit {
   customers: Pick<BillingCustomers, 'recordTrial'>
   freePlan: BillingFreePlan
   gifts: Pick<BillingGifts, 'ledgerOrderPaid' | 'ledgerOrderReversed' | 'ledgerRefundFailed' | 'passes' | 'owned'>
-  lifecycle: Pick<BillingLifecycleOps, 'confirmConsent' | 'confirmPurchase' | 'remindRenewal' | 'softOptIn' | 'abandonCheckout'>
+  lifecycle: Pick<BillingLifecycleOps, 'confirmConsent' | 'confirmPurchase' | 'remindRenewal' | 'softOptIn' | 'abandonCheckout' | 'cancellations'>
   referralOrders: RewardOrders
   hook: BillingEventHook | undefined
   /** Refunds an order: a second plan's, which the package ends by itself, or a second payment for what is owned already. */
@@ -437,6 +437,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       'order.dispute_won': { owned: bind(followOwned) },
       'order.refund_failed': { refundFailed: bind(noteRefundFailed), owned: bind(followOwned) },
       'checkout.abandoned': { abandoned: bind(abandonCheckout) },
+      'cancellation.received': Object.fromEntries(Object.entries(kit.lifecycle.cancellations.steps).map(([name, handler]) => [name, bind(handler)])),
       '*': { activity: bind(recordActivity), hook: bind(callHook) },
     }
   }

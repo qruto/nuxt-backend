@@ -186,6 +186,7 @@ export const PAGE_AREAS = {
   keepAccount: 'auth',
   unsubscribe: 'email',
   gifts: 'billing',
+  cancel: 'billing',
   referral: 'billing',
   login: 'auth',
   pricing: 'billing',

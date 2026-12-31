@@ -3,15 +3,17 @@
  * The admin console's Billing tab: the billing lifecycle's records an
  * administrator answers for, newest first. The save offers the cancel flow
  * made, with the reason given and whether the person took it; the EU
- * withdrawals, each with what is left to refund; and the renewal
- * consent proofs, what each renewing checkout showed and who agreed. A
- * billing entity's id narrows all three to that entity. Read-only. The
+ * withdrawals, each with what is left to refund; the cancellations from the
+ * cancel page, each with what is left to do; and the renewal consent
+ * proofs, what each renewing checkout showed and who agreed. A billing
+ * entity's id narrows all four to that entity. Read-only. The
  * console shows it once `defineBackend` has its `billing` key.
  *
  * Internal: the console's tab, built on `useBillingTab`.
  *
  * @internal
  */
+import AdminBillingRecords from './AdminBillingRecords.vue'
 import AdminTabStatus from './AdminTabStatus.vue'
 import { useBillingTab } from './admin-billing-tab'
 
@@ -48,169 +50,127 @@ const { t, data, entity, id } = tab
         >{{ t('billing.entityHint') }}</span>
       </p>
       <template v-if="data">
-        <section :aria-labelledby="`${id}-offers`">
-          <h3 :id="`${id}-offers`">
-            {{ t('billing.offersTitle') }}
-          </h3>
-          <p data-admin="billing-hint">
-            {{ t('billing.offersHint') }}
-          </p>
-          <p
-            v-if="!data.saveOffers.length"
-            data-admin="billing-empty"
-            role="status"
+        <AdminBillingRecords
+          kind="offers"
+          :columns="['madeAt', 'entity', 'reason', 'offer', 'outcome']"
+          :is-empty="!data.saveOffers.length"
+        >
+          <tr
+            v-for="row in data.saveOffers"
+            :key="row.id"
+            :data-state="row.acceptedAt === null ? 'declined' : 'accepted'"
           >
-            {{ t('billing.offersEmpty') }}
-          </p>
-          <table
-            v-else
-            data-admin="billing-offers"
-          >
-            <thead>
-              <tr>
-                <th
-                  v-for="column in ['madeAt', 'entity', 'reason', 'offer', 'outcome'] as const"
-                  :key="column"
-                  scope="col"
-                >
-                  {{ t(`billing.columns.${column}`) }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="row in data.saveOffers"
-                :key="row.id"
-                :data-state="row.acceptedAt === null ? 'declined' : 'accepted'"
-              >
-                <th scope="row">
-                  {{ tab.date(row.madeAt) }}
-                </th>
-                <td data-admin="billing-id">
-                  {{ row.entityId }}
-                </td>
-                <td>{{ tab.reasonText(row.reason) }}</td>
-                <td>{{ tab.offerText(row) }}</td>
-                <td
-                  data-admin="billing-outcome"
-                  :data-state="row.acceptedAt === null ? 'declined' : 'accepted'"
-                >
-                  {{ row.acceptedAt === null ? t('billing.declined') : t('billing.accepted', { date: tab.date(row.acceptedAt) }) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
+            <th scope="row">
+              {{ tab.date(row.madeAt) }}
+            </th>
+            <td data-admin="billing-id">
+              {{ row.entityId }}
+            </td>
+            <td>{{ tab.reasonText(row.reason) }}</td>
+            <td>{{ tab.offerText(row) }}</td>
+            <td
+              data-admin="billing-outcome"
+              :data-state="row.acceptedAt === null ? 'declined' : 'accepted'"
+            >
+              {{ row.acceptedAt === null ? t('billing.declined') : t('billing.accepted', { date: tab.date(row.acceptedAt) }) }}
+            </td>
+          </tr>
+        </AdminBillingRecords>
 
-        <section :aria-labelledby="`${id}-withdrawals`">
-          <h3 :id="`${id}-withdrawals`">
-            {{ t('billing.withdrawalsTitle') }}
-          </h3>
-          <p data-admin="billing-hint">
-            {{ t('billing.withdrawalsHint') }}
-          </p>
-          <p
-            v-if="!data.withdrawals.length"
-            data-admin="billing-empty"
-            role="status"
+        <AdminBillingRecords
+          kind="withdrawals"
+          :columns="['at', 'entity', 'plan', 'account', 'refund']"
+          :is-empty="!data.withdrawals.length"
+        >
+          <tr
+            v-for="row in data.withdrawals"
+            :key="row.orderId ?? row.subscriptionId ?? row.at"
           >
-            {{ t('billing.withdrawalsEmpty') }}
-          </p>
-          <table
-            v-else
-            data-admin="billing-withdrawals"
-          >
-            <thead>
-              <tr>
-                <th
-                  v-for="column in ['at', 'entity', 'plan', 'account', 'refund'] as const"
-                  :key="column"
-                  scope="col"
-                >
-                  {{ t(`billing.columns.${column}`) }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="row in data.withdrawals"
-                :key="row.orderId ?? row.subscriptionId ?? row.at"
-              >
-                <th scope="row">
-                  {{ tab.date(row.at) }}
-                </th>
-                <td data-admin="billing-id">
-                  {{ row.entityId }}
-                </td>
-                <td>{{ row.plan }}</td>
-                <td data-admin="billing-id">
-                  <a :href="`?tab=users&user=${encodeURIComponent(row.userId)}`">{{ row.userId }}</a>
-                </td>
-                <td
-                  data-admin="billing-refund"
-                  :data-state="tab.refundState(row)"
-                >
-                  {{ tab.refundText(row) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
+            <th scope="row">
+              {{ tab.date(row.at) }}
+            </th>
+            <td data-admin="billing-id">
+              {{ row.entityId }}
+            </td>
+            <td>{{ row.plan }}</td>
+            <td data-admin="billing-id">
+              <a :href="`?tab=users&user=${encodeURIComponent(row.userId)}`">{{ row.userId }}</a>
+            </td>
+            <td
+              data-admin="billing-refund"
+              :data-state="tab.refundState(row)"
+            >
+              {{ tab.refundText(row) }}
+            </td>
+          </tr>
+        </AdminBillingRecords>
 
-        <section :aria-labelledby="`${id}-consents`">
-          <h3 :id="`${id}-consents`">
-            {{ t('billing.consentsTitle') }}
-          </h3>
-          <p data-admin="billing-hint">
-            {{ t('billing.consentsHint') }}
-          </p>
-          <p
-            v-if="!data.consents.length"
-            data-admin="billing-empty"
-            role="status"
+        <AdminBillingRecords
+          kind="cancellations"
+          :columns="['at', 'person', 'contract', 'asked', 'plan', 'left']"
+          :is-empty="!data.cancellations.length"
+        >
+          <tr
+            v-for="row in data.cancellations"
+            :key="row.id"
           >
-            {{ t('billing.consentsEmpty') }}
-          </p>
-          <table
-            v-else
-            data-admin="billing-consents"
+            <th scope="row">
+              {{ tab.date(row.receivedAt) }}
+            </th>
+            <td>
+              {{ row.name }}
+              <span data-admin="billing-id">{{ row.email }}</span>
+            </td>
+            <td>
+              {{ row.contract }}
+              <p v-if="row.reason !== null">
+                {{ t('billing.cancellations.cause', { reason: row.reason }) }}
+              </p>
+            </td>
+            <td>{{ tab.askedText(row) }}</td>
+            <td>
+              {{ tab.matchedText(row) }}
+              <span
+                v-if="row.subscriptionId !== null"
+                data-admin="billing-id"
+              >{{ row.subscriptionId }}</span>
+            </td>
+            <td
+              data-admin="billing-left"
+              :data-state="tab.leftOf(row)"
+            >
+              {{ t(`billing.left.${tab.leftOf(row)}`) }}
+            </td>
+          </tr>
+        </AdminBillingRecords>
+
+        <AdminBillingRecords
+          kind="consents"
+          :columns="['consentedAt', 'entity', 'plan', 'price', 'terms', 'startConsent', 'account']"
+          :is-empty="!data.consents.length"
+        >
+          <tr
+            v-for="(row, index) in data.consents"
+            :key="`${row.subscriptionId ?? row.entityId}:${row.consentedAt}:${index}`"
           >
-            <thead>
-              <tr>
-                <th
-                  v-for="column in ['consentedAt', 'entity', 'plan', 'price', 'terms', 'startConsent', 'account'] as const"
-                  :key="column"
-                  scope="col"
-                >
-                  {{ t(`billing.columns.${column}`) }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="(row, index) in data.consents"
-                :key="`${row.subscriptionId ?? row.entityId}:${row.consentedAt}:${index}`"
-              >
-                <th scope="row">
-                  {{ tab.date(row.consentedAt) }}
-                </th>
-                <td data-admin="billing-id">
-                  {{ row.entityId }}
-                </td>
-                <td>{{ row.plan }}</td>
-                <td>{{ tab.priceText(row) }}</td>
-                <td>{{ row.termsVersion ?? t('billing.noTerms') }}</td>
-                <td>{{ row.startConsent ?? t('billing.noTerms') }}</td>
-                <td data-admin="billing-id">
-                  <a
-                    v-if="row.userId"
-                    :href="`?tab=users&user=${encodeURIComponent(row.userId)}`"
-                  >{{ row.userId }}</a>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
+            <th scope="row">
+              {{ tab.date(row.consentedAt) }}
+            </th>
+            <td data-admin="billing-id">
+              {{ row.entityId }}
+            </td>
+            <td>{{ row.plan }}</td>
+            <td>{{ tab.priceText(row) }}</td>
+            <td>{{ row.termsVersion ?? t('billing.noTerms') }}</td>
+            <td>{{ row.startConsent ?? t('billing.noTerms') }}</td>
+            <td data-admin="billing-id">
+              <a
+                v-if="row.userId"
+                :href="`?tab=users&user=${encodeURIComponent(row.userId)}`"
+              >{{ row.userId }}</a>
+            </td>
+          </tr>
+        </AdminBillingRecords>
       </template>
       <AdminTabStatus
         v-else-if="tab.error.value || tab.isLoading.value"

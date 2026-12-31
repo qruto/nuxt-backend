@@ -622,6 +622,13 @@ export const BACKEND_EVENTS = {
     description: 'A billing manager (the actor) withdrew from a purchase inside its withdrawal period with the withdrawal button, and a receipt went out. A plan ended at once: refund what is due with `billing.refundOrder`; `targetId` is the subscription. A credit pack\'s unused credits left the balance and their refund goes out by itself; `targetId` is the order.',
     recordedBy: '`backend:withdraw`, with `defineBackend({ billing: { lifecycle: { withdrawal: true } } })`',
   },
+  'billing.cancellation_received': {
+    scope: 'entity',
+    data: { productId: STRING },
+    channels: [],
+    description: 'Someone cancelled the plan on the public cancel page, by the address of one of its billing managers and without signing in, so there is no actor. The plan ends with its period, and that address got the confirmation. `targetId` is the subscription.',
+    recordedBy: '`backend:requestCancellation`, with `defineBackend({ billing: { lifecycle: { cancelPage: true } } })`',
+  },
   'billing.trial_pass_started': {
     scope: 'entity',
     data: { plan: STRING, endsAt: NUMBER },

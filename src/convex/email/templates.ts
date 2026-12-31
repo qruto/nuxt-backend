@@ -1,7 +1,7 @@
 import { clip } from '../core/text.js'
 import { LAYOUT_FOOTER_END } from './preferences/rules.js'
 import { type EmailBlock, renderBlocks } from './blocks.js'
-import { plainName } from './helpers.js'
+import { plainName, unlinked } from './helpers.js'
 import { escapeHtml } from './html.js'
 import { type EmailTheme, layoutStyles, type ResolvedEmailTheme, resolveEmailTheme } from './theme.js'
 import { deletionCanceled } from './emails/deletion-canceled.js'
@@ -26,6 +26,8 @@ import { appealDecided } from './emails/appeal-decided.js'
 import { waitlistConfirmation } from './emails/waitlist-confirmation.js'
 import { waitlistFriendJoined } from './emails/waitlist-friend-joined.js'
 import { welcome } from './emails/welcome.js'
+import { cancellationLeft } from './emails/cancellation-left.js'
+import { cancellationReceipt } from './emails/cancellation-receipt.js'
 import { withdrawalReceipt } from './emails/withdrawal-receipt.js'
 import { withdrawalRefundDue } from './emails/withdrawal-refund-due.js'
 import { purchaseConfirmation } from './emails/purchase-confirmation.js'
@@ -324,6 +326,52 @@ export interface WithdrawalReceiptEmailData {
   refund: { amount: number, currency: string } | null
 }
 
+/** What a person declared on the cancel page, as the `cancellationReceipt` and `cancellationLeft` emails quote it. What they typed comes with its links taken apart. */
+export interface DeclaredCancellation {
+  /** `cause`: with a reason that may end the contract sooner. */
+  kind: 'ordinary' | 'cause'
+  /** The cause, in their words. */
+  reason?: string
+  name: string
+  /** Which contract, in their words. */
+  contract: string
+  /** The end they asked for, a date (`2027-01-31`). Absent: as soon as possible. */
+  endsOn?: string
+  /** When it came, epoch milliseconds. */
+  receivedAt: number
+}
+
+/**
+ * Data for the `cancellationReceipt` template: the confirmation of a
+ * cancellation sent through the `cancel` page, with what it said, when it
+ * came and when the contract ends (§ 312k(4) BGB).
+ */
+export interface CancellationReceiptEmailData extends DeclaredCancellation {
+  /** The address the person gave: the one on their account. */
+  email: string
+  /** The plan that ends with its period: when (`null` where the provider names no date), and where to undo it. `null` where a person on your team works out what the cancellation means. */
+  plan: { name: string, endsAt: number | null, manageUrl?: string } | null
+}
+
+/** Data for the `cancellationLeft` template: a cancellation from the `cancel` page, or a part of it, that is left to the team. */
+export interface CancellationLeftEmailData extends DeclaredCancellation {
+  /** An address `billing.lifecycle.cancelPage.notify` names. */
+  email: string
+  /** The address the person gave. */
+  from: string
+  /**
+   * Why. `no_plan`: no running paid plan under their address.
+   * `several_plans`: more than one. `later_end`: they asked for an end past
+   * the paid period. `cause`: the plan ends with its period, and their
+   * reason may end it sooner. `refused`: the billing provider did not take it.
+   */
+  left: 'no_plan' | 'several_plans' | 'later_end' | 'cause' | 'refused'
+  /** The plan it was matched to, whether it is set to end with its period, and when that is. */
+  plan: { name: string, scheduled: boolean, endsAt: number | null } | null
+  /** The plan's subscription at the billing provider. */
+  subscriptionId?: string
+}
+
 /** Data for the `withdrawalRefundDue` template: a refund of a withdrawal that did not go out by itself. */
 export interface WithdrawalRefundDueEmailData {
   /** An address `billing.lifecycle.withdrawal.notify` names. */
@@ -576,6 +624,9 @@ export interface EmailTemplates {
   /** The receipt of an EU withdrawal, with its date and time. */
   withdrawalReceipt: (data: WithdrawalReceiptEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   withdrawalRefundDue: (data: WithdrawalRefundDueEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
+  /** The confirmation of a cancellation sent through the `cancel` page. Keep what it quotes, the date and time and the contract's end if you replace it. */
+  cancellationReceipt: (data: CancellationReceiptEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
+  cancellationLeft: (data: CancellationLeftEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   /** The confirmation of a purchase whose checkout recorded a `digitalConsent`. Keep its words on the consent and the withdrawal right if you replace it. */
   purchaseConfirmation: (data: PurchaseConfirmationEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   /** Sent once to a person whose sign-in code checked while the app is in early access: their place, and the link that shows it again. */
@@ -864,6 +915,8 @@ export const PACKAGED_EMAIL_TEMPLATES: { [Name in EmailTemplateName]: (data: Ema
   renewalReminder: inLayout(renewalReminder),
   withdrawalReceipt: inLayout(withdrawalReceipt),
   withdrawalRefundDue: inLayout(withdrawalRefundDue),
+  cancellationReceipt: inLayout(cancellationReceipt),
+  cancellationLeft: inLayout(cancellationLeft),
   purchaseConfirmation: inLayout(purchaseConfirmation),
   notification: inLayout(notification),
 }
@@ -1157,6 +1210,8 @@ export const EMAIL_PREVIEW_SAMPLES: readonly PreviewSample[] = [
   { key: 'renewalReminder', template: 'renewalReminder', note: 'Once a year, to the billing managers of a plan renewing every month.', data: site => ({ email: SAMPLE_EMAIL, plan: 'Pro', amount: 2900, currency: 'usd', interval: 'month', intervalCount: 1, renewsAt: Date.UTC(2027, 0, 15), manageUrl: `${site}/settings` }) } satisfies PreviewSample<'renewalReminder'>,
   { key: 'withdrawalReceipt', template: 'withdrawalReceipt', note: 'To the person who pressed the withdrawal button.', data: () => ({ email: SAMPLE_EMAIL, kind: 'plan', item: 'Pro', withdrawnAt: Date.UTC(2027, 0, 15, 14, 2), refund: { amount: 2175, currency: 'usd' } }) } satisfies PreviewSample<'withdrawalReceipt'>,
   { key: 'withdrawalRefundDue', template: 'withdrawalRefundDue', note: 'To the addresses `billing.lifecycle.withdrawal.notify` names, when a refund of a withdrawal did not go out by itself.', data: () => ({ email: SAMPLE_EMAIL, item: 'Pro', id: 'sub_sample', withdrawnAt: Date.UTC(2027, 0, 15, 14, 2), refund: { amount: 2175, currency: 'usd' }, reason: 'partial' }) } satisfies PreviewSample<'withdrawalRefundDue'>,
+  { key: 'cancellationReceipt', template: 'cancellationReceipt', note: 'To the address a person gave on the cancel page.', data: site => ({ email: SAMPLE_EMAIL, kind: 'ordinary', name: SAMPLE_NAME, contract: 'Pro plan', receivedAt: Date.UTC(2027, 0, 15, 14, 2), plan: { name: 'Pro', endsAt: Date.UTC(2027, 1, 1), manageUrl: `${site}/settings` } }) } satisfies PreviewSample<'cancellationReceipt'>,
+  { key: 'cancellationLeft', template: 'cancellationLeft', note: 'To the addresses `billing.lifecycle.cancelPage.notify` names, when a cancellation needs a person.', data: () => ({ email: 'team@example.com', from: SAMPLE_EMAIL, left: 'cause', kind: 'cause', reason: 'The app has been down for two weeks.', name: SAMPLE_NAME, contract: 'Pro plan', receivedAt: Date.UTC(2027, 0, 15, 14, 2), plan: { name: 'Pro', scheduled: true, endsAt: Date.UTC(2027, 1, 1) }, subscriptionId: 'sub_sample' }) } satisfies PreviewSample<'cancellationLeft'>,
   { key: 'purchaseConfirmation', template: 'purchaseConfirmation', note: 'To the buyer of a pack or a plan whose checkout recorded what they agreed to.', data: site => ({ email: SAMPLE_EMAIL, item: '500 credits', paidAt: Date.UTC(2027, 0, 15, 14, 2), withdrawal: { until: Date.UTC(2027, 1, 2, 12), url: `${site}/settings` } }) } satisfies PreviewSample<'purchaseConfirmation'>,
   { key: 'giftPassEnding', template: 'giftPassEnding', note: 'To a workspace\'s billing managers, a week before a plan pass ends.', data: site => ({ email: SAMPLE_EMAIL, plan: 'Pro', workspace: 'Analytical Engines', endsAt: Date.UTC(2027, 0, 15), keepUrl: `${site}/settings` }) } satisfies PreviewSample<'giftPassEnding'>,
   {
@@ -1219,6 +1274,13 @@ function servedLocales(options: EmailRenderOptions, messageLocales: readonly str
 const PLAIN_NAMES: { [K in EmailTemplateName]?: (data: EmailData<K>) => EmailData<K> } = {
   invite: data => ({ ...data, inviterName: plainName(data.inviterName, 40) ?? '', workspaceName: plainName(data.workspaceName, 60) ?? '' }),
   giftPassEnding: data => ({ ...data, workspace: plainName(data.workspace, 60) }),
+  cancellationReceipt: data => quotedPlainly(data),
+  cancellationLeft: data => quotedPlainly(data),
+}
+
+/** A declared cancellation with the links in what the person typed taken apart: the emails that quote it repeat every word. */
+function quotedPlainly<Data extends DeclaredCancellation>(data: Data): Data {
+  return { ...data, name: unlinked(data.name), contract: unlinked(data.contract), ...(data.reason === undefined ? {} : { reason: unlinked(data.reason) }) }
 }
 
 /**

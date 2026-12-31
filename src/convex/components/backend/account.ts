@@ -159,6 +159,28 @@ async function forgetClaims(ctx: MutationCtx, erasure: Erasure, rewrite: (gift: 
 }
 
 /**
+ * The cancellations the account sent through the cancel page, and those of
+ * the entities that go: each keeps its dates and what became of it, and what
+ * the person wrote goes. A rewritten row leaves the index, so each batch
+ * reads from the start.
+ */
+async function forgetCancellations(ctx: MutationCtx, erasure: Erasure, budget: Budget): Promise<void> {
+  const { userId, email, alias } = erasure
+  const written = { email: alias, name: alias, contract: '', reason: undefined, locale: undefined }
+  const rows = () => ctx.db.query('billingCancellations')
+  const forget = async (found: { take: (count: number) => Promise<Array<Doc<'billingCancellations'>>> }, patch: Partial<Doc<'billingCancellations'>>): Promise<void> => {
+    if (budget.spent) return
+    for (const row of await found.take(budget.left)) {
+      await ctx.db.patch('billingCancellations', row._id, patch)
+      budget.left--
+    }
+  }
+  if (userId) await forget(rows().withIndex('userId', q => q.eq('userId', userId)), { ...written, userId: alias })
+  if (email) await forget(rows().withIndex('email', q => q.eq('email', email)), written)
+  for (const entityId of entitiesOf(erasure)) await forget(rows().withIndex('entityId_receivedAt', q => q.eq('entityId', entityId)), { entityId: alias })
+}
+
+/**
  * The account in the billing records of the entities that stay, a
  * workspace it leaves: where it opened a checkout or asked for a refund,
  * its id becomes the pseudonym, in the abandonment it left in the outbox
@@ -429,6 +451,7 @@ export const ERASURE_PARTICIPANTS = {
         }
       }
     }
+    await forgetCancellations(ctx, erasure, budget)
     return budget.spent
   },
 

@@ -358,6 +358,7 @@ export const BACKEND_APP_CONFIG_KEYS = [
   'labels.upgrade',
   'labels.cancelFlow',
   'labels.withdrawal',
+  'labels.cancelPage',
   'labels.referral',
   'labels.pastDue',
   'labels.quota',

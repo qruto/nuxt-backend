@@ -35,6 +35,7 @@ import credits from './groups/credits.js'
 import upgrade from './groups/upgrade.js'
 import cancelFlow from './groups/cancelFlow.js'
 import withdrawal from './groups/withdrawal.js'
+import cancelPage from './groups/cancelPage.js'
 import referral from './groups/referral.js'
 import pastDue from './groups/pastDue.js'
 import quota from './groups/quota.js'
@@ -99,6 +100,7 @@ export const LABELS = {
   upgrade,
   cancelFlow,
   withdrawal,
+  cancelPage,
   referral,
   pastDue,
   quota,

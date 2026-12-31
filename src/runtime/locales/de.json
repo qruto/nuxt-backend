@@ -848,6 +848,7 @@
           "save_offer_accepted": "{actor}: Angebot zum Bleiben angenommen",
           "checkout_abandoned": "{actor}: einen Checkout unbezahlt verlassen",
           "contract_withdrawn": "{actor}: einen Kauf widerrufen",
+          "cancellation_received": "{actor}: einen Tarif auf der Kündigungsseite gekündigt",
           "trial_pass_started": "{actor}: eine Testphase gestartet"
         },
         "gift": {
@@ -1467,6 +1468,9 @@
         "withdrawalsTitle": "Widerrufe",
         "withdrawalsHint": "Jeder Kauf endete sofort, und seine Erstattung geht von selbst raus. Wo die Tabelle Sie bittet, eine zu senden, tun Sie das innerhalb von 14 Tagen: den nicht genutzten Anteil, wenn die Person beim Kauf zugestimmt hat, für die Nutzung zu zahlen, sonst alles.",
         "withdrawalsEmpty": "Keine Widerrufe.",
+        "cancellationsTitle": "Kündigungen",
+        "cancellationsHint": "Was Personen auf der Kündigungsseite gesendet haben. Ein Tarif endet von selbst mit seinem Zeitraum. Wo Ihnen etwas bleibt, schreiben Sie der Person, an welchem Tag ihr Vertrag endet.",
+        "cancellationsEmpty": "Keine Kündigungen.",
         "consentsTitle": "Nachweise der Verlängerungszustimmung",
         "consentsHint": "Was jeder Checkout mit Verlängerung angezeigt hat und wer zugestimmt hat, mindestens drei Jahre lang aufbewahrt.",
         "consentsEmpty": "Noch keine Zustimmungsnachweise.",
@@ -1483,7 +1487,11 @@
           "terms": "Version der Bedingungen",
           "consentedAt": "Zugestimmt",
           "startConsent": "Zahlt für Nutzung",
-          "refund": "Erstattung"
+          "refund": "Erstattung",
+          "person": "Person",
+          "contract": "Vertrag in ihren Worten",
+          "asked": "Gewünschtes Ende",
+          "left": "Ihre Aufgabe"
         },
         "refunds": {
           "manual": "Von Ihnen zu senden",
@@ -1491,6 +1499,23 @@
           "pending": "Unterwegs",
           "sent": "Gesendet",
           "none": "Nichts fällig"
+        },
+        "cancellations": {
+          "cause": "Außerordentlich: {reason}",
+          "earliest": "So früh wie möglich",
+          "ends": "{plan}, endet am {date}",
+          "period": "{plan}, endet mit dem Zeitraum",
+          "running": "{plan}, nicht gekündigt",
+          "unmatched": "Keiner gefunden"
+        },
+        "left": {
+          "none": "Nichts",
+          "open": "In Bearbeitung",
+          "no_plan": "Den Vertrag finden",
+          "several_plans": "Fragen, welcher Tarif gemeint ist",
+          "later_end": "Den Tarif an diesem Tag beenden",
+          "cause": "Den Grund lesen: Der Tarif endet vielleicht früher",
+          "refused": "Den Tarif beim Zahlungsanbieter beenden"
         },
         "offers": {
           "pause": "{count} Monat pausieren | {count} Monate pausieren",
@@ -1847,6 +1872,29 @@
       "back": "Zurück",
       "done": "Wir haben Ihren Widerruf am {at} erhalten. Eine Bestätigung ist per E-Mail unterwegs.",
       "failed": "Der Widerruf ist nicht durchgegangen. Versuchen Sie es erneut."
+    },
+    "cancelPage": {
+      "title": "Verträge hier kündigen",
+      "kind": "Art der Kündigung",
+      "kinds": {
+        "ordinary": "Ordentliche Kündigung",
+        "cause": "Außerordentliche Kündigung"
+      },
+      "reason": "Ihr Kündigungsgrund",
+      "name": "Ihr Name",
+      "email": "E-Mail-Adresse Ihres Kontos",
+      "emailHint": "Damit finden wir Ihren Vertrag, und dorthin senden wir die Bestätigung.",
+      "contract": "Welcher Vertrag?",
+      "contractHint": "Zum Beispiel der Name Ihres Tarifs.",
+      "end": "Wann soll der Vertrag enden?",
+      "earliest": "Zum frühestmöglichen Zeitpunkt",
+      "onDate": "Zu einem bestimmten Tag",
+      "date": "Letzter Tag",
+      "send": "jetzt kündigen",
+      "sending": "Wird gekündigt…",
+      "sent": "Wir haben Ihre Kündigung am {at} erhalten. Eine Bestätigung ist per E-Mail unterwegs.",
+      "save": "Kopie speichern",
+      "copy": "Kündigung, abgegeben am {at} mit der Schaltfläche „{button}“ auf {site}"
     },
     "referral": {
       "title": "Freunde einladen",
@@ -2207,6 +2255,8 @@
         "merchant": "{merchant} verkauft Ihnen unsere Tarife und Credits als Merchant of Record und wickelt Zahlung, Steuern und Rechnungen nach eigenen Bedingungen ab.",
         "merchantLink": "Seine Bedingungen für Käufer",
         "withdrawal": "Wo Ihnen das Gesetz ein Widerrufsrecht für einen Kauf einräumt, zeigen Ihre Einstellungen, wie Sie es ausüben, solange es gilt.",
+        "cancel": "Sie können auch ohne Anmeldung kündigen.",
+        "cancelLink": "Verträge hier kündigen",
         "contentTitle": "Ihre Inhalte",
         "content": "Die Rechte an dem, was Sie erstellen, bleiben bei Ihnen. Sie räumen uns ein, was wir brauchen, um es zu speichern und den Personen zu zeigen, mit denen Sie es teilen. Laden Sie nichts Rechtswidriges hoch und nichts, das anderen schadet.",
         "report": "Melden Sie Inhalte, die gegen das Gesetz oder diese Bedingungen verstoßen. Unser Team prüft die Meldung, und wessen Inhalte wir einschränken, erfährt den Grund und wie Beschwerde eingelegt werden kann.",
@@ -3410,7 +3460,6 @@
       "withdrawalRefundDue": {
         "subject": "Erstattung fällig: Widerruf von {item}",
         "intro": "Jemand hat {item} am {at} (UTC) widerrufen. Der Kauf ist beendet, und eine Erstattung müssen Sie noch senden.",
-        "amount": "Der Betrag ist {amount}.",
         "reasons": {
           "partial": "Ihr Zahlungsanbieter erstattet nur ganze Bestellungen, und von dieser geht nur ein Teil zurück.",
           "declined": "Ihr Zahlungsanbieter hat die Erstattung abgelehnt.",
@@ -3418,7 +3467,39 @@
           "no_consent": "Die Person hat einen Teil genutzt, beim Kauf aber nicht zugestimmt, für die Nutzung zu zahlen. Deshalb geht alles zurück, was sie bezahlt hat.",
           "unknown": "Was zurückgeht, ließ sich nicht berechnen. Suchen Sie die Zahlung bei Ihrem Zahlungsanbieter, und behalten Sie einen Anteil für die Nutzung nur, wenn die Person dem beim Kauf zugestimmt hat."
         },
+        "amount": "Der Betrag ist {amount}.",
         "next": "Senden Sie sie bis {until}. Der Kauf bei Ihrem Zahlungsanbieter ist {id}."
+      },
+      "cancellationReceipt": {
+        "subject": "Wir haben Ihre Kündigung erhalten",
+        "intro": "Wir haben Ihre Kündigung am {at} (UTC) erhalten.",
+        "ends": "Ihr Tarif {plan} endet am {date}. Es wird nichts mehr abgebucht.",
+        "period": "Ihr Tarif {plan} endet mit dem bezahlten Zeitraum. Es wird nichts mehr abgebucht.",
+        "open": "Wir prüfen, welchen Vertrag Sie meinen, und schreiben Ihnen, an welchem Tag er endet.",
+        "cause": "Sie haben einen Grund für ein früheres Ende genannt. Wir lesen ihn und schreiben Ihnen.",
+        "content": "Das haben Sie uns gesendet:\nArt: {kind}\nName: {name}\nE-Mail: {email}\nVertrag: {contract}\nEnde: {end}",
+        "kinds": {
+          "ordinary": "Ordentliche Kündigung",
+          "cause": "Außerordentliche Kündigung"
+        },
+        "earliest": "Zum frühestmöglichen Zeitpunkt",
+        "reason": "Kündigungsgrund: {reason}",
+        "undo": "Wenn Sie das nicht gesendet haben, melden Sie sich an und machen Sie es in Ihren Abrechnungseinstellungen rückgängig.",
+        "action": "Abrechnungseinstellungen öffnen"
+      },
+      "cancellationLeft": {
+        "subject": "Eine Kündigung braucht Sie",
+        "intro": "Jemand hat am {at} (UTC) auf Ihrer Kündigungsseite gekündigt.",
+        "reasons": {
+          "no_plan": "Unter der E-Mail-Adresse läuft kein kostenpflichtiger Tarif. Suchen Sie den Vertrag nach dem, was die Person geschrieben hat.",
+          "several_plans": "Unter der E-Mail-Adresse läuft mehr als ein kostenpflichtiger Tarif. Fragen Sie nach, welcher gemeint ist, oder beenden Sie den beschriebenen.",
+          "later_end": "Das gewünschte Ende liegt nach dem bezahlten Zeitraum. Beenden Sie den Tarif an diesem Tag.",
+          "cause": "Der Tarif endet mit seinem Zeitraum. Lesen Sie den genannten Grund, und entscheiden Sie, ob er früher endet.",
+          "refused": "Ihr Zahlungsanbieter hat die Kündigung nicht angenommen. Beenden Sie den Tarif dort zum Ende seines Zeitraums."
+        },
+        "plan": "Der Tarif ist {plan}. Sein Abonnement bei Ihrem Zahlungsanbieter ist {id}.",
+        "planEnds": "Der Tarif ist {plan}, und er endet am {date}. Sein Abonnement bei Ihrem Zahlungsanbieter ist {id}.",
+        "next": "Die Person hat eine Bestätigung, dass die Kündigung angekommen ist. Schreiben Sie ihr, an welchem Tag ihr Vertrag endet."
       },
       "purchaseConfirmation": {
         "subject": "Ihr Kauf: {item}",

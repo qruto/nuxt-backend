@@ -168,6 +168,7 @@ const AUDIT_LABELS = {
       save_offer_accepted: '{actor} accepted an offer to stay',
       checkout_abandoned: '{actor} left a checkout unpaid',
       contract_withdrawn: '{actor} withdrew from a purchase',
+      cancellation_received: '{actor} canceled a plan on the cancel page',
       trial_pass_started: '{actor} started a trial',
     },
     gift: {

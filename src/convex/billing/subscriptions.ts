@@ -379,6 +379,22 @@ export function createSubscriptions(
     return changeSubscription(ctx, 'pause', options, { kind: 'pause', resumesAt: options.resumesAt?.getTime() ?? null })
   }
 
+  /**
+   * End an entity's subscription with its period, for a cancellation that
+   * came without a sign-in (`cancellation.ts`): nobody's caller rights are
+   * checked. The provider is asked first, so one already set to end, or a
+   * run whose answer was lost, asks nothing twice. When it ends; `null`
+   * for one that has ended.
+   */
+  const endWithPeriod = async (ctx: RunWriteCtx, entityId: string, subscription: BillingSubscription): Promise<{ endsAt: number | null } | null> => {
+    requireProviderAccess('cancellation')
+    const read = await adapterCall('cancellation', () => adapter.client().getSubscription(subscription.id))
+    if (read.status === 'ended') return null
+    if (read.cancelAtPeriodEnd) return { endsAt: read.currentPeriodEnd }
+    const { endsAt, currentPeriodEnd } = await applyChange(ctx, entityId, subscription, { kind: 'cancel', atPeriodEnd: true }, 'cancellation')
+    return { endsAt: endsAt ?? currentPeriodEnd }
+  }
+
   const resumeSubscription: BillingDomain['resumeSubscription'] = (ctx, options = {}) =>
     changeSubscription(ctx, 'resume', options, ({ status }) => ({ kind: 'resume', scheduled: status !== 'paused' }))
 
@@ -406,7 +422,7 @@ export function createSubscriptions(
     return applyChange(ctx, entityId, subscription, { kind: 'discount', discountId: found?.id ?? null }, 'discount change')
   }
 
-  return { hooks, discounts, applyDiscount, withChanges, waitsForPeriod, subscriptionToChange, resolveSubscription, changePlan, cancelSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }
+  return { hooks, discounts, applyDiscount, withChanges, waitsForPeriod, subscriptionToChange, resolveSubscription, changePlan, cancelSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription, endWithPeriod }
 }
 
 export type BillingSubscriptions = ReturnType<typeof createSubscriptions>

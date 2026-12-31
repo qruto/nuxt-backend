@@ -189,6 +189,7 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
     security: usePagePath('security'),
     profile: usePagePath('profile'),
     report: usePagePath('report'),
+    cancel: usePagePath('cancel'),
   }
   /** The other legal pages the app serves, for the links under each. */
   const links = computed<LegalLink[]>(() => LEGAL_PAGE_KEYS.filter(key => key !== page).flatMap((key) => {

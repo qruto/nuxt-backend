@@ -38,6 +38,7 @@ const components = {
     ledger: { setPlanState: ref('ledger.setPlanState') },
     packs: { owned: ref('packs.owned') },
     consents: { latest: ref('consents.latest') },
+    cancellations: { latest: ref('cancellations.latest') },
   },
 } as never
 
@@ -573,12 +574,19 @@ describe('the Billing tab', () => {
       withdrawals: [{ entityId: 'org_1', subscriptionId: 'sub_2', userId: 'u2', productId: 'prod_pro', at: 20 }, { entityId: 'org_1', orderId: 'ord_1', userId: 'u2', productId: 'prod_pack', at: 15, refund: { amount: 250, currency: 'eur', status: 'open' } }],
       consents: [{ entityId: 'org_1', subscriptionId: 'sub_1', productId: 'prod_starter', amount: 900, currency: 'eur', interval: 'month', intervalCount: 1, userId: 'u1', consentedAt: 30 }],
     }
-    const admin = makeCtx({ 'lifecycle.lifecycleConsole': rows, 'findOne': { role: 'admin', banned: false, email: 'root@example.com' } })
+    const admin = makeCtx({ 'lifecycle.lifecycleConsole': rows, 'cancellations.latest': [
+      { id: 'c_1', kind: 'ordinary', name: 'Ada', email: 'ada@example.com', contract: 'Pro plan', receivedAt: 40, settledAt: 41, userId: 'u1', entityId: 'org_1', subscriptionId: 'sub_1', productId: 'prod_pro', scheduled: true, endsAt: 50 },
+      { id: 'c_2', kind: 'cause', reason: 'Down', name: 'Mo', email: 'mo@example.com', contract: 'Pro', endsOn: '2027-06-30', receivedAt: 35, settledAt: 36, left: 'no_plan' },
+    ], 'findOne': { role: 'admin', banned: false, email: 'root@example.com' } })
     const read = await invoke(make({}).api.getAdminBilling)(admin, { entityId: ' org_1 ' })
     expect(admin.calls).toContainEqual(['ref:lifecycle.lifecycleConsole', { entityId: 'org_1' }])
     expect(read).toEqual({
       saveOffers: [{ id: 'off_1', entityId: 'org_1', subscriptionId: 'sub_1', reason: 'too_expensive', kind: 'pause', months: 2, plan: null, discount: null, madeAt: 10, acceptedAt: null }],
       withdrawals: [{ entityId: 'org_1', subscriptionId: 'sub_2', orderId: null, userId: 'u2', plan: 'Pro', at: 20, refund: null }, { entityId: 'org_1', subscriptionId: null, orderId: 'ord_1', userId: 'u2', plan: 'Pack', at: 15, refund: { amount: 250, currency: 'eur', status: 'open' } }],
+      cancellations: [
+        { id: 'c_1', kind: 'ordinary', reason: null, name: 'Ada', email: 'ada@example.com', contract: 'Pro plan', endsOn: null, receivedAt: 40, entityId: 'org_1', subscriptionId: 'sub_1', plan: 'Pro', scheduled: true, endsAt: 50, left: null },
+        { id: 'c_2', kind: 'cause', reason: 'Down', name: 'Mo', email: 'mo@example.com', contract: 'Pro', endsOn: '2027-06-30', receivedAt: 35, entityId: null, subscriptionId: null, plan: null, scheduled: false, endsAt: null, left: 'no_plan' },
+      ],
       consents: [{ entityId: 'org_1', subscriptionId: 'sub_1', userId: 'u1', plan: 'Starter', amount: 900, currency: 'eur', interval: 'month', intervalCount: 1, termsVersion: null, startConsent: null, consentedAt: 30 }],
     })
     const member = makeCtx({ 'lifecycle.lifecycleConsole': rows })

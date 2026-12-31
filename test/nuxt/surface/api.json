@@ -138,6 +138,7 @@
     "replayWebhook",
     "replyToInbox",
     "reportContent",
+    "requestCancellation",
     "rescheduleGift",
     "resendGift",
     "resolveReferral",

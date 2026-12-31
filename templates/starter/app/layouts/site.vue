@@ -7,6 +7,8 @@ const sells = useSells()
 const pricing = usePagePath('pricing')
 const privacy = usePagePath('privacy')
 const terms = usePagePath('terms')
+// Mounted with `billing.lifecycle.cancelPage`: German law wants its link on every page, in these words or as clear.
+const cancel = usePagePath('cancel')
 </script>
 
 <template>
@@ -58,6 +60,12 @@ const terms = usePagePath('terms')
           :to="terms"
         >
           Terms
+        </NuxtLink>
+        <NuxtLink
+          v-if="cancel"
+          :to="cancel"
+        >
+          Cancel contracts here
         </NuxtLink>
       </nav>
     </footer>

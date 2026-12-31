@@ -22,15 +22,31 @@ const api = (modules: string[]) => write('backend/_generated/api.d.ts', `declare
 
 describe('the build\'s capabilities', () => {
   it('has none but sign-in without a backend file', async () => {
-    expect(await detectCapabilities(app())).toEqual({ billing: false, notifications: false, reports: false, jobs: false, agents: false, api: [] })
+    expect(await detectCapabilities(app())).toEqual({ billing: false, notifications: false, reports: false, cancelPage: false, jobs: false, agents: false, api: [] })
   })
 
   it('reads billing and reports from the options backend.ts spells out', async () => {
     app()
     backend('config')
-    expect(await detectCapabilities(root!)).toEqual({ billing: false, notifications: true, reports: false, jobs: false, agents: false, api: [] })
+    expect(await detectCapabilities(root!)).toEqual({ billing: false, notifications: true, reports: false, cancelPage: false, jobs: false, agents: false, api: [] })
     backend('{ ...config, billing: { plans }, admin: { reports: true } }')
-    expect(await detectCapabilities(root!)).toMatchObject({ billing: true, notifications: true, reports: true })
+    expect(await detectCapabilities(root!)).toMatchObject({ billing: true, notifications: true, reports: true, cancelPage: false })
+  })
+
+  it('has the cancel page once the options turn it on, or may', async () => {
+    app()
+    const has = async (options: string) => {
+      backend(options)
+      return (await detectCapabilities(root!)).cancelPage
+    }
+    expect(await has('{ ...config, billing: { catalog, lifecycle: { cancelPage: true } } }')).toBe(true)
+    expect(await has('{ ...config, billing: { catalog, lifecycle: { cancelPage: { notify: \'team@acme.com\' } } } }')).toBe(true)
+    expect(await has('{ ...config, billing: { catalog, lifecycle: { withdrawal: true } } }')).toBe(false)
+    expect(await has('{ ...config, billing: { catalog, lifecycle: { cancelPage: false } } }')).toBe(false)
+    // What the file does not spell out may turn it on.
+    expect(await has('{ ...config, billing: { catalog, lifecycle } }')).toBe(true)
+    expect(await has('{ ...config, billing: { catalog, ...shared } }')).toBe(true)
+    expect(await has('{ ...config, billing }')).toBe(true)
   })
 
   it('reads the assistants from the `agents` key', async () => {

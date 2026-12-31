@@ -96,6 +96,16 @@ const IDEOGRAPHIC_STOP = /[。｡]/g
 /** Format characters (zero-width joiners and the like) that split a domain to slip it past a check. */
 const FORMAT_CHARACTERS = /\p{Cf}/gu
 
+/**
+ * Words someone typed as an email quotes them: every one kept, with nothing
+ * a mail app turns into a link. For what an email has to repeat (what a
+ * person declared), where {@link plainName} would leave a part out:
+ * "acme.com" reads "acme. com".
+ */
+export function unlinked(text: string): string {
+  return readable(text).replace(/:\/\//g, ': // ').replace(LINKING_DOT, '. ')
+}
+
 /** Text as a reader sees it: compatibility forms folded, full-width and ideographic dots made dots, invisible characters gone. */
 export function readable(text: string): string {
   return text.normalize('NFKC').replace(IDEOGRAPHIC_STOP, '.').replace(FORMAT_CHARACTERS, '')
