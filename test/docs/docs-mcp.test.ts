@@ -5,11 +5,10 @@ import { createApp, eventHandler, toNodeListener } from 'h3'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BACKEND_ENV } from '../../src/convex/core/env-registry'
 import { FINDINGS } from '../../src/diagnostics/findings'
-import { RENAMES, sectionUrl } from '../../src/guidance/renames'
 import { DOCS_MCP_CALLS } from '../../scripts/check-website-agents.mjs'
 import { DOCS_MCP_LOOKUPS_FILE } from '../../scripts/docs-lookups/docs-mcp.mjs'
 import LOOKUPS from '../../website/server/docs-mcp/lookups.generated.json'
-import { lookUp, lookupNames, normalizeName, suggest, upgradeGuide } from '../../website/server/docs-mcp/lookups'
+import { lookUp, lookupNames, normalizeName, suggest } from '../../website/server/docs-mcp/lookups'
 import { queryTerms, rankSections, SEARCH_LIMIT, type SearchSection } from '../../website/server/docs-mcp/search'
 import { DOCS_MCP_MAX_BODY, DOCS_MCP_NAME, DOCS_MCP_PAGE, DOCS_MCP_PATH, DOCS_MCP_RATE_LIMIT, DOCS_MCP_ROUTE, DOCS_MCP_TOOLS, DOCS_MCP_URL, docsMcpHost, docsMcpUrl, isDocsMcpHost, MCP_SERVER_CARD_PATH, siteHostOf } from '../../website/shared/docs-mcp'
 import { GENERATED_SECTIONS, REFERENCE_ROUTE } from '../../website/shared/docs-routes'
@@ -178,37 +177,6 @@ describe('the lookups', () => {
     }
   })
 
-  it('answer every rename by either side, and list the sections without a name', () => {
-    // Entries of the test's own, so the rules hold whatever the map holds today.
-    const section = (heading: string) => ({ section: heading, url: `${SITE_URL}/docs/operate/releases/upgrade#${heading.toLowerCase().replace(/\s+/g, '-')}` })
-    const fixture = [
-      { from: 'doctor --only deployment', to: 'doctor --only data', change: 'renamed' as const, ...section('Newer') },
-      { from: 'useOldThing', to: 'useNewThing', change: 'renamed' as const, ...section('Newer') },
-      { from: 'OLD_LIMIT', to: null, change: 'removed' as const, ...section('Older') },
-    ]
-    const exact = upgradeGuide('doctor --only deployment', SITE_URL, fixture)
-    expect(exact.renames?.[0]).toMatchObject({ from: 'doctor --only deployment', to: 'doctor --only data', change: 'renamed' })
-    expect(upgradeGuide('useNewThing', SITE_URL, fixture).renames?.[0]).toMatchObject({ from: 'useOldThing' })
-    expect(upgradeGuide('thing', SITE_URL, fixture).renames?.map(rename => rename.from)).toEqual(['useOldThing'])
-    const all = upgradeGuide(undefined, SITE_URL, fixture)
-    expect(all.total).toBe(3)
-    expect(all.sections).toEqual([{ ...section('Newer'), names: 2 }, { ...section('Older'), names: 1 }])
-    expect(all.guide).toBe(`${SITE_URL}/docs/operate/releases/upgrade`)
-    const none = upgradeGuide('useNothingAtAll', SITE_URL, fixture)
-    expect(none.renames).toEqual([])
-    expect(none.message).toContain('/.well-known/skills/nuxt-backend/references/surface.json')
-  })
-
-  it('answer from the generated rename map by default, each entry with its section, its link and its globs in full', () => {
-    for (const rename of RENAMES) {
-      expect(upgradeGuide(rename.from, SITE_URL).renames, rename.from).toContainEqual({ ...rename, url: sectionUrl(rename.section) })
-    }
-    const all = upgradeGuide(undefined, SITE_URL)
-    expect(all.total).toBe(RENAMES.length)
-    expect(all.sections?.map(entry => entry.section)).toEqual([...new Set(RENAMES.map(rename => rename.section))])
-    expect(all.sections?.reduce((sum, entry) => sum + entry.names, 0)).toBe(RENAMES.length)
-  })
-
   it('hold one record per registry entry, each a page of the site', () => {
     for (const kind of ['diagnostics', 'env', 'composables', 'components'] as const) {
       for (const [name, record] of Object.entries(LOOKUPS[kind])) {
@@ -303,6 +271,46 @@ describe('the server', () => {
     for (const name of toolNames.filter(name => name !== 'get-page' && name !== 'list-pages')) expect(body.result?.instructions, name).toContain(`\`${name}\``)
   })
 
+  /**
+   * One call of the 2026-07-28 revision, as a client of it sends it: no
+   * `initialize` first, its version in the header and in `_meta`, and the
+   * method, and a tool's name, in headers too.
+   */
+  async function callModern(method: string, params: Record<string, unknown> = {}, headers: Record<string, string> = {}, version = '2026-07-28') {
+    const response = await answer(new Request(`${SITE_URL}${DOCS_MCP_ROUTE}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'accept': 'application/json, text/event-stream', 'mcp-protocol-version': version, 'mcp-method': method, ...headers },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: {
+        'io.modelcontextprotocol/protocolVersion': version,
+        'io.modelcontextprotocol/clientInfo': { name: 'test', version: '0' },
+        'io.modelcontextprotocol/clientCapabilities': {},
+      } } }),
+    }))
+    return { response, body: await response.json() as RpcBody & { result?: { supportedVersions?: string[] } } }
+  }
+
+  it('answers a client of the 2026-07-28 revision, with the same tools and no session', async () => {
+    const discovered = await callModern('server/discover')
+    expect(discovered.response.status).toBe(200)
+    expect(discovered.body.result?.supportedVersions).toContain('2026-07-28')
+    expect(discovered.body.result?.instructions).toContain('`search`')
+    const listed = await callModern('tools/list')
+    expect(listed.response.headers.get('mcp-session-id')).toBeNull()
+    expect(listed.body.result?.tools?.map(entry => entry.name)).toEqual(toolNames)
+    const called = await callModern('tools/call', { name: 'get-env-var', arguments: { name: 'AUTH_SECRET' } }, { 'mcp-name': 'get-env-var' })
+    expect(called.response.headers.get('content-type')).toContain('application/json')
+    expect(JSON.parse(called.body.result!.content![0]!.text!)).toMatchObject({ found: true, name: 'AUTH_SECRET' })
+  })
+
+  it('opens no stream for changes, as its tools never change, and names the versions it speaks to a newer client', async () => {
+    const listen = await callModern('subscriptions/listen', { notifications: { toolsListChanged: true } })
+    expect(listen.response.headers.get('content-type')).toContain('application/json')
+    expect(listen.body.error).toBeDefined()
+    const newer = await callModern('tools/list', {}, {}, '2099-01-01')
+    expect(newer.response.status).toBe(400)
+    expect(newer.body.error).toMatchObject({ data: { supported: expect.arrayContaining(['2026-07-28']) } })
+  })
+
   it('lists every tool as read-only, each with its input', async () => {
     const { body } = await call('tools/list', {})
     const tools = body.result?.tools ?? []
@@ -358,7 +366,6 @@ describe('the server', () => {
       'get-env-var': { name: 'x'.repeat(201) },
       'get-composable': { name: 'x'.repeat(201) },
       'get-component': { name: 'x'.repeat(201) },
-      'get-upgrade-guide': { name: 'x'.repeat(201) },
     } satisfies Record<(typeof DOCS_MCP_TOOLS)[number]['name'], Record<string, string>>
     for (const [name, args] of Object.entries(tooLong)) {
       const { body } = await call('tools/call', { name, arguments: args })

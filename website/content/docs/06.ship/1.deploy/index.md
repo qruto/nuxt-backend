@@ -84,7 +84,7 @@ Commit `backend/_generated/` with the rest of your code: the app imports its API
 On a first build, the command fills in `AUTH_SECRET` and `SITE_URL` if production has none. Off Vercel, put `SITE_URL` in the host's values, because only Vercel tells the build its address. The command leaves `BACKEND_ENVIRONMENT` alone: until you set it, every provider stays in its test mode.
 
 ::note
-Convex's own command works too. It doesn't set `AUTH_SECRET` and `SITE_URL`, or run the migrations, so run `npx nuxt-backend upgrade --prod --yes` after you update the package:
+Convex's own command works too. It doesn't set `AUTH_SECRET` and `SITE_URL`, so set them in production first:
 
 ```bash
 npx convex deploy --cmd 'npm run build' --cmd-url-env-var-name NUXT_PUBLIC_BACKEND_URL

@@ -22,8 +22,8 @@
 //   itself, with every alias and short link, straight to its target, the
 //   query kept (server/middleware/docs-redirects.ts, no route rule).
 // - A missing twin answers 404 in Markdown, listing where to look next.
-// - The skills index lists every skill; the manifest and the rename map are
-//   the core skill's own files; the site's MCP server card describes the
+// - The skills index lists every skill; the manifest is the core skill's
+//   own file; the site's MCP server card describes the
 //   docs MCP, and the site itself serves no `/mcp`; and the old public
 //   demo's /playground leads to the page that runs it locally.
 // - The docs MCP (website/shared/docs-mcp.ts): the docs host's MCP server
@@ -75,14 +75,11 @@ const CONTENT = 'website/content'
 /** Where the site serves the core skill's files (the skills route of nuxt-agent-discovery). */
 const CORE_SKILL_FILES = `/.well-known/skills/${CORE_SKILL.name}`
 
-/** The public-surface manifest and the rename map: the core skill's files, as the site serves them. */
-export const MANIFESTS = {
-  surface: `${CORE_SKILL_FILES}/references/surface.json`,
-  renames: `${CORE_SKILL_FILES}/references/renames.json`,
-}
+/** The public-surface manifest: the core skill's file, as the site serves it. */
+export const MANIFEST = `${CORE_SKILL_FILES}/references/surface.json`
 
 /** The documents the Markdown 404 points an agent at: the ones this site adds to the module's own. */
-export const NOT_FOUND_LINKS = ['/llms.txt', '/sitemap.md', MANIFESTS.surface, MANIFESTS.renames, DOCS_MCP_PAGE]
+export const NOT_FOUND_LINKS = ['/llms.txt', '/sitemap.md', MANIFEST, DOCS_MCP_PAGE]
 
 /**
  * llms.txt's sections, in order: the homepage and the full-docs file
@@ -358,22 +355,20 @@ async function checkSkills({ get, fail }) {
 }
 
 /**
- * The manifest and the rename map: the core skill's own files. A live site
- * may have been built from another commit, so there each only has to be
- * one of the package's generated files.
+ * The manifest: the core skill's own file. A live site may have been built
+ * from another commit, so there it only has to be a generated file of the
+ * package's.
  */
-async function checkManifests({ get, fail, root, live }) {
-  for (const [name, path] of Object.entries(MANIFESTS)) {
-    const response = await get(path)
-    if (response.status !== 200 || !type(response).startsWith('application/json')) {
-      fail(`${path} answered ${response.status} ${type(response)}`)
-      await response.body?.cancel()
-      continue
-    }
-    const served = JSON.stringify(await response.json())
-    const own = JSON.stringify(JSON.parse(readFileSync(join(root, `skills/nuxt-backend/references/${name}.json`), 'utf8')))
-    if (live ? !served.startsWith('{"$comment":') : served !== own) fail(`${path} is not skills/nuxt-backend/references/${name}.json`)
+async function checkManifest({ get, fail, root, live }) {
+  const response = await get(MANIFEST)
+  if (response.status !== 200 || !type(response).startsWith('application/json')) {
+    fail(`${MANIFEST} answered ${response.status} ${type(response)}`)
+    await response.body?.cancel()
+    return
   }
+  const served = JSON.stringify(await response.json())
+  const own = JSON.stringify(JSON.parse(readFileSync(join(root, 'skills/nuxt-backend/references/surface.json'), 'utf8')))
+  if (live ? !served.startsWith('{"$comment":') : served !== own) fail(`${MANIFEST} is not skills/nuxt-backend/references/surface.json`)
 }
 
 /** The JSON-RPC call an MCP client opens with. */
@@ -422,7 +417,6 @@ export const DOCS_MCP_CALLS = [
   { name: 'get-env-var', arguments: { name: 'AUTH_SECRET' }, holds: answer => answer.required === 'Required' && answer.checkedBy?.includes('auth-secret'), says: 'returns the env table\'s row' },
   { name: 'get-composable', arguments: { name: 'useCredits()' }, holds: answer => answer.name === 'useCredits' && answer.api?.endsWith('/docs/reference/api/composables#usecredits'), says: 'returns the composable with its API page' },
   { name: 'get-component', arguments: { name: '<PricingTable>' }, holds: answer => answer.name === 'PricingTable' && answer.entry?.includes('## `<PricingTable>`'), says: 'returns the family page\'s section' },
-  { name: 'get-upgrade-guide', arguments: {}, holds: answer => answer.guide?.endsWith('/docs/operate/releases/upgrade') && Array.isArray(answer.sections) && answer.total === answer.sections.reduce((sum, section) => sum + section.names, 0), says: 'lists the Upgrade page\'s sections' },
 ]
 
 /** A JSON-RPC call to the docs MCP: its HTTP response, and the body as JSON when it is. */
@@ -447,6 +441,24 @@ function answerOf(result) {
   catch {
     return undefined
   }
+}
+
+/** What a client of the 2026-07-28 revision sends with every request: its version, and who it is. */
+const MODERN_VERSION = '2026-07-28'
+const MODERN_META = {
+  'io.modelcontextprotocol/protocolVersion': MODERN_VERSION,
+  'io.modelcontextprotocol/clientInfo': { name: 'nuxt-backend-agent-surfaces-check', version: '0' },
+  'io.modelcontextprotocol/clientCapabilities': {},
+}
+
+/** A client of the 2026-07-28 revision, which opens with no `initialize`: it learns what the server is, and calls a tool. */
+async function checkDocsMcpModern({ fail }, call) {
+  const ask = (method, params, headers) => rpc(call, method, { ...params, _meta: MODERN_META }, { 'mcp-protocol-version': MODERN_VERSION, 'mcp-method': method, ...headers })
+  const discovered = await ask('server/discover')
+  if (!discovered.body?.result?.supportedVersions?.includes(MODERN_VERSION)) return fail(`the docs MCP answered a ${MODERN_VERSION} client ${discovered.response.status}${discovered.body?.error ? ` (${discovered.body.error.message})` : ''}, not that it speaks that version`)
+  const name = 'get-env-var'
+  const { response, body } = await ask('tools/call', { name, arguments: { name: 'AUTH_SECRET' } }, { 'mcp-name': name })
+  if (answerOf(body?.result)?.name !== 'AUTH_SECRET') fail(`the docs MCP answered a ${MODERN_VERSION} client's ${name} ${response.status} ${(body?.error?.message ?? '').slice(0, 160)}`)
 }
 
 /** The docs host's MCP server card: the docs MCP, with no sign-in, and its tools. */
@@ -526,7 +538,7 @@ async function checkDocsMcpDoors({ get, fail }, call) {
 }
 
 /**
- * The docs MCP on its host: it initializes, lists exactly its tools, each
+ * The docs MCP on its host: it answers a client of either protocol era, lists exactly its tools, each
  * read-only, and every tool answers against the built content, with no
  * sign-in. The site's own route answers too, a browser gets the page, a
  * batch is refused, the host is the docs MCP alone, and against a build a
@@ -545,6 +557,7 @@ export async function checkDocsMcp(context) {
     const where = live ? docsMcpUrl(site) : `${DOCS_MCP_PATH} on ${docsMcpHost(site)}`
     return fail(`the docs MCP at ${where} answered initialize ${initialize.response.status}${initialize.body?.error ? ` (${initialize.body.error.message})` : ''}, not its server info`)
   }
+  await checkDocsMcpModern(context, call)
   await checkDocsMcpList(context, call)
   await checkDocsMcpCalls(context, call)
   await checkDocsMcpDoors(context, call)
@@ -622,7 +635,7 @@ export async function checkSurfaces(origin, { live = false, root = process.cwd()
   await checkRedirects(context)
   await checkNotFound(context)
   await checkSkills(context)
-  await checkManifests(context)
+  await checkManifest(context)
   await checkNoSiteMcpAndPlayground(context)
   await checkDocsMcp(context)
   await checkAssistant(context)
@@ -638,7 +651,7 @@ async function main() {
     console.error(`Agent surfaces of ${origin ?? 'the built site'}: ${failures.length} failed\n${failures.map(line => `  ✗ ${line}`).join('\n')}`)
     process.exit(1)
   }
-  console.log(`Agent surfaces of ${origin ?? 'the built site'}: llms.txt and every link on it, the twins' headers, the homepage's twin, sitemap.md, the redirects, the Markdown 404, the skills, the manifest, the rename map, the MCP card and no /mcp on the site, the docs MCP and its card, and the docs assistant answer as they promise.`)
+  console.log(`Agent surfaces of ${origin ?? 'the built site'}: llms.txt and every link on it, the twins' headers, the homepage's twin, sitemap.md, the redirects, the Markdown 404, the skills, the manifest, the MCP card and no /mcp on the site, the docs MCP and its card, and the docs assistant answer as they promise.`)
 }
 
 if (import.meta.main) await main()

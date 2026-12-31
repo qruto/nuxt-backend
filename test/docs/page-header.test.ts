@@ -2,9 +2,8 @@ import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import { REFERENCE_SECTIONS } from '../../website/shared/docs-routes'
-import { headingAnchor } from '../../scripts/agent-guidance.mjs'
 import { REPOSITORY } from '../../website/shared/page-keys'
-import { aheadOfCode, at, contentFile, contentRoute, GENERATED_REFERENCE, read, walk } from './helpers'
+import { aheadOfCode, at, contentFile, contentRoute, GENERATED_REFERENCE, read, walk, headingAnchor } from './helpers'
 
 // What a docs page's header and aside promise, from its frontmatter: the API
 // and Source keys lead somewhere real, and the last-updated date comes from

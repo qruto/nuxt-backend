@@ -8,9 +8,7 @@ import { type MutationCtx, query, type QueryCtx } from './_generated/server.js'
  * Whose a workspace slug is. A slug is a mail address too
  * (`<slug>@<the receiving domain>`), and mail keeps coming to an address
  * long after its workspace is renamed or deleted, so a slug is never handed
- * to another workspace: `workspaceSlugs` keeps the ones given up. It also
- * keeps the slugs 0.7 stored with capitals under their lower-case form, the
- * one mail is routed by.
+ * to another workspace: `workspaceSlugs` keeps the ones given up.
  */
 
 /** Whether a slug is the one a sign-in gives an account's personal workspace (`personal-<account id>`, or that and a suffix): it stays the account's. */
@@ -57,8 +55,7 @@ export async function assertSlugFree(ctx: QueryCtx, slug: string, workspaceId?: 
 /**
  * The slug stored for what someone typed, in the one form slugs have
  * (`slugify`), or `null` when nothing of it is left or it is another
- * workspace's. A workspace's own slug comes back as it is, capitals from
- * 0.7 included.
+ * workspace's. A workspace's own slug comes back as it is.
  */
 export const accept = query({
   args: { slug: v.string(), workspaceId: v.optional(v.string()) },

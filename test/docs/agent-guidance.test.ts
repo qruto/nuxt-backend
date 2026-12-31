@@ -1,18 +1,16 @@
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
-import { bareName, collect, findingSkill, headingAnchor, knownNames, orphans, outputs, renamedNames, skillOf, skillRegions, surfaceManifest } from '../../scripts/agent-guidance.mjs'
-import { RENAMES } from '../../src/guidance/renames'
+import { collect, findingSkill, knownNames, orphans, outputs, skillOf, skillRegions, surfaceManifest } from '../../scripts/agent-guidance.mjs'
 import { AGENT_SKILLS, type AgentSkill } from '../../src/guidance/skills'
 import { WRONG_NAMES, type WrongNameKind } from '../../src/guidance/wrong-names'
-import { at, contentFile, read, readModuleSources, walk } from './helpers'
+import { at, read, readModuleSources } from './helpers'
 
 // The agent guidance the package ships under skills/, read from node_modules
 // so it matches the installed version. scripts/agent-guidance.mjs writes it
-// from the code (`pnpm generate`): the public-surface manifest, the rename
-// map, the blocks of each SKILL.md that list names and each task skill's
-// API. Here the files are held to the generator, the skills registry to the
-// surface, the rename map to the Upgrade page, and the wrong-name list to
-// the manifest.
+// from the code (`pnpm generate`): the public-surface manifest, the blocks
+// of each SKILL.md that list names and each task skill's API. Here the files
+// are held to the generator, the skills registry to the surface, and the
+// wrong-name list to the manifest.
 
 const data = collect()
 const manifest = surfaceManifest(data)
@@ -86,7 +84,7 @@ describe('the skills registry', () => {
   })
 
   it('gives a page to the skill with the longest prefix of its route', () => {
-    expect(skillOf('/docs/operate/releases/upgrade')?.name).toBe('nuxt-backend-upgrade')
+    expect(skillOf('/docs/operate/releases/upgrade')?.name).toBe('nuxt-backend-ship')
     expect(skillOf('/docs/ship/deploy')?.name).toBe('nuxt-backend-ship')
     expect(skillOf('/docs/start/agents')?.name).toBe('nuxt-backend')
     expect(skillOf('/docs/start/agents/mcp')?.name).toBe('nuxt-backend')
@@ -153,100 +151,6 @@ describe('the public-surface manifest', () => {
   })
 })
 
-describe('the rename map', () => {
-  const page = read(contentFile('/docs/operate/releases/upgrade'))
-  const chunks = (text: string) => new Map(text.split(/^## /m).slice(1).map(chunk => [chunk.slice(0, chunk.indexOf('\n')), chunk]))
-  const sections = chunks(page)
-
-  it('has an entry for every section of the Upgrade page, as every breaking change adds one', () => {
-    const covered = new Set(RENAMES.map(entry => entry.section))
-    for (const heading of sections.keys()) {
-      expect(covered.has(heading), `"## ${heading}" on the Upgrade page has no entry in src/guidance/renames/`).toBe(true)
-    }
-  })
-
-  it('lists the sections in the order of the page, newest first', () => {
-    const order = [...new Set(RENAMES.map(entry => entry.section))]
-    expect(order).toEqual([...sections.keys()].filter(heading => order.includes(heading)))
-  })
-
-  /**
-   * Whether a section names `name`: in its text, or by a code span that
-   * stands for a family of names (`setup<Domain>` names `setupAuth`), or,
-   * for an import path, by the path's subpath in a code span (`audit`).
-   */
-  const names = (text: string, name: string) => text.includes(name)
-    || [...text.matchAll(/`([^`]*<[A-Z]\w*>[^`]*)`/g)].some(([, span]) => new RegExp(`^${span!.split(/<[A-Z]\w*>/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[A-Z]\\w*')}$`).test(name))
-    || (name.startsWith('nuxt-backend/') && text.includes(`\`${name.slice('nuxt-backend/'.length)}\``))
-  /** What replaces a name, read as public: the name, or the root of the expression it is (`defineBackend` of `defineBackend({ auth })`, `backend` of `backend.functions`), a public name or one the section names. */
-  const replaces = (text: string, to: string) => {
-    const root = /^[\w$]+/.exec(to)?.[0]
-    return names(text, to) || known.has(bareName(to)) || (root !== undefined && (known.has(root) || new RegExp(`\\b${root}\\b`).test(text)))
-  }
-
-  it('reads a family of names and an import path by the spans that stand for them', () => {
-    expect(names('Move each `setup<Domain>` call', 'setupAuth')).toBe(true)
-    expect(names('Move each `setup<Domain>` call', 'SetupAuthOptions')).toBe(false)
-    expect(names('Move each `setup<Domain>` call', 'setupauth')).toBe(false)
-    expect(names('a path that moved whole: `audit`', 'nuxt-backend/audit')).toBe(true)
-    expect(names('a path that moved whole: `audit`', 'nuxt-backend/account')).toBe(false)
-  })
-
-  it.each(RENAMES.map(entry => [entry.from, entry] as const))('`%s` is named in its section, beside what replaces it', (_from, entry) => {
-    const text = sections.get(entry.section)
-    expect(text, `the Upgrade page has no "## ${entry.section}"`).toBeDefined()
-    expect(names(text!, entry.from), `"## ${entry.section}" does not name ${entry.from}`).toBe(true)
-    if (entry.to !== null) expect(replaces(text!, entry.to), `${entry.to} is neither in the section nor a public name`).toBe(true)
-  })
-
-  // Every API-shaped name a Gone column lists that the package no longer has:
-  // composables, components, factories, types and constants. Members and
-  // option keys that are still there (a slot prop, `signOut`) and values
-  // (`null`, `'Browser'`) are the page's to explain, not the map's.
-  const API_SHAPED = /^(?:<[A-Z]\w*>|use[A-Z]\w*(?:\(\))?|(?:create|setup|define|provide|register|make|get|list|generate|cancel|change|send|require|sync|claim)[A-Z]\w*(?:\(\))?|[A-Z][a-z]+[A-Z]\w*|[A-Z][A-Z0-9]*_[A-Z0-9_]+)$/
-  /** Every member of every interface in the files behind the public API: what is still there under its name. */
-  const members = new Set(walk('src', ['.ts'], path => /\/(?:_generated|devtools)\//.test(path)).flatMap((file) => {
-    const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true)
-    const names: string[] = []
-    const visit = (node: ts.Node) => {
-      if ((ts.isPropertySignature(node) || ts.isMethodSignature(node)) && node.name && ts.isIdentifier(node.name)) names.push(node.name.text)
-      ts.forEachChild(node, visit)
-    }
-    visit(source)
-    return names
-  }))
-  const stillThere = new Set([...known, ...members, ...Object.values(manifest.functions).flat(), ...Object.keys(manifest.env), 'ComputedRef'])
-  /** The API-shaped names a page's Gone columns list that the package no longer has. */
-  const goneNames = (text: string) => [...new Set([...text.matchAll(/^\| (.+?) \| .+ \|$/gm)]
-    .filter(([row]) => !row.startsWith('| Gone') && !row.startsWith('|---'))
-    .flatMap(([, cell]) => [...cell!.matchAll(/`([^`]+)`/g)].map(match => match[1]!))
-    .filter(name => API_SHAPED.test(name) && !stillThere.has(bareName(name))))]
-  const gone = goneNames(page)
-
-  it('reads the names a Gone column lists as removed, and only those', () => {
-    const sample = ['| Gone | Instead |', '|---|---|', '| `useOldThing()` and `<OldCard>` | `useAuth()` |', '| `useAuth()` and its `signOut` | Nothing |'].join('\n')
-    expect(goneNames(sample)).toEqual(['useOldThing()', '<OldCard>'])
-  })
-
-  it.each(gone)('carries `%s`, which a Gone column lists', (name) => {
-    expect(RENAMES.some(entry => entry.from.includes(name) || entry.from.includes(bareName(name))), `add ${name} to src/guidance/renames/`).toBe(true)
-  })
-
-  it('links a section by the anchor the site gives its heading', () => {
-    // Headings of the shapes a section takes: a comma, a code span.
-    expect(headingAnchor('Page paths, the stylesheet and the webhook log')).toBe('page-paths-the-stylesheet-and-the-webhook-log')
-    expect(headingAnchor('The surface says backend, never a provider')).toBe('the-surface-says-backend-never-a-provider')
-    expect(headingAnchor('The scaffolded `send` is internal')).toBe('the-scaffolded-send-is-internal')
-    // A flag's dashes fold into the one before the word, and a digit never opens an anchor.
-    expect(headingAnchor('A command writes production only with `--prod`')).toBe('a-command-writes-production-only-with-prod')
-    expect(headingAnchor('1. CSS tokens')).toBe('_1-css-tokens')
-  })
-
-  it('is the rule CONTRIBUTING.md gives a breaking change', () => {
-    expect(read('CONTRIBUTING.md')).toContain('src/guidance/renames/')
-  })
-})
-
 describe('the wrong-name list', () => {
   const PLATFORM_ENV = ['CONVEX_DEPLOYMENT', 'CONVEX_SITE_URL', 'CONVEX_SELF_HOSTED_URL']
 
@@ -295,10 +199,5 @@ describe('the wrong-name list', () => {
 
   it.each(memberUses)('`%s` is a member its composable returns', (_use, composable, member) => {
     expect(returnedMembers(composable), `${composable}() returns no ${member}`).toContain(member)
-  })
-
-  it.each(renamedNames(data).map(entry => [entry.wrong, entry] as const))('the renamed `%s` is gone from what an app sees', (_wrong, entry) => {
-    expect(known.has(bareName(entry.wrong))).toBe(false)
-    expect(known.has(bareName(entry.right))).toBe(true)
   })
 })

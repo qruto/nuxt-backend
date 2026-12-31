@@ -6,7 +6,7 @@ export const vAiStreamStatus = v.union(v.literal('pending'), v.literal('streamin
 
 /** A metered stream's request, as the `aiRequests` table stores it. */
 export const vAiRequest = v.object({
-  /** Its row in `aiStreams`; the id of a stream from before 0.8 names none. */
+  /** Its row in `aiStreams`. */
   streamId: v.string(),
   /** Which `ai.stream({ name })` definition drives this request. */
   name: v.string(),

@@ -12,7 +12,7 @@ import { storageReader } from './storage-choice'
 export function useStorageReader(choice: Ref<string | undefined>): Ref<string | null | undefined> {
   const nuxtApp = useNuxtApp()
   const reader = shallowRef<string | null>()
-  whenever(() => Boolean(choice.value && parseStorage(choice.value)?.length && choiceOwner(choice.value) !== 'visitor'), () => {
+  whenever(() => Boolean(choice.value && parseStorage(choice.value)?.length && choiceOwner(choice.value) === 'account'), () => {
     import('./auth-session')
       .then(({ useAuthSession }) => nuxtApp.runWithContext(() => {
         const { session } = useAuthSession()

@@ -134,7 +134,7 @@ export function encodeChoice(allowed: readonly StoragePurpose[], userId: string 
   return [encodeStorage(allowed), userId === null ? VISITOR : ownerMark(userId)].join(OWNER_SIGN)
 }
 
-/** Whose choice a value of the cookie holds: anybody's until they sign in, one account's, or not said (written by 0.7). */
+/** Whose choice a value of the cookie holds: anybody's until they sign in, or one account's; `null` for a value that names nobody, which counts for nobody. */
 export function choiceOwner(value: string): 'visitor' | 'account' | null {
   const owner = value.split(OWNER_SIGN)[1]
   if (!owner) return null
@@ -145,13 +145,11 @@ export function choiceOwner(value: string): 'visitor' | 'account' | null {
  * The purposes the cookie allows for the person looking, or `null` when it
  * holds no choice of theirs. `userId` is the account signed in, `null` signed
  * out, `undefined` while that is not known. A choice made signed out counts
- * for whoever looks, one made signed in for that account alone, and one that
- * does not say whose it is only while nobody is signed in.
+ * for whoever looks, one made signed in for that account alone.
  */
 export function allowedFor(value: string | undefined, userId: string | null | undefined): StoragePurpose[] | null {
   if (!value) return null
-  const owner = choiceOwner(value)
-  const isTheirs = owner === 'visitor' || (owner === null ? userId === null : Boolean(userId) && value.endsWith(OWNER_SIGN + ownerMark(userId!)))
+  const isTheirs = choiceOwner(value) === 'visitor' || (Boolean(userId) && value.endsWith(OWNER_SIGN + ownerMark(userId!)))
   return isTheirs ? parseStorage(value) : null
 }
 

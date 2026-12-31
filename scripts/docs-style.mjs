@@ -27,7 +27,7 @@ export const PROPER_NOUNS = [
   'Polar', 'Resend', 'Vercel', 'Netlify', 'Cloudflare', 'Docus', 'Markdown', 'TypeScript', 'JavaScript',
   'Node', 'Bun', 'Deno', 'GitHub', 'Google', 'Stripe', 'Turnstile', 'Chrome', 'Safari', 'Firefox', 'Windows', 'macOS',
   'Linux', 'Docker', 'Claude', 'Cursor', 'Dodo', 'Creem', 'Inspector', 'Tailwind', 'ESLint', 'Vitest', 'Playwright',
-  'Content Security Policy', 'Sentry', 'Canada', 'California',
+  'Content Security Policy', 'Cyber Resilience Act', 'Sentry', 'Canada', 'California',
 ]
 
 /** Pages written by a generator: their headings come from elsewhere. */

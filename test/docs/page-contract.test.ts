@@ -1,10 +1,9 @@
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { headingAnchor } from '../../scripts/agent-guidance.mjs'
 import { sentenceCase, styled, styledFiles, wordy } from '../../scripts/docs-style.mjs'
 import { LABELS } from '#hub/labels'
-import { aheadOfCode, at, contentFile, contentRoute, frontmatter, GENERATED_REFERENCE, read, readModuleSources, walk } from './helpers'
+import { aheadOfCode, at, contentFile, contentRoute, frontmatter, GENERATED_REFERENCE, read, readModuleSources, walk, headingAnchor } from './helpers'
 
 // The page contract: what every docs page owes a reader whatever it covers —
 // the house style, a kind, a stability chip where the surface is experimental,

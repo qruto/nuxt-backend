@@ -129,8 +129,8 @@ export const appendText = mutation({
 
 /**
  * A stream's text so far, and where it is. One that is gone (its account
- * erased, its text past its retention, kept by a release before 0.8) reads
- * as failed, so a saved link to it breaks no page.
+ * erased, its text past its retention) reads as failed, so a saved link to
+ * it breaks no page.
  */
 export const readStream = query({
   args: { streamId: v.string() },

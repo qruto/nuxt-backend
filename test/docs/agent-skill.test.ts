@@ -29,11 +29,10 @@ const version = (JSON.parse(read('package.json')) as { version: string }).versio
 
 /**
  * What a text states as fact. The wrong-name list names what does not exist
- * on purpose, and upgrade.md what used to: both leave it, and
- * agent-guidance.test.ts holds them to the manifest instead.
+ * on purpose, so it is left out, and agent-guidance.test.ts holds it to
+ * the manifest instead.
  */
 function stated(file: string, text: string): string {
-  if (file === `${SKILLS_DIR}/nuxt-backend-upgrade/references/upgrade.md`) return ''
   return text.replace(/<!-- generated:wrong-names -->[\s\S]*?<!-- \/generated:wrong-names -->/, '')
 }
 
@@ -214,15 +213,6 @@ describe('the nuxt-backend skills', () => {
   it.each([...new Set(named.map(n => n.name))])('`%s` is real', (name) => {
     const where = named.filter(n => n.name === name).map(n => n.file).join(', ')
     expect(registered.has(name) || exported.has(name), `${where} names \`${name}\`, which neither this module nor nuxt-convex-module auto-imports or exports`).toBe(true)
-  })
-
-  // The Upgrade page lists its sections newest first, and a later change can
-  // build on an earlier one (a name renamed twice): applied newest first, the
-  // later rename finds nothing to change and the earlier one stops short.
-  it('has the upgrade skill apply the Upgrade page oldest first', () => {
-    const upgrade = read(`${SKILLS_DIR}/nuxt-backend-upgrade/SKILL.md`)
-    expect(upgrade).toContain('oldest first')
-    expect(upgrade).not.toMatch(/(?:work through|apply)[^.]*newest first/i)
   })
 
   it('links the docs site it is published on', () => {

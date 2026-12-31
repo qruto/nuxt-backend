@@ -42,8 +42,9 @@ Copy a part's, a page's or an email's packaged source into the app, stamped with
 - `--cwd`: Project directory
 - `<target>`: A part or a component (`PricingPlanCard`), `page:<key>`, `email:<name>`, or `api`: backend.ts's star as the list of the functions it exports
 - `--list`: Print every name it can eject, and change nothing
+- `--diff`: Print what changed in the packaged source of each file the app ejected, or of the one named, since the version it was ejected from, and change nothing
 - `--force`: Overwrite a file of that name already in the app
 - `--dry-run`: Name the files it would write, and write none
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ target, version, written, todo? }`. `written` lists the files it wrote, each stamped with `version`. With `--list`, `data` is `[{ target, kind, ejected }]`.
+`--json`: the envelope, whose `data` is `{ target, version, written, todo? }`. `written` lists the files it wrote, each stamped with `version`. With `--list`, `data` is `[{ target, kind, ejected }]`. With `--diff`, it is `[{ target, file, from, to, changes, removed?, diff? }]`.

@@ -188,7 +188,7 @@ const features = async (caller: Caller): Promise<string[]> => {
   const read = await caller.query(fn<'query'>('backend:getFeatures'), {}) as { benefits: Array<{ metadata: { key?: string } }> } | null
   return (read?.benefits ?? []).flatMap(benefit => benefit.metadata.key ?? []).filter(key => key in CATALOG.features).sort()
 }
-const sweep = () => t.action(internalFn('backend:runGiftSweep'), { op: 'sweep' })
+const sweep = () => t.action(internalFn('backend:runGiftSweep'), {})
 /** The component's hourly cron (`gifts:sweep`), as the deployment runs it: it wakes the app only through the handle a pass's start or a dated gift kept. */
 const cron = async () => {
   await t.mutation((components.backend.gifts as unknown as Record<string, FunctionReference<'mutation', 'internal'>>).sweep!, {})

@@ -1,33 +1,35 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { readRequestBody } from '@modelcontextprotocol/sdk/server/requestBody.js'
-import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
+import { createMcpHandler, isLegacyRequest, McpServer, readRequestBody, WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
 import { type McpToolDefinitionListItem, registerToolFromDefinition } from '@nuxtjs/mcp-toolkit/server'
 import { DOCS_MCP_MAX_BODY, DOCS_MCP_NAME } from '../../shared/docs-mcp'
 import { DOCS_VERSION } from '../../shared/docs-version'
 
-// The docs MCP server: the tools of ./tools.ts on the MCP SDK's own server
-// and Web-standard transport, one stateless server per request, answering
-// JSON. Not a @nuxtjs/mcp-toolkit handler: the toolkit mounts one
+// The docs MCP server: the tools of ./tools.ts on the MCP SDK's own server,
+// one stateless server per request, answering JSON. It speaks both of the
+// protocol's eras with the same tools: 2026-07-28, where every request says
+// its own version, and the revisions before it, which open with
+// `initialize`. Not a @nuxtjs/mcp-toolkit handler: the toolkit mounts one
 // auto-discovered handler per app at `/mcp`, and the site has none (it is
 // switched off). The tools are toolkit definitions all the same, and its
 // `registerToolFromDefinition` registers them, cache and result shape
 // included, as the toolkit's own handler would.
 
-/** What the server tells an agent at `initialize`: what it covers, and which tool answers what. */
+/** What the server tells an agent at `server/discover` or `initialize`: what it covers, and which tool answers what. */
 export const DOCS_MCP_INSTRUCTIONS = [
   `The documentation of nuxt-backend ${DOCS_VERSION.line}: one Nuxt module and one Convex component for passwordless auth, workspaces, billing with credits, transactional email and metered AI. Read-only, no sign-in.`,
   'Start with `search` for a question in words, or `list-pages` for the map, and read a page with `get-page`.',
   'Look a name up before you write it: `get-diagnostic` for a `doctor` finding id, `get-env-var` for an environment variable, `get-composable` for a composable, `get-component` for a component.',
-  'A name that is not in the docs may be one a release renamed: `get-upgrade-guide` says what it became.',
 ].join('\n')
 
-/** A docs MCP server with these tools: a fresh one for every request, as the transport is stateless. */
-export function createDocsMcpServer(tools: readonly McpToolDefinitionListItem[]): McpServer {
+/** A docs MCP server with these tools: a fresh one for every request, as nothing is kept between two. */
+function createDocsMcpServer(tools: readonly McpToolDefinitionListItem[]): McpServer {
   const server = new McpServer(
     { name: DOCS_MCP_NAME, title: 'Nuxt backend docs', version: DOCS_VERSION.line },
     { instructions: DOCS_MCP_INSTRUCTIONS },
   )
-  for (const tool of tools) registerToolFromDefinition(server, tool)
+  // The toolkit's types name the server of the SDK before this one. It calls
+  // only `registerTool` on it, which both have.
+  const target = server as unknown as Parameters<typeof registerToolFromDefinition>[0]
+  for (const tool of tools) registerToolFromDefinition(target, tool)
   return server
 }
 
@@ -71,11 +73,39 @@ export async function answerDocsMcp(request: Request, tools: readonly McpToolDef
   if (request.method !== 'POST') return rpcError(405, 'Method not allowed: the docs MCP is stateless, POST each request.', { headers: { allow: 'POST' } })
   const message = await messageOf(request)
   if (message instanceof Response) return message
+  const options = message.parsed === undefined ? undefined : { parsedBody: message.parsed }
+  return await isLegacyRequest(request, message.parsed) ? answerLegacy(request, tools, options) : answerModern(request, tools, options)
+}
+
+/** What the SDK takes beside a request: its body, already parsed. */
+type ParsedBody = { parsedBody: unknown } | undefined
+
+/**
+ * A request of 2026-07-28. The tools never change while the server runs, so
+ * a client that asks to be told of changes (`subscriptions/listen`) is
+ * refused, and no stream stays open.
+ */
+async function answerModern(request: Request, tools: readonly McpToolDefinitionListItem[], options: ParsedBody): Promise<Response> {
+  const handler = createMcpHandler(() => createDocsMcpServer(tools), { legacy: 'reject', maxSubscriptions: 0, maxRequestBodySize: DOCS_MCP_MAX_BODY })
+  try {
+    return await handler.fetch(request, options)
+  }
+  finally {
+    await handler.close()
+  }
+}
+
+/**
+ * A request of a revision before 2026-07-28. Not `createMcpHandler`'s own
+ * fallback for them, which answers with an event stream: `npx nuxt-backend
+ * mcp` and the docs' `curl` example read JSON.
+ */
+async function answerLegacy(request: Request, tools: readonly McpToolDefinitionListItem[], options: ParsedBody): Promise<Response> {
   const server = createDocsMcpServer(tools)
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true, maxRequestBodySize: DOCS_MCP_MAX_BODY })
   await server.connect(transport)
   try {
-    return await transport.handleRequest(request, message.parsed === undefined ? undefined : { parsedBody: message.parsed })
+    return await transport.handleRequest(request, options)
   }
   finally {
     await server.close()

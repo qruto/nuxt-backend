@@ -42,8 +42,8 @@ export const DOCS_MCP_NAME = 'nuxt-backend-docs'
 export const DOCS_MCP_CARD = {
   title: 'Nuxt backend docs',
   description: 'The nuxt-backend documentation as MCP tools: search, every page as Markdown, and lookups of a '
-    + '`doctor` finding, an environment variable, a composable, a component or a renamed name. Read-only, with '
-    + 'no sign-in, and rate-limited per IP.',
+    + '`doctor` finding, an environment variable, a composable or a component. Read-only, with no sign-in, '
+    + 'and rate-limited per IP.',
 } as const
 
 /** Where each host serves its MCP server card, which describes the docs MCP. */
@@ -99,7 +99,6 @@ export const DOCS_MCP_TOOLS = [
   { name: 'get-env-var', input: '`name`', description: 'An environment variable: its capability, where it is read, whether a deploy needs it, what it takes and what happens without it.' },
   { name: 'get-composable', input: '`name`', description: 'A composable or auto-imported helper: its tab, tier, summary and API page.' },
   { name: 'get-component', input: '`name`', description: 'A component: what it is, its contract, its props and its accessibility.' },
-  { name: 'get-upgrade-guide', input: '`name` (optional)', description: 'The rename map: what an old name became, and the Upgrade section that explains it.' },
 ] as const
 
 /** A docs MCP tool's name. */

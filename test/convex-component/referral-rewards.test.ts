@@ -160,7 +160,7 @@ const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: 
 const codeOf = async (caller: Caller, program = 'referrals') => (await caller.mutation(fn<'mutation'>(`${program}:ensureReferralCode`), {}) as { code: string }).code
 const claim = (caller: Caller, code: string, program = 'referrals') => caller.mutation(fn<'mutation'>(`${program}:claimReferral`), { code }) as Promise<Claim>
 const mine = (caller: Caller) => caller.query(fn<'query'>('referrals:getReferrals'), {}) as Promise<Referrals>
-const sweep = (program = 'referrals', args: Record<string, unknown> = { op: 'sweep' }) => t.action(internalFn(`${program}:runReferralSweep`), args)
+const sweep = (program = 'referrals', args: Record<string, unknown> = {}) => t.action(internalFn(`${program}:runReferralSweep`), args)
 const consoleOf = async (args: Record<string, unknown> = {}) => (await asUser(t, { role: 'admin', workspace: false })).query(fn<'query'>('referrals:getAdminReferrals'), args) as Promise<AdminReferrals>
 
 /** Let the fake provider's deliveries land, then run the outbox they filled, as the deployment's scheduler would. */
