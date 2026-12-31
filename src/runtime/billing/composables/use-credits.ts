@@ -30,10 +30,10 @@ export interface UseCreditsOptions {
 
 export interface UseCreditsReturn {
   /**
-   * Whether the app has this meter: `false` when the catalog declares no
-   * credits, or none by the name asked for, so a page can leave its credits
-   * out. `undefined` while loading and while signed out, when it can't be
-   * told.
+   * Whether there is a meter to show: `false` when the catalog declares no
+   * credits, or none by the name asked for, and for someone in no workspace,
+   * so a page can leave its credits out. `undefined` while loading and while
+   * signed out, when it can't be told.
    */
   hasMeter: ComputedRef<boolean | undefined>
   /**
@@ -139,7 +139,7 @@ export function useCredits(options: UseCreditsOptions = {}): UseCreditsReturn {
     return list.find(m => m.name === id) ?? list.find(m => m.meterId === id) ?? null
   })
 
-  const hasMeter = computed(() => (credits.value?.meters && !signedOut.value ? meter.value !== null : undefined))
+  const hasMeter = computed(() => (signedOut.value || meter.value === undefined ? undefined : meter.value !== null))
 
   const pick = (key: 'balance' | 'creditedUnits' | 'consumedUnits') =>
     computed(() => {
