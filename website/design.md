@@ -664,7 +664,8 @@ far from the edge of a tablet as from its neighbour:
   has the line for an app that is there already, and the third the prompt for an
   agent (`home/Install.vue`). The three share one well, so the screen has one field
   and one key that copies. From a tablet up the command is one line, whichever
-  manager writes it: its size comes from its length.
+  manager writes it: its size comes from its length. On a phone it is one line
+  too, and scrolls sideways up to the line before its key, which stays in place.
 - Glass needs margins too: 24px on a service's screen, 32px on an instrument's, 72px on
   the hero.
 - **No two blocks show the same thing.** Each has one display of its own, drawn

@@ -18,8 +18,8 @@ const props = withDefaults(defineProps<{ large?: boolean }>(), { large: false })
       : 'ps-5 [--gap:8px] [--k-h:40px]'"
   >
     <p
-      class="min-w-0 text-start sm:line-clamp-1"
-      :class="props.large ? 'line-clamp-3 px px-soft leading-[1.05]' : 'line-clamp-2 font-mono text-sm leading-relaxed text-(--ink-dim)'"
+      class="min-w-0 text-start"
+      :class="props.large ? 'line-clamp-1 px px-soft leading-[1.05]' : 'line-clamp-2 font-mono text-sm sm:line-clamp-1 leading-relaxed text-(--ink-dim)'"
     >
       <span
         class="opacity-55 select-none"
