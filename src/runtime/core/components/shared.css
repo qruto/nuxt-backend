@@ -116,6 +116,28 @@
     font: inherit;
   }
 
+  /* A closed list looks the same in every browser: without `appearance`,
+     Safari on a Mac draws a button of its own inside the border. What opens
+     stays the system's. The arrow is two strokes in the text's color, so
+     color a select with `background-color`: `background` drops the arrow. */
+  :where([data-backend]) :where(select:not([multiple], [size])) {
+    appearance: none;
+    padding-inline-end: 2rem;
+    background-image: linear-gradient(45deg, transparent 38%, currentcolor 40% 60%, transparent 62%), linear-gradient(-45deg, transparent 38%, currentcolor 40% 60%, transparent 62%);
+    background-position: right 1.1rem center, right 0.8rem center;
+    background-repeat: no-repeat;
+    background-size: 0.3rem 0.3rem;
+  }
+
+  :where([data-backend]) :where(select:not([multiple], [size]):dir(rtl)) {
+    background-position: left 0.8rem center, left 1.1rem center;
+  }
+
+  /* Chromium's own dimming, for the browsers that have none. */
+  :where([data-backend]) :where(select:disabled) {
+    opacity: 0.7;
+  }
+
   /* A pill's radius would cut the corners of a field several lines tall. */
   :where([data-backend]) :where(textarea) {
     border-radius: var(--bk-radius);

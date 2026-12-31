@@ -34,9 +34,14 @@
     padding: 0.5rem 0.65rem;
     border: var(--bk-border-width-control, var(--bk-border-width)) solid var(--bk-edge);
     border-radius: var(--bk-radius-control);
-    background: var(--bk-surface);
+    background-color: var(--bk-surface);
     color: var(--bk-ink);
     font: inherit;
+  }
+
+  /* Room for the arrow the shared rule draws. */
+  :where([data-waitlist='root']) select {
+    padding-inline-end: 2rem;
   }
 
   :where([data-waitlist='root']) :where(input, select):focus-visible {

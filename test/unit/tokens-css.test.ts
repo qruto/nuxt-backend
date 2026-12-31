@@ -230,6 +230,17 @@ describe('component tokens', () => {
     }
   })
 
+  it('draws the arrow of every select once, and no component\'s rule drops it', () => {
+    expect(shared).toMatch(/:where\(select:not\(\[multiple\], \[size\]\)\) \{\s*appearance: none;/)
+    for (const [name, css] of stylesheets) {
+      if (name === 'core/components/shared.css') continue
+      for (const [, selector, body] of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        // The `background` shorthand resets the image the arrow is.
+        if (/\bselect\b/.test(selector!)) expect(body, `${name} ${selector!.trim()}`).not.toMatch(/background:/)
+      }
+    }
+  })
+
   it('lets every drawn button take the press and the control tracking, and keeps every text button still', () => {
     let drawn = 0
     for (const [name, css] of stylesheets) {
