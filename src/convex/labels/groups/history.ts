@@ -8,7 +8,7 @@ const HISTORY_LABELS = {
   title: 'Payments',
   invoice: 'Invoice',
   invoiceOpening: 'Opening the invoice…',
-  invoiceFailed: 'Could not open the invoice',
+  invoiceFailed: 'Couldn\'t open the invoice. Try again.',
   // An order's status, as the billing provider names it; another one shows as it came.
   statuses: {
     pending: 'Pending',

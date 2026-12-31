@@ -9,11 +9,11 @@ import GiftReceived from './GiftReceived.vue'
 import GiftSent from './GiftSent.vue'
 
 /**
- * The gifts a person received, each to claim into a workspace they manage,
- * and the gifts they sent, each with what they can still do until it is
- * claimed: resend its notice, address it to someone else, date it again,
- * or cancel it for a refund, asked first and behind a recent sign-in. Its
- * words are the `gift` labels; the logic is `useGiftList()`.
+ * The gifts a person received and the gifts they sent. They claim a received
+ * gift into a workspace they manage. Until a sent gift is claimed, they can
+ * resend its notice, address it to someone else, date it again, or cancel it
+ * for a refund. Canceling asks first, and takes a recent sign-in. To write
+ * your own markup, use `useGiftList`.
  *
  * @example
  * ```vue

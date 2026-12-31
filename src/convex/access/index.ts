@@ -187,15 +187,15 @@ export interface MemberTicketsOptions {
   /** How long a ticket works from when the member asks for it, in milliseconds. Default 60 days, at most a year. */
   lifetime?: number
   /**
-   * Whether the program runs now, for a switch of the app's own (a flag,
-   * say): `false` answers `off`, issues nothing, and the links already
+   * Whether the program runs now, for a switch of the app's own, such as a
+   * flag. `false` answers `off` and issues nothing, and the links already
    * shared admit nobody (`revoked`) until it is on again. Default: while
    * the app is closed.
    *
    * @guarantee
-   * - Runs: in the query or mutation that reads or mints a member's ticket, and in each code check and sign-up that brings a code or link (nobody signed in), in its transaction
+   * - Runs: in the transaction of the query or mutation that reads or mints a member's ticket. Also in that of each code check and sign-up that brings a code or link, where nobody is signed in
    * - Delivery: once per read, per mint and per code checked; a live read runs it again whenever what it read changes
-   * - Order: a read or a mint asks it after the phase (a public app answers `open` without asking), before the member's ticket; a code check or a sign-up, before the code's row is read
+   * - Order: a read or a mint asks it after the phase and before the member's ticket. A public app answers `open` without asking. A code check or a sign-up asks it before the code's row is read
    * - When it throws: the read, the mint, the check or the sign-up fails with its error, and nothing is minted or taken
    * - Idempotency: a read: it may run many times for one member or code, and writes nothing
    */

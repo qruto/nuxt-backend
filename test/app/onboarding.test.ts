@@ -73,7 +73,7 @@ describe('<OnboardingFlow>', () => {
     await press(wrapper, '[data-onboarding="teammates"] [data-onboarding="next"]')
     expect(backend.callsTo('backend:completeOnboarding')).toHaveLength(1)
     expect(wrapper.emitted('completed')).toHaveLength(1)
-    expect(wrapper.find('[data-onboarding="finished"]').text()).toBe('You are all set.')
+    expect(wrapper.find('[data-onboarding="finished"]').text()).toBe('You\'re all set.')
     wrapper.unmount()
   })
 

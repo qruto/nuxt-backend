@@ -6,12 +6,13 @@ import { useLabels, type BackendLabels, type LabelKey, type LabelOverrides } fro
 import type { BackendError } from '../../core/utils/backend-error'
 
 /**
- * The gift form: a credit pack or a plan pass with its length (the lengths
- * the plan is gifted for, at their live prices), the recipient's email, a
- * note and a delivery day, then the purchaser's own checkout
- * (`useGifts().send`). A visitor signs in first and comes back to the form
- * with the choice kept; a purchaser back from paying reads that it is on
- * its way. Its words are the `gift` labels; the logic is `useGiftForm()`.
+ * The form for sending a gift: a credit pack, or a plan for a set length of
+ * time. The person picks the gift, the recipient's email, a note and a
+ * delivery day, then pays in their own checkout (`useGifts().send`). The
+ * lengths are the ones the plan is gifted for, at their live prices. A
+ * visitor signs in first and comes back to the form with the choice kept,
+ * and a purchaser back from paying reads that the gift is on its way. To
+ * write your own markup, use `useGiftForm`.
  *
  * @experimental
  *

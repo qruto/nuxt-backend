@@ -207,9 +207,9 @@ function authCode(cause: unknown): unknown {
 }
 
 /**
- * The headless login flow behind `<AuthForm>` — bring your own markup and wire
- * these refs/actions to it. Encodes the proven passwordless sequencing:
- * session-refetch after sign-in, then an optional post-OTP passkey enrolment.
+ * The login flow behind `<AuthForm>`, for markup of your own. After a
+ * sign-in it refetches the session, and after one by emailed code it can
+ * offer to add a passkey.
  *
  * A step machine: its actions never reject. A failed step stays where it
  * is, with the reason in `error` (a `BackendError`) and the wait of a rate

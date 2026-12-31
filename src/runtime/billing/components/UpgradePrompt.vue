@@ -7,25 +7,27 @@ import { SingleRoot } from '../../core/utils/vnodes'
 import type { UpgradePromptSlotContext, UpgradePromptSlots } from './upgrade-prompt'
 
 /**
- * What someone whose plan lacks a feature sees: a sentence naming the plans
- * on sale that include it, in pricing order, and a link to the first of
- * them on the pricing page (`/pricing?plan=<key>`). The plans come from the
- * catalog (`usePricing`, by each plan's `featureKeys`), so the prompt offers
- * exactly the plans the server's `requireFeature` names; a
- * `feature_required` refusal's own `plans` can be handed over as they are.
- * A workspace member who manages none of its billing gets no link, and is
- * asked to ask an owner or admin instead.
- * The logic is `useUpgradePrompt`, so markup of your own can do the same.
+ * What a person sees when their plan lacks a feature: the plans that include
+ * it, and a link to one. It names the plans on sale that include the
+ * feature, in pricing order, and links to the first of them on the pricing
+ * page (`/pricing?plan=<key>`). The plans come from the catalog
+ * (`usePricing`, by each plan's `featureKeys`), so they are exactly the ones
+ * the server's `requireFeature` names. A workspace member who manages no
+ * billing gets no link, and is told to ask an owner or admin instead. To
+ * write your own markup, use `useUpgradePrompt`.
  *
- * The `fallback` of `<Gate feature>`: the gate decides whether the feature
- * is there, the prompt says how to get it. `data-upgrade` attributes for
- * styling, slots for every region, and its copy from the `upgrade` labels.
+ * A `feature_required` refusal's own `plans` can go into the `plans` prop as
+ * they are.
  *
- * With `cooldown` (ms) it offers "Not now", and once dismissed stays hidden
+ * Use it as the `fallback` of `<Gate feature>`: the gate decides whether the
+ * feature is there, and the prompt says how to get it. Style it by its
+ * `data-upgrade` attributes, or fill the slot of a region.
+ *
+ * With `cooldown` (ms) it offers "Not now". Once dismissed it stays hidden
  * that long, per feature for the signed-in person, kept in this browser.
- * Only the prompt waits: the gate stays locked, and the server still
- * refuses with `feature_required`. A prompt without `cooldown`, such as one
- * shown for a refusal of a click the person made, always shows.
+ * Only the prompt waits: the gate stays locked, and the server still refuses
+ * with `feature_required`. A prompt without `cooldown`, such as one shown
+ * for a refusal of a click the person made, always shows.
  *
  * @example
  * ```vue

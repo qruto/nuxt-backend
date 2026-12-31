@@ -125,7 +125,7 @@ const PRICING_LABELS = {
   changeTrialEnds: '{price} from now on. The switch happens at once and ends your trial, so the first payment is charged now.',
   changeTrialLater: '{price} once your trial ends: the switch happens then.',
   // A gifted plan's holder switches by checking the new plan out, which ends the gift in its place.
-  changeGifted: '{price} from checkout on. Your gifted plan stops once you check out, and the time left on it does not carry over.',
+  changeGifted: '{price} from checkout on. Your gifted plan stops once you check out, and the time left on it doesn\'t carry over.',
   confirmChange: 'Confirm switch',
   // The same button where the switch charges at once: it names the payment.
   payChange: 'Switch and pay now',

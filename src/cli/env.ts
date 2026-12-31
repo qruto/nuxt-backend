@@ -146,7 +146,7 @@ const envPush = withContract('env push', {
     '--preview': ['writes a preview deployment'],
     '--defaults': ['writes project env defaults'],
   },
-  data: '`{ results: [{ name, action, detail, outcome, error? }], missingRequired }`; values never appear',
+  data: '`{ results: [{ name, action, detail, outcome, error? }], missingRequired }`. Values never appear',
   exitCodes: {
     1: 'a name could not be set, or a required one has no value',
   },

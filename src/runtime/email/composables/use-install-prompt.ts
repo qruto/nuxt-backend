@@ -93,14 +93,15 @@ export function listenForInstallPrompt(): void {
 }
 
 /**
- * Offer the install of the app from a button of its own: whether the
- * browser handed over its install dialog, whether the app is installed,
- * and the action that opens the dialog.
+ * Offers to install the app from a button of your own. It says whether the
+ * browser has offered its install dialog and whether the app is installed,
+ * and its action opens the dialog.
  *
- * Only Chrome and Edge hand the dialog over. iPhone and iPad install from
- * Share → Add to Home Screen, which no page can open: `needsShareMenu`
- * says when to tell people so. The module's manifest, or one of the app's
- * own, is what makes the app installable ([Make the app installable](https://nuxt-backend.dev/docs/build/email/notifications/web-push#make-the-app-installable)).
+ * Only Chrome and Edge offer the dialog. iPhone and iPad install from Share
+ * → Add to Home Screen, which no page can open: `needsShareMenu` says when
+ * to tell people so. The module's manifest, or one of the app's own, is what
+ * makes the app installable
+ * ([Make the app installable](https://nuxt-backend.dev/docs/build/email/notifications/web-push#make-the-app-installable)).
  *
  * @example
  * ```vue

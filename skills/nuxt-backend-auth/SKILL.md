@@ -169,7 +169,7 @@ exact paths only.
 - [Record and review activity](https://nuxt-backend.dev/docs/build/auth/admin/audit-log): Keep a year of what happened in your app, from sign-ins and passkeys to members, roles and administrators' visits. Show people their part of it, add events of your own, and react to any event in your code. Reach for `nuxt-backend/events`.
 - [Run the admin console](https://nuxt-backend.dev/docs/build/auth/admin): Make yourself an administrator, then use /admin to find accounts, change roles, ban spammers and visit an account to help someone. The console also shows activity, reports, billing and system health, and takes tabs of your own. Reach for `nuxt-backend/auth`.
 - [Run a waitlist](https://nuxt-backend.dev/docs/build/growth/launch/waitlist): Collect people who want in before you open. Everyone proves their address with a code, sees their place, and moves up when friends join. You let them in wave by wave.
-- [Hand out invites](https://nuxt-backend.dev/docs/build/growth/launch/invites): Let people in before you open to everyone: a code to read out, a link to post, an invitation by address, or a link each member can share with a few friends.
+- [Hand out invites](https://nuxt-backend.dev/docs/build/growth/launch/invites): Let people in before you open to everyone. Give out a code, post a link, invite an address, or give each member a link to share with a few friends.
 - [Launch in phases](https://nuxt-backend.dev/docs/build/growth/launch): Open your app step by step: a waitlist while you build, invitations while you test with real people, then sign-up for everyone. You move between them in the admin console, without a deploy.
 <!-- /generated:tasks -->
 

@@ -26,7 +26,7 @@ const SHELL_LABELS = {
     signOut: 'Sign out',
     signingOut: 'Signing out…',
     signedOut: 'You were signed out.',
-    signOutFailed: 'Could not sign you out. Try again.',
+    signOutFailed: 'Couldn\'t sign you out. Try again.',
   },
   workspaces: {
     // The button names the workspace in use first, so a screen reader hears where the person is.
@@ -43,12 +43,12 @@ const SHELL_LABELS = {
     invitations: '{count} invitation waiting | {count} invitations waiting',
     switching: 'Switching…',
     switched: 'Switched to {name}.',
-    switchFailed: 'Could not switch workspaces. You are still in {name}.',
+    switchFailed: 'Couldn\'t switch workspaces. You\'re still in {name}.',
     newName: 'New workspace name',
     create: 'Create workspace',
     creating: 'Creating…',
     created: 'Workspace “{name}” created.',
-    createFailed: 'Could not create the workspace.',
+    createFailed: 'Couldn\'t create the workspace. Try again.',
     manage: 'Manage workspaces',
   },
 } satisfies LabelTree

@@ -9,24 +9,25 @@ import { provideSecuritySettingsContext, type SecuritySection, type SecuritySett
 import { type BackendError, failureOf } from '../../../core/utils/backend-error'
 
 /**
- * Everything that guards the account: passkey management (add / inline
- * rename / remove), active device sessions (revoke one / revoke others),
- * the latest sign-ins from a new device (each signs its session out while
- * it lasts), and signing this browser out. The account's export and its deletion are
- * `<AccountData>`'s, which the security page renders beside it. The logic
- * is `useSecuritySettings`, so markup of your own can do the same, beside a
- * `<ReauthenticateDialog>` of its own for the actions that ask for a recent
- * sign-in.
+ * Everything that guards the account: passkeys, the authenticator app,
+ * sessions, sign-in alerts and signing out. A person adds, renames or
+ * removes a passkey, and signs out one device or all the others. Each of the
+ * latest sign-ins from a new device has a button that signs the device out,
+ * while its session lasts. The account's export and deletion are in
+ * `<AccountData>`, which the security page renders beside it. To write your
+ * own markup, use `useSecuritySettings` with a `<ReauthenticateDialog>`
+ * beside it, for the actions that ask for a recent sign-in.
  *
- * Markup on `data-security` hooks, built from parts (`SecurityPasskeys`,
- * `SecurityTwoFactor`, `SecuritySessions`); replace any region via its slot — each slot receives
- * {@link SecuritySlotContext}. Destructive actions ask first, through the
- * `confirm` prop or, without one, the component's own confirmation dialog.
+ * It's built from the parts `SecurityPasskeys`, `SecurityTwoFactor` and
+ * `SecuritySessions`. Style it by its `data-security` attributes, or replace
+ * a region through its slot, which receives `SecuritySlotContext`.
+ * Destructive actions ask first, through the `confirm` prop or, without one,
+ * the component's own confirmation dialog.
  *
- * Adding or removing a passkey, and turning the authenticator app on or
- * off, takes a recent sign-in: when the session's
- * is older, `<ReauthenticateDialog>` (rendered here) asks the person to
- * confirm it is them, then the action runs again. Revoking a session never asks.
+ * Adding or removing a passkey, and turning the authenticator app on or off,
+ * takes a recent sign-in. When the session's is older,
+ * `<ReauthenticateDialog>` (rendered here) asks the person to confirm it's
+ * them, then the action runs again. Revoking a session never asks.
  */
 defineOptions({ name: 'SecuritySettings' })
 

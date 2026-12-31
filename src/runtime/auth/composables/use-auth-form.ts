@@ -25,10 +25,10 @@ export interface UseAuthFormReturn extends UseLoginFlowReturn {
 }
 
 /**
- * `<AuthForm>` without its markup: `useLoginFlow` as the form runs it,
- * opening on the way this browser last signed in, with saved passkeys in
- * the email field's autofill, and past the passkey offer in a browser that
- * cannot run one; with the form's heading and words.
+ * `<AuthForm>` without its markup: `useLoginFlow` as the form runs it, with
+ * the form's heading and words. It opens on the way this browser last signed
+ * in, and offers saved passkeys in the email field's autofill. In a browser
+ * that cannot run a passkey, it skips the passkey offer.
  *
  * @example
  * ```ts

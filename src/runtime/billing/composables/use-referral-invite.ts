@@ -69,14 +69,15 @@ export interface UseReferralInviteReturn {
 }
 
 /**
- * The state of the page a referral link (`/r/<code>`) opens, headless: what
- * the link offers, the sign-in that returns to the page, and the claim. The
- * code travels in the address; nothing is stored on the device. A visitor
- * who signed in through this page comes back with `?claim=1`, and the claim
- * runs once on its own, the step they chose by signing up here. The server
- * holds it to a sign-in from the last ten minutes, so a link carrying
- * `?claim=1` that someone signed in earlier opens claims nothing by itself:
- * they, and anyone else who is signed in, claim with a button.
+ * The page a referral link (`/r/<code>`) opens, without its markup: what the
+ * link offers, the sign-in that returns to the page, and the claim. The code
+ * stays in the address, and nothing is stored on the device. A visitor who
+ * signed in through this page comes back with `?claim=1`, and the claim runs
+ * once on its own, because they chose it by signing up here.
+ *
+ * The server holds that claim to a sign-in from the last ten minutes. A link
+ * with `?claim=1` therefore claims nothing by itself for someone who signed
+ * in earlier. They, and anyone else who is signed in, claim with a button.
  *
  * The link is read on the server too, so the offer is in the first paint,
  * and stays live in the browser. The server renders nobody as signed in, so

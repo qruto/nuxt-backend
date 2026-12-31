@@ -41,10 +41,10 @@ export type PhotoPrepReason = 'unsupported_type' | 'too_large' | 'unreadable'
 
 /**
  * A photo {@link preparePhoto} could not make ready, as the refusal it is:
- * `invalid_input` on `file`, with `reason`. It is a `ConvexError` carrying
+ * `invalid_input` on `file`, with `reason`. It is a `ConvexError` with
  * the catalog's data, so `getBackendError` reads it like the deployment's
- * own refusals, and `useUploadField` and `useUploadQueue` end the file as
- * refused rather than failed: another file is needed, not a retry.
+ * own refusals. `useUploadField` and `useUploadQueue` end the file as
+ * refused, not failed, because it takes another file and not a retry.
  */
 export class PhotoPrepError extends ConvexError<{ code: 'invalid_input', field: 'file', reason: PhotoPrepReason }> {
   /** Why: `unsupported_type` for a file that is no photo, `too_large` for one with more pixels than a tab can be counted on to open, `unreadable` for one this browser could not open. */
@@ -382,14 +382,16 @@ function checked(options: PreparePhotoOptions): Required<Omit<PreparePhotoOption
 }
 
 /**
- * Make one photo ready to send, in the browser: decoded (a HEIC through
- * `heic-to` when this browser can't open it, loaded only then), turned
- * upright by its EXIF orientation, scaled down to `longEdge`, and
- * re-encoded as `type` (JPEG by default) on a canvas, which keeps the
- * pixels and drops every metadata tag, GPS included. A file that is no
- * photo (an SVG and a GIF are not), one over 100 megapixels, which a tab
- * can't be counted on to open, or one this browser can't open, is refused
- * with a {@link PhotoPrepError}.
+ * Makes one photo ready to send, in the browser: upright, scaled down,
+ * re-encoded and without metadata. It turns the photo upright by its EXIF
+ * orientation, scales it down to `longEdge`, and re-encodes it as `type`
+ * (JPEG by default) on a canvas. The canvas keeps the pixels and drops every
+ * metadata tag, GPS included. A HEIC this browser can't open is decoded with
+ * `heic-to`, loaded only then.
+ *
+ * It refuses a file that is no photo (an SVG and a GIF are not), or one this
+ * browser can't open, with a `PhotoPrepError`. A photo over 100 megapixels,
+ * which a tab can't be counted on to open, is refused the same way.
  *
  * Its second argument is the options, or the abort signal alone, so it is
  * `useUploadField`'s `prepare` as it is.
