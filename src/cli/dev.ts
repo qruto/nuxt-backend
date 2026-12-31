@@ -10,9 +10,10 @@
  *
  * 1. scaffold `backend/` when the app has no functions directory yet — or
  *    Convex would create `convex/`, and the scaffold would follow it there;
- * 2. `convex dev --once` when no deployment is configured (the login and
- *    project prompts happen here, before anything else prints). A self-hosted
- *    backend and a dev deploy key name one without `CONVEX_DEPLOYMENT`;
+ * 2. `convex dev --once` when no deployment is configured, or a local one's
+ *    data was deleted (the login and project prompts happen here, before
+ *    anything else prints). A self-hosted backend and a dev deploy key name
+ *    one without `CONVEX_DEPLOYMENT`;
  * 3. `env push` on a dev deployment not yet provisioned (the same engine and
  *    marker as the module's dev-startup auto-provision);
  * 4. `convex dev --start "nuxt dev …"`: the first push now succeeds, codegen
@@ -30,8 +31,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { spawnConvex } from '../convex-cli'
 import { noDeploymentMessage, reachesHost } from '../convex-hosts'
 import { REQUIRED_DEPLOYMENT_ENV } from '../convex/core/env-registry'
-import { configuredDeployment, isEnvProvisioned, markEnvProvisioned, runEnvPush, selectedDeployment, type EnvPushRunResult, type SelectedDeployment } from '../env-push'
-import { deriveDeploymentUrls, isLocalDeploymentId } from '../deployment'
+import { configuredDeployment, forgetLocalMarkers, isEnvProvisioned, markEnvProvisioned, runEnvPush, selectedDeployment, type EnvPushRunResult, type SelectedDeployment } from '../env-push'
+import { deriveDeploymentUrls, isLocalDeploymentId, lostLocalData } from '../deployment'
 import { finding, type PreflightFinding } from '../diagnostics/findings'
 import { keepManagedFiles, scaffoldBackendFiles, watchManagedFiles } from '../scaffold'
 import { resolveFunctionsDir } from '../functions-dir'
@@ -216,24 +217,13 @@ async function localBackendStopped(rootDir: string, deployment: string | null): 
   return !interrupted
 }
 
-/**
- * The deployment this run is for: the dev one the env selects, else the one
- * `CONVEX_DEPLOYMENT` names, else one set up with `convex dev --once` (the
- * login and project prompts happen there), which is `created`. `null` when
- * that run ended without one, `INTERRUPTED` when it was stopped.
- */
-async function attachDeployment(rootDir: string, selected: SelectedDeployment, env: NodeJS.ProcessEnv, steps: DevSteps, anonymous: boolean): Promise<{ deployment: string, created: boolean } | null | typeof INTERRUPTED> {
-  const named = configuredDeployment(rootDir)
-  const configured = selected.name ?? named
-  if (configured) {
-    if (anonymous && !configured.startsWith('anonymous:')) {
-      steps.log(`--anonymous: ${configured === named ? 'CONVEX_DEPLOYMENT' : 'the env here'} already names ${configured}, and this run uses it. Remove it from .env.local to start on an account-free local deployment instead.`)
-    }
-    return { deployment: configured, created: false }
-  }
-  steps.log(anonymous
-    ? 'No Convex deployment yet: `convex dev --once` starts an account-free local one. `npx convex login` moves it into your account later.'
-    : 'No Convex deployment yet: `convex dev --once` sets one up. Log in and pick a project when it asks.')
+/** The deployment a run is for; `created` when this run set it up. `null` when that ended without one, `INTERRUPTED` when it was stopped. */
+type Attached = { deployment: string, created: boolean } | null | typeof INTERRUPTED
+
+/** Set a deployment up with `convex dev --once`: the login and project prompts happen there. */
+async function setUpDeployment(rootDir: string, env: NodeJS.ProcessEnv, steps: DevSteps): Promise<Attached> {
+  // Before and not after: this process may end with its terminal, and the next one finds a deployment it takes for an old one.
+  forgetLocalMarkers(rootDir)
   // On a new deployment this push fails on the env it has not been given
   // yet. That is expected: the deployment exists and CONVEX_DEPLOYMENT is in
   // .env.local by then, which is all this step is for.
@@ -243,6 +233,30 @@ async function attachDeployment(rootDir: string, selected: SelectedDeployment, e
   const deployment = configuredDeployment(rootDir)
   if (!await localBackendStopped(rootDir, deployment)) return INTERRUPTED
   return deployment === null ? null : { deployment, created: true }
+}
+
+/**
+ * The deployment this run is for: the dev one the env selects, else the one
+ * `CONVEX_DEPLOYMENT` names, else one set up here. A local one whose data was
+ * deleted is set up again.
+ */
+async function attachDeployment(rootDir: string, selected: SelectedDeployment, env: NodeJS.ProcessEnv, steps: DevSteps, anonymous: boolean): Promise<Attached> {
+  const named = configuredDeployment(rootDir)
+  const configured = selected.name ?? named
+  if (!configured) {
+    steps.log(anonymous
+      ? 'No Convex deployment yet: `convex dev --once` starts an account-free local one. `npx convex login` moves it into your account later.'
+      : 'No Convex deployment yet: `convex dev --once` sets one up. Log in and pick a project when it asks.')
+    return setUpDeployment(rootDir, env, steps)
+  }
+  if (lostLocalData(rootDir, configured)) {
+    steps.log(`The data of ${configured} was deleted: \`convex dev --once\` sets up an empty deployment in its place.`)
+    return setUpDeployment(rootDir, env, steps)
+  }
+  if (anonymous && !configured.startsWith('anonymous:')) {
+    steps.log(`--anonymous: ${configured === named ? 'CONVEX_DEPLOYMENT' : 'the env here'} already names ${configured}, and this run uses it. Remove it from .env.local to start on an account-free local deployment instead.`)
+  }
+  return { deployment: configured, created: false }
 }
 
 /**

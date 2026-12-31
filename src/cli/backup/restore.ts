@@ -139,7 +139,7 @@ function contents({ tables, files }: { tables: readonly SnapshotTable[], files: 
 /** Copy what the deployment holds now, and keep what the restore compares with. Encrypted for the app's public keys, or for this private key's own where the app has none. */
 async function copyBefore(rootDir: string, { prod, files, privateKey, print }: { prod: boolean, files: boolean, privateKey: string, print: (line: string) => void }): Promise<Known & { file: string }> {
   const publicKeys = readPublicKeys(rootDir)
-  const file = copyName('before-restore', prod)
+  const file = copyName(rootDir, 'before-restore', prod)
   const { seen } = await makeCopy(rootDir, { prod, files, out: file, publicKeys: publicKeys?.length ? publicKeys : [await publicKeyOf(privateKey)] }, known)
   print(`[nuxt-backend] backup restore: what the deployment holds now is in ${file}, to undo this restore with`)
   return { file, ...seen! }
