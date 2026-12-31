@@ -5115,7 +5115,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             fromName?: string;
             inboxEmailId?: string;
             receivedAt: number;
-            replyTo?: Array<string>;
+            replyTo: Array<string>;
             route: "reply" | "workspace" | "support";
             subject: string;
             text?: string;
