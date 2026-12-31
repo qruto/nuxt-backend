@@ -2348,6 +2348,25 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await current(ada)).toBeNull()
     })
 
+    test.runIf(pauses)('ends a paused plan\'s credits and starts the free plan\'s, though the pause is told after the paid period ended', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] })
+      try {
+        const { ada, subscription } = await subscribedAda()
+        expect(await credits(ada)).toBe(400)
+        await ada.action(fn<'action'>('backend:pauseSubscription'), pause())
+        vi.advanceTimersByTime(31 * 24 * 3600_000)
+        expect((await deliver(events.updated(api.subscriptions[String(subscription.id ?? subscription.subscription_id)]!))).status).toBe(200)
+        await t.finishInProgressScheduledFunctions()
+        vi.advanceTimersByTime(1)
+        await t.finishInProgressScheduledFunctions()
+        expect((await features(ada))?.plans).toEqual(['local:plan:free'])
+        expect(await credits(ada)).toBe(30)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
     test.runIf(pauses)('keeps a paused plan\'s features until the period it paid for ends, then the free plan\'s until it resumes', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] })
       try {
@@ -2831,6 +2850,33 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect((await deliver(events.charge(subscription, 'order_plan_2'))).status).toBe(200)
       expect((await deliver(events.updated(subscription))).status).toBe(200)
       expect(await credits(ada)).toBe(400)
+    })
+
+    test('grants a renewed month once its charge is paid, though the provider starts the period first and the charge fails', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
+      try {
+        const ada = await freeAda()
+        const id = (subscription: Record<string, unknown>) => String(subscription.id ?? subscription.subscription_id)
+        const subscription = events.renewed(events.subscription(ada.workspaceId!), Date.UTC(2027, 1, 10, 12))
+        api.subscriptions[id(subscription)] = subscription
+        await deliver(events.created(subscription))
+        await deliver(events.charge(subscription, 'order_plan_1'))
+        await spend(ada, 3)
+        vi.setSystemTime(Date.UTC(2027, 1, 10, 12, 1))
+        const renewed = events.renewed(subscription, Date.UTC(2027, 2, 10, 12))
+        for (const state of [renewed, { ...renewed, status: 'past_due' }, renewed]) {
+          api.subscriptions[id(subscription)] = state
+          expect((await deliver(events.updated(state))).status).toBe(200)
+          await runScheduledNow()
+          expect(await credits(ada)).toBe(397)
+        }
+        expect((await deliver(events.charge(renewed, 'order_plan_2'))).status).toBe(200)
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(400)
+      }
+      finally {
+        vi.useRealTimers()
+      }
     })
 
     test('keeps a past-due yearly plan\'s month and grants it no next one until it is paid again', async () => {

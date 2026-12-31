@@ -234,9 +234,9 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
     if (monthlyCycleOf(productOf(productId))) await ctx.scheduler.runAfter(0, cycleReference, { entityId })
   }
 
-  /** Run the cycle at `at` for the entity: its plan written again when a paused plan's paid period ends. */
+  /** Run the cycle at `at` for the entity, at once where that is past: its plan written again when a paused plan's paid period ends, which a provider can say after the fact. */
   const wakeAt = async (ctx: QueueCtx, entityId: string, at: number): Promise<void> => {
-    if (at > Date.now()) await ctx.scheduler.runAt(at, cycleReference, { entityId })
+    await ctx.scheduler.runAt(Math.max(at, Date.now()), cycleReference, { entityId })
   }
 
   return { cycle, startCycle, wakeAt }
