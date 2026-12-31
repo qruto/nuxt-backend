@@ -3163,7 +3163,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         const ada = await bought('lifetime')
         await spend(ada, 10)
         const periods = async () => (await ada.query(fn<'query'>('backend:getWithdrawal'), {}) as { periods: Array<Record<string, unknown>> }).periods
-        expect(await periods()).toMatchObject([{ kind: 'pack', orderId: 'pi_good', pack: 'lifetime', lifetime: true, refund: PACK_PRICES.lifetime, currency: 'usd' }])
+        expect(await periods()).toMatchObject([{ kind: 'pack', orderId: 'pi_good', pack: 'lifetime', name: 'Pro for good', lifetime: true, refund: PACK_PRICES.lifetime, currency: 'usd' }])
         await ada.action(fn<'action'>('backend:withdraw'), { orderId: 'pi_good' })
         await runScheduledNow()
         expect(refunds().map(refundedOrder)).toEqual([expect.stringContaining('pi_good')])

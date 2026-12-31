@@ -86,7 +86,7 @@
     "getUnreadCount": "query 5151b7eb8536aa97 c2f2509a3094ad23 user+sensitive",
     "getWaitlistQuestions": "query 5151b7eb8536aa97 fb71d67da152ff27 public",
     "getWaitlistStatus": "query 220a4e46249e56ca a6e7c39666ad0fd0 public",
-    "getWithdrawal": "query 5151b7eb8536aa97 75562ecc76cd2962 user+entity=manage+sensitive",
+    "getWithdrawal": "query 5151b7eb8536aa97 4dc059e518cbe8a2 user+entity=manage+sensitive",
     "getWorkspaces": "query 5151b7eb8536aa97 d7781c475f2726f3 user",
     "grantConsent": "mutation b008494887eb1b61 bcde375ebd4cbacf user+sensitive",
     "issueMemberTicket": "mutation 5151b7eb8536aa97 f6904b680319f7ba user+sensitive",

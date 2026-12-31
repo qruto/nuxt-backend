@@ -1076,7 +1076,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "75562ecc76cd2962",
+      "returns": "4dc059e518cbe8a2",
       "policy": {
         "access": "user",
         "entity": "manage",

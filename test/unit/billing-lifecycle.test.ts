@@ -342,7 +342,7 @@ describe('the withdrawal button', () => {
     const started = Date.now() - 2 * DAY
     withSubscriptions([{ ...pro, createdAt: started, currentPeriodStart: started }])
     const on = make({ withdrawal: true })
-    expect(await invoke(on.api.getWithdrawal)(makeCtx(), {})).toEqual({ periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', startedAt: started, endsAt: withdrawalEnds(started) }] })
+    expect(await invoke(on.api.getWithdrawal)(makeCtx(), {})).toEqual({ periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', name: 'Pro', startedAt: started, endsAt: withdrawalEnds(started) }] })
     expect(await invoke(make({}).api.getWithdrawal)(makeCtx(), {})).toEqual({ periods: [] })
     // A period that ended is answered with its end, which the button compares with the clock: the query's answer never goes stale.
     const old = Date.now() - 20 * DAY
@@ -359,7 +359,7 @@ describe('the withdrawal button', () => {
     withSubscriptions([pro])
     const billing = make({ withdrawal: true })
     const answers = { 'lifecycle.purchasedAt': bought, 'lifecycle.recordWithdrawal': true }
-    expect(await invoke(billing.api.getWithdrawal)(makeCtx(answers), {})).toEqual({ periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', startedAt: bought, endsAt: withdrawalEnds(bought) }] })
+    expect(await invoke(billing.api.getWithdrawal)(makeCtx(answers), {})).toEqual({ periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', name: 'Pro', startedAt: bought, endsAt: withdrawalEnds(bought) }] })
     await invoke(billing.api.withdraw)(makeCtx(answers), {})
     expect(patched()).toEqual([['sub_1', { revoke: true }]])
   })

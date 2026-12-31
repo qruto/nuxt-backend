@@ -703,7 +703,11 @@ Uses [`CancellationReason`](#cancellationreason).
 A purchase and its withdrawal period.
 
 ```ts
-type Withdrawal = { startedAt: number, endsAt: number } & ({
+type Withdrawal = {
+  startedAt: number
+  endsAt: number
+  name: string | null
+} & ({
   kind: 'plan'
   subscriptionId: string
   plan: string | null

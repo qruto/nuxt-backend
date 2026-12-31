@@ -159,6 +159,8 @@ export type Withdrawal = {
    * there: `{ timeZone: 'Etc/GMT+12' }`, with `endsAt - 1`.
    */
   endsAt: number
+  /** The plan's or the pack's name, one no longer sold included. `null` for a product nothing names. */
+  name: string | null
 } & ({
   kind: 'plan'
   subscriptionId: string

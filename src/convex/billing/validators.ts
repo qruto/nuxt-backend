@@ -316,11 +316,12 @@ export const vRefund = v.object({
 
 /** A purchase with its withdrawal period (`Withdrawal`). */
 export const vWithdrawal = v.union(
-  v.object({ kind: v.literal('plan'), subscriptionId: v.string(), plan: v.union(v.string(), v.null()), startedAt: v.number(), endsAt: v.number() }),
+  v.object({ kind: v.literal('plan'), subscriptionId: v.string(), plan: v.union(v.string(), v.null()), name: v.union(v.string(), v.null()), startedAt: v.number(), endsAt: v.number() }),
   v.object({
     kind: v.literal('pack'),
     orderId: v.string(),
     pack: v.union(v.string(), v.null()),
+    name: v.union(v.string(), v.null()),
     lifetime: v.optional(v.literal(true)),
     credits: v.object({ total: v.number(), unused: v.number() }),
     refund: v.union(v.number(), v.null()),

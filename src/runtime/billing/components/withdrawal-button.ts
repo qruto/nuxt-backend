@@ -2,7 +2,6 @@ import { computed, type ComputedRef, type MaybeRefOrGetter, ref, type Ref, shall
 import { busyAttributes } from '../../core/a11y'
 import { formatDate, formatMoney } from '../../core/utils/format'
 import type { Withdrawal } from '../composables/use-billing'
-import { usePricing } from '../composables/use-pricing'
 import { useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { useWithdrawal } from '../composables/use-withdrawal'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
@@ -101,12 +100,7 @@ export function useWithdrawalButton(options: UseWithdrawalButtonOptions = {}): U
     picked.value = null
     failure.value = null
   }, { flush: 'sync' })
-  // The names of plans and packs, as the catalog has them: read in the browser, only while a withdrawal is open.
-  const pricing = usePricing({ server: false, enabled: () => withdrawal.isOpen.value })
-  const nameOf = (purchase: Withdrawal) => {
-    const [key, sold] = purchase.kind === 'pack' ? [purchase.pack, pricing.packs.value] : [purchase.plan, pricing.plans.value]
-    return sold?.find(product => product.key === key)?.name ?? key ?? (purchase.kind === 'pack' ? purchase.orderId : settings.t('unknownPlan'))
-  }
+  const nameOf = (purchase: Withdrawal) => purchase.name ?? (purchase.kind === 'pack' ? purchase.orderId : settings.t('unknownPlan'))
 
   // In the app's language, else English, as the labels around it: never the visitor's runtime default.
   const received = (at: number) => formatDate(at, { dateStyle: 'long', timeStyle: 'short' }, locale.value)
