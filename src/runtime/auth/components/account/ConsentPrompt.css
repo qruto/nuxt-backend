@@ -15,7 +15,7 @@
     border: var(--bk-border-width-surface, var(--bk-border-width)) solid var(--bk-edge);
     box-shadow: var(--bk-shadow-overlay);
     border-radius: var(--bk-radius);
-    background: Canvas;
+    background: var(--bk-background-overlay);
     color: var(--bk-ink);
   }
 
@@ -180,7 +180,7 @@
     padding: 1rem;
     border: var(--bk-border-width-surface, var(--bk-border-width)) solid var(--bk-edge);
     border-radius: var(--bk-radius);
-    background: Canvas;
+    background: var(--bk-background-overlay);
     color: var(--bk-ink);
     box-shadow: var(--bk-shadow-overlay);
   }
