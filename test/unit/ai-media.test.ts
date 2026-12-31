@@ -63,10 +63,18 @@ describe('through the Vercel AI Gateway', () => {
 
   it('speaks a text and writes down a recording, on a runtime without Buffer, as Convex\'s is', async () => {
     const audio = base64(TEST_SPEECH_WAV)
-    const sent = stubFetch(url => Response.json(url.endsWith('/speech-model') ? { audio, usage: { inputTokens: 5, outputTokens: 40 }, providerMetadata: cost } : { text: 'Once there was a fox.', providerMetadata: cost }))
+    // Gone until each request is sent: Node 24's own `Response` needs the global.
+    const { Buffer: nodeBuffer } = globalThis
+    void new Response()
+    const sent = stubFetch((url) => {
+      vi.stubGlobal('Buffer', nodeBuffer)
+      return Response.json(url.endsWith('/speech-model') ? { audio, usage: { inputTokens: 5, outputTokens: 40 }, providerMetadata: cost } : { text: 'Once there was a fox.', providerMetadata: cost })
+    })
     vi.stubGlobal('Buffer', undefined)
     const speech = await generateSpeech({ model: meteredSpeechModel(SPEECH, calls, { routing }), text: 'Once there was a fox.', voice: 'alloy', maxRetries: 0 })
-    const written = await transcribe({ model: meteredTranscriptionModel(TRANSCRIPTION, calls, { routing }), audio: speech.audio.uint8Array, maxRetries: 0 })
+    const recording = speech.audio.uint8Array
+    vi.stubGlobal('Buffer', undefined)
+    const written = await transcribe({ model: meteredTranscriptionModel(TRANSCRIPTION, calls, { routing }), audio: recording, maxRetries: 0 })
     expect(written.text).toBe('Once there was a fox.')
     expect(JSON.parse(sent[0]!.body)).toMatchObject({ text: 'Once there was a fox.', voice: 'alloy' })
     expect(JSON.parse(sent[1]!.body)).toMatchObject({ audio, mediaType: 'audio/wav' })
