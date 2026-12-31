@@ -292,6 +292,23 @@ async function announceReady(ctx: MutationCtx, strip: Doc<'strips'>) {
   })
 }
 
+// What the email about a finished strip shows (the `notifications` key of
+// backend.ts): its idea and its first panel. Nothing for a strip that was
+// deleted or hidden since, and then no email goes out. `fileUrl` works for as
+// long as the file is kept, so the picture is still there when someone opens
+// the email a week later.
+export const cover = internalQuery({
+  args: { id: v.id('strips') },
+  returns: v.union(v.object({ idea: v.string(), caption: v.string(), url: v.string() }), v.null()),
+  handler: async (ctx, { id }) => {
+    const strip = await ctx.db.get('strips', id)
+    if (strip?.status !== 'ready' || strip.hidden) return null
+    const [panel] = strip.panels
+    const url = panel ? await storage.fileUrl(ctx, panel.imageId) : null
+    return panel && url ? { idea: strip.idea, caption: panel.caption, url } : null
+  },
+})
+
 // Saves a panel in its place. The last one makes the strip ready, however
 // many captions the model wrote, and announces it. A step can run twice (a
 // retry after a restart), so a panel already in its place is kept and the

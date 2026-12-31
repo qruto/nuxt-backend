@@ -81,7 +81,7 @@ describe('an email to a reader of a translated language', () => {
   })
 
   it.each(TRANSLATED_LOCALES)('writes a notification in %s around the words it is handed, its link in that language', async (locale) => {
-    const data = { email: 'ada@example.com', type: 'auth.passkey_added', words: { title: formatLabel(translated(locale, 'notifications.auth.passkey_added.title'), {}) }, link: 'https://app.example.com/security', fields: {} }
+    const data = { userId: 'u1', email: 'ada@example.com', event: { id: 'e1', type: 'auth.passkey_added', at: 0, data: {} }, actor: 'Ada', words: { title: formatLabel(translated(locale, 'notifications.auth.passkey_added.title'), {}) }, link: 'https://app.example.com/security' }
     const message = await renderEmail('notification', data, { locale, locales: TRANSLATED_LOCALES, localePaths: 'prefix', siteUrl: 'https://app.example.com' })
     expect(message.subject).toBe(data.words.title)
     expect(message.html).toContain(`lang="${locale}"`)

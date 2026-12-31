@@ -146,7 +146,45 @@ export default defineAppConfig({
 
 `{actor}` is the person who did it and `{workspace}` where it happened. In an email or a push, both names arrive with links and domains taken out, since people type them. A value you record in `data` can be used by its name. Without words, the notification says "New activity".
 
-The same words are used in the app, in the email and on the phone. If your app has more than one language, write them in your i18n files instead, under `backend.notifications`, and [pass those files to your backend](/docs/build/email/templates#translate-the-emails). For an email that looks different, [change its template](/docs/build/email/templates#one-email-per-notification-kind).
+The same words are used in the app, in the email and on the phone. If your app has more than one language, write them in your i18n files instead, under `backend.notifications`, and [pass those files to your backend](/docs/build/email/templates#translate-the-emails).
+
+### Give it an email of its own
+
+All notification emails look the same: the words and a button. An email that shows the strip tells the person more. Write one with `email`:
+
+```ts [backend/backend.ts]
+import { internal } from './_generated/api'
+import type { Id } from './_generated/dataModel'
+// …
+      'app.strip_shared': {
+        channels: ['app', 'email', 'push'],
+        link: event => `/strips/${event.targetId}`,
+        email: async ({ event, words, link }, { ctx }) => {
+          const strip = await ctx.runQuery(internal.strips.cover, { id: event.targetId as Id<'strips'> })
+          if (!strip) return null
+          return {
+            subject: words.title,
+            blocks: [
+              { heading: words.title },
+              { image: { src: strip.url, alt: strip.title, url: link } },
+              { button: { label: 'Read it', url: link } },
+            ],
+          }
+        },
+      },
+```
+
+Here `strips.cover` is an internal query of yours. It runs when the email is sent, so the email shows the strip as it is then.
+
+The first argument is the notification: the `event`, its `words` and `link`, and the names of the `actor` and the `workspace`. The second has `ctx`, to read your tables with, and what [every template](/docs/build/email/templates#change-one-email) gets: `t`, `brand` and `byDefault`.
+
+- **The layout stays yours.** Build the body from [blocks](/docs/build/email/templates#write-an-email-of-your-own).
+- **Show a comment as a quote:** `{ quote: { text: comment.text, by: actor } }`. It takes links out of what someone wrote, so nobody can send one from your domain.
+- **Return `null` for no email**, for example when the strip was deleted. The notification in the app stays.
+- **To change only a part**, start from the shared email: `return { ...await byDefault(notification), subject: 'A strip for you' }`.
+- **If your function fails**, the shared email goes out instead, and the log says why.
+
+The email always goes to the person the notification is for. For the look of all the others, [replace the shared template](/docs/build/email/templates#the-email-notifications-share).
 
 ### Send what people wait for at once
 
