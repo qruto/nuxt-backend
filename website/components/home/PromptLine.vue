@@ -12,9 +12,9 @@ const props = withDefaults(defineProps<{ large?: boolean }>(), { large: false })
 
 <template>
   <div
-    class="slot flex max-w-full items-center justify-between gap-4 p-(--gap) [--slot-r:calc(var(--r-sm)+var(--gap))] in-[.lcd]:[--slot-r:var(--r-sm)]"
+    class="slot flex max-w-full items-center justify-between gap-4 p-(--gap) [--slot-r:calc(var(--r-sm)+var(--gap))]"
     :class="props.large
-      ? 'ps-5 [--gap:9px] [--k-h:40px] sm:ps-7'
+      ? 'ps-5 [--gap:10px] [--k-h:44px] sm:ps-6 sm:[--gap:12px] sm:[--k-h:48px]'
       : 'ps-5 [--gap:8px] [--k-h:40px]'"
   >
     <p

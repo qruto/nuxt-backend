@@ -17,7 +17,8 @@
 //   which the policy refuses, and its place stays empty.
 // - What a reader works answers: on a phone the "On this page" drawer goes to
 //   the heading tapped in it, and what is typed right after the search's
-//   shortcut is in its field, the first letters included.
+//   shortcut is in its field, the first letters included. On the homepage the
+//   tab picked before the page is alive stays the one picked.
 // - The header's menus and the search bring no style sheet with them: the
 //   browser lays the whole page out again for one, in the frame the menu
 //   should open in (website/components/IconsAhead.vue).
@@ -216,9 +217,27 @@ async function menusDrawnAhead(page) {
   if (late.length) throw new Error(`${late.length} styles came with a menu: ${late.join(', ')}`)
 }
 
+/** Picks the agent's tab on the first screen while the page is still markup, and looks which one is open once it runs. */
+async function tabPickedEarly(page) {
+  await page.addInitScript(() => {
+    const watch = new MutationObserver(() => {
+      const tab = document.querySelector('[name=way][value=agent]')
+      if (!tab) return
+      watch.disconnect()
+      tab.click()
+    })
+    watch.observe(document, { childList: true, subtree: true })
+  })
+  await page.goto(new URL('/', page.url()).href, { waitUntil: 'load' })
+  await settled(page)
+  const open = await page.evaluate(() => document.querySelector('[name=way]:checked')?.value)
+  if (open !== 'agent') throw new Error(`picked "agent", and "${open}" is open`)
+}
+
 /** The controls to try, each on a page of its own, on the screen it is for. */
 const CONTROLS = [
   { name: 'the menus of the header, drawn ahead', use: menusDrawnAhead, screen: { viewport: { width: 1280, height: 800 } } },
+  { name: 'a tab of the first screen picked before the page is alive', use: tabPickedEarly, screen: { viewport: { width: 1280, height: 800 } } },
   { name: 'the contents drawer on a phone', use: contentsDrawer, screen: { viewport: { width: 390, height: 844 }, hasTouch: true } },
   { name: 'typing into the search as it opens', use: searchTyping, screen: { viewport: { width: 1280, height: 800 } } },
 ]
@@ -256,7 +275,7 @@ async function main() {
       process.exitCode = 1
       return
     }
-    console.log(`${site} in ${name}: the homepage, the docs and the playground start, their links open in the app, the contents drawer, the search and the header's menus answer, and the policy blocks no script and no icon.`)
+    console.log(`${site} in ${name}: the homepage, the docs and the playground start, their links open in the app, the contents drawer, the search, the header's menus and the first screen's tabs answer, and the policy blocks no script and no icon.`)
   }
   finally {
     await browser.close()

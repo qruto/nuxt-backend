@@ -176,34 +176,34 @@ rewrites the table):
 | --- | --- | --- | --- | --- |
 | `--ink` | ground | 17.29:1 | 13.54:1 | 4.5:1 |
 | `--ink` | raised | 17.09:1 | 12.06:1 | 4.5:1 |
-| `--ink` | well | 15.58:1 | 15.89:1 | 4.5:1 |
+| `--ink` | well | 15.58:1 | 16.30:1 | 4.5:1 |
 | `--ink-dim` | ground | 7.17:1 | 7.01:1 | 4.5:1 |
 | `--ink-dim` | raised | 7.08:1 | 6.69:1 | 4.5:1 |
-| `--ink-dim` | well | 6.87:1 | 8.22:1 | 4.5:1 |
+| `--ink-dim` | well | 6.87:1 | 8.43:1 | 4.5:1 |
 | `--ink-faint` | ground | 5.70:1 | 5.72:1 | 4.5:1 |
 | `--ink-faint` | raised | 5.63:1 | 5.81:1 | 4.5:1 |
-| `--ink-faint` | well | 5.61:1 | 6.46:1 | 4.5:1 |
+| `--ink-faint` | well | 5.61:1 | 6.63:1 | 4.5:1 |
 | `--ok` | ground | 5.20:1 | 9.29:1 | 4.5:1 |
 | `--ok` | raised | 5.14:1 | 8.28:1 | 4.5:1 |
-| `--ok` | well | 4.68:1 | 10.90:1 | 4.5:1 |
+| `--ok` | well | 4.68:1 | 11.18:1 | 4.5:1 |
 | `--warn` | ground | 5.39:1 | 10.57:1 | 4.5:1 |
 | `--warn` | raised | 5.33:1 | 9.42:1 | 4.5:1 |
-| `--warn` | well | 4.86:1 | 12.41:1 | 4.5:1 |
+| `--warn` | well | 4.86:1 | 12.73:1 | 4.5:1 |
 | `--err` | ground | 5.52:1 | 5.85:1 | 4.5:1 |
 | `--err` | raised | 5.45:1 | 7.60:1 | 4.5:1 |
-| `--err` | well | 4.97:1 | 6.87:1 | 4.5:1 |
+| `--err` | well | 4.97:1 | 7.05:1 | 4.5:1 |
 | `--engrave-ink-sm` | ground | 5.70:1 | 5.72:1 | 4.5:1 |
 | `--engrave-ink-sm` | raised | 5.63:1 | 5.81:1 | 4.5:1 |
-| `--engrave-ink-sm` | well | 5.61:1 | 6.46:1 | 4.5:1 |
-| `--emb-ink` | ground | 5.07:1 | 13.68:1 | 4.5:1 (raised titles) |
-| `--emb-ink` | raised | 5.01:1 | 12.18:1 | 4.5:1 (raised titles) |
-| `--emb-hi` | ground | 4.67:1 | 16.19:1 | 4.5:1 (raised titles) |
-| `--emb-hi` | raised | 4.61:1 | 14.43:1 | 4.5:1 (raised titles) |
-| `--emb-lo` | ground | 7.79:1 | 10.03:1 | 4.5:1 (raised titles) |
-| `--emb-lo` | raised | 7.70:1 | 8.94:1 | 4.5:1 (raised titles) |
+| `--engrave-ink-sm` | well | 5.61:1 | 6.63:1 | 4.5:1 |
+| `--emb-ink` | ground | 5.07:1 | 13.13:1 | 4.5:1 (raised titles) |
+| `--emb-ink` | raised | 5.01:1 | 11.70:1 | 4.5:1 (raised titles) |
+| `--emb-hi` | ground | 4.74:1 | 14.66:1 | 4.5:1 (raised titles) |
+| `--emb-hi` | raised | 4.68:1 | 13.06:1 | 4.5:1 (raised titles) |
+| `--emb-lo` | ground | 8.73:1 | 8.77:1 | 4.5:1 (raised titles) |
+| `--emb-lo` | raised | 8.63:1 | 7.81:1 | 4.5:1 (raised titles) |
 | `--focus` | ground | 5.20:1 | 9.29:1 | 3:1 (focus ring) |
 | `--focus` | raised | 5.14:1 | 8.28:1 | 3:1 (focus ring) |
-| `--focus` | well | 4.68:1 | 10.90:1 | 3:1 (focus ring) |
+| `--focus` | well | 4.68:1 | 11.18:1 | 3:1 (focus ring) |
 | `--key-ink` | `--key-hi`, `--key-mid`, `--key-lo` | 12.59:1 | 8.49:1 | 4.5:1 |
 | `--key-ink` | `--key-down-hi`, `--key-down-lo` | 11.46:1 | 11.88:1 | 4.5:1 |
 | `--ok` | `--key-down-hi`, `--key-down-lo` | 4.60:1 | 8.98:1 | 4.5:1 |
@@ -339,7 +339,7 @@ which is written once, at the foot of tokens.css:
 Metal has the six at the top of tokens.css, a coloured ground works out its own
 at the foot of it, and the GO key's are in console.css, so a pale key and the
 green one beside it are one key in two colours. A `slot` on the glass is cut in the glass, and a key on it is no key at all: the
-screen draws it (`k-lcd`), as it draws everything else on it. A new part takes a recipe;
+screen draws it (`k-lcd`): it is moulded of the screen's light. A new part takes a recipe;
 it never writes a shadow of its own. `/__parts` shows the levels side by side on
 every material.
 
@@ -360,10 +360,16 @@ under it (`--cut` over `--cut-lip`), as light from above draws a groove. A lone
 light line on metal is a scratch, and a lone dark one is a print.
 
 **An edge is crisp.** A lit edge, the foot of a glass, the step of a cut and the
-wall under a key are bands of one colour, one or two pixels high and softened by
-a pixel at most. A lamp and a lit strip have no halo by day.
-Blur is for what a part casts on the page. A blurred edge reads as a smudge, and
-the whole part as out of focus.
+wall under a key are bands of one colour, one or two pixels high, with no blur at all. A lamp and a lit strip have no halo by day.
+Blur is for what a part casts on the page, and a cast is a shade: it has no
+colour of its own, so nothing on the metal seems to glow at its edges. A blurred
+edge reads as a smudge, and the whole part as out of focus.
+
+**Where the reader is, is a recess.** The page in the sidebar, the section in the
+docs' tabs, a menu that is open and the header's own section are all sunk in the
+plate, a well of their own size with a crisp rim, lettered green. A lit line under
+or beside a name is only ever drawn along an edge that is there: one that hangs
+in the air under a word belongs to nothing.
 
 **Corners are concentric.** The inner radius is the outer one less the gap
 between them, so the band between two edges has one width all the way round. A
@@ -481,10 +487,13 @@ properties its part reads, so parts and modifiers compose in any order
 | `seam` | the footer's cut | — |
 | `rule-carved` | a machined groove under a heading: a hairline with a lit lip below (the prose h2) | — |
 | `code-plate` | a code block's filename plate, of the screen's own colour | — |
-| `k` | a key: 40px, mono uppercase lettering; down when `:active`, `.k-down`, `aria-pressed` or `aria-current` (then lettered green, or in its signal's ink: `--k-ink-current`) | `k-nav` (34px, 44px on touch), `k-xs` (28px), `k-cap` (a square with one sign on it: a shortcut, the lens in the search), `k-name` (a name as its owner writes it, after its picture), `k-lcd` (a key a screen draws, in its pixels and its light: a line of pixels round it with no corners, a tint of the glyphs' colour inside, a label in Handjet; pressed, the whole of it is lit and the label is cut out), `k-lcd-on` (with it, the one answer the screen expects, lit before it is pressed), `k-flat` (lettering with no key around it, a lit strip under it when current, `--k-tube` below its edge, which grows from its middle under the pointer: a place to go), `k-go` (lit green, the one primary), `k-warn`, `k-err` |
+| `k` | a key: 40px, mono uppercase lettering; down when `:active`, `.k-down`, `aria-pressed` or `aria-current` (then lettered green, or in its signal's ink: `--k-ink-current`) | `k-nav` (36px, and a finger's reach 5px past it on both sides), `k-xs` (28px), `k-cap` (a square with one sign on it: a shortcut, the lens in the search), `k-name` (a name as its owner writes it, after its picture), `k-lcd` (a key on a screen, moulded of its light: a tint of the glyphs' colour, brighter at its top, with the corners, the edges and the lettering of any key; pressed, the whole of it is lit and the label is cut out), `k-flat` (lettering with no key around it, sunk in the plate when current: a place to go), `k-go` (lit green, the one primary, and on a screen the one answer it expects, in the screen's own colour), `k-warn`, `k-err` |
 | `keycap` | a key as large as a card, moulded in its group's colour (`hue-*`): a service on the homepage. Nothing on it is lit, so it is no screen, and no scan line runs over it | — |
+| `place` | an entry in a list of places, the docs' tabs and sidebar: lettering a hair off the plate, which comes up around it under the pointer. It is drawn on the `::before` Nuxt UI's links have | `place-at` (the one the reader is in: a recess) |
+| `tab` | a tab standing on the well it fills. The open one is one piece with the well: one floor, one rim, and a curve where the two meet. It is a radio's label, so it takes the arrow keys and answers before the page is alive | on what holds both, `tabbed` (a floor nothing shows through, so the two can overlap); `--tab-h`, `--tab-px`, `--tab-fs` |
+| `dial` | with `slot`, the search as a receiver's dial: a scale along its foot and a lit needle (its `i`) that comes to the pointer, with the scale lit round it | `--rest` (where the needle stands) |
 | `led` | an LED: a dome lit from above, a thin ring of its own colour, deeper, and no halo | `led-ok`, `led-warn`, `led-err`, `led-off`, `led-lg`, `led-pulse`, `led-square` (a second meaning's shape) |
-| `strip` | a tritium strip, lying flat: a 3px tube, white along its middle and deeper at both walls. Every lit line of the chrome is one: under the current place in the header, beside the page in the sidebar and the section in the contents, under an h2, at the edge of a callout | `strip-v` (standing), `strip-ok`, `strip-warn`, `strip-err` |
+| `strip` | a tritium strip, lying flat: a 3px tube, white along its middle and deeper at both walls. Every lit line of the chrome is one, and each lies on an edge: beside the section in the contents, under an h2, at the edge of a callout | `strip-v` (standing), `strip-ok`, `strip-warn`, `strip-err` |
 | `lcd` | a display in a socket cut in the face around it, its glass convex and scanned, lit by night and by day; its corner follows the face's `--gap`; anything on it that is not a glyph is lit green, or takes `--lcd-ink` when it is a sentence to read | `lcd-warn` (the amber glass, for what waits for a person), `lcd-page` (code: near-white glass by day), `lcd-cast` (the widest glow at night, on the first screen only), `lcd-bare` (no socket, edge to edge: the homepage's last block) |
 | `socket` | one recess for a screen and what belongs to it: an `lcd` and a `bank`, or two of either, level, with `--socket` (8px) of its floor around them and `--split` (half of it) between them. The corners where they meet are `--joint`; pieces side by side say which side meets (`--top`, `--end`, `--bottom`, `--start`). A hue is set on it, and a signal on it and on the glass | — |
 | `lcd-row` | one line of the LCD | — |
@@ -506,12 +515,11 @@ properties its part reads, so parts and modifiers compose in any order
 | `menu` | a list that opens as a screen: its rows come on one by one, and light under the pointer | — |
 | `bay` | a section of the homepage: the site's column, its margins and the distance between its parts (§8) | — |
 | `groove` | the light between two sections, which runs out from its middle as the next one scrolls in and dies away at both ends, glow and all. By day it is a cut a pixel deep with a white lip, and only its middle has a breath of green | — |
-| `rise` | words that come into view: they come up straight, from `--rise` below, with their row on one line | — |
+| `scene` | a screen that holds the window while the reader scrolls through what it says: it stands still, and the way down the page picks its lines one after another. On a window large enough, and never under reduced motion; elsewhere it is a screen with keys | — |
+| `relay` | the lines of a title that says what to do, step after step: each lights as the reader comes to it (`--screen`); `--nth` is its place | — |
 | `stand` | a screen that comes into view: it lies on its back and stands up as the page brings it, and leans away as it leaves at the top. It names its own timeline `--screen`, for what moves on it | — |
 | `sprout` | wires on a screen that stands up: they grow from their root to their top (`--screen`) | — |
 | `deal` | cards of a row, turned face up one after another: `--nth` is the card's place in it | — |
-| `drift` | what is not at the depth of a screen's words: it passes faster than the page, or slower when `--drift` is positive, and is that far from its place by the end of the first screen | — |
-| `headway` | how far down the page the reader is: a line of light along the header's foot | — |
 | `recede` | the first screen, which leans back and dims as the page leaves it | — |
 | `digit` | a number on a small screen of its own: a step of a walkthrough | — |
 
@@ -553,8 +561,8 @@ Tailwind's scan finds every part it must emit.
 
 | Part | Use | Ink |
 | --- | --- | --- |
-| `emb` | a page's or a section's title, raised off the metal: a face that darkens toward its foot, a lit edge along its top and a wall a twentieth of an em deep, all in `em`. By day a title is deep green, as the letters on the first screen are, and casts a pale tint of the same green: a dark shade under a dark letter only makes the letter fatter. At night the letter is pale, so its wall is the dark one, with one soft cast under it | `--emb-hi` to `--emb-lo` |
-| `emb-hue` | with `emb`, a title in the colour of the screen it belongs to (`hue-*`): the words under a demo, a group of services. Its edge, its wall and its cast are of that colour too | `--c` |
+| `emb` | a page's or a section's title, a letter cast in metal: a face that darkens toward its foot, a crisp lit rim along its top, a dark foot where it turns away, and one short soft shade under it, all in `em`, by day as by night. By day a title is deep green, as the letters on the first screen are | `--emb-hi` to `--emb-lo` |
+| `emb-hue` | with `emb`, a title in the colour of the screen it belongs to (`hue-*`): the words under a demo, a group of services. Its rim, its foot and its shade are of that colour too | `--c` |
 | `emb-sm` | the same relief in one ink, for a title that carries more than letters (a rule, a link, code) or is small: h2 to h4, a group in the sidebar, the head of the contents, a panel | `--emb-ink` |
 | `engr` | an engraved label at any size | `--engrave-ink-sm` (4.5:1) |
 | `engr-lt` | the same cut in a brighter ink | `--ink-dim` |
@@ -562,10 +570,12 @@ Tailwind's scan finds every part it must emit.
 
 - **A text-shadow never counts toward contrast.** Each relief part sets an ink
   that clears its bar on its own, re-derived on faces and in wells.
-- A raised title has a thin line round its letters (`--emb-line`), of its own
-  colour and deeper. It is a stroke that lies under the letters (`paint-order`),
-  half a pixel to a pixel wide: a wider one fills the pixels between two strokes of
-  a letter, and by day the word turns into a blot.
+- What makes a letter stand up is one light: its rim is on top and its foot
+  below, each a thin band with no blur. A line drawn all round a letter, or a
+  flat copy of it a few pixels down, makes it fatter and no higher.
+- The lettering of a tab, an entry of the sidebar and a place in the header has
+  the least of it (`--emboss-sm`): under a pixel of light over it and of shade
+  below.
 - `emb` paints its face through the text (`background-clip`), one line (`lh`)
   tall, so a title that wraps is lit line by line; its shadows are
   `drop-shadow`s, because a text-shadow would lie over the face.
@@ -610,8 +620,9 @@ far from the edge of a tablet as from its neighbour:
   transcript, because what it prints is the feature, and every line of it is what
   the command prints (`shared/console.ts`).
 - **The first screen says how to start, and a new app comes first.** One command
-  makes it from the starter, in the reader's own package manager, and a switch
-  of two keys puts the prompt for an agent in its place (`home/Install.vue`).
+  makes it from the starter, in the reader's own package manager, and a tab beside
+  it opens the prompt for an agent (`home/Install.vue`). From a tablet up the
+  command is one line, whichever manager writes it: its size comes from its length.
   Under it, smaller, is the line for an app that is there already.
 - Glass needs margins too: 24px on a service's screen, 32px on a demo's, 72px on
   the hero.
@@ -650,33 +661,36 @@ overrides where Nuxt UI has a slot:
 | `contentToc.trigger` · `.indicatorActive` | `emb-sm` · a `strip` beside the part on screen |
 | `dropdownMenu.content` · the search palette | `lcd menu`, green glass by day as by night |
 | `error` | the number an `lcd`, the title `emb`, the way home `k k-go` |
-| `contentNavigation` | a `slot` active entry with a `strip` beside it (a group's name is a small raised title, `emb-sm`, drawn by the sidebar) |
+| `contentNavigation` · `navigationMenu` (the docs' tabs) | `place`, the reader's own `place-at` (a group's name is a small raised title, `emb-sm`, drawn by the sidebar) |
 | `footer.root` | `seam` |
 
 Where a slot is not enough, the site shadows the Docus component
 (`test/docs/docus-copies.test.ts` pins each upstream source):
 
 - **The header** has two kinds of control, and they never look alike. What
-  **leads somewhere** is lettering (`k-nav k-flat`), with a lit strip on the
-  header's own seam under it while the reader is there or its menu is open. Docs and Playground say so for their whole
+  **leads somewhere** is lettering (`k-nav k-flat`), sunk in the bar while the
+  reader is there or its menu is open. Docs and Playground say so for their whole
   section (`aria-current="true"`), and Playground carries its LED, lit green and
   steady: the playground is up unless its deployment says otherwise, and then it
   is red. A lamp that waits, unlit or breathing, says something is wrong. The release line opens a menu of pages and of links out, so it is
   lettering with an arrow, and an amber LED stands before it until it is on npm.
   The search is what a reader fills, so it is a **well**, and the only one in the
-  bar: a square key with the lens at its start, a cursor, and the shortcut's two
-  caps at its end, which go down while the search is open. It is machined, never
-  a screen. The mark stands on a small screen of its own (`<Mark>`), lit as every
-  other. The package manager (`<PmMenu>`) is a setting that is on, so it is a small
-  **screen** with its name in pixels and a select's pair of arrows, as wide as its
-  list. It changes every command on the site, so no command has tabs of its own.
-  The two are one height, 32px, at every width, and a finger's reach goes 6px
+  bar. It is a receiver's `dial`: a scale along its foot, and a needle that comes to
+  the pointer as one turns a radio to a station. The lens and the shortcut are
+  lettered on it, with no key or cap inside the well. The mark stands on a small screen of its own (`<Mark>`), lit as every
+  other. The package manager (`<PmMenu>`) is a plain key
+  (`k k-nav`) with its picture, its name and a select's pair of arrows: a setting
+  one changes once is never as loud as the page's own way in. It changes every
+  command on the site, so no command has tabs of its own. The site writes `pnpm`
+  until the reader picks another, and the list opens with `pnpm`, `upm` and `npm`
+  (`shared/pm.ts`).
+  The two are one height, 36px, at every width, and a finger's reach goes 5px
   past their edges on both sides: a slim bar keeps the page the loud part. The switch of the sounds
   (`<SoundSwitch>`, §11) holds nothing to read, so beside them it is its icon
   alone, as GitHub is its mark; below `lg` the drawer has both. The menus open
   as lit screens, from the control that opened them, and a press before the page
-  is alive opens them too (`shared/early-press.ts` keeps it until then). The six tabs below are lit
-  underneath as the places are. GitHub is its mark. There is no light/dark toggle. Below `lg` a
+  is alive opens them too (`shared/early-press.ts` keeps it until then). The six tabs below are sunk
+  as the places are. GitHub is its mark. There is no light/dark toggle. Below `lg` a
   drawer carries all of it above the six tabs, with the package manager as one
   line that opens its list; the menu toggle folds its three
   bars in CSS. The wordmark stands beside the mark at every width.
@@ -752,11 +766,13 @@ key.
 - An LED breathes (`led-pulse`) beside a thing that runs while the reader looks
   at it, a live demo or a job. One that says a thing is up is steady, as in the
   header. Nothing else moves at rest.
-- The homepage moves with the reader's scroll, and each kind of thing in its own
-  way: a screen stands up (`stand`), the service cards are dealt (`deal`), wires
-  grow (`sprout`), words come up (`rise`), the first screen's pictures go
-  ahead of its words and its dots stay behind (`drift`), and a line of light under the header says how far down
-  the page one is (`headway`). All of it is CSS on a scroll or a view timeline, off
+- **The scroll moves what it says something about.** Three things on the homepage
+  are told by the way down the page: the wiring's screen holds the window while its
+  three lines are read, each with what it calls on (`scene`), the wires of the
+  package grow to its skills (`sprout`), and the last title's three steps light one after another (`relay`). Beside them
+  a screen stands up as it comes (`stand`) and the service cards are dealt
+  (`deal`). Words only stand where they are read, and nothing says how far down the
+  page one is: the window's own scroll bar does. All but the choice of a line is CSS on a view timeline, off
   the main thread, and goes back as the reader does. A
   browser without one, and a reader who asks for less motion, sees every part
   in its place. An entrance ends low on the screen, before the part is

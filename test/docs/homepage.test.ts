@@ -234,7 +234,7 @@ describe('the sections around the console', () => {
     const classes = [...source.matchAll(/\sclass="([^"]*)"/g)].flatMap(([, list]) => list!.split(/\s+/))
     expect(classes.filter(name => LEGACY.includes(name))).toEqual([])
     expect(/<Lcd\b|<HomeInstrument\b|<LazyHomeAgentSession\b/.test(source) || classes.some(name => name === 'lcd' || name === 'keycap'), 'shows a screen, or the services as keys').toBe(true)
-    expect(source.includes('<HomeSectionHead') || /<h2 [\s\S]*?class="px block"/.test(source), 'has its title').toBe(true)
+    expect(source.includes('<HomeSectionHead') || /<h2 [\s\S]*?class="px relay block"/.test(source), 'has its title').toBe(true)
   })
 })
 
@@ -484,10 +484,10 @@ describe('the closing', () => {
   // homepage it is the way in, on the first screen and on the last, and what
   // copies is a CopyKey.
   it('lights the way in and no other link', () => {
-    const lit = walk('website/components/home', ['.vue']).flatMap(file => [...read(file).matchAll(/<Key\s[^>]*>/g)].map(([tag]) => tag).filter(tag => /\bk-lcd-on\b|signal="go"/.test(tag)))
+    const lit = walk('website/components/home', ['.vue']).flatMap(file => [...read(file).matchAll(/<Key\s[^>]*>/g)].map(([tag]) => tag).filter(tag => /\bk-go\b|signal="go"/.test(tag)))
     expect(lit).toHaveLength(2)
     for (const tag of lit) expect(tag).toMatch(/^<Key\s+to="\/docs\/start\/quickstart"/)
-    for (const name of ['Hero', 'ClosingCta']) expect(read(`website/components/home/${name}.vue`), name).toContain('k-lcd-on')
+    for (const name of ['Hero', 'ClosingCta']) expect(read(`website/components/home/${name}.vue`), name).toContain('signal="go"')
   })
 
   // The send-off is lit on the glass as the hero's title is, a line at a
@@ -495,7 +495,7 @@ describe('the closing', () => {
   it('lights its title on the glass, a line at a time', async () => {
     const html = markup(await renderComponent(component('website/components/home/ClosingCta.vue', { '~~/shared/console': shared, '~~/shared/pixels': pixels, '~~/shared/site': { SITE } }), {}, { ...parts(), ...commandLine(), HomePixels: component('website/components/home/Pixels.vue') }))
     const title = html.match(/<h2[^>]*>([\s\S]*?)<\/h2>/)?.[1] ?? ''
-    const lines = [...title.matchAll(/<span class="px block">([^<]+)</g)].map(([, text]) => text!)
+    const lines = [...title.matchAll(/<span class="px relay block" style="--nth:\s?\d;?">([^<]+)</g)].map(([, text]) => text!)
     // A word joiner holds the package name together on a phone; it reads as nothing.
     expect(title).toContain('nuxt-\u2060backend')
     expect(lines.map(text => text.replace('\u2060', ''))).toEqual(['Install the module', 'Run nuxt-backend dev', 'Ship'])

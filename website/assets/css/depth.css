@@ -202,10 +202,9 @@
   background: linear-gradient(180deg, var(--emb-hi) 24%, var(--emb-lo) 90%) 0 0 / 100% 1lh;
   background-clip: text;
   filter:
-    drop-shadow(max(0.6px, 0.022em) max(0.6px, 0.022em) 0 var(--emb-line))
-    drop-shadow(min(-0.6px, -0.022em) min(-0.6px, -0.022em) 0 var(--emb-line))
-    drop-shadow(0 0.055em 0 var(--emb-wall))
-    drop-shadow(0 0.05em 0.06em var(--emb-cast));
+    drop-shadow(0 min(-0.5px, -0.024em) 0 var(--emb-rim))
+    drop-shadow(0 max(0.5px, 0.024em) 0 var(--emb-foot))
+    drop-shadow(0 0.045em 0.045em var(--emb-cast));
 }
 
 /* A raised title in the colour of the screen it belongs to (`hue-*`): its
@@ -213,9 +212,9 @@
 @utility emb-hue {
   --emb-hi: light-dark(color-mix(in oklab, var(--c) 82%, var(--bloom)), color-mix(in oklab, var(--c) 42%, #fff));
   --emb-lo: var(--c);
-  --emb-line: light-dark(color-mix(in oklab, var(--c) 72%, #04120a), color-mix(in oklab, var(--c) 48%, #04120a));
-  --emb-wall: light-dark(color-mix(in oklab, var(--bloom) 58%, #fff), color-mix(in oklab, var(--c) 24%, #04120a));
-  --emb-cast: light-dark(color-mix(in srgb, var(--c) 24%, transparent), rgb(2 12 7 / 0.60));
+  --emb-rim: light-dark(color-mix(in oklab, var(--bloom) 72%, #fff), color-mix(in oklab, var(--c) 14%, #fff));
+  --emb-foot: light-dark(color-mix(in oklab, var(--c) 66%, #04120a), color-mix(in oklab, var(--c) 40%, #04120a));
+  --emb-cast: light-dark(color-mix(in srgb, var(--c) 30%, transparent), rgb(0 5 2 / 0.85));
 }
 
 /* The same relief in one ink, for a title that carries more than letters: a
@@ -224,13 +223,8 @@
 @utility emb-sm {
   color: var(--emb-ink);
   text-shadow: var(--emb-sm);
-  -webkit-text-stroke: max(0.7px, 0.036em) var(--emb-line);
-  paint-order: stroke fill;
 
-  & code {
-    -webkit-text-stroke: 0;
-    text-shadow: none;
-  }
+  & code { text-shadow: none; }
 }
 
 /* An engraved label at any size: section stamps, the table of contents. */

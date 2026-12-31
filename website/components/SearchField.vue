@@ -1,12 +1,12 @@
 <script setup lang="ts">
 /**
- * What opens the search (AppSearch.vue): a well, since it is where a reader
- * writes, milled round the key that opens it. The key has the lens and stands
- * at the start of the well, a cursor waits before the words, and at the end are
- * the two keys that do the same from the keyboard; all of them go down while
- * the search is open. With `compact` it is the lens' key alone, for the header
- * below lg. The well is one button, so its keys are drawn, and a finger's
- * reach goes past its edges.
+ * What opens the search (AppSearch.vue): the dial of a radio (`dial`), where a
+ * reader tunes in to a page. It is one well and nothing is set in it: the lens,
+ * the words and the two keys that do the same from the keyboard are lettering
+ * on its floor, a scale is cut along its foot, and a lit needle stands before
+ * the words and follows the pointer. With `compact` it is the lens' key alone,
+ * for the header below lg. The well is one button, and a finger's reach goes
+ * past its edges.
  */
 defineProps<{ compact?: boolean }>()
 const { open } = useContentSearch()
@@ -35,32 +35,24 @@ const LABEL = 'Search the docs'
   <button
     v-else
     type="button"
-    class="slot group relative flex h-10 w-full cursor-pointer items-center gap-2.5 p-(--gap) text-start text-(--ink-dim) [--gap:4px] [--slot-r:calc(var(--r-xs)+var(--gap))] after:absolute after:inset-x-0 after:-inset-y-1 hover:text-(--ink)"
+    class="slot dial flex h-10 w-full cursor-pointer items-center gap-5 px-3.5 pb-1.5 text-start text-[13px] text-(--ink-dim) [--slot-r:var(--r-sm)] hover:text-(--ink)"
     aria-haspopup="dialog"
     :data-early="early"
     @click="open = true"
   >
-    <span
-      class="k k-cap [--k-h:32px]"
-      :class="{ 'k-down': open }"
+    <UIcon
+      name="i-pixelarticons-search"
+      class="size-4.5 shrink-0"
       aria-hidden="true"
-    >
-      <UIcon
-        name="i-pixelarticons-search"
-        class="size-4.5"
-      />
-    </span>
-    <span class="flex min-w-0 items-center gap-1.5 text-[13px]"><span
-      class="h-4 w-0.5 rounded-full bg-(--ok-lit) motion-safe:group-hover:animate-[caret_1s_steps(1)_5]"
-      aria-hidden="true"
-    /><span class="truncate">{{ LABEL }}</span></span>
-    <span class="ms-auto me-1 hidden items-center gap-1 lg:flex">
+    />
+    <i aria-hidden="true" />
+    <span class="truncate">{{ LABEL }}</span>
+    <span class="ms-auto hidden items-center gap-0.5 lg:flex">
       <UKbd
         v-for="key in ['meta', 'k']"
         :key="key"
         :value="key"
-        class="k k-cap font-sans! [--k-h:24px]"
-        :class="{ 'k-down': open }"
+        class="h-auto min-w-0 bg-transparent px-0 font-mono text-[11px] text-current shadow-none! ring-0"
       />
     </span>
   </button>

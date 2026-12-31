@@ -11,20 +11,22 @@ import { SITE } from '~~/shared/site'
  * container ship sails across, over and over, a dot at a time. It moves for as
  * long as it is in sight, so a press on the water drops its anchor and stills
  * the sea. The way in is lit before it is pressed, as the hero's is: it is the
- * same one.
+ * same one. The three lines light one after another as the reader comes down to
+ * them (`relay`), the last step last.
  */
 const anchored = ref(false)
 </script>
 
 <template>
-  <section class="mt-(--space-item) w-full">
+  <section class="mt-(--space-item) w-full [view-timeline:--screen]">
     <div class="lcd lcd-bare">
       <div class="relative mx-auto grid max-w-(--ui-container) items-end gap-x-(--space-col) gap-y-(--space-head) px-(--gutter) pt-(--space-bay) lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <h2 class="px-big text-[clamp(2.4rem,6.2vw,5.2rem)] leading-[0.94] lg:whitespace-nowrap">
           <span
             v-for="(line, index) in SITE.closing"
             :key="line"
-            class="px block"
+            class="px relay block"
+            :style="{ '--nth': index }"
           >{{ line }}<span
             v-if="index === SITE.closing.length - 1"
             class="caret"
@@ -42,7 +44,8 @@ const anchored = ref(false)
           />
           <Key
             to="/docs/start/quickstart"
-            class="k-lcd k-lcd-on ms-0.5 [--k-fs:26px] [--k-h:46px] [--k-px:22px]"
+            signal="go"
+            class="[--k-fs:13px] [--k-h:52px] [--k-px:24px] [--k-r:var(--r)]"
           >
             Get started
           </Key>

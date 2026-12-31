@@ -81,7 +81,7 @@ const picked = computed(() => skills[at.value]!)
         /></span>
         <span class="px rounded bg-(--lcd-ground) px-1 text-base leading-none">{{ skill.label }}</span>
       </button>
-      <span class="k k-lcd k-lcd-on pointer-events-none absolute! inset-x-0 bottom-2.5 mx-auto w-fit [--k-h:34px] [--k-px:14px]">nuxt-backend</span>
+      <span class="k k-go normal-case! tracking-normal! [--k-fs:13px] pointer-events-none absolute! inset-x-0 bottom-2.5 mx-auto w-fit [--k-h:34px] [--k-px:14px]">nuxt-backend</span>
     </div>
   </div>
 </template>

@@ -4,7 +4,7 @@ import { DOCS_VERSION } from '~~/shared/docs-version'
 /**
  * The release line these docs describe: lettering with an arrow, like the
  * places at the left, because its menu leads somewhere, to the release pages,
- * npm and GitHub. It sets nothing, which is what the screen beside it is for
+ * npm and GitHub. It sets nothing, which is what the key beside it is for
  * (PmMenu.vue). An amber light stands before a line that is not on npm yet
  * (`DOCS_VERSION.released`).
  */

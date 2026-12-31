@@ -25,7 +25,7 @@ const said = computed(() => ({
   <button
     type="button"
     class="k shrink-0"
-    :class="[props.label ? 'k-name' : 'w-[var(--k-h,40px)] px-0! [--k-r:calc(var(--slot-r)-var(--gap))] in-[.lcd]:k-lcd in-[.lcd]:[--k-r:0px]', { 'k-down pointer-events-none': copied }]"
+    :class="[props.label ? 'k-name' : 'w-[var(--k-h,40px)] px-0! [--k-r:calc(var(--slot-r)-var(--gap))] in-[.lcd]:k-lcd', { 'k-down pointer-events-none': copied }]"
     :aria-disabled="copied || undefined"
     :aria-label="props.label ? undefined : `Copy the ${props.name}`"
     v-bind="$attrs"

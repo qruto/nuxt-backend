@@ -49,12 +49,12 @@
   transition: box-shadow 0.18s ease, transform 0.1s ease, color 0.18s ease;
 
   /* Under the pointer the light behind the key comes on: its face takes an
-     even tint of it, and a line of it runs round the key. At night the line
-     glows; by day a blur of colour on a pale face reads as dirt. The line leads
-     every list of shadows, dark or lit, so a press moves the key and never
-     cuts the light. It comes on at once and dies away after, so the lit key is
-     always the one under the pointer. */
-  --leak: var(--k-leak, 0 0 0 1px color-mix(in srgb, var(--c, var(--ok-lit)) 70%, transparent), 0 0 7px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 38%, transparent)));
+     even tint of it, and a crisp line of it runs round the key: a blur of light
+     round a key, by day or by night, is a smear. The line leads every list of
+     shadows, dark or lit, so a press moves the key and never cuts the light. It
+     comes on at once and dies away after, so the lit key is always the one under
+     the pointer. */
+  --leak: var(--k-leak, 0 0 0 1px color-mix(in srgb, var(--c, var(--ok-lit)) 70%, transparent), 0 0 #0000);
 
   @media (hover: hover) {
     &:hover:where(:not(:disabled, [aria-disabled='true'])) {
@@ -97,15 +97,17 @@
   }
 }
 
-/* The header's keys: shorter, and a full touch target where there is no
-   hover. */
+/* The header's keys: shorter. They look the same under a finger, whose reach
+   goes past their edges: 44px of it. */
 @utility k-nav {
-  --k-h: 34px;
+  --k-h: 36px;
   --k-px: 14px;
   --k-fs: 10.5px;
 
-  @media (hover: none) {
-    min-height: 44px;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
   }
 }
 
@@ -127,76 +129,83 @@
   --k-case: none;
 }
 
-/* A key on a screen is no key of metal: the screen draws it, in its own pixels
-   and its own light. A line of pixels round it, with the corner pixel left out,
-   a thin tint of the glyphs' colour inside, brighter at its top, and its label
-   in the screen's lettering. Pressed, or for the one answer the screen expects
-   (`k-lcd-on`), the whole of it is lit and its label is cut out of the light. */
+/* A key on a screen is moulded of its light and not of metal: a thin tint of the
+   glyphs' colour, brighter at its top, in a line of that colour, with the edges,
+   the wall and the round corners every key has. Its lettering is a key's too:
+   what the screen says is drawn in pixels, what a finger presses is not. Down,
+   the whole of it is lit and its label is cut out of the light. The one answer
+   the screen expects is lit before it is pressed: that is a `k-go`, which the
+   glass gives its own colour. */
 @utility k-lcd {
-  --k-lit: linear-gradient(180deg, var(--go-hi), var(--go-lo)) border-box;
-  --k-font: var(--font-lcd);
-  --k-fs: 22px;
-  --k-track: 0.03em;
-  --k-case: none;
-  --k-r: 0px;
-  --k-drop: 0px;
-  --k-seam: transparent;
-  --k-ink: var(--k-lcd-ink, var(--tone));
+  --k-seam: color-mix(in srgb, var(--tone) 50%, transparent);
+  --k-ink: var(--tone);
   --k-ink-down: var(--go-ink);
   --k-ink-current: var(--go-ink);
-  --k-face: var(--k-lcd-face, linear-gradient(180deg, light-dark(color-mix(in srgb, var(--pale) 80%, transparent), color-mix(in srgb, var(--tone) 24%, transparent)), light-dark(color-mix(in srgb, var(--pale) 26%, transparent), color-mix(in srgb, var(--tone) 9%, transparent))) border-box);
-  --k-face-lit: var(--k-lcd-face-lit, linear-gradient(180deg, light-dark(var(--pale), color-mix(in srgb, var(--tone) 40%, transparent)), light-dark(color-mix(in srgb, var(--pale) 70%, transparent), color-mix(in srgb, var(--tone) 24%, transparent))) border-box);
-  --k-face-down: var(--k-lit);
-  --k-shadow: 0 -2px 0 var(--k-lcd-line, color-mix(in srgb, var(--tone) 74%, transparent)), 2px 0 0 var(--k-lcd-line, color-mix(in srgb, var(--tone) 56%, transparent)), 0 2px 0 var(--k-lcd-line, color-mix(in srgb, var(--tone) 48%, transparent)), -2px 0 0 var(--k-lcd-line, color-mix(in srgb, var(--tone) 56%, transparent));
-  --k-shadow-down: 0 -2px 0 var(--go-hi), 2px 0 0 var(--go-lo), 0 2px 0 var(--go-lo), -2px 0 0 var(--go-lo);
-  --k-leak: 0 0 #0000, 0 0 16px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 38%, transparent));
-  --k-glow: var(--k-lcd-glow, 0 0 6px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 60%, transparent)));
-  --raised: var(--k-shadow);
-  --lip: transparent;
-}
-
-@utility k-lcd-on {
-  --k-lcd-ink: var(--go-ink);
-  --k-lcd-face: linear-gradient(180deg, var(--go-hi), var(--go-lo)) border-box;
-  --k-lcd-face-lit: linear-gradient(rgb(255 255 255 / 0.2) 0 0) border-box, linear-gradient(180deg, var(--go-hi), var(--go-lo)) border-box;
-  --k-lcd-line: var(--go-lo);
-  --k-lcd-glow: none;
+  --k-face: linear-gradient(180deg, light-dark(color-mix(in srgb, var(--pale) 88%, transparent), color-mix(in srgb, var(--tone) 26%, transparent)), light-dark(color-mix(in srgb, var(--pale) 40%, transparent), color-mix(in srgb, var(--tone) 11%, transparent))) border-box;
+  --k-face-lit: linear-gradient(180deg, light-dark(var(--pale), color-mix(in srgb, var(--tone) 40%, transparent)), light-dark(color-mix(in srgb, var(--pale) 76%, transparent), color-mix(in srgb, var(--tone) 24%, transparent))) border-box;
+  --k-face-down: linear-gradient(180deg, var(--go-down-hi), var(--go-down-lo)) border-box;
 }
 
 /* Lettering on the plate with no key around it: a place to go, where a key
-   does something. A strip under it lights from its middle out as the pointer
-   comes, and stays lit under the place the reader is in: `--k-tube` below the
-   lettering's own edge, which in a header is on the seam the header ends with. */
+   does something. Under the pointer the plate comes up a hair around it, and
+   the place the reader is in, or a menu that is open, is sunk in it, as it is in
+   the docs' tabs and sidebar (app.css): a well of its own size, lettered bright.
+   No line runs under it: a line belongs to an edge, and lettering has none. */
 @utility k-flat {
   --k-px: 12px;
   --k-drop: 0px;
   --k-ink: var(--ink-dim);
-  --k-ink-current: var(--ink);
   --k-seam: transparent;
   --k-face: transparent;
-  --k-face-down: transparent;
-  --k-face-lit: transparent;
-  --k-shadow: 0 0 #0000;
-  --k-shadow-down: 0 0 #0000;
-  --k-leak: 0 0 #0000;
+  --k-face-down: var(--sink) border-box;
+  --k-face-lit: var(--key-face);
+  --k-shadow: 0 0 #0000, 0 0 #0000, 0 0 #0000;
+  --k-shadow-down: var(--slot);
+  --k-leak: 0 0 #0000, 0 0 #0000;
 
-  &::after {
-    content: "";
-    position: absolute;
-    inset: auto 12px calc(-1 * var(--k-tube, -2px));
-    height: 3px;
-    border-radius: 5px;
-    background: linear-gradient(180deg, color-mix(in oklab, var(--ok-lit) 78%, #04120a), color-mix(in oklab, var(--ok-lit) 48%, #fff) 50%, color-mix(in oklab, var(--ok-lit) 78%, #04120a));
-    box-shadow: 0 0 8px light-dark(transparent, color-mix(in srgb, var(--ok-lit) 55%, transparent));
-    opacity: 0;
-    scale: 0 1;
-    transition: scale 0.28s var(--ease-out), opacity 0.16s ease;
+  &:focus-visible {
+    --k-ink: var(--ink);
+    --k-shadow: var(--raised), 0 0 0 1px var(--line);
   }
+  @media (hover: hover) {
+    &:hover {
+      --k-ink: var(--ink);
+      --k-shadow: var(--raised), 0 0 0 1px var(--line);
+    }
+  }
+  &[data-state='open'] {
+    background: var(--k-face-down);
+    box-shadow: 0 0 #0000, 0 0 #0000, var(--k-shadow-down);
+    color: var(--k-ink-current);
+  }
+}
 
-  &:is(:hover, :focus-visible) { color: var(--ink); }
-  &:active { translate: 0 1px; }
-  &:is(:hover, :focus-visible)::after { opacity: 0.75; scale: 0.55 1; }
-  &:is([aria-current='page'], [aria-current='true'], [data-state='open'])::after { opacity: 1; scale: 1 1; }
+/* The same in a list of places, the docs' tabs and sidebar: the plate and the
+   well are drawn on the `::before` Nuxt UI's links have, and the lettering stands
+   a hair off the metal. `place-at` is the one the reader is in. */
+@utility place {
+  text-shadow: var(--emboss-sm);
+
+  &::before {
+    background: var(--place-face, var(--up-face, transparent));
+    box-shadow: var(--place-shadow, var(--up-shadow, 0 0 #0000, 0 0 #0000, 0 0 #0000));
+    transition: box-shadow 0.18s ease;
+
+    /* Forced colours take the plate and the well away. */
+    @media (forced-colors: active) { outline: var(--place-line, none); }
+  }
+  @media (hover: hover) {
+    &:hover {
+      --up-face: var(--key-face);
+      --up-shadow: var(--raised), 0 0 0 1px var(--line);
+    }
+  }
+}
+
+@utility place-at {
+  --place-face: linear-gradient(var(--sink) 0 0);
+  --place-shadow: var(--slot);
+  --place-line: 1px solid;
 }
 
 /* GO: the one primary key on a page, lit green in both themes. On its own
@@ -214,8 +223,6 @@
   --key-wall: var(--go-wall);
   --cast: color-mix(in srgb, var(--go-wall) 26%, transparent);
   --dent: color-mix(in srgb, var(--go-wall) 70%, rgb(2 12 7 / 0.5));
-  --k-shadow: var(--key-shadow), 0 0 18px light-dark(transparent, color-mix(in srgb, #4ade80 28%, transparent));
-  --k-shadow-down: var(--key-shadow-down), 0 0 8px light-dark(transparent, color-mix(in srgb, #4ade80 26%, transparent));
 }
 
 /* A square cap with one sign on it: a key drawn in a well, or a shortcut. */
@@ -262,7 +269,7 @@
   &:active {
     transition-duration: 0.05s;
     transform: translateY(2px);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent), inset 0 1px 1px var(--dent), inset 0 -1px 1px var(--lit), 0 0 0 var(--key-wall), 0 1px 1px var(--lip);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent), inset 0 1px 0 var(--dent), inset 0 -1px 0 var(--lit), 0 0 0 var(--key-wall), 0 1px 0 var(--lip);
   }
 
   &:focus-visible {
@@ -299,7 +306,7 @@
     --k-gap: 7px;
     --k-drop: 0px;
     --k-shadow: var(--raised);
-    --k-shadow-down: inset 0 1px 1px var(--dent), inset 0 -1px 1px var(--lit);
+    --k-shadow-down: inset 0 1px 0 var(--dent), inset 0 -1px 0 var(--lit);
     --k-leak: 0 0 #0000, 0 0 #0000;
 
     border: 0;
@@ -318,6 +325,88 @@
     &:focus-visible { outline-offset: -4px; }
 
     &:is(:disabled, [aria-disabled='true']):not(.k-down) { box-shadow: var(--k-shadow); }
+  }
+}
+
+/* Tabs: a row of them on a `tabbed` well. A tab is a part of what it opens, so
+   the one that is open has the well's own floor and runs into it with no line
+   between them, on two small shoulders; the others are lettering on the plate
+   behind it. Each is the label of a radio, so the arrow keys move from one to
+   the next and a press is taken before the page is alive. The floor is one flat
+   colour, which two pieces share without a joint; a tab lies over the well's
+   upper edge (`--over`). */
+@utility tabbed {
+  --sink: light-dark(color-mix(in oklab, color-mix(in oklab, var(--tone) 20%, var(--light)) 42%, var(--lcd-ground)), color-mix(in oklab, var(--light) 5%, #070d09));
+}
+
+@utility tab {
+  --over: 3px;
+  --shoulder: 8px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: calc(var(--tab-h, 44px) + var(--over));
+  margin-bottom: calc(-1 * var(--over));
+  padding: 0 var(--tab-px, 18px) var(--over);
+  border-radius: var(--tab-r, 14px) var(--tab-r, 14px) 0 0;
+  color: var(--lcd-ink);
+  font-family: var(--font-mono);
+  font-size: var(--tab-fs, 11px);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.18s ease;
+
+  @media (hover: hover) {
+    &:hover { color: var(--tone); }
+  }
+
+  /* Its rim, down to the shoulders, and the shoulders: the floor spreads as it
+     meets the well, with the rim round the inside of each curve. */
+  &::before, &::after {
+    content: none;
+    position: absolute;
+    pointer-events: none;
+  }
+  &::before {
+    inset: 0 0 calc(var(--over) + var(--shoulder));
+    border-radius: var(--tab-r, 14px) var(--tab-r, 14px) 0 0;
+    box-shadow: inset 1px 0 0 var(--rim), inset -1px 0 0 var(--rim), inset 0 1px 0 var(--rim), inset 0 2px 0 var(--dent);
+  }
+  &::after {
+    --cut: transparent var(--shoulder), var(--rim) 0 calc(var(--shoulder) + 1px), var(--sink) 0;
+    --piece: calc(var(--shoulder) + 1px) 100% no-repeat;
+    inset: auto calc(-1 * var(--shoulder)) 0;
+    height: calc(var(--over) + var(--shoulder));
+    background:
+      radial-gradient(circle at 0 0, var(--cut)) 0 0 / var(--piece),
+      radial-gradient(circle at 100% 0, var(--cut)) 100% 0 / var(--piece);
+  }
+
+  &:has(:checked) {
+    z-index: 1;
+    background: var(--sink);
+    color: var(--tone);
+
+    &::before, &::after { content: ""; }
+    /* Forced colours take the floor and the rim away. */
+    @media (forced-colors: active) { outline: 2px solid; }
+  }
+  /* The first tab stands on the well's own end, and its edge is the well's. */
+  &:first-of-type:has(:checked) {
+    background: linear-gradient(var(--rim) 0 0) 0 100% / 1px calc(var(--over) + var(--shoulder)) no-repeat var(--sink);
+
+    &::after { background-size: 0 0, calc(var(--shoulder) + 1px) 100%; }
+  }
+
+  &:has(:focus-visible) {
+    outline: 2px solid var(--tone);
+    outline-offset: -5px;
   }
 }
 
@@ -833,6 +922,52 @@
   100% { opacity: 1; }
 }
 
+/* ── The dial ───────────────────────────────────────────────────── */
+
+/* The search as the dial of a radio, where a reader tunes in to a page: one
+   well with nothing set in it, a scale cut along its foot and a lit needle that
+   stands before the words, as a cursor does. The needle goes where the pointer
+   is, or the finger (`--x`, plugins/screen-light.client.ts), and lights the scale
+   around it; left alone, it goes back. */
+@utility dial {
+  --at: var(--rest, 2.75rem);
+  --tick: light-dark(rgb(9 74 38 / 0.30), rgb(170 255 205 / 0.24));
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+
+  &::before, &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: auto 14px 4px;
+    height: 7px;
+    background:
+      repeating-linear-gradient(90deg, var(--tick) 0 1px, transparent 0 7px) 0 100% / 100% 4px no-repeat,
+      repeating-linear-gradient(90deg, var(--tick) 0 1px, transparent 0 35px) 0 0 / 100% 100% no-repeat;
+  }
+  &::after {
+    --tick: var(--ok-lit);
+    mask: radial-gradient(ellipse 3.5rem 100% at calc(var(--at) - 14px) 100%, #000, transparent);
+  }
+
+  /* The needle. */
+  & > i {
+    position: absolute;
+    inset: 9px auto 4px 0;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--ok-lit);
+    translate: var(--at);
+    transition: translate 0.16s var(--ease-out);
+  }
+
+  &:active { --at: var(--x, var(--rest, 2.75rem)); }
+  @media (hover: hover) {
+    &:hover { --at: var(--x, var(--rest, 2.75rem)); }
+  }
+}
+
 /* ── The flip switch ────────────────────────────────────────────── */
 
 /* A checkbox (`role="switch"`) as a metal switch in its slot: the knob
@@ -1055,64 +1190,41 @@
   to { transform: perspective(1400px) rotateX(14deg) scale(0.92); opacity: 0.35; }
 }
 
-/* A part of the first screen that lies nearer than the rest, or further: the
-   first turn of the wheel takes it `--drift` ahead of its screen, or behind. */
-@utility drift {
-  @supports (animation-timeline: view()) and (animation-range: entry) {
-    @media (prefers-reduced-motion: no-preference) {
-      animation: drift linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0 44rem;
-    }
-  }
-}
+/* A screen the page stops at, where scrolling goes through what is on it: it
+   stays in the middle of the window for three steps of the way (Wiring.vue). Not
+   where it would not fit, and not for a reader who asked for less motion. */
+@utility scene {
+  position: relative;
 
-@keyframes drift {
-  to { translate: 0 var(--drift, -1.75rem); }
-}
-
-/* How far down the page the reader is: a line of light along the foot of the
-   header, as long as the part of the page behind them. There is no line where
-   there is nothing to draw it. */
-@utility headway {
-  display: none;
-  position: fixed;
-  z-index: 51;
-  inset: calc(var(--ui-header-height) - 1px) 0 auto;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--ok-lit) 30%);
-  box-shadow: 0 0 8px var(--ok-bloom);
-  pointer-events: none;
-
-  @supports (animation-timeline: view()) and (animation-range: entry) {
-    @media (prefers-reduced-motion: no-preference) {
+  @media (min-width: 64rem) and (min-height: 42rem) and (prefers-reduced-motion: no-preference) {
+    &::after {
+      content: "";
       display: block;
-      transform-origin: 0 50%;
-      animation: headway linear both;
-      animation-timeline: scroll(root);
+      height: var(--after, 90svh);
+    }
+    & > * {
+      position: sticky;
+      top: calc(50svh - 14.5rem);
     }
   }
 }
 
-@keyframes headway {
-  from { scale: 0 1; }
-}
-
-/* What comes into view: it comes up straight, from `--rise` below, over the
-   same length of scroll whatever its height, so a row's edges stay on one
-   line all the way. */
-@utility rise {
+/* The lines of a title that says what to do, step after step: each lights as the
+   reader comes to it, so the last one is lit when the page is read. They stand
+   on a screen, which cuts what leaves it, so the way through the window is that
+   of the section around it (`--screen`); `--nth` says which line it is. */
+@utility relay {
   @supports (animation-timeline: view()) and (animation-range: entry) {
     @media (prefers-reduced-motion: no-preference) {
-      animation: rise var(--ease-out) both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 18rem;
+      animation: relay steps(3) both;
+      animation-timeline: --screen;
+      animation-range: entry calc(17rem + var(--nth, 0) * 4.5rem) entry calc(19.5rem + var(--nth, 0) * 4.5rem);
     }
   }
 }
 
-@keyframes rise {
-  from { opacity: 0.2; translate: 0 var(--rise, 2.5rem); }
+@keyframes relay {
+  from { opacity: 0.16; }
 }
 
 /* A screen that rides the page as on a drum: it rolls up from under the

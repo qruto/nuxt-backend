@@ -21,7 +21,7 @@
 // passes the objects directly and casts the narrower type away.
 
 /** The well a code block sits in, per theme: `--sink`. */
-export const CODE_GROUND = { light: '#dff0e5', dark: '#0a120d' } as const
+export const CODE_GROUND = { light: '#dff0e5', dark: '#080e0a' } as const
 
 export const codeInk = {
   light: {

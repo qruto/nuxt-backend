@@ -125,8 +125,6 @@
 [data-shell='root'] [data-shell='brand'] a { @apply lcd px; display: block; padding: 0.3rem 0.75rem 0.35rem; --lcd-r: var(--r-sm); --lcd-rim: 3px; font-size: 1.4rem; line-height: 1; }
 [data-shell='root'] [data-shell='nav'] { gap: 0; }
 [data-shell='root'] [data-shell='nav'] a { @apply k k-nav k-flat; }
-/* In one row with the app's name, a place is lit on the header's own seam. */
-@media (min-width: 75.01rem) { [data-shell='root'] [data-shell='nav'] a { --k-tube: 16px; } }
 [data-shell='root'] :is([data-shell='account-button'], [data-shell='switcher-button']) { border-color: var(--seam); background: var(--key-face); }
 [data-shell='root'] :is([data-shell='brand'] a, a.primary, button):hover { filter: brightness(1.05); }
 

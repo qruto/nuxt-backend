@@ -457,9 +457,9 @@ form.pointer-events-none {
    A converted block renders every manager's form (PmCode.vue), a
    command line its runner in all of them (PmRun.vue) and the header all the
    names (PmMenu.vue); `html[data-pm]`, which the head script sets before
-   the first paint, says which one shows, and npm does while it is absent.
+   the first paint, says which one shows, and pnpm does while it is absent.
    ════════════════════════════════════════════════════════════════ */
-:root:not([data-pm]) [data-pm-variant]:not([data-pm-variant='npm']),
+:root:not([data-pm]) [data-pm-variant]:not([data-pm-variant='pnpm']),
 :root[data-pm='npm'] [data-pm-variant]:not([data-pm-variant='npm']),
 :root[data-pm='pnpm'] [data-pm-variant]:not([data-pm-variant='pnpm']),
 :root[data-pm='yarn'] [data-pm-variant]:not([data-pm-variant='yarn']),
@@ -481,7 +481,7 @@ form.pointer-events-none {
   :root { --emboss-icon: none; }
   .engr, .engr-lt { color: var(--ink); text-shadow: none; }
   .emb { color: var(--ink); background: none; filter: none; }
-  .emb-sm, kbd { -webkit-text-stroke: 0; text-shadow: none; }
+  .emb-sm, .place, kbd { text-shadow: none; }
 }
 /* QA hooks (plugins/qa.client.ts): `?qa=contrast` stamps `html.qa-contrast`
    so the kill-switch above can be exercised without flipping an OS setting —
@@ -491,7 +491,7 @@ form.pointer-events-none {
 html.qa-contrast { --emboss-icon: none; }
 html.qa-contrast :is(.engr, .engr-lt) { color: var(--ink); text-shadow: none; }
 html.qa-contrast .emb { color: var(--ink); background: none; filter: none; }
-html.qa-contrast :is(.emb-sm, kbd) { -webkit-text-stroke: 0; text-shadow: none; }
+html.qa-contrast :is(.emb-sm, .place, kbd) { text-shadow: none; }
 
 /* A raised title is lettered by its background, which a printer leaves out
    and forced colours replace: both get the ink. */
@@ -509,48 +509,6 @@ html.qa-contrast :is(.emb-sm, kbd) { -webkit-text-stroke: 0; text-shadow: none; 
    exposes no slot: the TOC link ::before layer and kbd. (Inline code
    outside the docs prose is an element default, in the base layer.)
    ════════════════════════════════════════════════════════════════ */
-
-/* The sidebar's links, in a `nav`: the assistant's panel is an aside too, and
-   the links in its answers are plain. One metaphor: ACTIVE = pressed — the
-   control latches INTO the material; hover = a hairline lift. The link
-   ships a `::before` background layer (inset, z-[-1], rounded) we carve.
-   The green active label stays crisp on the pressed slot — a signal is
-   never engraved. Beside it runs the link's `::after`, a lit `strip`: it
-   comes on from its middle out under the pointer, and stays lit beside the
-   page the reader is on. */
-aside nav a { transition: color 0.18s var(--ease-out); }
-aside nav a:hover::before {
-  background: var(--surface);
-  box-shadow: var(--elev-0);
-}
-aside nav a.text-primary::before {
-  background: var(--sink);
-  box-shadow: var(--inset-1);
-}
-aside nav a::after, [data-menu-item] > a::after {
-  @apply strip;
-  content: "";
-  position: absolute;
-  opacity: 0;
-  transition: scale 0.26s var(--ease-out), opacity 0.16s ease;
-}
-aside nav li li a::after {
-  --strip-axis: 90deg;
-  inset: 4px auto 4px -7px;
-  width: 3px;
-  scale: 1 0;
-}
-aside nav a:hover::after { opacity: 0.7; scale: 1 0.5; }
-aside nav a.text-primary::after { opacity: 1; scale: 1; }
-
-/* The docs' tabs, in the header: the same strip, on the seam under each. */
-[data-menu-item] > a::after {
-  inset: auto 10px -10px;
-  height: 3px;
-  scale: 0 1;
-}
-[data-menu-item] > a:hover::after { opacity: 0.7; scale: 0.5 1; }
-[data-menu-item] > a[data-active]::after { opacity: 1; scale: 1; }
 
 /* kbd → a raised keycap. Outside the layers, unlike the element defaults
    above: Nuxt UI's Kbd draws an inset ring with a utility, and the keycap

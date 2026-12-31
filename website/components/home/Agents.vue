@@ -40,7 +40,7 @@ import { HOME_AGENT_TOOLS } from '~~/shared/home'
       <li
         v-for="(tool, index) in HOME_AGENT_TOOLS"
         :key="tool.title"
-        class="rise hue-green grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--space-part) lg:row-span-2 lg:grid-rows-subgrid"
+        class="hue-green grid min-w-0 grid-cols-[minmax(0,1fr)] gap-(--space-part) lg:row-span-2 lg:grid-rows-subgrid"
       >
         <LazyHomeAgentSkills
           v-if="index === 0"

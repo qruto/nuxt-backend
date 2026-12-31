@@ -23,7 +23,7 @@ const tabs = computed<ContentNavigationItem[]>(() => hoistBadges(navigation?.val
 <template>
   <div class="flex flex-col gap-6">
     <div class="flex flex-wrap items-center gap-2">
-      <AppHeaderKeys class="-ms-3 me-auto" />
+      <AppHeaderKeys class="-ms-1.5 me-auto" />
       <div class="-me-2 flex items-center gap-1">
         <LazyAppHeaderVersion />
         <AppHeaderGithub />
