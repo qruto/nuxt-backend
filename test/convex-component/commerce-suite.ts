@@ -2994,6 +2994,19 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(refunds()).toHaveLength(1)
       })
 
+      test('asks for the refund of a second payment again until the provider makes it', async () => {
+        const ada = await bought('export4k')
+        api.objects.refundAnswer = { status: 'failed' }
+        await deliver(events.pack(ada.workspaceId!, 'pi_again', { openedBy: ada.userId }, 'export4k'))
+        expect(refunds()).toHaveLength(1)
+        delete api.objects.refundAnswer
+        await retry()
+        expect(refunds().map(refundedOrder)).toEqual([expect.stringContaining('pi_again'), expect.stringContaining('pi_again')])
+        await deliver(refundOf('pi_again', PACK_PRICES.export4k))
+        await retry()
+        expect([refunds().length, (await billing(ada)).owned.length]).toEqual([2, 1])
+      })
+
       test('sells a plan for good: its features, limits and a month of credits at a time, with no subscription', async () => {
         const ada = await bought('lifetime')
         expect(await credits(ada)).toBe(400)
@@ -3044,6 +3057,18 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(await features(ada)).toMatchObject({ plans: [fixture.ids.pro] })
         expect(await credits(ada)).toBe(400)
         expect(await billing(ada)).toMatchObject({ plan: 'pro', subscription: { owned: { pack: 'lifetime' } } })
+      })
+
+      test('ends a gifted month of the plan as kept, and grants the month once', async () => {
+        const ada = await freeAda()
+        expect(await t.mutation(components.backend.gifts.startRewardPass, { rewardId: 'reward_1', userId: ada.userId, entityId: ada.workspaceId!, plan: 'pro', months: 1, productId: fixture.ids.pro, endsAt: Date.now() + 30 * 24 * 3600_000 })).toBe(true)
+        await cycle(ada)
+        expect(await billing(ada)).toMatchObject({ plan: 'pro', pass: { plan: 'pro' } })
+        await deliver(events.pack(ada.workspaceId!, 'pi_good', { openedBy: ada.userId }, 'lifetime'))
+        await runScheduledNow()
+        expect(await t.query(components.backend.gifts.activePass, { entityId: ada.workspaceId! })).toBeNull()
+        expect(await billing(ada)).toMatchObject({ plan: 'pro', subscription: { owned: { pack: 'lifetime' } } })
+        expect(await credits(ada)).toBe(400)
       })
 
       test('opens no checkout with a box that would end or cut a right it leaves whole', async () => {
