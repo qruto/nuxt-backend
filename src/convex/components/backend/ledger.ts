@@ -3,6 +3,7 @@ import { addMonths } from '../../billing/catalog.js'
 import { api } from './_generated/api.js'
 import type { Doc, TableNames } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
+import { DAY_MS } from './costs.js'
 import { retierOwner } from './jobs.js'
 import { vBillingProvider, vEntitlementBenefit } from './schema.js'
 
@@ -213,9 +214,10 @@ const vGrantCredits = {
    * Read in this same transaction, so a refund or an order landing
    * meanwhile is never missed; a period whose order was taken back whole
    * grants nothing, and one refunded in part grants the month less that
-   * part.
+   * part. A period that follows another waits for its order
+   * ({@link awaitsCharge}); `trialOver` says a trial went before it.
    */
-  paidBy: v.optional(v.object({ subscriptionId: v.string(), since: v.number() })),
+  paidBy: v.optional(v.object({ subscriptionId: v.string(), since: v.number(), trialOver: v.optional(v.boolean()) })),
   /**
    * A plan pass's month: the pass (its gift's id) the month is granted
    * for. Read in this same transaction, so a pass that ended meanwhile (a
@@ -531,10 +533,29 @@ type GrantCreditsArgs = ObjectType<typeof vGrantCredits> & { subscriptionId?: st
 /** A grant as it lands: `takenBack` is what refunds had already taken of the one it returns to, which never reaches the balance; `basis`, the credits that one was made with; `allowance`, the plan's own for a whole period. */
 type LandingGrant = GrantCreditsArgs & { takenBack: number, basis?: number, allowance: number }
 
-/** Whether nothing pays for a month any more: its pass is over, or all that was paid for a yearly plan's period was taken back. */
-async function isUnpaid(ctx: MutationCtx, { pass, paidBy }: GrantCreditsArgs): Promise<boolean> {
+/**
+ * Whether a yearly plan's period is still to be paid, no order of it being
+ * recorded: one that starts as a paid one or a trial runs out. A provider
+ * calls the subscription active from then on, before the charge went
+ * through. The first period is active once it is paid, and one that a change
+ * started inside a paid one goes on from that payment.
+ */
+async function awaitsCharge(ctx: MutationCtx, { subscriptionId, since, trialOver = false }: NonNullable<GrantCreditsArgs['paidBy']>): Promise<boolean> {
+  const orders = ctx.db.query('billingOrders').withIndex('subscriptionId_paidAt', q => q.eq('subscriptionId', subscriptionId)).order('desc')
+  let paidBefore = trialOver
+  for await (const { periodEnd } of orders) {
+    // The period starts a day after `since`.
+    if (periodEnd !== null) return periodEnd <= since + DAY_MS + PERIOD_SLACK_MS
+    paidBefore = true
+  }
+  return paidBefore
+}
+
+/** Whether nothing pays for a month: its pass is over, or a yearly plan's period is not paid yet, or all that was paid for it was taken back. */
+async function isUnpaid(ctx: MutationCtx, { pass, paidBy }: GrantCreditsArgs, order: Doc<'billingOrders'> | null): Promise<boolean> {
   if (pass !== undefined && !await passRuns(ctx, pass, Date.now())) return true
-  return paidBy !== undefined && (await periodReversed(ctx, paidBy)).whole
+  if (paidBy === undefined) return false
+  return order ? (await periodReversed(ctx, paidBy)).whole : await awaitsCharge(ctx, paidBy)
 }
 
 /** {@link grantCredits} in the caller's transaction: the billing pipeline's `order.grant`. `adopted`: the plan's open grant took the key instead ({@link renewMonth}). */
@@ -547,7 +568,7 @@ export async function grantCreditsIn(ctx: MutationCtx, args: GrantCreditsArgs): 
   const made = await ctx.db.query('billingCreditGrants').withIndex('externalId', q => q.eq('externalId', externalId)).first()
   if (made) return { granted: false, balance: meter.balance }
   const order = await payerOf(ctx, args)
-  if (await isUnpaid(ctx, args)) return { granted: false, balance: meter.balance }
+  if (await isUnpaid(ctx, args, order)) return { granted: false, balance: meter.balance }
   const month = await monthWithin(ctx, args, order)
   const within = month ?? args.within
   if (within) return landWithin(ctx, { row, index, meter }, { ...args, within }, month ? month.payer : order)

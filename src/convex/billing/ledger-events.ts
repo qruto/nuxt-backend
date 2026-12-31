@@ -233,6 +233,12 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     logBackend('warn', 'billing.extra_subscription_ended', `Subscription ${subscriptionId} of billing entity ${effect.entityId} started beside a paid one: from a checkout opened before that one was paid, or taken again in the provider's portal. It was cancelled at ${effect.provider}, and what was paid for it is refunded.`)
   }
 
+  /** A subscription's charge, paid: a yearly plan's months of the period it pays for start, as a renewal's wait for it. */
+  const startPaidPeriod = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    const { subscription } = await recordsOf(ctx, effect)
+    if (subscription && !subscription.extra) await cycle.startCycle(ctx as QueueCtx, effect.entityId, subscription.productId)
+  }
+
   /** What was paid for an extra subscription, refunded whole. Tried again until the provider took it; one refunded already is done. */
   const refundExtra = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
     const { subscription, order } = await recordsOf(ctx, effect)
@@ -379,7 +385,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       'subscription.created': { ...subscription, reminder: bind(remindRenewal), extra: bind(noteExtra) },
       'subscription.renewed': { ...subscription, reminder: bind(remindRenewal) },
       ...Object.fromEntries(['activated', 'plan_changed', 'past_due', 'recovered', 'paused', 'resumed', 'canceled', 'uncanceled', 'change_scheduled', 'change_canceled', 'ended'].map(kind => [`subscription.${kind}`, subscription])),
-      'order.paid': { consent: bind(confirmConsent), confirmation: bind(confirmPurchase), optIn: bind(softOptIn), referral: bind(holdReferral), gift: bind(fulfilGift), refund: bind(refundExtra), extra: bind(noteExtra) },
+      'order.paid': { credits: bind(startPaidPeriod), consent: bind(confirmConsent), confirmation: bind(confirmPurchase), optIn: bind(softOptIn), referral: bind(holdReferral), gift: bind(fulfilGift), refund: bind(refundExtra), extra: bind(noteExtra) },
       'order.named': { confirmation: bind(confirmPurchase) },
       'order.refunded': reversal,
       'order.disputed': reversal,
