@@ -141,7 +141,7 @@ describe('the EU consent of a purchase', () => {
 describe('a lifecycle change through the adapter', () => {
   const answer = { id: 'sub_1', customerId: 'cus_1', entityId: 'u1', productId: 'price_pro', status: 'active', cancelAtPeriodEnd: true, currentPeriodStart: Date.UTC(2026, 11, 1), currentPeriodEnd: Date.UTC(2027, 0, 1), trialEnd: null, endedAt: null, amount: 1200, currency: 'usd', pendingChange: null, resumesAt: null } as unknown as ProviderSubscription
   /** An adapter on `name` whose provider records each lifecycle call. */
-  function recording(name: 'polar' | 'stripe' | 'dodo') {
+  function recording(name: 'polar' | 'stripe' | 'dodo' | 'creem') {
     const calls: Array<[string, unknown[]]> = []
     const record = (method: string) => async (...args: unknown[]) => {
       calls.push([method, args])
@@ -181,9 +181,9 @@ describe('a lifecycle change through the adapter', () => {
     const polar = recording('polar')
     await applyLifecycleChange(polar.adapter, 'sub_1', { kind: 'pause', resumesAt: Date.UTC(2027, 1, 1) }, 'pause')
     expect(polar.calls).toEqual([['pause', ['sub_1', { until: Date.UTC(2027, 1, 1) }]]])
-    const dodo = recording('dodo')
-    await expect(applyLifecycleChange(dodo.adapter, 'sub_1', { kind: 'pause', resumesAt: Date.UTC(2027, 1, 1) }, 'pause')).rejects.toThrow(/pause a subscription until a date/)
-    expect(dodo.calls).toEqual([])
+    const creem = recording('creem')
+    await expect(applyLifecycleChange(creem.adapter, 'sub_1', { kind: 'pause', resumesAt: Date.UTC(2027, 1, 1) }, 'pause')).rejects.toThrow(/pause a subscription until a date/)
+    expect(creem.calls).toEqual([])
   })
 
   test('puts a catalog discount on, or takes it off, only where the provider holds the catalog\'s discounts', async () => {

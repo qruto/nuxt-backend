@@ -467,7 +467,7 @@ export interface UseBillingReturn {
    * (`plan` names it), with no plan at all, or signed out.
    */
   subscription: ComputedRef<Subscription | null | undefined>
-  /** Every live subscription of the billing entity, or `undefined` while loading: more than one only with `multipleSubscriptions`. Ended ones and expired trials are left out. */
+  /** Every live subscription of the billing entity, or `undefined` while loading: more than one only with `multipleSubscriptions`. Ended ones are left out. */
   subscriptions: ComputedRef<Subscription[] | undefined>
   /**
    * The catalog key of the current plan (`'pro'`), the free plan's when
@@ -543,8 +543,8 @@ export interface UseBillingReturn {
   softOptIn: ComputedRef<boolean>
   /**
    * Whether the provider pauses a plan until a date (`pause({ resumesAt })`),
-   * so the billing section of `/settings` offers its pause: Polar does.
-   * Stripe Managed Payments pauses nothing, and Dodo and Creem pause only
+   * so the billing section of `/settings` offers its pause: Polar and Dodo do.
+   * Stripe Managed Payments pauses nothing, and Creem pauses only
    * until `resume()`, so it is `false` there. `true` until known.
    */
   canPause: ComputedRef<boolean>

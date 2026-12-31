@@ -2870,6 +2870,7 @@
       "not_ready_no_customer": "Rien à afficher pour l’instant : cette section s’ouvre après votre premier achat.",
       "not_ready_no_catalog": "Rien à acheter pour l’instant : cette application n’a aucun forfait ni pack configuré.",
       "not_ready_not_paid": "Ce n’est pas encore payé. Rien ne change tant que ce ne l’est pas.",
+      "not_ready_payment_declined": "Votre carte a été refusée, votre forfait n’a donc pas changé. Mettez votre carte à jour, puis réessayez.",
       "not_ready_not_synced": "Rien à afficher pour l’instant : aucun crédit n’a encore atteint ce compte. Ouvrez la facturation pour actualiser, ou achetez un pack de crédits.",
       "not_ready_no_budget": "L’IA est désactivée sur cette démo pour le moment.",
       "not_ready_sandbox": "Cette application est une démo : cette fonctionnalité est donc désactivée ici.",

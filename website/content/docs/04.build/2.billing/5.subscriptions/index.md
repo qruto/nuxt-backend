@@ -187,7 +187,7 @@ await resume() // now, and it charges a new period
 
 A pause starts when the paid period ends, so nothing paid for is lost. Features stop then, and no money is taken. Resuming starts a new period on the card on file, without a new checkout. Before the pause has started, `resume()` takes it back and charges nothing.
 
-What you can do depends on the provider. Polar pauses until a date. Dodo and Creem pause until someone resumes, so leave `resumesAt` out. Stripe can't pause.
+What you can do depends on the provider. Polar and Dodo pause until a date. Creem pauses until someone resumes, so leave `resumesAt` out. Stripe can't pause.
 
 `canPause` is `true` where a pause with a date works, and the ready-made button shows only then.
 
@@ -221,6 +221,7 @@ The pricing page offers the trial only to visitors and to people who can still h
 - **Each action can be refused.** It throws, and the reason is also in `error`. The [codes](/docs/reference/backend/errors#invalid_input) are:
   - `invalid_input` for a change that makes no sense, such as cancelling twice or moving to a retired plan.
   - `forbidden` for someone who may not change the plan.
+  - `not_ready` with `payment_declined` for a change whose payment the bank declined. The plan stays as it was.
   - `unavailable` while [purchases are paused](/docs/operate/flags#kill-switches), or when the provider can't do it.
 - **Moving to the free plan** is a cancellation, not a change of plan.
 - **With several plans at once** (`multipleSubscriptions: true`), pass `subscriptionId` to each action of your own markup. The ids are on `subscriptions`. The packaged components pass the id of the plan they show.

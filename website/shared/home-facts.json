@@ -60,7 +60,7 @@
     {
       "id": "dodo",
       "name": "Dodo Payments",
-      "pause": "until-resumed",
+      "pause": "until-date",
       "refunds": "partial",
       "invoices": "pdf",
       "meters": false,

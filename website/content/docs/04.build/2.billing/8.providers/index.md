@@ -29,7 +29,7 @@ Start with [Polar](/docs/build/billing/providers/polar) unless you have a reason
 |---|---|
 | [Polar](/docs/build/billing/providers/polar) | You want pay-as-you-go, pauses until a date, or the provider that covers the most |
 | [Stripe](/docs/build/billing/providers/stripe) | Your company already uses Stripe, or you want several currencies and promotions without Polar. Digital products only, and no pause |
-| [Dodo](/docs/build/billing/providers/dodo) | You can't use Polar, and want pauses and part refunds |
+| [Dodo](/docs/build/billing/providers/dodo) | You can't use Polar, and want pauses until a date and part refunds |
 | [Creem](/docs/build/billing/providers/creem) | You need no gifts and no part refunds |
 
 Compare their fees and the countries they pay out to on their own sites, as these change.
@@ -43,7 +43,7 @@ What each can do here, from the code:
 | What | Polar | Stripe | Dodo | Creem |
 |---|---|---|---|---|
 | Trials (`trials`) | Yes | Yes | Yes | Yes |
-| Pause a plan (`pause`) | Until a date | No | Until resumed | Until resumed |
+| Pause a plan (`pause`) | Until a date | No | Until a date | Until resumed |
 | Change a plan during its trial (`trialChanges`) | Yes | Yes | Yes | No |
 | Who keeps a plan change that waits for the period to end (`scheduledChanges`) | The provider | The provider | The provider | Your backend |
 | Refund from your app (`refunds`) | All or a part | All or a part | All or a part | All of it |
@@ -105,7 +105,7 @@ After the change, your app works with the new provider only:
 ## Good to know
 
 - **Ids are kept apart.** `billing.generated.ts` holds the ids of each provider, for test and for live. Commit it.
-- **A plan change that can't be paid doesn't happen.** It is refused as `not_ready` with `not_paid`, and the old plan stays.
+- **A plan change that can't be paid doesn't happen.** It is refused as `not_ready` with `payment_declined` (on Stripe `not_paid`), and the old plan stays.
 - **A refund the provider won't make** is refused as `unavailable` with `refund_refused`. Your log has its reason.
 
 ## Related

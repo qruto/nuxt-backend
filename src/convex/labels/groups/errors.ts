@@ -113,6 +113,8 @@ const ERROR_LABELS = {
   not_ready_no_catalog: 'Nothing to buy yet — this app has no plans or packs set up.',
   // A gift not paid for yet, or a plan change Stripe holds until its declined invoice is paid.
   not_ready_not_paid: 'This isn\'t paid for yet. Nothing changes until it is.',
+  // A plan change made at once whose payment the bank declined: the plan stays as it was.
+  not_ready_payment_declined: 'Your card was declined, so your plan hasn\'t changed. Update your card, then try again.',
   not_ready_not_synced: 'Nothing to show yet — no credits have reached this account. Open billing to refresh, or get a credit pack.',
   // A demo or staging app (BACKEND_ENVIRONMENT=sandbox) makes no model call without a daily AI spend limit.
   not_ready_no_budget: 'AI is turned off in this demo for now.',

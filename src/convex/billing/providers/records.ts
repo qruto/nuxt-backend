@@ -48,10 +48,8 @@ export interface ProviderEntity {
  * - `paused`: Polar, Stripe and Creem `paused`, and Stripe `unpaid`, read
  *   with no period end: Stripe stopped charging and the features go, and
  *   paying the latest invoice brings it back to `active`, so it is never
- *   `ended`. Polar pauses at the
- *   period's end: until then the subscription stays `active`. Dodo pauses
- *   by keeping the subscription `active` with a collection pause, which
- *   its adapter reads as `paused`.
+ *   `ended`. Polar and Dodo pause at the period's end: until then the
+ *   subscription stays `active`, with the date it resumes. Creem pauses at once.
  * - `ended`: over for good. Polar and Stripe `canceled`, Stripe
  *   `incomplete_expired`, Dodo `cancelled`, `failed` and `expired`, Creem
  *   `canceled` only: Creem's docs keep `expired` open to payment retries
@@ -111,7 +109,7 @@ export interface ProviderSubscription {
   currency: string | null
   /** The scheduled plan change, `null` for none. Stripe keeps it on a subscription schedule the adapter reads with the subscription. */
   pendingChange: PendingChange | null
-  /** When a paused subscription resumes: Polar's pause always has a date, Dodo's and Creem's none (`null` until resumed by a call). Polar pauses at the period's end: an `active` subscription with a date here has a pause scheduled. */
+  /** When a paused subscription resumes: at the date a pause on Polar and Dodo carries, `null` for one that lasts until a call resumes it (Creem's, and one made in Dodo's dashboard without a date). Polar and Dodo pause at the period's end: an `active` subscription with a date here has a pause scheduled. */
   resumesAt: number | null
   /**
    * The provider's own time of the last change to this object, when the

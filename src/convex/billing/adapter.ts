@@ -381,10 +381,10 @@ function refundDeclined(error: BillingHttpError, operation: string): Error | und
 /** The refusal of a plan change on a subscription whose discount the provider lets no change past (Creem). */
 export const discountHolds = (): Error => backendError('invalid_input', { field: 'subscriptionId', reason: 'discount_active' }, '[nuxt-backend] changePlan: the provider changes no plan while a discount is on the subscription.')
 
-/** A plan change the provider turned down: a discount is on the subscription (Creem), or the card was declined for the difference (Polar), so the plan stays as it was. */
+/** A plan change the provider turned down: a discount is on the subscription (Creem), or the card was declined (Polar, Dodo), so the plan stays as it was. */
 function planChangeDeclined(error: BillingHttpError): Error | undefined {
   if (error.code === 'subscription_has_active_discount') return discountHolds()
-  return error.statusCode === 402 ? backendError('not_ready', { reason: 'not_paid' }, `[nuxt-backend] changePlan: ${error.provider} could not charge for the change, so the plan stays as it was.`) : undefined
+  return error.statusCode === 402 ? backendError('not_ready', { reason: 'payment_declined' }, `[nuxt-backend] changePlan: ${error.provider} could not charge for the change${error.code ? ` (${error.code})` : ''}, so the plan stays as it was.`) : undefined
 }
 
 /** A discount the provider turns down for good (ended, used up, held already), which is the caller's to hear. */
@@ -408,7 +408,7 @@ const DECLINED: Readonly<Record<string, (error: BillingHttpError, operation: str
  * kept, which names what to do instead), `refund_refused` for a refund the
  * provider declines for good (its code and what to do in the message: a
  * retry changes nothing), else `provider_refused`. A plan change whose
- * payment was declined is `not_ready`, reason `not_paid`.
+ * payment was declined is `not_ready`, reason `payment_declined`.
  */
 export function adapterFailure(error: unknown, operation: string): Error {
   if (error instanceof BillingUnsupportedError) {
@@ -476,7 +476,7 @@ export type LifecycleChange
     | { kind: 'uncancel' }
     /** The plan change scheduled for the period's end, taken back. */
     | { kind: 'cancel_pending' }
-    /** From the period's end, until `resumesAt` (epoch ms) or until resumed. */
+    /** From the period's end until `resumesAt` (epoch ms), or at once until resumed (`null`), as the provider pauses. */
     | { kind: 'pause', resumesAt: number | null }
     /** Now; `scheduled` takes back a pause that has not started. */
     | { kind: 'resume', scheduled: boolean }

@@ -219,7 +219,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
   const CHECKOUTS = fixture.checkoutPath ?? 'checkouts'
   /** Whether the provider pauses a subscription at all (Stripe's Managed Payments does not). */
   const pauses = BILLING_CAPABILITIES[fixture.name].pause !== 'none'
-  /** A pause as the provider takes one: until a date two months on where it pauses only until one (Polar), else until resumed. */
+  /** A pause as the provider takes one: until a date two months on where it pauses only until one (Polar, Dodo), else until resumed. */
   const pause = () => BILLING_CAPABILITIES[fixture.name].pause === 'until-date' ? { resumesAt: Date.now() + 60 * 24 * 3600 * 1000 } : {}
   /** The order a refund call takes back: Dodo's `payment_id`, Stripe's `payment_intent`, Polar's `order_id`, Creem's `transaction_id`. */
   const refundedOrder = (call: FakeCall) => call.body.payment_id ?? call.body.payment_intent ?? call.body.order_id ?? call.body.transaction_id
@@ -1919,12 +1919,12 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       }
     })
 
-    test.runIf(fixture.name === 'stripe')('refuses a plan change whose payment is declined, and records none: the plan, and the activity, stay as they were', async () => {
+    test.runIf(['stripe', 'dodo'].includes(fixture.name))('refuses a plan change whose payment is declined, and records none: the plan, and the activity, stay as they were', async () => {
       const { ada } = await subscribedAda()
       const changes = async () => (await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: ada.workspaceId!, viewerId: ada.userId }, paginationOpts: { numItems: 100, cursor: null } }))
         .page.filter(entry => entry.type === 'billing.plan_changed').length
       api.objects.declined = {}
-      expect(await refusal(ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro', interval: 'year' }))).toMatchObject({ code: 'not_ready', data: { reason: 'not_paid' } })
+      expect(await refusal(ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro', interval: 'year' }))).toMatchObject({ code: 'not_ready', data: { reason: fixture.name === 'stripe' ? 'not_paid' : 'payment_declined' } })
       expect(await changes()).toBe(0)
       expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'month' })
       delete api.objects.declined

@@ -58,7 +58,7 @@ const personMessage = v.optional(v.string())
  *   content is `content_blocked` on `prompt`.
  * - `not_ready` — there is nothing to act on yet, and retrying will not
  *   change that: `reason` says what has to happen first (`no_customer`,
- *   `not_synced`, `no_catalog`, `not_paid`, and `no_budget`: AI on a
+ *   `not_synced`, `no_catalog`, `not_paid`, `payment_declined`, and `no_budget`: AI on a
  *   sandbox deployment whose AI domain sets no `spendLimit`).
  *   An order's refund that waits for another one is `refund_pending`, the one
  *   that does pass: at `until`, in epoch ms, at the latest; without one, once
