@@ -2977,6 +2977,15 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       }
     })
 
+    test('says the provider turned a refund down, and why in the log, rather than to try again', async () => {
+      const ada = await freeAda()
+      await deliver(events.pack(ada.workspaceId!, 'pi_pack_1'))
+      const admin = await signUp({ email: 'admin@example.com', role: 'admin' })
+      api.objects.refundAnswer = { code: 'INSUFFICIENT_WALLET_FUNDS' }
+      expect(await refusal(admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'pi_pack_1', reason: 'customer_request' }))).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'refund_refused' } })
+      expect(await credits(ada)).toBe(130)
+    })
+
     if (fixture.name === 'dodo') {
       test('keeps an order\'s invoice PDF once, serves it from storage after, refuses a body that is no PDF, and deletes it with the account\'s billing', async () => {
         const { ada } = await subscribedAda()
@@ -3150,6 +3159,21 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(refund?.requestedBy).toBe(requestedBy)
       }
       expect((await t.query(components.backend.records.effectRecords, { provider: fixture.name, refundId: 'refund:pi_pack_1:500:0:0' })).refund).toBeNull()
+    })
+
+    // An order stored in its product's currency, whose refund comes in the buyer's: the two amounts are no match.
+    test.runIf(fixture.name === 'creem')('gives the refund of an order stored in another currency to the administrator who asked for it', async () => {
+      const ada = await freeAda()
+      await deliver(events.pack(ada.workspaceId!, 'pi_pack_1'))
+      const admin = await signUp({ email: 'admin@example.com', role: 'admin' })
+      await admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'pi_pack_1', reason: 'customer_request' })
+      Object.assign(api.objects.pi_pack_1!, { amount: 425, amount_paid: 425, currency: 'GBP' })
+      const refund = events.refund('pi_pack_1', 'refund_1')
+      await deliver({ ...refund, object: { ...refund.object, refund_amount: 425, refund_currency: 'GBP' } })
+      const row = async (refundId: string) => (await t.query(components.backend.records.effectRecords, { provider: fixture.name, refundId })).refund
+      expect(await row('refund_1')).toMatchObject({ status: 'succeeded', amount: 425, currency: 'gbp', requestedBy: admin.userId })
+      expect(await row('refund:pi_pack_1:500:0:0')).toBeNull()
+      expect(await credits(ada)).toBe(30)
     })
 
     describe('the credits an order\'s refunds take back', () => {
