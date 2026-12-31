@@ -359,7 +359,8 @@ a, button, summary, [role="button"], label { touch-action: manipulation; }
    `--prod` in `npx nuxt-backend doctor --prod`, for one. So that block keeps a
    lane for it: the last letters scroll clear of it, and the glass lies over the
    text there once more, so a longer line runs out before the button and not
-   under it. The fade ends where the lane does, or the last letter stays pale. */
+   under it. It runs out within half a letter, and where the lane does, or the
+   last letter stays pale. */
 :root { --copy-lane: 3.25rem; }
 div.code-plate { padding-right: var(--copy-lane); }
 div:not(:has(> .code-plate), .code-plate ~ *) > pre.lcd-page { padding-right: var(--copy-lane); }
@@ -369,8 +370,7 @@ div:has(> pre.lcd-page):not(:has(> .code-plate), .code-plate ~ *)::after {
   inset: 1px;
   border-radius: calc(var(--r) - 1px);
   background: var(--lcd-page);
-  clip-path: inset(1px 0 0 round calc(var(--r) - 1px)); /* below the light along the top */
-  mask: linear-gradient(270deg, #000 2.5rem, transparent var(--copy-lane));
+  mask: linear-gradient(270deg, #000 calc(var(--copy-lane) - 0.25rem), transparent var(--copy-lane));
   pointer-events: none;
 }
 

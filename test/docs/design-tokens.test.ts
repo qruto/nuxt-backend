@@ -88,6 +88,6 @@ describe('code', () => {
   it('ends the fade before the copy button where the lane does', () => {
     const css = read('website/app.css')
     expect(css).toMatch(/> pre\.lcd-page \{ padding-right: var\(--copy-lane\); \}/)
-    expect(css).toMatch(/mask: linear-gradient\(270deg, #000 [\d.]+rem, transparent var\(--copy-lane\)\);/)
+    expect(css).toMatch(/mask: linear-gradient\(270deg, #000 calc\(var\(--copy-lane\) - 0\.25rem\), transparent var\(--copy-lane\)\);/)
   })
 })

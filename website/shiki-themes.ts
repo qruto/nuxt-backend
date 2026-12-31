@@ -10,7 +10,7 @@
 // green marks values (strings, numbers, insertions), red marks what is wrong
 // (invalid, deleted). By day the yellow is a gold of its own and not the signal's
 // orange (`--warn`), which reads as a warning on green glass; it is as light as
-// 4.5:1 allows, and bold, because a thin stroke of it goes brown.
+// 4.5:1 allows.
 //
 // A line of code in a text sits in a well, `--sink` in
 // assets/css/tokens.css, and a block of it on a screen, `--lcd-page`. Every ink
@@ -75,7 +75,7 @@ function machinedTheme(name: string, type: 'light' | 'dark') {
           'variable.language', 'support.type.primitive',
           'entity.name.tag', 'markup.heading', 'keyword.other.unit',
         ],
-        settings: { foreground: c.word, fontStyle: type === 'light' ? 'bold' : '' },
+        settings: { foreground: c.word, fontStyle: '' },
       },
       {
         scope: [

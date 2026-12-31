@@ -512,9 +512,8 @@
   --go-ink: light-dark(color-mix(in oklab, var(--light) 8%, #fff), color-mix(in oklab, var(--tone) 16%, #04120a));
   --go-rim: light-dark(color-mix(in srgb, color-mix(in oklab, var(--light) 62%, #fff) 52%, transparent), rgb(255 255 255 / 0.46));
   /* The one line round a screen with no socket, a block of code and its plate:
-     a pixel of the glass's own shade, and under its foot the wall it stands on. */
+     a pixel of the glass's own shade. */
   --frame: light-dark(color-mix(in oklab, var(--shade) 62%, #fff), color-mix(in oklab, var(--light) 30%, #14211a));
-  --frame-foot: 0 1px 0 var(--key-wall);
   /* The socket a screen stands in: a cut in the page, its floor in the shade of
      the screen's own colour, darkest for a few pixels under its upper wall and
      even below that. The edge over it is dark, and the lip under it catches the

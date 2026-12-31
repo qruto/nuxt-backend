@@ -71,7 +71,7 @@ shines. What carries it differs:
   shows on a pale page only as colour. Code, which is read line by line in
   colours of its own, takes `lcd-page`: the same lit green by day, a few tones
   paler, with the lines of its pixels drawn both ways. It has no bezel: one line
-  round it, and a wall a pixel high under its foot.
+  round it, a pixel wide on every side, with no light or wall beside it.
 
 Every neutral has the green's hue. At night it is at almost no chroma, so the
 metal reads as one material with the screens. By day a grey beside green glass
@@ -253,8 +253,8 @@ wrong: an invalid token, a deleted line.
 
 **By day the yellow of code is a gold, not the signal's orange.** `--warn` on
 green glass is the one warm thing on a cool page, and a keyword in it reads as a
-warning. The gold is as light as 4.5:1 allows, and bold: a thin stroke of it goes
-brown. At night it is the lit signal, in the text's own weight.
+warning. The gold is as light as 4.5:1 allows. At night it is the lit signal. Both
+are in the text's own weight.
 
 ### Rules
 
@@ -322,11 +322,11 @@ missing.
 - Inline code may break anywhere: Martian Mono is wide enough that a long name
   would push a phone page sideways.
 - **A line of a code block never breaks**: broken, it reads as two lines. The
-  block scrolls sideways, and the page doesn't. An edge with more code behind it
-  has a short shade, and a block that scrolls takes the focus, for the arrow keys
-  (`plugins/code-scroll.client.ts`: Safari doesn't give it by itself). Where the
-  copy button lies on the code, the line fades out before it. A prompt for an
-  agent is sentences, so it does break (app.css).
+  block scrolls sideways, and the page doesn't. A long line ends cleanly at the
+  line round the block, with no shade there. A block that scrolls takes the
+  focus, for the arrow keys (`plugins/code-scroll.client.ts`: Safari doesn't
+  give it by itself). Where the copy button lies on the code, the line ends
+  before it. A prompt for an agent is sentences, so it does break (app.css).
 
 ---
 
