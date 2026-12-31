@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, h, nextTick, ref } from 'vue'
+import { computed, defineComponent, h, type MaybeRefOrGetter, nextTick, ref, shallowRef, toValue } from 'vue'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { useNuxtApp } from '#imports'
+import type { WorkspacesView } from '../../src/convex/auth/types'
 
 // The base package resolves `#convex/auth-client` (a Nuxt alias) at module
 // scope — mock it (and the Convex client) so these tests run standalone.
@@ -9,18 +10,23 @@ const user = ref<Record<string, unknown> | null>(null)
 const isLoading = ref(false)
 const fetchAccessToken = vi.fn(async () => 'token')
 
-type AuthRead<T> = { data: T | null, isPending: boolean, error?: Record<string, unknown> | null }
-const organizationList = ref<AuthRead<Array<Record<string, unknown>>>>({ data: [], isPending: false })
-const activeOrganization = ref<AuthRead<Record<string, unknown>>>({ data: null, isPending: false })
-const activeMember = ref<AuthRead<Record<string, unknown>>>({ data: null, isPending: false })
+/** What `backend:getWorkspaces` holds: the person's workspaces, nothing while it loads, or why it failed. */
+const view = shallowRef<WorkspacesView | undefined | Error>()
+const NO_WORKSPACE: WorkspacesView = { workspaces: [], current: null, received: [] }
+/** One workspace, active, where the person has `role`. */
+const inside = (role = 'owner', id = 'org-1', name = 'Acme'): WorkspacesView => ({
+  workspaces: [{ id, name, slug: name.toLowerCase(), logo: null, createdAt: 1, role }],
+  current: { id, members: [{ id: 'm1', userId: 'u1', role, joinedAt: 1, name: 'Ada', email: 'ada@example.com', image: null }], invitations: [] },
+  received: [],
+})
 
 // The auth client's answers as better-fetch shapes them: `{ data, error }`.
 type Answer = { data?: unknown, error?: Record<string, unknown> | null }
 const ok = (data: unknown = { success: true }): Answer => ({ data, error: null })
 const ada = { id: 'u1', name: 'Ada', email: 'ada@example.com' }
 const member = { id: 'm2', organizationId: 'org-2', userId: 'u1', role: 'member' }
-/** The membership as `useWorkspace()` resolves it: the workspace's id under its own name. */
-const joined = { id: 'm2', workspaceId: 'org-2', userId: 'u1', role: 'member' }
+/** The membership as `useWorkspace()` resolves it. */
+const joined = { workspaceId: 'org-2', role: 'member' }
 
 const client = {
   signOut: vi.fn(async (): Promise<Answer> => ok()),
@@ -35,9 +41,6 @@ const client = {
   admin: {
     checkRolePermission: vi.fn(({ role }: { role: string }) => role === 'admin'),
   },
-  useListOrganizations: () => computed(() => ({ refetch: async () => {}, ...organizationList.value })),
-  useActiveOrganization: () => computed(() => ({ refetch: async () => {}, ...activeOrganization.value })),
-  useActiveMember: () => computed(() => ({ refetch: async () => {}, ...activeMember.value })),
   organization: {
     create: vi.fn(async (): Promise<Answer> => ok({ id: 'org-2', name: 'Beta', slug: 'beta', createdAt: 1 })),
     setActive: vi.fn(async (): Promise<Answer> => ok({ id: 'org-2' })),
@@ -49,11 +52,10 @@ const client = {
     rejectInvitation: vi.fn(async (): Promise<Answer> => ok({ invitation: { id: 'inv-1' } })),
     cancelInvitation: vi.fn(async (): Promise<Answer> => ok({ id: 'inv-1' })),
     getInvitation: vi.fn(async (): Promise<Answer> => ok({ id: 'inv-1', organizationName: 'Beta' })),
-    listUserInvitations: vi.fn(async (): Promise<Answer> => ok([{ id: 'inv-1' }])),
   },
 }
 
-/** The client of the test that runs: its own, as whose data the workspace reads hold is remembered per client. */
+/** The client of the test that runs: its own, as the workspace its token names is remembered per client. */
 let appClient = { ...client }
 
 const setAuth = vi.fn()
@@ -72,8 +74,23 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({
 }))
 vi.mock('nuxt-convex-module/client', () => ({
   useConvex: () => ({ setAuth }),
+  useMutation: () => vi.fn(),
+  useQuery_experimental: ({ args }: { args: MaybeRefOrGetter<unknown> }) => computed(() => {
+    if (toValue(args) === 'skip' || view.value === undefined) return { status: 'pending' }
+    return view.value instanceof Error ? { status: 'error', error: view.value } : { status: 'success', data: view.value }
+  }),
   // No connection is provided here: useAuth().isAuthenticated reads the session alone.
   ConvexAuthStateKey: Symbol('convex-auth-state'),
+}))
+
+// The connection follows the session, as an app's does.
+vi.mock('../../src/runtime/core/utils/session-gate', async importOriginal => ({
+  ...await importOriginal<Record<string, unknown>>(),
+  useSessionGate: () => ({ signedOut: computed(() => user.value === null), authLoading: computed(() => isLoading.value) }),
+}))
+vi.mock('../../src/runtime/core/utils/namespace', async importOriginal => ({
+  ...await importOriginal<Record<string, unknown>>(),
+  useBackendNamespace: () => ({ getWorkspaces: {}, transferWorkspace: {} }),
 }))
 
 const { useAuthSession: useAuth } = await import('#hub/auth-session')
@@ -128,9 +145,7 @@ beforeEach(() => {
   appClient = { ...client }
   user.value = null
   isLoading.value = false
-  organizationList.value = { data: [], isPending: false }
-  activeOrganization.value = { data: null, isPending: false }
-  activeMember.value = { data: null, isPending: false }
+  view.value = NO_WORKSPACE
 })
 
 describe('extended useAuth', () => {
@@ -288,10 +303,8 @@ describe('the backend:error hook', () => {
   it('never hears a read, even one run as an action', async () => {
     const organization = inSetup(() => useWorkspace())
     client.organization.getInvitation.mockResolvedValueOnce(refused)
-    client.organization.listUserInvitations.mockResolvedValueOnce(refused)
     expect(await heard(() => organization.getInvitation('inv-1'))).toEqual([])
-    expect(await heard(() => organization.listReceivedInvitations())).toEqual([])
-    // Each still rejected: the read failed, it just was not an action's failure.
+    // It still rejected: the read failed, it just was not an action's failure.
     client.organization.getInvitation.mockResolvedValueOnce(refused)
     await expect(organization.getInvitation('inv-1')).rejects.toThrow()
   })
@@ -352,18 +365,14 @@ describe('<Gate role>', () => {
 })
 
 describe('useWorkspace', () => {
-  const workspace = { id: 'org-1', name: 'Acme', slug: 'acme', createdAt: 1, members: [], invitations: [] }
-
   it('exposes workspaces, the active one, and the workspace role', () => {
     user.value = { id: 'u1' }
-    organizationList.value = { data: [workspace], isPending: false }
-    activeOrganization.value = { data: workspace, isPending: false }
-    activeMember.value = { data: { id: 'm1', organizationId: 'org-1', userId: 'u1', role: 'owner' }, isPending: false }
-
+    view.value = inside()
     const organization = inSetup(() => useWorkspace())
     expect(organization.workspaces.value).toHaveLength(1)
     expect(organization.current.value?.id).toBe('org-1')
     expect(organization.role.value).toBe('owner')
+    expect(organization.member.value).toMatchObject({ id: 'm1', email: 'ada@example.com' })
     expect(organization.isLoading.value).toBe(false)
   })
 
@@ -383,7 +392,7 @@ describe('useWorkspace', () => {
 
   it('invite defaults to the member role; leave defaults to the active workspace', async () => {
     user.value = { id: 'u1' }
-    activeOrganization.value = { data: workspace, isPending: false }
+    view.value = inside()
     const organization = inSetup(() => useWorkspace())
 
     await organization.invite({ email: 'new@example.com' })
@@ -396,7 +405,7 @@ describe('useWorkspace', () => {
   // The session may be in another workspace by now, moved there in another tab.
   it('acts on the members of the workspace it shows, by its id', async () => {
     user.value = { id: 'u1' }
-    activeOrganization.value = { data: workspace, isPending: false }
+    view.value = inside()
     const organization = inSetup(() => useWorkspace())
 
     await organization.updateMemberRole('m2', 'admin')
@@ -405,19 +414,15 @@ describe('useWorkspace', () => {
     expect(client.organization.removeMember).toHaveBeenCalledWith({ memberIdOrEmail: 'm2', organizationId: 'org-1' })
   })
 
-  it('follows a switch made in another tab: reads the workspace again and refreshes the claim, once', async () => {
+  it('follows a switch made in another tab: refreshes the claim, once', async () => {
     user.value = { id: 'u1' }
     const inWorkspace = (id: string, session = 'session-1') => ({ data: { session: { id: session, activeOrganizationId: id }, user: { id: 'u1' } }, isPending: false })
     sessionState.value = inWorkspace('org-1')
-    const refetch = vi.fn(async () => {})
-    activeOrganization.value = { data: workspace, isPending: false, refetch } as never
     inSetup(() => useWorkspace())
     const organization = inSetup(() => useWorkspace())
-    expect(refetch).not.toHaveBeenCalled()
 
     sessionState.value = inWorkspace('org-2')
     await flush()
-    expect(refetch).toHaveBeenCalledTimes(1)
     expect(fetchAccessToken.mock.calls).toEqual([[{ forceRefreshToken: true }]])
     expect(setAuth).toHaveBeenCalledTimes(1)
 
@@ -437,7 +442,7 @@ describe('useWorkspace', () => {
   // would report a refused invitation as sent, or a refused one as accepted.
   it('rejects every action the server refuses, and leaves the workspace claim alone', async () => {
     user.value = { id: 'u1' }
-    activeOrganization.value = { data: workspace, isPending: false }
+    view.value = inside()
     const organization = inSetup(() => useWorkspace())
     const refused = { data: null, error: { status: 403, message: 'Not allowed' } }
     const { inviteMember, setActive, create, leave, acceptInvitation, rejectInvitation, cancelInvitation } = client.organization
@@ -473,16 +478,15 @@ describe('useWorkspace', () => {
 
   it('resolves each action with its data', async () => {
     user.value = { id: 'u1' }
-    activeOrganization.value = { data: workspace, isPending: false }
+    view.value = inside()
     const organization = inSetup(() => useWorkspace())
 
-    await expect(organization.create({ name: 'Beta', slug: 'beta' })).resolves.toMatchObject({ id: 'org-2', slug: 'beta' })
-    await expect(organization.invite({ email: 'new@example.com' })).resolves.toMatchObject({ id: 'inv-1', status: 'pending' })
+    await expect(organization.create({ name: 'Beta', slug: 'beta' })).resolves.toEqual({ id: 'org-2', name: 'Beta', slug: 'beta', logo: null, createdAt: 1, role: 'owner' })
+    await expect(organization.invite({ email: 'new@example.com' })).resolves.toEqual({ id: 'inv-1', workspaceId: 'org-1', email: 'new@example.com', role: 'member', expiresAt: 1, inviterId: 'u1' })
     await expect(organization.declineInvitation('inv-1')).resolves.toBeUndefined()
     await expect(organization.cancelInvitation('inv-1')).resolves.toBeUndefined()
     await expect(organization.getInvitation('inv-1')).resolves.toMatchObject({ workspaceName: 'Beta' })
     await expect(organization.getInvitation('inv-1')).resolves.not.toHaveProperty('organizationName')
-    await expect(organization.listReceivedInvitations()).resolves.toEqual([{ id: 'inv-1' }])
   })
 
   it('accepting resolves with the membership and, asked to, switches to its workspace', async () => {
@@ -532,14 +536,11 @@ describe('useWorkspace', () => {
     client.organization.getInvitation.mockResolvedValueOnce({ data: null, error: { status: 403, code: 'YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION', message: 'You are not the recipient of the invitation', statusText: 'Forbidden' } })
     await expect(organization.getInvitation('theirs')).rejects.toThrow('You don\'t have access to this.')
     expect(organization.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'you_are_not_the_recipient_of_the_invitation' } })
-
-    client.organization.listUserInvitations.mockResolvedValueOnce({ data: null, error: { status: 401, message: 'Unauthorized', statusText: 'Unauthorized' } })
-    await expect(organization.listReceivedInvitations()).rejects.toThrow('Sign in to continue.')
   })
 
   it('shows a failed read of the workspace state in error, never while signed out', async () => {
     user.value = { id: 'u1' }
-    activeOrganization.value = { data: null, isPending: false, error: { status: 500, message: 'Database down', statusText: 'Internal Server Error' } }
+    view.value = new Error('Database down')
     const organization = inSetup(() => useWorkspace())
     expect(organization.error.value).toMatchObject({ code: 'unavailable', message: 'Something went wrong. Try again in a moment.' })
 
@@ -561,67 +562,51 @@ describe('<Gate workspace>', () => {
     loading: () => h('div', { id: 'pending' }),
     error: ({ error }: { error: { code: string } }) => h('div', { id: 'failed' }, error.code),
   }
-  const acme = { id: 'org-1', name: 'Acme', slug: 'acme', createdAt: 1, members: [], invitations: [] }
-  const down = { status: 500, message: 'Database down', statusText: 'Internal Server Error' }
 
   it('renders fallback without an active workspace and the slot with one', () => {
     user.value = { id: 'u1' }
     expect(mount(Gate, { props: { workspace: true }, slots }).find('#no-workspace').exists()).toBe(true)
 
-    activeOrganization.value = {
-      data: { id: 'org-1', name: 'Acme', slug: 'acme', createdAt: 1, members: [], invitations: [] },
-      isPending: false,
-    }
-    const inside = mount(Gate, { props: { workspace: true }, slots })
-    expect(inside.find('#inside').text()).toBe('Acme')
+    view.value = inside()
+    expect(mount(Gate, { props: { workspace: true }, slots }).find('#inside').text()).toBe('Acme')
   })
 
   it('lets in only the built-in roles it names, in the active workspace', () => {
     user.value = { id: 'u1' }
-    activeOrganization.value = { data: { id: 'org-1', name: 'Acme', slug: 'acme', createdAt: 1, members: [], invitations: [] }, isPending: false }
-    activeMember.value = { data: { id: 'm1', organizationId: 'org-1', userId: 'u1', role: 'owner' }, isPending: false }
+    view.value = inside()
     expect(mount(Gate, { props: { workspace: 'owner' }, slots }).find('#inside').text()).toBe('Acme')
     expect(mount(Gate, { props: { workspace: ['owner', 'admin'] }, slots }).find('#inside').exists()).toBe(true)
     expect(mount(Gate, { props: { workspace: 'admin' }, slots }).find('#no-workspace').exists()).toBe(true)
   })
 
-  it('waits for the role in the workspace on screen, never another\'s, and tells one it could not read', async () => {
+  it('follows a switch to another workspace, with the role the person has there', async () => {
     user.value = { id: 'u1' }
-    activeOrganization.value = { data: acme, isPending: false }
-    activeMember.value = { data: null, isPending: true }
+    view.value = undefined
     const gate = mount(Gate, { props: { workspace: 'owner' }, slots })
     expect(gate.find('#pending').exists()).toBe(true)
-    activeMember.value = { data: { id: 'm1', organizationId: 'org-1', userId: 'u1', role: 'owner' }, isPending: false }
+    view.value = inside()
     await nextTick()
     expect(gate.find('#inside').text()).toBe('Acme')
-
-    // Switched: the workspace arrives before the membership in it.
-    activeOrganization.value = { data: { ...acme, id: 'org-2', name: 'Beta' }, isPending: false }
-    await nextTick()
-    expect(gate.find('#pending').exists()).toBe(true)
-    activeMember.value = { ...activeMember.value, error: down } as never
-    await nextTick()
-    expect(gate.find('#failed').text()).toBe('unavailable')
-    activeMember.value = { data: { id: 'm2', organizationId: 'org-2', userId: 'u1', role: 'member' }, isPending: false }
+    view.value = inside('member', 'org-2', 'Beta')
     await nextTick()
     expect(gate.find('#no-workspace').exists()).toBe(true)
   })
 
   it('takes a workspace that could not be read for a failure, not for none', () => {
     user.value = { id: 'u1' }
-    activeOrganization.value = { data: null, isPending: false, error: down }
+    view.value = new Error('Database down')
     expect(mount(Gate, { props: { workspace: true }, slots }).find('#failed').text()).toBe('unavailable')
   })
 
   it('renders placeholder while workspace state loads', () => {
     user.value = { id: 'u1' }
-    activeOrganization.value = { data: null, isPending: true }
+    view.value = undefined
     expect(mount(Gate, { props: { workspace: true }, slots }).find('#pending').exists()).toBe(true)
   })
 
   it('renders the placeholder while the page hydrates, as the server did, then decides', async () => {
     user.value = { id: 'u1' }
-    activeOrganization.value = { data: { id: 'org-1', name: 'Acme', slug: 'acme', createdAt: 1, members: [], invitations: [] }, isPending: false }
+    view.value = inside()
     expect(await firstRenderWhileHydrating(() => mount(Gate, { props: { workspace: true }, slots }), '#inside')).toBe('pending')
   })
 })

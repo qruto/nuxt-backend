@@ -84,7 +84,7 @@ Nitro auto-imports, in server code: `backendAuth`.
 |---|---|
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInviteInput`, `WorkspaceOptions`, `WorkspacePerson`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
+Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `ReceivedInvitation`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInvitation`, `WorkspaceInviteInput`, `WorkspaceMember`, `WorkspaceOptions`, `WorkspacesView`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
 
 ### `nuxt-backend/auth.config`
 
@@ -166,7 +166,7 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 
 The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line. The core skill, `nuxt-backend`, has in its `references/backend.md` what each public one takes and answers, and the methods of `backend`.
 
-- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`, `getInviteLink`, `createInviteLink`, `revokeInviteLink`, `previewInviteLink`, `joinWorkspace`, `transferWorkspace`
+- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`, `getWorkspaces`, `getInviteLink`, `createInviteLink`, `revokeInviteLink`, `previewInviteLink`, `joinWorkspace`, `transferWorkspace`
 - audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`, `runHooks`
 - account: `exportAccountData`, `getAccountExport`, `runErasure`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
 - admin: `listAdminUsers`, `getAdminUser`, `listAdminWorkspaces`, `getAdminWorkspace`

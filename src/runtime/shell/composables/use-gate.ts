@@ -138,18 +138,9 @@ export function useGate(options: UseGateOptions = {}): UseGateReturn {
     const current = workspaces.current.value
     const error = workspaces.error.value
     if (!current) return error ? { kind: 'error', error } : { kind: 'fallback' }
-    const refused = typeof required === 'boolean' ? undefined : roleCheck(required!, current.id, workspaces)
-    if (refused === undefined) content.workspace = current
-    return refused
-  }
-
-  /** One of these roles in the active workspace. After a switch the workspace and the membership arrive apart: a role counts only in its own. */
-  function roleCheck(required: string | readonly string[], workspaceId: string, { member, role, error }: UseWorkspaceReturn): GateState | undefined {
-    if (member.value?.workspaceId !== workspaceId) {
-      if (error.value) return { kind: 'error', error: error.value }
-      if (member.value) return { kind: 'loading', reading: 'workspace' }
-    }
-    return anyOf(required, name => hasAnyRole(role.value, name)) ? undefined : { kind: 'fallback' }
+    if (typeof required !== 'boolean' && !anyOf(required!, name => hasAnyRole(current.role, name))) return { kind: 'fallback' }
+    content.workspace = current
+    return undefined
   }
 
   /** The plan's feature and quota: room left, or the refusal. */

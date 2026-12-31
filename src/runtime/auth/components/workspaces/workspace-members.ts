@@ -51,7 +51,7 @@ export interface MembersSectionContext {
 
 /** Who a member is, in words: their name, else their address. */
 export function memberName(member: WorkspaceMember): string {
-  return member.user?.name?.trim() || member.user?.email || member.userId
+  return member.name.trim() || member.email
 }
 
 /** Build the members section of one `<WorkspaceSettings>`. */

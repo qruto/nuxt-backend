@@ -5,7 +5,9 @@ import { useGifts } from './use-gifts'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
 import { usePricing } from './use-pricing'
 import { useReauthentication } from '../../auth/composables/use-reauthentication'
-import { useManagedWorkspaces } from '../../auth/utils/managed-workspaces'
+import { BILLING_MANAGER_ROLES } from '../../../convex/core/constants.js'
+import { useWorkspace } from '../../auth/composables/use-workspace'
+import { hasAnyRole } from '../../auth/utils/roles'
 import { giftDeliveryTime, isGiftDay, useGiftDays } from '../utils/gift-days'
 import { useMeterUnit } from '../utils/meter-unit'
 
@@ -177,8 +179,11 @@ export function useGiftList(options: UseGiftListOptions = {}): UseGiftListReturn
   }))
 
   // Only a workspace the person manages takes a gift; a person who manages one has nothing to choose.
-  const managed = useManagedWorkspaces(() => received.value.some(gift => gift.claimable))
-  const workspaces = computed(() => managed.value.length > 1 ? managed.value.map(({ id, name }) => ({ id, name })) : [])
+  const { workspaces: joined } = useWorkspace()
+  const workspaces = computed(() => {
+    const managed = joined.value.filter(({ role }) => hasAnyRole(role, BILLING_MANAGER_ROLES))
+    return managed.length > 1 ? managed.map(({ id, name }) => ({ id, name })) : []
+  })
 
   const state = computed<GiftListState>(() => {
     if (gifts.isLoading.value) return 'loading'

@@ -28,7 +28,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const member = (id: string, name: string, role: string) => ({ id: `m-${id}`, workspaceId: 'acme', userId: id, role, user: { id, name, email: `${id}@acme.dev` } })
+const member = (id: string, name: string, role: string) => ({ id: `m-${id}`, userId: id, role, joinedAt: 0, name, email: `${id}@acme.dev`, image: null })
 const working = (fields: Partial<Extract<InviteLink, { token: string }>> = {}): InviteLink => ({ state: 'active', token: TOKEN, uses: 3, maxUses: 50, expiresAt: Date.UTC(2027, 0, 11), createdBy: 'ada', ...fields })
 
 /** Acme as Ada sees it, in `role`: with Grace, an owner too unless `sole`, and Linus. */

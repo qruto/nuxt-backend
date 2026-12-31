@@ -24,14 +24,19 @@ export { storesLastSignInCookie } from './plugins.js'
 // through it. The public types live in types.ts and are re-exported in
 // declaration order; the rest of the implementation sits next to this file,
 // one responsibility per module.
-export type { BackendWorkspaces, WorkspaceInfo, WorkspacePerson } from './workspace-functions.js'
+export type { BackendWorkspaces } from './workspace-functions.js'
 export type {
   InviteLink,
   InviteLinkOptions,
   InviteLinkPreview,
+  ReceivedInvitation,
   WorkspaceCreateInput,
+  WorkspaceInfo,
+  WorkspaceInvitation,
   WorkspaceInviteInput,
+  WorkspaceMember,
   WorkspaceOptions,
+  WorkspacesView,
   SetupAuthOptions,
   AuthSetupComponents,
   Session,

@@ -1,7 +1,7 @@
 import type { organization } from 'better-auth/plugins'
 import type { GenericDataModel } from 'convex/server'
 import type { Workspace } from '../core/authorization.js'
-import type { CanSignInVerdict, WorkspaceOptions } from './types.js'
+import type { GuardVerdict, WorkspaceOptions } from './types.js'
 import { APIError } from 'better-auth/api'
 import { WORKSPACE_MEMBERS_MAX } from '../core/constants.js'
 import { logBackend } from '../core/log.js'
@@ -206,7 +206,7 @@ export async function checkSlug<DM extends GenericDataModel>(runtime: AuthRuntim
 }
 
 /** What a guard of the app's (`canCreate`, `canInvite`) refuses with: its message, if it wrote one; `null` for a yes. */
-export function guardRefusal(verdict: CanSignInVerdict): { message?: string } | null {
+export function guardRefusal(verdict: GuardVerdict): { message?: string } | null {
   if (verdict === true) return null
   const message = typeof verdict === 'object' && verdict !== null && typeof verdict.message === 'string' && verdict.message ? verdict.message : undefined
   return message ? { message } : {}

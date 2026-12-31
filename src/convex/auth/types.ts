@@ -134,12 +134,12 @@ export interface CanSignInInput {
 }
 
 /**
- * A `CanSignIn` verdict: `true` to allow, or a refusal with an optional
- * message shown to the user as written. Without one, the person reads the
- * `errors.forbidden_sign_in_refused` label, in their language (in English,
- * "Sign-in is by invitation right now.").
+ * What a guard of yours answers (`canSignIn`, a workspace's `canCreate` and
+ * `canInvite`): `true` to allow, or a refusal with an optional message shown
+ * to the person as written. Without one, they read the package's label for
+ * that refusal, in their language.
  */
-export type CanSignInVerdict = true | { allowed: false, message?: string }
+export type GuardVerdict = true | { allowed: false, message?: string }
 
 /**
  * Gate sign-in and account creation — e.g. an invite-only launch, an
@@ -147,8 +147,9 @@ export type CanSignInVerdict = true | { allowed: false, message?: string }
  * can query the app's own tables) before an OTP is sent for a sign-in
  * request, before any account is created, before a session is created for an
  * existing account, and before an account moves to a new address (see
- * {@link CanSignInPurpose}). A refusal surfaces as a `FORBIDDEN` `APIError`
- * with the verdict's message — `useLoginFlow().error` shows it.
+ * {@link CanSignInPurpose}). `useLoginFlow().error` shows a refusal: its
+ * message, or without one the `errors.forbidden_sign_in_refused` label (in
+ * English, "Sign-in is by invitation right now.").
  *
  * A refusal at `'sign-in'` answers whoever typed the address, so a gate that
  * refuses new addresses there tells anyone which addresses have an account.
@@ -157,7 +158,7 @@ export type CanSignInVerdict = true | { allowed: false, message?: string }
  * reads that refusal.
  */
 export type CanSignIn<DM extends GenericDataModel = GenericDataModel>
-  = (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, input: CanSignInInput) => Promise<CanSignInVerdict>
+  = (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, input: CanSignInInput) => Promise<GuardVerdict>
 
 /**
  * The cross-component part of {@link SetupAuthOptions}: the `email`
@@ -263,6 +264,59 @@ export interface WorkspaceInviteInput {
   inviterId: string
 }
 
+/** A workspace. */
+export interface WorkspaceInfo {
+  id: string
+  name: string
+  slug: string
+  /** The address of a picture. */
+  logo: string | null
+  /** Epoch ms. */
+  createdAt: number
+}
+
+/** A member of a workspace, with their account. */
+export interface WorkspaceMember {
+  /** The membership's id, which a change of role, a removal or a hand-over names. */
+  id: string
+  userId: string
+  /** `owner`, `admin` or `member`. */
+  role: string
+  /** When they joined, epoch ms. */
+  joinedAt: number
+  name: string
+  email: string
+  image: string | null
+}
+
+/** An invitation to a workspace, sent by email and not answered yet. */
+export interface WorkspaceInvitation {
+  id: string
+  workspaceId: string
+  /** The address it was sent to. */
+  email: string
+  /** The role the person gets on accepting. */
+  role: string
+  /** Epoch ms. */
+  expiresAt: number
+  /** The account that sent it. */
+  inviterId: string
+}
+
+/** An invitation the signed-in person has received. */
+export interface ReceivedInvitation extends WorkspaceInvitation {
+  workspaceName: string
+}
+
+/** A person's workspaces with their role in each, who is in the active one, and the invitations they have not answered: what `useWorkspace` reads. */
+export interface WorkspacesView {
+  workspaces: Array<WorkspaceInfo & { role: string }>
+  /** The active workspace's members, and for its owners and admins the invitations it sent; `null` without one. */
+  current: { id: string, members: WorkspaceMember[], invitations: WorkspaceInvitation[] } | null
+  /** The invitations sent to the person's address, the expired ones too. */
+  received: ReceivedInvitation[]
+}
+
 /** The invite link a workspace's owners and admins can make (`auth.workspaces.inviteLink`). */
 export interface InviteLinkOptions {
   /** How long a link works, in milliseconds, an hour at least. Default 7 days. */
@@ -331,7 +385,7 @@ export interface WorkspaceOptions<DM extends GenericDataModel = GenericDataModel
    * - When it throws: the request fails and nothing is stored; return `{ allowed: false }` to refuse with `forbidden`, reason `workspace_refused`
    * - Idempotency: a read only
    */
-  canCreate?: (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, input: WorkspaceCreateInput) => Promise<CanSignInVerdict>
+  canCreate?: (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, input: WorkspaceCreateInput) => Promise<GuardVerdict>
   /**
    * Refuse an invitation before it is stored or emailed, and a person an
    * invite link would let in (`via` says which): `true` to allow, or
@@ -345,7 +399,7 @@ export interface WorkspaceOptions<DM extends GenericDataModel = GenericDataModel
    * - When it throws: the request fails and nothing is stored or emailed; return `{ allowed: false }` to refuse with `forbidden`, reason `invitation_refused`
    * - Idempotency: a read only
    */
-  canInvite?: (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, input: WorkspaceInviteInput) => Promise<CanSignInVerdict>
+  canInvite?: (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, input: WorkspaceInviteInput) => Promise<GuardVerdict>
 }
 
 /**

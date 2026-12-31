@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import OnboardingStepActions from './OnboardingStepActions.vue'
-import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { busyAttributes } from '../../../core/a11y'
 import { focusedIn, focusStranded, returnFocus } from '../../../core/utils/focus-return'
 import { useAuth } from '../../composables/use-auth'
@@ -38,19 +38,11 @@ watch(() => own.value?.name, (now) => {
   if (!touched.value && now) name.value = now
 })
 
-// Invitations waiting for the person, read once: joining one beats naming a workspace of one's own.
-const invitations = ref<ReceivedInvitation[]>([])
+// Joining a workspace one is invited to beats naming one's own.
+// One answered here goes at once: the live list drops it a moment later.
+const answered = ref<readonly string[]>([])
+const invitations = computed(() => workspace.receivedInvitations.value.filter(({ id: received }) => !answered.value.includes(received)))
 const message = ref('')
-onMounted(async () => {
-  try {
-    invitations.value = (await workspace.listReceivedInvitations()).filter(invitation => invitation.status === 'pending')
-  }
-  catch {
-    // No list, no invitations to offer: the rename still works.
-    invitations.value = []
-  }
-})
-const invitedTo = (invitation: ReceivedInvitation): string => (invitation as { workspaceName?: string }).workspaceName ?? invitation.workspaceId
 const failure = computed(() => (workspace.error.value ? errorMessage(workspace.error.value) : null))
 const pending = computed(() => workspace.isPending.value)
 
@@ -77,8 +69,8 @@ async function join(invitation: ReceivedInvitation): Promise<void> {
   catch {
     return
   }
-  message.value = t('workspace.joined', { workspace: invitedTo(invitation) })
-  invitations.value = invitations.value.filter(entry => entry.id !== invitation.id)
+  message.value = t('workspace.joined', { workspace: invitation.workspaceName })
+  answered.value = [...answered.value, invitation.id]
   await props.onboarding.next()
 }
 
@@ -94,7 +86,7 @@ async function decline(invitation: ReceivedInvitation): Promise<void> {
     return
   }
   message.value = t('workspace.declined')
-  invitations.value = invitations.value.filter(entry => entry.id !== invitation.id)
+  answered.value = [...answered.value, invitation.id]
   // Its buttons went with it: on to the next invitation, else back to the step's heading.
   await nextTick()
   if (pressed && focusStranded(pressed)) {
@@ -125,14 +117,14 @@ async function decline(invitation: ReceivedInvitation): Promise<void> {
         :key="invitation.id"
         data-onboarding="invitation"
       >
-        <p>{{ t('workspace.invitedTo', { workspace: invitedTo(invitation) }) }}</p>
+        <p>{{ t('workspace.invitedTo', { workspace: invitation.workspaceName }) }}</p>
         <button
           type="button"
           data-onboarding="accept"
           v-bind="busyAttributes(pending)"
           @click="join(invitation)"
         >
-          {{ t('workspace.accept', { workspace: invitedTo(invitation) }) }}
+          {{ t('workspace.accept', { workspace: invitation.workspaceName }) }}
         </button>
         <button
           type="button"
