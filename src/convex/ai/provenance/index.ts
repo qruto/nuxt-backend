@@ -230,13 +230,13 @@ async function marked(writer: FormatWriter, bytes: Uint8Array, facts: MarkFacts,
  * image (an SVG can carry script) is stored with none, so a browser
  * downloads it and never opens it as a page.
  */
-async function markedImage(bytes: Uint8Array, facts: MarkFacts) {
+async function markedImage(bytes: Uint8Array, facts: MarkFacts): Promise<{ bytes: Uint8Array, type?: string, manifest?: string }> {
   const format = sniffFormat(bytes)
-  if (format) return { ...await marked(FORMAT_WRITERS[format], bytes, facts, { what: 'image', format }), type: format as string }
+  if (format) return { ...await marked(FORMAT_WRITERS[format], bytes, facts, { what: 'image', format }), type: format }
   const type = sniffContentType(bytes)
   const message = `A generated ${type ?? 'file of an unknown type'} was stored without content credentials: JPEG, PNG and WebP carry them. Its provenance record was written.`
   if (firstTime(message)) logBackend('warn', 'ai.provenance_skipped', message)
-  return { bytes, type: isRasterImage(type) ? type! : undefined }
+  return { bytes, ...(isRasterImage(type) ? { type: type! } : {}) }
 }
 
 /** The largest video or sound a mark is written into: the file, its marked copy and the step's own memory share a function's 64 MiB. */

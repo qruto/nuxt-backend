@@ -125,6 +125,10 @@ const dropUploadLater = actionGeneric({
   args: { fileId: v.string() },
   handler: async (ctx, { fileId }) => storage.discard(ctx, fileId),
 })
+const readFile = actionGeneric({
+  args: { fileId: v.string() },
+  handler: async (ctx, { fileId }) => (await storage.bytes(ctx, fileId))?.byteLength ?? null,
+})
 // An upload accepted in one call: the strip's check, a content check, the
 // claim. The content check is a stand-in for `ai`: it answers what
 // `safety.verdict` says, and records what it read.
@@ -181,6 +185,7 @@ const testing = {
   files: queryGeneric({ args: {}, handler: async ctx => ctx.db.query('files').collect() }),
   exists: queryGeneric({ args: { id: v.string() }, handler: async (ctx, { id }) => (await ctx.db.system.get('_storage', id as never)) !== null }),
   stored: queryGeneric({ args: {}, handler: async ctx => (await ctx.db.system.query('_storage').collect()).length }),
+  uploads: queryGeneric({ args: {}, handler: async ctx => (await ctx.db.query('uploads').collect()).map(row => row.storageId as string | undefined) }),
   type: queryGeneric({ args: { id: v.string() }, handler: async (ctx, { id }) => (await ctx.db.system.get('_storage', id as never))?.contentType ?? null }),
   /** A record kept without a hash. */
   forgetHash: mutationGeneric({
@@ -208,7 +213,7 @@ http.route({ path: '/noop', method: 'GET', handler: httpActionGeneric(async () =
 const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './storage.js': () => Promise.resolve(storage.api),
-  './strips.js': () => Promise.resolve({ create, addPhoto, addOwnPhoto, attachFile, remove, shared, downloadUrl, dropUpload, dropUploadLater, expirePhoto, expireFile, shareEvents, checkCover, keepCover, acceptCover }),
+  './strips.js': () => Promise.resolve({ create, addPhoto, addOwnPhoto, attachFile, remove, shared, downloadUrl, dropUpload, dropUploadLater, readFile, expirePhoto, expireFile, shareEvents, checkCover, keepCover, acceptCover }),
   './http.js': () => Promise.resolve({ default: http }),
 })
 type App = ReturnType<typeof testApp>
@@ -229,12 +234,14 @@ const ref = {
   shared: makeFunctionReference<'query', { token: string }, { title: string, sharedBy: string, ogImageUrl: string | null } | null>('strips:shared'),
   downloadUrl: makeFunctionReference<'query', { storageId: string, ttl?: number }, string | null>('strips:downloadUrl'),
   dropUpload: makeFunctionReference<'mutation', { fileId: string }, boolean>('strips:dropUpload'),
+  readFile: makeFunctionReference<'action', { fileId: string }, number | null>('strips:readFile'),
   dropUploadLater: makeFunctionReference<'action', { fileId: string }, boolean>('strips:dropUploadLater'),
   acceptCover: makeFunctionReference<'action', { id: string, fileId: string, unchecked?: boolean, misconfigured?: boolean, answer?: boolean, caption?: string }, { fileId: string }>('strips:acceptCover'),
   expirePhoto: makeFunctionReference<'mutation', { id: string, at: number | null }, boolean>('strips:expirePhoto'),
   expireFile: makeFunctionReference<'mutation', { fileId: string, at: number | null }, boolean>('strips:expireFile'),
   shareEvents: makeFunctionReference<'query', Record<string, never>, Array<{ stripId: string, by: string, rotated: boolean }>>('strips:shareEvents'),
-  generateUploadUrl: makeFunctionReference<'mutation', Record<string, never>, string>('storage:generateUploadUrl'),
+  startUpload: makeFunctionReference<'mutation', { size: number, type?: string }, { uploadId: string, url: string, method: string, headers: Record<string, string> }>('storage:startUpload'),
+  finishUpload: makeFunctionReference<'mutation', { uploadId: string, storageId: string }, string>('storage:finishUpload'),
   getFileUrl: makeFunctionReference<'query', { storageId: string }, string | null>('storage:getFileUrl'),
   getShareLink: makeFunctionReference<'query', { table: string, id: string }, { sharedAt: number } | null>('storage:getShareLink'),
   enableShareLink: makeFunctionReference<'mutation', { table: string, id: string }, { token: string, url: string }>('storage:enableShareLink'),
@@ -243,10 +250,13 @@ const ref = {
 
 const png = (extra = 0) => new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0, 0, 0, 0, ...Array.from({ length: extra }, () => 7)]).buffer
 
-/** Upload bytes the way an upload URL does: straight into the component's storage, unclaimed. */
-async function upload(t: App, bytes: Uint8Array | ArrayBuffer, type = 'image/jpeg'): Promise<string> {
-  const buffer = bytes instanceof Uint8Array ? bytes.slice().buffer : bytes
-  return await t.action(backend.testing!.upload as unknown as FunctionReference<'action', 'internal'>, { bytes: buffer, type }) as string
+/** Upload bytes as an account, the way `useUpload` does: in the component's storage, theirs, unclaimed. */
+async function upload(account: Awaited<ReturnType<typeof asUser>>, bytes: Uint8Array | ArrayBuffer, type = 'image/jpeg'): Promise<string> {
+  const { userId } = account
+  const { uploadId } = await account.mutation(backend.storage!.startUpload as unknown as FunctionReference<'mutation', 'internal'>, { userId }) as { uploadId: string }
+  const storageId = await account.action(backend.testing!.upload as unknown as FunctionReference<'action', 'internal'>, { bytes: new Uint8Array(bytes).buffer, type }) as string
+  await account.mutation(backend.storage!.finishUpload as unknown as FunctionReference<'mutation', 'internal'>, { uploadId, userId, storageId })
+  return storageId
 }
 
 /** Whether a file is in the component's storage. */
@@ -257,6 +267,11 @@ async function exists(t: App, id: string): Promise<boolean> {
 /** How many files the component's storage holds. */
 async function stored(t: App): Promise<number> {
   return await t.query(backend.testing!.stored as unknown as FunctionReference<'query', 'internal'>, {}) as number
+}
+
+/** The files of the uploads the component holds for nobody's claim yet. */
+async function uploads(t: App): Promise<Array<string | undefined>> {
+  return await t.query(backend.testing!.uploads as unknown as FunctionReference<'query', 'internal'>, {}) as Array<string | undefined>
 }
 
 /** The component's owner records. */
@@ -339,20 +354,66 @@ describe('storage.store', () => {
   })
 })
 
-describe('upload URLs and claims', () => {
-  test('an upload URL is for signed-in accounts, at the upload rate', async () => {
+describe('uploads and claims', () => {
+  /** Put a file where an upload URL puts one, belonging to no upload yet. */
+  const sent = async (t: App, bytes: ArrayBuffer = png()) =>
+    await t.action(backend.testing!.upload as unknown as FunctionReference<'action', 'internal'>, { bytes, type: 'image/png' }) as string
+  const gone = { code: 'invalid_input', data: { field: 'file', reason: 'upload_gone' } }
+
+  test('an upload is for signed-in accounts, at the upload rate, and one over maxSize never starts', async () => {
     const t = appUnderTest()
-    expect(await refusal(t.mutation(ref.generateUploadUrl, {}))).toMatchObject({ code: 'unauthenticated' })
+    expect(await refusal(t.mutation(ref.startUpload, { size: 10 }))).toMatchObject({ code: 'unauthenticated' })
     const author = await asUser(t)
-    for (let n = 0; n < 20; n++) expect(await author.mutation(ref.generateUploadUrl, {})).toMatch(/^https:/)
-    expect(await refusal(author.mutation(ref.generateUploadUrl, {}))).toMatchObject({ code: 'rate_limited', data: { limit: 'upload' } })
+    expect(await refusal(author.mutation(ref.startUpload, { size: 5000 }))).toMatchObject({ code: 'invalid_input', data: { field: 'file', reason: 'too_large' } })
+    for (let n = 0; n < 20; n++) {
+      expect(await author.mutation(ref.startUpload, { size: 10, type: 'image/png' }))
+        .toEqual({ uploadId: expect.any(String), url: expect.stringMatching(/^https:/), method: 'POST', headers: { 'Content-Type': 'image/png' } })
+    }
+    expect(await refusal(author.mutation(ref.startUpload, { size: 10 }))).toMatchObject({ code: 'rate_limited', data: { limit: 'upload' } })
+  })
+
+  test('finishing names the file an upload sent: once, by the account that started it', async () => {
+    const t = appUnderTest()
+    const author = await asUser(t)
+    const other = await asUser(t)
+    const early = await sent(t)
+    vi.advanceTimersByTime(1000)
+    const { uploadId } = await author.mutation(ref.startUpload, { size: 10 })
+    const { uploadId: theirs } = await other.mutation(ref.startUpload, { size: 10 })
+    const file = await sent(t)
+    expect(await refusal(other.mutation(ref.finishUpload, { uploadId, storageId: file }))).toMatchObject(gone)
+    expect(await refusal(author.mutation(ref.finishUpload, { uploadId, storageId: early }))).toMatchObject(gone)
+    expect(await author.mutation(ref.finishUpload, { uploadId, storageId: file })).toBe(file)
+    // A call repeated answers as the first did; the upload and the file are each other's from then on.
+    expect(await author.mutation(ref.finishUpload, { uploadId, storageId: file })).toBe(file)
+    expect(await refusal(author.mutation(ref.finishUpload, { uploadId, storageId: await sent(t) }))).toMatchObject(gone)
+    expect(await refusal(other.mutation(ref.finishUpload, { uploadId: theirs, storageId: file }))).toMatchObject(gone)
+    expect(await refusal(other.mutation(ref.finishUpload, { uploadId: 'not-an-id', storageId: file }))).toMatchObject(gone)
+  })
+
+  test('an upload belongs to who sent it, until it is claimed', async () => {
+    const t = appUnderTest()
+    const author = await asUser(t)
+    const other = await asUser(t)
+    const fileId = await upload(author, png())
+    const theirs = await other.mutation(ref.create, { title: 'Tuesday' })
+    expect(await refusal(other.mutation(ref.attachFile, { id: theirs, fileId }))).toMatchObject(gone)
+    expect(await refusal(other.action(ref.acceptCover, { id: theirs, fileId }))).toMatchObject(gone)
+    expect(safety.read).toEqual([])
+    expect(await other.action(ref.readFile, { fileId })).toBeNull()
+    expect(await other.mutation(ref.dropUpload, { fileId })).toBe(false)
+    expect(await author.action(ref.readFile, { fileId })).toBe(png().byteLength)
+    // A scheduled function has no caller: what it reads is the app's to decide.
+    expect(await t.action(ref.readFile, { fileId })).toBe(png().byteLength)
+    const id = await author.mutation(ref.create, { title: 'Monday' })
+    await author.mutation(ref.attachFile, { id, fileId })
   })
 
   test('a claimed image is checked and stripped in the background, its URL served only then', async () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
-    const fileId = await upload(t, exifJpeg())
+    const fileId = await upload(author, exifJpeg())
     await author.mutation(ref.attachFile, { id, fileId })
     expect(await author.query(ref.getFileUrl, { storageId: fileId })).toBeNull()
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
@@ -368,7 +429,7 @@ describe('upload URLs and claims', () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
-    const fileId = await upload(t, exifJpeg())
+    const fileId = await upload(author, exifJpeg())
     await author.mutation(ref.attachFile, { id, fileId })
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     const [record] = await records(t)
@@ -381,10 +442,11 @@ describe('upload URLs and claims', () => {
 
   test('a kept file is served from a copy under its sniffed type, never under the type its uploader declared', async () => {
     const t = appUnderTest()
+    const author = await asUser(t)
     const polyglot = new Uint8Array([...new TextEncoder().encode('GIF89a'), 1, 0, 1, 0, ...new TextEncoder().encode('<script>alert(1)</script>')])
-    const fileId = await upload(t, polyglot, 'text/html')
+    const fileId = await upload(author, polyglot, 'text/html')
     // An app that keeps GIFs, and strips nothing: the bytes stay, never the declared type.
-    await t.mutation(backend.storage!.claim as unknown as FunctionReference<'mutation', 'internal'>, { storageId: fileId, owner: { userId: 'u1' }, holder: 'u1', limits: {}, maxSize: 4096, check: { accept: ['image/*'], strip: false } })
+    await t.mutation(backend.storage!.claim as unknown as FunctionReference<'mutation', 'internal'>, { storageId: fileId, owner: { userId: author.userId }, holder: author.userId, limits: {}, maxSize: 4096, check: { accept: ['image/*'], strip: false } })
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     const [record] = await records(t)
     expect(record).toMatchObject({ status: 'ready', contentType: 'image/gif' })
@@ -401,7 +463,7 @@ describe('upload URLs and claims', () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
-    const fileId = await upload(t, new TextEncoder().encode('%PDF-1.7 renamed to .jpg'))
+    const fileId = await upload(author, new TextEncoder().encode('%PDF-1.7 renamed to .jpg'))
     await author.mutation(ref.attachFile, { id, fileId })
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     expect(await author.query(ref.getFileUrl, { storageId: fileId })).toBeNull()
@@ -413,9 +475,9 @@ describe('upload URLs and claims', () => {
     const author = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
     expect(await refusal(author.mutation(ref.attachFile, { id, fileId: 'kg2notastorageid' }))).toMatchObject({ code: 'invalid_input', data: { field: 'file', reason: 'upload_gone' } })
-    const big = await upload(t, new Uint8Array(5000))
+    const big = await upload(author, new Uint8Array(5000))
     expect(await refusal(author.mutation(ref.attachFile, { id, fileId: big }))).toMatchObject({ code: 'invalid_input', data: { reason: 'too_large' } })
-    const fileId = await upload(t, exifJpeg())
+    const fileId = await upload(author, exifJpeg())
     await author.mutation(ref.attachFile, { id, fileId })
     expect(await refusal(author.mutation(ref.attachFile, { id, fileId }))).toMatchObject({ code: 'invalid_input', data: { reason: 'upload_claimed' } })
   })
@@ -427,7 +489,7 @@ describe('removing an intimate image\'s copies', () => {
   /** A photo claimed and checked into a strip of the account's own: its stripped copy is served, its hash kept. */
   async function checkedPhoto(t: App, account: Awaited<ReturnType<typeof asUser>>): Promise<string> {
     const id = await account.mutation(ref.create, { title: 'Monday' })
-    const fileId = await upload(t, exifJpeg())
+    const fileId = await upload(account, exifJpeg())
     await account.mutation(ref.attachFile, { id, fileId })
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     return fileId
@@ -452,7 +514,7 @@ describe('removing an intimate image\'s copies', () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const photo = await checkedPhoto(t, author)
-    await t.mutation(backend.testing!.copyFile as unknown as FunctionReference<'mutation', 'internal'>, { id: photo, uploads: await Promise.all(Array.from({ length: 250 }, () => upload(t, exifJpeg()))) })
+    await t.mutation(backend.testing!.copyFile as unknown as FunctionReference<'mutation', 'internal'>, { id: photo, uploads: await Promise.all(Array.from({ length: 250 }, () => upload(author, exifJpeg()))) })
     // The photo is named past the files one transaction takes.
     await removeCopies(t, [...Array.from({ length: 20 }, (_, index) => `gone_${index}`), photo])
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
@@ -481,7 +543,7 @@ describe('removing an intimate image\'s copies', () => {
     const other = await asUser(t)
     await checkedPhoto(t, other)
     const id = await author.mutation(ref.create, { title: 'Monday' })
-    const photo = await upload(t, exifJpeg())
+    const photo = await upload(author, exifJpeg())
     await author.mutation(ref.attachFile, { id, fileId: photo })
     await removeCopies(t, [photo])
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
@@ -495,17 +557,20 @@ describe('cleanup', () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
-    const orphan = await upload(t, exifJpeg())
-    const claimed = await upload(t, exifJpeg())
+    const orphan = await upload(author, exifJpeg())
+    // Started and never sent: its row goes too.
+    await author.mutation(ref.startUpload, { size: 10 })
+    const claimed = await upload(author, exifJpeg())
     await author.mutation(ref.attachFile, { id, fileId: claimed })
     const stored = await author.mutation(ref.addOwnPhoto, { photo: png() })
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     vi.advanceTimersByTime(DAY + HOUR)
-    const fresh = await upload(t, exifJpeg())
+    const fresh = await upload(author, exifJpeg())
     await t.mutation(backend.maintenance!.run as unknown as FunctionReference<'mutation', 'internal'>, {})
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     expect(await exists(t, orphan)).toBe(false)
     expect(await exists(t, fresh)).toBe(true)
+    expect(await uploads(t)).toEqual([fresh])
     expect(await author.query(ref.getFileUrl, { storageId: claimed })).toMatch(/^https:/)
     expect(await author.query(ref.getFileUrl, { storageId: stored })).toMatch(/^https:/)
   })
@@ -514,7 +579,7 @@ describe('cleanup', () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
-    const fileId = await upload(t, exifJpeg())
+    const fileId = await upload(author, exifJpeg())
     await author.mutation(ref.attachFile, { id, fileId })
     // The check fails as it runs: a scheduled action is not tried again.
     const digest = vi.spyOn(crypto.subtle, 'digest').mockRejectedValue(new Error('storage is down'))
@@ -589,7 +654,7 @@ describe('expire', () => {
     const expireDirectly = backend.storage!.expire as unknown as FunctionReference<'mutation', 'internal'>
     for (const at of [Number.NaN, Number.POSITIVE_INFINITY]) await expect(t.mutation(expireDirectly, { storageId: photoId, at }), String(at)).rejects.toThrow(/is no time|epoch milliseconds/)
 
-    const unclaimed = await upload(t, png())
+    const unclaimed = await upload(author, png())
     for (const fileId of ['', 'not-an-id', unclaimed]) expect(await author.mutation(ref.expireFile, { fileId, at: Date.now() }), fileId).toBe(false)
   })
 
@@ -605,12 +670,12 @@ describe('discard', () => {
   test('deletes an unclaimed upload at once, from a mutation or an action, and answers false the second time', async () => {
     const t = appUnderTest()
     const author = await asUser(t)
-    const dropped = await upload(t, png())
+    const dropped = await upload(author, png())
     expect(await author.mutation(ref.dropUpload, { fileId: dropped })).toBe(true)
     expect(await exists(t, dropped)).toBe(false)
     expect(await author.mutation(ref.dropUpload, { fileId: dropped })).toBe(false)
 
-    const later = await upload(t, png())
+    const later = await upload(author, png())
     expect(await author.action(ref.dropUploadLater, { fileId: later })).toBe(true)
     expect(await exists(t, later)).toBe(false)
     expect(await author.action(ref.dropUploadLater, { fileId: later })).toBe(false)
@@ -622,7 +687,7 @@ describe('discard', () => {
     const stranger = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
     const kept = await author.mutation(ref.addPhoto, { id, photo: png() })
-    const claimed = await upload(t, png())
+    const claimed = await upload(author, png())
     await author.mutation(ref.attachFile, { id, fileId: claimed })
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     const served = (await records(t)).map(record => record.servedId).filter(Boolean) as string[]
@@ -651,7 +716,7 @@ describe('acceptUpload', () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
-    const fileId = await upload(t, png())
+    const fileId = await upload(author, png())
     expect(await author.action(ref.acceptCover, { id, fileId })).toEqual({ fileId })
     expect(safety.read).toEqual([{ images: [fileId], about: { stage: 'upload', subject: id } }])
     expect(await coverOf(t, id)).toBe(fileId)
@@ -663,7 +728,7 @@ describe('acceptUpload', () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
-    const fileId = await upload(t, png())
+    const fileId = await upload(author, png())
     safety.verdict = 'blocked'
     expect(await refusal(author.action(ref.acceptCover, { id, fileId }))).toMatchObject({ code: 'invalid_input', data: { field: 'images', reason: 'content_blocked' } })
     expect(await exists(t, fileId)).toBe(false)
@@ -674,7 +739,7 @@ describe('acceptUpload', () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
-    const fileId = await upload(t, png(5000))
+    const fileId = await upload(author, png(5000))
     expect(await refusal(author.action(ref.acceptCover, { id, fileId }))).toMatchObject({ code: 'invalid_input', data: { field: 'file', reason: 'too_large' } })
     expect(await exists(t, fileId)).toBe(false)
     expect(await coverOf(t, id)).toBeUndefined()
@@ -684,7 +749,7 @@ describe('acceptUpload', () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
-    const fileId = await upload(t, png())
+    const fileId = await upload(author, png())
     safety.verdict = 'down'
     expect(await refusal(author.action(ref.acceptCover, { id, fileId }))).toMatchObject({ code: 'unavailable' })
     expect(await exists(t, fileId)).toBe(true)
@@ -699,7 +764,7 @@ describe('acceptUpload', () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
-    const fileId = await upload(t, png())
+    const fileId = await upload(author, png())
     expect(await refusal(author.action(ref.acceptCover, { id, fileId, caption: '' }))).toMatchObject({ code: 'invalid_input', data: { field: 'caption', reason: 'empty' } })
     expect(await exists(t, fileId)).toBe(true)
     expect(await coverOf(t, id)).toBeUndefined()
@@ -714,14 +779,14 @@ describe('acceptUpload', () => {
     const author = await asUser(t)
     const stranger = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
-    const fileId = await upload(t, png())
+    const fileId = await upload(author, png())
     await author.action(ref.acceptCover, { id, fileId })
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     safety.read.length = 0
 
     const theirs = await stranger.mutation(ref.create, { title: 'Tuesday' })
     expect(await refusal(stranger.action(ref.acceptCover, { id: theirs, fileId }))).toMatchObject({ code: 'invalid_input', data: { field: 'file', reason: 'upload_claimed' } })
-    const gone = await upload(t, png())
+    const gone = await upload(stranger, png())
     await t.run(ctx => ctx.runMutation(components.backend.storage.discard, { storageId: gone }))
     expect(await refusal(stranger.action(ref.acceptCover, { id: theirs, fileId: gone }))).toMatchObject({ code: 'invalid_input', data: { field: 'file', reason: 'upload_gone' } })
     expect(safety.read).toEqual([])
@@ -733,7 +798,7 @@ describe('acceptUpload', () => {
     const author = await asUser(t)
     const stranger = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
-    const fileId = await upload(t, png())
+    const fileId = await upload(author, png())
     expect(await refusal(stranger.action(ref.acceptCover, { id, fileId }))).toMatchObject({ code: 'forbidden', data: { reason: 'other_workspace' } })
     expect(safety.read).toEqual([])
     expect(await exists(t, fileId)).toBe(true)
@@ -743,14 +808,14 @@ describe('acceptUpload', () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
-    const fileId = await upload(t, png())
+    const fileId = await upload(author, png())
     expect(await refusal(author.action(ref.acceptCover, { id, fileId, answer: false }))).toMatchObject({ code: 'invalid_input', data: { field: 'file' } })
     expect(safety.read).toEqual([])
     expect(await exists(t, fileId)).toBe(false)
     expect(await coverOf(t, id)).toBeUndefined()
 
     // Any other answer passes.
-    const other = await upload(t, png())
+    const other = await upload(author, png())
     expect(await author.action(ref.acceptCover, { id, fileId: other, answer: true })).toEqual({ fileId: other })
     expect(await coverOf(t, id)).toBe(other)
   })
@@ -759,7 +824,7 @@ describe('acceptUpload', () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
-    const fileId = await upload(t, png())
+    const fileId = await upload(author, png())
     await author.action(ref.acceptCover, { id, fileId })
     expect(await refusal(author.action(ref.acceptCover, { id, fileId }))).toMatchObject({ code: 'invalid_input', data: { reason: 'upload_claimed' } })
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
@@ -770,11 +835,11 @@ describe('acceptUpload', () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
-    const unchecked = await upload(t, png())
+    const unchecked = await upload(author, png())
     expect(await author.action(ref.acceptCover, { id, fileId: unchecked, unchecked: true })).toEqual({ fileId: unchecked })
     expect(safety.read).toEqual([])
 
-    const other = await upload(t, png())
+    const other = await upload(author, png())
     await expect(author.action(ref.acceptCover, { id, fileId: other, misconfigured: true })).rejects.toThrow(/`safety` is `backend\.ai`/)
     expect(await exists(t, other)).toBe(true)
   })
@@ -967,7 +1032,7 @@ describe('share links', () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const id = await author.mutation(ref.create, { title: 'Monday' })
-    const coverId = await upload(t, exifJpeg())
+    const coverId = await upload(author, exifJpeg())
     await author.mutation(ref.attachFile, { id, fileId: coverId })
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     const { token } = await author.mutation(ref.enableShareLink, { table: 'strips', id })
@@ -999,6 +1064,8 @@ describe('export and erasure', () => {
     const workspacePhoto = await member.mutation(ref.addOwnPhoto, { photo: png() })
     const sharedStrip = await member.mutation(ref.create, { title: 'Ours' })
     const sharedPhoto = await member.mutation(ref.addPhoto, { id: sharedStrip, photo: png() })
+    const unsaved = await upload(author, png())
+    const kept = await upload(keeper, png())
 
     const exported = await exportedAccount(t, backend, author.userId) as { files: Array<{ storageId: string }> }
     expect(exported.files.map(file => file.storageId)).toEqual([own])
@@ -1009,6 +1076,8 @@ describe('export and erasure', () => {
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     expect(await author.query(ref.getFileUrl, { storageId: own })).toBeNull()
     expect(await exists(t, workspacePhoto)).toBe(false)
+    expect(await exists(t, unsaved)).toBe(false)
+    expect(await uploads(t)).toEqual([kept])
     // The workspace stays with its other member, and so does its photo, its uploader a pseudonym.
     expect(await keeper.query(ref.getFileUrl, { storageId: sharedPhoto })).toMatch(/^https:/)
   })

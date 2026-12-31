@@ -7802,7 +7802,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       bytes: FunctionReference<
         "action",
         "internal",
-        { storageId: string },
+        { storageId: string; userId?: string },
         ArrayBuffer | null,
         Name
       >;
@@ -7833,7 +7833,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       discard: FunctionReference<
         "mutation",
         "internal",
-        { storageId: string },
+        { storageId: string; userId?: string },
         boolean,
         Name
       >;
@@ -7851,11 +7851,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         boolean,
         Name
       >;
-      generateUploadUrl: FunctionReference<
+      finishUpload: FunctionReference<
         "mutation",
         "internal",
-        {},
-        string,
+        { storageId: string; uploadId: string; userId: string },
+        string | null,
         Name
       >;
       getShare: FunctionReference<
@@ -7933,7 +7933,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       unclaimable: FunctionReference<
         "query",
         "internal",
-        { storageId: string },
+        { storageId: string; userId?: string },
         null | "missing" | "claimed",
         Name
       >;
@@ -7942,6 +7942,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { storageId: string; userId?: string },
         string | null,
+        Name
+      >;
+      startUpload: FunctionReference<
+        "mutation",
+        "internal",
+        { userId: string },
+        { uploadId: string; url: string },
         Name
       >;
       urlClock: FunctionReference<"query", "internal", {}, number | null, Name>;

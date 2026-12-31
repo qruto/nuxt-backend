@@ -1309,6 +1309,18 @@
       "summary": "One row's share link: whether it has a live one and since when, read live, and the actions that turn it on (or mint a new one) and off, through `getShareLink`, `enableShareLink` and `revokeShareLink` of `backend/backend.ts`.",
       "url": "/docs/reference/nuxt/composables"
     },
+    "useUpload": {
+      "tab": "Data",
+      "tier": "stable",
+      "summary": "Send a file to storage from a page, with its progress and a way to stop it: a file of any size, straight from the browser.",
+      "url": "/docs/reference/nuxt/composables"
+    },
+    "useUploadQueue": {
+      "tab": "Data",
+      "tier": "stable",
+      "summary": "Send many files to storage, a few at a time, each with its own progress, outcome and retry.",
+      "url": "/docs/reference/nuxt/composables"
+    },
     "preparePhoto": {
       "tab": "Data",
       "tier": "stable",
@@ -1658,7 +1670,7 @@
     "useUploadField": {
       "tab": "Data",
       "tier": "stable",
-      "summary": "The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL the storage domain mints, then hand the storage id to your `claim`, the first argument, where the deployment checks it.",
+      "summary": "The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, send it with `useUploadQueue`, then hand its id to your `claim`, the first argument, where the deployment checks it.",
       "import": "#backend/headless",
       "url": "/docs/reference/nuxt/composables"
     },

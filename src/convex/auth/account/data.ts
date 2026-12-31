@@ -467,14 +467,14 @@ export const ACCOUNT_DATA_SOURCES = {
   files: {
     capability: 'data',
     where: 'component',
-    tables: ['files', 'fileUsage', 'shareLinks'],
-    holds: 'The files an account uploaded and the images (`ctx.storeImage`), videos and audio (`ctx.storeMedia`) its jobs generated, with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token).',
+    tables: ['files', 'uploads', 'fileUsage', 'shareLinks'],
+    holds: 'The files an account uploaded and the images (`ctx.storeImage`), videos and audio (`ctx.storeMedia`) its jobs generated, with their owner records (account, workspace, size, type) and quota counts, the uploads it started and has not saved yet, and the share links it turned on (the shared row, never the token).',
     keyedBy: ['account', 'entity'],
     erasure: 'deleted',
-    erasureNote: 'Its own files and every file of a workspace deleted with it are removed with their counts, and so are the links it shared; a file it uploaded to a workspace others keep stays with that workspace, its uploader the pseudonym.',
+    erasureNote: 'Its own files and every file of a workspace deleted with it are removed with their counts, and so are the uploads it never saved and the links it shared; a file it uploaded to a workspace others keep stays with that workspace, its uploader the pseudonym.',
     retention: 'Until released by the app or erased; an upload nobody claimed a day.',
     exported: true,
-    leftOut: 'The tokens of the share links.',
+    leftOut: 'The tokens of the share links, and the uploads never saved: they go within a day.',
   },
   exports: {
     capability: 'auth',

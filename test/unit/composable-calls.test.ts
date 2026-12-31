@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * Every function that composes a domain composable, directly or through a
- * helper one level down: the 27 headless composables of `composables/`,
+ * helper one level down: the 28 headless composables of `composables/`,
  * and the 20 component states and helpers of `components/` and `utils/`. A
  * new one joins the list on purpose.
  */
@@ -63,6 +63,7 @@ const COMPOSERS = [
   'useSuppressionsTab',
   'useUpgradeOffer',
   'useUpgradePrompt',
+  'useUploadField',
   'useWaitlist',
   'useWaitlistTab',
   'useWebhooksTab',

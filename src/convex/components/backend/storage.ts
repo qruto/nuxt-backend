@@ -15,9 +15,10 @@ import { vFileOwner } from './schema.js'
  * and the app's schema holds only ids.
  *
  * `store` keeps bytes the app already checked and stripped, with their
- * record, in the caller's transaction. `claim` records an upload the
- * browser sent to an upload URL: the stored size and the quotas now, the
- * type and the stripping next (`check`, in the background), and until that
+ * record, in the caller's transaction. `startUpload` gives an account an
+ * upload URL and `finishUpload` names the file it sent there, so the upload
+ * is that account's (`uploads`) before the app keeps it. `claim` keeps it:
+ * the stored size and the quotas now, the type and the stripping next (`check`, in the background), and until that
  * ran the file's URL is not served. `release` deletes a file with its
  * record. The quotas are counted here, per holder, in one row
  * (`fileUsage`), which a check and a claim read and write in the same
@@ -133,11 +134,51 @@ async function mayRead(ctx: QueryCtx, record: Doc<'files'>, userId: string): Pro
   return Boolean(await ctx.db.query('member').withIndex('organizationId_userId', q => q.eq('organizationId', workspaceId).eq('userId', userId)).first())
 }
 
-/** A one-time URL the browser uploads a file to, into the component's storage. */
-export const generateUploadUrl = mutation({
-  args: {},
-  returns: v.string(),
-  handler: async ctx => ctx.storage.generateUploadUrl(),
+/** The upload a file in storage arrived with, until it is claimed; `null` for any other file. */
+function uploadOf(ctx: QueryCtx, storageId: Id<'_storage'>): Promise<Doc<'uploads'> | null> {
+  return ctx.db.query('uploads').withIndex('storageId', q => q.eq('storageId', storageId)).unique()
+}
+
+/** Whether `userId` sent the file, as an upload not claimed yet. */
+async function isUploadOf(ctx: QueryCtx, storageId: Id<'_storage'>, userId: string): Promise<boolean> {
+  return (await uploadOf(ctx, storageId))?.userId === userId
+}
+
+/** Delete an upload nobody claimed: its bytes, when they arrived, and its row. */
+async function deleteUpload(ctx: MutationCtx, storageId: Id<'_storage'> | undefined, upload: Doc<'uploads'> | null): Promise<void> {
+  if (storageId && await ctx.db.system.get('_storage', storageId)) await ctx.storage.delete(storageId)
+  if (upload) await ctx.db.delete('uploads', upload._id)
+}
+
+/** Start an upload for an account: its id, and a one-time URL the browser sends the file to, into the component's storage. */
+export const startUpload = mutation({
+  args: { userId: v.string() },
+  returns: v.object({ uploadId: v.id('uploads'), url: v.string() }),
+  handler: async (ctx, { userId }) => ({
+    uploadId: await ctx.db.insert('uploads', { userId }),
+    url: await ctx.storage.generateUploadUrl(),
+  }),
+})
+
+/**
+ * Name the file an upload sent: the account's own upload, and a file that
+ * arrived after it started and belongs to no other. A second call with the
+ * same file answers the same id; anything else answers `null`.
+ */
+export const finishUpload = mutation({
+  args: { uploadId: v.string(), userId: v.string(), storageId: v.string() },
+  returns: v.union(v.id('_storage'), v.null()),
+  handler: async (ctx, { uploadId, userId, storageId: id }) => {
+    const row = ctx.db.normalizeId('uploads', uploadId)
+    const upload = row ? await ctx.db.get('uploads', row) : null
+    const storageId = storageIdOf(ctx, id)
+    const file = storageId ? await ctx.db.system.get('_storage', storageId) : null
+    if (upload?.userId !== userId || !file) return null
+    if (upload.storageId) return upload.storageId === file._id ? file._id : null
+    if (file._creationTime < upload._creationTime || await isKept(ctx, file._id) || await uploadOf(ctx, file._id)) return null
+    await ctx.db.patch('uploads', upload._id, { storageId: file._id })
+    return file._id
+  },
 })
 
 /**
@@ -210,8 +251,8 @@ export async function reown(ctx: MutationCtx, storageId: string, owner: FileOwne
 }
 
 /**
- * Record an upload as the owner's: refused when it is gone, already
- * claimed or over `maxSize`, or when a quota has no room. The type check
+ * Keep an upload as its sender's: refused when it is gone or not an upload
+ * of the owner's account, already claimed or over `maxSize`, or when a quota has no room. The type check
  * and the stripping run next, in the background; until they finish the
  * file's URL is not served.
  */
@@ -228,12 +269,15 @@ export const claim = mutation({
     if (!storageId || !file) return { invalid: 'missing' as const }
     // A file the component keeps for itself, or one already kept, is never claimed again.
     if (await isKept(ctx, storageId)) return { invalid: 'claimed' as const }
+    const upload = await uploadOf(ctx, storageId)
+    if (upload?.userId !== owner.userId) return { invalid: 'missing' as const }
     if (file.size > maxSize) return { invalid: 'too_large' as const }
     const refused = await overQuota(ctx, holder, limits, file.size)
     if (refused) return { refused }
     // A check that never finishes leaves the file to the maintenance, a day on, like an upload nobody claimed.
     const now = Date.now()
     await ctx.db.insert('files', { storageId, ...owner, holder, size: file.size, status: 'checking', check, createdAt: now, expiresAt: now + UNCLAIMED_FILE_MS })
+    await ctx.db.delete('uploads', upload._id)
     await count(ctx, holder, 1, file.size)
     await registerQuotaCounters(ctx, counters)
     await ctx.scheduler.runAfter(0, internal.storage.check, { storageId })
@@ -243,17 +287,19 @@ export const claim = mutation({
 
 /**
  * Whether an upload may still be claimed, asked before anything reads it:
- * `missing` for an id with no file, `claimed` for one the component keeps,
- * anyone's, and `null` when a claim may take it.
+ * `missing` for an id with no file, or no upload of `userId`'s when one is
+ * given, `claimed` for one the component keeps, anyone's, and `null` when a
+ * claim may take it.
  */
 export const unclaimable = query({
-  args: { storageId: v.string() },
+  args: { storageId: v.string(), userId: v.optional(v.string()) },
   returns: v.union(v.null(), v.literal('missing'), v.literal('claimed')),
-  handler: async (ctx, { storageId: id }) => {
+  handler: async (ctx, { storageId: id, userId }) => {
     const storageId = storageIdOf(ctx, id)
     if (!storageId) return 'missing' as const
     // Asked first: a checked file's upload is gone, and its id still names the copy kept in its place.
     if (await isKept(ctx, storageId)) return 'claimed' as const
+    if (userId !== undefined && !await isUploadOf(ctx, storageId, userId)) return 'missing' as const
     return await ctx.db.system.get('_storage', storageId) ? null : 'missing' as const
   },
 })
@@ -377,17 +423,20 @@ export const release = mutation({
 /**
  * Delete an upload at once while nothing keeps it: one sent to an upload
  * URL that no claim, stored file, served copy or export holds. A kept file,
- * anyone's, is never touched; an id with no file is nothing to do. Returns
- * whether bytes went, so a second call answers `false`.
+ * anyone's, is never touched, and with `userId` neither is an upload that is
+ * not theirs; an id with no file is nothing to do. Returns whether bytes
+ * went, so a second call answers `false`.
  */
 export const discard = mutation({
-  args: { storageId: v.string() },
+  args: { storageId: v.string(), userId: v.optional(v.string()) },
   returns: v.boolean(),
-  handler: async (ctx, { storageId: id }) => {
+  handler: async (ctx, { storageId: id, userId }) => {
     const storageId = storageIdOf(ctx, id)
     if (!storageId || !await ctx.db.system.get('_storage', storageId)) return false
     if (await isKept(ctx, storageId)) return false
-    await ctx.storage.delete(storageId)
+    const upload = await uploadOf(ctx, storageId)
+    if (userId !== undefined && upload?.userId !== userId) return false
+    await deleteUpload(ctx, storageId, upload)
     return true
   },
 })
@@ -488,13 +537,14 @@ export async function pruneExpired(ctx: MutationCtx, cutoff: number, batch: numb
   return { pruned: now.length, done: due.length <= batch }
 }
 
-/** Where a file's bytes are: the copy a checked upload is served from, whose original is gone, else the id itself; `null` for the ones the component keeps for itself (an account's export). */
+/** Where a file's bytes are: the copy a checked upload is served from, whose original is gone, else the id itself; `null` for the ones the component keeps for itself (an account's export), and for an upload not yet claimed that is not `userId`'s, when one is given. */
 export const readable = internalQuery({
-  args: { storageId: v.string() },
+  args: { storageId: v.string(), userId: v.optional(v.string()) },
   returns: v.union(v.id('_storage'), v.null()),
-  handler: async (ctx, { storageId: id }) => {
+  handler: async (ctx, { storageId: id, userId }) => {
     const storageId = (await recordById(ctx, id))?.servedId ?? storageIdOf(ctx, id)
     if (!storageId || !await ctx.db.system.get('_storage', storageId)) return null
+    if (userId !== undefined && !await isKept(ctx, storageId) && !await isUploadOf(ctx, storageId, userId)) return null
     const own = await ctx.db.query('accountExports').withIndex('storageId', q => q.eq('storageId', storageId)).first()
       ?? await ctx.db.query('accountExportParts').withIndex('storageId', q => q.eq('storageId', storageId)).first()
     return own ? null : storageId
@@ -504,13 +554,14 @@ export const readable = internalQuery({
 /**
  * A file's bytes, an upload not yet claimed included, for an action of the
  * app's (`storage.bytes`, the safety check of `ai.requireSafe`); `null` for
- * an id no file has.
+ * an id no file has, and for another account's upload when `userId` says who
+ * reads.
  */
 export const bytes = action({
-  args: { storageId: v.string() },
+  args: { storageId: v.string(), userId: v.optional(v.string()) },
   returns: v.union(v.bytes(), v.null()),
-  handler: async (ctx, { storageId }): Promise<ArrayBuffer | null> => {
-    const id = await ctx.runQuery(internal.storage.readable, { storageId })
+  handler: async (ctx, { storageId, userId }): Promise<ArrayBuffer | null> => {
+    const id = await ctx.runQuery(internal.storage.readable, { storageId, ...(userId === undefined ? {} : { userId }) })
     if (!id) return null
     const blob = await ctx.storage.get(id)
     return blob ? await blob.arrayBuffer() : null
@@ -700,12 +751,25 @@ export async function sweepUnclaimed(ctx: MutationCtx, cutoff: number, cursor: n
   for await (const file of files) {
     last = file._creationTime
     if (!await isKept(ctx, file._id)) {
-      await ctx.storage.delete(file._id)
+      await deleteUpload(ctx, file._id, await uploadOf(ctx, file._id))
       pruned++
     }
     if (++seen >= SWEEP_BATCH) break
   }
   return { pruned, cursor: last, done: seen < SWEEP_BATCH }
+}
+
+/**
+ * One batch of the uploads started before `cutoff` that sent no file, or
+ * whose file is gone: their rows alone, as {@link sweepUnclaimed} takes the
+ * files.
+ *
+ * @internal
+ */
+export async function sweepUploads(ctx: MutationCtx, cutoff: number): Promise<{ pruned: number, done: boolean }> {
+  const stale = await ctx.db.query('uploads').withIndex('by_creation_time', q => q.lt('_creationTime', cutoff)).take(SWEEP_BATCH)
+  for (const upload of stale) await ctx.db.delete('uploads', upload._id)
+  return { pruned: stale.length, done: stale.length < SWEEP_BATCH }
 }
 
 // ── Export and erasure ─────────────────────────────────────────────────
@@ -754,13 +818,18 @@ export async function eraseFiles(ctx: MutationCtx, erasure: { userId?: string, d
 /**
  * The files an account uploaded, one batch: its own and those of a
  * workspace that goes are deleted, those of a workspace that stays keep the
- * pseudonym; then the links it shared. Returns the budget left.
+ * pseudonym; then the uploads it never saved, and the links it shared.
+ * Returns the budget left.
  */
 async function eraseOwnFiles(ctx: MutationCtx, { userId, deleted, alias }: { userId: string, deleted: readonly string[], alias: string }, budget: number): Promise<number> {
   let left = budget
   for (const record of await ctx.db.query('files').withIndex('userId_workspaceId', q => q.eq('userId', userId)).take(left)) {
     if (!record.workspaceId || deleted.includes(record.workspaceId)) await deleteFile(ctx, record)
     else await ctx.db.patch('files', record._id, { userId: alias })
+    left--
+  }
+  for (const upload of await ctx.db.query('uploads').withIndex('userId', q => q.eq('userId', userId)).take(Math.max(0, left))) {
+    await deleteUpload(ctx, upload.storageId, upload)
     left--
   }
   for (const link of await ctx.db.query('shareLinks').withIndex('sharedBy', q => q.eq('sharedBy', userId)).take(Math.max(0, left))) {

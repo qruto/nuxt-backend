@@ -418,7 +418,7 @@ export type ModerationCtx = Pick<GenericActionCtx<GenericDataModel>, 'runAction'
 
 /** The backend component's storage, as a check reads an upload. */
 interface StorageBytesRef {
-  bytes: FunctionReference<'action', 'internal', { storageId: string }, ArrayBuffer | null>
+  bytes: FunctionReference<'action', 'internal', { storageId: string, userId?: string }, ArrayBuffer | null>
 }
 
 let imagesUncheckedNoticed = false
@@ -587,7 +587,8 @@ export function createModeration(config: { moderation?: ModerationOptions, routi
   /** An image's bytes: an upload in the component's storage first, then a file of the app's own. */
   const readerFor = (ctx: ModerationCtx): ImageReader => async (storageId) => {
     if (storage) {
-      const bytes = await ctx.runAction(storage.bytes, { storageId })
+      const userId = ctx.job?.userId ?? (await ctx.auth?.getUserIdentity())?.subject
+      const bytes = await ctx.runAction(storage.bytes, { storageId, ...(userId ? { userId } : {}) })
       if (bytes) return new Uint8Array(bytes)
     }
     if (!ctx.storage) return null

@@ -1225,6 +1225,14 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
+          "name": "useUpload",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useUploadQueue",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
           "name": "preparePhoto",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
@@ -1692,9 +1700,9 @@
       "kind": "Composables",
       "items": [
         {
-          "name": "103 in all",
+          "name": "105 in all",
           "to": "/docs/reference/nuxt/composables",
-          "label": "103 in all: composables"
+          "label": "105 in all: composables"
         }
       ]
     },
@@ -2047,6 +2055,14 @@
         },
         {
           "name": "useShareLink",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useUpload",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useUploadQueue",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {

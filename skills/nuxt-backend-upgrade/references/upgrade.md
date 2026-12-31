@@ -20,6 +20,15 @@ An app on `0.6` or earlier moves to `0.7.2` first, by the
 After it, run `npx nuxt-backend doctor`, and `npx nuxt-backend init --agents` to refresh the app's
 agent files and skills.
 
+## [An upload belongs to the person who sent it](https://nuxt-backend.dev/docs/operate/releases/upgrade#an-upload-belongs-to-the-person-who-sent-it)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `useUpload(api.backend.generateUploadUrl)` | `useUpload()` | reshaped | its options come first, and `error` is a `BackendError` |
+| `useUploadQueue(api.backend.generateUploadUrl)` | `useUploadQueue()` | reshaped | its options come first; `isRefusal` is gone, as the item says `refused`; `onItemSuccess` is not waited for, so claim the file in `after` |
+| `generateUploadUrl` | `startUpload and finishUpload` | removed | `useUpload()` and `<UploadField>` call both |
+| `upload` | `asUser(t), then its upload()` | removed | `t.upload()` too: a test sends a file as a person |
+
 ## [Accepting an invitation switches workspaces only when asked](https://nuxt-backend.dev/docs/operate/releases/upgrade#accepting-an-invitation-switches-workspaces-only-when-asked)
 
 | Was | Now | Change | Note |

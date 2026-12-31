@@ -2209,7 +2209,7 @@
           "kept": "While the provider suppresses the address; a week after it lifts the suppression."
         },
         "files": {
-          "holds": "The files an account uploaded and the images, videos and audio its jobs generated, with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token).",
+          "holds": "The files an account uploaded and the images, videos and audio its jobs generated, with their owner records (account, workspace, size, type) and quota counts, the uploads it started and has not saved yet, and the share links it turned on (the shared row, never the token).",
           "kept": "Until released by the app or erased; an upload nobody claimed a day."
         },
         "exports": {

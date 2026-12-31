@@ -85,8 +85,8 @@
         "endAnnouncement",
         "ensureReferralCode",
         "exportAccountData",
+        "finishUpload",
         "flagCrime",
-        "generateUploadUrl",
         "getAccessPhase",
         "getAccountDeletion",
         "getAccountExport",
@@ -197,6 +197,7 @@
         "setReferralSharing",
         "setUserRole",
         "startFreePlan",
+        "startUpload",
         "submitContactMessage",
         "subscribePush",
         "sweepSequence",
@@ -580,8 +581,7 @@
         "seedCredits",
         "seedWorkspace",
         "stubBilling",
-        "stubStorage",
-        "upload"
+        "stubStorage"
       ],
       "types": [
         "BackendTest",
@@ -682,6 +682,8 @@
       "useShareLink",
       "useSignInAlerts",
       "useTwoFactor",
+      "useUpload",
+      "useUploadQueue",
       "useUsage",
       "useWaitlist",
       "useWithdrawal",

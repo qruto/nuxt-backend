@@ -79,7 +79,7 @@ async function pick(event: Event) {
 
 The file and the row are saved together. If either is refused, neither is kept.
 
-A function call can send up to 16 MiB. For larger files, a progress bar or a ready-made field, use an [upload URL](/docs/build/data/files/checked-uploads#upload-a-large-file).
+A function call can send up to 16 MiB. For larger files, a progress bar or a ready-made field, [upload it from the browser](/docs/build/data/files/checked-uploads#upload-a-large-file).
 
 ## Who owns a file
 

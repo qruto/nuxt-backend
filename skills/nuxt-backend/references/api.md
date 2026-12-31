@@ -50,6 +50,8 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useWaitlist()` | Join the waitlist, and read a place in it, on markup of your own: the steps `<WaitlistForm>` runs. |
 | `useAdminWaitlist()` | The admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/backend.ts`. |
 | `useShareLink()` | One row's share link: whether it has a live one and since when, read live, and the actions that turn it on (or mint a new one) and off, through `getShareLink`, `enableShareLink` and `revokeShareLink` of `backend/backend.ts`. |
+| `useUpload()` | Send a file to storage from a page, with its progress and a way to stop it: a file of any size, straight from the browser. |
+| `useUploadQueue()` | Send many files to storage, a few at a time, each with its own progress, outcome and retry. |
 | `preparePhoto()` | Make one photo ready to send, in the browser: decoded (a HEIC through `heic-to` when this browser can't open it, loaded only then), turned upright by its EXIF orientation, scaled down to `longEdge`, and re-encoded as `type` (JPEG by default) on a canvas, which keeps the pixels and drops every metadata tag, GPS included. |
 | `isPhotoFile()` | Whether a file picked, dropped or pasted is worth preparing as a photo: an image type other than SVG and GIF, or a HEIC the device left untyped. |
 | `PhotoPrepError()` | A photo `preparePhoto` could not make ready, as the refusal it is: `invalid_input` on `file`, with `reason`. |
@@ -112,7 +114,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `useGiftList()` | The gift lists without their markup: what a person received and sent, with names, dates and states in their language, and every action over `useGifts()`, a cancel behind a recent sign-in. |
 | `useNotificationInbox()` | `<NotificationInbox>` without its markup: the notifications, where the inbox is, the button's name with the unread count in it, and the bindings for a button and a list that open on the browser's own popover. |
 | `useContactForm()` | The contact form without its markup: a name and an address for a visitor, the message alone for a signed-in account (so the same form on a page behind sign-in is a feedback form), the bot check, a honeypot, and the deployment's refusals. |
-| `useUploadField()` | The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL the storage domain mints, then hand the storage id to your `claim`, the first argument, where the deployment checks it. |
+| `useUploadField()` | The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, send it with `useUploadQueue`, then hand its id to your `claim`, the first argument, where the deployment checks it. |
 | `useAiLabel()` | The AI-generated label without its markup: its words, and with a provenance record the details it opens — the models, the date and a link to check the content credentials — as state and bindings. |
 | `useAppShell()` | The app shell without its markup: who is signed in, the links of the account menu, signing out, and the workspace switcher. |
 | `useGate()` | `<Gate>` without its markup: whether the checks it names admit the person, and while they do not, why. |
@@ -274,8 +276,8 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `endAnnouncement` | `backend:endAnnouncement`: a public mutation of email. |
 | `ensureReferralCode` | `backend:ensureReferralCode`: a public mutation of referrals, with the `referrals` key. |
 | `exportAccountData` | `backend:exportAccountData`: a public action of account. |
+| `finishUpload` | `backend:finishUpload`: a public mutation of storage. |
 | `flagCrime` | `backend:flagCrime`: a public mutation of admin, with the `admin.reports` key. |
-| `generateUploadUrl` | `backend:generateUploadUrl`: a public mutation of storage. |
 | `getAccessPhase` | `backend:getAccessPhase`: a public query of access. |
 | `getAccountDeletion` | `backend:getAccountDeletion`: a public query of account. |
 | `getAccountExport` | `backend:getAccountExport`: a public query of account. |
@@ -386,6 +388,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `setReferralSharing` | `backend:setReferralSharing`: a public mutation of referrals, with the `referrals` key. |
 | `setUserRole` | `backend:setUserRole`: an internal mutation of auth. |
 | `startFreePlan` | `backend:startFreePlan`: an internal action of billing, with the `billing` key. |
+| `startUpload` | `backend:startUpload`: a public mutation of storage. |
 | `submitContactMessage` | `backend:submitContactMessage`: a public action of email, with the `email.contact` key. |
 | `subscribePush` | `backend:subscribePush`: a public mutation of notifications. |
 | `sweepSequence` | `backend:sweepSequence`: an internal mutation of email. |
@@ -537,7 +540,6 @@ Types: `AuthConfigOptions`.
 | Export | What it is |
 |---|---|
 | `backendTest()` | Your app under test: a fresh convex-test instance per call, with the `backend` component and every component the scaffolded `convex.config.ts` mounts (the action cache, aggregate, migrations, the billing provider, the rate limiter, workflows and the workpool) registered under the names it mounts them by, and the Agent and RAG components (`agent`, `rag`) when the app installs them. |
-| `upload()` | Send a file into the `backend` component's storage, claimed by nobody, as the browser leaves it after posting to an upload URL, and return its storage id. |
 | `fileExists()` | Whether a file is in the `backend` component's storage, by its storage id: what a test of a deletion, a sweep or an erasure checks. |
 | `stubStorage()` | Answer `fetch` for the files your functions stored, with their bytes and type, as the deployment's storage would: a model handed a photo by URL, or a signed URL's route reading the file, gets the real file under test. |
 | `drain()` | Run every scheduled function to the end, one at a time: storage checks, the job queue and its steps, workflows, deliveries and retries. |

@@ -106,9 +106,10 @@ export const composablesTable = () => factsTable(registeredComposables())
 /** The components' own composables, from `#backend/headless`. */
 export const headlessTable = () => factsTable(headlessComposables())
 
-/** The base module's composables, listed apart. */
+/** The base module's composables an app gets from it, listed apart: a name this package registers is its own. */
 export function baseComposablesList() {
-  return `${codes(baseModuleSurface().composables)}.`
+  const own = new Set(registeredComposables().map(({ name }) => name))
+  return `${codes(baseModuleSurface().composables.filter(name => !own.has(name)))}.`
 }
 
 /** The member names of a composable's `Use<Name>Return` type, what it extends included, when its file names one. */

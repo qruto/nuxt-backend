@@ -86,10 +86,30 @@ export interface MintedShareLink {
   url: string
 }
 
+/** An upload just started: where its file goes, and the id `finishUpload` names it by. */
+export interface StartedUpload {
+  uploadId: string
+  /** The one-time URL the file is sent to. */
+  url: string
+  /** The request's method and headers, as they are. */
+  method: 'POST' | 'PUT'
+  headers: Record<string, string>
+}
+
 /** The functions `backend/backend.ts` deploys. */
 export interface StorageApi {
-  /** A one-time upload URL into the component's storage, for a signed-in account, at the `upload` rate. */
-  generateUploadUrl: RegisteredMutation<'public', Record<string, never>, Promise<string>>
+  /**
+   * Start an upload for a signed-in account, at the `upload` rate: `size` is
+   * the file's, in bytes, and one over `maxSize` is refused before it is sent
+   * (`invalid_input` on `file`).
+   */
+  startUpload: RegisteredMutation<'public', { size: number, type?: string }, Promise<StartedUpload>>
+  /**
+   * Finish an upload once its file was sent, with the storage id the URL
+   * answered: resolves with the file's id, for `storage.claim`. Only the
+   * account that started it finishes it.
+   */
+  finishUpload: RegisteredMutation<'public', { uploadId: string, storageId: string }, Promise<string>>
   /**
    * A file's URL for its owner and the members of its workspace; `null` for anyone else, and while it
    * is checked. Typed with a storage id, as `<StorageImage :get-url>` takes it.
@@ -261,7 +281,7 @@ export interface Storage<DM extends GenericDataModel = GenericDataModel> {
    */
   store: (ctx: StorageWriteCtx, bytes: ArrayBuffer, owner: FileOwner) => Promise<StoredFile>
   /**
-   * Record an upload sent to an upload URL as the owner's: its stored size
+   * Keep an upload for the account that sent it, `owner.userId`: its stored size
    * and the quotas now (`invalid_input` on `file`, `quota_exceeded`), the
    * type check and the stripping next, in the background. `getFileUrl`
    * reads `null` until they ran; a file of a type you do not accept is
@@ -276,16 +296,18 @@ export interface Storage<DM extends GenericDataModel = GenericDataModel> {
    * claim. Never a kept file, anyone's: a claimed or stored id is left as it
    * is, and so is an id with no file. Call it from a mutation or an action,
    * as often as you like: it answers whether bytes went, `false` the second
-   * time. Unclaimed uploads are swept after a day anyway; this frees them now.
+   * time. For a signed-in caller it is their own upload or nothing. Unclaimed
+   * uploads are swept after a day anyway; this frees them now.
    */
   discard: (ctx: StorageWriteCtx, storageId: string | null | undefined) => Promise<boolean>
   /**
    * A file's bytes in an action of yours, an upload not yet claimed
    * included: what a check reads before the upload is kept (`ai.requireSafe`
-   * reads them so). `null` for an id no file has. It checks no owner: read
-   * only what your code decided the caller may send.
+   * reads them so). `null` for an id no file has, and for an upload another
+   * account sent. It checks no owner of a kept file: pass an id read from your
+   * own row.
    */
-  bytes: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runAction'>, storageId: string) => Promise<Uint8Array | null>
+  bytes: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runAction'> & { auth?: Auth }, storageId: string) => Promise<Uint8Array | null>
   /**
    * Accept an upload sent to an upload URL, in an action of yours: your
    * `check`, then the content check (`safety`, your `ai`), then your `keep`,
@@ -358,14 +380,15 @@ type Counters = { files?: string, bytes?: string }
 
 interface StorageRefs {
   storage: {
-    generateUploadUrl: FunctionReference<'mutation', 'internal', Record<string, never>, string>
+    startUpload: FunctionReference<'mutation', 'internal', { userId: string }, { uploadId: string, url: string }>
+    finishUpload: FunctionReference<'mutation', 'internal', { uploadId: string, userId: string, storageId: string }, string | null>
     store: FunctionReference<'mutation', 'internal', { bytes: ArrayBuffer, contentType: string, owner: FileOwner, holder: string, limits: Limits, counters?: Counters }, { storageId: string } | { refused: QuotaRefusal } | { blocked: true }>
-    bytes: FunctionReference<'action', 'internal', { storageId: string }, ArrayBuffer | null>
+    bytes: FunctionReference<'action', 'internal', { storageId: string, userId?: string }, ArrayBuffer | null>
     claim: FunctionReference<'mutation', 'internal', { storageId: string, owner: FileOwner, holder: string, limits: Limits, maxSize: number, check: { accept: string[], strip: boolean }, counters?: Counters }, { size: number } | { invalid: 'missing' | 'claimed' | 'too_large' } | { refused: QuotaRefusal }>
     release: FunctionReference<'mutation', 'internal', { storageId: string }, boolean>
     expire: FunctionReference<'mutation', 'internal', { storageId: string, at: number | null }, boolean>
-    discard: FunctionReference<'mutation', 'internal', { storageId: string }, boolean>
-    unclaimable: FunctionReference<'query', 'internal', { storageId: string }, 'missing' | 'claimed' | null>
+    discard: FunctionReference<'mutation', 'internal', { storageId: string, userId?: string }, boolean>
+    unclaimable: FunctionReference<'query', 'internal', { storageId: string, userId?: string }, 'missing' | 'claimed' | null>
     url: FunctionReference<'query', 'internal', { storageId: string, userId?: string }, string | null>
     served: FunctionReference<'query', 'internal', { storageId: string }, { url: string, contentType: string, size: number } | null>
     isReady: FunctionReference<'query', 'internal', { storageId: string }, boolean>
@@ -414,6 +437,12 @@ function urlSecret(): string {
   return urlSecrets()[0]!
 }
 
+/** Who asks about an upload, for the component to check it is theirs: the signed-in caller; nobody named in a scheduled function, whose app decided already. */
+async function askedBy(ctx: { auth?: Auth }): Promise<{ userId?: string }> {
+  const identity = await ctx.auth?.getUserIdentity()
+  return identity ? { userId: identity.subject } : {}
+}
+
 /** The deployment's HTTP origin, which serves a signed URL. */
 function siteOrigin(): string {
   const site = readEnv('CONVEX_SITE_URL')
@@ -452,8 +481,8 @@ function checkedOptions(options: SetupStorageOptions) {
  * A photo goes to your mutation as bytes, and `store` checks them (size,
  * the type read from the bytes, the quotas), strips an image's hidden
  * data, and keeps it with your row in one transaction. A large file
- * goes to an upload URL (`generateUploadUrl`, behind `useUpload` and
- * `<UploadField>`), and your mutation `claim`s it: the size and the quotas
+ * goes to an upload URL (`startUpload` and `finishUpload`, behind
+ * `useUpload` and `<UploadField>`), and your mutation `claim`s it: the size and the quotas
  * at once, the type and the stripping next.
  *
  * @example
@@ -559,7 +588,7 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
   /** The refusal of an id no claim can take. */
   const unclaimed = (why: 'missing' | 'claimed', from: string) => why === 'claimed'
     ? fileRefusal('upload_claimed', `${from}: this upload was claimed already.`)
-    : fileRefusal('upload_gone', `${from}: no upload has this id (it was never stored here, or the sweep deleted it).`)
+    : fileRefusal('upload_gone', `${from}: this account has no upload with this id (it was never finished here, or the sweep deleted it).`)
 
   const release: Storage<DM>['release'] = async (ctx, storageId) => {
     if (!storageId) return
@@ -568,12 +597,12 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
 
   const discard: Storage<DM>['discard'] = async (ctx, storageId) => {
     if (!storageId) return false
-    return await ctx.runMutation(refs.storage.discard, { storageId })
+    return await ctx.runMutation(refs.storage.discard, { storageId, ...await askedBy(ctx) })
   }
 
   const bytes: Storage<DM>['bytes'] = async (ctx, storageId) => {
     if (!storageId) return null
-    const read = await ctx.runAction(refs.storage.bytes, { storageId })
+    const read = await ctx.runAction(refs.storage.bytes, { storageId, ...await askedBy(ctx) })
     return read ? new Uint8Array(read) : null
   }
 
@@ -586,7 +615,7 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
       // `false` is a refusal as much as a throw: a check that answers it is never read as a pass.
       if (await check?.() === false) throw backendError('invalid_input', { field: 'file' }, '[nuxt-backend] storage.acceptUpload: your check returned false, so the upload is refused.')
       // A kept file, anyone's, is never sent to the classifier: the claim would refuse it anyway, once its verdict was out and paid for.
-      const why = safety ? await ctx.runQuery(refs.storage.unclaimable, { storageId }) : null
+      const why = safety ? await ctx.runQuery(refs.storage.unclaimable, { storageId, ...await askedBy(ctx) }) : null
       if (why) throw unclaimed(why, 'storage.acceptUpload')
       if (safety) await safety.requireSafe(ctx, { images: [storageId] }, { ...about, stage: about?.stage ?? 'upload' })
       return await keep()
@@ -659,17 +688,33 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
 
   // A signed-in account's, read fresh: one deleted or banned since its token was minted is refused.
   // An administrator's visit may upload and share as the person: support work.
-  const generateUploadUrl = fn.mutation('generateUploadUrl', {
+  const startUpload = fn.mutation('startUpload', {
     policy: { access: 'user' },
-    args: {},
-    returns: v.string(),
-    handler: async (ctx) => {
+    args: { size: v.number(), type: v.optional(v.string()) },
+    returns: v.object({ uploadId: v.string(), url: v.string(), method: v.union(v.literal('POST'), v.literal('PUT')), headers: v.record(v.string(), v.string()) }),
+    handler: async (ctx, { size, type }) => {
       const userId = await callerId(ctx)
+      if (size > maxSize) throw fileRefusal('too_large', `startUpload: the file is ${size} bytes and maxSize is ${maxSize}.`)
       if (limiter) {
         const { ok, retryAfter } = await limiter.limit(ctx as never, 'upload', { key: userId })
-        if (!ok) throw backendError('rate_limited', { limit: 'upload', ...(retryAfter === undefined ? {} : { retryAfter }) }, '[nuxt-backend] generateUploadUrl: the upload limit is spent for now.')
+        if (!ok) throw backendError('rate_limited', { limit: 'upload', ...(retryAfter === undefined ? {} : { retryAfter }) }, '[nuxt-backend] startUpload: the upload limit is spent for now.')
       }
-      return ctx.runMutation(refs.storage.generateUploadUrl, {})
+      const upload = await ctx.runMutation(refs.storage.startUpload, { userId })
+      const headers: Record<string, string> = type ? { 'Content-Type': type } : {}
+      return { ...upload, method: 'POST' as const, headers }
+    },
+  })
+
+  const finishUpload = fn.mutation('finishUpload', {
+    policy: { access: 'user' },
+    // The start spent `write` and `upload`: a bucket drained since never loses the file it let through.
+    limit: false,
+    args: { uploadId: v.string(), storageId: v.string() },
+    returns: v.string(),
+    handler: async (ctx, { uploadId, storageId }) => {
+      const fileId = await ctx.runMutation(refs.storage.finishUpload, { uploadId, storageId, userId: await callerId(ctx) })
+      if (!fileId) throw unclaimed('missing', 'finishUpload')
+      return fileId
     },
   })
 
@@ -791,7 +836,7 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
     resolveShareLink,
     revokeShareLink,
     fileRoute,
-    api: { generateUploadUrl, getFileUrl, getShareLink, enableShareLink, revokeShareLink: revokeShareLinkFn } as unknown as StorageApi,
+    api: { startUpload, finishUpload, getFileUrl, getShareLink, enableShareLink, revokeShareLink: revokeShareLinkFn } as unknown as StorageApi,
   }
 }
 

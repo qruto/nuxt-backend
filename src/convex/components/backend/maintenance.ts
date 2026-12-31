@@ -18,7 +18,7 @@ import { AI_COST_RETENTION_MS } from './costs.js'
 import { keepSignedInBefore, KNOWN_DEVICE_RETENTION_MS } from './devices.js'
 import { dropSessionDevices } from './push.js'
 import { LIFTED_SUPPRESSION_RETENTION_MS } from './suppressions.js'
-import { pruneExpired, sweepUnclaimed } from './storage.js'
+import { pruneExpired, sweepUnclaimed, sweepUploads } from './storage.js'
 import { ANNOUNCEMENT_RETENTION_MS, pruneAnnouncements } from './announcements.js'
 import { LIFECYCLE_RUN_RETENTION_MS, pruneLifecycleRuns } from './lifecycle.js'
 import { NOTIFICATION_READ_RETENTION_MS, NOTIFICATION_UNREAD_RETENTION_MS } from '../../email/notifications/rules.js'
@@ -327,12 +327,14 @@ export const MAINTENANCE_TASKS = {
   // Uploads nobody claimed (a closed tab, a claim refused and rolled back),
   // a day after they arrived. Storage is walked in creation order from where
   // the last batch stopped, kept in the task's row, so a kept file is read
-  // once and a backlog spreads over batches.
+  // once and a backlog spreads over batches. The uploads that sent no file go
+  // with them.
   files: async (ctx: MutationCtx, startedAt: number): Promise<Batch> => {
     const row = await ctx.db.query('maintenanceTasks').withIndex('task', q => q.eq('task', 'files')).unique()
     const batch = await sweepUnclaimed(ctx, startedAt - UNCLAIMED_FILE_MS, row?.cursor ?? 0)
     if (row && batch.cursor !== row.cursor) await ctx.db.patch('maintenanceTasks', row._id, { cursor: batch.cursor })
-    return { pruned: batch.pruned, done: batch.done }
+    const uploads = await sweepUploads(ctx, startedAt - UNCLAIMED_FILE_MS)
+    return { pruned: batch.pruned + uploads.pruned, done: batch.done && uploads.done }
   },
 
   // Files the app gave an end (`storage.expire`), once it passed: each

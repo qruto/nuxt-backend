@@ -129,7 +129,7 @@ name, [references/surface.json](references/surface.json) the same as data.
 - `nuxt-backend/app`: `stage`, `forwardEnv`
 - `nuxt-backend/convex.config`
 - `nuxt-backend/auth.config`: `defineAuthConfig`
-- `nuxt-backend/test`: `backendTest`, `upload`
+- `nuxt-backend/test`: `backendTest`, `fileExists`
 - `nuxt-backend/test-utils`: `backendVitest`, `renderEmail`
 - `nuxt-backend/eslint`: `backendEslint`
 <!-- /generated:api -->

@@ -1,10 +1,9 @@
 import { computed, ref, toValue, useId, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
-import { type GenerateUploadUrl, type UploadQueueItem, useUploadQueue } from 'nuxt-convex-module/client'
-import { type BackendError, failureOf, isTransient } from '../../core/utils/backend-error'
+import type { BackendError } from '../../core/utils/backend-error'
 import { defineBindings } from '../../core/utils/bindings'
-import { useBackendNamespace } from '../../core/utils/namespace'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
-import { missingFunction } from '../../core/utils/missing-function'
+import type { UploadApiRefs } from '../utils/upload'
+import { type UploadQueueItem, useUploadQueue } from './use-upload-queue'
 
 /**
  * Where an upload field is: waiting for a file, preparing and sending it,
@@ -20,8 +19,7 @@ export type UploadClaim = (storageId: string) => Promise<unknown>
 
 export interface UseUploadFieldOptions {
   /**
-   * Turn the picked file into what is sent, before an upload URL is asked
-   * for: shrink a photo, re-encode it, strip its metadata. Runs once per
+   * Turn the picked file into what is sent, before its upload starts: shrink a photo, re-encode it, strip its metadata. Runs once per
    * file (a retry sends what it returned) and stops with `signal` when the
    * upload is canceled. A refusal it throws (`backendError(…)`) is the
    * field's, as the claim's is; any other throw is a failure `retry` runs it
@@ -32,8 +30,8 @@ export interface UseUploadFieldOptions {
   accept?: MaybeRefOrGetter<string | undefined>
   /** Copy for this field, over app config and the translations. */
   labels?: MaybeRefOrGetter<LabelGroupOverrides<'upload'> | undefined>
-  /** The upload URL mutation. Default: `generateUploadUrl` of `backend/backend.ts`. */
-  generateUploadUrl?: GenerateUploadUrl
+  /** Override the injected `api.backend`. */
+  api?: UploadApiRefs
   /** Called with the storage id once the claim went through. */
   onClaimed?: (storageId: string) => void
   /** Called with a refusal or a failure. */
@@ -94,9 +92,8 @@ export interface UseUploadFieldReturn {
 
 /**
  * The upload field without its markup: pick a file (by the button or by
- * dropping it), run your `prepare` on it, upload it with the base module's
- * `useUploadQueue` through the upload URL the storage domain mints, then hand
- * the storage id to your `claim`, the first argument, where the deployment
+ * dropping it), run your `prepare` on it, send it with `useUploadQueue`, then
+ * hand its id to your `claim`, the first argument, where the deployment
  * checks it. A refusal
  * (the claim's or `prepare`'s) ends in `refused`, for another file; a
  * failure on the way ends in `error`, which `retry` resumes. State, actions
@@ -122,16 +119,12 @@ export interface UseUploadFieldReturn {
  */
 export function useUploadField(claim: UploadClaim, options: UseUploadFieldOptions = {}): UseUploadFieldReturn {
   const labels = useLabels('upload', () => toValue(options.labels))
-  const generateUploadUrl = options.generateUploadUrl
-    ?? useBackendNamespace<{ generateUploadUrl?: GenerateUploadUrl }>('storage', 'UploadField').generateUploadUrl
   const id = useId() ?? `upload-${Math.random().toString(36).slice(2)}`
   const ids = { label: `${id}-label`, input: `${id}-input`, button: `${id}-button`, status: `${id}-status`, error: `${id}-error` }
 
   const file = ref<File | null>(null)
   const storageId = ref<string | null>(null)
   const error = ref<BackendError | null>(null)
-  /** A field with no upload URL mutation to call: it fails every file with this. */
-  const unusable = ref(false)
   const canceled = ref(false)
   const dragging = ref(false)
   let input: HTMLInputElement | null = null
@@ -144,37 +137,31 @@ export function useUploadField(claim: UploadClaim, options: UseUploadFieldOption
   }
   const settled = (itemId: string) => new Promise<string | null>(resolve => waiting.set(itemId, resolve))
 
-  // The base module's queue, one file at a time: `prepare`, the transfer,
-  // then the claim as its `after` step, so a retry picks up where the file
-  // stopped and a refusal is told from a failure.
-  const queue = generateUploadUrl
-    ? useUploadQueue(generateUploadUrl, {
-        concurrency: 1,
-        ...(options.prepare ? { prepare: (picked: Blob, _item: UploadQueueItem, signal: AbortSignal) => options.prepare!(picked as File, signal) } : {}),
-        after: async (stored) => {
-          await claim(stored)
-        },
-        isRefusal: cause => !isTransient(failureOf(cause)),
-        onItemSuccess: (stored, item) => {
-          if (item.id !== current.value?.id) return
-          storageId.value = stored
-          settle(item.id, stored)
-          options.onClaimed?.(stored)
-        },
-        onItemError: (cause, item) => {
-          // A file canceled or replaced is aborted, which ends it here too.
-          if (item.id !== current.value?.id) return
-          fail(failureOf(cause))
-          settle(item.id, null)
-        },
-      })
-    : null
+  // A queue of one file: `prepare`, the transfer, then the claim as its
+  // `after` step, so a retry picks up where the file stopped and a refusal
+  // is told from a failure.
+  const queue = useUploadQueue({
+    concurrency: 1,
+    ...(options.api ? { api: options.api } : {}),
+    ...(options.prepare ? { prepare: (picked: Blob, _item: UploadQueueItem, signal: AbortSignal) => options.prepare!(picked as File, signal) } : {}),
+    after: stored => claim(stored),
+    onItemSuccess: (stored, item) => {
+      storageId.value = stored
+      settle(item.id, stored)
+      options.onClaimed?.(stored)
+    },
+    onItemError: (failure, item) => {
+      error.value = failure
+      options.onError?.(failure)
+      settle(item.id, null)
+    },
+  })
   /** The field's one file in the queue, or `null` before a pick (and after a cancel). */
-  const current = computed<UploadQueueItem | null>(() => queue?.items.value[0] ?? null)
+  const current = computed<UploadQueueItem | null>(() => queue.items.value[0] ?? null)
 
   const state = computed<UploadFieldState>(() => {
     const item = current.value
-    if (!item) return unusable.value ? 'error' : 'ready'
+    if (!item) return 'ready'
     if (item.status === 'success') return 'done'
     if (item.status === 'error') return item.refused ? 'refused' : 'error'
     return item.stage === 'after' ? 'claiming' : 'uploading'
@@ -182,15 +169,10 @@ export function useUploadField(claim: UploadClaim, options: UseUploadFieldOption
   const progress = computed(() => current.value?.progress ?? 0)
   const busy = computed(() => state.value === 'uploading' || state.value === 'claiming')
 
-  function fail(failure: BackendError) {
-    error.value = failure
-    options.onError?.(failure)
-  }
-
   /** Forget the file in the queue: aborted when it still runs, and its `pick` answered `null`. */
   function forget() {
     const item = current.value
-    if (!item || !queue) return
+    if (!item) return
     queue.remove(item.id)
     settle(item.id, null)
   }
@@ -200,11 +182,6 @@ export function useUploadField(claim: UploadClaim, options: UseUploadFieldOption
     file.value = picked
     error.value = null
     canceled.value = false
-    if (!queue) {
-      unusable.value = true
-      fail(failureOf(missingFunction('generateUploadUrl', '<UploadField>')))
-      return null
-    }
     forget()
     queue.enqueue(picked)
     return settled(current.value!.id)
@@ -215,7 +192,7 @@ export function useUploadField(claim: UploadClaim, options: UseUploadFieldOption
 
   function retry(): Promise<string | null> {
     const item = retryable.value
-    if (!queue || !item) return Promise.resolve(null)
+    if (!item) return Promise.resolve(null)
     error.value = null
     const kept = settled(item.id)
     queue.retry(item.id)
@@ -297,7 +274,7 @@ export function useUploadField(claim: UploadClaim, options: UseUploadFieldOption
     retry: () => ({
       'type': 'button',
       'data-upload': 'retry',
-      // Nothing to send again: a refused file, or a field with no upload URL mutation.
+      // A refused file is not sent again.
       'hidden': !retryable.value || undefined,
       'aria-describedby': ids.error,
       'onClick': () => {
