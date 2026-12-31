@@ -1,5 +1,5 @@
 /**
- * The tools that write: `fix` (`doctor --fix`), `upgrade` and `env_push`,
+ * The tools that write: `fix` (`doctor --fix`) and `env_push`,
  * on the dev deployment and the project. Each plans by default and answers
  * its command's `--dry-run --json` envelope; it writes only when the call
  * says `dry_run: false` and `confirm: true` ({@link writes}), and then
@@ -9,7 +9,6 @@
 import { z } from 'zod'
 import { deploymentOf, envelope } from '../cli/contract'
 import { envPushOutcome } from '../cli/env'
-import { runUpgrade, upgradeEnvelope } from '../cli/upgrade'
 import { diagnose, doctorEnvelope, repair, repairsFor } from '../diagnostics/engine'
 import { runEnvPush } from '../env-push'
 import { capabilityArg, toStderr } from './project'
@@ -29,17 +28,6 @@ export function writeTools(): DevTool[] {
         const repaired = await repair(rootDir, { ...scope, print: toStderr, interactive: false, yes: true })
         const diagnosis = await diagnose(rootDir, repaired.deployedNames === undefined ? scope : { ...scope, deployedNames: repaired.deployedNames })
         return doctorEnvelope(diagnosis, { prod: false, dryRun: false, repairs: repaired.repairs, failedRepairs: repaired.failed })
-      },
-    }),
-    defineTool({
-      name: 'upgrade',
-      title: 'Upgrade',
-      description: 'Upgrade the app to the installed nuxt-backend on the dev deployment: `doctor --fix`\'s repairs of the scaffold, the lock, then the package\'s data migrations. It rewrites none of the app\'s code. With dry_run (the default), the plan as `upgrade --dry-run --json` prints it, the same as upgrade_plan; with dry_run: false and confirm: true, the run as `upgrade --json` prints it.',
-      input: z.object(writeArgs),
-      readOnly: false,
-      run: async (args, { rootDir }) => {
-        const dryRun = !writes(args)
-        return upgradeEnvelope(rootDir, await runUpgrade(rootDir, { dryRun, prod: false, print: toStderr }), false)
       },
     }),
     defineTool({

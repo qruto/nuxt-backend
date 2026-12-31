@@ -159,7 +159,7 @@ const SCAFFOLDED = {
   'auth.config.ts': { owner: MANAGED, finding: 'managed-files' },
   'http.ts': { owner: MANAGED, finding: 'managed-files' },
   'config.generated.ts': { owner: 'Generated: the Nuxt module rewrites it from `nuxt.config` and app config', finding: 'config-file' },
-  'api.lock.json': { owner: 'Generated: `npx nuxt-backend upgrade` rewrites it', finding: 'api-lock' },
+  'api.lock.json': { owner: 'Generated: `npx nuxt-backend doctor --fix` rewrites it', finding: 'api-lock' },
 }
 
 /** Each file the scaffold writes into the functions directory, with its line of {@link SCAFFOLDED}. */

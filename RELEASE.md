@@ -422,11 +422,6 @@ npm only lets you configure Trusted Publishing after a package exists, which it 
   ([website/README.md](./website/README.md#what-deploys)). Check that it built the release commit,
   and that the API reference it serves is the one `pnpm docs:reference` generated for the tag (the
   `API reference drift` CI step guarantees the tree; this checks the deploy).
-- **The upgrade fixture.** Snapshot the starter this release shipped, so the next release's
-  `doctor --fix` is tested against it: `node scripts/upgrade-fixture.mjs <tag> <version>`, point
-  `UPGRADE_BASE` in `test/helpers/upgrade-fixture.ts` at the new label, empty `ADDED_SINCE_BASE`
-  there, and delete the old snapshot. The repair tests in `test/unit/cli-upgrade.test.ts` need nothing: they
-  take a file, a mount and a forward out of their own copy (`DRIFT` there).
 - **Registry.** The package is listed on [nuxt.com/modules](https://nuxt.com/modules) through
   [nuxt/modules](https://github.com/nuxt/modules): `modules/backend.yml` there, kept in sync weekly
   from this repository's `package.json` and the published `dist/module.json` (its `docs` field is

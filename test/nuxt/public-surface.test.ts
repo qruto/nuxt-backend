@@ -470,44 +470,6 @@ function typeNames(file: string): string[] {
   return [...new Set(reachableExports(file).map(candidate => candidate.name))].filter(name => !values.has(name)).sort()
 }
 
-/** The surface 0.7.2 published, per import path. */
-interface Approved { values: string[], types: string[], summary?: string }
-const APPROVED = (JSON.parse(read('test/fixtures/upgrade/0.7.2/surface.json')) as { entrypoints: Record<string, Approved> }).entrypoints
-
-/** The names added since, per import path, with the release. */
-const ADDED: Record<string, string[]> = {
-  'nuxt-backend/billing': ['DIGITAL_CONTENT_CONSENT', 'PLAN_CONSENT'], // 0.8.0
-  'nuxt-backend/email': ['formatPrice'], // 0.8.0
-  'nuxt-backend/_generated/component': ['ComponentApi'], // In 0.7.2 too: `surface.json` leaves out what Convex generates.
-}
-
-/** The names dropped since, per import path, with the release. */
-const REMOVED: Record<string, string[]> = {
-  'nuxt-backend/billing': ['Proration'], // 0.8.0
-}
-
-describe('the approved surface', () => {
-  const specifier = (key: string) => (key === '.' ? packageJson.name : `${packageJson.name}/${key.slice(2)}`)
-  // The functions of `nuxt-backend/api` are frozen by their own snapshot and the lock; the spec lists them as functions.
-  const entries = Object.entries(SNAPSHOTS).filter(([, entry]) => entry.kind !== 'css' && entry.entry !== './api')
-
-  it('covers every entry', () => {
-    expect(entries.map(([key]) => specifier(key)).filter(path => !APPROVED[path])).toEqual([])
-    expect(Object.keys(APPROVED).filter(path => path !== `${packageJson.name}/api` && !entries.some(([key]) => specifier(key) === path))).toEqual([])
-  })
-
-  it.each(entries)('%s exports what was approved, name for name', (key, { exports: values = [], types = [] }) => {
-    const path = specifier(key)
-    const approved = APPROVED[path]!
-    const live = [...values, ...types]
-    const promised = [...approved.values, ...approved.types, ...ADDED[path] ?? []].filter(name => !REMOVED[path]?.includes(name))
-    expect(live.filter(name => !promised.includes(name)).sort(), 'exported, never approved').toEqual([])
-    expect(promised.filter(name => !live.includes(name)).sort(), 'approved, not exported').toEqual([])
-    expect(values.filter(name => approved.types.includes(name)), 'a value where a type was approved').toEqual([])
-    expect(types.filter(name => approved.values.includes(name)), 'a type where a value was approved').toEqual([])
-  })
-})
-
 describe('entry export names', () => {
   it.each(Object.entries(SNAPSHOTS).filter(([, entry]) => entry.kind !== 'css'))('%s exports the types its snapshot holds', (key, { source, types = [] }) => {
     expect(ratchet(typeNames(join(root, source)), types, NEXT[key]?.types)).toEqual([])

@@ -2,8 +2,8 @@
  * The developer MCP server (`npx nuxt-backend mcp`): one stdio server for
  * the coding agent that builds the app. A few tools over the diagnostics
  * engine, the provider interface and the commands, each answering its
- * command's `--json` envelope: what state the project is in, what an
- * upgrade would do, what billing differs, the dev inbox, and the docs. It
+ * command's `--json` envelope: what state the project is in, what
+ * billing differs, the dev inbox, and the docs. It
  * runs on the developer's machine and acts on the deployment the project
  * points at. A tool that writes plans by default, and writes only when its
  * call says `dry_run: false` and `confirm: true`; `--prod` lists none.
@@ -30,8 +30,8 @@ export function developerMcpInstructions(prod: boolean): string {
   return [
     `The developer MCP server of a nuxt-backend app${prod ? ', reading production: no tool that writes is listed' : ', on its dev deployment and the providers\' test modes'}.`,
     'Each tool answers its command\'s --json envelope: `{ schema, ok, command, version, dryRun, deployment, data, errors, next }`.',
-    'Read: `check` (types, tests and setup in one run: call it before saying that a change works), `doctor` (findings and each capability\'s state), `capabilities` (the states alone), `upgrade_plan` (what `upgrade` would do), `billing_check` (the provider against the catalog), `inbox` (the dev deployment\'s sign-in codes) and `docs` (search with `query`, read with `path`).',
-    ...prod ? [] : ['Write: `fix` (`doctor --fix`), `upgrade` and `env_push`. Each plans by default; call it with dry_run: false and confirm: true only once the person has seen the plan and agreed.'],
+    'Read: `check` (types, tests and setup in one run: call it before saying that a change works), `doctor` (findings and each capability\'s state), `capabilities` (the states alone), `billing_check` (the provider against the catalog), `inbox` (the dev deployment\'s sign-in codes) and `docs` (search with `query`, read with `path`).',
+    ...prod ? [] : ['Write: `fix` (`doctor --fix`) and `env_push`. Each plans by default; call it with dry_run: false and confirm: true only once the person has seen the plan and agreed.'],
   ].join('\n')
 }
 
@@ -51,12 +51,11 @@ function resultOf(value: unknown): CallToolResult {
 const refused = (message: string): CallToolResult => ({ content: [{ type: 'text', text: message }], isError: true })
 
 /**
- * Whether a tool acts on what this version of the package holds: its
- * templates, its migrations, its env names. After an update a server still
- * running the old version would plan the old upgrade, and write the old
- * files back.
+ * Whether a tool writes what this version of the package holds: its
+ * templates, its env names. After an update a server still running the old
+ * version would write the old files back.
  */
-const actsAsVersion = (tool: DevTool): boolean => !tool.readOnly || tool.name === 'upgrade_plan'
+const actsAsVersion = (tool: DevTool): boolean => !tool.readOnly
 
 /** The server, its tools wired, not yet connected to a transport. */
 export function createDeveloperMcpServer({ rootDir, prod, docs = docsClient() }: DeveloperMcpOptions): { server: McpServer, close: () => Promise<void> } {

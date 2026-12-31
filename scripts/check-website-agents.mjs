@@ -22,8 +22,8 @@
 //   itself, with every alias and short link, straight to its target, the
 //   query kept (server/middleware/docs-redirects.ts, no route rule).
 // - A missing twin answers 404 in Markdown, listing where to look next.
-// - The skills index lists every skill; the manifest and the rename map are
-//   the core skill's own files; the site's MCP server card describes the
+// - The skills index lists every skill; the manifest is the core skill's
+//   own file; the site's MCP server card describes the
 //   docs MCP, and the site itself serves no `/mcp`; and the old public
 //   demo's /playground leads to the page that runs it locally.
 // - The docs MCP (website/shared/docs-mcp.ts): the docs host's MCP server
@@ -75,14 +75,11 @@ const CONTENT = 'website/content'
 /** Where the site serves the core skill's files (the skills route of nuxt-agent-discovery). */
 const CORE_SKILL_FILES = `/.well-known/skills/${CORE_SKILL.name}`
 
-/** The public-surface manifest and the rename map: the core skill's files, as the site serves them. */
-export const MANIFESTS = {
-  surface: `${CORE_SKILL_FILES}/references/surface.json`,
-  renames: `${CORE_SKILL_FILES}/references/renames.json`,
-}
+/** The public-surface manifest: the core skill's file, as the site serves it. */
+export const MANIFEST = `${CORE_SKILL_FILES}/references/surface.json`
 
 /** The documents the Markdown 404 points an agent at: the ones this site adds to the module's own. */
-export const NOT_FOUND_LINKS = ['/llms.txt', '/sitemap.md', MANIFESTS.surface, MANIFESTS.renames, DOCS_MCP_PAGE]
+export const NOT_FOUND_LINKS = ['/llms.txt', '/sitemap.md', MANIFEST, DOCS_MCP_PAGE]
 
 /**
  * llms.txt's sections, in order: the homepage and the full-docs file
@@ -358,22 +355,20 @@ async function checkSkills({ get, fail }) {
 }
 
 /**
- * The manifest and the rename map: the core skill's own files. A live site
- * may have been built from another commit, so there each only has to be
- * one of the package's generated files.
+ * The manifest: the core skill's own file. A live site may have been built
+ * from another commit, so there it only has to be a generated file of the
+ * package's.
  */
-async function checkManifests({ get, fail, root, live }) {
-  for (const [name, path] of Object.entries(MANIFESTS)) {
-    const response = await get(path)
-    if (response.status !== 200 || !type(response).startsWith('application/json')) {
-      fail(`${path} answered ${response.status} ${type(response)}`)
-      await response.body?.cancel()
-      continue
-    }
-    const served = JSON.stringify(await response.json())
-    const own = JSON.stringify(JSON.parse(readFileSync(join(root, `skills/nuxt-backend/references/${name}.json`), 'utf8')))
-    if (live ? !served.startsWith('{"$comment":') : served !== own) fail(`${path} is not skills/nuxt-backend/references/${name}.json`)
+async function checkManifest({ get, fail, root, live }) {
+  const response = await get(MANIFEST)
+  if (response.status !== 200 || !type(response).startsWith('application/json')) {
+    fail(`${MANIFEST} answered ${response.status} ${type(response)}`)
+    await response.body?.cancel()
+    return
   }
+  const served = JSON.stringify(await response.json())
+  const own = JSON.stringify(JSON.parse(readFileSync(join(root, 'skills/nuxt-backend/references/surface.json'), 'utf8')))
+  if (live ? !served.startsWith('{"$comment":') : served !== own) fail(`${MANIFEST} is not skills/nuxt-backend/references/surface.json`)
 }
 
 /** The JSON-RPC call an MCP client opens with. */
@@ -422,7 +417,6 @@ export const DOCS_MCP_CALLS = [
   { name: 'get-env-var', arguments: { name: 'AUTH_SECRET' }, holds: answer => answer.required === 'Required' && answer.checkedBy?.includes('auth-secret'), says: 'returns the env table\'s row' },
   { name: 'get-composable', arguments: { name: 'useCredits()' }, holds: answer => answer.name === 'useCredits' && answer.api?.endsWith('/docs/reference/api/composables#usecredits'), says: 'returns the composable with its API page' },
   { name: 'get-component', arguments: { name: '<PricingTable>' }, holds: answer => answer.name === 'PricingTable' && answer.entry?.includes('## `<PricingTable>`'), says: 'returns the family page\'s section' },
-  { name: 'get-upgrade-guide', arguments: {}, holds: answer => answer.guide?.endsWith('/docs/operate/releases/upgrade') && Array.isArray(answer.sections) && answer.total === answer.sections.reduce((sum, section) => sum + section.names, 0), says: 'lists the Upgrade page\'s sections' },
 ]
 
 /** A JSON-RPC call to the docs MCP: its HTTP response, and the body as JSON when it is. */
@@ -622,7 +616,7 @@ export async function checkSurfaces(origin, { live = false, root = process.cwd()
   await checkRedirects(context)
   await checkNotFound(context)
   await checkSkills(context)
-  await checkManifests(context)
+  await checkManifest(context)
   await checkNoSiteMcpAndPlayground(context)
   await checkDocsMcp(context)
   await checkAssistant(context)
@@ -638,7 +632,7 @@ async function main() {
     console.error(`Agent surfaces of ${origin ?? 'the built site'}: ${failures.length} failed\n${failures.map(line => `  ✗ ${line}`).join('\n')}`)
     process.exit(1)
   }
-  console.log(`Agent surfaces of ${origin ?? 'the built site'}: llms.txt and every link on it, the twins' headers, the homepage's twin, sitemap.md, the redirects, the Markdown 404, the skills, the manifest, the rename map, the MCP card and no /mcp on the site, the docs MCP and its card, and the docs assistant answer as they promise.`)
+  console.log(`Agent surfaces of ${origin ?? 'the built site'}: llms.txt and every link on it, the twins' headers, the homepage's twin, sitemap.md, the redirects, the Markdown 404, the skills, the manifest, the MCP card and no /mcp on the site, the docs MCP and its card, and the docs assistant answer as they promise.`)
 }
 
 if (import.meta.main) await main()

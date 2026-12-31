@@ -5,13 +5,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { addEmailTemplate, closeMatches, eject, ejectables, ejectedFiles, rewriteImports, sourceOf } from '../../src/cli/eject'
 import { packagedFunctions } from '../../src/api-lock'
 import { CommandFailure } from '../../src/cli/failure'
-import { ejectedChanges, formatEjected } from '../../src/cli/upgrade/ejected'
+import { ejectedChanges, formatEjected } from '../../src/cli/ejected'
 import { packageVersion } from '../../src/dirs'
 import { pageFile } from '../../src/pages'
 import { UI_PARTS } from '../../src/ui/registry'
 
 // `nuxt-backend eject`: the packaged source copied into an app, stamped
-// with the version, and `upgrade`'s view of it later.
+// with the version, and `eject --diff`'s view of it later.
 
 let root: string
 const version = packageVersion()
@@ -67,7 +67,7 @@ describe('eject', () => {
     expect((await eject(root, 'AdminWorkspaceDrawer')).written).toEqual(['app/components/AdminWorkspaceDrawer.vue'])
     expect((await eject(root, 'AdminUserDrawer', { force: true })).written).toEqual(['app/components/AdminUserDrawer.vue'])
     expect(read('app/components/admin.css')).toBe('/* the app\'s own */\n')
-    // upgrade diffs the family's stylesheet against the package's, not the part's own.
+    // eject --diff compares the family's stylesheet against the package's, not the part's own.
     expect(sourceOf(root, { target: 'AdminUserDrawer', version, file: 'app/components/admin.css' })).toBe('src/runtime/auth/components/admin/admin.css')
     expect(sourceOf(root, { target: 'PricingPlanCard', version, file: 'app/components/PricingPlanCard.css' })).toBe('src/runtime/billing/components/PricingPlanCard.css')
   })
@@ -292,7 +292,7 @@ describe('the helpers eject is built on', () => {
   })
 })
 
-describe('upgrade and the ejected files', () => {
+describe('eject --diff and the ejected files', () => {
   it('finds each ejected file by its stamp', async () => {
     await eject(root, 'PricingPlanCard')
     await eject(root, 'email:invite')
@@ -307,7 +307,7 @@ describe('upgrade and the ejected files', () => {
       const current = readFileSync(join(import.meta.dirname, '../..', path), 'utf8')
       return at === version ? current : current.replace('data-pricing="plan"', 'data-pricing="card"')
     }
-    const changes = await ejectedChanges(root, { source, diff: true })
+    const changes = await ejectedChanges(root, { source })
     expect(changes).toHaveLength(1)
     expect(changes[0]).toMatchObject({ target: 'PricingPlanCard', file: 'app/components/PricingPlanCard.vue', from: '0.0.1', to: version, changes: 1 })
     expect(changes[0]!.diff).toContain('-    data-pricing="card"')
