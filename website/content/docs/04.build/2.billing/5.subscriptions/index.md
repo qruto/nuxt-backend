@@ -42,7 +42,7 @@ const { errorMessage } = useLabels('settings')
 </template>
 ```
 
-A subscription starts with a [checkout](/docs/build/billing/subscriptions/checkout). Only the owner and the admins of a workspace can change it ([Who may buy](/docs/build/billing/setup#who-may-buy-for-a-workspace)).
+A subscription starts with a [checkout](/docs/build/billing/subscriptions/checkout). Only the billing managers of a workspace can change it ([Who may buy](/docs/build/billing/setup#who-may-buy-for-a-workspace)).
 
 ## The billing section of /settings
 

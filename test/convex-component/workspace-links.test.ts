@@ -11,6 +11,7 @@ import { setupAuth } from '#hub/auth'
 import { setupEmail } from '#hub/email'
 import { getBackendError } from '#hub/errors'
 import { INVITE_LINK_TTL, INVITE_LINK_USES, WORKSPACE_MEMBERS_MAX } from '#hub/constants'
+import { OWN_RANKS } from '../../src/convex/core/roles'
 import { formatAuthSecret } from '../../src/convex/core/secrets'
 import { workspaceReads } from '../../src/convex/auth/workspace-functions'
 
@@ -44,7 +45,7 @@ function workspaceApp(workspaces: WorkspaceOptions = {}) {
     ownerChanged: async (_ctx, { entityId, from }) => void heard.push(`billed ${entityId} ${from}`),
   })
   const access = setupAccess(components as never, { phases: ['invite-only', 'public'], audit, workspaceInvitations: 2, workspaceLinks: workspaces.inviteLink !== false })
-  const reads = workspaceReads(components as never)
+  const reads = workspaceReads(components as never, OWN_RANKS)
   const { getInviteLink, createInviteLink, revokeInviteLink, previewInviteLink, joinWorkspace, transferWorkspace } = auth
   return backendTest(defineSchema({}), {
     './_generated/api.js': () => Promise.resolve({}),
@@ -157,7 +158,7 @@ describe('a workspace\'s invite link', () => {
     expect(await member.query(getInviteLink, {})).toBeNull()
     expect(await t.query(getInviteLink, {})).toBeNull()
     for (const change of [createInviteLink, revokeInviteLink]) {
-      expect(await refusalOf(member.mutation(change, {}))).toMatchObject({ code: 'forbidden', reason: 'workspace_role' })
+      expect(await refusalOf(member.mutation(change, {}))).toMatchObject({ code: 'forbidden', reason: 'permission' })
       expect(await refusalOf(t.mutation(change, {}))).toMatchObject({ code: 'unauthenticated' })
     }
     const stale = await asUser(t, { email: 'stale@acme.dev', workspace: workspaceId, workspaceRole: 'admin', signedInAt: Date.now() - HOUR })
@@ -377,7 +378,7 @@ describe('handing a workspace over', () => {
     const [handed] = (await linus.query(listWorkspaceActivity, { paginationOpts: { numItems: 20, cursor: null } }))!.page
     expect(handed).toMatchObject({ type: 'workspace.transferred', subject: { id: linus.userId } })
     // Not theirs to hand over again, on a token that still says owner.
-    expect(await refusalOf(grace.mutation(transferWorkspace, { memberId: await memberId(t, workspaceId, linus.userId) }))).toMatchObject({ code: 'forbidden', reason: 'workspace_role' })
+    expect(await refusalOf(grace.mutation(transferWorkspace, { memberId: await memberId(t, workspaceId, linus.userId) }))).toMatchObject({ code: 'forbidden', reason: 'permission' })
   })
 
   test('keeps the link of the owner who stays on as an admin', async () => {
@@ -392,7 +393,7 @@ describe('handing a workspace over', () => {
     const { workspaceId, grace, ada } = await acme()
     const linus = await person(t, workspaceId, 'admin', 'linus@acme.dev')
     const [own, his] = [await memberId(t, workspaceId, grace.userId), await memberId(t, workspaceId, linus.userId)]
-    expect(await refusalOf(linus.mutation(transferWorkspace, { memberId: his }))).toMatchObject({ code: 'forbidden', reason: 'workspace_role' })
+    expect(await refusalOf(linus.mutation(transferWorkspace, { memberId: his }))).toMatchObject({ code: 'forbidden', reason: 'permission' })
     const stale = await asUser(t, { email: 'stale@acme.dev', workspace: workspaceId, workspaceRole: 'owner', signedInAt: Date.now() - HOUR })
     expect(await refusalOf(stale.mutation(transferWorkspace, { memberId: his }))).toMatchObject({ code: 'reauthentication_required' })
     const elsewhere = await memberId(t, ada.workspaceId!, ada.userId)

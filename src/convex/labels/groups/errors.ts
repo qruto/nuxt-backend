@@ -13,7 +13,9 @@ const ERROR_LABELS = {
   // The same refusal of a sign-in, when the ban ends: the minute, in UTC.
   forbidden_banned_until: 'This account is banned until {date}.',
   forbidden_not_member: 'You\'re not a member of this workspace.',
-  forbidden_not_billing_manager: 'Only the workspace\'s owner and admins manage its billing.',
+  forbidden_permission: 'Your role in this workspace doesn\'t allow this. Ask its owner or an admin.',
+  forbidden_not_billing_manager: 'Your role in this workspace doesn\'t include its billing. Ask its owner or an admin.',
+  forbidden_beyond_own_role: 'You can give or take away only what your own role can do.',
   forbidden_impersonating: 'An administrator acting as this account can\'t do this.',
   forbidden_admin_target: 'You can\'t do this to an administrator\'s account.',
   // A sandbox deployment, and a preview with a public dev inbox: administrators use a passkey. The admin page shows it too.
@@ -74,6 +76,10 @@ const ERROR_LABELS = {
   invalid_input_link_expired: 'This invite link has expired. Ask for a new one.',
   invalid_input_link_used_up: 'Every place on this invite link is taken. Ask for a new one.',
   invalid_input_memberId: 'Choose another member of this workspace.',
+  invalid_input_role_name: 'Give the role a name of up to 40 characters.',
+  invalid_input_role_name_taken: 'Another role has that name.',
+  invalid_input_too_many_roles: 'This workspace has as many roles as it can have.',
+  invalid_input_role_in_use: 'Someone still has this role, or is invited with it. Give them another one first.',
   invalid_input_twoFactorCode: 'That code isn\'t right. Check your authenticator app and try again.',
   invalid_input_backup_code: 'That backup code isn\'t right, or it was used already.',
   invalid_input_two_factor_expired: 'That sign-in took too long. Start again with a new sign-in code.',

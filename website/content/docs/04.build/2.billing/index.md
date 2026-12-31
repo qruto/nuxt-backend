@@ -60,7 +60,7 @@ If you can't decide, start with one of the [ready catalogs](/docs/build/billing/
 
 ## Who pays
 
-The workspace pays. Its members share one plan and one balance, and only its owner and admins can buy. For an app people buy for themselves, let [each person pay](/docs/build/billing/setup#bill-each-person) instead. The price never depends on the number of members.
+The workspace pays. Its members share one plan and one balance, and only its owner, admins and [other billing managers](/docs/build/billing/setup#who-may-buy-for-a-workspace) can buy. For an app people buy for themselves, let [each person pay](/docs/build/billing/setup#bill-each-person) instead. The price never depends on the number of members.
 
 ## How it works
 

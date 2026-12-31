@@ -61,9 +61,9 @@ const LIFETIME: Pack[] = [
 ]
 // Two workspaces share a name, so only their slugs tell their rows apart.
 const WORKSPACES = [
-  { id: 'ws1', name: 'Personal', slug: 'personal', logo: null, createdAt: 1, role: 'owner' },
-  { id: 'ws2', name: 'Acme', slug: 'acme', logo: null, createdAt: 2, role: 'owner' },
-  { id: 'ws3', name: 'Acme', slug: 'acme-labs', logo: null, createdAt: 3, role: 'owner' },
+  { id: 'ws1', name: 'Personal', slug: 'personal', logo: null, createdAt: 1, role: 'owner', roleName: null, permissions: ['billing:manage'] },
+  { id: 'ws2', name: 'Acme', slug: 'acme', logo: null, createdAt: 2, role: 'owner', roleName: null, permissions: ['billing:manage'] },
+  { id: 'ws3', name: 'Acme', slug: 'acme-labs', logo: null, createdAt: 3, role: 'owner', roleName: null, permissions: ['billing:manage'] },
 ]
 // Who is in it: the person, its owner, and two an owner may change.
 const MEMBERS = [
@@ -375,6 +375,28 @@ const organization = {
   transfer: vi.fn(never),
   leave: vi.fn(never),
 }
+/** The one role the active workspace made, and what the person may do in it: everything, for one who manages the plan. */
+const workspaceRoles = {
+  roles: computed(() => [{ id: 'role-1', name: 'Bookkeeper', permissions: ['billing:manage'], members: 0, invitations: 0 }]),
+  permissions: computed(() => [{ name: 'billing:manage', label: 'Manage the plan', role: 'admin' }, { name: 'members:manage', label: 'Manage the members', role: 'admin' }]),
+  assignable: computed(() => ['member', 'admin', 'role-1']),
+  max: computed(() => 20),
+  nameOf: (role: string) => ({ 'role-1': 'Bookkeeper', 'owner': 'Owner', 'admin': 'Admin' })[role] ?? 'Member',
+  create: vi.fn(never),
+  update: vi.fn(never),
+  remove: vi.fn(never),
+  isLoading: computed(() => false),
+  isReady: computed(() => true),
+  isPending: computed(() => false),
+  error: computed(() => null),
+}
+const permissions = {
+  can: () => world.canManage.value,
+  permissions: computed(() => []),
+  isLoading: computed(() => false),
+  isReady: computed(() => true),
+  error: computed(() => null),
+}
 /** The active workspace's invite link, working. */
 const inviteLink = {
   link: computed(() => ({ state: 'active', token: 'link-token', uses: 2, maxUses: 25, expiresAt: Date.parse('2099-01-31T12:00:00.000Z'), createdBy: 'u1' })),
@@ -573,6 +595,7 @@ const API_KEYS: ApiKey[] = ['Website', 'Website shop'].map((name, index) => ({
 const apiKeys = {
   keys: world.apiKeys,
   permissions: computed(() => [{ name: 'strips:read', label: 'Read strips' }]),
+  assignable: computed(() => ['strips:read']),
   canManage: computed(() => world.canManage.value && world.apiKeys.value !== undefined),
   max: computed(() => 50),
   maxDays: computed(() => 365),
@@ -849,7 +872,7 @@ const sourceQuestion = {
 }
 
 /** Every action a component can start, each a mock: a second press of a busy button must call none of them. */
-const ACTIONS = [notifications, billing, credits, auth, admin, organization, inviteLink, orders, usage, gifts, loginFlow, waitlistFlow, consents, emailChange, passkeys, sessions, reauthentication, sourceQuestion, connectedApps]
+const ACTIONS = [notifications, billing, credits, auth, admin, organization, workspaceRoles, inviteLink, orders, usage, gifts, loginFlow, waitlistFlow, consents, emailChange, passkeys, sessions, reauthentication, sourceQuestion, connectedApps]
   .flatMap(composable => Object.entries(composable as Record<string, unknown>))
   .concat([['checkoutLink', checkoutLink], ['portalSession', portalSession], ['submitContact', submitContact], ['completeOnboarding', completeOnboarding], ['dismissActivation', dismissActivation], ['joinWorkspace', joinWorkspace], ['answerConnection', answerConnection]])
   .filter((entry): entry is [string, ReturnType<typeof vi.fn>] => vi.isMockFunction(entry[1]))
@@ -871,6 +894,8 @@ vi.mock('../../src/runtime/auth/composables/use-return-path', () => ({ useReturn
 // The auth client a passkey form loads before the tap: nothing to load here.
 vi.mock('../../src/runtime/auth/utils/passkey-prompt', () => ({ preparePasskeyPrompt: () => {} }))
 vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({ useWorkspace: () => organization }))
+vi.mock('../../src/runtime/auth/composables/use-permissions', () => ({ usePermissions: () => permissions }))
+vi.mock('../../src/runtime/auth/composables/use-workspace-roles', () => ({ useWorkspaceRoles: () => workspaceRoles }))
 vi.mock('../../src/runtime/auth/composables/use-workspace-invite-link', () => ({ useWorkspaceInviteLink: () => inviteLink }))
 vi.mock('../../src/runtime/billing/composables/use-orders', () => ({ useOrders: () => orders }))
 vi.mock('../../src/runtime/billing/composables/use-usage', () => ({ useUsage: () => usage }))

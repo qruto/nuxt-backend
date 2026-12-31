@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/api"
-description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, admitApiKey, admitEmails and 178 more."
+description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, admitApiKey, admitEmails and 182 more."
 kind: reference
 navigation:
   title: "nuxt-backend/api"
@@ -39,10 +39,12 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `createInvite`: a public mutation of access.
 - `createInviteLink`: a public mutation of auth.
 - `createPortal`: a public action of billing, with the `billing` key.
+- `createWorkspaceRole`: a public mutation of auth.
 - `decideAppeal`: a public mutation of admin, with the `admin.reports` key.
 - `decideReport`: a public mutation of admin, with the `admin.reports` key.
 - `declineConnection`: a public mutation of agents, with the `agents` key.
 - `declineWaitlist`: a public mutation of waitlist.
+- `deleteWorkspaceRole`: a public mutation of auth.
 - `disconnectApp`: a public mutation of agents, with the `agents` key.
 - `dismissActivation`: a public mutation of events.
 - `dismissAnnouncement`: a public mutation of email.
@@ -130,6 +132,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `listSignInAlerts`: a public query of auth.
 - `listUsageEvents`: a public action of billing, with the `billing` key.
 - `listWorkspaceActivity`: a public query of events.
+- `listWorkspaceRoles`: a public query of auth.
 - `markNotificationsRead`: a public mutation of notifications.
 - `noteWaitlist`: a public mutation of waitlist.
 - `pauseSubscription`: a public action of billing, with the `billing` key.
@@ -191,5 +194,6 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `unsubscribePush`: a public mutation of notifications.
 - `updateApiKey`: a public mutation of apiKeys, with the `apiKeys` key.
 - `updateProfile`: a public mutation of auth.
+- `updateWorkspaceRole`: a public mutation of auth.
 - `withdraw`: a public action of billing, with the `billing` key.
 - `withdrawConsent`: a public mutation of account.

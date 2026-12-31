@@ -100,7 +100,7 @@ async function withUrls(ctx: QueryCtx, strip: Doc<'strips'>) {
 }
 
 /** What a `member` function knows of its caller. */
-type Caller = { user: { id: string }, workspace: { role: string } }
+type Caller = { user: { id: string }, workspace: { permissions: string[] } }
 
 /** The strips a page shows, each with its panels' URLs. */
 async function withPanels(ctx: QueryCtx & Caller, strips: Doc<'strips'>[]) {
@@ -111,9 +111,9 @@ async function withPanels(ctx: QueryCtx & Caller, strips: Doc<'strips'>[]) {
   })))
 }
 
-/** Whether the caller may delete a strip of their workspace: its author may, and so may the workspace's owners and administrators. */
+/** Whether the caller may delete a strip of their workspace: its author may, and so may anyone whose role allows it (`permissions` in backend.ts). */
 function canDelete({ user, workspace }: Caller, strip: Doc<'strips'>): boolean {
-  return strip.authorId === user.id || workspace.role.split(',').some(role => role === 'owner' || role === 'admin')
+  return strip.authorId === user.id || workspace.permissions.includes('strips:delete')
 }
 
 // A strip starts from an idea, the author's own or one the page suggests.

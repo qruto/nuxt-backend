@@ -297,6 +297,10 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   'backend:joinWorkspace': owned => ({ token: owned.inviteLink }),
   // A membership nobody has: past every gate, nothing changes hands.
   'backend:transferWorkspace': () => ({ memberId: 'member_probe' }),
+  'backend:createWorkspaceRole': () => ({ name: 'Bookkeeper', permissions: [] }),
+  // A role the workspace never made: past every gate, nothing changes.
+  'backend:updateWorkspaceRole': () => ({ id: 'role-probe', name: 'Bookkeeper', permissions: [] }),
+  'backend:deleteWorkspaceRole': () => ({ id: 'role-probe' }),
   'backend:listAdminUsers': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
   'backend:listAdminModerationFlags': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
   'backend:getModerationStatement': owned => ({ flagId: owned.optIn!.flagId }),
@@ -469,8 +473,8 @@ const RULE_REASONS: Record<string, readonly string[]> = {
  * some other reason never passes for the rule it probes: a signed-out
  * caller is `unauthenticated` (or the auth component's own
  * `ConvexError("Unauthenticated")` from `getAuthUser`), a member who
- * manages no billing `not_billing_manager` or lacks the function's workspace
- * role `workspace_role`, and a removed one `not_member`,
+ * manages no billing `not_billing_manager` or whose role lacks the function's
+ * permission `permission`, and a removed one `not_member`,
  * someone else's id `invalid_input` on that id, `not_found`, or `forbidden` as not
  * theirs, and every other rule its own `forbidden` reason.
  */
@@ -480,7 +484,7 @@ function refusedByRule(probe: Probe, rule: string, error: unknown): boolean {
   if (rule === 'recent') return refusal?.code === 'reauthentication_required'
   if (rule === 'owned' && refusal?.code === 'invalid_input') return OWNED_FIELDS.includes(refusal.data.field ?? '')
   if (rule === 'owned' && refusal?.code === 'not_found') return true
-  const reasons = rule === 'manage' ? (probe === 'otherUser' ? ['not_billing_manager', 'workspace_role'] : ['not_member']) : RULE_REASONS[rule] ?? []
+  const reasons = rule === 'manage' ? (probe === 'otherUser' ? ['not_billing_manager', 'permission'] : ['not_member']) : RULE_REASONS[rule] ?? []
   return refusal?.code === 'forbidden' && reasons.includes(refusal.data.reason ?? '')
 }
 
@@ -542,6 +546,8 @@ const PAST_THE_GATE: Record<string, string[]> = {
   'backend:replyToInbox': ['id'],
   // The membership is nobody's: past every gate, nothing changes hands.
   'backend:transferWorkspace': ['memberId'],
+  'backend:updateWorkspaceRole': ['id'],
+  'backend:deleteWorkspaceRole': ['id'],
   // The id names no entry: past every gate, nothing is noted.
   'backend:noteWaitlist': ['id'],
 }

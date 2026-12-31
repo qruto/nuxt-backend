@@ -68,15 +68,6 @@ export const RESERVED_CLAIMS: readonly string[] = [
   'middle_name', 'nickname', 'profile', 'picture', 'website', 'gender', 'birthdate', 'zoneinfo', 'locale',
   'address', 'updated_at',
 ]
-/**
- * The workspace roles that manage its billing: buy, change or cancel the
- * plan, open the portal, read orders and invoices. Any other member reads
- * the plan and spends the credits. The server checks it on every billing
- * call, and `getBilling` reports it for `useBilling().canManage`.
- */
-export const BILLING_MANAGER_ROLES: readonly string[] = ['owner', 'admin']
-/** The roles that run a workspace: they invite people, make and close its invite link, and change its name. */
-export const WORKSPACE_MANAGER_ROLES: readonly string[] = ['owner', 'admin']
 /** The most members a workspace takes: the member list is read whole. */
 export const WORKSPACE_MEMBERS_MAX = 1000
 /** How long a workspace's invite link works unless `auth.workspaces.inviteLink.expiresIn` says otherwise: 7 days. */

@@ -1,12 +1,13 @@
 import { v } from 'convex/values'
 import type { InviteStatus } from '../../access/tickets.js'
 import { vInviteStatus } from '../../access/validators.js'
-import { vJoinedWorkspace, vWorkspaceInfo, vWorkspaceMember, vWorkspacesView } from '../../auth/validators.js'
-import { WORKSPACE_MANAGER_ROLES, WORKSPACE_MEMBERS_MAX } from '../../core/constants.js'
+import { vMadeRole, vWorkspaceInfo, vWorkspaceInvitation, vWorkspaceMember, vWorkspacesView } from '../../auth/validators.js'
+import { WORKSPACE_MEMBERS_MAX } from '../../core/constants.js'
 import { hasAnyRole } from '../../core/policy.js'
 import type { Doc } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { accountOf, isBanned } from './people.js'
+import { madeOf, memberHolds } from './roles.js'
 
 /**
  * What the organization plugin has no route for: a workspace's invite link,
@@ -38,13 +39,13 @@ async function workspaceById(ctx: QueryCtx, workspaceId: string): Promise<typeof
 
 /**
  * A link's state as whoever holds it meets it. It works while the person
- * who made it runs the workspace: `revoked` once they left, lost the role
- * or were banned, whatever else is true of it.
+ * who made it may let people in: `revoked` once they left, lost
+ * `members:manage` or were banned, whatever else is true of it.
  */
 export async function linkStatus(ctx: QueryCtx, link: Doc<'workspaceInviteLinks'>, now: number): Promise<InviteStatus> {
   const maker = await accountOf(ctx, link.createdBy)
   const member = maker && !isBanned(maker, now) ? await membership(ctx, link.workspaceId, link.createdBy) : null
-  if (!member || !hasAnyRole(member.role, WORKSPACE_MANAGER_ROLES)) return 'revoked'
+  if (!member || !await memberHolds(ctx, member, 'members:manage')) return 'revoked'
   if (link.expiresAt <= now) return 'expired'
   return link.uses >= link.maxUses ? 'used-up' : 'valid'
 }
@@ -196,11 +197,16 @@ export const role = query({
 /** The most workspaces of one account a read returns. */
 const WORKSPACES_READ = 200
 
-async function workspacesOf(ctx: QueryCtx, userId: string): Promise<Array<typeof vJoinedWorkspace.type>> {
+/** A workspace, and the role an account has in it. */
+const vJoined = v.object({ ...vWorkspaceInfo.fields, role: v.string(), made: vMadeRole })
+
+/** The workspaces an account is in, the `active` one among them however many there are. */
+async function workspacesOf(ctx: QueryCtx, userId: string, active?: Doc<'member'> | null): Promise<Array<typeof vJoined.type>> {
   const rows = await ctx.db.query('member').withIndex('userId', q => q.eq('userId', userId)).take(WORKSPACES_READ)
+  if (active && !rows.some(({ _id }) => _id === active._id)) rows.push(active)
   const found = await Promise.all(rows.map(async (row) => {
     const workspace = await workspaceById(ctx, row.organizationId)
-    return workspace ? [{ ...workspace, role: row.role }] : []
+    return workspace ? [{ ...workspace, role: row.role, made: await madeOf(ctx, row.organizationId, row.role) }] : []
   }))
   return found.flat()
 }
@@ -208,7 +214,7 @@ async function workspacesOf(ctx: QueryCtx, userId: string): Promise<Array<typeof
 /** The workspaces an account is in, with its role in each, the first it joined first. */
 export const list = query({
   args: { userId: v.string() },
-  returns: v.array(vJoinedWorkspace),
+  returns: v.array(vJoined),
   handler: async (ctx, { userId }) => workspacesOf(ctx, userId),
 })
 
@@ -216,42 +222,49 @@ const invitationView = ({ _id, organizationId, email, role, expiresAt, inviterId
   ({ id: _id, workspaceId: organizationId, email, role: role ?? 'member', expiresAt, inviterId })
 
 /**
- * The workspace's open invitations, as a member with `role` may see them.
- * An invitation's id lets in whoever opens it, so only those who invite see
- * any, and only an owner one that makes an owner: Better Auth's own rule.
+ * The workspace's open invitations, for a member who manages the members.
+ * An invitation's id lets in whoever opens it, so nobody else sees any, and
+ * the app leaves out each that gives more than the member's own role holds:
+ * it knows which of its permissions a built-in role has.
  */
-async function invitationsOf(ctx: QueryCtx, workspaceId: string, role: string): Promise<Array<ReturnType<typeof invitationView>>> {
-  if (!hasAnyRole(role, WORKSPACE_MANAGER_ROLES)) return []
-  const open = await ctx.db.query('invitation').withIndex('organizationId_status', q => q.eq('organizationId', workspaceId).eq('status', 'pending')).take(WORKSPACE_MEMBERS_MAX)
-  return open.map(invitationView).filter(invitation => hasAnyRole(role, ['owner']) || !hasAnyRole(invitation.role, ['owner']))
+async function invitationsOf(ctx: QueryCtx, joined: Doc<'member'>): Promise<Array<ReturnType<typeof invitationView> & { made: typeof vMadeRole.type }>> {
+  if (!await memberHolds(ctx, joined, 'members:manage')) return []
+  const open = await ctx.db.query('invitation').withIndex('organizationId_status', q => q.eq('organizationId', joined.organizationId).eq('status', 'pending')).take(WORKSPACE_MEMBERS_MAX)
+  return Promise.all(open.map(invitationView).map(async invitation => ({ ...invitation, made: await madeOf(ctx, invitation.workspaceId, invitation.role) })))
 }
 
-/** The open invitations sent to an account's address, once it is verified, with the name of each workspace. */
-async function invitationsTo(ctx: QueryCtx, userId: string): Promise<Array<ReturnType<typeof invitationView> & { workspaceName: string }>> {
+/** The open invitations sent to an account's address, once it is verified, with the name of each workspace, and of the role where the workspace made it. */
+async function invitationsTo(ctx: QueryCtx, userId: string): Promise<Array<ReturnType<typeof invitationView> & { workspaceName: string, roleName: string | null }>> {
   const account = await accountOf(ctx, userId)
   if (!account?.emailVerified) return []
   const open = await ctx.db.query('invitation').withIndex('email_status', q => q.eq('email', account.email.toLowerCase()).eq('status', 'pending')).take(WORKSPACES_READ)
   const found = await Promise.all(open.map(async (row) => {
     const workspace = await workspaceById(ctx, row.organizationId)
-    return workspace ? [{ ...invitationView(row), workspaceName: workspace.name }] : []
+    const invitation = invitationView(row)
+    return workspace ? [{ ...invitation, workspaceName: workspace.name, roleName: (await madeOf(ctx, invitation.workspaceId, invitation.role))?.name ?? null }] : []
   }))
   return found.flat()
 }
 
 /**
  * What an account sees of its workspaces, in one read: each it is in with
- * its role there, the members and open invitations of the active one, and
- * the invitations it has not answered. `current` is `null` without an active
- * workspace, and for one the account is not, or no longer, in.
+ * its role there (`made` for one the workspace made), the members and open
+ * invitations of the active one, and the invitations it has not answered.
+ * `current` is `null` without an active workspace, and for one the account
+ * is not, or no longer, in.
  */
 export const overview = query({
   args: { userId: v.string(), activeId: v.union(v.null(), v.string()) },
-  returns: vWorkspacesView,
+  returns: v.object({
+    workspaces: v.array(vJoined),
+    current: v.union(v.null(), v.object({ id: v.string(), members: v.array(vWorkspaceMember), invitations: v.array(v.object({ ...vWorkspaceInvitation.fields, made: vMadeRole })) })),
+    received: vWorkspacesView.fields.received,
+  }),
   handler: async (ctx, { userId, activeId }) => {
     const joined = activeId === null ? null : await membership(ctx, activeId, userId)
     return {
-      workspaces: await workspacesOf(ctx, userId),
-      current: joined && { id: joined.organizationId, members: await membersOf(ctx, joined.organizationId), invitations: await invitationsOf(ctx, joined.organizationId, joined.role) },
+      workspaces: await workspacesOf(ctx, userId, joined),
+      current: joined && { id: joined.organizationId, members: await membersOf(ctx, joined.organizationId), invitations: await invitationsOf(ctx, joined) },
       received: await invitationsTo(ctx, userId),
     }
   },

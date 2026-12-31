@@ -6,6 +6,7 @@ import type { EntityCreatedListener, EntityDeletionGuard } from './entities.js'
 import type { AccessGate } from '../access/tickets.js'
 import type { BackendPaths } from '../core/paths.js'
 import type { AuthGuests } from './guest-claim.js'
+import type { RoleReads } from './workspace-roles.js'
 
 export { readEnv } from '../core/delivery.js'
 
@@ -75,6 +76,8 @@ export interface AuthRuntime<DM extends GenericDataModel = GenericDataModel> {
   suppressed?: SuppressionCheck
   /** What a workspace's slug becomes, and whether it is free: one another workspace has or had is not. */
   acceptSlug?: AcceptSlug
+  /** What a workspace's roles hold, and their names. */
+  roleReads?: RoleReads
   /** Closes a workspace's invite link, once a member is taken out. */
   closeInviteLink?: (ctx: AuthMutationCtx, workspaceId: string) => Promise<unknown>
   /** The account's known devices: a new one is alerted. */

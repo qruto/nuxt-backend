@@ -193,6 +193,15 @@ describe('the workspace switcher', () => {
     shell.unmount()
   })
 
+  it('names a role the workspace made', async () => {
+    backend.state.workspaces[0]!.role = 'role-1'
+    backend.state.workspaces[0]!.roles = [{ id: 'role-1', name: 'Bookkeeper', permissions: ['billing:manage'], members: 1, invitations: 0 }]
+    const shell = await mountSuspended(AppShell, { slots: { brand } })
+    await flushPromises()
+    expect(shell.find('[data-shell="workspace"]').text().replace(/\s+/g, ' ').trim()).toBe('Personal personal Bookkeeper Current')
+    shell.unmount()
+  })
+
   it('switches the active workspace and says it did', async () => {
     const shell = await mountSuspended(AppShell, { slots: { brand } })
     await flushPromises()

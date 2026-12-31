@@ -44,7 +44,8 @@ describe('<AccessDenied>', () => {
   it('words the rule the person failed, and names who is signed in', () => {
     const text = (props: Record<string, unknown>) => mount(AccessDenied, { props }).find('[data-access="reason"]').text()
     expect(text({ error: denied('role') })).toContain('doesn\'t have the access this page needs')
-    expect(text({ error: denied('workspace') })).toContain('Your role in this workspace')
+    expect(text({ error: denied('workspace') })).toContain('for the members of a workspace')
+    expect(text({ error: denied('permission') })).toContain('Your role in this workspace')
     expect(text({ error: denied('banned') })).toBe('This account is banned.')
     // A 403 of the app's own, and the reason prop over the error's.
     expect(text({ error: { statusCode: 403 } })).toContain('doesn\'t have the access this page needs')

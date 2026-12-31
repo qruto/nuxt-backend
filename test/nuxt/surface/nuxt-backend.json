@@ -84,7 +84,9 @@
       "PhotoPrepError",
       "useUsage",
       "useWorkflowStatus",
-      "useWorkspaceInviteLink"
+      "useWorkspaceInviteLink",
+      "usePermissions",
+      "useWorkspaceRoles"
     ],
     "headless": [
       "useAuthForm",
@@ -239,6 +241,7 @@
       "AdminWorkspaceDrawer",
       "AccountMenu",
       "WorkspaceMembers",
+      "WorkspaceRoles",
       "WorkspaceSwitcher",
       "OnboardingProfile",
       "OnboardingWorkspace",

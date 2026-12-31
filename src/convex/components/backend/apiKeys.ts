@@ -194,14 +194,19 @@ export const create = mutation({
  * one that person knows, and the new maker must not bring it back. The key
  * itself gets a new end with its new secret (`expiresAt`, or none), and a new
  * maker: whoever replaced it is the one person who has read what works now.
+ *
+ * That person is handed all the key may do, so a key that may do something
+ * in `withheld`, what their own role doesn't hold, stays as it is
+ * (`beyond`).
  */
 export const replace = mutation({
-  args: { workspaceId: v.string(), id: v.string(), secret: vSecret, overlap: v.number(), by: v.string(), expiresAt: v.optional(v.number()), makerPays: v.boolean() },
-  returns: v.union(v.object({ name: v.string() }), v.null()),
-  handler: async (ctx, { workspaceId, id, secret, overlap, by, expiresAt, makerPays }) => {
+  args: { workspaceId: v.string(), id: v.string(), secret: vSecret, overlap: v.number(), by: v.string(), expiresAt: v.optional(v.number()), makerPays: v.boolean(), withheld: v.array(v.string()) },
+  returns: v.union(v.object({ name: v.string() }), v.object({ refused: v.literal('beyond') }), v.null()),
+  handler: async (ctx, { workspaceId, id, secret, overlap, by, expiresAt, makerPays, withheld }) => {
     const now = Date.now()
     const key = await keyOf(ctx, workspaceId, id)
     if (!key || !isLive(key, now)) return null
+    if (key.permissions.some(permission => withheld.includes(permission))) return { refused: 'beyond' as const }
     // Never past the end the key had: the new end is for the new secret alone.
     const until = await isStopped(ctx, key, makerPays, now) ? now : Math.min(now + overlap, key.expiresAt ?? Infinity)
     const secrets = await secretsOf(ctx, key._id)

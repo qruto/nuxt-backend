@@ -172,6 +172,18 @@ describe('getAdminUser', () => {
     }
   })
 
+  test('names a role a workspace made, for the account, its member and an invitation to it', async () => {
+    const root = await asUser(t, { role: 'admin', workspace: false })
+    const team = await seedWorkspace(t, { name: 'Acme' })
+    const create = (model: string, data: Record<string, unknown>) => t.mutation(components.backend.adapter.create, { input: { model, data: { organizationId: team, createdAt: Date.now(), ...data } } } as never)
+    await create('organizationRole', { role: 'role-made', name: 'Editor', permissions: ['strips:publish'], permission: '{}' })
+    const ada = await asUser(t, { email: 'ada@example.com', workspace: team, workspaceRole: 'role-made' })
+    await create('invitation', { email: 'new@example.com', role: 'role-made', status: 'pending', expiresAt: 1, inviterId: ada.userId })
+    const named = { role: 'role-made', roleName: 'Editor' }
+    expect((await root.query(getAdminUser, { userId: ada.userId }))?.workspaces).toMatchObject([{ name: 'Acme', ...named }])
+    expect(await root.query(getAdminWorkspace, { workspaceId: team })).toMatchObject({ members: [{ userId: ada.userId, ...named }], invitations: [named] })
+  })
+
   test('says when an account has more sessions than it lists', async () => {
     const root = await asUser(t, { role: 'admin', workspace: false })
     const ada = await asUser(t, { email: 'ada@example.com' })
@@ -208,7 +220,7 @@ describe('workspaces', () => {
     expect(detail?.workspace).toMatchObject({ id: team, name: 'Acme' })
     expect(detail?.members).toEqual([
       expect.objectContaining({ userId: owner.userId, email: 'grace@example.com', role: 'owner', administrator: false }),
-      expect.objectContaining({ userId: other.userId, role: 'member', administrator: true }),
+      expect.objectContaining({ userId: other.userId, role: 'member', roleName: null, administrator: true }),
     ])
     expect(detail?.invitations).toEqual([expect.objectContaining({ email: 'new@example.com', role: 'member' })])
   })

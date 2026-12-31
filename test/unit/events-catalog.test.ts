@@ -30,6 +30,7 @@ const WRITE_POINTS = [
   'src/convex/auth/audit.ts',
   'src/convex/auth/devices.ts',
   'src/convex/auth/workspace-functions.ts',
+  'src/convex/auth/workspace-roles.ts',
   'src/convex/auth/admin/webhooks.ts',
   'src/convex/core/authorization.ts',
   'src/convex/flags/index.ts',

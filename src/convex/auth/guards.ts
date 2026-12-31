@@ -21,6 +21,7 @@ import { holdSessionEnds } from './session-end.js'
 import { endTrustAfterRoute } from './trusted-devices.js'
 import { FIRST_FACTOR_ROUTES, REAUTHENTICATION_PLUGIN_ID } from './two-factor.js'
 import { announceLeaving, assertSwitchesToOwn, checkSlug, keepWorkspace, reopenWorkspace } from './workspaces.js'
+import { assertGivesOwnRights, nameInvitedRole } from './workspace-roles.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter } from './runtime.js'
 import { canReceive, logsOtp, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
 import { backendError, refusalResponse } from '../core/errors.js'
@@ -126,6 +127,9 @@ const IMPERSONATION_FIELDS: Readonly<Record<string, readonly string[]>> = {
  *   (`emailAndPassword.enabled`). On a passwordless app they would email
  *   reset codes to any registered address, outside every limit, and set a
  *   password on the account.
+ * - The organization plugin's own role routes. A workspace's roles are made
+ *   by the package's functions, which know the app's permissions
+ *   (`createWorkspaceRole`).
  */
 export function disabledRoutes(options: BetterAuthOptions): string[] {
   return [
@@ -135,6 +139,7 @@ export function disabledRoutes(options: BetterAuthOptions): string[] {
     '/delete-user/callback',
     '/change-email',
     ...(options.emailAndPassword?.enabled ? [] : [...RESET_CODE_PATHS, RESET_PASSWORD_PATH]),
+    ...['create', 'delete', 'list', 'get', 'update'].map(action => `/organization/${action}-role${action === 'list' ? 's' : ''}`),
   ]
 }
 
@@ -457,7 +462,11 @@ const ROUTE_CHECKS: Readonly<Record<string, {
       if (policy.invitations && typeof email === 'string') assertDeliverable(runtime, email, 'invitation')
       return true
     },
+    then: givesOwnRights,
   },
+  // Who runs the workspace changes only by someone who may do as much.
+  '/organization/update-member-role': { then: givesOwnRights },
+  '/organization/remove-member': { then: givesOwnRights },
   // The new address, then the current address's code, before the code to
   // the new address goes out. The gate answers for an address the caller
   // typed, so the caller's own bucket is spent before it is asked: every
@@ -528,6 +537,11 @@ const ROUTE_CHECKS: Readonly<Record<string, {
       if (userId) await assertNotSoleOwner(guarded, userId)
     },
   },
+}
+
+/** Nobody gives, changes or takes away a workspace role that holds more than their own ({@link assertGivesOwnRights}). */
+async function givesOwnRights<DM extends GenericDataModel>({ runtime, ctx, request }: Guarded<DM>): Promise<void> {
+  if (runtime.roleReads) await assertGivesOwnRights(runtime.roleReads, ctx, request)
 }
 
 /**
@@ -1055,6 +1069,7 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         stableUserHandle(ctx as never)
         markAdministrator(ctx as never, policy.administrators)
         hideSessionTokens(ctx as never)
+        await nameInvitedRole(runtime, ctx)
         await releaseRecoverySession(ctx as never)
         await endTrustAfterRoute(ctx as never)
         await recordRouteEvent(runtime, ctx)

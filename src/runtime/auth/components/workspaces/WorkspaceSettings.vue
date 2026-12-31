@@ -3,7 +3,7 @@ import { onBeforeUnmount, ref, useId, watch } from 'vue'
 import type { BackendLabels, LabelOverrides } from '../../../core/composables/use-labels'
 import type { PricingInterval } from '../../../billing/composables/use-pricing'
 import { useWorkspaceSettings } from '../../composables/use-workspace-settings'
-import type { Workspace, WorkspaceInvitation } from '../../composables/use-workspace'
+import type { WorkspaceInfo, WorkspaceInvitation } from '../../composables/use-workspace'
 import ConfirmDialog from '../../../core/components/ConfirmDialog.vue'
 import type { ConfirmFn } from '../../../core/utils/confirmation'
 import { provideWorkspaceSettingsContext, type WorkspaceSettingsSection, type WorkspaceSettingsSlots } from './workspace-settings'
@@ -11,17 +11,19 @@ import type { BackendError } from '../../../core/utils/backend-error'
 
 /**
  * Lists, creates and switches workspaces (`WorkspaceList`), manages the
- * members (`WorkspaceMembers`), the invite link (`WorkspaceInviteLink`) and
- * the plan (`WorkspaceBilling`), and tops up credits (`WorkspaceCredits`).
+ * members (`WorkspaceMembers`), the invite link (`WorkspaceInviteLink`),
+ * the workspace's own roles (`WorkspaceRoles`) and the plan
+ * (`WorkspaceBilling`), and tops up credits (`WorkspaceCredits`).
  * The active workspace is what billing charges, so switching workspaces
  * switches the subscription. The members section has the roles and the
  * invitations by email. A person can also hand the workspace over there, or
- * leave it. Letting people in, or changing who runs it, asks for a recent
- * sign-in. The plan section shows what the plan includes and what its state
+ * leave it. The roles section is for whoever manages the roles: a role is a
+ * name and what it lets its holder do. Letting people in, or changing what
+ * they may do, asks for a recent sign-in. The plan section shows what the plan includes and what its state
  * calls for: a trial's end, a failed payment, a pause, a cancellation or a
  * scheduled change. A person can switch plan or billing period, seeing first
  * when it applies, pause for one to three months, or cancel in one step. An
- * app without billing shows the workspaces and the members alone.
+ * app without billing shows no plan and no credits.
  *
  * A failed payment is updated in the portal, a pause can be resumed, and a
  * cancellation or a scheduled change can be undone. Style it by its
@@ -39,10 +41,10 @@ const props = withDefaults(defineProps<{
   pricingPath?: string
   /** Copy for this component, over `appConfig.backend.labels.settings` and the translations. */
   labels?: LabelOverrides<BackendLabels['settings']>
-}>(), { sections: () => ['workspaces', 'members', 'billing', 'credits'], confirm: undefined, pricingPath: undefined, labels: undefined })
+}>(), { sections: () => ['workspaces', 'members', 'roles', 'billing', 'credits'], confirm: undefined, pricingPath: undefined, labels: undefined })
 
 const emit = defineEmits({
-  'workspace-created': (_workspace: Workspace) => true,
+  'workspace-created': (_workspace: WorkspaceInfo) => true,
   'workspace-switched': (_id: string) => true,
   'member-invited': (_invitation: WorkspaceInvitation) => true,
   /** The workspace was handed over to this member (the member row's id). */
@@ -103,7 +105,7 @@ const settings = useWorkspaceSettings({
   onToppedUp: key => emit('topped-up', key),
   onError: error => emit('error', error),
 })
-const { workspace, inviteLink, billing, credits, sections: shown, context, message, pending, statusText, confirmation } = settings
+const { workspace, inviteLink, permissions, roles, billing, credits, sections: shown, context, message, pending, statusText, confirmation } = settings
 const { t } = settings.labels
 
 watch([() => workspace.current.value?.id, focusTarget], ([current, target]) => {
@@ -153,6 +155,16 @@ provideWorkspaceSettingsContext({
         <WorkspaceInviteLink
           v-if="context.canManageMembers"
           :invite-link="inviteLink"
+        />
+      </slot>
+      <slot
+        v-else-if="name === 'roles' && context.canManageRoles"
+        name="roles"
+        v-bind="context"
+      >
+        <WorkspaceRoles
+          :roles="roles"
+          :permissions="permissions"
         />
       </slot>
       <slot

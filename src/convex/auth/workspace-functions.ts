@@ -1,14 +1,15 @@
 import type { FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
 import { v } from 'convex/values'
 import { inviteHash, inviteLinkToken, type InviteStatus, rederived } from '../access/tickets.js'
-import { type CallerCtx, identityOf } from '../core/caller.js'
-import { INVITE_LINK_TTL, INVITE_LINK_USES, WORKSPACE_MANAGER_ROLES } from '../core/constants.js'
+import { identityOf } from '../core/caller.js'
+import { INVITE_LINK_TTL, INVITE_LINK_USES } from '../core/constants.js'
 import { backendError } from '../core/errors.js'
-import { callerId, type PackagedBuilders } from '../core/packaged.js'
-import type { AdapterFindOne } from '../core/policy.js'
+import { activeWorkspaceId, callerId, type PackagedBuilders } from '../core/packaged.js'
+import { type AdapterFindOne, createAccessReads } from '../core/policy.js'
+import { OWN_RANKS, type PermissionRanks, permissionsHeld } from '../core/roles.js'
 import { authSecrets, liveSecrets } from '../core/secrets.js'
 import type { AuthRuntime } from './runtime.js'
-import type { AuthSetupComponents, InviteLink, InviteLinkOptions, InviteLinkPreview, OwnerChanged, WorkspaceInfo, WorkspaceMember, WorkspaceOptions, WorkspacesView } from './types.js'
+import type { AuthSetupComponents, InviteLink, InviteLinkOptions, InviteLinkPreview, JoinedWorkspace, OwnerChanged, ReceivedInvitation, WorkspaceInfo, WorkspaceInvitation, WorkspaceMember, WorkspaceOptions, WorkspacesView } from './types.js'
 import { vInviteLink, vInviteLinkPreview, vWorkspacesView } from './validators.js'
 import { guardRefusal } from './workspaces.js'
 
@@ -19,6 +20,19 @@ import { guardRefusal } from './workspaces.js'
 // hashed here, where the auth secret is.
 
 interface StoredLink { tokenHash: string, createdBy: string, createdAt: number, expiresAt: number, maxUses: number, uses: number, status: InviteStatus }
+
+/** What a role the workspace made is called and holds. */
+interface MadeRole { name: string, permissions: string[] }
+
+/** A workspace an account is in, as the component reads it. */
+type JoinedRow = WorkspaceInfo & { role: string, made: MadeRole | null }
+
+/** Everything a role lets its holder do: a built-in one, or `made` by the workspace. */
+const holds = (ranks: PermissionRanks, role: string, made: MadeRole | null) => permissionsHeld(role, new Set(made?.permissions), ranks)
+
+/** The workspaces an account is in, with what it may do in each. */
+const joinedOf = (rows: JoinedRow[], ranks: PermissionRanks): JoinedWorkspace[] =>
+  rows.map(({ made, ...workspace }) => ({ ...workspace, roleName: made?.name ?? null, permissions: holds(ranks, workspace.role, made) }))
 
 /** The component's workspace functions, as the auth domain calls them. */
 interface WorkspaceRefs {
@@ -31,11 +45,15 @@ interface WorkspaceRefs {
   get: FunctionReference<'query', 'internal', { workspaceId: string }, WorkspaceInfo | null>
   members: FunctionReference<'query', 'internal', { workspaceId: string }, WorkspaceMember[]>
   role: FunctionReference<'query', 'internal', { workspaceId: string, userId: string }, string | null>
-  list: FunctionReference<'query', 'internal', { userId: string }, Array<WorkspaceInfo & { role: string }>>
-  overview: FunctionReference<'query', 'internal', { userId: string, activeId: string | null }, WorkspacesView>
+  list: FunctionReference<'query', 'internal', { userId: string }, JoinedRow[]>
+  overview: FunctionReference<'query', 'internal', { userId: string, activeId: string | null }, {
+    workspaces: JoinedRow[]
+    current: { id: string, members: WorkspaceMember[], invitations: Array<WorkspaceInvitation & { made: MadeRole | null }> } | null
+    received: ReceivedInvitation[]
+  }>
 }
 
-const refsOf = (components: AuthSetupComponents): WorkspaceRefs => (components.backend as unknown as { workspaces: WorkspaceRefs }).workspaces
+export const workspaceRefs = (components: Pick<AuthSetupComponents, 'backend'>): WorkspaceRefs => (components.backend as unknown as { workspaces: WorkspaceRefs }).workspaces
 
 /** The shortest life of an invite link: an hour. A length meant in seconds falls under it. */
 const MIN_LINK_TTL = 60 * 60 * 1000
@@ -66,21 +84,18 @@ interface WorkspaceFunctionDeps<DM extends GenericDataModel> {
   components: AuthSetupComponents
   fn: PackagedBuilders
   options: WorkspaceOptions<DM> | undefined
+  /** Every permission of the app, with the lowest built-in role that holds it; the package's alone by default. */
+  ranks?: PermissionRanks
   runtime: Omit<AuthRuntime<DM>, 'ctx'>
   ownerChanged?: OwnerChanged
-}
-
-/** The caller's active workspace, which the `member` policy let them into. */
-async function activeWorkspaceId(ctx: CallerCtx): Promise<string> {
-  return (await identityOf(ctx) as unknown as { activeOrganizationId: string }).activeOrganizationId
 }
 
 /** The refusal of a link that lets nobody in, on the token it was opened with. */
 const deadLink = (status: InviteStatus) => backendError('invalid_input', { field: 'inviteLink', ...(status === 'expired' || status === 'used-up' ? { reason: status === 'expired' ? 'link_expired' : 'link_used_up' } : {}) }, `[nuxt-backend] joinWorkspace: the invite link is ${status}.`)
 
 /** The packaged functions of a person's workspaces, a workspace's invite link and its transfer. */
-export function workspaceFunctions<DM extends GenericDataModel>({ components, fn, options, runtime, ownerChanged }: WorkspaceFunctionDeps<DM>) {
-  const refs = refsOf(components)
+export function workspaceFunctions<DM extends GenericDataModel>({ components, fn, options, ranks = OWN_RANKS, runtime, ownerChanged }: WorkspaceFunctionDeps<DM>) {
+  const refs = workspaceRefs(components)
   const findOne = (components.backend as unknown as { adapter: { findOne: AdapterFindOne } }).adapter.findOne
   const { inviteLink = {}, canInvite } = options ?? {}
   const rule = inviteLink === false ? null : { expiresIn: inviteLink.expiresIn ?? INVITE_LINK_TTL, maxUses: inviteLink.maxUses ?? INVITE_LINK_USES }
@@ -97,7 +112,7 @@ export function workspaceFunctions<DM extends GenericDataModel>({ components, fn
     return null
   }
 
-  /** The link as its workspace's managers read it. One its maker can no longer vouch for, or whose secret retired, lets nobody in: it reads as none. */
+  /** The link as whoever manages the members reads it. One its maker can no longer vouch for, or whose secret retired, lets nobody in: it reads as none. */
   const linkView = async (link: StoredLink | null, workspaceId: string): Promise<InviteLink> => {
     const token = link && link.status !== 'revoked' ? await rederived(liveSecrets(authSecrets()), secret => inviteLinkToken(secret, workspaceId, link.createdAt), link.tokenHash) : null
     if (!link || !token) return { state: 'none' }
@@ -105,24 +120,36 @@ export function workspaceFunctions<DM extends GenericDataModel>({ components, fn
     return { state: link.status === 'expired' || link.status === 'used-up' ? link.status : 'active', token, uses, maxUses, expiresAt, createdBy }
   }
 
-  // The caller's workspaces, who is in the active one, and the invitations
-  // waiting for an answer. The active one is the token's, as every other
-  // function reads it, so the page and its data are always about the same
-  // workspace. `null` to a caller signed out.
+  // The caller's workspaces with what they may do in each, who is in the
+  // active one, and the invitations waiting for an answer: a page shows and
+  // hides by it, and the functions behind it check again. An invitation that
+  // gives more than their own role holds is not theirs to send, cancel or
+  // see. The active one is the token's, as every other function reads it, so
+  // the page and its data are always about the same workspace. `null` to a
+  // caller signed out.
   const getWorkspaces = fn.query('getWorkspaces', {
     policy: { access: 'user' },
     args: {},
     returns: v.union(vWorkspacesView, v.null()),
     handler: async (ctx): Promise<WorkspacesView | null> => {
-      const { activeOrganizationId } = await identityOf(ctx) as unknown as { activeOrganizationId?: string | null }
-      return await ctx.runQuery(refs.overview, { userId: await callerId(ctx), activeId: activeOrganizationId ?? null })
+      const { workspaces: rows, current, received } = await ctx.runQuery(refs.overview, { userId: await callerId(ctx), activeId: await activeWorkspaceId(ctx) ?? null })
+      const workspaces = joinedOf(rows, ranks)
+      const own = workspaces.find(({ id }) => id === current?.id)?.permissions ?? []
+      return {
+        workspaces,
+        current: current && {
+          ...current,
+          invitations: current.invitations.flatMap(({ made, ...invitation }) => invitation.role === 'member' || holds(ranks, invitation.role, made).every(permission => own.includes(permission)) ? [invitation] : []),
+        },
+        received,
+      }
     },
   })
 
-  // The workspace's invite link, for its owners and admins in person: whoever
-  // reads the token can let people in. `null` to anyone else.
+  // The workspace's invite link, for whoever manages its members, in person:
+  // whoever reads the token can let people in. `null` to anyone else.
   const getInviteLink = fn.query('getInviteLink', {
-    policy: { access: 'member', roles: WORKSPACE_MANAGER_ROLES, sensitive: true },
+    policy: { access: 'member', permission: 'members:manage', sensitive: true },
     args: {},
     returns: v.union(vInviteLink, v.null()),
     handler: async (ctx): Promise<InviteLink | null> => {
@@ -136,7 +163,7 @@ export function workspaceFunctions<DM extends GenericDataModel>({ components, fn
   // recent sign-in, as an invitation by email does. A shorter life or fewer
   // people than the app's own limits is the caller's to choose.
   const createInviteLink = fn.mutation('createInviteLink', {
-    policy: { access: 'member', roles: WORKSPACE_MANAGER_ROLES, recentSignIn: true },
+    policy: { access: 'member', permission: 'members:manage', recentSignIn: true },
     args: { expiresIn: v.optional(v.number()), maxUses: v.optional(v.number()) },
     returns: vInviteLink,
     handler: async (ctx, asked): Promise<InviteLink> => {
@@ -161,7 +188,7 @@ export function workspaceFunctions<DM extends GenericDataModel>({ components, fn
   // Closing the link lets nobody new in, so it waits on nothing: no recent
   // sign-in, and no `write`.
   const revokeInviteLink = fn.mutation('revokeInviteLink', {
-    policy: { access: 'member', roles: WORKSPACE_MANAGER_ROLES },
+    policy: { access: 'member', permission: 'members:manage' },
     limit: false,
     args: {},
     returns: v.null(),
@@ -224,7 +251,7 @@ export function workspaceFunctions<DM extends GenericDataModel>({ components, fn
   // transaction. The provider's customer follows from an action of its own:
   // the workspace changes hands whatever the provider answers.
   const transferWorkspace = fn.mutation('transferWorkspace', {
-    policy: { access: 'member', roles: ['owner'], recentSignIn: true },
+    policy: { access: 'member', permission: 'workspace:transfer', recentSignIn: true },
     args: { memberId: v.string() },
     returns: v.null(),
     handler: async (ctx, { memberId }) => {
@@ -233,7 +260,7 @@ export function workspaceFunctions<DM extends GenericDataModel>({ components, fn
       const answer = await ctx.runMutation(refs.transferOwnership, { workspaceId, from, memberId })
       if ('refused' in answer) {
         throw answer.refused === 'not-owner'
-          ? backendError('forbidden', { reason: 'workspace_role' }, '[nuxt-backend] transferWorkspace: only an owner hands the workspace over.')
+          ? backendError('forbidden', { reason: 'permission' }, '[nuxt-backend] transferWorkspace: only an owner hands the workspace over.')
           : backendError('invalid_input', { field: 'memberId' }, '[nuxt-backend] transferWorkspace: name another member of this workspace.')
       }
       await record(ctx, { type: 'workspace.transferred', subjectId: answer.to, entityId: workspaceId })
@@ -255,19 +282,26 @@ export interface BackendWorkspaces {
   get: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, workspaceId: string) => Promise<WorkspaceInfo | null>
   /** Its members with their names and addresses, the earliest first. */
   members: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, workspaceId: string) => Promise<WorkspaceMember[]>
+  /** What an account may do in it, the app's permissions and the package's: `(await backend.workspaces.permissions(ctx, id, userId)).includes('strips:write')`. Empty for one that is not a member. */
+  permissions: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, workspaceId: string, userId: string) => Promise<string[]>
   /** The role an account has in it, or `null` for one that is not a member. */
   role: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, workspaceId: string, userId: string) => Promise<string | null>
-  /** The workspaces an account is in, with its role in each. */
-  list: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, userId: string) => Promise<Array<WorkspaceInfo & { role: string }>>
+  /** The workspaces an account is in, with its role in each and what it lets them do. */
+  list: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, userId: string) => Promise<JoinedWorkspace[]>
 }
 
 /** The reads behind `backend.workspaces`. */
-export function workspaceReads(components: AuthSetupComponents): BackendWorkspaces {
-  const refs = refsOf(components)
+export function workspaceReads(components: AuthSetupComponents, ranks: PermissionRanks): BackendWorkspaces {
+  const refs = workspaceRefs(components)
+  const reads = createAccessReads((components.backend as unknown as { adapter: { findOne: AdapterFindOne } }).adapter.findOne)
   return {
     get: (ctx, workspaceId) => ctx.runQuery(refs.get, { workspaceId }),
     members: (ctx, workspaceId) => ctx.runQuery(refs.members, { workspaceId }),
     role: (ctx, workspaceId, userId) => ctx.runQuery(refs.role, { workspaceId, userId }),
-    list: (ctx, userId) => ctx.runQuery(refs.list, { userId }),
+    permissions: async (ctx, workspaceId, userId) => {
+      const role = await ctx.runQuery(refs.role, { workspaceId, userId })
+      return role === null ? [] : reads.held(ctx, { workspaceId, role }, ranks)
+    },
+    list: async (ctx, userId) => joinedOf(await ctx.runQuery(refs.list, { userId }), ranks),
   }
 }

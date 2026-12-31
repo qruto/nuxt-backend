@@ -19,12 +19,10 @@
     flex-direction: column;
     gap: 0.3rem;
     font-size: 0.85rem;
-    color: var(--bk-muted);
   }
 
   /* Read-only, so it can be selected and copied by hand where the clipboard is refused. */
   [data-settings='invite-link'] {
-    color: var(--bk-ink);
     text-overflow: ellipsis;
   }
 

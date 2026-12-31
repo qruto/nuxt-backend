@@ -9,7 +9,7 @@ import type { BillingLinkSlots } from './billing-links'
  * billing entity. The click creates the session through the app's
  * `createPortal` and emits a refusal as `error`, such as `not_ready` (reason
  * `no_customer`) for an entity that never paid. With workspaces, anyone but
- * an owner or admin is refused (`forbidden`, reason `not_billing_manager`),
+ * whoever manages the billing is refused (`forbidden`, reason `not_billing_manager`),
  * as is a manager on Dodo or Creem when the customer's address is somebody
  * else's. It renders nothing for a caller who manages no billing
  * (`useBilling().canManage`). To write your own markup, use

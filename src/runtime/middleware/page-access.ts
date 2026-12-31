@@ -4,7 +4,7 @@ import { authRoute } from '../core/utils/auth-route'
 
 /**
  * The page guard: `definePageMeta({ auth: true })`, or
- * `definePageMeta({ auth: { role, workspace, feature, hidden } })`.
+ * `definePageMeta({ auth: { role, workspace, permission, feature, hidden } })`.
  * Global, so a page's rules guard it without naming a middleware, and a
  * page without rules costs one look at its meta. The check itself loads
  * with the first page that has rules.

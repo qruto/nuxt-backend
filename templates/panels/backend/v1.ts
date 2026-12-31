@@ -8,8 +8,8 @@ import { jobs } from './jobs'
 import { emailOf } from './members'
 import schema from './schema'
 
-// What a workspace's own programs can call, at /api/v1, with an API key an
-// owner or an administrator makes on the settings page. A key reads the
+// What a workspace's own programs can call, at /api/v1, with an API key made
+// on the settings page by whoever manages its keys. A key reads the
 // strips of its workspace, and has a draft drawn for the workspace's credits,
 // up to the key's own monthly cap. The file's name is the version: a change
 // that would break a program goes into a v2.ts beside it.

@@ -10,7 +10,7 @@ import { type AuditLogSlotContext, type AuditLogSlots, describeAuditEvent, provi
 /**
  * The activity trail as a list, one page at a time. It shows the signed-in
  * account's own activity (`scope="mine"`, the default), the active
- * workspace's for its owners and admins (`scope="workspace"`), or every
+ * workspace's for whoever may read it (`scope="workspace"`), or every
  * event for administrators (`scope="all"`). Each event (`AuditLogEvent`) is
  * one sentence from the `audit` labels, who acted first, then what the
  * sentence leaves out. It renders nothing for a caller who may not read the

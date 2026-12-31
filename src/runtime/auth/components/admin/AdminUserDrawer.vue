@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { busyAttributes } from '../../../core/a11y'
 import { formatDate } from '../../../core/utils/format'
-import type { AdminSession } from '../../composables/use-admin-directory'
+import type { AdminSession, AdminUserDetail } from '../../composables/use-admin-directory'
 import { valueLabel } from '../../../core/composables/use-labels'
 import { parseUserAgent } from '../../../../convex/core/user-agent'
 import type { AdminUserDrawerProps } from '../../../parts'
@@ -51,6 +51,8 @@ const ticketWord = (ticket: { kind: string, label?: string }) => {
   const kind = valueLabel(labels, 'admin', 'tickets', ticket.kind.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase()))
   return ticket.label ? t('user.ticketLabel', { ticket: kind, label: ticket.label }) : kind
 }
+/** Their role in a workspace: the name the workspace gave it, or the built-in one's word. */
+const workspaceRole = ({ role: held, roleName }: Pick<AdminUserDetail['workspaces'][number], 'role' | 'roleName'>) => roleName ?? valueLabel(labels, 'admin', 'workspaceRoles', held)
 const banNote = computed(() => {
   const user = detail.value?.user ?? props.user
   return user.banExpires
@@ -278,7 +280,7 @@ const banNote = computed(() => {
             :key="membership.workspaceId"
             data-admin="membership"
           >
-            {{ t('user.membership', { workspace: membership.name, role: valueLabel(labels, 'admin', 'workspaceRoles', membership.role) }) }}
+            {{ t('user.membership', { workspace: membership.name, role: workspaceRole(membership) }) }}
           </li>
         </ul>
       </section>

@@ -508,6 +508,9 @@ describe('a running pass', { timeout: 60_000 }, () => {
     const recipient = await onFree('delivered+notice@resend.dev')
     await asUser(t, { email: 'delivered+admin@resend.dev', workspace: recipient.workspaceId, workspaceRole: 'admin' })
     await asUser(t, { email: 'delivered+member@resend.dev', workspace: recipient.workspaceId, workspaceRole: 'member' })
+    // Whoever has a role the workspace made for its billing is one of them.
+    await t.mutation(components.backend.adapter.create, { input: { model: 'organizationRole', data: { organizationId: recipient.workspaceId!, role: 'role-made', name: 'Accountant', permissions: ['billing:manage'], permission: '{}', createdAt: Date.now() } } } as never)
+    await asUser(t, { email: 'delivered+accountant@resend.dev', workspace: recipient.workspaceId, workspaceRole: 'role-made' })
     const banned = await asUser(t, { email: 'delivered+banned@resend.dev', workspace: recipient.workspaceId, workspaceRole: 'admin' })
     await t.mutation(components.backend.adapter.updateOne, { input: { model: 'user', where: [{ field: '_id', value: banned.userId }], update: { banned: true } } } as never)
     await claim(recipient, gift.id)
@@ -522,10 +525,10 @@ describe('a running pass', { timeout: 60_000 }, () => {
     await sweep()
 
     const notices = built.outbox.filter(entry => entry.name === 'giftPassEnding')
-    expect(notices.map(entry => entry.data.email).sort()).toEqual(['delivered+admin@resend.dev', 'delivered+notice@resend.dev'])
+    expect(notices.map(entry => entry.data.email).sort()).toEqual(['delivered+accountant@resend.dev', 'delivered+admin@resend.dev', 'delivered+notice@resend.dev'])
     expect(notices[0]!.data).toMatchObject({ plan: 'Pro', endsAt, keepUrl: `${SITE}/settings`, workspace: expect.any(String) })
     expect(notices[0]!.data).not.toHaveProperty('trial')
-    expect(new Set(notices.map(entry => entry.options?.idempotencyKey)).size).toBe(2)
+    expect(new Set(notices.map(entry => entry.options?.idempotencyKey)).size).toBe(3)
     expect((await trail(recipient)).map(entry => entry.type)).toEqual(['gift.pass_started', 'gift.pass_ending'])
   })
 

@@ -129,7 +129,7 @@ export interface AuditApi {
   runHooks: RegisteredAction<'internal', { event: BackendEvent }, Promise<null>>
   /** The caller's own activity: what happened to their account, and in it. `null` for a caller who has none to read (signed out). */
   listActivity: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<AuditPage | null>>
-  /** The active workspace's activity, for its owners and admins (`workspaceRoles`), read fresh. `null` for anyone else. */
+  /** The active workspace's activity, for whoever's role holds `workspace:activity`, read fresh. `null` for anyone else. */
   listWorkspaceActivity: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<AuditPage | null>>
   /** Every event, for the app's administrators (`adminRoles` and `adminUserIds`), in person. Refused (`forbidden`) to anyone else. */
   listAdminActivity: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<AuditPage>>
@@ -214,8 +214,6 @@ export interface SetupAuditOptions {
    * package's own kinds reach the inbox without it.
    */
   notifications?: { plan: (event: NotifyEvent) => NotificationPlan | null, deliver?: () => Promise<string | undefined> }
-  /** The workspace roles that read a workspace's activity (`listWorkspaceActivity`). Default `['owner', 'admin']`. */
-  workspaceRoles?: string[]
   /** The app-wide roles that read every event (`listAdminActivity`), read fresh. Default `['admin']`. */
   adminRoles?: readonly string[]
   /** The accounts that read every event by id, whatever their role. */
@@ -261,9 +259,6 @@ interface AuditRefs {
   }
   adapter: { findOne: AdapterFindOne }
 }
-
-/** The default `workspaceRoles`: who manages a workspace. */
-const WORKSPACE_ROLES = ['owner', 'admin']
 
 /** Who acted: the program a call is made by, or, from the caller's token, the account and the administrator impersonating it. */
 async function actorOf(ctx: AuditCtx): Promise<BackendEventActor | null> {
@@ -329,7 +324,6 @@ function rowOf(ctx: AuditCtx, event: BackendEventInput<BackendEventType | AppEve
 export function setupAudit(components: AuditComponents, options: SetupAuditOptions = {}): Audit & EventTrail {
   const refs = components.backend as AuditRefs
   const reads = createAccessReads(refs.adapter.findOne)
-  const workspaceRoles = options.workspaceRoles ?? WORKSPACE_ROLES
   const fn = packagedBuilders({ components: components as never, administrators: { roles: options.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: options.adminUserIds ?? [] }, rateLimiter: options.rateLimiter })
   if (options.activation !== undefined && !isEventKind(options.activation)) {
     throw new TypeError(`[nuxt-backend] defineBackend({ events }): \`activation\` ${options.activation} is no event kind: one of yours under \`app.\` (app.strip_published), or one the package records.`)
@@ -385,7 +379,7 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
   // The active workspace's, its membership read fresh: a member removed or
   // demoted since their token was minted reads nothing.
   const listWorkspaceActivity = fn.query('listWorkspaceActivity', {
-    policy: { access: 'member', roles: workspaceRoles },
+    policy: { access: 'member', permission: 'workspace:activity' },
     args: { paginationOpts: paginationOptsValidator },
     returns: v.union(vAuditPage, v.null()),
     handler: async (ctx, { paginationOpts }) => {

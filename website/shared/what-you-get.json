@@ -307,6 +307,14 @@
           "to": "/docs/reference/nuxt/composables#useworkspaceinvitelink"
         },
         {
+          "name": "useWorkspaceRoles",
+          "to": "/docs/reference/nuxt/composables#useworkspaceroles"
+        },
+        {
+          "name": "usePermissions",
+          "to": "/docs/reference/nuxt/composables#usepermissions"
+        },
+        {
           "name": "useAdminReferrals",
           "to": "/docs/reference/nuxt/composables#useadminreferrals"
         },
@@ -1791,9 +1799,9 @@
       "kind": "Composables",
       "items": [
         {
-          "name": "111 in all",
+          "name": "113 in all",
           "to": "/docs/reference/nuxt/composables",
-          "label": "111 in all: composables"
+          "label": "113 in all: composables"
         }
       ]
     },

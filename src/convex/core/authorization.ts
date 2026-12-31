@@ -7,13 +7,15 @@ import { eventRole } from '../events/catalog.js'
 import { logBackend } from './log.js'
 import type { PackagedBuilders } from './packaged.js'
 import { type AdapterFindOne, type CallerRule, createAccessReads, hasAnyRole, passkeyOnlyAdminRefusal, refuseCaller, refuseStaleSignIn, signInRefusal } from './policy.js'
+import { OWN_RANKS, type PermissionRanks } from './roles.js'
 
 export type { CallerRule } from './policy.js'
 
 /**
  * Authorization over the bundled Better Auth setup: app-wide role checks
  * (admin plugin) and workspace membership checks. Internal:
- * `backend.functions` builds its tiers on it, and the tiers are the public way in. A role is a name, so there are no permission statements.
+ * `backend.functions` builds its tiers on it, and the tiers are the public way in. An app-wide role is a name. A workspace role is a
+ * list of permissions, and a check asks for one of them, never for the role.
  *
  * The app-wide role and ban are read from the token's claims — `role`,
  * `banned`, the active workspace and `impersonatedBy` ride on the
@@ -94,8 +96,10 @@ function signInMethodOf(claims: Record<string, unknown>): SignInMethod | null {
 export interface AuthorizationMember {
   user: User
   workspaceId: string
-  /** The member's role *within the workspace* (owner/admin/member or custom). */
+  /** The member's role *within the workspace*: `owner`, `admin`, `member`, or the id of one the workspace made. */
   role: string
+  /** What the role lets them do there, the app's permissions and the package's, read fresh. */
+  permissions: readonly string[]
 }
 
 /** A workspace the caller belongs to, as the `member` builder injects it as `ctx.workspace`. */
@@ -103,8 +107,10 @@ export interface Workspace {
   id: string
   slug: string
   name: string
-  /** The caller's role *within the workspace* (owner/admin/member or custom). */
+  /** The caller's role *within the workspace*: `owner`, `admin`, `member`, or the id of one the workspace made. Ask for a permission, never for a role: the workspace decides who holds one. */
   role: string
+  /** What the caller may do there now, the app's permissions and the package's: `ctx.workspace.permissions.includes('strips:write')`. */
+  permissions: readonly string[]
 }
 
 /** Any Convex ctx that can read identity and run component queries. */
@@ -174,13 +180,14 @@ export interface Authorization {
    * and the caller's role there. `no_workspace` without one, `forbidden`
    * (reason `not_member`) once the caller is removed from it.
    */
-  requireWorkspace: (ctx: AuthorizationCtx, options?: { workspaceId?: string, role?: string | string[] } & FreshRead & CallerRule) => Promise<{ user: User, workspace: Workspace }>
+  requireWorkspace: (ctx: AuthorizationCtx, options?: { workspaceId?: string, permission?: string } & FreshRead & CallerRule) => Promise<{ user: User, workspace: Workspace }>
   /**
    * Require workspace membership (always a fresh read of the account and the
    * member table, once per call unless `reread: true`). Defaults to the active workspace; pass
-   * `role` to also require a workspace role.
+   * `permission` to also require that their role holds it (`forbidden`,
+   * reason `permission`).
    */
-  requireMember: (ctx: AuthorizationCtx, options?: { workspaceId?: string, role?: string | string[] } & FreshRead & CallerRule) => Promise<AuthorizationMember>
+  requireMember: (ctx: AuthorizationCtx, options?: { workspaceId?: string, permission?: string } & FreshRead & CallerRule) => Promise<AuthorizationMember>
   /**
    * Require a recent sign-in: the person signed in to this session within
    * `within` milliseconds (default `RECENT_SIGN_IN_TTL`, ten minutes), for
@@ -212,11 +219,13 @@ export interface Authorization {
 
 /**
  * Build the authorization helpers over the `backend` component's auth adapter:
- * what every tier of `backend.functions` checks its caller with.
+ * what every tier of `backend.functions` checks its caller with. `ranks`
+ * names the permissions a check may ask for: the package's own alone unless
+ * the app's are given.
  *
  * @internal
  */
-export function createAuthorization(components: AuthorizationComponents): Authorization {
+export function createAuthorization(components: AuthorizationComponents, ranks: PermissionRanks = OWN_RANKS): Authorization {
   const findOne = components.backend.adapter.findOne as AdapterFindOne
   const reads = createAccessReads(findOne)
 
@@ -273,7 +282,7 @@ export function createAuthorization(components: AuthorizationComponents): Author
     return user
   }
 
-  const requireMember: Authorization['requireMember'] = async (ctx, { workspaceId: chosen, role, fresh, reread, recentSignIn, ...rule } = {}) => {
+  const requireMember: Authorization['requireMember'] = async (ctx, { workspaceId: chosen, permission, fresh, reread, recentSignIn, ...rule } = {}) => {
     assertWindowCtx(ctx, recentSignIn)
     // The account beside the membership, so a ban lands on a member's reads too. `reread` is the membership's; the account is read again only with `fresh`.
     const user = await requireUser(ctx, { ...rule, fresh: true, reread: fresh ? reread : undefined })
@@ -283,21 +292,22 @@ export function createAuthorization(components: AuthorizationComponents): Author
     }
     const memberRole = await reads.memberRole(ctx, user.id, workspaceId, reread)
     if (!memberRole) throw backendError('forbidden', { reason: 'not_member' }, 'Forbidden: not a member of this workspace')
-    if (role && !hasAnyRole(memberRole, role)) {
-      throw backendError('forbidden', { reason: 'workspace_role' }, 'Forbidden: missing required workspace role')
+    const permissions = await reads.held(ctx, { workspaceId, role: memberRole }, ranks, reread)
+    if (permission !== undefined && !permissions.includes(permission)) {
+      throw backendError('forbidden', { reason: 'permission' }, `Forbidden: the caller's role in this workspace does not hold ${permission}`)
     }
     refuseStaleSignIn(user.claims, recentSignIn, 'This function')
-    return { user, workspaceId, role: memberRole }
+    return { user, workspaceId, role: memberRole, permissions }
   }
 
   // The active workspace, as a membership: the token names it, the member
   // table says whether the caller still belongs to it, and the workspace
   // table gives its slug and name (read once per call, like the membership).
   const requireWorkspace: Authorization['requireWorkspace'] = async (ctx, options = {}) => {
-    const { user, workspaceId, role } = await requireMember(ctx, options)
+    const { user, workspaceId, role, permissions } = await requireMember(ctx, options)
     const workspace = await reads.workspace(ctx, workspaceId, options.reread)
     if (!workspace) throw backendError('forbidden', { reason: 'not_member' }, 'Forbidden: not a member of this workspace')
-    return { user, workspace: { id: workspaceId, slug: workspace.slug, name: workspace.name, role } }
+    return { user, workspace: { id: workspaceId, slug: workspace.slug, name: workspace.name, role, permissions } }
   }
 
   const requireRecentSignIn: Authorization['requireRecentSignIn'] = async (ctx, { within = RECENT_SIGN_IN_TTL, fresh, reread } = {}) => {

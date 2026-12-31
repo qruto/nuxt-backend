@@ -1,7 +1,7 @@
 import { type FunctionReference, type GenericActionCtx, type GenericMutationCtx, type GenericDataModel, makeFunctionReference, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { type Infer, v } from 'convex/values'
 import { vKeyRefusal } from '../components/backend/schema.js'
-import { type AuthorizationComponents, type AuthorizationCtx, createAuthorization } from '../core/authorization.js'
+import { type AuthorizationComponents, type AuthorizationCtx, createAuthorization, type Workspace } from '../core/authorization.js'
 import type { ProgramCaller } from '../core/caller.js'
 import { backendEnvironment } from '../core/delivery.js'
 import { isLive } from '../core/environment.js'
@@ -17,8 +17,9 @@ import { newSecret, secretHint, secretPrefix } from './secret.js'
 
 // The API keys of workspaces, the app's half: who makes one, gives it
 // permissions, replaces its secret and turns it off. A key belongs to its
-// workspace, whose owners and admins manage it, and outlives its maker's
-// membership. The rows live in the `backend` component
+// workspace, where whoever holds `api-keys:manage` manages it, and outlives
+// its maker's membership. Nobody makes a key, adds to one or reads the
+// secret of one that may do more than their own role does. The rows live in the `backend` component
 // (`components/backend/apiKeys.ts`); what a key may call is the app's own
 // list (`endpoints.ts`).
 
@@ -45,8 +46,8 @@ export interface ApiKeysOptions {
   openapi?: 'public' | 'key' | false
 }
 
-/** Who manages a workspace's keys. */
-const MANAGER_ROLES = ['owner', 'admin']
+/** What a role holds for its members to manage the workspace's keys. */
+const MANAGE = 'api-keys:manage'
 
 const MAX_KEYS = 50
 const MAX_KEYS_CEILING = 200
@@ -87,7 +88,7 @@ const vApiKey = v.object({
 })
 
 /**
- * One key as its workspace's owners and admins see it: never its secret.
+ * One key as whoever manages the workspace's keys sees it: never its secret.
  * `status` is `active` while it works; `stopped` when the account behind it
  * was banned, or left a workspace whose calls it pays for, until somebody
  * replaces the secret; `expired` and `revoked` once it ended, for 90 days.
@@ -99,9 +100,10 @@ const vApiKeyList = v.object({
   max: v.number(),
   maxDays: v.union(v.number(), v.null()),
   credits: v.boolean(),
+  assignable: v.array(v.string()),
 })
 
-/** The keys page: the keys, how many may work at a time, the longest one may work in days (`null` for no end), and whether calls can cost credits, so a monthly cap means something. */
+/** The keys page: the keys, how many may work at a time, the longest one may work in days (`null` for no end), whether calls can cost credits, so a monthly cap means something, and the permissions the caller may give a key (`assignable`): those their own role holds. */
 export type ApiKeyList = Infer<typeof vApiKeyList>
 
 const vNewKey = v.object({ id: v.string(), secret: v.string() })
@@ -111,15 +113,15 @@ export type NewApiKey = Infer<typeof vNewKey>
 
 /** The functions `backend/backend.ts` deploys. */
 export interface ApiKeysApi {
-  /** The active workspace's keys, for its owners and admins; `null` for anyone else. */
+  /** The active workspace's keys, for whoever's role holds `api-keys:manage`; `null` for anyone else. */
   listApiKeys: RegisteredQuery<'public', Record<string, never>, Promise<ApiKeyList | null>>
-  /** Make a key, answering its secret once. An owner's or an admin's, in person, with a recent sign-in. */
+  /** Make a key, answering its secret once. It may do no more than its maker's role does. In person, with a recent sign-in. */
   createApiKey: RegisteredAction<'public', { name: string, permissions: string[], days?: number, monthlyCredits?: number }, Promise<NewApiKey>>
-  /** Give a key a new secret and a new end; the old secret works on for the overlap. An owner's or an admin's, in person, with a recent sign-in. */
+  /** Give a key a new secret and a new end; the old secret works on for the overlap. Refused for a key that may do more than the caller's role does. In person, with a recent sign-in. */
   replaceApiKey: RegisteredAction<'public', { id: string, overlap: ApiKeyOverlap, days?: number }, Promise<NewApiKey>>
-  /** Change a key's name, permissions or monthly cap (`null` for none). An owner's or an admin's, in person, with a recent sign-in. */
+  /** Change a key's name, permissions or monthly cap (`null` for none). It adds nothing the caller's role doesn't hold. In person, with a recent sign-in. */
   updateApiKey: RegisteredMutation<'public', { id: string, name?: string, permissions?: string[], monthlyCredits?: number | null }, Promise<null>>
-  /** Turn a key off, for good and at once. An owner's or an admin's, in person; it asks no recent sign-in, since it is how a leak is stopped. */
+  /** Turn a key off, for good and at once, whatever it may do. In person; it asks no recent sign-in, since it is how a leak is stopped. */
   revokeApiKey: RegisteredMutation<'public', { id: string }, Promise<null>>
   /** Internal: keeps what `createApiKey` and `replaceApiKey` made, checking the caller again in its own transaction. */
   storeApiKey: RegisteredMutation<'internal', StoreArgs, Promise<string>>
@@ -170,7 +172,7 @@ interface ApiKeysRefs {
     list: FunctionReference<'query', 'internal', { workspaceId: string, makerPays: boolean }, KeyRow[]>
     madeBy: FunctionReference<'query', 'internal', { workspaceId: string, userId: string }, Array<{ id: string, name: string }>>
     create: FunctionReference<'mutation', 'internal', { workspaceId: string, name: string, permissions: string[], createdBy: string, expiresAt?: number, monthlyCredits?: number, secret: StoreArgs['secret'], maxLive: number }, string | null>
-    replace: FunctionReference<'mutation', 'internal', { workspaceId: string, id: string, secret: StoreArgs['secret'], overlap: number, by: string, expiresAt?: number, makerPays: boolean }, { name: string } | null>
+    replace: FunctionReference<'mutation', 'internal', { workspaceId: string, id: string, secret: StoreArgs['secret'], overlap: number, by: string, expiresAt?: number, makerPays: boolean, withheld: string[] }, { name: string } | { refused: 'beyond' } | null>
     update: FunctionReference<'mutation', 'internal', { workspaceId: string, id: string, name?: string, permissions?: string[], monthlyCredits?: number | null }, { name: string, permissions: string[] } | null>
     revoke: FunctionReference<'mutation', 'internal', { workspaceId: string, id: string, by: string }, { name: string } | null>
     admit: FunctionReference<'mutation', 'internal', { hash: string }, { id: string, workspaceId: string } | Infer<typeof vKeyRefusal>>
@@ -216,6 +218,9 @@ function checkedOptions({ maxPerWorkspace = MAX_KEYS, maxDays = MAX_DAYS }: ApiK
 
 const invalid = (field: string, reason: string, detail: string): Error => backendError('invalid_input', { field, reason }, `[nuxt-backend] ${detail}`)
 
+const beyondOwnRole = (what: string, beyond?: string): Error =>
+  backendError('forbidden', { reason: 'beyond_own_role' }, `[nuxt-backend] ${what}: a key can't be given, or its secret read, by someone whose own role holds less than it${beyond ? `: ${beyond}` : ''}.`)
+
 /** A key's name as it is kept. */
 function checkedName(name: string): string {
   const trimmed = name.trim()
@@ -236,16 +241,27 @@ export function setupApiKeys(components: AuthorizationComponents, options: ApiKe
   const { max, maxDays } = checkedOptions(options, permissions)
   const prefix = secretPrefix(options.prefix, deps.brandName)
   const refs = apiKeysRefs(components)
-  const authorization = createAuthorization(components)
+  const authorization = createAuthorization(components, permissions.ranks)
   const fn = packagedBuilders({ components, rateLimiter })
 
   const limit = (ctx: unknown, name: string, key: string): Promise<unknown> => rateLimiter.limit(ctx as never, name as never, ...[{ key, throws: true }] as never)
 
-  /** The owner or admin who calls, and the workspace, read in this transaction. */
-  const manager = async (ctx: AuthorizationCtx) => await authorization.requireWorkspace(ctx, { fresh: true, impersonation: 'refused', role: MANAGER_ROLES })
+  /** Whoever manages the keys and calls, and the workspace with what they may do there, read in this transaction. */
+  const manager = async (ctx: AuthorizationCtx) => await authorization.requireWorkspace(ctx, { fresh: true, impersonation: 'refused', permission: MANAGE })
+
+  const names = permissions.list.map(({ name }) => name)
+  /** The app's permissions the caller's own role holds, and those it doesn't. */
+  const heldBy = (workspace: Workspace) => names.filter(name => workspace.permissions.includes(name))
+  const withheldFrom = (workspace: Workspace) => names.filter(name => !workspace.permissions.includes(name))
+
+  /** Refuse to give a key what the person who asks may not do themselves. */
+  const assertWithin = (workspace: Workspace, given: readonly string[], what: string): void => {
+    const beyond = withheldFrom(workspace).filter(name => given.includes(name))
+    if (beyond.length > 0) throw beyondOwnRole(what, beyond.join(', '))
+  }
 
   const checkedPermissions = (given: string[]): string[] => {
-    const chosen = permissions.list.map(({ name }) => name).filter(name => given.includes(name))
+    const chosen = names.filter(name => given.includes(name))
     if (chosen.length === 0 || given.some(name => !permissions.has(name))) throw invalid('permissions', 'api_key_permissions', 'A key is given one or more of the app\'s `permissions`.')
     return chosen
   }
@@ -280,11 +296,11 @@ export function setupApiKeys(components: AuthorizationComponents, options: ApiKe
   }
 
   const listApiKeys = fn.query('listApiKeys', {
-    policy: { access: 'member', roles: MANAGER_ROLES },
+    policy: { access: 'member', permission: MANAGE },
     args: {},
     returns: v.union(vApiKeyList, v.null()),
     handler: async (ctx): Promise<ApiKeyList> => {
-      const { workspace } = await authorization.requireWorkspace(ctx, { role: MANAGER_ROLES })
+      const { workspace } = await authorization.requireWorkspace(ctx)
       const now = Date.now()
       const rows = await ctx.runQuery(refs.list, { workspaceId: workspace.id, makerPays })
       return {
@@ -308,6 +324,7 @@ export function setupApiKeys(components: AuthorizationComponents, options: ApiKe
         max,
         maxDays: maxDays === false ? null : maxDays,
         credits,
+        assignable: heldBy(workspace),
       }
     },
   })
@@ -320,14 +337,14 @@ export function setupApiKeys(components: AuthorizationComponents, options: ApiKe
   }
 
   const createApiKey = fn.action('createApiKey', {
-    policy: { access: 'member', roles: MANAGER_ROLES, recentSignIn: true },
+    policy: { access: 'member', permission: MANAGE, recentSignIn: true },
     args: { name: v.string(), permissions: v.array(v.string()), days: v.optional(v.number()), monthlyCredits: v.optional(v.number()) },
     returns: vNewKey,
     handler: (ctx, asked): Promise<NewApiKey> => withNewSecret(ctx, asked),
   })
 
   const replaceApiKey = fn.action('replaceApiKey', {
-    policy: { access: 'member', roles: MANAGER_ROLES, recentSignIn: true },
+    policy: { access: 'member', permission: MANAGE, recentSignIn: true },
     args: { id: v.string(), overlap: vOverlap, days: v.optional(v.number()) },
     returns: vNewKey,
     handler: (ctx, asked): Promise<NewApiKey> => withNewSecret(ctx, asked),
@@ -342,15 +359,18 @@ export function setupApiKeys(components: AuthorizationComponents, options: ApiKe
       const own = { workspaceId: workspace.id, secret, ...defined({ expiresAt: endOf(days) }) }
       await limit(ctx, 'apiKeyCreate', workspace.id)
       if ('id' in key) {
-        const replaced = await ctx.runMutation(refs.replace, { ...own, id: key.id, overlap: OVERLAPS[key.overlap], by: user.id, makerPays })
+        const replaced = await ctx.runMutation(refs.replace, { ...own, id: key.id, overlap: OVERLAPS[key.overlap], by: user.id, makerPays, withheld: withheldFrom(workspace) })
         if (!replaced) throw backendError('not_found', {}, '[nuxt-backend] replaceApiKey: this workspace has no such working key.')
+        if ('refused' in replaced) throw beyondOwnRole('replaceApiKey')
         await scheduleReminders(ctx, key.id, own.expiresAt)
         await audit.recordBackendEvent(ctx, { type: 'api_key.replaced', entityId: workspace.id, targetId: key.id, data: { label: replaced.name } })
         return key.id
       }
       const name = checkedName(key.name)
+      const chosen = checkedPermissions(key.permissions)
+      assertWithin(workspace, chosen, 'createApiKey')
       const cap = key.monthlyCredits === undefined ? {} : { monthlyCredits: checkedCap(key.monthlyCredits) }
-      const id = await ctx.runMutation(refs.create, { ...own, ...cap, name, permissions: checkedPermissions(key.permissions), createdBy: user.id, maxLive: max })
+      const id = await ctx.runMutation(refs.create, { ...own, ...cap, name, permissions: chosen, createdBy: user.id, maxLive: max })
       if (!id) throw backendError('forbidden', { reason: 'api_key_limit' }, `[nuxt-backend] createApiKey: this workspace has ${max} working keys, its most.`)
       await scheduleReminders(ctx, id, own.expiresAt)
       await audit.recordBackendEvent(ctx, { type: 'api_key.created', entityId: workspace.id, targetId: id, data: { label: name } })
@@ -359,7 +379,7 @@ export function setupApiKeys(components: AuthorizationComponents, options: ApiKe
   })
 
   const updateApiKey = fn.mutation('updateApiKey', {
-    policy: { access: 'member', roles: MANAGER_ROLES, recentSignIn: true },
+    policy: { access: 'member', permission: MANAGE, recentSignIn: true },
     args: { id: v.string(), name: v.optional(v.string()), permissions: v.optional(v.array(v.string())), monthlyCredits: v.optional(v.union(v.number(), v.null())) },
     returns: v.null(),
     handler: async (ctx, { id, name, permissions: given, monthlyCredits }) => {
@@ -372,18 +392,21 @@ export function setupApiKeys(components: AuthorizationComponents, options: ApiKe
       const before = await ctx.runMutation(refs.update, { workspaceId: workspace.id, id, ...change })
       if (!before) throw backendError('not_found', {}, '[nuxt-backend] updateApiKey: this workspace has no such working key.')
       const now = change.permissions ?? before.permissions
+      const added = now.filter(one => !before.permissions.includes(one))
+      // Refusing undoes the change: both are one transaction. What the key could do already it may keep, and lose.
+      assertWithin(workspace, added, 'updateApiKey')
       await audit.recordBackendEvent(ctx, {
         type: 'api_key.updated',
         entityId: workspace.id,
         targetId: id,
-        data: { label: change.name ?? before.name, ...listed('added', now.filter(one => !before.permissions.includes(one))), ...listed('removed', before.permissions.filter(one => !now.includes(one))) },
+        data: { label: change.name ?? before.name, ...listed('added', added), ...listed('removed', before.permissions.filter(one => !now.includes(one))) },
       })
       return null
     },
   })
 
   const revokeApiKey = fn.mutation('revokeApiKey', {
-    policy: { access: 'member', roles: MANAGER_ROLES, sensitive: true },
+    policy: { access: 'member', permission: MANAGE, sensitive: true },
     // Turning a key off is how a leak stops: it spends no `write`, so a drained bucket never keeps a key working.
     limit: false,
     args: { id: v.string() },

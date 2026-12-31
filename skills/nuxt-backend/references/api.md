@@ -17,8 +17,10 @@ ships inside the package, so it describes exactly the version in `node_modules`.
 | `useLoginFlow()` | The login flow behind `<AuthForm>`, for markup of your own. |
 | `useEmailChange()` | The email change behind `<ProfileSettings>`, with a code sent to the current address and one to the new address. |
 | `useWorkspace()` | The person's workspaces: the list, the switch, the members, and invitations to send, accept, decline and cancel. |
-| `useWorkspaceInviteLink()` | The active workspace's invite link, for its owners and admins. |
-| `useApiKeys()` | The API keys of the active workspace, for its owners and admins: the live list, and making, changing, replacing and turning off a key. |
+| `useWorkspaceInviteLink()` | The active workspace's invite link, for whoever manages its members. |
+| `useWorkspaceRoles()` | The roles the active workspace makes of its own, beside the built-in owner, admin and member: a name and a list of permissions, such as a "Bookkeeper" who only handles the payments. |
+| `usePermissions()` | What the person may do in their workspace, live: a role changed for them, or what the role holds, shows at once. |
+| `useApiKeys()` | The API keys of the active workspace, for whoever manages them there (`api-keys:manage`): the live list, and making, changing, replacing and turning off a key. |
 | `useSearch()` | Reactive, debounced full-text search. |
 | `useBilling()` | The person's subscription, live, with checkout, the portal and every change to the plan. |
 | `useFeatures()` | The features the person's plan includes, live, to decide what the page shows. |
@@ -149,10 +151,10 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `<ConnectApp>` | Where a person allows an AI assistant to use the app for them, or refuses it. |
 | `<ConnectedApps>` | The AI assistants a person connected to the app, each with the workspace it works in, what it may do, when it last did something, and a button that ends its access at once. |
 | `<AccountData>` | The account's data rights: download everything the app keeps about it, or delete it. |
-| `<WorkspaceSettings>` | Lists, creates and switches workspaces (`WorkspaceList`), manages the members (`WorkspaceMembers`), the invite link (`WorkspaceInviteLink`) and the plan (`WorkspaceBilling`), and tops up credits (`WorkspaceCredits`). |
+| `<WorkspaceSettings>` | Lists, creates and switches workspaces (`WorkspaceList`), manages the members (`WorkspaceMembers`), the invite link (`WorkspaceInviteLink`), the workspace's own roles (`WorkspaceRoles`) and the plan (`WorkspaceBilling`), and tops up credits (`WorkspaceCredits`). |
 | `<AcceptInvitation>` | Where an invited person accepts or declines a workspace invitation. |
 | `<JoinWorkspace>` | What a workspace's invite link opens (`/join#<token>`). |
-| `<ApiKeySettings>` | The active workspace's API keys, for its owners and admins: what each key may do, when it was last used and when it ends, and the forms that make a key, change it, give it a new secret and turn it off. |
+| `<ApiKeySettings>` | The active workspace's API keys, for whoever manages them: what each key may do, when it was last used and when it ends, and the forms that make a key, change it, give it a new secret and turn it off. |
 | `<AuditLog>` | The activity trail as a list, one page at a time. |
 | `<PricingTable>` | A complete pricing table with plans, packs and checkout, rendered on the server. |
 | `<BillingCheckoutLink>` | A link that opens a checkout for a plan or a pack, for the caller's billing entity. |
@@ -189,7 +191,7 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 
 - Nitro auto-imports, in server code: `backendAuth`.
 - Route middleware:  sends a signed-out visitor to sign in.
-- The page guard (`backend-access`, global, so a page never names it in `middleware`): `definePageMeta({ auth: { admin, role, workspace, feature, hidden } })` opens a page only to a signed-in person who passes every rule given; a signed-out visitor goes to sign in, and a signed-in one who fails gets a 403 whose `error.data.reason` names the rule. While the backend doesn't answer, everyone gets a 503.
+- The page guard (`backend-access`, global, so a page never names it in `middleware`): `definePageMeta({ auth: { admin, role, workspace, permission, feature, hidden } })` opens a page only to a signed-in person who passes every rule given; a signed-out visitor goes to sign in, and a signed-in one who fails gets a 403 whose `error.data.reason` names the rule. While the backend doesn't answer, everyone gets a 503.
 
 ## Pages
 
@@ -211,7 +213,7 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 | `referral` | `/r/:code` | The page a referral link opens (`/r/<code>`, public, kept out of search indexes), which says who invited the visitor and what they get. |
 | `report` | `/report` | The public notice form (DSA Art. 16, the TAKE IT DOWN Act's removal request), open to people without an account. |
 | `security` | `/security` | Passkeys, sessions, account deletion and the account's recent activity (private). |
-| `settings` | `/settings` | Workspace, plan and credit settings, and the workspace's activity for its owners and admins (private). |
+| `settings` | `/settings` | Workspace, plan and credit settings, and the workspace's activity for whoever may read it (private). |
 | `subprocessors` | `/legal/subprocessors` | The subprocessor list (public): each service that processes personal data for the app, what it handles, where, and its agreement. |
 | `terms` | `/legal/terms` | The terms of service (public): the company and contact, accounts and sign-in, plans and renewal, the merchant of record's role, and the content rules. |
 | `unsubscribe` | `/unsubscribe` | The page a topic email's unsubscribe link or a double opt-in's confirmation link opens (public, kept out of search indexes and caches). |
@@ -247,7 +249,7 @@ Types: `AccessDeniedData`, `PageAccessRules`, `AdminTabMeta`, `ModuleOptions`.
 | `withCheckIn()` | An action handler that checks its job in each time it runs: `ok` with how long the run took, or `error` (with the error reported, then rethrown) when it throws. |
 | `withReporting()` | An action handler that reports what it throws (`reportError`), then rethrows it: the caller still sees the failure. |
 
-Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`, `Permission`, `PermissionDefinitions`, `ProgramCaller`, `Policy`, `ApiKeysOptions`, `Api`, `EndpointCaller`, `EndpointMutationCtx`, `EndpointQueryCtx`, `KeyBuilder`, `MutationEndpointOptions`, `QueryEndpointOptions`, `JsonSchema`, `ApiEndpoints`, `ApiRouteDescription`, `Endpoint`, `EndpointDefinition`, `ToolHints`, `WriteMethod`, `BackendError`, `BackendErrorCode`, `BackendErrorData`, `FunctionDeclaration`, `User`, `Workspace`, `RetentionOptions`, `CheckInOptions`, `CronSchedule`, `ReportErrorOptions`.
+Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`, `Permission`, `PermissionDefinition`, `PermissionDefinitions`, `ProgramCaller`, `Policy`, `ApiKeysOptions`, `Api`, `EndpointCaller`, `EndpointMutationCtx`, `EndpointQueryCtx`, `KeyBuilder`, `MutationEndpointOptions`, `QueryEndpointOptions`, `JsonSchema`, `ApiEndpoints`, `ApiRouteDescription`, `Endpoint`, `EndpointDefinition`, `ToolHints`, `WriteMethod`, `BackendError`, `BackendErrorCode`, `BackendErrorData`, `FunctionDeclaration`, `User`, `Workspace`, `RetentionOptions`, `CheckInOptions`, `CronSchedule`, `ReportErrorOptions`.
 
 ### `nuxt-backend/api`
 
@@ -280,10 +282,12 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `createInvite` | `backend:createInvite`: a public mutation of access. |
 | `createInviteLink` | `backend:createInviteLink`: a public mutation of auth. |
 | `createPortal` | `backend:createPortal`: a public action of billing, with the `billing` key. |
+| `createWorkspaceRole` | `backend:createWorkspaceRole`: a public mutation of auth. |
 | `decideAppeal` | `backend:decideAppeal`: a public mutation of admin, with the `admin.reports` key. |
 | `decideReport` | `backend:decideReport`: a public mutation of admin, with the `admin.reports` key. |
 | `declineConnection` | `backend:declineConnection`: a public mutation of agents, with the `agents` key. |
 | `declineWaitlist` | `backend:declineWaitlist`: a public mutation of waitlist. |
+| `deleteWorkspaceRole` | `backend:deleteWorkspaceRole`: a public mutation of auth. |
 | `disconnectApp` | `backend:disconnectApp`: a public mutation of agents, with the `agents` key. |
 | `dismissActivation` | `backend:dismissActivation`: a public mutation of events. |
 | `dismissAnnouncement` | `backend:dismissAnnouncement`: a public mutation of email. |
@@ -371,6 +375,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `listSignInAlerts` | `backend:listSignInAlerts`: a public query of auth. |
 | `listUsageEvents` | `backend:listUsageEvents`: a public action of billing, with the `billing` key. |
 | `listWorkspaceActivity` | `backend:listWorkspaceActivity`: a public query of events. |
+| `listWorkspaceRoles` | `backend:listWorkspaceRoles`: a public query of auth. |
 | `markNotificationsRead` | `backend:markNotificationsRead`: a public mutation of notifications. |
 | `noteWaitlist` | `backend:noteWaitlist`: a public mutation of waitlist. |
 | `pauseSubscription` | `backend:pauseSubscription`: a public action of billing, with the `billing` key. |
@@ -432,6 +437,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `unsubscribePush` | `backend:unsubscribePush`: a public mutation of notifications. |
 | `updateApiKey` | `backend:updateApiKey`: a public mutation of apiKeys, with the `apiKeys` key. |
 | `updateProfile` | `backend:updateProfile`: a public mutation of auth. |
+| `updateWorkspaceRole` | `backend:updateWorkspaceRole`: a public mutation of auth. |
 | `withdraw` | `backend:withdraw`: a public action of billing, with the `billing` key. |
 | `withdrawConsent` | `backend:withdrawConsent`: a public mutation of account. |
 
@@ -447,7 +453,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 |---|---|
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `ReceivedInvitation`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInvitation`, `WorkspaceInviteInput`, `WorkspaceMember`, `WorkspaceOptions`, `WorkspacesView`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`, `AgentsOptions`.
+Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `JoinedWorkspace`, `ReceivedInvitation`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInvitation`, `WorkspaceInviteInput`, `WorkspaceMember`, `WorkspaceOptions`, `WorkspaceRole`, `WorkspaceRoles`, `WorkspacesView`, `SensitiveAction`, `RolePermission`, `AccountOptions`, `AdminOptions`, `AuthOptions`, `AgentsOptions`.
 
 ### `nuxt-backend/billing`
 
@@ -856,7 +862,7 @@ A `?` marks a field that can be left out; `backendError(code, data)` refuses wit
 | Code | Status | Data | Meaning |
 |---|---|---|---|
 | `unauthenticated` | 401 | `message?` | Nobody is signed in, or the session is gone. |
-| `forbidden` | 403 | `reason`, `message?`, `permission?`, `phase?`, `invite?`, `kind?`, `until?`, `waitlist?` | Signed in, but not allowed; `reason` says why (`banned`, `role`, `permission`, `not_member`, `workspace_role`, `admin_only`, `not_owner`, `impersonating`, `admin_target`, `sign_in_refused`, `already_subscribed`, `already_owned`, `not_billing_manager`, `gift_refused`, `gift_refunded`, `not_recipient`, `no_email`, `bot_check`, `other_account`, `other_workspace`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`, `workspace_refused`, `join_refused`, `workspace_full`, `invite_links_off`, `consent_required`, `age_required`, `under_age`, `passkey_only_admin`, `api_key_limit`). A `banned` refusal of a sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal also carries `kind`, the required consent not yet accepted at its latest version. A `ticket_required` refusal also carries `phase`, the launch phase that asks for a ticket, and `invite`, how the invite code given checked (`expired`, `used-up`, `revoked`, `unknown`), when one was. A `permission` refusal of an API key's call also carries `permission`, the one the key lacks. |
+| `forbidden` | 403 | `reason`, `message?`, `permission?`, `phase?`, `invite?`, `kind?`, `until?`, `waitlist?` | Signed in, but not allowed; `reason` says why (`banned`, `role`, `permission`, `not_member`, `beyond_own_role`, `admin_only`, `not_owner`, `impersonating`, `admin_target`, `sign_in_refused`, `already_subscribed`, `already_owned`, `not_billing_manager`, `gift_refused`, `gift_refunded`, `not_recipient`, `no_email`, `bot_check`, `other_account`, `other_workspace`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`, `workspace_refused`, `join_refused`, `workspace_full`, `invite_links_off`, `consent_required`, `age_required`, `under_age`, `passkey_only_admin`, `api_key_limit`). A `banned` refusal of a sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal also carries `kind`, the required consent not yet accepted at its latest version. A `ticket_required` refusal also carries `phase`, the launch phase that asks for a ticket, and `invite`, how the invite code given checked (`expired`, `used-up`, `revoked`, `unknown`), when one was. A `permission` refusal of an API key's call also carries `permission`, the one the key lacks. |
 | `reauthentication_required` | 403 | `message?` | The call is a sensitive action, and the session's sign-in is older than it takes: sign in again (`useReauthentication`), then retry. Better Auth's own refusals of a session too old for its route read as this code too. |
 | `no_workspace` | 409 | `message?` | The call needs an active workspace and there is none. |
 | `not_found` | 404 | `message?` | What the call names is not there, or not the caller's to know of: an endpoint of the API nobody listed, an API key of another workspace. |
@@ -1055,7 +1061,7 @@ The composables call these functions by name, `api.backend.<name>`. `export * fr
 [backend.md](backend.md) has what each public one takes and answers, and the methods of `backend`.
 Names agents guess instead: `api.backend.getAuthUser`, not `api.auth.getCurrentUser`; `api.backend.getBilling`, not `api.billing.getSubscription`; `api.backend.getCredits`, not `api.billing.getBalance`.
 
-- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`, `getWorkspaces`, `getInviteLink`, `createInviteLink`, `revokeInviteLink`, `previewInviteLink`, `joinWorkspace`, `transferWorkspace`
+- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`, `getWorkspaces`, `getInviteLink`, `createInviteLink`, `revokeInviteLink`, `previewInviteLink`, `joinWorkspace`, `transferWorkspace`, `listWorkspaceRoles`, `createWorkspaceRole`, `updateWorkspaceRole`, `deleteWorkspaceRole`
 - billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `handOverCustomer`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`
 - email: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `sendSequenceEmail`, `sweepSequence`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `listAnnouncements`, `dismissAnnouncement`, `getAdminAnnouncements`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `listAdminSuppressions`, `liftSuppression`
 - audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`, `runHooks`

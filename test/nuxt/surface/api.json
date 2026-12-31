@@ -30,10 +30,12 @@
     "createInvite",
     "createInviteLink",
     "createPortal",
+    "createWorkspaceRole",
     "decideAppeal",
     "decideReport",
     "declineConnection",
     "declineWaitlist",
+    "deleteWorkspaceRole",
     "disconnectApp",
     "dismissActivation",
     "dismissAnnouncement",
@@ -121,6 +123,7 @@
     "listSignInAlerts",
     "listUsageEvents",
     "listWorkspaceActivity",
+    "listWorkspaceRoles",
     "markNotificationsRead",
     "noteWaitlist",
     "pauseSubscription",
@@ -182,6 +185,7 @@
     "unsubscribePush",
     "updateApiKey",
     "updateProfile",
+    "updateWorkspaceRole",
     "withdraw",
     "withdrawConsent"
   ]

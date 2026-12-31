@@ -68,7 +68,9 @@ export interface UseApiKeysReturn {
   keys: ComputedRef<ApiKey[] | undefined>
   /** What a key may be allowed to do: the app's `permissions`, in its order. `undefined` while they are still being read. */
   permissions: ComputedRef<Permission[] | undefined>
-  /** Whether this person manages the workspace's keys, as its owners and admins do. `false` until the keys were read. */
+  /** Those of them this person may give a key: what their own role in the workspace holds. Empty until the keys were read. */
+  assignable: ComputedRef<string[]>
+  /** Whether this person manages the workspace's keys: their role holds `api-keys:manage`, as an owner's and an admin's do. `false` until the keys were read. */
   canManage: ComputedRef<boolean>
   /** How many keys may work at a time. `undefined` until the keys were read, and for whoever may not manage them. */
   max: ComputedRef<number | undefined>
@@ -95,10 +97,11 @@ export interface UseApiKeysReturn {
 }
 
 /**
- * The API keys of the active workspace, for its owners and admins: the live
- * list, and making, changing, replacing and turning off a key. A key belongs
- * to the workspace, so it works on when its maker leaves. Needs the
- * `apiKeys` key of `defineBackend`.
+ * The API keys of the active workspace, for whoever manages them there
+ * (`api-keys:manage`): the live list, and making, changing, replacing and
+ * turning off a key. A key belongs to the workspace, so it works on when its
+ * maker leaves. Nobody gives a key more than their own role holds
+ * (`assignable`). Needs the `apiKeys` key of `defineBackend`.
  *
  * `create` and `replace` resolve with the secret once: the backend keeps
  * only its hash. Show it, and keep it nowhere. They and `update` need a
@@ -151,6 +154,7 @@ export function useApiKeys(options: UseApiKeysOptions = {}): UseApiKeysReturn {
   return {
     keys: computed(() => (page.value === null ? [] : page.value?.keys)),
     permissions: computed(() => held(allowed, Boolean(api.listPermissions), [])),
+    assignable: computed(() => page.value?.assignable ?? []),
     canManage: computed(() => Boolean(page.value)),
     max: computed(() => page.value?.max),
     maxDays: computed(() => page.value?.maxDays),

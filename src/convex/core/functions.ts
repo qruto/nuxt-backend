@@ -5,6 +5,7 @@ import { type Administrators, isAdministrator, refuseStaleSignIn } from './polic
 import { type AuthorizationComponents, type AuthorizationCtx, type User, type CallerRule, type Workspace, createAuthorization, defineSetUserRole } from './authorization.js'
 import { DEFAULT_ADMIN_ROLES, RECENT_SIGN_IN_TTL } from './constants.js'
 import { packagedBuilders } from './packaged.js'
+import { OWN_RANKS, type PermissionRanks } from './roles.js'
 import { backendError } from './errors.js'
 import { logBackend } from './log.js'
 import { CALL_METHOD, deploymentAudience, isActionName, isProofFormat, proofSubject, proofVisitor, protectionEnv, TEST_CHALLENGE_SECRET_KEYS, verifyProof, VISITOR_METHOD } from './proof.js'
@@ -72,10 +73,16 @@ export interface FunctionDeclaration {
   limit?: string | false
 }
 
-/** What a function of the `member` builder declares: {@link FunctionDeclaration}, and the workspace roles that may call it. */
+/** What a function of the `member` builder declares: {@link FunctionDeclaration}, and the permission it takes. */
 export interface MemberFunctionDeclaration extends FunctionDeclaration {
-  /** The workspace roles that may call it, such as `['owner', 'admin']`; any member without it. Anyone else is refused `forbidden`, reason `workspace_role`. */
-  roles?: readonly string[]
+  /**
+   * What the caller's role in the workspace must hold: a name of
+   * `permissions` in `defineBackend` (`'strips:write'`), or one of the
+   * package's own (`'billing:manage'`). Any member may call it without one.
+   * Anyone whose role holds it not is refused `forbidden`, reason
+   * `permission`.
+   */
+  permission?: string
 }
 
 /** How recent a sign-in a function declared, in milliseconds, or none; `fallback` when it declared nothing. */
@@ -110,15 +117,15 @@ type RequiringReturns<Builder> = Builder extends CustomBuilder<infer FuncType, i
   : never
 
 /** Which of the declaration's fields a builder takes beside the ones every builder does. */
-interface TierFields { roles?: true, feature?: true, billing?: boolean, limits?: ReadonlySet<string> }
+interface TierFields { permissions?: PermissionRanks, feature?: true, billing?: boolean, limits?: ReadonlySet<string> }
 
 /**
  * A builder that checks the definition's declaration when the function is
  * defined, so a wrong one fails the push rather than its first call: a
  * window is `true`, `false` or milliseconds above 0, and a query takes none (it
  * is not rerun as time passes, and must not read the clock); `sensitive` is
- * `true`; `roles` and `feature` only where the builder takes them; and a
- * `limit` a declared limit's name or `false`.
+ * `true`; `permission` and `feature` only where the builder takes them, the
+ * first a declared one; and a `limit` a declared limit's name or `false`.
  */
 function checkingDeclaration<Builder>(builder: Builder, kind: 'query' | 'write', tier: string, fields: TierFields): RequiringReturns<Builder> {
   const build = builder as unknown as (definition: unknown) => unknown
@@ -148,10 +155,11 @@ const DECLARATION_CHECKS: ReadonlyArray<(declared: MemberFunctionDeclaration, si
     ? `sensitive is true, or left out, not ${JSON.stringify(declared.sensitive)}.`
     : undefined,
   (declared, { tier, fields }) => {
-    if (declared.roles === undefined) return undefined
-    if (!fields.roles) return `roles are workspace roles, for the member builder: the ${tier} builder takes none.`
-    const listed = Array.isArray(declared.roles) && declared.roles.length > 0 && declared.roles.every(named)
-    return listed ? undefined : `roles is a list of workspace roles, such as ['owner', 'admin'], not ${JSON.stringify(declared.roles)}.`
+    if (declared.permission === undefined) return undefined
+    if (!fields.permissions) return `permission is what a workspace role holds, for the member builder: the ${tier} builder takes none.`
+    return fields.permissions.has(declared.permission)
+      ? undefined
+      : `permission ${JSON.stringify(declared.permission)} is none a role can hold: declare it under \`permissions\` in defineBackend, or name one of ${[...fields.permissions.keys()].join(', ')}.`
   },
   (declared, { tier, fields }) => {
     if (declared.feature === undefined) return undefined
@@ -199,6 +207,8 @@ export interface CreateFunctionsOptions {
   limitNames?: readonly string[]
   /** Who passes the `admin` tier: the app-wide roles and the accounts named by id. Default the `admin` role, nobody by id. */
   administrators?: Administrators
+  /** What a `member` function's `permission` may name: the app's permissions and the package's. Default the package's own. */
+  permissions?: PermissionRanks
   /** The handle of the app's `'event:recorded'` hook, which hears of a role `setUserRole` changes. */
   forward?: () => Promise<string | undefined>
 }
@@ -234,7 +244,7 @@ function reportingActions<Builder>(builder: Builder): Builder {
  *
  * The `workspace` builder verifies membership with a fresh member-table
  * read on every call (a removed member is locked out immediately, not at
- * token expiry), and its `roles` the member's role. The `admin` builder
+ * token expiry), and its `permission` what the member's role holds. The `admin` builder
  * reads the role fresh too, so a demoted admin is refused on their next
  * call. Both, and the mutations and actions of `authed`, read the account
  * and the session fresh, so a ban, a deletion or a sign-out from another
@@ -260,7 +270,8 @@ export function createFunctions<DM extends GenericDataModel>(
   builders: Builders<DM>,
   options: CreateFunctionsOptions,
 ) {
-  const authorization = createAuthorization(options.components)
+  const permissions = options.permissions ?? OWN_RANKS
+  const authorization = createAuthorization(options.components, permissions)
   const administrators: Administrators = options.administrators ?? { roles: DEFAULT_ADMIN_ROLES, userIds: [] }
   const known = options.limitNames ? new Set(options.limitNames) : undefined
 
@@ -312,12 +323,12 @@ export function createFunctions<DM extends GenericDataModel>(
      */
     authed: tier<{ user: User }, FunctionDeclaration>('authed', { feature: true }, async (ctx, _write, rule) => ({ user: await authorization.requireUser(ctx, rule) })),
     /**
-     * Workspace member (fresh check), of one of its `roles` when the
-     * function names some: injects `ctx.user` + `ctx.workspace`
-     * (`{ id, slug, name, role }`). It reads the account and the session fresh too.
+     * Workspace member (fresh check), whose role holds the function's
+     * `permission` when it names one: injects `ctx.user` + `ctx.workspace`
+     * (`{ id, slug, name, role, permissions }`). It reads the account and the session fresh too.
      */
-    workspace: tier<{ user: User, workspace: Workspace }, MemberFunctionDeclaration>('workspace', { roles: true, feature: true }, async (ctx, _write, rule, { roles }) => {
-      const { user, workspace } = await authorization.requireWorkspace(ctx, { ...rule, ...(roles ? { role: [...roles] } : {}) })
+    workspace: tier<{ user: User, workspace: Workspace }, MemberFunctionDeclaration>('workspace', { permissions, feature: true }, async (ctx, _write, rule, { permission }) => {
+      const { user, workspace } = await authorization.requireWorkspace(ctx, { ...rule, ...(permission ? { permission } : {}) })
       return { user, workspace: workspace satisfies Workspace }
     }),
     /**

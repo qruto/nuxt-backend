@@ -28,7 +28,7 @@ async function invoke(
   kind: 'query' | 'mutation' | 'action',
   ctx: unknown,
   handler: (ctx: never, args: never) => unknown,
-  extra: { recentSignIn?: boolean | number, sensitive?: unknown, roles?: unknown, feature?: unknown, limit?: unknown, impersonation?: string } = {},
+  extra: { recentSignIn?: boolean | number, sensitive?: unknown, permission?: unknown, feature?: unknown, limit?: unknown, impersonation?: string } = {},
 ): Promise<unknown> {
   const define = (tierBuilder as Record<string, (definition: unknown) => { handler: (ctx: unknown, args: unknown) => unknown }>)[kind]!
   const defined = define({ args: {}, handler, ...extra })
@@ -51,7 +51,7 @@ describe('createFunctions tiers', () => {
 
     const seen = await invoke(workspace, 'query', ctx, c =>
       (c as { workspace: { id: string, role: string } }).workspace)
-    expect(seen).toStrictEqual({ id: 'org-1', slug: 'acme', name: 'Acme', role: 'owner' })
+    expect(seen).toStrictEqual({ id: 'org-1', slug: 'acme', name: 'Acme', role: 'owner', permissions: ['billing:manage', 'members:manage', 'roles:manage', 'api-keys:manage', 'workspace:manage', 'workspace:activity', 'workspace:transfer'] })
     // The account, the session, the membership and the workspace.
     expect(ctx.runQuery).toHaveBeenCalledTimes(4)
 
@@ -60,15 +60,15 @@ describe('createFunctions tiers', () => {
     await expect(invoke(workspace, 'query', ctxWith(claims, { member: { role: 'owner' } }), () => 'unreachable')).rejects.toThrow(/not a member/)
   })
 
-  it('admin honors adminRoles; a member function narrows to workspace roles', async () => {
+  it('admin honors adminRoles; a member function narrows to who holds its permission', async () => {
     const { admin, workspace } = createFunctions(fakeBuilders(), { components, administrators: { roles: ['owner'], userIds: [] } })
 
     await expect(invoke(admin, 'query', ctxWith(claims, { user: { role: 'admin' } }), () => 'x')).rejects.toThrow(/role/)
     await invoke(admin, 'query', ctxWith({ ...claims, role: 'owner' }, { user: { role: 'owner' } }), () => 'ok')
 
     const workspaceRows = (role: string) => ({ member: { role }, organization: { slug: 'acme', name: 'Acme' } })
-    expect(await invoke(workspace, 'query', ctxWith(claims, workspaceRows('owner')), () => 'ok', { roles: ['owner', 'admin'] })).toBe('ok')
-    await expect(invoke(workspace, 'query', ctxWith(claims, workspaceRows('member')), () => 'x', { roles: ['owner', 'admin'] })).rejects.toThrow(/role/)
+    expect(await invoke(workspace, 'query', ctxWith(claims, workspaceRows('admin')), () => 'ok', { permission: 'members:manage' })).toBe('ok')
+    await expect(invoke(workspace, 'query', ctxWith(claims, workspaceRows('member')), () => 'x', { permission: 'members:manage' })).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'permission' } })
   })
 
   it('admin lets in an account adminUserIds names, whatever its role, and nobody else on that ground', async () => {
@@ -245,7 +245,7 @@ describe('one createFunctions call', () => {
   it('refuses a declaration that cannot work when the function is defined', async () => {
     const { authed, admin } = createFunctions(fakeBuilders(), { components })
     await expect(invoke(authed, 'mutation', ctxWith(claims), () => 'x', { sensitive: 'yes' })).rejects.toThrow(/sensitive is true/)
-    await expect(invoke(authed, 'mutation', ctxWith(claims), () => 'x', { roles: ['owner'] })).rejects.toThrow(/for the member builder/)
+    await expect(invoke(authed, 'mutation', ctxWith(claims), () => 'x', { permission: 'members:manage' })).rejects.toThrow(/for the member builder/)
     await expect(invoke(admin, 'mutation', ctxWith(claims), () => 'x', { feature: 'reports' })).rejects.toThrow(/user and member builders/)
   })
 })
@@ -275,7 +275,7 @@ describe('a function\'s feature', () => {
     const { workspace } = createFunctions(fakeBuilders(), { components, billing })
     for (const kind of ['query', 'mutation', 'action'] as const) {
       expect(await invoke(workspace, kind, ctxWith(claims, rows), ctx => (ctx as { workspace: unknown }).workspace, { feature: 'reports' }), kind)
-        .toStrictEqual({ id: 'org-1', slug: 'acme', name: 'Acme', role: 'member' })
+        .toStrictEqual({ id: 'org-1', slug: 'acme', name: 'Acme', role: 'member', permissions: [] })
       expect(await refusal(invoke(workspace, kind, ctxWith(claims, rows), () => 'x', { feature: 'audit' })), kind)
         .toMatchObject({ code: 'feature_required', data: { feature: 'audit', plans: ['pro'] } })
     }

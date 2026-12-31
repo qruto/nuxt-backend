@@ -1,7 +1,8 @@
 import type { Passkey } from '../auth/utils/auth-session.js'
 import type { WorkspaceInvitation, WorkspaceMember } from '../auth/composables/use-workspace.js'
 import type { WorkspacesView } from '../../convex/auth/types.js'
-import { WORKSPACE_MANAGER_ROLES } from '../../convex/core/constants.js'
+import type { WorkspaceRoles } from '../../convex/auth/workspace-roles.js'
+import { BUILT_IN_ROLES, OWN_GRANTABLE, type OwnPermission, OWN_RANKS, permissionsHeld } from '../../convex/core/roles.js'
 import { hasAnyRole } from '../auth/utils/roles.js'
 import { freshId, type MockBackend, type BackendMockInvitation, type BackendMockWorkspace } from './mock.js'
 
@@ -60,16 +61,37 @@ function ownMembership(mock: MockBackend, workspace: BackendMockWorkspace): Work
 /** Everyone in `workspace`: the account alone unless the test named others. */
 const membersOf = (mock: MockBackend, workspace: BackendMockWorkspace): WorkspaceMember[] => workspace.members ?? [ownMembership(mock, workspace)]
 
-/** What `backend:getWorkspaces` answers for the state the mock holds, by the server's rules: only those who invite see the invitations sent. */
+/** The role a workspace made that `id` names, if it is one. */
+const madeRole = ({ roles }: BackendMockWorkspace, id: string) => roles?.find(role => role.id === id)
+
+/** What a role holds in a workspace: one it made, the app's permissions too, or a built-in one, which holds the package's. */
+const heldBy = (workspace: BackendMockWorkspace, role: string): string[] => [...madeRole(workspace, role)?.permissions ?? permissionsHeld(role, new Set(), OWN_RANKS)]
+
+/** What the account may do in a workspace: as the test says, else what its role holds. */
+const permissionsIn = (workspace: BackendMockWorkspace): string[] => workspace.permissions ?? heldBy(workspace, workspace.role)
+
+/** Whether a role gives no more than the account holds itself. A plain member's never does. */
+const isWithin = (workspace: BackendMockWorkspace, role: string): boolean => role === 'member' || heldBy(workspace, role).every(name => permissionsIn(workspace).includes(name))
+
+/** What `backend:getWorkspaces` answers for the state the mock holds, by the server's rules: only those who manage the members see the invitations sent, and none that gives more than they hold. */
 export function workspacesView(mock: MockBackend): WorkspacesView | null {
   const { user, workspaces, invitations } = mock.state
   if (!user) return null
   const active = activeWorkspaceOf(mock)
   return {
-    workspaces: workspaces.map(workspace => ({ ...workspaceFields(workspace), role: workspace.role })),
-    current: active ? { id: active.id, members: [...membersOf(mock, active)], invitations: hasAnyRole(active.role, WORKSPACE_MANAGER_ROLES) ? [...(active.invitations ?? [])] : [] } : null,
-    received: invitations.filter(invitation => isTo(mock, invitation)).map(({ workspaceName, workspaceSlug: _slug, inviterEmail: _email, ...invitation }) => ({ ...invitation, workspaceName: workspaceName ?? workspaceById(mock, invitation.workspaceId)?.name ?? invitation.workspaceId })),
+    workspaces: workspaces.map(workspace => ({ ...workspaceFields(workspace), role: workspace.role, roleName: madeRole(workspace, workspace.role)?.name ?? null, permissions: permissionsIn(workspace) })),
+    current: active ? { id: active.id, members: [...membersOf(mock, active)], invitations: permissionsIn(active).includes('members:manage') ? (active.invitations ?? []).filter(({ role }) => isWithin(active, role)) : [] } : null,
+    received: invitations.filter(invitation => isTo(mock, invitation)).map(({ workspaceName, workspaceSlug: _slug, inviterEmail: _email, roleName, ...invitation }) => ({ ...invitation, workspaceName: workspaceName ?? workspaceById(mock, invitation.workspaceId)?.name ?? invitation.workspaceId, roleName: roleName ?? null })),
   }
+}
+
+/** What `backend:listWorkspaceRoles` answers: the active workspace's roles, and which of them the account may give. */
+export function workspaceRoles(mock: MockBackend): WorkspaceRoles | null {
+  const workspace = mock.state.user && activeWorkspaceOf(mock)
+  if (!workspace) return null
+  const roles = workspace.roles ?? []
+  const given = [...BUILT_IN_ROLES.filter(role => role !== 'owner'), ...roles.map(({ id }) => id)]
+  return { roles, permissions: [...OWN_GRANTABLE], assignable: permissionsIn(workspace).includes('members:manage') ? given.filter(role => isWithin(workspace, role)) : [], max: 20 }
 }
 
 /** A membership as Better Auth answers it. */
@@ -106,11 +128,11 @@ function soleOwner(mock: MockBackend, workspace: BackendMockWorkspace): boolean 
   return members.filter(member => member.role.split(',').includes('owner')).length <= 1
 }
 
-/** The workspace a change is about, once the account's role there allows it, or the refusal Better Auth gives. */
-function managedWorkspace(mock: MockBackend, id: unknown, roles: readonly string[], denied: () => Refusal): BackendMockWorkspace {
+/** The workspace a change is about, once the account's role there allows it, or the refusal Better Auth gives. Only an owner deletes one. */
+function managedWorkspace(mock: MockBackend, id: unknown, permission: OwnPermission | 'delete', denied: () => Refusal): BackendMockWorkspace {
   const workspace = workspaceById(mock, id ?? mock.state.activeWorkspace)
   if (!workspace) throw refused(400, 'BAD_REQUEST', 'USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION', 'User is not a member of the organization')
-  if (!hasAnyRole(workspace.role, roles)) throw denied()
+  if (permission === 'delete' ? !hasAnyRole(workspace.role, 'owner') : !permissionsIn(workspace).includes(permission)) throw denied()
   return workspace
 }
 
@@ -154,20 +176,20 @@ const organizationAnswers: Record<string, (mock: MockBackend, args: Args) => unk
     return { ...workspaceFields(workspace), members: [upstreamMember(workspace, ownMembership(mock, workspace))] }
   },
   'organization.update': (mock, { data, organizationId }) => {
-    const workspace = managedWorkspace(mock, organizationId, WORKSPACE_MANAGER_ROLES, () => refused(403, 'FORBIDDEN', 'YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION', 'You are not allowed to update this organization'))
+    const workspace = managedWorkspace(mock, organizationId, 'workspace:manage', () => refused(403, 'FORBIDDEN', 'YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION', 'You are not allowed to update this organization'))
     const { name, slug, logo } = data as { name?: string, slug?: string, logo?: string }
     if (mock.state.workspaces.some(other => other !== workspace && other.slug === slug)) throw refused(400, 'BAD_REQUEST', 'ORGANIZATION_SLUG_ALREADY_TAKEN', 'Organization slug already taken')
     Object.assign(workspace, { ...(name === undefined ? {} : { name }), ...(slug === undefined ? {} : { slug }), ...(logo === undefined ? {} : { logo }) })
     return workspaceFields(workspace)
   },
   'organization.delete': (mock, { organizationId }) => {
-    const workspace = managedWorkspace(mock, organizationId, ['owner'], () => refused(403, 'FORBIDDEN', 'YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION', 'You are not allowed to delete this organization'))
+    const workspace = managedWorkspace(mock, organizationId, 'delete', () => refused(403, 'FORBIDDEN', 'YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION', 'You are not allowed to delete this organization'))
     dropWorkspace(mock, workspace)
     return workspaceFields(workspace)
   },
   'organization.updateMemberRole': (mock, { memberId, role, organizationId }) => {
     const denied = () => refused(403, 'FORBIDDEN', 'YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER', 'You are not allowed to update this member')
-    const workspace = managedWorkspace(mock, organizationId, WORKSPACE_MANAGER_ROLES, denied)
+    const workspace = managedWorkspace(mock, organizationId, 'members:manage', denied)
     const member = memberIn(workspace, memberId)
     // Only an owner makes an owner, or changes one.
     if ((hasAnyRole(member.role, 'owner') || role === 'owner') && !hasAnyRole(workspace.role, 'owner')) throw denied()
@@ -175,7 +197,7 @@ const organizationAnswers: Record<string, (mock: MockBackend, args: Args) => unk
     return upstreamMember(workspace, member)
   },
   'organization.removeMember': (mock, { memberIdOrEmail, organizationId }) => {
-    const workspace = managedWorkspace(mock, organizationId, WORKSPACE_MANAGER_ROLES, () => refused(401, 'UNAUTHORIZED', 'YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER', 'You are not allowed to delete this member'))
+    const workspace = managedWorkspace(mock, organizationId, 'members:manage', () => refused(401, 'UNAUTHORIZED', 'YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER', 'You are not allowed to delete this member'))
     const member = memberIn(workspace, memberIdOrEmail)
     if (hasAnyRole(member.role, 'owner') && (!hasAnyRole(workspace.role, 'owner') || soleOwner(mock, workspace))) throw refused(400, 'BAD_REQUEST', 'YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER', 'You cannot leave the organization as the only owner')
     workspace.members = workspace.members!.filter(candidate => candidate.id !== member.id)
@@ -216,6 +238,7 @@ const organizationAnswers: Record<string, (mock: MockBackend, args: Args) => unk
       organizationName: invitation.workspaceName ?? known?.name ?? invitation.workspaceId,
       organizationSlug: invitation.workspaceSlug ?? known?.slug ?? invitation.workspaceId,
       inviterEmail: invitation.inviterEmail ?? 'inviter@example.com',
+      roleName: invitation.roleName ?? null,
     }
   },
   'organization.acceptInvitation': (mock, { invitationId }) => {

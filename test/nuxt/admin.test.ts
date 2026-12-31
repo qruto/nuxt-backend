@@ -149,7 +149,7 @@ const page = (rows: AdminUser[], isDone = true, continueCursor = 'end'): AdminUs
 const firstPage = (search?: string, numItems = 20) => ({ ...(search ? { search } : {}), paginationOpts: { numItems, cursor: null } })
 const detail = (user: AdminUser, fields: Partial<AdminUserDetail> = {}): AdminUserDetail => ({
   user,
-  workspaces: [{ workspaceId: 'w1', name: 'Acme', slug: 'acme', role: 'owner', joinedAt: AT }],
+  workspaces: [{ workspaceId: 'w1', name: 'Acme', slug: 'acme', role: 'owner', roleName: null, joinedAt: AT }, { workspaceId: 'w2', name: 'Studio', slug: 'studio', role: 'role-1', roleName: 'Editor', joinedAt: AT }],
   sessions: [{ id: 'ses1', userAgent: 'Firefox/142.0 Windows', createdAt: AT, updatedAt: AT, expiresAt: Date.now() + 3_600_000, impersonated: false }],
   truncated: false,
   ticket: null,
@@ -360,7 +360,7 @@ describe('<AdminUsers>', () => {
     expect(document.activeElement).toBe(drawer.find('[data-admin="close"]').element)
     expect(drawer.find('[data-admin="ban-note"]').text()).toBe('Banned. Spam')
     expect(drawer.find('[data-admin="session"]').text()).toContain('Firefox on Windows')
-    expect(drawer.find('[data-admin="membership"]').text()).toBe('Acme, as owner')
+    expect(drawer.findAll('[data-admin="membership"]').map(row => row.text())).toEqual(['Acme, as owner', 'Studio, as Editor'])
     await drawer.trigger('cancel')
     await flushPromises()
     expect(wrapper.find('[data-admin="drawer"]').exists()).toBe(false)
@@ -534,10 +534,10 @@ describe('<AdminWorkspaces>', () => {
     answers.set(key('admin:getAdminWorkspace', { workspaceId: 'w1' }), {
       workspace: { id: 'w1', name: 'Acme', slug: 'acme', logo: null, createdAt: AT },
       members: [
-        { userId: 'grace', name: 'Grace', email: 'grace@example.com', role: 'owner', administrator: false, banned: false, joinedAt: AT },
-        { userId: 'helper', name: 'Helper', email: 'helper@example.com', role: 'member', administrator: true, banned: false, joinedAt: AT },
+        { userId: 'grace', name: 'Grace', email: 'grace@example.com', role: 'owner', roleName: null, administrator: false, banned: false, joinedAt: AT },
+        { userId: 'helper', name: 'Helper', email: 'helper@example.com', role: 'role-1', roleName: 'Editor', administrator: true, banned: false, joinedAt: AT },
       ],
-      invitations: [{ id: 'i1', email: 'new@example.com', role: 'member', expiresAt: AT }],
+      invitations: [{ id: 'i1', email: 'new@example.com', role: 'member', roleName: null, expiresAt: AT }],
       truncated: true,
     } satisfies AdminWorkspaceDetail)
     const wrapper = render(AdminWorkspaces)
@@ -550,6 +550,7 @@ describe('<AdminWorkspaces>', () => {
     await flushPromises()
     const members = wrapper.findAll('[data-admin="member"]')
     expect(members[0]!.find('[data-admin="member-name"]').text()).toBe('Grace, owner')
+    expect(members[1]!.find('[data-admin="member-name"]').text()).toBe('Helper, Editor')
     expect(members[1]!.find('[data-admin="impersonate"]').exists()).toBe(false)
     expect(wrapper.find('[data-admin="invitation"]').text()).toBe('new@example.com, as member')
     expect(wrapper.find('[data-admin="truncated"]').text()).toBe('Only the first 100 of each list show here.')

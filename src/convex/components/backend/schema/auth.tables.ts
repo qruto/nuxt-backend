@@ -175,10 +175,27 @@ export const tables = {
     // Compound index beyond the generated set: serves the frequent
     // "membership of user X in workspace Y" lookup (requireMember).
     .index('organizationId_userId', ['organizationId', 'userId'])
-    // A workspace's owners and admins, whatever its size: who its notifications go to.
+    // The members with one role, whatever the workspace's size: who a permission reaches.
     .index('organizationId_role', ['organizationId', 'role'])
     .index('userId', ['userId'])
     .index('role', ['role']),
+  // The roles a workspace made (roles.ts), under the plugin's names: its
+  // access control reads `role` and `permission` when one of its routes
+  // checks a member.
+  organizationRole: defineTable({
+    organizationId: v.string(),
+    // What a membership or an invitation holds: an id, never the name.
+    role: v.string(),
+    // What people read.
+    name: v.string(),
+    // What it lets its holder do: the app's permissions and the package's.
+    permissions: v.array(v.string()),
+    // The plugin's own statements for it, derived from `permissions` (pluginStatements).
+    permission: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.optional(v.union(v.null(), v.number())),
+  })
+    .index('organizationId_role', ['organizationId', 'role']),
   invitation: defineTable({
     organizationId: v.string(),
     email: v.string(),
@@ -265,7 +282,7 @@ export const accountTables = {
     workspaceId: v.string(),
     /** The keyed hash of the link's token (`inviteHash`); the token itself is never stored. */
     tokenHash: v.string(),
-    /** The owner or admin who made it: the link works while they are one. */
+    /** The member who made it: the link works while they hold `members:manage`. */
     createdBy: v.string(),
     /** What the token is derived from, with the workspace: the owner's page reads the link again without the database keeping it. */
     createdAt: v.number(),

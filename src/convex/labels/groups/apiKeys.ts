@@ -15,6 +15,8 @@ const API_KEYS_LABELS = {
   name: 'Name',
   nameHint: 'What will use the key, such as “Website” or “Accounting”.',
   permissions: 'What it may do',
+  // Beside one the person's own role in the workspace doesn't hold.
+  beyond: 'Your own role can\'t do this',
   ends: 'Works for',
   endDays: '{count} day | {count} days',
   endYears: '{count} year | {count} years',

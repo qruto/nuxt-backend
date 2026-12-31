@@ -85,8 +85,10 @@ export interface UseApiKeySettingsReturn {
   dismiss: () => void
   /** Whether the workspace has as many working keys as it may. */
   isFull: ComputedRef<boolean>
-  /** The permissions to choose from, each in the reader's words. */
-  permissionChoices: ComputedRef<{ name: string, label: string }[]>
+  /** The permissions to choose from, each in the reader's words. One the person's own role doesn't hold is `beyond` them, unless the open form's key has it already: that one they may leave or take away. */
+  permissionChoices: ComputedRef<{ name: string, label: string, beyond: boolean }[]>
+  /** Whether the person may give a key a new secret: not for a key that may do more than they, since they would read it. */
+  canReplace: (key: ApiKey) => boolean
   /** The ends to choose from, within the app's `apiKeys.maxDays`: days, or `null` for no end. */
   endChoices: ComputedRef<{ days: number | null, label: string }[]>
   /** What the old secret may do once replaced; only `none` for a stopped key, whose old secret never works again. */
@@ -307,7 +309,12 @@ export function useApiKeySettings(options: UseApiKeySettingsOptions = {}): UseAp
     }
   }
 
-  const permissionChoices = computed(() => (apiKeys.permissions.value ?? []).map(({ name, label }) => ({ name, label: labels.lookup(label) ?? label })))
+  const isBeyond = (permission: string) => !apiKeys.assignable.value.includes(permission)
+  const permissionChoices = computed(() => (apiKeys.permissions.value ?? []).map(({ name, label }) => ({
+    name,
+    label: labels.lookup(label) ?? label,
+    beyond: isBeyond(name) && !form.value?.key?.permissions.includes(name),
+  })))
   const day = (at: number) => formatDate(at, { dateStyle: 'medium' }, locale.value)
   const moment = (at: number) => formatDate(at, { dateStyle: 'medium', timeStyle: 'short' }, locale.value)
   const amount = (count: number) => formatNumber(count, { maximumFractionDigits: 2 }, locale.value)
@@ -341,6 +348,7 @@ export function useApiKeySettings(options: UseApiKeySettingsOptions = {}): UseAp
     dismiss,
     isFull: computed(() => (apiKeys.keys.value ?? []).filter(isWorking).length >= (apiKeys.max.value ?? Infinity)),
     permissionChoices,
+    canReplace: key => !key.permissions.some(isBeyond),
     endChoices: computed(() => ends.value.map(days => ({
       days,
       label: days === null ? t('endNever') : days % YEAR === 0 ? t('endYears', { count: days / YEAR }) : t('endDays', { count: days }),

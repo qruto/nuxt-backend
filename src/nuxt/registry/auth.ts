@@ -48,6 +48,8 @@ export const signIn: readonly Composable[] = [
   { name: 'useEmailChange', from: './runtime/auth/composables/use-email-change' },
   { name: 'useWorkspace', from: './runtime/auth/composables/use-workspace' },
   { name: 'useWorkspaceInviteLink', from: './runtime/auth/composables/use-workspace-invite-link' },
+  { name: 'useWorkspaceRoles', from: './runtime/auth/composables/use-workspace-roles' },
+  { name: 'usePermissions', from: './runtime/auth/composables/use-permissions' },
   { name: 'useApiKeys', from: './runtime/auth/composables/use-api-keys' },
 ]
 

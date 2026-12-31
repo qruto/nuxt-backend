@@ -19,7 +19,8 @@ const view = injectAdminWorkspacesContext('AdminWorkspaceDrawer')
 const { labels } = view
 const { t } = labels
 const detail = computed(() => props.admin.workspace.value)
-const role = (key: string) => valueLabel(labels, 'admin', 'workspaceRoles', key)
+/** A role as people read it: the name of one the workspace made, else the built-in one's word. */
+const roleOf = ({ role, roleName }: Pick<AdminWorkspaceMember, 'role' | 'roleName'>) => roleName ?? valueLabel(labels, 'admin', 'workspaceRoles', role)
 /** A member as the list names them: their name, else their address. */
 const nameOf = (member: AdminWorkspaceMember) => member.name || member.email
 </script>
@@ -46,7 +47,7 @@ const nameOf = (member: AdminWorkspaceMember) => member.name || member.email
             :key="member.userId"
             data-admin="member"
           >
-            <span data-admin="member-name">{{ t('workspaces.member', { name: nameOf(member), role: role(member.role) }) }}</span>
+            <span data-admin="member-name">{{ t('workspaces.member', { name: nameOf(member), role: roleOf(member) }) }}</span>
             <span
               v-if="member.name"
               data-admin="member-email"
@@ -91,7 +92,7 @@ const nameOf = (member: AdminWorkspaceMember) => member.name || member.email
             :key="invitation.id"
             data-admin="invitation"
           >
-            {{ t('workspaces.invitation', { email: invitation.email, role: role(invitation.role) }) }}
+            {{ t('workspaces.invitation', { email: invitation.email, role: roleOf(invitation) }) }}
           </li>
         </ul>
       </section>

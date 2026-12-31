@@ -15,7 +15,7 @@ const view = shallowRef<WorkspacesView | undefined | Error>()
 const NO_WORKSPACE: WorkspacesView = { workspaces: [], current: null, received: [] }
 /** One workspace, active, where the person has `role`. */
 const inside = (role = 'owner', id = 'org-1', name = 'Acme'): WorkspacesView => ({
-  workspaces: [{ id, name, slug: name.toLowerCase(), logo: null, createdAt: 1, role }],
+  workspaces: [{ id, name, slug: name.toLowerCase(), logo: null, createdAt: 1, role, roleName: null, permissions: role === 'owner' ? ['members:manage'] : [] }],
   current: { id, members: [{ id: 'm1', userId: 'u1', role, joinedAt: 1, name: 'Ada', email: 'ada@example.com', image: null }], invitations: [] },
   received: [],
 })
@@ -481,7 +481,7 @@ describe('useWorkspace', () => {
     view.value = inside()
     const organization = inSetup(() => useWorkspace())
 
-    await expect(organization.create({ name: 'Beta', slug: 'beta' })).resolves.toEqual({ id: 'org-2', name: 'Beta', slug: 'beta', logo: null, createdAt: 1, role: 'owner' })
+    await expect(organization.create({ name: 'Beta', slug: 'beta' })).resolves.toEqual({ id: 'org-2', name: 'Beta', slug: 'beta', logo: null, createdAt: 1 })
     await expect(organization.invite({ email: 'new@example.com' })).resolves.toEqual({ id: 'inv-1', workspaceId: 'org-1', email: 'new@example.com', role: 'member', expiresAt: 1, inviterId: 'u1' })
     await expect(organization.declineInvitation('inv-1')).resolves.toBeUndefined()
     await expect(organization.cancelInvitation('inv-1')).resolves.toBeUndefined()
@@ -571,18 +571,10 @@ describe('<Gate workspace>', () => {
     expect(mount(Gate, { props: { workspace: true }, slots }).find('#inside').text()).toBe('Acme')
   })
 
-  it('lets in only the built-in roles it names, in the active workspace', () => {
-    user.value = { id: 'u1' }
-    view.value = inside()
-    expect(mount(Gate, { props: { workspace: 'owner' }, slots }).find('#inside').text()).toBe('Acme')
-    expect(mount(Gate, { props: { workspace: ['owner', 'admin'] }, slots }).find('#inside').exists()).toBe(true)
-    expect(mount(Gate, { props: { workspace: 'admin' }, slots }).find('#no-workspace').exists()).toBe(true)
-  })
-
-  it('follows a switch to another workspace, with the role the person has there', async () => {
+  it('follows a switch to another workspace, with what the person may do there', async () => {
     user.value = { id: 'u1' }
     view.value = undefined
-    const gate = mount(Gate, { props: { workspace: 'owner' }, slots })
+    const gate = mount(Gate, { props: { workspace: true, permission: 'members:manage' }, slots })
     expect(gate.find('#pending').exists()).toBe(true)
     view.value = inside()
     await nextTick()

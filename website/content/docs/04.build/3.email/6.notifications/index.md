@@ -59,7 +59,7 @@ People hear about these events without any code of yours:
 | Their email | An email to them bounced. | Yes | No |
 | [Your own events](#notify-people-about-your-own-events) | What you decide. | Yes | You choose |
 
-A workspace's billing news goes to its owners and admins. People don't hear about what they did themselves, except for changes to their account's security, where an unexpected one matters.
+A workspace's billing news goes to the people who [manage its billing](/docs/build/billing/setup#who-may-buy-for-a-workspace). People don't hear about what they did themselves, except for changes to their account's security, where an unexpected one matters.
 
 ### The channel matrix
 

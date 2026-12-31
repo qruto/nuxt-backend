@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/auth"
-description: "The exports of nuxt-backend/auth, as TypeScript: SENSITIVE_ACTIONS, AgentsOptions, CookieChoice and 34 more."
+description: "The exports of nuxt-backend/auth, as TypeScript: SENSITIVE_ACTIONS, AgentsOptions, CookieChoice and 38 more."
 kind: reference
 navigation:
   title: "nuxt-backend/auth"
@@ -330,6 +330,21 @@ interface WorkspaceInfo {
 }
 ```
 
+### JoinedWorkspace
+
+A workspace a person is in, and what they may do there.
+
+```ts
+interface JoinedWorkspace extends WorkspaceInfo {
+  role: string // Their role: `owner`, `admin`, `member`, or the id of a role the workspace made
+  roleName: string | null // The name of the role the workspace made
+  // Everything the role lets them do, the app's permissions and the package's
+  permissions: string[]
+}
+```
+
+Uses [`WorkspaceInfo`](#workspaceinfo).
+
 ### WorkspaceMember
 
 A member of a workspace, with their account.
@@ -338,7 +353,7 @@ A member of a workspace, with their account.
 interface WorkspaceMember {
   id: string // The membership's id
   userId: string
-  role: string // `owner`, `admin` or `member`
+  role: string // `owner`, `admin`, `member`, or the id of a role the workspace made
   joinedAt: number // When they joined, epoch ms
   name: string
   email: string
@@ -368,6 +383,7 @@ An invitation the signed-in person has received.
 ```ts
 interface ReceivedInvitation extends WorkspaceInvitation {
   workspaceName: string
+  roleName: string | null // The name of the role
 }
 ```
 
@@ -375,11 +391,11 @@ Uses [`WorkspaceInvitation`](#workspaceinvitation).
 
 ### WorkspacesView
 
-A person's workspaces with their role in each, who is in the active one, and the invitations they have not answered.
+A person's workspaces with what they may do in each, who is in the active one, and the invitations they have not answered.
 
 ```ts
 interface WorkspacesView {
-  workspaces: (WorkspaceInfo & { role: string })[]
+  workspaces: JoinedWorkspace[]
   // The active workspace's members
   current: {
     id: string
@@ -391,11 +407,11 @@ interface WorkspacesView {
 }
 ```
 
-Uses [`WorkspaceInfo`](#workspaceinfo), [`WorkspaceMember`](#workspacemember), [`WorkspaceInvitation`](#workspaceinvitation), [`ReceivedInvitation`](#receivedinvitation).
+Uses [`JoinedWorkspace`](#joinedworkspace), [`WorkspaceMember`](#workspacemember), [`WorkspaceInvitation`](#workspaceinvitation), [`ReceivedInvitation`](#receivedinvitation).
 
 ### InviteLinkOptions
 
-The invite link a workspace's owners and admins can make.
+The invite link whoever manages a workspace's members can make.
 
 ```ts
 interface InviteLinkOptions {
@@ -444,7 +460,8 @@ Workspace options.
 ```ts
 interface WorkspaceOptions<DM extends GenericDataModel = GenericDataModel> {
   invitationExpiresIn?: number // How long an invitation can be accepted
-  // The link a workspace's owners and admins share to let people in as members
+  customRoles?: number // How many roles a workspace makes of its own, 100 at most
+  // The link whoever manages a workspace's members shares to let people in as members
   inviteLink?: false | InviteLinkOptions
   // Refuse a new workspace before it is made
   canCreate?: (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, input: WorkspaceCreateInput) => Promise<GuardVerdict>
@@ -495,14 +512,46 @@ interface BackendWorkspaces {
   get: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, workspaceId: string) => Promise<WorkspaceInfo | null>
   // Its members with their names and addresses, the earliest first
   members: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, workspaceId: string) => Promise<WorkspaceMember[]>
+  // What an account may do in it, the app's permissions and the package's
+  permissions: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, workspaceId: string, userId: string) => Promise<string[]>
   // The role an account has in it
   role: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, workspaceId: string, userId: string) => Promise<string | null>
-  // The workspaces an account is in, with its role in each
-  list: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, userId: string) => Promise<(WorkspaceInfo & { … })[]>
+  // The workspaces an account is in, with its role in each and what it lets them do
+  list: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>, userId: string) => Promise<JoinedWorkspace[]>
 }
 ```
 
-Uses [`WorkspaceInfo`](#workspaceinfo), [`WorkspaceMember`](#workspacemember).
+Uses [`WorkspaceInfo`](#workspaceinfo), [`WorkspaceMember`](#workspacemember), [`JoinedWorkspace`](#joinedworkspace).
+
+### WorkspaceRole
+
+A role a workspace made.
+
+```ts
+interface WorkspaceRole {
+  id: string // What a membership holds, and `updateMemberRole` takes
+  name: string
+  permissions: string[]
+  members: number // How many members have it
+  invitations: number
+}
+```
+
+### WorkspaceRoles
+
+The roles of a workspace.
+
+```ts
+interface WorkspaceRoles {
+  roles: WorkspaceRole[] // The ones the workspace made, the first made first
+  permissions: RolePermission[] // Everything a role may hold
+  // The roles the caller may give a member or take away, the built-in ones first
+  assignable: string[]
+  max: number // How many roles the workspace may make
+}
+```
+
+Uses [`WorkspaceRole`](#workspacerole), [`RolePermission`](#rolepermission).
 
 ### AuthOptions
 
@@ -536,6 +585,18 @@ The admin console, the `admin` key of `defineBackend`.
 
 ```ts
 type AdminOptions = Omit<SetupAdminOptions<RegisteredDataModel>, 'audit' | 'email' | 'paths' | 'rateLimiter'>
+```
+
+### RolePermission
+
+One permission a role may hold.
+
+```ts
+interface RolePermission {
+  name: string
+  label: string
+  role: 'admin' | 'member' | 'owner'
+}
 ```
 
 ### SensitiveAction

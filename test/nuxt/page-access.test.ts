@@ -5,18 +5,18 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { getFunctionName, makeFunctionReference } from 'convex/server'
 import { ConvexError } from 'convex/values'
 import { useNuxtApp, useRuntimeConfig } from '#imports'
+import type { WorkspacesView } from 'nuxt-backend/auth'
 
-// The page guard, `definePageMeta({ auth: { admin, role, workspace, feature, hidden } })`:
+// The page guard, `definePageMeta({ auth: { admin, role, workspace, permission, feature, hidden } })`:
 // its rules read off the matched routes, the decision for a signed-in person,
 // the 403 an error page renders, and the global middleware in the browser,
 // on the test's own Nuxt app, with the session and the auth client standing
 // in. The server's subject is checked here against a stubbed token and
-// fetch; the server render's whole leg runs in the starter's production
+// deployment; the server render's whole leg runs in the starter's production
 // build (test/e2e/starter.test.ts).
 
 /** The session the auth client holds, and the calls the guard makes on it. */
 const session = ref<{ data: unknown, error?: unknown, isPending: boolean }>({ data: null, isPending: false })
-const getActiveMember = vi.fn(async (): Promise<{ data: unknown, error?: unknown }> => ({ data: { role: 'member' } }))
 /** The session store's subscriptions still open: Better Auth's `useSession` drops one when its scope stops. */
 let sessionListeners = 0
 const useSession = vi.fn(() => {
@@ -24,7 +24,7 @@ const useSession = vi.fn(() => {
   onScopeDispose(() => sessionListeners--)
   return session
 })
-const authClient = { organization: { getActiveMember }, useSession }
+const authClient = { useSession }
 // The base module loads the client on first use; the guard asks the loaded client.
 const loadAuthClient = vi.fn(async () => authClient)
 vi.mock('nuxt-convex-module/better-auth/client', () => ({ loadAuthClient }))
@@ -33,9 +33,26 @@ vi.mock('nuxt-convex-module/better-auth/client', () => ({ loadAuthClient }))
 const getToken = vi.fn(async (): Promise<string | null> => null)
 // The plan's features, as the deployment answers `billing:getFeatures` for the person.
 const features = ref<{ benefits: Array<{ metadata?: Record<string, unknown> }> } | null>({ benefits: [] })
-const fetchAuthQuery = vi.fn(async () => features.value)
+/** What `getWorkspaces` answers a plain member of the active workspace, with what the role lets them do. */
+const inWorkspace = (...permissions: string[]): WorkspacesView => ({
+  workspaces: [
+    { id: 'org-0', name: 'Own', slug: 'own', logo: null, createdAt: 1, role: 'owner', roleName: null, permissions: ['billing:manage', 'strips:write'] },
+    { id: 'org-1', name: 'Acme', slug: 'acme', logo: null, createdAt: 1, role: 'member', roleName: null, permissions },
+  ],
+  current: { id: 'org-1', members: [], invitations: [] },
+  received: [],
+})
+const workspaces = ref<WorkspacesView | null>(inWorkspace())
+/** The deployment's two reads for the guard, by name. */
+const deployed = async (reference: unknown) => {
+  const name = getFunctionName(reference as never)
+  if (name === 'backend:getFeatures') return features.value
+  if (name === 'backend:getWorkspaces') return workspaces.value
+  throw new Error(`Could not find public function ${name}`)
+}
+const fetchAuthQuery = vi.fn(deployed)
 vi.mock('nuxt-convex-module/better-auth/server', () => ({ convexBetterAuthNuxt: () => ({ getToken, fetchAuthQuery }) }))
-const convexQuery = vi.fn(async () => features.value)
+const convexQuery = vi.fn(deployed)
 vi.mock('nuxt-convex-module/client', async original => ({
   ...await original<Record<string, unknown>>(),
   useConvex: () => ({ query: convexQuery }),
@@ -46,7 +63,7 @@ mockNuxtImport('navigateTo', () => navigateTo)
 
 const { pageAccessRules } = await import('../../src/runtime/auth/utils/page-rules')
 const { accessDenial, accessDeniedError, accessDeniedData, hiddenPageError, sitePath } = await import('../../src/runtime/auth/utils/page-access')
-const { featuresQuery, serverSubject, tokenClaims } = await import('../../src/runtime/auth/utils/page-guard')
+const { guardQueries, serverSubject, tokenClaims } = await import('../../src/runtime/auth/utils/page-guard')
 const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
 const { default: middleware } = await import('../../src/runtime/middleware/page-access')
 
@@ -67,7 +84,9 @@ const guard = (to: RouteLocationNormalized) => useNuxtApp().runWithContext(() =>
 beforeEach(() => {
   vi.clearAllMocks()
   session.value = { data: null, isPending: false }
-  getActiveMember.mockImplementation(async () => ({ data: { role: 'member' } }))
+  convexQuery.mockImplementation(deployed)
+  fetchAuthQuery.mockImplementation(deployed)
+  workspaces.value = inWorkspace()
   features.value = { benefits: [] }
   const nuxtApp = useNuxtApp()
   nuxtApp.isHydrating = false
@@ -78,13 +97,13 @@ beforeEach(() => {
 describe('the rules a page declares', () => {
   it('gathers every matched record\'s rules, a parent\'s first, and skips a page without', () => {
     expect(pageAccessRules(route('/about', {}))).toEqual([])
-    expect(pageAccessRules(route('/team/admin', { auth: { workspace: 'owner' } }, {}, { auth: { role: 'admin' } }))).toEqual([{ workspace: 'owner' }, { role: 'admin' }])
+    expect(pageAccessRules(route('/team/admin', { auth: { permission: 'members:manage' } }, {}, { auth: { role: 'admin' } }))).toEqual([{ permission: 'members:manage' }, { role: 'admin' }])
     expect(pageAccessRules(route('/x', { auth: false }))).toEqual([])
   })
 
   it('fails closed on rules that are not an object: `true` asks for a sign-in, anything else refuses', async () => {
     expect(pageAccessRules(route('/x', { auth: true }))).toEqual([{}])
-    const admin = { role: 'admin', administrator: true, banned: false, workspaceRole: async () => 'owner', hasFeature: async () => true }
+    const admin = { role: 'admin', administrator: true, banned: false, permissions: async () => ['billing:manage'], hasFeature: async () => true }
     for (const auth of ['admin', 1, ['admin']]) {
       const rules = pageAccessRules(route('/x', { auth }))
       expect(rules).toHaveLength(1)
@@ -94,10 +113,10 @@ describe('the rules a page declares', () => {
 })
 
 describe('the decision for a signed-in person', () => {
-  const subject = (role: string, more: { administrator?: boolean, banned?: boolean, workspaceRole?: string | null, features?: string[] } = {}) => {
-    const workspaceRole = vi.fn(async () => more.workspaceRole ?? null)
+  const subject = (role: string, more: { administrator?: boolean, banned?: boolean, permissions?: string[], features?: string[] } = {}) => {
+    const permissions = vi.fn(async () => more.permissions ?? null)
     const hasFeature = vi.fn(async (feature: string) => (more.features ?? []).includes(feature))
-    return { workspaceRole, hasFeature, value: { role, administrator: more.administrator ?? false, banned: more.banned ?? false, workspaceRole, hasFeature } }
+    return { permissions, hasFeature, value: { role, administrator: more.administrator ?? false, banned: more.banned ?? false, permissions, hasFeature } }
   }
 
   it('lets in anyone signed in when the page names no rule', async () => {
@@ -120,7 +139,7 @@ describe('the decision for a signed-in person', () => {
   })
 
   it('reads the plan\'s features only for a page that asks for one, after the workspace', async () => {
-    const { value, hasFeature } = subject('user', { workspaceRole: 'member', features: ['hd_export'] })
+    const { value, hasFeature } = subject('user', { permissions: [], features: ['hd_export'] })
     expect(await accessDenial([{ role: 'user' }], value)).toBeNull()
     expect(hasFeature).not.toHaveBeenCalled()
     expect(await accessDenial([{ workspace: true, feature: 'hd_export' }], value)).toBeNull()
@@ -129,21 +148,27 @@ describe('the decision for a signed-in person', () => {
     expect(await accessDenial([{ workspace: true, feature: 'hd_export' }], subject('user', { features: ['hd_export'] }).value)).toBe('workspace')
   })
 
-  it('reads the workspace role only for a page that asks for one, and refuses without a workspace', async () => {
-    const { value, workspaceRole } = subject('user', { workspaceRole: 'admin' })
+  it('reads what the person may do in the workspace only for a page that asks, once, and refuses without a workspace', async () => {
+    const { value, permissions } = subject('user', { permissions: ['strips:write'] })
     expect(await accessDenial([{ role: 'user' }], value)).toBeNull()
-    expect(workspaceRole).not.toHaveBeenCalled()
-    expect(await accessDenial([{ workspace: ['owner', 'admin'] }], value)).toBeNull()
-    expect(await accessDenial([{ workspace: true }], value)).toBeNull()
-    expect(await accessDenial([{ workspace: 'owner' }], value)).toBe('workspace')
-    expect(await accessDenial([{ workspace: 'member' }], subject('user', { workspaceRole: null }).value)).toBe('workspace')
-    expect(await accessDenial([{ workspace: true }], subject('user', { workspaceRole: null }).value)).toBe('workspace')
+    expect(permissions).not.toHaveBeenCalled()
+    expect(await accessDenial([{ workspace: true }, { permission: 'strips:write' }], value)).toBeNull()
+    expect(permissions).toHaveBeenCalledTimes(1)
+    expect(await accessDenial([{ permission: 'billing:manage' }], value)).toBe('permission')
+    expect(await accessDenial([{ permission: 'strips:write' }], subject('user').value)).toBe('workspace')
+    expect(await accessDenial([{ workspace: true }], subject('user').value)).toBe('workspace')
+  })
+
+  it('refuses a workspace rule that is not `true`, a role\'s name from before permissions included', async () => {
+    const { value } = subject('user', { permissions: ['billing:manage'] })
+    for (const workspace of [false, 'owner', ['owner', 'admin'], 1]) expect(await accessDenial([{ workspace } as never], value), String(workspace)).toBe('workspace')
+    for (const permission of [['billing:manage'], true, '']) expect(await accessDenial([{ permission } as never], value), String(permission)).toBe('permission')
   })
 
   it('holds every matched record\'s rules: a parent\'s too', async () => {
-    const { value } = subject('admin', { workspaceRole: 'member' })
-    expect(await accessDenial([{ role: 'admin' }, { workspace: 'owner' }], value)).toBe('workspace')
-    expect(await accessDenial([{ workspace: 'member' }, { role: 'editor' }], value)).toBe('role')
+    const { value } = subject('admin', { permissions: ['strips:write'] })
+    expect(await accessDenial([{ role: 'admin' }, { permission: 'members:manage' }], value)).toBe('permission')
+    expect(await accessDenial([{ permission: 'strips:write' }, { role: 'editor' }], value)).toBe('role')
   })
 
   it('refuses a banned account any page with rules', async () => {
@@ -154,8 +179,8 @@ describe('the decision for a signed-in person', () => {
     // Development names the key in a warning.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      const { value } = subject('admin', { workspaceRole: 'owner' })
-      for (const rules of [{ roles: 'admin' }, { workspaceRole: 'owner' }, { role: 'admin', permission: {} }]) {
+      const { value } = subject('admin', { permissions: ['billing:manage'] })
+      for (const rules of [{ roles: 'admin' }, { workspaceRole: 'owner' }, { role: 'admin', permissions: ['billing:manage'] }]) {
         expect(await accessDenial([rules as never], value), JSON.stringify(rules)).toBe('role')
       }
       expect(await accessDenial([{}, { roles: 'admin' } as never], value)).toBe('role')
@@ -213,7 +238,7 @@ describe('the signed-in person on a server render', () => {
   /** An unsigned JWT with these claims, as the auth server's token carries them. */
   const jwt = (claims: Record<string, unknown>) => `h.${btoa(JSON.stringify(claims)).replace(/=+$/, '')}.s`
   const fetched: string[] = []
-  const context = (answer: unknown = { role: 'member' }, cookie?: string) => ({
+  const context = (answer: unknown = null, cookie?: string) => ({
     loginPath: '/signin',
     authRoute: '/api/auth',
     event: {} as never,
@@ -266,27 +291,27 @@ describe('the signed-in person on a server render', () => {
     expect((await serverSubject(context()))!.role).toBe('user')
   })
 
-  it('asks the auth route for the active workspace\'s member, with the request\'s fetch, only for a workspace rule', async () => {
-    getToken.mockResolvedValue(jwt({ sub: 'u1', role: 'user' }))
-    try {
-      const owner = context({ role: 'owner' })
-      const person = (await serverSubject(owner))!
-      expect(await accessDenial([{ role: 'user' }], person)).toBeNull()
-      expect(fetched).toEqual([])
-      expect(await accessDenial([{ workspace: 'owner' }], person)).toBeNull()
-      expect(fetched).toEqual(['/api/auth/organization/get-active-member'])
-      expect(owner.fetch).toHaveBeenCalledTimes(1)
-      // No active workspace answers null, or refuses; a failed read decided nothing.
-      expect(await accessDenial([{ workspace: 'owner' }], (await serverSubject(context(null)))!)).toBe('workspace')
-      expect(await accessDenial([{ workspace: 'owner' }], (await serverSubject(context(answered(400))))!)).toBe('workspace')
-      for (const failure of [answered(502), answered(429), new Error('fetch failed')]) {
-        await expect(accessDenial([{ workspace: 'owner' }], (await serverSubject(context(failure)))!)).rejects.toMatchObject({ statusCode: 503 })
-      }
+  it('asks the deployment what the person may do in the active workspace, as the person, only for a page that asks', async () => {
+    getToken.mockResolvedValueOnce(jwt({ sub: 'u1', role: 'user' }))
+    const person = (await serverSubject(context()))!
+    expect(await accessDenial([{ role: 'user' }], person)).toBeNull()
+    expect(fetchAuthQuery).not.toHaveBeenCalled()
+    workspaces.value = inWorkspace('members:manage')
+    expect(await accessDenial([{ permission: 'members:manage' }], person)).toBeNull()
+    expect(fetchAuthQuery).toHaveBeenCalledTimes(1)
+    expect(fetched).toEqual([])
+    // What the role holds in another workspace says nothing about this one.
+    expect(await accessDenial([{ permission: 'billing:manage' }], person)).toBe('permission')
+    // No active workspace and an answer for nobody pass nobody, and so does the deployment's refusal.
+    for (const answer of [{ ...inWorkspace('members:manage'), current: null }, null]) {
+      workspaces.value = answer
+      expect(await accessDenial([{ workspace: true }], person)).toBe('workspace')
     }
-    finally {
-      getToken.mockReset()
-      getToken.mockResolvedValue(null)
-    }
+    fetchAuthQuery.mockRejectedValueOnce(new ConvexError({ code: 'unauthenticated' }))
+    expect(await accessDenial([{ workspace: true }], person)).toBe('workspace')
+    // One that did not answer decided nothing.
+    fetchAuthQuery.mockRejectedValueOnce(new Error('offline'))
+    await expect(accessDenial([{ workspace: true }], person)).rejects.toMatchObject({ statusCode: 503 })
   })
 
   it('answers 503 when the token cannot be fetched, rather than decide without it', async () => {
@@ -298,10 +323,13 @@ describe('the signed-in person on a server render', () => {
 
   it('asks once more for a session cookie without a token, which a failing auth server answers too', async () => {
     const cookie = 'theme=dark; __Secure-better-auth.session_token=abc'
-    // The session ended: signed out.
+    // The session ended, or the server refused it: signed out.
     expect(await serverSubject(context(null, cookie))).toBeNull()
     expect(fetched).toEqual(['/api/auth/get-session'])
-    await expect(serverSubject(context(answered(503), cookie))).rejects.toMatchObject({ statusCode: 503 })
+    expect(await serverSubject(context(answered(401), cookie))).toBeNull()
+    for (const failure of [answered(503), answered(429), new Error('fetch failed')]) {
+      await expect(serverSubject(context(failure, cookie))).rejects.toMatchObject({ statusCode: 503 })
+    }
     // Without the cookie nobody is signed in, whatever the server would say.
     fetched.length = 0
     expect(await serverSubject(context(answered(503), 'theme=dark'))).toBeNull()
@@ -359,15 +387,16 @@ describe('the page guard in the browser', () => {
     expect(navigateTo).not.toHaveBeenCalled()
   })
 
-  it('reads the active workspace\'s role fresh, for a page that asks for one', async () => {
+  it('reads what the person may do in the active workspace fresh, for a page that asks', async () => {
     signedIn('user')
-    expect(await guard(route('/team/settings', { auth: { workspace: 'owner' } }))).toMatchObject({ statusCode: 403, data: { reason: 'workspace' } })
-    getActiveMember.mockImplementation(async () => ({ data: { role: 'owner' } }))
-    expect(await guard(route('/team/settings', { auth: { workspace: 'owner' } }))).toBeUndefined()
-    expect(getActiveMember).toHaveBeenCalledTimes(2)
-    // A refusal is an answer: no role.
-    getActiveMember.mockImplementation(async () => ({ data: null, error: { status: 400, code: 'NO_ACTIVE_ORGANIZATION' } }))
-    expect(await guard(route('/team/settings', { auth: { workspace: 'owner' } }))).toMatchObject({ data: { reason: 'workspace' } })
+    const settings = () => guard(route('/team/settings', { auth: { permission: 'members:manage' } }))
+    expect(await settings()).toMatchObject({ statusCode: 403, data: { reason: 'permission' } })
+    workspaces.value = inWorkspace('members:manage')
+    expect(await settings()).toBeUndefined()
+    expect(convexQuery).toHaveBeenCalledTimes(2)
+    // A refusal is an answer: no workspace.
+    convexQuery.mockRejectedValueOnce(new ConvexError({ code: 'unauthenticated' }))
+    expect(await settings()).toMatchObject({ data: { reason: 'workspace' } })
   })
 
   it('answers 503 while the backend does not say who the person is or what they hold', async () => {
@@ -388,10 +417,8 @@ describe('the page guard in the browser', () => {
     // A session read before the outage still opens a page that asks for a sign-in alone.
     session.value = { ...session.value, error: { status: 500 } }
     expect(await guard(page())).toBeUndefined()
-    getActiveMember.mockRejectedValueOnce(new TypeError('Failed to fetch'))
-    expect(await guard(page({ workspace: 'owner' }))).toMatchObject(unavailable)
-    getActiveMember.mockResolvedValueOnce({ data: null, error: { status: 503 } })
-    expect(await guard(page({ workspace: 'owner' }))).toMatchObject(unavailable)
+    convexQuery.mockRejectedValueOnce(new Error('[CONVEX Q(backend:getWorkspaces)] Server Error'))
+    expect(await guard(page({ workspace: true }))).toMatchObject(unavailable)
     convexQuery.mockRejectedValueOnce(new Error('[CONVEX Q(backend:getFeatures)] Server Error'))
     expect(await guard(page({ feature: 'hd_export' }))).toMatchObject(unavailable)
   })
@@ -415,31 +442,23 @@ describe('the page guard in the browser', () => {
     expect(await guard(route('/moderation', { auth: true }))).toMatchObject({ data: { reason: 'banned' } })
   })
 
-  it('reads the features where the app\'s layout serves them: `backend:getFeatures` on the backend.ts layout', async () => {
-    // A 0.7 deployment: the packaged read is `backend:getFeatures`, and `billing:getFeatures` does not exist.
-    const deployed = async (reference: unknown) => {
-      if (getFunctionName(reference as never) !== 'backend:getFeatures') throw new Error('Could not find public function')
-      return features.value
-    }
-    convexQuery.mockImplementation(deployed as never)
-    fetchAuthQuery.mockImplementation(deployed as never)
+  it('reads the deployment through the provided `api`, the packaged names without one', async () => {
+    const names = () => Object.values(guardQueries(useNuxtApp())).map(query => getFunctionName(query))
+    expect(names()).toEqual(['backend:getFeatures', 'backend:getWorkspaces'])
     const provides = useNuxtApp().vueApp._context.provides as Record<symbol, unknown>
     const before = provides[BackendApiKey as symbol]
-    // The provide-api plugin's `billing` on the backend.ts layout is `api.backend`.
-    provides[BackendApiKey as symbol] = { billing: { getFeatures: makeFunctionReference('backend:getFeatures') } }
+    provides[BackendApiKey as symbol] = {
+      auth: { getWorkspaces: makeFunctionReference('team:mine') },
+      billing: { getFeatures: makeFunctionReference('shop:features') },
+    }
     try {
+      expect(names()).toEqual(['shop:features', 'team:mine'])
+      convexQuery.mockImplementation(async reference => (getFunctionName(reference as never) === 'team:mine' ? inWorkspace('strips:write') : null))
       signedIn('user')
-      features.value = { benefits: [{ metadata: { key: 'hd_export' } }] }
-      expect(await guard(route('/export', { auth: { feature: 'hd_export' } }))).toBeUndefined()
-      expect(getFunctionName(featuresQuery(useNuxtApp()))).toBe('backend:getFeatures')
-      getToken.mockResolvedValueOnce(`h.${btoa(JSON.stringify({ sub: 'u1' })).replace(/=+$/, '')}.s`)
-      const person = (await serverSubject({ loginPath: '/signin', authRoute: '/api/auth', event: {} as never, fetch: vi.fn() }, featuresQuery(useNuxtApp())))!
-      expect(await accessDenial([{ feature: 'hd_export' }], person)).toBeNull()
+      expect(await guard(route('/strips/new', { auth: { permission: 'strips:write' } }))).toBeUndefined()
     }
     finally {
       provides[BackendApiKey as symbol] = before
-      convexQuery.mockImplementation(async () => features.value)
-      fetchAuthQuery.mockImplementation(async () => features.value)
     }
   })
 

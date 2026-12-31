@@ -397,7 +397,15 @@ export async function recordRouteEvent<DM extends GenericDataModel>(runtime: Aut
   if (!event || returned === undefined || returned instanceof Error) return
   const caller = request.noted.caller ?? callerOf(carrier)
   if (!caller) return
-  for (const entry of [event(recordOf(returned), caller, request) ?? []].flat()) await record(runtime, entry)
+  for (const entry of [event(recordOf(returned), caller, request) ?? []].flat()) await record(runtime, await withRoleName(runtime, entry))
+}
+
+/** An event about a role the workspace made keeps its name, as it was then: the role may be renamed or deleted since. */
+async function withRoleName<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, entry: AuthEvent): Promise<AuthEvent> {
+  const { entityId, data } = entry as { entityId?: string, data?: { role?: unknown } }
+  if (!entityId || typeof data?.role !== 'string' || !runtime?.roleReads || !runtime.ctx) return entry
+  const role = await runtime.roleReads.nameOf(runtime.ctx, { workspaceId: entityId, role: data.role })
+  return role ? { ...entry, data: { ...data, role } } as AuthEvent : entry
 }
 
 /**

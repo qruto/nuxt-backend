@@ -50,7 +50,7 @@ describe('getWorkspaces', () => {
   test('lists a person\'s workspaces with the role in each, and who is in the active one', async () => {
     const { workspaceId, owner, member } = await acme()
     const view = (await member.query(read, {}))!
-    expect(view.workspaces).toContainEqual({ id: workspaceId, name: 'Acme', slug: expect.any(String), logo: null, createdAt: expect.any(Number), role: 'member' })
+    expect(view.workspaces).toContainEqual({ id: workspaceId, name: 'Acme', slug: expect.any(String), logo: null, createdAt: expect.any(Number), role: 'member', roleName: null, permissions: [] })
     expect(view.current).toMatchObject({ id: workspaceId, members: [{ role: 'owner', email: 'owner@acme.dev' }, { role: 'admin' }, { role: 'member', userId: member.userId, name: 'member' }] })
     expect((await owner.query(read, {}))!.current!.members).toEqual(view.current!.members)
   })
@@ -66,12 +66,32 @@ describe('getWorkspaces', () => {
     expect(await seen(member)).toEqual([])
   })
 
+  test('names a role the workspace made, and shows an invitation with one only to those who hold all it gives', async () => {
+    const { workspaceId, owner, admin, member } = await acme()
+    const made = async (name: string, permissions: string[], who?: typeof owner) => {
+      const role = `role-${name.toLowerCase()}`
+      await t.mutation(adapter.create, { input: { model: 'organizationRole', data: { organizationId: workspaceId, role, name, permissions, permission: '{}', createdAt: Date.now() } } })
+      if (who) await t.mutation(adapter.updateOne, { input: { model: 'member', where: [{ field: 'organizationId', value: workspaceId }, { field: 'userId', value: who.userId }], update: { role } } })
+      return role
+    }
+    await made('Host', ['members:manage'], member)
+    await invite(workspaceId, 'host@example.com', { role: 'role-host' })
+    await invite(workspaceId, 'books@example.com', { role: await made('Bookkeeper', ['billing:manage']) })
+    await invite(workspaceId, 'plain@example.com')
+    const host = (await member.query(read, {}))!
+    expect(host.workspaces.find(({ id }) => id === workspaceId)).toMatchObject({ role: 'role-host', roleName: 'Host', permissions: ['members:manage'] })
+    expect(host.current!.invitations.map(({ email: to }) => to)).toEqual(['host@example.com', 'plain@example.com'])
+    for (const who of [owner, admin]) expect((await who.query(read, {}))!.current!.invitations).toHaveLength(3)
+    const invited = await asUser(t, { email: 'books@example.com' })
+    expect((await invited.query(read, {}))!.received).toMatchObject([{ role: 'role-bookkeeper', roleName: 'Bookkeeper' }])
+  })
+
   test('shows a person the invitations to their address with the workspace\'s name, once the address is theirs for certain', async () => {
     const { workspaceId, member } = await acme()
     const ada = await asUser(t, { email: 'Ada@Example.com' })
     const id = await invite(workspaceId, 'ada@example.com', { role: 'admin' })
     await invite(workspaceId, 'ada@example.com', { status: 'rejected' })
-    expect((await ada.query(read, {}))!.received).toEqual([{ id, workspaceId, workspaceName: 'Acme', email: 'ada@example.com', role: 'admin', expiresAt: expect.any(Number), inviterId: 'grace' }])
+    expect((await ada.query(read, {}))!.received).toEqual([{ id, workspaceId, workspaceName: 'Acme', email: 'ada@example.com', role: 'admin', roleName: null, expiresAt: expect.any(Number), inviterId: 'grace' }])
     expect((await member.query(read, {}))!.received).toEqual([])
     await t.mutation(adapter.updateOne, { input: { model: 'user', where: [{ field: '_id', value: ada.userId }], update: { emailVerified: false } } })
     expect((await ada.query(read, {}))!.received).toEqual([])

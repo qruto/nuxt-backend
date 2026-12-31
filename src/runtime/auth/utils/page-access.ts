@@ -32,15 +32,15 @@ export interface AccessSubject {
   /** Whether the server calls this session an administrator's own: what the `admin` rule asks. */
   administrator: boolean
   banned: boolean
-  /** The role in the active workspace, or `null` without one. Called only when a rule needs it; throws an `unavailableError` when it can't be read. */
-  workspaceRole: () => Promise<string | null>
+  /** What they may do in the active workspace, or `null` without one. Called only when a rule needs it; throws an `unavailableError` when it can't be read. */
+  permissions: () => Promise<readonly string[] | null>
   /** Whether the active workspace's plan includes a feature. Called only when a rule needs it; throws an `unavailableError` when it can't be read. */
   hasFeature: (feature: string) => Promise<boolean>
 }
 
 /**
  * Whether one record's rules pass on the app-wide role and the server's administrator rule. A key that names no
- * rule (`roles`, `workspace_role`) fails: a typo closes the page rather
+ * rule (`roles`, `permissions`) fails: a typo closes the page rather
  * than open it to everyone signed in, and development names it.
  */
 function passesAppRules(rule: PageAccessRules, subject: AccessSubject): boolean {
@@ -57,17 +57,19 @@ function passesAppRules(rule: PageAccessRules, subject: AccessSubject): boolean 
 /**
  * The first rule the person fails, or `null` when they may open the page:
  * a banned account fails every page with rules, then each app-wide rule
- * (a key that names no rule fails as one), then the workspace rules, whose
- * role is read only when one asks for it, then the plan's features, read
- * only when one asks for one.
+ * (a key that names no rule fails as one), then the workspace and what the
+ * person may do there, read only when a rule asks, then the plan's features,
+ * read only when one asks for one.
  */
 export async function accessDenial(rules: readonly PageAccessRules[], subject: AccessSubject): Promise<AccessDeniedReason | null> {
   if (subject.banned) return 'banned'
   if (!rules.every(rule => passesAppRules(rule, subject))) return 'role'
-  const workspace = rules.flatMap(rule => (rule.workspace === undefined ? [] : [rule.workspace]))
-  if (workspace.length > 0) {
-    const role = await subject.workspaceRole()
-    if (role === null || !workspace.every(required => required === true || hasAnyRole(role, required))) return 'workspace'
+  const inWorkspace = rules.filter(rule => rule.workspace !== undefined || rule.permission !== undefined)
+  if (inWorkspace.length > 0) {
+    const held = await subject.permissions()
+    // Anything but `true` closes the page: a JavaScript app may write what the type refuses.
+    if (!held || !inWorkspace.every(({ workspace }) => workspace === undefined || workspace === true)) return 'workspace'
+    if (!inWorkspace.every(({ permission }) => permission === undefined || held.includes(permission))) return 'permission'
   }
   for (const rule of rules) {
     if (rule.feature !== undefined && !(typeof rule.feature === 'string' && rule.feature !== '' && await subject.hasFeature(rule.feature))) return 'feature'

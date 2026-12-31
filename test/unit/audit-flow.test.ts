@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { auditDatabaseHooks, noteRouteBefore, recordRouteEvent } from '../../src/convex/auth/audit'
+import type { AuthRuntime } from '../../src/convex/auth/runtime'
 import { REAUTHENTICATE_HEADER } from '#hub/constants'
 import { authFlow, ORIGIN } from '../helpers/auth-flow'
 
@@ -30,9 +31,9 @@ function recorder(fail = false) {
   return { audit, events, of: (type: string) => events.filter(event => event.type === type) }
 }
 
-async function flowWithAudit(fail = false) {
+async function flowWithAudit(fail = false, runtime: Partial<AuthRuntime> = {}) {
   const trail = recorder(fail)
-  const flow = await authFlow({ runtime: { audit: trail.audit as never } })
+  const flow = await authFlow({ runtime: { ...runtime, audit: trail.audit as never } })
   return { flow, trail }
 }
 
@@ -254,6 +255,16 @@ describe('workspaces', () => {
     expect(trail.of('workspace.member_removed')).toEqual([{ type: 'workspace.member_removed', actor: { userId: grace.userId }, subjectId: ada.userId, entityId: workspace.id, targetId: member.id }])
     // No address anywhere: the invitee is the invitation's id.
     expect(JSON.stringify(trail.events)).not.toContain('@')
+  })
+
+  it('keeps the name a role the workspace made had when it was given', async () => {
+    const roles = { held: async () => [], nameOf: async (_ctx: unknown, { role }: { role: string }) => role === 'role-made' ? 'Editor' : null }
+    const { flow, trail } = await flowWithAudit(false, { roleReads: roles })
+    const grace = await flow.signedIn('grace@acme.dev')
+    const workspace = await json<{ id: string }>(await flow.post('/organization/create', { name: 'Acme', slug: 'acme' }, { cookie: grace.cookie }))
+    flow.db.organizationRole!.push({ id: 'made', organizationId: workspace.id, role: 'role-made', name: 'Editor', permissions: [], permission: '{}', createdAt: new Date() })
+    for (const [email, role] of [['ada@acme.dev', 'role-made'], ['linus@acme.dev', 'admin']]) await json(await flow.post('/organization/invite-member', { email, role, organizationId: workspace.id }, { cookie: grace.cookie }))
+    expect(trail.of('workspace.member_invited').map(({ data }) => data)).toEqual([{ role: 'Editor' }, { role: 'admin' }])
   })
 
   it('records a member who leaves as a removal by their own hand, without the app\'s hook', async () => {

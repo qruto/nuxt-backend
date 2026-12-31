@@ -87,14 +87,20 @@ function described(field: ApiKeyField, hint?: string): { 'aria-invalid'?: 'true'
           v-for="permission in settings.permissionChoices.value"
           :key="permission.name"
           data-api-keys="option"
+          :data-beyond="permission.beyond ? '' : undefined"
         >
           <input
             v-model="draft.permissions"
             data-api-keys="input-permission"
             type="checkbox"
             :value="permission.name"
+            :disabled="permission.beyond"
           >
-          {{ permission.label }}
+          <span>{{ permission.label }}</span>
+          <span
+            v-if="permission.beyond"
+            data-api-keys="option-hint"
+          >{{ t('beyond') }}</span>
         </label>
       </fieldset>
     </template>

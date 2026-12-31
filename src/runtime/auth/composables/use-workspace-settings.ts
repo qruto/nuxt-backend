@@ -20,12 +20,14 @@ import type { WorkspaceSettingsSection, WorkspaceSettingsSlotContext } from '../
 import { type ConfirmFn, type Confirmation, useConfirmation } from '../../core/utils/confirmation'
 import { useSettingsMessage, type SettingsMessage } from '../utils/settings-message'
 import { workspaceSlug } from '../utils/slug'
-import { useWorkspace, type UseWorkspaceReturn, type Workspace, type WorkspaceInvitation } from './use-workspace'
+import { useWorkspace, type UseWorkspaceReturn, type WorkspaceInfo, type WorkspaceInvitation } from './use-workspace'
+import { usePermissions, type UsePermissionsReturn } from './use-permissions'
 import { useWorkspaceInviteLink, type UseWorkspaceInviteLinkReturn } from './use-workspace-invite-link'
+import { useWorkspaceRoles, type UseWorkspaceRolesReturn } from './use-workspace-roles'
 
 /** Options for {@link useWorkspaceSettings}. */
 export interface UseWorkspaceSettingsOptions {
-  /** The sections shown, in order. Default: `['workspaces', 'members', 'billing', 'credits']`. An app without billing shows neither of the last two, and one whose catalog has no credits leaves out `credits`. */
+  /** The sections shown, in order. Default: `['workspaces', 'members', 'roles', 'billing', 'credits']`. `roles` shows to whoever manages them. An app without billing shows neither of the last two, and one whose catalog has no credits leaves out `credits`. */
   sections?: MaybeRefOrGetter<WorkspaceSettingsSection[] | undefined>
   /** Pricing page path for the "view plans" link. Default: the resolved default-page path. */
   pricingPath?: MaybeRefOrGetter<string | undefined>
@@ -35,7 +37,7 @@ export interface UseWorkspaceSettingsOptions {
   confirm?: ConfirmFn
   /** The prefix of the ids the sections' parts carry. Default: one of its own (`useId`). */
   id?: string
-  onWorkspaceCreated?: (workspace: Workspace) => void
+  onWorkspaceCreated?: (workspace: WorkspaceInfo) => void
   onWorkspaceSwitched?: (id: string) => void
   onMemberInvited?: (invitation: WorkspaceInvitation) => void
   /** The workspace was handed over to this member (the member row's id). */
@@ -59,6 +61,10 @@ export interface UseWorkspaceSettingsReturn {
   workspace: UseWorkspaceReturn
   /** The active workspace's invite link, read while the members section shows. */
   inviteLink: UseWorkspaceInviteLinkReturn
+  /** What the person may do in the active workspace. */
+  permissions: UsePermissionsReturn
+  /** The roles the active workspace made, read while the members or the roles section shows. */
+  roles: UseWorkspaceRolesReturn
   billing: UseBillingReturn
   credits: UseCreditsReturn
   /** The plan's state and its rules (`useWorkspaceBilling`). */
@@ -96,7 +102,8 @@ export interface UseWorkspaceSettingsReturn {
  * `<WorkspaceSettings>` without its markup: the workspaces, the members, the
  * plan and the credits. The workspaces to switch between and create, the
  * members and their invitations come from `useWorkspace`, the invite link
- * from `useWorkspaceInviteLink`, and the credits to top up from `useCredits`.
+ * from `useWorkspaceInviteLink`, the workspace's own roles from
+ * `useWorkspaceRoles`, and the credits to top up from `useCredits`.
  * `useWorkspaceBilling` has the plan in every state its subscription can be
  * in, with what each state calls for. Actions run one at a time. Each
  * outcome shows in one message region, and a failure is never thrown.
@@ -119,10 +126,13 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
   // An app without the `billing` key has no plan and no credits to show, or to wait for.
   const sells = useApiNamespace('billing') !== undefined
   const credits = withoutWarning('billing', () => useCredits())
-  const isShown = (section: WorkspaceSettingsSection) => section === 'workspaces' || section === 'members' || (sells && (section !== 'credits' || credits.hasMeter.value !== false))
-  const sections = computed<WorkspaceSettingsSection[]>(() => (toValue(options.sections) ?? ['workspaces', 'members', 'billing', 'credits']).filter(isShown))
+  const isShown = (section: WorkspaceSettingsSection) => (section !== 'billing' && section !== 'credits') || (sells && (section !== 'credits' || credits.hasMeter.value !== false))
+  const sections = computed<WorkspaceSettingsSection[]>(() => (toValue(options.sections) ?? ['workspaces', 'members', 'roles', 'billing', 'credits']).filter(isShown))
   const workspace = useWorkspace()
   const inviteLink = useWorkspaceInviteLink({ enabled: () => sections.value.includes('members') })
+  const permissions = usePermissions()
+  // The members section names each member's role.
+  const roles = useWorkspaceRoles({ enabled: () => sections.value.includes('members') || sections.value.includes('roles') })
   const confirmation = useConfirmation(() => options.confirm)
   const { billing, features, plan, pricing } = withoutWarning('billing', () => ({
     billing: useBilling(),
@@ -207,6 +217,8 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
   const members = createMembersSection({
     workspace,
     inviteLink,
+    permissions,
+    roles,
     labels,
     confirmation,
     pending,
@@ -277,6 +289,8 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
     ...members.value,
     workspace,
     inviteLink,
+    permissions,
+    roles,
     billing,
     credits,
     packs: packs.value,
@@ -310,6 +324,8 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
   return {
     workspace,
     inviteLink,
+    permissions,
+    roles,
     billing,
     credits,
     plan,

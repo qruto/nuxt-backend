@@ -6,9 +6,7 @@ import { createPayers } from './payer.js'
 import type { PurchaseRules } from './purchase.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingEntity, EntityProfile } from './types/setup.js'
-import { BILLING_MANAGER_ROLES } from '../core/constants.js'
 import { backendError } from '../core/errors.js'
-import { hasAnyRole } from '../core/policy.js'
 
 // A billing entity has a customer at the provider: the provider's checkout
 // makes it, naming the entity, and its first delivery links it in
@@ -58,7 +56,7 @@ async function signedInOf(ctx: { auth?: Auth }): Promise<SignedIn | null> {
 
 /** Read the customer of each billing entity, keep its owner's one trial, open its portal. */
 export function createCustomers(
-  { billTo, components, config, adapter, reads, cache, memberRole, requireEntity, requireProviderAccess, throttle }: BillingContext,
+  { billTo, components, config, adapter, reads, cache, managesBilling, requireEntity, requireProviderAccess, throttle }: BillingContext,
   { requireTrustedUrl }: PurchaseRules,
 ) {
   const payers = createPayers({ components, config, adapter })
@@ -174,7 +172,7 @@ export function createCustomers(
     const others = (await ctx.runQuery(components.backend.records.customerEntities, { provider: adapter.name, customerId })).filter(link => link.entityId !== entityId)
     const callerId = others.length > 0 ? (await signedInOf(ctx))?.userId : undefined
     for (const other of others) {
-      const manages = other.entityId === callerId || (other.kind === 'workspace' && callerId !== undefined && hasAnyRole(await memberRole(ctx, callerId, other.entityId) ?? '', BILLING_MANAGER_ROLES))
+      const manages = other.entityId === callerId || (other.kind === 'workspace' && callerId !== undefined && await managesBilling(ctx, callerId, other.entityId) === true)
       const shares = !address || config.resolveEntity || await payers.payerAt(ctx, other.entityId, customerId, address)
       if (!manages && shares) throw backendError('forbidden', { reason: 'not_billing_manager', message: SHARED_CUSTOMER }, `[nuxt-backend] ${SHARED_CUSTOMER}`)
     }
@@ -183,7 +181,7 @@ export function createCustomers(
   /**
    * A customer-portal session for the caller's billing entity, the
    * provider's own portal for the customer its checkout made. Only a
-   * billing manager (the workspace's owner or an admin, read fresh) gets
+   * billing manager (whoever's role holds `billing:manage`, read fresh) gets
    * one, in person: another member is refused (`forbidden`, reason
    * `not_billing_manager`), and so is an impersonating administrator. A
    * portal shows all its customer pays for, and Dodo and Creem know one by

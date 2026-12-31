@@ -88,6 +88,9 @@ const AUDIT_LABELS = {
       invite_link_created: '{actor} made an invite link to {workspace}',
       invite_link_revoked: '{actor} closed the invite link to {workspace}',
       transferred: '{actor} handed {workspace} over to {subject}',
+      role_created: '{actor} added the role {role} to {workspace}',
+      role_updated: '{actor} changed the role {role} in {workspace}',
+      role_deleted: '{actor} deleted the role {role} in {workspace}',
     },
     api_key: {
       created: '{actor} made the API key {label}',

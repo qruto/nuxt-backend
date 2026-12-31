@@ -668,6 +668,11 @@ function emailFunctions(api: Email['api'], options: BackendOptions['email']): ob
   return options?.contact === undefined ? rest : api
 }
 
+/** Whether a workspace pays, so its roles may include its billing: the default of an app that sells. */
+function sellsToWorkspaces(billing: BackendOptions['billing']): boolean {
+  return billing !== undefined && billing.billTo !== 'user'
+}
+
 /**
  * Who counts as an administrator, named once under `admin`: every console
  * read, the AI costs and the job queue, the event trail, flags and the
@@ -759,10 +764,11 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     account,
     access,
     ownerChanged: billing?.ownerChanged,
+    roles: { permissions, billing: sellsToWorkspaces(options.billing), apiKeys: apiKeys !== undefined },
     ...authHooks(hooks, endingsOf(presence, agents), apiKeys),
   })
   // One shared limiter: a `user` or a `member` write spends `write`.
-  const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames, forward: events.forward })
+  const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames, permissions: permissions.ranks, forward: events.forward })
   // The report emails and the appeal link of `admin.reports` go through this call's email and paths.
   const admin = setupAdmin<RegisteredDataModel>(components, { ...options.admin, email, audit: events, paths, rateLimiter: limiter })
   const webhookLog = setupWebhookLog(components, { ...administrators, ...routePaths(options.routes), audit: events })
@@ -821,7 +827,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     search: createSearch<RegisteredDataModel>(builders.query, ctx => authorization.requireUser(ctx)),
     retention: createRetention<RegisteredDataModel>(builders.internalMutation ?? internalMutationGeneric),
     auth: { authComponent, createAuth },
-    workspaces: workspaceReads(components),
+    workspaces: workspaceReads(components, permissions.ranks),
     account,
     admin,
     email: Object.assign(email, {
@@ -849,7 +855,7 @@ export { DAY, HOUR, MINUTE, SECOND } from '@convex-dev/rate-limiter'
 
 // The types of functions, policies and monitoring, and the domain objects
 // `Backend` is made of.
-export type { Permission, PermissionDefinitions } from './core/permissions.js'
+export type { Permission, PermissionDefinition, PermissionDefinitions } from './core/permissions.js'
 export type { ProgramCaller } from './core/caller.js'
 export type { Policy } from './core/policy.js'
 export type { ApiKeysOptions } from './keys/index.js'

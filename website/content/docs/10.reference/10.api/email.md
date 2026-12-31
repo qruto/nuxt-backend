@@ -354,6 +354,8 @@ What one kind of the package's catalog does as a notification.
 ```ts
 interface NotificationKind {
   audience: NotificationAudience
+  // What a role must hold for its members to hear of it. Default `billing:manage`
+  permission?: 'members:manage' | 'workspace:transfer' | 'roles:manage' | 'billing:manage' | 'api-keys:manage' | 'workspace:manage' | 'workspace:activity'
   page: NotificationDestination // Where it links
   skipSelf?: true // Nobody hears of what they did themselves
   transactional?: true // News about the account's own safety or money

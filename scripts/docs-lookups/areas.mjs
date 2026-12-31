@@ -20,6 +20,8 @@ export const COMPOSABLE_AREAS = {
   useEmailChange: 'auth',
   useWorkspace: 'auth',
   useWorkspaceInviteLink: 'auth',
+  useWorkspaceRoles: 'auth',
+  usePermissions: 'auth',
   useWorkspaceSettings: 'auth',
   useSearch: 'data',
   useShareLink: 'data',

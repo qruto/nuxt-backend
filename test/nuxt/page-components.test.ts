@@ -2103,7 +2103,7 @@ describe('WorkspaceSettings billing section', () => {
     canManage.value = false
     const member = mount(WorkspaceSettings)
     expect(member.find('[data-settings="benefit-list"]').exists()).toBe(true)
-    expect(member.find('[data-settings="managed"]').text()).toBe('Your workspace\'s owner and admins manage its plan.')
+    expect(member.find('[data-settings="managed"]').text()).toBe('Your role doesn\'t include this workspace\'s plan. Its owner and admins can change it.')
   })
 
   it('says a return from checkout is being finished, busy until the new plan reads back', () => {
