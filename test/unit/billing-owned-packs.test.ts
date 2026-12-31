@@ -5,7 +5,7 @@ import { adapterProductKeys } from '../../src/cli/billing/adapter-doctor'
 import { refuseInvalidPacks } from '../../src/cli/billing/plans'
 import { syncBillingCatalog } from '../../src/cli/billing'
 import { currentGrants, ownedProductId } from '../../src/convex/billing/grants'
-import { coveredBy, ownedPacks, ownsPack } from '../../src/convex/billing/owned'
+import { coveredBy, createOwnedPacks, ownedPacks, ownsPack } from '../../src/convex/billing/owned'
 import type { BillingProvider, ProviderProduct } from '../../src/convex/billing/providers/provider'
 import { polarWire } from '../fixtures/polar-wire'
 
@@ -51,6 +51,11 @@ describe('what is owned for good', () => {
     // Every feature and limit, and fewer credits.
     expect(covers('team', 'pro')).toBe(false)
     expect(covers('team', 'basic')).toBe(true)
+    // The same features and credits with a higher limit, or a limit the plan held has not.
+    const limits: Catalog = { ...CATALOG, plans: { pro: CATALOG.plans.pro, wide: { ...CATALOG.plans.pro, quotas: { projects: 'unlimited' } }, seats: { ...CATALOG.plans.pro, quotas: { seats: 1 } } } }
+    expect(covers('pro', 'wide', limits)).toBe(false)
+    expect(covers('pro', 'seats', limits)).toBe(false)
+    expect(covers('wide', 'pro', limits)).toBe(true)
     // Credits on another meter are others, and credits granted once are not a month's.
     const meters: Catalog = { ...CATALOG, plans: { ...CATALOG.plans, basic: { ...CATALOG.plans.basic, credits: { meter: 'images', units: 1 } }, trial: { name: 'Trial', prices: { month: 100 }, credits: { meter: 'credits', units: 9000, once: true } } } }
     expect(covers('pro', 'basic', meters)).toBe(false)
@@ -86,6 +91,51 @@ describe('what is owned for good', () => {
     expect(keys({ activeProductIds: ['prod_team'], owned: ['export4k'], benefits: [] })).toEqual(['sso', 'export_4k'])
     expect(keys({ activeProductIds: [], owned: ['export4k'], benefits: [] })).toEqual(['export_4k'])
     expect(keys({ activeProductIds: [], benefits: [] })).toEqual([])
+  })
+})
+
+describe('a plan bought for good', () => {
+  /** One entity that owns `packs` and holds these subscriptions, and what the provider was asked to cancel. */
+  function owner(packs: string[], subscriptions: Array<{ id: string, productId: string, status?: string, endedAt?: number, cancelAtPeriodEnd?: boolean }>) {
+    const cancelled: string[] = []
+    const calls: string[] = []
+    const context = {
+      components: { backend: { packs: { owned: 'packs.owned' } } },
+      catalogIds: { free: 'free', plans: {} },
+      reads: { ownSubscriptions: async () => subscriptions.map(subscription => ({ status: 'active', cancelAtPeriodEnd: false, ...subscription })) },
+      adapter: {
+        name: 'stripe',
+        catalog: CATALOG,
+        planAt: (_provider: string, productId: string) => (productId in CATALOG.plans ? productId : null),
+        client: () => ({ cancelSubscription: async (id: string) => void cancelled.push(id) }),
+      },
+    } as unknown as Parameters<typeof createOwnedPacks>[0]
+    const packsOwned = createOwnedPacks(context, { start: async () => calls.push('start') }, {
+      planOwned: async (_ctx, _entityId, covers) => void calls.push(`passes of ${Object.keys(CATALOG.plans).filter(covers).join(', ')}`),
+    })
+    return { settle: () => packsOwned.settle({ runQuery: async () => packs.map(pack => row(pack)) } as never, 'org_1'), cancelled, calls }
+  }
+
+  it('ends the subscriptions it replaces, and leaves one that gives more, is over or ends already', async () => {
+    const { settle, cancelled, calls } = owner(['lifetime'], [
+      { id: 'sub_pro', productId: 'pro' },
+      { id: 'sub_basic', productId: 'basic' },
+      { id: 'sub_team', productId: 'team' },
+      { id: 'sub_free', productId: 'free' },
+      { id: 'sub_unknown', productId: 'gone' },
+      { id: 'sub_ending', productId: 'pro', cancelAtPeriodEnd: true },
+      { id: 'sub_over', productId: 'pro', status: 'canceled', endedAt: 1 },
+    ])
+    await settle()
+    expect(cancelled).toEqual(['sub_pro', 'sub_basic'])
+    // A pass of a plan it covers is over first, then the plan and its credits are written.
+    expect(calls).toEqual(['passes of free, basic, pro', 'start'])
+  })
+
+  it('is no feature: one bought for good leaves passes and subscriptions as they are', async () => {
+    const { settle, cancelled, calls } = owner(['export4k'], [{ id: 'sub_pro', productId: 'pro' }])
+    await settle()
+    expect([cancelled, calls]).toEqual([[], ['start']])
   })
 })
 
@@ -190,6 +240,14 @@ describe('billing sync of a pack sold for good, on Polar', () => {
     expect(await archives([product(false)])).toEqual({ archived: ['prod_life'], id: 'prod_life', log: expect.objectContaining({ action: 'archived' }) })
     expect(await archives([product(true)])).toMatchObject({ archived: [], id: 'prod_life' })
     expect(await archives([])).toEqual({ archived: [], id: undefined, log: expect.objectContaining({ action: 'warn', note: expect.stringContaining('retired before it was ever synced') }) })
+  })
+
+  it('adopts the product a retired one already has, and leaves it as it is', async () => {
+    const wire = polar()
+    const result = await syncBillingCatalog(retired, { ...options, provider: 'polar', adopt: { lifetime: 'prod_theirs' } })
+    expect(result.ids.products.lifetime).toBe('prod_theirs')
+    expect(result.log).toContainEqual(expect.objectContaining({ action: 'adopted', key: 'lifetime', id: 'prod_theirs' }))
+    expect(wire.productsUpdate).not.toHaveBeenCalled()
   })
 
   it('refuses one nobody could use, before Polar hears of anything', async () => {
