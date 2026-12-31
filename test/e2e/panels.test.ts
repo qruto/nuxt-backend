@@ -5,6 +5,7 @@ import { $fetch, createPage, fetch, setup, url } from '@nuxt/test-utils/e2e'
 import type { NuxtConfig } from '@nuxt/schema'
 import type { BackendAppConfigInput } from '../../src/runtime/config'
 import { axeViolations } from './helpers/axe'
+import { browserOptions } from './helpers/browser'
 import { startConvexStub } from './helpers/convex-stub'
 import { prepareExampleApp } from './helpers/example-app'
 
@@ -66,6 +67,7 @@ await setup({
   rootDir,
   server: true,
   browser: true,
+  browserOptions,
   setupTimeout: 600_000,
   nuxtConfig: {
     telemetry: false,

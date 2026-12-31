@@ -9,6 +9,7 @@ import type { NuxtConfig } from '@nuxt/schema'
 import type { Page } from 'playwright-core'
 import type { BackendAppConfigInput } from '../../src/runtime/config'
 import { axeViolations } from './helpers/axe'
+import { browserOptions } from './helpers/browser'
 import { startConvexStub } from './helpers/convex-stub'
 import { appFiles, prepareStarterVariant } from './helpers/example-app'
 import { leaksIn, leaksUnder, plantSecrets } from '../helpers/public-secrets'
@@ -137,6 +138,7 @@ await setup({
   rootDir,
   server: true,
   browser: true,
+  browserOptions,
   // The production build takes ~15s here; the margin is for slower CI runners.
   setupTimeout: 600_000,
   nuxtConfig: {
