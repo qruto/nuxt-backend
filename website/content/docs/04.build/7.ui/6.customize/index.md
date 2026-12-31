@@ -6,7 +6,7 @@ capability: ui
 source: src/cli/eject.ts
 navigation:
   title: Overview
-  icon: i-lucide-palette
+  icon: i-pixelarticons-colors-swatch
 ---
 
 You can change everything the package shows. Start with the lightest way that does the job, because whatever you don't take over keeps improving when you upgrade.

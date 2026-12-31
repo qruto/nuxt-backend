@@ -1,55 +1,42 @@
 <script setup lang="ts">
 /**
- * What opens the search (AppSearch.vue): a well, since it is where a reader
- * writes, or with `compact` the lens alone, for the header below lg. It is one
- * size under a pointer and a finger: a finger's reach goes past its edges, not
- * the field itself. Its label drops a hair, because the face stands high in
- * its line. It is
- * Nuxt UI's search button without the tooltip nobody sees here, which put an
- * engine that positions popups in every page's initial JavaScript.
+ * What opens the search (AppSearch.vue): the dial of a radio (`dial`), where a
+ * reader tunes in to a page. It is one well and nothing is set in it: the lens,
+ * the words and the two keys that do the same from the keyboard are lettering
+ * on its floor, a scale is cut along its foot, and a lit needle stands before
+ * the words and follows the pointer. A phone's header has room for the lens and
+ * the scale alone (`dial-small`), and there the needle runs over it once, as
+ * the page comes on. The well is one button, and a finger's reach goes past its
+ * edges.
  */
-defineProps<{ compact?: boolean }>()
 const { open } = useContentSearch()
 const early = useEarlyPress('search', () => {
   open.value = true
 })
-const LABEL = 'Search the docs'
 </script>
 
 <template>
-  <UButton
-    v-if="compact"
-    color="neutral"
-    variant="ghost"
-    icon="i-lucide-search"
-    :aria-label="LABEL"
+  <button
+    type="button"
+    class="slot dial flex h-10 cursor-pointer items-center gap-5 px-3.5 text-start text-[13px] text-(--ink-dim) [--slot-r:var(--r-sm)] hover:text-(--ink) pointer-coarse:h-11 max-sm:dial-small sm:pb-1.5"
     aria-haspopup="dialog"
-    class="search-field slot"
     :data-early="early"
-    @click="open = true"
-  />
-  <UButton
-    v-else
-    color="neutral"
-    variant="outline"
-    icon="i-lucide-search"
-    :label="LABEL"
-    aria-haspopup="dialog"
-    class="search-field slot relative h-8 w-full cursor-pointer gap-2 px-2.5 py-0! text-(--ink-dim) [--slot-r:var(--r-sm)] after:absolute after:inset-x-0 after:-inset-y-1.5 hover:text-(--ink)"
-    :data-early="early"
-    :ui="{ leadingIcon: 'size-3.5 text-current', label: 'text-[13px] translate-y-[0.0625em]' }"
     @click="open = true"
   >
-    <template #trailing>
-      <span class="ms-auto hidden items-center gap-1 lg:flex">
-        <UKbd
-          v-for="key in ['meta', 'k']"
-          :key="key"
-          :value="key"
-          variant="subtle"
-          size="sm"
-        />
-      </span>
-    </template>
-  </UButton>
+    <UIcon
+      name="i-pixelarticons-search"
+      class="size-4.5 shrink-0"
+      aria-hidden="true"
+    />
+    <i aria-hidden="true" />
+    <span class="truncate max-sm:sr-only">Search the docs</span>
+    <span class="ms-auto hidden items-center gap-0.5 lg:flex">
+      <UKbd
+        v-for="key in ['meta', 'k']"
+        :key="key"
+        :value="key"
+        class="h-auto min-w-0 bg-transparent px-0 font-mono text-[11px] text-current shadow-none! ring-0"
+      />
+    </span>
+  </button>
 </template>

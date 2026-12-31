@@ -18,9 +18,9 @@ const LAMPS = Array.from({ length: PEOPLE }, (_, index) => index)
   .reduce<number[]>((places, lamp, place) => (places[lamp] = place, places), [])
 const share = ref(25)
 const services = ref([
-  { name: 'Sign-ups', icon: 'i-lucide-user-plus', on: true },
-  { name: 'Purchases', icon: 'i-lucide-shopping-bag', on: true },
-  { name: 'AI', icon: 'i-lucide-sparkles', on: true },
+  { name: 'Sign-ups', icon: 'i-pixelarticons-user-plus', on: true },
+  { name: 'Purchases', icon: 'i-pixelarticons-shopping-bag', on: true },
+  { name: 'AI', icon: 'i-pixelarticons-sparkles', on: true },
 ])
 const said = ref('')
 </script>
@@ -55,7 +55,7 @@ const said = ref('')
           :class="{ 'opacity-75': !service.on }"
         >
           <span class="px flex items-center gap-2 text-2xl leading-none"><UIcon
-            :name="service.on ? service.icon : 'i-lucide-moon'"
+            :name="service.on ? service.icon : 'i-pixelarticons-moon'"
             class="size-4.5 shrink-0"
           />{{ service.on ? 'Open' : 'Paused' }}</span>{{ service.name }}
         </li>

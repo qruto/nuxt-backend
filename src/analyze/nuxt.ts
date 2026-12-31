@@ -4,14 +4,11 @@
 // their HTML treemap to raw data, which this file shapes into a
 // `BundleReport` for each. The app's `nuxt.config` is not touched.
 
-import { execFile } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { stripVTControlCharacters } from 'node:util'
-import { endWithProcess } from '../child-processes'
+import { join } from 'node:path'
 import { packageDir } from '../dirs'
+import { outputTail, projectBin, runProjectBin } from '../project-bin'
 import { formatSize } from './sizes'
 import type { BundleInsight, BundlePackage, BundleReport, BundleShare } from './types'
 
@@ -152,15 +149,7 @@ export function buildNuxtReport(id: 'client' | 'server', raw: RawBundleData, con
 
 /** The project's Nuxt CLI entry, resolved from the app's root. `undefined` when Nuxt is not installed there. */
 export function resolveNuxtCli(rootDir: string): string | undefined {
-  try {
-    const manifestPath = createRequire(join(rootDir, 'package.json')).resolve('nuxt/package.json')
-    const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8')) as { bin?: string | Record<string, string> }
-    const bin = typeof manifest.bin === 'string' ? manifest.bin : (manifest.bin?.nuxt ?? manifest.bin?.nuxi)
-    return bin ? join(dirname(manifestPath), bin) : undefined
-  }
-  catch {
-    return undefined
-  }
+  return projectBin(rootDir, 'nuxt', ['nuxt', 'nuxi'])
 }
 
 /** Where a run's raw data lands, and what to run. Injectable for tests. */
@@ -192,6 +181,9 @@ function readRaw(file: string): RawBundleData | null {
   }
 }
 
+/** How long the build may take. */
+const BUILD_TIMEOUT = 900_000
+
 /** `nuxt analyze --no-serve` in the app, with the temporary layer. Throws with the end of Nuxt's output when the build fails. */
 export const runNuxtBuild: RunNuxtBuild = async (rootDir) => {
   const cli = resolveNuxtCli(rootDir)
@@ -199,21 +191,8 @@ export const runNuxtBuild: RunNuxtBuild = async (rootDir) => {
   const workDir = mkdtempSync(join(tmpdir(), 'nuxt-backend-analyze-'))
   try {
     writeLayer(workDir)
-    await new Promise<void>((resolve, reject) => {
-      endWithProcess(execFile(process.execPath, [cli, 'analyze', '--no-serve', '--cwd', rootDir, '--extends', join(workDir, 'layer')], {
-        cwd: rootDir,
-        maxBuffer: 256 * 1024 * 1024,
-        timeout: 900_000,
-        env: { ...process.env, CI: '1', NO_COLOR: '1', NODE_ENV: 'production' },
-      }, (error, stdout, stderr) => {
-        if (!error) {
-          resolve()
-          return
-        }
-        const tail = stripVTControlCharacters(`${stdout}\n${stderr}`).split('\n').map(line => line.trim()).filter(Boolean).slice(-6).join(' | ')
-        reject(new Error(`the Nuxt build failed: ${tail.slice(0, 800) || error.message}`))
-      }))
-    })
+    const { ok, timedOut, output } = await runProjectBin(rootDir, cli, ['analyze', '--no-serve', '--cwd', rootDir, '--extends', join(workDir, 'layer')], { timeout: BUILD_TIMEOUT, env: { NODE_ENV: 'production' } })
+    if (!ok) throw new Error(`the Nuxt build failed: ${outputTail(output) || (timedOut ? `it did not end within ${BUILD_TIMEOUT / 60_000} minutes` : 'it printed nothing')}`)
     return { client: readRaw(join(workDir, 'client.json')), server: readRaw(join(workDir, 'nitro.json')) }
   }
   finally {

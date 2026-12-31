@@ -78,7 +78,7 @@ const HOME_FILLERS: Fillers = {
   'home-hero': () => [
     ['p', {}, SITE.lead],
     ['p', {}, `${HOME_TALLY}.`],
-    ['p', {}, 'Install it with ', code(SITE.install), ', or hand the install to a coding agent with this prompt:'],
+    ['p', {}, 'Start a new app from the starter with ', code(SITE.starter.npm), ', or add the package to an app you have with ', code(SITE.install), '. To hand the install to a coding agent, give it this prompt:'],
     ['pre', { language: 'text', code: AGENT_PROMPT }, code(AGENT_PROMPT)],
     ['ul', {},
       item(link('/docs/start/quickstart', 'Quickstart'), ': from an empty Nuxt app to a running backend.'),
@@ -118,9 +118,9 @@ const HOME_FILLERS: Fillers = {
     ['p', {}, link('/docs/build/billing/providers', 'The full matrix'), ' has every row, and marks each cell that has not run on the provider\'s sandbox yet.'],
   ],
   'home-agents': () => [
-    ['h2', {}, 'Your agent knows the way'],
-    ['p', {}, code(AGENT_FILES_COMMAND), ' writes the skills, an ', code('AGENTS.md'), ' section and the MCP server into an app that has the package.'],
-    ['ul', {}, ...HOME_AGENT_TOOLS.map(tool => item(tool.title, ': ', tool.body, ' ', link(tool.link.to, tool.link.label), '.'))],
+    ['h2', {}, 'Say what to build, and your coding agent builds it'],
+    ['p', {}, 'The install prompt above teaches a coding agent the package. In an app that has it, ', code(AGENT_FILES_COMMAND), ' writes the skills, an ', code('AGENTS.md'), ' section and the MCP server.'],
+    ['ul', {}, ...HOME_AGENT_TOOLS.map(tool => item(tool.title, ': ', tool.body, ' ', link(tool.docs, tool.key.label), '.'))],
     ['p', {}, 'The MCP server reads with ', ...codeList(HOME_MCP_TOOLS.reads), ', and writes with ', ...codeList(HOME_MCP_TOOLS.writes), '.'],
     ['p', {}, 'A coding agent that builds an app on the package reads its skills: the core, ', code(CORE_SKILL.name), ', with the rules, the CLI and the env, and a task skill for each part of the app:'],
     ['ul', {}, ...TASK_SKILLS.map(({ name, covers }) => item(link(`/.well-known/skills/${name}/SKILL.md`, code(name)), `: ${covers}`))],
@@ -172,6 +172,8 @@ function unwrap(nodes: MinimarkNode[]): void {
     if (typeof node === 'string') continue
     const children = node.slice(2) as MinimarkNode[]
     unwrap(children)
+    // What the build wrote on a table is for the page's styles (modules/docs-pages.ts).
+    if (node[0] === 'table') delete node[1].style
     if (FILLED.has(node[0])) nodes.splice(i, 1, ...children)
     else node.splice(2, node.length - 2, ...children)
   }

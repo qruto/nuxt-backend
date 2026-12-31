@@ -31,7 +31,7 @@ const retry = returnPath(useRoute().query.from)
         v-if="configured"
         class="grid gap-2"
       >
-        <h1 class="emb font-display text-2xl leading-tight font-bold">
+        <h1 class="emb font-display text-2xl leading-tight">
           The backend is not answering
         </h1>
         <p
@@ -55,7 +55,7 @@ const retry = returnPath(useRoute().query.from)
         v-else
         class="grid gap-2"
       >
-        <h1 class="emb font-display text-2xl leading-tight font-bold">
+        <h1 class="emb font-display text-2xl leading-tight">
           No backend on this deployment
         </h1>
         <p class="text-(--ink-dim)">

@@ -4,7 +4,7 @@
  * from the first paint and stays as it is, unless the playground's deployment
  * is found not to answer: then it is red. Lettering on the plate (`k-flat`), not keys: they lead somewhere, a
  * key does something. The one the reader is in, anywhere in its section, is
- * underlit (`aria-current`). The playground prefetches on intent (hover,
+ * sunk in the plate (`aria-current`), as the docs' tab and page under it are. The playground prefetches on intent (hover,
  * focus, touch), not as soon as it is shown: its chunks carry the backend
  * client, which a page that does not use it never downloads
  * (modules/deferred-backend-client).

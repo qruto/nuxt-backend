@@ -20,6 +20,7 @@ vi.mock('../../src/diagnostics/engine', async importOriginal => ({
 
 /** A run with nothing to report: every finding passed. */
 const CLEAN: Diagnosis = {
+  unread: [],
   findings: [],
   report: { deployment: { kind: 'cloud-dev', id: 'dev:happy-otter-123' }, status: 'ok', capabilities: [], summary: '' },
   project: { package: '^0.7.0', installed: '0.7.0', backend: null },

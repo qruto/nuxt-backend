@@ -19,7 +19,7 @@ const turned = ref(false)
     <div class="bank">
       <button
         type="button"
-        class="k justify-start! gap-0.5! font-medium! tracking-normal! normal-case! [--k-fs:12px] [--k-px:18px]!"
+        class="k flex-row! justify-start! gap-0.5! font-medium! tracking-normal! normal-case! [--k-fs:12px] [--k-px:18px]!"
         :aria-pressed="turned"
         @click="turned = !turned"
       >
@@ -28,7 +28,7 @@ const turned = ref(false)
           :class="turned ? 'bg-(--ok) text-(--on-ok)' : 'text-(--ok)'"
         >.md</span>
         <UIcon
-          name="i-lucide-refresh-cw"
+          name="i-pixelarticons-reload"
           class="ms-auto size-4 shrink-0 transition-transform duration-500"
           :class="{ 'rotate-180': turned }"
         />
@@ -45,7 +45,7 @@ const turned = ref(false)
           :aria-hidden="turned"
         >
           <div class="grid grid-rows-[auto_auto_auto_minmax(0,1fr)] gap-3 p-5">
-            <p class="font-display text-xl leading-tight font-bold [font-stretch:112%]">
+            <p class="font-display text-xl leading-tight">
               {{ TITLE }}
             </p>
             <p class="text-sm leading-snug opacity-85">

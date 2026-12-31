@@ -5,7 +5,7 @@ kind: how-to
 capability: data
 navigation:
   title: Files
-  icon: i-lucide-folder-up
+  icon: i-pixelarticons-files
 ---
 
 Your app can keep files that people upload, next to your data. Every file is checked on the server: its size, and its type, which is read from its content. Photos lose their location data. Each file has an owner, so only the right people can open it.
@@ -271,11 +271,11 @@ test('deleting a strip deletes its photo', async () => {
 ## In this section
 
 ::card-group
-  :::card{icon="i-lucide-file-check" title="Accept checked uploads" to="/docs/build/data/files/checked-uploads"}
+  :::card{icon="i-pixelarticons-image" title="Accept checked uploads" to="/docs/build/data/files/checked-uploads"}
   Sizes, types and quotas, large files, the ready-made field, and phone photos.
   :::
 
-  :::card{icon="i-lucide-link" title="Share by link" to="/docs/build/data/files/share-links"}
+  :::card{icon="i-pixelarticons-link" title="Share by link" to="/docs/build/data/files/share-links"}
   A public page for one row, that its owner can turn on and off.
   :::
 ::

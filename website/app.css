@@ -31,11 +31,9 @@
    weight band, on a local face scaled to the web font's average glyph
    width at that width and weight: `size-adjust` is the web font's
    average ÷ the local face's (capsize's weighted average, measured in
-   the browser: Anybody 0.4914em at 100%/400, 0.5370 at 100%/600–700,
-   0.5825 at 112%/500, 0.5985 at 112%/600; Martian Mono 0.6502 at 87.5%,
-   0.7002 at 100%; Arial 0.4459, Arial Bold 0.4800, Courier New 0.6003.
-   118% sets uppercase nameplates, so that face is scaled on capitals:
-   Anybody 0.6981, Arial Bold 0.5962). The ascent and descent overrides
+   the browser: Anybody 0.4914em at 400, 0.5370 at 600–700; Martian Mono
+   0.6502 at 87.5%, 0.7002 at 100%; Arial 0.4459, Arial Bold 0.4800,
+   Courier New 0.6003). The ascent and descent overrides
    are the web font's (Anybody 1590/480, Martian Mono 1000/200 per em)
    ÷ `size-adjust`, so a line keeps its height. Liberation Sans and Roboto
    keep Arial's widths, Liberation Mono Courier New's.
@@ -58,36 +56,6 @@
   size-adjust: 111.89%;
   ascent-override: 71.05%;
   descent-override: 21.45%;
-  line-gap-override: 0%;
-}
-@font-face {
-  font-family: "Anybody Fallback";
-  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Roboto");
-  font-stretch: 112%;
-  font-weight: 100 549;
-  size-adjust: 130.63%;
-  ascent-override: 60.86%;
-  descent-override: 18.37%;
-  line-gap-override: 0%;
-}
-@font-face {
-  font-family: "Anybody Fallback";
-  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Roboto Bold");
-  font-stretch: 112%;
-  font-weight: 550 900;
-  size-adjust: 124.69%;
-  ascent-override: 63.76%;
-  descent-override: 19.25%;
-  line-gap-override: 0%;
-}
-@font-face {
-  font-family: "Anybody Fallback";
-  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Roboto Bold");
-  font-stretch: 118%;
-  font-weight: 550 900;
-  size-adjust: 117.09%;
-  ascent-override: 67.9%;
-  descent-override: 20.5%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -154,15 +122,16 @@
      is the Nuxt UI alias it backs.
    ════════════════════════════════════════════════════════════════ */
 @theme static {
-  /* Anybody for display and prose, Martian Mono for code and labels,
-     Handjet for the LCD only. `--font-sans` drives the Docus and Nuxt UI
+  /* Jersey 20 for titles and names, drawn in pixels as the icons beside them
+     are, Anybody for prose, Martian Mono for code and labels, Handjet for the
+     LCD only. `--font-sans` drives the Docus and Nuxt UI
      chrome; `--font-display` generates the `font-display` utility the
      app.config `ui.*` slots use. @nuxt/fonts self-hosts each family and
-     writes Handjet's fallback faces; Anybody's and Martian Mono's are
-     above. tokens.css reads these stacks (`--font`, `--display`, `--mono`,
+     writes Handjet's and Jersey's fallback faces; Anybody's and Martian
+     Mono's are above. tokens.css reads these stacks (`--font`, `--display`, `--mono`,
      `--lcd`), so each family list is written once. */
   --font-sans: "Anybody", "Anybody Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Anybody", "Anybody Fallback", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Jersey 20", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Martian Mono", "Martian Mono Fallback", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-lcd: "Handjet", "Martian Mono", ui-monospace, monospace;
 
@@ -231,6 +200,13 @@
      components (the module maps `--bk-edge` onto it): the site's stronger
      edge, so a control's outline stays visible on the ground. */
   --ui-border: var(--edge-hi);
+  /* Its tints and its other hairlines, by day in the green of the site's own
+     edges and wells: the ramp's pale steps are grey beside them. */
+  --ui-bg-muted: light-dark(var(--key-lo), var(--color-zinc-800));
+  --ui-bg-elevated: light-dark(var(--slot-far), var(--color-zinc-800));
+  --ui-bg-accented: light-dark(var(--slot-near), var(--color-zinc-700));
+  --ui-border-muted: light-dark(var(--edge), var(--color-zinc-700));
+  --ui-border-accented: light-dark(var(--seam), var(--color-zinc-700));
 }
 
 /* Bridge: the `light-dark()` tokens follow the scheme Docus's color mode
@@ -256,8 +232,10 @@ html.light { color-scheme: light; }
    `truncate` paragraph would wrap again).
    ════════════════════════════════════════════════════════════════ */
 @layer base {
-  /* Display type runs wide; prose stays at the face's normal width. */
-  :where(h1, h2, h3, .font-display) { font-stretch: 112%; }
+  /* A title drawn in pixels has one weight, so no browser fattens it, and small
+     letters for its size, so they are set as tall as the prose's, whichever
+     face draws them: the page doesn't move as the web font lands. */
+  :where(.font-display) { font-size-adjust: 0.55; font-synthesis-weight: none; }
   /* Martian Mono is a wide mono; code and labels take a narrower cut. */
   :where(code, pre, kbd, samp) { font-stretch: 87.5%; }
 
@@ -311,10 +289,7 @@ html.light { color-scheme: light; }
     :where(td, th) > a > code { overflow-wrap: break-word; }
   }
   @media (width < 40rem) {
-    :where(td:first-child) > code { display: inline-block; max-width: 26ch; overflow-wrap: break-word; }
-    :where(.unit > table td:not(:first-child)) { min-width: 9rem; }
-    :where(.unit > table) :where(td, th) > code,
-    :where(.unit > table) :where(td, th) > a > code { overflow-wrap: break-word; }
+    :where(td:first-child) > code { display: inline-block; max-width: 20ch; overflow-wrap: break-word; }
   }
 }
 
@@ -334,6 +309,12 @@ html.light { color-scheme: light; }
 *, *::before, *::after { box-sizing: border-box; }
 
 html { scrollbar-color: var(--edge-hi) transparent; scrollbar-width: thin; }
+/* The page goes up and down, and only so: under a finger that moves sideways it
+   stays where it is, with its header. A mouse or a trackpad keeps the browser's
+   own swipe back. */
+@media (pointer: coarse) {
+  html { overscroll-behavior-x: none; }
+}
 
 /* The whole site sits on one ground: light falling from above and a fine
    grain over `--bg` (tokens.css `--matte-bg`). */
@@ -416,7 +397,7 @@ form.pointer-events-none {
     box-shadow:
       inset 0 1px 0 light-dark(#fff, rgb(255 255 255 / 0.08)),
       0 0 0 1px var(--seam),
-      0 10px 28px light-dark(rgb(16 37 26 / 0.16), rgb(0 0 0 / 0.5));
+      0 10px 28px light-dark(rgb(9 74 38 / 0.16), rgb(0 0 0 / 0.5));
     outline-offset: 2px;
 
     &:focus-visible { outline: 2px solid var(--focus); }
@@ -432,16 +413,53 @@ form.pointer-events-none {
 }
 
 /* ════════════════════════════════════════════════════════════════
+   Wide tables on a phone
+   ----------------------------------------------------------------
+   A table of three columns or more has no room there. Each of its
+   rows becomes a card: the first cell is its title, and every other
+   one says which column it is from (modules/docs-pages.ts writes
+   their names on the table). Safari's accessibility tree has each
+   name before its value, so the header row is not read a second
+   time. Nothing on a page scrolls sideways.
+   Outside the layers, where it wins over the cells' own classes.
+   ════════════════════════════════════════════════════════════════ */
+@media (width < 40rem) {
+  .unit[style*='--c2'] {
+    & table, & tbody, & tr, & td { display: block; }
+    & thead { display: none; }
+    & tr { padding-block: 0.9rem; }
+    & tr:not(:last-child) { border-bottom: 1px solid var(--cut); box-shadow: 0 1px 0 var(--cut-lip); }
+    & td { padding: 0 1rem; border: 0; box-shadow: none; overflow-wrap: anywhere; }
+    & td:first-child { font-size: 0.9375rem; color: var(--ink); }
+    & td:first-child > code { display: inline; max-width: none; overflow-wrap: anywhere; }
+    & td:not(:first-child) { display: flow-root; margin-top: 0.5rem; padding-inline-start: 7.75rem; }
+    & td:empty { display: none; }
+    & td:not(:first-child)::before {
+      float: inline-start;
+      width: 6rem;
+      margin-inline-start: -6.75rem;
+      color: var(--ink-faint);
+      overflow-wrap: break-word;
+    }
+    & td:nth-child(2)::before { content: var(--c2); }
+    & td:nth-child(3)::before { content: var(--c3); }
+    & td:nth-child(4)::before { content: var(--c4); }
+    & td:nth-child(5)::before { content: var(--c5); }
+    & td:nth-child(6)::before { content: var(--c6); }
+    & td:nth-child(7)::before { content: var(--c7); }
+    & td:nth-child(8)::before { content: var(--c8); }
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════
    The reader's package manager (shared/pm.ts)
    ----------------------------------------------------------------
    A converted block renders every manager's form (PmCode.vue), a
    command line its runner in all of them (PmRun.vue) and the header all the
    names (PmMenu.vue); `html[data-pm]`, which the head script sets before
-   the first paint, says which one shows, and npm does while it is absent.
-   The picker's key for it (PmChoice.vue) is down as a pressed `k` is,
-   before the page hydrates and its `aria-checked` follows.
+   the first paint, says which one shows, and pnpm does while it is absent.
    ════════════════════════════════════════════════════════════════ */
-:root:not([data-pm]) [data-pm-variant]:not([data-pm-variant='npm']),
+:root:not([data-pm]) [data-pm-variant]:not([data-pm-variant='pnpm']),
 :root[data-pm='npm'] [data-pm-variant]:not([data-pm-variant='npm']),
 :root[data-pm='pnpm'] [data-pm-variant]:not([data-pm-variant='pnpm']),
 :root[data-pm='yarn'] [data-pm-variant]:not([data-pm-variant='yarn']),
@@ -454,21 +472,6 @@ form.pointer-events-none {
 /* The block's own margin is the wrapper's. */
 .pm-code [data-pm-variant] > div { margin: 0; }
 
-:root:not([data-pm]) [data-pm-option='npm'],
-:root[data-pm='npm'] [data-pm-option='npm'],
-:root[data-pm='pnpm'] [data-pm-option='pnpm'],
-:root[data-pm='yarn'] [data-pm-option='yarn'],
-:root[data-pm='bun'] [data-pm-option='bun'],
-:root[data-pm='deno'] [data-pm-option='deno'],
-:root[data-pm='aube'] [data-pm-option='aube'],
-:root[data-pm='nub'] [data-pm-option='nub'],
-:root[data-pm='upm'] [data-pm-option='upm'] {
-  transform: translateY(var(--k-drop, 2px));
-  background: var(--k-face-down, var(--key-down));
-  box-shadow: var(--k-shadow-down, var(--key-shadow-down));
-  color: var(--k-ink-current, var(--ok));
-}
-
 /* Depth is decoration — on request, give back plain ink. Reaches every site
    that carves or raises type: the relief parts, `kbd`,
    and the icon-emboss token. Components must apply depth through those
@@ -478,7 +481,7 @@ form.pointer-events-none {
   :root { --emboss-icon: none; }
   .engr, .engr-lt { color: var(--ink); text-shadow: none; }
   .emb { color: var(--ink); background: none; filter: none; }
-  .emb-sm, kbd { text-shadow: none; }
+  .emb-sm, .place, kbd { text-shadow: none; }
 }
 /* QA hooks (plugins/qa.client.ts): `?qa=contrast` stamps `html.qa-contrast`
    so the kill-switch above can be exercised without flipping an OS setting —
@@ -488,7 +491,7 @@ form.pointer-events-none {
 html.qa-contrast { --emboss-icon: none; }
 html.qa-contrast :is(.engr, .engr-lt) { color: var(--ink); text-shadow: none; }
 html.qa-contrast .emb { color: var(--ink); background: none; filter: none; }
-html.qa-contrast :is(.emb-sm, kbd) { text-shadow: none; }
+html.qa-contrast :is(.emb-sm, .place, kbd) { text-shadow: none; }
 
 /* A raised title is lettered by its background, which a printer leaves out
    and forced colours replace: both get the ink. */
@@ -506,49 +509,6 @@ html.qa-contrast :is(.emb-sm, kbd) { text-shadow: none; }
    exposes no slot: the TOC link ::before layer and kbd. (Inline code
    outside the docs prose is an element default, in the base layer.)
    ════════════════════════════════════════════════════════════════ */
-
-/* The sidebar's links, in a `nav`: the assistant's panel is an aside too, and
-   the links in its answers are plain. One metaphor: ACTIVE = pressed — the
-   control latches INTO the material; hover = a hairline lift. The link
-   ships a `::before` background layer (inset, z-[-1], rounded) we carve.
-   The green active label stays crisp on the pressed slot — a signal is
-   never engraved. Beside it runs the link's `::after`, a lamp's tube: it
-   lights from its middle out under the pointer, and stays lit beside the
-   page the reader is on. */
-aside nav a { transition: color 0.18s var(--ease-out); }
-aside nav a:hover::before {
-  background: var(--surface);
-  box-shadow: var(--elev-0);
-}
-aside nav a.text-primary::before {
-  background: var(--sink);
-  box-shadow: var(--inset-1);
-}
-aside nav a::after, [data-menu-item] > a::after {
-  content: "";
-  position: absolute;
-  border-radius: 3px;
-  background: var(--ok-lit);
-  box-shadow: 0 0 6px var(--ok-bloom), 0 0 16px color-mix(in srgb, var(--ok-bloom) 70%, transparent);
-  opacity: 0;
-  transition: scale 0.26s var(--ease-out), opacity 0.16s ease;
-}
-aside nav li li a::after {
-  inset: 4px auto 4px -7px;
-  width: 3px;
-  scale: 1 0;
-}
-aside nav a:hover::after { opacity: 0.7; scale: 1 0.5; }
-aside nav a.text-primary::after { opacity: 1; scale: 1; }
-
-/* The docs' tabs, in the header: the same tube, under each. */
-[data-menu-item] > a::after {
-  inset: auto 10px -9px;
-  height: 3px;
-  scale: 0 1;
-}
-[data-menu-item] > a:hover::after { opacity: 0.7; scale: 0.5 1; }
-[data-menu-item] > a[data-active]::after { opacity: 1; scale: 1; }
 
 /* kbd → a raised keycap. Outside the layers, unlike the element defaults
    above: Nuxt UI's Kbd draws an inset ring with a utility, and the keycap
@@ -578,7 +538,7 @@ aside nav a.text-primary::after { opacity: 1; scale: 1; }
   --bk-background-control: var(--key-face);
   --bk-shadow-control: var(--key-shadow);
   --bk-shadow-control-active: var(--key-shadow-down);
-  --bk-offset-control-active: 0 2px;
+  --bk-offset-control-active: 0 1px;
   /* The one main button is the GO key, lettered in its own ink. */
   --bk-background-accent: linear-gradient(180deg, var(--go-hi), var(--go-lo));
   --bk-on-accent: var(--go-ink);

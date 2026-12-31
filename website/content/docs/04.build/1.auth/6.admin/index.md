@@ -7,7 +7,7 @@ api: /docs/reference/api/auth
 source: src/convex/auth/admin/index.ts
 navigation:
   title: Admin console
-  icon: i-lucide-user-cog
+  icon: i-pixelarticons-crown
 ---
 
 Every app has an admin console at `/admin`. Only administrators can see it. Anyone else gets a 404, so nobody can tell that it is there.

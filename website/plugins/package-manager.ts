@@ -1,4 +1,4 @@
-import { isPackageManager, PM_HEAD_SCRIPT, PM_STORAGE_KEY } from '~~/shared/pm'
+import { DEFAULT_PACKAGE_MANAGER, isPackageManager, PM_HEAD_SCRIPT, PM_STORAGE_KEY } from '~~/shared/pm'
 
 // The reader's package manager (shared/pm.ts, composables/usePackageManager.ts).
 //
@@ -20,7 +20,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     if (isPackageManager(stamped)) pm.value = stamped
     window.addEventListener('storage', (event) => {
       if (event.key !== PM_STORAGE_KEY) return
-      const next = isPackageManager(event.newValue) ? event.newValue : 'npm'
+      const next = isPackageManager(event.newValue) ? event.newValue : DEFAULT_PACKAGE_MANAGER
       document.documentElement.setAttribute('data-pm', next)
       pm.value = next
     })

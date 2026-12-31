@@ -77,9 +77,9 @@ const SHARED = /** @type {Record<string, string>} */ ({
 
 /** @param {string} module */
 function iconOf(module) {
-  if (module === 'module') return 'i-lucide-settings'
-  if (module.startsWith('convex/components/')) return 'i-lucide-box'
-  return module.startsWith('convex/') ? 'i-lucide-server' : 'i-lucide-file-code'
+  if (module === 'module') return 'i-pixelarticons-settings-cog'
+  if (module.startsWith('convex/components/')) return 'i-pixelarticons-box'
+  return module.startsWith('convex/') ? 'i-pixelarticons-server' : 'i-pixelarticons-file-text'
 }
 
 // ── Comments ─────────────────────────────────────────────────────────────────
@@ -394,7 +394,7 @@ function* pagesOf(project) {
   yield {
     slug: COMPOSABLES_REFERENCE.slice(REFERENCE_ROUTE.length + 1),
     title: COMPOSABLES,
-    icon: 'i-lucide-function-square',
+    icon: 'i-pixelarticons-code',
     description: 'The composables an app calls, as TypeScript: what each takes, what it returns, and the types around it.',
     intro: `These are auto-imported, but for the ones under [Headless](#headless). To see what a member of a return does, hover it in your editor, or open [Composables](/docs/reference/nuxt/composables). Most composables share these:\n\n${Object.entries(SHARED).map(([name, text]) => `- \`${name}\`: ${text}.`).join('\n')}`,
     sections: [
@@ -507,7 +507,7 @@ const frontmatter = (title, description, icon) => ['---', `title: ${JSON.stringi
 function landing(pages, routes) {
   const rows = pages.flatMap(page => page.title === COMPOSABLES ? [] : [`| [\`${page.title}\`](${isSection(page) ? referencePage(page.slug).slice(REFERENCE_ROUTE.length) : referencePage(page.slug)}) | ${page.intro} |`])
   return `${[
-    frontmatter('API reference', 'The exports of every nuxt-backend import path and the auto-imported composables, as TypeScript.', 'i-lucide-boxes'),
+    frontmatter('API reference', 'The exports of every nuxt-backend import path and the auto-imported composables, as TypeScript.', 'i-pixelarticons-braces'),
     `Every import path, and a page for the auto-imported [composables](${COMPOSABLES_REFERENCE}). Each export is its TypeScript declaration. A path with a few exports is a section below.`,
     `| Import path | What it has |\n| --- | --- |\n${rows.join('\n')}`,
     '## Good to know',
@@ -530,7 +530,7 @@ export function load(app) {
     const own = pages.filter(page => !isSection(page))
     for (const page of own) await writeFile(join(out, `${page.slug}.md`), write(page, routes))
     await writeFile(join(out, 'index.md'), landing(pages, routes))
-    await writeFile(join(out, '.navigation.yml'), 'title: API reference\nicon: i-lucide-boxes\n')
+    await writeFile(join(out, '.navigation.yml'), 'title: API reference\nicon: i-pixelarticons-braces\n')
     app.logger.info(`API reference: ${own.length + 1} pages at ${out}`)
   })
   app.outputs.setDefaultOutputName('reference')

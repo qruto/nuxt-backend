@@ -34,7 +34,7 @@ function decide(to: boolean | undefined) {
     </p>
     <span
       ref="keys"
-      class="flex gap-2.5"
+      class="flex gap-4 px-0.5"
     >
       <template v-if="answer === undefined">
         <button
@@ -44,14 +44,14 @@ function decide(to: boolean | undefined) {
         >Allow</button>
         <button
           type="button"
-          class="k"
+          class="k k-lcd"
           @click="decide(false)"
         >Not now</button>
       </template>
       <button
         v-else
         type="button"
-        class="k"
+        class="k k-lcd"
         @click="decide(undefined)"
       >Ask again</button>
     </span>

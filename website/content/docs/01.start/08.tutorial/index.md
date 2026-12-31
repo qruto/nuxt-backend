@@ -5,7 +5,7 @@ kind: landing
 capability: tools
 navigation:
   title: Tutorial
-  icon: i-lucide-graduation-cap
+  icon: i-pixelarticons-teach
 ---
 
 In six parts you build Panels, an app people pay to use. They sign in, buy credits, add a photo, and turn an idea into a comic strip that an AI model draws. The app tells them when the strip is ready, and they share it with a link.
@@ -51,11 +51,11 @@ The finished app also has features that the tutorial leaves out. Each is a key o
 - [Invited friends](/docs/build/growth/offers/referrals).
 
 ::card-group
-  :::card{icon="i-lucide-log-in" title="Start with part 1" to="/docs/start/tutorial/sign-in"}
+  :::card{icon="i-pixelarticons-login" title="Start with part 1" to="/docs/start/tutorial/sign-in"}
   Create the app and sign in. No account needed.
   :::
 
-  :::card{icon="i-lucide-play" title="Try the demo" to="/docs/start/templates#try-the-demo"}
+  :::card{icon="i-pixelarticons-play" title="Try the demo" to="/docs/start/templates#try-the-demo"}
   Use the finished app in your browser.
   :::
 ::

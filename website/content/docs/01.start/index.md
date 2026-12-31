@@ -3,7 +3,7 @@ title: Introduction
 description: "What nuxt-backend gives a Nuxt app, three ways to start, what you have on the first day, and how to tell whether it suits your app."
 kind: landing
 navigation:
-  icon: i-lucide-info
+  icon: i-pixelarticons-circle-info
 ---
 
 `nuxt-backend` is the backend of an app that people sign in to, pay for and make things in. You add one [Nuxt](https://nuxt.com) module. Your app then has sign-in, workspaces, plans and credits, email, notifications and paid AI features, with the pages that go with them. You write your product.
@@ -16,7 +16,7 @@ Pick the one that fits where you are. Each gives your app the same package:
 
 ::tabs
 
-:::tabs-item{label="Agent" icon="i-lucide-bot"}
+:::tabs-item{label="Agent" icon="i-pixelarticons-robot"}
 Paste this into Claude Code, Cursor, Codex or another coding agent that can run commands in your project. It needs no account:
 
 ```text
@@ -28,7 +28,7 @@ then follow .agents/skills/nuxt-backend/references/install.md.
 :agent-prompt-links
 :::
 
-:::tabs-item{label="Template" icon="i-lucide-layout-template"}
+:::tabs-item{label="Template" icon="i-pixelarticons-app-windows"}
 For a new app:
 
 ```bash
@@ -40,7 +40,7 @@ npm run dev
 The [Quickstart](/docs/start/quickstart) starts with these commands and ends with an app that sells credits.
 :::
 
-:::tabs-item{label="CLI" icon="i-lucide-terminal"}
+:::tabs-item{label="CLI" icon="i-pixelarticons-terminal"}
 For a Nuxt app that you already have:
 
 ```bash
@@ -116,27 +116,27 @@ Four things people expect at first, and what is true instead:
 ## Where to go next
 
 ::card-group
-  :::card{icon="i-lucide-rocket" title="Quickstart" to="/docs/start/quickstart"}
+  :::card{icon="i-pixelarticons-zap" title="Quickstart" to="/docs/start/quickstart"}
   A signed-in app in a few minutes, then a credit bought and spent.
   :::
 
-  :::card{icon="i-lucide-graduation-cap" title="Tutorial" to="/docs/start/tutorial"}
+  :::card{icon="i-pixelarticons-teach" title="Tutorial" to="/docs/start/tutorial"}
   Build Panels, a comic-strip maker, from the starter to production.
   :::
 
-  :::card{icon="i-lucide-play" title="Try the demo" to="/docs/start/templates#try-the-demo"}
+  :::card{icon="i-pixelarticons-play" title="Try the demo" to="/docs/start/templates#try-the-demo"}
   Panels is live on this site. Sign in with a test address, with nothing to install.
   :::
 
-  :::card{icon="i-lucide-network" title="How it works" to="/docs/start/concepts/how-it-works"}
+  :::card{icon="i-pixelarticons-circuit-board" title="How it works" to="/docs/start/concepts/how-it-works"}
   The two halves of the package, and the path of a request between them.
   :::
 
-  :::card{icon="i-lucide-list-checks" title="Feature map" to="/docs/reference/feature-map"}
+  :::card{icon="i-pixelarticons-map" title="Feature map" to="/docs/reference/feature-map"}
   Every feature, with its status and its page.
   :::
 
-  :::card{icon="i-lucide-hammer" title="Build" to="/docs/build"}
+  :::card{icon="i-pixelarticons-tools" title="Build" to="/docs/build"}
   Add each feature to your app: auth, billing, email, AI, data and the UI.
   :::
 ::

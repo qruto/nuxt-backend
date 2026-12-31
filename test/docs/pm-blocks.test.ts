@@ -48,12 +48,12 @@ describe('a converted block', () => {
     expect(props.preClass).toBe(SHIKI)
     expect(props.variants.map(({ pm, code }) => [pm, code])).toEqual([
       ['pnpm', 'pnpm nuxt module add nuxt-backend\npnpm add convex\n'],
+      ['upm', 'upx nuxt module add nuxt-backend\nupm add convex\n'],
       ['yarn', 'yarn nuxt module add nuxt-backend\nyarn add convex\n'],
       ['bun', 'bunx nuxt module add nuxt-backend\nbun add convex\n'],
       ['deno', 'deno x nuxt module add nuxt-backend\ndeno add npm:convex\n'],
       ['aube', 'aubx nuxt module add nuxt-backend\naube add convex\n'],
       ['nub', 'nubx nuxt module add nuxt-backend\nnub add convex\n'],
-      ['upm', 'upx nuxt module add nuxt-backend\nupm add convex\n'],
     ])
   })
 
@@ -152,10 +152,6 @@ describe('the page\'s text', () => {
 
 describe('<PmCode>', () => {
   const icons = { npm: 'i-simple-icons-npm', pnpm: 'i-simple-icons-pnpm', yarn: 'i-simple-icons-yarn', bun: 'i-simple-icons-bun' }
-  const choice = (current: pm.PackageManager) => component('website/components/PmChoice.vue', { '~~/shared/pm': pm }, {
-    usePackageManager: () => ({ pm: vue.ref(current), choose: () => {} }),
-    useAppConfig: () => ({ ui: { prose: { codeIcon: icons } } }),
-  })
   /** Nuxt UI's prose `pre`, as the code it copies and the lines it holds. */
   const ProsePre = vue.defineComponent({
     inheritAttrs: false,
@@ -166,7 +162,7 @@ describe('<PmCode>', () => {
   it('renders every variant, npm from the page and the rest from its prop, each copying its own', async () => {
     const variants = pmVariants(install() as never)!
     const html = await renderComponent(component('website/components/PmCode.vue'), { variants, preClass: SHIKI }, { ProsePre }, 'npm install convex')
-    expect([...html.matchAll(/data-pm-variant="(\w+)"/g)].map(([, name]) => name)).toEqual([...pm.PACKAGE_MANAGERS])
+    expect([...html.matchAll(/data-pm-variant="(\w+)"/g)].map(([, name]) => name)).toEqual(['npm', ...pm.OTHER_PACKAGE_MANAGERS])
     expect(html).toMatch(/<div data-pm-variant="npm">(?:<!--\[-->)?npm install convex(?:<!--\]-->)?<\/div>/)
     for (const { code } of variants) expect(html).toContain(`data-copies="${code}"`)
     expect(withoutComments(html)).toContain(`<pre class="${SHIKI}"><span class="line"><span class="s2JfK">pnpm</span>`)
@@ -175,28 +171,18 @@ describe('<PmCode>', () => {
   // The reader picks once: in the header, or in the drawer where a phone's
   // header has no room. No command carries a picker of its own.
   it('has one picker for every command, in the header and its drawer', () => {
-    const pickers = walk('website/components', ['.vue']).filter(file => /<(?:Lazy)?Pm(?:Choice|Menu)\b/.test(withoutComments(read(file)).split('<template>')[1] ?? ''))
+    const pickers = walk('website/components', ['.vue']).filter(file => /<(?:Lazy)?PmMenu\b/.test(withoutComments(read(file)).split('<template>')[1] ?? ''))
     expect(pickers.map(file => file.slice(file.lastIndexOf('/') + 1)).sort()).toEqual(['AppHeaderBody.vue', 'AppHeaderCTA.vue'])
   })
 
-  it('picks through a labelled radio group, one key per manager, with one tab stop', async () => {
-    const html = await renderComponent(choice('pnpm'), { labelledby: 'commands' })
-    expect(html).toMatch(/^<div role="radiogroup" aria-labelledby="commands"/)
-    const radios = [...html.matchAll(/<button type="button" role="radio" aria-checked="(\w+)" tabindex="(-?\d)" data-pm-option="(\w+)"/g)].map(([, checked, tabindex, name]) => [name, checked, tabindex])
-    expect(radios).toEqual(pm.PACKAGE_MANAGERS.map(name => [name, String(name === 'pnpm'), name === 'pnpm' ? '0' : '-1']))
-    expect(html).toContain('data-icon="i-simple-icons-bun"')
-  })
-
-  it('is drawn for every manager by CSS off html[data-pm], npm without it', () => {
+  it('is drawn for every manager by CSS off html[data-pm], pnpm without it', () => {
     const css = read('website/app.css')
     // Every variant is shown but the ones the pick rules out, so each keeps
     // the display its component gives it.
     for (const name of pm.PACKAGE_MANAGERS) {
       expect(css).toContain(`:root[data-pm='${name}'] [data-pm-variant]:not([data-pm-variant='${name}'])`)
-      expect(css).toContain(`:root[data-pm='${name}'] [data-pm-option='${name}']`)
     }
-    expect(css).toContain(':root:not([data-pm]) [data-pm-variant]:not([data-pm-variant=\'npm\'])')
-    expect(css).toContain(':root:not([data-pm]) [data-pm-option=\'npm\']')
+    expect(css).toContain(`:root:not([data-pm]) [data-pm-variant]:not([data-pm-variant='${pm.DEFAULT_PACKAGE_MANAGER}'])`)
   })
 
   it('uses the marks app.config.ts maps for code blocks', () => {

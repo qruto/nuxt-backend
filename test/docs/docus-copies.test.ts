@@ -34,7 +34,7 @@ const SHADOWS: Record<string, [upstream: string, sha256: string]> = {
 /** Docus sources the site keeps but is written against: what it relies on there, and the source's sha256. */
 const DEPENDS: Record<string, [reliedOn: string, sha256: string]> = {
   'app/composables/useSeo.ts': ['the BreadcrumbList and TechArticle that [...slug].vue feeds it, `dateModified` from `modifiedAt`, and the homepage JSON-LD without `seo.schema`', '07fdd050eb991782'],
-  'app/components/app/AppHeaderLeft.vue': ['the logo link\'s only accessible name, `header.title`: AppHeaderLogo\'s mark is hidden from assistive technology and its wordmark drops out below 420px', '02b3f61019af6548'],
+  'app/components/app/AppHeaderLeft.vue': ['the logo link\'s only accessible name, `header.title`: AppHeaderLogo\'s mark is hidden from assistive technology', '02b3f61019af6548'],
   'app/templates/landing.vue': ['the homepage\'s <title> and social card, both from `seo.title` (SITE.seoTitle)', '722a1fe5604e8a80'],
   'app/error.vue': ['website/error.vue, which imports it by this path (Docus has no exports map) for every error but the page guard\'s 403, with the one `error` prop', 'abc0ccea3d9bbbfb'],
   'modules/assistant/runtime/components/AssistantFloatingInput.vue': ['app.css, which finds its form by `pointer-events-none` and styles the `input` and the `button` in it', '3362e80aaf7c0f7c'],

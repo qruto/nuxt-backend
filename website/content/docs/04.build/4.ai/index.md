@@ -9,7 +9,7 @@ api: /docs/reference/api/ai
 source: src/convex/ai/index.ts
 navigation:
   title: Overview
-  icon: i-lucide-compass
+  icon: i-pixelarticons-compass
 ---
 
 Every call to an AI model costs you money, so the people who use your app pay for AI features with credits. They buy credits, each call spends some, and a call that fails gives them back. You write the prompt and what happens with the answer:
@@ -110,31 +110,31 @@ Generated from the code, each name linked to its reference:
 ## In this section
 
 ::card-group
-  :::card{icon="i-lucide-boxes" title="Choose a model" to="/docs/build/ai/models"}
+  :::card{icon="i-pixelarticons-cpu" title="Choose a model" to="/docs/build/ai/models"}
   Name a model, set your price, and limit what is spent.
   :::
 
-  :::card{icon="i-lucide-sparkles" title="Meter an AI action" to="/docs/build/ai/metered-actions"}
+  :::card{icon="i-pixelarticons-coin" title="Meter an AI action" to="/docs/build/ai/metered-actions"}
   One call, paid in credits.
   :::
 
-  :::card{icon="i-lucide-audio-lines" title="Stream a response" to="/docs/build/ai/streaming"}
+  :::card{icon="i-pixelarticons-message-processing" title="Stream a response" to="/docs/build/ai/streaming"}
   Text as the model writes it, which survives a reload.
   :::
 
-  :::card{icon="i-lucide-list-ordered" title="Run generation jobs" to="/docs/build/ai/jobs"}
+  :::card{icon="i-pixelarticons-kanban" title="Run generation jobs" to="/docs/build/ai/jobs"}
   Long work in a fair queue, with a place in line and a progress bar.
   :::
 
-  :::card{icon="i-lucide-messages-square" title="Add chat" to="/docs/build/ai/chat"}
+  :::card{icon="i-pixelarticons-message-text" title="Add chat" to="/docs/build/ai/chat"}
   Conversations that are kept, and answers from your own documents.
   :::
 
-  :::card{icon="i-lucide-shield-alert" title="Keep content safe" to="/docs/build/ai/content-safety"}
+  :::card{icon="i-pixelarticons-alert" title="Keep content safe" to="/docs/build/ai/content-safety"}
   Check what people write and upload, and let them report things.
   :::
 
-  :::card{icon="i-lucide-badge-check" title="Label AI-generated content" to="/docs/build/ai/provenance"}
+  :::card{icon="i-pixelarticons-label" title="Label AI-generated content" to="/docs/build/ai/provenance"}
   A mark inside each image, and a label people can see.
   :::
 ::

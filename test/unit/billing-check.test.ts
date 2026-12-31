@@ -24,7 +24,7 @@ vi.mock('../../src/diagnostics/engine', async importOriginal => ({
     return {
       findings: engine.findings,
       report: { deployment: { kind: 'cloud-dev', id: 'dev:happy-otter-123' }, status: 'ok', capabilities: [], summary: '' },
-      project: { package: null, installed: '0.7.0', backend: null },
+      project: { package: null, installed: '0.7.0', backend: null }, unread: [],
     }
   }),
 }))

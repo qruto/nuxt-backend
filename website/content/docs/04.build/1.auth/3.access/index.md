@@ -6,7 +6,7 @@ capability: auth
 source: src/convex/core/functions.ts
 navigation:
   title: Access and roles
-  icon: i-lucide-key-round
+  icon: i-pixelarticons-lock
 ---
 
 You control access in two places. A page says who may open it, and a backend function says who may call it:

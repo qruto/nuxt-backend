@@ -5,7 +5,7 @@ kind: how-to
 capability: tools
 navigation:
   title: Overview
-  icon: i-lucide-sparkles
+  icon: i-pixelarticons-robot
 ---
 
 Your agent can install the package and build on it. Open your project in Claude Code, Codex, Cursor or Copilot, and paste the prompt from [Installation](/docs/start/installation#install). The agent adds the package, starts the app without an account and checks that you can sign in. It asks before it uses an account of yours, and it never prints a secret.
@@ -109,6 +109,7 @@ Ask your agent "is my app ready to deploy?", and it calls `doctor` instead of gu
 
 | Tool | What the agent gets | The same as |
 |---|---|---|
+| `check` | Whether a change is done: type errors, failed tests and what is wrong in the setup | [`check --json`](/docs/reference/cli#check) |
 | `doctor` | Every problem with its fix, for the whole app or one part | [`doctor --json`](/docs/reference/cli#doctor) |
 | `capabilities` | Which parts are `live`, in `test`, `missing` or `failing`, and which variables they lack | The first part of `doctor --json` |
 | `upgrade_plan` | What an upgrade would change | [`upgrade --dry-run --json`](/docs/reference/cli#upgrade) |
@@ -185,13 +186,15 @@ The plugin has the newest skills, and your project has those of its own version.
 
 ## How an agent checks its work
 
-- **Look for problems.** `npx nuxt-backend doctor --json` lists each one with its fix ([Diagnose your setup](/docs/test/doctor)).
+- **Ask whether a change is done.** `npx nuxt-backend check --json` runs the type check, the tests and the setup checks. It passes only when nothing failed, and says what it could not check ([`check`](/docs/reference/cli#check)).
+- **Look for problems in the setup.** `npx nuxt-backend doctor --json` lists each one with its fix ([Diagnose your setup](/docs/test/doctor)).
 - **Sign in without a mailbox.** On a development deployment, ask for a code as `delivered+agent@resend.dev`, then read it with `npx nuxt-backend email inbox delivered+agent@resend.dev --json` ([Dev inbox](/docs/test/sandboxes#read-test-mail-in-the-dev-inbox)).
-- **Run the tests.** [Function tests](/docs/test/functions) and [page tests](/docs/test/pages) need no deployment.
+- **Write tests.** [Function tests](/docs/test/functions) and [page tests](/docs/test/pages) need no deployment.
 - **Look a name up.** The [docs MCP server](/docs/start/agents/docs-for-agents#the-docs-mcp-server) answers whether a component, a composable or a variable exists, and what replaced an old one.
 
 ## Good to know
 
+- **An agent in the cloud** may work where only some websites can be reached. Then `npx nuxt-backend dev --anonymous` stops, and names every host to allow in that environment's network settings.
 - **For AI features your app sells**, see [AI](/docs/build/ai).
 - **Your users' agents** can't sign in to your app yet ([Roadmap](/docs/start/roadmap#service-app-features)).
 - **Write around the markers, not between them.** `<!-- nuxt-backend-start -->` and `<!-- nuxt-backend-end -->` mark the section, and a refresh replaces what is between. If one is missing or doubled, `init` changes nothing and exits with `1`.

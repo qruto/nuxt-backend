@@ -6,7 +6,7 @@ status: experimental
 capability: jobs
 navigation:
   title: Overview
-  icon: i-lucide-list-ordered
+  icon: i-pixelarticons-kanban
 ---
 
 Drawing a comic strip takes several model calls and a few minutes. That is too long for one request.
@@ -284,19 +284,19 @@ The second `credits` is your meter's name in the catalog.
 ## In this section
 
 ::card-group
-  :::card{icon="i-lucide-gauge" title="Give plans priority" to="/docs/build/ai/jobs/priority"}
+  :::card{icon="i-pixelarticons-speed-fast" title="Give plans priority" to="/docs/build/ai/jobs/priority"}
   Who goes first, how much each plan gets, and one free try for visitors.
   :::
 
-  :::card{icon="i-lucide-hand-coins" title="Charge for a job" to="/docs/build/ai/jobs/credits"}
+  :::card{icon="i-pixelarticons-wallet" title="Charge for a job" to="/docs/build/ai/jobs/credits"}
   Set the price, charge for what was made, or run one for free.
   :::
 
-  :::card{icon="i-lucide-sliders-horizontal" title="Operate the queue" to="/docs/build/ai/jobs/operate"}
+  :::card{icon="i-pixelarticons-sliders-horizontal" title="Operate the queue" to="/docs/build/ai/jobs/operate"}
   Pause it, speed it up, and run failed jobs again.
   :::
 
-  :::card{icon="i-lucide-graduation-cap" title="Build it step by step" to="/docs/start/tutorial/generate"}
+  :::card{icon="i-pixelarticons-wand" title="Build it step by step" to="/docs/start/tutorial/generate"}
   The tutorial builds a whole comic strip with a queue.
   :::
 ::

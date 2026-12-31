@@ -6,7 +6,7 @@ status: experimental
 capability: protection
 navigation:
   title: Content safety
-  icon: i-lucide-shield-alert
+  icon: i-pixelarticons-alert
 ---
 
 When people can type prompts and upload photos, some of what they send will break your rules. You can do three things about it: check content before it is used, let people report what slips through, and decide about the reports.

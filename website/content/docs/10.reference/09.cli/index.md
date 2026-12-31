@@ -6,7 +6,7 @@ capability: tools
 source: src/cli/contract.ts
 navigation:
   title: Commands
-  icon: i-lucide-terminal
+  icon: i-pixelarticons-terminal
 ---
 
 `npx nuxt-backend <command>` ships with the package. It sets up, runs, checks, deploys and upgrades your app from the terminal. This page has every command. The rules they all follow come first: flags, the `--json` envelope, exit codes and modes. Then each command has a section with its own flags, what it may change, what its `data` holds, and what an exit code means there beyond [the table](#exit-codes).
@@ -16,6 +16,7 @@ nuxt-backend
   init                 first setup: backend files, env example, nuxt.config, agent files
   add <capability>     turn a capability on
   dev                  Nuxt and Convex together
+  check                types, tests and setup, in one run
   doctor               every capability's state and findings
   deploy               production, in one command
   upgrade              move the app to the installed version
@@ -148,6 +149,8 @@ Run Convex and Nuxt together, on the dev deployment and the providers' sandboxes
 
 The first run hands the terminal to `convex dev` for the Convex login, then provisions the new deployment's env as `env push` does. Where nobody is at a terminal, that run exits `3`: sign in, or pass `--anonymous`. `dev` runs until you stop it, and prints no envelope.
 
+When Convex can set up no deployment, `dev` exits `1`. If this machine cannot reach Convex, as in a cloud sandbox or behind a firewall that allows only some hosts, it names every host to allow. For `--anonymous` they are `version.convex.dev`, `github.com` and `*.githubusercontent.com`, where the local backend comes from.
+
 It refuses to start when `CONVEX_DEPLOY_KEY` or `CONVEX_DEPLOYMENT` selects production, or a deployment that may be, because every file you save would go there.
 
 | Flag | Effect |
@@ -159,6 +162,34 @@ It refuses to start when `CONVEX_DEPLOY_KEY` or `CONVEX_DEPLOYMENT` selects prod
 **Side effects:** writes project files; writes the dev deployment. **Exit codes:** `0` Convex and Nuxt stopped cleanly; `1` no deployment could be set up, its variables could not be written, or Convex failed (its own exit code is passed on); `3` the first run needs a Convex login, and nobody is at a terminal: sign in, or pass `--anonymous`.
 
 <!-- /generated:cli-dev -->
+
+## `check`
+
+Find out whether a change is done: the types, the tests and the setup, one after another. Run it before a commit, and have your coding agent run it before it says that something works.
+
+| Step | What it runs | It fails on |
+|---|---|---|
+| `types` | `nuxt typecheck` | A type error in the app or in `backend/` |
+| `tests` | `vitest run` | A failed test. Skipped in a project without Vitest or without tests |
+| `setup` | The checks of [`doctor`](#doctor) | A finding that fails |
+
+| Flag | Effect |
+|---|---|
+| `--only <steps>` | Run only these steps, comma-separated: `types`, `tests`, `setup` |
+
+A check that could not run never counts as passed. Before the backend has run for the first time there is no `backend/_generated/`, so Nuxt takes every `api.` call for correct and does not read `backend/` at all: `check` then fails with `backend-types-missing`. A file you added while the backend was not running fails with `backend-types-stale`. Both name the command to start.
+
+What does not make it fail, such as a project with no tests or with no deployment to read, is listed in `unchecked`.
+
+`check` changes nothing itself. The type check writes Nuxt's build directory, and your tests do whatever you wrote them to do.
+
+It lists the first 20 failures of each step. `errors[].code` is `type-error`, `test-failed`, the id of a finding, or what kept a step from running.
+
+<!-- generated:cli-check (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** reads only. **`--json`:** `data` is `{ steps: [{ name, status, summary }], unchecked }`: `name` is `types`, `tests` or `setup`, `status` is `pass`, `fail` or `skipped`, and `unchecked` says what the run left out without failing for it. Backend types it could not check are in `errors`, as `backend-types-missing` or `backend-types-stale`. **Exit codes:** `0` nothing failed; `unchecked` says what the run left out; `1` a type error, a failed test or a failing finding, or `backend/_generated/` is missing or behind, so the backend's types were not checked.
+
+<!-- /generated:cli-check -->
 
 ## `doctor`
 
@@ -480,12 +511,12 @@ Where no command prompts ([Modes](#modes)), or with `--json`, it only prints the
 
 ## `mcp`
 
-Run the developer MCP server over stdio: a few tools over `doctor`'s engine, each returning its command's `--json`. [`init`](#init) writes it into `.mcp.json`.
+Run the developer MCP server over stdio: a few tools over the commands' own code, each returning its command's `--json`. [`init`](#init) writes it into `.mcp.json`.
 
-- **Read:** `doctor`, `upgrade_plan` (`upgrade --dry-run`), `capabilities`, `billing_check`, `inbox` and `docs` (search, read a page).
+- **Read:** `check`, `doctor`, `upgrade_plan` (`upgrade --dry-run`), `capabilities`, `billing_check`, `inbox` and `docs` (search, read a page).
 - **Write:** `fix` (`doctor --fix`), `upgrade` and `env_push`. Each takes `dry_run`, true by default, and writes only with `dry_run: false` and `confirm: true`.
 
-Every tool carries the protocol's read-only and destructive annotations. `--prod` reads production, and lists no tool that writes.
+Every tool carries the protocol's read-only and destructive annotations; `check` is not marked read-only, because it runs your tests. `--prod` reads production, and lists no tool that writes.
 
 After you update the package, restart the server. Until then it runs the old version: `upgrade_plan` and the write tools are refused, and the others add a note to their answer.
 

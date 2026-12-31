@@ -9,7 +9,7 @@ related:
   - /docs/ship/security/guarantees
 navigation:
   title: Overview
-  icon: i-lucide-shield-check
+  icon: i-pixelarticons-shield
 ---
 
 The package guards every part it adds to your app that an outsider can reach. The checks are on from the start, except the bot check, which you [set up](/docs/build/auth/sign-in/bots). This page shows what stops each threat, and what production still needs from you.

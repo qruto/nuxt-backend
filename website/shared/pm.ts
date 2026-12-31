@@ -2,7 +2,7 @@
 // npm spells it; the build turns each bash block it can convert into one that
 // carries every other package manager's form too (shared/pm-blocks.ts),
 // and the reader picks one in the header or the drawer
-// (components/PmChoice.vue). What this file holds:
+// (components/PmMenu.vue). What this file holds:
 //
 // - the converter: an npm-form command line to each package manager's, or
 //   null when it cannot say with confidence (`convertLines`);
@@ -13,10 +13,13 @@
 //
 // No Node imports: the client imports the constants, the build the rest.
 
-/** Every package manager Nuxt's own CLI installs a module with, in its order (`nuxt module add --packageManager`). */
-export const PACKAGE_MANAGERS = ['npm', 'pnpm', 'yarn', 'bun', 'deno', 'aube', 'nub', 'upm'] as const
+/** Every package manager Nuxt's own CLI installs a module with (`nuxt module add --packageManager`), the ones we suggest first. */
+export const PACKAGE_MANAGERS = ['pnpm', 'upm', 'npm', 'yarn', 'bun', 'deno', 'aube', 'nub'] as const
 
 export type PackageManager = typeof PACKAGE_MANAGERS[number]
+
+/** What the site shows a reader who has not picked one. app.css names it too, for a page without the head script. */
+export const DEFAULT_PACKAGE_MANAGER = 'pnpm' satisfies PackageManager
 
 /** A package manager the converter writes for: every one but npm, which the docs are written in. */
 export type OtherPackageManager = Exclude<PackageManager, 'npm'>
@@ -31,7 +34,7 @@ export const PM_STORAGE_KEY = 'nuxt-backend-pm'
 /**
  * Runs in the head, before the body paints: `html[data-pm]` from the
  * stored pick. CSS shows the matching variant of every block and presses the
- * matching key; without the attribute, npm. Inline, so it reaches the head
+ * matching key; without the attribute, `DEFAULT_PACKAGE_MANAGER`. Inline, so it reaches the head
  * through `useHead`, which nuxt-security gives a nonce (or a hash, on a
  * prerendered page).
  */
@@ -202,15 +205,16 @@ function createWith([initializer, ...more]: string[], pm: OtherPackageManager): 
   if (!initializer || !match) return null
   // upm hands `create` to npm itself.
   if (pm === 'upm') return ['upm', 'create', initializer, ...more]
-  // npm needs `--` before the initializer's own flags; the others pass
-  // everything after it straight through.
+  // npm needs `--` before the initializer's own flags; the others, all but
+  // Deno, pass everything after the initializer straight through.
   const at = more.indexOf('--')
   const passed = at === -1 ? more : more.toSpliced(at, 1)
   if (pm === 'bun') {
     const flags = bunCreateArguments(initializer, passed)
     return flags && ['bun', 'create', initializer, ...flags]
   }
-  if (pm === 'deno') return ['deno', 'create', `npm:${initializer}`, ...(passed.some(isFlag) ? more : passed)]
+  // Deno takes one name, and hands on what stands after `--`, the directory too.
+  if (pm === 'deno') return ['deno', 'create', `npm:${initializer}`, ...(passed.length ? ['--', ...passed] : [])]
   if (pm !== 'yarn') return [pm, 'create', initializer, ...passed]
   // `yarn create` takes no version: it always runs the latest.
   const version = match[1]

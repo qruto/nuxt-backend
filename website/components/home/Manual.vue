@@ -1,23 +1,23 @@
 <script setup lang="ts">
+import type { HomeKey } from '~~/shared/home'
+
 /**
- * The manual of what a screen shows: a small key with a book on it, moulded
- * of the screen's own glass. It leads to the page about the choice on the
- * screen, so it follows the choice. `about` names that page.
+ * The key on a screen that leads on from what the screen shows, drawn by the
+ * screen itself: it follows the choice made there, and says what the reader does
+ * on the page it opens (`way`).
  */
-const props = defineProps<{ to: string, about: string }>()
+const props = defineProps<{ to: string, way: HomeKey }>()
 </script>
 
 <template>
   <NuxtLink
     :to="props.to"
-    :aria-label="`Docs: ${props.about}`"
-    :title="`Docs: ${props.about}`"
     prefetch-on="interaction"
-    class="k w-(--k-h) shrink-0 px-0! [--k-h:44px] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-(--c)"
+    class="k k-lcd mx-0.5 w-fit shrink-0 [--k-h:42px] focus-visible:outline-(--c)!"
   >
     <UIcon
-      name="i-lucide-book-open"
-      class="size-5"
-    />
+      :name="props.way.icon"
+      class="size-4"
+    />{{ props.way.label }}
   </NuxtLink>
 </template>

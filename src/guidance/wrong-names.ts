@@ -59,7 +59,6 @@ export const WRONG_NAMES: readonly WrongName[] = [
   { wrong: 'POLAR_SERVER', right: 'BACKEND_ENVIRONMENT', kind: 'env', note: 'sandbox everywhere but production' },
 
   { wrong: 'npx nuxt-backend setup', right: 'npx nuxt-backend init', kind: 'command' },
-  { wrong: 'npx nuxt-backend check', right: 'npx nuxt-backend doctor', kind: 'command' },
   { wrong: 'npx nuxt-backend sync', right: 'npx nuxt-backend billing sync', kind: 'command' },
 
   { wrong: 'nuxt-backend/better-auth', right: 'nuxt-backend/auth', kind: 'import' },

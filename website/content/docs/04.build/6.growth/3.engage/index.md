@@ -6,21 +6,21 @@ capability: auth
 playground: /playground/strips
 navigation:
   title: Overview
-  icon: i-lucide-megaphone
+  icon: i-pixelarticons-heart
 ---
 
 Some messages answer what a person did: a code, a receipt, a strip that is ready. Others you send on your own: a tip after a day, news about a release. This section is about the second kind, and about [the first visit](#guide-people-to-their-first-result).
 
 ::card-group
-  :::card{icon="i-lucide-list-ordered" title="Send lifecycle emails" to="/docs/build/growth/engage/lifecycle-emails"}
+  :::card{icon="i-pixelarticons-mail-multiple" title="Send lifecycle emails" to="/docs/build/growth/engage/lifecycle-emails"}
   Ready-made emails for the usual moments, or your own.
   :::
 
-  :::card{icon="i-lucide-megaphone" title="Announce product news" to="/docs/build/growth/engage/announcements"}
+  :::card{icon="i-pixelarticons-megaphone" title="Announce product news" to="/docs/build/growth/engage/announcements"}
   A notice in your app, and an email to those who want it.
   :::
 
-  :::card{icon="i-lucide-door-open" title="Handle cancellations" to="/docs/build/growth/engage/cancel-flow"}
+  :::card{icon="i-pixelarticons-logout" title="Handle cancellations" to="/docs/build/growth/engage/cancel-flow"}
   One question, one offer to stay, and the cancellation.
   :::
 ::

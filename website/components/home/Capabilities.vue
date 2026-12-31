@@ -5,15 +5,14 @@ import { promiseTimeout, useIntersectionObserver } from '@vueuse/core'
 
 /**
  * What an app gets, by what it is for: a row per group, its name beside its
- * three services. The rows stand as close as the screens in one, so the twelve
- * read as one panel, and the colour parts the groups; where a group's name
- * stands over its services, the next group is further away. Each service is a
- * screen of its own, in the colour of its group. A screen holds three things:
- * what the service is, what an app gets from it, and at its foot who can run
- * it, each by its own mark. Each icon moves in its
- * own way (shared/pixel-motion.ts), once as its screen comes in and again
- * under the pointer. Every screen links to its docs; an experimental one says
- * so.
+ * three services. The rows stand close, so the twelve read as one keyboard,
+ * and the colour parts the groups; where a group's name stands over its
+ * services, the next group is further away. Each service is a key cap
+ * (`keycap`) in the colour of its group, and opens its docs. On it are three
+ * things: what the service is, what an app gets from it, and at its foot who
+ * can run it, each by its own mark. Each icon moves in its own way
+ * (shared/pixel-motion.ts), once as its key comes in and again under the
+ * pointer. An experimental one says so.
  */
 const groups = HOME_GROUPS.map(name => ({ name, services: HOME_CAPABILITIES.filter(entry => entry.group === name) }))
 
@@ -58,16 +57,17 @@ useIntersectionObserver(modules, (entries) => {
         class="grid gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-[minmax(0,0.6fr)_repeat(3,minmax(0,1fr))]"
         :class="GROUP_HUES[group.name]"
       >
-        <h3 class="px px-1 max-sm:mb-2 text-4xl leading-none [--glyph:var(--c)] md:max-xl:col-span-3 xl:pt-7">
-          {{ group.name }}
+        <h3 class="px-1 font-display text-2xl leading-tight max-sm:mb-1 md:max-xl:col-span-3 xl:pt-6">
+          <span class="emb emb-hue block">{{ group.name }}</span>
         </h3>
         <NuxtLink
-          v-for="entry in group.services"
+          v-for="(entry, nth) in group.services"
           :key="entry.capability"
           ref="modules"
           :to="entry.docs"
           :data-capability="entry.capability"
-          class="rise lcd lcd-hue grid grid-rows-[auto_1fr_auto] p-5 sm:p-6 text-(--lcd-ink) focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-(--c)"
+          class="keycap deal grid grid-rows-[auto_1fr_auto] p-5 sm:p-6"
+          :style="{ '--nth': nth }"
           @pointerenter="play(entry.capability)"
           @focus="play(entry.capability)"
         >

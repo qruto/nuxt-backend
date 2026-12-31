@@ -37,7 +37,7 @@ const SERVICE_ICONS = {
   'Dodo Payments': 'i-simple-icons-dodopayments',
   'Creem': 'i-brand-creem',
   'Resend': 'i-simple-icons-resend',
-  'Web Push': 'i-lucide-smartphone',
+  'Web Push': 'i-pixelarticons-smartphone',
   'Vercel': 'i-simple-icons-vercel',
   'Vercel AI Gateway': 'i-simple-icons-vercel',
   'Vercel BotID': 'i-simple-icons-vercel',
@@ -89,6 +89,12 @@ export const HOME_CAPABILITIES: readonly HomeCapability[] = [
   { capability: 'hosting', title: 'Hosting', group: 'Operations', gives: 'One-command production, on any host that runs Nuxt', by: [service('Vercel')], status: 'available', docs: '/docs/ship' },
 ]
 
+/** A key that leads into the docs: what a reader does on the page it opens, never "read more". */
+export interface HomeKey {
+  label: string
+  icon: string
+}
+
 /** A capability the homepage shows at work, on an instrument of its own (components/home/instrument). */
 export interface HomeFeature {
   /** The capability it belongs to: an entry of HOME_CAPABILITIES. */
@@ -96,6 +102,7 @@ export interface HomeFeature {
   title: string
   body: string
   docs: string
+  key: HomeKey
 }
 
 export const HOME_FEATURES: readonly HomeFeature[] = [
@@ -104,36 +111,42 @@ export const HOME_FEATURES: readonly HomeFeature[] = [
     title: 'Sign-in by code or passkey',
     body: 'The sign-in, profile and security pages come built. Everyone gets a workspace of their own.',
     docs: '/docs/build/auth/sign-in',
+    key: { label: 'Set up sign-in', icon: 'i-pixelarticons-key' },
   },
   {
     capability: 'billing',
     title: 'Credits for every job',
     body: 'Held before the work, kept if it succeeds, given back if it fails. Plans, packs and prices are in one file.',
     docs: '/docs/build/billing/credits',
+    key: { label: 'Sell credits', icon: 'i-pixelarticons-coins' },
   },
   {
     capability: 'data',
     title: 'Every screen in sync',
     body: 'When data changes, every page that reads it shows the change right away.',
     docs: '/docs/build/data/read-write',
+    key: { label: 'Read and write data', icon: 'i-pixelarticons-database' },
   },
   {
     capability: 'ai',
     title: 'AI your users pay for',
     body: 'Every call checks the person, the rate, the budget and the credits, then streams the answer. Only a finished answer is charged.',
     docs: '/docs/build/ai/metered-actions',
+    key: { label: 'Charge for AI', icon: 'i-pixelarticons-sparkles' },
   },
   {
     capability: 'email',
     title: 'Email in your brand',
     body: 'In the reader\'s language, with one-click unsubscribe. Your app sees every delivery live.',
     docs: '/docs/build/email/delivery',
+    key: { label: 'Follow a delivery', icon: 'i-pixelarticons-mail-check' },
   },
   {
     capability: 'flags',
     title: 'Releases at your pace',
     body: 'Open a feature to a few people, then to everyone, from the admin console. Sign-ups, purchases and AI have a switch each.',
     docs: '/docs/operate/flags',
+    key: { label: 'Roll out a feature', icon: 'i-pixelarticons-flag' },
   },
 ]
 
@@ -193,9 +206,9 @@ interface HomeWire {
   count: number
   unit: string
   what: string
-  /** The page about it, and what that page covers in a few words. */
+  /** The page about it, and the key that opens it. */
   docs: string
-  about: string
+  key: HomeKey
   /** What it brings, part by part: a group of functions with its size, or a name an app writes with what it does. */
   parts: ReadonlyArray<{ name: string, count: number } | { name: string, what: string }>
 }
@@ -209,7 +222,7 @@ export const HOME_WIRES: readonly HomeWire[] = [
     unit: 'functions',
     what: 'Written for you and deployed with your app: sign-in, billing, email, files and the admin console.',
     docs: '/docs/reference/backend',
-    about: 'the packaged functions',
+    key: { label: 'See every function', icon: 'i-pixelarticons-bulletlist' },
     parts: FUNCTION_GROUPS.map(({ name, domains }) => ({ name, count: domains.reduce((sum, domain) => sum + FACTS.functions[domain], 0) })),
   },
   {
@@ -219,7 +232,7 @@ export const HOME_WIRES: readonly HomeWire[] = [
     unit: 'call',
     what: 'Your paths, brand and labels are in it already. Add a key to turn on more.',
     docs: '/docs/reference/backend#the-options',
-    about: 'the options of defineBackend',
+    key: { label: 'See the options', icon: 'i-pixelarticons-sliders-horizontal' },
     parts: [
       { name: 'billing', what: 'Plans, credits and checkout' },
       { name: 'ai', what: 'Model calls paid in credits' },
@@ -236,7 +249,7 @@ export const HOME_WIRES: readonly HomeWire[] = [
     unit: 'builders',
     what: 'For the functions you write, each named for who may call them.',
     docs: '/docs/build/auth/access#pick-a-builder',
-    about: 'who may call a function',
+    key: { label: 'Pick a builder', icon: 'i-pixelarticons-contact' },
     parts: [
       { name: 'user', what: 'Anyone signed in' },
       { name: 'member', what: 'A member of the active workspace' },
@@ -284,7 +297,7 @@ export const AGENT_FILES_COMMAND = 'npx nuxt-backend init --agents'
 
 /** The tools of the developer MCP server (src/mcp): those that only read, and those that write once a person agrees. */
 export const HOME_MCP_TOOLS = {
-  reads: ['doctor', 'capabilities', 'upgrade_plan', 'billing_check', 'inbox', 'docs'],
+  reads: ['check', 'doctor', 'capabilities', 'upgrade_plan', 'billing_check', 'inbox', 'docs'],
   writes: ['fix', 'upgrade', 'env_push'],
 } as const
 
@@ -305,26 +318,30 @@ interface HomeAgentTool {
   body: string
   /** What it is made of, by name. */
   parts: ReadonlyArray<{ label: string, items: readonly string[] }>
-  link: { to: string, label: string }
+  docs: string
+  key: HomeKey
 }
 
 export const HOME_AGENT_TOOLS: readonly HomeAgentTool[] = [
   {
-    title: 'Skills that match your version',
-    body: `One core skill and ${inWords(FACTS.taskSkills)} task skills ship inside the package.`,
+    title: 'It knows the package by heart',
+    body: `One core skill and ${inWords(FACTS.taskSkills)} task skills come inside the package, so your agent works from the version you have installed.`,
     parts: [{ label: 'A skill for each part of your app', items: HOME_SKILLS }],
-    link: { to: '/docs/start/agents#skills', label: 'Agent skills' },
+    docs: '/docs/start/agents#skills',
+    key: { label: 'See the skills', icon: 'i-pixelarticons-teach' },
   },
   {
-    title: 'An MCP server for your project',
-    body: 'It shows you the plan, and writes once you agree.',
+    title: 'It asks before it writes',
+    body: 'The MCP server reads your project and shows the plan. Your files change when you allow it.',
     parts: [{ label: 'Reads', items: HOME_MCP_TOOLS.reads }, { label: 'Asks first', items: HOME_MCP_TOOLS.writes }],
-    link: { to: '/docs/start/agents#the-developer-mcp-server', label: 'Developer MCP server' },
+    docs: '/docs/start/agents#the-developer-mcp-server',
+    key: { label: 'Connect the server', icon: 'i-pixelarticons-plug' },
   },
   {
-    title: 'Docs an agent can read',
-    body: 'Every page comes as Markdown too, and an open MCP server searches them.',
+    title: 'It reads these docs too',
+    body: 'Add .md to any address and the page turns into Markdown. An open MCP server searches all of them.',
     parts: [{ label: 'On this site', items: ['/llms.txt', '/llms-full.txt', '/sitemap.md'] }],
-    link: { to: '/docs/start/agents/docs-for-agents', label: 'Docs for agents' },
+    docs: '/docs/start/agents/docs-for-agents',
+    key: { label: 'See what it can read', icon: 'i-pixelarticons-file-text' },
   },
 ]

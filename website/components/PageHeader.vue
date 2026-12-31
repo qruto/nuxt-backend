@@ -38,7 +38,7 @@ const props = withDefaults(defineProps<{
         Live
       </span>
     </div>
-    <h1 class="emb mt-0 mb-1.5 font-display text-[2.05rem] leading-[1.08] font-semibold tracking-[-0.005em]">
+    <h1 class="emb mt-0 mb-1.5 font-display text-[2.05rem] leading-[1.08] tracking-[-0.005em]">
       {{ props.title }}
     </h1>
     <p class="m-0 max-w-[64ch] text-[0.88rem] leading-normal text-(--ink-dim) [&_code]:text-[0.82em] [&_code]:text-(--ok)">

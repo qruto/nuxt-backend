@@ -5,7 +5,7 @@ kind: how-to
 capability: notifications
 navigation:
   title: In the app
-  icon: i-lucide-bell
+  icon: i-pixelarticons-bell
 ---
 
 People want to know when something happens that concerns them. Your app already records these events. The inbox shows them, live and in each person's language, with nothing to set up.

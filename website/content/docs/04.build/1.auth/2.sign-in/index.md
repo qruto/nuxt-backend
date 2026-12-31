@@ -8,7 +8,7 @@ api: /docs/reference/api/composables#useloginflow
 source: src/runtime/auth/composables/use-login-flow.ts
 demo: true
 navigation:
-  icon: i-lucide-shield-check
+  icon: i-pixelarticons-login
 ---
 
 A person types their email address, gets a six-digit code, and is signed in. The first time, this creates their account. Then they can save a passkey, so the next sign-in takes a fingerprint and no code.
