@@ -7,15 +7,14 @@ import { VNodes } from '../../../core/utils/vnodes'
 import type { OnboardingFlowSlots, OnboardingStepScope } from './onboarding-flow'
 
 /**
- * The first run a new account sees once, at `/welcome`: a few short steps.
- * The built-in ones are `profile` (name and picture), `workspace` (rename the
- * personal workspace, or join one the person was invited to), `teammates`
- * (invite people) and `plan` (shown only when the catalog sells one, and the
- * person may skip it). Add steps of your own by name in `steps` and a slot of
- * the same name; a slot named like a built-in step replaces it. Finishing or
- * skipping stamps `onboardedAt` on the account, and the package stops sending
- * the person here.
- * The logic is `useOnboardingFlow`, so markup of your own can do the same.
+ * The first run a new account sees once, at `/welcome`, as a few short
+ * steps. The built-in steps are `profile` (name and picture), `workspace`
+ * (rename the personal one, or join one by invitation), `teammates` (invite
+ * people) and `plan` (only when the catalog sells one). To add a step, name
+ * it in `steps` and fill the slot of that name, or fill a built-in step's
+ * slot to replace that step. Finishing or skipping saves `onboardedAt` on
+ * the account, and the package stops sending the person here. To write your
+ * own markup, use `useOnboardingFlow`.
  *
  * @example
  * ```vue

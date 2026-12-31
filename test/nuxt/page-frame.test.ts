@@ -129,7 +129,7 @@ describe('the module-page frame', () => {
       const order = [...frame.element.children].map(child => child.getAttribute('data-backend-region') ?? child.tagName)
       expect(order).toEqual(['banner', 'MAIN'])
       const banner = frame.find('[data-backend-region="banner"] [data-notices="region"] > aside[data-impersonation="banner"]')
-      expect(banner.find('[data-impersonation="message"]').text()).toBe('You are acting as Ada.')
+      expect(banner.find('[data-impersonation="message"]').text()).toBe('You\'re acting as Ada.')
       // A page that fills the region itself replaces the banners.
       const own = mount({ render: () => h('div', h(BackendPageFrame, { page: 'security', family: 'security', title: 'Security' }, { banner: () => h('p', 'Maintenance') })) })
       expect(own.find('[data-backend-region="banner"]').text()).toBe('Maintenance')

@@ -16,7 +16,7 @@ const ONBOARDING_LABELS = {
   // Ends the whole first run; the person can find everything later.
   skipAll: 'Skip setup',
   saving: 'Saving…',
-  done: 'You are all set.',
+  done: 'You\'re all set.',
   stepNames: {
     profile: 'About you',
     workspace: 'Your workspace',

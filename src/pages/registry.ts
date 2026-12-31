@@ -56,41 +56,41 @@ export interface ModulePagesOptions {
   auth?: string
   /** Where an invited person accepts a workspace invitation (private). Default `/accept-invitation`; the module writes it into the functions directory's `config.generated.ts`, which invitation emails link from. */
   acceptInvitation?: string | false
-  /** The accessibility statement (public): the standard the app follows, how it is checked, and where to report a barrier, filled from `appConfig.backend.legal` and marked "not legal advice". Default `/legal/accessibility`. */
+  /** The accessibility statement (public): the standard the app follows, how it is checked, and where to report a barrier. It is filled from `appConfig.backend.legal` and marked "not legal advice". Default `/legal/accessibility`. */
   accessibility?: string | false
   /** The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone who is not an administrator). Default `/admin`. */
   admin?: string | false
   /** The gifts a person sent and received, with resend, change, cancel and claim (private). Default `/gifts`, in an app with billing. */
   gifts?: string | false
-  /** Where an access link lands (public, kept out of search indexes): it checks the link's token, or a code typed by hand, and sends the person on to sign in. Default `/invite`. */
+  /** The page an access link opens (public, kept out of search indexes). It checks the link's token, or a code typed by hand, and sends the person on to sign in. Default `/invite`. */
   invite?: string | false
   /** Where a workspace's invite link lands (public, kept out of search indexes): it says which workspace the link leads to, sends a signed-out person to sign in, and joins on a press. Default `/join`. */
   join?: string | false
-  /** Where the "keep my account" link of a scheduled deletion lands (public, kept out of search indexes). Default `/account/keep`; the module writes it into the functions directory's `config.generated.ts`, which the deletion email links from. */
+  /** The page the "keep my account" link of a scheduled deletion opens (public, kept out of search indexes). Default `/account/keep`. The module writes it into the functions directory's `config.generated.ts`, which the deletion email links from. */
   keepAccount?: string | false
   /** The sign-in page (public, kept out of search indexes), and where the page guard sends a signed-out visitor. Default `/login`. */
   login?: string | false
   /** The pricing page (public). Default `/pricing`, in an app with billing. */
   pricing?: string | false
-  /** The privacy policy (public): who runs the app, the data map, the subprocessors, the cookies and how a person exports or deletes their data, filled from `appConfig.backend.legal` and the capabilities the app uses, and marked "not legal advice". Default `/legal/privacy`. */
+  /** The privacy policy (public): who runs the app, the data map, the subprocessors, the cookies, and how a person exports or deletes their data. It is filled from `appConfig.backend.legal` and the capabilities the app uses, and marked "not legal advice". Default `/legal/privacy`. */
   privacy?: string | false
   /** The account profile (private). Default `/profile`. */
   profile?: string | false
-  /** Where a referral link lands (`/r/<code>`; public, kept out of search indexes): it says who invited the visitor and what they get, and signing up there claims the referral. Default `/r/:code`, in an app with billing. */
+  /** The page a referral link opens (`/r/<code>`, public, kept out of search indexes), which says who invited the visitor and what they get. Signing up there claims the referral. Default `/r/:code`, in an app with billing. */
   referral?: string | false
-  /** The public notice form (DSA Art. 16, the TAKE IT DOWN Act's removal request), open to people without an account, and where a statement of reasons' appeal link lands (`#appeal=<token>`). Default `/report`. */
+  /** The public notice form (DSA Art. 16, the TAKE IT DOWN Act's removal request), open to people without an account. A statement of reasons' appeal link opens it too (`#appeal=<token>`). Default `/report`. */
   report?: string | false
   /** Passkeys, sessions, account deletion and the account's recent activity (private). Default `/security`. */
   security?: string | false
   /** Workspace, plan and credit settings, and the workspace's activity for its owners and admins (private). Default `/settings`. */
   settings?: string | false
-  /** The subprocessor list (public): each service that processes personal data for the capabilities the app uses, what it handles, where, and its agreement; marked "not legal advice". Default `/legal/subprocessors`. */
+  /** The subprocessor list (public): each service that processes personal data for the app, what it handles, where, and its agreement. It covers the capabilities the app uses, and is marked "not legal advice". Default `/legal/subprocessors`. */
   subprocessors?: string | false
-  /** The terms of service (public): the company and contact, accounts and sign-in, plans and renewal, the merchant of record's role and the content rules, filled from `appConfig.backend.legal` and the capabilities the app uses, and marked "not legal advice". Default `/legal/terms`. */
+  /** The terms of service (public): the company and contact, accounts and sign-in, plans and renewal, the merchant of record's role, and the content rules. They are filled from `appConfig.backend.legal` and the capabilities the app uses, and marked "not legal advice". Default `/legal/terms`. */
   terms?: string | false
-  /** Where a topic email's unsubscribe link and a double opt-in's confirmation link land (public, kept out of search indexes and caches): one press leaves the topic, or confirms it. Default `/unsubscribe`. */
+  /** The page a topic email's unsubscribe link or a double opt-in's confirmation link opens (public, kept out of search indexes and caches). One press leaves the topic, or confirms it. Default `/unsubscribe`. */
   unsubscribe?: string | false
-  /** The waitlist (public, kept out of search indexes): the join in early access, and a person's place in the line, read from the signed token in a status link's fragment; it follows the launch phase. Default `/waitlist`. */
+  /** The waitlist (public, kept out of search indexes), where a person joins in early access and sees their place in line. The place is read from the signed token in a status link's fragment. The page follows the launch phase. Default `/waitlist`. */
   waitlist?: string | false
   /** The first run a new account sees once after its first sign-in: name, workspace, teammates and a plan, with steps of your own (private). Default `/welcome`. */
   welcome?: string | false

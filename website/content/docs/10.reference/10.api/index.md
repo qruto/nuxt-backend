@@ -14,9 +14,9 @@ Every import path, and a page for the auto-imported [composables](/docs/referenc
 | --- | --- |
 | [`nuxt-backend`](#nuxt-backend) | The Nuxt module: `modules: ['nuxt-backend']`, configured under the `backend` key. |
 | [`nuxt-backend/access`](#nuxt-backendaccess) | The names of launch access: the options of the `access` key, its phases (early access, invite only, public), invitations and the verified waitlist. |
-| [`nuxt-backend/ai`](/docs/reference/api/ai) | The names of AI: the options of the `ai` key, `backend.ai.defineQueue`, the moderation providers and the reports, for metered actions and persisted streams, reserved and settled in credits. |
+| [`nuxt-backend/ai`](/docs/reference/api/ai) | The names of AI: the options of the `ai` key, `backend.ai.defineQueue`, the moderation providers and the reports. They cover metered actions and persisted streams, reserved and settled in credits. |
 | [`nuxt-backend/api`](/docs/reference/api/api) | Every packaged function under its one name: `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys each as `backend:<name>`. |
-| [`nuxt-backend/app`](#nuxt-backendapp) | For the managed `convex.config.ts`: `env`, the typed deployment env contract it passes to `defineApp`, `forwardEnv`, which hands the component its own, and `stage`, which environment the deployment is. |
+| [`nuxt-backend/app`](#nuxt-backendapp) | For the managed `convex.config.ts`. `env` is the typed deployment env contract it passes to `defineApp`. `forwardEnv` passes the component its own env, and `stage` says which environment the deployment is. |
 | [`nuxt-backend/auth`](/docs/reference/api/auth) | The names of sign-in, the account and the admin console: the options of the `auth`, `account` and `admin` keys, and the sensitive-action table. |
 | [`nuxt-backend/auth.config`](#nuxt-backendauthconfig) | `defineAuthConfig`: the default export of `auth.config.ts`, from the generated `config`. |
 | [`nuxt-backend/billing`](/docs/reference/api/billing) | The names of billing: the options of the `billing` and `referrals` keys, `defineCatalog` and the catalog's types, and what plans, credits, orders, gifts and referrals read as. |
@@ -26,8 +26,8 @@ Every import path, and a page for the auto-imported [composables](/docs/referenc
 | [`nuxt-backend/eslint`](#nuxt-backendeslint) | `backendEslint`: the platform's lint rules for the functions directory. |
 | [`nuxt-backend/events`](/docs/reference/api/events) | The event registry: the options of the `events` key, the catalog of the audit log, the funnel and `defineActivation`. |
 | [`nuxt-backend/flags`](#nuxt-backendflags) | `defineFlags` for the `flags` key: feature flags read inside queries and mutations, and the kill switches. |
-| [`nuxt-backend/http`](#nuxt-backendhttp) | The router of an app `defineBackend` wires, as its default export: the auth routes, both webhooks, the one-click unsubscribe, `/ai/stream`, the health route and the signed file URLs, where the `routes` key of `defineBackend` puts them. |
-| [`nuxt-backend/server`](/docs/reference/api/server) | `defineBackend`: the whole backend from one call in `backend/backend.ts`, with the error catalog, `verifyHuman`, the error reports and check-ins, the limits and their time units, and the types of the domain objects `backend` holds. |
+| [`nuxt-backend/http`](#nuxt-backendhttp) | The default export is the router of an app that `defineBackend` wires. It serves the auth routes, both webhooks, the one-click unsubscribe, `/ai/stream`, the health route and the signed file URLs. The `routes` key of `defineBackend` sets their paths. |
+| [`nuxt-backend/server`](/docs/reference/api/server) | `defineBackend`, the whole backend from one call in `backend/backend.ts`. Also the error catalog, `verifyHuman`, error reports and check-ins, limits and their time units, and the types of the domain objects `backend` holds. |
 | [`nuxt-backend/test`](/docs/reference/api/test) | `backendTest`, `asUser`, `seedWorkspace`, `upload`, `drain`, `seedBilling`, `seedCredits`, `stubBilling`, `stubStorage` and `fixtures` for `convex-test`. |
 | [`nuxt-backend/test-utils`](#nuxt-backendtest-utils) | `mockBackend` and `backendVitest`: a fake backend under the composables in component and page tests. |
 
@@ -197,7 +197,7 @@ type PausableService = 'signups' | 'checkout' | 'ai'
 
 ## nuxt-backend/app
 
-For the managed `convex.config.ts`: `env`, the typed deployment env contract it passes to `defineApp`, `forwardEnv`, which hands the component its own, and `stage`, which environment the deployment is.
+For the managed `convex.config.ts`. `env` is the typed deployment env contract it passes to `defineApp`. `forwardEnv` passes the component its own env, and `stage` says which environment the deployment is.
 
 ### stage()
 
@@ -331,7 +331,7 @@ function defineFlags<T extends FlagDefinitions>(flags: T): T
 
 ### flagBucket()
 
-A subject's bucket for a flag, from 0 to [`ROLLOUT_BUCKETS`](#rollout_buckets) − 1: a 32-bit FNV-1a hash of the flag's key and the subject's id, mixed by MurmurHash3's finalizer. The same key and id give the same bucket in every runtime, every time; another flag gives the same subject an unrelated one, so two 10% rollouts do not pick the same 10%.
+A subject's bucket for a flag, from 0 to [`ROLLOUT_BUCKETS`](#rollout_buckets) − 1. It is a 32-bit FNV-1a hash of the flag's key and the subject's id, mixed by MurmurHash3's finalizer.
 
 ```ts
 function flagBucket(key: string, subjectId: string): number
@@ -360,11 +360,11 @@ The package's own flags, which the package itself honors.
 ```ts
 const BACKEND_FLAGS: {
   pause_signups: {
-    description: 'New accounts are refused, invited and administrator-created ones included, before a sign-in code is sent; existing accounts sign in as before.'
+    description: 'New accounts are refused before a sign-in code is sent, invited and administrator-created ones included. Existing accounts sign in as before.'
     pauses: 'signups'
   }
   pause_checkout: {
-    description: 'New checkouts, plan switches and gift purchases are refused; running plans, cancelling, the billing portal and gift claims keep working.'
+    description: 'New checkouts, plan switches and gift purchases are refused. Running plans, canceling, the billing portal and gift claims keep working.'
     pauses: 'checkout'
   }
   pause_ai: {
@@ -415,7 +415,7 @@ interface FlagSubject {
 
 ## nuxt-backend/http
 
-The router of an app `defineBackend` wires, as its default export: the auth routes, both webhooks, the one-click unsubscribe, `/ai/stream`, the health route and the signed file URLs, where the `routes` key of `defineBackend` puts them.
+The default export is the router of an app that `defineBackend` wires. It serves the auth routes, both webhooks, the one-click unsubscribe, `/ai/stream`, the health route and the signed file URLs. The `routes` key of `defineBackend` sets their paths.
 
 ### default
 

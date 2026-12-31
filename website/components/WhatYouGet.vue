@@ -13,7 +13,7 @@ import WHAT_YOU_GET from '#shared/what-you-get.json'
 type Area = keyof typeof WHAT_YOU_GET
 
 const props = defineProps<{
-  /** The area to list (`auth`, `billing`, …), `first-run`, or `reference` for the totals. */
+  /** The area to list (`auth`, `billing`, …), or `reference` for the totals. */
   area: Area
 }>()
 

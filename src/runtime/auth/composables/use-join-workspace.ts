@@ -71,10 +71,9 @@ export interface UseJoinWorkspaceReturn {
 
 /**
  * `<JoinWorkspace>` without its markup: the workspace an invite link leads
- * to, for anyone who holds it, the way to sign in, and joining it. The
- * token leaves the address as the page opens and the tab keeps it through
- * the sign-in, which also carries it as the invitation a new account needs
- * while the app is closed.
+ * to, the way to sign in, and joining it. The token leaves the address as
+ * the page opens, and the tab keeps it through the sign-in. While the app is
+ * closed, the token is also the invitation that a new account needs.
  *
  * @example
  * ```ts

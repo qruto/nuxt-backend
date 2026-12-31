@@ -92,13 +92,13 @@ export interface UseWorkspaceSettingsReturn {
 }
 
 /**
- * `<WorkspaceSettings>` without its markup: the workspaces to switch
- * between and create (`useWorkspace`), its members, invitations and invite
- * link (`useWorkspaceInviteLink`), the plan in every state its
- * subscription can be in with what each state calls for
- * (`useWorkspaceBilling`), and the credits to top up (`useCredits`), one
- * action at a time, each outcome in one message region and a failure never
- * thrown.
+ * `<WorkspaceSettings>` without its markup: the workspaces, the members, the
+ * plan and the credits. The workspaces to switch between and create, the
+ * members and their invitations come from `useWorkspace`, the invite link
+ * from `useWorkspaceInviteLink`, and the credits to top up from `useCredits`.
+ * `useWorkspaceBilling` has the plan in every state its subscription can be
+ * in, with what each state calls for. Actions run one at a time. Each
+ * outcome shows in one message region, and a failure is never thrown.
  *
  * @example
  * ```vue

@@ -93,15 +93,17 @@ export interface UseUploadFieldReturn {
 }
 
 /**
- * The upload field without its markup: pick a file (by the button or by
- * dropping it), run your `prepare` on it, upload it with the base module's
- * `useUploadQueue` through the upload URL the storage domain mints, then hand
- * the storage id to your `claim`, the first argument, where the deployment
- * checks it. A refusal
- * (the claim's or `prepare`'s) ends in `refused`, for another file; a
- * failure on the way ends in `error`, which `retry` resumes. State, actions
- * and bindings, so markup of your own stays accessible; `<UploadField>` is
- * this with the package's markup.
+ * `<UploadField>` without its markup: pick a file, upload it, and have your
+ * deployment check it. The person picks the file with a button or drops it,
+ * and your `prepare` runs on it. The base module's `useUploadQueue` sends it
+ * to the upload URL the storage domain creates. Your `claim`, the first
+ * argument, then receives the storage id, and the deployment checks the file
+ * there.
+ *
+ * A refusal (the claim's or `prepare`'s) ends in `refused`, for another
+ * file. A failure on the way ends in `error`, which `retry` resumes. It
+ * returns state, actions and bindings, so markup of your own stays
+ * accessible.
  *
  * @example
  * ```vue

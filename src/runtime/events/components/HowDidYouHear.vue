@@ -7,15 +7,13 @@ import { type HowDidYouHearSlots, optionKey } from './how-did-you-hear'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
- * One optional question after sign-up: "How did you hear about us?". The
- * answer is kept next to the first campaign link the person arrived
- * through, so the admin console's Growth view shows what they said beside
- * what was tracked. `ai-assistant` makes visible the channel no referrer
- * shows. One question, a Skip button, and a field for "Somewhere else";
- * nobody is asked twice: someone who answered or skipped it before sees
- * nothing, and `answered` is emitted at once. Renders nothing for a signed-out
- * visitor.
- * The logic is `useHowDidYouHear`, so markup of your own can do the same.
+ * Asks one optional question after sign-up, "How did you hear about us?",
+ * with a Skip button. The answer is kept beside the first campaign link the
+ * person arrived through, and the admin console's Growth view shows both.
+ * The `ai-assistant` answer counts a channel that no referrer shows. The
+ * question is asked once: it renders nothing for a signed-out visitor, and
+ * someone who answered or skipped before reads a note, while `answered` is
+ * emitted at once. To write your own markup, use `useHowDidYouHear`.
  *
  * @example
  * ```vue

@@ -62,11 +62,11 @@ export interface UseReportAppealReturn {
  * The appeal of a content decision, without its markup: the decision a
  * `#appeal=<token>` link names, the appeal's state, and sending it once.
  *
- * The author of something hidden opens the link
- * in their statement of reasons, `/report#appeal=<token>`, reads the
- * decision and its reason, then says once, until six months after it, why
- * it should change (DSA Art. 20). The appeal waits in the admin console's
- * Reports tab, and its outcome reaches the author by email.
+ * The author of something hidden opens the link in their statement of
+ * reasons, `/report#appeal=<token>`, and reads the decision and its reason.
+ * They then say once, until six months after it, why it should change (DSA
+ * Art. 20). The appeal waits in the admin console's Reports tab, and its
+ * outcome reaches the author by email.
  *
  * With no token passed, it reads the page's fragment once mounted (no
  * request carries a fragment, so the token never reaches a server log).

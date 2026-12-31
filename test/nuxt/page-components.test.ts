@@ -518,7 +518,7 @@ describe('PricingTable', () => {
     pricingPlans.value = [planOf('starter', 'Starter', 0, { trial: { interval: 'day', count: 7 } }), planOf('pro', 'Pro', 900)]
     // A failed getBilling: no subscription known, the reason in error.
     subscription.value = undefined
-    billingError.value = { code: 'unavailable', data: { service: 'backend', reason: 'unexpected' }, message: 'Something went wrong.' }
+    billingError.value = { code: 'unavailable', data: { service: 'backend', reason: 'unexpected' }, message: 'Something went wrong. Try again in a moment.' }
     const wrapper = mount(PricingTable)
     const actions = wrapper.findAll('[data-pricing="plan-action"]')
     expect(actions.length).toBeGreaterThan(0)
@@ -528,7 +528,7 @@ describe('PricingTable', () => {
       expect(action.text()).toBe('Subscribe')
     }
     expect(wrapper.find('[data-pricing="plan-trial"]').exists()).toBe(false)
-    expect(wrapper.find('[data-pricing="error"]').text()).toBe('Something went wrong.')
+    expect(wrapper.find('[data-pricing="error"]').text()).toBe('Something went wrong. Try again in a moment.')
     await actions[0]!.trigger('click')
     expect(billing.checkout).not.toHaveBeenCalled()
   })
@@ -668,7 +668,7 @@ describe('PricingTable', () => {
     billing.checkout.mockRejectedValueOnce(new Error('[CONVEX A(billing:createCheckout)] Server Error'))
     await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-pricing="error"]').text()).toBe('Something went wrong.')
+    expect(wrapper.find('[data-pricing="error"]').text()).toBe('Something went wrong. Try again in a moment.')
 
     pricingPlans.value = []
     const empty = mount(PricingTable).find('[data-pricing="empty"]')
@@ -1602,7 +1602,7 @@ describe('CreditsLowBanner', () => {
     const alert = wrapper.find('[data-credits="error"]')
     expect(alert.attributes('role')).toBe('alert')
     // The event carries the failure itself; the alert words a crash as the top-up's own sentence.
-    expect(alert.text()).toBe('Could not start the top-up')
+    expect(alert.text()).toBe('Couldn\'t start the top-up. Try again.')
     expect(wrapper.emitted('error')?.[0]).toEqual([expect.objectContaining({ code: 'unavailable', data: expect.objectContaining({ reason: 'unexpected' }) })])
     expect(wrapper.find('[data-credits="live"] [data-credits="error"]').exists()).toBe(false)
   })
@@ -2661,8 +2661,8 @@ describe('SecuritySettings', () => {
     sessions.revoke.mockRejectedValueOnce(new Error('[CONVEX M(auth:revokeSession)] Server Error'))
     await wrapper.find('[data-security="revoke"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-security="message"]').text()).toBe('Something went wrong.')
-    expect(wrapper.emitted('error')?.at(-1)).toEqual([expect.objectContaining({ message: 'Something went wrong.' })])
+    expect(wrapper.find('[data-security="message"]').text()).toBe('Something went wrong. Try again in a moment.')
+    expect(wrapper.emitted('error')?.at(-1)).toEqual([expect.objectContaining({ message: 'Something went wrong. Try again in a moment.' })])
   })
 
   it('renames a passkey inline', async () => {
@@ -2763,7 +2763,7 @@ describe('SecuritySettings', () => {
     await flushPromises()
     const error = wrapper.find('[data-security="message"]')
     // A body without a code: the auth client's text stays out of the page.
-    expect(error.text()).toBe('Something went wrong.')
+    expect(error.text()).toBe('Something went wrong. Try again in a moment.')
     expect(error.attributes('data-tone')).toBe('error')
     expect(error.attributes('role')).toBe('alert')
   })
@@ -2856,8 +2856,8 @@ describe('AcceptInvitation', () => {
     const alert = failed.find('[data-invitation="error"] [data-invitation="message"]')
     expect(alert.attributes('role')).toBe('alert')
     // The auth client's text stays out of the page, and the sentence is not said twice.
-    expect(alert.text()).toBe('Something went wrong.')
-    expect(failed.emitted('error')).toEqual([[expect.objectContaining({ message: 'Something went wrong.' })]])
+    expect(alert.text()).toBe('Something went wrong. Try again in a moment.')
+    expect(failed.emitted('error')).toEqual([[expect.objectContaining({ message: 'Something went wrong. Try again in a moment.' })]])
   })
 })
 

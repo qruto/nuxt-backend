@@ -190,15 +190,17 @@ function invitationOf<T extends WorkspaceInvitation>(row: T & UpstreamRow): T {
 }
 
 /**
- * Workspace state and actions: the list, the switch, the members and the
- * full invitation flow (invite / accept / decline / cancel — the packaged
- * `AcceptInvitation` component and `/accept-invitation` page build on these).
+ * The person's workspaces: the list, the switch, the members, and
+ * invitations to send, accept, decline and cancel. The packaged
+ * `AcceptInvitation` component and the `/accept-invitation` page are built
+ * on it.
  *
  * The workspace state never throws: a failed read shows in `error`. Every
- * action resolves with its data, or rejects with an `Error` whose message is
- * the package's label for the refusal, in the reader's language (the auth
- * client's error as the `cause`, which `getBackendError` reads) and keeps the failure in `error`; a
- * rate-limited call carries the wait as `retryAfter`.
+ * action resolves with its data, or rejects with an `Error` and keeps the
+ * failure in `error`. The `Error`'s message is the package's label for the
+ * refusal, in the reader's language, and its `cause` is the auth client's
+ * error, which `getBackendError` reads. A rate-limited call has the wait as
+ * `retryAfter`.
  *
  * @example
  * ```vue

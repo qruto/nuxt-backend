@@ -10,25 +10,24 @@ import { provideWorkspaceSettingsContext, type WorkspaceSettingsSection, type Wo
 import type { BackendError } from '../../../core/utils/backend-error'
 
 /**
- * Workspace, members, plan, and credits management — the billing entity is
- * the active workspace, so switching workspaces switches the subscription.
- * Sections: workspace list + create + switch (`WorkspaceList`); the active
- * workspace's members (`WorkspaceMembers`), with their roles, invitations
- * by email, handing the workspace over and leaving it, and its invite link
- * (`WorkspaceInviteLink`), the actions that let people in or change who
- * runs it asking for a recent sign-in; the plan
- * (`WorkspaceBilling`), which follows its subscription's state (a trial's
- * end, a failed payment to update in the portal, a pause to resume, a
- * cancellation to keep the plan from, a scheduled change to cancel) with
- * what it includes, a switch to another plan or billing period that says
- * when it applies before it does, a pause of one to three months, and a
- * one-step cancellation; credits balance + top-up
- * (`WorkspaceCredits`). An app without billing shows the workspaces
- * and the members alone.
+ * Lists, creates and switches workspaces (`WorkspaceList`), manages the
+ * members (`WorkspaceMembers`), the invite link (`WorkspaceInviteLink`) and
+ * the plan (`WorkspaceBilling`), and tops up credits (`WorkspaceCredits`).
+ * The active workspace is what billing charges, so switching workspaces
+ * switches the subscription. The members section has the roles and the
+ * invitations by email. A person can also hand the workspace over there, or
+ * leave it. Letting people in, or changing who runs it, asks for a recent
+ * sign-in. The plan section shows what the plan includes and what its state
+ * calls for: a trial's end, a failed payment, a pause, a cancellation or a
+ * scheduled change. A person can switch plan or billing period, seeing first
+ * when it applies, pause for one to three months, or cancel in one step. An
+ * app without billing shows the workspaces and the members alone.
  *
- * Markup on `data-settings` hooks; replace any region via its slot — each
- * slot receives {@link WorkspaceSettingsSlotContext}. The logic is
- * `useWorkspaceSettings`, so markup of your own can do the same.
+ * A failed payment is updated in the portal, a pause can be resumed, and a
+ * cancellation or a scheduled change can be undone. Style it by its
+ * `data-settings` attributes, or replace a region through its slot, which
+ * receives `WorkspaceSettingsSlotContext`. To write your own markup, use
+ * `useWorkspaceSettings`.
  */
 defineOptions({ name: 'WorkspaceSettings' })
 

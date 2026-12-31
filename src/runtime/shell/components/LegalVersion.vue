@@ -3,14 +3,14 @@ import type { LabelGroupOverrides } from '../../core/composables/use-labels'
 import { useLegalVersion } from '../composables/use-legal'
 
 /**
- * The version of one of your documents, as `defineBackend({ account: { consents } })`
- * declares it in `backend/backend.ts`: the version the consent ledger
- * records when someone agrees, so the page and the record never disagree.
- * Raise it there, and every page that prints it follows, a Content page
- * included: it is globally registered for Markdown. Until the deployment
- * answers, and for a kind it does not declare, it renders nothing; in
- * development it marks a kind it does not declare.
- * The logic is `useLegalVersion`, so markup of your own can do the same.
+ * Prints the version of one of your documents, such as the terms. The
+ * version is the one `defineBackend({ account: { consents } })` declares in
+ * `backend/backend.ts`, which the consent ledger records when someone
+ * agrees. Raise it there, and every page that prints it follows, a Content
+ * page included, because it's registered globally for Markdown. It renders
+ * nothing until the deployment answers, or for a kind the backend doesn't
+ * declare, which it marks in development. To write your own markup, use
+ * `useLegalVersion`.
  *
  * @example
  * ```md

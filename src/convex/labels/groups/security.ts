@@ -4,7 +4,7 @@ import type { LabelTree } from '../format.js'
 const SECURITY_LABELS = {
   title: 'Security',
   passkeys: 'Passkeys',
-  passkeysEmpty: 'No passkeys yet — add one to sign in without codes.',
+  passkeysEmpty: 'No passkeys yet. Add one to sign in without codes.',
   passkeysLoading: 'Loading passkeys…',
   addPasskey: 'Add passkey on this device',
   addingPasskey: 'Adding the passkey…',

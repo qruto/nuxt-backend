@@ -6,15 +6,16 @@ import { useActivation } from '../composables/use-activation'
 import type { ActivationChecklistSlots } from './activation-checklist'
 
 /**
- * The first tasks that lead to value, with progress, for a page of your
- * app: the tasks `defineActivation` declares, each ticked off when its event
- * is recorded, "2 of 4 done", a link per open task and a Dismiss button.
- * Once every task is done it congratulates once and goes away; a dismissed
- * checklist stays dismissed for that person. It renders nothing for a
- * signed-out visitor, an app with no checklist, and a checklist that was
- * dismissed. An administrator visiting the account sees its progress
- * read-only. Separate from `<OnboardingFlow>`.
- * The logic is `useActivation`, so markup of your own can do the same.
+ * A checklist of the first tasks that lead to value, for a page of your app.
+ * It shows the tasks `defineActivation` declares, each ticked off when its
+ * event is recorded, with the progress, a link per open task and a Dismiss
+ * button. Once every task is done, it congratulates the person once and goes
+ * away. It renders nothing for a signed-out visitor, in an app with no
+ * checklist, or once the person dismissed it. To write your own markup, use
+ * `useActivation`.
+ *
+ * An administrator visiting the account sees its progress read-only. The
+ * checklist is separate from `<OnboardingFlow>`.
  *
  * @example
  * ```vue

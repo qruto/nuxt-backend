@@ -44,7 +44,7 @@ const EMAIL_LABELS = {
     passkeyOnly: {
       subject: 'Sign in with your passkey',
       intro: 'Someone asked for a sign-in code for your account. Your account signs in with a passkey only, so no code was sent.',
-      recover: 'If you lost your passkey, choose "Lost your passkey?" on the sign-in page and use your recovery code. If you didn\'t ask, you can ignore this email.',
+      recover: 'If you lost your passkey, choose “Lost your passkey?” on the sign-in page and use your recovery code. If you didn\'t ask, you can ignore this email.',
     },
     // The first code of an email change, to the current address.
     emailChange: {
@@ -63,7 +63,7 @@ const EMAIL_LABELS = {
   // A sign-in from a device the account had not used before.
   newDevice: {
     subject: 'New sign-in to your account',
-    intro: 'Your account was just signed in from a device it had not used before.',
+    intro: 'Someone signed in to your account from a new device.',
     warning: 'If this wasn\'t you, sign that device out now.',
     action: 'Review your devices',
   },
@@ -82,7 +82,7 @@ const EMAIL_LABELS = {
   // A passkey-only account's recovery code signed in.
   passkeyRecovered: {
     subject: 'Your recovery code was used',
-    intro: 'Your recovery code was just used to sign in to your account, and a new passkey must be saved before anything else.',
+    intro: 'Someone signed in to your account with your recovery code. They have to save a new passkey before they can do anything else.',
     warning: 'If this wasn\'t you, sign every other device out now.',
     action: 'Review your devices',
   },
@@ -105,7 +105,7 @@ const EMAIL_LABELS = {
     subject: 'Welcome aboard',
     greeting: 'Welcome!',
     greetingNamed: 'Welcome, {name}!',
-    body: 'Your account is ready — thanks for joining us.',
+    body: 'Your account is ready. Thanks for joining us.',
   },
   invite: {
     subject: 'Join {workspace}',
@@ -128,11 +128,11 @@ const EMAIL_LABELS = {
   },
   giftPassEnding: {
     subject: 'Your {plan} pass ends on {date}',
-    intro: 'The {plan} plan a friend gave {workspace} ends on {date}. Keep it and nothing changes; otherwise the workspace goes back to the free plan and keeps everything it made.',
+    intro: 'The {plan} plan a friend gave {workspace} ends on {date}. Keep it and nothing changes. Otherwise, the workspace goes back to the free plan and keeps everything it made.',
     action: 'Keep {plan}',
     workspace: 'your workspace',
     // A reverse trial's pass: nobody gave it.
-    trialIntro: 'The {plan} trial of {workspace} ends on {date}. Keep {plan} and nothing changes; otherwise the workspace goes back to the free plan and keeps everything it made.',
+    trialIntro: 'The {plan} trial of {workspace} ends on {date}. Keep {plan} and nothing changes. Otherwise, the workspace goes back to the free plan and keeps everything it made.',
   },
   renewalReminder: {
     subject: 'Your {plan} plan renews automatically',
@@ -203,7 +203,7 @@ const EMAIL_LABELS = {
     subject: 'You\'re invited to {brand}',
     intro: '{brand} invited you to try it before it opens to everyone. Sign in with this email address to start.',
     action: 'Sign in',
-    why: 'You get this email because someone at {brand} invited this address. If you did not expect it, ignore it: nothing happens.',
+    why: 'You get this email because someone at {brand} invited this address. If you didn\'t expect it, ignore it: nothing happens.',
     privacy: 'How {brand} handles your data: {url}',
   },
   waitlistAdmitted: {
@@ -245,7 +245,7 @@ const EMAIL_LABELS = {
   // The statement of reasons to the author (DSA Art. 17).
   contentRestricted: {
     subject: 'We removed your content',
-    intro: 'We removed "{title}". It is no longer shown to anyone.',
+    intro: 'We removed “{title}”. It is no longer shown to anyone.',
     reason: 'Why: {reason}',
     notice: 'We acted on a report sent through our report form.',
     reports: 'We acted on reports from people using the app.',
@@ -258,8 +258,8 @@ const EMAIL_LABELS = {
   },
   appealDecided: {
     subject: 'Our decision on your appeal',
-    upheld: 'We reviewed your appeal about "{title}" and kept our decision.',
-    reversed: 'We reviewed your appeal about "{title}" and reversed our decision.',
+    upheld: 'We reviewed your appeal about “{title}” and kept our decision.',
+    reversed: 'We reviewed your appeal about “{title}” and reversed our decision.',
     reason: 'Why: {reason}',
     redress: 'If you disagree, you can take the decision to a certified out-of-court dispute settlement body or to a court.',
   },

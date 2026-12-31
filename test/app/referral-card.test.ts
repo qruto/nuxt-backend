@@ -46,7 +46,7 @@ describe('<ReferralCard>', () => {
     await card.find('[data-referral="copy"]').trigger('click')
     await flushPromises()
     const alert = card.find('[role="alert"]')
-    expect(alert.text()).toBe('Your browser did not copy the link. Select it above and copy it.')
+    expect(alert.text()).toBe('Your browser didn\'t copy the link. Select it above and copy it.')
     expect(card.find('[data-referral="root"]').attributes('data-state')).toBe('ready')
     expect(card.emitted('copied')).toBeUndefined()
 

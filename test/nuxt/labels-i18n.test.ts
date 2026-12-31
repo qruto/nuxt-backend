@@ -120,10 +120,10 @@ describe('a packaged component in French', () => {
     getInvitation.mockRejectedValueOnce(backendError('forbidden', { reason: 'not_member' }))
     const wrapper = mount(AcceptInvitation, { props: { invitationId: 'inv1' } })
     await flushPromises()
-    expect(wrapper.text()).toBe('Something went wrong: Accès refusé.')
+    expect(wrapper.text()).toBe('That didn\'t work. Accès refusé.')
     i18n.global.locale.value = 'en'
     await nextTick()
-    expect(wrapper.text()).toBe('Something went wrong: You\'re not a member of this workspace.')
+    expect(wrapper.text()).toBe('That didn\'t work. You\'re not a member of this workspace.')
   })
 
   it('shows English for a key the locale leaves out, without a warning', async () => {

@@ -34,13 +34,15 @@ export interface UseHumanCheckReturn {
 }
 
 /**
- * Proof that a person makes a call: the client half of `verifyHuman`, for
- * the calls that reach the deployment over the live connection and never
- * pass through the app's server (a waitlist join, a contact form, a
- * report). Ask for a token right before the call, pass it along,
- * and let the function check it, in an action: a challenge answer is
- * verified with the provider, which only an action can call. A token is
- * good for one action, and a proof for a minute.
+ * Proof that a person makes a call, for the calls that go straight to the
+ * deployment. It is the client half of `verifyHuman`. Those calls use the
+ * live connection and never pass through the app's server: a waitlist join,
+ * a contact form, a report.
+ *
+ * Ask for a token right before the call, pass it along, and check it in the
+ * function. The function must be an action, because a challenge answer is
+ * verified with the provider, which only an action can call. A token is good
+ * for one action, and a proof for a minute.
  *
  * The sign-in code request needs none of this: the auth client answers the
  * check on its own.

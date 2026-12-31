@@ -17,7 +17,7 @@ const ACCESS_LABELS = {
   switchWorkspace: 'Switch workspace',
   switchAccount: 'Sign in with another account',
   switchingAccount: 'Signing out…',
-  switchAccountFailed: 'Could not sign out',
+  switchAccountFailed: 'Couldn\'t sign you out. Try again.',
 } satisfies LabelTree
 
 export default ACCESS_LABELS

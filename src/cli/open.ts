@@ -82,7 +82,7 @@ export interface OpenReport {
 
 export const open = withContract('open', {
   sideEffects: ['reads only'],
-  data: '`{ target, url, opened }`: `opened` is false wherever nobody is at a terminal, and under `--json`, where the URL is only printed',
+  data: '`{ target, url, opened }`. `opened` is false when there is no terminal, and under `--json`, which only prints the URL',
   exitCodes: {
     3: 'no Vercel project is linked, or the Convex CLI asks for a login',
   },

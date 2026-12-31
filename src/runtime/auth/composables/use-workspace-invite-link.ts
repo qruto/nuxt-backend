@@ -58,12 +58,11 @@ export interface UseWorkspaceInviteLinkReturn {
 }
 
 /**
- * The active workspace's invite link, for its owners and admins: one
- * address to share, which lets anyone who opens it join as a member until
- * it expires or its places are taken. The packaged `/join` page is where it
- * leads. The token rides in the address's fragment, out of every server's
- * logs. Removing a member closes the link, so the person cannot come back
- * through it.
+ * The active workspace's invite link, for its owners and admins. It is one
+ * address to share. Anyone who opens it can join as a member, until it
+ * expires or its places are taken. It opens the packaged `/join` page. The
+ * token is in the address's fragment, so no server logs it. Removing a
+ * member closes the link, so the person cannot come back through it.
  *
  * @example
  * ```vue

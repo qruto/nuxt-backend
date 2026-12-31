@@ -36,12 +36,12 @@ export const DEFAULT_PAGE_PATHS = {
 } satisfies Record<BackendPageKey, string>
 
 /**
- * Where a ready-made page lives, for a link to it: the path the module
- * mounted it at (the `pages` module option, else its default), in the
- * active locale when the app uses `@nuxtjs/i18n` (through its
- * `localePath`, so `/pricing` reads `/fr/pricing` under a prefix strategy).
- * Reactive: it follows a locale switch. `null` for a page turned off
- * (`pages.<key>: false`): a link to it has nowhere to go.
+ * The path a ready-made page is mounted at, for a link to it. That is the
+ * path of the `pages` module option, else the page's default. With
+ * `@nuxtjs/i18n` it is in the active locale, through the app's `localePath`,
+ * so `/pricing` reads `/fr/pricing` under a prefix strategy. It is reactive,
+ * and follows a locale switch. For a page turned off (`pages.<key>: false`)
+ * it is `null`, because a link to it has nowhere to go.
  *
  * @example
  * ```ts

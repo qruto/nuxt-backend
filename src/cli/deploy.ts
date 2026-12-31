@@ -61,9 +61,9 @@ export const deploy = withContract('deploy', {
   byFlag: {
     '--build': ['writes production', 'writes a preview deployment'],
   },
-  data: '`{ environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`: `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`, `doctor` is `{ pass, warn, fail, failing }` or null; values never appear',
+  data: '`{ environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`. `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`. `doctor` is `{ pass, warn, fail, failing }` or null. Values never appear',
   exitCodes: {
-    0: 'production passes `doctor --prod`, or a dry run',
+    0: 'production passes `doctor --prod`, or it was a dry run',
     1: 'a step or `doctor --prod` fails',
     3: 'it stopped at a step only you can take: a sign-in, the site URL, a live key',
   },

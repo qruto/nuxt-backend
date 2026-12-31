@@ -8,16 +8,16 @@ import PagedList from '../../core/components/PagedList.vue'
 import { provideUsageHistoryContext, type UsageHistorySlotContext, type UsageHistorySlots } from './usage-history'
 
 /**
- * Metered consumption, event by event, from the deployment's credit ledger
- * on every provider: each spend your server settled, the same records that
- * drew the credit balance down (the provider's meter gets a one-way mirror
- * of them). The logic is `useUsage`, so markup of your own can do the same.
+ * The customer's metered usage, event by event, on every provider. Each
+ * event is a spend your server settled, read from the deployment's credit
+ * ledger: the same records that drew the credit balance down. The provider's
+ * meter gets a one-way mirror of them. When billing is unconfigured, the
+ * visitor is signed out or the ledger has no spends yet, it shows its empty
+ * state, never an error. To write your own markup, use `useUsage`.
  *
- * `data-usage` attributes for styling, each event a `UsageHistoryEvent`
- * part, a slot for every region (each receives {@link UsageHistorySlotContext}),
- * and its copy from the `usage` labels. Renders its empty state — never an
- * error — when billing is unconfigured, the visitor is signed out, or the
- * ledger holds no spends yet.
+ * Each event is a `UsageHistoryEvent` part. Style it by its `data-usage`
+ * attributes, or replace a region through its slot, which receives
+ * `UsageHistorySlotContext`.
  *
  * @example
  * ```vue

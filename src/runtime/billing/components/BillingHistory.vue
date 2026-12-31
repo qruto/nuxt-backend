@@ -9,15 +9,15 @@ import { type BillingHistorySlotContext, type BillingHistorySlots, provideBillin
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
- * The customer's past charges with their invoice links — every row
- * read from the records the backend keeps of every paid order.
- * The logic is `useOrders`, so markup of your own can do the same.
+ * The customer's past charges, each with a link to its invoice. Every row is
+ * read from the records the backend keeps of each paid order. When billing
+ * is unconfigured or the visitor is signed out, it shows its empty state,
+ * never an error, so you can leave it mounted in a settings page. To write
+ * your own markup, use `useOrders`.
  *
- * Markup with `data-history` attributes, each charge a `BillingHistoryOrder`
- * part, a slot for every region (each receives {@link BillingHistorySlotContext}),
- * and its copy from the `history` labels. Renders its empty state — never an
- * error — when billing is unconfigured or the visitor is signed out, so it
- * is safe to leave mounted in a settings page.
+ * Each charge is a `BillingHistoryOrder` part. Style it by its
+ * `data-history` attributes, or replace a region through its slot, which
+ * receives `BillingHistorySlotContext`.
  *
  * @example
  * ```vue

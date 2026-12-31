@@ -12,8 +12,8 @@ These are auto-imported, but for the ones under [Headless](#headless). To see wh
 
 - `api`: the backend functions it calls. Pass your own to replace the packaged ones.
 - `error`: why the last action or read failed, else `null`.
-- `isLoading`: `true` until the first read has landed or failed.
-- `isReady`: `true` once the first read has landed.
+- `isLoading`: `true` until the first read has arrived or failed.
+- `isReady`: `true` once the first read has arrived.
 - `isPending`: `true` while an action runs.
 
 ## Auth
@@ -82,7 +82,7 @@ interface AccountExportStatus {
 
 ### useAdminDirectory()
 
-The admin console's data and actions: a paged, searchable list of every account or every workspace, one account or workspace in full, and the administrator's actions on an account.
+The admin console's data and actions: a paged, searchable list of accounts or workspaces, one in full, and an administrator's actions on an account.
 
 ```ts
 function useAdminDirectory(options?: UseAdminDirectoryOptions): UseAdminDirectoryReturn
@@ -238,7 +238,7 @@ type BackendSession = NonNullable<NonNullable<BetterAuthSession['value']['data']
 
 ### useEmailChange()
 
-The headless email change behind `<ProfileSettings>`.
+The email change behind `<ProfileSettings>`, with a code sent to the current address and one to the new address.
 
 ```ts
 function useEmailChange(options?: UseEmailChangeOptions): UseEmailChangeReturn
@@ -271,7 +271,7 @@ interface UseEmailChangeOptions {
 
 ### useLoginFlow()
 
-The headless login flow behind `<AuthForm>` — bring your own markup and wire these refs/actions to it.
+The login flow behind `<AuthForm>`, for markup of your own.
 
 ```ts
 function useLoginFlow(options?: UseLoginFlowOptions): UseLoginFlowReturn
@@ -345,7 +345,7 @@ interface UseLoginFlowOptions {
 
 ### usePasskeys()
 
-Passkey management over the auth client — list, register, rename, remove.
+The person's passkeys: list, register, rename and remove them.
 
 ```ts
 function usePasskeys(options?: UsePasskeysOptions): UsePasskeysReturn
@@ -395,7 +395,7 @@ interface UsePasskeysOptions {
 
 ### useReauthentication()
 
-Asking the person to confirm it is them before a sensitive action: the client half of `requireRecentSignIn` and of the routes that take a recent sign-in.
+Asks the person to confirm it is them before a sensitive action.
 
 ```ts
 function useReauthentication(options?: UseReauthenticationOptions): UseReauthenticationReturn
@@ -474,7 +474,7 @@ type SessionRow = Omit<SessionInfo, 'device'> // A session as `listSessions` ans
 
 ### useWorkspace()
 
-Workspace state and actions.
+The person's workspaces: the list, the switch, the members, and invitations to send, accept, decline and cancel.
 
 ```ts
 function useWorkspace(): UseWorkspaceReturn
@@ -572,7 +572,7 @@ type ReceivedInvitation = WorkspaceInvitation // An invitation the signed-in use
 
 ### useAccessPhase()
 
-The app's launch phase.
+The app's launch phase, so a page offers what a visitor can do now: join the waitlist, bring an invite code or sign up.
 
 ```ts
 function useAccessPhase(options?: UseAccessPhaseOptions): UseAccessPhaseReturn & PromiseLike<UseAccessPhaseReturn>
@@ -647,7 +647,7 @@ type MemberTicket
 
 ### useInvite()
 
-Redeem an invite code or an access link on a page of your own.
+Redeems an invite code or an access link on a page of your own.
 
 ```ts
 function useInvite(options?: UseInviteOptions): UseInviteReturn
@@ -913,7 +913,7 @@ interface WaitlistCaps {
 
 ### useBilling()
 
-Reactive billing state plus the full subscription lifecycle.
+The person's subscription, live, with checkout, the portal and every change to the plan.
 
 ```ts
 function useBilling(options?: UseBillingOptions): UseBillingReturn
@@ -1306,7 +1306,7 @@ type SentGiftStatus = 'scheduled' | 'delivered' | 'claimed' | 'refunded'
 
 ### formatMoney()
 
-Money the way the provider states it.
+Formats money the way the provider states it: a minor-unit integer and an ISO currency code.
 
 ```ts
 function formatMoney(amount: number, currency?: string | null, locale?: string | undefined): string
@@ -1314,7 +1314,7 @@ function formatMoney(amount: number, currency?: string | null, locale?: string |
 
 ### useCampaign()
 
-The campaign a visitor arrived with, read from the address: a campaign link's discount code and its UTM attribution, ready for checkout.
+The campaign a visitor arrived with, read from the address: its discount code and UTM attribution, ready for checkout.
 
 ```ts
 function useCampaign(): UseCampaignReturn
@@ -1329,7 +1329,7 @@ interface UseCampaignReturn {
 
 ### useCredits()
 
-Reactive prepaid-credit balance for the current user, plus a `topUp()` checkout and a `refresh()` re-sync.
+The person's prepaid-credit balance, live, with a `topUp()` checkout and a `refresh()` re-sync.
 
 ```ts
 function useCredits(options?: UseCreditsOptions): UseCreditsReturn
@@ -1365,7 +1365,7 @@ interface UseCreditsOptions {
 
 ### useFeatures()
 
-Reactive feature-gating for the current user — the SaaS access primitive.
+The features the person's plan includes, live, to decide what the page shows.
 
 ```ts
 function useFeatures(options?: UseFeaturesOptions): UseFeaturesReturn
@@ -1397,7 +1397,7 @@ interface UseFeaturesOptions {
 
 ### useGifts()
 
-Gifts, from both sides.
+Gifts, from both sides: what a person received, and what they sent.
 
 ```ts
 function useGifts(options?: UseGiftsOptions): UseGiftsReturn
@@ -1438,7 +1438,7 @@ interface UseGiftsOptions {
 
 ### useOrders()
 
-The signed-in customer's billing history — past charges from the records the backend keeps of every paid order, plus the per-order invoice link.
+The signed-in customer's past charges, each with a link to its invoice.
 
 ```ts
 function useOrders(options?: UseOrdersOptions): UseOrdersReturn
@@ -1476,7 +1476,7 @@ interface UseOrdersOptions {
 
 ### usePricing()
 
-The app's plans and credit packs as a pricing page shows them.
+The app's plans and credit packs, with their live prices, as a pricing page shows them.
 
 ```ts
 function usePricing(options?: UsePricingOptions): UsePricingReturn & PromiseLike<UsePricingReturn>
@@ -1607,7 +1607,7 @@ type PricingInterval = CatalogInterval // A billing interval a plan is priced at
 
 ### useUsage()
 
-Consumption history for a credit meter, read from the deployment's credit ledger — each spend your server settled, on every provider.
+The spends of a credit meter, one by one, read from the deployment's credit ledger.
 
 ```ts
 function useUsage(options?: UseUsageOptions): UseUsageReturn
@@ -1740,7 +1740,7 @@ interface UseSearchOptions<Query extends FunctionReference<'query'> | FunctionRe
 
 ### useWorkflowStatus()
 
-**Experimental.** Reactively track a durable [Workflow](https://www.convex.dev/components/workflow)'s status.
+**Experimental.** Tracks the status of a durable [Workflow](https://www.convex.dev/components/workflow), live.
 
 ```ts
 function useWorkflowStatus<Query extends FunctionReference<'query'> | FunctionReference_future<'query'>>(query: Query, workflowId: MaybeRefOrGetter<string | null | undefined>): UseWorkflowStatusReturn<Query>
@@ -1757,7 +1757,7 @@ interface UseWorkflowStatusReturn<Query extends FunctionReference<'query'> | Fun
 
 ### useAiStream()
 
-**Experimental.** Drive a metered, persisted AI text stream (an `ai.stream(...)` definition from `nuxt-backend/ai`).
+**Experimental.** Runs a metered AI text stream that is also saved on the server (an `ai.stream(...)` definition from `nuxt-backend/ai`).
 
 ```ts
 function useAiStream(stream: AiStreamApi, options?: UseAiStreamOptions): UseAiStreamReturn
@@ -1862,7 +1862,7 @@ interface Job {
 
 ### useAuditLog()
 
-The activity trail, a page at a time.
+The activity trail, a page at a time, for an account, a workspace or the whole app.
 
 ```ts
 function useAuditLog(options?: UseAuditLogOptions): UseAuditLogReturn
@@ -1922,7 +1922,7 @@ type AuditPageArgs = unknown // A page request, as the reads take it
 
 ### useFlag()
 
-Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan, as `backend/backend.ts` declares the flag and the admin console overrides it.
+Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan.
 
 ```ts
 function useFlag(key: MaybeRefOrGetter<string>, options?: UseFlagOptions): ComputedRef<boolean>
@@ -1993,7 +1993,7 @@ interface UseAdminFlagsOptions {
 
 ### useHumanCheck()
 
-Proof that a person makes a call.
+Proof that a person makes a call, for the calls that go straight to the deployment.
 
 ```ts
 function useHumanCheck(): UseHumanCheckReturn
@@ -2013,7 +2013,7 @@ type HumanCheckMode = 'detection' | 'challenge' | 'off'
 
 ### useBackendConfig()
 
-`appConfig.backend` with the package defaults merged in — the shipped components read content (plan catalog, labels, brand) through this, so a partial user config is always safe to read.
+`appConfig.backend` with the package defaults filled in, so a partial config is always safe to read.
 
 ```ts
 function useBackendConfig(): DeepReadonly<BackendAppConfig>
@@ -2056,7 +2056,7 @@ type LabelGroupOverrides<G extends LabelGroup> = LabelOverrides<BackendLabels[G]
 
 ### usePagePath()
 
-Where a ready-made page lives.
+The path a ready-made page is mounted at, for a link to it.
 
 ```ts
 function usePagePath(page: MaybeRefOrGetter<BackendPageKey>): ComputedRef<string | null>
@@ -2091,7 +2091,7 @@ A component without its markup. Import these from `#backend/headless`.
 
 ### usePricingTable()
 
-`<PricingTable>` without its markup.
+`<PricingTable>` without its markup: the plan cards, the credit packs, and what each card's button does.
 
 ```ts
 function usePricingTable(options?: UsePricingTableOptions): UsePricingTableReturn
@@ -2207,7 +2207,7 @@ function createCheckout(billing: BillingApi): (item: CheckoutItem, opts?: Checko
 
 ### createProviderPager()
 
-The reactive paging both provider-history composables need — `useOrders` and `useUsage` differ only in what they fetch.
+The reactive paging behind `useOrders` and `useUsage`, which differ only in what they fetch.
 
 ```ts
 function createProviderPager<Item>(fetchPage: PageFetcher<Item> | null, options?: ProviderPagerOptions): ProviderPager<Item>

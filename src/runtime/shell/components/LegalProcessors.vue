@@ -4,14 +4,16 @@ import type { LabelGroupOverrides } from '../../core/composables/use-labels'
 import { useLegalProcessors } from '../composables/use-legal'
 
 /**
- * The processors an app on the package hands personal data to, as a
- * table: who, what each handles, where, and its agreement. The ones of the
- * capabilities the app uses come from src/convex/auth/account/legal.ts, each where
- * `appConfig.backend.legal.locations` says, then the app's own
+ * A table of the processors that handle your app's personal data. Each row
+ * says who, what they handle, where, and the agreement. It lists the
+ * processors behind the capabilities the app uses, each where
+ * `appConfig.backend.legal.locations` says, then your own
  * (`appConfig.backend.legal.processors`). The privacy and subprocessors
- * pages show it; a Content page of your own does too, globally registered
- * for Markdown, so your policy lists what the app runs.
- * The logic is `useLegalProcessors`, so markup of your own can do the same.
+ * pages show it, and a Content page of yours can too, because it's
+ * registered globally for Markdown. To write your own markup, use
+ * `useLegalProcessors`.
+ *
+ * The package's processors are declared in src/convex/auth/account/legal.ts.
  *
  * @example
  * ```md

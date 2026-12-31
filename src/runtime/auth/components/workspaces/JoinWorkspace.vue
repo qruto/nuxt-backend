@@ -13,12 +13,12 @@ import type { JoinWorkspaceSlotContext, JoinWorkspaceSlots } from './join-worksp
 import { useStateSlotProps } from './state-slot'
 
 /**
- * What a workspace's invite link opens (`/join#<token>`, made in
- * `<WorkspaceSettings>` or with `useWorkspaceInviteLink`): the workspace it
- * leads to, a way to sign in for someone who is not, and one button that
- * joins. Joining makes the workspace the active one. Someone who is in it
- * already opens it; a link that expired, has no places left or never
- * existed says so.
+ * What a workspace's invite link opens (`/join#<token>`). It shows which
+ * workspace the link leads to, a way to sign in for someone who is signed
+ * out, and one button that joins. Joining makes the workspace the active one.
+ * Someone who is in it already can open it. A link that expired, has no
+ * places left or never existed says so. Owners and admins make the link in
+ * `<WorkspaceSettings>` or with `useWorkspaceInviteLink`.
  *
  * The Nuxt module registers a ready-made page rendering this component
  * (module option `pages.join`). Markup with `data-invitation` attributes,
