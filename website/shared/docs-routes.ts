@@ -1040,6 +1040,7 @@ export const GENERATED_SECTIONS: readonly string[] = [
   '/docs/reference/configuration/labels#settings',
   '/docs/reference/configuration/labels#shell',
   '/docs/reference/configuration/labels#source',
+  '/docs/reference/configuration/labels#unavailable',
   '/docs/reference/configuration/labels#upgrade',
   '/docs/reference/configuration/labels#upload',
   '/docs/reference/configuration/labels#usage',

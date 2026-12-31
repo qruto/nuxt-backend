@@ -178,7 +178,7 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 
 - Nitro auto-imports, in server code: `backendAuth`.
 - Route middleware:  sends a signed-out visitor to sign in.
-- The page guard (`backend-access`, global, so a page never names it in `middleware`): `definePageMeta({ auth: { admin, role, workspace, feature, hidden } })` opens a page only to a signed-in person who passes every rule given; a signed-out visitor goes to sign in, and a signed-in one who fails gets a 403 whose `error.data.reason` names the rule.
+- The page guard (`backend-access`, global, so a page never names it in `middleware`): `definePageMeta({ auth: { admin, role, workspace, feature, hidden } })` opens a page only to a signed-in person who passes every rule given; a signed-out visitor goes to sign in, and a signed-in one who fails gets a 403 whose `error.data.reason` names the rule. While the backend doesn't answer, everyone gets a 503.
 
 ## Pages
 

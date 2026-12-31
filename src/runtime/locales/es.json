@@ -1765,6 +1765,11 @@
       "switchingAccount": "Cerrando sesión…",
       "switchAccountFailed": "No se pudo cerrar la sesión. Inténtalo de nuevo."
     },
+    "unavailable": {
+      "title": "Esta página no se puede cargar ahora",
+      "message": "El servidor no responde. Vuelve a intentarlo en un momento.",
+      "retry": "Volver a intentarlo"
+    },
     "waitlist": {
       "title": "Únete a la lista de espera",
       "intro": "Estamos abriendo por tandas. Añade tu correo y te enviaremos un código para confirmarlo.",

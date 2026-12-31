@@ -503,7 +503,7 @@ function routeMiddlewareLines(data) {
   const named = data.middleware.filter(name => !data.globalMiddleware.includes(name))
   const lines = [`- Route middleware: ${named.map(name => code(`definePageMeta({ middleware: '${name}' })`)).join(', ')} sends a signed-out visitor to sign in.`]
   if (data.globalMiddleware.length) {
-    lines.push(`- The page guard (${data.globalMiddleware.map(code).join(', ')}, global, so a page never names it in \`middleware\`): ${code(`definePageMeta({ auth: { ${data.pageAccessRules.join(', ')} } })`)} opens a page only to a signed-in person who passes every rule given; a signed-out visitor goes to sign in, and a signed-in one who fails gets a 403 whose \`error.data.reason\` names the rule.`)
+    lines.push(`- The page guard (${data.globalMiddleware.map(code).join(', ')}, global, so a page never names it in \`middleware\`): ${code(`definePageMeta({ auth: { ${data.pageAccessRules.join(', ')} } })`)} opens a page only to a signed-in person who passes every rule given; a signed-out visitor goes to sign in, and a signed-in one who fails gets a 403 whose \`error.data.reason\` names the rule. While the backend doesn't answer, everyone gets a 503.`)
   }
   return lines.join('\n')
 }

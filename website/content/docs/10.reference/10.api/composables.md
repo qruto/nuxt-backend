@@ -2016,7 +2016,7 @@ function useBackendConfig(): DeepReadonly<BackendAppConfig>
 The labels of one packaged component's group, resolved for the person reading them.
 
 ```ts
-function useLabels<G extends 'waitlist' | 'quota' | 'email' | …>(group: G, overrides?: MaybeRefOrGetter<LabelOverrides<{ … }[G]> | undefined>): UseLabelsReturn<G>
+function useLabels<G extends 'waitlist' | 'quota' | 'unavailable' | …>(group: G, overrides?: MaybeRefOrGetter<LabelOverrides<{ … }[G]> | undefined>): UseLabelsReturn<G>
 
 // What `useLabels(group)` returns
 interface UseLabelsReturn<G extends LabelGroup> {

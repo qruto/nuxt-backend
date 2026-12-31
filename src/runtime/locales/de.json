@@ -1765,6 +1765,11 @@
       "switchingAccount": "Wird abgemeldet…",
       "switchAccountFailed": "Abmelden fehlgeschlagen. Versuchen Sie es erneut."
     },
+    "unavailable": {
+      "title": "Diese Seite lässt sich gerade nicht laden",
+      "message": "Der Server antwortet nicht. Versuchen Sie es gleich noch einmal.",
+      "retry": "Erneut versuchen"
+    },
     "waitlist": {
       "title": "Auf die Warteliste",
       "intro": "Wir öffnen in Wellen. Geben Sie Ihre E-Mail-Adresse ein, und wir senden Ihnen einen Code zur Bestätigung.",
