@@ -54,7 +54,7 @@ describe('requireDeclared', () => {
   })
 
   it('refuses any other, naming those there are', () => {
-    expect(() => requireDeclared(permissions, 'strips:wirte', 'defineApi')).toThrow('[nuxt-backend] defineApi: "strips:wirte" is none of the app\'s permissions. Name one of `permissions` in defineBackend: strips:read, strips:write.')
+    expect(() => requireDeclared(permissions, 'strips:delete', 'defineApi')).toThrow('[nuxt-backend] defineApi: "strips:delete" is none of the app\'s permissions. Name one of `permissions` in defineBackend: strips:read, strips:write.')
     expect(() => requireDeclared(checkPermissions(), undefined, 'defineApi')).toThrow('Declare it under `permissions` in defineBackend.')
   })
 })
