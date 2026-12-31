@@ -640,7 +640,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     audit: events,
     account,
     access,
-    ...(billing ? { ownerChanged: billing.ownerChanged } : {}),
+    ownerChanged: billing?.ownerChanged,
     ...authHooks(hooks, presence),
   })
   // One shared limiter: a `user` or a `member` write spends `write`.
