@@ -12,6 +12,7 @@ import { axeViolations } from './helpers/axe'
 import { browserOptions } from './helpers/browser'
 import { startConvexStub } from './helpers/convex-stub'
 import { appFiles, prepareStarterVariant } from './helpers/example-app'
+import { billingRead, subscriptionRead } from '../helpers/billing-reads'
 import { leaksIn, leaksUnder, plantSecrets } from '../helpers/public-secrets'
 
 // Full production build + serve of `templates/starter` — the out-of-the-box
@@ -94,6 +95,9 @@ function sessionToken(who: keyof typeof SIGNED_IN): string {
 }
 const OUTAGE = /better-auth\.session_token=outage\b/
 const FAILURE = { status: 503, body: { message: 'Service Unavailable' } }
+/** Whose session a call's token is. */
+const subjectOf = (token: string | undefined): string | undefined =>
+  token ? JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')).sub : undefined
 stub
   .route('GET /api/auth/convex/token', (request) => {
     if (OUTAGE.test(request.headers.cookie ?? '')) return FAILURE
@@ -117,10 +121,10 @@ stub
   })
   // The browser reports its time zone after a sign-in, for the email sending rules.
   .on('backend:recordTimeZone', () => null)
-  // The admin's plan includes priority support; the member's includes nothing.
+  // The admin's plan is Pro and includes priority support; the member has none.
+  .on('backend:getBilling', (_args, call) => billingRead({ subscription: subjectOf(call.token) === 'user_admin' ? subscriptionRead('pro') : null }))
   .on('backend:getFeatures', (_args, call) => {
-    const subject = call.token ? JSON.parse(Buffer.from(call.token.split('.')[1] ?? '', 'base64url').toString('utf8')).sub : undefined
-    return { benefits: subject === 'user_admin' ? [{ benefitId: 'benefit_priority', metadata: { key: 'priority-support' } }] : [] }
+    return { benefits: subjectOf(call.token) === 'user_admin' ? [{ benefitId: 'benefit_priority', metadata: { key: 'priority-support' } }] : [] }
   })
 // The keys the stub answers for: the pricing page, the referral link's
 // offer and the plan feature read the namespaces they turn on.
@@ -213,6 +217,8 @@ function collectBrowserErrors(page: Page): { errors: string[], frames: string[] 
   return { errors, frames }
 }
 
+const PLAN = '[data-pricing="plan"]'
+
 describe('templates/starter (production build)', { timeout: 60_000 }, () => {
   it('server-renders the home page with no credit balance for a visitor nobody knows yet', async () => {
     const html = await (await fetch('/')).text()
@@ -229,6 +235,20 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
     expect(html).toContain('Can I cancel my plan?')
     for (const path of ['/', '/pricing', '/blog', '/legal/terms']) expect(await $fetch<string>(path), path).toContain('class="footer"')
     expect(await $fetch<string>('/login')).not.toContain('class="footer"')
+  })
+
+  it('hydrates the prices once they come into view, and then marks the plan a signed-in person is on', async () => {
+    const page = await createPage()
+    const { errors, frames } = collectBrowserErrors(page)
+    await signInAs(page, 'admin')
+    await page.goto(url('/'), { waitUntil: 'hydration' })
+    await page.waitForLoadState('networkidle')
+    expect(await page.locator(PLAN).count()).toBe(1)
+    expect(await page.locator(`${PLAN}[data-current]`).count(), 'the prices wait below the fold').toBe(0)
+    await page.locator(PLAN).scrollIntoViewIfNeeded()
+    await page.waitForSelector(`${PLAN}[data-current]`, { timeout: 15_000 })
+    expect(errors, JSON.stringify(frames, null, 1)).toEqual([])
+    await page.close()
   })
 
   it('writes the blog to files, the newest post first, and has no page for a post that is not there', async () => {

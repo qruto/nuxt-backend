@@ -65,8 +65,11 @@ const start = computed(() => (isSignedIn.value ? { to: '/app', text: 'Open the a
       id="prices"
       class="wide prices"
     >
-      <!-- Not <LazyPricingTable>: it would hydrate after a signed-in person's plan has loaded, over HTML that knows none. -->
-      <PricingTable title="Prices" />
+      <!-- In the HTML from the start. Its buttons start to work once a visitor scrolls here. -->
+      <LazyPricingTable
+        hydrate-on-visible
+        title="Prices"
+      />
     </div>
 
     <div class="wide questions">

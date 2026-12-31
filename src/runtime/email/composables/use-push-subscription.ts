@@ -1,6 +1,6 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, getCurrentInstance, inject, onMounted, ref, watch, type ComputedRef } from 'vue'
-import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
+import { computed, getCurrentInstance, onMounted, ref, watch, type ComputedRef } from 'vue'
+import { useMutation } from 'nuxt-convex-module/client'
 import type { PushConfig } from '../../../convex/email/notifications/index'
 import { useActions } from '../../core/utils/actions'
 import { isAppleMobile, isInstalled } from '../utils/display-mode'
@@ -8,6 +8,7 @@ import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
 import { useBackendNamespace } from '../../core/utils/namespace'
+import { useAuthState } from '../../core/utils/session-gate'
 import { claimDevicePush, devicePushManager, deviceSubscription, type PushDevice, pushDevice, pushTarget, PUSH_WORKER_SCOPE, PUSH_WORKER_URL, subscriptionFor, usePushOwner, watchDevicePush } from '../utils/push-device'
 
 export type { PushConfig } from '../../../convex/email/notifications/index'
@@ -76,7 +77,7 @@ export interface UsePushSubscriptionReturn {
  */
 export function usePushSubscription(options: UsePushSubscriptionOptions = {}): UsePushSubscriptionReturn {
   const api = useBackendNamespace<PushSubscriptionApiRefs>('notifications', 'usePushSubscription', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const config = useLiveQuery(api.getPushConfig, () => (signedOut.value ? 'skip' : {}))
   const runSubscribe = api.subscribePush ? useMutation(api.subscribePush) : null

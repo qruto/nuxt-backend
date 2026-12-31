@@ -1,11 +1,12 @@
-import { computed, inject, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
-import { useAction, ConvexAuthStateKey } from 'nuxt-convex-module/client'
+import { computed, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { useAction } from 'nuxt-convex-module/client'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { openUrl } from '../../core/utils/open-url'
 import { claimsRefreshed, useReaderKey } from '../../core/utils/reader'
 import { combineState } from '../../core/utils/state'
+import { useAuthState } from '../../core/utils/session-gate'
 import { type BillingApi, type Order, createProviderPager } from './use-billing'
 import { notConfigured } from './billing-provider'
 
@@ -96,7 +97,7 @@ export function useOrders(options: UseOrdersOptions = {}): UseOrdersReturn {
 
   // Orders are customer-scoped: the server resolves the billing entity from
   // the caller's identity, so a signed-out visitor has nothing to fetch.
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
 
   const runOrders = billing.listOrders ? useAction(billing.listOrders) : null

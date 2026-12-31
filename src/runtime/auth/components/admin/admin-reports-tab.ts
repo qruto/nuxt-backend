@@ -1,6 +1,6 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, inject, reactive, useId } from 'vue'
-import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
+import { computed, reactive, useId } from 'vue'
+import { useMutation } from 'nuxt-convex-module/client'
 import type { ReportedSubject, ReportNotice, AdminReports } from '../../../../convex/ai/reports/index'
 import type { ReportReason } from '../../../../convex/ai/reports/rules'
 import { formatDate } from '../../../core/utils/format'
@@ -9,6 +9,7 @@ import type { ConfirmFn } from '../../../core/utils/confirmation'
 import { useLiveQuery } from '../../../core/utils/live-query'
 import { missingFunction } from '../../../core/utils/missing-function'
 import { useBackendNamespace } from '../../../core/utils/namespace'
+import { useAuthState } from '../../../core/utils/session-gate'
 
 // The Reports tab's state and actions, headless: `AdminReports.vue` renders
 // it. The reported content comes intimate-image removal requests first, by
@@ -71,7 +72,7 @@ const keyOf = (target: { subject?: Subject, notice?: string }): string => target
  */
 export function useReportsTab(confirm?: () => ConfirmFn | undefined) {
   const api = useBackendNamespace<ReportsAdminRefs>('admin', 'AdminReports')
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const read = useLiveQuery(api.getAdminReports, () => (signedOut.value ? 'skip' : {}))
   const decideReport = api.decideReport ? useMutation(api.decideReport) : null

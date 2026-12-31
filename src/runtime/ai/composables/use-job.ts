@@ -1,12 +1,13 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
-import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
+import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
+import { useMutation } from 'nuxt-convex-module/client'
 import type { JobProgress, Job } from '../../../convex/ai/jobs/api'
 import type { JobProvenance } from '../../../convex/ai/provenance/index'
 import { type BackendError, getBackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { combineState } from '../../core/utils/state'
+import { useAuthState } from '../../core/utils/session-gate'
 
 export type { JobProgress, Job } from '../../../convex/ai/jobs/api'
 export type { JobProvenance } from '../../../convex/ai/provenance/index'
@@ -75,7 +76,7 @@ export interface UseJobReturn {
  */
 export function useJob(jobId: MaybeRefOrGetter<string | null | undefined>, options: UseJobOptions = {}): UseJobReturn {
   const api = useBackendNamespace<JobApiRefs>('jobs', 'useJob', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const id = computed(() => toValue(jobId)?.trim() || null)
   const read = useLiveQuery(api.getJob, () => (!id.value || (auth != null && !auth.isAuthenticated.value) ? 'skip' : { jobId: id.value }))
   const runCancel = api.cancelJob ? useMutation(api.cancelJob) : null

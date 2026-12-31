@@ -5,7 +5,6 @@ import { busyAttributes } from '../../core/a11y'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { useLabels } from '../../core/composables/use-labels'
 import { useAuthSession } from '../../auth/utils/auth-session'
-import { useHydrated } from '../../core/utils/hydrated'
 import { formatDate } from '../../core/utils/format'
 import { useShownFirst } from '../utils/shown-first'
 import { VNodes } from '../../core/utils/vnodes'
@@ -37,9 +36,6 @@ const auth = useAuthSession()
 const { t, errorMessage, locale } = useLabels('impersonation')
 const adminPath = usePagePath('admin')
 const shown = useShownFirst('impersonation')
-// The end is a time of day in the browser's own zone, which the server does
-// not know: it shows once the notice is in the browser.
-const hydrated = useHydrated()
 const name = computed(() => {
   const user = auth.user.value as { name?: string, email?: string } | null
   return user?.name || user?.email || ''
@@ -49,7 +45,7 @@ const endsAt = computed(() => {
   const time = at == null ? Number.NaN : new Date(at as string | number | Date).getTime()
   return Number.isFinite(time) ? time : null
 })
-const ends = computed(() => endsAt.value === null || !hydrated.value ? null : formatDate(endsAt.value, { hour: 'numeric', minute: '2-digit' }, locale.value))
+const ends = computed(() => endsAt.value === null ? null : formatDate(endsAt.value, { hour: 'numeric', minute: '2-digit' }, locale.value))
 
 async function stop(): Promise<void> {
   if (auth.isPending.value) return
