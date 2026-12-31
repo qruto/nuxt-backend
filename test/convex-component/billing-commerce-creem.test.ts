@@ -23,9 +23,9 @@ vi.mock('#hub/built-billing', async () => {
   // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
   const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
   nameFunctionsUnderBackend()
-  const { CATALOG, heardChanges, recordEmails } = await import('./commerce-suite')
+  const { CATALOG, heardChanges, promotions, recordEmails } = await import('./commerce-suite')
   const setupBilling: typeof source.setupBilling = (components, config) => {
-    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: { notify: 'billing@acme.com' }, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { creem: { products: fixture.ids, meters: {} } } }, hooks: { 'billing:event': (_ctx: unknown, event: BillingEvent) => void (event.change && heardChanges.push(event.change)) } })
+    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: { notify: 'billing@acme.com' }, cancelPage: { notify: 'billing@acme.com' }, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { creem: { products: fixture.ids, discounts: promotions(fixture.ids.pro), meters: {} } } }, hooks: { 'billing:event': (_ctx: unknown, event: BillingEvent) => void (event.change && heardChanges.push(event.change)) } })
     return fixture.billing
   }
   return { ...source, setupBilling }
@@ -73,6 +73,7 @@ commerceSuite({
       }
       // A plan's product as `billing sync` leaves it: no trial of its own, which the checkout carries.
       if (call.path === 'products') return json({ id: call.query.get('product_id'), object: 'product', name: 'Pro', price: 1200, currency: 'USD', billing_type: 'recurring', billing_period: 'every-month', status: 'active', trial_period_days: null })
+      if (call.path === 'discounts') return json({ id: call.query.get('discount_id'), object: 'discount', status: 'active', code: 'LAUNCH' })
       if (call.path === 'customers/billing') return json({ customer_portal_link: 'https://creem.io/test/portal/cust_1' })
       // A test holds `objects.refundAnswer`: `{ code }` for a refusal, `{ status: 'failed' }` for a refund that fails at once, `{ lost }` for a 503.
       if (call.path === 'refunds') {

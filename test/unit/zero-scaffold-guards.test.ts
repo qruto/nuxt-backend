@@ -206,7 +206,7 @@ describe('readBackendFile', () => {
   it('reads the keys a call sets only where the file spells them out', async () => {
     expect(await options('config')).toEqual([])
     expect(await options('{ billing: { catalog: {} }, ai: {} }')).toEqual(['billing', 'billing.catalog', 'ai'])
-    expect(await options('{ ...config, billing: { catalog } }')).toEqual(['billing', 'billing.catalog'])
+    expect(await options('{ ...config, billing: { catalog } }')).toEqual(['billing', 'billing.catalog', 'billing.catalog.*'])
     // Anything else is unknown: another identifier, a spread of one, a call.
     expect(await options('options', 'import { config } from \'./config.generated\'\nconst options = { ...config, billing: {} }\n')).toBeNull()
     expect(await options('{ ...shared, ai: {} }', 'const shared = {}\n')).toBeNull()
@@ -220,6 +220,8 @@ describe('readBackendFile', () => {
     const known = file({ options: ['billing'] })
     expect(setsOption(known, 'billing')).toBe(true)
     expect(setsOption(known, 'ai')).toBe(false)
+    expect(setsOption(file({ options: ['billing', 'billing.lifecycle', 'billing.lifecycle.*'] }), 'billing.lifecycle.cancelPage')).toBeNull()
+    expect(setsOption(file({ options: ['billing', 'billing.catalog', 'billing.catalog.*'] }), 'billing.lifecycle.cancelPage')).toBe(false)
     expect(setsOption(file({ options: null }), 'billing')).toBeNull()
     expect(setsOption(null, 'billing')).toBeNull()
   })

@@ -434,6 +434,12 @@ export const FINDING_DOCS = {
     why: 'The agreement line on the sign-up form links each consent to its `url`. So does the prompt that asks again after a change. Without a `url`, the link goes nowhere, and people cannot read what they agree to.',
     fix: 'Set the consent\'s `url` to the page of the document, such as `/terms` ([Record consents](/docs/build/auth/accounts/consents#declare-your-consents)).',
   },
+  'legal-details': {
+    checks: '`backend.legal` in `app/app.config.ts` says who runs the app and how to reach them: `company`, `address` and `contact`. With the terms and the report page on, also `contactPoints.authorities` and `contactPoints.languages`. Checked under `--prod` only. Doctor reads the file without running it, so a value from an import or a call counts as set. No finding when every packaged legal page is off, or replaced by a page of yours. Warns when one is missing.',
+    prodOnly: true,
+    why: 'The packaged legal pages leave out what is not set, and say so only in development. Your visitors then can\'t tell who runs the app, or who they buy from. The GDPR (Art. 13) and EU consumer law ask for it. The contact points are what the Digital Services Act (Art. 11 and 12) asks of an app where people publish content.',
+    fix: 'Set what it names ([Legal pages](/docs/ship/compliance/privacy#legal-pages)). If nobody publishes content in your app, turn the report page off with `backend.pages.report: false`.',
+  },
   'site-url-origin': {
     checks: 'Production\'s `SITE_URL` is a public `https` origin. Doctor reads it with `convex env get --prod SITE_URL` and prints it, because it is no secret. Passes for an `https` origin. Fails for a local one (`localhost`, a `.localhost` name, a loopback address), a plain `http` one, or a value that is not a URL.\n\nThe live probes below check the site at that `https` origin. They never run over plain HTTP, so only this finding reports it. No finding when `SITE_URL` is not set: `deployment-site-url` fails then.',
     prodFails: 'it is a local origin, plain HTTP, or not a URL',
@@ -546,9 +552,9 @@ export const FINDING_DOCS = {
     fix: 'Put the test-mode key in `.env.local` and run `npx nuxt-backend env push --force BILLING_ACCESS_TOKEN`. Set the live one with `npx convex env set --prod BILLING_ACCESS_TOKEN`.',
   },
   'billing-adapter-promotions': {
-    checks: 'The provider can apply every promotion (`discounts`) still running in your catalog. Warns on Dodo and Creem, which take no promotion from the catalog, and on Stripe before `billing sync` has created them. A checkout that names one is refused, and the pricing page offers none. No finding without a promotion.',
+    checks: 'On Stripe, Dodo or Creem, `billing sync` has created every promotion (`discounts`) still running in your catalog. A checkout that names one it has not is refused, and the pricing page offers none. No finding without a promotion.',
     why: 'A promotion the app advertises would be refused at checkout.',
-    fix: 'On Stripe, run `npx nuxt-backend billing sync`. On Dodo and Creem, create the codes in the provider\'s dashboard: a checkout takes one as `discountCode`.',
+    fix: 'Run `npx nuxt-backend billing sync`, with `--prod` for production.',
   },
   'billing-adapter-usage': {
     checks: 'On Stripe, Dodo or Creem, a plan still sold prices usage past its credits (`usage`). Only Polar bills that. No finding without one.',

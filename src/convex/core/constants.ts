@@ -127,6 +127,8 @@ export const APPEAL_WINDOW_MS = 183 * 24 * 60 * 60 * 1000
 export const DEFAULT_SETTINGS_PATH = '/settings'
 /** Where the gifts page mounts by default: the `gifts` page key. */
 export const DEFAULT_GIFTS_PATH = '/gifts'
+/** Where a person cancels a contract without signing in (§ 312k BGB): the `cancel` page key. */
+export const DEFAULT_CANCEL_PATH = '/cancel'
 /** Where a referral link lands (`/r/<code>`): the `referral` page key. */
 export const DEFAULT_REFERRAL_PATH = '/r/:code'
 export const DEFAULT_PROFILE_PATH = '/profile'

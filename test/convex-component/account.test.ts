@@ -130,6 +130,11 @@ describe('the erasure sweep', () => {
       await ctx.db.insert('billingRenewalConsents', { ...consent, checkoutId: 'co_1', entityId: gone, userId: gone })
       await ctx.db.insert('billingRenewalConsents', { ...consent, checkoutId: 'co_2', entityId: personal })
       await ctx.db.insert('billingWithdrawals', { entityId: personal, subscriptionId: 'sub_1', userId: gone, productId: 'p', at: now })
+      // Cancellations from the cancel page: of its own plan, of nothing anybody could find, and one a colleague sent for the workspace that goes.
+      const cancellation = { kind: 'cause' as const, reason: 'Gone was never told of the price.', locale: 'de', receivedAt: now }
+      await ctx.db.insert('billingCancellations', { ...cancellation, name: 'Gone', email: GONE, contract: 'Gone\'s Studio plan', userId: gone, entityId: personal, subscriptionId: 'sub_1', productId: 'p', scheduled: true, endsAt: now, settledAt: now })
+      await ctx.db.insert('billingCancellations', { ...cancellation, name: 'Gone', email: GONE, contract: 'Another plan', left: 'no_plan', settledAt: now })
+      await ctx.db.insert('billingCancellations', { ...cancellation, name: 'Stays', email: 'stays@example.com', contract: 'The team plan', userId: stays, entityId: personal, settledAt: now })
       await ctx.db.insert('auditEvents', { type: 'auth.signed_in', actorId: gone, subjectId: gone, at: now })
       await ctx.db.insert('auditEvents', { type: 'workspace.member_removed', actorId: gone, subjectId: stays, entityId: shared, at: now })
       await ctx.db.insert('auditEvents', { type: 'billing.order_paid', entityId: solo, data: { amount: 900, currency: 'usd' }, at: now })
@@ -262,6 +267,13 @@ describe('the erasure sweep', () => {
     expect(tables.aiCosts!.find(row => (row as { day: number }).day === 259_200_000)).toMatchObject({ who: expect.stringMatching(/^erased:/), owner: 'app' })
     expect(tables.billingRenewalConsents).toEqual([expect.objectContaining({ checkoutId: 'co_1', entityId: expect.stringMatching(/^erased:/), userId: expect.stringMatching(/^erased:/) }), expect.objectContaining({ checkoutId: 'co_2', entityId: expect.stringMatching(/^erased:/) })])
     expect(tables.billingWithdrawals).toEqual([expect.objectContaining({ subscriptionId: 'sub_1', entityId: expect.stringMatching(/^erased:/), userId: expect.stringMatching(/^erased:/) })])
+    // A cancellation keeps its dates and what became of it, and loses what the person wrote; another person's keeps their words.
+    const erased = expect.stringMatching(/^erased:/)
+    expect(tables.billingCancellations).toEqual([
+      { _id: expect.any(String), _creationTime: expect.any(Number), kind: 'cause', name: erased, email: erased, contract: '', userId: erased, entityId: erased, subscriptionId: 'sub_1', productId: 'p', scheduled: true, endsAt: expect.any(Number), receivedAt: expect.any(Number), settledAt: expect.any(Number) },
+      { _id: expect.any(String), _creationTime: expect.any(Number), kind: 'cause', name: erased, email: erased, contract: '', left: 'no_plan', receivedAt: expect.any(Number), settledAt: expect.any(Number) },
+      expect.objectContaining({ name: 'Stays', email: 'stays@example.com', contract: 'The team plan', userId: seeded.stays, entityId: erased }),
+    ])
     // The content duties' records stay, and lose the person: the same pseudonym in every row.
     const alias = (tables.auditEvents![0] as { actorId: string }).actorId
     expect(tables.reports).toEqual([
@@ -652,6 +664,7 @@ describe('the erasure sweep', () => {
     // The proofs of its renewal consents and its withdrawal, its devices without their hashes, and the bounce of its address.
     expect(data.billingRenewalConsents.map((row: { checkoutId: string }) => row.checkoutId)).toEqual(['co_1', 'co_2'])
     expect(data.billingWithdrawals).toEqual([expect.objectContaining({ subscriptionId: 'sub_1' })])
+    expect(data.billingCancellations.map((row: { contract: string }) => row.contract).sort()).toEqual(['Another plan', 'Gone\'s Studio plan'])
     expect(data.knownDevices).toEqual([{ browser: 'Firefox', os: 'Linux', firstSeenAt: expect.any(Number), lastSeenAt: expect.any(Number), alertedAt: expect.any(Number) }])
     expect(data.emailSuppressions).toEqual([expect.objectContaining({ email: GONE, origin: 'bounce' })])
     // What it reported in a click, and the decision on its strip with its appeal: never who decided or a crime flag.

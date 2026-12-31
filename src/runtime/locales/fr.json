@@ -346,7 +346,7 @@
       "bestValue": "Meilleure offre",
       "oneTime": "Paiement unique",
       "includesPlan": "Tout ce qu’inclut {plan}, sans renouvellement",
-      "endsSubscription": "Votre abonnement prend fin avec la période déjà payée.",
+      "endsSubscription": "Votre abonnement actuel ne sera pas renouvelé.",
       "buy": "Acheter",
       "signInToBuy": "Se connecter pour acheter",
       "owned": "À vous pour toujours",
@@ -366,6 +366,7 @@
         "month": "Passer à la facturation mensuelle",
         "year": "Passer à la facturation annuelle"
       },
+      "afterTrial": "Vous pourrez changer de forfait à la fin de votre essai.",
       "scheduled": "Commence le {date}",
       "cancel": "Résilier le forfait",
       "uncancel": "Conserver le forfait",
@@ -876,6 +877,9 @@
           "extra_subscription_ended": "{actor} : deuxième forfait résilié et remboursé",
           "order_paid": "{actor} : paiement enregistré",
           "order_refunded": "{actor} : remboursement enregistré",
+          "order_disputed": "{actor} : contestation d’un paiement enregistrée",
+          "dispute_won": "{actor} : contestation gagnée enregistrée",
+          "dispute_lost": "{actor} : contestation perdue enregistrée",
           "refund_issued": "{actor} : remboursement effectué",
           "credits_low": "{actor} : crédits arrivés au seuil bas",
           "credits_exhausted": "{actor} : crédits épuisés",
@@ -884,6 +888,7 @@
           "save_offer_accepted": "{actor} : offre pour rester acceptée",
           "checkout_abandoned": "{actor} : paiement laissé en suspens",
           "contract_withdrawn": "{actor} : rétractation d’un achat",
+          "cancellation_received": "{actor} : forfait résilié depuis la page de résiliation",
           "trial_pass_started": "{actor} : début d’un essai"
         },
         "gift": {
@@ -1503,6 +1508,9 @@
         "withdrawalsTitle": "Rétractations",
         "withdrawalsHint": "Chaque achat a pris fin immédiatement, et son remboursement part tout seul. Là où le tableau vous demande d’en envoyer un, faites-le sous 14 jours : la part non utilisée si la personne a accepté, lors du paiement, de payer ce qu’elle utilise, la totalité sinon.",
         "withdrawalsEmpty": "Aucune rétractation.",
+        "cancellationsTitle": "Résiliations",
+        "cancellationsHint": "Ce que les personnes ont envoyé depuis la page de résiliation. Un forfait prend fin de lui-même avec sa période. Lorsqu’il vous reste quelque chose à faire, écrivez à la personne quel jour son contrat prend fin.",
+        "cancellationsEmpty": "Aucune résiliation.",
         "consentsTitle": "Preuves de consentement au renouvellement",
         "consentsHint": "Ce que chaque paiement avec renouvellement a affiché et qui l’a accepté, conservé au moins trois ans.",
         "consentsEmpty": "Aucune preuve de consentement pour l’instant.",
@@ -1519,7 +1527,11 @@
           "terms": "Version des conditions",
           "consentedAt": "Accepté le",
           "startConsent": "Accepte de payer l’usage",
-          "refund": "Remboursement"
+          "refund": "Remboursement",
+          "person": "Personne",
+          "contract": "Contrat, dans ses mots",
+          "asked": "Fin demandée",
+          "left": "À votre charge"
         },
         "refunds": {
           "manual": "À envoyer par vous",
@@ -1527,6 +1539,23 @@
           "pending": "En cours",
           "sent": "Envoyé",
           "none": "Rien à rembourser"
+        },
+        "cancellations": {
+          "cause": "Pour motif : {reason}",
+          "earliest": "Dès que possible",
+          "ends": "{plan}, prend fin le {date}",
+          "period": "{plan}, prend fin avec sa période",
+          "running": "{plan}, non résilié",
+          "unmatched": "Aucun trouvé"
+        },
+        "left": {
+          "none": "Rien",
+          "open": "En cours",
+          "no_plan": "Trouver le contrat",
+          "several_plans": "Demander de quel forfait il s’agit",
+          "later_end": "Mettre fin au forfait ce jour-là",
+          "cause": "Lire le motif : le forfait peut prendre fin plus tôt",
+          "refused": "Mettre fin au forfait chez votre prestataire de paiement"
         },
         "offers": {
           "pause": "Pause de {count} mois | Pause de {count} mois",
@@ -1883,6 +1912,29 @@
       "back": "Revenir en arrière",
       "done": "Nous avons reçu votre rétractation le {at}. Un reçu vous a été envoyé par e-mail.",
       "failed": "La rétractation n’a pas abouti. Réessayez."
+    },
+    "cancelPage": {
+      "title": "Résilier votre contrat",
+      "kind": "Type de résiliation",
+      "kinds": {
+        "ordinary": "Résiliation ordinaire",
+        "cause": "Résiliation pour motif légitime"
+      },
+      "reason": "Votre motif",
+      "name": "Votre nom",
+      "email": "Adresse e-mail de votre compte",
+      "emailHint": "Elle nous sert à trouver votre contrat, et nous y envoyons la confirmation.",
+      "contract": "Quel contrat ?",
+      "contractHint": "Par exemple, le nom de votre forfait.",
+      "end": "Quand doit-il prendre fin ?",
+      "earliest": "Dès que possible",
+      "onDate": "À une date précise",
+      "date": "Date de fin",
+      "send": "Résilier maintenant",
+      "sending": "Résiliation…",
+      "sent": "Nous avons reçu votre résiliation le {at}. Une confirmation arrive par e-mail.",
+      "save": "Enregistrer une copie",
+      "copy": "Résiliation envoyée le {at} avec le bouton « {button} » sur {site}"
     },
     "referral": {
       "title": "Inviter des amis",
@@ -2244,6 +2296,8 @@
         "merchant": "{merchant} vous vend nos forfaits et nos crédits en tant que vendeur officiel (merchant of record), et gère le paiement, les taxes et les factures selon ses propres conditions.",
         "merchantLink": "Ses conditions pour les acheteurs",
         "withdrawal": "Lorsque la loi vous accorde un droit de rétractation sur un achat, vos paramètres indiquent comment l’exercer tant qu’il s’applique.",
+        "cancel": "Vous pouvez aussi résilier sans vous connecter.",
+        "cancelLink": "Résilier votre contrat",
         "contentTitle": "Votre contenu",
         "content": "Vous conservez les droits sur ce que vous créez. Vous nous accordez ce dont nous avons besoin pour le stocker et le montrer aux personnes avec qui vous le partagez. Ne publiez rien d’illégal, ni rien qui nuise à autrui.",
         "report": "Signalez tout contenu qui enfreint la loi ou les présentes conditions. Notre équipe l’examine, et la personne dont nous restreignons le contenu est informée du motif et de la manière de contester.",
@@ -2851,6 +2905,18 @@
           "title": "Une commande a été remboursée",
           "body": "{amount} ont été remboursés."
         },
+        "order_disputed": {
+          "title": "Un paiement est contesté",
+          "body": "Une banque vérifie un paiement de {amount}. Les crédits qu’il a apportés sont retirés en attendant."
+        },
+        "dispute_won": {
+          "title": "Un paiement contesté est confirmé",
+          "body": "La banque a confirmé un paiement de {amount}. Les crédits qu’il a apportés sont de retour."
+        },
+        "dispute_lost": {
+          "title": "Un paiement contesté a été remboursé",
+          "body": "La banque a rendu {amount}. Les crédits de ce paiement restent retirés."
+        },
         "credits_low": {
           "title": "Vos {unit} s’épuisent",
           "body": "Solde restant dans {workspace} : {balance} {unit}.",
@@ -3453,7 +3519,6 @@
       "withdrawalRefundDue": {
         "subject": "Remboursement dû : rétractation de {item}",
         "intro": "Une personne s’est rétractée de l’achat {item} le {at} (UTC). Il a pris fin, et il vous reste un remboursement à envoyer.",
-        "amount": "Le montant est de {amount}.",
         "reasons": {
           "partial": "Votre prestataire de paiement ne rembourse que des commandes entières, et seule une partie de celle-ci est à rendre.",
           "declined": "Votre prestataire de paiement a refusé le remboursement.",
@@ -3461,7 +3526,39 @@
           "no_consent": "La personne en a utilisé une partie, mais n’a pas accepté, lors du paiement, de payer ce qu’elle utilise : tout ce qu’elle a payé lui revient.",
           "unknown": "Le montant à rendre n’a pas pu être calculé. Cherchez le paiement chez votre prestataire de paiement, et ne gardez une part pour l’utilisation que si la personne l’a accepté lors du paiement."
         },
+        "amount": "Le montant est de {amount}.",
         "next": "Envoyez-le au plus tard le {until}. L’achat chez votre prestataire de paiement est {id}."
+      },
+      "cancellationReceipt": {
+        "subject": "Nous avons reçu votre résiliation",
+        "intro": "Nous avons reçu votre résiliation le {at} (UTC).",
+        "ends": "Votre forfait {plan} prend fin le {date}. Plus rien ne vous sera facturé.",
+        "period": "Votre forfait {plan} prend fin avec la période payée. Plus rien ne vous sera facturé.",
+        "open": "Nous vérifions de quel contrat il s’agit et vous écrirons quel jour il prend fin.",
+        "cause": "Vous avez donné un motif pour une fin anticipée. Nous allons le lire et vous écrire.",
+        "content": "Ce que vous nous avez envoyé :\nType : {kind}\nNom : {name}\nE-mail : {email}\nContrat : {contract}\nFin : {end}",
+        "kinds": {
+          "ordinary": "Résiliation ordinaire",
+          "cause": "Résiliation pour motif légitime"
+        },
+        "earliest": "Dès que possible",
+        "reason": "Motif : {reason}",
+        "undo": "Si vous n’avez rien envoyé, connectez-vous et annulez la résiliation dans vos paramètres de facturation.",
+        "action": "Ouvrir les paramètres de facturation"
+      },
+      "cancellationLeft": {
+        "subject": "Une résiliation demande votre intervention",
+        "intro": "Une personne a résilié sur votre page de résiliation le {at} (UTC).",
+        "reasons": {
+          "no_plan": "Aucun forfait payant en cours ne correspond à son adresse e-mail. Cherchez le contrat d’après ce qu’elle a écrit.",
+          "several_plans": "Plusieurs forfaits payants sont en cours avec son adresse e-mail. Demandez-lui lequel elle veut résilier, ou mettez fin à celui qu’elle décrit.",
+          "later_end": "La fin demandée est postérieure à la période payée. Mettez fin au forfait ce jour-là.",
+          "cause": "Le forfait prend fin avec sa période. Lisez le motif donné et décidez s’il prend fin plus tôt.",
+          "refused": "Votre prestataire de paiement n’a pas accepté la résiliation. Mettez fin au forfait chez lui, avec sa période."
+        },
+        "plan": "Le forfait est {plan}. Son abonnement chez votre prestataire de paiement est {id}.",
+        "planEnds": "Le forfait est {plan}, et il prend fin le {date}. Son abonnement chez votre prestataire de paiement est {id}.",
+        "next": "La personne a reçu la confirmation que sa résiliation nous est parvenue. Écrivez-lui quel jour son contrat prend fin."
       },
       "purchaseConfirmation": {
         "subject": "Votre achat : {item}",

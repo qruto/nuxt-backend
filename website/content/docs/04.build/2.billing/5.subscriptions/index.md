@@ -60,11 +60,11 @@ It says where the plan stands, and offers what makes sense now:
 | Trial (`trialing`) | When the trial ends | Cancel plan |
 | Active (`active`) | When it renews | Change, pause or cancel |
 
-The first line that fits is shown, from top to bottom. Below it are the packs the workspace [owns for good](/docs/build/billing/subscriptions/one-time), past payments, invoices and [usage](/docs/build/billing/subscriptions/orders). Other members see the same without the buttons, and a note on who can change the plan.
+The first line that fits is shown. Below it are the packs the workspace [owns for good](/docs/build/billing/subscriptions/one-time), past payments, invoices and [usage](/docs/build/billing/subscriptions/orders). Other members see no buttons, but a note on who can change the plan.
 
 ### Cancelling takes one step
 
-"Cancel plan" says what ends and when, with one button to confirm. There is no question and no offer in the way, because many countries want leaving to take no more effort than joining. The plan runs until the end of the period already paid for.
+"Cancel plan" says what ends and when, with one button to confirm. No question or offer is in the way: in many countries, leaving must take no more effort than joining. The plan runs until the end of the period already paid for.
 
 Most providers keep a cancellation's reason (`too_expensive`, `missing_features`, `switched_service`, `unused`, `customer_service`, `low_quality`, `too_complex`, `other`) and a comment. To ask for them, pass them along: `cancel({ reason: 'unused', comment })`. Keep both optional.
 
@@ -83,11 +83,11 @@ Changing a plan costs money, so the section says what will happen and waits for 
 | During a trial, to a plan without one | Now | The first period, now |
 | From a gifted plan | At checkout | The new plan. The rest of the gift is lost |
 
-The price shown is always in the currency the person already pays in. Creem changes no plan [during a trial or with a discount](/docs/build/billing/providers/creem#what-differs).
+The price shown is always in the currency the person already pays in. Creem changes no plan [during a trial or with a discount](/docs/build/billing/providers/creem#what-differs). The page says so in a trial.
 
 ### What the plan includes
 
-The section lists the features and credits of the plan. `useFeatures().benefits` has the same list for a page of yours. Each entry has a `kind`: `feature` for a [feature](/docs/build/billing/subscriptions/feature-gating) of your catalog, or `credits`.
+The section lists the plan's features and credits. `useFeatures().benefits` has the same list for your own page. Each entry has a `kind`: `feature` for a [feature](/docs/build/billing/subscriptions/feature-gating) of your catalog, or `credits`.
 
 Only your catalog counts. Something you add in the provider's dashboard, such as a license key, stays between the provider and the customer.
 

@@ -147,6 +147,7 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 | `site-gated-page` | auth | Gated pages |
 | `site-auth-proxy` | auth | Sign-in proxy |
 | `consent-urls` | auth | Consent documents |
+| `legal-details` | auth | Legal details |
 | `admin-bootstrap` | auth | First administrator |
 | `account-deletions` | auth | Account deletions |
 | `page-paths` | auth | Page paths |

@@ -43,7 +43,47 @@ export interface BillingLifecycle {
    * For where the provider does not offer the button.
    */
   withdrawal?: boolean | { notify?: string | readonly string[] }
+  /**
+   * The cancellation button of German consumer law (§ 312k BGB): the public
+   * `cancel` page (`/cancel`), where a person cancels without signing in,
+   * by the address on their account. The one paid plan behind that address
+   * ends with its period, and the `cancellationReceipt` email confirms what
+   * they sent, when it came and when the plan ends. What can't be done by
+   * itself (an address with no plan, or with several; an end later than the
+   * period's; a cause that may end it sooner) is raised as an alert and
+   * emailed to the addresses `notify` names, one or several. Link the page
+   * from every page, as "Verträge hier kündigen".
+   */
+  cancelPage?: boolean | { notify?: string | readonly string[] }
 }
+
+/** What a person declares on the cancel page: `requestCancellation`'s arguments. */
+export type CancellationRequest = {
+  /** `ordinary`, or `cause` for one with a reason that ends the contract sooner. */
+  kind: 'ordinary' | 'cause'
+  /** The cause, in their words: required with `cause`. */
+  reason?: string
+  name: string
+  /** The address on their account: the plan is found by it, and the confirmation goes to it. */
+  email: string
+  /** Which contract, in their words. */
+  contract: string
+  /** When it should end, as a date (`2027-01-31`). Left out: as soon as possible. */
+  endsOn?: string
+  /** The language of the page, for a confirmation to someone whose own is unknown. */
+  locale?: string
+  /** The bot check's token (`useHumanCheck().token('cancellation', email)`). */
+  human?: string | null
+}
+
+/**
+ * Why a cancellation from the cancel page is yours to handle. `no_plan`: no
+ * running paid plan under its address. `several_plans`: more than one.
+ * `later_end`: it asks for an end past the paid period. `cause`: the plan
+ * ends with its period, and the cause given may end it sooner. `refused`:
+ * the provider did not take it.
+ */
+export type CancellationLeft = 'no_plan' | 'several_plans' | 'later_end' | 'cause' | 'refused'
 
 /**
  * The save offer `cancel` answered with, its real terms included: what the
@@ -119,6 +159,8 @@ export type Withdrawal = {
    * there: `{ timeZone: 'Etc/GMT+12' }`, with `endsAt - 1`.
    */
   endsAt: number
+  /** The plan's or the pack's name, one no longer sold included. `null` for a product nothing names. */
+  name: string | null
 } & ({
   kind: 'plan'
   subscriptionId: string
@@ -186,6 +228,27 @@ export interface AdminBilling {
      * record: check with the provider.
      */
     refund: { amount: number | null, currency: string, status: 'open' | 'pending' | 'sent' | 'none' } | null
+  }>
+  /** The cancellations sent through the cancel page: what the person wrote, when it came, and what became of it. */
+  cancellations: Array<{
+    id: string
+    kind: 'ordinary' | 'cause'
+    reason: string | null
+    name: string
+    email: string
+    contract: string
+    /** The end they asked for (`2027-01-31`); `null` for as soon as possible. */
+    endsOn: string | null
+    receivedAt: number
+    /** The billing entity, the subscription and the plan it was matched to; `null` where none was. */
+    entityId: string | null
+    subscriptionId: string | null
+    plan: string | null
+    /** The plan is set to end with its period, and when that is, where the provider says. */
+    scheduled: boolean
+    endsAt: number | null
+    /** What is left to you; `null` for nothing. */
+    left: CancellationLeft | null
   }>
   /** The confirmed renewal consent proofs: what the checkout showed (the plan, the price and its interval, the terms version), who agreed and when. */
   consents: Array<{

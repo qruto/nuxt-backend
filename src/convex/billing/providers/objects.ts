@@ -74,6 +74,8 @@ export interface DiscountTerms {
   startsAt: number | null
   endsAt: number | null
   maxRedemptions: number | null
+  /** How often one customer may redeem it. */
+  perCustomer: number | null
   productIds: string[]
 }
 

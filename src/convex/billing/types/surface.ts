@@ -4,7 +4,7 @@ import type { CatalogInterval } from '../catalog.js'
 import type { BillingLaunch } from '../launch.js'
 import type { RecordBillingEvent } from '../activity.js'
 import type { Refund } from '../providers/records.js'
-import type { CancelFlow, CancelOutcome, AdminBilling, Withdrawal } from './lifecycle.js'
+import type { CancelFlow, CancellationRequest, CancelOutcome, AdminBilling, Withdrawal } from './lifecycle.js'
 import type { RevenueInterval, AdminRevenue } from './revenue.js'
 import type {
   ApplyDiscountOptions,
@@ -148,7 +148,8 @@ export interface BillingDomain {
     runBillingEffects: ReturnType<typeof internalActionGeneric>
     /**
      * The admin console's Billing tab: the save offers the cancel flow
-     * made, the EU withdrawals and the confirmed renewal consent proofs,
+     * made, the EU withdrawals, the cancel page's cancellations and the
+     * confirmed renewal consent proofs,
      * newest first, the latest 50 of each; `{ entityId }` for one billing
      * entity's. For administrators in person, like `refundOrder`: anyone
      * else is refused.
@@ -170,6 +171,8 @@ export interface BillingDomain {
     getWithdrawal: RegisteredQuery<'public', Record<string, never>, Promise<{ periods: Withdrawal[] } | null>>
     /** Withdraw from a purchase inside its withdrawal period, a plan by its `subscriptionId` or a pack by its `orderId`: it ends at once, and a receipt goes out. */
     withdraw: RegisteredAction<'public', { subscriptionId?: string, orderId?: string }, Promise<{ withdrawnAt: number }>>
+    /** A cancellation from the public cancel page, signed in or not: kept with its date and time, confirmed by email, and the plan behind the address ends with its period. Answers when it came, and nothing about the address. */
+    requestCancellation: RegisteredAction<'public', CancellationRequest, Promise<{ receivedAt: number }>>
     /** Undo a scheduled cancellation. */
     uncancelSubscription: ReturnType<typeof actionGeneric>
     /** Undo a plan change scheduled for the next period. */

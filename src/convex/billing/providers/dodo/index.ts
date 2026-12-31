@@ -1,9 +1,11 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
+import { everyPage } from '../listing.js'
 import { claimFor, ENTITY_METADATA_KEY, INVOICE_MAX_BYTES, loggableId, millis, pathSegment, providerClient, providerUrl, sameUrl, str, strs, TRIAL_CHECKOUT_MS } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import { type BillingProvider, type BillingProviderOptions, type CheckoutInput, type ProductWrite, type ProviderPage, solePrice } from '../provider.js'
 import type { ProviderOrder, Refund, ProviderSubscription } from '../records.js'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError, orMissing } from '../types.js'
+import { dodoDiscounts, readDodoDiscount } from './discounts.js'
 import { dodoCardUpdate, dodoEvent, inPaidCurrency, readDodoDispute, readDodoOrder, readDodoProduct, readDodoRefund, readDodoSubscription } from './read.js'
 import { verifyDodoSignature } from './webhook.js'
 
@@ -214,6 +216,9 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
     return subscription
   }
 
+  const everyItem = <T>(listing: Omit<Listing<T>, 'size'>): Promise<T[]> => everyPage('dodo', listing.operation, cursor => pageOf(call, { ...listing, size: PAGE_SIZE }, cursor))
+  const listProducts = () => everyItem({ operation: 'product list', path: 'products', id: 'product_id', read: readDodoProduct })
+
   const emailOf = (customerId: string): Promise<string | null> =>
     orMissing(call<Raw>('customer read', { method: 'GET', path: `customers/${id(customerId)}` }).then(customer => readAs('customer read', str(customer?.email))), null)
 
@@ -345,7 +350,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
     // period is over, and charges a new one on the date. Its other pause starts at once, which takes away
     // days already paid for until the plan resumes. The fields of a pause are sent alone, or Dodo answers 422.
     pauseSubscription: async (subscriptionId, options) => {
-      if (options?.until === undefined) throw new BillingUnsupportedError('dodo', 'pause a subscription with no date', 'pass `until`: the package pauses a plan on Dodo until a date.')
+      if (options?.until === undefined) throw new BillingUnsupportedError('dodo', 'pause a subscription with no date', 'pass `resumesAt`: the package pauses a plan on Dodo until a date.')
       return patchSubscription('pause', subscriptionId, { pause_at_next_billing_date: true, resumes_at: new Date(options.until).toISOString() })
     },
     // Only a paused subscription resumes; one still running has its pause taken back.
@@ -382,16 +387,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
       return { state: 'ready', kind: 'pdf', bytes: await call<ArrayBuffer>('invoice read', { method: 'GET', path: `invoices/payments/${id(orderId)}`, binary: { types: ['application/pdf', 'application/octet-stream'], maxBytes: INVOICE_MAX_BYTES } }) }
     },
     catalog: {
-      list: async () => {
-        const all = []
-        let cursor: string | undefined
-        do {
-          const page = await pageOf(call, { operation: 'product list', path: 'products', size: PAGE_SIZE, id: 'product_id', read: readDodoProduct }, cursor)
-          all.push(...page.items)
-          cursor = page.next ?? undefined
-        } while (cursor)
-        return all
-      },
+      list: listProducts,
       // A product of one price; a trial is the price's own (`trial_period_days`), as a checkout's can be.
       upsert: async (product) => {
         const body = dodoProductBody(product)
@@ -405,6 +401,11 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
         await call('product archive', { method: 'DELETE', path: `products/${id(productId)}` })
       },
     },
+    discounts: dodoDiscounts({
+      call,
+      list: () => everyItem({ operation: 'discount list', path: 'discounts', id: 'discount_id', read: readDodoDiscount }),
+      products: listProducts,
+    }),
     webhooks: {
       find: async (url) => {
         const endpoint = await endpointAt(url)

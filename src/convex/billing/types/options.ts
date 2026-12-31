@@ -180,8 +180,8 @@ export interface BillingDiscounts {
   list: (options?: DiscountListOptions) => Promise<BillingPage<ProviderDiscount>>
   /**
    * Delete a discount: nobody redeems it any more, and its code is free
-   * for another. The provider keeps it for the subscriptions that hold it:
-   * they keep taking it off for its duration.
+   * for another. On Polar and Stripe the subscriptions that hold it keep
+   * taking it off for its duration; Dodo and Creem do not say.
    */
   remove: (discountId: string) => Promise<void>
 }

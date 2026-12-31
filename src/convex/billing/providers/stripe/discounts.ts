@@ -1,3 +1,4 @@
+import { capLeft, durationOf, NO_TERMS, readDuration, REDEEMED_BEFORE } from '../discounts.js'
 import { idOf, millis, num, pathSegment as id, str, stringMetadata } from '../http.js'
 import type { Listing } from '../listing.js'
 import type { DiscountTerms, DiscountWrite, HeldDiscount, ProviderMetadata } from '../objects.js'
@@ -22,7 +23,6 @@ type Raw = Record<string, unknown>
 
 /** The adapter's requests, as the discounts need them. */
 export interface StripeCalls {
-  get: (operation: string, path: string, query?: Raw) => Promise<Raw | undefined>
   post: (operation: string, path: string, body: Raw) => Promise<Raw | undefined>
   remove: (operation: string, path: string) => Promise<unknown>
   all: <T>(listing: Listing<T, Raw>) => Promise<T[]>
@@ -30,22 +30,16 @@ export interface StripeCalls {
 
 /** What the coupon's metadata keeps of what Stripe has no field for. */
 const LIMIT = 'per_customer'
-const REDEEMED_BEFORE = 'redeemed_before'
 const REPLACED = 'replaced'
 
 /** The terms a coupon never changes. */
 const FIXED = ['percentOff', 'amountOff', 'duration', 'months', 'endsAt', 'maxRedemptions', 'productIds'] as const
-
-/** A new discount's terms where a write leaves them out. */
-const UNSET: DiscountTerms = { name: '', code: null, percentOff: null, amountOff: null, duration: 'once', months: null, startsAt: null, endsAt: null, maxRedemptions: null, productIds: [] }
 
 /** A price the catalog sells and the Stripe product it is on. */
 interface KeyedPrice { price: string, product: string }
 
 /** A promotion code still on: its text, its coupon, and whether the sync made it. */
 interface ActiveCode { id: string, code: string, coupon: string, managed: boolean }
-
-const DISCOUNT_DURATIONS: ReadonlySet<unknown> = new Set(['once', 'forever', 'repeating'])
 
 /** A coupon's amount off per currency, `null` for a percentage. */
 function amountsOf(coupon: Raw): Record<string, number> | null {
@@ -64,7 +58,8 @@ function stripeDiscountOf(value: unknown, codes: readonly ActiveCode[], prices: 
   const coupon = stripeObject(value)
   const couponId = str(coupon?.id)
   const createdAt = millis(coupon?.created, 'seconds')
-  if (!coupon || !couponId || createdAt === null || !DISCOUNT_DURATIONS.has(coupon.duration)) return null
+  const duration = readDuration(coupon?.duration)
+  if (!coupon || !couponId || createdAt === null || !duration) return null
   const tags = stringMetadata(coupon.metadata)
   const before = Number(tags[REDEEMED_BEFORE] ?? 0)
   const cap = num(coupon.max_redemptions)
@@ -79,16 +74,16 @@ function stripeDiscountOf(value: unknown, codes: readonly ActiveCode[], prices: 
     code: (own.find(code => code.managed) ?? own[0])?.code ?? null,
     percentOff: num(coupon.percent_off),
     amountOff: amountsOf(coupon),
-    duration: coupon.duration as DiscountTerms['duration'],
+    duration,
     months: num(coupon.duration_in_months),
     startsAt: null,
     endsAt: millis(coupon.redeem_by, 'seconds'),
     maxRedemptions: cap === null ? null : cap + before,
+    perCustomer: limitOf(coupon),
     productIds: prices.filter(({ product }) => products.has(product)).map(({ price }) => price),
     redemptions: (num(coupon.times_redeemed) ?? 0) + before,
     createdAt,
-    // Stripe keeps text alone: the sync's own mark is a boolean.
-    metadata: { ...tags, ...(tags.retired === 'true' ? { retired: true } : {}) },
+    metadata: tags,
   }
 }
 
@@ -117,18 +112,8 @@ function amountBody({ percentOff, amountOff }: DiscountTerms): Raw {
   }
 }
 
-/** How long a coupon lasts: a number of months is `repeating`, whatever the write left out. */
-const durationOf = ({ duration, months }: DiscountTerms): DiscountTerms['duration'] => duration === 'once' && months ? 'repeating' : duration
-
-/** The cap a coupon that takes another's place has left. */
-function capLeft(key: string, cap: number | null, redeemed: number): number | undefined {
-  if (cap === null) return undefined
-  if (cap <= redeemed) throw new TypeError(`[nuxt-backend] billing sync: discount '${key}' was redeemed ${redeemed} times, as often as its \`maxRedemptions\` allows: retire it, or raise the cap.`)
-  return cap - redeemed
-}
-
 /** The discounts of the Stripe adapter, and the check of a customer's own redemptions its checkout makes. */
-export function stripeDiscounts({ get, post, remove, all }: StripeCalls): { discounts: Required<NonNullable<BillingProvider['discounts']>>, refuseUsedUp: (coupon: Raw | undefined, customerId: string | undefined) => Promise<void> } {
+export function stripeDiscounts({ post, remove, all }: StripeCalls): { discounts: BillingProvider['discounts'], refuseUsedUp: (coupon: Raw | undefined, customerId: string | undefined) => Promise<void> } {
   const activeCodes = (coupon?: string) => all<ActiveCode>({
     operation: 'promotion code list',
     path: 'promotion_codes',
@@ -176,8 +161,8 @@ export function stripeDiscounts({ get, post, remove, all }: StripeCalls): { disc
     return kept
   }
 
-  const setCode = async (couponId: string, key: string, code: string | null, everyOne = false): Promise<void> => {
-    if (await endCodes(couponId, code, everyOne) || code === null) return
+  const setCode = async (couponId: string, key: string, code: string | null): Promise<void> => {
+    if (await endCodes(couponId, code, false) || code === null) return
     await post('promotion code creation', 'promotion_codes', { promotion: { type: 'coupon', coupon: couponId }, code, metadata: { key, managedBy: MANAGED_BY } })
   }
 
@@ -189,10 +174,9 @@ export function stripeDiscounts({ get, post, remove, all }: StripeCalls): { disc
       duration: durationOf(terms),
       duration_in_months: terms.months ?? undefined,
       redeem_by: terms.endsAt === null ? undefined : Math.floor(terms.endsAt / 1000),
-      max_redemptions: capLeft(key, terms.maxRedemptions, redeemed),
+      max_redemptions: capLeft(key, terms.maxRedemptions, redeemed) ?? undefined,
       applies_to: { products: productsFor(key, terms.productIds, await keyedPrices()) },
-      // The limit per customer holds from the first checkout, not only once the sync has set it again.
-      metadata: { ...(replaces?.metadata[LIMIT] ? { [LIMIT]: replaces.metadata[LIMIT] } : {}), ...metadata, key, managedBy: MANAGED_BY, ...(redeemed > 0 ? { [REDEEMED_BEFORE]: redeemed } : {}) },
+      metadata: { ...metadata, [LIMIT]: terms.perCustomer ?? undefined, key, managedBy: MANAGED_BY, ...(redeemed > 0 ? { [REDEEMED_BEFORE]: redeemed } : {}) },
     })
     const couponId = str(coupon?.id)
     if (!couponId) throw new ProviderAnswerError('stripe', 'coupon creation')
@@ -207,14 +191,13 @@ export function stripeDiscounts({ get, post, remove, all }: StripeCalls): { disc
   const change = async (held: HeldDiscount, { id: _id, key, metadata, ...asked }: DiscountWrite): Promise<string> => {
     const merged: DiscountTerms = { ...held, ...asked }
     const terms = { ...merged, duration: durationOf(merged) }
-    const retires = metadata?.retired === true
-    if (!retires && FIXED.some(term => sorted(held[term]) !== sorted(terms[term]))) {
+    if (FIXED.some(term => sorted(held[term]) !== sorted(terms[term]))) {
       const made = await create(key, terms, metadata ?? held.metadata, held)
       await setCode(made, key, terms.code)
       return made
     }
-    await post('coupon update', `coupons/${id(held.id)}`, { name: terms.name, metadata: { ...metadata, key, managedBy: MANAGED_BY } })
-    if (retires || asked.code !== undefined) await setCode(held.id, key, retires ? null : terms.code, retires)
+    await post('coupon update', `coupons/${id(held.id)}`, { name: terms.name, metadata: { ...metadata, [LIMIT]: terms.perCustomer ?? '', key, managedBy: MANAGED_BY } })
+    if (asked.code !== undefined) await setCode(held.id, key, terms.code)
     return held.id
   }
 
@@ -246,17 +229,21 @@ export function stripeDiscounts({ get, post, remove, all }: StripeCalls): { disc
       list,
       upsert: async (discount) => {
         const { id: couponId, key, metadata = {}, ...terms } = discount
-        if (terms.startsAt) throw new TypeError(`[nuxt-backend] billing sync: discount '${key}' has a \`startsAt\`, and Stripe starts a discount once it is made. Leave it out, and sync on the day.`)
         if (couponId) return find('discount write', await change(await find('discount read', couponId), discount))
-        const made = await create(key, { ...UNSET, ...terms }, metadata, undefined)
+        const made = await create(key, { ...NO_TERMS, ...terms }, metadata, undefined)
         await setCode(made, key, terms.code ?? null)
         return find('discount write', made)
       },
-      archive: async (couponId) => {
+      remove: async (couponId) => {
         await remove('coupon removal', `coupons/${id(couponId)}`)
       },
-      customerLimit: async couponId => limitOf(await get('coupon read', `coupons/${id(couponId)}`)),
-      setCustomerLimit: async (couponId, limit) => limitOf(await post('coupon update', `coupons/${id(couponId)}`, { metadata: { [LIMIT]: limit ?? '' } })),
+      // Its codes off, all of them, and tagged, so its key finds it no more: a coupon's end is set once. Whoever holds it keeps it.
+      retire: async ({ id: couponId, key }) => {
+        await post('coupon update', `coupons/${id(couponId)}`, { metadata: { ...(key ? { key } : {}), managedBy: MANAGED_BY, retired: true } })
+        await endCodes(couponId, null, true)
+      },
+      // A coupon starts as it is made.
+      missing: ['startsAt'],
     },
     refuseUsedUp: async (coupon, customerId) => {
       const limit = limitOf(coupon)

@@ -19,7 +19,7 @@ const WORDS = {
   scheduledChanges: { says: 'Who keeps a plan change that waits for the period to end', values: { true: 'The provider', false: 'Your backend' } },
   refunds: { says: 'Refund from your app', values: { partial: 'All or a part', full: 'All of it', none: 'No' } },
   invoices: { says: 'Open an invoice from your app', values: { link: 'Yes', pdf: 'Yes', none: 'No, sent by email' } },
-  discounts: { says: 'Discounts', values: { catalog: 'From your catalog, and codes', codes: 'Codes made in its dashboard', none: 'No' } },
+  discounts: { says: 'Discounts', values: { subscription: 'At checkout, and on a running plan', checkout: 'At checkout' } },
   currencies: { says: 'Several currencies', values: YES_NO },
   gifts: { says: 'Gifts', values: YES_NO },
   meters: { says: 'Bill usage past the credits', values: YES_NO },

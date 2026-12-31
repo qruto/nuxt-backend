@@ -318,6 +318,31 @@ export const vOrderReason = v.union(v.literal('purchase'), v.literal('subscripti
 /** What a withdrawal owes: `due` in the currency's smallest unit, tax included, `null` where only an administrator can say; `before` is what the order, or the plan's orders, had refunded by then. */
 export const vWithdrawalRefund = v.object({ provider: vBillingProvider, due: v.union(v.number(), v.null()), currency: v.string(), before: v.number() })
 
+/** Why a cancellation declared on the cancel page is the team's to handle: no running paid plan under the address, more than one, an end later than the paid period's, a cause that may end it sooner, or a provider that did not take it. */
+export const vCancellationLeft = v.union(v.literal('no_plan'), v.literal('several_plans'), v.literal('later_end'), v.literal('cause'), v.literal('refused'))
+
+/** What a person declared on the cancel page, as they wrote it. `endsOn` is a date (`2027-01-31`), absent for as soon as possible. */
+export const cancellationFields = {
+  kind: v.union(v.literal('ordinary'), v.literal('cause')),
+  reason: v.optional(v.string()),
+  name: v.string(),
+  email: v.string(),
+  contract: v.string(),
+  endsOn: v.optional(v.string()),
+  locale: v.optional(v.string()),
+}
+
+/** What became of it: the plan it was matched to, whether that ends with its period (`endsAt`), and why the rest is the team's. */
+export const cancellationOutcomeFields = {
+  userId: v.optional(v.string()),
+  entityId: v.optional(v.string()),
+  subscriptionId: v.optional(v.string()),
+  productId: v.optional(v.string()),
+  scheduled: v.optional(v.boolean()),
+  endsAt: v.optional(v.number()),
+  left: v.optional(vCancellationLeft),
+}
+
 /** A paid order as the provider reports it. */
 export const billingOrderFields = {
   provider: vBillingProvider,
@@ -678,6 +703,19 @@ export const billingTables = {
     .index('entityId', ['entityId'])
     .index('userId', ['userId'])
     .index('at', ['at']),
+  // A cancellation declared on the cancel page, by anyone, signed in or not:
+  // what they wrote, when it came, and what became of it. `settledAt` is
+  // when the outbox dealt with it. Kept three years.
+  billingCancellations: defineTable({
+    ...cancellationFields,
+    ...cancellationOutcomeFields,
+    receivedAt: v.number(),
+    settledAt: v.optional(v.number()),
+  })
+    .index('email', ['email'])
+    .index('userId', ['userId'])
+    .index('entityId_receivedAt', ['entityId', 'receivedAt'])
+    .index('receivedAt', ['receivedAt']),
   // The provider's customer of each billing entity, written by the first
   // delivery that names both. Dodo and Creem know a customer by the
   // address, so one may have a row for each entity a person pays for, and a

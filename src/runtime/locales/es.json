@@ -346,7 +346,7 @@
       "bestValue": "Mejor precio",
       "oneTime": "Pago único",
       "includesPlan": "Todo lo de {plan}, sin renovaciones",
-      "endsSubscription": "Tu suscripción termina con el periodo que ya pagaste.",
+      "endsSubscription": "Tu suscripción actual no se renovará.",
       "buy": "Comprar",
       "signInToBuy": "Inicia sesión para comprar",
       "owned": "Tuyo para siempre",
@@ -366,6 +366,7 @@
         "month": "Cambiar a facturación mensual",
         "year": "Cambiar a facturación anual"
       },
+      "afterTrial": "Podrás cambiar de plan cuando termine tu prueba.",
       "scheduled": "Empieza el {date}",
       "cancel": "Cancelar plan",
       "uncancel": "Mantener plan",
@@ -876,6 +877,9 @@
           "extra_subscription_ended": "{actor} canceló y reembolsó un segundo plan",
           "order_paid": "{actor} registró un pago",
           "order_refunded": "{actor} registró un reembolso",
+          "order_disputed": "{actor} registró un pago en disputa",
+          "dispute_won": "{actor} registró una disputa ganada",
+          "dispute_lost": "{actor} registró una disputa perdida",
           "refund_issued": "{actor} emitió un reembolso",
           "credits_low": "{actor} dejó los créditos en el umbral de aviso",
           "credits_exhausted": "{actor} agotó los créditos",
@@ -884,6 +888,7 @@
           "save_offer_accepted": "{actor} aceptó una oferta para quedarse",
           "checkout_abandoned": "{actor} dejó un pago sin completar",
           "contract_withdrawn": "{actor} desistió de una compra",
+          "cancellation_received": "{actor} canceló un plan en la página de cancelación",
           "trial_pass_started": "{actor} empezó una prueba"
         },
         "gift": {
@@ -1503,6 +1508,9 @@
         "withdrawalsTitle": "Desistimientos",
         "withdrawalsHint": "Cada compra finalizó de inmediato y su reembolso sale solo. Donde la tabla te pida enviar uno, hazlo en un plazo de 14 días: la parte no usada si al pagar aceptó pagar por lo que usara, y todo si no lo aceptó.",
         "withdrawalsEmpty": "No hay desistimientos.",
+        "cancellationsTitle": "Cancelaciones",
+        "cancellationsHint": "Lo que las personas enviaron desde la página de cancelación. Un plan termina por sí solo con su periodo. Cuando te quede algo por hacer, escribe a la persona qué día termina su contrato.",
+        "cancellationsEmpty": "No hay cancelaciones.",
         "consentsTitle": "Pruebas de consentimiento de renovación",
         "consentsHint": "Lo que mostró cada pago con renovación y quién lo aceptó, conservado al menos tres años.",
         "consentsEmpty": "Aún no hay pruebas de consentimiento.",
@@ -1519,7 +1527,11 @@
           "terms": "Versión de las condiciones",
           "consentedAt": "Aceptado",
           "startConsent": "Acepta pagar el uso",
-          "refund": "Reembolso"
+          "refund": "Reembolso",
+          "person": "Persona",
+          "contract": "Contrato, en sus palabras",
+          "asked": "Fin solicitado",
+          "left": "Te queda por hacer"
         },
         "refunds": {
           "manual": "Te corresponde enviarlo",
@@ -1527,6 +1539,23 @@
           "pending": "En camino",
           "sent": "Enviado",
           "none": "Nada que reembolsar"
+        },
+        "cancellations": {
+          "cause": "Con causa: {reason}",
+          "earliest": "Lo antes posible",
+          "ends": "{plan}, termina el {date}",
+          "period": "{plan}, termina con su periodo",
+          "running": "{plan}, sin cancelar",
+          "unmatched": "Ninguno encontrado"
+        },
+        "left": {
+          "none": "Nada",
+          "open": "En curso",
+          "no_plan": "Encontrar el contrato",
+          "several_plans": "Preguntar a qué plan se refiere",
+          "later_end": "Terminar el plan ese día",
+          "cause": "Leer su motivo: el plan puede terminar antes",
+          "refused": "Terminar el plan en tu proveedor de pagos"
         },
         "offers": {
           "pause": "Pausa de {count} mes | Pausa de {count} meses",
@@ -1883,6 +1912,29 @@
       "back": "Volver",
       "done": "Recibimos tu desistimiento el {at}. Te llegará un justificante a tu correo.",
       "failed": "El desistimiento no se completó. Inténtalo de nuevo."
+    },
+    "cancelPage": {
+      "title": "Cancela tus contratos aquí",
+      "kind": "Tipo de cancelación",
+      "kinds": {
+        "ordinary": "Cancelación ordinaria",
+        "cause": "Cancelación con causa justificada"
+      },
+      "reason": "Tu motivo",
+      "name": "Tu nombre",
+      "email": "Correo de tu cuenta",
+      "emailHint": "Con él encontramos tu contrato, y ahí enviamos la confirmación.",
+      "contract": "¿Qué contrato?",
+      "contractHint": "Por ejemplo, el nombre de tu plan.",
+      "end": "¿Cuándo debe terminar?",
+      "earliest": "Lo antes posible",
+      "onDate": "En una fecha",
+      "date": "Fecha de fin",
+      "send": "Cancelar ahora",
+      "sending": "Cancelando…",
+      "sent": "Recibimos tu cancelación el {at}. Te enviamos una confirmación por correo.",
+      "save": "Guardar una copia",
+      "copy": "Cancelación enviada el {at} con el botón «{button}» en {site}"
     },
     "referral": {
       "title": "Invita a tus amigos",
@@ -2244,6 +2296,8 @@
         "merchant": "{merchant} te vende nuestros planes y créditos como comerciante registrado (merchant of record) y gestiona el pago, los impuestos y las facturas conforme a sus propias condiciones.",
         "merchantLink": "Sus condiciones para compradores",
         "withdrawal": "Cuando la ley te concede el derecho a desistir de una compra, tus ajustes muestran cómo hacerlo mientras ese derecho esté vigente.",
+        "cancel": "También puedes cancelar sin iniciar sesión.",
+        "cancelLink": "Cancela tus contratos aquí",
         "contentTitle": "Tu contenido",
         "content": "Conservas los derechos sobre lo que creas. Nos concedes lo necesario para almacenarlo y mostrarlo a las personas con las que lo compartes. No subas nada ilegal ni nada que perjudique a otras personas.",
         "report": "Denuncia el contenido que incumpla la ley o estas condiciones. Nuestro equipo lo revisa, y quien publicó el contenido que restringimos recibe el motivo y la forma de recurrir.",
@@ -2851,6 +2905,18 @@
           "title": "Se reembolsó un pedido",
           "body": "Se reembolsaron {amount}."
         },
+        "order_disputed": {
+          "title": "Un pago está en disputa",
+          "body": "Un banco está revisando un pago de {amount}. Los créditos que dio se retiran mientras tanto."
+        },
+        "dispute_won": {
+          "title": "Un pago en disputa sigue en pie",
+          "body": "El banco confirmó un pago de {amount}. Los créditos que dio han vuelto."
+        },
+        "dispute_lost": {
+          "title": "Un pago en disputa se devolvió",
+          "body": "El banco devolvió {amount}. Los créditos de ese pago siguen retirados."
+        },
         "credits_low": {
           "title": "Saldo bajo de {unit}",
           "body": "Saldo restante en {workspace}: {balance} {unit}.",
@@ -3453,7 +3519,6 @@
       "withdrawalRefundDue": {
         "subject": "Reembolso pendiente: desistimiento de {item}",
         "intro": "Alguien desistió de {item} el {at} (UTC). La compra ha terminado y te queda un reembolso por enviar.",
-        "amount": "El importe es {amount}.",
         "reasons": {
           "partial": "Tu proveedor de pagos solo reembolsa pedidos completos, y de este solo se devuelve una parte.",
           "declined": "Tu proveedor de pagos rechazó el reembolso.",
@@ -3461,7 +3526,39 @@
           "no_consent": "Usó una parte, pero al pagar no aceptó pagar por lo que usara, así que se le devuelve todo lo que pagó.",
           "unknown": "No se pudo calcular cuánto se devuelve. Busca el pago en tu proveedor de pagos y quédate con una parte por lo usado solo si lo aceptó al pagar."
         },
+        "amount": "El importe es {amount}.",
         "next": "Envíalo antes de que acabe el {until}. La compra en tu proveedor de pagos es {id}."
+      },
+      "cancellationReceipt": {
+        "subject": "Recibimos tu cancelación",
+        "intro": "Recibimos tu cancelación el {at} (UTC).",
+        "ends": "Tu plan {plan} termina el {date}. No te cobraremos más.",
+        "period": "Tu plan {plan} termina con el periodo que pagaste. No te cobraremos más.",
+        "open": "Estamos comprobando a qué contrato te refieres. Te escribiremos qué día termina.",
+        "cause": "Diste un motivo para que termine antes. Lo leeremos y te escribiremos.",
+        "content": "Lo que nos enviaste:\nTipo: {kind}\nNombre: {name}\nCorreo: {email}\nContrato: {contract}\nFin: {end}",
+        "kinds": {
+          "ordinary": "Cancelación ordinaria",
+          "cause": "Cancelación con causa justificada"
+        },
+        "earliest": "Lo antes posible",
+        "reason": "Motivo: {reason}",
+        "undo": "Si no enviaste esto, inicia sesión y deshazlo en tus ajustes de facturación.",
+        "action": "Abrir los ajustes de facturación"
+      },
+      "cancellationLeft": {
+        "subject": "Una cancelación te necesita",
+        "intro": "Alguien canceló en tu página de cancelación el {at} (UTC).",
+        "reasons": {
+          "no_plan": "No encontramos ningún plan de pago activo con su correo. Busca el contrato por lo que escribió.",
+          "several_plans": "Hay más de un plan de pago activo con su correo. Pregunta a cuál se refiere o termina el que describe.",
+          "later_end": "Pidió un fin posterior al periodo pagado. Termina el plan ese día.",
+          "cause": "El plan termina con su periodo. Lee el motivo que dio y decide si termina antes.",
+          "refused": "Tu proveedor de pagos no aceptó la cancelación. Termina el plan allí, con su periodo."
+        },
+        "plan": "El plan es {plan}. Su suscripción en tu proveedor de pagos es {id}.",
+        "planEnds": "El plan es {plan} y termina el {date}. Su suscripción en tu proveedor de pagos es {id}.",
+        "next": "La persona tiene una confirmación de que la recibimos. Escríbele qué día termina su contrato."
       },
       "purchaseConfirmation": {
         "subject": "Tu compra: {item}",

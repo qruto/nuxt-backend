@@ -375,7 +375,7 @@ describe('the withdrawal', () => {
   it('names a product the catalog sells as no plan by its own name, in the period and on the receipt', async () => {
     withSubscriptions([{ ...recent, productId: 'prod_addon' }])
     const billing = make({ withdrawal: true })
-    expect(await invoke(billing.api.getWithdrawal)(makeCtx(), {})).toMatchObject({ periods: [{ subscriptionId: 'sub_1', plan: null }] })
+    expect(await invoke(billing.api.getWithdrawal)(makeCtx(), {})).toMatchObject({ periods: [{ subscriptionId: 'sub_1', plan: null, name: 'Priority add-on' }] })
     await invoke(billing.api.withdraw)(makeCtx({ 'lifecycle.recordWithdrawal': true }), {})
     expect(sent).toEqual([{ name: 'withdrawalReceipt', data: expect.objectContaining({ item: 'Priority add-on' }) }])
   })

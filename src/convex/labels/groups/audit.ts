@@ -163,6 +163,9 @@ const AUDIT_LABELS = {
       extra_subscription_ended: '{actor} canceled and refunded a second plan',
       order_paid: '{actor} recorded a payment',
       order_refunded: '{actor} recorded a refund',
+      order_disputed: '{actor} recorded a disputed payment',
+      dispute_won: '{actor} recorded a won dispute',
+      dispute_lost: '{actor} recorded a lost dispute',
       refund_issued: '{actor} issued a refund',
       credits_low: '{actor} brought the credits to their low mark',
       credits_exhausted: '{actor} used up the credits',
@@ -171,6 +174,7 @@ const AUDIT_LABELS = {
       save_offer_accepted: '{actor} accepted an offer to stay',
       checkout_abandoned: '{actor} left a checkout unpaid',
       contract_withdrawn: '{actor} withdrew from a purchase',
+      cancellation_received: '{actor} canceled a plan on the cancel page',
       trial_pass_started: '{actor} started a trial',
     },
     gift: {

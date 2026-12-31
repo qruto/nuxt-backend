@@ -1,3 +1,4 @@
+import { POLAR_API_VERSION } from '../../../src/convex/billing/providers/polar/version'
 import { type ApiContext, all, type Body, find, idFor, managedKey, matchesMetadata, metadataOf, newestFirst, numberOf, paginate, reply, requiredText, type Route, strings, text } from './api-kit'
 import { invalid, notFound } from './errors'
 import { type BenefitRecord, type CustomFieldRecord, type EndpointRecord, type MeterRecord, newId, newWebhookSecret, type PriceRecord, type ProductRecord } from './state'
@@ -286,7 +287,7 @@ export function catalogRoutes(context: ApiContext): Route[] {
   }
 
   const createEndpoint: Route[2] = ({ body }) => {
-    const endpoint: EndpointRecord = { id: newId(), url: requiredText(body, 'url'), secret: newWebhookSecret(), apiVersion: text(body, 'api_version') ?? '2026-10', format: (text(body, 'format') ?? 'raw') as EndpointRecord['format'], events: strings(body.events), enabled: true, createdAt: now() }
+    const endpoint: EndpointRecord = { id: newId(), url: requiredText(body, 'url'), secret: newWebhookSecret(), apiVersion: text(body, 'api_version') ?? POLAR_API_VERSION, format: (text(body, 'format') ?? 'raw') as EndpointRecord['format'], events: strings(body.events), enabled: true, createdAt: now() }
     state.endpoints[endpoint.id] = endpoint
     return reply(201, 'webhook-endpoint', models.endpoint(endpoint, true))
   }

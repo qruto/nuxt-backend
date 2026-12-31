@@ -202,6 +202,15 @@ const { t, details, app, paths } = legal
           >{{ t('terms.merchantLink') }}</a>
         </p>
         <p
+          v-if="paths.cancel.value"
+          data-legal="cancel"
+        >
+          {{ t('terms.cancel') }}
+          <NuxtLink :to="paths.cancel.value">
+            {{ t('terms.cancelLink') }}
+          </NuxtLink>
+        </p>
+        <p
           v-if="legal.withdrawal.value"
           data-legal="withdrawal"
         >

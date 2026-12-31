@@ -294,7 +294,7 @@ describe('gifts and withdrawals', () => {
 
   it('says a withdrawal ends it, and what comes back', async () => {
     const backend = backendWith()
-    const purchase = { kind: 'pack', orderId: 'ord_1', pack: 'export4k', lifetime: true, startedAt: Date.now(), endsAt: Date.now() + 86_400_000 * 3, currency: 'usd', credits: { unused: 0, bought: 0 } }
+    const purchase = { kind: 'pack', orderId: 'ord_1', pack: 'export4k', name: 'Export in 4K', lifetime: true, startedAt: Date.now(), endsAt: Date.now() + 86_400_000 * 3, currency: 'usd', credits: { unused: 0, bought: 0 } }
     for (const [refund, words] of [[900, 'What you bought ends now, and $9 goes back'], [null, 'What you bought ends now. We email you a receipt']] as const) {
       backend.state.queries['backend:getWithdrawal'] = { periods: [{ ...purchase, refund }] }
       const wrapper = await mountSuspended(WithdrawalButton)

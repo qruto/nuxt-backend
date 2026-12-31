@@ -171,6 +171,39 @@ const EMAIL_LABELS = {
     amount: 'The amount is {amount}.',
     next: 'Send it by {until}. The purchase at your billing provider is {id}.',
   },
+  // The confirmation German law asks for (§ 312k(4) BGB): the date and time, what the person sent and the contract's end. Keep all three in any wording.
+  cancellationReceipt: {
+    subject: 'We received your cancellation',
+    intro: 'We received your cancellation on {at} (UTC).',
+    ends: 'Your {plan} plan ends on {date}. You won\'t be charged again.',
+    period: 'Your {plan} plan ends with the period you paid for. You won\'t be charged again.',
+    open: 'We\'re checking which contract you mean. We\'ll write to you with the day it ends.',
+    cause: 'You gave a reason to end the contract sooner. We\'ll read it and write to you.',
+    content: 'What you sent us:\nType: {kind}\nName: {name}\nEmail: {email}\nContract: {contract}\nEnd: {end}',
+    kinds: {
+      ordinary: 'Ordinary cancellation',
+      cause: 'Cancellation for cause',
+    },
+    earliest: 'As soon as possible',
+    reason: 'Reason: {reason}',
+    undo: 'If you didn\'t send this, sign in and undo it in your billing settings.',
+    action: 'Open billing settings',
+  },
+  // To the team, for a cancellation that the app could not finish by itself. It quotes the person with `cancellationReceipt.content`.
+  cancellationLeft: {
+    subject: 'A cancellation needs you',
+    intro: 'Someone canceled on your cancel page on {at} (UTC).',
+    reasons: {
+      no_plan: 'We found no running paid plan under their email address. Find the contract by what they wrote.',
+      several_plans: 'More than one paid plan runs under their email address. Ask which one they mean, or end the one they describe.',
+      later_end: 'They asked for an end later than the period that is paid for. End the plan on that day.',
+      cause: 'The plan ends with its period. Read the reason they gave, and decide whether it ends sooner.',
+      refused: 'Your billing provider did not take the cancellation. End the plan there, with its period.',
+    },
+    plan: 'The plan is {plan}. Its subscription at your billing provider is {id}.',
+    planEnds: 'The plan is {plan}, and it ends on {date}. Its subscription at your billing provider is {id}.',
+    next: 'The person has a confirmation that we received this. Write to them with the day their contract ends.',
+  },
   // What the buyer agreed to and their right to withdraw are what the confirmation is for (Directive 2011/83/EU, Art. 8(7)): keep both in any wording. `credits` is for credits, `plan` for a plan, `consent` for digital content.
   purchaseConfirmation: {
     subject: 'Your purchase: {item}',

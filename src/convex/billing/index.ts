@@ -127,6 +127,7 @@ export function setupBilling(
       acceptSaveOffer: functions.acceptSaveOfferFn,
       getWithdrawal: functions.getWithdrawal,
       withdraw: functions.withdrawFn,
+      requestCancellation: functions.requestCancellation,
       uncancelSubscription: functions.uncancelSubscriptionFn,
       cancelPlanChange: functions.cancelPlanChange,
       pauseSubscription: functions.pauseSubscriptionFn,

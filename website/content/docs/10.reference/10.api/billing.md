@@ -201,8 +201,7 @@ interface BillingCapabilities {
   scheduledChanges: boolean
   trialChanges: boolean // Whether a plan can be changed while its trial runs
   trials: boolean // Whether a plan can start with a trial
-  // `'codes'` where a buyer's code can be passed to, or typed at, the checkout
-  discounts: 'catalog' | 'none' | 'codes'
+  discounts: 'checkout' | 'subscription' // Where a discount applies
   meters: boolean // Whether the adapter keeps usage meters at the provider
   // Whether the adapter keeps the catalog's features at the provider, attached to its products,
   // so its own customer portal lists them
@@ -289,13 +288,13 @@ interface BillingProvider {
     ensure: (url: string, events: readonly string[]) => Promise<{ … }>
     update: (endpointId: string, change: { … }) => Promise<void>
   }
-  // Discounts of the catalog, where `capabilities.discounts` is `catalog`
-  discounts?: {
+  // Discounts of the catalog
+  discounts: {
     list: () => Promise<HeldDiscount[]>
     upsert: (discount: DiscountWrite) => Promise<HeldDiscount>
-    archive: (discountId: string) => Promise<void>
-    customerLimit?: (discountId: string) => Promise<number | null>
-    setCustomerLimit?: (discountId: string, limit: number | null) => Promise<number | null>
+    remove: (discountId: string) => Promise<void>
+    retire?: (discount: HeldDiscount) => Promise<void>
+    missing?: readonly ('startsAt' | 'perCustomer')[]
   }
   // The usage meters of the catalog, where `capabilities.meters`
   meters?: {
@@ -704,7 +703,11 @@ Uses [`CancellationReason`](#cancellationreason).
 A purchase and its withdrawal period.
 
 ```ts
-type Withdrawal = { startedAt: number, endsAt: number } & ({
+type Withdrawal = {
+  startedAt: number
+  endsAt: number
+  name: string | null
+} & ({
   kind: 'plan'
   subscriptionId: string
   plan: string | null
@@ -747,6 +750,23 @@ interface AdminBilling {
     plan: string
     at: number
     refund: { … } | null
+  }[]
+  // The cancellations sent through the cancel page
+  cancellations: {
+    id: string
+    kind: 'cause' | 'ordinary'
+    reason: string | null
+    name: string
+    email: string
+    contract: string
+    endsOn: string | null
+    receivedAt: number
+    entityId: string | null
+    subscriptionId: string | null
+    plan: string | null
+    scheduled: boolean
+    endsAt: number | null
+    left: CancellationLeft | null
   }[]
   // The confirmed renewal consent proofs
   consents: {

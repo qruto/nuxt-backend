@@ -25,3 +25,11 @@ export function keyMismatch(name: BillingProviderName, key: string, environment:
   if (mode === null || mode === environment) return null
   return `is a ${mode === 'sandbox' ? 'test' : 'live'} key, but billing runs in ${environment === 'production' ? 'production' : 'the sandbox'} here`
 }
+
+/** What an id at each provider looks like: a Stripe price, a Dodo or a Creem product. */
+export const ID_SHAPE: Record<BillingProviderName, { shaped: (id: string) => boolean, what: string }> = {
+  polar: { shaped: id => /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(id), what: 'a product id (a UUID)' },
+  stripe: { shaped: id => id.startsWith('price_'), what: 'a price id (price_…), not the product\'s (prod_…)' },
+  dodo: { shaped: id => id.startsWith('pdt_'), what: 'a product id (pdt_…)' },
+  creem: { shaped: id => id.startsWith('prod_'), what: 'a product id (prod_…)' },
+}

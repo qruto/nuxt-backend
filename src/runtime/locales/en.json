@@ -346,7 +346,7 @@
       "bestValue": "Best value",
       "oneTime": "One-time payment",
       "includesPlan": "Everything in {plan}, with nothing to renew",
-      "endsSubscription": "Your subscription ends with the period you paid for.",
+      "endsSubscription": "Your current subscription won't renew.",
       "buy": "Buy",
       "signInToBuy": "Sign in to buy",
       "owned": "Yours for good",
@@ -366,6 +366,7 @@
         "month": "Switch to monthly billing",
         "year": "Switch to yearly billing"
       },
+      "afterTrial": "You can change plans once your trial ends.",
       "scheduled": "Starts on {date}",
       "cancel": "Cancel plan",
       "uncancel": "Keep plan",
@@ -876,6 +877,9 @@
           "extra_subscription_ended": "{actor} canceled and refunded a second plan",
           "order_paid": "{actor} recorded a payment",
           "order_refunded": "{actor} recorded a refund",
+          "order_disputed": "{actor} recorded a disputed payment",
+          "dispute_won": "{actor} recorded a won dispute",
+          "dispute_lost": "{actor} recorded a lost dispute",
           "refund_issued": "{actor} issued a refund",
           "credits_low": "{actor} brought the credits to their low mark",
           "credits_exhausted": "{actor} used up the credits",
@@ -884,6 +888,7 @@
           "save_offer_accepted": "{actor} accepted an offer to stay",
           "checkout_abandoned": "{actor} left a checkout unpaid",
           "contract_withdrawn": "{actor} withdrew from a purchase",
+          "cancellation_received": "{actor} canceled a plan on the cancel page",
           "trial_pass_started": "{actor} started a trial"
         },
         "gift": {
@@ -1503,6 +1508,9 @@
         "withdrawalsTitle": "Withdrawals",
         "withdrawalsHint": "Each purchase ended at once, and its refund goes out by itself. Where the table asks you to send one, do it within 14 days: the share they did not use if the person agreed at checkout to pay for what they use, otherwise everything.",
         "withdrawalsEmpty": "No withdrawals.",
+        "cancellationsTitle": "Cancellations",
+        "cancellationsHint": "What people sent on the cancel page. A plan ends with its period by itself. Where something is left to you, write to the person with the day their contract ends.",
+        "cancellationsEmpty": "No cancellations.",
         "consentsTitle": "Renewal consent proofs",
         "consentsHint": "What each renewing checkout showed and who agreed to it, kept at least three years.",
         "consentsEmpty": "No consent proofs yet.",
@@ -1519,7 +1527,11 @@
           "terms": "Terms version",
           "consentedAt": "Agreed",
           "startConsent": "Agreed to pay for use",
-          "refund": "Refund"
+          "refund": "Refund",
+          "person": "Person",
+          "contract": "Contract in their words",
+          "asked": "Asked to end",
+          "left": "Left to you"
         },
         "refunds": {
           "manual": "Yours to send",
@@ -1527,6 +1539,23 @@
           "pending": "On its way",
           "sent": "Sent",
           "none": "Nothing due"
+        },
+        "cancellations": {
+          "cause": "For cause: {reason}",
+          "earliest": "As soon as possible",
+          "ends": "{plan}, ends on {date}",
+          "period": "{plan}, ends with its period",
+          "running": "{plan}, not canceled",
+          "unmatched": "None found"
+        },
+        "left": {
+          "none": "Nothing",
+          "open": "In progress",
+          "no_plan": "Find the contract",
+          "several_plans": "Ask which plan they mean",
+          "later_end": "End the plan on that day",
+          "cause": "Read their reason: the plan may end sooner",
+          "refused": "End the plan at your billing provider"
         },
         "offers": {
           "pause": "Pause for {count} month | Pause for {count} months",
@@ -1883,6 +1912,29 @@
       "back": "Go back",
       "done": "We received your withdrawal on {at}. A receipt is on its way to your email.",
       "failed": "The withdrawal didn't go through. Try again."
+    },
+    "cancelPage": {
+      "title": "Cancel contracts here",
+      "kind": "Type of cancellation",
+      "kinds": {
+        "ordinary": "Ordinary cancellation",
+        "cause": "Cancellation for cause"
+      },
+      "reason": "Your reason",
+      "name": "Your name",
+      "email": "Email address on your account",
+      "emailHint": "We find your contract by it and send the confirmation there.",
+      "contract": "Which contract?",
+      "contractHint": "For example, the name of your plan.",
+      "end": "When should it end?",
+      "earliest": "As soon as possible",
+      "onDate": "On a date",
+      "date": "End date",
+      "send": "Cancel now",
+      "sending": "Canceling…",
+      "sent": "We received your cancellation on {at}. We're emailing you a confirmation.",
+      "save": "Save a copy",
+      "copy": "Cancellation sent on {at} with the “{button}” button on {site}"
     },
     "referral": {
       "title": "Invite friends",
@@ -2244,6 +2296,8 @@
         "merchant": "{merchant} sells our plans and credits to you as merchant of record, and handles payment, taxes and invoices under its own terms.",
         "merchantLink": "Its terms for buyers",
         "withdrawal": "Where the law gives you a right to withdraw from a purchase, your settings show how while it applies.",
+        "cancel": "You can also cancel without signing in.",
+        "cancelLink": "Cancel contracts here",
         "contentTitle": "Your content",
         "content": "You keep the rights to what you create. You give us what we need to store it and show it to the people you share it with. Don't upload anything illegal, or anything that harms others.",
         "report": "Report content that breaks the law or these terms. Our team reviews it, and the person whose content we restrict hears why and how to appeal.",
@@ -2395,7 +2449,7 @@
           "kept": "A year after the credits were given."
         },
         "billingProofs": {
-          "holds": "Proof of the consent to a renewing subscription: the plan, the price and interval shown, the terms version, when and by whom. Proof of each EU withdrawal: when and by whom.",
+          "holds": "Proof of the consent to a renewing subscription: the plan, the price and interval shown, the terms version, when and by whom. Proof of each EU withdrawal: when and by whom. Each cancellation sent through the cancel page: the name, the address and the words given, when it came, and the plan it ended.",
           "kept": "Three years, or a year after the subscription ended where that is later. The proof of a checkout that started no subscription, two days."
         },
         "gifts": {
@@ -2850,6 +2904,18 @@
         "order_refunded": {
           "title": "An order was refunded",
           "body": "{amount} was refunded."
+        },
+        "order_disputed": {
+          "title": "A payment is in dispute",
+          "body": "A bank is checking a payment of {amount}. Any credits it gave are taken back for now."
+        },
+        "dispute_won": {
+          "title": "A disputed payment stands",
+          "body": "The bank confirmed a payment of {amount}. Any credits it gave are back."
+        },
+        "dispute_lost": {
+          "title": "A disputed payment was returned",
+          "body": "The bank returned {amount}. Any credits that payment gave stay off the balance."
         },
         "credits_low": {
           "title": "Running low on {unit}",
@@ -3462,6 +3528,37 @@
         },
         "amount": "The amount is {amount}.",
         "next": "Send it by {until}. The purchase at your billing provider is {id}."
+      },
+      "cancellationReceipt": {
+        "subject": "We received your cancellation",
+        "intro": "We received your cancellation on {at} (UTC).",
+        "ends": "Your {plan} plan ends on {date}. You won't be charged again.",
+        "period": "Your {plan} plan ends with the period you paid for. You won't be charged again.",
+        "open": "We're checking which contract you mean. We'll write to you with the day it ends.",
+        "cause": "You gave a reason to end the contract sooner. We'll read it and write to you.",
+        "content": "What you sent us:\nType: {kind}\nName: {name}\nEmail: {email}\nContract: {contract}\nEnd: {end}",
+        "kinds": {
+          "ordinary": "Ordinary cancellation",
+          "cause": "Cancellation for cause"
+        },
+        "earliest": "As soon as possible",
+        "reason": "Reason: {reason}",
+        "undo": "If you didn't send this, sign in and undo it in your billing settings.",
+        "action": "Open billing settings"
+      },
+      "cancellationLeft": {
+        "subject": "A cancellation needs you",
+        "intro": "Someone canceled on your cancel page on {at} (UTC).",
+        "reasons": {
+          "no_plan": "We found no running paid plan under their email address. Find the contract by what they wrote.",
+          "several_plans": "More than one paid plan runs under their email address. Ask which one they mean, or end the one they describe.",
+          "later_end": "They asked for an end later than the period that is paid for. End the plan on that day.",
+          "cause": "The plan ends with its period. Read the reason they gave, and decide whether it ends sooner.",
+          "refused": "Your billing provider did not take the cancellation. End the plan there, with its period."
+        },
+        "plan": "The plan is {plan}. Its subscription at your billing provider is {id}.",
+        "planEnds": "The plan is {plan}, and it ends on {date}. Its subscription at your billing provider is {id}.",
+        "next": "The person has a confirmation that we received this. Write to them with the day their contract ends."
       },
       "purchaseConfirmation": {
         "subject": "Your purchase: {item}",

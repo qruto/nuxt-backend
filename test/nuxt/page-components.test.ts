@@ -35,6 +35,8 @@ const features = {
   hasPlan: () => false,
 }
 
+/** Whether the provider changes a plan while its trial runs: every one but Creem. */
+const trialChanges = ref(true)
 /** The catalog's free plan, which the server names as the plan of an entity without a subscription; `null` for a catalog without one. */
 const freePlan = ref<string | null>(null)
 const billing = {
@@ -57,7 +59,7 @@ const billing = {
   pendingChange: computed(() => pendingChange.value),
   // A switch the preview cannot describe goes at once: the cards here keep their one-press buttons.
   changeOf: () => null,
-  capabilities: computed(() => null),
+  capabilities: computed(() => (trialChanges.value ? null : { trialChanges: false })),
   isPending: computed(() => false),
   canManage: computed(() => canManage.value),
   canTrial: computed(() => trialLeft.value && subscription.value === null),
@@ -440,6 +442,7 @@ beforeEach(() => {
   failedCheckout.value = false
   former.value = null
   backendConfig.legal = {}
+  trialChanges.value = true
   trialLeft.value = true
   pendingChange.value = null
   grantedBenefits.value = []
@@ -1019,6 +1022,23 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     const pro = mount(PricingTable).findAll('[data-pricing="plan"]')[1]!
     expect(pro.find('[data-pricing="plan-action"]').exists()).toBe(false)
     expect(pro.find('[data-pricing="plan-scheduled"]').text()).toBe('Starts on Oct 19, 2027')
+  })
+
+  it('says why no plan can be switched to while a trial holds it, at a provider that changes none in one', () => {
+    trialChanges.value = false
+    pricingPlans.value = [...yearly(), planOf('team', 'Team', 2900)]
+    subscription.value = { id: 'sub1', status: 'trialing', plan: 'pro', interval: 'month' }
+    const cards = mount(PricingTable).findAll('[data-pricing="plan"]')
+    const team = cards.at(-1)!
+    expect(team.find('[data-pricing="plan-action"]').exists()).toBe(false)
+    expect(team.find('[data-pricing="plan-held"]').text()).toBe('You can change plans once your trial ends.')
+    // Its own card still cancels.
+    expect(cards[1]!.find('[data-pricing="plan-action"]').attributes('data-intent')).toBe('cancel')
+    // Once the trial is over the switch is there.
+    subscription.value = { id: 'sub1', status: 'active', plan: 'pro', interval: 'month' }
+    const after = mount(PricingTable).findAll('[data-pricing="plan"]').at(-1)!
+    expect(after.find('[data-pricing="plan-held"]').exists()).toBe(false)
+    expect(after.find('[data-pricing="plan-action"]').attributes('data-intent')).toBe('upgrade')
   })
 
   it.each([
@@ -1937,6 +1957,16 @@ describe('WorkspaceSettings billing section', () => {
     expect(state(wrapper).attributes()).toMatchObject({ 'data-state': key, 'data-tone': tone })
     expect(state(wrapper).text()).toContain(words)
     expect(wrapper.find(`[data-settings="${action}"]`).exists()).toBe(true)
+  })
+
+  it('says why there is no Change plan while a trial holds the plan, and nothing of it once the plan is set to end', () => {
+    trialChanges.value = false
+    plan({ status: 'trialing' })
+    const wrapper = mount(WorkspaceSettings)
+    expect(wrapper.find('[data-settings="change-plan"]').exists()).toBe(false)
+    expect(wrapper.find('[data-settings="plan-hint"]').text()).toBe('You can change plans once your trial ends.')
+    plan({ status: 'trialing', cancelAtPeriodEnd: true })
+    expect(mount(WorkspaceSettings).find('[data-settings="plan-hint"]').exists()).toBe(false)
   })
 
   it('asks for a new payment method on a failed payment, in the portal', async () => {

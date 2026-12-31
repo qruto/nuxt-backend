@@ -11,7 +11,7 @@ import { everyPolarPage, type Page, type Raw, readAs } from './pages.js'
 /** The members of the adapter this file makes, each whole: what Polar's adapter has that a caller of any provider's must ask for. */
 export interface PolarCatalog extends Required<Pick<BillingProvider, 'meters' | 'features' | 'account' | 'organization' | 'checkoutFields' | 'checkoutLinks'>> {
   readonly catalog: Required<BillingProvider['catalog']>
-  readonly discounts: Required<NonNullable<BillingProvider['discounts']>>
+  readonly discounts: BillingProvider['discounts']
 }
 
 const tagged = (key: string | null, metadata?: Raw): Raw => ({ ...metadata, ...(key ? { key } : {}), managedBy: MANAGED_BY })
@@ -58,6 +58,7 @@ function discountBody(discount: DiscountWrite): Raw {
     starts_at: isoOf(discount.startsAt),
     ends_at: isoOf(discount.endsAt),
     max_redemptions: discount.maxRedemptions,
+    max_redemptions_per_customer: discount.perCustomer,
     products: discount.productIds,
   }
 }
@@ -83,10 +84,6 @@ export function polarCatalog(call: ProviderCall): PolarCatalog {
     return organization
   }
   const writeFeature = async (operation: string, method: 'POST' | 'PATCH', path: string, body: Raw) => readAs(operation, polarFeature(await call(operation, { method, path, body })))
-  const limitRequest = async (operation: string, discountId: string, request: { method: 'GET' } | { method: 'PATCH', body: Raw }) => {
-    const discount = await call<Raw>(operation, { ...request, path: `discounts/${id(discountId)}` })
-    return num(discount?.max_redemptions_per_customer)
-  }
 
   return {
     catalog: {
@@ -165,11 +162,14 @@ export function polarCatalog(call: ProviderCall): PolarCatalog {
           : await call('discount creation', { method: 'POST', path: 'discounts/', body: newDiscountBody(discount) })
         return readAs('discount write', polarDiscount(answer))
       },
-      archive: async (discountId) => {
+      remove: async (discountId) => {
         await call('discount removal', { method: 'DELETE', path: `discounts/${id(discountId)}` })
       },
-      customerLimit: discountId => limitRequest('discount limit read', discountId, { method: 'GET' }),
-      setCustomerLimit: (discountId, limit) => limitRequest('discount limit update', discountId, { method: 'PATCH', body: { max_redemptions_per_customer: limit } }),
+      // Tagged, so its key finds it no more. Whoever redeemed it keeps it for its duration.
+      retire: async ({ id: discountId, key, endsAt, metadata }) => {
+        const now = Date.now()
+        await call('discount retirement', { method: 'PATCH', path: `discounts/${id(discountId)}`, body: { ...(endsAt === null || endsAt > now ? { ends_at: isoOf(now) } : {}), code: null, metadata: tagged(key, { ...metadata, retired: true }) } })
+      },
     },
     account: {
       read: async () => readAs('organization read', polarAccount(await readOrganization())),

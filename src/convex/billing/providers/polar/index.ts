@@ -18,9 +18,8 @@ export { POLAR_READ_EVENTS } from './read.js'
 //   `sandbox-api.polar.sh` and `api.polar.sh`. Lists are pages
 //   (`page`, `limit`, `pagination.max_page`). Polar dates its API: every
 //   request names one version (version.ts), a webhook endpoint keeps the one
-//   it was made with, and every delivery says which (`api_version`:
-//   `2026-04` and `2026-10` on the sandbox). The fields read here are in
-//   both, and in `2027-01`.
+//   it was made with, and every delivery says which (`api_version`). The
+//   fields read here are the same in `2026-04`, `2026-10` and `2027-01`.
 // - Webhooks: Standard Webhooks, under either reading of the secret
 //   (webhook.ts). A delivery is `{ type, timestamp, data }`, `data` the
 //   object as the API returns it.
@@ -194,7 +193,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
     uncancelSubscription: subscriptionId => patchSubscription('uncancellation', subscriptionId, { cancel_at_period_end: false }),
     // At the period's end, until the date: Polar keeps the subscription `active` until the period is over.
     pauseSubscription: async (subscriptionId, options) => {
-      if (options?.until === undefined) throw new BillingUnsupportedError('polar', 'pause a subscription with no date', 'pass `until`: a pause on Polar ends on a date.')
+      if (options?.until === undefined) throw new BillingUnsupportedError('polar', 'pause a subscription with no date', 'pass `resumesAt`: a pause on Polar ends on a date.')
       return patchSubscription('pause', subscriptionId, { pause_at_period_end: true, resumes_at: new Date(options.until).toISOString() })
     },
     // Polar resumes only a paused subscription; one still running has its pause taken back.
@@ -245,8 +244,8 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
           id: readAs('webhook endpoint list', str(endpoint.id)),
           enabled: endpoint.enabled !== false,
           events: strs(endpoint.events),
-          // Polar shows a secret only as it makes one: a read answers an empty one, and none from 2027-01 on.
-          secret: str(endpoint.secret),
+          // Polar shows a secret only as it makes one.
+          secret: null,
           ...(wanted && olderVersion(endpoint.api_version, wanted) ? { outdated: { from: endpoint.api_version, to: wanted } } : {}),
         }
       },

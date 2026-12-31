@@ -165,6 +165,7 @@ export const EXPORT_LISTS = {
   },
   billingWithdrawals: { source: 'billingProofs', reads: ({ userId }) => [read('billingWithdrawals', rows => rows.withIndex('userId', q => q.eq('userId', userId)).order('desc'))] },
   // The recipient's own account and workspace ids are theirs, not the purchaser's, as the sent-gift listing keeps them.
+  billingCancellations: { source: 'billingProofs', reads: () => [], byAddress: email => [read('billingCancellations', rows => rows.withIndex('email', q => q.eq('email', email)).order('desc'))] },
   giftsBought: { source: 'gifts', reads: ({ userId }) => [read('billingGifts', rows => rows.withIndex('purchaserUserId_createdAt', q => q.eq('purchaserUserId', userId)).order('desc'), ({ discountId: _discount, claimedByUserId: _claimer, claimedEntityId: _claimed, claimingUserId: _claiming, claimingEntityId: _claimingEntity, ...row }) => exported(row))] },
   giftsReceived: { source: 'gifts', reads: () => [], byAddress: email => (['paid', 'claimed'] as const).map(status => read('billingGifts', rows => rows.withIndex('recipientEmail_status', q => q.eq('recipientEmail', email).eq('status', status)).order('desc'), giftReceived)) },
   // The content it reported in a click, the notices sent from its address, and the decisions on content it wrote.

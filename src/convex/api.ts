@@ -282,6 +282,8 @@ export const replayWebhook: PackagedApi['replayWebhook'] = /* @__PURE__ */ forwa
 export const replyToInbox: PackagedApi['replyToInbox'] = /* @__PURE__ */ forward('email', 'replyToInbox', 'action', 'public')
 /** `backend:reportContent`: a public mutation of admin, with the `admin.reports` key. */
 export const reportContent: PackagedApi['reportContent'] = /* @__PURE__ */ forward('admin', 'reportContent', 'mutation', 'public', 'admin.reports')
+/** `backend:requestCancellation`: a public action of billing, with the `billing` key. */
+export const requestCancellation: PackagedApi['requestCancellation'] = /* @__PURE__ */ forward('billing', 'requestCancellation', 'action', 'public', 'billing')
 /** `backend:rescheduleGift`: a public action of billing, with the `billing` key. */
 export const rescheduleGift: PackagedApi['rescheduleGift'] = /* @__PURE__ */ forward('billing', 'rescheduleGift', 'action', 'public', 'billing')
 /** `backend:resendGift`: a public action of billing, with the `billing` key. */

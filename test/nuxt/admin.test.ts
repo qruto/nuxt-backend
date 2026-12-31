@@ -1357,6 +1357,13 @@ describe('the Billing tab', () => {
       { entityId: 'org_1', subscriptionId: null, orderId: 'ord_2', userId: 'u1', plan: '60 coins', at: AT, refund: { amount: 1499, currency: 'eur', status: 'sent' } },
       { entityId: 'org_1', subscriptionId: null, orderId: 'ord_3', userId: 'u1', plan: '60 coins', at: AT, refund: { amount: null, currency: 'eur', status: 'open' } },
     ],
+    cancellations: [
+      { id: 'c_1', kind: 'ordinary', reason: null, name: 'Ada', email: 'ada@example.com', contract: 'Pro plan', endsOn: null, receivedAt: AT, entityId: 'org_1', subscriptionId: 'sub_1', plan: 'Pro', scheduled: true, endsAt: Date.UTC(2027, 1, 1), left: null },
+      { id: 'c_2', kind: 'cause', reason: 'Down for weeks', name: 'Ada', email: 'ada@example.com', contract: 'Pro plan', endsOn: null, receivedAt: AT, entityId: 'org_1', subscriptionId: 'sub_1', plan: 'Pro', scheduled: true, endsAt: null, left: 'cause' },
+      { id: 'c_3', kind: 'ordinary', reason: null, name: 'Mo', email: 'mo@example.com', contract: 'The old one', endsOn: '2027-06-30', receivedAt: AT, entityId: 'org_2', subscriptionId: 'sub_2', plan: 'Pro', scheduled: false, endsAt: null, left: 'later_end' },
+      { id: 'c_4', kind: 'ordinary', reason: null, name: 'Eve', email: 'eve@example.com', contract: 'Pro', endsOn: null, receivedAt: AT, entityId: null, subscriptionId: null, plan: null, scheduled: false, endsAt: null, left: 'no_plan' },
+      { id: 'c_5', kind: 'ordinary', reason: null, name: 'Lin', email: 'lin@example.com', contract: 'Pro', endsOn: null, receivedAt: AT, entityId: null, subscriptionId: null, plan: null, scheduled: false, endsAt: null, left: null },
+    ],
     consents: [{ entityId: 'org_1', subscriptionId: 'sub_1', userId: 'u1', plan: 'Pro', amount: 2900, currency: 'usd', interval: 'month', intervalCount: 1, termsVersion: '2026-10-01', startConsent: '2026-12-29', consentedAt: AT }],
   }
 
@@ -1389,17 +1396,32 @@ describe('the Billing tab', () => {
     wrapper.unmount()
   })
 
+  it('lists the cancellations from the cancel page: what was asked, the plan it was matched to, and what is left to do', async () => {
+    answers.set(key('billing:getAdminBilling', {}), records)
+    const wrapper = billingTab()
+    await flushPromises()
+    const rows = wrapper.findAll('[data-admin="billing-cancellations"] tbody tr').map(row => row.findAll('td').map(cell => cell.text().replace(/\s+/g, ' ')))
+    expect(rows).toEqual([
+      ['Ada ada@example.com', 'Pro plan', 'As soon as possible', 'Pro, ends on Feb 1, 2027 sub_1', 'Nothing'],
+      ['Ada ada@example.com', 'Pro plan For cause: Down for weeks', 'As soon as possible', 'Pro, ends with its period sub_1', 'Read their reason: the plan may end sooner'],
+      ['Mo mo@example.com', 'The old one', 'Jun 30, 2027', 'Pro, not canceled sub_2', 'End the plan on that day'],
+      ['Eve eve@example.com', 'Pro', 'As soon as possible', 'None found', 'Find the contract'],
+      ['Lin lin@example.com', 'Pro', 'As soon as possible', 'None found', 'In progress'],
+    ])
+    wrapper.unmount()
+  })
+
   it('narrows every list to one billing entity', async () => {
     vi.useFakeTimers()
     try {
       answers.set(key('billing:getAdminBilling', {}), records)
-      answers.set(key('billing:getAdminBilling', { entityId: 'org_9' }), { saveOffers: [], withdrawals: [], consents: [] })
+      answers.set(key('billing:getAdminBilling', { entityId: 'org_9' }), { saveOffers: [], withdrawals: [], cancellations: [], consents: [] })
       const wrapper = billingTab()
       await flushPromises()
       await wrapper.find('[data-admin="billing-filter"] input').setValue(' org_9 ')
       await vi.advanceTimersByTimeAsync(350)
       await flushPromises()
-      expect(wrapper.findAll('[data-admin="billing-empty"]').map(note => note.text())).toEqual(['No save offers yet.', 'No withdrawals.', 'No consent proofs yet.'])
+      expect(wrapper.findAll('[data-admin="billing-empty"]').map(note => note.text())).toEqual(['No save offers yet.', 'No withdrawals.', 'No cancellations.', 'No consent proofs yet.'])
       wrapper.unmount()
     }
     finally {

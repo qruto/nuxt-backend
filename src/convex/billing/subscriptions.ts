@@ -1,5 +1,5 @@
 import { type Auth, createFunctionHandle, makeFunctionReference } from 'convex/server'
-import { adapterCall, applyLifecycleChange, discountHolds, type LifecycleChange, notOffered, type ProductView, updatedAs } from './adapter.js'
+import { adapterCall, applyLifecycleChange, discountHolds, type LifecycleChange, type ProductView, updatedAs } from './adapter.js'
 import { RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
 import type { BillingSubscription } from './reads.js'
 import { BILLING_ACCESS, type BillingContext, resolveLimit, resolvePage } from './context.js'
@@ -40,12 +40,10 @@ export function createSubscriptions(
   /** Whether the backend keeps the plan changes that wait for the period's end (billing/pipeline/planned.ts), as the provider keeps none. */
   const backendPlans = !adapter.capabilities.scheduledChanges
 
-  /** The provider's discounts API, or the refusal where it has none. */
+  /** The provider's discounts, asked for `what`. */
   const discountApi = (what: string) => {
     requireProviderAccess(what)
-    const api = adapter.client().discounts
-    if (!api) throw notOffered(adapter.name, what)
-    return api
+    return adapter.client().discounts
   }
 
   const discounts: BillingDiscounts = {
@@ -62,7 +60,7 @@ export function createSubscriptions(
         ...(page < maxPage ? { nextCursor: String(page + 1) } : {}),
       }
     },
-    remove: discountId => adapterCall('discount deletion', () => discountApi('discount deletion').archive(discountId)),
+    remove: discountId => adapterCall('discount deletion', () => discountApi('discount deletion').remove(discountId)),
   }
 
   // --- Scheduled changes: what the synced subscriptions table does not carry ---
@@ -381,6 +379,22 @@ export function createSubscriptions(
     return changeSubscription(ctx, 'pause', options, { kind: 'pause', resumesAt: options.resumesAt?.getTime() ?? null })
   }
 
+  /**
+   * End an entity's subscription with its period, for a cancellation that
+   * came without a sign-in (`cancellation.ts`): nobody's caller rights are
+   * checked. The provider is asked first, so one already set to end, or a
+   * run whose answer was lost, asks nothing twice. When it ends; `null`
+   * for one that has ended.
+   */
+  const endWithPeriod = async (ctx: RunWriteCtx, entityId: string, subscription: BillingSubscription): Promise<{ endsAt: number | null } | null> => {
+    requireProviderAccess('cancellation')
+    const read = await adapterCall('cancellation', () => adapter.client().getSubscription(subscription.id))
+    if (read.status === 'ended') return null
+    if (read.cancelAtPeriodEnd) return { endsAt: read.currentPeriodEnd }
+    const { endsAt, currentPeriodEnd } = await applyChange(ctx, entityId, subscription, { kind: 'cancel', atPeriodEnd: true }, 'cancellation')
+    return { endsAt: endsAt ?? currentPeriodEnd }
+  }
+
   const resumeSubscription: BillingDomain['resumeSubscription'] = (ctx, options = {}) =>
     changeSubscription(ctx, 'resume', options, ({ status }) => ({ kind: 'resume', scheduled: status !== 'paused' }))
 
@@ -408,7 +422,7 @@ export function createSubscriptions(
     return applyChange(ctx, entityId, subscription, { kind: 'discount', discountId: found?.id ?? null }, 'discount change')
   }
 
-  return { hooks, discounts, applyDiscount, withChanges, waitsForPeriod, subscriptionToChange, resolveSubscription, changePlan, cancelSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }
+  return { hooks, discounts, applyDiscount, withChanges, waitsForPeriod, subscriptionToChange, resolveSubscription, changePlan, cancelSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription, endWithPeriod }
 }
 
 export type BillingSubscriptions = ReturnType<typeof createSubscriptions>

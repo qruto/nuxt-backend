@@ -1560,7 +1560,9 @@ describe('the outbox runner', () => {
     expect(activityOf('order.paid')).toBe('billing.order_paid')
     expect(activityOf('subscription.ended')).toBe('billing.subscription_revoked')
     expect(activityOf('subscription.resumed')).toBe('billing.subscription_updated')
-    expect(activityOf('order.dispute_won')).toBeNull()
+    expect(['order.disputed', 'order.dispute_won', 'order.dispute_lost'].map(activityOf)).toEqual(['billing.order_disputed', 'billing.dispute_won', 'billing.dispute_lost'])
+    // The order says it still counts: the trail has nothing to add.
+    expect(activityOf('order.refund_failed')).toBeNull()
   })
 })
 

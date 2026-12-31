@@ -121,40 +121,41 @@ describe('the catalog\'s discounts on a provider that holds them', () => {
     ...CATALOG,
     discounts: { stay: { name: 'Stay', percentOff: 30, duration: { months: 3 }, perCustomer: 1, startsAt: '2026-01-01', products: { plans: ['pro'], interval: 'month' } } },
   }
-  /** A provider with a discounts API in memory, whose every change makes a new object, as Stripe's does. */
-  function promoting() {
+  /** A provider with a discounts API in memory, whose every change makes a new object, as Stripe's does, and whose discounts take no `missing` term. */
+  function promoting(missing: BillingProvider['discounts']['missing'] = ['startsAt']) {
     const { client, writes } = fakeProvider()
     const held: HeldDiscount[] = []
-    const limits = new Map<string, number | null>()
-    const discounts: Required<NonNullable<BillingProvider['discounts']>> = {
+    const discounts: BillingProvider['discounts'] = {
       list: async () => [...held],
       upsert: async ({ id, metadata = {}, ...terms }) => {
         const before = held.find(discount => discount.id === id)
-        const made = { startsAt: null, endsAt: null, code: null, amountOff: null, percentOff: null, months: null, maxRedemptions: null, redemptions: 0, createdAt: 0, managed: true, ...before, ...terms, metadata, id: `coupon_${writes.length}` } as HeldDiscount
+        const made = { startsAt: null, endsAt: null, code: null, amountOff: null, percentOff: null, months: null, maxRedemptions: null, perCustomer: null, redemptions: 0, createdAt: 0, managed: true, ...before, ...terms, metadata, id: `coupon_${writes.length}` } as HeldDiscount
         if (before) held.splice(held.indexOf(before), 1)
         held.push(made)
         writes.push(`discount ${terms.key} ${made.id}`)
         return made
       },
-      archive: async () => {},
-      customerLimit: async id => limits.get(id) ?? null,
-      setCustomerLimit: async (id, limit) => (limits.set(id, limit), limit),
+      remove: async (id) => {
+        held.splice(held.findIndex(discount => discount.id === id), 1)
+        writes.push(`remove ${id}`)
+      },
+      missing,
     }
-    return { client: { ...client, discounts } as BillingProvider, writes, limits }
+    return { client: { ...client, discounts } as BillingProvider, writes }
   }
 
   /** The same provider at a later sync: the fake lists no product it made, so each write answers the id it had. */
   const keeping = (client: BillingProvider, ids: ProviderIds): BillingProvider => ({ ...client, catalog: { ...client.catalog, upsert: async product => ({ ...product, id: ids.products[product.key]!, archived: false }) as ProviderProduct } })
 
   it('makes them on the products\' ids, after the products, with the limit per customer, and records the id a change answers', async () => {
-    const { client, writes, limits } = promoting()
+    const { client, writes } = promoting()
     const first = await syncAdapterCatalog(PROMOTED, options('stripe'), client)
     const made = first.ids.discounts!.stay!
     expect(writes.at(-1)).toBe(`discount stay ${made.id}`)
     expect(made).toMatchObject({ name: 'Stay', percentOff: 30, duration: 'repeating', months: 3, productIds: [first.ids.products.pro] })
     // A start already past has no field at Stripe, and is no difference.
     expect(made).not.toHaveProperty('startsAt')
-    expect(limits.get(made.id)).toBe(1)
+    expect((await client.discounts.list())[0]).toMatchObject({ id: made.id, perCustomer: 1 })
     const ends: Catalog = { ...PROMOTED, discounts: { stay: { ...PROMOTED.discounts!.stay!, endsAt: '2030-01-01' } } }
     const second = await syncAdapterCatalog(ends, options('stripe', { previous: first.ids }), keeping(client, first.ids))
     const replaced = second.ids.discounts!.stay!
@@ -203,10 +204,46 @@ describe('the catalog\'s discounts on a provider that holds them', () => {
     await expect(syncAdapterCatalog(ended, options('stripe', { previous: running.ids }), client)).rejects.toThrow('retired: true')
   })
 
-  it('leaves them alone where the provider holds none', async () => {
-    const result = await syncAdapterCatalog(PROMOTED, options('dodo'), fakeProvider().client)
-    expect(result.ids).not.toHaveProperty('discounts')
-    expect(result.log.some(entry => entry.kind === 'discount')).toBe(false)
+  it('sends a later start where the provider takes one, and says what a provider has no limit for', async () => {
+    const later: Catalog = { ...PROMOTED, discounts: { stay: { ...PROMOTED.discounts!.stay!, startsAt: '2099-01-01T00:00:00.500Z' } } }
+    const dodo = promoting([])
+    const { ids, log } = await syncAdapterCatalog(later, options('dodo'), dodo.client)
+    expect(ids.discounts!.stay).toMatchObject({ startsAt: '2099-01-01T00:00:00.000Z' })
+    expect(log.filter(entry => entry.kind === 'discount').map(entry => entry.action)).toEqual(['created'])
+    const creem = promoting(['startsAt', 'perCustomer'])
+    await expect(syncAdapterCatalog(later, options('creem'), creem.client)).rejects.toThrow('creem starts one once it is made')
+    const without = await syncAdapterCatalog(PROMOTED, options('creem'), creem.client)
+    expect(without.log).toContainEqual({ action: 'warn', kind: 'discount', key: 'stay', note: expect.stringContaining('no limit per customer') })
+    expect((await creem.client.discounts.list())[0]!.perCustomer).toBeNull()
+    // Nothing the provider lacks is a difference at the next sync.
+    const again = await syncAdapterCatalog(PROMOTED, options('creem', { previous: without.ids }), keeping(creem.client, without.ids))
+    expect(again.log.filter(entry => entry.kind === 'discount').map(entry => entry.action)).toEqual(['warn', 'exists'])
+  })
+
+  it('takes a fixed amount in the one currency a provider sells in, and leaves out a discount for what it does not sell', async () => {
+    const two: Catalog = {
+      ...CATALOG,
+      currency: 'usd',
+      packs: { ...CATALOG.packs, euros: { name: 'Euros', price: { eur: 500 }, credits: { meter: 'credits', units: 100 } } },
+      discounts: {
+        five: { name: 'Five off', amountOff: { USD: 500, eur: 450 }, duration: 'once', products: { plans: ['pro'], interval: 'month' } },
+        abroad: { name: 'Abroad', amountOff: { eur: 100 }, duration: 'once', products: { packs: ['euros'] } },
+      },
+    }
+    const { client } = promoting([])
+    const { ids, log } = await syncAdapterCatalog(two, options('dodo'), client)
+    expect(ids.discounts).toEqual({ five: expect.objectContaining({ amountOff: { usd: 500 } }) })
+    expect(log).toContainEqual({ action: 'warn', kind: 'discount', key: 'abroad', note: 'is for nothing the provider sells: left out' })
+  })
+
+  it('deletes a retired one where the provider cannot keep it ended, and says so', async () => {
+    const { client, writes } = promoting()
+    const { ids } = await syncAdapterCatalog(PROMOTED, options('creem'), client)
+    const retired: Catalog = { ...PROMOTED, discounts: { stay: { ...PROMOTED.discounts!.stay!, retired: true } } }
+    const { ids: after, log } = await syncAdapterCatalog(retired, options('creem', { previous: ids }), keeping(client, ids))
+    expect(writes.at(-1)).toBe(`remove ${ids.discounts!.stay!.id}`)
+    expect(after).not.toHaveProperty('discounts')
+    expect(log).toContainEqual({ action: 'archived', kind: 'discount', key: 'stay', id: ids.discounts!.stay!.id, note: expect.stringMatching(/^deleted/) })
   })
 })
 
@@ -298,6 +335,18 @@ describe('syncAdapterCatalog', () => {
     const { client, writes } = fakeProvider()
     await expect(syncAdapterCatalog(CATALOG, options('stripe', { adopt: { pro: 'prod_typo' } }), client)).rejects.toThrow('stripe lists no product to adopt for pro=prod_typo, so nothing was written. It takes a price id (price_…), not the product\'s (prod_…)')
     expect(writes).toEqual([])
+  })
+
+  it('leaves a product billed in another period alone, and refuses one that stands for a catalog key', async () => {
+    const quarterly: ProviderProduct = { id: 'prod_quarter', key: null, name: 'Support', archived: false, interval: null, otherPeriod: 'every three months', prices: [{ currency: 'usd', amount: 9000 }], trialDays: null }
+    const beside = fakeProvider([quarterly])
+    expect((await syncAdapterCatalog(CATALOG, options('creem'), beside.client)).log.every(entry => entry.action === 'created')).toBe(true)
+    // By the catalog's key, or adopted: it would charge the monthly price every three months.
+    for (const [held, adopt] of [[{ ...quarterly, key: 'pro' }, {}], [quarterly, { pro: 'prod_quarter' }]] as const) {
+      const { client, writes } = fakeProvider([held])
+      await expect(syncAdapterCatalog(CATALOG, options('creem', { adopt }), client)).rejects.toThrow('pro is prod_quarter there, billed every three months (creem)')
+      expect(writes).toEqual([])
+    }
   })
 
   it('refuses a plan and a pack of one key: a checkout of the plan would sell the pack', async () => {

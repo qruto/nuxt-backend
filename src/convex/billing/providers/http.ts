@@ -1,5 +1,5 @@
 import { markRateLimited } from '../rate-limit.js'
-import type { BillingProviderOptions, CheckoutInput } from './provider.js'
+import type { BillingProviderOptions, CheckoutInput, ProviderProduct } from './provider.js'
 import { type BillingProviderName, ProviderAnswerError, BillingHttpError } from './types.js'
 
 // The one HTTP path every commerce adapter calls its provider through, and
@@ -351,6 +351,14 @@ export function millis(value: unknown, unit: 'seconds' | 'iso' = 'iso'): number 
 
 /** The providers' words for a subscription whose first payment never went through: it waits for one (Polar's and Stripe's `incomplete`, Dodo's `pending`), or was given up. */
 const NEVER_STARTED: ReadonlySet<unknown> = new Set(['incomplete', 'incomplete_expired', 'pending', 'failed'])
+
+/** How often a price is billed, from its unit and how many of them: `interval` for each month or year, `otherPeriod` for the rest, such as every 3 months. */
+export function billedEvery(unit: string | null, count: number | null): Pick<ProviderProduct, 'interval' | 'otherPeriod'> {
+  const every = unit?.toLowerCase()
+  if (!every) return { interval: null }
+  if (count !== null && count !== 1) return { interval: null, otherPeriod: `every ${count} ${every}s` }
+  return every === 'month' || every === 'year' ? { interval: every } : { interval: null, otherPeriod: `every ${every}` }
+}
 
 /**
  * The trial's end a subscription is read with: `null` for one that never

@@ -383,6 +383,7 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
 
   // The opt-in setups, on the principal's seeded things (seedOptIn).
   'backend:reportContent': owned => ({ subject: { table: 'strips', id: owned.optIn!.stripId }, reason: 'abuse' }),
+  'backend:requestCancellation': () => ({ kind: 'ordinary', name: 'Probe', email: 'canceller@example.com', contract: 'Probe.' }),
   'backend:sendNotice': () => ({ url: `${SITE}/strips/probe`, reason: 'illegal', details: 'Probe.', name: 'Probe', email: 'notifier@example.com', goodFaith: true }),
   'backend:getAppeal': owned => ({ token: owned.optIn!.appealToken }),
   'backend:appealDecision': owned => ({ token: owned.optIn!.appealToken, text: 'Probe.' }),
@@ -437,6 +438,8 @@ const SPENDS_LATER: Record<string, readonly string[]> = {
   'backend:acceptSaveOffer': ['billingSync'],
   'backend:withdraw': ['billingSync'],
   'backend:replyToInbox': ['admin'],
+  // The scaffold's cancel page is off, which is said first. The commerce suites spend them.
+  'backend:requestCancellation': ['cancellation', 'cancellationGlobal'],
 }
 
 /** The codes that refuse a caller: who they are, not what they sent. */

@@ -613,7 +613,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "8d49614b92e13c35",
-      "returns": "b468029ed2dfb1a3",
+      "returns": "cd934290e3ccd7b4",
       "policy": {
         "access": "admin"
       },
@@ -762,7 +762,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "a8466f827202adde",
+      "returns": "dc3b3d275da62f2a",
       "policy": {
         "access": "user",
         "entity": "read"
@@ -968,7 +968,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "d79be52005dcce59",
-      "returns": "67007bce7a655efb",
+      "returns": "97526f85e42ed689",
       "policy": {
         "access": "public"
       },
@@ -1093,7 +1093,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "75562ecc76cd2962",
+      "returns": "4dc059e518cbe8a2",
       "policy": {
         "access": "user",
         "entity": "manage",
@@ -1658,6 +1658,18 @@
         "sensitive": true
       },
       "needs": "admin.reports"
+    },
+    {
+      "name": "requestCancellation",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "7093710fed99f8f1",
+      "returns": "992459288a397a71",
+      "policy": {
+        "access": "public"
+      },
+      "needs": "billing"
     },
     {
       "name": "rescheduleGift",

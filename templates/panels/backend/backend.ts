@@ -180,15 +180,16 @@ export const backend = defineBackend({
   // product sells one currency (Stripe, Dodo, Creem), only the catalog's own
   // prices are sold, and the pricing page offers no other.
   // `lifecycle` turns on what a provider leaves to the app: the EU withdrawal
-  // button in the settings, an email before a year renews, and one offer to
-  // someone who cancels, by the reason they give. An offer the provider
-  // can't make (Polar alone pauses and discounts) is never shown.
+  // button in the settings, an email before a year renews, the cancel page
+  // Germany asks for, and one offer to someone who cancels in the settings, by
+  // the reason they give. An offer the provider can't make is never shown.
   billing: {
     catalog,
     products,
     lifecycle: {
       withdrawal: true,
       renewalReminders: true,
+      cancelPage: true,
       saveOffers: { too_expensive: { discount: 'stay30' }, unused: { pause: { months: 2 } } },
     },
   },

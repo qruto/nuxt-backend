@@ -564,6 +564,9 @@ interface EmailTemplates {
   // The receipt of an EU withdrawal
   withdrawalReceipt: (data: WithdrawalReceiptEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   withdrawalRefundDue: (data: WithdrawalRefundDueEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
+  // The confirmation of a cancellation sent through the `cancel` page
+  cancellationReceipt: (data: CancellationReceiptEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
+  cancellationLeft: (data: CancellationLeftEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   // The confirmation of a purchase whose checkout recorded a `digitalConsent`
   purchaseConfirmation: (data: PurchaseConfirmationEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   // Sent once to a person whose sign-in code checked while the app is in early access

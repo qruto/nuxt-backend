@@ -4691,6 +4691,95 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    cancellations: {
+      get: FunctionReference<
+        "query",
+        "internal",
+        { id: string },
+        {
+          contract: string;
+          email: string;
+          endsAt?: number;
+          endsOn?: string;
+          entityId?: string;
+          id: string;
+          kind: "ordinary" | "cause";
+          left?:
+            "no_plan" | "several_plans" | "later_end" | "cause" | "refused";
+          locale?: string;
+          name: string;
+          productId?: string;
+          reason?: string;
+          receivedAt: number;
+          scheduled?: boolean;
+          settledAt?: number;
+          subscriptionId?: string;
+          userId?: string;
+        } | null,
+        Name
+      >;
+      latest: FunctionReference<
+        "query",
+        "internal",
+        { entityId?: string },
+        Array<{
+          contract: string;
+          email: string;
+          endsAt?: number;
+          endsOn?: string;
+          entityId?: string;
+          id: string;
+          kind: "ordinary" | "cause";
+          left?:
+            "no_plan" | "several_plans" | "later_end" | "cause" | "refused";
+          locale?: string;
+          name: string;
+          productId?: string;
+          reason?: string;
+          receivedAt: number;
+          scheduled?: boolean;
+          settledAt?: number;
+          subscriptionId?: string;
+          userId?: string;
+        }>,
+        Name
+      >;
+      leftToTeam: FunctionReference<"mutation", "internal", {}, null, Name>;
+      receive: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          contract: string;
+          email: string;
+          endsOn?: string;
+          kind: "ordinary" | "cause";
+          locale?: string;
+          name: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          reason?: string;
+          runEffects?: string;
+        },
+        number,
+        Name
+      >;
+      settle: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          endsAt?: number;
+          entityId?: string;
+          id: string;
+          left?:
+            "no_plan" | "several_plans" | "later_end" | "cause" | "refused";
+          productId?: string;
+          scheduled?: boolean;
+          subscriptionId?: string;
+          userId?: string;
+        },
+        null,
+        Name
+      >;
+    };
     consents: {
       history: FunctionReference<
         "query",

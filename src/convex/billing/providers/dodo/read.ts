@@ -1,4 +1,4 @@
-import { cancelReasonOf, claimOf, loggableId, millis, num, str, stringMetadata, trialEndOf } from '../http.js'
+import { billedEvery, cancelReasonOf, claimOf, loggableId, millis, num, str, stringMetadata, trialEndOf } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
 import type { ProviderEvent, ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
@@ -295,13 +295,13 @@ export function readDodoProduct(value: unknown): ProviderProduct | null {
   const price = raw(data.price_detail) ?? raw(data.price)
   const amount = num(price?.price)
   const currency = str(price?.currency)
-  const every = price?.type === 'recurring_price' && price.payment_frequency_count === 1 ? str(price.payment_frequency_interval)?.toLowerCase() : undefined
+  const every = price?.type === 'recurring_price' ? str(price.payment_frequency_interval) : null
   return {
     id,
     key: stringMetadata(data.metadata).key ?? null,
     name,
     archived: false,
-    interval: every === 'month' || every === 'year' ? every : null,
+    ...billedEvery(every, num(price?.payment_frequency_count)),
     prices: amount !== null && currency ? [{ currency: currency.toLowerCase(), amount }] : [],
     trialDays: num(price?.trial_period_days) || null,
   }

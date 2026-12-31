@@ -28,7 +28,7 @@ afterEach(() => {
 
 describe('setupRateLimiter', () => {
   it('seeds only limits with a real consumer (no dead password/sign-in limits)', () => {
-    expect(Object.keys(DEFAULT_LIMITS)).toEqual(['emailOtp', 'emailOtpClient', 'emailOtpGlobal', 'emailOtpAttempt', 'emailChange', 'billingSync', 'ai', 'aiBudget', 'aiGlobal', 'admin', 'invitation', 'invitationGlobal', 'workspaceCreate', 'accountDelete', 'passkeySignIn', 'passkeySignInGlobal', 'signUpOtpGlobal', 'inviteCheck', 'inviteCheckGlobal', 'waitlistJoin', 'waitlistJoinGlobal', 'contact', 'contactGlobal', 'inboundMail', 'inboundMailRecipient', 'inboundMailGlobal', 'report', 'reportGlobal', 'reportAnonymousGlobal', 'write', 'upload', 'apiKey', 'apiWorkspace', 'apiKeyCreate', 'agentRequest', 'agentCall'])
+    expect(Object.keys(DEFAULT_LIMITS)).toEqual(['emailOtp', 'emailOtpClient', 'emailOtpGlobal', 'emailOtpAttempt', 'emailChange', 'billingSync', 'ai', 'aiBudget', 'aiGlobal', 'admin', 'invitation', 'invitationGlobal', 'workspaceCreate', 'accountDelete', 'passkeySignIn', 'passkeySignInGlobal', 'signUpOtpGlobal', 'inviteCheck', 'inviteCheckGlobal', 'waitlistJoin', 'waitlistJoinGlobal', 'contact', 'contactGlobal', 'inboundMail', 'inboundMailRecipient', 'inboundMailGlobal', 'report', 'reportGlobal', 'reportAnonymousGlobal', 'cancellation', 'cancellationGlobal', 'write', 'upload', 'apiKey', 'apiWorkspace', 'apiKeyCreate', 'agentRequest', 'agentCall'])
     expect(DEFAULT_LIMITS.emailOtp).toMatchObject({ kind: 'token bucket' })
     // One visitor's share of the ceiling below: well under it.
     expect(DEFAULT_LIMITS.emailOtpClient).toMatchObject({ kind: 'token bucket', rate: 60, period: 60 * 60 * 1000, capacity: 30 })

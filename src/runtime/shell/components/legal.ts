@@ -2,7 +2,7 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type Ref } from 'vue'
 import { useFetch, useRuntimeConfig } from '#imports'
 import { HEALTH_ROUTE } from '../../../convex/core/constants'
-import { BROWSER_STORAGE, browserStorageInUse, BUCKETS, capabilityInUse, dataMap, type DataMapGroup, type InUse, isMerchantName, LEGAL_PAGE_KEYS, type LegalDetails, type LegalPageKey, MERCHANTS, purposesInUse, SUBPROCESSORS, subprocessorsInUse } from '../../../convex/auth/account/legal'
+import { BROWSER_STORAGE, browserStorageInUse, BUCKETS, capabilityInUse, dataMap, type DataMapGroup, type InUse, isMerchantName, LEGAL_PAGE_KEYS, neededLegalKeys, type LegalDetails, type LegalPageKey, MERCHANTS, purposesInUse, SUBPROCESSORS, subprocessorsInUse } from '../../../convex/auth/account/legal'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
@@ -35,8 +35,11 @@ interface Health {
 /** The details a page shows, in the order it shows them. */
 const DETAIL_KEYS = ['company', 'address', 'contact', 'dpo', 'registration', 'vat', 'phone', 'director', 'capital'] as const satisfies ReadonlyArray<keyof LegalDetails>
 
-/** The details a page names as missing in development: the ones every page needs. */
-const NEEDED_KEYS = ['company', 'address', 'contact'] as const satisfies ReadonlyArray<keyof LegalDetails>
+/** Whether app config sets a `legal` key, a nested one by its path: some text, or a list with some. */
+function isSet(legal: unknown, key: string): boolean {
+  const value = key.split('.').reduce<unknown>((at, name) => (at as Record<string, unknown> | undefined)?.[name], legal)
+  return [value].flat().some(text => typeof text === 'string' && text.trim() !== '')
+}
 
 /** A processor as a page lists it. */
 export interface LegalProcessor {
@@ -113,17 +116,7 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
   /** The app as the pages name it: the brand, else "this app". */
   const app = computed(() => config.brand?.name || labels.t('thisApp'))
   /** The `appConfig.backend.legal` keys still unset that this page would show. */
-  const missing = computed(() => {
-    if (page === 'subprocessors') return []
-    const keys: string[] = NEEDED_KEYS.filter(key => !details.value[key])
-    // A host that takes reports names its points of contact under the Digital Services Act (Art. 11 and 12), with their languages.
-    if (page === 'terms' && paths.report.value) {
-      const points = config.legal?.contactPoints
-      if (!points?.authorities?.trim()) keys.push('contactPoints.authorities')
-      if (!points?.languages?.some(code => code.trim())) keys.push('contactPoints.languages')
-    }
-    return keys
-  })
+  const missing = computed(() => neededLegalKeys(page, Boolean(paths.report.value)).filter(key => !isSet(config.legal, key)))
 
   const groups: ComputedRef<DataMapGroup[]> = computed(() => dataMap(inUse))
   // An app on another host names it, where it runs the app and its agreement, in place of Vercel's row.
@@ -189,6 +182,7 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
     security: usePagePath('security'),
     profile: usePagePath('profile'),
     report: usePagePath('report'),
+    cancel: usePagePath('cancel'),
   }
   /** The other legal pages the app serves, for the links under each. */
   const links = computed<LegalLink[]>(() => LEGAL_PAGE_KEYS.filter(key => key !== page).flatMap((key) => {

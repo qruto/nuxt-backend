@@ -103,7 +103,7 @@ export interface LedgerEventKit {
   customers: Pick<BillingCustomers, 'recordTrial'>
   freePlan: BillingFreePlan
   gifts: Pick<BillingGifts, 'ledgerOrderPaid' | 'ledgerOrderReversed' | 'ledgerRefundFailed' | 'passes' | 'owned'>
-  lifecycle: Pick<BillingLifecycleOps, 'confirmConsent' | 'confirmPurchase' | 'remindRenewal' | 'softOptIn' | 'abandonCheckout'>
+  lifecycle: Pick<BillingLifecycleOps, 'confirmConsent' | 'confirmPurchase' | 'remindRenewal' | 'softOptIn' | 'abandonCheckout' | 'cancellations'>
   referralOrders: RewardOrders
   hook: BillingEventHook | undefined
   /** Refunds an order: a second plan's, which the package ends by itself, or a second payment for what is owned already. */
@@ -157,6 +157,8 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     return interval ? { interval } : {}
   }
 
+  /** The entry of money that went back, or may: what this effect took of the order. */
+  const reversed = (effect: PendingEffect, { order }: EffectRecords) => order && { targetId: order.orderId, data: { amount: effect.data.amount, currency: order.currency } }
   /**
    * The activity trail's entry of each type, from the effect and its records:
    * `null` for none (an order of nothing, a record that is gone).
@@ -166,9 +168,13 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       ? { targetId: order.orderId, data: { amount: order.amount, currency: order.currency, ...intervalOf(subscription?.productId) } }
       : null,
     // What this refund took back: the order's `refundedAmount` counts every other part too.
-    'billing.order_refunded': (effect, { order, refund }) => order && refund
-      ? { targetId: order.orderId, data: { amount: effect.data.amount, currency: order.currency }, ...(refund.requestedBy === undefined ? {} : { actor: { userId: refund.requestedBy } }) }
-      : null,
+    'billing.order_refunded': (effect, records) => {
+      const entry = records.refund && reversed(effect, records)
+      return entry && { ...entry, ...(records.refund?.requestedBy === undefined ? {} : { actor: { userId: records.refund.requestedBy } }) }
+    },
+    'billing.order_disputed': reversed,
+    'billing.dispute_won': reversed,
+    'billing.dispute_lost': reversed,
     // A trial runs from its first period's start, which the provider dates: the row itself may be stored later.
     'billing.subscription_created': (effect, { subscription }, productId) => ({ targetId: effect.subscriptionId ?? '', data: { productId, ...intervalOf(productId), ...trialOf(subscription) } }),
     'billing.subscription_updated': (effect, _records, productId) => ({ targetId: effect.subscriptionId ?? '', data: { productId, status: String(effect.data.status ?? 'unknown') } }),
@@ -437,6 +443,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       'order.dispute_won': { owned: bind(followOwned) },
       'order.refund_failed': { refundFailed: bind(noteRefundFailed), owned: bind(followOwned) },
       'checkout.abandoned': { abandoned: bind(abandonCheckout) },
+      'cancellation.received': Object.fromEntries(Object.entries(kit.lifecycle.cancellations.steps).map(([name, handler]) => [name, bind(handler)])),
       '*': { activity: bind(recordActivity), hook: bind(callHook) },
     }
   }

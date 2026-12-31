@@ -200,6 +200,7 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 | `acceptInvitation` | `/accept-invitation` | Where an invited person accepts a workspace invitation (private). |
 | `accessibility` | `/legal/accessibility` | The accessibility statement (public): the standard the app follows, how it is checked, and where to report a barrier. |
 | `admin` | `/admin` | The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone who is not an administrator). |
+| `cancel` | `/cancel` | The cancellation form German consumer law asks for (§ 312k BGB), open without signing in: link it from every page as "Verträge hier kündigen". |
 | `connect` | `/connect` | Where a person allows an AI assistant or refuses it: the assistant sends them here (private, and only in an app whose backend has `agents`). |
 | `connectedApps` | `/connected-apps` | The AI assistants a person connected, each with a button that ends its access, and the address to connect one more (private, and only in an app whose backend has `agents`). |
 | `gifts` | `/gifts` | The gifts a person sent and received, with resend, change, cancel and claim (private). |
@@ -241,7 +242,7 @@ Types: `AccessDeniedData`, `PageAccessRules`, `AdminTabMeta`, `ModuleOptions`.
 | `verifyHuman()` | Check that a call comes from a person, in a function of your own: a waitlist join, a contact form, a referral claim, any call that reaches the deployment over the live connection and never through the app's server. |
 | `checkIn()` | Check a scheduled job in to its monitor, from an action: the job named `send weekly digest` checks in to `send-weekly-digest`. |
 | `reportError()` | Report an error to the monitoring service, from an action. |
-| `DEFAULT_LIMITS` | The package's default rate limits — `emailOtp`, `emailOtpGlobal`, `emailOtpAttempt`, `emailChange`, `billingSync`, `ai`, `aiBudget`, `aiGlobal`, `admin`, `invitation`, `invitationGlobal`, `workspaceCreate`, `accountDelete`, `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`, `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`, `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`, `reportAnonymousGlobal`, `write`, `upload`, `apiKey`, `apiWorkspace`, `apiKeyCreate`, `agentRequest` and `agentCall` — guarding the flows the package itself drives. |
+| `DEFAULT_LIMITS` | The package's default rate limits — `emailOtp`, `emailOtpGlobal`, `emailOtpAttempt`, `emailChange`, `billingSync`, `ai`, `aiBudget`, `aiGlobal`, `admin`, `invitation`, `invitationGlobal`, `workspaceCreate`, `accountDelete`, `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`, `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`, `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`, `reportAnonymousGlobal`, `cancellation`, `cancellationGlobal`, `write`, `upload`, `apiKey`, `apiWorkspace`, `apiKeyCreate`, `agentRequest` and `agentCall` — guarding the flows the package itself drives. |
 | `DAY` | Re-exported from `@convex-dev/rate-limiter`. |
 | `HOUR` | Re-exported from `@convex-dev/rate-limiter`. |
 | `MINUTE` | Re-exported from `@convex-dev/rate-limiter`. |
@@ -393,6 +394,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `replayWebhook` | `backend:replayWebhook`: a public action of webhooks. |
 | `replyToInbox` | `backend:replyToInbox`: a public action of email. |
 | `reportContent` | `backend:reportContent`: a public mutation of admin, with the `admin.reports` key. |
+| `requestCancellation` | `backend:requestCancellation`: a public action of billing, with the `billing` key. |
 | `rescheduleGift` | `backend:rescheduleGift`: a public action of billing, with the `billing` key. |
 | `resendGift` | `backend:resendGift`: a public action of billing, with the `billing` key. |
 | `resolveReferral` | `backend:resolveReferral`: a public mutation of referrals, with the `referrals` key. |
@@ -908,6 +910,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `site-gated-page` | auth | Gated pages |
 | `site-auth-proxy` | auth | Sign-in proxy |
 | `consent-urls` | auth | Consent documents |
+| `legal-details` | auth | Legal details |
 | `admin-bootstrap` | auth | First administrator |
 | `account-deletions` | auth | Account deletions |
 | `page-paths` | auth | Page paths |

@@ -129,7 +129,8 @@ export const BILLING_DELETION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 /**
  * California's automatic renewal law: the proof of a renewing
  * subscription's consent is kept three years, or one year after the
- * contract ended where that is later. A withdrawal's record is kept three.
+ * contract ended where that is later. A withdrawal's record is kept three,
+ * and so is a cancellation from the cancel page.
  */
 export const RENEWAL_CONSENT_RETENTION_MS = 3 * 365 * 24 * 60 * 60 * 1000
 export const ENDED_CONTRACT_RETENTION_MS = 365 * 24 * 60 * 60 * 1000
@@ -441,7 +442,7 @@ export const MAINTENANCE_TASKS = {
   // The billing lifecycle's records, each past its own window: consent
   // proofs three years after the consent or one after the contract ended,
   // the later of the two (two days for a checkout that started nothing),
-  // withdrawals three years, save offers and once-marks two.
+  // withdrawals and cancellations three years, save offers and once-marks two.
   billingConsents: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'billingRenewalConsents', [
     ctx.db.query('billingRenewalConsents').withIndex('consentedAt_createdAt', q => q.eq('consentedAt', undefined).lt('createdAt', startedAt - UNCONFIRMED_CONSENT_RETENTION_MS)),
     ctx.db.query('billingRenewalConsents').withIndex('keepUntil_consentedAt', q => q.eq('keepUntil', undefined).gt('consentedAt', 0).lt('consentedAt', startedAt - RENEWAL_CONSENT_RETENTION_MS)),
@@ -450,6 +451,9 @@ export const MAINTENANCE_TASKS = {
 
   billingWithdrawals: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'billingWithdrawals', [ctx.db.query('billingWithdrawals')
     .withIndex('at', q => q.lt('at', startedAt - RENEWAL_CONSENT_RETENTION_MS))]),
+
+  billingCancellations: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'billingCancellations', [ctx.db.query('billingCancellations')
+    .withIndex('receivedAt', q => q.lt('receivedAt', startedAt - RENEWAL_CONSENT_RETENTION_MS))]),
 
   billingSaveOffers: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'billingSaveOffers', [ctx.db.query('billingSaveOffers')
     .withIndex('madeAt', q => q.lt('madeAt', startedAt - LIFECYCLE_RECORD_RETENTION_MS))]),

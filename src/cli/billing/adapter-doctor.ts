@@ -1,8 +1,8 @@
-import { type Catalog, isFreePlan, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
+import { type Catalog, discountProductKeys, isFreePlan, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
+import { adapterProducts } from './adapter-sync'
 import { meterUsageFindings } from './doctor'
-import { BILLING_CAPABILITIES } from '../../convex/billing/providers/capabilities'
 import { billingProviderName } from '../../convex/billing/providers/index'
-import { keyMismatch } from '../../convex/billing/providers/keys'
+import { ID_SHAPE, keyMismatch } from '../../convex/billing/providers/keys'
 import type { BillingProviderName } from '../../convex/billing/providers/types'
 import { finding, type PreflightFinding } from '../../diagnostics/findings'
 import { loadGenerated } from './generated'
@@ -30,14 +30,6 @@ const FAILED_PAYMENT_EMAILS: Record<AdapterName, string> = {
   stripe: 'Turn on "Send emails when card payments fail" in Stripe\'s dashboard, under Billing, Revenue recovery, Emails.',
   dodo: 'Turn on Subscription Dunning in Dodo\'s dashboard, under Settings, Recovery: it is off until you do.',
   creem: 'Ask Creem\'s support whether it sends them for your store: its documentation names no switch. If not, send your own from the `billing:event` hook.',
-}
-
-/** What an id at each provider looks like: a Stripe price, a Dodo or a Creem product. */
-export const ID_SHAPE: Record<BillingProviderName, { shaped: (id: string) => boolean, what: string }> = {
-  polar: { shaped: id => /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(id), what: 'a product id (a UUID)' },
-  stripe: { shaped: id => id.startsWith('price_'), what: 'a price id (price_…), not the product\'s (prod_…)' },
-  dodo: { shaped: id => id.startsWith('pdt_'), what: 'a product id (pdt_…)' },
-  creem: { shaped: id => id.startsWith('prod_'), what: 'a product id (prod_…)' },
 }
 
 /** The catalog keys whose id is not shaped as the provider's, each with its id. */
@@ -83,23 +75,17 @@ export function adapterTokenFindings(name: AdapterName, token: string | undefine
     : `Put the ${key} in .env.local and run \`npx nuxt-backend env push --force BILLING_ACCESS_TOKEN\`.`)]
 }
 
-/** The catalog's running promotions a checkout could not apply: not synced yet where the provider takes them, not sold where it takes none. */
+/** The catalog's running promotions a checkout could not apply: not synced yet. */
 async function promotionFindings(rootDir: string, catalog: Catalog, name: AdapterName, environment: 'sandbox' | 'production'): Promise<PreflightFinding[]> {
   const label = PROVIDER_LABEL[name]
   const promotions = Object.entries(catalog.discounts ?? {}).filter(([, discount]) => !discount.retired).map(([key]) => key)
   if (promotions.length === 0) return []
-  if (BILLING_CAPABILITIES[name].discounts !== 'catalog') {
-    return [finding(
-      'billing-adapter-promotions',
-      'warn',
-      `${label} takes no promotion from the catalog (${promotions.join(', ')}): a checkout that names one is refused, and the pricing page offers none.`,
-      `Create the codes in ${label}'s dashboard instead: a checkout takes one as \`discountCode\`.`,
-    )]
-  }
   const synced = await loadGenerated(rootDir).then(map => map[environment]?.[name]?.discounts ?? {}, () => ({}))
-  // One that ended before it was made is left out by the sync too.
+  // The sync leaves out one that ended before it was made, and one for nothing the provider sells.
   const ended = (key: string) => new Date(catalog.discounts?.[key]?.endsAt ?? Number.NaN).getTime() <= Date.now()
-  const missing = promotions.filter(key => !Object.hasOwn(synced, key) && !ended(key))
+  const sold = new Set(adapterProducts(catalog, name).map(product => product.key))
+  const sells = (key: string) => discountProductKeys(catalog.discounts![key]!, catalog).some(product => sold.has(product))
+  const missing = promotions.filter(key => !Object.hasOwn(synced, key) && !ended(key) && sells(key))
   if (missing.length === 0) return []
   return [finding(
     'billing-adapter-promotions',
@@ -114,9 +100,8 @@ async function promotionFindings(rootDir: string, catalog: Catalog, name: Adapte
  * Creem: Polar's organization checks do not apply, and what decides a sale
  * is the catalog with the ids `billing sync` wrote to `billing.generated.ts`. Each paid plan price and pack
  * has an id in the environment billed, shaped as the provider's; the token
- * is the environment's; the catalog's promotions have their ids where the
- * provider takes them (Stripe), and are named as not sold where it does not,
- * as a plan's usage prices, which are Polar's, are. Under --prod neither local check runs: the
+ * is the environment's; the catalog's promotions have their ids; and a
+ * plan's usage prices, which are Polar's, are named as not sold. Under --prod neither local check runs: the
  * production checks read production's ids, and the shell's key.
  *
  * @internal

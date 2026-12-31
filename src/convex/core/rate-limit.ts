@@ -16,8 +16,9 @@ export interface RateLimiterComponents {
  * `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`,
  * `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`,
  * `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`,
- * `reportAnonymousGlobal`, `write`, `upload`, `apiKey`, `apiWorkspace`,
- * `apiKeyCreate`, `agentRequest` and `agentCall` —
+ * `reportAnonymousGlobal`, `cancellation`, `cancellationGlobal`, `write`,
+ * `upload`, `apiKey`, `apiWorkspace`, `apiKeyCreate`, `agentRequest` and
+ * `agentCall` —
  * guarding the flows the package itself drives.
  * Keyed per email/entity/caller at the call site (e.g. `limit(ctx,
  * 'emailOtp', { key: hash })`); the `*Global` ones are unkeyed. Extend or
@@ -313,6 +314,13 @@ export const DEFAULT_LIMITS = {
    * to remove an intimate image among them.
    */
   reportAnonymousGlobal: { kind: 'fixed window', rate: 500, period: HOUR },
+  /**
+   * Cancellations through the public `cancel` page, per mailbox (`me+1@`
+   * counts as `me@`): each sends that mailbox a confirmation.
+   */
+  cancellation: { kind: 'fixed window', rate: 5, period: HOUR },
+  /** Cancellations through the `cancel` page across the whole deployment: the ceiling behind {@link DEFAULT_LIMITS.cancellation}. */
+  cancellationGlobal: { kind: 'fixed window', rate: 500, period: HOUR },
 
   /**
    * Signed-in writes, per account. Every mutation and action of the `user` and

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { keepsPlan } from '../../src/convex/billing/pipeline/apply'
 import { createStripeProvider, STRIPE_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/stripe/index'
+import { billedEvery } from '../../src/convex/billing/providers/http'
 import { everyPage } from '../../src/convex/billing/providers/listing'
 import { heldPriceChange, stripeCancellationDetails, stripeChangePhases, stripeCheckoutForm } from '../../src/convex/billing/providers/stripe/forms'
 import { stripeDisputeOf, stripeOrderOfInvoice, stripeOrderOfSession, stripeProductOf, stripeRefundOf, stripeSubscriptionOf } from '../../src/convex/billing/providers/stripe/read'
@@ -434,7 +435,7 @@ const fixtures: ProviderFixtures = {
   unknownEvent: ({ id, at }) => ({ providerType: 'invoiceitem.created', body: JSON.stringify({ ...pick(others, 'invoiceitem.created'), id, created: seconds(at) }) }),
   idempotencyHeader: 'idempotency-key',
   // A coupon has no start date.
-  lacks: { discountStart: true },
+  lacks: { discountTerms: ['startsAt'] },
   subscribed: STRIPE_WEBHOOK_EVENTS,
   events,
   statuses: { incomplete: 'incomplete', incomplete_expired: 'ended', trialing: 'trialing', active: 'active', past_due: 'past_due', canceled: 'ended', unpaid: 'paused', paused: 'paused' },
@@ -767,6 +768,20 @@ describe('stripe, beyond the suite', () => {
       expect(first.routes()).toEqual(['GET invoices/ord_1', 'GET checkout/sessions'])
     })
 
+    it('dates a one-time order by its charge, not by the hour its checkout was opened', async () => {
+      const opened = Date.UTC(2026, 11, 2, 9)
+      const paid = opened + 23 * 3600_000
+      const order = async (paymentIntent: Json | string | null) => {
+        const session = { ...sessionObject(orderState({ id: 'pi_1', subscriptionId: null, reason: 'purchase', checkoutId: 'cs_1', metadata: {} })), created: seconds(opened), payment_intent: paymentIntent }
+        const run = harness(request => /\/checkout\/sessions$/.test(request.url.pathname) ? list(session) : request.url.pathname.endsWith('/checkout/sessions/cs_1') ? session : undefined)
+        const { id, paidAt } = await run.adapter.getOrder(paymentIntent ? 'pi_1' : 'cs_1')
+        return { id, paidAt, expanded: [...run.sent[0]!.url.searchParams].flatMap(([key, value]) => key.startsWith('expand') ? [value] : []) }
+      }
+      expect(await order({ id: 'pi_1', object: 'payment_intent', latest_charge: { id: 'ch_1', object: 'charge', created: seconds(paid) } })).toEqual({ id: 'pi_1', paidAt: paid, expanded: ['data.line_items', 'data.payment_intent.latest_charge'] })
+      // Nothing was charged: the checkout has no other time that never moves.
+      expect(await order(null)).toMatchObject({ id: 'cs_1', paidAt: opened })
+    })
+
     it('getSubscription reads the schedule and the price\'s currency_options with the subscription', async () => {
       const { adapter, sent } = harness()
       await adapter.getSubscription('sub_1')
@@ -920,8 +935,7 @@ describe('stripe, the catalog\'s discounts', () => {
 
   it('makes a new coupon for a term a coupon keeps, the redemptions counted on, the old one\'s code off', async () => {
     const { discounts, coupons, codes } = selling()
-    const made = await discounts.upsert(beta)
-    await discounts.setCustomerLimit!(made.id, 1)
+    const made = await discounts.upsert({ ...beta, perCustomer: 1 })
     coupons()[0]!.times_redeemed = 120
     const longer = await discounts.upsert({ id: made.id, key: 'beta30', endsAt: Date.UTC(2027, 3, 30), metadata: { product: 'pro' } })
     expect(longer).toMatchObject({ id: 'coupon_2', code: 'BETA30', maxRedemptions: 500, redemptions: 120, endsAt: Date.UTC(2027, 3, 30) })
@@ -930,7 +944,9 @@ describe('stripe, the catalog\'s discounts', () => {
     // The old coupon is out of the list, and still there for whoever holds it.
     expect((await discounts.list()).map(({ id }) => id)).toEqual(['coupon_2'])
     expect(coupons()).toHaveLength(2)
-    expect(await discounts.customerLimit!('coupon_2')).toBe(1)
+    // The limit per customer goes on with it, and changes without a new coupon.
+    expect(longer.perCustomer).toBe(1)
+    expect(await discounts.upsert({ id: 'coupon_2', key: 'beta30', perCustomer: null })).toEqual({ ...longer, perCustomer: null, metadata: expect.not.objectContaining({ per_customer: '1' }) })
   })
 
   it('keeps the coupon for the same months, whatever duration the write names with them', async () => {
@@ -950,15 +966,13 @@ describe('stripe, the catalog\'s discounts', () => {
 
   it('retires a discount by its tag and its code: a coupon cannot be ended without being deleted', async () => {
     const { discounts, coupons, codes } = selling()
-    const made = await discounts.upsert(beta)
-    const retired = await discounts.upsert({ id: made.id, key: 'beta30', endsAt: NOW, code: null, metadata: { ...made.metadata, retired: true } })
-    expect(retired).toMatchObject({ id: 'coupon_1', code: null, metadata: { retired: true } })
+    await discounts.retire!(await discounts.upsert(beta))
+    expect(await discounts.list()).toMatchObject([{ id: 'coupon_1', key: 'beta30', managed: true, code: null, metadata: { retired: 'true' } }])
     expect([coupons().length, codes()]).toEqual([1, [['BETA30', false, 'coupon_1']]])
   })
 
-  it('refuses what a coupon cannot say: a start date, a price Stripe does not list, one of two prices on a product, a spent cap', async () => {
+  it('refuses what a coupon cannot say: a price Stripe does not list, one of two prices on a product, a spent cap', async () => {
     const { discounts, coupons, sent, world } = selling()
-    await expect(discounts.upsert({ ...beta, startsAt: NOW })).rejects.toThrow('startsAt')
     await expect(discounts.upsert({ ...beta, productIds: ['price_gone'] })).rejects.toThrow('price_gone')
     expect(sent.filter(request => request.method !== 'GET')).toEqual([])
     const made = await discounts.upsert(beta)
@@ -1084,6 +1098,14 @@ describe('stripe, the tax code Managed Payments asks of each product', () => {
     await expect(adapter.catalog.upsert(pack)).rejects.toThrow(/no default tax code.*dashboard\.stripe\.com\/settings\/tax/)
     expect(routes()).not.toContain('POST products')
   })
+})
+
+it('says of a price billed in another period how often it is, as Stripe and Dodo count it', () => {
+  const read = (recurring: Json | null) => stripeProductOf({ id: 'price_1', currency: 'usd', unit_amount: 900, active: true, recurring, product: { name: 'Support' } })
+  expect(read({ interval: 'month', interval_count: 3 })).toMatchObject({ interval: null, otherPeriod: 'every 3 months' })
+  expect(read({ interval: 'week', interval_count: 1 })).toMatchObject({ interval: null, otherPeriod: 'every week' })
+  for (const [recurring, interval] of [[{ interval: 'year', interval_count: 1 }, 'year'], [null, null]] as const) expect([read(recurring)?.interval, read(recurring)?.otherPeriod]).toEqual([interval, undefined])
+  expect(billedEvery('Day', 1)).toEqual({ interval: null, otherPeriod: 'every day' })
 })
 
 describe('stripe, adopting a price sold before (review of A3b1)', () => {

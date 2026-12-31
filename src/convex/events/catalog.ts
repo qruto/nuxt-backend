@@ -601,6 +601,27 @@ export const BACKEND_EVENTS = {
     description: 'An order was refunded at the provider: `amount` is what this refund gave back, a part or the whole, in the currency\'s smallest unit. The actor is the administrator who asked with `backend:refundOrder`, and nobody for a refund made at the provider. `targetId` is the order.',
     recordedBy: BY_WEBHOOK,
   },
+  'billing.order_disputed': {
+    scope: 'entity',
+    data: { amount: NUMBER, currency: STRING },
+    channels: ['in-app'],
+    description: 'Someone disputed a payment with their bank: `amount` is what is in dispute, in the currency\'s smallest unit. What the order granted is taken back until the dispute ends. `targetId` is the order.',
+    recordedBy: BY_WEBHOOK,
+  },
+  'billing.dispute_won': {
+    scope: 'entity',
+    data: { amount: NUMBER, currency: STRING },
+    channels: ['in-app'],
+    description: 'A dispute ended for the seller: the payment stands, and the credits it took back are on the balance again. Creem doesn\'t say how a dispute ended, so it is never recorded there. `targetId` is the order.',
+    recordedBy: BY_WEBHOOK,
+  },
+  'billing.dispute_lost': {
+    scope: 'entity',
+    data: { amount: NUMBER, currency: STRING },
+    channels: ['in-app'],
+    description: 'A dispute ended for the buyer, or a refund settled it: the bank gave `amount` back, and what the order granted stays taken. Never recorded on Creem, as `billing.dispute_won`. `targetId` is the order.',
+    recordedBy: BY_WEBHOOK,
+  },
   'billing.refund_issued': {
     scope: 'entity',
     data: { amount: OPTIONAL_NUMBER, reason: STRING },
@@ -642,6 +663,13 @@ export const BACKEND_EVENTS = {
     channels: ['in-app'],
     description: 'A billing manager (the actor) withdrew from a purchase inside its withdrawal period with the withdrawal button, and a receipt went out. A plan ended at once: refund what is due with `billing.refundOrder`; `targetId` is the subscription. A credit pack\'s unused credits left the balance and their refund goes out by itself; `targetId` is the order.',
     recordedBy: '`backend:withdraw`, with `defineBackend({ billing: { lifecycle: { withdrawal: true } } })`',
+  },
+  'billing.cancellation_received': {
+    scope: 'entity',
+    data: { productId: STRING },
+    channels: [],
+    description: 'Someone cancelled the plan on the public cancel page, by the address of one of its billing managers and without signing in, so there is no actor. The plan ends with its period, and that address got the confirmation. `targetId` is the subscription.',
+    recordedBy: '`backend:requestCancellation`, with `defineBackend({ billing: { lifecycle: { cancelPage: true } } })`',
   },
   'billing.trial_pass_started': {
     scope: 'entity',

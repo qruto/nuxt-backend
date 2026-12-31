@@ -35,7 +35,7 @@ const translations = Object.fromEntries(TRANSLATED_LOCALES.map((locale) => {
 }))
 /** A label tree as a TypeScript literal, in the repository's style: single quotes, trailing commas. */
 function literal(value, indent = '') {
-  if (typeof value === 'string') return `'${value.replace(/\\/g, '\\\\').replace(/'/g, '\\\'')}'`
+  if (typeof value === 'string') return `'${value.replace(/\\/g, '\\\\').replace(/'/g, '\\\'').replace(/\n/g, '\\n')}'`
   const inner = `${indent}  `
   const entries = Object.entries(value).map(([key, child]) => `${inner}${/^[A-Z_$][\w$]*$/i.test(key) ? key : literal(key)}: ${literal(child, inner)},`)
   return `{\n${entries.join('\n')}\n${indent}}`

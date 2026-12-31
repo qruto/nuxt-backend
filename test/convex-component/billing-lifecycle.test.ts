@@ -445,6 +445,35 @@ describe('the Billing tab', () => {
     expect(one.consents.map(row => row.subscriptionId)).toEqual(['sub_1'])
     expect((await t.query(q('lifecycleConsole'), { entityId: 'org_9' }) as typeof all).withdrawals).toEqual([])
   })
+
+  test('keeps a cancellation from the cancel page with the effect that deals with it, settles it once and lists it for three years', async () => {
+    const t = component()
+    const of = (name: string) => makeFunctionReference<'mutation'>(`cancellations:${name}`)
+    const latest = (args: Record<string, unknown> = {}) => t.query(makeFunctionReference<'query'>('cancellations:latest'), args) as Promise<Array<Record<string, unknown>>>
+    const declared = { kind: 'ordinary', name: 'Ada', email: 'ada@example.com', contract: 'Pro', locale: 'de' }
+    const receivedAt = Date.now()
+    expect(await t.mutation(of('receive'), { ...declared, provider: 'stripe' })).toBe(receivedAt)
+    const [first] = await latest()
+    expect(first).toEqual({ ...declared, id: expect.any(String), receivedAt })
+    const effects = await t.run(ctx => ctx.db.query('billingEffects').collect())
+    expect(effects).toEqual([expect.objectContaining({ effectId: `cancellation:${first!.id}`, kind: 'cancellation.received', provider: 'stripe', status: 'pending', nextAttemptAt: receivedAt })])
+
+    const outcome = { userId: 'u1', entityId: 'org_1', subscriptionId: 'sub_1', productId: 'prod_pro', scheduled: true, endsAt: receivedAt + 30 * DAY }
+    await t.mutation(of('settle'), { id: first!.id, ...outcome })
+    // A run that answers late changes nothing.
+    await t.mutation(of('settle'), { id: first!.id, left: 'refused' })
+    await t.mutation(of('settle'), { id: 'not-an-id', left: 'refused' })
+    expect(await latest()).toEqual([{ ...first, ...outcome, settledAt: expect.any(Number) }])
+
+    vi.setSystemTime(receivedAt + DAY)
+    await t.mutation(of('receive'), { ...declared, contract: 'Another', provider: 'stripe' })
+    expect((await latest()).map(row => row.contract)).toEqual(['Another', 'Pro'])
+    expect((await latest({ entityId: 'org_1' })).map(row => row.contract)).toEqual(['Pro'])
+    expect(await latest({ entityId: 'org_9' })).toEqual([])
+
+    await t.run(ctx => MAINTENANCE_TASKS.billingCancellations!(ctx as never, receivedAt + RENEWAL_CONSENT_RETENTION_MS + 1))
+    expect((await latest()).map(row => row.contract)).toEqual(['Another'])
+  })
 })
 
 describe('the reverse trial', () => {

@@ -176,7 +176,7 @@ const BACKEND_ERRORS: {
 The package's default rate limits.
 
 ```ts
-const DEFAULT_LIMITS: { emailOtp, emailOtpClient, emailOtpGlobal, emailOtpAttempt, emailChange, billingSync, ai, aiBudget, aiGlobal, admin, invitation, invitationGlobal, workspaceCreate, accountDelete, passkeySignIn, passkeySignInGlobal, signUpOtpGlobal, inviteCheck, inviteCheckGlobal, waitlistJoin, waitlistJoinGlobal, contact, contactGlobal, inboundMail, inboundMailRecipient, inboundMailGlobal, report, reportGlobal, reportAnonymousGlobal, write, upload, apiKey, apiWorkspace, apiKeyCreate, agentRequest, agentCall }
+const DEFAULT_LIMITS: { emailOtp, emailOtpClient, emailOtpGlobal, emailOtpAttempt, emailChange, billingSync, ai, aiBudget, aiGlobal, admin, invitation, invitationGlobal, workspaceCreate, accountDelete, passkeySignIn, passkeySignInGlobal, signUpOtpGlobal, inviteCheck, inviteCheckGlobal, waitlistJoin, waitlistJoinGlobal, contact, contactGlobal, inboundMail, inboundMailRecipient, inboundMailGlobal, report, reportGlobal, reportAnonymousGlobal, cancellation, cancellationGlobal, write, upload, apiKey, apiWorkspace, apiKeyCreate, agentRequest, agentCall }
 ```
 
 ## Types

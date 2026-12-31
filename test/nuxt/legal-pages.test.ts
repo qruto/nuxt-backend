@@ -312,6 +312,23 @@ describe('the operator\'s details and rows of its own', () => {
     }
   })
 
+  it('links the cancel page from the terms while the app has one', async () => {
+    Object.assign(health!.capabilities, { billing: 'live' })
+    const config = useRuntimeConfig().public as { backend?: { pages?: Record<string, unknown> } }
+    const previous = config.backend
+    const link = async (cancel: string | false) => {
+      config.backend = { ...previous, pages: { ...previous?.pages, cancel } }
+      return (await mountSuspended(LegalDocument, { props: { page: 'terms' } })).find('[data-legal="cancel"] a')
+    }
+    try {
+      expect((await link('/cancel')).attributes('href')).toBe('/cancel')
+      expect((await link(false)).exists()).toBe(false)
+    }
+    finally {
+      config.backend = previous
+    }
+  })
+
   it('names the DSA contacts still unset, for the development note of a terms page that takes reports', async () => {
     const Missing = defineComponent({ setup: () => {
       const legal = useLegalDocument('terms', ref(null))

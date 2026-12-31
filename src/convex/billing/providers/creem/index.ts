@@ -5,6 +5,7 @@ import { everyPage } from '../listing.js'
 import { type BillingProvider, type BillingProviderOptions, type ProductWrite, type ProviderPage, solePrice } from '../provider.js'
 import type { Refund, ProviderSubscription } from '../records.js'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError, orMissing } from '../types.js'
+import { creemDiscounts, readCreemDiscount } from './discounts.js'
 import { creemBehindCharge, creemEvents, creemOrder, creemProduct, creemRefundStatus, readCreemSubscription, creemTransactionKept } from './read.js'
 import { verifyCreemDelivery } from './webhook.js'
 
@@ -259,7 +260,7 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
     // Creem's resume is also what takes a scheduled cancellation back.
     uncancelSubscription: subscriptionId => act('uncancellation', subscriptionId, 'resume'),
     pauseSubscription: async (subscriptionId, options) => {
-      if (options?.until !== undefined) unsupported('pause a subscription until a date', 'a pause on Creem lasts until it is resumed: call it without `until`.')
+      if (options?.until !== undefined) unsupported('pause a subscription until a date', 'a pause on Creem lasts until it is resumed: call it without `resumesAt`.')
       return act('pause', subscriptionId, 'pause')
     },
     resumeSubscription: subscriptionId => act('resume', subscriptionId, 'resume'),
@@ -299,6 +300,10 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
         await call('product archive', { method: 'PATCH', path: `products/${pathSegment(productId)}`, body: { status: 'archived' } })
       },
     },
+    discounts: creemDiscounts({
+      call,
+      list: () => everyPage('creem', 'discount list', cursor => searched(call, 'discount list', 'discounts/search', {}, cursor, readCreemDiscount)),
+    }),
     verifyWebhook: async (body, headers, secrets, now = Date.now()) => {
       const verified = await verifyCreemDelivery(body, headers, secrets, now)
       return verified && { provider: 'creem', deliveryId: verified.deliveryId, sentAt: verified.sentAt, ordering: 'timestamp', events: creemEvents(verified.payload) }

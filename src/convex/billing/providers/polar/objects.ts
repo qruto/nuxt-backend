@@ -99,6 +99,7 @@ export function polarDiscount(value: unknown): HeldDiscount | null {
     startsAt: millis(data.starts_at),
     endsAt: millis(data.ends_at),
     maxRedemptions: num(data.max_redemptions),
+    perCustomer: num(data.max_redemptions_per_customer),
     productIds: raws(data.products).flatMap(product => str(product.id) ?? []),
     redemptions: num(data.redemptions_count) ?? 0,
     createdAt: millis(data.created_at) ?? 0,

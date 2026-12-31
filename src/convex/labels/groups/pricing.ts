@@ -56,7 +56,7 @@ const PRICING_LABELS = {
   oneTime: 'One-time payment',
   includesPlan: 'Everything in {plan}, with nothing to renew',
   // To a subscriber of the plan it holds: what happens to the subscription.
-  endsSubscription: 'Your subscription ends with the period you paid for.',
+  endsSubscription: 'Your current subscription won\'t renew.',
   buy: 'Buy',
   signInToBuy: 'Sign in to buy',
   // In place of the button of a plan or a pack the workspace owns for good.
@@ -82,6 +82,8 @@ const PRICING_LABELS = {
     month: 'Switch to monthly billing',
     year: 'Switch to yearly billing',
   },
+  // In place of the switch, on another plan's card and in Settings, while the subscriber's trial runs at a provider that changes no plan in one (Creem).
+  afterTrial: 'You can change plans once your trial ends.',
   // The price a plan change scheduled for the period's end moves the subscription to, and when.
   scheduled: 'Starts on {date}',
   cancel: 'Cancel plan',

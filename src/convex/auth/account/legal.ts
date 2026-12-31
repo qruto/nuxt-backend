@@ -46,6 +46,18 @@ export interface LegalDetails {
   capital?: string
 }
 
+/**
+ * The `appConfig.backend.legal` keys a page can't do without: who runs the
+ * app and how to reach them. The terms of an app that takes reports also
+ * name its points of contact and their languages (Digital Services Act,
+ * Art. 11 and 12). A page names the missing ones in development, and
+ * `doctor --prod` does before a release.
+ */
+export function neededLegalKeys(page: LegalPageKey, takesReports: boolean): string[] {
+  if (page === 'subprocessors') return []
+  return ['company', 'address', 'contact', ...(page === 'terms' && takesReports ? ['contactPoints.authorities', 'contactPoints.languages'] : [])]
+}
+
 /** One processor an app on the package hands personal data to, once its capability is in use. */
 export interface Subprocessor {
   /** The capability that brings it in. */

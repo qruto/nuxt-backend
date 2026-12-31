@@ -42,7 +42,7 @@ export interface LimitsApi {
  * The package's limits counted by an address, an API key or a workspace, not
  * by the caller: read by an account they would always look untouched.
  */
-const NOT_BY_ACCOUNT: ReadonlySet<string> = new Set<keyof typeof DEFAULT_LIMITS>(['emailOtp', 'emailOtpClient', 'emailOtpAttempt', 'passkeySignIn', 'waitlistJoin', 'inboundMail', 'inboundMailRecipient', 'apiKey', 'apiWorkspace', 'apiKeyCreate'])
+const NOT_BY_ACCOUNT: ReadonlySet<string> = new Set<keyof typeof DEFAULT_LIMITS>(['emailOtp', 'emailOtpClient', 'emailOtpAttempt', 'passkeySignIn', 'waitlistJoin', 'inboundMail', 'inboundMailRecipient', 'apiKey', 'apiWorkspace', 'apiKeyCreate', 'cancellation'])
 
 /** Why a name is no limit a page can read, for whoever wrote it; `undefined` for one it can. */
 function unreadable(name: string, names: ReadonlySet<string>): string | undefined {

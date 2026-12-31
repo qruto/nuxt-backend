@@ -1612,7 +1612,7 @@ describe('registered actions', () => {
     expect(Object.keys(make().api).sort()).toEqual([
       'acceptSaveOffer', 'cancelGift', 'cancelPlanChange', 'cancelSubscription', 'changeGiftRecipient', 'changePlan', 'claimGift', 'createCheckout', 'createGiftCheckout',
       'createPortal', 'getAdminBilling', 'getAdminRevenue', 'getBilling', 'getCancelFlow', 'getCredits', 'getFeatures', 'getInvoiceUrl', 'getPricing',
-      'getWithdrawal', 'handOverCustomer', 'listGifts', 'listOrders', 'listUsageEvents', 'pauseSubscription', 'refundOrder', 'rescheduleGift', 'resendGift', 'resumeSubscription',
+      'getWithdrawal', 'handOverCustomer', 'listGifts', 'listOrders', 'listUsageEvents', 'pauseSubscription', 'refundOrder', 'requestCancellation', 'rescheduleGift', 'resendGift', 'resumeSubscription',
       'resyncEntitlements', 'runBillingEffects', 'runGiftSweep', 'startFreePlan', 'syncEntitlements', 'uncancelSubscription', 'withdraw',
     ])
   })
