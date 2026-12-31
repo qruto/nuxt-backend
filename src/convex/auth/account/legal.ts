@@ -80,6 +80,13 @@ export const SUBPROCESSORS = {
     location: 'The functions region the app is deployed to; Vercel is a US company.',
     agreement: 'https://vercel.com/legal/dpa',
   },
+  bucket: {
+    capability: 'data',
+    name: 'Cloudflare R2',
+    processes: 'The large files people upload, such as video, and the large ones the app makes for them.',
+    location: 'The place the storage bucket was created in; its provider is a US company.',
+    agreement: 'https://www.cloudflare.com/cloudflare-customer-dpa/',
+  },
   billing: {
     capability: 'billing',
     name: 'Polar',
@@ -127,12 +134,6 @@ export const SUBPROCESSORS = {
     location: 'The US, unless the app\'s OpenAI project keeps its data elsewhere.',
     agreement: 'https://openai.com/policies/data-processing-addendum/',
   },
-  knownAbuse: {
-    capability: 'ai',
-    name: 'Canadian Centre for Child Protection (Project Arachnid Shield)',
-    processes: 'The images it compares with a list of known child sexual abuse material.',
-    location: 'Canada.',
-  },
   monitoring: {
     capability: 'monitoring',
     name: 'Sentry',
@@ -153,6 +154,7 @@ export type SubprocessorKey = keyof typeof SUBPROCESSORS
 export const SUBPROCESSOR_SETUP: Readonly<Record<SubprocessorKey, string>> = {
   deployment: '`CONVEX_DEPLOYMENT`',
   host: 'The host',
+  bucket: '`STORAGE_ENDPOINT`',
   billing: '`BILLING_ACCESS_TOKEN`',
   email: '`EMAIL_API_KEY`',
   botCheck: '`PROTECTION_*`',
@@ -160,12 +162,11 @@ export const SUBPROCESSOR_SETUP: Readonly<Record<SubprocessorKey, string>> = {
   aiGateway: '`defineBackend({ ai: { gateway } })`: the Convex AI Gateway on a paid Convex plan, the Vercel AI Gateway with `AI_GATEWAY_API_KEY`; list the one, or both, your order names',
   contentSafety: '`defineBackend({ ai: { moderation: { contentSafety: { provider: \'azure\' } } } })`',
   secondOpinion: '`defineBackend({ ai: { moderation: { secondOpinion: { provider: \'openai\' } } } })`',
-  knownAbuse: '`defineBackend({ ai: { moderation: { knownAbuse: { provider: \'arachnid-shield\' } } } })`',
   monitoring: '`MONITORING_DSN`',
 }
 
 /** The processors that check content, by the `ai.moderation` key that names each. */
-const MODERATION_PROCESSORS = ['contentSafety', 'secondOpinion', 'knownAbuse'] as const satisfies readonly SubprocessorKey[]
+const MODERATION_PROCESSORS = ['contentSafety', 'secondOpinion'] as const satisfies readonly SubprocessorKey[]
 
 /** A processor that checks content. */
 type ModerationProcessorKey = (typeof MODERATION_PROCESSORS)[number]
@@ -499,6 +500,15 @@ export const MERCHANTS = {
   creem: { name: 'Creem' },
 } as const satisfies Record<string, { name: string, agreement?: string }>
 
+/** Whose storage bucket large files are in, as the backend's health states it (`bucket`): the `bucket` processor's row is Cloudflare's, and Amazon's takes its place. We have not confirmed the page of Amazon's agreement, so its row links none. */
+export const BUCKETS = {
+  r2: { name: 'Cloudflare R2', agreement: 'https://www.cloudflare.com/cloudflare-customer-dpa/' },
+  s3: { name: 'Amazon S3' },
+} as const satisfies Record<string, { name: string, agreement?: string }>
+
+/** A storage bucket's provider. */
+export type BucketName = keyof typeof BUCKETS
+
 /** A merchant of record by its `BILLING_PROVIDER` name. */
 export type MerchantName = keyof typeof MERCHANTS
 
@@ -510,10 +520,11 @@ export function isMerchantName(value: unknown): value is MerchantName {
 /**
  * The processors of the capabilities in use, in list order. `moderation`
  * names the ones that check content for this app (the health states them);
- * without it all of them count, as an unknown capability does.
+ * without it all of them count, as an unknown capability does. `bucket` is
+ * `false` for an app known to have no storage bucket.
  */
-export function subprocessorsInUse(inUse: InUse = () => true, moderation?: readonly string[]): SubprocessorKey[] {
-  return (Object.keys(SUBPROCESSORS) as SubprocessorKey[]).filter(key => inUse(SUBPROCESSORS[key].capability, AFTER_KEYS.has(key)) && (!isModerationProcessor(key) || !moderation || moderation.includes(key)))
+export function subprocessorsInUse(inUse: InUse = () => true, moderation?: readonly string[], bucket = true): SubprocessorKey[] {
+  return (Object.keys(SUBPROCESSORS) as SubprocessorKey[]).filter(key => (key !== 'bucket' || bucket) && inUse(SUBPROCESSORS[key].capability, AFTER_KEYS.has(key)) && (!isModerationProcessor(key) || !moderation || moderation.includes(key)))
 }
 
 /** The stored items of the capabilities in use, and those every build writes, in list order. */

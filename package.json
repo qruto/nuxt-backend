@@ -235,6 +235,7 @@
     "@convex-dev/resend": "^0.2.10",
     "@convex-dev/workflow": "^0.5.1",
     "@convex-dev/workpool": "^0.5.1",
+    "@noble/hashes": "^2.4.0",
     "@nuxt/kit": "^4.7.0",
     "@vue/devtools-api": "^8.2.1",
     "@vueuse/core": "^15.0.0",

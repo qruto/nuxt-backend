@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectEnvDefaultNames } from '../../env-defaults'
 import { BACKEND_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from '../../convex/core/env-registry'
+import { BUCKET_ENV } from '../../convex/data/bucket'
 import { deploymentEnvId, finding, type PreflightFinding } from '../findings'
 import { billingWebhookSecretHint } from '../preflight'
 import { resolveFunctionsDir } from '../../functions-dir'
@@ -98,6 +99,22 @@ function optionalDeploymentEnvFinding(name: string, degradation: string, isSet: 
   return finding(id, 'warn', `${name} is not set (optional): ${degradation}.`, fixHint)
 }
 
+const isBucketName = (name: string): boolean => (BUCKET_ENV as readonly string[]).includes(name)
+
+/** The bucket files over 8 MB go to: named whole, or not at all. Half a name is read as none. */
+function storageBucketFinding(deployed: readonly string[], { prod }: { prod: boolean }): PreflightFinding {
+  const missing = BUCKET_ENV.filter(name => !deployed.includes(name))
+  if (missing.length === BUCKET_ENV.length) return finding('storage-bucket', 'pass', 'No storage bucket is named: every file stays in Convex storage.')
+  if (missing.length === 0) return finding('storage-bucket', 'pass', 'A storage bucket is named: files over 8 MB go there. The Nuxt app needs STORAGE_ENDPOINT in its own env too, so its security headers let pages reach the bucket.')
+  const flag = prod ? ' --prod' : ''
+  return finding(
+    'storage-bucket',
+    'warn',
+    `The deployment names half a storage bucket (${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} not set): no new file goes there, and one that is there has no URL.`,
+    `Set ${missing.map(name => `\`npx convex env set${flag} ${name}\``).join(' and ')}, or remove the other STORAGE_ names.`,
+  )
+}
+
 /**
  * Deployment-side env presence (names only — values never read). Two tiers:
  * AUTH_SECRET + SITE_URL are required (fail); the rest are optional and
@@ -116,8 +133,9 @@ export function deploymentEnvFindings(rootDir: string, deployed: string[] | null
     ...REQUIRED_DEPLOYMENT_ENV.map(name => requiredDeploymentEnvFinding(name, deployed.includes(name), prod)),
     // Bot protection reports its own names, either of which protects (protectionFindings).
     // A name with no finding of its own (the marketing sender, the region) reports nothing yet.
+    // The four of the storage bucket report as one (storageBucketFinding).
     // The dev inbox's opt-in reports only once it is set: unset is every app's state, and nothing to say.
-    ...Object.entries(OPTIONAL_DEPLOYMENT_ENV).filter(([name]) => !name.startsWith('PROTECTION_') && BACKEND_ENV[name as keyof typeof BACKEND_ENV].findings.length > 0 && (name !== 'EMAIL_DEV_INBOX' || deployed.includes(name) || sandboxInbox)).map(([name, degradation]) => {
+    ...Object.entries(OPTIONAL_DEPLOYMENT_ENV).filter(([name]) => !name.startsWith('PROTECTION_') && !isBucketName(name) && BACKEND_ENV[name as keyof typeof BACKEND_ENV].findings.length > 0 && (name !== 'EMAIL_DEV_INBOX' || deployed.includes(name) || sandboxInbox)).map(([name, degradation]) => {
       if (name === 'AI_GATEWAY_API_KEY') return gatewayKeyFinding(deployed, { models: namedModels(rootDir), local, linked, cloud, provider: convexGatewayProviderInstalled(rootDir), prod, region: pinnedRegion(rootDir), gateways: chosenGateways(rootDir), routes: chosenRoutes(rootDir) })
       if (name === 'PROVENANCE_PRIVATE_KEY' || name === 'PROVENANCE_CERTIFICATE') return provenanceKeyFinding(name, deployed, { on: usesProvenance(rootDir), prod })
       if (isModerationKey(name)) return moderationKeyFinding(name, moderationProviders(rootDir), deployed, { prod })
@@ -130,6 +148,7 @@ export function deploymentEnvFindings(rootDir: string, deployed: string[] | null
       if (valued) return valued
       return optionalDeploymentEnvFinding(name, degradation, deployed.includes(name), { prod })
     }),
+    storageBucketFinding(deployed, { prod }),
     moderationImagesFinding(rootDir),
     moderationProvidersFinding(rootDir),
   ]

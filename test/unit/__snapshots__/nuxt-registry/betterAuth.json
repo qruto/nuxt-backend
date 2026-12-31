@@ -1002,6 +1002,18 @@
   },
   {
     "addImports": {
+      "name": "useUpload",
+      "from": "<src>/runtime/data/composables/use-upload"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useUploadQueue",
+      "from": "<src>/runtime/data/composables/use-upload-queue"
+    }
+  },
+  {
+    "addImports": {
       "name": "preparePhoto",
       "from": "<src>/runtime/data/composables/prepare-photo"
     }

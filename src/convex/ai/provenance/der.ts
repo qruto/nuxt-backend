@@ -5,14 +5,14 @@
  */
 
 /** A DER element: its tag, where it starts (its header), and where its content starts and ends. */
-interface Element {
+export interface DerElement {
   tag: number
   at: number
   start: number
   end: number
 }
 
-function element(der: Uint8Array, at: number): Element {
+export function derElement(der: Uint8Array, at: number): DerElement {
   const tag = der[at]!
   let length = der[at + 1]!
   let start = at + 2
@@ -27,10 +27,10 @@ function element(der: Uint8Array, at: number): Element {
 }
 
 /** The elements of a constructed element, in order. */
-function children(der: Uint8Array, parent: Element): Element[] {
-  const out: Element[] = []
+export function derChildren(der: Uint8Array, parent: DerElement): DerElement[] {
+  const out: DerElement[] = []
   for (let at = parent.start; at < parent.end;) {
-    const child = element(der, at)
+    const child = derElement(der, at)
     out.push(child)
     at = child.end
   }
@@ -38,7 +38,7 @@ function children(der: Uint8Array, parent: Element): Element[] {
 }
 
 /** An OBJECT IDENTIFIER's dotted form. */
-function oid(der: Uint8Array, item: Element): string {
+function oid(der: Uint8Array, item: DerElement): string {
   const bytes = der.subarray(item.start, item.end)
   const parts = [Math.floor(bytes[0]! / 40), bytes[0]! % 40]
   let value = 0
@@ -82,8 +82,8 @@ const CURVES: Record<string, SigningAlgorithm> = {
 const PS256: SigningAlgorithm = { cose: -37, name: 'PS256', importParams: { name: 'RSA-PSS', hash: 'SHA-256' }, signParams: { name: 'RSA-PSS', saltLength: 32 } }
 
 /** The algorithm a key in an AlgorithmIdentifier (PKCS #8 or SubjectPublicKeyInfo) signs with, or null for one C2PA signing here does not take. */
-function algorithmOf(der: Uint8Array, identifier: Element): SigningAlgorithm | null {
-  const [algorithm, parameters] = children(der, identifier)
+function algorithmOf(der: Uint8Array, identifier: DerElement): SigningAlgorithm | null {
+  const [algorithm, parameters] = derChildren(der, identifier)
   if (!algorithm) return null
   const id = oid(der, algorithm)
   if (id === RSA_ENCRYPTION) return PS256
@@ -93,16 +93,16 @@ function algorithmOf(der: Uint8Array, identifier: Element): SigningAlgorithm | n
 
 /** The algorithm a PKCS #8 private key signs with: P-256 and P-384 keys, and RSA keys (PS256). */
 export function privateKeyAlgorithm(pkcs8: Uint8Array): SigningAlgorithm | null {
-  const [, identifier] = children(pkcs8, element(pkcs8, 0))
+  const [, identifier] = derChildren(pkcs8, derElement(pkcs8, 0))
   return identifier ? algorithmOf(pkcs8, identifier) : null
 }
 
 /** A certificate's SubjectPublicKeyInfo, whole, with the algorithm it names. */
 export function certificatePublicKey(certificate: Uint8Array): { spki: Uint8Array, algorithm: SigningAlgorithm | null } {
-  const [tbs] = children(certificate, element(certificate, 0))
-  const fields = children(certificate, tbs!)
+  const [tbs] = derChildren(certificate, derElement(certificate, 0))
+  const fields = derChildren(certificate, tbs!)
   // version [0] is explicit and optional: the key is the sixth field after it.
   const spki = fields[fields[0]!.tag === 0xA0 ? 6 : 5]!
-  const [identifier] = children(certificate, spki)
+  const [identifier] = derChildren(certificate, spki)
   return { spki: certificate.slice(spki.at, spki.end), algorithm: algorithmOf(certificate, identifier!) }
 }

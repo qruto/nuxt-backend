@@ -30,7 +30,7 @@ import { eraseLifecycle } from './lifecycle.js'
 import { abandonedEffectId } from './pipeline.js'
 import { exportEmailPreferences, forgetEmailContact } from './preferences.js'
 import { reserveSlug } from './slugs.js'
-import { eraseFiles } from './storage.js'
+import { eraseFiles, readFile } from './storage.js'
 import { writeEvent } from './trail.js'
 import { zipSync } from 'fflate'
 
@@ -1116,11 +1116,9 @@ export const bundleFiles = action({
       if (file.size > BUNDLE_FILE_MAX) continue
       // Before the next file is read: the memory never holds a full part and a file besides.
       if (bytes > 0 && bytes + file.size > PART_BYTES) await flush()
-      const storageId = await ctx.runQuery(internal.storage.readable, { storageId: file.storageId })
-      const blob = storageId ? await ctx.storage.get(storageId) : null
-      if (!blob) continue
-      const data = new Uint8Array(await blob.arrayBuffer())
-      entries[file.name] = data
+      const data = await readFile(ctx, { storageId: file.storageId })
+      if (!data) continue
+      entries[file.name] = new Uint8Array(data)
       names.push(file.name)
       bytes += file.size
     }

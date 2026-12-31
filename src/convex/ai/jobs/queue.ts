@@ -17,9 +17,10 @@ import { AI_CONTEXTS } from '../context.js'
 import { catalogPayload } from '../job-errors.js'
 import type { ModerationInput, ModerationSubject } from '../moderation.js'
 import type { AiImageModel, meteredImageModel } from '../images.js'
+import type { AiSpeechModel, AiTranscriptionModel, AiVideoModel, SpeechModelObject, TranscriptionModelObject, VideoModelObject } from '../media.js'
 import { modelRefusal, requireModelId, routeModel } from '../models.js'
 import { provenVisitor } from '../../core/visitor.js'
-import type { ImageStoreContext, JobProvenance, ProvenanceRefs } from '../provenance/index.js'
+import type { ImageStoreContext, JobProvenance, MediaStoreContext, ProvenanceRefs } from '../provenance/index.js'
 import type { BalanceChange } from '../balance.js'
 
 export type { JobTier } from '../jobs-policy.js'
@@ -276,7 +277,7 @@ export interface JobDefinition<Args extends PropertyValidators, Result> {
 }
 
 /** What a step's handler gets beside the action context. */
-export interface JobStepContext extends ImageStoreContext {
+export interface JobStepContext extends ImageStoreContext, MediaStoreContext {
   /** The model to call: the step's own, or another by id or object. */
   model: (model?: AiModel) => MeteredModel
   /**
@@ -287,11 +288,31 @@ export interface JobStepContext extends ImageStoreContext {
    * `ctx.storeImage` names it in the image's provenance.
    */
   image: (model?: AiImageModel) => ImageModelOf
-  /** Aborted when the step's `timeout` runs out: every `ctx.model()` and `ctx.image()` call gets it unless it brings its own. */
+  /**
+   * The video model to call with the AI SDK's `experimental_generateVideo`:
+   * the step's own, or another by id or object, routed and metered as
+   * `ctx.image()` is. A video takes minutes: give the step a `timeout` to
+   * match, under the queue's `stallAfter`.
+   */
+  video: (model?: AiVideoModel) => VideoModelObject
+  /**
+   * The text-to-speech model to call with the AI SDK's `generateSpeech`:
+   * the step's own, or another by id or object, routed and metered as
+   * `ctx.image()` is. The Convex AI Gateway reports no cost for speech, so
+   * a call through it counts nothing in the cost report.
+   */
+  speech: (model?: AiSpeechModel) => SpeechModelObject
+  /**
+   * The speech-to-text model to call with the AI SDK's `transcribe`: the
+   * step's own, or another by id or object, routed and metered as
+   * `ctx.image()` is.
+   */
+  transcription: (model?: AiTranscriptionModel) => TranscriptionModelObject
+  /** Aborted when the step's `timeout` runs out: every call through `ctx.model()`, `ctx.image()` and the others gets it, beside any signal of its own. */
   signal: AbortSignal
   /**
-   * Settings to spread into `generateText`, `streamText` or
-   * `generateImage`: no retries of the AI SDK's own (the queue retries the
+   * Settings to spread into the AI SDK's call (`generateText`,
+   * `generateImage`, `generateSpeech`, …): no retries of the AI SDK's own (the queue retries the
    * step, under the model's limit), and the step's `signal`.
    */
   callSettings: { maxRetries: 0, abortSignal: AbortSignal }
@@ -320,9 +341,10 @@ export type ImageModelOf = ReturnType<typeof meteredImageModel>
 /** A step of a job: `jobs.step`. */
 export interface JobStepDefinition<Args extends PropertyValidators, Result> {
   /**
-   * The model its calls go to, a language or an image model's id: the step
-   * takes a turn from this model's limit before it runs, and `ctx.model()`
-   * or `ctx.image()` calls it when named no other.
+   * The model its calls go to, by its id, whatever it makes: the step
+   * takes a turn from this model's limit before it runs, and `ctx.model()`,
+   * `ctx.image()`, `ctx.video()`, `ctx.speech()` and `ctx.transcription()`
+   * call it when named no other.
    */
   model?: AiModel
   /**

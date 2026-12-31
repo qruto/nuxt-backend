@@ -4,8 +4,11 @@
  * for the manifest, APP1 for XMP), PNG (a `caBX` chunk, an `iTXt` chunk) and
  * WebP (a `C2PA` chunk, an `XMP ` chunk, in an extended-format file).
  *
- * Every `insert*` places the manifest store's container at one offset and
- * says where it went, so the data hash can exclude exactly those bytes.
+ * Video and audio containers are in media-formats.ts.
+ *
+ * A writer answers the file in parts around the manifest store's container,
+ * so the hash covers exactly the other bytes, and nothing copies a large
+ * file until it is whole.
  */
 import { concatBytes } from '../../core/bytes.js'
 
@@ -34,7 +37,7 @@ export const DIGITAL_SOURCE_TYPES = {
 
 const IPTC_EXT = 'http://iptc.org/std/Iptc4xmpExt/2008-02-29/'
 
-/** An rdf:Description that says the image's digital source type. */
+/** An rdf:Description that says the file's digital source type. */
 function sourceTypeDescription(sourceType: string): string {
   return `<rdf:Description rdf:about="" xmlns:Iptc4xmpExt="${IPTC_EXT}" Iptc4xmpExt:DigitalSourceType="${sourceType}"/>`
 }
@@ -49,21 +52,26 @@ function xmpPacket(sourceType: string): string {
  * type already is kept as it is (the model's own word stands), one that
  * names none gets a description of its own; null when it cannot be read.
  */
-function withSourceType(xmp: string | null, sourceType: string): string | null {
+export function withSourceType(xmp: string | null, sourceType: string): string | null {
   if (xmp === null) return xmpPacket(sourceType)
   if (xmp.includes('DigitalSourceType')) return xmp
   const end = xmp.indexOf('</rdf:RDF>')
   return end === -1 ? null : `${xmp.slice(0, end)}${sourceTypeDescription(sourceType)}${xmp.slice(end)}`
 }
 
+/** A file with a manifest store placed in it: what comes before its container, the container, and what follows. */
+export interface PlacedStore { before: Uint8Array[], container: Uint8Array, after: Uint8Array[] }
+
 /** What a format reads and writes: whether credentials are there, the XMP, and the store's container. */
-interface FormatWriter {
+export interface FormatWriter {
+  /** How the manifest is bound to the file: a hash of every other byte (`data`), or of an MP4's boxes (`bmff`). */
+  binding: 'data' | 'bmff'
   /** Whether the file carries a C2PA manifest store already. */
   hasManifest: (bytes: Uint8Array) => boolean
   /** The file with the source type in its XMP. */
   addSourceType: (bytes: Uint8Array, sourceType: string) => Uint8Array
-  /** The file with `store` placed in it, and the range its container takes. */
-  insertStore: (bytes: Uint8Array, store: Uint8Array) => { bytes: Uint8Array, start: number, length: number }
+  /** The file with `store` placed in it. */
+  insertStore: (bytes: Uint8Array, store: Uint8Array) => PlacedStore
 }
 
 // ── JPEG ────────────────────────────────────────────────────────────────────
@@ -112,6 +120,7 @@ function isXmpSegment(bytes: Uint8Array, segment: JpegSegment): boolean {
 }
 
 const jpeg: FormatWriter = {
+  binding: 'data',
   hasManifest: bytes => jpegSegments(bytes).some(segment => segment.marker === 0xEB && ascii(bytes, segment.at + 4, 2) === 'JP'),
   addSourceType: (bytes, sourceType) => {
     const existing = jpegSegments(bytes).find(segment => isXmpSegment(bytes, segment))
@@ -135,9 +144,8 @@ const jpeg: FormatWriter = {
       segments.push(jpegSegment(0xEB, concatBytes(first ? [prefix, store.subarray(0, take)] : [prefix, header, store.subarray(at, at + take)])))
       at += take
     }
-    const container = concatBytes(segments)
     const start = jpegInsertAt(bytes)
-    return { bytes: concatBytes([bytes.subarray(0, start), container, bytes.subarray(start)]), start, length: container.length }
+    return { before: [bytes.subarray(0, start)], container: concatBytes(segments), after: [bytes.subarray(start)] }
   },
 }
 
@@ -190,6 +198,7 @@ const PNG_XMP_KEYWORD = 'XML:com.adobe.xmp'
 const pngInsertAt = (bytes: Uint8Array): number => pngChunks(bytes)[0]!.end
 
 const png: FormatWriter = {
+  binding: 'data',
   hasManifest: bytes => pngChunks(bytes).some(chunk => chunk.type === 'caBX'),
   addSourceType: (bytes, sourceType) => {
     const existing = pngChunks(bytes).find(chunk => chunk.type === 'iTXt' && ascii(chunk.data, 0, PNG_XMP_KEYWORD.length + 1) === `${PNG_XMP_KEYWORD}\0`)
@@ -210,15 +219,15 @@ const png: FormatWriter = {
     return concatBytes([bytes.subarray(0, at), chunk, bytes.subarray(at)])
   },
   insertStore: (bytes, store) => {
-    const container = pngChunk('caBX', store)
     const start = pngInsertAt(bytes)
-    return { bytes: concatBytes([bytes.subarray(0, start), container, bytes.subarray(start)]), start, length: container.length }
+    return { before: [bytes.subarray(0, start)], container: pngChunk('caBX', store), after: [bytes.subarray(start)] }
   },
 }
 
-// ── WebP ────────────────────────────────────────────────────────────────────
+// ── RIFF (WebP, and WAV in media-formats.ts) ────────────────────────────────
 
-function riffChunks(bytes: Uint8Array): Chunk[] {
+/** A RIFF file's chunks, in order. */
+export function riffChunks(bytes: Uint8Array): Chunk[] {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const chunks: Chunk[] = []
   for (let at = 12; at + 8 <= bytes.length;) {
@@ -230,7 +239,8 @@ function riffChunks(bytes: Uint8Array): Chunk[] {
   return chunks
 }
 
-function riffChunk(type: string, data: Uint8Array): Uint8Array {
+/** One RIFF chunk, padded to an even size. */
+export function riffChunk(type: string, data: Uint8Array): Uint8Array {
   const out = new Uint8Array(8 + data.length + (data.length & 1))
   out.set(encoder.encode(type), 0)
   new DataView(out.buffer).setUint32(4, data.length, true)
@@ -238,13 +248,38 @@ function riffChunk(type: string, data: Uint8Array): Uint8Array {
   return out
 }
 
-/** A RIFF file of these chunks, its size field counting them. */
-function riff(chunks: readonly Uint8Array[]): Uint8Array {
-  const body = concatBytes(chunks)
-  const head = concatBytes([encoder.encode('RIFF'), new Uint8Array(4), encoder.encode('WEBP')])
-  new DataView(head.buffer).setUint32(4, body.length + 4, true)
-  return concatBytes([head, body])
+/** The header of a RIFF file of one form, over chunks of `size` bytes in all. */
+function riffHeader(form: 'WEBP' | 'WAVE', size: number): Uint8Array {
+  const head = concatBytes([encoder.encode('RIFF'), new Uint8Array(4), encoder.encode(form)])
+  new DataView(head.buffer).setUint32(4, size + 4, true)
+  return head
 }
+
+/** A RIFF file of these chunks, its size field counting them. */
+export function riff(form: 'WEBP' | 'WAVE', chunks: readonly Uint8Array[]): Uint8Array {
+  return concatBytes([riffHeader(form, chunks.reduce((sum, chunk) => sum + chunk.length, 0)), ...chunks])
+}
+
+/** A RIFF file's XMP chunk of one type, what it says, and what it says with the source type merged in: `null` when it takes no more. */
+export function riffXmp(chunks: readonly Chunk[], type: 'XMP ' | '_PMX', sourceType: string): { existing?: Chunk, xmp: string | null, merged: string | null } {
+  const existing = chunks.find(chunk => chunk.type === type)
+  const xmp = existing ? decoder.decode(existing.data) : null
+  return { existing, xmp, merged: withSourceType(xmp, sourceType) }
+}
+
+/** How a RIFF file holds the manifest store: in a last chunk of its own. A pad byte after an odd length stays hashed, as C2PA's RIFF binding reads it. */
+export const riffStore = (form: 'WEBP' | 'WAVE'): Omit<FormatWriter, 'addSourceType'> => ({
+  binding: 'data',
+  hasManifest: bytes => riffChunks(bytes).some(chunk => chunk.type === 'C2PA'),
+  insertStore: (bytes, store) => {
+    const chunk = riffChunk('C2PA', store)
+    const length = 8 + store.length
+    const chunks = bytes.subarray(12)
+    return { before: [riffHeader(form, chunks.length + chunk.length), chunks], container: chunk.subarray(0, length), after: [chunk.subarray(length)] }
+  },
+})
+
+// ── WebP ────────────────────────────────────────────────────────────────────
 
 const VP8X_XMP = 0x04
 const VP8X_ALPHA = 0x10
@@ -277,12 +312,10 @@ function vp8xFor(chunks: readonly Chunk[]): Uint8Array | null {
 }
 
 const webp: FormatWriter = {
-  hasManifest: bytes => riffChunks(bytes).some(chunk => chunk.type === 'C2PA'),
+  ...riffStore('WEBP'),
   addSourceType: (bytes, sourceType) => {
     const chunks = riffChunks(bytes)
-    const existing = chunks.find(chunk => chunk.type === 'XMP ')
-    const xmp = existing ? decoder.decode(existing.data) : null
-    const merged = withSourceType(xmp, sourceType)
+    const { xmp, merged } = riffXmp(chunks, 'XMP ', sourceType)
     if (merged === null || merged === xmp) return bytes
     const header = chunks.find(chunk => chunk.type === 'VP8X')
     const vp8x = header ? Uint8Array.from(header.data) : vp8xFor(chunks)
@@ -290,14 +323,7 @@ const webp: FormatWriter = {
     vp8x[0] = vp8x[0]! | VP8X_XMP
     // VP8X first, the image and its other chunks in order, XMP last.
     const rest = chunks.filter(chunk => chunk.type !== 'VP8X' && chunk.type !== 'XMP ').map(chunk => bytes.subarray(chunk.at, chunk.end))
-    return riff([riffChunk('VP8X', vp8x), ...rest, riffChunk('XMP ', encoder.encode(merged))])
-  },
-  insertStore: (bytes, store) => {
-    const container = riffChunk('C2PA', store)
-    const chunks = riffChunks(bytes).map(chunk => bytes.subarray(chunk.at, chunk.end))
-    const out = riff([...chunks, container])
-    // The exclusion is the chunk's header and data; a pad byte after an odd length stays hashed, as C2PA's RIFF binding reads it.
-    return { bytes: out, start: out.length - container.length, length: 8 + store.length }
+    return riff('WEBP', [riffChunk('VP8X', vp8x), ...rest, riffChunk('XMP ', encoder.encode(merged))])
   },
 }
 

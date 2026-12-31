@@ -345,7 +345,9 @@ const ROWS = {
 
   // A person's uploads and shared rows. Support work may upload and take a link
   // back for them; putting a row on a public link is the person's own.
-  'backend:generateUploadUrl': { ...VISIT, limit: { caller: ['write', 'upload'] } },
+  'backend:startUpload': { ...VISIT, limit: { caller: ['write', 'upload'] } },
+  // The end of an upload the start let through: it spends no `write`.
+  'backend:finishUpload': VISIT,
   'backend:enableShareLink': { ...OWN, limit: WRITE },
   // Taking a link back is a way out: it spends no `write`.
   'backend:revokeShareLink': VISIT,

@@ -395,6 +395,8 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   'backend:noteWaitlist': () => ({ id: 'entry_probe', note: 'Probe.' }),
   // Clearing a plan nobody made: past every gate, nothing changes.
   'backend:planWaitlistWave': () => ({ size: null }),
+  'backend:startUpload': () => ({ size: 4 }),
+  'backend:finishUpload': owned => owned.optIn!.sent,
   'backend:getFileUrl': owned => ({ storageId: owned.optIn!.storageId }),
   'backend:getShareLink': owned => ({ table: 'strips', id: owned.optIn!.stripId }),
   'backend:enableShareLink': owned => ({ table: 'strips', id: owned.optIn!.stripId }),
@@ -437,7 +439,7 @@ const INPUT_FIELDS: Record<InputRule, readonly string[]> = {
  * answered as no such id (`invalid_input` on that field), so the answer never
  * tells which ids exist: `revokeSession` does.
  */
-const OWNED_FIELDS = ['sessionId', 'giftId', 'orderId', 'subscriptionId', 'emailId', 'streamId']
+const OWNED_FIELDS = ['sessionId', 'giftId', 'orderId', 'subscriptionId', 'emailId', 'streamId', 'file']
 
 /** The `forbidden` reasons that refuse a caller for each rule a probe breaks. */
 const RULE_REASONS: Record<string, readonly string[]> = {
@@ -662,6 +664,8 @@ interface OptInOwned {
   stripId: string
   /** A file the principal uploaded. */
   storageId: string
+  /** An upload the principal started and sent, not finished yet. */
+  sent: { uploadId: string, storageId: string }
   /** The appeal link of a decision that hid another strip of the principal's. */
   appealToken: string
   /** The open appeal of a third decision. */
@@ -694,6 +698,8 @@ async function seedOptIn(t: App, principal: TestUser, owned: Owned): Promise<Own
   await run(t, reports!.fileAppeal!, { tokenHash: await sha256Hex(APPEALED_TOKEN), text: 'Probe.' })
   const rows = await t.query(reports!.reportsConsole! as unknown as FunctionReference<'query', 'internal'>, {}) as { appeals: Array<{ id: string }> }
   const storageId = await run<string>(t, internalRef('probe:seedFile'), { userId: principal.userId })
+  const { uploadId } = await run<{ uploadId: string }>(t, storage!.startUpload!, { userId: principal.userId })
+  const sentId = await t.action(components.backend!.testKit!.upload! as unknown as FunctionReference<'action', 'internal'>, { bytes: new Uint8Array([1, 2, 3, 4]).buffer }) as string
   await run(t, storage!.enableShare!, { table: 'strips', rowId: stripId!, tokenHash: await sha256Hex('probe-share'), userId: principal.userId })
   await run(t, waitlist!.stage!, { email: 'waiting@example.com', key: 'join_probe', source: 'form' })
   const waitlistToken = await run<string>(t, internalRef('probe:seedEntry'), { email: 'waiting@example.com', join: 'join_probe' })
@@ -701,7 +707,7 @@ async function seedOptIn(t: App, principal: TestUser, owned: Owned): Promise<Own
   const { roomToken, sessionToken: roomSessionToken } = await run<{ roomToken: string, sessionToken: string }>(t, (components.presence as unknown as { public: Record<string, FunctionReference<'mutation', 'internal'>> }).public.heartbeat!, { roomId: 'probe', userId: principal.userId, sessionId: 'tab_seed', interval: 10_000 })
   await run(t, moderation!.record!, { userId: principal.userId, stage: 'upload', categories: ['sexual'], blocked: true, escalate: false, model: 'azure-content-safety', providers: ['azure-content-safety'], automated: true, days: 90 })
   const flags = await t.query(moderation!.list! as unknown as FunctionReference<'query', 'internal'>, { paginationOpts: { numItems: 1, cursor: null } }) as { page: Array<{ id: string }> }
-  return { ...owned, optIn: { stripId: stripId!, storageId, appealToken: APPEAL_TOKEN, appealId: rows.appeals[0]!.id, waitlistToken, referralCode, roomToken, roomSessionToken, flagId: flags.page[0]!.id } }
+  return { ...owned, optIn: { stripId: stripId!, storageId, sent: { uploadId, storageId: sentId }, appealToken: APPEAL_TOKEN, appealId: rows.appeals[0]!.id, waitlistToken, referralCode, roomToken, roomSessionToken, flagId: flags.page[0]!.id } }
 }
 
 const OPT_IN_SURFACE: Surface = { ...SCAFFOLD_SURFACE, seed: seedOptIn }

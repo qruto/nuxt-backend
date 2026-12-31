@@ -45,6 +45,7 @@ The module installs [`nuxt-security`](https://nuxt-security.vercel.app), which s
 | A [bot check](/docs/build/auth/sign-in/bots) with a site key | `https://challenges.cloudflare.com`, in `script-src` and `frame-src` |
 | [Nuxt Content](https://content.nuxt.com) is installed | `'wasm-unsafe-eval'` in `script-src`. It allows WebAssembly, never `eval()`. |
 | `heic-to` is installed, for [phone photos](/docs/build/data/files/checked-uploads#prepare-phone-photos) | `blob:` in `worker-src` |
+| `STORAGE_ENDPOINT` is set on the app's hosting, for [large files](/docs/build/data/files/large-files) | The bucket's origin, in `connect-src`, `img-src` and `media-src` |
 | Browser errors go [straight to your monitoring service](/docs/operate/monitoring#customize-the-sdk) | That service's origin, in `connect-src` |
 
 Add your own origins under the `security` key. They join the list above:

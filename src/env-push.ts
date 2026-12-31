@@ -22,6 +22,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readTextIfPresent } from './source-text'
 import { dirname, join } from 'node:path'
 import { CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, DEV_ONLY_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './convex/core/env-registry'
+import { BUCKET_ENV } from './convex/data/bucket'
 import { type Stage, billingEnvironment, parseBackendEnvironment } from './convex/core/environment'
 import { appMonitoringDsn } from './monitoring'
 import { deployKeyType, deriveDeploymentUrls, isDevDeploymentId, localSiteUrl, mintsDeployKey, readEnvFiles } from './deployment'
@@ -118,7 +119,8 @@ function gapAction(name: string, { dev, preview, devSiteUrl }: { dev: boolean, p
  * challenge provider's test secret keys pass every answer, a billing
  * provider's test key sells to a test card unless production bills in the
  * `sandbox`, and its AI gateway key is development's, with development's
- * budget: production gets a key of its own, set by hand.
+ * budget: production gets a key of its own, set by hand, and so does its
+ * storage bucket.
  */
 function notForProduction(name: string, value: string, sandbox: boolean): string | null {
   if (name === 'SITE_URL') {
@@ -127,6 +129,7 @@ function notForProduction(name: string, value: string, sandbox: boolean): string
     return `required — .env.local's SITE_URL (${value}) is no public https origin: pass production's with --site-url, or set it in the dashboard`
   }
   if (name === 'AI_GATEWAY_API_KEY') return 'production\'s own key, never .env.local\'s development one: create a key with a budget of its own and set it with `npx convex env set --prod AI_GATEWAY_API_KEY`'
+  if ((BUCKET_ENV as readonly string[]).includes(name)) return `production's own bucket and key, never .env.local's, which would open production's files: set it with \`npx convex env set --prod ${name}\``
   if (name === 'PROTECTION_PROOF_SECRET') return 'production\'s own, never .env.local\'s: generate one (openssl rand -base64 32) and set it on the deployment and in the host\'s env'
   if (name === 'PROTECTION_CHALLENGE_SECRET_KEY' && TEST_CHALLENGE_SECRET_KEYS.includes(value.trim())) return '.env.local holds the challenge provider\'s test secret key, which passes every answer: set production\'s own key on the deployment'
   if (name === 'BILLING_ACCESS_TOKEN' && !sandbox && isTestModeKey(value)) return '.env.local holds the billing provider\'s test key, and production bills live: set the live one with `npx convex env set --prod BILLING_ACCESS_TOKEN`'

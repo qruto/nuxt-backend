@@ -126,7 +126,7 @@ describe('maintenance', () => {
   test('deletes a finished AI stream after 30 days, its text with it, and one stuck in reserved after a week', async () => {
     const now = Date.now()
     const request = (streamId: string, status: 'reserved' | 'settled' | 'released', createdAt: number) => ({
-      streamId, name: 'echo', entityId: 'e', userId: 'u', args: '{}', cost: 1, externalId: streamId, status, createdAt,
+      streamId, name: 'echo', entityId: 'e', userId: 'u', args: '{}', cost: 1, externalId: streamId, status, createdAt, deleteAt: createdAt + 30 * DAY,
     })
     /** A stream with its text, and the request that made it. */
     const stream = (status: 'reserved' | 'settled', createdAt: number, text: string) => t.run(async (ctx) => {

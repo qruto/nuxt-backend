@@ -4,7 +4,8 @@ import { capabilityHealth } from './capabilities/health.js'
 import { detectCapabilities } from './capabilities/status.js'
 import { CAPABILITY_SWITCHES, type CapabilityContext, type CapabilityDeployment, type CapabilityName, type CapabilitySwitch } from './capabilities/types.js'
 import { readEnv } from './delivery.js'
-import { isMerchantName, type MerchantName } from '../auth/account/legal.js'
+import { type BucketName, isMerchantName, type MerchantName } from '../auth/account/legal.js'
+import { bucketOf, regionOf } from '../data/bucket.js'
 import { parseBackendEnvironment } from './environment.js'
 import { isLoopbackUrl } from './loopback.js'
 import { parseMonitoringDsn } from './monitoring/envelope.js'
@@ -33,6 +34,8 @@ interface BackendHealth {
   capabilities: Partial<Record<string, string>>
   /** The merchant of record billing sells through (`BILLING_PROVIDER`), while billing is in use: the legal pages name it. */
   merchant?: MerchantName
+  /** Whose storage bucket large files go to (`STORAGE_ENDPOINT`), when the deployment names one: the legal pages list it. */
+  bucket?: BucketName
   /** The withdrawal button is on (`billing.lifecycle.withdrawal`): the terms mention it. */
   withdrawal?: true
   /** The services that check content (`ai.moderation`), by their key in the processors' registry: the legal pages list them. */
@@ -187,9 +190,16 @@ export async function backendHealth(ctx: GenericActionCtx<GenericDataModel>, req
     ...health,
     ...sells ? { merchant: merchantOf(env.BILLING_PROVIDER) } : {},
     ...sells && facts.withdrawal ? { withdrawal: true } : {},
+    ...bucketNamed(env),
     ...facts.moderation?.length ? { moderation: facts.moderation } : {},
     ...facts.uses ? { uses: facts.uses } : {},
   }
+}
+
+/** Whose bucket the deployment names, when it names one whole. */
+function bucketNamed(env: Readonly<Record<string, string | undefined>>): { bucket?: BucketName } {
+  const bucket = bucketOf(env)
+  return bucket ? { bucket: regionOf(bucket.endpoint) === 'auto' ? 'r2' : 's3' } : {}
 }
 
 /** The merchant of record `BILLING_PROVIDER` names, Polar unless it names another. */

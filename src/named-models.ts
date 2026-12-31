@@ -340,7 +340,7 @@ const MODERATION_ROLES = ['contentSafety', 'secondOpinion', 'knownAbuse'] as con
 /** A moderation provider the backend names, and the Azure region it declares, when it does. */
 export interface NamedModerationProvider {
   /** The package's adapter, or `own`: a provider the app wrote, or one doctor cannot read. */
-  id: 'azure-content-safety' | 'openai-moderation' | 'arachnid-shield' | 'own'
+  id: 'azure-content-safety' | 'openai-moderation' | 'own'
   /** The option that names it. */
   role: typeof MODERATION_ROLES[number]
   /** The env names it needs on the deployment. */
@@ -351,11 +351,10 @@ export interface NamedModerationProvider {
   conditional?: true
 }
 
-/** The package's adapter for each role: its `provider` name, and the env it reads. */
-const MODERATION_ADAPTERS: Readonly<Record<NamedModerationProvider['role'], { provider: string, id: NamedModerationProvider['id'], env: readonly string[] }>> = {
+/** The package's adapter for each role that has one: its `provider` name, and the env it reads. A known-abuse match is always the app's own. */
+const MODERATION_ADAPTERS: Readonly<Partial<Record<NamedModerationProvider['role'], { provider: string, id: NamedModerationProvider['id'], env: readonly string[] }>>> = {
   contentSafety: { provider: 'azure', id: 'azure-content-safety', env: ['CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY'] },
   secondOpinion: { provider: 'openai', id: 'openai-moderation', env: ['SECOND_OPINION_KEY'] },
-  knownAbuse: { provider: 'arachnid-shield', id: 'arachnid-shield', env: ['KNOWN_ABUSE_KEY'] },
 }
 
 /** A quoted literal at the start of a value. */
@@ -367,10 +366,10 @@ function providerAt(plain: string, bare: string, at: number, role: NamedModerati
     const value = propertyAt(plain, bare, at, name)
     return typeof value === 'number' ? LITERAL.exec(plain.slice(value))?.[2] : undefined
   }
-  const { provider, id, env } = MODERATION_ADAPTERS[role]
-  if (literal('provider') !== provider) return { id: 'own', role, env: [] }
+  const adapter = MODERATION_ADAPTERS[role]
+  if (!adapter || literal('provider') !== adapter.provider) return { id: 'own', role, env: [] }
   const region = role === 'contentSafety' ? literal('region') : undefined
-  return { id, role, env, ...region ? { region } : {} }
+  return { id: adapter.id, role, env: adapter.env, ...region ? { region } : {} }
 }
 
 /** Where each entry of a provider option starts: the value itself, or the parts of a list; `-1` for one doctor cannot read. */

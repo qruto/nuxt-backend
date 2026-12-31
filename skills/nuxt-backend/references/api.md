@@ -50,6 +50,8 @@ ships inside the package, so it describes exactly the version in `node_modules`.
 | `useWaitlist()` | Join the waitlist, and read a place in it, on markup of your own: the steps `<WaitlistForm>` runs. |
 | `useAdminWaitlist()` | The admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/backend.ts`. |
 | `useShareLink()` | One row's share link: whether it is on, since when, and the actions that turn it on and off. |
+| `useUpload()` | Send a file to storage from a page, with its progress and a way to stop it: a file of any size, straight from the browser. |
+| `useUploadQueue()` | Send many files to storage, a few at a time, each with its own progress, outcome and retry. |
 | `preparePhoto()` | Makes one photo ready to send, in the browser: upright, scaled down, re-encoded and without metadata. |
 | `isPhotoFile()` | Whether a file picked, dropped or pasted is worth preparing as a photo: an image type other than SVG and GIF, or a HEIC the device left untyped. |
 | `PhotoPrepError()` | A photo `preparePhoto` could not make ready, as the refusal it is: `invalid_input` on `file`, with `reason`. |
@@ -278,8 +280,8 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `endAnnouncement` | `backend:endAnnouncement`: a public mutation of email. |
 | `ensureReferralCode` | `backend:ensureReferralCode`: a public mutation of referrals, with the `referrals` key. |
 | `exportAccountData` | `backend:exportAccountData`: a public action of account. |
+| `finishUpload` | `backend:finishUpload`: a public mutation of storage. |
 | `flagCrime` | `backend:flagCrime`: a public mutation of admin, with the `admin.reports` key. |
-| `generateUploadUrl` | `backend:generateUploadUrl`: a public mutation of storage. |
 | `getAccessPhase` | `backend:getAccessPhase`: a public query of access. |
 | `getAccountDeletion` | `backend:getAccountDeletion`: a public query of account. |
 | `getAccountExport` | `backend:getAccountExport`: a public query of account. |
@@ -395,6 +397,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `setReferralSharing` | `backend:setReferralSharing`: a public mutation of referrals, with the `referrals` key. |
 | `setUserRole` | `backend:setUserRole`: an internal mutation of auth. |
 | `startFreePlan` | `backend:startFreePlan`: an internal action of billing, with the `billing` key. |
+| `startUpload` | `backend:startUpload`: a public mutation of storage. |
 | `submitContactMessage` | `backend:submitContactMessage`: a public action of email, with the `email.contact` key. |
 | `subscribePush` | `backend:subscribePush`: a public mutation of notifications. |
 | `sweepSequence` | `backend:sweepSequence`: an internal mutation of email. |
@@ -466,7 +469,7 @@ Types: `EmailSequenceStep`, `AdminAnnouncements`, `AppLabels`, `EmailBlock`, `Em
 | `retryable()` | An error a job step throws for a failure another attempt may not meet, such as a model that answered with no image: the queue waits and runs the step again, up to 4 attempts, as for a provider's passing error, instead of failing the job at once. |
 | `vJobEnd` | How a job ended, as the `'job:ended'` hook receives it. |
 
-Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, `CancelOptions`, `Chat`, `ChatOptions`, `ChatMessage`, `ChatThread`, `JobQueueOptions`, `EnqueueOptions`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobQueue`, `JobStepContext`, `JobStepDefinition`, `Job`, `Knowledge`, `KnowledgeOptions`, `KnowledgeDocument`, `KnowledgePassage`, `MeteredActionOptions`, `MeteredContext`, `MeteredCost`, `MeteredStreamOptions`, `ModelStatus`, `ModerationCategory`, `ModerationOptions`, `ModerationFlag`, `ModerationInput`, `ModerationProvider`, `ModerationStatement`, `Moderation`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `Appeal`, `ReportReason`, `AdminReports`, `ReportsOptions`, `AiOptions`.
+Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, `AiSpeechModel`, `AiTranscriptionModel`, `AiVideoModel`, `CancelOptions`, `Chat`, `ChatOptions`, `ChatMessage`, `ChatThread`, `JobQueueOptions`, `EnqueueOptions`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobQueue`, `JobStepContext`, `JobStepDefinition`, `Job`, `KnownAbuseProvider`, `Knowledge`, `KnowledgeOptions`, `KnowledgeDocument`, `KnowledgePassage`, `MeteredActionOptions`, `MeteredContext`, `MeteredCost`, `MeteredStreamOptions`, `ModelStatus`, `ModerationCategory`, `ModerationOptions`, `ModerationFlag`, `ModerationInput`, `ModerationProvider`, `ModerationStatement`, `Moderation`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `Appeal`, `ReportReason`, `AdminReports`, `ReportsOptions`, `AiOptions`.
 
 ### `nuxt-backend/data`
 
@@ -547,7 +550,6 @@ Types: `AuthConfigOptions`.
 | Export | What it is |
 |---|---|
 | `backendTest()` | Your app under test: a fresh convex-test instance per call, with the `backend` component and every component the scaffolded `convex.config.ts` mounts (the action cache, aggregate, migrations, the billing provider, the rate limiter, workflows and the workpool) registered under the names it mounts them by, and the Agent and RAG components (`agent`, `rag`) when the app installs them. |
-| `upload()` | Send a file into the `backend` component's storage, claimed by nobody, as the browser leaves it after posting to an upload URL, and return its storage id. |
 | `fileExists()` | Whether a file is in the `backend` component's storage, by its storage id: what a test of a deletion, a sweep or an erasure checks. |
 | `stubStorage()` | Answer `fetch` for the files your functions stored, with their bytes and type, as the deployment's storage would: a model handed a photo by URL, or a signed URL's route reading the file, gets the real file under test. |
 | `drain()` | Run every scheduled function to the end, one at a time: storage checks, the job queue and its steps, workflows, deliveries and retries. |
@@ -847,12 +849,12 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | Capability | Gives the app | Env |
 |---|---|---|
 | `auth` | Sign-in by email code and passkey, sessions, workspaces with roles and invitations, the admin console with impersonation, the activity trail, and each account's data export and complete erasure. | `AUTH_SECRET`, `SITE_URL` |
-| `data` | The database with realtime queries, server rendering, full-text search, aggregates, counters and file storage. | `NUXT_PUBLIC_BACKEND_URL`, `NUXT_PUBLIC_BACKEND_SITE_URL`, `BACKEND_ENVIRONMENT` |
+| `data` | The database with realtime queries, server rendering, full-text search, aggregates, counters and file storage. | `NUXT_PUBLIC_BACKEND_URL`, `NUXT_PUBLIC_BACKEND_SITE_URL`, `BACKEND_ENVIRONMENT`, `STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` |
 | `jobs` | Scheduled jobs, durable workflows, queued work, cached action results, migrations and the backend's own hourly maintenance. |  |
 | `billing` | Plans with monthly and yearly prices, prepaid credits, a server-rendered pricing page, feature gates, gifts and the customer portal, from a catalog in code. | `BILLING_PROVIDER`, `BILLING_ACCESS_TOKEN`, `BILLING_WEBHOOK_SECRET` |
 | `email` | Transactional and marketing mail from one template registry, with delivery tracking and the dev inbox. | `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_MARKETING_FROM`, `EMAIL_REGION`, `EMAIL_WEBHOOK_SECRET`, `EMAIL_DEV_INBOX` |
 | `notifications` | An in-app inbox for every event the backend records about a person, and for events of your own. It is live and in each person's language, with the unread count and marking read. The kinds that allow it also go out by email, and as web push to each device a person allowed, under their channel choices. | `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY` |
-| `ai` | Metered model calls and streams: each call reserves prepaid credits, runs the model by its provider/model id, then settles at the cost it reports. | `AI_GATEWAY_API_KEY`, `PROVENANCE_PRIVATE_KEY`, `PROVENANCE_CERTIFICATE`, `CONTENT_SAFETY_ENDPOINT`, `CONTENT_SAFETY_KEY`, `SECOND_OPINION_KEY`, `KNOWN_ABUSE_KEY` |
+| `ai` | Metered model calls and streams: each call reserves prepaid credits, runs the model by its provider/model id, then settles at the cost it reports. | `AI_GATEWAY_API_KEY`, `PROVENANCE_PRIVATE_KEY`, `PROVENANCE_CERTIFICATE`, `CONTENT_SAFETY_ENDPOINT`, `CONTENT_SAFETY_KEY`, `SECOND_OPINION_KEY` |
 | `protection` | Bot checks on the requests that send a sign-in code or create an account, and on the calls of your own that verifyHuman guards. | `PROTECTION_PROOF_SECRET`, `PROTECTION_CLIENT_IP_HEADER`, `PROTECTION_CHALLENGE_SECRET_KEY`, `NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY` |
 | `monitoring` | Error reports from the browser, the Nuxt server and the backend's actions, cron check-ins, and a health endpoint for uptime checks. | `MONITORING_DSN` |
 | `flags` | Feature flags read inside queries and mutations, targeted by account, workspace, plan or a stable percentage. Kill switches pause sign-ups, checkout and AI, or put up a maintenance banner. |  |
@@ -879,6 +881,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `backend-site-url` | data | Backend site URL |
 | `deployment-env` | data | Deployment env |
 | `deployment-backend-environment` | data | Deployment BACKEND_ENVIRONMENT |
+| `storage-bucket` | data | Storage bucket |
 | `env-defaults` | data | Preview env defaults |
 | `convex-codegen` | data | Convex codegen |
 | `backend-file` | data | backend.ts |
@@ -961,7 +964,6 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `deployment-content-safety-endpoint` | ai | Deployment CONTENT_SAFETY_ENDPOINT |
 | `deployment-content-safety-key` | ai | Deployment CONTENT_SAFETY_KEY |
 | `deployment-second-opinion-key` | ai | Deployment SECOND_OPINION_KEY |
-| `deployment-known-abuse-key` | ai | Deployment KNOWN_ABUSE_KEY |
 | `deployment-ai-gateway-api-key` | ai | Deployment AI_GATEWAY_API_KEY |
 | `deployment-provenance-private-key` | ai | Deployment PROVENANCE_PRIVATE_KEY |
 | `deployment-provenance-certificate` | ai | Deployment PROVENANCE_CERTIFICATE |
@@ -993,6 +995,10 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `AUTH_SECRET` | auth | deployment | required | a deploy fails: it signs sessions and encrypts the keys the session tokens are signed with |
 | `SITE_URL` | auth | deployment | required | a deploy fails: auth trusts it as the app origin, and every emailed link names it |
 | `BACKEND_ENVIRONMENT` | data | deployment | optional | every provider stays in its test mode, nothing local is trusted and no sign-in code is logged; `doctor --prod` fails on production |
+| `STORAGE_ENDPOINT` | data | both | optional | every file stays in Convex storage; in the Nuxt app's env, a page's security headers keep it from the bucket |
+| `STORAGE_BUCKET` | data | deployment | optional | every file stays in Convex storage |
+| `STORAGE_ACCESS_KEY_ID` | data | deployment | optional | every file stays in Convex storage |
+| `STORAGE_SECRET_ACCESS_KEY` | data | deployment | optional | every file stays in Convex storage |
 | `EMAIL_API_KEY` | email | deployment | optional | email sends no-op; on `development` the sign-in codes print in the dev console, and elsewhere a code to a real address is refused |
 | `EMAIL_FROM` | email | deployment | optional | the provider onboarding sender is used |
 | `EMAIL_MARKETING_FROM` | email | deployment | optional | marketing mail goes from EMAIL_FROM |
@@ -1006,7 +1012,6 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `CONTENT_SAFETY_ENDPOINT` | ai | deployment | optional | Azure AI Content Safety refuses every check it is asked for (`unavailable`, reason `not_configured`), so content it would check is refused as unchecked |
 | `CONTENT_SAFETY_KEY` | ai | deployment | optional | as without CONTENT_SAFETY_ENDPOINT: the two call the resource together |
 | `SECOND_OPINION_KEY` | ai | deployment | optional | the second opinion refuses every check it is asked for, so a score in the gray band is refused as unchecked |
-| `KNOWN_ABUSE_KEY` | ai | deployment | optional | Arachnid Shield refuses every check, so every image the app moderates is refused as unchecked |
 | `PROVENANCE_PRIVATE_KEY` | ai | deployment | optional | generated images are stored with the IPTC source type and no signed C2PA manifest (`ai.provenance_unsigned`); `doctor --prod` fails once the backend turns provenance on |
 | `PROVENANCE_CERTIFICATE` | ai | deployment | optional | as without PROVENANCE_PRIVATE_KEY: the two sign together |
 | `PUSH_PUBLIC_KEY` | notifications | deployment | optional | the in-app inbox and email notifications work, but web push does not: `getPushConfig` answers no key, so `usePushSubscription` reads unsupported |

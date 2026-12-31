@@ -66,6 +66,6 @@ export default function securityPolicyPlugin(nitroApp: SecurityNitroApp): void {
     const { url = built.url, siteUrl = built.siteUrl } = runtimeUrls()
     if (config.backendPolicy?.deployment && (url !== built.url || siteUrl !== built.siteUrl)) pointAtDeployment(csp, built, { url, siteUrl }, { connect: !import.meta.dev })
     const backend = config.public.backend
-    allowPackageSources(csp, config.backendPolicy ?? {}, { challengeSiteKey: backend?.challengeSiteKey, dsn: backend?.monitoring?.dsn })
+    allowPackageSources(csp, config.backendPolicy ?? {}, { challengeSiteKey: backend?.challengeSiteKey, dsn: backend?.monitoring?.dsn, bucketEndpoint: process.env.STORAGE_ENDPOINT })
   })
 }

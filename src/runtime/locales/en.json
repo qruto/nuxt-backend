@@ -1365,6 +1365,7 @@
           "illegal": "Illegal",
           "intimate": "Intimate image without consent",
           "child_abuse": "Child sexual abuse",
+          "copyright": "Copyright",
           "abuse": "Harassment",
           "sexual": "Sexual content",
           "violence": "Violence",
@@ -1910,6 +1911,7 @@
         "illegal": "It is illegal",
         "intimate": "It is an intimate image of me shared without my consent",
         "child_abuse": "It sexually exploits a child",
+        "copyright": "It uses my work without permission",
         "abuse": "Harassment or bullying",
         "sexual": "Sexual content",
         "violence": "Violence or threats",
@@ -1924,6 +1926,7 @@
       "signature": "Your full name, as your signature",
       "signatureHint": "Signing confirms that you are the person shown, or may act for them.",
       "intimateNote": "We decide a request to remove an intimate image shared without consent within 48 hours. When we accept it, we remove identical copies too.",
+      "copyrightNote": "Name the work, tell us where the original is, and say whether you own the rights or act for the owner.",
       "goodFaith": "I believe in good faith that this report is accurate and complete.",
       "send": "Send report",
       "sending": "Sending…",
@@ -2203,7 +2206,7 @@
         },
         "aiRequests": {
           "holds": "The metered AI streams an account started: the arguments of each while it runs, and its text.",
-          "kept": "30 days after it started; a week if it never finished."
+          "kept": "30 days after it started (defineBackend( ai: streamRetention ) for less); a week if it never finished."
         },
         "jobs": {
           "holds": "The generation jobs an account or its workspace queued: the job's arguments, who started it, its progress, result and cost. The budget each owner used per window. How many guest tries were used in the browser the account signed up in, by its visitor cookie's id.",
@@ -2226,8 +2229,8 @@
           "kept": "The days the app keeps flags (moderation.log.ttl, 183 by default), or none with log: false."
         },
         "aiProvenance": {
-          "holds": "What made each generated image a workspace's jobs stored: the models, when, and the ids of the rows and files it was made from, never their content.",
-          "kept": "Until its workspace goes: the record is what shows an image was generated, for as long as the image is shown."
+          "holds": "What made each image and each video or audio file a workspace's jobs stored: the models, when, and the ids of the rows and files it was made from, never their content.",
+          "kept": "Until its workspace goes: the record is what shows a file was generated, for as long as the file is shown."
         },
         "audit": {
           "holds": "The account's activity: sign-ins, passkeys, email and session changes, workspace and billing events, as ids, never an address or a name.",
@@ -2290,7 +2293,7 @@
           "kept": "While the provider suppresses the address; a week after it lifts the suppression."
         },
         "files": {
-          "holds": "The files an account uploaded and the images its jobs generated. Their owner records (account, workspace, size, type) and quota counts. The share links the account turned on: the shared row, never the token.",
+          "holds": "The files an account uploaded, and the images, videos and audio its jobs generated. Their owner records (account, workspace, size, type) and quota counts. The uploads it started and has not saved yet. The share links the account turned on: the shared row, never the token.",
           "kept": "Until released by the app or erased; an upload nobody claimed a day."
         },
         "exports": {
@@ -2319,6 +2322,10 @@
           "processes": "Each request to the app, with its network address and browser. On another host, that host instead.",
           "location": "The functions region the app is deployed to; Vercel is a US company."
         },
+        "bucket": {
+          "processes": "The large files people upload, such as video, and the large ones the app makes for them.",
+          "location": "The place the storage bucket was created in; its provider is a US company."
+        },
         "billing": {
           "processes": "The customer of each paying account or workspace: name, email address, billing address, payment method, orders, subscriptions and invoices. As merchant of record it sells to customers in its own name, under its own terms.",
           "location": "The US, Canada or elsewhere outside the EEA and the UK."
@@ -2346,10 +2353,6 @@
         "secondOpinion": {
           "processes": "The text and images the first check was unsure about, to check them again.",
           "location": "The US, unless the app's OpenAI project keeps its data elsewhere."
-        },
-        "knownAbuse": {
-          "processes": "The images it compares with a list of known child sexual abuse material.",
-          "location": "Canada."
         },
         "monitoring": {
           "processes": "Error reports and cron check-ins, scrubbed of addresses, names and credentials, with an account's id at most; a masked session replay only after the person allowed it.",

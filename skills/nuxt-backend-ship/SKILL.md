@@ -13,7 +13,7 @@ the rules every change follows. Commands that write production run only when the
 
 - `backendTest(schema, modules)` from `nuxt-backend/test` builds the app in
   `convex-test`; `asUser(t, { email, role, workspace, workspaceRole })` signs a caller in with real
-  claims and a personal workspace; `t.upload()`, `drain(t, vi)`, `seedBilling`, `stubStorage()` beside it.
+  claims and a personal workspace; `ada.upload()`, `drain(t, vi)`, `seedBilling`, `stubStorage()` beside it.
 - Install first: `npm install -D vitest convex-test @edge-runtime/vm` for functions (environment
   `edge-runtime`), `@nuxt/test-utils @vue/test-utils happy-dom` for pages (environment `nuxt`).
 - `plugins: [backendVitest()]` from `nuxt-backend/test-utils` in each Vitest project: it lets

@@ -2,6 +2,7 @@ import { createHash, verify, X509Certificate } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { DIGITAL_SOURCE_TYPES, FORMAT_WRITERS, sniffFormat, type ImageFormat } from '../../src/convex/ai/provenance/formats'
 import { readCredentials, writeManifest, type SigningCredentials } from '../../src/convex/ai/provenance/manifest'
+import { type Cbor, type C2paBox, cborOf, child, decodeCbor, encodeSigStructure, readBoxes } from '../helpers/c2pa'
 import { envLine, generateProvenanceCredentials } from '../../src/provenance-keys'
 
 // Content credentials as `ctx.storeImage` writes them (src/convex/ai/provenance): the
@@ -22,68 +23,6 @@ const IMAGES: Record<string, { format: ImageFormat, base64: string }> = {
 
 const bytesOf = (base64: string) => new Uint8Array(Buffer.from(base64, 'base64'))
 
-// ── A minimal CBOR and JUMBF reader, enough to check what was written ───────
-
-type Cbor = number | string | boolean | null | Uint8Array | Cbor[] | Map<Cbor, Cbor> | { tag: number, value: Cbor }
-
-function decodeCbor(bytes: Uint8Array): Cbor {
-  let at = 0
-  const argument = (info: number): number => {
-    if (info < 24) return info
-    const size = 1 << (info - 24)
-    let value = 0
-    for (let i = 0; i < size; i++) value = value * 256 + bytes[at++]!
-    return value
-  }
-  const read = (): Cbor => {
-    const initial = bytes[at++]!
-    const major = initial >> 5
-    const info = initial & 0x1F
-    if (major === 7) return info === 20 ? false : info === 21 ? true : null
-    const value = argument(info)
-    switch (major) {
-      case 0: return value
-      case 1: return -1 - value
-      case 2: return bytes.slice(at, (at += value))
-      case 3: return new TextDecoder().decode(bytes.slice(at, (at += value)))
-      case 4: return Array.from({ length: value }, read)
-      case 5: return new Map(Array.from({ length: value }, () => [read(), read()] as [Cbor, Cbor]))
-      default: return { tag: value, value: read() }
-    }
-  }
-  return read()
-}
-
-interface Box {
-  type: string
-  label?: string
-  /** The bytes after the 8-byte header. */
-  payload: Uint8Array
-  children: Box[]
-}
-
-function readBoxes(bytes: Uint8Array): Box[] {
-  const boxes: Box[] = []
-  for (let at = 0; at < bytes.length;) {
-    const length = new DataView(bytes.buffer, bytes.byteOffset + at).getUint32(0)
-    const type = String.fromCharCode(...bytes.subarray(at + 4, at + 8))
-    const payload = bytes.subarray(at + 8, at + length)
-    const box: Box = { type, payload, children: [] }
-    if (type === 'jumb') {
-      box.children = readBoxes(payload)
-      const description = box.children[0]!.payload
-      const end = description.indexOf(0, 17)
-      box.label = new TextDecoder().decode(description.subarray(17, end))
-    }
-    boxes.push(box)
-    at += length
-  }
-  return boxes
-}
-
-const child = (box: Box, label: string): Box => box.children.find(entry => entry.label === label)!
-const cborOf = (box: Box) => decodeCbor(box.children[1]!.payload) as Map<Cbor, Cbor>
-
 let credentials: SigningCredentials
 let certificatePem: string
 async function signer(): Promise<SigningCredentials> {
@@ -97,7 +36,7 @@ async function signer(): Promise<SigningCredentials> {
 }
 
 /** The store and the range it was placed at, found by the exclusion the data hash names. */
-function storeOf(file: Uint8Array, format: ImageFormat): { store: Box, start: number, length: number } {
+function storeOf(file: Uint8Array, format: ImageFormat): { store: C2paBox, start: number, length: number } {
   const marker = format === 'image/png' ? 'caBX' : format === 'image/webp' ? 'C2PA' : 'JP'
   const text = Buffer.from(file).toString('latin1')
   if (format === 'image/jpeg') {
@@ -122,7 +61,7 @@ describe('content credentials in a generated image', () => {
     expect(writer.hasManifest(marked)).toBe(false)
 
     const when = new Date('2026-10-25T12:00:00Z')
-    const { bytes, label } = await writeManifest(marked, format, { generator: 'Panels', model: 'google/gemini-3.1-flash-image-preview', when, sourceType: DIGITAL_SOURCE_TYPES.trainedAlgorithmicMedia }, await signer())
+    const { bytes, label } = await writeManifest(marked, writer, { generator: 'Panels', model: 'google/gemini-3.1-flash-image-preview', when, sourceType: DIGITAL_SOURCE_TYPES.trainedAlgorithmicMedia }, await signer())
     expect(writer.hasManifest(bytes)).toBe(true)
     expect(label).toMatch(/^urn:c2pa:[0-9a-f-]{36}$/)
 
@@ -181,13 +120,6 @@ describe('content credentials in a generated image', () => {
     expect(Buffer.from(marked).toString('latin1')).toContain('compositeWithTrainedAlgorithmicMedia')
   })
 })
-
-/** COSE's Sig_structure for a detached COSE_Sign1, as the signer built it. */
-function encodeSigStructure(protectedHeader: Uint8Array, payload: Uint8Array): Uint8Array {
-  const head = (major: number, length: number) => length < 24 ? [major << 5 | length] : length < 256 ? [major << 5 | 24, length] : [major << 5 | 25, length >> 8, length & 0xFF]
-  const text = new TextEncoder().encode('Signature1')
-  return Uint8Array.from([...head(4, 4), ...head(3, text.length), ...text, ...head(2, protectedHeader.length), ...protectedHeader, ...head(2, 0), ...head(2, payload.length), ...payload])
-}
 
 describe('the signing key and certificate', () => {
   it('generates a P-256 key and a chain C2PA accepts: a signer for document signing, issued by a root of its own', async () => {

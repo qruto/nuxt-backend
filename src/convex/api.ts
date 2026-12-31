@@ -74,10 +74,10 @@ export const endAnnouncement: PackagedApi['endAnnouncement'] = /* @__PURE__ */ f
 export const ensureReferralCode: PackagedApi['ensureReferralCode'] = /* @__PURE__ */ forward('referrals', 'ensureReferralCode', 'mutation', 'public', 'referrals')
 /** `backend:exportAccountData`: a public action of account. */
 export const exportAccountData: PackagedApi['exportAccountData'] = /* @__PURE__ */ forward('account', 'exportAccountData', 'action', 'public')
+/** `backend:finishUpload`: a public mutation of storage. */
+export const finishUpload: PackagedApi['finishUpload'] = /* @__PURE__ */ forward('storage', 'finishUpload', 'mutation', 'public')
 /** `backend:flagCrime`: a public mutation of admin, with the `admin.reports` key. */
 export const flagCrime: PackagedApi['flagCrime'] = /* @__PURE__ */ forward('admin', 'flagCrime', 'mutation', 'public', 'admin.reports')
-/** `backend:generateUploadUrl`: a public mutation of storage. */
-export const generateUploadUrl: PackagedApi['generateUploadUrl'] = /* @__PURE__ */ forward('storage', 'generateUploadUrl', 'mutation', 'public')
 /** `backend:getAccessPhase`: a public query of access. */
 export const getAccessPhase: PackagedApi['getAccessPhase'] = /* @__PURE__ */ forward('access', 'getAccessPhase', 'query', 'public')
 /** `backend:getAccountDeletion`: a public query of account. */
@@ -308,6 +308,8 @@ export const setReferralSharing: PackagedApi['setReferralSharing'] = /* @__PURE_
 export const setUserRole: PackagedApi['setUserRole'] = /* @__PURE__ */ forward('auth', 'setUserRole', 'mutation', 'internal')
 /** `backend:startFreePlan`: an internal action of billing, with the `billing` key. */
 export const startFreePlan: PackagedApi['startFreePlan'] = /* @__PURE__ */ forward('billing', 'startFreePlan', 'action', 'internal', 'billing')
+/** `backend:startUpload`: a public mutation of storage. */
+export const startUpload: PackagedApi['startUpload'] = /* @__PURE__ */ forward('storage', 'startUpload', 'mutation', 'public')
 /** `backend:submitContactMessage`: a public action of email, with the `email.contact` key. */
 export const submitContactMessage: PackagedApi['submitContactMessage'] = /* @__PURE__ */ forward('email', 'submitContactMessage', 'action', 'public', 'email.contact')
 /** `backend:subscribePush`: a public mutation of notifications. */

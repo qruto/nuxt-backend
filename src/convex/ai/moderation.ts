@@ -7,7 +7,7 @@ import type { RecordCost } from './costs.js'
 import { upstreamErrorOf } from './job-errors.js'
 import { DEFAULT_MODERATION_MODEL } from './model-id.js'
 import { convexGatewayModel, FALLBACK_NAME, loadSdk, meteredModel, modelIdOf, type ModelCall, modelRefusal, type ModelRoute, type ModelRouting, noticeConvexGateway, requireModelId, routeModel } from './models.js'
-import { askProvider, type ContentSafety, type KnownAbuse, type KnownAbuseProvider, type ModerationImage, type ModerationProvider, moderationProvidersOf, providerRefused, type SecondOpinion } from './moderation-providers.js'
+import { askKnownAbuse, askProvider, type ContentSafety, type KnownAbuseProvider, type ModerationImage, type ModerationProvider, moderationProvidersOf, providerRefused, type SecondOpinion } from './moderation-providers.js'
 import { quoted } from './quoting.js'
 import { type CategoryScore, classifierReading, combineReadings, flaggedCategories, inGrayBand, llamaGuardCategory, llamaGuardCode, MODERATION_CATEGORIES, type ModerationCategory, type ProviderReading, requireThresholds, thresholdsFor } from './moderation-taxonomy.js'
 
@@ -167,12 +167,13 @@ export interface ModerationOptions {
   secondOpinion?: SecondOpinion
   /**
    * A known-abuse hash match, run on every image before any other provider
-   * sees it: `{ provider: 'arachnid-shield' }`, which reads
-   * `KNOWN_ABUSE_KEY`, or one of your own. A match blocks the content whatever
+   * sees it. The package ships no list, so it is one of your own, such as a
+   * call to Microsoft's PhotoDNA. Azure AI Content Safety rates an image and
+   * never matches one. A match blocks the content whatever
    * `block` says, escalates it with the CSAM playbook, sends the image
    * nowhere else, and records its SHA-256, never the image.
    */
-  knownAbuse?: KnownAbuse
+  knownAbuse?: KnownAbuseProvider
   /**
    * The score, from 0 to 1, at or above which a shared category flags.
    * The defaults suit an app that takes no sexual content (`sexual` 0.3,
@@ -418,7 +419,7 @@ export type ModerationCtx = Pick<GenericActionCtx<GenericDataModel>, 'runAction'
 
 /** The backend component's storage, as a check reads an upload. */
 interface StorageBytesRef {
-  bytes: FunctionReference<'action', 'internal', { storageId: string }, ArrayBuffer | null>
+  bytes: FunctionReference<'action', 'internal', { storageId: string, userId?: string }, ArrayBuffer | null>
 }
 
 let imagesUncheckedNoticed = false
@@ -459,7 +460,7 @@ async function defaultClassifier(routing: ModelRouting, withImages: boolean): Pr
   const route = routeModel(DEFAULT_MODERATION_MODEL, undefined, routing)
   if (route.route === 'gateway') return vercelClassifier(route.apiKey)
   if (route.route !== 'convex') return { id: DEFAULT_MODERATION_MODEL, route }
-  const convex = await convexGatewayModel(DEFAULT_MODERATION_MODEL)
+  const convex = await convexGatewayModel(route)
   if ('model' in convex) return { id: DEFAULT_MODERATION_MODEL, route: { route: 'own', id: DEFAULT_MODERATION_MODEL, model: convex.model } }
   const { fallback } = route
   noticeConvexGateway(DEFAULT_MODERATION_MODEL, convex.unavailable, FALLBACK_NAME[fallback.route])
@@ -522,9 +523,7 @@ async function sha256(bytes: Uint8Array): Promise<string> {
  */
 async function matchKnownAbuse(provider: KnownAbuseProvider, images: readonly ModerationImage[]): Promise<(Omit<Moderation, 'blocked' | 'escalate'> & { hash: string }) | undefined> {
   for (const image of images) {
-    const { matched, code } = await provider.match(image, runtimeEnv())
-    // Only a plain `false` clears an image: an answer that says neither is none.
-    if (typeof matched !== 'boolean') throw providerRefused(provider.id, 'did not say whether the image matched')
+    const { matched, code } = await askKnownAbuse(provider, image, runtimeEnv())
     if (!matched) continue
     return {
       flagged: true,
@@ -587,7 +586,8 @@ export function createModeration(config: { moderation?: ModerationOptions, routi
   /** An image's bytes: an upload in the component's storage first, then a file of the app's own. */
   const readerFor = (ctx: ModerationCtx): ImageReader => async (storageId) => {
     if (storage) {
-      const bytes = await ctx.runAction(storage.bytes, { storageId })
+      const userId = ctx.job?.userId ?? (await ctx.auth?.getUserIdentity())?.subject
+      const bytes = await ctx.runAction(storage.bytes, { storageId, ...(userId ? { userId } : {}) })
       if (bytes) return new Uint8Array(bytes)
     }
     if (!ctx.storage) return null
@@ -716,7 +716,7 @@ export function createModeration(config: { moderation?: ModerationOptions, routi
     // The check's own calls: never priced against anyone's credits, but
     // recorded as the app's cost, against who asked when someone is signed in.
     const calls: ModelCall[] = []
-    const checking = meteredModel(route, calls, config.routing.region)
+    const checking = meteredModel(route, calls, config.routing)
     let result: Awaited<ReturnType<typeof sdk.generateText>>
     // A gateway that hangs must not hold the caller's action until it times out.
     const deadline = new AbortController()

@@ -17,6 +17,22 @@
           "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
+          "name": "STORAGE_ENDPOINT",
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
+        },
+        {
+          "name": "STORAGE_BUCKET",
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
+        },
+        {
+          "name": "STORAGE_ACCESS_KEY_ID",
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
+        },
+        {
+          "name": "STORAGE_SECRET_ACCESS_KEY",
+          "to": "/docs/reference/configuration/environment-variables#the-registry"
+        },
+        {
           "name": "AI_GATEWAY_API_KEY",
           "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
@@ -30,10 +46,6 @@
         },
         {
           "name": "SECOND_OPINION_KEY",
-          "to": "/docs/reference/configuration/environment-variables#the-registry"
-        },
-        {
-          "name": "KNOWN_ABUSE_KEY",
           "to": "/docs/reference/configuration/environment-variables#the-registry"
         },
         {
@@ -1184,10 +1196,6 @@
           "to": "/docs/reference/cli/diagnostics#deployment-second-opinion-key"
         },
         {
-          "name": "deployment-known-abuse-key",
-          "to": "/docs/reference/cli/diagnostics#deployment-known-abuse-key"
-        },
-        {
           "name": "deployment-ai-gateway-api-key",
           "to": "/docs/reference/cli/diagnostics#deployment-ai-gateway-api-key"
         },
@@ -1238,6 +1246,14 @@
         },
         {
           "name": "useShareLink",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useUpload",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useUploadQueue",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
@@ -1685,6 +1701,10 @@
           "to": "/docs/reference/cli/diagnostics#deployment-backend-environment"
         },
         {
+          "name": "storage-bucket",
+          "to": "/docs/reference/cli/diagnostics#storage-bucket"
+        },
+        {
           "name": "env-defaults",
           "to": "/docs/reference/cli/diagnostics#env-defaults"
         }
@@ -1756,9 +1776,9 @@
       "kind": "Environment variables",
       "items": [
         {
-          "name": "28 in all",
+          "name": "31 in all",
           "to": "/docs/reference/configuration/environment-variables#the-registry",
-          "label": "28 in all: environment variables"
+          "label": "31 in all: environment variables"
         }
       ]
     },

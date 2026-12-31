@@ -286,30 +286,30 @@ const EU_AZURE_REGIONS = new Set(['austriaeast', 'belgiumcentral', 'denmarkeast'
 
 /**
  * The moderation providers the backend names (`defineBackend({ ai: { moderation } })`):
- * a known-abuse match beside image checks, and an Azure region in the EU
- * where the app pins its processing there. Each key has its own finding
- * ({@link moderationKeyFinding}).
+ * an Azure region in the EU where the app pins its processing there. It says
+ * when images are checked against no list of known abuse material, and warns
+ * of nothing there: the package ships no list to turn on. Each key has its
+ * own finding ({@link moderationKeyFinding}).
  */
 export function moderationProvidersFinding(rootDir: string): PreflightFinding {
   const id = 'ai-moderation-providers'
   const providers = moderationProviders(rootDir)
   if (providers.length === 0) return finding(id, 'pass', 'The backend names no moderation provider: its safety classifier checks content alone.')
   const knownAbuse = providers.some(provider => provider.role === 'knownAbuse')
-  const problems = [unmatchedImages(rootDir, knownAbuse), regionOutsideEu(rootDir, providers)].filter(problem => problem !== undefined)
-  // No image provider the package ships judges minors in an image.
-  const minors = checksImages(rootDir) ? ` ${MINORS_NOTE}` : ''
-  if (problems.length === 0) return finding(id, 'pass', `The backend names ${listed(providers.map(provider => provider.id === 'own' ? `its own ${provider.role}` : provider.id))}${knownAbuse ? ', a known-abuse match first' : ''}.${minors}`)
-  return finding(id, 'warn', `${problems.map(problem => problem.message).join(' ')}${minors}`, problems.map(problem => problem.fix).join(' '))
+  const problem = regionOutsideEu(rootDir, providers)
+  const notes = checksImages(rootDir) ? `${knownAbuse ? '' : ` ${UNMATCHED_NOTE}`} ${MINORS_NOTE}` : ''
+  if (!problem) return finding(id, 'pass', `The backend names ${listed(providers.map(provider => provider.id === 'own' ? `its own ${provider.role}` : provider.id))}${knownAbuse ? ', a known-abuse match first' : ''}.${notes}`)
+  return finding(id, 'warn', `${problem.message}${notes}`, problem.fix)
 }
+
+/** What stands between an upload of known abuse material and the providers, when the app matches none: nothing. */
+const UNMATCHED_NOTE = 'Images are compared with no list of known child sexual abuse material: that takes a `knownAbuse` match of your own, such as Microsoft\'s PhotoDNA, which you apply for.'
 
 /** Where new abuse material in an image is caught, when no image provider judges minors: the classifier, or `sexual`. */
 const MINORS_NOTE = 'No image provider judges minors in an image: child sexual abuse material no hash list knows is caught as `S4` by a classifier that reads images (Llama Guard 4), and otherwise only as `sexual`, which `block` covers.'
 
-/** What one check of the moderation providers found wrong, and its fix. */
-interface ProviderProblem { message: string, fix: string }
-
 /** The keys the moderation providers read on the deployment. */
-const MODERATION_KEYS = new Set<string>(['CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY', 'SECOND_OPINION_KEY', 'KNOWN_ABUSE_KEY'])
+const MODERATION_KEYS = new Set<string>(['CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY', 'SECOND_OPINION_KEY'])
 
 /** Whether `name` is a key a moderation provider reads. */
 export function isModerationKey(name: string): boolean {
@@ -337,14 +337,8 @@ export function moderationKeyFinding(name: string, providers: readonly NamedMode
   )
 }
 
-/** Image checks with no known-abuse match before them. */
-function unmatchedImages(rootDir: string, knownAbuse: boolean): ProviderProblem | undefined {
-  if (knownAbuse || !checksImages(rootDir)) return undefined
-  return { message: 'The backend checks images with no known-abuse match: no hash list stands between an upload of known child sexual abuse material and the other providers.', fix: 'Add `knownAbuse: { provider: \'arachnid-shield\' }` to defineBackend({ ai: { moderation } }) (free once your organization is vetted).' }
-}
-
 /** An Azure resource outside the EU, where the app pins its processing to the EU. */
-function regionOutsideEu(rootDir: string, providers: readonly NamedModerationProvider[]): ProviderProblem | undefined {
+function regionOutsideEu(rootDir: string, providers: readonly NamedModerationProvider[]): { message: string, fix: string } | undefined {
   const azure = providers.find(provider => provider.id === 'azure-content-safety')
   if (pinnedRegion(rootDir) !== 'eu' || azure === undefined || EU_AZURE_REGIONS.has(azure.region ?? '')) return undefined
   const named = azure.region ? `'${azure.region}'` : 'no region'
