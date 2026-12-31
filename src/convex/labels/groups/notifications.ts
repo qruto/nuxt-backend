@@ -56,6 +56,7 @@ const NOTIFICATIONS_LABELS = {
     invitation_accepted: { title: '{actor} joined {workspace}', body: 'They accepted your invitation.' },
     member_removed: { title: 'You were removed from {workspace}', body: 'You no longer have access to it.' },
     member_role_changed: { title: 'Your role in {workspace} changed', body: 'You are now {role}.' },
+    transferred: { title: 'You own {workspace} now', body: '{actor} handed it over to you, with its plan and credits.' },
   },
   admin: {
     role_changed: { title: 'Your role changed', body: 'An administrator set your role to {role}.' },

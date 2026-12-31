@@ -1,0 +1,36 @@
+/*
+ * WorkspaceInviteLink's default styles, on its data-* hooks. Theme through the --bk-*
+ * tokens (tokens.css) or the hooks themselves: every rule sits in
+ * `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  [data-settings='invite-link-intro'],
+  [data-settings='invite-link-state'],
+  [data-settings='copy-outcome'] {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--bk-muted);
+  }
+
+  [data-settings='copy-outcome'][role='alert'] { color: var(--bk-error); }
+
+  [data-settings='label-invite-link'] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+    color: var(--bk-muted);
+  }
+
+  /* Read-only, so it can be selected and copied by hand where the clipboard is refused. */
+  [data-settings='invite-link'] {
+    color: var(--bk-ink);
+    text-overflow: ellipsis;
+  }
+
+  [data-settings='invite-link-actions'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+}

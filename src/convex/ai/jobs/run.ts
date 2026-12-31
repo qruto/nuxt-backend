@@ -8,10 +8,11 @@ import { requireCreditAmount } from '../../billing/credits.js'
 import type { AiModel, MeteredModel } from '../config.js'
 import { usageOf } from '../costs.js'
 import { classifyStepError, EMPTY_ATTEMPTS, failurePayload, isPassing, modelOutcomeOf } from '../job-errors.js'
-import { type AiImageModel, meteredImageModel } from '../images.js'
+import { meteredImageModel } from '../images.js'
+import { meteredSpeechModel, meteredTranscriptionModel, meteredVideoModel } from '../media.js'
 import { meteredModel, type ModelCall, modelIdOf, requireModelId, routeModel } from '../models.js'
-import { imageStore } from '../provenance/index.js'
-import { RUN_QUEUE, CLAIM_ATTEMPTS, claimBackoff, DEFAULT_STEP_TIMEOUT, MAX_WAITS, CATALOG_MARK, type JobProgress, type JobContext, type StepJob, type ImageModelOf, type JobQueue, type Ctx, type ActionCtx, type StepOutcome, type JobRow, markedError, payloadOfMessage, failure, defined, errorText, chargedOf, released, reservationOf, type QueueCore, vJobEnd } from './queue.js'
+import { imageStore, mediaStore } from '../provenance/index.js'
+import { RUN_QUEUE, CLAIM_ATTEMPTS, claimBackoff, DEFAULT_STEP_TIMEOUT, MAX_WAITS, CATALOG_MARK, type JobProgress, type JobContext, type StepJob, type JobQueue, type Ctx, type ActionCtx, type StepOutcome, type JobRow, markedError, payloadOfMessage, failure, defined, errorText, chargedOf, released, reservationOf, type QueueCore, vJobEnd } from './queue.js'
 import { checkedMetadata, type QueueBilling } from './billing.js'
 
 /** What a run of the queue may read ahead of its pick, in bytes. */
@@ -128,7 +129,7 @@ export function createRun(core: QueueCore, { billStep, chargeMade, requireRefund
     await endAttempt(ctx, jobId, { made: false, lastError: text, usage: usageOf(calls) })
     const outcome = modelOutcomeOf(failed)
     if (modelId && outcome) await ctx.runMutation(queue.recordModel, { model: modelId, outcome, ...defaultsOf(modelId) })
-    // An empty image answer is tried once more at most: each try bills the prompt again.
+    // An empty answer is tried once more at most: each try bills the prompt again.
     if (isPassing(failed) && attempt.attempt < (failed.kind === 'empty' ? EMPTY_ATTEMPTS : STEP_ATTEMPTS)) {
       const wait = retryDelay(attempt.attempt, failed.kind === 'empty' ? undefined : failed.retryAfter, `${jobId}:${modelId ?? ''}`)
       await ctx.runMutation(queue.touch, { jobId, until: lease() + wait })
@@ -168,19 +169,27 @@ export function createRun(core: QueueCore, { billStep, chargeMade, requireRefund
           const chosen = model ?? definition.model ?? aiConfig.model
           if (chosen === undefined) throw new Error('[nuxt-backend] ctx.model(): no model to call — set `model` on the step or under the `ai` key of defineBackend, or pass one.')
           requireModelId(chosen, 'ctx.model()')
-          return meteredModel(routeModel(chosen, undefined, routing), calls, routing.region, deadline.signal)
+          return meteredModel(routeModel(chosen, undefined, routing), calls, routing, deadline.signal)
         }
-        const image = (model?: AiImageModel): ImageModelOf => {
+        /** A model that makes something other than text: the one named, else the step's own id. */
+        const maker = <Model, Metered>(name: 'image' | 'video' | 'speech' | 'transcription', metered: (model: Model | string, calls: ModelCall[], options: { routing: typeof routing, signal: AbortSignal }) => Metered) => (model?: Model | string): Metered => {
           const chosen = model ?? (typeof definition.model === 'string' ? definition.model : undefined)
-          if (chosen === undefined) throw new Error('[nuxt-backend] ctx.image(): no image model to call — set `model` on the step to an image model\'s id, or pass one.')
-          if (typeof chosen === 'string') requireModelId(chosen, 'ctx.image()')
-          return meteredImageModel(chosen, calls, { routing, signal: deadline.signal })
+          if (chosen === undefined) throw new Error(`[nuxt-backend] ctx.${name}(): no ${name} model to call — set \`model\` on the step to one's id, or pass one.`)
+          if (typeof chosen === 'string') requireModelId(chosen, `ctx.${name}()`)
+          return metered(chosen, calls, { routing, signal: deadline.signal })
+        }
+        const makers = {
+          image: maker('image', meteredImageModel),
+          video: maker('video', meteredVideoModel),
+          speech: maker('speech', meteredSpeechModel),
+          transcription: maker('transcription', meteredTranscriptionModel),
         }
         const callSettings = { maxRetries: 0 as const, abortSignal: deadline.signal }
         let value: unknown
         try {
-          const storeImage = imageStore(ctx, aiConfig.provenance, provenanceRows, { jobId, calls, model: modelId })
-          value = await definition.handler(Object.assign(ctx, { model: pick, image, signal: deadline.signal, callSettings, job, storeImage }) as never, args as never)
+          const scope = { jobId, calls, model: modelId }
+          const stores = { storeImage: imageStore(ctx, aiConfig.provenance, provenanceRows, scope), storeMedia: mediaStore(ctx, aiConfig.provenance, provenanceRows, scope) }
+          value = await definition.handler(Object.assign(ctx, { model: pick, ...makers, signal: deadline.signal, callSettings, job, ...stores }) as never, args as never)
         }
         catch (error) {
           return await failedAttempt(ctx, { jobId, attempt, modelId }, error, calls)

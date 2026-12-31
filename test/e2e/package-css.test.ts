@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type Browser, chromium, type Page } from 'playwright-core'
+import { engine, launchBrowser } from './helpers/browser'
 
 // The package's stylesheets in a real browser, against an app's own CSS:
 // what the cascade layers and the tokens actually compute, which no DOM
@@ -18,7 +19,10 @@ let page: Page
 
 beforeAll(async () => {
   // CI installs the headless shell playwright-core pins; a machine without it uses its Chrome.
-  browser = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }))
+  browser = await launchBrowser().catch((error: unknown) => {
+    if (engine !== 'chromium') throw error
+    return chromium.launch({ channel: 'chrome' })
+  })
   page = await browser.newPage()
 })
 
@@ -34,26 +38,29 @@ async function render(app: string, body: string): Promise<void> {
 /** One computed property of the first element a selector finds. */
 const computed = (selector: string, property: string) => page.$eval(selector, (element, name) => getComputedStyle(element).getPropertyValue(name), property)
 
+/** The face an element's text is set in: only Chromium keeps the quotes a stylesheet wrote around the name. */
+const face = async (selector: string) => (await computed(selector, 'font-family')).replaceAll('"', '')
+
 const FORM = '<div data-backend data-auth="form"><h2 data-auth="title">Sign in</h2><button data-auth="submit">Send code</button><button data-auth="back">Back</button></div>'
 
 describe('the faces', () => {
   it('leave a heading face the app sets in Tailwind\'s base layer alone', async () => {
     await render('body { font-family: "App Body" } @layer base { h2 { font-family: "App Heading" } }', FORM)
-    expect(await computed('[data-auth="title"]', 'font-family')).toBe('"App Heading"')
+    expect(await face('[data-auth="title"]')).toBe('App Heading')
   })
 
   it('give a heading the page\'s face while the tokens are unset, and the token once set', async () => {
     await render('body { font-family: "App Body" }', FORM)
-    expect(await computed('[data-auth="title"]', 'font-family')).toBe('"App Body"')
+    expect(await face('[data-auth="title"]')).toBe('App Body')
     await render('body { font-family: "App Body" } :root { --bk-font-heading: "Token Face" }', FORM)
-    expect(await computed('[data-auth="title"]', 'font-family')).toBe('"Token Face"')
+    expect(await face('[data-auth="title"]')).toBe('Token Face')
   })
 
   it('give a button --bk-font-control, then --bk-font', async () => {
     await render('body { font-family: "App Body" } :root { --bk-font: "Text Face" }', FORM)
-    expect(await computed('[data-auth="submit"]', 'font-family')).toBe('"Text Face"')
+    expect(await face('[data-auth="submit"]')).toBe('Text Face')
     await render('body { font-family: "App Body" } :root { --bk-font: "Text Face"; --bk-font-control: "Control Face" }', FORM)
-    expect(await computed('[data-auth="submit"]', 'font-family')).toBe('"Control Face"')
+    expect(await face('[data-auth="submit"]')).toBe('Control Face')
   })
 })
 

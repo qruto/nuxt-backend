@@ -11,7 +11,7 @@ import { useCampaign } from '../composables/use-campaign'
 import { usePricing, type PricingInterval, type UsePricingReturn } from '../composables/use-pricing'
 import { planChangeWhen, samePrice, type PlanChangeApplies, type PlanChangeTarget } from './plan-change-confirm'
 import { previewPlanChange, trialHoldsPlan } from './plan-change-preview'
-import { pricingCheckout } from './pricing-checkout'
+import { pageDiscounts, pricingCheckout } from './pricing-checkout'
 import { shownSubscription } from './shown-subscription'
 
 /** One price the subscription can switch to, in its own currency. */
@@ -211,9 +211,10 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
   const { isPending, run } = actions
   const failure = actions.error
   // A gifted plan's checkout carries the campaign as the table's does: a held plan is offered no promotion.
+  const campaign = useCampaign()
   const { payIn, withCampaign } = pricingCheckout({
-    campaign: useCampaign(),
-    asked: () => undefined,
+    campaign,
+    discounts: pageDiscounts(campaign),
     active: () => undefined,
     currencies: () => shown?.currencies?.value ?? own.currencies.value,
   })

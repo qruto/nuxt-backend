@@ -34,7 +34,8 @@ const ENGLISH_BY_CONTRACT: Record<string, string[]> = {
   // `describeUserAgent` is the English reading; <SecuritySettings> words a device through its labels.
   'auth/composables/use-sessions.ts': ['"Browser · value"'],
   // A hidden page answers as the router does for a path without a page, word for word.
-  'auth/utils/page-access.ts': ['"Page not found: value"'],
+  // The other is the status line of a 503: <UnavailablePage> says it through its labels.
+  'auth/utils/page-access.ts': ['"Page not found: value"', '"Service Unavailable"'],
   // A payment provider's own name, as its receipts sign it.
   'billing/utils/former-plan.ts': ['"Dodo Payments"'],
 }

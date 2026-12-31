@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { describe, expect, it, vi } from 'vitest'
+import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { defineComponent, h } from 'vue'
 import { createError } from '#app'
 import ErrorPage from '../../src/runtime/shell/components/ErrorPage.vue'
+
+const { reloadNuxtApp } = vi.hoisted(() => ({ reloadNuxtApp: vi.fn() }))
+mockNuxtImport('reloadNuxtApp', () => reloadNuxtApp)
 
 // The error page renders `<AccessDenied>` by name for a 403, as an app's
 // own components resolve: an app that has its own `<AccessDenied>` sees it
@@ -23,6 +26,18 @@ describe('the error page', () => {
       global: { components: { AccessDenied: OwnAccessDenied } },
     })
     expect(wrapper.find('main [data-own="access-denied"]').text()).toBe('403')
+    wrapper.unmount()
+  })
+
+  it('says of a 503 that the page can\'t load right now, and loads it again on request', async () => {
+    const wrapper = await mountSuspended(ErrorPage, { props: { error: createError({ status: 503, statusText: 'Service Unavailable' }) }, attachTo: document.body })
+    expect(wrapper.find('main h1').text()).toBe('This page can\'t load right now')
+    // The link that led here is gone, and focus with it: the heading takes it.
+    expect(document.activeElement).toBe(wrapper.find('h1').element)
+    await vi.waitFor(() => expect(document.title).toBe('This page can\'t load right now'))
+    await wrapper.find('button').trigger('click')
+    expect(reloadNuxtApp).toHaveBeenCalledWith({ force: true })
+    wrapper.unmount()
   })
 
   it('leaves any other error to Nuxt\'s own page', async () => {
@@ -35,12 +50,12 @@ describe('the error page', () => {
   })
 
   // Nuxt puts the error page in every app's entry, so what it imports
-  // statically every page pays for. The 403 page and its labels load when
-  // a 403 shows: budgets.json's `starter` measures the rest.
-  it('imports nothing of the package statically, the 403 page loading on demand', () => {
+  // statically every page pays for. The pages for a 403 and a 503, and their
+  // labels, load when one shows: budgets.json's `starter` measures the rest.
+  it('imports nothing of the package statically, its pages loading on demand', () => {
     const source = readFileSync(join(process.cwd(), 'src/runtime/shell/components/ErrorPage.vue'), 'utf8')
     const imported = [...source.matchAll(/^import (?!type\b)[^'"]*['"]([^'"]+)['"]/gm)].map(([, from]) => from)
     expect(imported).toEqual(['vue', '#app/components/nuxt-error-page.vue'])
-    expect(source).toContain('defineAsyncComponent(() => import(\'./AccessDeniedPage.vue\'))')
+    for (const page of ['AccessDeniedPage', 'UnavailablePage']) expect(source).toContain(`defineAsyncComponent(() => import('./${page}.vue'))`)
   })
 })

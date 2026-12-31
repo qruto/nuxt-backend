@@ -1,3 +1,4 @@
+import { shallowRef } from 'vue'
 import type { PricedPromotion } from '../../../convex/billing/types/records.js'
 import type { CheckoutOptions } from '../composables/use-billing'
 import type { UseCampaignReturn } from '../composables/use-campaign'
@@ -6,15 +7,45 @@ import { getBackendError } from '../../core/utils/backend-error'
 // A checkout from a pricing view carries the address's campaign the same
 // way wherever it starts — `usePricingTable`'s plan and pack buttons and a
 // gifted plan's switch: the view's promotion on a price it is offered on,
-// else the campaign link's own code, one discount per checkout, and a
-// discount the server refuses never blocks the purchase.
+// else the campaign link's own code, one discount per checkout. One the
+// server refuses is said before anything is paid: the checkout does not
+// open, the view stops showing it, and the next press buys at the regular
+// price.
+
+/** The discounts a pricing view may sell with, less the ones the server refused on this page. */
+export interface PageDiscounts {
+  /** The promotion the view asks the pricing for (`usePricingTable({ discount })`): its own key or code, else the campaign link's code. */
+  asked: () => string | undefined
+  /** The campaign link's code. */
+  code: () => string | undefined
+  /** Whether a promotion may show: not once the server refused the one asked for, with no other to ask for. */
+  offers: () => boolean
+  /** Stop offering a discount the server refused. */
+  refuse: (discount: string) => void
+}
+
+/** The discounts of one pricing view: `own`, where the view names a promotion itself, and the campaign link's code. */
+export function pageDiscounts(campaign: Pick<UseCampaignReturn, 'discountCode'>, own: () => string | undefined = () => undefined): PageDiscounts {
+  const refused = shallowRef<readonly string[]>([])
+  const standing = (discount: string | undefined) => (discount !== undefined && refused.value.includes(discount) ? undefined : discount)
+  const code = () => standing(campaign.discountCode.value)
+  const asked = () => standing(own()) ?? code()
+  return {
+    asked,
+    code,
+    offers: () => refused.value.length === 0 || asked() !== undefined,
+    refuse: (discount) => {
+      refused.value = [...refused.value, discount]
+    },
+  }
+}
 
 /** What a pricing view's checkout reads. */
 export interface PricingCheckoutContext {
-  /** The address's campaign: its discount code and UTM attribution. */
-  campaign: Pick<UseCampaignReturn, 'checkoutOptions'>
-  /** The promotion the view asked the pricing for (`usePricingTable({ discount })`): a key, a code, or the campaign link's own code. */
-  asked: () => string | undefined
+  /** The address's campaign: its UTM attribution. */
+  campaign: Pick<UseCampaignReturn, 'attribution'>
+  /** The view's promotion and the campaign link's code. */
+  discounts: PageDiscounts
   /** The promotion that runs now (`usePricing().activePromotion`). */
   active: () => PricedPromotion | undefined
   /** Every currency the catalog prices (`usePricing().currencies`). */
@@ -39,35 +70,36 @@ export interface PricingCheckout {
    * per checkout), else that code. A view that shows a promotion for the
    * campaign link's own code sends the code. When the server refuses the
    * discount (an expired, used-up or unknown code, a promotion no longer
-   * redeemed), the checkout starts again without it, the attribution kept.
+   * redeemed), the view stops offering it and the refusal is thrown: nobody
+   * reaches a payment page at a price they were not told.
    */
   withCampaign: <T>(offered: boolean, start: (options: CampaignCheckoutOptions) => Promise<T>) => Promise<T>
 }
 
-/** A refusal of a checkout's discount: an expired, used-up or unknown campaign code, or a promotion no longer redeemed. */
-function refusedCode(failure: unknown): boolean {
+/** A refusal of a checkout's discount: an expired, used-up or unknown campaign code, a promotion no longer redeemed, or a code of an account that had too many refused. */
+function refusedDiscount(failure: unknown): boolean {
   const refusal = getBackendError(failure)
-  const field = (refusal?.data as { field?: unknown } | undefined)?.field
-  return refusal?.code === 'invalid_input' && (field === 'discountCode' || field === 'discount')
+  const { field, limit } = (refusal?.data ?? {}) as { field?: unknown, limit?: unknown }
+  return (refusal?.code === 'invalid_input' && (field === 'discountCode' || field === 'discount')) || (refusal?.code === 'rate_limited' && limit === 'discountCode')
 }
 
 /** The campaign and currency rules of one pricing view's checkouts. */
-export function pricingCheckout(context: PricingCheckoutContext): PricingCheckout {
+export function pricingCheckout({ campaign, discounts, active, currencies }: PricingCheckoutContext): PricingCheckout {
   return {
-    payIn: currency => (currency && context.currencies().length > 1 ? { currency } : {}),
+    payIn: currency => (currency && currencies().length > 1 ? { currency } : {}),
     withCampaign: async (offered, start) => {
-      const { discountCode, ...attribution } = context.campaign.checkoutOptions.value
+      const utm = campaign.attribution.value
+      const asked = discounts.asked()
+      const code = discounts.code()
       // The view's promotion, unless what it shows is the campaign link's own code: that goes as the code.
-      const promotion = context.asked() === discountCode ? undefined : context.active()?.key
-      const options: CampaignCheckoutOptions = promotion && offered
-        ? { ...attribution, discount: promotion }
-        : { ...attribution, ...(discountCode ? { discountCode } : {}) }
+      const promotion = offered && asked !== code ? active()?.key : undefined
+      const sent = promotion ? asked : code
       try {
-        return await start(options)
+        return await start({ ...(utm ? { utm } : {}), ...(promotion ? { discount: promotion } : code ? { discountCode: code } : {}) })
       }
       catch (failure) {
-        if (!('discountCode' in options || 'discount' in options) || !refusedCode(failure)) throw failure
-        return start(attribution)
+        if (sent && refusedDiscount(failure)) discounts.refuse(sent)
+        throw failure
       }
     },
   }

@@ -1,7 +1,7 @@
 import { createFunctionHandle, makeFunctionReference } from 'convex/server'
 import { RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
 import { backendError, getBackendError } from '../core/errors.js'
-import { adapterCall, adapterFailure, type BillingAdapter } from './adapter.js'
+import { adapterCall, adapterFailure, type BillingAdapter, refundWasDeclined } from './adapter.js'
 import type { BillingContext } from './context.js'
 import { deliveryCatalogOf } from './ledger-cycle.js'
 import { BILLING_CAPABILITIES } from './providers/capabilities.js'
@@ -147,7 +147,7 @@ export function createRefunds(context: BillingContext, adapter: BillingAdapter):
       idempotencyKey: key,
     }).catch(async (error: unknown) => {
       const failure = adapterFailure(error, 'refund')
-      if (!outcomeUnknown(error)) await notMade(ctx, order.orderId, key, (getBackendError(failure)?.data as { reason?: string } | undefined)?.reason === 'refund_refused')
+      if (!outcomeUnknown(error)) await notMade(ctx, order.orderId, key, refundWasDeclined(failure))
       throw failure
     })
     // Taken and failed at once: nothing goes back, and the next ask is a new request.

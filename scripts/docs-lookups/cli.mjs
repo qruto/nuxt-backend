@@ -76,6 +76,11 @@ export const FINDING_DOCS = {
     why: 'Without it, every provider stays in its test mode. Mail reaches only the email provider\'s test addresses, checkout takes test cards, and nobody pays. A `development` value on production also trusts local origins and logs sign-in codes.',
     fix: 'Run `npx nuxt-backend env push` (`--prod` for production). It derives the value from the deployment\'s kind, and `doctor --fix` does the same. For a demo or staging app, set `sandbox` by hand: `npx convex env set --prod BACKEND_ENVIRONMENT sandbox`.',
   },
+  'storage-bucket': {
+    checks: 'The deployment holds all four `STORAGE_` names of [the bucket for large files](/docs/build/data/files/large-files), or none of them.',
+    why: 'With some of them missing the bucket is not used: every file goes to Convex storage, and files already in the bucket cannot be read.',
+    fix: 'Set the missing names with `npx convex env set` (`--prod` for production), or remove the rest.',
+  },
   'env-defaults': {
     checks: 'The project\'s preview env defaults hold `AUTH_SECRET` and `SITE_URL`, so a new preview deployment\'s first push goes through. Not checked with `--prod`, or when the defaults cannot be read.',
     why: 'A preview deployment starts with nothing but those defaults, and the push fails without the required pair.',
@@ -215,9 +220,9 @@ export const FINDING_DOCS = {
     fix: 'Create a token for the environment you sync. The provider refuses an expired token, or one from the other environment.\n\nIf only the deployment holds the token, run doctor with it in the env: `BILLING_ACCESS_TOKEN=<the deployment\'s token> npx nuxt-backend doctor --only billing`. If the provider is not settled, set `BILLING_PROVIDER` beside the token.',
   },
   'billing-customer-mapping': {
-    checks: 'Polar knows the customers your deployment links to its billing entities. Doctor asks for the first ten, one by one, with the `BILLING_ACCESS_TOKEN` it reads here (from the process env only under `--prod`). No finding without a token, or when the deployment or the provider cannot be read.',
-    why: 'The backend links an entity to its customer once. If `BILLING_ACCESS_TOKEN` moves to another organization, such as a new sandbox, the provider knows none of the linked customers. It then refuses the portal and plan changes of each of those entities.',
-    fix: 'On a dev deployment, run `npx nuxt-backend billing reset`. It syncs the catalog to the token\'s organization, clears the deployment\'s billing data and puts every billing entity back on the free plan. On production, point `BILLING_ACCESS_TOKEN` back at the organization the data came from. That works on dev too.',
+    checks: 'The billing provider knows the customers your deployment links to its billing entities. Doctor asks for ten of them, one by one, with the `BILLING_ACCESS_TOKEN` it reads here (from the process env only under `--prod`). No finding without a token, or when the deployment or the provider cannot be read.',
+    why: 'The backend links an entity to its customer once. If `BILLING_ACCESS_TOKEN` moves to another account at the provider, such as a new sandbox, the provider knows none of the linked customers. It then refuses the portal and plan changes of each of those entities, and `billing resync` stops before it reads anything.',
+    fix: 'On a dev deployment, run `npx nuxt-backend billing reset`. It syncs the catalog to the token\'s account, clears the deployment\'s billing data and puts every billing entity back on the free plan. On production, point `BILLING_ACCESS_TOKEN` back at the account the data came from. That works on dev too.',
   },
   'billing-multiple-subscriptions': {
     checks: 'The provider allows one active subscription per customer when the catalog has several plans, or a free plan beside a paid one.',
@@ -344,9 +349,9 @@ export const FINDING_DOCS = {
     fix: 'Name an [image provider](/docs/build/ai/content-safety/providers) in `defineBackend({ ai: { moderation: { contentSafety } } })`. Or name a classifier in `defineBackend({ ai: { moderation: { model } } })` that reads images and has a host in the region. See [Content safety](/docs/build/ai/content-safety).',
   },
   'ai-moderation-providers': {
-    checks: 'The moderation providers in `defineBackend({ ai: { moderation } })` cover what your app needs. A provider is `azure`, `openai`, `arachnid-shield` or one of your own. Passes when a backend file names none. Warns in two cases:\n\n- The backend checks images and has no known-abuse match.\n- `defineBackend({ ai: { inferenceRegion: \'eu\' } })` pins processing to the EU, and `azureContentSafety({ region })` names no EU region.',
-    why: 'Without a known-abuse match, an upload of known child sexual abuse material reaches the other providers. An Azure resource outside the EU processes images there.',
-    fix: 'Add `knownAbuse: { provider: \'arachnid-shield\' }`. Create the Content Safety resource in an EU region and name it. See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
+    checks: 'The moderation providers in `defineBackend({ ai: { moderation } })` cover what your app needs. A provider is `azure`, `openai` or one of your own. Passes when a backend file names none. Warns when `defineBackend({ ai: { inferenceRegion: \'eu\' } })` pins processing to the EU, and `azureContentSafety({ region })` names no EU region.',
+    why: 'An Azure resource outside the EU processes images there. The finding also says when images are compared with no list of known child sexual abuse material, because the package ships none.',
+    fix: 'Create the Content Safety resource in an EU region and name it. See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-content-safety-endpoint': {
     checks: '`CONTENT_SAFETY_ENDPOINT` is set on the deployment. It is needed once a backend file names `azure` for `contentSafety` in `defineBackend({ ai: { moderation } })`. Passes when no provider reads it.',
@@ -362,11 +367,6 @@ export const FINDING_DOCS = {
     checks: '`SECOND_OPINION_KEY` is set on the deployment. It is needed once a backend file names `openai` for `secondOpinion` in `defineBackend({ ai: { moderation } })`. Passes when no provider reads it.',
     why: 'Without it, the provider refuses every check (`unavailable`, reason `not_configured`). The content it would check is then refused as unchecked.',
     fix: 'Add `SECOND_OPINION_KEY` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
-  },
-  'deployment-known-abuse-key': {
-    checks: '`KNOWN_ABUSE_KEY` is set on the deployment. It is needed once a backend file names `arachnid-shield` for `knownAbuse` in `defineBackend({ ai: { moderation } })`. Passes when no provider reads it.',
-    why: 'Without it, the provider refuses every check (`unavailable`, reason `not_configured`). The content it would check is then refused as unchecked.',
-    fix: 'Add `KNOWN_ABUSE_KEY` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-ai-gateway-api-key': {
     checks: 'Every `provider/model` id your backend names has a gateway that can serve it. Doctor reads the ids written as strings in a `model` option or a `ctx.model()` call. It does not read an id built at run time. Passes when no model is named.\n\nThe gateway comes from the order in `defineBackend({ ai: { gateway } })`:\n\n- **Default order.** The Convex AI Gateway answers on Convex Cloud, on a paid plan with `@convex-dev/ai-sdk-provider` installed. `AI_GATEWAY_API_KEY` is optional there.\n- **`gateway: \'vercel\'`.** It needs `AI_GATEWAY_API_KEY` everywhere, and warns without it.\n- **`gateway: \'convex\'`.** It never reads the key. It warns without the provider package, on an anonymous local deployment and on a self-hosted one. A local deployment linked to a project passes, on that team\'s plan.\n\nWarns that the route is not checked when the order is not a literal doctor can read. Examples are a variable, the shorthand `{ gateway }`, an empty list, spread options, and two `defineBackend` calls that differ.',
@@ -475,7 +475,7 @@ export const FINDING_DOCS = {
     prodFails: 'the domain, the key or `EMAIL_FROM` keeps production from sending',
     prodOnly: true,
     why: 'The provider refuses mail from a domain its account has not verified. On launch day, every sign-in code would be refused.',
-    fix: 'Add the domain in the email provider\'s dashboard, publish the DNS records it lists and wait for it to verify. Or set `EMAIL_FROM` to an address on a verified domain. See [Get email into inboxes](/docs/build/email/delivery#get-email-into-inboxes). If the provider refuses the key, create a new one and set it: `npx convex env set --prod EMAIL_API_KEY`.',
+    fix: 'Run `npx nuxt-backend email sync --prod --yes`. It adds the domain to the account, and prints the link or the DNS records that verify it. Or set `EMAIL_FROM` to an address on a verified domain. See [Get email into inboxes](/docs/build/email/delivery#get-email-into-inboxes). If the provider refuses the key, create a new one and set it: `npx convex env set --prod EMAIL_API_KEY`.',
   },
   'email-reputation': {
     checks: 'Production\'s bounce and complaint rates stay below the email provider\'s limits. The provider counts the last 7 days, and doctor reads them with a full-access key. The bounce rate is bounced over sent, with a limit of 4%. The complaint rate is marked as spam over delivered, with a limit of 0.08%.\n\nPasses when both rates are under half their limit, or when nothing was sent that week. Warns from half the limit. At the limit or above, it fails once 100 or more were sent. With fewer sends it only warns, because one bounce moves the rate too far.',
@@ -596,9 +596,9 @@ export const FINDING_DOCS = {
     fix: 'Check the `llms` options in nuxt.config, and that the build ran its module.',
   },
   'convex-codegen': {
-    checks: '`<functions dir>/_generated` exists.',
-    why: 'Without codegen, the app has no typed API and the platform features no-op.',
-    fix: 'Run `npx convex dev` (or `npx nuxt-backend dev`).',
+    checks: '`<functions dir>/_generated` exists, and git doesn\'t ignore it.',
+    why: 'Without codegen, the app has no typed API and the platform features no-op. A host builds from what you commit, so a folder left out of git stops the app\'s build there.',
+    fix: 'Run `npx convex dev` (or `npx nuxt-backend dev`), take the folder out of `.gitignore` and commit it.',
   },
   'backend-file': {
     checks: '`<functions dir>/backend.ts` exists, calls `defineBackend`, and exports the packaged functions: `export * from \'nuxt-backend/api\'`, or a list of them. Doctor reads the source without running it. No finding before there is a functions directory, or in Convex Auth mode.',
@@ -706,7 +706,7 @@ export const FINDING_DOCS = {
     checks: 'Production warns your team before usage runs away. Doctor reads the limits from `npx convex deployment usage-limits list --prod --json`.\n\nPasses with an active `warning` limit on at least one metric. When models go through the Convex AI Gateway (`@convex-dev/ai-sdk-provider` installed), `aiGatewayCostDollars` needs one too. Warns when one is missing, or when usage is past a limit. If the limits cannot be read, it passes and says so.',
     prodOnly: true,
     why: 'The deployment cannot read its own usage, so the backend raises no alert for it. Convex\'s `warning` usage limit is that alert, and on production it emails the team. It arrives before a bill, or before a `disable` limit pauses the whole app.',
-    fix: 'Set one with `npx convex deployment usage-limits set --prod --metric functionCalls --window month --type warning --limit <calls>`. For the gateway, use `--metric aiGatewayCostDollars` with a limit in dollars. See [Alerts](/docs/operate/monitoring#alerts).',
+    fix: 'Run `npx nuxt-backend deploy`, which sets the warnings production lacks and keeps the ones it has. Or set one with your own number: `npx convex deployment usage-limits set --prod --metric functionCalls --window day --type warning --limit <calls>`. For the gateway, use `--metric aiGatewayCostDollars` with a limit in dollars. See [Convex usage](/docs/operate/monitoring#convex-usage).',
   },
   'analytics-activation': {
     checks: 'A backend file records your activation event. It is the `app.…` kind that `defineBackend({ events: { activation } })` names in `backend/backend.ts`. Warns when no backend file records that kind. No finding for one of the package\'s own kinds, or when you name none: an account\'s first `app.*` event counts then.',

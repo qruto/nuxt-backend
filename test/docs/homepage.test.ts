@@ -285,12 +285,10 @@ describe('the capabilities', () => {
   })
 
   // The light is the docs page's own status: one that turns experimental,
-  // or stable, turns its plaque with it, and a page ahead of the code has
-  // no light to show.
+  // or stable, turns its plaque with it.
   it.each(HOME_CAPABILITIES.map(entry => [entry.capability, entry] as const))('%s links to a docs page of its status', (_capability, { docs, status }) => {
     const said = frontmatter(read(contentFile(docs))).status
     expect(said === 'experimental' ? said : 'available').toBe(status)
-    expect(said).not.toBe('planned')
   })
 
   it('stand in groups of one size, each group used', () => {

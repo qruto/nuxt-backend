@@ -239,7 +239,19 @@
       "declining": "Rechazando…",
       "accepted": "Te uniste a {workspace}.",
       "theWorkspace": "el espacio de trabajo",
-      "declined": "Invitación rechazada."
+      "declined": "Invitación rechazada.",
+      "join": {
+        "signInFirst": "Tienes una invitación para unirte a {workspace}. Primero inicia sesión o crea una cuenta.",
+        "signIn": "Continuar para iniciar sesión",
+        "ready": "Tienes una invitación para unirte a {workspace}.",
+        "accept": "Unirme",
+        "member": "Ya estás en {workspace}.",
+        "open": "Abrir el espacio de trabajo",
+        "opening": "Abriendo…",
+        "missing": "Este enlace de invitación no funciona. Pide uno nuevo a quien te lo envió.",
+        "expired": "Este enlace de invitación ha caducado. Pide uno nuevo a quien te lo envió.",
+        "usedUp": "Todas las plazas de este enlace de invitación están ocupadas. Pide uno nuevo a quien te lo envió."
+      }
     },
     "pricing": {
       "title": "Precios",
@@ -268,6 +280,8 @@
         "year": "{count} {unit} al año"
       },
       "welcome": "{count} {unit} para empezar",
+      "limit": "{quota}: {limit}",
+      "unlimited": "{quota}: sin límite",
       "retired": "Ya no se ofrece",
       "packCredits": "{count} {unit}",
       "perCredit": "{price} por {unit}",
@@ -310,6 +324,7 @@
       "uncanceling": "Manteniendo el plan…",
       "openingPortal": "Abriendo el portal…",
       "managed": "El propietario y los administradores de tu espacio de trabajo gestionan su plan y compran sus {unit}.",
+      "managedPlan": "El propietario y los administradores de tu espacio de trabajo gestionan su plan.",
       "finishingPurchase": "Finalizando tu compra…",
       "paymentFailed": "Tu pago no se completó. No se te ha cobrado nada y puedes intentarlo de nuevo.",
       "formerPlan": "Tu plan anterior",
@@ -347,6 +362,64 @@
       "create": "Crear espacio de trabajo",
       "creating": "Creando…",
       "created": "Espacio de trabajo «{name}» creado.",
+      "confirmAccept": "Confirmar",
+      "confirmBack": "Cancelar",
+      "members": {
+        "title": "Miembros",
+        "you": "Tú",
+        "roles": {
+          "owner": "Propietario",
+          "admin": "Administrador",
+          "member": "Miembro"
+        },
+        "roleOf": "Rol de {name}",
+        "transferNamed": "Hacer propietario a {name}",
+        "removeNamed": "Quitar a {name}",
+        "cancelInvitationNamed": "Cancelar la invitación a {email}",
+        "changingRole": "Cambiando el rol…",
+        "roleChanged": "Nuevo rol de {name}: {role}.",
+        "remove": "Quitar",
+        "removing": "Quitando…",
+        "removeConfirm": "¿Quitar a {name} de {workspace}? Perderá el acceso al instante.",
+        "removed": "Quitaste a {name}.",
+        "transfer": "Hacer propietario",
+        "transferring": "Traspasando…",
+        "transferConfirm": "¿Hacer a {name} propietario de {workspace}? Tú seguirás como administrador. El plan y los créditos se quedan en el espacio de trabajo.",
+        "transferred": "{workspace} ahora es de {name}.",
+        "leave": "Salir",
+        "leaving": "Saliendo…",
+        "leaveConfirm": "¿Salir de {workspace}? Perderás el acceso al instante.",
+        "left": "Saliste de {workspace}.",
+        "email": "Invitar por correo",
+        "role": "Rol",
+        "invite": "Enviar invitación",
+        "inviting": "Enviando…",
+        "invited": "Invitación enviada a {email}.",
+        "invitations": "Invitaciones sin respuesta",
+        "cancelInvitation": "Cancelar",
+        "canceling": "Cancelando…",
+        "invitationCanceled": "La invitación a {email} está cancelada."
+      },
+      "inviteLink": {
+        "title": "Enlace de invitación",
+        "intro": "Cualquiera que abra el enlace puede unirse como miembro. Compártelo solo con quien quieras que entre.",
+        "create": "Crear un enlace",
+        "creating": "Creando el enlace…",
+        "created": "El enlace está listo para compartir.",
+        "label": "Enlace",
+        "copy": "Copiar enlace",
+        "copied": "Copiado",
+        "copiedHint": "El enlace está en tu portapapeles.",
+        "copyFailed": "Tu navegador no copió el enlace. Selecciónalo y cópialo a mano.",
+        "state": "{uses} de {places} plazas ocupadas. Funciona hasta el {date}.",
+        "expired": "El último enlace ha caducado.",
+        "usedUp": "Todas las plazas del último enlace están ocupadas.",
+        "replace": "Crear un enlace nuevo",
+        "replaceConfirm": "¿Crear un enlace nuevo? El que tienes ahora dejará de funcionar al instante.",
+        "revoke": "Cerrar enlace",
+        "revoking": "Cerrando…",
+        "revoked": "El enlace está cerrado."
+      },
       "plan": "Plan",
       "free": "Gratis",
       "unknownPlan": "Plan desconocido",
@@ -540,7 +613,10 @@
           "member_invited": "{actor} invitó a alguien a {workspace} como {role}",
           "invitation_accepted": "{actor} se unió a {workspace} como {role}",
           "member_removed": "{actor} quitó a {subject} de {workspace}",
-          "member_role_changed": "{actor} asignó a {subject} el rol de {role} en {workspace}"
+          "member_role_changed": "{actor} asignó a {subject} el rol de {role} en {workspace}",
+          "invite_link_created": "{actor} creó un enlace de invitación a {workspace}",
+          "invite_link_revoked": "{actor} cerró el enlace de invitación a {workspace}",
+          "transferred": "{actor} traspasó {workspace} a {subject}"
         },
         "admin": {
           "impersonation_started": "{actor} empezó a actuar como {subject}",
@@ -1230,7 +1306,7 @@
         "offersHint": "Las ofertas que hizo el flujo de cancelación, según el motivo que dio la persona, y si las aceptó.",
         "offersEmpty": "Aún no hay ofertas de retención.",
         "withdrawalsTitle": "Desistimientos",
-        "withdrawalsHint": "Cada compra finalizó de inmediato. Te corresponde enviar el reembolso de un plan en un plazo de 14 días: el importe es lo que suponen los créditos no usados si al pagar aceptó pagar por lo que usara, y todo si no lo aceptó. El de un paquete de créditos sale solo: envíalo tú donde se indique.",
+        "withdrawalsHint": "Cada compra finalizó de inmediato y su reembolso sale solo. Donde la tabla te pida enviar uno, hazlo en un plazo de 14 días: la parte no usada si al pagar aceptó pagar por lo que usara, y todo si no lo aceptó.",
         "withdrawalsEmpty": "No hay desistimientos.",
         "consentsTitle": "Pruebas de consentimiento de renovación",
         "consentsHint": "Lo que mostró cada pago con renovación y quién lo aceptó, conservado al menos tres años.",
@@ -1252,8 +1328,8 @@
         },
         "refunds": {
           "manual": "Te corresponde enviarlo",
-          "proposed": "Te corresponde enviarlo: {amount}",
           "due": "Envía {amount}",
+          "pending": "En camino",
           "sent": "Enviado",
           "none": "Nada que reembolsar"
         },
@@ -1289,6 +1365,7 @@
           "illegal": "Ilegal",
           "intimate": "Imagen íntima sin consentimiento",
           "child_abuse": "Abuso sexual infantil",
+          "copyright": "Derechos de autor",
           "abuse": "Acoso",
           "sexual": "Contenido sexual",
           "violence": "Violencia",
@@ -1765,6 +1842,11 @@
       "switchingAccount": "Cerrando sesión…",
       "switchAccountFailed": "No se pudo cerrar la sesión. Inténtalo de nuevo."
     },
+    "unavailable": {
+      "title": "Esta página no se puede cargar ahora",
+      "message": "El servidor no responde. Vuelve a intentarlo en un momento.",
+      "retry": "Volver a intentarlo"
+    },
     "waitlist": {
       "title": "Únete a la lista de espera",
       "intro": "Estamos abriendo por tandas. Añade tu correo y te enviaremos un código para confirmarlo.",
@@ -1829,6 +1911,7 @@
         "illegal": "Es ilegal",
         "intimate": "Es una imagen íntima mía compartida sin mi consentimiento",
         "child_abuse": "Explota sexualmente a un menor",
+        "copyright": "Usa mi obra sin permiso",
         "abuse": "Acoso o intimidación",
         "sexual": "Contenido sexual",
         "violence": "Violencia o amenazas",
@@ -1843,6 +1926,7 @@
       "signature": "Tu nombre completo, como firma",
       "signatureHint": "Al firmar confirmas que eres la persona que aparece o que puedes actuar en su nombre.",
       "intimateNote": "Resolvemos las solicitudes de retirada de una imagen íntima compartida sin consentimiento en un plazo de 48 horas. Si la aceptamos, también retiramos las copias idénticas.",
+      "copyrightNote": "Indica cuál es la obra, dónde está el original y si los derechos son tuyos o actúas en nombre de su titular.",
       "goodFaith": "Declaro de buena fe que esta denuncia es exacta y completa.",
       "send": "Enviar denuncia",
       "sending": "Enviando…",
@@ -2242,6 +2326,10 @@
           "processes": "Cada solicitud a la aplicación, con su dirección de red y su navegador. En otro alojamiento, ese alojamiento en su lugar.",
           "location": "La región de funciones en la que está desplegada la aplicación; Vercel es una empresa estadounidense."
         },
+        "bucket": {
+          "processes": "Los archivos grandes que suben las personas, como los vídeos, y los que la aplicación crea para ellas.",
+          "location": "El lugar en el que se creó el bucket de almacenamiento; su proveedor es una empresa estadounidense."
+        },
         "billing": {
           "processes": "El cliente de cada cuenta o espacio de trabajo de pago: nombre, dirección de correo, dirección de facturación, método de pago, pedidos, suscripciones y facturas. Como comerciante registrado (merchant of record), vende a los clientes en su propio nombre y conforme a sus propias condiciones.",
           "location": "EE. UU., Canadá u otro lugar fuera del EEE y el Reino Unido."
@@ -2269,10 +2357,6 @@
         "secondOpinion": {
           "processes": "Los textos y las imágenes sobre los que la primera comprobación tuvo dudas, para revisarlos de nuevo.",
           "location": "EE. UU., salvo que el proyecto de OpenAI de la aplicación guarde sus datos en otro lugar."
-        },
-        "knownAbuse": {
-          "processes": "Las imágenes que compara con una lista de material conocido de abuso sexual infantil.",
-          "location": "Canadá."
         },
         "monitoring": {
           "processes": "Informes de errores y registros de cron, depurados de direcciones, nombres y credenciales, como mucho con el id de una cuenta; una grabación de sesión enmascarada solo después de que la persona la haya permitido.",
@@ -2469,6 +2553,10 @@
         "member_role_changed": {
           "title": "Tu rol en {workspace} cambió",
           "body": "Ahora tu rol es {role}."
+        },
+        "transferred": {
+          "title": "{workspace} ahora es tuyo",
+          "body": "Te lo traspasó {actor}, con su plan y sus créditos."
         }
       },
       "admin": {
@@ -2798,6 +2886,10 @@
       "forbidden_flag_off": "Esto aún no está disponible para ti.",
       "forbidden_passkey_required": "Guarda una llave de acceso nueva para terminar de iniciar sesión.",
       "forbidden_invitation_refused": "Esta invitación no se puede enviar.",
+      "forbidden_workspace_refused": "No puedes crear otro espacio de trabajo.",
+      "forbidden_join_refused": "No puedes unirte a este espacio de trabajo con este enlace.",
+      "forbidden_workspace_full": "Este espacio de trabajo ya tiene todos los miembros que admite.",
+      "forbidden_invite_links_off": "Los enlaces de invitación están desactivados aquí.",
       "forbidden_ticket_required": "Por ahora, para registrarte necesitas una invitación.",
       "forbidden_consent_required": "Acepta las condiciones actualizadas para continuar.",
       "forbidden_two_factor_required": "Introduce el código de tu app de autenticación para terminar de iniciar sesión.",
@@ -2831,6 +2923,10 @@
       "invalid_input_invite_expired": "Ese código de invitación ha caducado.",
       "invalid_input_invite_used_up": "Ese código de invitación ya se agotó.",
       "invalid_input_invite_revoked": "Ese código de invitación ya no es válido.",
+      "invalid_input_inviteLink": "Este enlace de invitación no funciona. Pide uno nuevo.",
+      "invalid_input_link_expired": "Este enlace de invitación ha caducado. Pide uno nuevo.",
+      "invalid_input_link_used_up": "Todas las plazas de este enlace de invitación están ocupadas. Pide uno nuevo.",
+      "invalid_input_memberId": "Elige a otro miembro de este espacio de trabajo.",
       "invalid_input_twoFactorCode": "Ese código no es correcto. Revisa tu app de autenticación e inténtalo de nuevo.",
       "invalid_input_backup_code": "Ese código de respaldo no es correcto o ya se usó.",
       "invalid_input_two_factor_expired": "Este inicio de sesión tardó demasiado. Empieza de nuevo con un código nuevo.",
@@ -2848,6 +2944,7 @@
       "invalid_input_no_cancel_scheduled": "Este plan no está programado para cancelarse, así que no hay nada que deshacer.",
       "invalid_input_trial_running": "Este plan no se puede cambiar durante la prueba. Cámbialo cuando termine.",
       "invalid_input_trial_ended": "Tu prueba ya no cubre este cambio, así que tu plan sigue igual. Mira cuánto cuesta ahora y vuelve a cambiarlo.",
+      "invalid_input_discount_refused": "Este descuento no se puede usar: ha terminado, se ha agotado o no es para esta compra. Todavía se puede comprar al precio normal.",
       "invalid_input_discount_active": "Este plan no se puede cambiar mientras tenga un descuento.",
       "invalid_input_former_provider": "Este plan lo sigue cobrando nuestro proveedor de pagos anterior. Para cancelarlo o cambiarlo, usa el enlace del correo con su recibo.",
       "invalid_input_withdrawal_closed": "Ninguna compra sigue dentro de su plazo de desistimiento, así que no hay nada de lo que desistir.",
@@ -2873,6 +2970,7 @@
       "not_ready_no_customer": "Aún no hay nada que mostrar: esto se abre tras tu primera compra.",
       "not_ready_no_catalog": "Aún no hay nada que comprar: esta app no tiene planes ni paquetes configurados.",
       "not_ready_not_paid": "Esto aún no está pagado. No cambia nada hasta que lo esté.",
+      "not_ready_payment_declined": "Tu tarjeta fue rechazada, así que tu plan no ha cambiado. Actualiza la tarjeta e inténtalo de nuevo.",
       "not_ready_not_synced": "Aún no hay nada que mostrar: no han llegado créditos a esta cuenta. Abre la facturación para actualizar o consigue un paquete de créditos.",
       "not_ready_no_budget": "La IA está desactivada en esta demo por ahora.",
       "not_ready_sandbox": "Esta app es una demo, así que esto está desactivado aquí.",
@@ -2888,6 +2986,7 @@
       "unavailable_checkout_paused": "Las compras están en pausa por ahora. Inténtalo más tarde.",
       "unavailable_not_launched": "Los planes llegan pronto. Todavía no se puede comprar nada.",
       "unavailable_ai_paused": "Las funciones de IA están en pausa por ahora. Inténtalo más tarde.",
+      "unavailable_refund_balance_low": "Tu saldo en el proveedor de pagos no cubre este reembolso, así que no se reembolsó nada. Inténtalo de nuevo cuando lleguen nuevos pagos.",
       "unavailable_refund_refused": "El proveedor de pagos rechazó este reembolso, así que esta solicitud no reembolsó nada.",
       "unavailable_provider_unsupported": "El proveedor de pagos no puede hacer esto, así que no ha cambiado nada.",
       "unavailable_stalled": "Esta tarea dejó de responder. Se te reembolsaron los créditos.",
@@ -3079,23 +3178,25 @@
         }
       },
       "withdrawalReceipt": {
-        "subject": "Recibimos tu desistimiento de {plan}",
-        "intro": "Recibimos tu desistimiento del contrato de {plan} el {at} (UTC).",
-        "next": "El plan ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.",
-        "nextPack": "Los créditos que no habías usado han salido de tu saldo. Reembolsamos {amount} al método de pago original en un plazo de 14 días.",
-        "nextPackOpen": "Los créditos que no habías usado han salido de tu saldo. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días."
+        "subject": "Recibimos tu desistimiento de {item}",
+        "intro": "Recibimos tu desistimiento del contrato de {item} el {at} (UTC).",
+        "plan": "El plan ha terminado. Reembolsamos {amount} al método de pago original en un plazo de 14 días.",
+        "planOpen": "El plan ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.",
+        "pack": "Los créditos que no habías usado han salido de tu saldo. Reembolsamos {amount} al método de pago original en un plazo de 14 días.",
+        "packOpen": "Los créditos que no habías usado han salido de tu saldo. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días."
       },
-      "withdrawalReceived": {
-        "subject": "Reembolso pendiente: desistimiento de {plan}",
-        "intro": "Alguien desistió del plan {plan} el {at} (UTC). El plan y sus créditos han terminado.",
-        "paid": "Pagó {amount}.",
-        "unpaid": "No consta ningún pago. Compruébalo en tu proveedor de pagos.",
-        "unknown": "No se pudo leer lo que pagó y usó. Busca el pago en tu proveedor de pagos.",
-        "used": "Al pagar aceptó pagar por lo que usara. Usó {used} de {total} créditos, así que se le devuelven {amount}.",
-        "agreed": "Al pagar aceptó pagar por lo que usara. El plan no tiene créditos que contar: calcula la parte según los días que estuvo activo.",
-        "whole": "Al pagar no aceptó pagar por lo que usara, así que se le devuelve todo: {amount}.",
-        "share": "Quédate con una parte por lo usado solo si lo aceptó al pagar. Si no, reembolsa todo.",
-        "next": "Envía el reembolso en tu proveedor de pagos antes de que acabe el {until}. La suscripción es {id}."
+      "withdrawalRefundDue": {
+        "subject": "Reembolso pendiente: desistimiento de {item}",
+        "intro": "Alguien desistió de {item} el {at} (UTC). La compra ha terminado y te queda un reembolso por enviar.",
+        "amount": "El importe es {amount}.",
+        "reasons": {
+          "partial": "Tu proveedor de pagos solo reembolsa pedidos completos, y de este solo se devuelve una parte.",
+          "declined": "Tu proveedor de pagos rechazó el reembolso.",
+          "unconfirmed": "Tu proveedor de pagos no confirmó el reembolso. Comprueba primero allí si salió y envía solo lo que falte.",
+          "no_consent": "Usó una parte, pero al pagar no aceptó pagar por lo que usara, así que se le devuelve todo lo que pagó.",
+          "unknown": "No se pudo calcular cuánto se devuelve. Busca el pago en tu proveedor de pagos y quédate con una parte por lo usado solo si lo aceptó al pagar."
+        },
+        "next": "Envíalo antes de que acabe el {until}. La compra en tu proveedor de pagos es {id}."
       },
       "purchaseConfirmation": {
         "subject": "Tu compra: {item}",

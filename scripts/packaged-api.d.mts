@@ -12,6 +12,10 @@ export interface FunctionRow {
   policy: { access: string, [key: string]: unknown } | null
   /** The limit it spends, `'write'` or `null`, as the builder marks it; read by the tests, left out of the manifest. */
   spends?: 'write' | null
+  /** Its argument validator, as `exportArgs()` gives it; left out of the manifest. */
+  takes?: string
+  /** Its return validator, as `exportReturns()` gives it (`'null'` without one); left out of the manifest. */
+  answers?: string
   /** The key of `defineBackend` it exists under, when it is not in every app: `billing`, `admin.reports`. */
   needs?: string
   /** The module that exports it as it stands, when its domain has left the forwarders. */

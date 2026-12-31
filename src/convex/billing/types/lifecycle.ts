@@ -34,12 +34,12 @@ export interface BillingLifecycle {
   /**
    * The EU withdrawal button (Art. 11a of the Consumer Rights Directive):
    * `getWithdrawal` and `withdraw`, which `<WithdrawalButton>` calls, and
-   * the `withdrawalReceipt` email. A plan ends at once with its credits,
-   * those that roll over too, and its refund is yours to send: `notify`
-   * names the addresses, one or several, emailed about each with what was
-   * paid and used. A credit pack's unused credits leave the balance, and
-   * their share of the price is refunded by itself. For where the provider
-   * does not offer it.
+   * the `withdrawalReceipt` email. The purchase ends at once, its unused
+   * credits leave the balance, and the refund goes out by itself: the share
+   * the buyer did not use if they ticked the consent box, else everything
+   * they paid. `notify` names the addresses, one or several, emailed about
+   * a refund that is left to you, with the reason and the day it is due.
+   * For where the provider does not offer the button.
    */
   withdrawal?: boolean | { notify?: string | readonly string[] }
 }
@@ -176,14 +176,13 @@ export interface AdminBilling {
     plan: string
     at: number
     /**
-     * Of a pack: what is owed (`null` where it is yours to say), and whether
-     * it was refunded since. Of a plan: what its unused credits come to
-     * (`null` for one without credits) if the buyer ticked the consent box
-     * (`PLAN_CONSENT`), else everything they paid, and whether you refunded
-     * any of it since; how much goes back is yours to say. `null` for a plan
-     * with no payment on record.
+     * Where its refund stands. `open`: yours to send within 14 days,
+     * `amount` what is still missing (`null` where it is yours to say).
+     * `pending`: asked of the provider, not confirmed yet. `sent`: it went
+     * out. `none`: nothing is due. `null` for a plan with no payment on
+     * record: check with the provider.
      */
-    refund: { due: number | null, currency: string, sent: boolean } | null
+    refund: { amount: number | null, currency: string, status: 'open' | 'pending' | 'sent' | 'none' } | null
   }>
   /** The confirmed renewal consent proofs: what the checkout showed (the plan, the price and its interval, the terms version), who agreed and when. */
   consents: Array<{

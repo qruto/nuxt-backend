@@ -4,17 +4,22 @@ import type { UseBillingReturn } from '../../../billing/composables/use-billing'
 import type { UseCreditsReturn } from '../../../billing/composables/use-credits'
 import type { UseLabelsReturn } from '../../../core/composables/use-labels'
 import type { UseWorkspaceReturn, Workspace } from '../../composables/use-workspace'
+import type { UseWorkspaceInviteLinkReturn } from '../../composables/use-workspace-invite-link'
 import type { SettingsMessage } from '../../utils/settings-message'
 import type { CreditPack } from '../../../config'
 import type { BillingSection, CancelPlanOptions, PlanState } from '../../../billing/components/workspace-billing'
+import type { MembersActions } from './workspace-members'
 
 export type { CancelPlanOptions, PlanState } from '../../../billing/components/workspace-billing'
 export type { SettingsMessage } from '../../utils/settings-message'
+export type { MembersActions } from './workspace-members'
 
-export type WorkspaceSettingsSection = 'workspaces' | 'billing' | 'credits'
+export type WorkspaceSettingsSection = 'workspaces' | 'members' | 'billing' | 'credits'
 
-export interface WorkspaceSettingsSlotContext {
+export interface WorkspaceSettingsSlotContext extends MembersActions {
   workspace: UseWorkspaceReturn
+  /** The active workspace's invite link, read while the members section shows. */
+  inviteLink: UseWorkspaceInviteLinkReturn
   billing: UseBillingReturn
   credits: UseCreditsReturn
   /** The packs to top up with: `appConfig.backend.billing.packs`, else every pack on sale. */
@@ -68,6 +73,8 @@ export interface WorkspaceSettingsSlots {
   workspace: (context: WorkspaceSettingsSlotContext & { entry: Workspace, active: boolean }) => unknown
   /** The create-workspace form. */
   create: (context: WorkspaceSettingsSlotContext) => unknown
+  /** The whole members section: who is in the workspace, inviting by email and by link, handing it over and leaving it. */
+  members: (context: WorkspaceSettingsSlotContext) => unknown
   /** The whole plan section: the plan's state and its action, what it includes, and cancelling it. */
   billing: (context: WorkspaceSettingsSlotContext) => unknown
   /** The whole credits section. */

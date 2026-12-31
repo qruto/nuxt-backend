@@ -2,7 +2,9 @@
 // Walk "Run the playground" (website/content/docs/01.start/03.playground.md)
 // as a reader does, in an installed copy of templates/panels: start it with no
 // account, load the sample data, sign in as its first person with the code the
-// terminal prints, and read that person's strips.
+// terminal prints, and read that person's strips. Then, with an app that runs
+// and holds made-up data, back it up and restore it (lib/backup-trip.mjs).
+
 //
 // The template's tests run its functions in Node and its pages over a mock, so
 // they pass while the four commands of that page do not work together.
@@ -14,6 +16,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { backupTrip } from './lib/backup-trip.mjs'
+import { local } from './lib/local-fetch.mjs'
 
 const app = resolve(process.argv[2] ?? '.')
 const origin = 'http://localhost:3000'
@@ -73,14 +77,6 @@ function sample() {
   return stdout
 }
 
-/** A request to this machine and nowhere else. */
-async function local(url, init) {
-  const { hostname } = new URL(url)
-  if (hostname !== 'localhost' && hostname !== '127.0.0.1') throw new Error(`${hostname} is not this machine`)
-  // fallow-ignore-next-line security-sinks -- a loopback address alone gets past the line above; verified 2026-12-31
-  return await fetch(url, init)
-}
-
 const cookies = new Map()
 /** The app's auth, as its sign-in page calls it, with the cookies a browser keeps. */
 async function auth(path, body) {
@@ -98,14 +94,23 @@ async function auth(path, body) {
   return JSON.parse(text)
 }
 
-/** A query of the app's own, as the person the token names. */
-async function query(path, token) {
+/** Sign in with the code the terminal prints, in a browser that holds nothing yet. */
+async function signIn(email) {
+  cookies.clear()
+  const printed = terminal.length
+  await auth('/email-otp/send-verification-otp', { email, type: 'sign-in' })
+  const code = await until('the code in the terminal', () => terminal.slice(printed).split(`(sign-in) for ${email}: `)[1]?.match(/^\d{6}/)?.[0])
+  await auth('/sign-in/email-otp', { email, otp: code })
+}
+
+/** A function of the app's own, a query unless `kind` says `mutation`, as the person the token names. */
+async function call(path, token, args = {}, kind = 'query') {
   const [, url] = readFileSync(join(app, '.env.local'), 'utf8').match(/^(?:CONVEX_URL|NUXT_PUBLIC_\w*URL)="?(http:\/\/[^\s"]+)/m) ?? []
   if (!url) throw new Error('.env.local names no local deployment')
-  const response = await local(`${url}/api/query`, {
+  const response = await local(`${url}/api/${kind}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'authorization': `Bearer ${token}` },
-    body: JSON.stringify({ path, args: {}, format: 'json' }),
+    body: JSON.stringify({ path, args, format: 'json' }),
   })
   return await response.json()
 }
@@ -120,17 +125,16 @@ try {
   expect('`npm run sample` lists who to sign in as', listed.includes(owner), listed)
   expect('a second run answers the same', sample().includes(owner))
 
-  await auth('/email-otp/send-verification-otp', { email: owner, type: 'sign-in' })
-  const code = await until('the code in the terminal', () => terminal.split(`(sign-in) for ${owner}: `)[1]?.match(/^\d{6}/)?.[0])
+  await signIn(owner)
   expect('the terminal prints the sign-in code', true)
-  await auth('/sign-in/email-otp', { email: owner, otp: code })
   const session = await auth('/get-session')
   expect('the code signs the owner in', session?.user?.name === 'Olive Owner', session)
 
   const { token } = await auth('/convex/token')
-  const strips = await query('strips:list', token)
+  const strips = await call('strips:list', token)
   expect(`the owner's strips hold "${strip}", drawn once`, strips.value?.filter(each => each.idea === strip && each.status === 'ready').length === 1, strips)
-  console.log('\ncheck:panels: the playground starts as its page says.')
+  await backupTrip({ app, env, owner, strip, expect, until, auth, signIn, call, local })
+  console.log('\ncheck:panels: the playground starts as its page says, and comes back from a backup.')
 }
 catch (error) {
   console.error(`\ncheck:panels: ${error instanceof Error ? error.message : error}`)

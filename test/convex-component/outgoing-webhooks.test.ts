@@ -322,6 +322,43 @@ describe('an address', () => {
     expect(await log(endpoint.id)).toMatchObject([{ status: 'delivered' }])
   })
 
+  test('a copy of production\'s data sends its addresses nothing on a dev deployment, until one is turned on there', async () => {
+    vi.stubEnv('BACKEND_ENVIRONMENT', 'production')
+    const { endpoint } = await add('https://a.acme.com/in')
+    const at = { workspaceId: 'w1', endpointId: endpoint.id }
+    answers['a.acme.com'] = () => 500
+    await send()
+    await pass(2 * SECOND)
+    const [waiting] = await log(endpoint.id, 'pending')
+    received = []
+
+    // The same rows, on the deployment a backup was tried on: the next try of what waited comes due there too.
+    vi.stubEnv('BACKEND_ENVIRONMENT', 'development')
+    answers['a.acme.com'] = () => 200
+    expect(await t.query(api.outgoing.listEndpoints, { workspaceId: 'w1' })).toMatchObject([{ off: 'copied' }])
+    expect(await send()).toEqual({ eventId: null, deliveries: 0 })
+    for (const call of [
+      t.mutation(api.outgoing.sendTest, { ...at, body: '{}' }),
+      t.mutation(api.outgoing.replay, { workspaceId: 'w1', deliveryId: waiting!.id }),
+      t.mutation(api.outgoing.replayFailed, { ...at, since: 0 }),
+    ]) expect(await refusal(call)).toMatchObject({ reason: 'webhook_off' })
+    await t.mutation(internal.outgoing.wake, { endpointIds: [endpoint.id as never] })
+    await pass(HOUR)
+    expect(received).toEqual([])
+
+    // Back on production nothing was lost, and an address given on the dev deployment is its own.
+    vi.stubEnv('BACKEND_ENVIRONMENT', 'production')
+    await t.mutation(internal.outgoing.wake, { endpointIds: [endpoint.id as never] })
+    await pass(2 * SECOND)
+    expect(received).toMatchObject([{ url: 'https://a.acme.com/in', id: waiting!.eventId }])
+
+    vi.stubEnv('BACKEND_ENVIRONMENT', 'development')
+    expect((await t.mutation(api.outgoing.updateEndpoint, { ...at, paused: false })).off).toBeUndefined()
+    await send()
+    await pass(2 * SECOND)
+    expect(received).toHaveLength(2)
+  })
+
   test('one that answers 410 is turned off at once', async () => {
     const { endpoint } = await add('https://gone.acme.com/in')
     answers['gone.acme.com'] = () => 410

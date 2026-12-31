@@ -92,6 +92,20 @@ describe('an adapter at the package boundary', () => {
     expect(adapterFailure('text', 'x').message).toBe('text')
   })
 
+  test('says a refund the provider turned down was declined, with why, and leaves the other failures to a retry', () => {
+    const declined = (status: number, code?: string, operation = 'refund') => adapterFailure(new BillingHttpError('creem', operation, status, code), operation)
+    const reasonOf = (error: Error) => (getBackendError(error)?.data as { reason?: string }).reason
+    expect(declined(400, 'insufficient_balance').message).toContain('creem declined the refund (insufficient_balance): Creem pays a refund from your store\'s balance')
+    // A balance too low is the administrator's to read about, and never the buyer's who cancels a gift.
+    for (const code of ['insufficient_balance', 'INSUFFICIENT_WALLET_FUNDS', 'balance_insufficient']) expect(reasonOf(declined(400, code))).toBe('refund_balance_low')
+    expect(reasonOf(declined(400, 'insufficient_balance', 'gift refund'))).toBe('refund_refused')
+    // A code the package has no word for still says which it was.
+    expect(declined(400, 'transaction_too_old').message).toContain('creem declined the refund (HTTP 400, transaction_too_old), so nothing was paid back')
+    expect(reasonOf(declined(400, 'transaction_too_old'))).toBe('refund_refused')
+    // An outage, a rate limit, a rejected key, the same request under way and a list of refunds say nothing of the refund.
+    for (const failure of [declined(0), declined(429), declined(503), declined(401), declined(409, 'idempotency_key_in_use'), declined(400, undefined, 'refund list')]) expect(reasonOf(failure)).toBe('provider_refused')
+  })
+
   test('builds on every provider, Polar the default, and sells nothing without a catalog', () => {
     expect(adapterOf({}, undefined, 'sandbox', 'k').name).toBe('polar')
     for (const name of ['polar', 'stripe', 'dodo', 'creem']) expect(adapterOf({}, name, 'sandbox', 'k')).toMatchObject({ name, products: [], ids: { products: {} } })
@@ -130,7 +144,7 @@ describe('the EU consent of a purchase', () => {
 describe('a lifecycle change through the adapter', () => {
   const answer = { id: 'sub_1', customerId: 'cus_1', entityId: 'u1', productId: 'price_pro', status: 'active', cancelAtPeriodEnd: true, currentPeriodStart: Date.UTC(2026, 11, 1), currentPeriodEnd: Date.UTC(2027, 0, 1), trialEnd: null, endedAt: null, amount: 1200, currency: 'usd', pendingChange: null, resumesAt: null } as unknown as ProviderSubscription
   /** An adapter on `name` whose provider records each lifecycle call. */
-  function recording(name: 'polar' | 'stripe' | 'dodo') {
+  function recording(name: 'polar' | 'stripe' | 'dodo' | 'creem') {
     const calls: Array<[string, unknown[]]> = []
     const record = (method: string) => async (...args: unknown[]) => {
       calls.push([method, args])
@@ -170,9 +184,9 @@ describe('a lifecycle change through the adapter', () => {
     const polar = recording('polar')
     await applyLifecycleChange(polar.adapter, 'sub_1', { kind: 'pause', resumesAt: Date.UTC(2027, 1, 1) }, 'pause')
     expect(polar.calls).toEqual([['pause', ['sub_1', { until: Date.UTC(2027, 1, 1) }]]])
-    const dodo = recording('dodo')
-    await expect(applyLifecycleChange(dodo.adapter, 'sub_1', { kind: 'pause', resumesAt: Date.UTC(2027, 1, 1) }, 'pause')).rejects.toThrow(/pause a subscription until a date/)
-    expect(dodo.calls).toEqual([])
+    const creem = recording('creem')
+    await expect(applyLifecycleChange(creem.adapter, 'sub_1', { kind: 'pause', resumesAt: Date.UTC(2027, 1, 1) }, 'pause')).rejects.toThrow(/pause a subscription until a date/)
+    expect(creem.calls).toEqual([])
   })
 
   test('puts a catalog discount on, or takes it off, only where the provider holds the catalog\'s discounts', async () => {

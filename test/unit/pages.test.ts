@@ -32,6 +32,7 @@ describe('resolvedBackendPages', () => {
       profile: '/profile',
       security: '/security',
       acceptInvitation: '/accept-invitation',
+      join: '/join',
       admin: '/admin',
       invite: '/invite',
       waitlist: '/waitlist',

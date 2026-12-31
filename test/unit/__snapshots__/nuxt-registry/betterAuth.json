@@ -343,6 +343,20 @@
   },
   {
     "addComponent": {
+      "name": "WorkspaceMembers",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/WorkspaceMembers.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "WorkspaceInviteLink",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/WorkspaceInviteLink.vue"
+    }
+  },
+  {
+    "addComponent": {
       "name": "WorkspaceBilling",
       "export": "default",
       "filePath": "<src>/runtime/billing/components/WorkspaceBilling.vue"
@@ -367,6 +381,13 @@
       "name": "AcceptInvitationActions",
       "export": "default",
       "filePath": "<src>/runtime/auth/components/workspaces/AcceptInvitationActions.vue"
+    }
+  },
+  {
+    "addComponent": {
+      "name": "JoinWorkspace",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/JoinWorkspace.vue"
     }
   },
   {
@@ -783,6 +804,12 @@
   },
   {
     "addImports": {
+      "name": "useWorkspaceInviteLink",
+      "from": "<src>/runtime/auth/composables/use-workspace-invite-link"
+    }
+  },
+  {
+    "addImports": {
       "name": "useSearch",
       "from": "<src>/runtime/data/composables/use-search"
     }
@@ -971,6 +998,18 @@
     "addImports": {
       "name": "useShareLink",
       "from": "<src>/runtime/data/composables/use-share-link"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useUpload",
+      "from": "<src>/runtime/data/composables/use-upload"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useUploadQueue",
+      "from": "<src>/runtime/data/composables/use-upload-queue"
     }
   },
   {

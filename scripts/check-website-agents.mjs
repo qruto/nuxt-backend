@@ -8,8 +8,7 @@
 //   titled as the tab is and in the header's order, then
 //   the skills and the notes. Every hand-written page sits in exactly one
 //   tab section, its own, and no generated API page in any; each link's
-//   title and description are the ones Nuxt Content parsed for the page,
-//   a planned or changing page's description opened with its marker.
+//   title and description are the ones Nuxt Content parsed for the page.
 //   Every link on it answers 200, a twin as text/markdown, and every twin
 //   opens with its page's header: the release line, the tab, the kind and
 //   the status, then the index and the core skill.
@@ -55,7 +54,6 @@ import { ASSISTANT_API_PATH, assistantEnabled } from '../website/shared/assistan
 import { DOCS_MCP_NAME, DOCS_MCP_PAGE, DOCS_MCP_PATH, DOCS_MCP_RATE_LIMIT, DOCS_MCP_ROUTE, DOCS_MCP_TOOLS, docsMcpHost, docsMcpUrl, MCP_SERVER_CARD_PATH } from '../website/shared/docs-mcp.ts'
 import { BUILD_GROUPS, DOCS_REDIRECTS, DOCS_SOURCES, DOCS_TABS, docsPageRedirects, docsRedirect, REFERENCE_ROUTE } from '../website/shared/docs-routes.ts'
 import { DOCS_VERSION } from '../website/shared/docs-version.ts'
-import { markedDescription } from '../website/shared/planned.ts'
 import { SITE } from '../website/shared/site.ts'
 import { docsFiles } from './lib/docs-pages.mjs'
 import { frontmatter } from './lib/frontmatter.mjs'
@@ -145,8 +143,8 @@ export function twinFrontmatter(markdown) {
 export function contentPages(root = process.cwd()) {
   const content = join(root, CONTENT)
   const docs = docsFiles(content, DOCS_SOURCES).map(({ file, route }) => {
-    const { kind, status, changedBy } = frontmatter(readFileSync(join(content, file), 'utf8'))
-    return { route, ...(kind ? { kind } : {}), ...(status ? { status } : {}), ...(changedBy ? { changedBy } : {}) }
+    const { kind, status } = frontmatter(readFileSync(join(content, file), 'utf8'))
+    return { route, ...(kind ? { kind } : {}), ...(status ? { status } : {}) }
   })
   return existsSync(join(content, 'index.md')) ? [{ route: '/' }, ...docs] : docs
 }
@@ -176,9 +174,9 @@ export function headerLine(page) {
 
 /** The redirects both twins of every moved route must answer: each straight to the target's twin. */
 export function twinRedirects() {
-  return DOCS_REDIRECTS.flatMap(({ from, to, pending }) => {
+  return DOCS_REDIRECTS.flatMap(({ from, to }) => {
     const page = to.split('#')[0]
-    const status = pending ? 302 : 301
+    const status = 301
     return [
       { from: `${from}.md`, to: `${page}.md`, status },
       { from: `/raw${from}.md`, to: rawTwin(page), status },
@@ -282,12 +280,10 @@ async function checkLlms(context, openapiVersion) {
     if (page) checkTwinHeader(context, path, body, page)
     const { link } = placed.get(path) ?? {}
     if (!link) return
-    // What llms.txt says of a page is what Nuxt Content parsed from its frontmatter,
-    // a planned or changing page's description opened with its marker (website/shared/planned.ts).
+    // What llms.txt says of a page is what Nuxt Content parsed from its frontmatter.
     const parsed = twinFrontmatter(body)
-    const described = page && parsed.description ? markedDescription(page, parsed.description) : parsed.description
     if (!link.description) fail(`${path} has no description in /llms.txt`)
-    else if (link.description !== described) fail(`${path}'s description in /llms.txt is not the page's: "${link.description}", not "${described}"`)
+    else if (link.description !== parsed.description) fail(`${path}'s description in /llms.txt is not the page's: "${link.description}", not "${parsed.description}"`)
     if (link.title !== parsed.title) fail(`${path}'s title in /llms.txt is not the page's: "${link.title}", not "${parsed.title}"`)
   })
   const full = await get('/llms-full.txt')
@@ -415,7 +411,7 @@ export const DOCS_MCP_CALLS = [
   { name: 'search', arguments: { query: 'passkey sign-in' }, holds: answer => answer.results?.length > 0 && answer.results.every(result => result.path?.startsWith('/docs/')), says: 'finds docs sections' },
   { name: 'get-diagnostic', arguments: { id: '/d/auth-secret' }, holds: answer => answer.capability === 'auth' && answer.entry?.includes('### `auth-secret`'), says: 'returns the Diagnostics entry' },
   { name: 'get-env-var', arguments: { name: 'AUTH_SECRET' }, holds: answer => answer.required === 'Required' && answer.checkedBy?.includes('auth-secret'), says: 'returns the env table\'s row' },
-  { name: 'get-composable', arguments: { name: 'useCredits()' }, holds: answer => answer.name === 'useCredits' && answer.api?.endsWith('/docs/reference/api/composables#usecredits'), says: 'returns the composable with its API page' },
+  { name: 'get-composable', arguments: { name: 'useCredits()' }, holds: answer => answer.name === 'useCredits' && answer.api?.endsWith('/docs/reference/nuxt/composables#usecredits'), says: 'returns the composable with its signature\'s place' },
   { name: 'get-component', arguments: { name: '<PricingTable>' }, holds: answer => answer.name === 'PricingTable' && answer.entry?.includes('## `<PricingTable>`'), says: 'returns the family page\'s section' },
 ]
 

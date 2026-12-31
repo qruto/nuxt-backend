@@ -46,7 +46,6 @@ type Env = {
   readonly EMAIL_REGION:
     "us-east-1" | "eu-west-1" | "sa-east-1" | "ap-northeast-1" | undefined;
   readonly EMAIL_WEBHOOK_SECRET: string | undefined;
-  readonly KNOWN_ABUSE_KEY: string | undefined;
   readonly MONITORING_DSN: string | undefined;
   readonly PROTECTION_CHALLENGE_SECRET_KEY: string | undefined;
   readonly PROTECTION_PROOF_SECRET: string | undefined;

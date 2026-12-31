@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
-import { REFERENCE_SECTIONS } from '../../website/shared/docs-routes'
+import { COMPOSABLES_PAGE, REFERENCE_SECTIONS } from '../../website/shared/docs-routes'
 import { REPOSITORY } from '../../website/shared/page-keys'
-import { aheadOfCode, at, contentFile, contentRoute, GENERATED_REFERENCE, read, walk, headingAnchor } from './helpers'
+import { at, contentFile, contentRoute, GENERATED_REFERENCE, read, walk, headingAnchor } from './helpers'
 
 // What a docs page's header and aside promise, from its frontmatter: the API
 // and Source keys lead somewhere real, and the last-updated date comes from
@@ -13,31 +13,24 @@ const DOCS = 'website/content/docs'
 const pages = walk(DOCS, ['.md']).map(file => file.slice(file.indexOf(DOCS)))
 const handWritten = pages.filter(file => !`${file}/`.includes(GENERATED_REFERENCE))
 
-/**
- * The hand-written pages that describe built code. A page ahead of it
- * (`status: planned` or `changing`, website/shared/planned.ts) may name
- * a reference page or a file that arrives with the code.
- */
-const built = handWritten.filter(file => !aheadOfCode(file))
-
 /** A page's frontmatter, read as YAML: any list style, nested keys, real booleans. */
 function fields(file: string): Record<string, unknown> {
   const block = read(file).match(/^---\n([\s\S]*?)\n---\n/)?.[1]
   return (block ? parse(block) as Record<string, unknown> | null : null) ?? {}
 }
-const withField = (name: string) => built.flatMap((file) => {
+const withField = (name: string) => handWritten.flatMap((file) => {
   const value = fields(file)[name]
   return typeof value === 'string' && value ? [[contentRoute(file), value] as const] : []
 })
 
 describe('the header keys', () => {
-  it.each(withField('api'))('%s: API opens a generated reference page (%s)', (_route, target) => {
+  it.each(withField('api'))('%s: API opens the signature it names (%s)', (_route, target) => {
     const [route, heading] = target.split('#') as [string, string | undefined]
-    expect(contentFile(route)).toContain(GENERATED_REFERENCE)
+    if (route !== COMPOSABLES_PAGE) expect(contentFile(route)).toContain(GENERATED_REFERENCE)
     if (!heading) return
     // An import path with a few exports is a section of the first page.
     const headings = [...read(contentFile(route)).matchAll(/^#{2,3} (.+)$/gm)].map(match => match[1]!)
-    const wanted = Object.values(REFERENCE_SECTIONS).includes(heading) ? headings.map(headingAnchor) : headings.map(name => name.toLowerCase().replace(/\(\)$/, ''))
+    const wanted = Object.values(REFERENCE_SECTIONS).includes(heading) ? headings.map(headingAnchor) : headings.map(name => name.toLowerCase().replace(/^`(.*)`$/, '$1').replace(/\(\)$/, ''))
     expect(wanted, `no ${heading} on the page`).toContain(heading)
   })
 

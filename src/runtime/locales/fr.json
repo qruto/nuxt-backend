@@ -239,7 +239,19 @@
       "declining": "Refus…",
       "accepted": "Vous avez rejoint {workspace}.",
       "theWorkspace": "l’espace de travail",
-      "declined": "Invitation refusée."
+      "declined": "Invitation refusée.",
+      "join": {
+        "signInFirst": "Vous êtes invité à rejoindre {workspace}. Connectez-vous ou créez d’abord un compte.",
+        "signIn": "Continuer vers la connexion",
+        "ready": "Vous êtes invité à rejoindre {workspace}.",
+        "accept": "Rejoindre",
+        "member": "Vous êtes déjà membre de {workspace}.",
+        "open": "Ouvrir l’espace de travail",
+        "opening": "Ouverture…",
+        "missing": "Ce lien d’invitation ne fonctionne pas. Demandez-en un nouveau à la personne qui vous l’a envoyé.",
+        "expired": "Ce lien d’invitation a expiré. Demandez-en un nouveau à la personne qui vous l’a envoyé.",
+        "usedUp": "Toutes les places de ce lien d’invitation sont prises. Demandez-en un nouveau à la personne qui vous l’a envoyé."
+      }
     },
     "pricing": {
       "title": "Tarifs",
@@ -268,6 +280,8 @@
         "year": "{count} {unit} / an"
       },
       "welcome": "{count} {unit} pour commencer",
+      "limit": "{quota} : {limit}",
+      "unlimited": "{quota} : sans limite",
       "retired": "Plus proposé",
       "packCredits": "{count} {unit}",
       "perCredit": "{price} par {unit}",
@@ -310,6 +324,7 @@
       "uncanceling": "Conservation du forfait…",
       "openingPortal": "Ouverture du portail…",
       "managed": "Le propriétaire et les administrateurs de votre espace de travail gèrent son forfait et achètent ses {unit}.",
+      "managedPlan": "Le propriétaire et les administrateurs de votre espace de travail gèrent son forfait.",
       "finishingPurchase": "Finalisation de votre achat…",
       "paymentFailed": "Votre paiement n’a pas abouti. Rien n’a été débité, et vous pouvez réessayer.",
       "formerPlan": "Votre ancien forfait",
@@ -347,6 +362,64 @@
       "create": "Créer un espace de travail",
       "creating": "Création…",
       "created": "Espace de travail « {name} » créé.",
+      "confirmAccept": "Confirmer",
+      "confirmBack": "Annuler",
+      "members": {
+        "title": "Membres",
+        "you": "Vous",
+        "roles": {
+          "owner": "Propriétaire",
+          "admin": "Administrateur",
+          "member": "Membre"
+        },
+        "roleOf": "Rôle de {name}",
+        "transferNamed": "Nommer propriétaire : {name}",
+        "removeNamed": "Retirer {name}",
+        "cancelInvitationNamed": "Annuler l’invitation envoyée à {email}",
+        "changingRole": "Modification du rôle…",
+        "roleChanged": "Nouveau rôle de {name} : {role}.",
+        "remove": "Retirer",
+        "removing": "Retrait…",
+        "removeConfirm": "Retirer {name} de {workspace} ? Son accès prend fin immédiatement.",
+        "removed": "{name} ne fait plus partie des membres.",
+        "transfer": "Nommer propriétaire",
+        "transferring": "Transfert…",
+        "transferConfirm": "Nommer {name} propriétaire de {workspace} ? Vous restez administrateur. Le forfait et les crédits restent dans l’espace de travail.",
+        "transferred": "{name} est désormais propriétaire de {workspace}.",
+        "leave": "Quitter",
+        "leaving": "Départ…",
+        "leaveConfirm": "Quitter {workspace} ? Votre accès prend fin immédiatement.",
+        "left": "Vous avez quitté {workspace}.",
+        "email": "Inviter par e-mail",
+        "role": "Rôle",
+        "invite": "Envoyer l’invitation",
+        "inviting": "Envoi…",
+        "invited": "Invitation envoyée à {email}.",
+        "invitations": "Invitations sans réponse",
+        "cancelInvitation": "Annuler",
+        "canceling": "Annulation…",
+        "invitationCanceled": "L’invitation envoyée à {email} est annulée."
+      },
+      "inviteLink": {
+        "title": "Lien d’invitation",
+        "intro": "Toute personne qui ouvre le lien peut devenir membre. Ne le partagez qu’avec les personnes que vous voulez accueillir.",
+        "create": "Créer un lien",
+        "creating": "Création du lien…",
+        "created": "Le lien est prêt à être partagé.",
+        "label": "Lien",
+        "copy": "Copier le lien",
+        "copied": "Copié",
+        "copiedHint": "Le lien est dans votre presse-papiers.",
+        "copyFailed": "Votre navigateur n’a pas copié le lien. Sélectionnez-le et copiez-le à la main.",
+        "state": "{uses} places sur {places} prises. Valable jusqu’au {date}.",
+        "expired": "Le dernier lien a expiré.",
+        "usedUp": "Toutes les places du dernier lien sont prises.",
+        "replace": "Créer un nouveau lien",
+        "replaceConfirm": "Créer un nouveau lien ? L’actuel cesse de fonctionner immédiatement.",
+        "revoke": "Fermer le lien",
+        "revoking": "Fermeture…",
+        "revoked": "Le lien est fermé."
+      },
       "plan": "Forfait",
       "free": "Gratuit",
       "unknownPlan": "Forfait inconnu",
@@ -540,7 +613,10 @@
           "member_invited": "{actor} : invitation d’une personne dans {workspace} en tant que {role}",
           "invitation_accepted": "{actor} : arrivée dans {workspace} en tant que {role}",
           "member_removed": "{actor} : retrait de {subject} de {workspace}",
-          "member_role_changed": "{actor} : rôle {role} attribué à {subject} dans {workspace}"
+          "member_role_changed": "{actor} : rôle {role} attribué à {subject} dans {workspace}",
+          "invite_link_created": "{actor} : création d’un lien d’invitation à {workspace}",
+          "invite_link_revoked": "{actor} : fermeture du lien d’invitation à {workspace}",
+          "transferred": "{actor} : transfert de {workspace} à {subject}"
         },
         "admin": {
           "impersonation_started": "{actor} : début d’une session en tant que {subject}",
@@ -1230,7 +1306,7 @@
         "offersHint": "Les offres proposées lors de la résiliation, selon le motif donné par la personne, et si elle les a acceptées.",
         "offersEmpty": "Aucune offre de rétention pour l’instant.",
         "withdrawalsTitle": "Rétractations",
-        "withdrawalsHint": "Chaque achat a pris fin immédiatement. C’est à vous d’envoyer le remboursement d’un forfait sous 14 jours : le montant correspond aux crédits non utilisés si la personne a accepté, lors du paiement, de payer ce qu’elle utilise, et à la totalité sinon. Celui d’un pack de crédits part tout seul : envoyez-le vous-même là où c’est indiqué.",
+        "withdrawalsHint": "Chaque achat a pris fin immédiatement, et son remboursement part tout seul. Là où le tableau vous demande d’en envoyer un, faites-le sous 14 jours : la part non utilisée si la personne a accepté, lors du paiement, de payer ce qu’elle utilise, la totalité sinon.",
         "withdrawalsEmpty": "Aucune rétractation.",
         "consentsTitle": "Preuves de consentement au renouvellement",
         "consentsHint": "Ce que chaque paiement avec renouvellement a affiché et qui l’a accepté, conservé au moins trois ans.",
@@ -1252,8 +1328,8 @@
         },
         "refunds": {
           "manual": "À envoyer par vous",
-          "proposed": "À envoyer par vous : {amount}",
           "due": "Envoyez {amount}",
+          "pending": "En cours",
           "sent": "Envoyé",
           "none": "Rien à rembourser"
         },
@@ -1289,6 +1365,7 @@
           "illegal": "Illégal",
           "intimate": "Image intime sans consentement",
           "child_abuse": "Abus sexuel sur mineur",
+          "copyright": "Droit d’auteur",
           "abuse": "Harcèlement",
           "sexual": "Contenu sexuel",
           "violence": "Violence",
@@ -1765,6 +1842,11 @@
       "switchingAccount": "Déconnexion…",
       "switchAccountFailed": "Impossible de vous déconnecter. Réessayez."
     },
+    "unavailable": {
+      "title": "Cette page ne peut pas s’afficher pour le moment",
+      "message": "Le serveur ne répond pas. Réessayez dans un instant.",
+      "retry": "Réessayer"
+    },
     "waitlist": {
       "title": "Rejoindre la liste d’attente",
       "intro": "Nous ouvrons l’accès par vagues. Indiquez votre e-mail et nous vous enverrons un code pour le confirmer.",
@@ -1829,6 +1911,7 @@
         "illegal": "Il est illégal",
         "intimate": "C’est une image intime de moi partagée sans mon consentement",
         "child_abuse": "Il exploite sexuellement un enfant",
+        "copyright": "Il utilise mon œuvre sans autorisation",
         "abuse": "Harcèlement ou intimidation",
         "sexual": "Contenu sexuel",
         "violence": "Violence ou menaces",
@@ -1843,6 +1926,7 @@
       "signature": "Votre nom complet, en guise de signature",
       "signatureHint": "En signant, vous confirmez être la personne représentée ou pouvoir agir en son nom.",
       "intimateNote": "Nous statuons dans les 48 heures sur toute demande de retrait d’une image intime partagée sans consentement. Si nous l’acceptons, nous retirons aussi les copies identiques.",
+      "copyrightNote": "Indiquez l’œuvre, où se trouve l’original, et si vous en détenez les droits ou agissez au nom de leur titulaire.",
       "goodFaith": "Je déclare de bonne foi que ce signalement est exact et complet.",
       "send": "Envoyer le signalement",
       "sending": "Envoi…",
@@ -2242,6 +2326,10 @@
           "processes": "Chaque requête adressée à l’application, avec son adresse réseau et son navigateur. Sur un autre hébergeur, cet hébergeur à la place.",
           "location": "La région de fonctions dans laquelle l’application est déployée ; Vercel est une société américaine."
         },
+        "bucket": {
+          "processes": "Les fichiers volumineux que les personnes envoient, comme les vidéos, et ceux que l’application crée pour elles.",
+          "location": "Le lieu où le bucket de stockage a été créé ; son fournisseur est une entreprise américaine."
+        },
         "billing": {
           "processes": "Le client de chaque compte ou espace de travail payant : nom, adresse e-mail, adresse de facturation, moyen de paiement, commandes, abonnements et factures. En tant que vendeur officiel (merchant of record), il vend aux clients en son propre nom, selon ses propres conditions.",
           "location": "Les États-Unis, le Canada ou ailleurs en dehors de l’EEE et du Royaume-Uni."
@@ -2269,10 +2357,6 @@
         "secondOpinion": {
           "processes": "Les textes et les images sur lesquels la première vérification avait un doute, pour les vérifier à nouveau.",
           "location": "États-Unis, sauf si le projet OpenAI de l’application conserve ses données ailleurs."
-        },
-        "knownAbuse": {
-          "processes": "Les images qu’il compare à une liste de contenus pédocriminels connus.",
-          "location": "Canada."
         },
         "monitoring": {
           "processes": "Les rapports d’erreurs et les signaux de tâches cron, débarrassés des adresses, des noms et des identifiants de connexion, avec au plus l’identifiant d’un compte ; un replay de session masqué uniquement après autorisation de la personne.",
@@ -2469,6 +2553,10 @@
         "member_role_changed": {
           "title": "Votre rôle dans {workspace} a changé",
           "body": "Votre rôle est désormais : {role}."
+        },
+        "transferred": {
+          "title": "Vous êtes désormais propriétaire de {workspace}",
+          "body": "Transfert effectué par {actor}, forfait et crédits compris."
         }
       },
       "admin": {
@@ -2798,6 +2886,10 @@
       "forbidden_flag_off": "Cette fonctionnalité n’est pas encore disponible pour vous.",
       "forbidden_passkey_required": "Enregistrez une nouvelle clé d’accès pour terminer la connexion.",
       "forbidden_invitation_refused": "Cette invitation ne peut pas être envoyée.",
+      "forbidden_workspace_refused": "Vous ne pouvez pas créer d’autre espace de travail.",
+      "forbidden_join_refused": "Vous ne pouvez pas rejoindre cet espace de travail avec ce lien.",
+      "forbidden_workspace_full": "Cet espace de travail a déjà autant de membres qu’il peut en accueillir.",
+      "forbidden_invite_links_off": "Les liens d’invitation sont désactivés ici.",
       "forbidden_ticket_required": "L’inscription nécessite une invitation pour le moment.",
       "forbidden_consent_required": "Acceptez les conditions mises à jour pour continuer.",
       "forbidden_two_factor_required": "Saisissez le code de votre application d’authentification pour terminer la connexion.",
@@ -2831,6 +2923,10 @@
       "invalid_input_invite_expired": "Ce code d’invitation a expiré.",
       "invalid_input_invite_used_up": "Ce code d’invitation a atteint sa limite d’utilisations.",
       "invalid_input_invite_revoked": "Ce code d’invitation n’est plus valide.",
+      "invalid_input_inviteLink": "Ce lien d’invitation ne fonctionne pas. Demandez-en un nouveau.",
+      "invalid_input_link_expired": "Ce lien d’invitation a expiré. Demandez-en un nouveau.",
+      "invalid_input_link_used_up": "Toutes les places de ce lien d’invitation sont prises. Demandez-en un nouveau.",
+      "invalid_input_memberId": "Choisissez un autre membre de cet espace de travail.",
       "invalid_input_twoFactorCode": "Ce code est incorrect. Vérifiez votre application d’authentification et réessayez.",
       "invalid_input_backup_code": "Ce code de secours est incorrect ou a déjà été utilisé.",
       "invalid_input_two_factor_expired": "Cette connexion a pris trop de temps. Recommencez avec un nouveau code de connexion.",
@@ -2848,6 +2944,7 @@
       "invalid_input_no_cancel_scheduled": "Aucune résiliation de ce forfait n’est programmée : il n’y a rien à annuler.",
       "invalid_input_trial_running": "Ce forfait ne peut pas être modifié pendant son essai. Changez-en une fois l’essai terminé.",
       "invalid_input_trial_ended": "Votre essai ne couvre plus ce changement : votre forfait reste le même. Vérifiez ce qu’il coûte maintenant, puis recommencez.",
+      "invalid_input_discount_refused": "Cette remise n’est pas utilisable : elle est terminée, épuisée ou ne concerne pas cet achat. L’achat au prix normal reste possible.",
       "invalid_input_discount_active": "Ce forfait ne peut pas être modifié tant qu’une remise s’y applique.",
       "invalid_input_former_provider": "Ce forfait est encore facturé par notre ancien prestataire de paiement. Pour le résilier ou en changer, utilisez le lien dans l’e-mail de reçu de ce prestataire.",
       "invalid_input_withdrawal_closed": "Aucun achat n’est plus dans son délai de rétractation : il n’y a rien dont vous rétracter.",
@@ -2873,6 +2970,7 @@
       "not_ready_no_customer": "Rien à afficher pour l’instant : cette section s’ouvre après votre premier achat.",
       "not_ready_no_catalog": "Rien à acheter pour l’instant : cette application n’a aucun forfait ni pack configuré.",
       "not_ready_not_paid": "Ce n’est pas encore payé. Rien ne change tant que ce ne l’est pas.",
+      "not_ready_payment_declined": "Votre carte a été refusée, votre forfait n’a donc pas changé. Mettez votre carte à jour, puis réessayez.",
       "not_ready_not_synced": "Rien à afficher pour l’instant : aucun crédit n’a encore atteint ce compte. Ouvrez la facturation pour actualiser, ou achetez un pack de crédits.",
       "not_ready_no_budget": "L’IA est désactivée sur cette démo pour le moment.",
       "not_ready_sandbox": "Cette application est une démo : cette fonctionnalité est donc désactivée ici.",
@@ -2888,6 +2986,7 @@
       "unavailable_checkout_paused": "Les achats sont suspendus pour le moment. Réessayez plus tard.",
       "unavailable_not_launched": "Les forfaits arrivent bientôt. Rien ne peut encore être acheté.",
       "unavailable_ai_paused": "Les fonctionnalités d’IA sont suspendues pour le moment. Réessayez plus tard.",
+      "unavailable_refund_balance_low": "Votre solde chez le prestataire de paiement ne couvre pas ce remboursement, donc rien n’a été remboursé. Réessayez quand de nouveaux paiements y seront arrivés.",
       "unavailable_refund_refused": "Le prestataire de paiement a refusé ce remboursement, donc cette demande n’a rien remboursé.",
       "unavailable_provider_unsupported": "Le prestataire de paiement ne peut pas faire cela, rien n’a donc changé.",
       "unavailable_stalled": "Cette tâche a cessé de répondre. Vos crédits ont été remboursés.",
@@ -3079,23 +3178,25 @@
         }
       },
       "withdrawalReceipt": {
-        "subject": "Nous avons reçu votre rétractation : {plan}",
-        "intro": "Nous avons reçu votre rétractation du contrat {plan} le {at} (UTC).",
-        "next": "Le forfait a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.",
-        "nextPack": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Nous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.",
-        "nextPackOpen": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours."
+        "subject": "Nous avons reçu votre rétractation : {item}",
+        "intro": "Nous avons reçu votre rétractation du contrat {item} le {at} (UTC).",
+        "plan": "Le forfait a pris fin. Nous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.",
+        "planOpen": "Le forfait a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.",
+        "pack": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Nous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.",
+        "packOpen": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours."
       },
-      "withdrawalReceived": {
-        "subject": "Remboursement dû : rétractation du forfait {plan}",
-        "intro": "Une personne s’est rétractée du forfait {plan} le {at} (UTC). Le forfait et ses crédits ont pris fin.",
-        "paid": "Elle a payé {amount}.",
-        "unpaid": "Aucun paiement n’est enregistré. Vérifiez auprès de votre prestataire de paiement.",
-        "unknown": "Impossible de lire ce qu’elle a payé et utilisé. Cherchez le paiement chez votre prestataire de paiement.",
-        "used": "Lors du paiement, la personne a accepté de payer ce qu’elle utilise. Elle a utilisé {used} crédits sur {total} : {amount} lui reviennent.",
-        "agreed": "Lors du paiement, la personne a accepté de payer ce qu’elle utilise. Le forfait n’a pas de crédits à compter : calculez la part selon les jours où il a été actif.",
-        "whole": "Lors du paiement, la personne n’a pas accepté de payer ce qu’elle utilise. Tout lui revient donc : {amount}.",
-        "share": "Ne gardez une part pour l’utilisation que si la personne l’a accepté lors du paiement. Sinon, remboursez tout.",
-        "next": "Envoyez le remboursement chez votre prestataire de paiement au plus tard le {until}. L’abonnement est {id}."
+      "withdrawalRefundDue": {
+        "subject": "Remboursement dû : rétractation de {item}",
+        "intro": "Une personne s’est rétractée de l’achat {item} le {at} (UTC). Il a pris fin, et il vous reste un remboursement à envoyer.",
+        "amount": "Le montant est de {amount}.",
+        "reasons": {
+          "partial": "Votre prestataire de paiement ne rembourse que des commandes entières, et seule une partie de celle-ci est à rendre.",
+          "declined": "Votre prestataire de paiement a refusé le remboursement.",
+          "unconfirmed": "Votre prestataire de paiement n’a pas confirmé le remboursement. Vérifiez d’abord chez lui s’il est parti, et n’envoyez que ce qui manque.",
+          "no_consent": "La personne en a utilisé une partie, mais n’a pas accepté, lors du paiement, de payer ce qu’elle utilise : tout ce qu’elle a payé lui revient.",
+          "unknown": "Le montant à rendre n’a pas pu être calculé. Cherchez le paiement chez votre prestataire de paiement, et ne gardez une part pour l’utilisation que si la personne l’a accepté lors du paiement."
+        },
+        "next": "Envoyez-le au plus tard le {until}. L’achat chez votre prestataire de paiement est {id}."
       },
       "purchaseConfirmation": {
         "subject": "Votre achat : {item}",

@@ -22,8 +22,8 @@ import { type BackendError, failureOf } from '../../core/utils/backend-error'
  * or the notices' `threshold`), and offers the way back to more credits: a
  * top-up checkout of the smallest pack that covers the shortfall
  * (`usePricing().packFor`), else the pricing page. Nothing while the
- * balance loads, when it is healthy, when billing is unconfigured, or once
- * dismissed: what stays is an empty live region the nudge appears in, so a
+ * balance loads, when it is healthy, when billing is unconfigured, when the
+ * catalog sells no credits, or once dismissed: what stays is an empty live region the nudge appears in, so a
  * screen reader announces it.
  *
  * @internal
@@ -89,7 +89,7 @@ const pricing = usePricing({
   server: false,
   enabled: () => {
     const balance = credits.balance.value
-    return !props.pack && !dismissed.value && billing.canManage.value && balance !== undefined && isShort(balance)
+    return !props.pack && credits.hasMeter.value !== false && !dismissed.value && billing.canManage.value && balance !== undefined && isShort(balance)
   },
 })
 
@@ -140,7 +140,8 @@ async function topUp(): Promise<void> {
 /** The nudge's state, or `null`: `undefined` is "not loaded yet", and it never flashes at a customer whose balance turns out to be fine. */
 const context = computed<LowCreditsNoticeContext | null>(() => {
   const balance = credits.balance.value
-  if (!confirmed.value || balance === undefined || dismissed.value || !isShort(balance)) return null
+  // An app that sells no credits has no balance to run low.
+  if (!confirmed.value || credits.hasMeter.value === false || balance === undefined || dismissed.value || !isShort(balance)) return null
   return { credits, balance, threshold: threshold.value, pricingPath: pricingPath.value ?? '', preselected: preselected.value, pending: pending.value, topUp, dismiss }
 })
 // `{balance}` becomes its own element so the number can be styled apart from the sentence.

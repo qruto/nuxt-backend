@@ -25,7 +25,7 @@ vi.mock('#hub/built-billing', async () => {
   nameFunctionsUnderBackend()
   const { CATALOG, heardChanges, recordEmails } = await import('./commerce-suite')
   const setupBilling: typeof source.setupBilling = (components, config) => {
-    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: true, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { creem: { products: fixture.ids, meters: {} } } }, hooks: { 'billing:event': (_ctx: unknown, event: BillingEvent) => void (event.change && heardChanges.push(event.change)) } })
+    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: { notify: 'billing@acme.com' }, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { creem: { products: fixture.ids, meters: {} } } }, hooks: { 'billing:event': (_ctx: unknown, event: BillingEvent) => void (event.change && heardChanges.push(event.change)) } })
     return fixture.billing
   }
   return { ...source, setupBilling }
@@ -77,14 +77,14 @@ commerceSuite({
       // A test holds `objects.refundAnswer`: `{ code }` for a refusal, `{ status: 'failed' }` for a refund that fails at once, `{ lost }` for a 503.
       if (call.path === 'refunds') {
         const answer = state.objects.refundAnswer as { code?: string, status?: string, lost?: string } | undefined
-        if (answer?.code) return new Response(JSON.stringify({ status: 400, error: 'Bad Request', message: ['refused'] }), { status: 400, headers: { 'content-type': 'application/json' } })
+        if (answer?.code) return new Response(JSON.stringify({ status: 400, error: 'Bad Request', message: ['Insufficient balance. Please wait for incoming payments before requesting this refund.'] }), { status: 400, headers: { 'content-type': 'application/json' } })
         if (answer?.lost) return new Response('{}', { status: 503 })
         return json({ id: 'ref_1', object: 'refund', status: answer?.status ?? 'pending', refund_amount: 1440, refund_currency: 'USD', transaction: { id: call.body.transaction_id }, created_at: Date.now() })
       }
       if (call.path === 'subscriptions') return state.subscriptions[call.query.get('subscription_id') ?? ''] ? json(state.subscriptions[call.query.get('subscription_id')!]) : undefined
       // `billing resync`'s reads: the customer found by its address, then its subscriptions. One paid from another address than the account's is not found (`objects.linkedOnly`).
       const customer = Object.values(state.subscriptions).map(subscription => subscription.customer as { id: string }).find(Boolean)
-      if (call.path === 'customers' && call.query.has('customer_id')) return json({ id: call.query.get('customer_id'), object: 'customer', email: state.address })
+      if (call.path === 'customers' && call.query.has('customer_id')) return state.objects.otherAccount ? undefined : json({ id: call.query.get('customer_id'), object: 'customer', email: state.address })
       if (call.path === 'customers') return customer && !state.objects.linkedOnly ? json({ ...customer, email: call.query.get('email') }) : undefined
       if (call.path === 'subscriptions/search') {
         return json({ items: Object.values(state.subscriptions).filter(subscription => (subscription.customer as { id: string }).id === call.query.get('customer_id')), pagination: { next_page: null } })

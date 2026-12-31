@@ -403,8 +403,8 @@ function checked(options: PreparePhotoOptions): Required<Omit<PreparePhotoOption
  *
  * const attach = useAction(api.strips.attachPhoto)
  * const field = useUploadField(photoId => attach({ id: props.stripId, photoId }), { prepare: preparePhoto })
- * // Or with options, in the base module's queue:
- * const queue = useUploadQueue(api.backend.generateUploadUrl, {
+ * // Or with options, in a queue:
+ * const queue = useUploadQueue({
  *   prepare: (file, _item, signal) => preparePhoto(file, { longEdge: 1536, signal }),
  * })
  * </script>

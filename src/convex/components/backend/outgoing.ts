@@ -4,6 +4,7 @@ import { type Infer, v } from 'convex/values'
 import { components, internal } from './_generated/api.js'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { env, internalAction, internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
+import { isLive } from '../../core/environment.js'
 import { backendError } from '../../core/errors.js'
 import { logBackend } from '../../core/log.js'
 import { isLoopbackUrl } from '../../core/loopback.js'
@@ -55,6 +56,18 @@ type Line = Doc<'outgoingLines'>
 /** Whether addresses on this machine are let through: only where the deployment itself runs on it. */
 const onThisMachine = () => env.BACKEND_ENVIRONMENT === 'development' && isLoopbackUrl(env.CONVEX_CLOUD_URL)
 
+/** What an address given here is marked with: `live` on production. */
+const givenHere = () => (isLive(env.BACKEND_ENVIRONMENT) ? true as const : undefined)
+
+/**
+ * Why nothing is sent to an address, or `undefined`. One that was given on
+ * production is off on every other deployment: a backup of production, put
+ * into a dev deployment to try it, must not call real customers. Read at each
+ * step and never written, so production sends again whatever its environment
+ * said for a while.
+ */
+const offOf = ({ off, live }: Endpoint) => off ?? (live && !isLive(env.BACKEND_ENVIRONMENT) ? 'copied' as const : undefined)
+
 /** Refuse an address nothing may be sent to. */
 function checkUrl(url: string): void {
   const reason = publicUrlProblem(url, { local: onThisMachine() })
@@ -85,7 +98,9 @@ const endpointsOf = (ctx: QueryCtx, workspaceId: string) => ctx.db.query('outgoi
 const lineOf = (ctx: QueryCtx, endpointId: Id<'outgoingEndpoints'>) => ctx.db.query('outgoingLines').withIndex('endpointId', q => q.eq('endpointId', endpointId)).unique()
 
 /** An address as its workspace reads it: never its secret. */
-function readEndpoint({ _id, _creationTime, url, events, description, off }: Endpoint): Infer<typeof vWebhookEndpoint> {
+function readEndpoint(endpoint: Endpoint): Infer<typeof vWebhookEndpoint> {
+  const { _id, _creationTime, url, events, description } = endpoint
+  const off = offOf(endpoint)
   return { id: _id, url, events, ...(description ? { description } : {}), ...(off ? { off } : {}), createdAt: _creationTime }
 }
 
@@ -104,7 +119,7 @@ export const addEndpoint = mutation({
     if (taken.length >= WEBHOOK_ENDPOINTS_MAX) throw backendError('invalid_input', { field: 'url', reason: 'too_many' }, `[nuxt-backend] webhooks: a workspace has at most ${WEBHOOK_ENDPOINTS_MAX} addresses.`)
     const secret = newWebhookSecret()
     const note = describedAs(description)
-    const id = await ctx.db.insert('outgoingEndpoints', { workspaceId, url, events: [...new Set(events)], ...(note ? { description: note } : {}), secret })
+    const id = await ctx.db.insert('outgoingEndpoints', { workspaceId, url, events: [...new Set(events)], ...(note ? { description: note } : {}), secret, live: givenHere() })
     await ctx.db.insert('outgoingLines', { endpointId: id, taken: [], failures: 0 })
     return { endpoint: readEndpoint((await ctx.db.get('outgoingEndpoints', id))!), secret }
   },
@@ -121,7 +136,8 @@ export const listEndpoints = query({
  * Change an address, what it listens to or its description (`null` clears
  * it), or turn it off and on again with `paused`. Turning it on forgets how
  * it failed; what waited for it when it went off has been given up, and is
- * sent again with `replayFailed`.
+ * sent again with `replayFailed`. One that came with a copy of production's
+ * data is this deployment's own from then on, or once its URL is changed.
  */
 export const updateEndpoint = mutation({
   args: { workspaceId: v.string(), endpointId: v.string(), url: v.optional(v.string()), events: v.optional(v.array(v.string())), description: v.optional(v.union(v.string(), v.null())), paused: v.optional(v.boolean()) },
@@ -131,6 +147,7 @@ export const updateEndpoint = mutation({
     if (url !== undefined) checkUrl(url)
     await ctx.db.patch('outgoingEndpoints', endpoint._id, {
       ...(url === undefined ? {} : { url }),
+      ...(url !== undefined || paused === false ? { live: givenHere() } : {}),
       ...(events ? { events: [...new Set(events)] } : {}),
       ...(description === undefined ? {} : { description: describedAs(description) }),
       ...(paused === false ? { off: undefined } : {}),
@@ -195,7 +212,7 @@ export const rotateSecret = mutation({
 })
 
 /** Whether an address is to get an event. */
-const listens = (endpoint: Endpoint, type: string) => !endpoint.off && (endpoint.events.length === 0 || endpoint.events.includes(type))
+const listens = (endpoint: Endpoint, type: string) => !offOf(endpoint) && (endpoint.events.length === 0 || endpoint.events.includes(type))
 
 /** Write one event and its delivery to each address, and wake their lines once this commits. */
 async function sendTo(ctx: MutationCtx, event: { workspaceId: string, type: string, body: string, key?: string }, endpoints: Endpoint[]): Promise<Id<'outgoingEvents'>> {
@@ -246,7 +263,7 @@ export const sendTest = mutation({
 
 /** Refuse a send to an address that is off. */
 function refuseOff(endpoint: Endpoint): void {
-  if (endpoint.off) throw backendError('not_ready', { reason: 'webhook_off' }, '[nuxt-backend] webhooks: the address is off. Turn it on first (`updateEndpoint` with `paused: false`).')
+  if (offOf(endpoint)) throw backendError('not_ready', { reason: 'webhook_off' }, '[nuxt-backend] webhooks: the address is off. Turn it on first (`updateEndpoint` with `paused: false`).')
 }
 
 /** The deliveries to one address, newest first, all of them or those of one status. */
@@ -312,7 +329,7 @@ export const recover = internalMutation({
   returns: v.null(),
   handler: async (ctx, { endpointId, since, before }) => {
     const endpoint = await ctx.db.get('outgoingEndpoints', endpointId)
-    if (!endpoint || endpoint.off) return null
+    if (!endpoint || offOf(endpoint)) return null
     const rows = await ctx.db.query('outgoingDeliveries').withIndex('endpointId_status', q => q.eq('endpointId', endpointId).eq('status', 'failed').gte('_creationTime', since).lte('_creationTime', before)).take(BATCH)
     const now = Date.now()
     for (const row of rows) await again(ctx, row._id, now)
@@ -355,7 +372,7 @@ async function advance(ctx: MutationCtx, line: Line, patch: Partial<Line> = {}):
   const now = Date.now()
   const { endpointId, wakeAt, holdUntil } = { ...line, ...patch }
   const endpoint = await ctx.db.get('outgoingEndpoints', endpointId)
-  const next = endpoint && !endpoint.off ? await nextOf(ctx, endpointId) : null
+  const next = endpoint && !offOf(endpoint) ? await nextOf(ctx, endpointId) : null
   if (!next) return void await ctx.db.patch('outgoingLines', line._id, patch)
   const at = Math.max(next.nextTryAt ?? now, holdUntil ?? 0)
   if (at <= now) {
@@ -394,7 +411,7 @@ export const take = internalMutation({
   returns: v.union(v.null(), vRound),
   handler: async (ctx, { endpointId }) => {
     const [endpoint, line] = await Promise.all([ctx.db.get('outgoingEndpoints', endpointId), lineOf(ctx, endpointId)])
-    if (!endpoint || endpoint.off || !line) return null
+    if (!endpoint || offOf(endpoint) || !line) return null
     const now = Date.now()
     const due = await ctx.db.query('outgoingDeliveries').withIndex('endpointId_status_nextTryAt', q => q.eq('endpointId', endpointId).eq('status', 'pending').lte('nextTryAt', now)).take(batchFor(line.failures))
     if (due.length === 0) return null

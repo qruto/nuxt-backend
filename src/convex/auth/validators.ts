@@ -17,6 +17,26 @@ export const vSignInAlert = v.object({
   sessionIds: v.optional(v.array(v.string())),
 })
 
+/** A workspace's invite link, as its owners and admins read it (`InviteLink`). */
+export const vInviteLink = v.union(
+  v.object({ state: v.union(v.literal('off'), v.literal('none')) }),
+  v.object({
+    state: v.union(v.literal('active'), v.literal('expired'), v.literal('used-up')),
+    token: v.string(),
+    uses: v.number(),
+    maxUses: v.number(),
+    expiresAt: v.number(),
+    createdBy: v.string(),
+  }),
+)
+
+/** Where an invite link leads (`InviteLinkPreview`). */
+export const vInviteLinkPreview = v.object({
+  status: v.union(v.literal('valid'), v.literal('expired'), v.literal('used-up')),
+  workspace: v.object({ id: v.string(), name: v.string(), logo: v.union(v.null(), v.string()) }),
+  member: v.boolean(),
+})
+
 /** A nullable optional field, as Better Auth's adapter writes one. */
 const maybe = <T>(validator: Validator<T, 'required', string>) => v.optional(v.union(v.null(), validator))
 

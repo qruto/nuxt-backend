@@ -111,10 +111,13 @@ export const UI_ENTRIES: readonly UiEntry[] = [
 
   component({ name: 'WorkspaceSettings', folder: 'auth/components/workspaces', capability: 'auth' }),
   part({ name: 'WorkspaceList', parent: 'WorkspaceSettings', folder: 'auth/components/workspaces', capability: 'auth' }),
+  part({ name: 'WorkspaceMembers', parent: 'WorkspaceSettings', folder: 'auth/components/workspaces', capability: 'auth' }),
+  part({ name: 'WorkspaceInviteLink', parent: 'WorkspaceSettings', folder: 'auth/components/workspaces', capability: 'auth' }),
   part({ name: 'WorkspaceBilling', parent: 'WorkspaceSettings', folder: 'billing/components', capability: 'billing' }),
   part({ name: 'WorkspaceCredits', parent: 'WorkspaceSettings', folder: 'billing/components', capability: 'billing' }),
   component({ name: 'AcceptInvitation', folder: 'auth/components/workspaces', capability: 'auth' }),
   part({ name: 'AcceptInvitationActions', parent: 'AcceptInvitation', folder: 'auth/components/workspaces', capability: 'auth' }),
+  component({ name: 'JoinWorkspace', folder: 'auth/components/workspaces', capability: 'auth' }),
   component({ name: 'AuditLog', folder: 'events/components', capability: 'auth', headless: 'useAuditLog' }),
   part({ name: 'AuditLogEvent', parent: 'AuditLog', folder: 'events/components', capability: 'auth' }),
 
@@ -189,6 +192,7 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   component({ name: 'LegalModeration', folder: 'shell/components', capability: 'auth', global: true }),
   internal('ErrorPage', 'shell/components', 'auth'),
   internal('AccessDeniedPage', 'shell/components', 'auth'),
+  internal('UnavailablePage', 'shell/components', 'auth'),
   internal('PageFrame', 'shell/components', 'auth'),
 ]
 

@@ -276,6 +276,22 @@
       }
     },
     {
+      "name": "createInviteLink",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "1b5c1b4fe9b2b2c3",
+      "returns": "2ad1fb4496cad98a",
+      "policy": {
+        "access": "member",
+        "recentSignIn": true,
+        "roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
+    {
       "name": "createPortal",
       "domain": "billing",
       "kind": "action",
@@ -412,6 +428,17 @@
       }
     },
     {
+      "name": "finishUpload",
+      "domain": "storage",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "23066d3c40af0dbb",
+      "returns": "00404e686415370f",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
       "name": "flagCrime",
       "domain": "admin",
       "kind": "mutation",
@@ -423,17 +450,6 @@
         "recentSignIn": true
       },
       "needs": "admin.reports"
-    },
-    {
-      "name": "generateUploadUrl",
-      "domain": "storage",
-      "kind": "mutation",
-      "visibility": "public",
-      "args": "5151b7eb8536aa97",
-      "returns": "00404e686415370f",
-      "policy": {
-        "access": "user"
-      }
     },
     {
       "name": "getAccessPhase",
@@ -509,7 +525,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "8d49614b92e13c35",
-      "returns": "58a02007e51e3ba1",
+      "returns": "b468029ed2dfb1a3",
       "policy": {
         "access": "admin"
       },
@@ -567,7 +583,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "acd10ca85596ffa3",
+      "returns": "7398aee6a607d2c8",
       "policy": {
         "access": "admin"
       },
@@ -785,6 +801,22 @@
       }
     },
     {
+      "name": "getInviteLink",
+      "domain": "auth",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "69981ddf95cf4e2a",
+      "policy": {
+        "access": "member",
+        "roles": [
+          "owner",
+          "admin"
+        ],
+        "sensitive": true
+      }
+    },
+    {
       "name": "getInvoiceUrl",
       "domain": "billing",
       "kind": "action",
@@ -851,7 +883,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "d79be52005dcce59",
-      "returns": "b71c9f706e631a2a",
+      "returns": "d38bddd7e5c8a5b2",
       "policy": {
         "access": "public"
       },
@@ -997,6 +1029,18 @@
       }
     },
     {
+      "name": "handOverCustomer",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "6c2a59894c5bd72b",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      },
+      "needs": "billing"
+    },
+    {
       "name": "issueMemberTicket",
       "domain": "access",
       "kind": "mutation",
@@ -1018,6 +1062,18 @@
       "returns": "bb3e25606225156f",
       "policy": {
         "access": "public"
+      }
+    },
+    {
+      "name": "joinWorkspace",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "220a4e46249e56ca",
+      "returns": "ae77fa816ff782fc",
+      "policy": {
+        "access": "user",
+        "sensitive": true
       }
     },
     {
@@ -1329,6 +1385,17 @@
       }
     },
     {
+      "name": "previewInviteLink",
+      "domain": "auth",
+      "kind": "query",
+      "visibility": "public",
+      "args": "220a4e46249e56ca",
+      "returns": "25708e41aa036323",
+      "policy": {
+        "access": "public"
+      }
+    },
+    {
       "name": "publishAnnouncement",
       "domain": "email",
       "kind": "mutation",
@@ -1345,7 +1412,7 @@
       "domain": "admin",
       "kind": "mutation",
       "visibility": "internal",
-      "args": "c3732f0d1cfd41df",
+      "args": "6f02b5be1c20f207",
       "returns": "00404e686415370f",
       "policy": {
         "access": "internal"
@@ -1418,7 +1485,7 @@
       "domain": "admin",
       "kind": "mutation",
       "visibility": "public",
-      "args": "d4b7b66a199523f9",
+      "args": "8759392cd6269fc2",
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "user",
@@ -1484,8 +1551,8 @@
       "domain": "billing",
       "kind": "action",
       "visibility": "internal",
-      "args": "7ab400d5d385d2f6",
-      "returns": "655daeae807cc409",
+      "args": "1557d3fd2151a7ca",
+      "returns": "6694ba199014aeff",
       "policy": {
         "access": "internal"
       },
@@ -1501,6 +1568,21 @@
       "policy": {
         "access": "admin",
         "recentSignIn": true
+      }
+    },
+    {
+      "name": "revokeInviteLink",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     {
@@ -1636,7 +1718,7 @@
       "domain": "admin",
       "kind": "action",
       "visibility": "public",
-      "args": "cd9da9f3217063a6",
+      "args": "5d0ea6f7df979408",
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "public"
@@ -1739,6 +1821,17 @@
       "needs": "billing"
     },
     {
+      "name": "startUpload",
+      "domain": "storage",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "e89c366a4218954c",
+      "returns": "c92e05449a3156ae",
+      "policy": {
+        "access": "user"
+      }
+    },
+    {
       "name": "submitContactMessage",
       "domain": "email",
       "kind": "action",
@@ -1779,7 +1872,7 @@
       "kind": "action",
       "visibility": "internal",
       "args": "1be04099d86f5a63",
-      "returns": "6ad129073f232fc2",
+      "returns": "1bcb39df252a5687",
       "policy": {
         "access": "internal"
       }
@@ -1806,6 +1899,21 @@
       "returns": "349cdbc62ce54b51",
       "policy": {
         "access": "internal"
+      }
+    },
+    {
+      "name": "transferWorkspace",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "18988403f01d8bfb",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "recentSignIn": true,
+        "roles": [
+          "owner"
+        ]
       }
     },
     {

@@ -170,7 +170,7 @@
       "additionalProperties": false
     },
     "ResyncedEntity": {
-      "description": "One entity `--entity` named: read again, left alone while an erasure deletes it, or given up on after the provider kept refusing it.",
+      "description": "One entity `--entity` named: read again, left alone while an erasure deletes it or because the provider does not know its customer, or given up on after the provider kept refusing it.",
       "type": "object",
       "required": [
         "id",
@@ -185,7 +185,8 @@
             "failed",
             "gone",
             "planned",
-            "synced"
+            "synced",
+            "unknown"
           ]
         }
       },

@@ -98,21 +98,32 @@ async function settled(page) {
   return page.evaluate(readPage)
 }
 
-/** The file a page was prerendered to, as `/a/index.html` or `/a.html`; `undefined` for a page rendered on request. */
+/** The path of the file a page was prerendered to, `/a/index.html` or `/a.html`; `undefined` for a page rendered on request. */
 function prerendered(path) {
-  return [`${path}/index.html`, `${path}.html`].map(name => join(PUBLIC, name)).find(file => existsSync(file))
+  return [`${path}/index.html`, `${path}.html`].find(file => existsSync(join(PUBLIC, file)))
 }
+
+/** A policy, or a page that carries one, without the rule that sends its requests to https. */
+const plainHttp = text => text.replace(/;?\s*upgrade-insecure-requests(?=[;"]|$)/, '')
 
 /**
  * Opens a prerendered page as the live host serves it: its file, under the
  * headers the server sends for it. The built Node server does not look for
  * `/a.html`, and would render the page again, with a nonce the file has not.
+ *
+ * One rule of its policy is left out, in the header and the page's `<meta>`:
+ * `upgrade-insecure-requests` changes nothing on the live host, which is all
+ * https, and here WebKit would ask for every file at an https:// address
+ * nothing answers.
  */
 async function servePage(route) {
   const request = route.request()
-  const file = request.resourceType() === 'document' ? prerendered(new URL(request.url()).pathname) : undefined
+  const url = new URL(request.url())
+  const file = request.resourceType() === 'document' ? prerendered(url.pathname) : undefined
   if (!file) return route.continue()
-  await route.fulfill({ response: await route.fetch(), path: file })
+  const [response, page] = await Promise.all([route.fetch(), route.fetch({ url: `${url.origin}${file}` })])
+  const headers = Object.fromEntries(Object.entries(response.headers()).map(([name, value]) => [name, name === 'content-security-policy' ? plainHttp(value) : value]))
+  await route.fulfill({ response, headers, body: plainHttp(await page.text()) })
 }
 
 /** Runs `use` on a page of its own, which reads a build as the live host serves it and nothing from any other host. */
@@ -180,7 +191,9 @@ async function contentsDrawer(page) {
 /** Types right after the search's shortcut, before its field is there to take the keys. */
 async function searchTyping(page) {
   const word = 'credits'
-  await page.keyboard.press('ControlOrMeta+k')
+  // The key the page listens for follows the browser it sees, not this machine: Playwright's WebKit says it is a Mac everywhere.
+  const mac = await page.evaluate(() => navigator.userAgent.includes('Macintosh'))
+  await page.keyboard.press(mac ? 'Meta+k' : 'Control+k')
   await page.keyboard.type(word, { delay: 40 })
   const field = page.getByRole('dialog').getByRole('textbox').or(page.getByRole('dialog').getByRole('combobox')).first()
   await field.waitFor({ timeout: 10_000 })

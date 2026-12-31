@@ -147,7 +147,7 @@ describe('the lookups', () => {
 
   it('find a composable by its name or a call, and a component by its tag', () => {
     const composable = lookUp('composables', 'useCredits()', SITE_URL)
-    expect(composable).toMatchObject({ found: true, name: 'useCredits', api: '/docs/reference/api/composables#usecredits', url: `${SITE_URL}/docs/reference/nuxt/composables` })
+    expect(composable).toMatchObject({ found: true, name: 'useCredits', api: '/docs/reference/nuxt/composables#usecredits', url: `${SITE_URL}/docs/reference/nuxt/composables` })
     for (const asked of ['PricingTable', '<PricingTable>', '<PricingTable />', 'pricing-table', 'pricingtable']) {
       expect(lookUp('components', asked, SITE_URL), asked).toMatchObject({ found: true, name: 'PricingTable', url: `${SITE_URL}/docs/reference/components/billing#pricingtable` })
     }

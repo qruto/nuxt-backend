@@ -110,6 +110,7 @@ export const EXPORT_LISTS = {
   knownDevices: { source: 'knownDevices', reads: ({ userId }) => [read('knownDevices', rows => rows.withIndex('userId_fingerprint', q => q.eq('userId', userId).gt('fingerprint', '')), ({ browser, os, firstSeenAt, lastSeenAt, alertedAt }) => ({ browser: browser ?? null, os: os ?? null, firstSeenAt, lastSeenAt, alertedAt: alertedAt ?? null }))] },
   workspaces: { source: 'workspaces', reads: ({ userId }) => [read('member', rows => rows.withIndex('userId', q => q.eq('userId', userId)), membership)] },
   invitationsSent: { source: 'workspaces', reads: ({ userId }) => [read('invitation', rows => rows.withIndex('inviterId', q => q.eq('inviterId', userId)).order('desc'))] },
+  inviteLinks: { source: 'workspaces', reads: ({ userId }) => [read('workspaceInviteLinks', rows => rows.withIndex('createdBy', q => q.eq('createdBy', userId)), ({ workspaceId, createdAt, expiresAt, maxUses, uses }) => ({ workspaceId, createdAt, expiresAt, maxUses, uses }))] },
   invitationsReceived: { source: 'workspaces', reads: () => [], byAddress: email => [read('invitation', rows => rows.withIndex('email', q => q.eq('email', email)).order('desc'))] },
   // The invitations to the closed app an administrator made for the address, the tickets that admitted the account, and its own to give away.
   accessInvitations: { source: 'access', reads: () => [], byAddress: email => [read('accessAdmissions', rows => rows.withIndex('email', q => q.eq('email', email)).order('desc'), ({ createdBy: _by, ...row }) => exported(row))] },

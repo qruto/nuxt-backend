@@ -3,20 +3,16 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { sentenceCase, styled, styledFiles, wordy } from '../../scripts/docs-style.mjs'
 import { LABELS } from '#hub/labels'
-import { aheadOfCode, at, contentFile, contentRoute, frontmatter, GENERATED_REFERENCE, read, readModuleSources, walk, headingAnchor } from './helpers'
+import { at, contentFile, contentRoute, frontmatter, GENERATED_REFERENCE, read, readModuleSources, walk, headingAnchor } from './helpers'
 
 // The page contract: what every docs page owes a reader whatever it covers —
 // the house style, a kind, a stability chip where the surface is experimental,
 // a sidebar that stays short, slugs that read as words, and only API names
-// that exist. A page ahead of the code (`status: planned` or `changing`)
-// owes the same, except what holds it to the code: the names it uses arrive
-// with its unit.
+// that exist.
 
 const DOCS = 'website/content/docs'
 const pages = walk(DOCS, ['.md']).map(file => file.slice(file.indexOf(DOCS)))
 const handWritten = pages.filter(file => !`${file}/`.includes(GENERATED_REFERENCE))
-/** The hand-written pages true to the code: a planned or changing page names what does not exist yet. */
-const built = handWritten.filter(file => !aheadOfCode(file))
 
 describe('house style', () => {
   it.each(styledFiles())('%s is in sentence case (pnpm docs:style)', (file) => {
@@ -144,7 +140,7 @@ describe('stability chips', () => {
     expect(tier).toContain(entry)
   })
 
-  it.each(built)('%s carries the chip exactly when it documents the experimental tier', (file) => {
+  it.each(handWritten)('%s carries the chip exactly when it documents the experimental tier', (file) => {
     const route = contentRoute(file)
     const experimental = !STABLE.includes(route) && Object.values(EXPERIMENTAL).flat().some(prefix => route === prefix || route.startsWith(`${prefix}/`))
     expect(frontmatter(read(file)).status === 'experimental', route).toBe(experimental)
@@ -211,11 +207,11 @@ const AUTH_CLIENT_HOOKS = new Set(['useListOrganizations', 'useActiveOrganizatio
 const NAME_EXEMPT = ['/docs/operate/releases/upgrade', '/docs/operate/releases/changelog', '/docs/operate/releases/stability', '/docs/reference/ecosystem']
 
 /**
- * A page's text as the name pins read it: the Feature map's generated rows
- * left out, since each repeats another page's description, and that page is
- * held to the code where it is written (or skipped, while ahead of it).
+ * A page's text as the name pins read it: the generated feature rows of the
+ * Capabilities page left out, since each repeats another page's description,
+ * and that page is held to the code where it is written.
  */
-const pinnedText = (file: string) => read(file).replace(/<!-- generated:feature-map [\s\S]*?<!-- \/generated:feature-map -->/, '')
+const pinnedText = (file: string) => read(file).replace(/<!-- generated:capabilities [\s\S]*?<!-- \/generated:capabilities -->/, '')
 
 /** The members of the `defineBackend` instance under a name that is a label group too. */
 const INSTANCE_MEMBERS = new Set(['ai.defineQueue', 'ai.meteredAction'])
@@ -230,9 +226,8 @@ describe('API names', () => {
   // The components' own composables, which an app imports from `#backend/headless`.
   const headless = new Set([...read('src/runtime/headless.ts').matchAll(/^export \{([^}]+)\} from/gm)].flatMap(([, names]) => names!.split(',').map(name => name.trim())))
   const known = (name: string) => ours.has(name) || headless.has(name) || base.has(name) || a11y.has(name) || NUXT_NAMES.has(name) || AUTH_CLIENT_HOOKS.has(name)
-  // With the commands the 0.2.0 units add (`deploy`, `email sync`, `analyze`, `eject`; `dev --anonymous` is `dev`; `mcp` is built).
-  const commands = new Set(['init', 'add', 'open', 'dev', 'check', 'doctor', 'env', 'billing', 'access', 'upgrade', 'deploy', 'email', 'analyze', 'eject', 'mcp'])
-  const checked = built.filter(file => !NAME_EXEMPT.includes(contentRoute(file)))
+  const commands = new Set(['init', 'add', 'open', 'dev', 'check', 'doctor', 'env', 'billing', 'access', 'deploy', 'email', 'analyze', 'eject', 'backup', 'mcp'])
+  const checked = handWritten.filter(file => !NAME_EXEMPT.includes(contentRoute(file)))
 
   it('reads both registries', () => {
     expect(ours.has('useBilling') && ours.has('AuthForm')).toBe(true)

@@ -6,7 +6,8 @@ export const filesOptInPolicies: Record<string, Policy> = {
   // and a row's share link answer only whoever `canShare` lets share the row.
   // An administrator's visit may upload and revoke a link as the person, as
   // support work, but never publish their row: turning a link on is theirs.
-  'backend:generateUploadUrl': { access: 'authed' },
+  'backend:startUpload': { access: 'authed' },
+  'backend:finishUpload': { access: 'authed', owned: true },
   'backend:getFileUrl': { access: 'authed', owned: true },
   'backend:getShareLink': { access: 'authed', owned: true },
   'backend:enableShareLink': { access: 'authed', owned: true, impersonation: 'refused' },

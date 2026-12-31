@@ -15,6 +15,7 @@ import catalog from '../fixtures/registration/backend/billing.catalog'
 import { products } from '../fixtures/registration/backend/billing.generated'
 import { SENSITIVE_ACTIONS } from '../../src/convex/core/sensitive-actions'
 import { sha256Hex } from '../../src/convex/core/tokens'
+import { inviteHash, inviteLinkToken } from '../../src/convex/access/tickets'
 import { billingPolicies } from './authorization-policies/billing'
 import { CALLERS, type InputRule, OPT_IN_POLICIES, type Policy, POLICIES, type Probe, refusingRule } from './authorization-policies'
 import { GAPS } from './authorization-gaps'
@@ -62,12 +63,13 @@ vi.stubEnv('BILLING_ACCESS_TOKEN', 'probe-token')
 vi.stubEnv('EMAIL_API_KEY', 're_probe')
 // Better Auth signs a session out for `revokeSession`.
 vi.stubEnv('SITE_URL', SITE)
-vi.stubEnv('AUTH_SECRET', 'probe-secret-for-the-authorization-suite-0123456789')
+const SECRET = 'probe-secret-for-the-authorization-suite-0123456789'
+vi.stubEnv('AUTH_SECRET', SECRET)
 
 // Working links of an email, for a contact that does not exist: the token is
 // the authorization, and an unknown contact reads as nothing left to leave.
-const LINK_TOKEN = await unsubscribeToken('probe-secret-for-the-authorization-suite-0123456789', 'contact_probe', '*')
-const CONFIRM_TOKEN = await confirmationToken('probe-secret-for-the-authorization-suite-0123456789', 'contact_probe', 'probe', Date.now() + 86_400_000)
+const LINK_TOKEN = await unsubscribeToken(SECRET, 'contact_probe', '*')
+const CONFIRM_TOKEN = await confirmationToken(SECRET, 'contact_probe', 'probe', Date.now() + 86_400_000)
 
 beforeAll(() => {
   // Sending an email and starting a stream schedule follow-up work; nothing
@@ -117,6 +119,8 @@ interface Owned {
   subscriptionId: string
   orderId: string
   streamId: string
+  /** The token of the workspace's invite link, which the principal made. */
+  inviteLink: string
   /** What the opt-in setups act on, in the opt-in app only. */
   optIn?: OptInOwned
 }
@@ -146,8 +150,8 @@ async function sentTo(t: App, send: FunctionReference<'mutation', 'internal'>, t
  * The principal's own things: another signed-in device, a sent email, a paid
  * gift, the billing entity's customer with a live subscription (set to
  * cancel at the period's end, with a plan change scheduled on it) and credits
- * (the principal's workspace, or the principal with `billTo: 'user'`), and
- * an AI stream.
+ * (the principal's workspace, or the principal with `billTo: 'user'`), an
+ * AI stream, and the workspace's invite link.
  */
 async function seedOwned(t: App, principal: TestUser, entityId = principal.workspaceId): Promise<Owned> {
   const { adapter, email, gifts, billing } = components.backend!
@@ -177,7 +181,11 @@ async function seedOwned(t: App, principal: TestUser, entityId = principal.works
     })
   }
   const streamId = await run<string>(t, components.backend!.ai!.createRequest!, { name: 'probe', entityId: entityId ?? '', userId: principal.userId, args: '{}', cost: 0, externalId: `stream-${session._id}` })
-  return { userId: principal.userId, workspaceId: entityId ?? '', sessionId: session._id, emailId, giftId, sentGiftId, subscriptionId: 'sub_probe', orderId: 'order_probe', streamId }
+  const inviteLink = await inviteLinkToken(SECRET, principal.workspaceId ?? '', now)
+  if (principal.workspaceId) {
+    await run(t, components.backend!.workspaces!.replaceInviteLink!, { workspaceId: principal.workspaceId, tokenHash: await inviteHash(SECRET, inviteLink), createdBy: principal.userId, createdAt: now, expiresAt: now + 86_400_000, maxUses: 5 })
+  }
+  return { userId: principal.userId, workspaceId: entityId ?? '', sessionId: session._id, emailId, giftId, sentGiftId, subscriptionId: 'sub_probe', orderId: 'order_probe', streamId, inviteLink }
 }
 
 /**
@@ -280,6 +288,10 @@ function landing(input: InputRule | undefined) {
 /** The arguments each function is called with; `{}` when it takes none. */
 const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, unknown>> = {
   'backend:getRateLimit': () => ({ name: 'write' }),
+  'backend:previewInviteLink': owned => ({ token: owned.inviteLink }),
+  'backend:joinWorkspace': owned => ({ token: owned.inviteLink }),
+  // A membership nobody has: past every gate, nothing changes hands.
+  'backend:transferWorkspace': () => ({ memberId: 'member_probe' }),
   'backend:listAdminUsers': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
   'backend:listAdminModerationFlags': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
   'backend:getModerationStatement': owned => ({ flagId: owned.optIn!.flagId }),
@@ -383,6 +395,8 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   'backend:noteWaitlist': () => ({ id: 'entry_probe', note: 'Probe.' }),
   // Clearing a plan nobody made: past every gate, nothing changes.
   'backend:planWaitlistWave': () => ({ size: null }),
+  'backend:startUpload': () => ({ size: 4 }),
+  'backend:finishUpload': owned => owned.optIn!.sent,
   'backend:getFileUrl': owned => ({ storageId: owned.optIn!.storageId }),
   'backend:getShareLink': owned => ({ table: 'strips', id: owned.optIn!.stripId }),
   'backend:enableShareLink': owned => ({ table: 'strips', id: owned.optIn!.stripId }),
@@ -425,7 +439,7 @@ const INPUT_FIELDS: Record<InputRule, readonly string[]> = {
  * answered as no such id (`invalid_input` on that field), so the answer never
  * tells which ids exist: `revokeSession` does.
  */
-const OWNED_FIELDS = ['sessionId', 'giftId', 'orderId', 'subscriptionId', 'emailId', 'streamId']
+const OWNED_FIELDS = ['sessionId', 'giftId', 'orderId', 'subscriptionId', 'emailId', 'streamId', 'file']
 
 /** The `forbidden` reasons that refuse a caller for each rule a probe breaks. */
 const RULE_REASONS: Record<string, readonly string[]> = {
@@ -441,7 +455,8 @@ const RULE_REASONS: Record<string, readonly string[]> = {
  * some other reason never passes for the rule it probes: a signed-out
  * caller is `unauthenticated` (or the auth component's own
  * `ConvexError("Unauthenticated")` from `getAuthUser`), a member who
- * manages no billing `not_billing_manager` and a removed one `not_member`,
+ * manages no billing `not_billing_manager` or lacks the function's workspace
+ * role `workspace_role`, and a removed one `not_member`,
  * someone else's id `invalid_input` on that id or `forbidden` as not
  * theirs, and every other rule its own `forbidden` reason.
  */
@@ -450,7 +465,7 @@ function refusedByRule(probe: Probe, rule: string, error: unknown): boolean {
   if (probe === 'anonymous') return refusal ? refusal.code === 'unauthenticated' : (error as { data?: unknown } | null)?.data === 'Unauthenticated'
   if (rule === 'recent') return refusal?.code === 'reauthentication_required'
   if (rule === 'owned' && refusal?.code === 'invalid_input') return OWNED_FIELDS.includes(refusal.data.field ?? '')
-  const reasons = rule === 'manage' ? [probe === 'otherUser' ? 'not_billing_manager' : 'not_member'] : RULE_REASONS[rule] ?? []
+  const reasons = rule === 'manage' ? (probe === 'otherUser' ? ['not_billing_manager', 'workspace_role'] : ['not_member']) : RULE_REASONS[rule] ?? []
   return refusal?.code === 'forbidden' && reasons.includes(refusal.data.reason ?? '')
 }
 
@@ -510,6 +525,8 @@ const PAST_THE_GATE: Record<string, string[]> = {
   'backend:replayWebhook': ['deliveryId'],
   // The opt-in app has no support inbox to reply from.
   'backend:replyToInbox': ['id'],
+  // The membership is nobody's: past every gate, nothing changes hands.
+  'backend:transferWorkspace': ['memberId'],
   // The id names no entry: past every gate, nothing is noted.
   'backend:noteWaitlist': ['id'],
 }
@@ -647,6 +664,8 @@ interface OptInOwned {
   stripId: string
   /** A file the principal uploaded. */
   storageId: string
+  /** An upload the principal started and sent, not finished yet. */
+  sent: { uploadId: string, storageId: string }
   /** The appeal link of a decision that hid another strip of the principal's. */
   appealToken: string
   /** The open appeal of a third decision. */
@@ -679,6 +698,8 @@ async function seedOptIn(t: App, principal: TestUser, owned: Owned): Promise<Own
   await run(t, reports!.fileAppeal!, { tokenHash: await sha256Hex(APPEALED_TOKEN), text: 'Probe.' })
   const rows = await t.query(reports!.reportsConsole! as unknown as FunctionReference<'query', 'internal'>, {}) as { appeals: Array<{ id: string }> }
   const storageId = await run<string>(t, internalRef('probe:seedFile'), { userId: principal.userId })
+  const { uploadId } = await run<{ uploadId: string }>(t, storage!.startUpload!, { userId: principal.userId })
+  const sentId = await t.action(components.backend!.testKit!.upload! as unknown as FunctionReference<'action', 'internal'>, { bytes: new Uint8Array([1, 2, 3, 4]).buffer }) as string
   await run(t, storage!.enableShare!, { table: 'strips', rowId: stripId!, tokenHash: await sha256Hex('probe-share'), userId: principal.userId })
   await run(t, waitlist!.stage!, { email: 'waiting@example.com', key: 'join_probe', source: 'form' })
   const waitlistToken = await run<string>(t, internalRef('probe:seedEntry'), { email: 'waiting@example.com', join: 'join_probe' })
@@ -686,7 +707,7 @@ async function seedOptIn(t: App, principal: TestUser, owned: Owned): Promise<Own
   const { roomToken, sessionToken: roomSessionToken } = await run<{ roomToken: string, sessionToken: string }>(t, (components.presence as unknown as { public: Record<string, FunctionReference<'mutation', 'internal'>> }).public.heartbeat!, { roomId: 'probe', userId: principal.userId, sessionId: 'tab_seed', interval: 10_000 })
   await run(t, moderation!.record!, { userId: principal.userId, stage: 'upload', categories: ['sexual'], blocked: true, escalate: false, model: 'azure-content-safety', providers: ['azure-content-safety'], automated: true, days: 90 })
   const flags = await t.query(moderation!.list! as unknown as FunctionReference<'query', 'internal'>, { paginationOpts: { numItems: 1, cursor: null } }) as { page: Array<{ id: string }> }
-  return { ...owned, optIn: { stripId: stripId!, storageId, appealToken: APPEAL_TOKEN, appealId: rows.appeals[0]!.id, waitlistToken, referralCode, roomToken, roomSessionToken, flagId: flags.page[0]!.id } }
+  return { ...owned, optIn: { stripId: stripId!, storageId, sent: { uploadId, storageId: sentId }, appealToken: APPEAL_TOKEN, appealId: rows.appeals[0]!.id, waitlistToken, referralCode, roomToken, roomSessionToken, flagId: flags.page[0]!.id } }
 }
 
 const OPT_IN_SURFACE: Surface = { ...SCAFFOLD_SURFACE, seed: seedOptIn }

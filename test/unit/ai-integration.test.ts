@@ -791,6 +791,12 @@ describe('setupAi().stream', () => {
     expect(await waits('credits', { streamTimeout: false })).toBeUndefined()
   })
 
+  it('keeps a stream\'s text for as long as `streamRetention` says, never past the 30 days an export counts on', () => {
+    for (const streamRetention of [0, -1, Number.NaN, 31 * 24 * 60 * 60 * 1000]) {
+      expect(() => setupAi(components, { billing: makeBilling(), streamRetention } as never)).toThrow(/at most 30 days/)
+    }
+  })
+
   it('gives the credits back when the stream cannot be created', async () => {
     const billing = makeBilling()
     const ai = setupAi(components, { billing })

@@ -67,6 +67,17 @@ export class BillingHttpError extends Error {
   }
 }
 
+/** What a request about one object answers, or `missing` where the provider knows no such object (a 404). */
+export async function orMissing<T, Missing>(request: Promise<T>, missing: Missing): Promise<T | Missing> {
+  try {
+    return await request
+  }
+  catch (error) {
+    if (error instanceof BillingHttpError && error.statusCode === 404) return missing
+    throw error
+  }
+}
+
 /**
  * A provider's successful answer the adapter cannot use: a body that is
  * not JSON, an object with a field missing or a status the package has no

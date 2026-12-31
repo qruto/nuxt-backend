@@ -3,6 +3,7 @@ import type { BillingDomain } from '../billing/types/surface.js'
 import type { AiComponents, AiRateLimiter, MeteredStreamOptions, SetupAiConfig } from './config.js'
 import { costRecorder, type RecordCost, type SpendLimitArgs } from './costs.js'
 import { type ModelRouting, requireModelId, routingOf } from './models.js'
+import { AI_STREAM_RETENTION_MS } from './stream-retention.js'
 import { createModeration, type FlagRefs, type ModerationDomain } from './moderation.js'
 import { backendEnvironment } from '../core/delivery.js'
 import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
@@ -55,7 +56,7 @@ export interface AiContext {
    * by it, each with its policy and its return validator.
    */
   fn: PackagedBuilders
-  /** The gateways a `provider/model` id goes through, in order, and the region its calls are pinned to (the `ai.gateway` and `ai.inferenceRegion` keys). */
+  /** The gateways a `provider/model` id goes through, in order, and what every call asks of them: a region, nothing kept. */
   routing: ModelRouting
 }
 
@@ -76,6 +77,10 @@ export function createAiContext(components: AiComponents, config: SetupAiConfig)
   requireModelId(config.model, 'defineBackend({ ai })')
   if (config.inferenceRegion !== undefined && config.inferenceRegion !== 'eu') {
     throw new Error(`[nuxt-backend] defineBackend({ ai: { inferenceRegion } }): '${String(config.inferenceRegion)}' is no region the gateway pins; use 'eu'.`)
+  }
+  const { streamRetention } = config
+  if (streamRetention !== undefined && !(streamRetention > 0 && streamRetention <= AI_STREAM_RETENTION_MS)) {
+    throw new TypeError(`[nuxt-backend] defineBackend({ ai: { streamRetention } }): a number of milliseconds above 0 and at most 30 days, not ${String(streamRetention)}. Keep an answer longer in a table of your own.`)
   }
   const routing = routingOf(config)
   const usdPerDay = config.spendLimit?.usdPerDay

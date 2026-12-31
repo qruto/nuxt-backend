@@ -25,6 +25,7 @@ import { type Admin, type AdminComponents, setupAdmin } from './auth/admin/index
 import { setupWebhookLog, type WebhookLogComponents } from './auth/admin/webhooks.js'
 import { onEntityCreated } from './auth/entities.js'
 import { type AuthInstance, setupAuth } from './auth/index.js'
+import { type BackendWorkspaces, workspaceReads } from './auth/workspace-functions.js'
 import type { AuthSetupComponents, SetupAuthOptions } from './auth/types.js'
 import type { AccessOptions, AccountOptions, AdminOptions, AiOptions, AuthOptions, BillingOptions, EmailOptions, EventsOptions, NotificationsOptions, ReferralsOptions, StorageOptions } from './core/options.js'
 import { setupBilling } from './billing/index.js'
@@ -377,6 +378,8 @@ export interface Backend {
   /** Rows of your own tables that age out: `define` a rule, `schedule` them in `backend/crons.ts`. */
   retention: BackendRetention<RegisteredDataModel>
   auth: BackendAuth
+  /** Workspaces, read from your own functions: one, its members, a person's role in it, the ones they are in. */
+  workspaces: BackendWorkspaces
   account: Account
   admin: Admin
   email: BackendEmail
@@ -632,7 +635,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter, ...accountHooks(hooks, presence) })
   const { questions, rule } = accessParts(options.access)
   // Bound late, as billing's own domains come after this one. Read when a sign-up is admitted.
-  const access = setupAccess(components, { ...rule, ...administrators, audit: events, email, paths, rateLimiter: limiter, referrals: () => referrals })
+  const access = setupAccess(components, { ...rule, ...administrators, workspaceLinks: options.auth?.workspaces?.inviteLink !== false, audit: events, email, paths, rateLimiter: limiter, referrals: () => referrals })
   const waitlist = setupWaitlist(components, { questions, access, email, paths, rateLimiter: limiter })
   const { authComponent, createAuth, ...authApi } = setupAuth<RegisteredDataModel>(components, builders.query, {
     ...options.auth,
@@ -644,6 +647,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     audit: events,
     account,
     access,
+    ownerChanged: billing?.ownerChanged,
     ...authHooks(hooks, presence),
   })
   // One shared limiter: a `user` or a `member` write spends `write`.
@@ -696,6 +700,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     search: createSearch<RegisteredDataModel>(builders.query, ctx => authorization.requireUser(ctx)),
     retention: createRetention<RegisteredDataModel>(builders.internalMutation ?? internalMutationGeneric),
     auth: { authComponent, createAuth },
+    workspaces: workspaceReads(components),
     account,
     admin,
     email: Object.assign(email, {

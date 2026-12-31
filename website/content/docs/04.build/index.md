@@ -21,7 +21,7 @@ Every group says what the provider does natively and what the package adds on to
 
 ## The groups
 
-The [Feature map](/docs/reference/feature-map) lists every page of these groups with its status.
+[Capabilities](/docs/reference/capabilities) lists every feature of these groups with its status.
 
 ::card-group
   :::card{icon="i-pixelarticons-key" title="Auth, accounts and workspaces" to="/docs/build/auth"}

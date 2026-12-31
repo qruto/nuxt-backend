@@ -17,7 +17,7 @@ import type { SetupAuditOptions } from '../events/index.js'
 import type { RegisteredDataModel } from './register.js'
 
 /** Sign-in, the `auth` key of `defineBackend`: methods, gates, workspaces. */
-export interface AuthOptions extends Omit<SetupAuthOptions<RegisteredDataModel>, 'paths' | 'email' | 'rateLimiter' | 'audit' | 'account' | 'access' | 'onUserCreated' | 'onWorkspaceCreated' | 'onWorkspaceDeleted' | 'onMemberAdded' | 'onMemberRemoved' | 'admin'> {
+export interface AuthOptions extends Omit<SetupAuthOptions<RegisteredDataModel>, 'paths' | 'email' | 'rateLimiter' | 'audit' | 'account' | 'access' | 'onUserCreated' | 'onWorkspaceCreated' | 'onWorkspaceDeleted' | 'onMemberAdded' | 'onMemberRemoved' | 'ownerChanged' | 'admin'> {
   /** Better Auth's admin plugin: ban, impersonation, access control. Its administrators are the `admin` key's `adminRoles` and `adminUserIds`. */
   admin?: Omit<NonNullable<AdminPluginOptions>, 'adminRoles' | 'adminUserIds'>
 }
@@ -53,7 +53,7 @@ export type ReferralsOptions = Omit<SetupReferralsOptions, 'billing'>
 export type AiOptions = Omit<SetupAiConfig, 'audit' | 'billing' | 'hooks' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>
 
 /** Launch phases, invites and the waitlist, the `access` key of `defineBackend`. */
-export interface AccessOptions extends Omit<SetupAccessOptions, 'audit' | 'email' | 'paths' | 'rateLimiter' | 'referrals' | 'waitlist' | 'adminRoles' | 'adminUserIds'> {
+export interface AccessOptions extends Omit<SetupAccessOptions, 'audit' | 'email' | 'paths' | 'rateLimiter' | 'referrals' | 'waitlist' | 'workspaceLinks' | 'adminRoles' | 'adminUserIds'> {
   /** The waitlist of the `early-access` phase: the rule its line runs on, and the questions asked beside the address. */
   waitlist?: NonNullable<SetupAccessOptions['waitlist']> & Pick<SetupWaitlistOptions, 'questions'>
 }

@@ -205,6 +205,14 @@ describe('the notice form', () => {
     expect(sent).toEqual([])
   })
 
+  test('takes a copyright notice, which needs a name and an address and no signature', async () => {
+    const t = testApp()
+    const root = await asUser(t, { role: 'admin' })
+    expect(await refusal(t.action(ref.sendNotice, notice({ reason: 'copyright', name: undefined })))).toMatchObject({ code: 'invalid_input', data: { field: 'name' } })
+    await t.action(ref.sendNotice, notice({ reason: 'copyright' }))
+    expect((await root.query(ref.getAdminReports, {}))!.notices).toEqual([expect.objectContaining({ reason: 'copyright', signature: null, deadline: null })])
+  })
+
   test('a notice makes no subject of a thing describe does not know, and hide never reaches one', async () => {
     const t = testApp()
     const author = await asUser(t)
