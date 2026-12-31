@@ -2,9 +2,9 @@ import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { claimFor, ENTITY_METADATA_KEY, millis, num, pathSegment, providerClient, providerUrl, sameUrl, str, strs } from '../http.js'
 import type { BillingProvider, BillingProviderOptions } from '../provider.js'
 import type { ProviderEntity, ProviderOrder, Refund, ProviderSubscription } from '../records.js'
-import { BillingHttpError, BillingUnsupportedError } from '../types.js'
+import { BillingHttpError, BillingUnsupportedError, orMissing } from '../types.js'
 import { type PolarCatalog, polarCatalog } from './catalog.js'
-import { everyPolarPage, notFound, type Page, pageOf, type Raw, readAs } from './pages.js'
+import { everyPolarPage, type Page, pageOf, type Raw, readAs } from './pages.js'
 import { polarDispute, polarEvent, polarOrder, polarOrderPaid, polarRefund, polarSubscription } from './read.js'
 import { olderVersion, versionedFetch } from './version.js'
 import { verifyPolarSignature } from './webhook.js'
@@ -56,7 +56,6 @@ const REFUND_REASONS = new Set(['duplicate', 'fraudulent', 'customer_request', '
 /** The Polar adapter, with what it has beyond the calls every provider answers. */
 export interface PolarProvider extends Omit<BillingProvider, keyof PolarCatalog>, PolarCatalog {
   readonly webhooks: NonNullable<BillingProvider['webhooks']>
-  readonly customers: BillingProvider['customers'] & Required<Pick<BillingProvider['customers'], 'known'>>
 }
 
 /** The Polar adapter. */
@@ -81,16 +80,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
   const patchEndpoint = (endpointId: string, body: Raw) => call<Raw>('webhook endpoint update', { method: 'PATCH', path: `webhooks/endpoints/${id(endpointId)}`, body })
 
   const customers: PolarProvider['customers'] = {
-    find: async (entity) => {
-      try {
-        const found = await call<Raw>('customer read', { method: 'GET', path: `customers/external/${id(entity.id)}` })
-        return { id: readAs('customer read', str(found?.id)) }
-      }
-      catch (error) {
-        if (notFound(error)) return null
-        throw error
-      }
-    },
+    find: entity => orMissing(call<Raw>('customer read', { method: 'GET', path: `customers/external/${id(entity.id)}` }).then(found => ({ id: readAs('customer read', str(found?.id)) })), null),
     // No idempotency key: Polar refuses a second customer with the same external id, and the first one is the answer.
     create: async (entity) => {
       const make = async (team: boolean) => {
@@ -109,34 +99,11 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
         throw error
       }
     },
-    delete: async (customerId) => {
-      try {
-        await call('customer erasure', { method: 'DELETE', path: `customers/${id(customerId)}`, query: { anonymize: true } })
-      }
-      catch (error) {
-        // Already gone is what was asked for.
-        if (!notFound(error)) throw error
-      }
-    },
-    known: async (customerId) => {
-      try {
-        await call('customer read', { method: 'GET', path: `customers/${id(customerId)}` })
-        return true
-      }
-      catch (error) {
-        if (notFound(error)) return false
-        throw error
-      }
-    },
-    deleteByEntity: async (entityId) => {
-      try {
-        await call('customer erasure', { method: 'DELETE', path: `customers/external/${id(entityId)}`, query: { anonymize: true } })
-      }
-      catch (error) {
-        // No customer under the entity's id: none was ever made, or it is gone already.
-        if (!notFound(error)) throw error
-      }
-    },
+    // Already gone is what was asked for.
+    delete: async customerId => void await orMissing(call('customer erasure', { method: 'DELETE', path: `customers/${id(customerId)}`, query: { anonymize: true } }), null),
+    known: customerId => orMissing(call('customer read', { method: 'GET', path: `customers/${id(customerId)}` }).then(() => true), false),
+    // No customer under the entity's id: none was ever made, or it is gone already.
+    deleteByEntity: async entityId => void await orMissing(call('customer erasure', { method: 'DELETE', path: `customers/external/${id(entityId)}`, query: { anonymize: true } }), null),
   }
 
   return {

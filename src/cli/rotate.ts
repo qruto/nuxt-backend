@@ -29,9 +29,9 @@ import { parseSecretList } from '../convex/core/webhook-guard'
 import { deploymentEnvNames, deploymentFlags, generateAuthSecret, setDeploymentEnv } from '../env-push'
 import { readEnvFiles } from '../deployment'
 import { createBillingProvider } from '../convex/billing/providers/index'
-import type { BillingProvider } from '../convex/billing/providers/provider'
 import type { BillingProviderName } from '../convex/billing/providers/types'
 import { readSyncDeployment, planWebhook } from './billing/deployment'
+import { billingClient } from './billing/provider'
 import { billingProviderTarget, keyOwner, readDeployedProvider } from './billing/target'
 import { type Outcome, withContract } from './contract'
 import { noEmailSync, runEmailSync } from './email'
@@ -151,7 +151,7 @@ async function resetBillingSecret(rootDir: string, prod: boolean): Promise<{ sec
   if ('unsettled' in target) return { refusal: target.unsettled }
   const plan = planWebhook(undefined, { prod, deployment, env: prod ? process.env : env })
   if (!('url' in plan)) return { refusal: 'skip' in plan ? plan.skip : plan.refusal }
-  const client: BillingProvider = createBillingProvider(target.provider, { apiKey: target.accessToken, environment: target.environment, fetch: (input, init) => globalThis.fetch(input, init) })
+  const client = billingClient(target)
   const endpoint = await client.webhooks?.find(plan.url)
   if (!endpoint || !client.rotateSecret) return { refusal: `The billing provider has no webhook endpoint at ${plan.url}. Run \`npx nuxt-backend billing sync${prod ? ' --prod --yes' : ''}\` to create it.` }
   return client.rotateSecret(endpoint.id)

@@ -1484,8 +1484,8 @@
       "domain": "billing",
       "kind": "action",
       "visibility": "internal",
-      "args": "7ab400d5d385d2f6",
-      "returns": "655daeae807cc409",
+      "args": "1557d3fd2151a7ca",
+      "returns": "6694ba199014aeff",
       "policy": {
         "access": "internal"
       },

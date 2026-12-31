@@ -107,10 +107,13 @@ export interface BillingDomain {
      * own: after missed webhooks, say. Without an `entityId` it queues
      * every existing entity on the free plan's queue, a page at a time, and
      * answers `{ queued, more }`; with one it reads that entity's state
-     * (`'synced'`, or `'gone'` while an erasure deletes it). An app that
-     * bills entities of its own (`billTo: 'user'` and its own
-     * `resolveEntity`) has none it can page: the sweep answers
-     * `'custom_entities'`, and each is read by its `entityId`. Run by
+     * (`'synced'`, `'gone'` while an erasure deletes it, or `'unknown'` when
+     * the provider does not know its customer, whose records stay as they
+     * are). An app that bills entities of its own (`billTo: 'user'` and its
+     * own `resolveEntity`) has none it can page: the sweep answers
+     * `'custom_entities'`, and each is read by its `entityId`. It answers
+     * `'another_account'`, and reads nothing, when the provider knows none of
+     * the customers the records link. Run by
      * `npx nuxt-backend billing resync`; exported from `backend.ts`, where
      * each page finds it by name.
      */

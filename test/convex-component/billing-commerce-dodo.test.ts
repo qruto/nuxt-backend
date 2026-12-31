@@ -117,7 +117,7 @@ commerceSuite({
       }
       // The session as a return reads it: paid once a test holds `objects.checkout`.
       if (/^checkouts\/cks_\d+$/.test(call.path)) return json(state.objects.checkout ?? { session_id: 'cks_1', payment_status: null, payment_id: null })
-      if (/^customers\/[^/]+$/.test(call.path)) return json({ customer_id: call.path.split('/')[1], email: state.address })
+      if (/^customers\/[^/]+$/.test(call.path)) return state.objects.otherAccount ? undefined : json({ customer_id: call.path.split('/')[1], email: state.address })
       if (/^customers\/[^/]+\/customer-portal\/session$/.test(call.path)) return json({ link: 'https://test.customer.dodopayments.com/portal/1' })
       // A test holds `objects.refundAnswer`: `{ code }` for a refusal Dodo answers with, `{ status: 'failed' }` for a refund that fails at once, `{ lost: 'made' | 'never' }` for a 503, the refund made or not.
       if (call.path === 'refunds') {

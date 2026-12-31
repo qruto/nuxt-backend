@@ -5,7 +5,7 @@ import { ENTITY_METADATA_KEY, idOf, millis, num, pathSegment, providerClient, pr
 import type { ProviderCall } from '../http.js'
 import type { BillingProvider, BillingProviderOptions, CheckoutInput, ProviderPage } from '../provider.js'
 import type { Invoice, ProviderOrder, Refund, ProviderSubscription } from '../records.js'
-import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../types.js'
+import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError, orMissing } from '../types.js'
 import { stripeDiscounts } from './discounts.js'
 import { heldPriceChange, stripeCancellationDetails, stripeChangePhases, stripeCheckoutForm, stripePriceForm, stripeTrialEnd } from './forms.js'
 import { stripeEvent } from './events.js'
@@ -271,15 +271,10 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
         const created = await post('customer creation', 'customers', { email: entity.email, metadata: { [ENTITY_METADATA_KEY]: entity.id, entity_kind: entity.kind } }, idempotencyKey)
         return { id: readAs('customer creation', str(created?.id)) }
       },
-      delete: async (customerId) => {
-        try {
-          await call('customer erasure', { method: 'DELETE', path: `customers/${id(customerId)}` })
-        }
-        catch (error) {
-          // Already gone is what was asked for.
-          if (!(error instanceof BillingHttpError) || error.statusCode !== 404) throw error
-        }
-      },
+      // A deleted customer still answers, as `{ id, deleted: true }`.
+      known: customerId => orMissing(get('customer read', `customers/${id(customerId)}`).then(customer => customer?.deleted !== true), false),
+      // Already gone is what was asked for.
+      delete: async customerId => void await orMissing(call('customer erasure', { method: 'DELETE', path: `customers/${id(customerId)}` }), null),
     },
     getSubscription,
     // Listed with each one's schedule, and not its price's `currency_options` (Stripe expands no deeper in a list): `amount` is `null` there for one billed in another currency than its price's own.

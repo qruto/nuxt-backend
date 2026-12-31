@@ -416,13 +416,15 @@ Start the dev deployment's billing over after `BILLING_ACCESS_TOKEN` moved to an
 
 Rebuild the billing records from the provider: each billing entity's subscriptions, then the entitlements and credit grants they imply. Run it after your webhooks were off for a while, or after you restored a backup. Each subscription keeps the day it started at the provider, so a long-standing customer's [withdrawal period](/docs/ship/compliance/subscriptions#how-the-period-is-counted) does not start again.
 
+It first asks the provider about a few of your customers. If the provider knows none of them, `BILLING_ACCESS_TOKEN` is of another account, a new sandbox for example. The command then stops, and your records stay as they are. A single customer that the provider doesn't know keeps their records too, and the deployment logs it as `billing.resync_unknown`.
+
 | Flag | Effect |
 |---|---|
 | `--entity <ids>` | Only these billing entities, by id, comma-separated, waiting for each |
 
 <!-- generated:cli-billing-resync (pnpm docs:lookups, from src/cli/contract.ts) -->
 
-**Side effects:** writes the dev deployment; --prod --yes: writes production. **`--json`:** `data` is `{ status, queued, more, entities: [{ id, outcome }] }`: `status` is `queued` (every billing entity, the first page counted in `queued`, with `more` after it), `synced` (each one `--entity` names) or `planned`, and an entity's `outcome` `synced`, `gone`, `failed` or `planned`; the deployment logs each entity a sweep gives up on (`billing.resync_failed`) and the tally at the end (`billing.resync_done`). **Exit codes:** `0` the entitlements are read again: queued on the deployment, or done for each entity `--entity` names; `4` the deployment did not answer, or the provider kept refusing an entity `--entity` names.
+**Side effects:** writes the dev deployment; --prod --yes: writes production. **`--json`:** `data` is `{ status, queued, more, entities: [{ id, outcome }] }`: `status` is `queued` (every billing entity, the first page counted in `queued`, with `more` after it), `synced` (each one `--entity` names) or `planned`, and an entity's `outcome` `synced`, `gone`, `unknown` (the provider does not know its customer, so its records were left as they were), `failed` or `planned`; the deployment logs each entity a sweep gives up on (`billing.resync_failed`) or leaves for a customer the provider does not know (`billing.resync_unknown`) and the tally at the end (`billing.resync_done`). **Exit codes:** `0` the entitlements are read again: queued on the deployment, or done for each entity `--entity` names; `1` the provider does not know the customer of an entity `--entity` names; `2` the provider knows none of the customers the records link, so `BILLING_ACCESS_TOKEN` names another account: nothing was read; `4` the deployment did not answer, or the provider kept refusing an entity `--entity` names.
 
 <!-- /generated:cli-billing-resync -->
 

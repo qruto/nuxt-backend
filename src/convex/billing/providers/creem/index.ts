@@ -4,7 +4,7 @@ import type { ProviderCall } from '../http.js'
 import { everyPage } from '../listing.js'
 import { type BillingProvider, type BillingProviderOptions, type ProductWrite, type ProviderPage, solePrice } from '../provider.js'
 import type { Refund, ProviderSubscription } from '../records.js'
-import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../types.js'
+import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError, orMissing } from '../types.js'
 import { creemBehindCharge, creemEvents, creemOrder, creemProduct, creemRefundStatus, readCreemSubscription, creemTransactionKept } from './read.js'
 import { verifyCreemDelivery } from './webhook.js'
 
@@ -183,6 +183,9 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
   const keyTaken = async (key: string | null, productId: string | undefined, cause: BillingHttpError): Promise<Error> =>
     keyTakenError(key, productId, await listProducts().then(products => products.find(each => each.key === key && each.id !== productId)?.id, () => undefined), cause)
 
+  const emailOf = async (customerId: string): Promise<string | null> =>
+    orMissing(get('customer read', 'customers', { customer_id: queryId(customerId) }).then(customer => readAs('customer read', str(customer?.email))), null)
+
   return {
     name: 'creem',
     environment,
@@ -226,25 +229,9 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
     verifyRedirect: search => redirectSigned(search, apiKey),
     customers: {
       // Creem knows a customer by the address: it has no external id to find one by.
-      find: async (entity) => {
-        try {
-          const found = await get('customer read', 'customers', { email: entity.email })
-          return { id: readAs('customer read', str(found?.id)) }
-        }
-        catch (error) {
-          if (error instanceof BillingHttpError && error.statusCode === 404) return null
-          throw error
-        }
-      },
-      emailOf: async (customerId) => {
-        try {
-          return readAs('customer read', str((await get('customer read', 'customers', { customer_id: queryId(customerId) }))?.email))
-        }
-        catch (error) {
-          if (error instanceof BillingHttpError && error.statusCode === 404) return null
-          throw error
-        }
-      },
+      find: entity => orMissing(get('customer read', 'customers', { email: entity.email }).then(found => ({ id: readAs('customer read', str(found?.id)) })), null),
+      emailOf,
+      known: async customerId => await emailOf(customerId) !== null,
       create: async () => unsupported('create a customer', 'Creem makes the customer at the checkout, from the address it is opened with.'),
       delete: async () => unsupported('delete a customer', 'Creem has no endpoint that deletes one: ask its support.'),
     },

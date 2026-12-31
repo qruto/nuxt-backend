@@ -473,9 +473,11 @@ export const billingReset = withContract('billing reset', {
 export const billingResync = withContract('billing resync', {
   sideEffects: ['writes the dev deployment'],
   byFlag: { '--prod --yes': ['writes production'] },
-  data: '`{ status, queued, more, entities: [{ id, outcome }] }`: `status` is `queued` (every billing entity, the first page counted in `queued`, with `more` after it), `synced` (each one `--entity` names) or `planned`, and an entity\'s `outcome` `synced`, `gone`, `failed` or `planned`; the deployment logs each entity a sweep gives up on (`billing.resync_failed`) and the tally at the end (`billing.resync_done`)',
+  data: '`{ status, queued, more, entities: [{ id, outcome }] }`: `status` is `queued` (every billing entity, the first page counted in `queued`, with `more` after it), `synced` (each one `--entity` names) or `planned`, and an entity\'s `outcome` `synced`, `gone`, `unknown` (the provider does not know its customer, so its records were left as they were), `failed` or `planned`; the deployment logs each entity a sweep gives up on (`billing.resync_failed`) or leaves for a customer the provider does not know (`billing.resync_unknown`) and the tally at the end (`billing.resync_done`)',
   exitCodes: {
     0: 'the entitlements are read again: queued on the deployment, or done for each entity `--entity` names',
+    1: 'the provider does not know the customer of an entity `--entity` names',
+    2: 'the provider knows none of the customers the records link, so `BILLING_ACCESS_TOKEN` names another account: nothing was read',
     4: 'the deployment did not answer, or the provider kept refusing an entity `--entity` names',
   },
 }, {

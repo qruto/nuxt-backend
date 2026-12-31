@@ -881,6 +881,7 @@ describe('creem, on the wire', () => {
     expect(await found.adapter.customers.emailOf!('cust_1')).toBe('ada@example.com')
     expect(found.sent[0]!.url.search).toBe('?customer_id=cust_1')
     expect(await wire(() => refused(404)).adapter.customers.emailOf!('cust_1')).toBeNull()
+    expect([await found.adapter.customers.known('cust_1'), await wire(() => refused(404)).adapter.customers.known('cust_1')]).toEqual([true, false])
     await expect(wire(() => refused(500)).adapter.customers.emailOf!('cust_1')).rejects.toMatchObject({ statusCode: 500 })
     const open = wire(() => ({ id: 'ch_1', checkout_url: 'https://checkout.example/ch_1' }))
     await open.adapter.createCheckout({ ...checkout, entity: { ...entity, email: '' } })

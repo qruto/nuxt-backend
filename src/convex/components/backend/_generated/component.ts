@@ -7001,6 +7001,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
+      linkedCustomers: FunctionReference<
+        "query",
+        "internal",
+        { limit: number; provider: "polar" | "stripe" | "dodo" | "creem" },
+        Array<string>,
+        Name
+      >;
       mirrorDrift: FunctionReference<
         "query",
         "internal",

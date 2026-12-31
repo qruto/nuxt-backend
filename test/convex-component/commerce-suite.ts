@@ -1014,6 +1014,29 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await t.query(components.backend.pipeline.nextEffectAt, { provider: fixture.name })).toBeNull()
     })
 
+    test('`billing resync` with a key of another account reads nothing, and a customer the provider does not know keeps their plan', async () => {
+      const ada = await freeAda()
+      const subscription = events.subscription(ada.workspaceId!)
+      await deliver(events.created(subscription))
+      const before = await current(ada)
+      expect(before).toMatchObject({ plan: 'pro' })
+      const links = () => t.query(components.backend.records.linkedCustomers, { provider: fixture.name, limit: 10 })
+      const linked = await links()
+      expect(linked).toHaveLength(1)
+
+      const held = api.subscriptions
+      api.subscriptions = {}
+      api.objects.otherAccount = { id: 'an account without these customers' }
+      expect(await t.action(internalFn('backend:resyncEntitlements'), {})).toBe('another_account')
+      expect(await t.action(internalFn('backend:resyncEntitlements'), { entityId: ada.workspaceId! })).toBe('unknown')
+      expect(await current(ada)).toEqual(before)
+      expect(await links()).toEqual(linked)
+
+      api.subscriptions = held
+      delete api.objects.otherAccount
+      expect(await t.action(internalFn('backend:resyncEntitlements'), {})).toMatchObject({ queued: expect.any(Number) })
+    })
+
     if (fixture.name !== 'polar') {
       test('`billing resync` reads a subscription and its order back by the customer the records link, where the provider finds none for the entity', async () => {
         const ada = await freeAda()

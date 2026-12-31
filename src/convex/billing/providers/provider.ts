@@ -347,11 +347,11 @@ export interface BillingProvider {
      */
     deleteByEntity?: (entityId: string) => Promise<void>
     /**
-     * Whether the provider knows a customer by its id: Polar
-     * `GET /v1/customers/{id}`, `false` on a 404. What `doctor`
-     * checks the linked customers with. Absent elsewhere.
+     * Whether the provider knows a customer by its id: `false` for one of
+     * another account's, and for one deleted there. What `doctor` and
+     * `billing resync` check the linked customers with.
      */
-    known?: (customerId: string) => Promise<boolean>
+    known: (customerId: string) => Promise<boolean>
     /**
      * The customer's address, `null` for a customer the provider does not
      * know: Dodo `GET /customers/{id}`, Creem `GET /v1/customers`. Only

@@ -1014,6 +1014,7 @@ describe('dodo events', () => {
     expect(await found.adapter.customers.emailOf!('cus_1')).toBe('ada@example.com')
     expect(found.sent[0]!.url.pathname).toBe('/customers/cus_1')
     expect(await dodo(() => refused(404)).adapter.customers.emailOf!('cus_1')).toBeNull()
+    expect([await found.adapter.customers.known('cus_1'), await dodo(() => refused(404)).adapter.customers.known('cus_1')]).toEqual([true, false])
     await expect(dodo(() => refused(500)).adapter.customers.emailOf!('cus_1')).rejects.toMatchObject({ statusCode: 500 })
     const open = dodo(() => ({ session_id: 'cks_1', checkout_url: 'https://checkout.example/cks_1' }))
     await open.adapter.createCheckout({ productId: 'pdt_a', kind: 'one_time', entity: { id: 'entity_1', kind: 'user', email: '' }, successUrl: 'https://app.example/thanks', idempotencyKey: 'row_1' })

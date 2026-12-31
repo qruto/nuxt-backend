@@ -14,7 +14,7 @@ import type { BillingLaunch } from '../../convex/billing/launch'
 import { loadGenerated } from '../../cli/billing/generated'
 import { polarProvider } from '../../cli/billing/provider'
 import { billingEndpointFindings, readProviderEndpoint } from '../../cli/billing/settings'
-import { billingProviderTarget, type DeployedProvider, isPolarTarget, type KeyOwner, keyOwner, type PolarTarget } from '../../cli/billing/target'
+import { billingProviderTarget, type DeployedProvider, isPolarTarget, type KeyOwner, keyOwner, type PolarTarget, type ProviderTarget } from '../../cli/billing/target'
 import { checkMappedCustomers, customerMappingFindings, readMappedCustomers } from '../../cli/billing/mappings'
 import type { ProductionPosture } from '../../cli/posture'
 
@@ -83,39 +83,38 @@ async function billingEndpointCheck(target: PolarTarget, siteUrl: string): Promi
 
 /**
  * Whether the provider knows the customers the deployment maps billing
- * entities onto, with the token `doctor` reaches it with: a page of the
- * mapped ids, read off the provider's component, then each asked for. No
+ * entities onto, with the token `doctor` reaches it with: some of the
+ * linked ids, read off the backend component, then each asked for. No
  * finding when either side cannot be read.
  */
-async function customerMappingCheck(rootDir: string, target: PolarTarget, { prod }: { prod: boolean }): Promise<PreflightFinding[]> {
-  const ids = await readMappedCustomers(rootDir, { prod })
+async function customerMappingCheck(rootDir: string, target: ProviderTarget, { prod }: { prod: boolean }): Promise<PreflightFinding[]> {
+  const ids = await readMappedCustomers(rootDir, target.provider, { prod })
   if (!ids) return []
-  return customerMappingFindings(await checkMappedCustomers(polarProvider(target), ids), { prod })
+  return customerMappingFindings(await checkMappedCustomers(target, ids), { prod })
 }
 
-/** Polar, reached with the token visible here; `null` without one, or with the key of Stripe, Dodo, Creem or a provider that can't be told. */
-async function polarTargetOf({ env, prod, deployedProvider }: Pick<DoctorContext, 'env' | 'prod' | 'deployedProvider'>): Promise<PolarTarget | null> {
+/** The provider, reached with the token visible here; `null` without one, or with the key of a provider that can't be told. */
+async function targetOf({ env, prod, deployedProvider }: Pick<DoctorContext, 'env' | 'prod' | 'deployedProvider'>): Promise<ProviderTarget | null> {
   const target = await billingProviderTarget(env, prod, deployedProvider)
-  return isPolarTarget(target) ? target : null
+  return target && 'provider' in target ? target : null
 }
 
 /** Polar's meter totals, for the meter mirror's check: none without a Polar token to read them with. */
 export async function meterUsageReader(context: Pick<DoctorContext, 'env' | 'prod' | 'deployedProvider'>): Promise<{ readIngested?: ReadIngested }> {
-  const target = await polarTargetOf(context)
-  return target ? { readIngested: (since, until) => readMeterUsage(target, since, until) } : {}
+  const target = await targetOf(context)
+  return isPolarTarget(target) ? { readIngested: (since, until) => readMeterUsage(target, since, until) } : {}
 }
 
 /**
  * The deployment as the billing provider sees it: the webhook endpoint at
- * its site, and the customers it maps billing entities onto. Both are
- * Polar's: Stripe, Dodo and Creem keep neither where these read.
+ * its site, on Polar, and the customers it maps billing entities onto.
  */
 export async function billingProviderFindings(context: DoctorContext): Promise<PreflightFinding[]> {
-  const target = await polarTargetOf(context)
+  const target = await targetOf(context)
   if (!target) return []
-  const siteUrl = await context.probeSiteUrl()
+  const siteUrl = isPolarTarget(target) ? await context.probeSiteUrl() : undefined
   const [endpoint, mappings] = await Promise.all([
-    siteUrl ? billingEndpointCheck(target, siteUrl) : [],
+    isPolarTarget(target) && siteUrl ? billingEndpointCheck(target, siteUrl) : [],
     await context.deployed() !== null ? customerMappingCheck(context.rootDir, target, context) : [],
   ])
   return [...endpoint, ...mappings]

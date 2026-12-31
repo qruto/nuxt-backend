@@ -215,9 +215,9 @@ export const FINDING_DOCS = {
     fix: 'Create a token for the environment you sync (an expired one, or one from the other environment, is refused). For a token kept on the deployment only, run doctor with it in the env: `BILLING_ACCESS_TOKEN=<the deployment\'s token> npx nuxt-backend doctor --only billing`. For a provider that is not settled, set `BILLING_PROVIDER` beside the token.',
   },
   'billing-customer-mapping': {
-    checks: 'The billing provider knows the customers the deployment maps billing entities onto: the first ten Polar customers the backend links, asked for one by one with the `BILLING_ACCESS_TOKEN` doctor reaches the provider with (the process env alone under `--prod`). No finding without a token, or when the deployment or the provider cannot be read.',
-    why: 'The backend links an entity to its customer once. After `BILLING_ACCESS_TOKEN` moves to another organization (a new sandbox, say), every mapped customer is one the provider does not know, and the provider refuses each such entity\'s portal and plan changes.',
-    fix: 'On a dev deployment, run `npx nuxt-backend billing reset`: it syncs the catalog to the token\'s organization, clears the deployment\'s billing data and puts every billing entity back on the free plan. Or point `BILLING_ACCESS_TOKEN` back at the organization the data came from, which is the fix on production.',
+    checks: 'The billing provider knows the customers the deployment maps billing entities onto: ten of the customers the backend links, asked for one by one with the `BILLING_ACCESS_TOKEN` doctor reaches the provider with (the process env alone under `--prod`). No finding without a token, or when the deployment or the provider cannot be read.',
+    why: 'The backend links an entity to its customer once. After `BILLING_ACCESS_TOKEN` moves to another account at the provider (a new sandbox, say), every mapped customer is one the provider does not know: it refuses each such entity\'s portal and plan changes, and `billing resync` stops before it reads anything.',
+    fix: 'On a dev deployment, run `npx nuxt-backend billing reset`: it syncs the catalog to the token\'s account, clears the deployment\'s billing data and puts every billing entity back on the free plan. Or point `BILLING_ACCESS_TOKEN` back at the account the data came from, which is the fix on production.',
   },
   'billing-multiple-subscriptions': {
     checks: 'The provider allows one active subscription per customer when the catalog has several plans, or a free plan beside a paid one.',

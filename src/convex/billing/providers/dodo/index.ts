@@ -3,7 +3,7 @@ import { claimFor, ENTITY_METADATA_KEY, INVOICE_MAX_BYTES, loggableId, pathSegme
 import type { ProviderCall } from '../http.js'
 import { type BillingProvider, type BillingProviderOptions, type CheckoutInput, type ProductWrite, type ProviderPage, solePrice } from '../provider.js'
 import type { ProviderOrder, Refund, ProviderSubscription } from '../records.js'
-import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../types.js'
+import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError, orMissing } from '../types.js'
 import { dodoCardUpdate, dodoEvent, inPaidCurrency, readDodoDispute, readDodoOrder, readDodoProduct, readDodoRefund, readDodoSubscription } from './read.js'
 import { verifyDodoSignature } from './webhook.js'
 
@@ -166,6 +166,9 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
     return { items: [{ item_id: itemId, amount }], currency: str(lines?.currency) ?? str(payment.currency) }
   }
 
+  const emailOf = (customerId: string): Promise<string | null> =>
+    orMissing(call<Raw>('customer read', { method: 'GET', path: `customers/${id(customerId)}` }).then(customer => readAs('customer read', str(customer?.email))), null)
+
   return {
     name: 'dodo',
     environment,
@@ -223,15 +226,8 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
         const found = items.find(customer => str((customer.metadata as Raw | undefined)?.[ENTITY_METADATA_KEY]) === entity.id)
         return found ? { id: readAs('customer search', str(found.customer_id)) } : null
       },
-      emailOf: async (customerId) => {
-        try {
-          return readAs('customer read', str((await call<Raw>('customer read', { method: 'GET', path: `customers/${id(customerId)}` }))?.email))
-        }
-        catch (error) {
-          if (error instanceof BillingHttpError && error.statusCode === 404) return null
-          throw error
-        }
-      },
+      emailOf,
+      known: async customerId => await emailOf(customerId) !== null,
       // Under the entity's own key: Dodo answers a retry with the customer the first call made.
       create: async (entity, idempotencyKey) => {
         const created = await call<Raw>('customer creation', {
@@ -286,13 +282,8 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
       return getSubscription('plan change', subscriptionId)
     },
     cancelPlanChange: async (subscriptionId) => {
-      try {
-        await call('plan change cancellation', { method: 'DELETE', path: `subscriptions/${id(subscriptionId)}/change-plan/scheduled` })
-      }
-      catch (error) {
-        // 404: no change is scheduled, which is what was asked for. A subscription that is not there fails the read below.
-        if (!(error instanceof BillingHttpError) || error.statusCode !== 404) throw error
-      }
+      // 404: no change is scheduled, which is what was asked for. A subscription that is not there fails the read below.
+      await orMissing(call('plan change cancellation', { method: 'DELETE', path: `subscriptions/${id(subscriptionId)}/change-plan/scheduled` }), null)
       return getSubscription('plan change cancellation', subscriptionId)
     },
     cancelSubscription: (subscriptionId, options) => patchSubscription('cancellation', subscriptionId, {
@@ -324,10 +315,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
     },
     // One id, two lists: a refund's, and when Dodo has no such refund, a dispute's. A refund's payment says what its amount is a part of.
     getRefund: async (refundId) => {
-      const found = await call('refund read', { method: 'GET', path: `refunds/${id(refundId)}` }).catch((error: unknown) => {
-        if (error instanceof BillingHttpError && error.statusCode === 404) return null
-        throw error
-      })
+      const found = await orMissing(call('refund read', { method: 'GET', path: `refunds/${id(refundId)}` }), null)
       if (found !== null) {
         const refund = readAs<Refund>('refund read', readDodoRefund(found))
         return refund.orderId ? inPaidCurrency(refund, await getPayment('refund read', refund.orderId)) : refund
