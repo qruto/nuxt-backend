@@ -680,11 +680,6 @@ export const resolveFlag = mutation({
   returns: v.boolean(),
   handler: async (ctx, { id, resolution }) => {
     const row = await referralOf(ctx, id)
-    if (row?.state === 'voided' && row.review) {
-      // Voided while it waited here: there is nothing left to decide, and it leaves the queue.
-      await patchReferral(ctx, row, { review: undefined })
-      return true
-    }
     if (!row?.flags?.length || (row.state !== 'claimed' && row.state !== 'held')) return false
     if (resolution === 'void') return await voidRow(ctx, row, 'administrator')
     // A held referral goes back to the sweep, due from the end of its hold.
@@ -717,7 +712,7 @@ export const sweep = internalMutation({
     const row = await ctx.db.query('referralSweep').first()
     if (!row) return null
     const now = Date.now()
-    if ((await dueRows(ctx, now, 1)).some(held => rewardable(held, now))) await ctx.scheduler.runAfter(0, row.wake as FunctionHandle<'action', { op: 'sweep' }>, { op: 'sweep' })
+    if ((await dueRows(ctx, now, 1)).some(held => rewardable(held, now))) await ctx.scheduler.runAfter(0, row.wake as FunctionHandle<'action', Record<string, never>>, {})
     return null
   },
 })

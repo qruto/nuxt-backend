@@ -36,7 +36,6 @@ import type * as ledger from "../ledger.js";
 import type * as lifecycle from "../lifecycle.js";
 import type * as lifecycleActivity from "../lifecycleActivity.js";
 import type * as maintenance from "../maintenance.js";
-import type * as migrations from "../migrations.js";
 import type * as moderation from "../moderation.js";
 import type * as monitoring from "../monitoring.js";
 import type * as notifications from "../notifications.js";
@@ -97,7 +96,6 @@ const fullApi: ApiFromModules<{
   lifecycle: typeof lifecycle;
   lifecycleActivity: typeof lifecycleActivity;
   maintenance: typeof maintenance;
-  migrations: typeof migrations;
   moderation: typeof moderation;
   monitoring: typeof monitoring;
   notifications: typeof notifications;
@@ -151,7 +149,6 @@ export const internal: FilterApi<
 
 export const components = componentsGeneric() as unknown as {
   resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;
-  migrations: import("@convex-dev/migrations/_generated/component.js").ComponentApi<"migrations">;
   waitlistRank: import("@convex-dev/aggregate/_generated/component.js").ComponentApi<"waitlistRank">;
   waitlistMirror: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"waitlistMirror">;
   funnelCounts: import("@convex-dev/aggregate/_generated/component.js").ComponentApi<"funnelCounts">;

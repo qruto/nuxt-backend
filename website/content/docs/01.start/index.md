@@ -112,7 +112,7 @@ Your code calls `useCredits` or `email.send` and never names a provider, so it s
 Four things people expect at first, and what is true instead:
 
 - **Not a hosted service.** It runs in your Convex account and your Nuxt app. The data and the customers are yours.
-- **Not a template to fork.** It is a dependency, and `npx nuxt-backend upgrade` brings the new version.
+- **Not a template to fork.** It is a dependency, so a new version is one `npm install` ([Upgrade](/docs/operate/releases/upgrade)).
 - **Not tied to a UI kit.** The pages come styled, and you can [change everything](/docs/build/ui/customize).
 - **Not for service providers yet.** API keys and outgoing webhooks for your users wait for a later release ([Roadmap](/docs/start/roadmap)).
 
@@ -152,4 +152,4 @@ These docs describe the `0.8.x` line.
 
 <!-- /generated:docs-line -->
 
-A patch release never changes the public API. A minor release can, after a deprecation, and the [Upgrade page](/docs/operate/releases/upgrade) lists each change. [Stability](/docs/operate/releases/stability) says what is covered, and what is still experimental.
+A patch release never changes the public API. Until `1.0` a minor release can, and the [changelog](/docs/operate/releases/changelog) lists each change with what to write instead. [Stability](/docs/operate/releases/stability) says what is covered, and what is still experimental.

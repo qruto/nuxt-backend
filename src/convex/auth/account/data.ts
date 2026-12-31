@@ -536,7 +536,7 @@ export type AccountDataSourceKey = keyof typeof ACCOUNT_DATA_SOURCES
  */
 export const NO_PERSONAL_DATA: Readonly<Record<string, string>> = {
   jwks: 'The keys the session tokens are signed with.',
-  workspaceSlugs: 'The slugs no other workspace may take: those given up, and the lower-case form of 0.7\'s. An account\'s personal one is never kept, and one whose workspace is deleted no longer says whose it was.',
+  workspaceSlugs: 'The slugs no other workspace may take: those given up. An account\'s personal one is never kept, and one whose workspace is deleted no longer says whose it was.',
   webhookDeliveries: 'Delivery ids, event types and outcomes: the payload is never kept.',
   webhookTallies: 'Counts of refused deliveries, by service and outcome.',
   emailSettings: 'The app\'s email retention windows, and the names of its email sequences.',

@@ -135,7 +135,7 @@ type Sent = { id: string, status: string, item: string, recipientEmail: string, 
 
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
 const sent = (caller: Pick<Caller, 'query'>) => caller.query(fn<'query'>('billing:listGifts'), { direction: 'sent' }) as Promise<Sent[] | null>
-const sweep = (args: Record<string, unknown> = { op: 'sweep' }) => t.action(internalFn('billing:runGiftSweep'), args)
+const sweep = (args: Record<string, unknown> = {}) => t.action(internalFn('billing:runGiftSweep'), args)
 const stored = (giftId: string) => t.query(components.backend.gifts.get, { giftId })
 /** A billing entity's credit balance, as the entitlement cache holds it. */
 const balanceOf = async (entityId: string) => (await t.query(components.backend.billing.getByUser, { userId: entityId }))?.meters[0]?.balance

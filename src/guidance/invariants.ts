@@ -1,5 +1,5 @@
 /**
- * The security guarantees of 0.7.0: what holds for every app the package
+ * The security guarantees: what holds for every app the package
  * builds, each with the test files that hold it. The Guarantees page renders
  * this list (`pnpm docs:lookups`), so the page and the tests cite the same
  * ids. The page is written for an app developer: `statement` says what holds
@@ -7,10 +7,7 @@
  *
  * The `security` Vitest project (`pnpm test:security`) holds the list to
  * itself (test/security/registry.test.ts): every guarantee names the test
- * files that hold it, or the pull request of the 0.7.0 plan that adds the
- * rest (`pending`), and none is pending once the release line is released
- * (website/shared/docs-version.ts). A guarantee a test holds only in part
- * names both. This module is not shipped: nothing the package builds
+ * files that hold it. This module is not shipped: nothing the package builds
  * imports it, and only the docs lookups and the tests read it.
  */
 export interface Invariant {
@@ -24,12 +21,6 @@ export interface Invariant {
   protects: string
   /** The test files that hold it, from the repository root. */
   tests: readonly string[]
-  /**
-   * The pull request of the 0.7.0 plan that adds what the tests do not hold
-   * yet (`B2c`, `C2`), while they hold it in part or not at all; absent once
-   * `tests` holds the whole statement.
-   */
-  pending?: string
 }
 
 /** A guarantee's id. */
@@ -69,8 +60,3 @@ export const INVARIANTS: readonly Invariant[] = [
   { id: 'S13', group: 'Defaults', statement: 'The starter\'s public output names no secret and no key prefix.', protects: 'A secret or key leaking into pages anyone can download', tests: ['test/e2e/starter.test.ts', 'test/unit/public-secrets.test.ts'] },
   { id: 'S14', group: 'Code scanning', statement: 'Silenced `security-sink` warnings only go down: their count stays at or under the ceiling in `budgets.json`.', protects: 'Risky code hidden behind a silenced warning', tests: ['test/docs/budgets.test.ts'] },
 ]
-
-/** `Tested` once the tests hold the whole guarantee, `Planned for 0.7.0` while a pull request still has to add some of it. */
-export function invariantStatus({ tests, pending }: Pick<Invariant, 'tests' | 'pending'>): 'Tested' | 'Planned for 0.7.0' {
-  return tests.length > 0 && pending === undefined ? 'Tested' : 'Planned for 0.7.0'
-}

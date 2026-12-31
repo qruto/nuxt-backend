@@ -12,7 +12,7 @@ in slots, parts or markup of your own.
 ## Rules
 
 - **Take the lightest way that does the job**, in the order below. What you don't take over keeps
-  improving with upgrades.
+  improving with each release.
 - **The screen protects nothing.** `<Gate>` and page rules decide what people see. Check the same rule in
   the function, with `user`, `member` or `admin`.
 - **The sign-in rule doesn't come with an address.** A page in place of a private one needs
@@ -60,7 +60,7 @@ in slots, parts or markup of your own.
    copy from `setup`. `#backend/a11y` has `useActionState`, `useFocusReturn` and `useLiveRegion`.
 8. **Eject.** `npx nuxt-backend eject <Part>`, `page:<key>` or `email:<name>` copies the source. A moved page
    lands at its original address, and an email may need adding to `email: { templates }`: the command says so.
-   `npx nuxt-backend upgrade --diff <name>` shows what changed since. Nothing edits the copy for you.
+   `npx nuxt-backend eject --diff <name>` shows what changed since. Nothing edits the copy for you.
 
 `backend: { css: false }` loads no package CSS but what hides words meant for screen readers. The markup, `data-*` attributes and accessibility stay.
 

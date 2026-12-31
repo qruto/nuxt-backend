@@ -1,6 +1,6 @@
 ---
 name: nuxt-backend
-description: The core skill for Nuxt apps on nuxt-backend, the backend for client apps on Nuxt and Convex (passwordless auth, workspaces, billing with credits and gifts, email, metered AI). Read it first in any app that depends on nuxt-backend or has a backend/ folder that convex.json points at, when installing nuxt-backend, and for `npx nuxt-backend` commands, env vars or doctor findings. It holds the rules every change follows, the install and version checks, the names that don't exist, and which task skill covers each feature (nuxt-backend-auth, -billing, -growth, -email, -ai, -data, -ui, -ship, -upgrade).
+description: The core skill for Nuxt apps on nuxt-backend, the backend for client apps on Nuxt and Convex (passwordless auth, workspaces, billing with credits and gifts, email, metered AI). Read it first in any app that depends on nuxt-backend or has a backend/ folder that convex.json points at, when installing nuxt-backend, and for `npx nuxt-backend` commands, env vars or doctor findings. It holds the rules every change follows, the install and version checks, the names that don't exist, and which task skill covers each feature (nuxt-backend-auth, -billing, -growth, -email, -ai, -data, -ui, -ship).
 ---
 
 # nuxt-backend
@@ -25,8 +25,9 @@ no sign-in): https://mcp.nuxt-backend.dev/mcp.
   `npx nuxt-backend init --agents` copies the installed version's skills into `.agents/skills/`,
   and `npx nuxt-backend doctor` warns (`agent-files`) while those copies or the `AGENTS.md`
   section belong to another version.
-- **After an upgrade**, run `npx nuxt-backend upgrade` first; the `nuxt-backend-upgrade`
-  skill has the steps.
+- **After an upgrade**, run `npx nuxt-backend doctor --fix`, `npx nuxt-backend init --agents` and
+  `npx nuxt-backend check`, then make the edits the changelog names:
+  https://nuxt-backend.dev/docs/operate/releases/upgrade.
 
 ## Ground rules
 
@@ -36,7 +37,7 @@ no sign-in): https://mcp.nuxt-backend.dev/mcp.
   `#backend/dataModel` and `#backend/server` in the app, and from `./_generated/*` inside `backend/`.
 - **Keep `export * from 'nuxt-backend/api'` in `backend.ts`.** The composables call those
   functions. Add yours in other files; never edit `config.generated.ts`, `api.lock.json`
-  (`upgrade` rewrites it) or a file whose first line is `// nuxt-backend: managed`.
+  (`doctor --fix` rewrites it) or a file whose first line is `// nuxt-backend: managed`.
 - **Convex rules apply** inside `backend/`: validators on every function's `args`, indexes over
   `.filter()`, no `process.env` outside the env contract. `npx convex ai-files install` writes
   Convex's own guidelines.
@@ -59,8 +60,7 @@ Each feature has a task skill in `node_modules/nuxt-backend/skills/<name>/`, and
 - `nuxt-backend-ai`: metered AI actions, streams and the job queue. 14 tasks; reach for `nuxt-backend/ai`, `useAiStream()`.
 - `nuxt-backend-data`: the function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, retention, tokens and the Convex components for counts, queues, cached actions, crons and migrations. 15 tasks; reach for `nuxt-backend/server`, `nuxt-backend/data`.
 - `nuxt-backend-ui`: the packaged pages and components, their parts, theming, labels, translation, slots, the headless composables and eject. 4 tasks; reach for `useLabels()`.
-- `nuxt-backend-ship`: provider setup, tests, deploying, production checks, monitoring, flags and kill switches, webhooks and rate limits. 22 tasks; reach for `nuxt-backend/server`, `nuxt-backend/http`, `nuxt-backend/flags`.
-- `nuxt-backend-upgrade`: moving an app to a new version, and every name a release renamed or removed. 1 task.
+- `nuxt-backend-ship`: provider setup, tests, deploying, production checks, monitoring, flags and kill switches, webhooks and rate limits. 23 tasks; reach for `nuxt-backend/server`, `nuxt-backend/http`, `nuxt-backend/flags`.
 <!-- /generated:router -->
 
 This skill's own tasks:
@@ -70,8 +70,7 @@ This skill's own tasks:
 
 ## Names that don't exist
 
-Common guesses that don't exist here; write the name after the arrow. Older names: the
-`nuxt-backend-upgrade` skill.
+Common guesses that don't exist here; write the name after the arrow.
 
 <!-- generated:wrong-names -->
 - **Composables:** `useUser()` → `useAuth().user`; `useSession()` → `useAuth()` (`useSessions()` lists devices); `useSignIn()` → `useLoginFlow()`; `useLogout()` → `useAuth().signOut`; `useOrganization()` → `useWorkspace()`; `useWorkspaces()` → `useWorkspace().workspaces`; `useMembers()` → `useWorkspace().members`; `useInvitations()` → `useWorkspace().invitations`; `useSubscription()` → `useBilling().subscription`; `useCheckout()` → `useBilling().checkout`; `usePlans()` → `usePricing().plans`; `useCreditBalance()` → `useCredits().balance`; `useEntitlements()` → `useFeatures()`; `useBackendError()` → `getBackendError(error)`.
@@ -93,7 +92,7 @@ Common guesses that don't exist here; write the name after the arrow. Older name
 | `npx nuxt-backend env push` | Syncs `.env` and `.env.local` to the deployment |
 | `npx nuxt-backend billing sync` | Turns `backend/billing.catalog.ts` into products and `backend/billing.generated.ts` |
 | `npx nuxt-backend email inbox [address]` | Prints the codes a dev deployment sent to a test address |
-| `npx nuxt-backend mcp` | The MCP server `.mcp.json` runs: check, doctor, capabilities, upgrade plan, billing check, dev inbox, docs; writes plan first |
+| `npx nuxt-backend mcp` | The MCP server `.mcp.json` runs: check, doctor, capabilities, billing check, dev inbox, docs; writes plan first |
 
 No command prompts you. `--json` prints one envelope, `{ ok, data, errors, next }`, on failure too
 (progress on stderr). Exit codes: `1` failed, `2` refused, `3` a person must act (`errors[].fix`),

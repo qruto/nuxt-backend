@@ -100,7 +100,7 @@ Without `--prod`, a command that writes a deployment writes a dev one alone. The
 
 ## `init`
 
-Set the app up for the first time. It writes the five files of `backend/`: the managed `convex.config.ts`, `auth.config.ts` and `http.ts`, the generated `config.generated.ts`, and `backend.ts`. `backend.ts` is written once, and re-exports the packaged functions, which you call as `api.backend.*`. A managed file opens with a marker line, and `dev`, `deploy`, `upgrade` and `doctor --fix` refresh it; delete the marker and the file is yours.
+Set the app up for the first time. It writes the five files of `backend/`: the managed `convex.config.ts`, `auth.config.ts` and `http.ts`, the generated `config.generated.ts`, and `backend.ts`. `backend.ts` is written once, and re-exports the packaged functions, which you call as `api.backend.*`. A managed file opens with a marker line, and `dev`, `deploy` and `doctor --fix` refresh it; delete the marker and the file is yours.
 
 Beside them it writes `backend/api.lock.json`, the committed list of your public functions, `.env.example`, the module in `nuxt.config`, and the agent files: `AGENTS.md`, `.mcp.json` and the skills ([Project files](/docs/reference/configuration/project-files)). Run it again to restore what is missing: it touches no file you own without `--force`.
 
@@ -229,7 +229,7 @@ Check the project, the deployment and the providers, and print each capability's
 | `--prod` | Check production, and fail the degradations it cannot run with ([Under `--prod`](#under-prod)) |
 | `--fix` | Repair what a check's `fix` can: the managed files, env (never with `--force`), the first administrator at a terminal, the provider settings and `email sync`. On production it takes `--prod --yes` |
 
-`doctor` fails when the installed package's public functions differ from `backend/api.lock.json`. `--fix` leaves the lock alone: [`upgrade`](#upgrade) rewrites it.
+`doctor` fails when the installed package's public functions differ from `backend/api.lock.json`. `--fix` rewrites the lock and names each function added, removed or changed. Run it after you install a new version.
 
 <!-- generated:cli-doctor (pnpm docs:lookups, from src/cli/contract.ts) -->
 
@@ -306,84 +306,6 @@ Take production from nothing to a passing `doctor --prod`, the managed files and
 - `3`: it stopped at a step only you can take: a sign-in, the site URL, a live key.
 
 <!-- /generated:cli-deploy -->
-
-## `upgrade`
-
-Move the app to the version installed. It writes the files of `backend/` the app lacks and refreshes the managed ones. It rewrites `backend/api.lock.json` and prints each function the version adds to your API. Then it runs the package's data migrations.
-
-It upgrades an app from 0.7 on. When `AGENTS.md` names an older version, it exits `2` with the error code `version-too-old` and changes nothing. Its `fix` is `npx nuxt-backend@0.7.2 upgrade`, and the [Upgrade page](/docs/operate/releases/upgrade#from-06-or-earlier) has the steps.
-
-It rewrites none of your code: the [Upgrade page](/docs/operate/releases/upgrade) names each edit. `next` lists the steps left, in order, which it leaves to you.
-
-```bash
-npx nuxt-backend upgrade --dry-run       # report, write nothing
-npx nuxt-backend upgrade                 # files, dev data
-npx nuxt-backend upgrade --prod --yes    # production's data
-```
-
-| Flag | Effect |
-|---|---|
-| `--diff [name]` | Only print the upstream changes to each ejected file, or to the one named, as `data.ejected` |
-
-`--dry-run` writes nothing and reports what `upgrade` will do (`scaffold`, `api`, `migrations`, `erasures`). A real `upgrade` prints the same `data`, with what it did.
-
-```json
-{
-  "from": "0.7.2",
-  "to": "0.8.0",
-  "scaffold": { "written": ["backend/api.lock.json"], "changes": [] },
-  "api": { "added": [{ "name": "getRateLimit", "kind": "query", "domain": "limits" }], "removed": [], "changed": [] },
-  "ejected": [],
-  "migrations": { "deployment": "dev", "state": "done", "migrations": [] },
-  "erasures": { "state": "rescheduled", "deletions": 3, "due": 1, "retries": 0, "sweeps": ["gift"] }
-}
-```
-
-- **`from`** is the version your `AGENTS.md` section names, `null` when it names none; **`to`** the one installed.
-- **`scaffold`** lists the files written and a line per change, with `diffs` under `--dry-run`.
-- **`api`** lists the functions added to the lock, removed from it and changed.
-- **`ejected`** lists the ejected files stamped with an older version.
-- **`migrations`** is the data migrations.
-- **`erasures`** is about the account deletions whose scheduled call was lost. `upgrade` schedules them again. `deletions` counts them, and `due` counts those past their date, which are erased at once. `retries` counts the erasures a provider had refused, which are tried again. `sweeps` lists the gift and referral clean-ups registered again. It names no account. A canceled deletion stays canceled, and running `upgrade` again schedules nothing twice.
-
-[Its JSON Schema](https://nuxt-backend.dev/schemas/upgrade.json) describes the envelope. The two `state` fields take these values:
-
-| `migrations.state` | Means |
-|---|---|
-| `done` | Every package migration finished. |
-| `running` | Started, and still going. |
-| `pending` | Not started: a dry run starts none. |
-| `none` | This version has no data migration. |
-| `skipped` | No dev deployment, no answer from it, or a file could not be written. |
-| `needs-push` | The deployment's backend is older than this version. |
-| `failed` | A migration stopped on an error (`migrations[].error`). |
-
-| `erasures.state` | Means |
-|---|---|
-| `rescheduled` | Every deletion that had lost its call has one again. |
-| `none` | None had lost it. |
-| `pending` | A dry run: the counts of what it will schedule. |
-| `skipped` | The deployment was not reached (`reason`). |
-| `needs-push` | The deployment's backend is older than this version, and still carries them out. |
-| `failed` | The deployment refused, or production could not be read (`reason`). |
-
-<!-- generated:cli-upgrade (pnpm docs:lookups, from src/cli/contract.ts) -->
-
-**Side effects:** writes project files; writes the dev deployment; --diff: reads only; --prod --yes: writes project files, writes production.
-
-**`--json`:** `data` is `{ from, to, scaffold: { written, changes, diffs }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, erasures: { state, deletions, due, retries, sweeps, reason } }`.
-
-`migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`. `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`. `erasures` counts accounts and never names one, and its counts are 0 until the deployment is read. `scaffold.diffs` is there with `--dry-run` only.
-
-With `--diff`, `data` is `{ ejected: [{ target, file, from, to, changes, diff }] }`.
-
-**Exit codes:**
-
-- `0`: the scaffold is repaired, and account deletions an earlier release left without a call are scheduled again. The data is migrated, still migrating, waiting for a push, or skipped because there is no dev deployment.
-- `1`: a data migration failed, an account deletion could not be scheduled again, or production could not be migrated (`--prod`).
-- `2`: the app was set up before 0.7 (`version-too-old`): upgrade it to 0.7.2 first.
-
-<!-- /generated:cli-upgrade -->
 
 ## `env push`
 
@@ -591,12 +513,13 @@ Copy a part into the app to own it, stamped with its version: a component, `page
 |---|---|
 | `--list` | Print every target, and change nothing |
 | `--force` | Overwrite a file in the way |
+| `--diff` | Print what changed upstream in each ejected file since the version in its stamp, or in the one target you name, and change nothing |
 
 <!-- generated:cli-eject (pnpm docs:lookups, from src/cli/contract.ts) -->
 
-**Side effects:** writes project files; --list: reads only.
+**Side effects:** writes project files; --list: reads only; --diff: reads only.
 
-**`--json`:** `data` is `{ target, version, written, todo? }`. `written` lists the files it wrote, each stamped with `version`. With `--list`, `data` is `[{ target, kind, ejected }]`.
+**`--json`:** `data` is `{ target, version, written, todo? }`. `written` lists the files it wrote, each stamped with `version`. With `--list`, `data` is `[{ target, kind, ejected }]`. With `--diff`, it is `[{ target, file, from, to, changes, removed?, diff? }]`.
 
 **Exit codes:**
 
@@ -651,12 +574,12 @@ Where no command prompts ([Modes](#modes)), or with `--json`, it only prints the
 
 Run the developer MCP server over stdio: a few tools over the commands' own code, each returning its command's `--json`. [`init`](#init) writes it into `.mcp.json`.
 
-- **Read:** `check`, `doctor`, `upgrade_plan` (`upgrade --dry-run`), `capabilities`, `billing_check`, `inbox` and `docs` (search, read a page).
-- **Write:** `fix` (`doctor --fix`), `upgrade` and `env_push`. Each takes `dry_run`, true by default, and writes only with `dry_run: false` and `confirm: true`.
+- **Read:** `check`, `doctor`, `capabilities`, `billing_check`, `inbox` and `docs` (search, read a page).
+- **Write:** `fix` (`doctor --fix`) and `env_push`. Each takes `dry_run`, true by default, and writes only with `dry_run: false` and `confirm: true`.
 
 Every tool carries the protocol's read-only and destructive annotations; `check` is not marked read-only, because it runs your tests. `--prod` reads production, and lists no tool that writes.
 
-After you update the package, restart the server. Until then it runs the old version: `upgrade_plan` and the write tools are refused, and the others add a note to their answer.
+After you update the package, restart the server. Until then it runs the old version: the write tools are refused, and the others add a note to their answer.
 
 <!-- generated:cli-mcp (pnpm docs:lookups, from src/cli/contract.ts) -->
 

@@ -10,7 +10,7 @@ import {
   docsTwinRedirects,
 } from '../../website/shared/docs-routes'
 import { DOCS_FRAGMENT_MOVES } from '../../website/shared/docs-fragment-moves'
-import { contentRoute, headingAnchors, read, walk } from './helpers'
+import { contentRoute, headingAnchor, headingAnchors, read, walk } from './helpers'
 import published from './links-0.2.1.json'
 import snapshot from './routes-0.1.json'
 import released from './routes-0.6.0.json'
@@ -38,6 +38,14 @@ function resolves(target: string): boolean {
   return Boolean(file) && (!anchor || anchorsOf(file!).has(anchor))
 }
 
+it('reads a heading\'s anchor as the site writes it', () => {
+  expect(headingAnchor('Page paths, the stylesheet and the webhook log')).toBe('page-paths-the-stylesheet-and-the-webhook-log')
+  expect(headingAnchor('The scaffolded `send` is internal')).toBe('the-scaffolded-send-is-internal')
+  // A flag's dashes fold into the one before the word, and a digit never opens an anchor.
+  expect(headingAnchor('A command writes production only with `--prod`')).toBe('a-command-writes-production-only-with-prod')
+  expect(headingAnchor('1. CSS tokens')).toBe('_1-css-tokens')
+})
+
 const redirectSources = new Set([
   ...DOCS_REDIRECTS.map(redirect => redirect.from),
   ...Object.keys(DOCS_ALIASES),
@@ -54,7 +62,7 @@ function lands(link: string): boolean {
   const to = redirects.get(route)
   const at = to === undefined || to.includes('#') || !anchor ? to ?? link : `${to}#${anchor}`
   const moved = DOCS_FRAGMENT_MOVES[at]
-  // The Upgrade page keeps the sections of the next move only: a link to an older one opens the page, which says where that move is.
+  // The Upgrade page kept a section per release until 0.8: a link to one opens the page.
   if (at.startsWith('/docs/operate/releases/upgrade#')) return true
   return resolves(at) || (moved !== undefined && resolves(moved))
 }

@@ -138,7 +138,7 @@ const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: 
 const codeOf = async (caller: Caller) => (await caller.mutation(fn<'mutation'>('backend:ensureReferralCode'), {}) as { code: string }).code
 const claim = (caller: Caller, code: string) => caller.mutation(fn<'mutation'>('backend:claimReferral'), { code }) as Promise<Claim>
 const mine = (caller: Caller) => caller.query(fn<'query'>('backend:getReferrals'), {}) as Promise<Referrals | null>
-const sweep = () => t.action(internalFn('backend:runReferralSweep'), { op: 'sweep' })
+const sweep = () => t.action(internalFn('backend:runReferralSweep'), {})
 
 /** The fake provider's checkout behind a checkout URL. */
 const checkoutAt = (url: string) => Object.values(fake.state.checkouts).find(entry => url.endsWith(entry.id))!

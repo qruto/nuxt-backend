@@ -5,8 +5,6 @@
  */
 @layer nuxt-backend {
   [data-reauthenticate='dialog'] {
-    /* A modal sits over the page: an opaque surface, as the consent prompt's. */
-    --reauthenticate-surface: Canvas;
     --reauthenticate-edge: var(--bk-edge);
     --reauthenticate-error: var(--bk-error);
 
@@ -17,7 +15,7 @@
     border: var(--bk-border-width-surface, var(--bk-border-width)) solid var(--reauthenticate-edge);
     box-shadow: var(--bk-shadow-overlay);
     border-radius: var(--bk-radius);
-    background: var(--reauthenticate-surface);
+    background: var(--bk-background-overlay);
     color: var(--bk-ink);
   }
 

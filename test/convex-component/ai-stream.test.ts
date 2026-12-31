@@ -80,10 +80,10 @@ describe('a stream\'s text', () => {
     await expect(append(streamId, 4_000, 'one more')).rejects.toThrow('at most 4000 pieces')
   })
 
-  test('reads as failed for an id that names no stream: one from before 0.8, another table\'s, or none at all', async () => {
+  test('reads as failed for an id that names no stream: no table\'s, another table\'s, or none at all', async () => {
     const streamId = await start()
     const requestId = await t.run(async ctx => (await ctx.db.query('aiRequests').first())!._id)
-    for (const id of ['kg2old0.7streamid', requestId, '']) expect(await read(id)).toEqual({ text: '', status: 'error' })
+    for (const id of ['no-stream', requestId, '']) expect(await read(id)).toEqual({ text: '', status: 'error' })
     expect(await read(streamId)).toMatchObject({ status: 'pending' })
   })
 

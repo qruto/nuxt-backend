@@ -208,8 +208,8 @@
     {
       "ask": "Tell a function a component lacks from a deployment that did not answer: `convex function-spec --component <path>`, or a distinct exit code or JSON error from `convex run --component` for a missing function",
       "owner": "get-convex/convex-js",
-      "blocks": "UPG (`nuxt-backend upgrade` says a deployment runs an older backend, and to push it first)",
-      "fallback": "The upgrade reads the end of `convex run`'s error output, which is the component's function list the CLI prints after \"Could not find function\""
+      "blocks": "CLI (a command says a deployment runs an older backend, and to push it first)",
+      "fallback": "src/convex-cli.ts looks for \"Could not find function\" in `convex run`'s error output"
     },
     {
       "ask": "Publish @vercel/firewall with npm provenance again: 1.2.3 to 1.2.6 carry none, where 1.2.2 and earlier did, so pnpm's trust policy refuses them",

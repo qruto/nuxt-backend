@@ -44,8 +44,7 @@ export async function pagePathFindings(appConfig: () => Promise<AppConfig | null
 /**
  * `account-deletions`: the accounts people asked to delete that are still
  * there a day past their date. The call that erases one runs at its date,
- * so it was lost: one scheduled under a name the app no longer deploys
- * never runs. The count only, never whose they are. Nothing when the
+ * once at most, so it never came or it failed. The count only, never whose they are. Nothing when the
  * deployment cannot be read.
  */
 export async function overdueDeletionFindings(rootDir: string, { prod }: { prod: boolean }): Promise<PreflightFinding[]> {
@@ -56,7 +55,7 @@ export async function overdueDeletionFindings(rootDir: string, { prod }: { prod:
   return [finding(
     'account-deletions',
     'warn',
-    `${countOf(overdue, 'account')} ${overdue === 1 ? 'was' : 'were'} to be erased more than a day ago, and ${overdue === 1 ? 'is' : 'are'} still there with ${overdue === 1 ? 'its' : 'their'} data. Nothing on the deployment will erase ${overdue === 1 ? 'it' : 'them'}: an earlier release scheduled the call under a function name this version no longer deploys, or the call failed.`,
-    `Run npx nuxt-backend upgrade${prod ? ' --prod --yes' : ''} once the backend is pushed, or npx nuxt-backend doctor --fix${flag}: both schedule them again, and an account past its date is erased at once, for good. If it comes back, look for \`account.\` lines in the deployment's logs (npx convex logs${flag}).`,
+    `${countOf(overdue, 'account')} ${overdue === 1 ? 'was' : 'were'} to be erased more than a day ago, and ${overdue === 1 ? 'is' : 'are'} still there with ${overdue === 1 ? 'its' : 'their'} data. Nothing on the deployment will erase ${overdue === 1 ? 'it' : 'them'}: the call scheduled for that never came, or it failed.`,
+    `Run npx nuxt-backend doctor --fix${flag}: it erases ${overdue === 1 ? 'it' : 'them'}, for good. If the finding comes back, look for \`account.\` lines in the deployment's logs (npx convex logs${flag}).`,
   )]
 }

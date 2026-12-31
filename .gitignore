@@ -10,6 +10,7 @@ pnpm-debug.log*
 .temp
 .tmp
 .cache
+.eslintcache
 
 # Generated dirs
 dist

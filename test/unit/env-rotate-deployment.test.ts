@@ -188,21 +188,6 @@ describe('env rotate AUTH_SECRET, on the deployment', () => {
     // Not a refusal: the runner reports the error itself.
     await expect(runRotate(rootDir, 'AUTH_SECRET', {}, print, clock)).rejects.toThrow('the backend component is not mounted')
   })
-
-  it('still retires a leaked secret on a deployment not pushed since 0.7.1, whose keys take no version', async () => {
-    deployment.env.set('AUTH_SECRET', OLD)
-    const ran: string[] = []
-    for (const fn of ['keys:rotate', 'keys:retire']) {
-      deployment.functions[fn] = (args) => {
-        if ('keyVersion' in args) throw new Error(`convex run exited with code 1: ✖ Failed to run function "${fn}": Error: Server Error ArgumentValidationError: Object contains extra field \`keyVersion\` that is not in the validator. Object: {keyVersion: ${VERSION}.0} Validator: v.object({})`)
-        ran.push(fn)
-        return { expired: 1, kept: 0, removed: 1, signing: 0 }
-      }
-    }
-    expect((await rotate(rootDir, 'AUTH_SECRET', { retire: true }, print, clock)).exitCode).toBe(0)
-    expect(ran).toEqual(['keys:rotate', 'keys:retire'])
-    expect(deployment.env.get('AUTH_SECRET')).toMatch(new RegExp(`^${VERSION}:[\\w+/=]{40,}$`))
-  })
 })
 
 describe('env rotate EMAIL_WEBHOOK_SECRET, through the deployment\'s email sync', () => {

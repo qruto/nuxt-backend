@@ -463,7 +463,7 @@ export const FINDING_DOCS = {
   'account-deletions': {
     checks: 'No account is still there more than a day past its deletion date. Warns when one or more is. Doctor counts them on the deployment (`convex run --component backend --inline-query`), which returns the number and no account.\n\nA deletion is postponed while the account is the only owner of a workspace that others belong to. It has a new date and is not counted. No finding when the deployment cannot be read.',
     why: 'The call that erases an account is scheduled when someone asks for the deletion. If that call is lost, the account and its data stay, though its owner was told they would go.',
-    fix: 'Run `npx nuxt-backend doctor --fix`, which asks you to confirm, or `npx nuxt-backend upgrade` (`--prod --yes` for production). Both schedule the deletions again. An account past its date is erased at once, for good. A cancelled deletion stays cancelled.',
+    fix: 'Run `npx nuxt-backend doctor --fix`, with `--prod --yes` for production. It asks you to confirm, then erases these accounts, for good. A cancelled deletion stays cancelled.',
   },
   'admin-bootstrap': {
     checks: 'An account on the deployment holds the `admin` role. Doctor reads the auth tables of the `backend` component with `convex run --component backend --inline-query`, which answers `true` or `false` and reads no address. Passes when an account\'s roles include `admin`, as in `admin,support`. Warns when none does.\n\nOnly the `admin` role counts. If your administrators hold only a role of your own, give them `admin` as well. No finding when the deployment cannot be read, or when none of its first 8,000 accounts is an administrator and it holds more.',
@@ -619,7 +619,7 @@ export const FINDING_DOCS = {
   'managed-files': {
     checks: 'The three managed files, `convex.config.ts`, `auth.config.ts` and `http.ts`, hold this version\'s text. For `http.ts`, that includes an import of each file in the functions directory that defines an `ai.stream`. A managed file opens with `// nuxt-backend: managed <hash>`, the hash of the text the package wrote. White space, quotes, semicolons and trailing commas don\'t change the hash.\n\nPasses when each file is current, or has no marker line, which makes it your own. Warns in three cases:\n\n- The file is missing.\n- The file is stale: it still matches its hash, but this version writes another text for your app.\n- The file was edited by hand: its text no longer matches its hash.\n\nNo finding before there is a functions directory, or in Convex Auth mode.',
     why: 'When a version changes a managed file, the CLI rewrites it, which adds that version\'s new mounts and routes. The CLI never rewrites an edited file, so that file misses every later change.',
-    fix: 'For a missing or stale file, run `npx nuxt-backend doctor --fix`. `dev`, `deploy` and `upgrade` write it too. To keep an edited file as your own, delete its marker line. To get the package\'s text back, delete the file and run `npx nuxt-backend doctor --fix`.',
+    fix: 'For a missing or stale file, run `npx nuxt-backend doctor --fix`. `dev` and `deploy` write it too. To keep an edited file as your own, delete its marker line. To get the package\'s text back, delete the file and run `npx nuxt-backend doctor --fix`.',
   },
   'stream-imports': {
     checks: 'Your own `http.ts` loads every file that defines an `ai.stream`, itself or through the files it imports. Reported only when your app defines a stream and `http.ts` is your own or edited by hand. The managed `http.ts` imports those files by itself. Warns for each file it misses, with the import to add.',
@@ -631,7 +631,7 @@ export const FINDING_DOCS = {
     fails: 'the lock is missing or unreadable, or a public function was added, removed or changed since it was written',
     otherwise: 'passes',
     why: 'With `export *`, a function becomes public as soon as a version adds it. The lock shows that as a diff in a pull request, and doctor fails a version bump nobody reviewed.',
-    fix: 'If the lock is missing, run `npx nuxt-backend doctor --fix`. If it is stale, review the difference, then run `npx nuxt-backend upgrade`, which rewrites the lock and prints each change. Commit the lock. `doctor --fix` never overwrites an existing one.',
+    fix: 'Run `npx nuxt-backend doctor --fix`, which rewrites the lock and names each function added, removed or changed. Review the change and commit it.',
   },
   'api-overrides': {
     checks: '`backend.ts` replaces no packaged function by accident. An export of your own with a packaged function\'s name wins over `export *`.\n\n- **An internal packaged function** fails. Some of them the package schedules by name, such as `startFreePlan` and `runDelivery`.\n- **A public one** warns until `api.lock.json` lists it under `overrides`.\n- **A name that two `export *` lines share** fails. It is no clash when `backend.ts` exports that name from `nuxt-backend/api` by name, because that wins over every star.\n\n[`api-exports`](#api-exports) reports what this check cannot read.',

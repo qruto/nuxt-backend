@@ -18,7 +18,6 @@ export const DOCS_MCP_INSTRUCTIONS = [
   `The documentation of nuxt-backend ${DOCS_VERSION.line}: one Nuxt module and one Convex component for passwordless auth, workspaces, billing with credits, transactional email and metered AI. Read-only, no sign-in.`,
   'Start with `search` for a question in words, or `list-pages` for the map, and read a page with `get-page`.',
   'Look a name up before you write it: `get-diagnostic` for a `doctor` finding id, `get-env-var` for an environment variable, `get-composable` for a composable, `get-component` for a component.',
-  'A name that is not in the docs may be one a release renamed: `get-upgrade-guide` says what it became.',
 ].join('\n')
 
 /** A docs MCP server with these tools: a fresh one for every request, as nothing is kept between two. */

@@ -66,7 +66,7 @@ export const remove = internalAction({
 })
 
 /** What a check found, as `storage.finishCheck` records it; `null` for a file that is refused. */
-interface Checked { contentType: string, size: number, sha256: string, uploaded: string }
+interface Checked { contentType: string, size: number, sha256: string }
 
 /** An upload in the bucket, and what its check looks for. */
 interface Upload { key: string, target: string, size: number, accept: string[], strip: boolean }
@@ -93,7 +93,7 @@ async function keepImage(from: Bucket, { key, target, strip }: Upload, contentTy
   const kept = strip ? stripped : bytes
   if (strip) await putObject(from, target, kept, contentType)
   else if (!await copyObject(from, key, target, { etag: first.etag, contentType })) return null
-  return { contentType, size: kept.byteLength, sha256: toHex(sha256Stream(stripped)), uploaded: toHex(sha256Stream(bytes)) }
+  return { contentType, size: kept.byteLength, sha256: toHex(sha256Stream(stripped)) }
 }
 
 /** Read any other file a part at a time, for its hash, and copy it inside the bucket. */
@@ -106,8 +106,7 @@ async function keepLarge(from: Bucket, { key, target }: Upload, contentType: str
     read += part.bytes.byteLength
   }
   if (!await copyObject(from, key, target, { etag: first.etag, contentType })) return null
-  const sha256 = toHex(hash.digest())
-  return { contentType, size: first.size, sha256, uploaded: sha256 }
+  return { contentType, size: first.size, sha256: toHex(hash.digest()) }
 }
 
 /** Check an upload in the bucket and keep it under its own key; `null` for one that is gone, larger than it said, or of a type the app does not keep. */
