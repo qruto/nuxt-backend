@@ -9,13 +9,13 @@ import type { AuthorizationComponents, AuthorizationCtx } from '../core/authoriz
 import type { ProgramCaller } from '../core/caller.js'
 import { callerId, packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
 import type { Permissions } from '../core/permissions.js'
-import { hasAnyRole } from '../core/policy.js'
+import { permissionsHeld } from '../core/roles.js'
 import { randomToken, sha256Hex } from '../core/tokens.js'
 import type { EventTrail } from '../events/index.js'
 import { appById, redirectPlace, redirectWith } from './apps.js'
 import { answer, empty } from './http.js'
 import type { AgentCaller, AgentEndpoint, AgentTool } from './mcp.js'
-import { AGENT_SECRETS, type AgentCtx, type AgentDeps, declared, register, resourceMetadata, revoke, serverMetadata, token } from './oauth.js'
+import { AGENT_SECRETS, type AgentCtx, type AgentDeps, register, resourceMetadata, revoke, serverMetadata, token } from './oauth.js'
 import { type AgentServer, checkRequest, readRequest } from './requests.js'
 import { appTools } from './tools.js'
 import type { AgentAnswer, AgentApproval, AgentCheck, AgentConnection, AgentWorkspace, ConnectedAppRow } from './validators.js'
@@ -160,9 +160,6 @@ const TOOLS_FILE = 'v1'
 /** A file of the app's backend, by its path without the ending. */
 const FILE = /^\w+(?:\/\w+)*$/
 
-/** Who holds every permission of the app in a workspace. */
-const HOLDER_ROLES = ['owner', 'admin']
-
 const vAppView = v.object({ name: v.string(), host: v.union(v.string(), v.null()) })
 const vRedirect = v.object({ host: v.string(), local: v.boolean() })
 const vPermissionView = v.object({ name: v.string(), label: v.string() })
@@ -233,7 +230,8 @@ export function setupAgents(components: AuthorizationComponents, config: AgentsC
   const viewed = (held: readonly string[]): PermissionView[] => permissions.list.filter(({ name }) => held.includes(name)).map(({ name, label }) => ({ name, label }))
 
   /** Of these permissions, the ones someone's role lets them use in a workspace, and so give. A connection has no others, whenever it was allowed: a role that shrinks takes them away at once. */
-  const heldBy = (role: string, asked: readonly string[]): string[] => hasAnyRole(role, HOLDER_ROLES) ? declared(asked, { permissions: names }) : []
+  const heldBy = ({ role, made }: Pick<AgentWorkspace, 'role' | 'made'>, asked: readonly string[]): string[] =>
+    permissionsHeld(role, new Set(made?.permissions), permissions.ranks).filter(name => permissions.has(name) && asked.includes(name))
 
   /** This backend as an assistant sees it: on the app's own address. Read per call, since the variable can change without a deploy. */
   const server = (): AgentServer => {
@@ -272,7 +270,7 @@ export function setupAgents(components: AuthorizationComponents, config: AgentsC
       const { state, codeChallenge, permissions: asked } = checked
       const { id, name, host } = app
       const requestId = await ctx.runMutation(refs.request, { userId, app: { id, name, ...(host ? { host } : {}) }, redirectUri: raw.redirectUri, ...(state === undefined ? {} : { state }), codeChallenge, permissions: asked })
-      return { kind: 'ask', requestId, ...about, permissions: viewed(asked), workspaces: workspaces.map(({ id, name, role }) => ({ id, name, permissions: heldBy(role, asked) })) }
+      return { kind: 'ask', requestId, ...about, permissions: viewed(asked), workspaces: workspaces.map(({ id, name, ...held }) => ({ id, name, permissions: heldBy(held, asked) })) }
     },
   })
 
@@ -285,7 +283,7 @@ export function setupAgents(components: AuthorizationComponents, config: AgentsC
       const workspace = (await ctx.runQuery(refs.workspaces, { userId })).find(({ id }) => id === workspaceId)
       const code = AGENT_SECRETS.code + randomToken()
       // Only what the page showed: a role that grows later adds nothing to what was allowed.
-      const result = await ctx.runMutation(refs.approve, { userId, requestId, workspaceId, permissions: heldBy(workspace?.role ?? '', allowed), codeHash: await sha256Hex(code) })
+      const result = await ctx.runMutation(refs.approve, { userId, requestId, workspaceId, permissions: workspace ? heldBy(workspace, allowed) : [], codeHash: await sha256Hex(code) })
       if (!result.ok) throw approvalRefusal(result.reason)
       return { url: redirectWith(result.redirectUri, { code, state: result.state, iss: server().issuer }) }
     },
@@ -310,7 +308,7 @@ export function setupAgents(components: AuthorizationComponents, config: AgentsC
       const rows = await ctx.runQuery(refs.list, { userId: await callerId(ctx) })
       return {
         address: server().resource,
-        apps: rows.map(({ id, app, workspace, permissions: held, createdAt, lastUsedAt, expiresAt }) => ({ id, app: viewOf(app), workspace: { id: workspace.id, name: workspace.name }, permissions: viewed(heldBy(workspace.role, held)), connectedAt: createdAt, lastUsedAt, expiresAt })),
+        apps: rows.map(({ id, app, workspace, permissions: held, createdAt, lastUsedAt, expiresAt }) => ({ id, app: viewOf(app), workspace: { id: workspace.id, name: workspace.name }, permissions: viewed(heldBy(workspace, held)), connectedAt: createdAt, lastUsedAt, expiresAt })),
       }
     },
   })
@@ -341,8 +339,8 @@ export function setupAgents(components: AuthorizationComponents, config: AgentsC
     return callerOf(found)
   }
 
-  const callerOf = ({ connection, user, workspace: { role, ...workspace } }: Extract<AgentCheck, { ok: true }>): AgentCaller =>
-    ({ kind: 'agent', id: connection.id, name: connection.app.name, workspace, permissions: heldBy(role, connection.permissions), allowable: heldBy(role, names), userId: user.id, userName: user.name })
+  const callerOf = ({ connection, user, workspace: { role, made, ...workspace } }: Extract<AgentCheck, { ok: true }>): AgentCaller =>
+    ({ kind: 'agent', id: connection.id, name: connection.app.name, workspace, permissions: heldBy({ role, made }, connection.permissions), allowable: heldBy({ role, made }, names), userId: user.id, userName: user.name })
 
   /** Spent per person, not per connection: connecting one more assistant gives nobody more calls. */
   const spend: AgentEndpoint['spend'] = async (ctx, { userId }) => {

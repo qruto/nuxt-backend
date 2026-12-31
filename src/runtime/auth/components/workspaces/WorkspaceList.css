@@ -70,7 +70,6 @@
     flex-direction: column;
     gap: 0.3rem;
     font-size: 0.85rem;
-    color: var(--bk-muted);
   }
 
   [data-settings='create'] {

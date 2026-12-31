@@ -2,6 +2,7 @@ import { getFunctionName, type FunctionReference } from 'convex/server'
 import { effectScope, reactive, shallowReactive, shallowRef, watch, type ShallowRef } from 'vue'
 import type { Passkey } from '../auth/utils/auth-session.js'
 import type { WorkspaceInvitation, WorkspaceMember } from '../auth/composables/use-workspace.js'
+import type { WorkspaceRole } from '../../convex/auth/workspace-roles.js'
 
 // The mock itself: its state, its stubs and the registry the aliased modules
 // read it through. Nothing here imports an aliased module, so a Vitest
@@ -35,8 +36,12 @@ export interface BackendMockWorkspace {
   slug: string
   logo?: string | null
   createdAt: number
-  /** The signed-in account's role here. Default: `'owner'`. */
+  /** The signed-in account's role here: a built-in one, or the id of one of `roles`. Default: `'owner'`. */
   role: string
+  /** Everything that role lets the account do, the app's own permissions included (`['strips:write']`). Default: what one of `roles` holds, or what the package lets a built-in role do. */
+  permissions?: string[]
+  /** The roles the workspace made. Default: none. */
+  roles?: WorkspaceRole[]
   /** Everyone in it. Default: the signed-in account alone, with `role`. */
   members?: WorkspaceMember[]
   /** The invitations it has sent and nobody answered. Default: none. */
@@ -51,6 +56,8 @@ export interface BackendMockInvitation extends WorkspaceInvitation {
   workspaceSlug?: string
   /** Default: `'inviter@example.com'`. */
   inviterEmail?: string
+  /** The name of the role, where the workspace made it. Default: `null`, a built-in one. */
+  roleName?: string | null
 }
 
 /**
@@ -76,7 +83,8 @@ export interface BackendMockState {
    * Query results by function name (`'backend:getCredits'`): a value, or a
    * function of the query's arguments. A query with no entry, or whose
    * function returns `undefined`, is still loading. `'backend:getWorkspaces'`
-   * answers from the state above until it has one.
+   * and `'backend:listWorkspaceRoles'` answer from the state above until they
+   * have one.
    */
   queries: Record<string, unknown>
 }

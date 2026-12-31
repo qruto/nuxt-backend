@@ -60,6 +60,8 @@ export const createInvite: PackagedApi['createInvite'] = /* @__PURE__ */ forward
 export const createInviteLink: PackagedApi['createInviteLink'] = /* @__PURE__ */ forward('auth', 'createInviteLink', 'mutation', 'public')
 /** `backend:createPortal`: a public action of billing, with the `billing` key. */
 export const createPortal: PackagedApi['createPortal'] = /* @__PURE__ */ forward('billing', 'createPortal', 'action', 'public', 'billing')
+/** `backend:createWorkspaceRole`: a public mutation of auth. */
+export const createWorkspaceRole: PackagedApi['createWorkspaceRole'] = /* @__PURE__ */ forward('auth', 'createWorkspaceRole', 'mutation', 'public')
 /** `backend:decideAppeal`: a public mutation of admin, with the `admin.reports` key. */
 export const decideAppeal: PackagedApi['decideAppeal'] = /* @__PURE__ */ forward('admin', 'decideAppeal', 'mutation', 'public', 'admin.reports')
 /** `backend:decideReport`: a public mutation of admin, with the `admin.reports` key. */
@@ -68,6 +70,8 @@ export const decideReport: PackagedApi['decideReport'] = /* @__PURE__ */ forward
 export const declineConnection: PackagedApi['declineConnection'] = /* @__PURE__ */ forward('agents', 'declineConnection', 'mutation', 'public', 'agents')
 /** `backend:declineWaitlist`: a public mutation of waitlist. */
 export const declineWaitlist: PackagedApi['declineWaitlist'] = /* @__PURE__ */ forward('waitlist', 'declineWaitlist', 'mutation', 'public')
+/** `backend:deleteWorkspaceRole`: a public mutation of auth. */
+export const deleteWorkspaceRole: PackagedApi['deleteWorkspaceRole'] = /* @__PURE__ */ forward('auth', 'deleteWorkspaceRole', 'mutation', 'public')
 /** `backend:disconnectApp`: a public mutation of agents, with the `agents` key. */
 export const disconnectApp: PackagedApi['disconnectApp'] = /* @__PURE__ */ forward('agents', 'disconnectApp', 'mutation', 'public', 'agents')
 /** `backend:dismissActivation`: a public mutation of events. */
@@ -242,6 +246,8 @@ export const listSignInAlerts: PackagedApi['listSignInAlerts'] = /* @__PURE__ */
 export const listUsageEvents: PackagedApi['listUsageEvents'] = /* @__PURE__ */ forward('billing', 'listUsageEvents', 'action', 'public', 'billing')
 /** `backend:listWorkspaceActivity`: a public query of events. */
 export const listWorkspaceActivity: PackagedApi['listWorkspaceActivity'] = /* @__PURE__ */ forward('events', 'listWorkspaceActivity', 'query', 'public')
+/** `backend:listWorkspaceRoles`: a public query of auth. */
+export const listWorkspaceRoles: PackagedApi['listWorkspaceRoles'] = /* @__PURE__ */ forward('auth', 'listWorkspaceRoles', 'query', 'public')
 /** `backend:markNotificationsRead`: a public mutation of notifications. */
 export const markNotificationsRead: PackagedApi['markNotificationsRead'] = /* @__PURE__ */ forward('notifications', 'markNotificationsRead', 'mutation', 'public')
 /** `backend:noteWaitlist`: a public mutation of waitlist. */
@@ -364,6 +370,8 @@ export const unsubscribePush: PackagedApi['unsubscribePush'] = /* @__PURE__ */ f
 export const updateApiKey: PackagedApi['updateApiKey'] = /* @__PURE__ */ forward('apiKeys', 'updateApiKey', 'mutation', 'public', 'apiKeys')
 /** `backend:updateProfile`: a public mutation of auth. */
 export const updateProfile: PackagedApi['updateProfile'] = /* @__PURE__ */ forward('auth', 'updateProfile', 'mutation', 'public')
+/** `backend:updateWorkspaceRole`: a public mutation of auth. */
+export const updateWorkspaceRole: PackagedApi['updateWorkspaceRole'] = /* @__PURE__ */ forward('auth', 'updateWorkspaceRole', 'mutation', 'public')
 /** `backend:withdraw`: a public action of billing, with the `billing` key. */
 export const withdraw: PackagedApi['withdraw'] = /* @__PURE__ */ forward('billing', 'withdraw', 'action', 'public', 'billing')
 /** `backend:withdrawConsent`: a public mutation of account. */

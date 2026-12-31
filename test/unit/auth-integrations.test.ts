@@ -321,7 +321,7 @@ describe('workspace invitation email', () => {
     const options = buildAuthOptions(fakeDb, { workspaces: { invitationExpiresIn: 3_600_000, sendInvitationEmail: vi.fn() } as never }, { account, ctx: mutationCtx(), email: emailSpy(), onWorkspaceCreated })
     const plugin = orgPluginOptions(options) as unknown as { invitationExpiresIn: number, organizationHooks: { afterCreateOrganization: (data: unknown) => Promise<void> } }
     expect(plugin.invitationExpiresIn).toBe(3600)
-    expect(Object.keys(plugin).sort()).toEqual(['invitationExpiresIn', 'invitationLimit', 'membershipLimit', 'organizationHooks', 'sendInvitationEmail'])
+    expect(Object.keys(plugin).sort()).toEqual(['ac', 'dynamicAccessControl', 'invitationExpiresIn', 'invitationLimit', 'membershipLimit', 'organizationHooks', 'schema', 'sendInvitationEmail'])
     await plugin.organizationHooks.afterCreateOrganization({ organization: { id: 'w1', name: 'Acme', slug: 'acme' }, user: { id: 'u1' } })
     expect(onWorkspaceCreated).toHaveBeenCalledWith(expect.anything(), { workspace: { id: 'w1', name: 'Acme', slug: 'acme' }, userId: 'u1' })
   })
@@ -1017,7 +1017,7 @@ describe('privileged route rate limits', () => {
 })
 
 describe('routes the package turns off', () => {
-  it('turns off code checks that use nothing up, the link routes, and the reset routes a passwordless app never uses', () => {
+  it('turns off code checks that use nothing up, the link routes, the plugin\'s own role routes, and the reset routes a passwordless app never uses', () => {
     expect(disabledRoutes({})).toEqual([
       '/email-otp/check-verification-otp',
       '/send-verification-email',
@@ -1027,6 +1027,11 @@ describe('routes the package turns off', () => {
       '/email-otp/request-password-reset',
       '/forget-password/email-otp',
       '/email-otp/reset-password',
+      '/organization/create-role',
+      '/organization/delete-role',
+      '/organization/list-roles',
+      '/organization/get-role',
+      '/organization/update-role',
     ])
   })
 
@@ -1037,6 +1042,11 @@ describe('routes the package turns off', () => {
       '/verify-email',
       '/delete-user/callback',
       '/change-email',
+      '/organization/create-role',
+      '/organization/delete-role',
+      '/organization/list-roles',
+      '/organization/get-role',
+      '/organization/update-role',
     ])
   })
 

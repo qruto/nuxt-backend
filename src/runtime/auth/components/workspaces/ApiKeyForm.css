@@ -62,8 +62,18 @@
   [data-api-keys='option'] {
     display: flex;
     align-items: baseline;
-    gap: 0.45rem;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.45rem;
     font-size: 0.88rem;
+  }
+
+  [data-api-keys='option'][data-beyond] {
+    color: var(--bk-muted);
+    cursor: not-allowed;
+  }
+
+  [data-api-keys='option-hint'] {
+    font-size: 0.8rem;
   }
 
   [data-api-keys='form-hint'] {

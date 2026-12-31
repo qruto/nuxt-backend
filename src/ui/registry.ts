@@ -115,6 +115,7 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   part({ name: 'WorkspaceList', parent: 'WorkspaceSettings', folder: 'auth/components/workspaces', capability: 'auth' }),
   part({ name: 'WorkspaceMembers', parent: 'WorkspaceSettings', folder: 'auth/components/workspaces', capability: 'auth' }),
   part({ name: 'WorkspaceInviteLink', parent: 'WorkspaceSettings', folder: 'auth/components/workspaces', capability: 'auth' }),
+  part({ name: 'WorkspaceRoles', parent: 'WorkspaceSettings', folder: 'auth/components/workspaces', capability: 'auth' }),
   part({ name: 'WorkspaceBilling', parent: 'WorkspaceSettings', folder: 'billing/components', capability: 'billing' }),
   part({ name: 'WorkspaceCredits', parent: 'WorkspaceSettings', folder: 'billing/components', capability: 'billing' }),
   component({ name: 'AcceptInvitation', folder: 'auth/components/workspaces', capability: 'auth' }),

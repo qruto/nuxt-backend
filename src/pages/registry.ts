@@ -90,7 +90,7 @@ export interface ModulePagesOptions {
   report?: string | false
   /** Passkeys, sessions, account deletion and the account's recent activity (private). Default `/security`. */
   security?: string | false
-  /** Workspace, plan and credit settings, and the workspace's activity for its owners and admins (private). Default `/settings`. */
+  /** Workspace, plan and credit settings, and the workspace's activity for whoever may read it (private). Default `/settings`. */
   settings?: string | false
   /** The subprocessor list (public): each service that processes personal data for the app, what it handles, where, and its agreement. It covers the capabilities the app uses, and is marked "not legal advice". Default `/legal/subprocessors`. */
   subprocessors?: string | false

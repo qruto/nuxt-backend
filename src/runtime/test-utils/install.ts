@@ -9,7 +9,7 @@ import { resetBetterAuthState } from 'nuxt-convex-module/testing'
 import { LAST_SIGN_IN_STATE } from '../auth/utils/last-sign-in.js'
 import { BackendApiKey, beforeApiRead } from '../core/utils/namespace.js'
 import { BACKEND_MODULE, PACKAGED_NAMESPACES } from '../core/utils/packaged-namespaces.js'
-import { workspacesView } from './auth-answers.js'
+import { workspaceRoles, workspacesView } from './auth-answers.js'
 import { startNextVisitAfresh } from './fresh-visit.js'
 import { activeBackendMock, callFunction, internalsOf, readQuery, registry } from './mock.js'
 
@@ -116,6 +116,7 @@ const PROVIDED: Array<[symbol, unknown]> = [[ConvexClientKey, mockClient], [Back
 
 registry.provides = () => Object.fromEntries(PROVIDED)
 registry.queries.set(`${BACKEND_MODULE}:getWorkspaces`, workspacesView)
+registry.queries.set(`${BACKEND_MODULE}:listWorkspaceRoles`, workspaceRoles)
 
 /**
  * Put the mock's client, functions and auth state on `provides`. A client the

@@ -371,6 +371,13 @@
   },
   {
     "addComponent": {
+      "name": "WorkspaceRoles",
+      "export": "default",
+      "filePath": "<src>/runtime/auth/components/workspaces/WorkspaceRoles.vue"
+    }
+  },
+  {
+    "addComponent": {
       "name": "WorkspaceBilling",
       "export": "default",
       "filePath": "<src>/runtime/billing/components/WorkspaceBilling.vue"
@@ -848,6 +855,18 @@
     "addImports": {
       "name": "useWorkspaceInviteLink",
       "from": "<src>/runtime/auth/composables/use-workspace-invite-link"
+    }
+  },
+  {
+    "addImports": {
+      "name": "useWorkspaceRoles",
+      "from": "<src>/runtime/auth/composables/use-workspace-roles"
+    }
+  },
+  {
+    "addImports": {
+      "name": "usePermissions",
+      "from": "<src>/runtime/auth/composables/use-permissions"
     }
   },
   {

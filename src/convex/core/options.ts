@@ -17,7 +17,7 @@ import type { SetupAuditOptions } from '../events/index.js'
 import type { RegisteredDataModel } from './register.js'
 
 /** Sign-in, the `auth` key of `defineBackend`: methods, gates, workspaces. */
-export interface AuthOptions extends Omit<SetupAuthOptions<RegisteredDataModel>, 'paths' | 'email' | 'rateLimiter' | 'audit' | 'account' | 'access' | 'onUserCreated' | 'onWorkspaceCreated' | 'onWorkspaceDeleted' | 'onMemberAdded' | 'onMemberRemoved' | 'ownerChanged' | 'admin'> {
+export interface AuthOptions extends Omit<SetupAuthOptions<RegisteredDataModel>, 'paths' | 'email' | 'rateLimiter' | 'audit' | 'account' | 'access' | 'onUserCreated' | 'onWorkspaceCreated' | 'onWorkspaceDeleted' | 'onMemberAdded' | 'onMemberRemoved' | 'ownerChanged' | 'roles' | 'admin'> {
   /** Better Auth's admin plugin: ban, impersonation, access control. Its administrators are the `admin` key's `adminRoles` and `adminUserIds`. */
   admin?: Omit<NonNullable<AdminPluginOptions>, 'adminRoles' | 'adminUserIds'>
 }

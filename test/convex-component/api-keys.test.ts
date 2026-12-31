@@ -112,7 +112,7 @@ describe('a key', () => {
     const elsewhere = { workspaceId: 'other', id }
     expect(await t.mutation(api.apiKeys.update, { ...elsewhere, name: 'Mine' })).toBeNull()
     expect(await t.mutation(api.apiKeys.revoke, { ...elsewhere, by: 'eve' })).toBeNull()
-    expect(await t.mutation(api.apiKeys.replace, { ...elsewhere, secret: secret('eve'), overlap: 0, by: ada, makerPays: false })).toBeNull()
+    expect(await t.mutation(api.apiKeys.replace, { ...elsewhere, secret: secret('eve'), overlap: 0, by: ada, makerPays: false, withheld: [] })).toBeNull()
     expect(await t.mutation(api.apiKeys.revoke, { workspaceId, id: ada, by: ada })).toBeNull()
     expect(await admit('one')).toEqual({ id, workspaceId })
   })
@@ -132,7 +132,7 @@ describe('the maker of a key', () => {
     await ban(true)
     const by = await grace()
     // However long an overlap is asked, the secret the banned account knows stays shut.
-    await t.mutation(api.apiKeys.replace, { workspaceId, id, secret: secret('two'), overlap: 7 * DAY, by, makerPays: false })
+    await t.mutation(api.apiKeys.replace, { workspaceId, id, secret: secret('two'), overlap: 7 * DAY, by, makerPays: false, withheld: [] })
     expect(await admit('one')).toEqual({ refused: 'expired' })
     expect(await admit('two')).toEqual({ id, workspaceId })
     expect(await caller(id)).toMatchObject({ createdBy: by })
@@ -230,7 +230,7 @@ describe('a replaced secret', () => {
   test('works on until its overlap ends, and the list says so', async () => {
     const id = (await create('old!'))!
     await admit('old!')
-    expect(await t.mutation(api.apiKeys.replace, { workspaceId, id, secret: secret('new!'), overlap: DAY, by: ada, makerPays: false })).toEqual({ name: 'Key old!' })
+    expect(await t.mutation(api.apiKeys.replace, { workspaceId, id, secret: secret('new!'), overlap: DAY, by: ada, makerPays: false, withheld: [] })).toEqual({ name: 'Key old!' })
     expect(await admit('old!')).toEqual({ id, workspaceId })
     expect(await admit('new!')).toEqual({ id, workspaceId })
     expect(await list()).toEqual([expect.objectContaining({ id, end: 'new!', replaced: { end: 'old!', expiresAt: expect.closeTo(Date.now() + DAY, -2), lastUsedAt: expect.any(Number) } })])
@@ -240,10 +240,20 @@ describe('a replaced secret', () => {
     expect((await list())[0]).toMatchObject({ replaced: null })
   })
 
+  test('is nobody\'s who may do less than the key, and the old one works on as it was', async () => {
+    const id = (await create('one', { permissions: ['strips:read', 'strips:write'] }))!
+    const replace = (withheld: string[]) => t.mutation(api.apiKeys.replace, { workspaceId, id, secret: secret('two'), overlap: 0, by: 'eve', makerPays: false, withheld })
+    expect(await replace(['site:close', 'strips:write'])).toEqual({ refused: 'beyond' })
+    expect(await admit('two')).toEqual({ refused: 'unknown' })
+    expect(await admit('one')).toEqual({ id, workspaceId })
+    expect(await caller(id)).toMatchObject({ createdBy: ada })
+    expect(await replace(['site:close'])).toEqual({ name: 'Key one' })
+  })
+
   test('with no overlap, it stops at once, one already running out too', async () => {
     const id = (await create('one'))!
-    await t.mutation(api.apiKeys.replace, { workspaceId, id, secret: secret('two'), overlap: 7 * DAY, by: ada, makerPays: false })
-    await t.mutation(api.apiKeys.replace, { workspaceId, id, secret: secret('three'), overlap: 0, by: ada, makerPays: false })
+    await t.mutation(api.apiKeys.replace, { workspaceId, id, secret: secret('two'), overlap: 7 * DAY, by: ada, makerPays: false, withheld: [] })
+    await t.mutation(api.apiKeys.replace, { workspaceId, id, secret: secret('three'), overlap: 0, by: ada, makerPays: false, withheld: [] })
     expect(await admit('one')).toEqual({ refused: 'expired' })
     expect(await admit('two')).toEqual({ refused: 'expired' })
     expect(await admit('three')).toEqual({ id, workspaceId })
@@ -252,7 +262,7 @@ describe('a replaced secret', () => {
   test('gets a new end with its new secret, and the old one never outlives its own', async () => {
     const id = (await create('one', { expiresAt: Date.now() + DAY }))!
     const expiresAt = Date.now() + 90 * DAY
-    await t.mutation(api.apiKeys.replace, { workspaceId, id, secret: secret('two'), overlap: 7 * DAY, by: ada, expiresAt, makerPays: false })
+    await t.mutation(api.apiKeys.replace, { workspaceId, id, secret: secret('two'), overlap: 7 * DAY, by: ada, expiresAt, makerPays: false, withheld: [] })
     expect((await list())[0]).toMatchObject({ expiresAt })
     vi.advanceTimersByTime(DAY + TICK)
     expect(await admit('one')).toEqual({ refused: 'expired' })
@@ -263,7 +273,7 @@ describe('a replaced secret', () => {
     const id = (await create('secret-0'))!
     await admit('secret-0')
     const used = (await list())[0]!.lastUsedAt
-    for (let made = 1; made <= 12; made++) await t.mutation(api.apiKeys.replace, { workspaceId, id, secret: secret(`secret-${made}`), overlap: DAY, by: ada, makerPays: false })
+    for (let made = 1; made <= 12; made++) await t.mutation(api.apiKeys.replace, { workspaceId, id, secret: secret(`secret-${made}`), overlap: DAY, by: ada, makerPays: false, withheld: [] })
     expect(await count('apiKeySecrets')).toBe(10)
     expect(await admit('secret-0')).toEqual({ refused: 'unknown' })
     expect(await admit('secret-12')).toEqual({ id, workspaceId })
@@ -287,7 +297,7 @@ describe('what is left behind', () => {
     const { id } = (await list())[0]!
     await admit('live')
     const { lastUsedAt } = (await list())[0]!
-    await t.mutation(api.apiKeys.replace, { workspaceId, id, secret: secret('next'), overlap: HOUR, by: ada, makerPays: false })
+    await t.mutation(api.apiKeys.replace, { workspaceId, id, secret: secret('next'), overlap: HOUR, by: ada, makerPays: false, withheld: [] })
     vi.advanceTimersByTime(HOUR + TICK)
     expect(await sweep('apiKeySecrets')).toEqual({ pruned: 1, done: true })
     expect((await list())[0]).toMatchObject({ end: 'next', lastUsedAt })

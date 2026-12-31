@@ -2,6 +2,7 @@ import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { accountOf, isBanned } from './people.js'
+import { madeOf } from './roles.js'
 import {
   AGENT_ACCESS_TTL_MS,
   AGENT_CODE_MEMORY_MS,
@@ -14,7 +15,7 @@ import {
   AGENT_ROTATION_GRACE_MS,
   AGENT_RENEWALS_PER_HOUR,
 } from '../../agents/rules.js'
-import { type AgentAnswer, type AgentApproval, type AgentCheck, type AgentConnection, type AgentTokens, vAgentAnswer, vAgentApp, vAgentApproval, vAgentCheck, vAgentConnection, vAgentTokens, vAgentWorkspace, vConnectedApp } from '../../agents/validators.js'
+import { type AgentAnswer, type AgentApproval, type AgentCheck, type AgentConnection, type AgentTokens, type AgentWorkspace, vAgentAnswer, vAgentApp, vAgentApproval, vAgentCheck, vAgentConnection, vAgentTokens, vAgentWorkspace, vConnectedApp } from '../../agents/validators.js'
 
 /**
  * The AI assistants people connect over MCP: the component's half of the
@@ -48,14 +49,14 @@ const WORKSPACES_MAX = 100
 /** The most connections one call ends when a workspace goes; the rest can't be used either, and expire. */
 const CONNECTIONS_PER_SWEEP = 100
 
-/** The workspace and the person's role there, while they are a member of it now; `null` when they are not, or it is gone. */
-async function memberWorkspace(ctx: QueryCtx, userId: string, workspaceId: string): Promise<Doc<'organization'> & { role: string } | null> {
+/** The workspace, the person's role there and what it holds where the workspace made it, while they are a member of it now; `null` when they are not, or it is gone. */
+async function memberWorkspace(ctx: QueryCtx, userId: string, workspaceId: string): Promise<Doc<'organization'> & Pick<AgentWorkspace, 'role' | 'made'> | null> {
   const id = ctx.db.normalizeId('organization', workspaceId)
   const [workspace, member] = await Promise.all([
     id ? ctx.db.get('organization', id) : null,
     ctx.db.query('member').withIndex('organizationId_userId', q => q.eq('organizationId', workspaceId).eq('userId', userId)).first(),
   ])
-  return member && workspace && { ...workspace, role: member.role }
+  return member && workspace && { ...workspace, role: member.role, made: await madeOf(ctx, workspaceId, member.role) }
 }
 
 const connectionOf = ({ _id, userId, workspaceId, app, permissions }: Doc<'agentConnections'>): AgentConnection =>
@@ -80,7 +81,7 @@ export const workspaces = query({
     const rows = await Promise.all(members.map(async ({ organizationId, role }) => {
       const id = ctx.db.normalizeId('organization', organizationId)
       const workspace = id && await ctx.db.get('organization', id)
-      return workspace && { id: workspace._id, name: workspace.name, role }
+      return workspace && { id: workspace._id, name: workspace.name, role, made: await madeOf(ctx, organizationId, role) }
     }))
     return rows.filter(row => row !== null)
   },
@@ -263,7 +264,7 @@ async function standing(ctx: QueryCtx, connection: Doc<'agentConnections'>, now:
     ok: true,
     connection: connectionOf(connection),
     user: { id: user._id, name: user.name },
-    workspace: { id: workspace._id, slug: workspace.slug, name: workspace.name, role: workspace.role },
+    workspace: { id: workspace._id, slug: workspace.slug, name: workspace.name, role: workspace.role, made: workspace.made },
     touch: now - connection.lastUsedAt >= AGENT_LAST_USED_GRANULARITY_MS,
   }
 }
@@ -322,7 +323,7 @@ export const list = query({
     const listed = await Promise.all(rows.map(async ({ _id, app, workspaceId, permissions, createdAt, lastUsedAt, expiresAt }) => {
       const workspace = expiresAt > now ? await memberWorkspace(ctx, userId, workspaceId) : null
       // One whose workspace the person left can do nothing: it is not connected any more.
-      return workspace && { id: _id, app, workspace: { id: workspaceId, name: workspace.name, role: workspace.role }, permissions, createdAt, lastUsedAt, expiresAt }
+      return workspace && { id: _id, app, workspace: { id: workspaceId, name: workspace.name, role: workspace.role, made: workspace.made }, permissions, createdAt, lastUsedAt, expiresAt }
     }))
     return listed.filter(row => row !== null)
   },

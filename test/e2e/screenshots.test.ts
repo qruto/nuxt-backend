@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createPage, setup, url } from '@nuxt/test-utils/e2e'
 import type { NuxtConfig } from '@nuxt/schema'
+import { OWN_GRANTABLE } from '../../src/convex/core/roles'
 import { BACKEND_PAGE_DEFS, resolvedBackendPages } from '../../src/pages'
 import type { BackendAppConfigInput } from '../../src/runtime/config'
 import { browserOptions, engine } from './helpers/browser'
@@ -36,9 +37,13 @@ const SIDE = { id: 'org_labs', name: 'Acme Labs', slug: 'acme-labs', logo: null,
 const WORKSPACE = { id: 'org_acme', name: 'Acme', slug: 'acme', logo: null, createdAt: Date.parse('2026-01-01') }
 const MEMBERS = [
   { id: 'member_1', userId: USER.id, role: 'owner', joinedAt: Date.parse('2026-01-01'), name: USER.name, email: USER.email, image: null },
-  { id: 'member_2', userId: 'user_grace', role: 'member', joinedAt: Date.parse('2026-02-01'), name: 'Grace Hopper', email: 'grace@example.com', image: null },
+  { id: 'member_2', userId: 'user_grace', role: 'role-bookkeeper', joinedAt: Date.parse('2026-02-01'), name: 'Grace Hopper', email: 'grace@example.com', image: null },
 ]
 const INVITATION = { id: 'inv_2', workspaceId: 'org_acme', email: 'linus@example.com', role: 'admin', inviterId: USER.id, expiresAt: Date.parse('2099-01-01') }
+// The roles it made, and what a role may hold.
+const ROLES = [{ id: 'role-bookkeeper', name: 'Bookkeeper', permissions: ['invoices:read', 'invoices:write', 'billing:manage'], members: 1, invitations: 0 }, { id: 'role-auditor', name: 'Auditor', permissions: ['invoices:read'], members: 0, invitations: 0 }]
+const APP_PERMISSIONS = [{ name: 'invoices:read', label: 'Read invoices', role: 'member' }, { name: 'invoices:write', label: 'Create and change invoices', role: 'admin' }]
+const PERMISSIONS = [...APP_PERMISSIONS, ...OWN_GRANTABLE]
 // Its invite link, as its owner and as whoever holds it read it.
 const INVITE_TOKEN = 'org_acme.kq3v9x7m2c5b8n1z4a6s0dfghj'
 
@@ -72,6 +77,7 @@ const stub = await startConvexStub({
   handlers: {
     'backend:getAuthUser': () => USER,
     'backend:listAdminWorkspaces': () => [{ id: WORKSPACE.id, name: WORKSPACE.name, slug: WORKSPACE.slug, role: 'owner', active: true }, { id: SIDE.id, name: SIDE.name, slug: SIDE.slug, role: 'member', active: false }],
+    'backend:listWorkspaceRoles': () => ({ roles: ROLES, permissions: PERMISSIONS, assignable: ['member', 'admin', ...ROLES.map(({ id }) => id)], max: 20 }),
     'backend:getInviteLink': () => ({ state: 'active', token: INVITE_TOKEN, uses: 3, maxUses: 50, expiresAt: Date.parse('2099-01-01'), createdBy: USER.id }),
     'backend:previewInviteLink': () => ({ status: 'valid', workspace: { id: 'org_studio', name: 'Grace Studio', logo: null }, member: false }),
     'backend:listSessions': () => [{ id: SESSION.id, userAgent: SESSION.userAgent, createdAt: Date.parse(SESSION.createdAt), updatedAt: Date.parse(SESSION.updatedAt), expiresAt: Date.parse(SESSION.expiresAt), current: true }],
@@ -100,7 +106,7 @@ const stub = await startConvexStub({
     'backend:getCredits': () => ({ meters: [{ key: 'credits', name: 'credits', balance: 120, creditedUnits: 500, consumedUnits: 380 }] }),
     'backend:getFeatures': () => ({ features: [] }),
     'backend:listGifts': () => [],
-    'backend:getWorkspaces': () => ({ workspaces: [{ ...WORKSPACE, role: 'owner' }, { ...SIDE, role: 'owner' }], current: { id: WORKSPACE.id, members: MEMBERS, invitations: [INVITATION] }, received: [] }),
+    'backend:getWorkspaces': () => ({ workspaces: [{ ...WORKSPACE, role: 'owner', roleName: null, permissions: [...PERMISSIONS.map(({ name }) => name), 'workspace:transfer'] }, { ...SIDE, role: 'member', roleName: null, permissions: ['invoices:read'] }], current: { id: WORKSPACE.id, members: MEMBERS, invitations: [INVITATION] }, received: [] }),
     // The workspace's owner: the pages show the buttons a billing manager gets.
     'backend:getBilling': () => billingRead({ owned: [{ pack: 'export4k', name: 'Export in 4K', since: Date.parse('2026-03-01') }], covered: { plans: [], packs: ['export4k'] } }),
     // An assistant whose site proves its name asks to work for the person, who connected two before.
@@ -129,13 +135,14 @@ const stub = await startConvexStub({
       continueCursor: '',
     }),
     // The workspace's API keys: one at work, one whose secret was replaced, one that ended.
-    'backend:listPermissions': () => [{ name: 'invoices:read', label: 'Read invoices' }, { name: 'invoices:write', label: 'Create and change invoices' }],
+    'backend:listPermissions': () => APP_PERMISSIONS.map(({ name, label }) => ({ name, label })),
     'backend:listApiKeys': () => ({
       keys: [
         { ...API_KEY, id: 'key_1', name: 'Website', permissions: ['invoices:read'], start: 'acme_live_9fK2xQ', end: 'Zb41', lastUsedAt: Date.parse('2026-06-30') },
         { ...API_KEY, id: 'key_2', name: 'Bookkeeping', permissions: ['invoices:read', 'invoices:write'], start: 'acme_live_Tc7mRa', end: 'p0Ws', monthlyCredits: 500, spent: 120, replaced: { end: 'Hq8d', expiresAt: Date.parse('2099-01-02'), lastUsedAt: Date.parse('2026-06-29') } },
         { ...API_KEY, id: 'key_3', name: 'Import of the old invoices', permissions: ['invoices:write'], start: 'acme_live_Lw3nVe', end: 'x7Gy', status: 'revoked', revokedAt: Date.parse('2026-06-15') },
       ],
+      assignable: APP_PERMISSIONS.map(({ name }) => name),
       max: 50,
       maxDays: 365,
       credits: true,

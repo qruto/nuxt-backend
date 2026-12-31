@@ -1,10 +1,8 @@
 import type { FunctionReference } from 'convex/server'
 import { addMonths, trialPassDays } from './catalog.js'
-import { BILLING_MANAGER_ROLES } from '../core/constants.js'
 import { resolveBackendPaths } from '../core/paths.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
-import { hasAnyRole } from '../core/policy.js'
 import { sha256Hex } from '../core/tokens.js'
 import { passProductOf } from './catalog-keys.js'
 import type { BillingContext } from './context.js'
@@ -155,17 +153,15 @@ export function createPasses(
     await restart(ctx, entityId)
   }
 
-  /** The people who manage an entity's billing, with the address each is written to. */
+  /** The people who manage an entity's billing, 100 at most, with the address each is written to. */
   const managersOf = async (ctx: RunQueryCtx, entityId: string): Promise<Manager[]> => {
     const findOne = components.backend.adapter.findOne as FunctionReference<'query', 'internal'>
     const userEmail = async (userId: string): Promise<Manager | null> => {
       const user = await ctx.runQuery(findOne, { model: 'user', where: [{ field: '_id', value: userId }] }) as { email?: string, banned?: boolean } | null
       return user?.email && !user.banned ? { userId, email: user.email.toLowerCase() } : null
     }
-    if (billTo === 'user') return [await userEmail(entityId)].filter((manager): manager is Manager => manager !== null)
-    const findMany = components.backend.adapter.findMany as FunctionReference<'query', 'internal'>
-    const page = await ctx.runQuery(findMany, { model: 'member', where: [{ field: 'organizationId', value: entityId }], paginationOpts: { cursor: null, numItems: 100 } }) as { page: Array<{ userId: string, role: string }> }
-    const found = await Promise.all(page.page.filter(member => hasAnyRole(member.role, BILLING_MANAGER_ROLES)).map(member => userEmail(member.userId)))
+    const holders = billTo === 'user' ? [entityId] : await ctx.runQuery(components.backend.roles.holders, { workspaceId: entityId, permission: 'billing:manage', most: 100 })
+    const found = await Promise.all(holders.map(userEmail))
     return found.filter((manager): manager is Manager => manager !== null)
   }
 

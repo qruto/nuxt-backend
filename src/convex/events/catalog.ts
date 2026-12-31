@@ -19,7 +19,7 @@ export type EventFieldType = 'string' | 'string?' | 'string[]' | 'string[]?' | '
  * - `account`: about one account (`subjectId`), read by that account and the
  *   app's administrators;
  * - `workspace`: inside one workspace (`entityId`), read by the account it is
- *   about, the workspace's owners and admins, and the app's administrators;
+ *   about, whoever may read the workspace's activity, and the app's administrators;
  * - `entity`: about a billing entity, which is a workspace (`entityId`, read
  *   like a workspace's event) or, with `billTo: 'user'`, an account billed on
  *   its own (`subjectId`, read like an account's event).
@@ -164,14 +164,14 @@ export const BACKEND_EVENTS = {
     scope: 'workspace',
     data: { maxUses: NUMBER },
     channels: [],
-    description: 'An owner or an admin made the workspace\'s invite link, which lets `maxUses` people in; the one before it stopped working. The link itself is not kept.',
+    description: 'Someone who manages the members made the workspace\'s invite link, which lets `maxUses` people in; the one before it stopped working. The link itself is not kept.',
     recordedBy: '`backend:createInviteLink`',
   },
   'workspace.invite_link_revoked': {
     scope: 'workspace',
     data: {},
     channels: [],
-    description: 'An owner or an admin closed the workspace\'s invite link. One that closes because a member was taken out records the removal alone.',
+    description: 'Someone who manages the members closed the workspace\'s invite link. One that closes because a member was taken out records the removal alone.',
     recordedBy: '`backend:revokeInviteLink`',
   },
   'workspace.transferred': {
@@ -215,6 +215,27 @@ export const BACKEND_EVENTS = {
     channels: ['in-app'],
     description: 'The account\'s role in the workspace became `role`. A change to the role it already held records nothing.',
     recordedBy: '`/organization/update-member-role`',
+  },
+  'workspace.role_created': {
+    scope: 'workspace',
+    data: { role: STRING, permissions: 'string[]' },
+    channels: [],
+    description: 'The workspace made a role of its own: `role` is its name, `permissions` what its holders may do, and `targetId` its id.',
+    recordedBy: '`backend:createWorkspaceRole`',
+  },
+  'workspace.role_updated': {
+    scope: 'workspace',
+    data: { role: STRING, permissions: 'string[]' },
+    channels: [],
+    description: 'A role the workspace made was renamed, or lets its holders do something else: `role` and `permissions` are what it became. `targetId` is the role.',
+    recordedBy: '`backend:updateWorkspaceRole`',
+  },
+  'workspace.role_deleted': {
+    scope: 'workspace',
+    data: { role: STRING },
+    channels: [],
+    description: 'A role the workspace made, which nobody had any more, was deleted. `role` is the name it had.',
+    recordedBy: '`backend:deleteWorkspaceRole`',
   },
 
   // ── API keys ──────────────────────────────────────────────────────────

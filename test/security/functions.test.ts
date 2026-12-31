@@ -36,7 +36,7 @@ const SPENDS = Symbol.for('nuxt-backend.spends')
 
 const ACCESS = ['public', 'user', 'member', 'admin', 'internal']
 /** Every key a policy may carry (`Policy` in src/convex/core/policy.ts). */
-const POLICY_KEYS = new Set(['access', 'entity', 'feature', 'recentSignIn', 'roles', 'sensitive'])
+const POLICY_KEYS = new Set(['access', 'entity', 'feature', 'permission', 'recentSignIn', 'sensitive'])
 
 /**
  * The `user` and `member` writes that spend no `write`, each by its
@@ -124,7 +124,7 @@ const breaks = {
   },
 }
 
-/** Who the probes' registry says a function is for, in the policy's words: `authed` and `manage` are signed-in callers (`user`, or `member` with roles), as S12 counts them. The policies themselves are held to the registry by test/unit/packaged-policies.test.ts. */
+/** Who the probes' registry says a function is for, in the policy's words: `authed` and `manage` are signed-in callers (`user`, or `member` with a permission), as S12 counts them. The policies themselves are held to the registry by test/unit/packaged-policies.test.ts. */
 function probeAccess(path: string): string | undefined {
   const access = (POLICIES[path] ?? OPT_IN_POLICIES[path])?.access
   return access === 'authed' || access === 'manage' ? 'user' : access

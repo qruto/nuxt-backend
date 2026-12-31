@@ -42,6 +42,7 @@
     "LimitsOptions",
     "MutationEndpointOptions",
     "Permission",
+    "PermissionDefinition",
     "PermissionDefinitions",
     "Policy",
     "ProgramCaller",

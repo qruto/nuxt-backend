@@ -9,8 +9,8 @@ import GateQuota from './GateQuota.vue'
 /**
  * Renders its content only for the people every check on it admits. It
  * checks for a sign-in (`signed-in`), an app-wide role (`role`), a workspace
- * or role in it (`workspace`), a plan's feature (`feature`) or room on a
- * quota (`quota`, `amount`). Any check also asks for a sign-in, so a
+ * (`workspace`), what the person may do in it (`permission`), a plan's
+ * feature (`feature`) or room on a quota (`quota`, `amount`). Any check also asks for a sign-in, so a
  * signed-out visitor gets the `fallback`. Exactly one slot renders: the
  * content, `fallback` when a check fails, `loading` until the checks have
  * loaded in the browser, or `error` when one couldn't be read. To write your
@@ -48,8 +48,10 @@ const props = withDefaults(defineProps<{
   signedIn?: boolean
   /** An app-wide role, or several: any one passes. */
   role?: string | string[]
-  /** `true`: the session has an active workspace. A built-in role or a list (`'owner'`, `['owner', 'admin']`): the person holds one of them there. */
-  workspace?: boolean | string | string[]
+  /** The session has an active workspace, which the content receives. */
+  workspace?: boolean
+  /** What the person's role in the active workspace lets them do (`strips:write`, `billing:manage`), or several: any one passes. */
+  permission?: string | string[]
   /** A feature of the active workspace's plan, by its catalog key, or several: any one passes. */
   feature?: string | string[]
   /** A quota of the plan, by its catalog key: passes while it has room for `amount` more. */
@@ -60,7 +62,7 @@ const props = withDefaults(defineProps<{
   name?: string
   /** Copy for the quota's sentence, over `appConfig.backend.labels.quota` and the translations. */
   labels?: LabelOverrides<BackendLabels['quota']>
-}>(), { signedIn: false, role: undefined, workspace: undefined, feature: undefined, quota: undefined, amount: 1, name: undefined, labels: undefined })
+}>(), { signedIn: false, role: undefined, workspace: false, permission: undefined, feature: undefined, quota: undefined, amount: 1, name: undefined, labels: undefined })
 defineEmits({})
 const slots = defineSlots<GateSlots>()
 
@@ -68,11 +70,12 @@ const slots = defineSlots<GateSlots>()
 // gate loads until it arrives. One the parent never binds names no check,
 // so a role gate never reads the plan.
 const bound = new Set(Object.keys(getCurrentInstance()?.vnode.props ?? {}).map(camelize))
-const check = <K extends 'signedIn' | 'role' | 'workspace' | 'feature' | 'quota'>(key: K) => (bound.has(key) ? () => props[key] : undefined)
+const check = <K extends 'signedIn' | 'role' | 'workspace' | 'permission' | 'feature' | 'quota'>(key: K) => (bound.has(key) ? () => props[key] : undefined)
 const gate = useGate({
   signedIn: check('signedIn'),
   role: check('role'),
   workspace: check('workspace'),
+  permission: check('permission'),
   feature: check('feature'),
   quota: check('quota'),
   amount: () => props.amount,

@@ -57,6 +57,7 @@ import type * as rateLimiter_lib from "../rateLimiter/lib.js";
 import type * as records from "../records.js";
 import type * as referrals from "../referrals.js";
 import type * as reports from "../reports.js";
+import type * as roles from "../roles.js";
 import type * as signingKeys from "../signingKeys.js";
 import type * as slugs from "../slugs.js";
 import type * as storage from "../storage.js";
@@ -129,6 +130,7 @@ const fullApi: ApiFromModules<{
   records: typeof records;
   referrals: typeof referrals;
   reports: typeof reports;
+  roles: typeof roles;
   signingKeys: typeof signingKeys;
   slugs: typeof slugs;
   storage: typeof storage;

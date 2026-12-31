@@ -6,7 +6,7 @@
  * - `public`: anyone, signed in or not;
  * - `authed`: any signed-in account, acting on its own;
  * - `member`: a member of the active workspace, read fresh, not from the token;
- * - `manage`: a member who manages the workspace's billing (owner or admin);
+ * - `manage`: a member whose role lets them do it: the workspace's billing, its people, its roles, its trail;
  * - `admin`: the app-wide admin role, read fresh.
  */
 export type Access = 'public' | 'authed' | 'member' | 'manage' | 'admin'

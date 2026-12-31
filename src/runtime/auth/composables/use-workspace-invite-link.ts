@@ -32,8 +32,8 @@ export interface UseWorkspaceInviteLinkReturn {
   /**
    * The active workspace's link, live: `none` before one is made, `active`,
    * `expired` or `used-up` with how many joined of how many, `off` in an app
-   * without invite links. `null` for anyone but the workspace's owners and
-   * admins, `undefined` while it is read.
+   * without invite links. `null` for anyone whose role doesn't
+   * manage the members, `undefined` while it is read.
    */
   link: ComputedRef<InviteLink | null | undefined>
   /** The address to share, `<origin>/join#<token>`, while the link is `active`; else `null`. */
@@ -58,7 +58,7 @@ export interface UseWorkspaceInviteLinkReturn {
 }
 
 /**
- * The active workspace's invite link, for its owners and admins. It is one
+ * The active workspace's invite link, for whoever manages its members. It is one
  * address to share. Anyone who opens it can join as a member, until it
  * expires or its places are taken. It opens the packaged `/join` page. The
  * token is in the address's fragment, so no server logs it. Removing a

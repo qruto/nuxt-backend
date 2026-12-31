@@ -214,6 +214,8 @@ export interface BillingComponents {
      * orders, checkouts and usage, as the app reads them.
      */
     records: ComponentApi['records']
+    /** Who may manage a workspace's billing, whichever role gives it. */
+    roles: ComponentApi['roles']
     /** The credit ledger of those providers: grants, their lapse and their reversal. */
     ledger: ComponentApi['ledger']
     /** The packs billing entities own for good: a feature or a plan one payment bought. */
@@ -267,7 +269,7 @@ export interface BillingEntity {
  *
  * - `access: 'member'` — any member of the workspace that pays: reading
  *   the plan, the features, the credits and the usage, and spending credits;
- * - `access: 'manage'` — its owner or an admin, the billing managers:
+ * - `access: 'manage'` — the billing managers, who hold `billing:manage` there:
  *   checkout, the portal, the plan's lifecycle, orders and invoices.
  *
  * Membership and the workspace role are read fresh from the member table
@@ -390,8 +392,8 @@ export interface SetupBillingConfig {
    * individual user (`'user'`, for B2C apps without shared billing). With
    * `'workspace'` the entity is a workspace, and every call checks the
    * caller's membership and role in it, read fresh from the member table:
-   * members read and spend, its owner and admins also buy and manage (see
-   * {@link BillingAccessRule}). With `'user'` the caller manages their own
+   * members read and spend, whoever's role holds `billing:manage` (its owner
+   * and admins do) also buys and manages (see {@link BillingAccessRule}). With `'user'` the caller manages their own
    * billing, or whatever entity your `resolveEntity` returns for them.
    */
   billTo?: 'workspace' | 'user'

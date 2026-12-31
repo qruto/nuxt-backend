@@ -168,7 +168,7 @@ describe('useWorkspace against real Better Auth', () => {
     const workspace = inScope(() => useWorkspace())
 
     const created = await workspace.create({ name: 'Acme', slug: 'acme' })
-    expect(created).toEqual({ id: expect.any(String), name: 'Acme', slug: 'acme', logo: null, createdAt: expect.any(Number), role: 'owner' })
+    expect(created).toEqual({ id: expect.any(String), name: 'Acme', slug: 'acme', logo: null, createdAt: expect.any(Number) })
     const invitation = await workspace.invite({ email: 'grace@acme.dev', workspaceId: created.id })
     expect(invitation).toEqual({ id: expect.any(String), workspaceId: created.id, email: 'grace@acme.dev', role: 'member', expiresAt: expect.any(Number), inviterId: expect.any(String) })
   })

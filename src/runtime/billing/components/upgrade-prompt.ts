@@ -20,7 +20,7 @@ export interface UpgradePromptSlotContext {
   /** Where the action goes: the pricing page, on that plan (`?plan=<key>`) or else that pack (`?pack=<key>`) when there is one. */
   href: string
   /**
-   * Whether the person may buy a plan: a workspace's owner or admin, anyone
+   * Whether the person may buy a plan: whoever manages a workspace's billing, anyone
    * with `billTo: 'user'`, and a visitor who is signed out. A member who
    * manages no billing is asked to ask one who does instead.
    */

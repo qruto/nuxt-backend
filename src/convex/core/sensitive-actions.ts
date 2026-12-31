@@ -195,6 +195,12 @@ const ROWS = {
   '/organization/remove-member': STEP_UP,
   '/organization/update-member-role': STEP_UP,
   '/organization/delete': STEP_UP,
+  // Off: a workspace's roles are made by the package's own functions, below.
+  '/organization/create-role': OWN,
+  '/organization/update-role': OWN,
+  '/organization/delete-role': OWN,
+  '/organization/get-role': VISIT,
+  '/organization/list-roles': VISIT,
 
   // The workspace's invite link lets people in as an invitation does, so making one asks for as much.
   'backend:createInviteLink': { ...STEP_UP, limit: WRITE },
@@ -203,6 +209,12 @@ const ROWS = {
   // Joining is the person's own to do.
   'backend:joinWorkspace': { ...OWN, limit: WRITE },
   'backend:transferWorkspace': { ...STEP_UP, limit: WRITE },
+
+  // A role is what everyone who has it may do: making one or changing what it holds asks as giving one does.
+  'backend:createWorkspaceRole': { ...STEP_UP, limit: WRITE },
+  'backend:updateWorkspaceRole': { ...STEP_UP, limit: WRITE },
+  // One nobody has: nobody loses anything by it.
+  'backend:deleteWorkspaceRole': { ...OWN, limit: WRITE },
 
   // ── Administration ─────────────────────────────────────────────────────
   // Every administrator route spends the per-caller `admin` limit, but the

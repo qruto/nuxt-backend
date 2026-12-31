@@ -12,8 +12,14 @@ export const authPolicies: Record<string, Policy> = {
   'backend:listSessions': { access: 'authed' },
   'backend:revokeSession': { access: 'authed', owned: true, impersonation: 'refused' },
   'backend:listSignInAlerts': { access: 'authed' },
+  // Their workspaces, what they may do in each, and who is in the active one: no arguments, nobody else's.
   'backend:getWorkspaces': { access: 'authed' },
-  // A workspace's invite link and its transfer: its owners' and admins', of the workspace they are active in.
+  // The roles a workspace makes: any member reads them, whoever manages the roles writes them.
+  'backend:listWorkspaceRoles': { access: 'member' },
+  'backend:createWorkspaceRole': { access: 'manage', impersonation: 'refused', recentSignIn: true },
+  'backend:updateWorkspaceRole': { access: 'manage', impersonation: 'refused', recentSignIn: true },
+  'backend:deleteWorkspaceRole': { access: 'manage', impersonation: 'refused' },
+  // A workspace's invite link and its transfer: whoever manages its members, and its owner, of the workspace they are active in.
   'backend:getInviteLink': { access: 'manage', impersonation: 'refused' },
   'backend:createInviteLink': { access: 'manage', impersonation: 'refused', recentSignIn: true },
   'backend:revokeInviteLink': { access: 'manage' },

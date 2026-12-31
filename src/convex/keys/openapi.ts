@@ -65,7 +65,7 @@ const problemAnswer = (description: string, headers?: JsonObject): JsonObject =>
 
 /** What every endpoint shares: the key, the refusals and the `Idempotency-Key`. */
 const COMPONENTS: JsonObject = {
-  securitySchemes: { apiKey: { type: 'http', scheme: 'bearer', description: 'An API key of a workspace, which its owners and admins make in the app\'s settings.' } },
+  securitySchemes: { apiKey: { type: 'http', scheme: 'bearer', description: 'An API key of a workspace, which the people who manage its keys make in the app\'s settings.' } },
   parameters: {
     IdempotencyKey: {
       name: 'Idempotency-Key',

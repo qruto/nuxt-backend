@@ -4,7 +4,9 @@ import type { Doc } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { normalizeLocale } from '../../core/locale.js'
 import { administratorActs, nameReader, partyOf } from './parties.js'
+import { holdersOf } from './roles.js'
 import { vMarkedRead, vNotificationChannel as vChannel, vNotificationParty as vParty, vStoredNotification, vUnreadCount } from '../../email/notifications/validators.js'
+import type { OwnPermission } from '../../core/roles.js'
 import { type EventRow, isBackendEventType } from '../../events/catalog.js'
 import { logBackend } from '../../core/log.js'
 import {
@@ -134,28 +136,9 @@ export const CHANNEL_GATES: Array<ChannelGate<MutationCtx>> = [choices]
 
 // ── Who an event is for ───────────────────────────────────────────────────
 
-/** The roles that manage a workspace's billing. */
-const MANAGER_ROLES = ['owner', 'admin']
-
-/**
- * The owners and admins of a workspace, up to the most one event notifies.
- * Each role's own range of the member index, so the read stays the same
- * size however many members the workspace has, and a member joining never
- * conflicts with it. A range holds the role alone and a role list that
- * starts with it (`admin,member`); the package writes one role.
- */
-async function managersOf(ctx: MutationCtx, workspaceId: string): Promise<string[]> {
-  const managers = new Set<string>()
-  for (const role of MANAGER_ROLES) {
-    const members = await ctx.db.query('member')
-      .withIndex('organizationId_role', q => q.eq('organizationId', workspaceId).gte('role', role).lt('role', `${role}-`))
-      .take(NOTIFICATION_RECIPIENTS_MAX)
-    for (const member of members) {
-      if (member.role.split(',').some(held => held.trim() === role)) managers.add(member.userId)
-    }
-  }
-  return [...managers].slice(0, NOTIFICATION_RECIPIENTS_MAX)
-}
+/** The members of a workspace who may do one thing there, up to the most one event notifies. */
+const holdersIn = (ctx: MutationCtx, workspaceId: string, permission: OwnPermission): Promise<string[]> =>
+  holdersOf(ctx, workspaceId, permission, NOTIFICATION_RECIPIENTS_MAX)
 
 /** Who invited: the sender of the invitation an id names, or the maker of the invite link it names, with the workspace. */
 async function invitedBy(ctx: MutationCtx, targetId: string): Promise<{ userId: string, workspaceId: string } | null> {
@@ -177,14 +160,14 @@ async function inviterOf(ctx: MutationCtx, targetId: string | undefined): Promis
 }
 
 /** Who a kind notifies for one event. */
-async function recipientsOf(ctx: MutationCtx, kind: Pick<NotificationKind, 'audience'>, event: EventRow): Promise<string[]> {
+async function recipientsOf(ctx: MutationCtx, kind: Pick<NotificationKind, 'audience' | 'permission'>, event: EventRow): Promise<string[]> {
   switch (kind.audience) {
     case 'inviter': {
-      // An invitation the event does not name (one made outside the invitation flow), or whose inviter is no longer a member, tells the workspace's managers instead.
+      // An invitation the event does not name (one made outside the invitation flow), or whose inviter is no longer a member, tells whoever manages its members instead.
       const inviters = await inviterOf(ctx, event.targetId)
-      return inviters.length > 0 ? inviters : event.entityId ? managersOf(ctx, event.entityId) : []
+      return inviters.length > 0 ? inviters : event.entityId ? holdersIn(ctx, event.entityId, 'members:manage') : []
     }
-    case 'entity': return event.entityId ? managersOf(ctx, event.entityId) : event.subjectId ? [event.subjectId] : []
+    case 'entity': return event.entityId ? holdersIn(ctx, event.entityId, kind.permission ?? 'billing:manage') : event.subjectId ? [event.subjectId] : []
     default: return event.subjectId ? [event.subjectId] : []
   }
 }
@@ -195,12 +178,12 @@ function kindOf(type: string): NotificationKind | undefined {
 }
 
 /** What an event becomes, for its channels and its link: a package kind's own, else the plan the app's `notify` made. */
-function planOf(type: string, plan: NotificationPlan | undefined): { audience: NotificationKind['audience'], skipSelf: boolean, channels: NotificationChannel[], link: string | null } | null {
+function planOf(type: string, plan: NotificationPlan | undefined): Pick<NotificationKind, 'audience' | 'permission'> & { skipSelf: boolean, channels: NotificationChannel[], link: string | null } | null {
   if (isBackendEventType(type)) {
     const kind = kindOf(type)
     if (!kind) return null
     const channels = notificationChannels(type, declaredChannels(type))
-    return channels.length > 0 ? { audience: kind.audience, skipSelf: kind.skipSelf === true, channels, link: null } : null
+    return channels.length > 0 ? { audience: kind.audience, permission: kind.permission, skipSelf: kind.skipSelf === true, channels, link: null } : null
   }
   return plan && plan.channels.length > 0 ? { audience: 'subject', skipSelf: false, channels: plan.channels, link: plan.link && isAppPath(plan.link) ? plan.link : null } : null
 }

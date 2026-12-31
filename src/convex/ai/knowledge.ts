@@ -81,7 +81,7 @@ export interface Knowledge {
   add: RegisteredMutation<'public', { title: string, text?: string, storageId?: string, key?: string }, Promise<string>>
   /** Search the active workspace's documents for `{ query, limit? }`. */
   search: RegisteredAction<'public', { query: string, limit?: number }, Promise<{ passages: KnowledgePassage[] }>>
-  /** Remove a document: the member who added it, or the workspace's owners and admins. */
+  /** Remove a document: the member who added it, or whoever manages the workspace's billing. */
   remove: RegisteredMutation<'public', { documentId: string }, Promise<null>>
   /** The embedding `add` schedules, by this name next to itself. Internal. */
   embed: RegisteredAction<'internal', Record<string, unknown>, Promise<null>>
@@ -275,7 +275,7 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
       }
     }
 
-    /** Who may take a document away, by `remove` or by adding another under its key: the member who added it, and the workspace's owners and admins. */
+    /** Who may take a document away, by `remove` or by adding another under its key: the member who added it, and whoever manages the workspace's billing. */
     const requireRemover = async (ctx: MutationCtx, caller: { userId: string }, addedBy: string): Promise<void> => {
       if (addedBy !== caller.userId) await billing.requireEntity(ctx as never, { access: 'manage', impersonation: 'refused' })
     }

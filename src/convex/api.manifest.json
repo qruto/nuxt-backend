@@ -270,11 +270,8 @@
       "returns": "771ba7d85a28bfd4",
       "policy": {
         "access": "member",
-        "recentSignIn": true,
-        "roles": [
-          "owner",
-          "admin"
-        ]
+        "permission": "api-keys:manage",
+        "recentSignIn": true
       },
       "needs": "apiKeys"
     },
@@ -326,11 +323,8 @@
       "returns": "2ad1fb4496cad98a",
       "policy": {
         "access": "member",
-        "recentSignIn": true,
-        "roles": [
-          "owner",
-          "admin"
-        ]
+        "permission": "members:manage",
+        "recentSignIn": true
       }
     },
     {
@@ -346,6 +340,19 @@
         "sensitive": true
       },
       "needs": "billing"
+    },
+    {
+      "name": "createWorkspaceRole",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "5a0064521fb620f9",
+      "returns": "8b114161049d5d20",
+      "policy": {
+        "access": "member",
+        "permission": "roles:manage",
+        "recentSignIn": true
+      }
     },
     {
       "name": "decideAppeal",
@@ -396,6 +403,19 @@
       "policy": {
         "access": "admin",
         "recentSignIn": true
+      }
+    },
+    {
+      "name": "deleteWorkspaceRole",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "permission": "roles:manage",
+        "sensitive": true
       }
     },
     {
@@ -675,7 +695,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "3b83ee450a3cde21",
-      "returns": "864c7e5fcbd24321",
+      "returns": "967f705e46184693",
       "policy": {
         "access": "admin"
       }
@@ -708,7 +728,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "654ee45f2e2e313e",
-      "returns": "f4431e31be2ab13f",
+      "returns": "35d530ef655a5359",
       "policy": {
         "access": "admin"
       }
@@ -877,10 +897,7 @@
       "returns": "69981ddf95cf4e2a",
       "policy": {
         "access": "member",
-        "roles": [
-          "owner",
-          "admin"
-        ],
+        "permission": "members:manage",
         "sensitive": true
       }
     },
@@ -1090,7 +1107,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "d7781c475f2726f3",
+      "returns": "f8280b89b43710fb",
       "policy": {
         "access": "user"
       }
@@ -1296,13 +1313,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "78b3c65c14c1602b",
+      "returns": "eb42a445a8fc8131",
       "policy": {
         "access": "member",
-        "roles": [
-          "owner",
-          "admin"
-        ]
+        "permission": "api-keys:manage"
       },
       "needs": "apiKeys"
     },
@@ -1423,10 +1437,18 @@
       "returns": "1c76b3007aa46e0c",
       "policy": {
         "access": "member",
-        "roles": [
-          "owner",
-          "admin"
-        ]
+        "permission": "workspace:activity"
+      }
+    },
+    {
+      "name": "listWorkspaceRoles",
+      "domain": "auth",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "f4e4a071d8bc0c9d",
+      "policy": {
+        "access": "member"
       }
     },
     {
@@ -1595,11 +1617,8 @@
       "returns": "771ba7d85a28bfd4",
       "policy": {
         "access": "member",
-        "recentSignIn": true,
-        "roles": [
-          "owner",
-          "admin"
-        ]
+        "permission": "api-keys:manage",
+        "recentSignIn": true
       },
       "needs": "apiKeys"
     },
@@ -1727,10 +1746,7 @@
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "member",
-        "roles": [
-          "owner",
-          "admin"
-        ],
+        "permission": "api-keys:manage",
         "sensitive": true
       },
       "needs": "apiKeys"
@@ -1756,10 +1772,7 @@
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "member",
-        "roles": [
-          "owner",
-          "admin"
-        ]
+        "permission": "members:manage"
       }
     },
     {
@@ -2099,10 +2112,8 @@
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "member",
-        "recentSignIn": true,
-        "roles": [
-          "owner"
-        ]
+        "permission": "workspace:transfer",
+        "recentSignIn": true
       }
     },
     {
@@ -2163,11 +2174,8 @@
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "member",
-        "recentSignIn": true,
-        "roles": [
-          "owner",
-          "admin"
-        ]
+        "permission": "api-keys:manage",
+        "recentSignIn": true
       },
       "needs": "apiKeys"
     },
@@ -2180,6 +2188,19 @@
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "user"
+      }
+    },
+    {
+      "name": "updateWorkspaceRole",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "ca44c15a17ed9c50",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "permission": "roles:manage",
+        "recentSignIn": true
       }
     },
     {

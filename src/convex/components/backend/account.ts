@@ -258,6 +258,7 @@ export const ERASURE_PARTICIPANTS = {
     for (const organizationId of deleted) {
       await budget.remove(ctx, 'member', () => ctx.db.query('member').withIndex('organizationId', q => q.eq('organizationId', organizationId)).take(budget.left))
       await budget.remove(ctx, 'invitation', () => ctx.db.query('invitation').withIndex('organizationId', q => q.eq('organizationId', organizationId)).take(budget.left))
+      await budget.remove(ctx, 'organizationRole', () => ctx.db.query('organizationRole').withIndex('organizationId_role', q => q.eq('organizationId', organizationId)).take(budget.left))
       await budget.remove(ctx, 'workspaceInviteLinks', () => ctx.db.query('workspaceInviteLinks').withIndex('workspaceId', q => q.eq('workspaceId', organizationId)).take(budget.left))
       await budget.remove(ctx, 'auditEvents', () => ctx.db.query('auditEvents').withIndex('entityId_at', q => q.eq('entityId', organizationId)).take(budget.left))
       if (budget.spent) return true

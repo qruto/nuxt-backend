@@ -26,7 +26,7 @@ export const vAdminUserPage = v.object({ page: v.array(vAdminUser), isDone: v.bo
 /** One account, with its workspaces, its devices and what admitted it. */
 export const vAdminUserDetail = v.object({
   user: vAdminUser,
-  workspaces: v.array(v.object({ workspaceId: v.string(), name: v.string(), slug: v.string(), role: v.string(), joinedAt: v.number() })),
+  workspaces: v.array(v.object({ workspaceId: v.string(), name: v.string(), slug: v.string(), role: v.string(), roleName: v.union(v.string(), v.null()), joinedAt: v.number() })),
   sessions: v.array(v.object({ id: v.string(), userAgent: v.union(v.string(), v.null()), createdAt: v.number(), updatedAt: v.number(), expiresAt: v.number(), impersonated: v.boolean() })),
   truncated: v.boolean(),
   ticket: v.union(v.object({ kind: v.string(), label: v.optional(v.string()) }), v.null()),
@@ -41,8 +41,8 @@ export const vAdminWorkspacePage = v.object({ page: v.array(vAdminWorkspace), is
 /** One workspace, with its members and its pending invitations. */
 export const vAdminWorkspaceDetail = v.object({
   workspace: vAdminWorkspace,
-  members: v.array(v.object({ userId: v.string(), name: v.string(), email: v.string(), role: v.string(), administrator: v.boolean(), banned: v.boolean(), joinedAt: v.number() })),
-  invitations: v.array(v.object({ id: v.string(), email: v.string(), role: v.string(), expiresAt: v.number() })),
+  members: v.array(v.object({ userId: v.string(), name: v.string(), email: v.string(), role: v.string(), roleName: v.union(v.string(), v.null()), administrator: v.boolean(), banned: v.boolean(), joinedAt: v.number() })),
+  invitations: v.array(v.object({ id: v.string(), email: v.string(), role: v.string(), roleName: v.union(v.string(), v.null()), expiresAt: v.number() })),
   truncated: v.boolean(),
 })
 

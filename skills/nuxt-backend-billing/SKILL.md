@@ -92,8 +92,9 @@ holds the rules every change follows. Gifts, promotions, plan passes and the can
 
 ## Who may buy
 
-- Only the owner and admins of a workspace check out, open the portal, change the plan and read invoices. Any member
-  reads the plan and spends credits. An administrator visiting an account can't spend or buy.
+- Only people whose role holds `billing:manage` (the owner, admins, a role the workspace made for it)
+  check out, open the portal, change the plan and read invoices. Any member reads the plan and spends credits. An
+  administrator visiting an account can't spend or buy.
 - In a page, `useBilling().canManage`. In a function,
   `backend.billing.requireEntity(ctx, { access: 'manage', impersonation: 'refused' })`.
 - Decide `billTo` before launch: a later change leaves every plan and balance behind.

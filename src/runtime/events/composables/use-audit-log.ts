@@ -14,7 +14,7 @@ export type { AuditEntry, AuditParty } from '../../../convex/events/index'
 /**
  * Whose activity to read:
  * - `mine`: what happened to the signed-in account, and in it;
- * - `workspace`: everything in the active workspace, for its owners and admins;
+ * - `workspace`: everything in the active workspace, for whoever has `workspace:activity` there;
  * - `all`: every event, for the app's administrators.
  */
 export type AuditScope = 'mine' | 'workspace' | 'all'
@@ -79,21 +79,21 @@ const MAX_LIMIT = 100
 const QUERIES = { mine: 'listActivity', workspace: 'listWorkspaceActivity', all: 'listAdminActivity' } as const satisfies Record<AuditScope, keyof AuditLogApi>
 
 /**
- * Why a person's scope answered `null`: the workspace's trail is for its
- * owners and admins (`forbidden`, reason `workspace_role`); the account's
+ * Why a person's scope answered `null`: the workspace's trail takes the
+ * `workspace:activity` permission (`forbidden`, reason `permission`); the account's
  * own answers `null` only signed out, which reads as no error. The
  * administrators' scope refuses in words on its own.
  */
 const NULL_REFUSALS: Partial<Record<AuditScope, () => BackendError>> = {
-  workspace: () => failureOf(backendError('forbidden', { reason: 'workspace_role' })),
+  workspace: () => failureOf(backendError('forbidden', { reason: 'permission' })),
 }
 
 /**
  * The activity trail, a page at a time, for an account, a workspace or the
  * whole app. The signed-in account's own trail has its sign-ins, passkeys,
  * email and session changes, workspaces joined and an administrator's
- * actions on it. Owners and admins read the active workspace's, and
- * administrators read every event. Each page is a live query over
+ * actions on it. Whoever has `workspace:activity` reads the active
+ * workspace's, and administrators read every event. Each page is a live query over
  * `backend/backend.ts`. Older pages are read by a cursor, so they hold still
  * while new events arrive at the top of the first.
  *

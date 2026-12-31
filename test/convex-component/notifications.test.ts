@@ -170,6 +170,23 @@ describe('a package kind', () => {
     expect(await inbox(member)).toEqual([])
   })
 
+  test('tells whoever\'s role holds what the news is about, one the workspace made too, and nobody else', async () => {
+    const workspaceId = await seedWorkspace(t, { name: 'Acme' })
+    const made = async (role: string, permissions: string[]) => {
+      await t.mutation(components.backend.adapter.create, { input: { model: 'organizationRole', data: { organizationId: workspaceId, role, name: role, permissions, permission: '{}', createdAt: Date.now() } } } as never)
+      return asUser(t, { workspace: workspaceId, workspaceRole: role })
+    }
+    const accountant = await made('role-accountant', ['billing:manage'])
+    const integrator = await made('role-integrator', ['api-keys:manage'])
+    const editor = await made('role-editor', ['members:manage'])
+    await t.mutation(recordRef, { event: { type: 'billing.credits_low', actor: null, entityId: workspaceId, data: { balance: 10, threshold: 20 } } })
+    await t.mutation(recordRef, { event: { type: 'api_key.ending', actor: null, entityId: workspaceId, targetId: 'k1', data: { label: 'Zapier', days: 3 } } })
+    const heard = async (person: Parameters<typeof inbox>[0]) => (await inbox(person))?.map(({ type }) => type)
+    expect(await heard(accountant)).toEqual(['billing.credits_low'])
+    expect(await heard(integrator)).toEqual(['api_key.ending'])
+    expect(await heard(editor)).toEqual([])
+  })
+
   test('tells a billing entity\'s owners and admins, and an account billed on its own', async () => {
     const workspaceId = await seedWorkspace(t, { name: 'Acme' })
     const owner = await asUser(t, { workspace: workspaceId, workspaceRole: 'owner' })

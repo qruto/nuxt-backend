@@ -4,7 +4,9 @@ import type { UseBillingReturn } from '../../../billing/composables/use-billing'
 import type { UseCreditsReturn } from '../../../billing/composables/use-credits'
 import type { UseLabelsReturn } from '../../../core/composables/use-labels'
 import type { UseWorkspaceReturn, Workspace } from '../../composables/use-workspace'
+import type { UsePermissionsReturn } from '../../composables/use-permissions'
 import type { UseWorkspaceInviteLinkReturn } from '../../composables/use-workspace-invite-link'
+import type { UseWorkspaceRolesReturn } from '../../composables/use-workspace-roles'
 import type { SettingsMessage } from '../../utils/settings-message'
 import type { CreditPack } from '../../../config'
 import type { BillingSection, CancelPlanOptions, PlanState } from '../../../billing/components/workspace-billing'
@@ -14,12 +16,16 @@ export type { CancelPlanOptions, PlanState } from '../../../billing/components/w
 export type { SettingsMessage } from '../../utils/settings-message'
 export type { MembersActions } from './workspace-members'
 
-export type WorkspaceSettingsSection = 'workspaces' | 'members' | 'billing' | 'credits'
+export type WorkspaceSettingsSection = 'workspaces' | 'members' | 'roles' | 'billing' | 'credits'
 
 export interface WorkspaceSettingsSlotContext extends MembersActions {
   workspace: UseWorkspaceReturn
   /** The active workspace's invite link, read while the members section shows. */
   inviteLink: UseWorkspaceInviteLinkReturn
+  /** What the person may do in the active workspace. */
+  permissions: UsePermissionsReturn
+  /** The roles the active workspace made, read while the members or the roles section shows. */
+  roles: UseWorkspaceRolesReturn
   billing: UseBillingReturn
   credits: UseCreditsReturn
   /** The packs to top up with: the credit packs of `appConfig.backend.billing.packs`, else every one on sale. */
@@ -75,6 +81,8 @@ export interface WorkspaceSettingsSlots {
   create: (context: WorkspaceSettingsSlotContext) => unknown
   /** The whole members section: who is in the workspace, inviting by email and by link, handing it over and leaving it. */
   members: (context: WorkspaceSettingsSlotContext) => unknown
+  /** The whole roles section, for whoever manages the roles: the ones the workspace made, and the form that makes or changes one. */
+  roles: (context: WorkspaceSettingsSlotContext) => unknown
   /** The whole plan section: the plan's state and its action, what it includes, and cancelling it. */
   billing: (context: WorkspaceSettingsSlotContext) => unknown
   /** The whole credits section. */

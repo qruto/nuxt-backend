@@ -9,10 +9,11 @@ import { useApiKeySettings } from '../../composables/use-api-key-settings'
 import type { ApiKeySettingsSlots } from './api-key-settings'
 
 /**
- * The active workspace's API keys, for its owners and admins: what each key
+ * The active workspace's API keys, for whoever manages them: what each key
  * may do, when it was last used and when it ends, and the forms that make a
- * key, change it, give it a new secret and turn it off. A new secret shows
- * once, until the person closes it (`ApiKeySecret`). It renders nothing for
+ * key, change it, give it a new secret and turn it off. Nobody gives a key
+ * more than their own role holds. A new secret shows once, until the person
+ * closes it (`ApiKeySecret`). It renders nothing for
  * a member who may not manage the keys, so a page can mount it for everyone.
  * To write your own markup, use `useApiKeySettings` with a
  * `<ReauthenticateDialog>` beside it.

@@ -139,7 +139,7 @@ describe('making a key', () => {
     const { id, secret } = await newKey({ name: '  Zapier ', permissions: ['strips:write', 'strips:read'] })
     expect(secret).toMatch(/^panels_test_[0-9A-Za-z]{49}$/)
     const list = await ada.query(api.listApiKeys, {})
-    expect(list).toMatchObject({ max: 50, maxDays: 365, credits: false })
+    expect(list).toMatchObject({ max: 50, maxDays: 365, credits: false, assignable: ['strips:read', 'strips:write'] })
     expect(list.keys).toEqual([{
       id, name: 'Zapier', permissions: ['strips:read', 'strips:write'], status: 'active', start: secret.slice(0, 16), end: secret.slice(-4), creator: 'Ada',
       createdAt: expect.any(Number), expiresAt: expect.any(Number), revokedAt: null, lastUsedAt: null, monthlyCredits: null, spent: 0, replaced: null,
@@ -148,14 +148,14 @@ describe('making a key', () => {
     expect(JSON.stringify(list)).not.toContain(secret)
   })
 
-  test('is for owners and admins of the active workspace, in person, with a recent sign-in', async () => {
+  test('is for whoever manages the keys of the active workspace, in person, with a recent sign-in', async () => {
     const workspace = ada.workspaceId!
     const member = await asUser(t, { workspace, workspaceRole: 'member' })
     const admin = await asUser(t, { workspace, workspaceRole: 'admin' })
     const visitor = await asUser(t, { workspace, workspaceRole: 'admin', impersonatedBy: ada.userId })
     const yesterday = await asUser(t, { workspace, workspaceRole: 'admin', signedInAt: Date.now() - DAY })
     expect(await newKey({}, admin)).toMatchObject({ secret: expect.any(String) })
-    expect(await refusal(newKey({}, member))).toMatchObject({ code: 'forbidden', reason: 'workspace_role' })
+    expect(await refusal(newKey({}, member))).toMatchObject({ code: 'forbidden', reason: 'permission' })
     expect(await refusal(newKey({}, visitor))).toMatchObject({ code: 'forbidden', reason: 'impersonating' })
     expect(await refusal(newKey({}, yesterday))).toMatchObject({ code: 'reauthentication_required' })
     expect(await refusal(t.action(api.createApiKey, { name: 'x', permissions: ['strips:read'], days: 1 }))).toMatchObject({ code: 'unauthenticated' })
@@ -189,6 +189,49 @@ describe('making a key', () => {
     expect(await refusal(ada.action(api.replaceApiKey, { id, overlap: 'none', days: 30 }))).toMatchObject({ code: 'rate_limited' })
     // Turning one off still works.
     await ada.mutation(api.revokeApiKey, { id })
+  })
+})
+
+describe('someone who manages the keys and may do little else', () => {
+  /** A member with a role the workspace made: the keys, and reading strips. */
+  const integrator = async () => {
+    const { id } = await ada.mutation(api.createWorkspaceRole, { name: 'Integrator', permissions: ['strips:read', 'api-keys:manage'] })
+    return asUser(t, { workspace: ada.workspaceId!, workspaceRole: id, name: 'Linus' })
+  }
+  const beyond = { code: 'forbidden', reason: 'beyond_own_role' }
+
+  test('makes a key that does what they may, and none that does more', async () => {
+    const linus = await integrator()
+    expect((await linus.query(api.listApiKeys, {})).assignable).toEqual(['strips:read'])
+    expect(await refusal(newKey({}, linus))).toMatchObject(beyond)
+    expect(await listed()).toEqual([])
+    const { secret } = await newKey({ permissions: ['strips:read'] }, linus)
+    expect((await ask(t, secret, '/strips')).status).toBe(200)
+  })
+
+  test('never reads the secret of a key that does more, nor adds to one', async () => {
+    const linus = await integrator()
+    const { id, secret } = await newKey()
+    expect(await refusal(linus.action(api.replaceApiKey, { id, overlap: 'none', days: 30 }))).toMatchObject(beyond)
+    expect((await ask(t, secret, '/strips')).status).toBe(200)
+    // They may rename it, take away from it and turn it off.
+    await linus.mutation(api.updateApiKey, { id, name: 'Shop', permissions: ['strips:read', 'strips:write'] })
+    await linus.mutation(api.updateApiKey, { id, permissions: ['strips:read'] })
+    expect(await refusal(linus.mutation(api.updateApiKey, { id, name: 'Mine', permissions: ['strips:read', 'strips:write'] }))).toMatchObject(beyond)
+    expect(await listed()).toMatchObject([{ name: 'Shop', permissions: ['strips:read'] }])
+    expect(await linus.action(api.replaceApiKey, { id, overlap: 'none', days: 30 })).toMatchObject({ id })
+    const { id: other } = await newKey({ name: 'Make' })
+    await linus.mutation(api.revokeApiKey, { id: other })
+    expect((await listed()).find((key: any) => key.id === other)).toMatchObject({ status: 'revoked' })
+  })
+
+  test('loses the keys with the role', async () => {
+    const linus = await integrator()
+    const { id, permissions } = (await ada.query(api.listWorkspaceRoles, {})).roles[0]
+    expect(permissions).toEqual(['strips:read', 'api-keys:manage'])
+    await ada.mutation(api.updateWorkspaceRole, { id, name: 'Reader', permissions: ['strips:read'] })
+    expect(await linus.query(api.listApiKeys, {})).toBeNull()
+    expect(await refusal(newKey({ permissions: ['strips:read'] }, linus))).toMatchObject({ code: 'forbidden', reason: 'permission' })
   })
 })
 

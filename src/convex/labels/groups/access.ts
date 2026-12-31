@@ -9,8 +9,10 @@ const ACCESS_LABELS = {
   title: 'You don\'t have access to this page',
   // An app-wide role or permission the page asks for, or a 403 of the app's own.
   message: 'Your account doesn\'t have the access this page needs. Ask an administrator if you need it.',
-  // A role in the active workspace.
-  messageWorkspace: 'Your role in this workspace doesn\'t include this page. Switch to another workspace, or ask its owner for access.',
+  // A page for a workspace's members, opened by someone who is in none.
+  messageWorkspace: 'This page is for the members of a workspace. Open one of your workspaces first.',
+  // What the person's role in the active workspace doesn't let them do.
+  messagePermission: 'Your role in this workspace doesn\'t include this page. Switch to another workspace, or ask its owner for access.',
   messageBanned: 'This account is banned.',
   signedInAs: 'Signed in as {email}.',
   home: 'Go to the home page',

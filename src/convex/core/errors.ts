@@ -22,7 +22,7 @@ const personMessage = v.optional(v.string())
  *
  * - `unauthenticated` — nobody is signed in, or the session is gone.
  * - `forbidden` — signed in, but not allowed; `reason` says why (`banned`,
- *   `role`, `permission`, `not_member`, `workspace_role`, `admin_only`,
+ *   `role`, `permission`, `not_member`, `beyond_own_role`, `admin_only`,
  *   `not_owner`, `impersonating`, `admin_target`,
  *   `sign_in_refused`, `already_subscribed`, `already_owned`,
  *   `not_billing_manager`, `gift_refused`,

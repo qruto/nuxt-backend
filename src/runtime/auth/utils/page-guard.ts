@@ -10,6 +10,7 @@ import { getBackendError } from '../../core/utils/backend-error'
 import { useApiNamespace } from '../../core/utils/namespace'
 import { grantsFeature } from '../../../convex/billing/catalog.js'
 import type { ConvexBetterAuthEvent } from 'nuxt-convex-module/better-auth/server'
+import type { WorkspacesView } from '../../../convex/auth/types'
 import type { AccessDeniedData, PageAccessRules } from './access-rules'
 import { accessDenial, accessDeniedError, type AccessSubject, hiddenPageError, isHidden, unavailableError } from './page-access'
 import { isRecoverySession } from './recovery-session'
@@ -54,17 +55,10 @@ export function tokenClaims(token: string): Record<string, unknown> {
   }
 }
 
-/** The role an active-member answer names, or `null` without an active workspace. */
-function memberRole(member: unknown): string | null {
-  const role = (member as { role?: unknown } | null | undefined)?.role
-  return typeof role === 'string' && role ? role : null
-}
-
 /**
  * What a failed auth request says about the person: `null` for a refusal
- * (no session, no active workspace), which is an answer. No answer, a
- * failure of the server's own or a rate limit says nothing about them, so
- * it throws the 503.
+ * (no session), which is an answer. No answer, a failure of the server's own
+ * or a rate limit says nothing about them, so it throws the 503.
  */
 function refusal(error: unknown): null {
   const status = (error as { status?: unknown } | null | undefined)?.status
@@ -72,8 +66,8 @@ function refusal(error: unknown): null {
   throw unavailableError(error)
 }
 
-/** What a failed features read says: `null` for the deployment's own refusal (billing is off), and the 503 for anything else. */
-function featuresRefusal(error: unknown): null {
+/** What a failed read says: `null` for the deployment's own refusal (billing is off), and the 503 for anything else. */
+function readRefusal(error: unknown): null {
   if (getBackendError(error)) return null
   throw unavailableError(error)
 }
@@ -81,43 +75,67 @@ function featuresRefusal(error: unknown): null {
 /** Whether a request's cookies hold a session's, whatever its prefix. */
 const SESSION_COOKIE = /session_token=/
 
-/** The features read: the plan's benefits of the caller's billing entity, the active workspace by default; `null` for a caller it does not know. */
-type FeaturesQuery = FunctionReference<'query', 'public', Record<string, never>, { benefits?: Array<{ metadata?: Record<string, unknown> }> } | null>
+/** A read of the caller's own, with no arguments; `null` for a caller it does not know. */
+type OwnQuery<T> = FunctionReference<'query', 'public', Record<string, never>, T | null>
+
+/** The plan's benefits of the caller's billing entity, the active workspace by default. */
+type Features = { benefits?: Array<{ metadata?: Record<string, unknown> }> }
+
+/** What the guard reads from the deployment, as the person. */
+export interface GuardQueries {
+  features: OwnQuery<Features>
+  workspaces: OwnQuery<WorkspacesView>
+}
 
 /**
- * The read where the provided `api` has no `billing` namespace (billing is
- * off in `backend.ts`, or nothing is provided yet): the packaged
- * `backend:getFeatures`, which refuses while billing is off, so a feature
- * grants nothing.
+ * The reads where the provided `api` has no such namespace (billing is off
+ * in `backend.ts`, or nothing is provided yet): the packaged ones. A read
+ * the deployment refuses grants nothing.
  */
-const PACKAGED_FEATURES = makeFunctionReference<'query', Record<string, never>, { benefits?: Array<{ metadata?: Record<string, unknown> }> } | null>('backend:getFeatures')
+const PACKAGED: GuardQueries = {
+  features: makeFunctionReference<'query', Record<string, never>, Features | null>('backend:getFeatures'),
+  workspaces: makeFunctionReference<'query', Record<string, never>, WorkspacesView | null>('backend:getWorkspaces'),
+}
 
 /**
- * The features read `useFeatures` reads: the `billing` namespace of the
- * provided `api`, which is `api.backend` once `backend.ts` sets `billing`.
+ * The reads `useFeatures` and `usePermissions` read: the `billing` and
+ * `auth` namespaces of the provided `api`.
  *
  * @internal
  */
-export function featuresQuery(nuxtApp: NuxtApp): FeaturesQuery {
-  return nuxtApp.vueApp.runWithContext(() => useApiNamespace<{ getFeatures?: FeaturesQuery }>('billing')?.getFeatures) ?? PACKAGED_FEATURES
+export function guardQueries(nuxtApp: NuxtApp): GuardQueries {
+  return nuxtApp.vueApp.runWithContext(() => ({
+    features: useApiNamespace<{ getFeatures?: GuardQueries['features'] }>('billing')?.getFeatures ?? PACKAGED.features,
+    workspaces: useApiNamespace<{ getWorkspaces?: GuardQueries['workspaces'] }>('auth')?.getWorkspaces ?? PACKAGED.workspaces,
+  }))
 }
 
 /** Whether a features answer grants `feature`; nothing read grants nothing. */
-function granted(features: { benefits?: Array<{ metadata?: Record<string, unknown> }> } | null | undefined, feature: string): boolean {
+function granted(features: Features | null, feature: string): boolean {
   return features?.benefits?.some(benefit => grantsFeature(benefit as never, feature)) ?? false
+}
+
+/** The checks that ask the deployment, as the person: one it refuses passes nobody, one it does not answer throws the 503. */
+function deploymentChecks(queries: GuardQueries, ask: <T>(query: OwnQuery<T>) => Promise<T | null>): Pick<AccessSubject, 'permissions' | 'hasFeature'> {
+  return {
+    permissions: async () => {
+      const view = await ask(queries.workspaces).catch(readRefusal)
+      return view?.workspaces.find(({ id }) => id === view.current?.id)?.permissions ?? null
+    },
+    hasFeature: async feature => granted(await ask(queries.features).catch(readRefusal), feature),
+  }
 }
 
 /**
  * The signed-in person on a server render, or `null` when signed out or with
  * no request to read: the token the SSR plugin fetched for this request,
- * the active workspace's member row from the auth server, asked through the
- * app's auth route with the request's cookies, and the plan's features from
+ * and what they may do in the active workspace and its plan's features, from
  * the deployment as the person. Whatever the backend does not answer throws
  * the 503; a missing setting, which waiting does not cure, its own error.
  *
  * @internal
  */
-export async function serverSubject(context: PageGuardContext, features: FeaturesQuery = PACKAGED_FEATURES): Promise<AccessSubject | null> {
+export async function serverSubject(context: PageGuardContext, queries: GuardQueries = PACKAGED): Promise<AccessSubject | null> {
   if (!context.event) return null
   const { convexBetterAuthNuxt } = await import('nuxt-convex-module/better-auth/server')
   const auth = convexBetterAuthNuxt(context.event)
@@ -136,19 +154,18 @@ export async function serverSubject(context: PageGuardContext, features: Feature
     role: appRole(claims),
     administrator: isAdministratorSession(claims),
     banned: claims.banned === true,
-    workspaceRole: async () => memberRole(await context.fetch(`${context.authRoute}/organization/get-active-member`).catch(refusal)),
-    hasFeature: async feature => granted(await auth.fetchAuthQuery(features, {}).catch(featuresRefusal), feature),
+    ...deploymentChecks(queries, query => auth.fetchAuthQuery(query, {})),
   }
 }
 
 /**
  * The signed-in person in the browser, or `null` once the session settled
- * signed out: the session the auth client holds, the active workspace's
- * member row, asked fresh, and the plan's features, read once the
- * deployment knows the session (a read before that would answer for no one).
- * Whatever the backend does not answer throws the 503, as on the server.
+ * signed out: the session the auth client holds, and what the deployment
+ * answers for them, asked fresh once it knows the session (a read before
+ * that would answer for no one). Whatever the backend does not answer throws
+ * the 503, as on the server.
  */
-async function clientSubject(nuxtApp: NuxtApp, features: FeaturesQuery): Promise<AccessSubject | null> {
+async function clientSubject(nuxtApp: NuxtApp, queries: GuardQueries): Promise<AccessSubject | null> {
   // The auth client's own answer, as the base module's guard waits for: the
   // client loads on first use, and a visit that began signed out settles its
   // session without asking, so a sign-in made in another tab since would
@@ -175,15 +192,11 @@ async function clientSubject(nuxtApp: NuxtApp, features: FeaturesQuery): Promise
     role: appRole(user),
     administrator: isAdministratorSession(user),
     banned: user.banned === true,
-    workspaceRole: async () => {
-      const { data, error } = await client.organization.getActiveMember().catch((thrown: unknown) => ({ data: null, error: thrown }))
-      return memberRole(error ? refusal(error) : data)
-    },
-    hasFeature: async (feature) => {
-      const { client, state } = nuxtApp.vueApp.runWithContext(() => ({ client: useConvex(), state: inject(ConvexAuthStateKey, null) }))
+    ...deploymentChecks(queries, async (query) => {
+      const { convex, state } = nuxtApp.vueApp.runWithContext(() => ({ convex: useConvex(), state: inject(ConvexAuthStateKey, null) }))
       if (state) await until(state.isLoading).toBe(false)
-      return granted(await client.query(features, {}).catch(featuresRefusal), feature)
-    },
+      return convex.query(query, {})
+    }),
   }
 }
 
@@ -199,8 +212,8 @@ export async function guardPage(nuxtApp: NuxtApp, to: RouteLocationNormalized, r
   const path = shareablePath(to)
   const hidden = isHidden(rules)
   try {
-    const features = featuresQuery(nuxtApp)
-    const subject = import.meta.server ? await serverSubject(context, features) : await clientSubject(nuxtApp, features)
+    const queries = guardQueries(nuxtApp)
+    const subject = import.meta.server ? await serverSubject(context, queries) : await clientSubject(nuxtApp, queries)
     if (!subject) {
       if (to.path === context.loginPath) return undefined
       if (hidden) return hiddenPageError(to.fullPath)

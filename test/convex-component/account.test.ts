@@ -302,6 +302,7 @@ describe('the erasure sweep', () => {
       await ctx.db.insert('inboundMessages', { emailId: 'em_9', route: 'workspace', to: 'acme@in.example.com', from: 'client@example.com', replyTo: [], subject: 'Hello', attachments: [], receivedAt: now, workspaceId: shared })
       await ctx.db.insert('flagOverrides', { key: 'beta', override: { workspaces: [shared, personal] }, updatedAt: now })
       await ctx.db.insert('files', { storageId: await ctx.storage.store(new Blob(['x'])), userId: stays, workspaceId: shared, holder: shared, contentType: 'text/plain', status: 'ready', size: 1, createdAt: now } as never)
+      for (const organizationId of [shared, personal]) await ctx.db.insert('organizationRole', { organizationId, role: `role-${organizationId}`, name: 'Editor', permissions: ['strips:publish'], permission: '{}', createdAt: now })
     })
     const before = await everything()
     expect(await erase({ workspaceId: shared })).toEqual({ deleted: [shared], left: [] })
@@ -314,6 +315,7 @@ describe('the erasure sweep', () => {
       // What a member's own AI calls cost stays with the member, under the id of whoever paid.
       if (!['billingDeletions', 'aiCosts'].includes(table)) expect(JSON.stringify(rows), `${table} still names the workspace`).not.toContain(shared)
     }
+    expect(after.organizationRole).toEqual([expect.objectContaining({ organizationId: personal, name: 'Editor' })])
     // Its members keep their accounts, their own workspaces and what is theirs.
     for (const table of ['user', 'session', 'passkey', 'consents', 'contactMessages', 'accountExports', 'accountDeletions'] as const) expect(after[table], table).toEqual(before[table])
     expect(after.member!.map(row => (row as { userId: string }).userId)).toEqual([gone, gone])
@@ -610,6 +612,14 @@ describe('the erasure sweep', () => {
     // A gift the account bought that its friend claimed: the friend's account and workspace stay theirs.
     await root.run(ctx => ctx.db.insert('billingGifts', { recipientEmail: 'claimed@example.com', purchaserUserId: seeded.gone, purchaserEmail: GONE, purchaserName: 'Gone', productIds: ['p'], message: 'Claimed', status: 'claimed', claimingUserId: seeded.stays, claimingEntityId: 'entity-stays', claimedByUserId: seeded.stays, claimedEntityId: 'entity-stays', createdAt: Date.now() }))
     await root.run(ctx => ctx.db.patch('user', seeded.gone, { passkeyOnly: true, recoveryCodeHash: 'hash-of-its-recovery-code' }))
+    // A role the shared workspace made, which the account has there and an invitation of its own gives.
+    await root.run(async (ctx) => {
+      await ctx.db.insert('organizationRole', { organizationId: seeded.shared, role: 'role-made', name: 'Editor', permissions: ['strips:publish'], permission: '{}', createdAt: Date.now() })
+      const holds = (await ctx.db.query('member').collect()).find(row => row.organizationId === seeded.shared && row.userId === seeded.gone)!
+      const gives = (await ctx.db.query('invitation').collect()).find(row => row.inviterId === seeded.gone)!
+      await ctx.db.patch('member', holds._id, { role: 'role-made' })
+      await ctx.db.patch('invitation', gives._id, { role: 'role-made' })
+    })
     // The row an account's last pruned device leaves: nothing to export.
     await root.run(async ctx => ctx.db.insert('knownDevices', { userId: seeded.gone, fingerprint: '', device: '', firstSeenAt: Number.MAX_SAFE_INTEGER, lastSeenAt: Number.MAX_SAFE_INTEGER }))
     const data = await exportedAccount(root, api, seeded.gone) as Record<string, any>
@@ -617,7 +627,10 @@ describe('the erasure sweep', () => {
     expect(data.ownedAlone.sort()).toEqual([seeded.personal, seeded.solo].sort())
     expect(data.sessions).toEqual([expect.objectContaining({ ipAddress: '203.0.113.7', userAgent: 'Firefox' })])
     expect(data.workspaces.map((workspace: { slug: string }) => workspace.slug).sort()).toEqual(['acme', `personal-${seeded.gone.toLowerCase()}`, 'side-project'])
-    expect(data.invitationsSent).toEqual([expect.objectContaining({ email: 'friend@example.com' })])
+    // Its role by the name people call it, with what it lets them do.
+    expect(data.workspaces.find((workspace: { slug: string }) => workspace.slug === 'acme')).toMatchObject({ role: 'Editor', permissions: ['strips:publish'] })
+    expect(data.workspaces.find((workspace: { slug: string }) => workspace.slug === 'side-project')).not.toHaveProperty('permissions')
+    expect(data.invitationsSent).toEqual([expect.objectContaining({ email: 'friend@example.com', role: 'Editor', permissions: ['strips:publish'] })])
     expect(data.invitationsReceived).toEqual([expect.objectContaining({ inviterId: seeded.stays })])
     expect(data.giftsBought).toEqual(expect.arrayContaining([expect.objectContaining({ recipientEmail: 'friend@example.com', message: 'For you' })]))
     expect(JSON.stringify(data.giftsBought)).not.toMatch(/claimedByUserId|claimedEntityId|claimingUserId|claimingEntityId|entity-stays/)

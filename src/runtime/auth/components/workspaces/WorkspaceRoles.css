@@ -1,0 +1,133 @@
+/*
+ * WorkspaceRoles's default styles, on its data-* hooks. Theme through the --bk-*
+ * tokens (tokens.css) or the hooks themselves: every rule sits in
+ * `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  [data-settings='roles-intro'],
+  [data-settings='role-abilities'],
+  [data-settings='role-holders'],
+  [data-settings='role-permission-hint'] {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--bk-muted);
+  }
+
+  [data-settings='role-list'] {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  [data-settings='role'],
+  [data-settings='role-form'] {
+    padding: 0.55rem 0.7rem;
+    border: var(--bk-border-width-surface, var(--bk-border-width)) solid var(--bk-edge);
+    box-shadow: var(--bk-shadow);
+    border-radius: var(--bk-radius);
+    font-size: 0.88rem;
+  }
+
+  [data-settings='role'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+  }
+
+  [data-settings='role-name'] {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  [data-settings='role-actions'],
+  [data-settings='role-form-actions'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  /* The row's buttons keep together, to its far side; what the role can do takes the line below. */
+  [data-settings='role-actions'] {
+    margin-inline-start: auto;
+  }
+
+  [data-settings='role-abilities'] {
+    flex: 1 0 100%;
+    line-height: 1.5;
+  }
+
+  [data-settings='role-form'] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 0.9rem;
+  }
+
+  [data-settings='role-form-title'] {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  [data-settings='label-role-name'] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    max-width: 22rem;
+    font-size: 0.85rem;
+  }
+
+  [data-settings='role-permissions'] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  [data-settings='role-permissions-title'] {
+    margin-bottom: 0.3rem;
+    padding: 0;
+    font-size: 0.85rem;
+  }
+
+  /* The whole line is the target. */
+  [data-settings='role-permission'] {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 0.6rem;
+    padding-block: 0.3rem;
+    line-height: 1.4;
+    cursor: pointer;
+  }
+
+  [data-settings='role-permission'][data-beyond] {
+    color: var(--bk-muted);
+    cursor: not-allowed;
+  }
+
+  [data-settings='role-permission-hint'] {
+    grid-column: 2;
+  }
+
+  [data-settings='input-role-permission'] {
+    inline-size: 1.1rem;
+    block-size: 1.1rem;
+    margin: 0;
+    accent-color: var(--bk-accent);
+  }
+
+  [data-settings='save-role'] {
+    background: var(--bk-background-accent, var(--bk-accent));
+    border-color: var(--bk-accent);
+    color: var(--bk-on-accent);
+  }
+}

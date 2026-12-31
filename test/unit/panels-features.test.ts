@@ -21,7 +21,7 @@ const REASONS: Record<string, string[]> = {
     'hooks.credits:low', 'hooks.credits:exhausted', 'hooks.email:event', 'hooks.billing:event',
   ],
   'The default is what Panels wants, and another value would only change a number, a role or a rule.': [
-    'auth.admin', 'account.grace', 'admin.adminRoles', 'admin.adminUserIds', 'events.workspaceRoles', 'email.retention', 'email.caps',
+    'auth.admin', 'account.grace', 'admin.adminRoles', 'admin.adminUserIds', 'email.retention', 'email.caps',
     'notifications.kinds', 'agents.tools', 'billing.giftLimit', 'billing.credits', 'ai.credits', 'referrals.hold', 'presence.limit',
     'apiKeys.prefix', 'apiKeys.maxPerWorkspace', 'apiKeys.maxDays', 'apiKeys.openapi',
   ],
