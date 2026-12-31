@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { endWithProcess, OWN_GROUP, stopChild } from './child-processes'
+import { endWithProcess, groupEnded, OWN_GROUP, stopChild } from './child-processes'
 import { deployKeyType, readEnvFiles } from './deployment'
 import { shellEnv } from './shell-env'
 
@@ -197,7 +197,9 @@ function localStartupTime(rootDir: string): number {
  * the child's stdin; otherwise stdin is closed at once. Rejects when the CLI
  * is not installed, and with a {@link ConvexCliError} when it fails, times out
  * or cannot start. The child never outlives this process, nor its timeout by
- * more than a few seconds (src/child-processes.ts).
+ * more than a few seconds (src/child-processes.ts). It settles once the local
+ * backend the CLI started for the run has ended too, so the next run starts
+ * one of its own.
  */
 export function runConvex(rootDir: string, args: string[], options: RunConvexOptions = {}): Promise<{ stdout: string, stderr: string }> {
   const cli = resolveConvexCli(rootDir)
@@ -232,9 +234,11 @@ export function runConvex(rootDir: string, args: string[], options: RunConvexOpt
     })
     child.on('close', (code, signal) => {
       clearTimeout(timer)
-      if (timedOut) fail(`timed out after ${timeout / 1000}s`, code, signal)
-      else if (code === 0) resolve({ stdout, stderr })
-      else fail(signal ? `was stopped by ${signal}` : `exited with code ${code}`, code, signal)
+      void groupEnded(child).then(() => {
+        if (timedOut) fail(`timed out after ${timeout / 1000}s`, code, signal)
+        else if (code === 0) resolve({ stdout, stderr })
+        else fail(signal ? `was stopped by ${signal}` : `exited with code ${code}`, code, signal)
+      })
     })
     // A child that exits before reading what it was given (a bad flag, no
     // deployment) fails the write with EPIPE; its exit code reports why.
