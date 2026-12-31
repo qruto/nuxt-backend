@@ -8,7 +8,7 @@ import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runConvex, spawnConvex } from '#hub/convex-cli'
 import { main } from '../../src/cli/main'
-import { adoptBackendDevScript, backendDevScript, devScriptFinding, devSiteUrl, nuxtDevCommand, runDev, shellQuote, splitDevArgs, startCommand, type DevSteps } from '../../src/cli/dev'
+import { adoptBackendDevScript, backendDevScript, devScriptFinding, devSiteUrl, nuxtDevCommand, nuxtDevEnv, runDev, shellQuote, splitDevArgs, startCommand, type DevSteps } from '../../src/cli/dev'
 import { isEnvProvisioned, markEnvProvisioned, type EnvPushRunResult } from '../../src/env-push'
 
 // A self-hosted backend is asked for its BACKEND_ENVIRONMENT; nothing else here reaches the Convex CLI.
@@ -22,7 +22,7 @@ let rootDir: string
 
 beforeEach(() => {
   // The shell running the suite may name a deployment of its own.
-  for (const name of ['CONVEX_DEPLOYMENT', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN', 'CONVEX_SELF_HOSTED_URL', 'CONVEX_SELF_HOSTED_ADMIN_KEY']) vi.stubEnv(name, undefined)
+  for (const name of ['CONVEX_DEPLOYMENT', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN', 'CONVEX_SELF_HOSTED_URL', 'CONVEX_SELF_HOSTED_ADMIN_KEY', 'NUXT_TUI']) vi.stubEnv(name, undefined)
   vi.mocked(runConvex).mockReset().mockResolvedValue({ stdout: '', stderr: '' })
   vi.mocked(spawnConvex).mockClear()
   rootDir = mkdtempSync(join(tmpdir(), 'nuxt-backend-dev-'))
@@ -498,8 +498,25 @@ describe('arguments', () => {
   })
 })
 
-// Nuxt takes the terminal's keys, so a Ctrl-C or a `q` ends Nuxt alone, with
-// exit code 0, and `convex dev --start` goes on after a command that exits 0.
+// Nuxt's live panel paints over what Convex prints, and a sign-in code with it.
+describe('Nuxt beside Convex in one terminal', () => {
+  it('prints plain lines, so the backend\'s stay readable', async () => {
+    createLocalDeployment('anonymous:anonymous-agent')
+    const { steps, convexCalls } = recordingSteps()
+    await runDev(rootDir, [], steps)
+    expect(convexCalls.at(-1)?.args[1]).toBe('--start')
+    expect(convexCalls.at(-1)?.env).toMatchObject({ NUXT_TUI: 'plain' })
+  })
+
+  it('keeps the panel for a person who asked for it', () => {
+    expect(nuxtDevEnv([], { NUXT_TUI: '1' })).toEqual({ NUXT_TUI: '1' })
+    expect(nuxtDevEnv(['--port', '3001', '--tui'], {})).toEqual({})
+    expect(nuxtDevEnv(['--port', '3001'], { TERM: 'xterm' })).toEqual({ TERM: 'xterm', NUXT_TUI: 'plain' })
+  })
+})
+
+// Nuxt takes the terminal's keys, so its `q`, and a Ctrl-C under its live
+// panel, end Nuxt alone, with exit code 0, and `convex dev --start` goes on after a command that exits 0.
 // The command is run here as Convex runs it: by a shell, in a group of its own.
 describe('the end of Nuxt', () => {
   /** What a stand-in for Convex saw: the signals it got, and how its command ended. */

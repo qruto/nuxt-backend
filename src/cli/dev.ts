@@ -18,7 +18,8 @@
  *    marker as the module's dev-startup auto-provision);
  * 4. `convex dev --start "nuxt dev …"`: the first push now succeeds, codegen
  *    runs before Nuxt starts, and Convex owns the Nuxt process. Nuxt ending
- *    ends Convex too (`startCommand`).
+ *    ends Convex too (`startCommand`), and Nuxt prints plain lines, so that
+ *    the backend's stay readable (`nuxtDevEnv`).
  *
  * `--anonymous` runs both Convex steps with `CONVEX_AGENT_MODE=anonymous` in
  * their env, so step 2 creates an account-free local deployment without a
@@ -65,8 +66,8 @@ export function nuxtDevCommand(args: readonly string[]): string {
 
 /**
  * What `convex dev --start` runs: Nuxt, and then the end of Convex. Nuxt reads
- * the terminal's keys itself, so a Ctrl-C or a `q` there ends Nuxt alone, with
- * exit code 0. Convex takes that for a task that is done and goes on, with its
+ * the terminal's keys itself, so its `q`, and a Ctrl-C under its live panel,
+ * end Nuxt alone, with exit code 0. Convex takes that for a task that is done and goes on, with its
  * local backend. The shell it started therefore asks it to stop, by the signal
  * Convex cleans up on. A stop that came through Convex sets the trap off
  * instead: a second signal would cut its cleanup short. Windows has no such
@@ -76,6 +77,17 @@ export function nuxtDevCommand(args: readonly string[]): string {
 export function startCommand(args: readonly string[], platform: NodeJS.Platform = process.platform): string {
   const nuxt = nuxtDevCommand(args)
   return platform === 'win32' ? `${nuxt} && exit ${INTERRUPTED}` : `trap 'exit 0' INT TERM; ${nuxt} && kill -INT $PPID`
+}
+
+/**
+ * The env Nuxt runs in here. Its live panel redraws the terminal's last lines
+ * and knows nothing of Convex, which prints to the same terminal: a line of
+ * the backend, a sign-in code among them, is painted over within a second.
+ * So Nuxt prints plain lines, unless the person asked for the panel, by
+ * `NUXT_TUI` or `--tui`.
+ */
+export function nuxtDevEnv(args: readonly string[], env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return env.NUXT_TUI || args.includes('--tui') ? env : { ...env, NUXT_TUI: 'plain' }
 }
 
 /** Split this command's own `--cwd` and `--anonymous` off the raw arguments; the rest go to `nuxt dev`. */
@@ -350,7 +362,7 @@ export async function runDev(rootDir: string, nuxtArgs: readonly string[], steps
     steps.log(`Starting on what ${deployment} holds already. If Nuxt doesn't start, AUTH_SECRET or SITE_URL is missing there: run \`npx nuxt-backend env push\`.`)
   }
   const stopWatching = watchManagedFiles(rootDir, steps.log)
-  const code = await steps.convex(['dev', '--start', startCommand(nuxtArgs)], env).finally(stopWatching)
+  const code = await steps.convex(['dev', '--start', startCommand(nuxtArgs)], nuxtDevEnv(nuxtArgs, env)).finally(stopWatching)
   // Someone asked for the stop, by a key or a signal: that is how this command ends well.
   return code === INTERRUPTED ? 0 : code
 }
