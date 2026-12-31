@@ -23,12 +23,12 @@
  *
  * @internal
  */
-import { computed, inject, onMounted, ref, watch } from 'vue'
-import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useAccessPhase } from '../composables/use-access'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { useLabels } from '../../core/composables/use-labels'
 import { useOutcomeFocus } from '../../core/utils/focus-return'
+import { useAuthState } from '../../core/utils/session-gate'
 import { useReturnPath } from '../../auth/composables/use-return-path'
 import { keptStatusToken, useWaitlist, type WaitlistPlace } from '../composables/use-waitlist'
 
@@ -40,7 +40,7 @@ const { t } = useLabels('waitlist')
 const loginPath = usePagePath('login')
 const invitePath = usePagePath('invite')
 const home = useReturnPath()
-const auth = inject(ConvexAuthStateKey, null)
+const auth = useAuthState()
 const signedIn = computed(() => auth != null && auth.isAuthenticated.value)
 const authLoading = computed(() => auth != null && auth.isLoading.value)
 const hadToken = ref(false)

@@ -1,11 +1,12 @@
-import { computed, type ComputedRef, inject } from 'vue'
-import { useAction, ConvexAuthStateKey } from 'nuxt-convex-module/client'
+import { computed, type ComputedRef } from 'vue'
+import { useAction } from 'nuxt-convex-module/client'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
+import { useAuthState } from '../../core/utils/session-gate'
 import { createGiftCheckout, notConfigured } from './billing-provider'
 import type { BillingApi, GiftOptions, ReceivedGift, SentGift } from './use-billing'
 
@@ -103,7 +104,7 @@ export function useGifts(options: UseGiftsOptions = {}): UseGiftsReturn {
 
   // Gate the queries on auth state, read via `inject` (not `useConvexAuth`,
   // which throws) so `useGifts` still works without the auth integration.
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
 
   // Not while the session is still unknown: someone's gifts may be there.

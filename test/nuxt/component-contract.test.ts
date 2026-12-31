@@ -61,15 +61,15 @@ const LIFETIME: Pack[] = [
 ]
 // Two workspaces share a name, so only their slugs tell their rows apart.
 const WORKSPACES = [
-  { id: 'ws1', name: 'Personal', slug: 'personal', createdAt: 1 },
-  { id: 'ws2', name: 'Acme', slug: 'acme', createdAt: 2 },
-  { id: 'ws3', name: 'Acme', slug: 'acme-labs', createdAt: 3 },
+  { id: 'ws1', name: 'Personal', slug: 'personal', logo: null, createdAt: 1, role: 'owner' },
+  { id: 'ws2', name: 'Acme', slug: 'acme', logo: null, createdAt: 2, role: 'owner' },
+  { id: 'ws3', name: 'Acme', slug: 'acme-labs', logo: null, createdAt: 3, role: 'owner' },
 ]
 // Who is in it: the person, its owner, and two an owner may change.
 const MEMBERS = [
-  { id: 'm1', userId: 'u1', organizationId: 'ws1', role: 'owner', createdAt: 1, user: { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' } },
-  { id: 'm2', userId: 'u2', organizationId: 'ws1', role: 'admin', createdAt: 2, user: { id: 'u2', name: 'Grace Hopper', email: 'grace@example.com' } },
-  { id: 'm3', userId: 'u3', organizationId: 'ws1', role: 'member', createdAt: 3, user: { id: 'u3', name: '', email: 'joan@example.com' } },
+  { id: 'm1', userId: 'u1', role: 'owner', joinedAt: 1, name: 'Ada Lovelace', email: 'ada@example.com', image: null },
+  { id: 'm2', userId: 'u2', role: 'admin', joinedAt: 2, name: 'Grace Hopper', email: 'grace@example.com', image: null },
+  { id: 'm3', userId: 'u3', role: 'member', joinedAt: 3, name: '', email: 'joan@example.com', image: null },
 ]
 /** Where an invite link leads, as anyone who holds it reads it. */
 const LINK_PREVIEW = { status: 'valid', workspace: { id: 'ws2', name: 'Acme', logo: null }, member: false }
@@ -357,13 +357,13 @@ const organization = {
   role: computed(() => 'owner'),
   member: computed(() => MEMBERS[0]!),
   members: computed(() => world.members.value),
-  invitations: computed(() => [{ id: 'inv_2', email: 'mary@example.com', role: 'member', status: 'pending' }]),
+  invitations: computed(() => [{ id: 'inv_2', email: 'mary@example.com', role: 'member' }]),
   setActive: vi.fn(never),
   create: vi.fn(never),
   getInvitation: vi.fn(),
   acceptInvitation: vi.fn(),
   declineInvitation: vi.fn(),
-  listReceivedInvitations: vi.fn(async () => []),
+  receivedInvitations: computed(() => []),
   isPending: computed(() => false),
   error: computed(() => null),
   update: vi.fn(never),
@@ -865,15 +865,13 @@ vi.mock('../../src/runtime/billing/composables/use-pricing', () => ({ usePricing
 mockNuxtImport('useRoute', () => () => ({ fullPath: '/pricing', path: '/pricing', query: world.routeQuery.value }))
 vi.mock('#hub/auth-session', () => ({ useAuthSession: () => auth }))
 // The session as <JoinWorkspace> asks for it.
-vi.mock('../../src/runtime/core/utils/session-gate', () => ({ useSessionGate: () => ({ signedOut: computed(() => !world.authed.value), authLoading: computed(() => world.authLoading.value) }) }))
+vi.mock('../../src/runtime/core/utils/session-gate', () => ({ useAuthState: () => null, useSessionGate: () => ({ signedOut: computed(() => !world.authed.value), authLoading: computed(() => world.authLoading.value) }) }))
 // Where a person goes on to after joining a workspace.
 vi.mock('../../src/runtime/auth/composables/use-return-path', () => ({ useReturnPath: () => computed(() => '/') }))
 // The auth client a passkey form loads before the tap: nothing to load here.
 vi.mock('../../src/runtime/auth/utils/passkey-prompt', () => ({ preparePasskeyPrompt: () => {} }))
 vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({ useWorkspace: () => organization }))
 vi.mock('../../src/runtime/auth/composables/use-workspace-invite-link', () => ({ useWorkspaceInviteLink: () => inviteLink }))
-// The workspaces a gift may go into: every one here is the person's own.
-vi.mock('../../src/runtime/auth/utils/managed-workspaces', () => ({ useManagedWorkspaces: () => organization.workspaces }))
 vi.mock('../../src/runtime/billing/composables/use-orders', () => ({ useOrders: () => orders }))
 vi.mock('../../src/runtime/billing/composables/use-usage', () => ({ useUsage: () => usage }))
 vi.mock('../../src/runtime/events/composables/use-audit-log', () => ({ useAuditLog: () => auditLog }))

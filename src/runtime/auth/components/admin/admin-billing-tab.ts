@@ -1,12 +1,12 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, inject, ref, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { refDebounced } from '@vueuse/core'
-import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import type { AdminBilling } from '../../../../convex/billing/types/lifecycle'
 import { formatMoney, formatDate } from '../../../core/utils/format'
 import { type BackendLabels, type LabelKey, useLabels, valueLabel } from '../../../core/composables/use-labels'
 import { useLiveQuery } from '../../../core/utils/live-query'
 import { useBackendNamespace } from '../../../core/utils/namespace'
+import { useAuthState } from '../../../core/utils/session-gate'
 
 // The Billing tab's state, headless: `AdminBilling.vue` renders it. The
 // billing lifecycle's records an administrator answers for: the save offers
@@ -31,7 +31,7 @@ type WithdrawalRow = AdminBilling['withdrawals'][number]
  */
 export function useBillingTab() {
   const api = useBackendNamespace<BillingAdminRefs>('billing', 'AdminBilling')
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   /** The billing entity to narrow to, as typed: a workspace's id, or an account's with `billTo: 'user'`. */
   const entity = ref('')

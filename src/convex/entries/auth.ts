@@ -5,7 +5,7 @@
  */
 export type { AccountDeletion, AccountErasureTarget, AccountExport, AccountExportStatus, Consents, ConsentTerms, Consent, Onboarding, CookieChoice } from '../auth/account/index.js'
 export type { AdminUser, AdminUserDetail, AdminUserPage, AdminWorkspace, AdminWorkspaceDetail, AdminWorkspacePage, WebhookDelivery, WebhookReplay } from '../auth/admin/index.js'
-export type { BackendWorkspaces, InviteLink, InviteLinkOptions, InviteLinkPreview, Session, SignInAlert, WorkspaceCreateInput, WorkspaceInfo, WorkspaceInviteInput, WorkspaceOptions, WorkspacePerson } from '../auth/index.js'
+export type { BackendWorkspaces, InviteLink, InviteLinkOptions, InviteLinkPreview, ReceivedInvitation, Session, SignInAlert, WorkspaceCreateInput, WorkspaceInfo, WorkspaceInvitation, WorkspaceInviteInput, WorkspaceMember, WorkspaceOptions, WorkspacesView } from '../auth/index.js'
 export { SENSITIVE_ACTIONS } from '../core/functions.js'
 export type { SensitiveAction } from '../core/functions.js'
 export type { AccountOptions, AdminOptions, AuthOptions } from '../core/options.js'

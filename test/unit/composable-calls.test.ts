@@ -47,7 +47,6 @@ const COMPOSERS = [
   'useHowDidYouHear',
   'useInboxTab',
   'useJobQueue',
-  'useManagedWorkspaces',
   'useNotificationInbox',
   'useOnboardingFlow',
   'useOpenedConnection',

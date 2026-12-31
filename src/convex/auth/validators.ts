@@ -30,6 +30,25 @@ export const vInviteLink = v.union(
   }),
 )
 
+/** A workspace (`WorkspaceInfo`). */
+export const vWorkspaceInfo = v.object({ id: v.string(), name: v.string(), slug: v.string(), logo: v.union(v.null(), v.string()), createdAt: v.number() })
+
+/** A workspace, and the role an account has in it. */
+export const vJoinedWorkspace = v.object({ ...vWorkspaceInfo.fields, role: v.string() })
+
+/** A member of a workspace (`WorkspaceMember`). */
+export const vWorkspaceMember = v.object({ id: v.string(), userId: v.string(), role: v.string(), joinedAt: v.number(), name: v.string(), email: v.string(), image: v.union(v.null(), v.string()) })
+
+/** An invitation to a workspace (`WorkspaceInvitation`). */
+const vWorkspaceInvitation = v.object({ id: v.string(), workspaceId: v.string(), email: v.string(), role: v.string(), expiresAt: v.number(), inviterId: v.string() })
+
+/** A person's workspaces, who is in the active one, and the invitations they have not answered (`WorkspacesView`). */
+export const vWorkspacesView = v.object({
+  workspaces: v.array(vJoinedWorkspace),
+  current: v.union(v.null(), v.object({ id: v.string(), members: v.array(vWorkspaceMember), invitations: v.array(vWorkspaceInvitation) })),
+  received: v.array(v.object({ ...vWorkspaceInvitation.fields, workspaceName: v.string() })),
+})
+
 /** Where an invite link leads (`InviteLinkPreview`). */
 export const vInviteLinkPreview = v.object({
   status: v.union(v.literal('valid'), v.literal('expired'), v.literal('used-up')),

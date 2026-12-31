@@ -1,10 +1,11 @@
-import { inject, shallowRef } from 'vue'
+import { shallowRef } from 'vue'
 import type { LocationQuery } from 'vue-router'
 import { until } from '@vueuse/core'
-import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
+import { useAction } from 'nuxt-convex-module/client'
 import { CHECKOUT_RETURN_PARAM } from '../../../convex/core/constants.js'
 import type { BillingApi } from '../composables/use-billing'
 import { useBackendNamespace } from '../../core/utils/namespace'
+import { useAuthState } from '../../core/utils/session-gate'
 
 // The return from checkout. The server appends `checkout_return` with the
 // provider's placeholder to the success URL of every plan and pack checkout,
@@ -141,7 +142,7 @@ export async function finishCheckoutReturn({ query, strip, sync }: CheckoutRetur
  * without billing. Call it inside the app's injection context.
  */
 export function entitlementSync(): (checkoutId?: string) => Promise<void> {
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const billing = useBackendNamespace<BillingApi>('billing', 'useBilling')
   const run = billing.syncEntitlements ? useAction(billing.syncEntitlements) : null
   return async (checkoutId) => {

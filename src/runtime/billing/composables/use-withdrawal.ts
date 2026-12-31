@@ -1,12 +1,13 @@
 import { useIntervalFn, useNow } from '@vueuse/core'
-import { computed, inject, ref, watch, type ComputedRef, type Ref } from 'vue'
-import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
+import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
+import { useAction } from 'nuxt-convex-module/client'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useReaderKey } from '../../core/utils/reader'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
+import { useAuthState } from '../../core/utils/session-gate'
 import { notConfigured } from './billing-provider'
 import type { BillingApi, Withdrawal } from './use-billing'
 
@@ -84,7 +85,7 @@ export interface UseWithdrawalReturn {
  */
 export function useWithdrawal(options: UseWithdrawalOptions = {}): UseWithdrawalReturn {
   const billing = useBackendNamespace<BillingApi>('billing', 'useWithdrawal', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
   const read = useLiveQuery(billing.getWithdrawal, () => (signedOut.value ? 'skip' as const : {}))
   const runWithdraw = billing.withdraw ? useAction(billing.withdraw) : null

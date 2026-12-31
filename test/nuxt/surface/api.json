@@ -92,6 +92,7 @@
     "getWaitlistQuestions",
     "getWaitlistStatus",
     "getWithdrawal",
+    "getWorkspaces",
     "grantConsent",
     "handOverCustomer",
     "issueMemberTicket",

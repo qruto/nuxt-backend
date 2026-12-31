@@ -8,10 +8,11 @@
  */
 import { StorageSerializers, until, useLocalStorage, type RemovableRef } from '@vueuse/core'
 import type { FunctionReference } from 'convex/server'
-import { inject, nextTick, watch } from 'vue'
-import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
+import { nextTick, watch } from 'vue'
+import { useMutation } from 'nuxt-convex-module/client'
 import { settledSessionKey } from '../../auth/utils/local-sign-out'
 import { useApiNamespace } from '../../core/utils/namespace'
+import { useAuthState } from '../../core/utils/session-gate'
 import { PUSH_WORKER_SCOPE, PUSH_WORKER_URL } from '../../../convex/email/notifications/web-push'
 
 export { PUSH_WORKER_SCOPE, PUSH_WORKER_URL } from '../../../convex/email/notifications/web-push'
@@ -201,7 +202,7 @@ export async function watchDevicePush(inApp: InApp, load: LoadSession = loadSess
   const { useBetterAuth } = await load()
   inApp(() => {
     const { session } = useBetterAuth()
-    const auth = inject(ConvexAuthStateKey, null)
+    const auth = useAuthState()
     const api = useApiNamespace<{ subscribePush?: FunctionReference<'mutation', 'public', PushTargetArgs, null> }>('notifications')
     if (!auth || !api?.subscribePush) return
     const attach = useMutation(api.subscribePush)

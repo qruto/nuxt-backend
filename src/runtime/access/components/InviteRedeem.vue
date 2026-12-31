@@ -16,12 +16,12 @@
  *
  * @internal
  */
-import { computed, inject, nextTick, ref, useId, useTemplateRef } from 'vue'
-import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
+import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import { useAccessPhase, useInvite } from '../composables/use-access'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { useLabels } from '../../core/composables/use-labels'
 import { useReturnPath } from '../../auth/composables/use-return-path'
+import { useAuthState } from '../../core/utils/session-gate'
 
 // `fromAddress` takes the link's token off the address, waits for the session, then checks or forgets it.
 const invite = useInvite({ fromAddress: true })
@@ -29,7 +29,7 @@ const { phase } = useAccessPhase()
 const { t, errorMessage } = useLabels('auth')
 const waitlistPath = usePagePath('waitlist')
 const home = useReturnPath()
-const auth = inject(ConvexAuthStateKey, null)
+const auth = useAuthState()
 const signedIn = computed(() => auth != null && auth.isAuthenticated.value)
 const codeId = useId()
 const code = ref('')

@@ -88,9 +88,10 @@ In Nitro, `backendAuth(event)` runs Convex calls as the signed-in user.
 
 ## Workspaces
 
-- `useWorkspace()` is the whole client side: the workspaces, the active one (`current`), the
-  member and role, `create`, `update`, `setActive`, `transfer` (a new owner), `leave`, `remove`,
-  members, and invitations. `<WorkspaceSettings>` renders them, the `members` section included, and `<Gate role>` and `<Gate workspace>` show a region only to the right callers.
+- `useWorkspace()` is the whole client side, one live read: the workspaces with the person's `role`
+  in each, the active one (`current`), its `members` (`name`, `email`, `role`) and `invitations`,
+  `receivedInvitations`, and `create`, `update`, `setActive`, `transfer` (a new owner), `leave`,
+  `remove`, `invite`. `<WorkspaceSettings>` renders them, the `members` section included, and `<Gate role>` and `<Gate workspace>` show a region only to the right callers.
 - The active workspace rides on the session token, so switching re-runs every workspace-scoped
   query against the new tenant, and billing follows it.
 - An invitation by email lands on `/accept-invitation` (`<AcceptInvitation>`). One link for a whole

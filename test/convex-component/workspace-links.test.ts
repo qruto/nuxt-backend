@@ -409,10 +409,10 @@ describe('backend.workspaces', () => {
     const { workspaceId, grace, ada } = await acme()
     await grace.mutation(createInviteLink, {}).then(link => ada.mutation(joinWorkspace, { token: tokenOf(link) }))
     const read = <T>(name: string, args: Record<string, unknown>) => t.query(makeFunctionReference<'query', Record<string, unknown>, T>(`reads:${name}`), args)
-    expect(await read('get', { id: workspaceId })).toEqual({ id: workspaceId, name: 'Acme', slug: expect.any(String), logo: null })
+    expect(await read('get', { id: workspaceId })).toEqual({ id: workspaceId, name: 'Acme', slug: expect.any(String), logo: null, createdAt: expect.any(Number) })
     expect(await read('get', { id: 'nothing' })).toBeNull()
     expect(await read('members', { id: workspaceId })).toEqual([
-      { userId: grace.userId, role: 'owner', joinedAt: expect.any(Number), name: 'grace', email: 'grace@acme.dev', image: null },
+      { id: await memberId(t, workspaceId, grace.userId), userId: grace.userId, role: 'owner', joinedAt: expect.any(Number), name: 'grace', email: 'grace@acme.dev', image: null },
       expect.objectContaining({ userId: ada.userId, role: 'member' }),
     ])
     expect(await read('role', { id: workspaceId, userId: ada.userId })).toBe('member')

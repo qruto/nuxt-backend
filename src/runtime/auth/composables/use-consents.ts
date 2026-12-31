@@ -1,8 +1,8 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, getCurrentInstance, inject, ref, shallowRef, watch, type ComputedRef, type Ref } from 'vue'
+import { computed, shallowRef, watch, type ComputedRef, type Ref } from 'vue'
 import { tryUseNuxtApp, useState } from '#imports'
 import { useBetterAuth } from 'nuxt-convex-module/better-auth/client'
-import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
+import { useMutation } from 'nuxt-convex-module/client'
 import { AGE_KIND, allowedFor, encodeChoice, encodeStorage, STORAGE_PURPOSES, type CookieChoice, type StoragePurpose } from '../../../convex/auth/account/consent.js'
 import type { Consents, ConsentTerms } from '../../../convex/auth/account/index'
 import { useActions } from '../../core/utils/actions'
@@ -16,6 +16,8 @@ import { storageReader, useStorageChoice, useStorageSaving, writeStorageChoice }
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { useLabels } from '../../core/composables/use-labels'
 import { missingFunction } from '../../core/utils/missing-function'
+import { useAuthState } from '../../core/utils/session-gate'
+import { useVisiting } from '../../core/utils/visiting'
 
 export type { Consents, ConsentTerms } from '../../../convex/auth/account/index'
 export type { CookieChoice } from '../../../convex/auth/account/consent'
@@ -192,10 +194,10 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
   const config = useBackendConfig()
   const { t } = useLabels('consent')
   const nuxtApp = tryUseNuxtApp()
-  const state = inject(ConvexAuthStateKey, null)
+  const state = useAuthState()
   const signedOut = computed(() => state == null || !state.isAuthenticated.value)
   const { session } = useBetterAuth()
-  const visiting = computed(() => Boolean((session?.value?.data?.session as { impersonatedBy?: unknown } | undefined)?.impersonatedBy))
+  const visiting = useVisiting()
 
   const read = useLiveQuery(api.getConsents, () => (signedOut.value ? 'skip' : {}))
   const termsRead = useLiveQuery(api.getConsentTerms, () => ({}))
@@ -265,7 +267,7 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
   const chosen = computed<CookieChoice>(() => choiceOf(allowed.value))
   const unanswered = computed(() => asked.value.length > 0 && allowed.value === null && !visiting.value && !isUnsettled.value)
   // What a page renders: the server knows no choice, so neither does the render that hydrates its page.
-  const hydrated = getCurrentInstance() ? useHydrated() : ref(import.meta.client)
+  const hydrated = useHydrated()
   const storage = computed<CookieChoice>(() => (hydrated.value ? chosen.value : choiceOf(null)))
   const isAsking = computed(() => hydrated.value && unanswered.value)
 

@@ -32,8 +32,13 @@ const SCHEMES = ['light', 'dark'] as const
 const USER = { id: 'user_ada', name: 'Ada Lovelace', email: 'ada@example.com', emailVerified: true, image: null, role: 'user' as string, administrator: false, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }
 const SESSION = { id: 'session_1', userId: USER.id, token: 'session-token', expiresAt: '2099-01-01T00:00:00.000Z', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', userAgent: 'Mozilla/5.0 (Macintosh) Chrome/140', activeOrganizationId: 'org_acme' }
 // A second workspace, so /settings shows a row with its switch button.
-const SIDE = { id: 'org_labs', name: 'Acme Labs', slug: 'acme-labs', createdAt: '2026-02-01T00:00:00.000Z' }
-const WORKSPACE = { id: 'org_acme', name: 'Acme', slug: 'acme', createdAt: '2026-01-01T00:00:00.000Z', members: [{ id: 'member_1', userId: USER.id, organizationId: 'org_acme', role: 'owner', user: USER }, { id: 'member_2', userId: 'user_grace', organizationId: 'org_acme', role: 'member', user: { id: 'user_grace', name: 'Grace Hopper', email: 'grace@example.com' } }], invitations: [{ id: 'inv_2', organizationId: 'org_acme', email: 'linus@example.com', role: 'admin', status: 'pending', inviterId: USER.id, expiresAt: '2099-01-01T00:00:00.000Z', createdAt: '2026-01-01T00:00:00.000Z' }] }
+const SIDE = { id: 'org_labs', name: 'Acme Labs', slug: 'acme-labs', logo: null, createdAt: Date.parse('2026-02-01') }
+const WORKSPACE = { id: 'org_acme', name: 'Acme', slug: 'acme', logo: null, createdAt: Date.parse('2026-01-01') }
+const MEMBERS = [
+  { id: 'member_1', userId: USER.id, role: 'owner', joinedAt: Date.parse('2026-01-01'), name: USER.name, email: USER.email, image: null },
+  { id: 'member_2', userId: 'user_grace', role: 'member', joinedAt: Date.parse('2026-02-01'), name: 'Grace Hopper', email: 'grace@example.com', image: null },
+]
+const INVITATION = { id: 'inv_2', workspaceId: 'org_acme', email: 'linus@example.com', role: 'admin', inviterId: USER.id, expiresAt: Date.parse('2099-01-01') }
 // Its invite link, as its owner and as whoever holds it read it.
 const INVITE_TOKEN = 'org_acme.kq3v9x7m2c5b8n1z4a6s0dfghj'
 
@@ -67,7 +72,6 @@ const stub = await startConvexStub({
   handlers: {
     'backend:getAuthUser': () => USER,
     'backend:listAdminWorkspaces': () => [{ id: WORKSPACE.id, name: WORKSPACE.name, slug: WORKSPACE.slug, role: 'owner', active: true }, { id: SIDE.id, name: SIDE.name, slug: SIDE.slug, role: 'member', active: false }],
-    'backend:listWorkspaceMembers': () => WORKSPACE.members,
     'backend:getInviteLink': () => ({ state: 'active', token: INVITE_TOKEN, uses: 3, maxUses: 50, expiresAt: Date.parse('2099-01-01'), createdBy: USER.id }),
     'backend:previewInviteLink': () => ({ status: 'valid', workspace: { id: 'org_studio', name: 'Grace Studio', logo: null }, member: false }),
     'backend:listSessions': () => [{ id: SESSION.id, userAgent: SESSION.userAgent, createdAt: Date.parse(SESSION.createdAt), updatedAt: Date.parse(SESSION.updatedAt), expiresAt: Date.parse(SESSION.expiresAt), current: true }],
@@ -96,6 +100,7 @@ const stub = await startConvexStub({
     'backend:getCredits': () => ({ meters: [{ key: 'credits', name: 'credits', balance: 120, creditedUnits: 500, consumedUnits: 380 }] }),
     'backend:getFeatures': () => ({ features: [] }),
     'backend:listGifts': () => [],
+    'backend:getWorkspaces': () => ({ workspaces: [{ ...WORKSPACE, role: 'owner' }, { ...SIDE, role: 'owner' }], current: { id: WORKSPACE.id, members: MEMBERS, invitations: [INVITATION] }, received: [] }),
     // The workspace's owner: the pages show the buttons a billing manager gets.
     'backend:getBilling': () => billingRead({ owned: [{ pack: 'export4k', name: 'Export in 4K', since: Date.parse('2026-03-01') }], covered: { plans: [], packs: ['export4k'] } }),
     // An assistant whose site proves its name asks to work for the person, who connected two before.
@@ -146,9 +151,7 @@ let signedIn = true
 stub
   .route('GET /api/auth/get-session', () => ({ body: signedIn ? { session: SESSION, user: USER } : null }))
   .route('GET /api/auth/convex/token', () => ({ body: { token: signedIn ? convexToken() : null } }))
-  .route('GET /api/auth/organization/list', () => ({ body: [WORKSPACE, SIDE] }))
-  .route('GET /api/auth/organization/get-full-organization', () => ({ body: WORKSPACE }))
-  .route('GET /api/auth/organization/get-active-member', () => ({ body: WORKSPACE.members[0]! }))
+  .route('GET /api/auth/organization/get-active-member', () => ({ body: { id: 'member_1', organizationId: WORKSPACE.id, userId: USER.id, role: 'owner' } }))
   .route('GET /api/auth/passkey/list-user-passkeys', () => ({ body: [] }))
   .route('GET /api/auth/list-sessions', () => ({ body: [SESSION] }))
   .route('GET /api/auth/organization/get-invitation', () => ({ body: { id: 'inv_1', organizationName: 'Acme', inviterEmail: 'grace@example.com', role: 'member', status: 'pending' } }))

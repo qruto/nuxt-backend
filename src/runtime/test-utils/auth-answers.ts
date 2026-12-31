@@ -1,5 +1,6 @@
 import type { Passkey } from '../auth/utils/auth-session.js'
-import type { WorkspaceMember } from '../auth/composables/use-workspace.js'
+import type { WorkspaceInvitation, WorkspaceMember } from '../auth/composables/use-workspace.js'
+import type { WorkspacesView } from '../../convex/auth/types.js'
 import { WORKSPACE_MANAGER_ROLES } from '../../convex/core/constants.js'
 import { hasAnyRole } from '../auth/utils/roles.js'
 import { freshId, type MockBackend, type BackendMockInvitation, type BackendMockWorkspace } from './mock.js'
@@ -43,46 +44,59 @@ export function isAdministratorOf({ state }: MockBackend): boolean {
 const workspaceById = (mock: MockBackend, id: unknown) => mock.state.workspaces.find(workspace => workspace.id === id)
 
 /** The active workspace, if the account has one. */
-export const activeWorkspaceOf = (mock: MockBackend) => workspaceById(mock, mock.state.activeWorkspace)
+const activeWorkspaceOf = (mock: MockBackend) => workspaceById(mock, mock.state.activeWorkspace)
 
-/** A workspace as Better Auth lists it: without the mock's own fields. */
-export function workspaceFields({ id, name, slug, logo, createdAt }: BackendMockWorkspace) {
+/** A workspace as Better Auth answers it: without the mock's own fields. */
+function workspaceFields({ id, name, slug, logo, createdAt }: BackendMockWorkspace) {
   return { id, name, slug, logo: logo ?? null, createdAt }
 }
 
 /** The signed-in account's membership of `workspace`. */
-export function memberOf(mock: MockBackend, workspace: BackendMockWorkspace) {
+function ownMembership(mock: MockBackend, workspace: BackendMockWorkspace): WorkspaceMember {
   const user = mock.state.user
+  return { id: `member-${workspace.id}`, userId: user?.id ?? '', role: workspace.role, joinedAt: workspace.createdAt, name: user?.name ?? '', email: user?.email ?? '', image: user?.image ?? null }
+}
+
+/** Everyone in `workspace`: the account alone unless the test named others. */
+const membersOf = (mock: MockBackend, workspace: BackendMockWorkspace): WorkspaceMember[] => workspace.members ?? [ownMembership(mock, workspace)]
+
+/** What `backend:getWorkspaces` answers for the state the mock holds, by the server's rules: only those who invite see the invitations sent. */
+export function workspacesView(mock: MockBackend): WorkspacesView | null {
+  const { user, workspaces, invitations } = mock.state
+  if (!user) return null
+  const active = activeWorkspaceOf(mock)
   return {
-    id: `member-${workspace.id}`,
-    organizationId: workspace.id,
-    userId: user?.id ?? '',
-    role: workspace.role,
-    user: { id: user?.id ?? '', email: user?.email ?? '', name: user?.name ?? '', image: user?.image ?? null },
+    workspaces: workspaces.map(workspace => ({ ...workspaceFields(workspace), role: workspace.role })),
+    current: active ? { id: active.id, members: [...membersOf(mock, active)], invitations: hasAnyRole(active.role, WORKSPACE_MANAGER_ROLES) ? [...(active.invitations ?? [])] : [] } : null,
+    received: invitations.filter(invitation => isTo(mock, invitation)).map(({ workspaceName, workspaceSlug: _slug, inviterEmail: _email, ...invitation }) => ({ ...invitation, workspaceName: workspaceName ?? workspaceById(mock, invitation.workspaceId)?.name ?? invitation.workspaceId })),
   }
 }
 
-/** A member as Better Auth answers it: the workspace's id under the plugin's name. */
-function upstreamMember({ workspaceId, ...member }: WorkspaceMember) {
-  return { ...member, organizationId: workspaceId }
+/** A membership as Better Auth answers it. */
+function upstreamMember(workspace: BackendMockWorkspace, { id, userId, role, joinedAt }: WorkspaceMember) {
+  return { id, organizationId: workspace.id, userId, role, createdAt: joinedAt }
 }
 
 /** An invitation as Better Auth answers it: the workspace's id under the plugin's name, and none of the mock's own fields. */
-function upstreamInvitation({ workspaceId, workspaceName: _name, workspaceSlug: _slug, inviterEmail: _email, ...invitation }: BackendMockInvitation) {
-  return { ...invitation, organizationId: workspaceId }
+function upstreamInvitation({ id, workspaceId, email, role, expiresAt, inviterId }: WorkspaceInvitation, status = 'pending') {
+  return { id, organizationId: workspaceId, email, role, status, expiresAt, inviterId }
 }
 
-/** The workspace with everyone in it, as `useActiveOrganization` gives it. */
-export function fullWorkspace(mock: MockBackend, workspace: BackendMockWorkspace) {
-  return { ...workspaceFields(workspace), members: workspace.members?.map(upstreamMember) ?? [memberOf(mock, workspace)], invitations: (workspace.invitations ?? []).map(upstreamInvitation) }
-}
+/** Whether an invitation is addressed to the signed-in account. */
+const isTo = (mock: MockBackend, { email }: WorkspaceInvitation) => email.toLowerCase() === mock.state.user?.email.toLowerCase()
 
-/** An invitation the account may answer: pending, unexpired and addressed to it, or the refusal Better Auth gives. */
-function answerableInvitation(mock: MockBackend, id: unknown, notFound: () => Refusal): BackendMockInvitation {
+/** An invitation the account may answer: unexpired and addressed to it, or the refusal Better Auth gives. */
+function answerableInvitation(mock: MockBackend, id: unknown): BackendMockInvitation {
   const invitation = mock.state.invitations.find(candidate => candidate.id === id)
-  if (!invitation || invitation.status !== 'pending' || new Date(invitation.expiresAt).getTime() < Date.now()) throw notFound()
-  if (invitation.email.toLowerCase() !== mock.state.user?.email.toLowerCase()) throw NOT_THE_RECIPIENT()
+  if (!invitation || invitation.expiresAt < Date.now()) throw INVITATION_NOT_FOUND()
+  if (!isTo(mock, invitation)) throw NOT_THE_RECIPIENT()
   return invitation
+}
+
+/** Take an answered invitation off the list. */
+function answered(mock: MockBackend, invitation: BackendMockInvitation, status: string) {
+  mock.state.invitations = mock.state.invitations.filter(candidate => candidate.id !== invitation.id)
+  return upstreamInvitation(invitation, status)
 }
 
 /** Whether leaving `workspace` would leave it without an owner. */
@@ -102,7 +116,7 @@ function managedWorkspace(mock: MockBackend, id: unknown, roles: readonly string
 
 /** The member of `workspace` a change names, or the refusal Better Auth gives. */
 function memberIn(workspace: BackendMockWorkspace, id: unknown): WorkspaceMember {
-  const member = workspace.members?.find(candidate => candidate.id === id || candidate.user?.email === id)
+  const member = workspace.members?.find(candidate => candidate.id === id || candidate.email === id)
   if (!member) throw refused(400, 'BAD_REQUEST', 'MEMBER_NOT_FOUND', 'Member not found')
   return member
 }
@@ -137,7 +151,7 @@ const organizationAnswers: Record<string, (mock: MockBackend, args: Args) => unk
     const workspace: BackendMockWorkspace = { id: freshId(mock, 'workspace'), name: String(name), slug: String(slug), logo: (logo as string | undefined) ?? null, createdAt: 0, role: 'owner' }
     mock.state.workspaces.push(workspace)
     if (!keepCurrentActiveOrganization) mock.state.activeWorkspace = workspace.id
-    return { ...workspaceFields(workspace), members: [memberOf(mock, workspace)] }
+    return { ...workspaceFields(workspace), members: [upstreamMember(workspace, ownMembership(mock, workspace))] }
   },
   'organization.update': (mock, { data, organizationId }) => {
     const workspace = managedWorkspace(mock, organizationId, WORKSPACE_MANAGER_ROLES, () => refused(403, 'FORBIDDEN', 'YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION', 'You are not allowed to update this organization'))
@@ -158,50 +172,44 @@ const organizationAnswers: Record<string, (mock: MockBackend, args: Args) => unk
     // Only an owner makes an owner, or changes one.
     if ((hasAnyRole(member.role, 'owner') || role === 'owner') && !hasAnyRole(workspace.role, 'owner')) throw denied()
     member.role = String(role)
-    return upstreamMember(member)
+    return upstreamMember(workspace, member)
   },
   'organization.removeMember': (mock, { memberIdOrEmail, organizationId }) => {
     const workspace = managedWorkspace(mock, organizationId, WORKSPACE_MANAGER_ROLES, () => refused(401, 'UNAUTHORIZED', 'YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER', 'You are not allowed to delete this member'))
     const member = memberIn(workspace, memberIdOrEmail)
     if (hasAnyRole(member.role, 'owner') && (!hasAnyRole(workspace.role, 'owner') || soleOwner(mock, workspace))) throw refused(400, 'BAD_REQUEST', 'YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER', 'You cannot leave the organization as the only owner')
     workspace.members = workspace.members!.filter(candidate => candidate.id !== member.id)
-    return { member: upstreamMember(member) }
+    return { member: upstreamMember(workspace, member) }
   },
   'organization.inviteMember': (mock, { email, role, organizationId }) => {
     const workspace = workspaceById(mock, organizationId ?? mock.state.activeWorkspace)
     if (!workspace) throw refused(400, 'BAD_REQUEST', 'NO_ACTIVE_ORGANIZATION', 'No active organization')
-    const invitation = { id: freshId(mock, 'invitation'), email: String(email), role: (role as string | undefined) ?? 'member', status: 'pending', workspaceId: workspace.id, inviterId: mock.state.user?.id ?? '', expiresAt: Date.now() + 48 * 3600_000 }
+    const invitation = { id: freshId(mock, 'invitation'), email: String(email), role: (role as string | undefined) ?? 'member', workspaceId: workspace.id, inviterId: mock.state.user?.id ?? '', expiresAt: Date.now() + 48 * 3600_000 }
     workspace.invitations = [...(workspace.invitations ?? []), invitation]
     return upstreamInvitation(invitation)
   },
   'organization.cancelInvitation': (mock, { invitationId }) => {
-    const invitation = mock.state.workspaces.flatMap(workspace => workspace.invitations ?? []).find(candidate => candidate.id === invitationId)
-    if (!invitation) throw INVITATION_NOT_FOUND()
-    invitation.status = 'canceled'
-    return upstreamInvitation(invitation)
+    const workspace = mock.state.workspaces.find(candidate => candidate.invitations?.some(({ id }) => id === invitationId))
+    const invitation = workspace?.invitations?.find(({ id }) => id === invitationId)
+    if (!workspace || !invitation) throw INVITATION_NOT_FOUND()
+    workspace.invitations = workspace.invitations!.filter(candidate => candidate !== invitation)
+    return upstreamInvitation(invitation, 'canceled')
   },
   'organization.leave': (mock, { organizationId }) => {
     const workspace = workspaceById(mock, organizationId)
     if (!workspace) throw refused(400, 'BAD_REQUEST', 'MEMBER_NOT_FOUND', 'Member not found')
     if (soleOwner(mock, workspace)) throw refused(400, 'BAD_REQUEST', 'YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER', 'You cannot leave the organization as the only owner')
     dropWorkspace(mock, workspace)
-    return memberOf(mock, workspace)
+    return upstreamMember(workspace, ownMembership(mock, workspace))
   },
   'organization.getActiveMember': (mock) => {
     const workspace = activeWorkspaceOf(mock)
     if (!workspace) throw refused(400, 'BAD_REQUEST', 'NO_ACTIVE_ORGANIZATION', 'No active organization')
-    return memberOf(mock, workspace)
+    return upstreamMember(workspace, ownMembership(mock, workspace))
   },
-  'organization.getActiveMemberRole': (mock, { query }) => {
-    const workspace = workspaceById(mock, query?.organizationId ?? mock.state.activeWorkspace)
-    if (!workspace) throw refused(403, 'FORBIDDEN', 'YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION', 'You are not a member of this organization')
-    return { role: workspace.role }
-  },
-  'organization.listUserInvitations': mock => mock.state.invitations.filter(invitation =>
-    invitation.status === 'pending' && invitation.email.toLowerCase() === mock.state.user?.email.toLowerCase()).map(upstreamInvitation),
   'organization.getInvitation': (mock, { query }) => {
     // Better Auth answers a missing invitation here with a 400 and its code (1.7.28 and later).
-    const invitation = answerableInvitation(mock, query?.id, INVITATION_NOT_FOUND)
+    const invitation = answerableInvitation(mock, query?.id)
     const known = workspaceById(mock, invitation.workspaceId)
     return {
       ...upstreamInvitation(invitation),
@@ -211,22 +219,21 @@ const organizationAnswers: Record<string, (mock: MockBackend, args: Args) => unk
     }
   },
   'organization.acceptInvitation': (mock, { invitationId }) => {
-    const invitation = answerableInvitation(mock, invitationId, INVITATION_NOT_FOUND)
-    invitation.status = 'accepted'
+    const invitation = answerableInvitation(mock, invitationId)
+    const accepted = answered(mock, invitation, 'accepted')
     const id = invitation.workspaceId
-    const role = invitation.role ?? 'member'
+    const role = invitation.role
     const workspace = workspaceById(mock, id) ?? { id, name: invitation.workspaceName ?? id, slug: invitation.workspaceSlug ?? id, createdAt: 0, role }
     if (!workspaceById(mock, id)) mock.state.workspaces.push(workspace)
     // The person stays in the workspace they were in; one who had none is in the joined one.
     mock.state.activeWorkspace ??= id
-    return { invitation: upstreamInvitation(invitation), member: { ...memberOf(mock, workspace), role } }
+    return { invitation: accepted, member: { ...upstreamMember(workspace, ownMembership(mock, workspace)), role } }
   },
   'organization.rejectInvitation': (mock, { invitationId }) => {
     const invitation = mock.state.invitations.find(candidate => candidate.id === invitationId)
-    if (!invitation || invitation.status !== 'pending') throw refused(400, 'BAD_REQUEST', 'INVITATION_NOT_FOUND', 'Invitation not found!')
-    if (invitation.email.toLowerCase() !== mock.state.user?.email.toLowerCase()) throw NOT_THE_RECIPIENT()
-    invitation.status = 'rejected'
-    return { invitation: upstreamInvitation(invitation), member: null }
+    if (!invitation) throw refused(400, 'BAD_REQUEST', 'INVITATION_NOT_FOUND', 'Invitation not found!')
+    if (!isTo(mock, invitation)) throw NOT_THE_RECIPIENT()
+    return { invitation: answered(mock, invitation, 'rejected'), member: null }
   },
 }
 

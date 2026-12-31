@@ -36,7 +36,8 @@ const auth = {
   session: ref({ data: { session: { activeOrganizationId: 'w1' } } }),
 }
 const organization = {
-  current: ref<{ id: string, name: string, invitations: Array<{ status: string }> } | null>({ id: 'w1', name: 'Acme', invitations: [{ status: 'pending' }, { status: 'accepted' }] }),
+  current: ref<{ id: string, name: string } | null>({ id: 'w1', name: 'Acme' }),
+  invitations: ref([{}]),
   members: ref([{}, {}, {}]),
   role: ref<string | null>('owner'),
   workspaces: ref([{}, {}]),

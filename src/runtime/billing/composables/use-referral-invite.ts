@@ -1,12 +1,13 @@
-import { computed, type ComputedRef, inject, ref, shallowRef, watch } from 'vue'
+import { computed, type ComputedRef, ref, shallowRef, watch } from 'vue'
 import { useTimeout } from '@vueuse/core'
 import { useRoute } from '#imports'
-import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
+import { useMutation } from 'nuxt-convex-module/client'
 import type { ReferralPreview } from '../../../convex/billing/referrals/index'
 import type { BackendError } from '../../core/utils/backend-error'
 import { failureOf } from '../../core/utils/backend-error'
 import { awaitable, useLiveQuery } from '../../core/utils/live-query'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
+import { useAuthState } from '../../core/utils/session-gate'
 import { type AccessApiRefs, useAccessPhase } from '../../access/composables/use-access'
 import { usePagePath } from '../../core/composables/use-page-path'
 import type { ReferralsApiRefs } from './use-referrals'
@@ -102,7 +103,7 @@ export interface UseReferralInviteReturn {
 export function useReferralInvite(options: UseReferralInviteOptions = {}): UseReferralInviteReturn & PromiseLike<UseReferralInviteReturn> {
   const route = useRoute()
   const api = useBackendNamespace<ReferralsApiRefs>('referrals', 'useReferralInvite', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const signedIn = computed(() => auth != null && auth.isAuthenticated.value)
   const loginPath = usePagePath('login')
   const landing = usePagePath('referral')

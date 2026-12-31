@@ -12,6 +12,7 @@ export const authPolicies: Record<string, Policy> = {
   'backend:listSessions': { access: 'authed' },
   'backend:revokeSession': { access: 'authed', owned: true, impersonation: 'refused' },
   'backend:listSignInAlerts': { access: 'authed' },
+  'backend:getWorkspaces': { access: 'authed' },
   // A workspace's invite link and its transfer: its owners' and admins', of the workspace they are active in.
   'backend:getInviteLink': { access: 'manage', impersonation: 'refused' },
   'backend:createInviteLink': { access: 'manage', impersonation: 'refused', recentSignIn: true },

@@ -1,6 +1,6 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, type ComputedRef, inject, ref, watch } from 'vue'
-import { ConvexAuthStateKey, useAction, useMutation } from 'nuxt-convex-module/client'
+import { computed, type ComputedRef, ref, watch } from 'vue'
+import { useAction, useMutation } from 'nuxt-convex-module/client'
 import type {
   AnnouncementRow,
   AdminAnnouncements,
@@ -16,6 +16,7 @@ import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 import { useNowPast } from '../../core/utils/tick'
+import { useAuthState } from '../../core/utils/session-gate'
 
 export type {
   AnnouncementAudience,
@@ -76,7 +77,7 @@ export interface UseAnnouncementsReturn {
 export function useAnnouncements(options: UseAnnouncementsOptions = {}): UseAnnouncementsReturn {
   // The notice renders on every page: an app without announcements reads nothing, and says nothing.
   const api = options.api ?? useApiNamespace<AnnouncementsApiRefs>('email') ?? {}
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const read = useLiveQuery(api.listAnnouncements, () => (signedOut.value ? 'skip' : {}))
   const runDismiss = api.dismissAnnouncement ? useMutation(api.dismissAnnouncement) : null

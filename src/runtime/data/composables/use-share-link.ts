@@ -1,6 +1,6 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, inject, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue'
-import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
+import { computed, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue'
+import { useMutation } from 'nuxt-convex-module/client'
 import type { MintedShareLink, ShareLink } from '../../../convex/data/storage'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import { useActions } from '../../core/utils/actions'
@@ -9,6 +9,7 @@ import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
+import { useAuthState } from '../../core/utils/session-gate'
 
 export type { MintedShareLink, ShareLink } from '../../../convex/data/storage'
 
@@ -63,7 +64,7 @@ export interface UseShareLinkReturn {
  */
 export function useShareLink(table: MaybeRefOrGetter<string>, id: MaybeRefOrGetter<string | null | undefined>, options: UseShareLinkOptions = {}): UseShareLinkReturn {
   const api = useBackendNamespace<ShareLinkApiRefs>('storage', 'useShareLink', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const { user } = useAuthSession()
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const target = computed(() => {

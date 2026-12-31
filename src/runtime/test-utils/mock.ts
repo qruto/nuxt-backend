@@ -1,7 +1,7 @@
 import { getFunctionName, type FunctionReference } from 'convex/server'
 import { effectScope, reactive, shallowReactive, shallowRef, watch, type ShallowRef } from 'vue'
 import type { Passkey } from '../auth/utils/auth-session.js'
-import type { ReceivedInvitation, WorkspaceInvitation, WorkspaceMember } from '../auth/composables/use-workspace.js'
+import type { WorkspaceInvitation, WorkspaceMember } from '../auth/composables/use-workspace.js'
 
 // The mock itself: its state, its stubs and the registry the aliased modules
 // read it through. Nothing here imports an aliased module, so a Vitest
@@ -39,12 +39,12 @@ export interface BackendMockWorkspace {
   role: string
   /** Everyone in it. Default: the signed-in account alone, with `role`. */
   members?: WorkspaceMember[]
-  /** The invitations it has sent. Default: none. */
+  /** The invitations it has sent and nobody answered. Default: none. */
   invitations?: WorkspaceInvitation[]
 }
 
 /** An invitation sent to the account, with what the invitation page shows about it. */
-export interface BackendMockInvitation extends ReceivedInvitation {
+export interface BackendMockInvitation extends WorkspaceInvitation {
   /** Default: the workspace's name when the account knows it, else its id. */
   workspaceName?: string
   /** Default: the workspace's slug when the account knows it, else its id. */
@@ -68,14 +68,15 @@ export interface BackendMockState {
   workspaces: BackendMockWorkspace[]
   /** The id of the active workspace, or `null` for none. */
   activeWorkspace: string | null
-  /** Invitations sent to the account, which it can accept or decline. */
+  /** Invitations sent to the account, which it can accept or decline: an answered one leaves the list. */
   invitations: BackendMockInvitation[]
   /** The account's passkeys. */
   passkeys: Passkey[]
   /**
    * Query results by function name (`'backend:getCredits'`): a value, or a
    * function of the query's arguments. A query with no entry, or whose
-   * function returns `undefined`, is still loading.
+   * function returns `undefined`, is still loading. `'backend:getWorkspaces'`
+   * answers from the state above until it has one.
    */
   queries: Record<string, unknown>
 }
@@ -127,9 +128,8 @@ export interface MockBackend {
   /**
    * Fail `name` with `error` from now on: a query reads it as its error, a
    * mutation or action rejects with it, and an auth client method answers
-   * `{ data: null, error }` the way Better Auth's client does. An auth read
-   * fails by its hook's name (`'useActiveOrganization'`; `'useSession'`
-   * reads as signed out).
+   * `{ data: null, error }` the way Better Auth's client does. The session
+   * fails as `'useSession'`, which reads as signed out.
    */
   fail: (name: BackendMockName, error: unknown) => MockBackend
   /** Sign in, as the account the mock started with or a default one, with `fields` over it. */
@@ -195,6 +195,8 @@ interface Registry {
   reset: Set<() => void>
   /** Run on {@link MockBackend.reset} alone, which ends a test: a mock made halfway through one leaves the page where it is. */
   ended: Set<() => void>
+  /** What a query answers from the mock's state when the test gave it no answer; set once the aliased modules load. */
+  queries: Map<string, (mock: MockBackend) => unknown>
   /** What the aliased modules provide, under the base module's keys; set once they load. */
   provides?: () => Record<symbol, unknown>
 }
@@ -206,6 +208,7 @@ export const registry: Registry = {
   activated: new Set(),
   reset: new Set(),
   ended: new Set(),
+  queries: new Map(),
 }
 
 /** A function or method name as the mock keys it. */
@@ -347,7 +350,8 @@ export type QueryRead
 export function readQuery(name: string, args: unknown, mock: MockBackend = activeBackendMock()): QueryRead {
   const { failures, stubs } = internalsOf(mock)
   if (failures.has(name)) return { status: 'error', error: failures.get(name) }
-  const entry = stubs.get(name) ?? mock.state.queries[name]
+  const { queries } = mock.state
+  const entry = stubs.get(name) ?? (name in queries ? queries[name] : registry.queries.get(name)?.(mock))
   try {
     const data = typeof entry === 'function' ? (entry as (args: unknown) => unknown)(args) : entry
     return data === undefined ? { status: 'pending' } : { status: 'success', data }
