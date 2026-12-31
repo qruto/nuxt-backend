@@ -7645,6 +7645,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "spam"
             | "intimate"
             | "child_abuse"
+            | "copyright"
             | "illegal"
             | "other";
           signature?: string;
@@ -7666,6 +7667,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "spam"
             | "intimate"
             | "child_abuse"
+            | "copyright"
             | "illegal"
             | "other";
           reporterId: string;
@@ -7729,6 +7731,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
               | "illegal"
               | "intimate"
               | "child_abuse"
+              | "copyright"
               | "abuse"
               | "sexual"
               | "violence"
@@ -7754,6 +7757,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 | "illegal"
                 | "intimate"
                 | "child_abuse"
+                | "copyright"
                 | "abuse"
                 | "sexual"
                 | "violence"

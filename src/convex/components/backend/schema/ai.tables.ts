@@ -240,6 +240,7 @@ export const vReportReason = v.union(
   v.literal('spam'),
   v.literal('intimate'),
   v.literal('child_abuse'),
+  v.literal('copyright'),
   v.literal('illegal'),
   v.literal('other'),
 )

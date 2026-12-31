@@ -823,6 +823,7 @@ type ReportReason
   | 'spam'
   | 'intimate'
   | 'child_abuse'
+  | 'copyright'
   | 'illegal'
   | 'other'
 ```

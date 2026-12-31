@@ -677,6 +677,7 @@ const ADMIN_LABELS = {
       illegal: 'Illegal',
       intimate: 'Intimate image without consent',
       child_abuse: 'Child sexual abuse',
+      copyright: 'Copyright',
       abuse: 'Harassment',
       sexual: 'Sexual content',
       violence: 'Violence',
