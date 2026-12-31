@@ -580,7 +580,7 @@ function emailSyncOutcome(report: EmailSyncReport | null, dryRun: boolean): Pick
 function unverifiedDomains({ senders }: EmailSyncReport): string {
   const waiting = new Map(senders.flatMap(({ domain, dns }) => dns ? [[domain, dns] as const] : []))
   return [...waiting].map(([domain, dns]) => 'links' in dns
-    ? `. ${domain} is not verified yet: open ${dns.links.join(' and ')} and approve its DNS records at ${dns.host}`
+    ? `. ${domain} is not verified yet: open this link and approve its DNS records at ${dns.host}: ${dns.links.join(' ')}`
     : `. ${domain} is not verified yet: npx nuxt-backend email sync --prod --yes prints the DNS records to add`).join('')
 }
 

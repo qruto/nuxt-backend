@@ -203,7 +203,7 @@ describe('nuxt-backend deploy', () => {
     const made = [{ kind: 'domain', key: 'mail.panels.example', action: 'created' }]
     expect(await detail({ status: 'pending', dns: { host: 'Cloudflare', links: ['https://dns.example/apply'] } }, made)).toMatchObject({
       outcome: 'done',
-      detail: 'made domain mail.panels.example. mail.panels.example is not verified yet: open https://dns.example/apply and approve its DNS records at Cloudflare',
+      detail: 'made domain mail.panels.example. mail.panels.example is not verified yet: open this link and approve its DNS records at Cloudflare: https://dns.example/apply',
     })
     expect(await detail({ status: 'pending', dns: { records: [] } })).toMatchObject({
       outcome: 'unchanged',
