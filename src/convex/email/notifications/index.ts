@@ -335,6 +335,8 @@ function notificationWords(t: EmailRenderContext['t'], type: string, parties: { 
   params.actor = parties.actor
   params.workspace = parties.workspace ?? t('notifications.workspaceUnnamed')
   if (type.startsWith('api_key.')) Object.assign(params, keyNames(data))
+  // An address goes by its description, or by its host, which is a link: an email and a push carry none somebody typed.
+  if (type.startsWith('webhook.')) params.label = plainName(String(data.label), 60) ?? t('notifications.webhookUnnamed')
   // A package kind's words sit under `backend.notifications` (packaged); an app's own kind's under the same key of its messages.
   const key = type.startsWith('app.') ? `backend.notifications.${notificationLabelKey(type)}` : `notifications.${notificationLabelKey(type)}`
   const read = (part: 'title' | 'body') => {

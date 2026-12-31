@@ -76,13 +76,13 @@
     gap: 0.6rem;
   }
 
+  /* A field takes its label's color, so the label keeps the text's own: what someone typed never reads as a hint. */
   [data-settings='label-invite'],
   [data-settings='label-invite-role'] {
     display: flex;
     flex-direction: column;
     gap: 0.3rem;
     font-size: 0.85rem;
-    color: var(--bk-muted);
   }
 
   [data-settings='label-invite'] {

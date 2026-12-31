@@ -1,0 +1,78 @@
+/*
+ * WebhookDeliveries's default styles, on its data-* hooks. Theme through the --bk-*
+ * tokens (tokens.css) or the hooks themselves: every rule sits in
+ * `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  /* In its webhook's row, which has a frame already. */
+  [data-webhook-log='root'] {
+    display: grid;
+    gap: 0.6rem;
+    min-width: 0;
+    margin-top: 0.5rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--bk-edge);
+  }
+
+  [data-webhook-log='head'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.8rem;
+  }
+
+  [data-webhook-log='filter'] {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+  }
+
+  [data-webhook-log='input-filter'] {
+    padding: 0.3rem 0.5rem;
+    font-weight: 400;
+  }
+
+  [data-webhook-log='list'] {
+    display: grid;
+    min-width: 0;
+  }
+
+  [data-webhook-log='loading'],
+  [data-webhook-log='empty'],
+  [data-webhook-log='error'],
+  [data-webhook-log='message'] {
+    margin: 0;
+    color: var(--bk-muted);
+    line-height: 1.5;
+  }
+
+  [data-webhook-log='error'] {
+    color: var(--bk-error);
+  }
+
+  /* Focus rests here only after the button pressed went (`tabindex="-1"`): a place, not a control. */
+  [data-webhook-log='message']:focus {
+    outline: none;
+  }
+
+  [data-webhook-log='status'] {
+    margin: 0;
+  }
+
+  [data-webhook-log='status']:empty {
+    display: none;
+  }
+
+  [data-webhook-log='pager'] {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  [data-webhook-log='resend-failed'],
+  [data-webhook-log='newer'],
+  [data-webhook-log='older'] {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.78rem;
+  }
+}

@@ -15,6 +15,20 @@
       "needs": "billing"
     },
     {
+      "name": "addWebhookEndpoint",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "d91dc49c14f46e76",
+      "returns": "771ba7d85a28bfd4",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage",
+        "recentSignIn": true
+      },
+      "needs": "webhooks"
+    },
+    {
       "name": "admitApiKey",
       "domain": "apiKeys",
       "kind": "mutation",
@@ -270,11 +284,8 @@
       "returns": "771ba7d85a28bfd4",
       "policy": {
         "access": "member",
-        "recentSignIn": true,
-        "roles": [
-          "owner",
-          "admin"
-        ]
+        "permission": "api-keys:manage",
+        "recentSignIn": true
       },
       "needs": "apiKeys"
     },
@@ -326,11 +337,8 @@
       "returns": "2ad1fb4496cad98a",
       "policy": {
         "access": "member",
-        "recentSignIn": true,
-        "roles": [
-          "owner",
-          "admin"
-        ]
+        "permission": "members:manage",
+        "recentSignIn": true
       }
     },
     {
@@ -346,6 +354,19 @@
         "sensitive": true
       },
       "needs": "billing"
+    },
+    {
+      "name": "createWorkspaceRole",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "5a0064521fb620f9",
+      "returns": "8b114161049d5d20",
+      "policy": {
+        "access": "member",
+        "permission": "roles:manage",
+        "recentSignIn": true
+      }
     },
     {
       "name": "decideAppeal",
@@ -396,6 +417,19 @@
       "policy": {
         "access": "admin",
         "recentSignIn": true
+      }
+    },
+    {
+      "name": "deleteWorkspaceRole",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "permission": "roles:manage",
+        "sensitive": true
       }
     },
     {
@@ -593,7 +627,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "8d49614b92e13c35",
-      "returns": "b468029ed2dfb1a3",
+      "returns": "cd934290e3ccd7b4",
       "policy": {
         "access": "admin"
       },
@@ -675,7 +709,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "3b83ee450a3cde21",
-      "returns": "864c7e5fcbd24321",
+      "returns": "967f705e46184693",
       "policy": {
         "access": "admin"
       }
@@ -708,7 +742,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "654ee45f2e2e313e",
-      "returns": "f4431e31be2ab13f",
+      "returns": "35d530ef655a5359",
       "policy": {
         "access": "admin"
       }
@@ -742,7 +776,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "a8466f827202adde",
+      "returns": "dc3b3d275da62f2a",
       "policy": {
         "access": "user",
         "entity": "read"
@@ -877,10 +911,7 @@
       "returns": "69981ddf95cf4e2a",
       "policy": {
         "access": "member",
-        "roles": [
-          "owner",
-          "admin"
-        ],
+        "permission": "members:manage",
         "sensitive": true
       }
     },
@@ -951,7 +982,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "d79be52005dcce59",
-      "returns": "67007bce7a655efb",
+      "returns": "97526f85e42ed689",
       "policy": {
         "access": "public"
       },
@@ -1071,12 +1102,25 @@
       }
     },
     {
+      "name": "getWebhookDelivery",
+      "domain": "outgoing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "4e5f53238da084e1",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage"
+      },
+      "needs": "webhooks"
+    },
+    {
       "name": "getWithdrawal",
       "domain": "billing",
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "75562ecc76cd2962",
+      "returns": "4dc059e518cbe8a2",
       "policy": {
         "access": "user",
         "entity": "manage",
@@ -1090,7 +1134,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "d7781c475f2726f3",
+      "returns": "f8280b89b43710fb",
       "policy": {
         "access": "user"
       }
@@ -1296,13 +1340,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "78b3c65c14c1602b",
+      "returns": "eb42a445a8fc8131",
       "policy": {
         "access": "member",
-        "roles": [
-          "owner",
-          "admin"
-        ]
+        "permission": "api-keys:manage"
       },
       "needs": "apiKeys"
     },
@@ -1415,6 +1456,32 @@
       "needs": "billing"
     },
     {
+      "name": "listWebhookDeliveries",
+      "domain": "outgoing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "f9b102cde2f1c109",
+      "returns": "42cfba00e443d19c",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage"
+      },
+      "needs": "webhooks"
+    },
+    {
+      "name": "listWebhookEndpoints",
+      "domain": "outgoing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "cdeae9ff3f3781bd",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage"
+      },
+      "needs": "webhooks"
+    },
+    {
       "name": "listWorkspaceActivity",
       "domain": "events",
       "kind": "query",
@@ -1423,10 +1490,18 @@
       "returns": "1c76b3007aa46e0c",
       "policy": {
         "access": "member",
-        "roles": [
-          "owner",
-          "admin"
-        ]
+        "permission": "workspace:activity"
+      }
+    },
+    {
+      "name": "listWorkspaceRoles",
+      "domain": "auth",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "f4e4a071d8bc0c9d",
+      "policy": {
+        "access": "member"
       }
     },
     {
@@ -1562,6 +1637,18 @@
       }
     },
     {
+      "name": "recordWebhookOff",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "internal",
+      "args": "e05df23e0a11fee0",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      },
+      "needs": "webhooks"
+    },
+    {
       "name": "refundOrder",
       "domain": "billing",
       "kind": "action",
@@ -1587,6 +1674,20 @@
       "needs": "apiKeys"
     },
     {
+      "name": "removeWebhookEndpoint",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage",
+        "sensitive": true
+      },
+      "needs": "webhooks"
+    },
+    {
       "name": "replaceApiKey",
       "domain": "apiKeys",
       "kind": "action",
@@ -1595,13 +1696,24 @@
       "returns": "771ba7d85a28bfd4",
       "policy": {
         "access": "member",
-        "recentSignIn": true,
-        "roles": [
-          "owner",
-          "admin"
-        ]
+        "permission": "api-keys:manage",
+        "recentSignIn": true
       },
       "needs": "apiKeys"
+    },
+    {
+      "name": "replaceWebhookSecret",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "45b297e8852c3185",
+      "returns": "771ba7d85a28bfd4",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage",
+        "recentSignIn": true
+      },
+      "needs": "webhooks"
     },
     {
       "name": "replayWebhook",
@@ -1614,6 +1726,34 @@
         "access": "admin",
         "recentSignIn": true
       }
+    },
+    {
+      "name": "replayWebhookDelivery",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage",
+        "sensitive": true
+      },
+      "needs": "webhooks"
+    },
+    {
+      "name": "replayWebhookFailures",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "93b80e5a18f66051",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage",
+        "sensitive": true
+      },
+      "needs": "webhooks"
     },
     {
       "name": "replyToInbox",
@@ -1639,6 +1779,18 @@
         "sensitive": true
       },
       "needs": "admin.reports"
+    },
+    {
+      "name": "requestCancellation",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "7093710fed99f8f1",
+      "returns": "992459288a397a71",
+      "policy": {
+        "access": "public"
+      },
+      "needs": "billing"
     },
     {
       "name": "rescheduleGift",
@@ -1678,6 +1830,17 @@
         "recentSignIn": true
       },
       "needs": "referrals"
+    },
+    {
+      "name": "resumeAfterRestore",
+      "domain": "restored",
+      "kind": "mutation",
+      "visibility": "internal",
+      "args": "2f639bf006bdfcb7",
+      "returns": "6b308d8b60b6be16",
+      "policy": {
+        "access": "internal"
+      }
     },
     {
       "name": "resumeSubscription",
@@ -1727,10 +1890,7 @@
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "member",
-        "roles": [
-          "owner",
-          "admin"
-        ],
+        "permission": "api-keys:manage",
         "sensitive": true
       },
       "needs": "apiKeys"
@@ -1756,10 +1916,7 @@
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "member",
-        "roles": [
-          "owner",
-          "admin"
-        ]
+        "permission": "members:manage"
       }
     },
     {
@@ -1986,6 +2143,20 @@
       }
     },
     {
+      "name": "setWebhookPaused",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "b1334b86dbc43aa9",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage",
+        "sensitive": true
+      },
+      "needs": "webhooks"
+    },
+    {
       "name": "startFreePlan",
       "domain": "billing",
       "kind": "action",
@@ -2091,6 +2262,20 @@
       }
     },
     {
+      "name": "testWebhookEndpoint",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "323a2f2d58851a94",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage",
+        "sensitive": true
+      },
+      "needs": "webhooks"
+    },
+    {
       "name": "transferWorkspace",
       "domain": "auth",
       "kind": "mutation",
@@ -2099,10 +2284,8 @@
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "member",
-        "recentSignIn": true,
-        "roles": [
-          "owner"
-        ]
+        "permission": "workspace:transfer",
+        "recentSignIn": true
       }
     },
     {
@@ -2163,11 +2346,8 @@
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "member",
-        "recentSignIn": true,
-        "roles": [
-          "owner",
-          "admin"
-        ]
+        "permission": "api-keys:manage",
+        "recentSignIn": true
       },
       "needs": "apiKeys"
     },
@@ -2180,6 +2360,33 @@
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "user"
+      }
+    },
+    {
+      "name": "updateWebhookEndpoint",
+      "domain": "outgoing",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "80df11c67b8379ba",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "permission": "webhooks:manage",
+        "recentSignIn": true
+      },
+      "needs": "webhooks"
+    },
+    {
+      "name": "updateWorkspaceRole",
+      "domain": "auth",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "ca44c15a17ed9c50",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "permission": "roles:manage",
+        "recentSignIn": true
       }
     },
     {

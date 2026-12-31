@@ -69,6 +69,7 @@ const COMPOSABLE_NAMES = [
   'useEmailChange',
   'useWorkspace',
   'useWorkspaceInviteLink',
+  'useWorkspaceRoles',
   'useSearch',
   'useBilling',
   'useFeatures',
@@ -85,6 +86,7 @@ const COMPOSABLE_NAMES = [
   'useReferralInvite',
   'useAdminReferrals',
   'usePasskeys',
+  'usePermissions',
   'useSessions',
   'useApiKeys',
   'useSignInAlerts',
@@ -103,6 +105,8 @@ const COMPOSABLE_NAMES = [
   'useMemberTicket',
   'useAdminAccess',
   'useWaitlist',
+  'useWebhookDeliveries',
+  'useWebhooks',
   'useAdminWaitlist',
   'getBackendError',
   'formatMoney',
@@ -401,6 +405,8 @@ describe('module registration (defaults)', () => {
         // backend.ts has no `agents`: no assistant connects, so neither page exists.
         connect: false,
         connectedApps: false,
+        // Off until `billing.lifecycle.cancelPage` turns it on.
+        cancel: false,
         auth: '/api/auth',
       },
       redirects: { afterSignIn: '/' },
@@ -411,7 +417,7 @@ describe('module registration (defaults)', () => {
       monitoring: { dsn: '', environment: expect.any(String), tunnel: false },
       // backend.ts has billing; no reports in its admin options and no jobs module:
       // the console has neither tab, and the shell shows its bell.
-      capabilities: { agents: false, billing: true, notifications: true, reports: false, jobs: false, api: [] },
+      capabilities: { agents: false, billing: true, cancelPage: false, notifications: true, reports: false, jobs: false, api: [] },
       // No SEO module: the pricing page keeps to its meta description.
       seo: false,
     })
@@ -1225,7 +1231,7 @@ describe('with @nuxtjs/i18n installed', () => {
 
   // The fixture has no backend.ts: sign-in is all it has.
   it('gates the client plugins on the capabilities it detects: no checkout return without billing, no presence without notifications', () => {
-    expect((nuxt.options.runtimeConfig.public.backend as { capabilities?: unknown }).capabilities).toEqual({ agents: false, billing: false, notifications: false, reports: false, jobs: false, api: [] })
+    expect((nuxt.options.runtimeConfig.public.backend as { capabilities?: unknown }).capabilities).toEqual({ agents: false, billing: false, cancelPage: false, notifications: false, reports: false, jobs: false, api: [] })
     const names = ourPlugins(nuxt).map(src => src.replace(/^.*[\\/]runtime[\\/]plugins[\\/]/, '').replace(/\.ts$/, ''))
     expect(names).toContain('session-ended')
     expect(names).not.toContain('checkout-return')

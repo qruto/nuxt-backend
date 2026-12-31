@@ -297,6 +297,10 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   'backend:joinWorkspace': owned => ({ token: owned.inviteLink }),
   // A membership nobody has: past every gate, nothing changes hands.
   'backend:transferWorkspace': () => ({ memberId: 'member_probe' }),
+  'backend:createWorkspaceRole': () => ({ name: 'Bookkeeper', permissions: [] }),
+  // A role the workspace never made: past every gate, nothing changes.
+  'backend:updateWorkspaceRole': () => ({ id: 'role-probe', name: 'Bookkeeper', permissions: [] }),
+  'backend:deleteWorkspaceRole': () => ({ id: 'role-probe' }),
   'backend:listAdminUsers': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
   'backend:listAdminModerationFlags': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
   'backend:getModerationStatement': owned => ({ flagId: owned.optIn!.flagId }),
@@ -379,6 +383,7 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
 
   // The opt-in setups, on the principal's seeded things (seedOptIn).
   'backend:reportContent': owned => ({ subject: { table: 'strips', id: owned.optIn!.stripId }, reason: 'abuse' }),
+  'backend:requestCancellation': () => ({ kind: 'ordinary', name: 'Probe', email: 'canceller@example.com', contract: 'Probe.' }),
   'backend:sendNotice': () => ({ url: `${SITE}/strips/probe`, reason: 'illegal', details: 'Probe.', name: 'Probe', email: 'notifier@example.com', goodFaith: true }),
   'backend:getAppeal': owned => ({ token: owned.optIn!.appealToken }),
   'backend:appealDecision': owned => ({ token: owned.optIn!.appealToken, text: 'Probe.' }),
@@ -413,6 +418,17 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   'backend:replaceApiKey': owned => ({ id: owned.optIn!.apiKeyId, overlap: 'none', days: 1 }),
   'backend:updateApiKey': owned => ({ id: owned.optIn!.apiKeyId, name: 'Probed' }),
   'backend:revokeApiKey': owned => ({ id: owned.optIn!.apiKeyId }),
+  'backend:addWebhookEndpoint': () => ({ url: 'https://hooks.example.com/probe' }),
+  'backend:updateWebhookEndpoint': owned => ({ id: owned.optIn!.webhookId, description: 'Probed' }),
+  'backend:replaceWebhookSecret': owned => ({ id: owned.optIn!.webhookId, overlap: 'none' }),
+  // On, which spends `write`; off spends nothing.
+  'backend:setWebhookPaused': owned => ({ id: owned.optIn!.webhookId, paused: false }),
+  'backend:removeWebhookEndpoint': owned => ({ id: owned.optIn!.webhookId }),
+  'backend:testWebhookEndpoint': owned => ({ id: owned.optIn!.webhookId }),
+  'backend:listWebhookDeliveries': owned => ({ endpointId: owned.optIn!.webhookId, paginationOpts: { numItems: 5, cursor: null } }),
+  'backend:getWebhookDelivery': owned => ({ id: owned.optIn!.webhookDeliveryId }),
+  'backend:replayWebhookDelivery': owned => ({ id: owned.optIn!.webhookDeliveryId }),
+  'backend:replayWebhookFailures': owned => ({ endpointId: owned.optIn!.webhookId }),
   'backend:claimReferral': () => ({ code: 'NOPE' }),
   'backend:getReferralPreview': owned => ({ code: owned.optIn!.referralCode }),
   'backend:setReferralSharing': () => ({ share: true }),
@@ -433,6 +449,8 @@ const SPENDS_LATER: Record<string, readonly string[]> = {
   'backend:acceptSaveOffer': ['billingSync'],
   'backend:withdraw': ['billingSync'],
   'backend:replyToInbox': ['admin'],
+  // The scaffold's cancel page is off, which is said first. The commerce suites spend them.
+  'backend:requestCancellation': ['cancellation', 'cancellationGlobal'],
 }
 
 /** The codes that refuse a caller: who they are, not what they sent. */
@@ -453,7 +471,7 @@ const INPUT_FIELDS: Record<InputRule, readonly string[]> = {
  * answered as no such id (`invalid_input` on that field), so the answer never
  * tells which ids exist: `revokeSession` does.
  */
-const OWNED_FIELDS = ['requestId', 'sessionId', 'giftId', 'orderId', 'subscriptionId', 'emailId', 'streamId', 'file']
+const OWNED_FIELDS = ['requestId', 'sessionId', 'giftId', 'orderId', 'subscriptionId', 'emailId', 'streamId', 'file', 'endpointId', 'deliveryId']
 
 /** The `forbidden` reasons that refuse a caller for each rule a probe breaks. */
 const RULE_REASONS: Record<string, readonly string[]> = {
@@ -469,8 +487,8 @@ const RULE_REASONS: Record<string, readonly string[]> = {
  * some other reason never passes for the rule it probes: a signed-out
  * caller is `unauthenticated` (or the auth component's own
  * `ConvexError("Unauthenticated")` from `getAuthUser`), a member who
- * manages no billing `not_billing_manager` or lacks the function's workspace
- * role `workspace_role`, and a removed one `not_member`,
+ * manages no billing `not_billing_manager` or whose role lacks the function's
+ * permission `permission`, and a removed one `not_member`,
  * someone else's id `invalid_input` on that id, `not_found`, or `forbidden` as not
  * theirs, and every other rule its own `forbidden` reason.
  */
@@ -480,7 +498,7 @@ function refusedByRule(probe: Probe, rule: string, error: unknown): boolean {
   if (rule === 'recent') return refusal?.code === 'reauthentication_required'
   if (rule === 'owned' && refusal?.code === 'invalid_input') return OWNED_FIELDS.includes(refusal.data.field ?? '')
   if (rule === 'owned' && refusal?.code === 'not_found') return true
-  const reasons = rule === 'manage' ? (probe === 'otherUser' ? ['not_billing_manager', 'workspace_role'] : ['not_member']) : RULE_REASONS[rule] ?? []
+  const reasons = rule === 'manage' ? (probe === 'otherUser' ? ['not_billing_manager', 'permission'] : ['not_member']) : RULE_REASONS[rule] ?? []
   return refusal?.code === 'forbidden' && reasons.includes(refusal.data.reason ?? '')
 }
 
@@ -542,6 +560,8 @@ const PAST_THE_GATE: Record<string, string[]> = {
   'backend:replyToInbox': ['id'],
   // The membership is nobody's: past every gate, nothing changes hands.
   'backend:transferWorkspace': ['memberId'],
+  'backend:updateWorkspaceRole': ['id'],
+  'backend:deleteWorkspaceRole': ['id'],
   // The id names no entry: past every gate, nothing is noted.
   'backend:noteWaitlist': ['id'],
 }
@@ -698,6 +718,9 @@ interface OptInOwned {
   connectRequestId: string
   /** A working API key of the principal's workspace. */
   apiKeyId: string
+  /** An address of the workspace's webhooks, and what was sent to it. */
+  webhookId: string
+  webhookDeliveryId: string
 }
 
 const APPEAL_TOKEN = 'probe-appeal-token-hidden-0001'
@@ -707,7 +730,7 @@ const internalRef = (path: string) => makeFunctionReference<'mutation'>(path) as
 
 /** The principal's things the opt-in functions act on. */
 async function seedOptIn(t: App, principal: TestUser, owned: Owned): Promise<Owned> {
-  const { reports, storage, waitlist, referrals, moderation, apiKeys, agents } = components.backend!
+  const { reports, storage, waitlist, referrals, moderation, apiKeys, agents, outgoing } = components.backend!
   const [stripId, hiddenId, appealedId] = await Promise.all([0, 1, 2].map(() => run<string>(t, internalRef('probe:seedStrip'), { authorId: principal.userId })))
   const subject = (id: string) => ({ table: 'strips', id })
   for (const id of [stripId!, hiddenId!, appealedId!]) await run(t, reports!.fileReport!, { subject: subject(id), reporterId: 'reporter_probe', reason: 'abuse' })
@@ -728,7 +751,9 @@ async function seedOptIn(t: App, principal: TestUser, owned: Owned): Promise<Own
   const connectRequestId = await run<string>(t, agents!.request!, { userId: principal.userId, app: { id: 'https://assistant.example/client.json', name: 'Assistant', host: 'assistant.example' }, redirectUri: 'https://assistant.example/callback', codeChallenge: 'probe', permissions: ['strips:read'] })
   const flags = await t.query(moderation!.list! as unknown as FunctionReference<'query', 'internal'>, { paginationOpts: { numItems: 1, cursor: null } }) as { page: Array<{ id: string }> }
   const apiKeyId = await run<string>(t, apiKeys!.create!, { workspaceId: owned.workspaceId, name: 'Probe', permissions: ['strips:read'], createdBy: principal.userId, secret: { hash: 'probe', start: 'app_test_prob', end: 'e' }, maxLive: 5 })
-  return { ...owned, optIn: { apiKeyId, stripId: stripId!, storageId, sent: { uploadId, storageId: sentId }, appealToken: APPEAL_TOKEN, appealId: rows.appeals[0]!.id, waitlistToken, referralCode, roomToken, roomSessionToken, flagId: flags.page[0]!.id, connectRequestId } }
+  const { endpoint: { id: webhookId } } = await run<{ endpoint: { id: string } }>(t, outgoing!.addEndpoint!, { workspaceId: owned.workspaceId, url: 'https://hooks.example.com/in', events: [] })
+  const { deliveryId: webhookDeliveryId } = await run<{ deliveryId: string }>(t, outgoing!.sendTest!, { workspaceId: owned.workspaceId, endpointId: webhookId, body: '{}' })
+  return { ...owned, optIn: { webhookId, webhookDeliveryId, apiKeyId, stripId: stripId!, storageId, sent: { uploadId, storageId: sentId }, appealToken: APPEAL_TOKEN, appealId: rows.appeals[0]!.id, waitlistToken, referralCode, roomToken, roomSessionToken, flagId: flags.page[0]!.id, connectRequestId } }
 }
 
 const OPT_IN_SURFACE: Surface = { ...SCAFFOLD_SURFACE, seed: seedOptIn }

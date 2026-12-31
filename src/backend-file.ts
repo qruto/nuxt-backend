@@ -62,11 +62,14 @@ export interface BackendFile {
   /** `defineBackend` is called. */
   defines: boolean
   /**
-   * The keys of the object `defineBackend` takes, and the keys one level
-   * under each (`billing`, `admin`, `admin.reports`). Empty for a call that
-   * passes the generated `config` as it is; `null` when the argument is
-   * anything the file does not spell out (another identifier, a call, a
-   * spread of anything but `config`), so nothing can be said.
+   * The keys the object `defineBackend` takes turns on, and those of the
+   * objects under it (`billing`, `admin.reports`,
+   * `billing.lifecycle.cancelPage`); one set to `false` is left out. A key
+   * whose value the file does not spell out (an identifier, a call, an
+   * object with a spread) also has a `<key>.*`: more may be set under it.
+   * Empty for a call that passes the generated `config` as it is; `null`
+   * when the argument itself is anything the file does not spell out, so
+   * nothing can be said.
    */
   options: string[] | null
 }
@@ -160,10 +163,16 @@ export function generatedConfigNames(program: Node): Set<string> {
 /** Whether an expression is the generated `config`, as imported. */
 const isGeneratedConfig = (node: Node, config: ReadonlySet<string>): boolean => node.type === 'Identifier' && config.has(node.name as string)
 
+/** What the value of an option says of the keys under it: every key a literal object sets, nothing for another literal, and `*` for what the file does not spell out. */
+function keysUnder(value: Node, config: ReadonlySet<string>): string[] {
+  if (value.type === 'ObjectExpression') return optionKeys(value, config) ?? ['*']
+  return value.type.endsWith('Literal') || value.type === 'ArrayExpression' ? [] : ['*']
+}
+
 /**
- * The keys an object literal sets, and those one level under each; `null`
- * when it spreads anything but the generated `config`, whose keys the file
- * does not show.
+ * The keys an object literal turns on, and those of the objects under it;
+ * `null` when it spreads anything but the generated `config`, whose keys
+ * the file does not show.
  */
 function optionKeys(object: Node, config: ReadonlySet<string>): string[] | null {
   const keys: string[] = []
@@ -175,8 +184,8 @@ function optionKeys(object: Node, config: ReadonlySet<string>): string[] | null 
     const key = entry.type === 'ObjectProperty' ? keyOf(entry) : undefined
     if (key === undefined) return null
     const value = entry.value as Node
-    const under = value.type === 'ObjectExpression' ? (value.properties as Node[]).flatMap(inner => inner.type === 'ObjectProperty' ? keyOf(inner) ?? [] : []) : []
-    keys.push(key, ...under.map(inner => `${key}.${inner}`))
+    if (value.type === 'BooleanLiteral' && value.value === false) continue
+    keys.push(key, ...keysUnder(value, config).map(inner => `${key}.${inner}`))
   }
   return keys
 }
@@ -230,12 +239,15 @@ export async function backendFileOf(rootDir: string): Promise<BackendFile | null
 }
 
 /**
- * Whether the options set a key (`billing`, `admin.reports`): `null` when
+ * Whether the options turn a key on (`billing`, `admin.reports`): `null` when
  * that cannot be known (no file read, or options the file does not spell
  * out). A caller reads `null` as "maybe on": it serves what the key turns on
  * and warns about nothing the key would leave out.
  */
 export function setsOption(file: BackendFile | null, key: string): boolean | null {
   if (!file?.options) return null
-  return file.options.includes(key)
+  if (file.options.includes(key)) return true
+  // Set somewhere the file does not show: `lifecycle: billingLifecycle`.
+  const parents = key.split('.').slice(0, -1).map((_, index, parts) => parts.slice(0, index + 1).join('.'))
+  return parents.some(parent => file.options!.includes(`${parent}.*`)) ? null : false
 }

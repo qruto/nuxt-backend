@@ -44,9 +44,11 @@ import type { RegisteredDataModel } from './core/register.js'
 import { checkPermissions, type PermissionDefinitions, setupPermissions } from './core/permissions.js'
 import { DEFAULT_LIMITS, type RateLimitConfig, type RateLimiterComponents, setupRateLimiter } from './core/rate-limit.js'
 import { claimBackend, type ForwardedFunction, isRegisteredFunction, type OptionalDomain, setBackend } from './core/registry.js'
-import { type BackendWebhooks, setupWebhooks, type WebhooksComponents, type WebhooksOptions } from './webhooks/index.js'
+import { setupOutgoingWebhooks } from './webhooks/functions.js'
+import type { BackendWebhooks, WebhooksComponents, WebhooksOptions } from './webhooks/index.js'
 import { leaveRooms, type BackendPresence, type PresenceComponents, type PresenceOptions, setupPresence } from './data/presence.js'
 import { type BackendSearch, createSearch } from './data/search.js'
+import { type RestoredComponents, setupRestored } from './data/restored.js'
 import { setupStorage, type Storage, type StorageComponents } from './data/storage.js'
 import { defineEmailSequence, type EmailSequenceStep, setupWorkflows, type WorkflowComponents } from './data/workflows.js'
 import { type Email, type EmailComponents, type EmailEvent, setupEmail, type SetupEmailOptions } from './email/index.js'
@@ -452,7 +454,7 @@ export interface Backend {
 /** Every component handle the packaged code reads, by its fixed mount name. */
 type AppComponents = AuthSetupComponents & AccountComponents & AdminComponents & AiComponents & AuditComponents
   & BillingComponents & EmailComponents & FlagsComponents & FunctionsComponents & NotificationsComponents
-  & RateLimiterComponents & WebhookLogComponents & WebhooksComponents & WorkflowComponents & AccessComponents & StorageComponents & ReferralComponents & PresenceComponents
+  & RateLimiterComponents & WebhookLogComponents & WebhooksComponents & WorkflowComponents & AccessComponents & StorageComponents & ReferralComponents & PresenceComponents & RestoredComponents
 
 /**
  * Collect one domain's functions under the one namespace. A name two
@@ -476,9 +478,6 @@ function collectApis(into: Map<string, ForwardedFunction>, domains: Record<strin
 
 /** The optional domains: each is built only once its key is in the options. */
 const OPTIONAL_DOMAINS = ['billing', 'ai', 'referrals', 'presence', 'apiKeys', 'agents', 'webhooks'] as const satisfies readonly OptionalDomain[]
-
-/** `backend.webhooks`, once the app names its events. */
-const webhooksOf = (components: WebhooksComponents, options: WebhooksOptions | undefined): BackendWebhooks => options ? setupWebhooks(components, options) : dormant<BackendWebhooks>('webhooks')
 
 /**
  * The app's limits, checked when `backend.ts` is evaluated. The names are
@@ -668,6 +667,11 @@ function emailFunctions(api: Email['api'], options: BackendOptions['email']): ob
   return options?.contact === undefined ? rest : api
 }
 
+/** Whether a workspace pays, so its roles may include its billing: the default of an app that sells. */
+function sellsToWorkspaces(billing: BackendOptions['billing']): boolean {
+  return billing !== undefined && billing.billTo !== 'user'
+}
+
 /**
  * Who counts as an administrator, named once under `admin`: every console
  * read, the AI costs and the job queue, the event trail, flags and the
@@ -742,6 +746,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const presence = optional('presence', () => setupPresence(components, options.presence))
   const permissions = checkPermissions(options.permissions)
   const apiKeys = apiKeysOf(components, options, { permissions, audit: events, rateLimiter: limiter, credits: configured.has('billing') })
+  const outgoing = optional('webhooks', () => setupOutgoingWebhooks(components, options.webhooks!, { audit: events, rateLimiter: limiter }))
   const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter, ...accountHooks(hooks, presence) })
   const { questions, rule } = accessParts(options.access)
   // Bound late, as billing's own domains come after this one. Read when a sign-up is admitted.
@@ -759,10 +764,11 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     account,
     access,
     ownerChanged: billing?.ownerChanged,
+    roles: { permissions, billing: sellsToWorkspaces(options.billing), apiKeys: apiKeys !== undefined, webhooks: outgoing !== undefined },
     ...authHooks(hooks, endingsOf(presence, agents), apiKeys),
   })
   // One shared limiter: a `user` or a `member` write spends `write`.
-  const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames, forward: events.forward })
+  const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames, permissions: permissions.ranks, forward: events.forward })
   // The report emails and the appeal link of `admin.reports` go through this call's email and paths.
   const admin = setupAdmin<RegisteredDataModel>(components, { ...options.admin, email, audit: events, paths, rateLimiter: limiter })
   const webhookLog = setupWebhookLog(components, { ...administrators, ...routePaths(options.routes), audit: events })
@@ -779,7 +785,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const forwarded = new Map<string, ForwardedFunction>()
   collect(forwarded, 'auth', { ...authApi, setUserRole })
   collect(forwarded, 'email', emailFunctions(email.api, options.email))
-  collectApis(forwarded, { account, admin, webhooks: webhookLog, notifications, events, access, waitlist, flags, limits: limitReads, permissions: setupPermissions(components, permissions), storage, billing, ai, referrals, presence, apiKeys, agents })
+  collectApis(forwarded, { account, admin, webhooks: webhookLog, notifications, events, access, waitlist, flags, limits: limitReads, permissions: setupPermissions(components, permissions), restored: setupRestored(components), storage, billing, ai, referrals, presence, apiKeys, agents, outgoing })
 
   setBackend({
     forwarded,
@@ -821,7 +827,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     search: createSearch<RegisteredDataModel>(builders.query, ctx => authorization.requireUser(ctx)),
     retention: createRetention<RegisteredDataModel>(builders.internalMutation ?? internalMutationGeneric),
     auth: { authComponent, createAuth },
-    workspaces: workspaceReads(components),
+    workspaces: workspaceReads(components, permissions.ranks),
     account,
     admin,
     email: Object.assign(email, {
@@ -832,7 +838,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     access: Object.assign(access, { waitlist }),
     flags,
     storage,
-    webhooks: webhooksOf(components, options.webhooks),
+    webhooks: outgoing?.webhooks ?? dormant<BackendWebhooks>('webhooks'),
     billing: billing ?? dormant<BillingDomain>('billing'),
     ai: ai ? Object.assign(ai, { defineQueue: (queue: JobQueueOptions = {}) => defineJobQueue(components, { ...queue, ai, onJobEnd: hooks['job:ended'] as QueueOptions['onJobEnd'] }) }) : dormant<BackendAi>('ai'),
     referrals: referrals ?? dormant<ReferralsDomain>('referrals'),
@@ -849,7 +855,7 @@ export { DAY, HOUR, MINUTE, SECOND } from '@convex-dev/rate-limiter'
 
 // The types of functions, policies and monitoring, and the domain objects
 // `Backend` is made of.
-export type { Permission, PermissionDefinitions } from './core/permissions.js'
+export type { Permission, PermissionDefinition, PermissionDefinitions } from './core/permissions.js'
 export type { ProgramCaller } from './core/caller.js'
 export type { Policy } from './core/policy.js'
 export type { ApiKeysOptions } from './keys/index.js'

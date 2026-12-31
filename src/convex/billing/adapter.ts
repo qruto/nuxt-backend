@@ -469,7 +469,7 @@ export async function adapterCall<T>(operation: string, run: () => Promise<T>): 
 }
 
 /** The refusal of a feature the provider's billing does not offer: `unavailable`, reason `provider_unsupported`. */
-export function notOffered(name: BillingProviderName, what: string): Error {
+function notOffered(name: BillingProviderName, what: string): Error {
   return backendError('unavailable', { service: 'billing', reason: 'provider_unsupported' }, `[nuxt-backend] Billing: ${name} billing does not offer ${what}.`)
 }
 
@@ -586,9 +586,9 @@ function pauseCall(adapter: BillingAdapter, subscriptionId: string, resumesAt: n
   return adapter.client().pauseSubscription(subscriptionId, { until: resumesAt })
 }
 
-/** A discount of the catalog put on a subscription, or taken off: only where the provider takes the catalog's discounts. */
+/** A discount of the catalog put on a subscription, or taken off: only where the provider puts one on a subscription that runs. */
 function discountCall(adapter: BillingAdapter, subscriptionId: string, discountId: string | null, operation: string): Promise<ProviderSubscription> {
-  requireCapability(adapter.name, 'discounts', 'apply a discount of the catalog to a subscription', ['catalog'])
+  requireCapability(adapter.name, 'discounts', 'apply a discount of the catalog to a subscription', ['subscription'])
   const client = adapter.client()
   if (!client.applyDiscount) throw notOffered(adapter.name, operation)
   return client.applyDiscount(subscriptionId, discountId)

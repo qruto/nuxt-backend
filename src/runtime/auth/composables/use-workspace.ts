@@ -1,7 +1,7 @@
 import { computed, type ComputedRef } from 'vue'
 import type { FunctionReference } from 'convex/server'
 import { useMutation } from 'nuxt-convex-module/client'
-import type { ReceivedInvitation, WorkspaceInfo, WorkspaceInvitation, WorkspaceMember, WorkspacesView } from '../../../convex/auth/types'
+import type { JoinedWorkspace, ReceivedInvitation, WorkspaceInfo, WorkspaceInvitation, WorkspaceMember, WorkspacesView } from '../../../convex/auth/types'
 import { unwrapAuth } from '../utils/auth-result'
 import { useActions } from '../../core/utils/actions'
 import { type BackendError, getBackendError } from '../../core/utils/backend-error'
@@ -15,13 +15,10 @@ import { useAuthSession } from '../utils/auth-session'
 import { useWorkspaceClaim } from '../utils/workspace-claim'
 import { useLabels } from '../../core/composables/use-labels'
 
-export type { ReceivedInvitation, WorkspaceInvitation, WorkspaceMember } from '../../../convex/auth/types'
+export type { ReceivedInvitation, WorkspaceInfo, WorkspaceInvitation, WorkspaceMember } from '../../../convex/auth/types'
 
-/** A workspace of the signed-in person. */
-export interface Workspace extends WorkspaceInfo {
-  /** The person's role in it: `owner`, `admin` or `member`. */
-  role: string
-}
+/** A workspace of the signed-in person, with their role in it and what that lets them do. */
+export type Workspace = JoinedWorkspace
 
 /** What {@link UseWorkspaceReturn.update} changes: only the fields given. */
 export interface WorkspaceUpdate {
@@ -39,17 +36,17 @@ export interface InvitationDetails extends ReceivedInvitation {
 }
 
 export interface UseWorkspaceReturn {
-  /** Every workspace the person is in, with their role in each, live. */
+  /** Every workspace the person is in, with their role in each and what it lets them do, live. */
   workspaces: ComputedRef<Workspace[]>
   /** The active workspace, `null` when none. */
   current: ComputedRef<Workspace | null>
   /** The person's own membership of the active workspace. */
   member: ComputedRef<WorkspaceMember | null>
-  /** The person's role in the active workspace: `owner`, `admin` or `member`. */
+  /** The person's role in the active workspace: `owner`, `admin`, `member`, or the id of a role the workspace made (`current.roleName` is its name). What it lets them do is `usePermissions().can`. */
   role: ComputedRef<string | null>
   /** Members of the active workspace, live. */
   members: ComputedRef<WorkspaceMember[]>
-  /** The active workspace's pending invitations, live, for its owners and admins: empty for anyone else. */
+  /** The active workspace's pending invitations, live, for whoever manages its members: those that give no more than their own role holds. Empty for anyone else. */
   invitations: ComputedRef<WorkspaceInvitation[]>
   /** The invitations waiting for the person's answer, live: from any workspace, and none that expired. */
   receivedInvitations: ComputedRef<ReceivedInvitation[]>
@@ -72,11 +69,12 @@ export interface UseWorkspaceReturn {
    * browser's other tabs share the session and follow.
    */
   setActive: (workspaceId: string) => Promise<void>
-  /** Create a workspace (users can own several); it becomes the active one. Resolves with it: its `slug` is stored in lower case with hyphens, and one another workspace has or had is refused. */
-  create: (args: { name: string, slug: string, logo?: string }) => Promise<Workspace>
+  /** Create a workspace (users can own several); it becomes the active one, and the person its owner. Resolves with it: its `slug` is stored in lower case with hyphens, and one another workspace has or had is refused. */
+  create: (args: { name: string, slug: string, logo?: string }) => Promise<WorkspaceInfo>
   /**
    * Change a workspace's name, slug or logo (the active one unless
-   * `workspaceId` names another). Owners and admins only.
+   * `workspaceId` names another). Takes `workspace:manage`: its owners and
+   * admins have it, and a role the workspace made may.
    */
   update: (changes: WorkspaceUpdate, workspaceId?: string) => Promise<void>
   /**
@@ -94,13 +92,13 @@ export interface UseWorkspaceReturn {
    * `useReauthentication().withReauthentication`.
    */
   transfer: (memberId: string) => Promise<void>
-  /** Invite someone to the active workspace (they receive an accept-link email). Resolves with the invitation. */
+  /** Invite someone to the active workspace (they receive an accept-link email), as a member unless `role` names another: a built-in one, or the id of one the workspace made. Takes `members:manage`, and gives no more than the person's own role holds. Resolves with the invitation. */
   invite: (args: { email: string, role?: string, workspaceId?: string }) => Promise<WorkspaceInvitation>
   /** Leave a workspace (defaults to the active one). The last owner can't leave. */
   leave: (workspaceId?: string) => Promise<void>
-  /** Give a member of the active workspace another built-in role: `owner`, `admin` or `member` (owner and admins only). */
-  updateMemberRole: (memberId: string, role: 'owner' | 'admin' | 'member') => Promise<void>
-  /** Take a member out of the active workspace (owner and admins only). */
+  /** Give a member of the active workspace another role: a built-in one (`owner`, `admin`, `member`), or the id of one the workspace made. Takes `members:manage`, and neither role may hold more than the person's own. */
+  updateMemberRole: (memberId: string, role: string) => Promise<void>
+  /** Take a member out of the active workspace. Takes `members:manage`, as changing a role does. */
   removeMember: (memberId: string) => Promise<void>
   /**
    * Accept a received invitation. The active workspace stays the active
@@ -247,7 +245,7 @@ export function useWorkspace(): UseWorkspaceReturn {
       const { id, name, slug, logo, createdAt } = unwrapAuth<Omit<WorkspaceInfo, 'logo' | 'createdAt'> & { logo?: string | null, createdAt: Time }>(await client.organization.create(args))
       movedTo(id)
       await refreshWorkspaceClaim()
-      return { id, name, slug, logo: logo ?? null, createdAt: epoch(createdAt), role: 'owner' }
+      return { id, name, slug, logo: logo ?? null, createdAt: epoch(createdAt) }
     }),
     update: ({ name, slug, logo }, workspaceId) => run(async () => {
       const data = { ...(name === undefined ? {} : { name: name.trim() }), ...(slug === undefined ? {} : { slug }), ...(logo === undefined ? {} : { logo }) }
@@ -271,7 +269,7 @@ export function useWorkspace(): UseWorkspaceReturn {
       await refreshWorkspaceClaim()
     }),
     updateMemberRole: (memberId, role) => run(async () => {
-      unwrapAuth(await client.organization.updateMemberRole({ memberId, role, organizationId: current.value?.id }))
+      unwrapAuth(await client.organization.updateMemberRole({ memberId, role: role as 'member', organizationId: current.value?.id }))
     }),
     removeMember: memberId => run(async () => {
       unwrapAuth(await client.organization.removeMember({ memberIdOrEmail: memberId, organizationId: current.value?.id }))
@@ -298,8 +296,8 @@ export function useWorkspace(): UseWorkspaceReturn {
     // A read, run as an action so `error` and `isPending` cover it: never reported to `backend:error`.
     getInvitation: invitationId => run(async () => {
       try {
-        const row = unwrapAuth<UpstreamInvitation & { organizationName: string, organizationSlug: string, inviterEmail: string }>(await client.organization.getInvitation({ query: { id: invitationId } }))
-        return { ...invitationOf(row), workspaceName: row.organizationName, workspaceSlug: row.organizationSlug, inviterEmail: row.inviterEmail }
+        const row = unwrapAuth<UpstreamInvitation & { organizationName: string, organizationSlug: string, inviterEmail: string, roleName?: string | null }>(await client.organization.getInvitation({ query: { id: invitationId } }))
+        return { ...invitationOf(row), workspaceName: row.organizationName, workspaceSlug: row.organizationSlug, inviterEmail: row.inviterEmail, roleName: row.roleName ?? null }
       }
       catch (cause) {
         if (invitationNotFound(cause)) return null

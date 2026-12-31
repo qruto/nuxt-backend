@@ -5,7 +5,7 @@ import { formatDate } from '../../../core/utils/format'
 import type { WorkspaceInviteLinkProps } from '../../../parts'
 import { injectWorkspaceSettingsContext } from './workspace-settings'
 
-/** `<WorkspaceSettings>`'s invite link, for the workspace's owners and admins: make one, copy it, see how many joined and until when it works, replace it, close it. Nothing in an app without invite links. */
+/** `<WorkspaceSettings>`'s invite link, for whoever manages the members: make one, copy it, see how many joined and until when it works, replace it, close it. Nothing in an app without invite links. */
 defineOptions({ name: 'WorkspaceInviteLink' })
 const props = defineProps<WorkspaceInviteLinkProps>()
 const view = injectWorkspaceSettingsContext('WorkspaceInviteLink')

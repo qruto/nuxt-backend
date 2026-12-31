@@ -85,7 +85,7 @@ const invited = computed(() => {
   const current = invitation.value
   if (!current) return null
   const names = { inviter: h('strong', current.inviterEmail), workspace: h('strong', current.workspaceName) }
-  return current.role ? rich('invitedAs', { ...names, role: valueLabel(view.labels, 'invitation', 'roles', current.role) }) : rich('invited', names)
+  return current.role ? rich('invitedAs', { ...names, role: current.roleName ?? valueLabel(view.labels, 'invitation', 'roles', current.role) }) : rich('invited', names)
 })
 
 // In the template: Every message is a live region, so a screen reader hears

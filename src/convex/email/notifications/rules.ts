@@ -10,6 +10,7 @@
 import type { GenericActionCtx, GenericDataModel } from 'convex/server'
 import { v } from 'convex/values'
 import { logBackend } from '../../core/log.js'
+import type { OwnPermission } from '../../core/roles.js'
 import type { EmailMessage, EmailRenderContext, NotificationEmailData } from '../templates.js'
 import { BACKEND_EVENTS, type BackendEventType, type EventChannel, IN_APP_ONLY_AREAS, isBackendEventType } from '../../events/catalog.js'
 
@@ -27,10 +28,11 @@ export const NOTIFICATION_CHANNELS = ['app', 'email', 'push'] as const satisfies
  * Who a kind notifies:
  * - `subject`: the account the event is about;
  * - `inviter`: whoever sent the invitation the event's `targetId` names, or made the invite link it names, while
- *   they are still a member, else the owners and admins of the workspace it joined;
- * - `entity`: the owners and admins of the workspace the event names
- *   (`entityId`), else the account it is about. A billing entity is a
- *   workspace, or an account billed on its own.
+ *   they are still a member, else whoever manages the members of the workspace it joined;
+ * - `entity`: whoever manages the billing of the workspace the event names
+ *   (`entityId`), or what the kind's `permission` says instead, else the
+ *   account it is about. A billing entity is a workspace, or an account
+ *   billed on its own.
  */
 export type NotificationAudience = 'subject' | 'inviter' | 'entity'
 
@@ -53,6 +55,8 @@ export type NotificationFeatures = Record<NotificationFeature, boolean>
 /** What one kind of the package's catalog does as a notification. */
 export interface NotificationKind {
   audience: NotificationAudience
+  /** What a role must hold for its members to hear of it, for the audience `entity`. Default `billing:manage`. */
+  permission?: OwnPermission
   /** Where it links: the page the person manages what the event is about on. */
   page: NotificationDestination
   /** Nobody hears of what they did themselves (a role they changed, a plan they switched). */
@@ -68,8 +72,11 @@ type InAppKind = { [K in BackendEventType]: 'in-app' extends (typeof BACKEND_EVE
 
 const SUBJECT_SECURITY = { audience: 'subject', page: 'security', transactional: true } as const
 const BILLING_ENTITY = { audience: 'entity', page: 'settings' } as const
-/** A key opens the workspace to a program: every owner and admin hears of one, whoever made it, themselves included. */
-const WORKSPACE_KEY = { audience: 'entity', page: 'settings', transactional: true } as const
+/** A key opens the workspace to a program: whoever manages the keys hears of one, whoever made it, themselves included. */
+const WORKSPACE_KEY = { audience: 'entity', permission: 'api-keys:manage', page: 'settings', transactional: true } as const
+
+/** What happens in the workspace goes to another system, or stops to: whoever manages its webhooks hears of it, themselves included. */
+const WORKSPACE_WEBHOOK = { audience: 'entity', permission: 'webhooks:manage', page: 'settings', transactional: true } as const
 
 /**
  * The package's kinds that notify in the app, by event type. A kind of the
@@ -95,6 +102,9 @@ export const NOTIFICATION_KINDS = {
   'api_key.revoked': WORKSPACE_KEY,
   'api_key.ending': WORKSPACE_KEY,
   'api_key.maker_left': WORKSPACE_KEY,
+  'webhook.added': WORKSPACE_WEBHOOK,
+  'webhook.moved': WORKSPACE_WEBHOOK,
+  'webhook.off': WORKSPACE_WEBHOOK,
   'admin.role_changed': { audience: 'subject', page: 'profile' },
   'billing.plan_changed': { ...BILLING_ENTITY, skipSelf: true },
   'billing.subscription_created': BILLING_ENTITY,
@@ -104,6 +114,9 @@ export const NOTIFICATION_KINDS = {
   'billing.subscription_past_due': { ...BILLING_ENTITY, transactional: true },
   'billing.order_paid': { ...BILLING_ENTITY, transactional: true },
   'billing.order_refunded': { ...BILLING_ENTITY, transactional: true },
+  'billing.order_disputed': { ...BILLING_ENTITY, transactional: true },
+  'billing.dispute_won': { ...BILLING_ENTITY, transactional: true },
+  'billing.dispute_lost': { ...BILLING_ENTITY, transactional: true },
   'billing.credits_low': BILLING_ENTITY,
   'billing.credits_exhausted': BILLING_ENTITY,
   'billing.save_offer_accepted': { ...BILLING_ENTITY, skipSelf: true },
@@ -169,7 +182,7 @@ export function listedKind(type: string, kinds: ReadonlySet<string> | null, feat
   return !kind.feature || !features || features[kind.feature]
 }
 
-/** The most people one event notifies: a workspace's owners and admins, up to this many. */
+/** The most people one event notifies: whoever manages a workspace's billing, up to this many. */
 export const NOTIFICATION_RECIPIENTS_MAX = 25
 
 /** A read notification is deleted this long after it was read. */

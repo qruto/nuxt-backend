@@ -5,8 +5,8 @@ import { mockBackend } from 'nuxt-backend/test-utils'
 import type { ReceivedGift } from '../../src/runtime/billing/composables/use-billing'
 import { registerComponents } from '../helpers/register-components'
 
-// The workspaces a received gift may go into: the server takes an owner's or
-// an admin's.
+// The workspaces a received gift may go into: the server takes only one whose
+// billing the person manages.
 
 await registerComponents('GiftList')
 const { default: GiftList } = await import('../../src/runtime/billing/components/GiftList.vue')
@@ -14,8 +14,8 @@ const { default: GiftList } = await import('../../src/runtime/billing/components
 enableAutoUnmount(afterEach)
 afterEach(() => mockBackend().reset())
 
-const workspace = (id: string, role: string) => ({ id, name: id, slug: id, role })
-const WORKSPACES = [workspace('Personal', 'owner'), workspace('Studio', 'admin'), workspace('Client', 'member')]
+const workspace = (id: string, role: string, permissions?: string[]) => ({ id, name: id, slug: id, role, ...(permissions ? { roles: [{ id: role, name: role, permissions, members: 1, invitations: 0 }] } : {}) })
+const WORKSPACES = [workspace('Personal', 'owner'), workspace('Studio', 'admin'), workspace('Client', 'member'), workspace('Books', 'role-books', ['billing:manage']), workspace('Press', 'role-press', ['strips:write'])]
 
 const waiting = { id: 'in-1', purchaserName: 'Grace', pack: 'credits500', productIds: ['p'], status: 'paid', createdAt: 1, deliveredAt: 2 } as unknown as ReceivedGift
 
@@ -30,7 +30,7 @@ describe('<GiftList>', () => {
 
   it('offers a gift only the workspaces the server takes it into', async () => {
     gifts(WORKSPACES)
-    expect(await choices()).toEqual(['My personal workspace', 'Personal', 'Studio'])
+    expect(await choices()).toEqual(['My personal workspace', 'Personal', 'Studio', 'Books'])
   })
 
   it('asks nothing of a person who manages one workspace', async () => {

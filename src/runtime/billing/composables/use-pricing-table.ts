@@ -557,8 +557,10 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
    * cannot describe goes at once. One to a plan with no price in the
    * subscription's currency is none the provider makes; one whose price in it
    * is still being read waits, and a retired plan is never switched to.
+   * While a trial holds the plan, the card says so instead.
    */
   function switchAction(plan: ResolvedPlan): PlanAction {
+    if (planSwitch.holdReason.value && !plan.isRetired) return { kind: 'note', hook: 'plan-held', text: planSwitch.holdReason.value }
     const target = planSwitch.targetFor(plan.key, plan.interval)
     if (target === undefined || (plan.isCurrent && plan.isRetired)) return { kind: 'none' }
     // Name the direction when the prices say which way it goes; fall back

@@ -4,7 +4,6 @@ import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-uti
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
 import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
-import { planRead, pricingRead } from '../helpers/billing-reads'
 import { useWithdrawal, type UseWithdrawalReturn } from '../../src/runtime/billing/composables/use-withdrawal'
 import { registerComponents } from '../helpers/register-components'
 import { inRuntimeLocale } from '../helpers/runtime-locale'
@@ -32,8 +31,7 @@ function manager(endsAt = Date.now() + 10 * DAY): MockBackend {
   return mockBackend({
     user: {},
     queries: {
-      'backend:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' })]),
-      'backend:getWithdrawal': { periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', startedAt: Date.now() - 4 * DAY, endsAt }] },
+      'backend:getWithdrawal': { periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', name: 'Pro', startedAt: Date.now() - 4 * DAY, endsAt }] },
     },
   })
 }
@@ -52,20 +50,20 @@ describe('<WithdrawalButton>', () => {
     const wrapper = await button()
     expect(wrapper.html()).not.toContain('data-withdrawal')
 
-    for (const answer of [null, { periods: [] }, { periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() - DAY }] }]) {
+    for (const answer of [null, { periods: [] }, { periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', name: 'Pro', startedAt: 0, endsAt: Date.now() - DAY }] }]) {
       backend.state.queries['backend:getWithdrawal'] = answer
       await flushPromises()
       expect(wrapper.html(), JSON.stringify(answer)).not.toContain('data-withdrawal')
     }
 
-    backend.state.queries['backend:getWithdrawal'] = { periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() + DAY }] }
+    backend.state.queries['backend:getWithdrawal'] = { periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', name: 'Pro', startedAt: 0, endsAt: Date.now() + DAY }] }
     await flushPromises()
     expect(part(wrapper, 'root').exists()).toBe(true)
     // A period that cannot be read offers nothing: the server decides who may withdraw.
     backend.fail('backend:getWithdrawal', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
     await flushPromises()
     expect(wrapper.html()).not.toContain('data-withdrawal')
-    backend.stub('backend:getWithdrawal', () => ({ periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() + DAY }] }))
+    backend.stub('backend:getWithdrawal', () => ({ periods: [{ kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', name: 'Pro', startedAt: 0, endsAt: Date.now() + DAY }] }))
     await flushPromises()
     expect(part(wrapper, 'root').exists()).toBe(true)
     backend.signOut()
@@ -146,7 +144,7 @@ describe('<WithdrawalButton>', () => {
     expect(part(wrapper, 'done').exists()).toBe(true)
 
     backend.state.activeWorkspace = 'org_b'
-    backend.state.queries['backend:getWithdrawal'] = { periods: [{ kind: 'plan', subscriptionId: 'sub_b', plan: 'pro', startedAt: 0, endsAt: Date.now() + DAY }] }
+    backend.state.queries['backend:getWithdrawal'] = { periods: [{ kind: 'plan', subscriptionId: 'sub_b', plan: 'pro', name: 'Pro', startedAt: 0, endsAt: Date.now() + DAY }] }
     await flushPromises()
     expect(part(wrapper, 'done').exists()).toBe(false)
     await part(wrapper, 'button').trigger('click')
@@ -210,12 +208,11 @@ describe('<WithdrawalButton>', () => {
 })
 
 describe('<WithdrawalButton> of a credit pack', () => {
-  const pack = (over: Record<string, unknown> = {}) => ({ kind: 'pack', orderId: 'ord_1', pack: 'coins', credits: { total: 60, unused: 45 }, refund: 1125, currency: 'eur', startedAt: Date.now() - DAY, endsAt: Date.now() + 10 * DAY, ...over })
-  const plan = { kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', startedAt: Date.now() - 4 * DAY, endsAt: Date.now() + 8 * DAY }
+  const pack = (over: Record<string, unknown> = {}) => ({ kind: 'pack', orderId: 'ord_1', pack: 'coins', name: '60 coins', credits: { total: 60, unused: 45 }, refund: 1125, currency: 'eur', startedAt: Date.now() - DAY, endsAt: Date.now() + 10 * DAY, ...over })
+  const plan = { kind: 'plan', subscriptionId: 'sub_1', plan: 'pro', name: 'Pro', startedAt: Date.now() - 4 * DAY, endsAt: Date.now() + 8 * DAY }
   const holds = (...periods: unknown[]) => mockBackend({
     user: {},
     queries: {
-      'backend:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' })]),
       'backend:getWithdrawal': { periods },
     },
   })
@@ -233,8 +230,16 @@ describe('<WithdrawalButton> of a credit pack', () => {
     expect(part(wrapper, 'done').exists()).toBe(true)
   })
 
-  it('names a purchase the catalog no longer sells: a plan as the settings do, a pack by its order', async () => {
-    holds(pack({ pack: null }), { ...plan, plan: null })
+  it('names a pack that is no longer sold, asking nothing of what is on sale', async () => {
+    const backend = holds(pack({ pack: 'lifetime', name: 'Studio for life' }))
+    const wrapper = await button()
+    await part(wrapper, 'button').trigger('click')
+    expect(part(wrapper, 'confirm-title').text()).toBe('Withdraw from your Studio for life purchase?')
+    expect(backend.callsTo('backend:getPricing')).toEqual([])
+  })
+
+  it('names a purchase nothing names: a plan as the settings do, a pack by its order', async () => {
+    holds(pack({ pack: null, name: null }), { ...plan, plan: null, name: null })
     const wrapper = await button()
     await part(wrapper, 'button').trigger('click')
     expect(wrapper.findAll('[data-withdrawal="choice"]').map(choice => choice.text())).toEqual([

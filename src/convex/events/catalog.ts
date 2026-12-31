@@ -19,7 +19,7 @@ export type EventFieldType = 'string' | 'string?' | 'string[]' | 'string[]?' | '
  * - `account`: about one account (`subjectId`), read by that account and the
  *   app's administrators;
  * - `workspace`: inside one workspace (`entityId`), read by the account it is
- *   about, the workspace's owners and admins, and the app's administrators;
+ *   about, whoever may read the workspace's activity, and the app's administrators;
  * - `entity`: about a billing entity, which is a workspace (`entityId`, read
  *   like a workspace's event) or, with `billTo: 'user'`, an account billed on
  *   its own (`subjectId`, read like an account's event).
@@ -164,14 +164,14 @@ export const BACKEND_EVENTS = {
     scope: 'workspace',
     data: { maxUses: NUMBER },
     channels: [],
-    description: 'An owner or an admin made the workspace\'s invite link, which lets `maxUses` people in; the one before it stopped working. The link itself is not kept.',
+    description: 'Someone who manages the members made the workspace\'s invite link, which lets `maxUses` people in; the one before it stopped working. The link itself is not kept.',
     recordedBy: '`backend:createInviteLink`',
   },
   'workspace.invite_link_revoked': {
     scope: 'workspace',
     data: {},
     channels: [],
-    description: 'An owner or an admin closed the workspace\'s invite link. One that closes because a member was taken out records the removal alone.',
+    description: 'Someone who manages the members closed the workspace\'s invite link. One that closes because a member was taken out records the removal alone.',
     recordedBy: '`backend:revokeInviteLink`',
   },
   'workspace.transferred': {
@@ -216,6 +216,27 @@ export const BACKEND_EVENTS = {
     description: 'The account\'s role in the workspace became `role`. A change to the role it already held records nothing.',
     recordedBy: '`/organization/update-member-role`',
   },
+  'workspace.role_created': {
+    scope: 'workspace',
+    data: { role: STRING, permissions: 'string[]' },
+    channels: [],
+    description: 'The workspace made a role of its own: `role` is its name, `permissions` what its holders may do, and `targetId` its id.',
+    recordedBy: '`backend:createWorkspaceRole`',
+  },
+  'workspace.role_updated': {
+    scope: 'workspace',
+    data: { role: STRING, permissions: 'string[]' },
+    channels: [],
+    description: 'A role the workspace made was renamed, or lets its holders do something else: `role` and `permissions` are what it became. `targetId` is the role.',
+    recordedBy: '`backend:updateWorkspaceRole`',
+  },
+  'workspace.role_deleted': {
+    scope: 'workspace',
+    data: { role: STRING },
+    channels: [],
+    description: 'A role the workspace made, which nobody had any more, was deleted. `role` is the name it had.',
+    recordedBy: '`backend:deleteWorkspaceRole`',
+  },
 
   // ── API keys ──────────────────────────────────────────────────────────
   'api_key.created': {
@@ -259,6 +280,64 @@ export const BACKEND_EVENTS = {
     channels: ['in-app', 'email'],
     description: 'Someone who made API keys, or replaced their secret last, left the workspace or was removed from it, and the keys in `labels` still work: that person has read their secrets.',
     recordedBy: 'A membership\'s end, while a key the member made works',
+  },
+
+  // ── Outgoing webhooks ─────────────────────────────────────────────────
+  'webhook.added': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: ['in-app', 'email'],
+    description: 'Another system hears from now on what happens in the workspace: someone added an address to its webhooks. `targetId` is the address, `label` its description, or its host; never the whole URL.',
+    recordedBy: '`backend:addWebhookEndpoint`',
+  },
+  'webhook.moved': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: ['in-app', 'email'],
+    description: 'What an address of the workspace\'s webhooks got goes to another URL from now on.',
+    recordedBy: '`backend:updateWebhookEndpoint`',
+  },
+  'webhook.updated': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: [],
+    description: 'The events or the description of an address changed.',
+    recordedBy: '`backend:updateWebhookEndpoint`',
+  },
+  'webhook.secret_replaced': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: [],
+    description: 'An address got a new signing secret. The old one signs beside it for as long as whoever replaced it chose.',
+    recordedBy: '`backend:replaceWebhookSecret`',
+  },
+  'webhook.paused': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: [],
+    description: 'Someone turned an address off. Nothing is sent to it until it is on again.',
+    recordedBy: '`backend:setWebhookPaused`',
+  },
+  'webhook.resumed': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: [],
+    description: 'Someone turned an address on again.',
+    recordedBy: '`backend:setWebhookPaused`',
+  },
+  'webhook.removed': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: [],
+    description: 'An address was removed, and the log of what was sent to it.',
+    recordedBy: '`backend:removeWebhookEndpoint`',
+  },
+  'webhook.off': {
+    scope: 'workspace',
+    data: { label: STRING, reason: STRING },
+    channels: ['in-app', 'email'],
+    description: 'An address went off by itself: it answered `410` (`gone`), or received nothing for five days (`failing`). Nobody\'s act: the app records it.',
+    recordedBy: 'The try after which it went off',
   },
 
   // ── Administration ────────────────────────────────────────────────────
@@ -580,6 +659,27 @@ export const BACKEND_EVENTS = {
     description: 'An order was refunded at the provider: `amount` is what this refund gave back, a part or the whole, in the currency\'s smallest unit. The actor is the administrator who asked with `backend:refundOrder`, and nobody for a refund made at the provider. `targetId` is the order.',
     recordedBy: BY_WEBHOOK,
   },
+  'billing.order_disputed': {
+    scope: 'entity',
+    data: { amount: NUMBER, currency: STRING },
+    channels: ['in-app'],
+    description: 'Someone disputed a payment with their bank: `amount` is what is in dispute, in the currency\'s smallest unit. What the order granted is taken back until the dispute ends. `targetId` is the order.',
+    recordedBy: BY_WEBHOOK,
+  },
+  'billing.dispute_won': {
+    scope: 'entity',
+    data: { amount: NUMBER, currency: STRING },
+    channels: ['in-app'],
+    description: 'A dispute ended for the seller: the payment stands, and the credits it took back are on the balance again. Creem doesn\'t say how a dispute ended, so it is never recorded there. `targetId` is the order.',
+    recordedBy: BY_WEBHOOK,
+  },
+  'billing.dispute_lost': {
+    scope: 'entity',
+    data: { amount: NUMBER, currency: STRING },
+    channels: ['in-app'],
+    description: 'A dispute ended for the buyer, or a refund settled it: the bank gave `amount` back, and what the order granted stays taken. Never recorded on Creem, as `billing.dispute_won`. `targetId` is the order.',
+    recordedBy: BY_WEBHOOK,
+  },
   'billing.refund_issued': {
     scope: 'entity',
     data: { amount: OPTIONAL_NUMBER, reason: STRING },
@@ -621,6 +721,13 @@ export const BACKEND_EVENTS = {
     channels: ['in-app'],
     description: 'A billing manager (the actor) withdrew from a purchase inside its withdrawal period with the withdrawal button, and a receipt went out. A plan ended at once: refund what is due with `billing.refundOrder`; `targetId` is the subscription. A credit pack\'s unused credits left the balance and their refund goes out by itself; `targetId` is the order.',
     recordedBy: '`backend:withdraw`, with `defineBackend({ billing: { lifecycle: { withdrawal: true } } })`',
+  },
+  'billing.cancellation_received': {
+    scope: 'entity',
+    data: { productId: STRING },
+    channels: [],
+    description: 'Someone cancelled the plan on the public cancel page, by the address of one of its billing managers and without signing in, so there is no actor. The plan ends with its period, and that address got the confirmation. `targetId` is the subscription.',
+    recordedBy: '`backend:requestCancellation`, with `defineBackend({ billing: { lifecycle: { cancelPage: true } } })`',
   },
   'billing.trial_pass_started': {
     scope: 'entity',

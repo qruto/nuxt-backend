@@ -110,6 +110,8 @@ const LEGAL_LABELS = {
     merchant: '{merchant} sells our plans and credits to you as merchant of record, and handles payment, taxes and invoices under its own terms.',
     merchantLink: 'Its terms for buyers',
     withdrawal: 'Where the law gives you a right to withdraw from a purchase, your settings show how while it applies.',
+    cancel: 'You can also cancel without signing in.',
+    cancelLink: 'Cancel contracts here',
     contentTitle: 'Your content',
     content: 'You keep the rights to what you create. You give us what we need to store it and show it to the people you share it with. Don\'t upload anything illegal, or anything that harms others.',
     report: 'Report content that breaks the law or these terms. Our team reviews it, and the person whose content we restrict hears why and how to appeal.',

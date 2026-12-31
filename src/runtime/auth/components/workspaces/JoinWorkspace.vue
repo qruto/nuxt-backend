@@ -17,7 +17,7 @@ import { useStateSlotProps } from './state-slot'
  * workspace the link leads to, a way to sign in for someone who is signed
  * out, and one button that joins. Joining makes the workspace the active one.
  * Someone who is in it already can open it. A link that expired, has no
- * places left or never existed says so. Owners and admins make the link in
+ * places left or never existed says so. Whoever manages the members makes the link in
  * `<WorkspaceSettings>` or with `useWorkspaceInviteLink`.
  *
  * The Nuxt module registers a ready-made page rendering this component

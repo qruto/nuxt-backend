@@ -130,8 +130,10 @@ export interface ProviderFixtures {
    *   opens (Creem).
    * - `pageEnd`: a list answer says nothing of a next page, so a full page
    *   costs one more request, and a listed object may be read whole (Dodo).
+   * - `discountTerms`: the terms a discount has no field for: no later
+   *   start (Stripe, Creem), no limit per customer (Creem).
    */
-  lacks?: { pendingChange?: true, refundRead?: true, reversalOutcomes?: true, pageEnd?: true, discountStart?: true }
+  lacks?: { pendingChange?: true, refundRead?: true, reversalOutcomes?: true, pageEnd?: true, discountTerms?: BillingProvider['discounts']['missing'] }
   /** The provider's webhook body for a subscription in this state. */
   subscriptionEvent: (state: ProviderSubscription, delivery: DeliveryStamp) => string
   /** The same, in one of the provider's own statuses. */
@@ -1272,8 +1274,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         expect(heard.filter(request => request.body.includes('203.0.113.7')).length).toBe(name === 'polar' ? 1 : 0)
       })
 
-      it('a discount of the catalog, or a code, goes with the checkout where capabilities.discounts', async () => {
-        if (!capabilities.discounts) return expect(adapter.discounts).toBeUndefined()
+      it('a discount of the catalog, or a code, goes with the checkout', async () => {
         await adapter.createCheckout({ ...checkout, discountId: 'disc_1' })
         expect(decodeURIComponent(sent.map(request => `${request.url.href} ${request.body ?? ''}`).join(' '))).toContain('disc_1')
         sent.length = 0
@@ -1281,21 +1282,23 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         expect(sent.map(request => decodeURIComponent(`${request.url.href} ${request.body ?? ''}`)).join(' ')).toContain('LAUNCH')
       })
 
-      it('discounts.list reads what discounts.upsert wrote, an update keeps its id, and archive takes it away', async () => {
-        if (!adapter.discounts) return expect(capabilities.catalog).toBe(name !== 'polar')
+      it('discounts.list reads what discounts.upsert wrote, a new name keeps its id, and discounts.remove takes it away', async () => {
+        const lacks = fixtures.lacks?.discountTerms ?? []
+        expect(adapter.discounts.missing ?? []).toEqual(lacks)
         world.products = [{ id: 'prod_a', key: 'a', name: 'A', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1000 }], trialDays: null }]
-        const startsAt = fixtures.lacks?.discountStart ? null : NOW
-        const made = await adapter.discounts.upsert({ key: 'launch', code: 'LAUNCH', percentOff: 20, months: 3, productIds: ['prod_a'], startsAt })
-        expect(made).toMatchObject({ key: 'launch', managed: true, code: 'LAUNCH', percentOff: 20, amountOff: null, duration: 'repeating', months: 3, productIds: ['prod_a'], startsAt, endsAt: null, redemptions: 0 })
+        const startsAt = lacks.includes('startsAt') ? null : NOW
+        const perCustomer = lacks.includes('perCustomer') ? null : 1
+        const made = await adapter.discounts.upsert({ key: 'launch', name: 'Launch', code: 'LAUNCH', percentOff: 20, months: 3, productIds: ['prod_a'], startsAt, maxRedemptions: 100, perCustomer })
+        expect(made).toMatchObject({ key: 'launch', managed: true, code: 'LAUNCH', percentOff: 20, amountOff: null, duration: 'repeating', months: 3, productIds: ['prod_a'], startsAt, endsAt: null, maxRedemptions: 100, perCustomer, redemptions: 0 })
         expect(await adapter.discounts.list()).toEqual([made])
         // Only the terms named change.
-        expect(await adapter.discounts.upsert({ id: made.id, key: 'launch', code: 'LAUNCH2' })).toEqual({ ...made, code: 'LAUNCH2' })
-        expect(await adapter.discounts.list()).toEqual([{ ...made, code: 'LAUNCH2' }])
-        const { customerLimit, setCustomerLimit } = adapter.discounts
-        if (customerLimit && setCustomerLimit) {
-          expect([await customerLimit(made.id), await setCustomerLimit(made.id, 1), await customerLimit(made.id), await setCustomerLimit(made.id, null)]).toEqual([null, 1, 1, null])
-        }
-        await adapter.discounts.archive(made.id)
+        const renamed = { ...made, name: 'Launch week' }
+        expect(await adapter.discounts.upsert({ id: made.id, key: 'launch', name: 'Launch week' })).toEqual(renamed)
+        // A new code may take a new object (Creem), with the terms of the old one, which goes.
+        const recoded = await adapter.discounts.upsert({ id: made.id, key: 'launch', code: 'LAUNCH2' })
+        expect(recoded).toEqual({ ...renamed, id: recoded.id, code: 'LAUNCH2' })
+        expect(await adapter.discounts.list()).toEqual([recoded])
+        await adapter.discounts.remove(recoded.id)
         expect(await adapter.discounts.list()).toEqual([])
       })
 

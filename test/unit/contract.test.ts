@@ -7,7 +7,7 @@ import { missingContractFunctions, REQUIRED_FUNCTION_EXPORTS } from '../../src/c
  * or the backend schedules for itself (the gift sweep, the billing outbox, the app's `'event:recorded'` hook),
  * not a composable: internal on purpose, so the lock leaves them out.
  */
-const RUN_BY_THE_CLI = ['startFreePlan', 'handOverCustomer', 'runGiftSweep', 'runBillingEffects', 'previewEmails', 'sendEmailPreview', 'sendSequenceEmail', 'sweepSequence', 'syncEmail', 'runDelivery', 'runErasure', 'runHooks']
+const RUN_BY_THE_CLI = ['startFreePlan', 'handOverCustomer', 'runGiftSweep', 'runBillingEffects', 'previewEmails', 'sendEmailPreview', 'sendSequenceEmail', 'sweepSequence', 'syncEmail', 'runDelivery', 'runErasure', 'runHooks', 'resumeAfterRestore']
 
 /**
  * The contract doctor verifies is the lock, built from the package's list of

@@ -88,6 +88,9 @@ const AUDIT_LABELS = {
       invite_link_created: '{actor} made an invite link to {workspace}',
       invite_link_revoked: '{actor} closed the invite link to {workspace}',
       transferred: '{actor} handed {workspace} over to {subject}',
+      role_created: '{actor} added the role {role} to {workspace}',
+      role_updated: '{actor} changed the role {role} in {workspace}',
+      role_deleted: '{actor} deleted the role {role} in {workspace}',
     },
     api_key: {
       created: '{actor} made the API key {label}',
@@ -160,6 +163,9 @@ const AUDIT_LABELS = {
       extra_subscription_ended: '{actor} canceled and refunded a second plan',
       order_paid: '{actor} recorded a payment',
       order_refunded: '{actor} recorded a refund',
+      order_disputed: '{actor} recorded a disputed payment',
+      dispute_won: '{actor} recorded a won dispute',
+      dispute_lost: '{actor} recorded a lost dispute',
       refund_issued: '{actor} issued a refund',
       credits_low: '{actor} brought the credits to their low mark',
       credits_exhausted: '{actor} used up the credits',
@@ -168,6 +174,7 @@ const AUDIT_LABELS = {
       save_offer_accepted: '{actor} accepted an offer to stay',
       checkout_abandoned: '{actor} left a checkout unpaid',
       contract_withdrawn: '{actor} withdrew from a purchase',
+      cancellation_received: '{actor} canceled a plan on the cancel page',
       trial_pass_started: '{actor} started a trial',
     },
     gift: {
@@ -188,6 +195,14 @@ const AUDIT_LABELS = {
     },
     webhook: {
       replayed: '{actor} replayed a webhook delivery',
+      added: '{actor} added the webhook {label}',
+      moved: '{actor} changed the address of the webhook {label}',
+      updated: '{actor} changed the webhook {label}',
+      secret_replaced: '{actor} replaced the secret of the webhook {label}',
+      paused: '{actor} turned off the webhook {label}',
+      resumed: '{actor} turned on the webhook {label}',
+      removed: '{actor} removed the webhook {label}',
+      off: '{actor} turned off the webhook {label}, which accepted nothing any more',
     },
     account: {
       created: '{actor} signed up',

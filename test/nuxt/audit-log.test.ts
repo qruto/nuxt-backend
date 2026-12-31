@@ -144,12 +144,12 @@ describe('useAuditLog', () => {
     expect(log.error.value).not.toBeNull()
   })
 
-  it('reads the workspace trail\'s null for a member who manages nothing as forbidden, for its workspace role', async () => {
+  it('reads the workspace trail\'s null for a member who manages nothing as forbidden, for the permission they lack', async () => {
     pages.set('audit:listWorkspaceActivity@', null)
     const log = inSetup(() => useAuditLog({ api, scope: 'workspace' }))
     await nextTick()
     expect(log.events.value).toEqual([])
-    expect(log.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'workspace_role' } })
+    expect(log.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'permission' } })
     expect(log.isReady.value).toBe(false)
   })
 })

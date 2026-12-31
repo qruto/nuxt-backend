@@ -83,12 +83,18 @@ export function createWithdrawals(
   const records = components.backend.subscriptions
   const provider = adapter.name
 
+  /** A product's name for the button, one no longer sold included: `null` where only the provider's id is known. */
+  const soldAs = async (ctx: RunQueryCtx, productId: string | null): Promise<string | null> => {
+    const name = productId === null ? null : await nameOf(ctx, productId)
+    return name === productId ? null : name
+  }
+
   /** A held, paid subscription's withdrawal period, not withdrawn from: `null` otherwise. */
   const planPeriod = async (ctx: RunQueryCtx, subscription: BillingSubscription): Promise<Withdrawal | null> => {
     if (subscription.endedAt != null || !HELD_STATUSES.has(subscription.status)) return null
     const startedAt = await purchaseOf(ctx, subscription)
     if (startedAt === null || await freePlan.isFreeProduct(ctx, subscription.productId) || await ctx.runQuery(records.withdrawalOf, { subscriptionId: subscription.id })) return null
-    return { kind: 'plan', subscriptionId: subscription.id, plan: planOfProduct(catalogIds, subscription.productId)?.plan ?? null, startedAt, endsAt: withdrawalEnds(startedAt) }
+    return { kind: 'plan', subscriptionId: subscription.id, plan: planOfProduct(catalogIds, subscription.productId)?.plan ?? null, name: await soldAs(ctx, subscription.productId), startedAt, endsAt: withdrawalEnds(startedAt) }
   }
 
   /**
@@ -99,12 +105,13 @@ export function createWithdrawals(
    */
   const packPeriods = async (ctx: RunQueryCtx, entityId: string, orderId?: string): Promise<Array<{ period: Withdrawal & { kind: 'pack' }, askedAtOnce: boolean }>> => {
     const packs = await ctx.runQuery(records.withdrawablePacks, { entityId, provider, ...(orderId === undefined ? {} : { orderId }) })
-    return packs.flatMap(({ orderId, productId, paidAt, currency, metadata, credits, owns, dueAtOnce, due }) => {
+    const names = await Promise.all(packs.map(({ productId }) => soldAs(ctx, productId)))
+    return packs.flatMap(({ orderId, productId, paidAt, currency, metadata, credits, owns, dueAtOnce, due }, index) => {
       const consent = consentOfOrder(metadata)
       if (consent?.endsWithdrawal || (consent && !owns && credits.unused === 0)) return []
       return [{
         askedAtOnce: consent !== null,
-        period: { kind: 'pack' as const, orderId, pack: productId === null ? null : packOfProduct(catalogIds, productId), ...(owns ? { lifetime: true as const } : {}), credits, refund: consent ? dueAtOnce : due, currency, startedAt: paidAt, endsAt: withdrawalEnds(paidAt) },
+        period: { kind: 'pack' as const, orderId, pack: productId === null ? null : packOfProduct(catalogIds, productId), name: names[index] ?? null, ...(owns ? { lifetime: true as const } : {}), credits, refund: consent ? dueAtOnce : due, currency, startedAt: paidAt, endsAt: withdrawalEnds(paidAt) },
       }]
     })
   }

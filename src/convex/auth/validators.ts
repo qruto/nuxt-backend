@@ -17,7 +17,15 @@ export const vSignInAlert = v.object({
   sessionIds: v.optional(v.array(v.string())),
 })
 
-/** A workspace's invite link, as its owners and admins read it (`InviteLink`). */
+/** The roles of a workspace, and what one may hold (`WorkspaceRoles`). */
+export const vWorkspaceRoles = v.object({
+  roles: v.array(v.object({ id: v.string(), name: v.string(), permissions: v.array(v.string()), members: v.number(), invitations: v.number() })),
+  permissions: v.array(v.object({ name: v.string(), label: v.string(), role: v.union(v.literal('member'), v.literal('admin'), v.literal('owner')) })),
+  assignable: v.array(v.string()),
+  max: v.number(),
+})
+
+/** A workspace's invite link, as whoever manages its members reads it (`InviteLink`). */
 export const vInviteLink = v.union(
   v.object({ state: v.union(v.literal('off'), v.literal('none')) }),
   v.object({
@@ -30,23 +38,26 @@ export const vInviteLink = v.union(
   }),
 )
 
+/** What a role the workspace made is called and holds; `null` for a built-in one. */
+export const vMadeRole = v.union(v.null(), v.object({ name: v.string(), permissions: v.array(v.string()) }))
+
 /** A workspace (`WorkspaceInfo`). */
 export const vWorkspaceInfo = v.object({ id: v.string(), name: v.string(), slug: v.string(), logo: v.union(v.null(), v.string()), createdAt: v.number() })
 
-/** A workspace, and the role an account has in it. */
-export const vJoinedWorkspace = v.object({ ...vWorkspaceInfo.fields, role: v.string() })
+/** The name of a role the workspace made; `null` for a built-in one. */
+const vRoleName = v.union(v.null(), v.string())
 
 /** A member of a workspace (`WorkspaceMember`). */
 export const vWorkspaceMember = v.object({ id: v.string(), userId: v.string(), role: v.string(), joinedAt: v.number(), name: v.string(), email: v.string(), image: v.union(v.null(), v.string()) })
 
 /** An invitation to a workspace (`WorkspaceInvitation`). */
-const vWorkspaceInvitation = v.object({ id: v.string(), workspaceId: v.string(), email: v.string(), role: v.string(), expiresAt: v.number(), inviterId: v.string() })
+export const vWorkspaceInvitation = v.object({ id: v.string(), workspaceId: v.string(), email: v.string(), role: v.string(), expiresAt: v.number(), inviterId: v.string() })
 
 /** A person's workspaces, who is in the active one, and the invitations they have not answered (`WorkspacesView`). */
 export const vWorkspacesView = v.object({
-  workspaces: v.array(vJoinedWorkspace),
+  workspaces: v.array(v.object({ ...vWorkspaceInfo.fields, role: v.string(), roleName: vRoleName, permissions: v.array(v.string()) })),
   current: v.union(v.null(), v.object({ id: v.string(), members: v.array(vWorkspaceMember), invitations: v.array(vWorkspaceInvitation) })),
-  received: v.array(v.object({ ...vWorkspaceInvitation.fields, workspaceName: v.string() })),
+  received: v.array(v.object({ ...vWorkspaceInvitation.fields, workspaceName: v.string(), roleName: vRoleName })),
 })
 
 /** Where an invite link leads (`InviteLinkPreview`). */

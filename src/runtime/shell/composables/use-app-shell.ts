@@ -24,9 +24,9 @@ export interface SwitcherWorkspace {
   slug: string
   /** The workspace is the active one. */
   isCurrent: boolean
-  /** The person's role in it: `owner`, `admin` or `member`. */
+  /** The person's role in it: `owner`, `admin`, `member`, or the id of one the workspace made. */
   role: string
-  /** The role in words, in the active language. */
+  /** The role in words: the name the workspace gave it, or the built-in one's in the active language. */
   roleLabel: string
 }
 
@@ -139,7 +139,7 @@ export function useWorkspaceSwitcher(overrides?: MaybeRefOrGetter<LabelGroupOver
     slug: entry.slug,
     isCurrent: entry.id === currentId.value,
     role: entry.role,
-    roleLabel: valueLabel(labels, 'shell', 'workspaces.roles', entry.role),
+    roleLabel: entry.roleName ?? valueLabel(labels, 'shell', 'workspaces.roles', entry.role),
   })))
 
   async function switchTo(id: string): Promise<boolean> {

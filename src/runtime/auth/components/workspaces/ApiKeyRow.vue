@@ -6,8 +6,8 @@ import type { ApiKeyRowProps } from '../../../parts'
 /**
  * One key of `<ApiKeySettings>`: its name, its status and the two ends of
  * its secret, what it may do, when it was made, ends and was last used, and
- * its buttons while it works. The form that changes or replaces it opens
- * below them.
+ * its buttons while it works: no new secret for a key that may do more than
+ * the person. The form that changes or replaces it opens below them.
  */
 defineOptions({ name: 'ApiKeyRow' })
 const props = defineProps<ApiKeyRowProps>()
@@ -64,6 +64,7 @@ const oldSecret = computed(() => settings.oldSecret(props.entry))
         {{ t('edit') }}
       </button>
       <button
+        v-if="settings.canReplace(entry)"
         data-api-keys="replace"
         :data-opens="`replace:${entry.id}`"
         type="button"

@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/server"
-description: "The exports of nuxt-backend/server, as TypeScript: backendError, getBackendError, verifyHuman and 45 more."
+description: "The exports of nuxt-backend/server, as TypeScript: backendError, getBackendError, verifyHuman and 46 more."
 kind: reference
 navigation:
   title: "nuxt-backend/server"
@@ -176,7 +176,7 @@ const BACKEND_ERRORS: {
 The package's default rate limits.
 
 ```ts
-const DEFAULT_LIMITS: { emailOtp, emailOtpClient, emailOtpGlobal, emailOtpAttempt, emailChange, billingSync, ai, aiBudget, aiGlobal, admin, invitation, invitationGlobal, workspaceCreate, accountDelete, passkeySignIn, passkeySignInGlobal, signUpOtpGlobal, inviteCheck, inviteCheckGlobal, waitlistJoin, waitlistJoinGlobal, contact, contactGlobal, inboundMail, inboundMailRecipient, inboundMailGlobal, report, reportGlobal, reportAnonymousGlobal, write, upload, apiKey, apiWorkspace, apiKeyCreate, agentRequest, agentCall }
+const DEFAULT_LIMITS: { emailOtp, emailOtpClient, emailOtpGlobal, emailOtpAttempt, emailChange, billingSync, ai, aiBudget, aiGlobal, admin, invitation, invitationGlobal, workspaceCreate, accountDelete, passkeySignIn, passkeySignInGlobal, signUpOtpGlobal, inviteCheck, inviteCheckGlobal, waitlistJoin, waitlistJoinGlobal, contact, contactGlobal, inboundMail, inboundMailRecipient, inboundMailGlobal, report, reportGlobal, reportAnonymousGlobal, cancellation, cancellationGlobal, write, upload, apiKey, apiWorkspace, apiKeyCreate, agentRequest, agentCall }
 ```
 
 ## Types
@@ -212,6 +212,8 @@ interface Workspace {
   slug: string
   name: string
   role: string // The caller's role *within the workspace*
+  // What the caller may do there now, the app's permissions and the package's
+  permissions: readonly string[]
 }
 ```
 
@@ -313,13 +315,28 @@ interface CheckInOptions {
 
 Uses [`CronSchedule`](#cronschedule).
 
-### PermissionDefinitions
+### PermissionDefinition
 
-What a holder may be allowed to do.
+What a permission says.
 
 ```ts
-type PermissionDefinitions = Readonly<Record<string, string>>
+interface PermissionDefinition {
+  // Plain text, or a label key that reads in the person's language, over
+  // `appConfig.backend.labels` and the `backend.<group>.<key>` messages of `@nuxtjs/i18n`
+  label: string
+  role?: 'admin' | 'member' | 'owner' // The lowest built-in role that has it
+}
 ```
+
+### PermissionDefinitions
+
+What a holder may be allowed to do in the app.
+
+```ts
+type PermissionDefinitions = Readonly<Record<string, string | PermissionDefinition>>
+```
+
+Uses [`PermissionDefinition`](#permissiondefinition).
 
 ### Permission
 
@@ -346,7 +363,7 @@ type Policy<Kind extends 'query' | 'mutation' | 'action' = 'mutation'>
   } & PolicyGuards<Kind>
   | {
     access: 'member'
-    roles?: readonly string[]
+    permission?: string
     feature?: string
   } & PolicyGuards<Kind>
   | { access: 'admin' } & PolicyGuards<Kind>
@@ -705,7 +722,8 @@ interface BackendOptions {
   labels?: AppLabels // The app's own labels, by locale
   hooks?: BackendHooks // Every callback the package calls after something happened
   limits?: LimitsOptions // Your limit definitions, merged over `DEFAULT_LIMITS`
-  permissions?: Readonly<Record<string, string>> // What a holder may be allowed to do in your app
+  // What a holder may be allowed to do in your app
+  permissions?: Readonly<Record<string, string | PermissionDefinition>>
   auth?: AuthOptions // Sign-in: methods, gates, workspaces
   account?: AccountOptions // Account data: export, erasure, consents
   admin?: AdminOptions // The admin console
@@ -731,7 +749,7 @@ interface BackendOptions {
 }
 ```
 
-Uses [`AppLabels`](/docs/reference/api/email#applabels), [`BackendHooks`](#backendhooks), [`LimitsOptions`](#limitsoptions), [`AuthOptions`](/docs/reference/api/auth#authoptions), [`AccountOptions`](/docs/reference/api/auth#accountoptions), [`AdminOptions`](/docs/reference/api/auth#adminoptions), [`EmailOptions`](/docs/reference/api/email#emailoptions), [`NotificationsOptions`](/docs/reference/api/email#notificationsoptions), [`EventsOptions`](/docs/reference/api/events#eventsoptions), [`AccessOptions`](/docs/reference/api#accessoptions), [`StorageOptions`](/docs/reference/api/data#storageoptions), [`BillingOptions`](/docs/reference/api/billing#billingoptions), [`AiOptions`](/docs/reference/api/ai#aioptions), [`ReferralsOptions`](/docs/reference/api/billing#referralsoptions), [`PresenceOptions`](/docs/reference/api/data#presenceoptions), [`AgentsOptions`](/docs/reference/api/auth#agentsoptions), [`ApiKeysOptions`](#apikeysoptions), [`WebhooksOptions`](/docs/reference/api/events#webhooksoptions).
+Uses [`AppLabels`](/docs/reference/api/email#applabels), [`BackendHooks`](#backendhooks), [`LimitsOptions`](#limitsoptions), [`PermissionDefinition`](#permissiondefinition), [`AuthOptions`](/docs/reference/api/auth#authoptions), [`AccountOptions`](/docs/reference/api/auth#accountoptions), [`AdminOptions`](/docs/reference/api/auth#adminoptions), [`EmailOptions`](/docs/reference/api/email#emailoptions), [`NotificationsOptions`](/docs/reference/api/email#notificationsoptions), [`EventsOptions`](/docs/reference/api/events#eventsoptions), [`AccessOptions`](/docs/reference/api#accessoptions), [`StorageOptions`](/docs/reference/api/data#storageoptions), [`BillingOptions`](/docs/reference/api/billing#billingoptions), [`AiOptions`](/docs/reference/api/ai#aioptions), [`ReferralsOptions`](/docs/reference/api/billing#referralsoptions), [`PresenceOptions`](/docs/reference/api/data#presenceoptions), [`AgentsOptions`](/docs/reference/api/auth#agentsoptions), [`ApiKeysOptions`](#apikeysoptions), [`WebhooksOptions`](/docs/reference/api/events#webhooksoptions).
 
 ### Backend
 

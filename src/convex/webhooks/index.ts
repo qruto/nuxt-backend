@@ -63,8 +63,8 @@ type WriteCtx = Pick<GenericActionCtx<GenericDataModel>, 'runMutation'>
  * `backend.webhooks`: tell a customer's own systems what happened. Each
  * function runs in a function of your own, which decides who may call it, and
  * takes the workspace it runs for: pass `ctx.workspace.id`, never an id from
- * the arguments. An address that is not that workspace's is refused
- * (`invalid_input` on `endpointId`).
+ * the arguments. A change of an address that is not that workspace's is
+ * refused (`invalid_input` on `endpointId`), and its log reads as empty.
  */
 export interface BackendWebhooks {
   /** The events of `defineBackend({ webhooks })`, for a page where a person chooses them. */
@@ -125,9 +125,9 @@ type EndpointOf = { workspaceId: string, endpointId: string }
 interface OutgoingRefs {
   send: Ref<'mutation', { workspaceId: string, type: string, body: string, key?: string }, { eventId: string | null, deliveries: number }>
   sendTest: Ref<'mutation', EndpointOf & { body: string }, { deliveryId: string }>
-  addEndpoint: Ref<'mutation', { workspaceId: string, url: string, events: string[], description?: string }, { endpoint: WebhookEndpoint, secret: string }>
+  addEndpoint: Ref<'mutation', { workspaceId: string, url: string, events: string[], description?: string, notice?: string }, { endpoint: WebhookEndpoint, secret: string }>
   listEndpoints: Ref<'query', { workspaceId: string }, WebhookEndpoint[]>
-  updateEndpoint: Ref<'mutation', EndpointOf & { url?: string, events?: string[], description?: string | null, paused?: boolean }, WebhookEndpoint>
+  updateEndpoint: Ref<'mutation', EndpointOf & { url?: string, events?: string[], description?: string | null, paused?: boolean, notice?: string }, WebhookEndpoint>
   removeEndpoint: Ref<'mutation', EndpointOf, null>
   rotateSecret: Ref<'mutation', EndpointOf & { overlapMs: number }, { secret: string }>
   listDeliveries: Ref<'query', EndpointOf & { status?: OutgoingDelivery['status'], paginationOpts: PaginationOptions }, PaginationResult<OutgoingDelivery>>
@@ -150,8 +150,12 @@ function checkedEvents({ events }: WebhooksOptions): Map<string, WebhookEventDef
 /** The body of an event, by the Standard Webhooks specification: what happened, when, and its data. */
 const bodyOf = (type: string, data: object) => JSON.stringify({ type, timestamp: new Date().toISOString(), data })
 
-/** Build `backend.webhooks` from the app's events. */
-export function setupWebhooks(components: WebhooksComponents, options: WebhooksOptions): BackendWebhooks {
+/**
+ * Build `backend.webhooks` from the app's events. `notice` answers the
+ * handle of what tells a workspace that an address went off by itself: each
+ * address keeps it.
+ */
+export function setupWebhooks(components: WebhooksComponents, options: WebhooksOptions, { notice = async () => undefined }: { notice?: () => Promise<string | undefined> } = {}): BackendWebhooks {
   const refs = (components.backend as { outgoing: OutgoingRefs }).outgoing
   const events = checkedEvents(options)
 
@@ -160,6 +164,12 @@ export function setupWebhooks(components: WebhooksComponents, options: WebhooksO
     const unknown = asked.find(type => !events.has(type))
     if (unknown !== undefined) throw backendError('invalid_input', { field: 'events', reason: 'unknown' }, `[nuxt-backend] webhooks: the app sends no event of the name ${JSON.stringify(unknown)}.`)
     return [...asked]
+  }
+
+  /** The handle an address keeps, as an argument. */
+  const noticed = async (): Promise<{ notice?: string }> => {
+    const handle = await notice()
+    return handle ? { notice: handle } : {}
   }
 
   /** The event's text, once its name and its data are what `defineBackend` says. */
@@ -173,9 +183,9 @@ export function setupWebhooks(components: WebhooksComponents, options: WebhooksO
   return {
     events: [...events].map(([type, { label }]) => ({ type, label })),
     send: async (ctx, { workspaceId, type, data, key }) => ctx.runMutation(refs.send, { workspaceId, type, body: bodyFor(type, data), ...(key === undefined ? {} : { key }) }),
-    addEndpoint: async (ctx, { workspaceId, url, events: asked = [], description }) => ctx.runMutation(refs.addEndpoint, { workspaceId, url, events: known(asked), ...(description === undefined ? {} : { description }) }),
+    addEndpoint: async (ctx, { workspaceId, url, events: asked = [], description }) => ctx.runMutation(refs.addEndpoint, { workspaceId, url, events: known(asked), ...(description === undefined ? {} : { description }), ...await noticed() }),
     listEndpoints: async (ctx, { workspaceId }) => ctx.runQuery(refs.listEndpoints, { workspaceId }),
-    updateEndpoint: async (ctx, { events: asked, ...change }) => ctx.runMutation(refs.updateEndpoint, { ...change, ...(asked ? { events: known(asked) } : {}) }),
+    updateEndpoint: async (ctx, { events: asked, ...change }) => ctx.runMutation(refs.updateEndpoint, { ...change, ...(asked ? { events: known(asked) } : {}), ...await noticed() }),
     removeEndpoint: async (ctx, { workspaceId, endpointId }) => void await ctx.runMutation(refs.removeEndpoint, { workspaceId, endpointId }),
     rotateSecret: async (ctx, { workspaceId, endpointId, overlapMs = WEBHOOK_SECRET_OVERLAP_MS }) => ctx.runMutation(refs.rotateSecret, { workspaceId, endpointId, overlapMs }),
     sendTest: async (ctx, { workspaceId, endpointId }) => ctx.runMutation(refs.sendTest, { workspaceId, endpointId, body: bodyOf(WEBHOOK_TEST_EVENT, {}) }),

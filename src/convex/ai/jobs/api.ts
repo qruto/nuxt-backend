@@ -5,7 +5,7 @@ import { backendError } from '../../core/errors.js'
 import { chargeInFlight, MAX_CONCURRENCY, type QueuePolicy, refundInFlight } from '../jobs-policy.js'
 import { logBackend } from '../../core/log.js'
 import { callerId } from '../../core/packaged.js'
-import { hasAnyRole, isAdministratorNow, requireAdministratorInPerson } from '../../core/policy.js'
+import { isAdministratorNow, requireAdministratorInPerson } from '../../core/policy.js'
 import { vAdminJobPage, vJobView, vQueueOverview } from '../validators.js'
 import { APP_OWNER, released, reservationOf, type JobQueueComponents, type Job, type AdminJob, type QueueChange, type JobQueue, type Ctx, type ReadCtx, type JobRow, defined, chargedOf, createQueueCore, joinLine, type QueueCore, type QueueLine, type QueueOptions } from './queue.js'
 import { createBilling } from './billing.js'
@@ -68,11 +68,10 @@ function createApi(core: QueueCore, { countBudget, holdCredits, afterEnd, cancel
   const requireAdministrator = (ctx: Ctx, what: string) => requireAdministratorInPerson(ctx as never, reads, administrators, what)
   const isAdmin = (ctx: ReadCtx & { auth: Auth }, what: string) => isAdministratorNow(ctx as never, reads, administrators, what)
 
-  /** Whether the caller may cancel this job: who started it, the workspace's owners and admins, an administrator. */
+  /** Whether the caller may cancel this job: who started it, whoever manages the billing of the workspace that pays, an administrator. */
   const mayCancel = async (ctx: ReadCtx & { auth: Auth }, job: JobRow, userId: string): Promise<boolean> => {
     if (job.userId === userId) return true
-    const role = await reads.memberRole(ctx as never, userId, job.owner)
-    if (hasAnyRole(role ?? '', ['owner', 'admin'])) return true
+    if (await reads.memberHolds(ctx as never, userId, job.owner, 'billing:manage')) return true
     return await isAdmin(ctx, 'cancelJob')
   }
 

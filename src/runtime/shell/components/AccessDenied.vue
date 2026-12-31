@@ -12,11 +12,11 @@ import type { BackendError } from '../../core/utils/backend-error'
 /**
  * What a signed-in person sees when a page isn't open to them. It shows for
  * the page guard's 403
- * (`definePageMeta({ auth: { role, workspace, feature } })`), on the
+ * (`definePageMeta({ auth: { role, workspace, permission, feature } })`), on the
  * module's error page or your `error.vue`, or for your own refusal. It says
  * why, in the words of the rule they failed, and who is signed in. From
- * there they can go home, switch workspace when a workspace role was
- * missing, or sign in with another account, which comes back here. To write
+ * there they can go home, switch workspace when their role in this one
+ * doesn't include the page, or sign in with another account, which comes back here. To write
  * your own markup, use `useAccessDenied`.
  *
  * Style it by its `data-access` attributes, or fill the slot of a region.
@@ -65,6 +65,10 @@ const denied = useAccessDenied({
 })
 const { t, rich } = denied.labels
 const { email, settingsPath } = denied
+/** The sentence for the rule they failed; any other 403 reads as a missing role. */
+const MESSAGES = { role: 'message', workspace: 'messageWorkspace', permission: 'messagePermission', feature: 'message', banned: 'messageBanned' } as const
+/** Another workspace may open the page. */
+const inWorkspace = (reason: AccessDeniedReason | undefined) => reason === 'workspace' || reason === 'permission'
 // The failure shows in the page and goes out as `error`: the click itself does not reject.
 const switchAccount = (): Promise<void> => denied.switchAccount().catch(() => {})
 const pending = denied.isPending
@@ -118,7 +122,7 @@ const signedInAs = computed(() => (email.value ? rich('signedInAs', { email: h('
     <div data-access="message">
       <slot v-bind="context">
         <p data-access="reason">
-          {{ context.reason === 'workspace' ? t('messageWorkspace') : context.reason === 'banned' ? t('messageBanned') : t('message') }}
+          {{ t(MESSAGES[context.reason ?? 'role']) }}
         </p>
         <p
           v-if="signedInAs"
@@ -139,7 +143,7 @@ const signedInAs = computed(() => (email.value ? rich('signedInAs', { email: h('
           @click="follow($event, context.home)"
         >{{ t('home') }}</a>
         <a
-          v-if="context.reason === 'workspace' && settingsPath"
+          v-if="inWorkspace(context.reason) && settingsPath"
           data-access="switch-workspace"
           :href="settingsPath"
           @click="follow($event, settingsPath)"

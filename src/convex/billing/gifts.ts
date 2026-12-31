@@ -2,8 +2,7 @@ import { type Auth, createFunctionHandle, type FunctionReference, type GenericDa
 import { v } from 'convex/values'
 import { identityOf } from '../core/caller.js'
 import { vReceivedGift, vSentGift } from './validators.js'
-import { BILLING_MANAGER_ROLES, RUN_GIFT_SWEEP_FUNCTION } from '../core/constants.js'
-import { hasAnyRole } from '../core/policy.js'
+import { RUN_GIFT_SWEEP_FUNCTION } from '../core/constants.js'
 import { isOwnedPack } from './catalog.js'
 import type { BillingContext } from './context.js'
 import { canReceive, readEnv, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
@@ -64,7 +63,7 @@ export function createGifts(
   { requireTrustedUrl, requirePack, requirePassGift, requireClientMetadata, requireCurrency }: PurchaseRules,
   freePlan: Pick<BillingFreePlan, 'start' | 'queue' | 'isFreeProduct'>,
 ) {
-  const { components, config, billTo, reads, requireEntity, caller, memberRole, requireProviderAccess, requireLaunched, throttle, recordEvent, fn } = context
+  const { components, config, billTo, reads, requireEntity, caller, managesBilling, requireProviderAccess, requireLaunched, throttle, recordEvent, fn } = context
   const { buyerOf, profileOf } = customers
   const passes = createPasses(context, customers, freePlan, ctx => registerSweep(ctx))
   const owned = createOwnedPacks(context, freePlan, passes)
@@ -100,7 +99,7 @@ export function createGifts(
 
   /**
    * The entity a gift is claimed into: `workspaceId` when the recipient
-   * names one they manage (an owner or an admin of it, read fresh), else the
+   * names one whose billing they manage, read fresh, else the
    * entity they own by default. With `billTo: 'user'` there is no workspace
    * to name.
    */
@@ -109,10 +108,10 @@ export function createGifts(
     if (billTo !== 'workspace' || config.resolveEntity) {
       throw backendError('invalid_input', { field: 'workspaceId' }, `[nuxt-backend] ${what}: there are no workspaces to receive into here — leave workspaceId out.`)
     }
-    const role = await memberRole(ctx, userId, workspaceId)
-    if (!role) throw backendError('forbidden', { reason: 'not_member' }, `[nuxt-backend] ${what}: you are no member of that workspace.`)
-    if (!hasAnyRole(role, BILLING_MANAGER_ROLES)) {
-      throw backendError('forbidden', { reason: 'not_billing_manager' }, `[nuxt-backend] ${what}: only an owner or an admin of a workspace can receive a gift into it.`)
+    const manages = await managesBilling(ctx, userId, workspaceId)
+    if (manages === null) throw backendError('forbidden', { reason: 'not_member' }, `[nuxt-backend] ${what}: you are no member of that workspace.`)
+    if (!manages) {
+      throw backendError('forbidden', { reason: 'not_billing_manager' }, `[nuxt-backend] ${what}: receiving a gift into a workspace takes a role there that holds billing:manage.`)
     }
     return workspaceId
   }

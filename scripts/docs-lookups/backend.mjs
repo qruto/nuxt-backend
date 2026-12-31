@@ -232,10 +232,10 @@ export function emailEventsTable() {
 }
 
 /** Who reads a kind, in words. */
-const READERS = { subject: 'the account', workspace: 'its workspace\'s owners and admins', admin: 'administrators' }
+const READERS = { subject: 'the account', workspace: 'readers of its workspace\'s activity', admin: 'administrators' }
 
 /** Who reads a billing entity's kind: the workspace's, or the account's billed on its own. */
-const ENTITY_READERS = 'its workspace\'s owners and admins, or the account billed on its own (`billTo: \'user\'`); administrators'
+const ENTITY_READERS = 'readers of its workspace\'s activity, or the account billed on its own (`billTo: \'user\'`); administrators'
 
 /** One row per kind of the backend's own events: who reads it, what it carries, what it derives and what records it. */
 export function backendEventsTable() {

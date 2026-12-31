@@ -13,7 +13,9 @@ const ERROR_LABELS = {
   // The same refusal of a sign-in, when the ban ends: the minute, in UTC.
   forbidden_banned_until: 'This account is banned until {date}.',
   forbidden_not_member: 'You\'re not a member of this workspace.',
-  forbidden_not_billing_manager: 'Only the workspace\'s owner and admins manage its billing.',
+  forbidden_permission: 'Your role in this workspace doesn\'t allow this. Ask its owner or an admin.',
+  forbidden_not_billing_manager: 'Your role in this workspace doesn\'t include its billing. Ask its owner or an admin.',
+  forbidden_beyond_own_role: 'You can give or take away only what your own role can do.',
   forbidden_impersonating: 'An administrator acting as this account can\'t do this.',
   forbidden_admin_target: 'You can\'t do this to an administrator\'s account.',
   // A sandbox deployment, and a preview with a public dev inbox: administrators use a passkey. The admin page shows it too.
@@ -74,6 +76,10 @@ const ERROR_LABELS = {
   invalid_input_link_expired: 'This invite link has expired. Ask for a new one.',
   invalid_input_link_used_up: 'Every place on this invite link is taken. Ask for a new one.',
   invalid_input_memberId: 'Choose another member of this workspace.',
+  invalid_input_role_name: 'Give the role a name of up to 40 characters.',
+  invalid_input_role_name_taken: 'Another role has that name.',
+  invalid_input_too_many_roles: 'This workspace has as many roles as it can have.',
+  invalid_input_role_in_use: 'Someone still has this role, or is invited with it. Give them another one first.',
   invalid_input_twoFactorCode: 'That code isn\'t right. Check your authenticator app and try again.',
   invalid_input_backup_code: 'That backup code isn\'t right, or it was used already.',
   invalid_input_two_factor_expired: 'That sign-in took too long. Start again with a new sign-in code.',
@@ -109,6 +115,16 @@ const ERROR_LABELS = {
   invalid_input_api_key_permissions: 'Choose at least one thing the key may do.',
   invalid_input_api_key_days: 'Choose how long the key works.',
   invalid_input_api_key_credits: 'Enter a number of credits above zero, or leave it empty for no cap.',
+  // A webhook: its address, what it hears, and one that is gone.
+  invalid_input_url: 'Enter the whole address, such as https://example.com/page.',
+  invalid_input_not_https: 'The address has to start with https://.',
+  invalid_input_credentials: 'Leave the user name and the password out of the address.',
+  invalid_input_port: 'That port can\'t be used. Leave it out, or use one from 1024 up.',
+  invalid_input_private_host: 'That address can\'t be reached from the internet. Use a public one, by its name.',
+  invalid_input_too_many_webhooks: 'This workspace has as many webhooks as it can. Remove one first.',
+  invalid_input_events: 'Choose at least one event.',
+  invalid_input_endpointId: 'That webhook is gone.',
+  invalid_input_deliveryId: 'That is no longer kept, so it can\'t be sent again.',
   // A file storage refused: `invalid_input` on `file`, and why.
   invalid_input_file: 'That file can\'t be kept. Try another one.',
   // A job the queue refused: bigger than any budget, more input than a job carries, or content a model refused.
@@ -142,6 +158,7 @@ const ERROR_LABELS = {
   not_ready_refund_pending_until: 'A refund of this order is on its way, so this request refunded nothing. Try again after {date}.',
   not_ready_connected_apps_full: 'You have as many connected apps as an account can. Disconnect one you no longer use, then try again.',
   not_ready_environment: 'This is turned off on this deployment.',
+  not_ready_webhook_off: 'This webhook is off. Turn it on first.',
   // A provider's refusal may pass on a retry; the other reasons need the deployment fixed.
   unavailable: 'This isn\'t available right now. Try again shortly.',
   unavailable_not_configured: 'This isn\'t set up on this app yet.',

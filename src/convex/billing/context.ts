@@ -1,9 +1,9 @@
 import type { Auth } from 'convex/server'
 import { identityOf, type ProgramCaller, programOf } from '../core/caller.js'
 import { type BillingLaunch, billingLaunch } from './launch.js'
-import { BILLING_MANAGER_ROLES, DEFAULT_ADMIN_ROLES } from '../core/constants.js'
+import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { packagedBuilders, type PackagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
-import { type AdapterFindOne, type Administrators, callerRefusal, createAccessReads, hasAnyRole, requireAdministratorInPerson, requireAdministratorNow } from '../core/policy.js'
+import { type AdapterFindOne, type Administrators, callerRefusal, createAccessReads, requireAdministratorInPerson, requireAdministratorNow } from '../core/policy.js'
 import { createBillingActivity, type RecordBillingEffect } from './activity.js'
 import { adapterOf, type BillingAdapter, type SoldBenefit, soldGrants } from './adapter.js'
 import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilities.js'
@@ -21,7 +21,7 @@ import { backendError, getBackendError } from '../core/errors.js'
 const CALLER_REFUSALS = new Set(['unauthenticated', 'forbidden', 'no_workspace'])
 
 /** What a workspace member who manages none of its billing reads when they try to. */
-const NOT_BILLING_MANAGER = 'Only the workspace\'s owner and admins manage its billing. Ask one of them.'
+const NOT_BILLING_MANAGER = 'Your role in this workspace doesn\'t include its billing. Ask its owner or an admin.'
 
 /** Each billing instance's meter lookup: `jobs.define` refuses a count meter with it. */
 export const BILLING_METERS = new WeakMap<object, BillingContext['resolveMeter']>()
@@ -107,8 +107,8 @@ export interface BillingContext {
   resolveEntity: (ctx: BillingEntityCtx) => Promise<BillingEntity | null>
   requireEntity: (ctx: RunQueryCtx & { auth?: Auth }, rule: BillingAccessRule) => Promise<BillingEntity>
   allowedEntity: (ctx: RunQueryCtx & { auth?: Auth }, rule: BillingAccessRule) => Promise<BillingEntity | null>
-  /** A person's role in a workspace as its member table holds it now; `null` for a non-member. */
-  memberRole: (ctx: RunQueryCtx, userId: string, workspaceId: string) => Promise<string | null>
+  /** Whether a person's role in a workspace includes its billing (`billing:manage`), read now; `null` for a non-member. */
+  managesBilling: (ctx: RunQueryCtx, userId: string, workspaceId: string) => Promise<boolean | null>
   /** The caller's account as the user table holds it now (role, ban), read once per call; `null` once it is deleted or the session has ended. */
   caller: (ctx: RunQueryCtx, identity: { subject: string }) => Promise<{ role: string, banned: boolean } | null>
   /**
@@ -258,7 +258,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
    * entity is a workspace, and the caller's membership is read fresh from
    * its member table, never from the token: someone removed is `forbidden`
    * (`not_member`) on their next call, and anything but `access: 'member'`
-   * needs an owner or an admin of it (`not_billing_manager`). With
+   * needs a role that holds `billing:manage` there (`not_billing_manager`). With
    * `billTo: 'user'` the caller is their own entity's manager, or your
    * `resolveEntity`, which gets the rule, decides. The detail names what the
    * default resolver reads; a custom one is the app's own, so it is only named.
@@ -320,9 +320,9 @@ export function createBillingContext(components: BillingComponents, config: Setu
     if (entity instanceof Error) return entity
     if (!entity) return noEntity(detail)
     if (billTo !== 'workspace') return entity
-    const role = await reads.memberRole(ctx, identity.subject, entity.id, rule.reread)
-    if (!role) return backendError('forbidden', { reason: 'not_member' }, '[nuxt-backend] Billing: the caller is no member of this workspace (any more).')
-    if (rule.access !== 'member' && !hasAnyRole(role, BILLING_MANAGER_ROLES)) {
+    const manages = await reads.memberHolds(ctx, identity.subject, entity.id, 'billing:manage', rule.reread)
+    if (manages === null) return backendError('forbidden', { reason: 'not_member' }, '[nuxt-backend] Billing: the caller is no member of this workspace (any more).')
+    if (rule.access !== 'member' && !manages) {
       return backendError('forbidden', { reason: 'not_billing_manager', message: NOT_BILLING_MANAGER }, `[nuxt-backend] ${NOT_BILLING_MANAGER}`)
     }
     return entity
@@ -438,7 +438,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
     resolveEntity,
     requireEntity,
     allowedEntity,
-    memberRole: (ctx, userId, workspaceId) => reads.memberRole(ctx, userId, workspaceId),
+    managesBilling: (ctx, userId, workspaceId) => reads.memberHolds(ctx, userId, workspaceId, 'billing:manage'),
     caller: (ctx, identity) => reads.caller(ctx, identity),
     adapter,
     sold: soldGrants(adapter.products, adapter.catalog),

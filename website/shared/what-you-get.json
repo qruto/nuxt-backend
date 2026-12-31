@@ -307,6 +307,14 @@
           "to": "/docs/reference/nuxt/composables#useworkspaceinvitelink"
         },
         {
+          "name": "useWorkspaceRoles",
+          "to": "/docs/reference/nuxt/composables#useworkspaceroles"
+        },
+        {
+          "name": "usePermissions",
+          "to": "/docs/reference/nuxt/composables#usepermissions"
+        },
+        {
           "name": "useAdminReferrals",
           "to": "/docs/reference/nuxt/composables#useadminreferrals"
         },
@@ -564,6 +572,10 @@
           "to": "/docs/reference/cli/diagnostics#consent-urls"
         },
         {
+          "name": "legal-details",
+          "to": "/docs/reference/cli/diagnostics#legal-details"
+        },
+        {
           "name": "admin-bootstrap",
           "to": "/docs/reference/cli/diagnostics#admin-bootstrap"
         },
@@ -614,6 +626,10 @@
     {
       "kind": "Pages",
       "items": [
+        {
+          "name": "/cancel",
+          "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
+        },
         {
           "name": "/gifts",
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
@@ -1252,6 +1268,10 @@
           "to": "/docs/reference/components/workspaces#apikeysettings"
         },
         {
+          "name": "<WebhookSettings>",
+          "to": "/docs/reference/components/workspaces#webhooksettings"
+        },
+        {
           "name": "<ConnectionStatus>",
           "to": "/docs/reference/components/shell#connectionstatus"
         },
@@ -1275,6 +1295,14 @@
         {
           "name": "useApiKeys",
           "to": "/docs/reference/nuxt/composables#useapikeys"
+        },
+        {
+          "name": "useWebhooks",
+          "to": "/docs/reference/nuxt/composables#usewebhooks"
+        },
+        {
+          "name": "useWebhookDeliveries",
+          "to": "/docs/reference/nuxt/composables#usewebhookdeliveries"
         },
         {
           "name": "useSearch",
@@ -1321,6 +1349,10 @@
           "to": "/docs/reference/nuxt/composables#useapikeysettings"
         },
         {
+          "name": "useWebhookSettings",
+          "to": "/docs/reference/nuxt/composables#usewebhooksettings"
+        },
+        {
           "name": "useUploadField",
           "to": "/docs/reference/nuxt/composables#useuploadfield"
         },
@@ -1345,6 +1377,10 @@
         },
         {
           "name": "/admin",
+          "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
+        },
+        {
+          "name": "/cancel",
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app"
         },
         {
@@ -1491,6 +1527,10 @@
         {
           "name": "<ApiKeySettings>",
           "to": "/docs/reference/components/workspaces#apikeysettings"
+        },
+        {
+          "name": "<WebhookSettings>",
+          "to": "/docs/reference/components/workspaces#webhooksettings"
         },
         {
           "name": "<AuditLog>",
@@ -1771,9 +1811,9 @@
       "kind": "Pages",
       "items": [
         {
-          "name": "22 in all",
+          "name": "23 in all",
           "to": "/docs/reference/backend/http-routes#in-the-nuxt-app",
-          "label": "22 in all: pages"
+          "label": "23 in all: pages"
         }
       ]
     },
@@ -1781,9 +1821,9 @@
       "kind": "Components",
       "items": [
         {
-          "name": "45 in all",
+          "name": "46 in all",
           "to": "/docs/reference/components",
-          "label": "45 in all: components"
+          "label": "46 in all: components"
         }
       ]
     },
@@ -1791,9 +1831,9 @@
       "kind": "Composables",
       "items": [
         {
-          "name": "111 in all",
+          "name": "116 in all",
           "to": "/docs/reference/nuxt/composables",
-          "label": "111 in all: composables"
+          "label": "116 in all: composables"
         }
       ]
     },
@@ -1841,9 +1881,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "119 in all",
+          "name": "120 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "119 in all: findings"
+          "label": "120 in all: findings"
         }
       ]
     }

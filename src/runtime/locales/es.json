@@ -346,7 +346,7 @@
       "bestValue": "Mejor precio",
       "oneTime": "Pago único",
       "includesPlan": "Todo lo de {plan}, sin renovaciones",
-      "endsSubscription": "Tu suscripción termina con el periodo que ya pagaste.",
+      "endsSubscription": "Tu suscripción actual no se renovará.",
       "buy": "Comprar",
       "signInToBuy": "Inicia sesión para comprar",
       "owned": "Tuyo para siempre",
@@ -366,6 +366,7 @@
         "month": "Cambiar a facturación mensual",
         "year": "Cambiar a facturación anual"
       },
+      "afterTrial": "Podrás cambiar de plan cuando termine tu prueba.",
       "scheduled": "Empieza el {date}",
       "cancel": "Cancelar plan",
       "uncancel": "Mantener plan",
@@ -483,6 +484,39 @@
         "revoking": "Cerrando…",
         "revoked": "El enlace está cerrado."
       },
+      "roles": {
+        "title": "Roles",
+        "intro": "Todo espacio de trabajo tiene propietarios, administradores y miembros. Añade un rol para quien necesite algo intermedio, como alguien de contabilidad que solo gestiona los pagos.",
+        "add": "Añadir rol",
+        "adding": "Nuevo rol",
+        "editing": "Editar rol",
+        "name": "Nombre",
+        "can": {
+          "title": "Qué permite este rol",
+          "billing": "Gestionar el plan y los pagos",
+          "members": "Invitar a personas y cambiar o quitar miembros",
+          "roles": "Añadir y cambiar roles",
+          "apiKeys": "Crear, cambiar y desactivar claves de API",
+          "webhooks": "Elegir qué otros sistemas se enteran de lo que pasa aquí",
+          "workspace": "Cambiar el nombre y la dirección del espacio de trabajo",
+          "activity": "Ver lo que ha pasado en el espacio de trabajo"
+        },
+        "beyond": "Tu propio rol no lo permite",
+        "nothing": "Solo puede mirar",
+        "save": "Guardar rol",
+        "saving": "Guardando el rol…",
+        "saved": "El rol «{name}» está guardado.",
+        "back": "Cancelar",
+        "edit": "Editar",
+        "editNamed": "Editar el rol {name}",
+        "delete": "Eliminar",
+        "deleteNamed": "Eliminar el rol {name}",
+        "deleting": "Eliminando el rol…",
+        "deleteConfirm": "¿Eliminar el rol «{name}»?",
+        "deleted": "El rol «{name}» está eliminado.",
+        "holders": "{count} persona | {count} personas",
+        "unused": "Nadie lo tiene todavía"
+      },
       "plan": "Plan",
       "free": "Gratis",
       "unknownPlan": "Plan desconocido",
@@ -506,7 +540,7 @@
       "formerBilled": "{plan} se sigue pagando a través de {provider}, nuestro proveedor de pagos anterior. Para cancelarlo o cambiarlo, usa el enlace de los recibos que {provider} te envió por correo.",
       "formerEnds": "{plan} se paga a través de {provider}, nuestro proveedor de pagos anterior, y termina el {date}.",
       "formerContact": "¿No lo encuentras? Contáctanos",
-      "managed": "El propietario y los administradores de tu espacio de trabajo gestionan su plan.",
+      "managed": "Tu rol no incluye el plan de este espacio de trabajo. Su propietario y sus administradores pueden cambiarlo.",
       "portal": "Gestionar facturación",
       "updatePayment": "Actualizar método de pago",
       "openingPortal": "Abriendo el portal…",
@@ -607,6 +641,7 @@
       "name": "Nombre",
       "nameHint": "Qué va a usar la clave, por ejemplo «Sitio web» o «Contabilidad».",
       "permissions": "Qué puede hacer",
+      "beyond": "Tu propio rol no lo permite",
       "ends": "Funciona durante",
       "endDays": "{count} día | {count} días",
       "endYears": "{count} año | {count} años",
@@ -666,6 +701,125 @@
       "revoked": "«{name}» está desactivada.",
       "confirmAccept": "Desactivar",
       "confirmCancel": "Cancelar"
+    },
+    "webhooks": {
+      "title": "Webhooks",
+      "hint": "Un webhook avisa a otro sistema de lo que pasa en este espacio de trabajo en cuanto pasa: por ejemplo, a tu contabilidad o a tu propio sitio web.",
+      "empty": "Todavía no hay webhooks.",
+      "create": "Nuevo webhook",
+      "full": "Este espacio de trabajo tiene todos los webhooks que puede tener ({max}). Quita uno para añadir otro.",
+      "createTitle": "Nuevo webhook",
+      "editTitle": "Cambiar «{name}»",
+      "url": "Dirección",
+      "urlHint": "Dónde escucha el otro sistema. Empieza por https:// y se puede alcanzar desde internet.",
+      "description": "Nombre",
+      "descriptionHint": "Qué escucha ahí, por ejemplo «Contabilidad». Puedes dejarlo vacío.",
+      "events": "De qué avisa",
+      "everyEvent": "De todo, también de lo que la app añada después",
+      "someEvents": "Solo de lo que elijas",
+      "add": "Añadir webhook",
+      "adding": "Añadiendo el webhook…",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "saved": "«{name}» se guardó.",
+      "cancel": "Cancelar",
+      "replaceTitle": "Nuevo secreto para «{name}»",
+      "replaceHint": "Pon el nuevo secreto donde el otro sistema guarda el anterior.",
+      "oldSecret": "El secreto anterior",
+      "overlaps": {
+        "none": "Deja de funcionar ya, porque otra persona podría tenerlo",
+        "day": "Funciona un día más",
+        "week": "Funciona una semana más"
+      },
+      "replaceSubmit": "Crear nuevo secreto",
+      "replacing": "Creando el secreto…",
+      "secretTitle": "El secreto de «{name}»",
+      "secretHint": "Cópialo ahora en el otro sistema, que comprueba con él que un mensaje viene de verdad de aquí. Se muestra una sola vez.",
+      "secret": "Secreto",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "copyFailed": "Tu navegador no permitió copiar. Selecciona el secreto y cópialo tú.",
+      "done": "Listo",
+      "statuses": {
+        "on": "Activo",
+        "struggling": "No responde",
+        "paused": "Apagado",
+        "gone": "Apagado",
+        "failing": "Apagado",
+        "copied": "Apagado aquí"
+      },
+      "statusHints": {
+        "struggling": "No ha aceptado nada desde el {date}. Tras cinco días así, se apaga solo.",
+        "gone": "El otro sistema respondió que en esta dirección ya no escucha nada, así que el webhook se apagó. Cambia la dirección o vuelve a encenderlo.",
+        "failing": "No aceptó nada durante cinco días, así que se apagó. Enciéndelo cuando el otro sistema vuelva a funcionar.",
+        "copied": "Esto es una copia de la app, y no envía nada a una dirección añadida en la original. Enciéndelo para enviar también desde aquí."
+      },
+      "edit": "Cambiar",
+      "editNamed": "Cambiar el webhook {name}",
+      "replace": "Nuevo secreto",
+      "replaceNamed": "Nuevo secreto para el webhook {name}",
+      "test": "Enviar una prueba",
+      "testNamed": "Enviar una prueba al webhook {name}",
+      "testing": "Enviando…",
+      "tested": "Una prueba va de camino a «{name}». Mira abajo cómo ha ido.",
+      "turnOff": "Apagar",
+      "turnOffNamed": "Apagar el webhook {name}",
+      "turningOff": "Apagando…",
+      "turnedOff": "«{name}» está apagado.",
+      "turnOn": "Encender",
+      "turnOnNamed": "Encender el webhook {name}",
+      "turningOn": "Encendiendo…",
+      "turnedOn": "«{name}» está encendido.",
+      "remove": "Quitar",
+      "removeNamed": "Quitar el webhook {name}",
+      "removing": "Quitando…",
+      "removeConfirm": "¿Quitar «{name}»? No recibirá nada más, y la lista de lo que se le envió también se borra.",
+      "removed": "«{name}» se quitó.",
+      "confirmAccept": "Quitar",
+      "confirmCancel": "Cancelar",
+      "log": "Lo enviado",
+      "logNamed": "Lo enviado al webhook {name}",
+      "logLoading": "Cargando lo enviado…",
+      "logEmpty": "No se envió nada en los últimos 30 días.",
+      "logEmptyFailed": "Nada falló en los últimos 30 días.",
+      "filter": "Mostrar",
+      "filters": {
+        "all": "Todo",
+        "failed": "Solo lo que falló"
+      },
+      "testEvent": "Una prueba",
+      "deliveryStatuses": {
+        "pending": "De camino",
+        "delivered": "Aceptado",
+        "failed": "Falló"
+      },
+      "nextTry": "próximo intento el {date}",
+      "details": "Detalles",
+      "detailsNamed": "Detalles de {event}, {date}",
+      "tries": "Intentos",
+      "noTries": "Todavía sin intentos.",
+      "results": {
+        "ok": "aceptado ({status})",
+        "status": "rechazado ({status})",
+        "redirect": "remitido a otra dirección ({status}), que no se sigue",
+        "gone": "ahí ya no escucha nada (410)",
+        "timeout": "sin respuesta en 15 segundos",
+        "unreachable": "no se pudo conectar",
+        "refused_address": "la dirección no es pública",
+        "unresolved": "no se encontró la dirección",
+        "interrupted": "se cortó aquí, así que quizá llegó"
+      },
+      "body": "Qué se envió",
+      "bodyLoading": "Cargando…",
+      "resend": "Enviar otra vez",
+      "resendNamed": "Enviar otra vez {event}, {date}",
+      "resending": "Enviando…",
+      "resent": "Va de camino otra vez.",
+      "resendFailed": "Enviar otra vez todo lo que falló",
+      "resentFailed": "Todo lo que falló va de camino otra vez.",
+      "newer": "Más recientes",
+      "older": "Más antiguos",
+      "pageLoading": "Cargando…"
     },
     "history": {
       "title": "Pagos",
@@ -767,7 +921,10 @@
           "member_role_changed": "{actor} asignó a {subject} el rol de {role} en {workspace}",
           "invite_link_created": "{actor} creó un enlace de invitación a {workspace}",
           "invite_link_revoked": "{actor} cerró el enlace de invitación a {workspace}",
-          "transferred": "{actor} traspasó {workspace} a {subject}"
+          "transferred": "{actor} traspasó {workspace} a {subject}",
+          "role_created": "{actor} añadió el rol {role} en {workspace}",
+          "role_updated": "{actor} cambió el rol {role} en {workspace}",
+          "role_deleted": "{actor} eliminó el rol {role} en {workspace}"
         },
         "api_key": {
           "created": "{actor} creó la clave de API {label}",
@@ -840,6 +997,9 @@
           "extra_subscription_ended": "{actor} canceló y reembolsó un segundo plan",
           "order_paid": "{actor} registró un pago",
           "order_refunded": "{actor} registró un reembolso",
+          "order_disputed": "{actor} registró un pago en disputa",
+          "dispute_won": "{actor} registró una disputa ganada",
+          "dispute_lost": "{actor} registró una disputa perdida",
           "refund_issued": "{actor} emitió un reembolso",
           "credits_low": "{actor} dejó los créditos en el umbral de aviso",
           "credits_exhausted": "{actor} agotó los créditos",
@@ -848,6 +1008,7 @@
           "save_offer_accepted": "{actor} aceptó una oferta para quedarse",
           "checkout_abandoned": "{actor} dejó un pago sin completar",
           "contract_withdrawn": "{actor} desistió de una compra",
+          "cancellation_received": "{actor} canceló un plan en la página de cancelación",
           "trial_pass_started": "{actor} empezó una prueba"
         },
         "gift": {
@@ -867,7 +1028,15 @@
           "suppression_lifted": "{actor} levantó un bloqueo de envío de correo"
         },
         "webhook": {
-          "replayed": "{actor} reenvió una entrega de webhook"
+          "replayed": "{actor} reenvió una entrega de webhook",
+          "added": "{actor} añadió el webhook {label}",
+          "moved": "{actor} cambió la dirección del webhook {label}",
+          "updated": "{actor} modificó el webhook {label}",
+          "secret_replaced": "{actor} cambió el secreto del webhook {label}",
+          "paused": "{actor} apagó el webhook {label}",
+          "resumed": "{actor} encendió el webhook {label}",
+          "removed": "{actor} quitó el webhook {label}",
+          "off": "{actor} apagó el webhook {label}, que ya no aceptaba nada"
         },
         "account": {
           "created": "{actor} se registró",
@@ -1467,6 +1636,9 @@
         "withdrawalsTitle": "Desistimientos",
         "withdrawalsHint": "Cada compra finalizó de inmediato y su reembolso sale solo. Donde la tabla te pida enviar uno, hazlo en un plazo de 14 días: la parte no usada si al pagar aceptó pagar por lo que usara, y todo si no lo aceptó.",
         "withdrawalsEmpty": "No hay desistimientos.",
+        "cancellationsTitle": "Cancelaciones",
+        "cancellationsHint": "Lo que las personas enviaron desde la página de cancelación. Un plan termina por sí solo con su periodo. Cuando te quede algo por hacer, escribe a la persona qué día termina su contrato.",
+        "cancellationsEmpty": "No hay cancelaciones.",
         "consentsTitle": "Pruebas de consentimiento de renovación",
         "consentsHint": "Lo que mostró cada pago con renovación y quién lo aceptó, conservado al menos tres años.",
         "consentsEmpty": "Aún no hay pruebas de consentimiento.",
@@ -1483,7 +1655,11 @@
           "terms": "Versión de las condiciones",
           "consentedAt": "Aceptado",
           "startConsent": "Acepta pagar el uso",
-          "refund": "Reembolso"
+          "refund": "Reembolso",
+          "person": "Persona",
+          "contract": "Contrato, en sus palabras",
+          "asked": "Fin solicitado",
+          "left": "Te queda por hacer"
         },
         "refunds": {
           "manual": "Te corresponde enviarlo",
@@ -1491,6 +1667,23 @@
           "pending": "En camino",
           "sent": "Enviado",
           "none": "Nada que reembolsar"
+        },
+        "cancellations": {
+          "cause": "Con causa: {reason}",
+          "earliest": "Lo antes posible",
+          "ends": "{plan}, termina el {date}",
+          "period": "{plan}, termina con su periodo",
+          "running": "{plan}, sin cancelar",
+          "unmatched": "Ninguno encontrado"
+        },
+        "left": {
+          "none": "Nada",
+          "open": "En curso",
+          "no_plan": "Encontrar el contrato",
+          "several_plans": "Preguntar a qué plan se refiere",
+          "later_end": "Terminar el plan ese día",
+          "cause": "Leer su motivo: el plan puede terminar antes",
+          "refused": "Terminar el plan en tu proveedor de pagos"
         },
         "offers": {
           "pause": "Pausa de {count} mes | Pausa de {count} meses",
@@ -1848,6 +2041,29 @@
       "done": "Recibimos tu desistimiento el {at}. Te llegará un justificante a tu correo.",
       "failed": "El desistimiento no se completó. Inténtalo de nuevo."
     },
+    "cancelPage": {
+      "title": "Cancela tus contratos aquí",
+      "kind": "Tipo de cancelación",
+      "kinds": {
+        "ordinary": "Cancelación ordinaria",
+        "cause": "Cancelación con causa justificada"
+      },
+      "reason": "Tu motivo",
+      "name": "Tu nombre",
+      "email": "Correo de tu cuenta",
+      "emailHint": "Con él encontramos tu contrato, y ahí enviamos la confirmación.",
+      "contract": "¿Qué contrato?",
+      "contractHint": "Por ejemplo, el nombre de tu plan.",
+      "end": "¿Cuándo debe terminar?",
+      "earliest": "Lo antes posible",
+      "onDate": "En una fecha",
+      "date": "Fecha de fin",
+      "send": "Cancelar ahora",
+      "sending": "Cancelando…",
+      "sent": "Recibimos tu cancelación el {at}. Te enviamos una confirmación por correo.",
+      "save": "Guardar una copia",
+      "copy": "Cancelación enviada el {at} con el botón «{button}» en {site}"
+    },
     "referral": {
       "title": "Invita a tus amigos",
       "intro": "Comparte tu enlace. Cuando un amigo se registre y pague, ambos recibirán una recompensa.",
@@ -1998,7 +2214,8 @@
     "access": {
       "title": "No tienes acceso a esta página",
       "message": "Tu cuenta no tiene el acceso que requiere esta página. Pídeselo a un administrador si lo necesitas.",
-      "messageWorkspace": "Tu rol en este espacio de trabajo no incluye esta página. Cambia a otro espacio de trabajo o pide acceso a su propietario.",
+      "messageWorkspace": "Esta página es para los miembros de un espacio de trabajo. Abre primero uno de los tuyos.",
+      "messagePermission": "Tu rol en este espacio de trabajo no incluye esta página. Cambia a otro espacio de trabajo o pide acceso a su propietario.",
       "messageBanned": "Esta cuenta está bloqueada.",
       "signedInAs": "Sesión iniciada como {email}.",
       "home": "Ir a la página de inicio",
@@ -2207,6 +2424,8 @@
         "merchant": "{merchant} te vende nuestros planes y créditos como comerciante registrado (merchant of record) y gestiona el pago, los impuestos y las facturas conforme a sus propias condiciones.",
         "merchantLink": "Sus condiciones para compradores",
         "withdrawal": "Cuando la ley te concede el derecho a desistir de una compra, tus ajustes muestran cómo hacerlo mientras ese derecho esté vigente.",
+        "cancel": "También puedes cancelar sin iniciar sesión.",
+        "cancelLink": "Cancela tus contratos aquí",
         "contentTitle": "Tu contenido",
         "content": "Conservas los derechos sobre lo que creas. Nos concedes lo necesario para almacenarlo y mostrarlo a las personas con las que lo compartes. No subas nada ilegal ni nada que perjudique a otras personas.",
         "report": "Denuncia el contenido que incumpla la ley o estas condiciones. Nuestro equipo lo revisa, y quien publicó el contenido que restringimos recibe el motivo y la forma de recurrir.",
@@ -2691,6 +2910,7 @@
       "actorKey": "Una clave de API",
       "actorAgent": "Un asistente de IA",
       "workspaceUnnamed": "un espacio de trabajo",
+      "webhookUnnamed": "un webhook",
       "fallbackTitle": "Nueva actividad",
       "emailOpen": "Abrir",
       "emailNote": "Puedes elegir qué notificaciones te llegan por correo desde tu perfil.",
@@ -2770,6 +2990,20 @@
           "body": "Estas claves siguen activas y esa persona conoce sus secretos: {labels}. Cambia los secretos para mayor seguridad."
         }
       },
+      "webhook": {
+        "added": {
+          "title": "Un nuevo webhook en {workspace}",
+          "body": "{actor} añadió {label}. Otro sistema se entera ahora de lo que pasa en el espacio de trabajo. Si nadie quería hacerlo, apágalo en los ajustes."
+        },
+        "moved": {
+          "title": "Un webhook de {workspace} lleva a otro sitio",
+          "body": "{actor} cambió la dirección de {label}. Si nadie quería hacerlo, apágalo en los ajustes."
+        },
+        "off": {
+          "title": "Un webhook de {workspace} se apagó",
+          "body": "Ya no se envía nada a {label}, porque el otro sistema dejó de aceptarlo. Cuando ese sistema vuelva a funcionar, enciende el webhook en los ajustes."
+        }
+      },
       "admin": {
         "role_changed": {
           "title": "Tu rol cambió",
@@ -2813,6 +3047,18 @@
         "order_refunded": {
           "title": "Se reembolsó un pedido",
           "body": "Se reembolsaron {amount}."
+        },
+        "order_disputed": {
+          "title": "Un pago está en disputa",
+          "body": "Un banco está revisando un pago de {amount}. Los créditos que dio se retiran mientras tanto."
+        },
+        "dispute_won": {
+          "title": "Un pago en disputa sigue en pie",
+          "body": "El banco confirmó un pago de {amount}. Los créditos que dio han vuelto."
+        },
+        "dispute_lost": {
+          "title": "Un pago en disputa se devolvió",
+          "body": "El banco devolvió {amount}. Los créditos de ese pago siguen retirados."
         },
         "credits_low": {
           "title": "Saldo bajo de {unit}",
@@ -3086,7 +3332,9 @@
       "forbidden_banned": "Esta cuenta está bloqueada.",
       "forbidden_banned_until": "Esta cuenta está bloqueada hasta el {date}.",
       "forbidden_not_member": "No eres miembro de este espacio de trabajo.",
-      "forbidden_not_billing_manager": "Solo el propietario y los administradores del espacio de trabajo gestionan su facturación.",
+      "forbidden_permission": "Tu rol en este espacio de trabajo no lo permite. Habla con su propietario o con un administrador.",
+      "forbidden_not_billing_manager": "Tu rol en este espacio de trabajo no incluye su facturación. Habla con su propietario o con un administrador.",
+      "forbidden_beyond_own_role": "Solo puedes dar o quitar lo que permite tu propio rol.",
       "forbidden_impersonating": "Un administrador que actúa en nombre de esta cuenta no puede hacer esto.",
       "forbidden_admin_target": "No se puede hacer esto en la cuenta de un administrador.",
       "forbidden_passkey_only_admin": "Aquí los administradores usan una llave de acceso. En tu configuración de seguridad, añade una llave de acceso y activa el inicio de sesión solo con llaves de acceso; después, vuelve a iniciar sesión con la llave de acceso.",
@@ -3141,6 +3389,10 @@
       "invalid_input_link_expired": "Este enlace de invitación ha caducado. Pide uno nuevo.",
       "invalid_input_link_used_up": "Todas las plazas de este enlace de invitación están ocupadas. Pide uno nuevo.",
       "invalid_input_memberId": "Elige a otro miembro de este espacio de trabajo.",
+      "invalid_input_role_name": "Pon al rol un nombre de 40 caracteres como máximo.",
+      "invalid_input_role_name_taken": "Otro rol ya tiene ese nombre.",
+      "invalid_input_too_many_roles": "Este espacio de trabajo ya tiene todos los roles que puede tener.",
+      "invalid_input_role_in_use": "Alguien aún tiene este rol o está invitado con él. Dale otro primero.",
       "invalid_input_twoFactorCode": "Ese código no es correcto. Revisa tu app de autenticación e inténtalo de nuevo.",
       "invalid_input_backup_code": "Ese código de respaldo no es correcto o ya se usó.",
       "invalid_input_two_factor_expired": "Este inicio de sesión tardó demasiado. Empieza de nuevo con un código nuevo.",
@@ -3173,6 +3425,15 @@
       "invalid_input_api_key_permissions": "Elige al menos una cosa que la clave pueda hacer.",
       "invalid_input_api_key_days": "Elige cuánto tiempo funciona la clave.",
       "invalid_input_api_key_credits": "Escribe un número de créditos mayor que cero, o déjalo vacío si no quieres límite.",
+      "invalid_input_url": "Escribe la dirección completa, por ejemplo https://example.com/page.",
+      "invalid_input_not_https": "La dirección tiene que empezar por https://.",
+      "invalid_input_credentials": "Quita el nombre de usuario y la contraseña de la dirección.",
+      "invalid_input_port": "Ese puerto no se puede usar. Quítalo o usa uno a partir del 1024.",
+      "invalid_input_private_host": "No se puede llegar a esa dirección desde internet. Usa una pública, por su nombre.",
+      "invalid_input_too_many_webhooks": "Este espacio de trabajo tiene todos los webhooks que puede tener. Quita uno primero.",
+      "invalid_input_events": "Elige al menos un evento.",
+      "invalid_input_endpointId": "Ese webhook ya no existe.",
+      "invalid_input_deliveryId": "Eso ya no se conserva, así que no se puede enviar otra vez.",
       "invalid_input_file": "Ese archivo no se puede guardar. Prueba con otro.",
       "invalid_input_over_budget": "Esto supera lo que cualquier plan permite en un día. Hazlo más pequeño.",
       "invalid_input_oversized": "Es demasiado de una vez. Acórtalo e inténtalo de nuevo.",
@@ -3197,6 +3458,7 @@
       "not_ready_refund_pending_until": "Ya hay un reembolso de este pedido en camino, así que esta solicitud no reembolsó nada. Inténtalo de nuevo después del {date}.",
       "not_ready_connected_apps_full": "Tienes tantas aplicaciones conectadas como puede tener una cuenta. Desconecta una que ya no uses y vuelve a intentarlo.",
       "not_ready_environment": "Esto está desactivado en este despliegue.",
+      "not_ready_webhook_off": "Este webhook está apagado. Enciéndelo primero.",
       "unavailable": "Esto no está disponible ahora mismo. Inténtalo de nuevo en breve.",
       "unavailable_not_configured": "Esto aún no está configurado en esta app.",
       "unavailable_test_mode": "Esta app está en modo de prueba y solo envía correos a direcciones de prueba, así que esta dirección no puede recibir correo aquí.",
@@ -3410,7 +3672,6 @@
       "withdrawalRefundDue": {
         "subject": "Reembolso pendiente: desistimiento de {item}",
         "intro": "Alguien desistió de {item} el {at} (UTC). La compra ha terminado y te queda un reembolso por enviar.",
-        "amount": "El importe es {amount}.",
         "reasons": {
           "partial": "Tu proveedor de pagos solo reembolsa pedidos completos, y de este solo se devuelve una parte.",
           "declined": "Tu proveedor de pagos rechazó el reembolso.",
@@ -3418,7 +3679,39 @@
           "no_consent": "Usó una parte, pero al pagar no aceptó pagar por lo que usara, así que se le devuelve todo lo que pagó.",
           "unknown": "No se pudo calcular cuánto se devuelve. Busca el pago en tu proveedor de pagos y quédate con una parte por lo usado solo si lo aceptó al pagar."
         },
+        "amount": "El importe es {amount}.",
         "next": "Envíalo antes de que acabe el {until}. La compra en tu proveedor de pagos es {id}."
+      },
+      "cancellationReceipt": {
+        "subject": "Recibimos tu cancelación",
+        "intro": "Recibimos tu cancelación el {at} (UTC).",
+        "ends": "Tu plan {plan} termina el {date}. No te cobraremos más.",
+        "period": "Tu plan {plan} termina con el periodo que pagaste. No te cobraremos más.",
+        "open": "Estamos comprobando a qué contrato te refieres. Te escribiremos qué día termina.",
+        "cause": "Diste un motivo para que termine antes. Lo leeremos y te escribiremos.",
+        "content": "Lo que nos enviaste:\nTipo: {kind}\nNombre: {name}\nCorreo: {email}\nContrato: {contract}\nFin: {end}",
+        "kinds": {
+          "ordinary": "Cancelación ordinaria",
+          "cause": "Cancelación con causa justificada"
+        },
+        "earliest": "Lo antes posible",
+        "reason": "Motivo: {reason}",
+        "undo": "Si no enviaste esto, inicia sesión y deshazlo en tus ajustes de facturación.",
+        "action": "Abrir los ajustes de facturación"
+      },
+      "cancellationLeft": {
+        "subject": "Una cancelación te necesita",
+        "intro": "Alguien canceló en tu página de cancelación el {at} (UTC).",
+        "reasons": {
+          "no_plan": "No encontramos ningún plan de pago activo con su correo. Busca el contrato por lo que escribió.",
+          "several_plans": "Hay más de un plan de pago activo con su correo. Pregunta a cuál se refiere o termina el que describe.",
+          "later_end": "Pidió un fin posterior al periodo pagado. Termina el plan ese día.",
+          "cause": "El plan termina con su periodo. Lee el motivo que dio y decide si termina antes.",
+          "refused": "Tu proveedor de pagos no aceptó la cancelación. Termina el plan allí, con su periodo."
+        },
+        "plan": "El plan es {plan}. Su suscripción en tu proveedor de pagos es {id}.",
+        "planEnds": "El plan es {plan} y termina el {date}. Su suscripción en tu proveedor de pagos es {id}.",
+        "next": "La persona tiene una confirmación de que la recibimos. Escríbele qué día termina su contrato."
       },
       "purchaseConfirmation": {
         "subject": "Tu compra: {item}",

@@ -692,6 +692,41 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 }>;
               }
             | {
+                model: "organizationRole";
+                where?: Array<{
+                  connector?: "AND" | "OR";
+                  field:
+                    | "organizationId"
+                    | "role"
+                    | "name"
+                    | "permissions"
+                    | "permission"
+                    | "createdAt"
+                    | "updatedAt"
+                    | "_id";
+                  mode?: "sensitive" | "insensitive";
+                  operator?:
+                    | "lt"
+                    | "lte"
+                    | "gt"
+                    | "gte"
+                    | "eq"
+                    | "in"
+                    | "not_in"
+                    | "ne"
+                    | "contains"
+                    | "starts_with"
+                    | "ends_with";
+                  value:
+                    | string
+                    | number
+                    | boolean
+                    | Array<string>
+                    | Array<number>
+                    | null;
+                }>;
+              }
+            | {
                 model: "invitation";
                 where?: Array<{
                   connector?: "AND" | "OR";
@@ -861,6 +896,18 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   userId: string;
                 };
                 model: "member";
+              }
+            | {
+                data: {
+                  createdAt: number;
+                  name: string;
+                  organizationId: string;
+                  permission: string;
+                  permissions: Array<string>;
+                  role: string;
+                  updatedAt?: null | number;
+                };
+                model: "organizationRole";
               }
             | {
                 data: {
@@ -1211,6 +1258,41 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   connector?: "AND" | "OR";
                   field:
                     "organizationId" | "userId" | "role" | "createdAt" | "_id";
+                  mode?: "sensitive" | "insensitive";
+                  operator?:
+                    | "lt"
+                    | "lte"
+                    | "gt"
+                    | "gte"
+                    | "eq"
+                    | "in"
+                    | "not_in"
+                    | "ne"
+                    | "contains"
+                    | "starts_with"
+                    | "ends_with";
+                  value:
+                    | string
+                    | number
+                    | boolean
+                    | Array<string>
+                    | Array<number>
+                    | null;
+                }>;
+              }
+            | {
+                model: "organizationRole";
+                where?: Array<{
+                  connector?: "AND" | "OR";
+                  field:
+                    | "organizationId"
+                    | "role"
+                    | "name"
+                    | "permissions"
+                    | "permission"
+                    | "createdAt"
+                    | "updatedAt"
+                    | "_id";
                   mode?: "sensitive" | "insensitive";
                   operator?:
                     | "lt"
@@ -1634,6 +1716,41 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 }>;
               }
             | {
+                model: "organizationRole";
+                where?: Array<{
+                  connector?: "AND" | "OR";
+                  field:
+                    | "organizationId"
+                    | "role"
+                    | "name"
+                    | "permissions"
+                    | "permission"
+                    | "createdAt"
+                    | "updatedAt"
+                    | "_id";
+                  mode?: "sensitive" | "insensitive";
+                  operator?:
+                    | "lt"
+                    | "lte"
+                    | "gt"
+                    | "gte"
+                    | "eq"
+                    | "in"
+                    | "not_in"
+                    | "ne"
+                    | "contains"
+                    | "starts_with"
+                    | "ends_with";
+                  value:
+                    | string
+                    | number
+                    | boolean
+                    | Array<string>
+                    | Array<number>
+                    | null;
+                }>;
+              }
+            | {
                 model: "invitation";
                 where?: Array<{
                   connector?: "AND" | "OR";
@@ -1690,6 +1807,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "jwks"
             | "organization"
             | "member"
+            | "organizationRole"
             | "invitation";
           offset?: number;
           paginationOpts: {
@@ -1741,6 +1859,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "jwks"
             | "organization"
             | "member"
+            | "organizationRole"
             | "invitation";
           select?: Array<string>;
           where?: Array<{
@@ -2202,6 +2321,51 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   connector?: "AND" | "OR";
                   field:
                     "organizationId" | "userId" | "role" | "createdAt" | "_id";
+                  mode?: "sensitive" | "insensitive";
+                  operator?:
+                    | "lt"
+                    | "lte"
+                    | "gt"
+                    | "gte"
+                    | "eq"
+                    | "in"
+                    | "not_in"
+                    | "ne"
+                    | "contains"
+                    | "starts_with"
+                    | "ends_with";
+                  value:
+                    | string
+                    | number
+                    | boolean
+                    | Array<string>
+                    | Array<number>
+                    | null;
+                }>;
+              }
+            | {
+                increment: Record<string, number>;
+                model: "organizationRole";
+                set?: {
+                  createdAt?: number;
+                  name?: string;
+                  organizationId?: string;
+                  permission?: string;
+                  permissions?: Array<string>;
+                  role?: string;
+                  updatedAt?: null | number;
+                };
+                where?: Array<{
+                  connector?: "AND" | "OR";
+                  field:
+                    | "organizationId"
+                    | "role"
+                    | "name"
+                    | "permissions"
+                    | "permission"
+                    | "createdAt"
+                    | "updatedAt"
+                    | "_id";
                   mode?: "sensitive" | "insensitive";
                   operator?:
                     | "lt"
@@ -2700,6 +2864,50 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   connector?: "AND" | "OR";
                   field:
                     "organizationId" | "userId" | "role" | "createdAt" | "_id";
+                  mode?: "sensitive" | "insensitive";
+                  operator?:
+                    | "lt"
+                    | "lte"
+                    | "gt"
+                    | "gte"
+                    | "eq"
+                    | "in"
+                    | "not_in"
+                    | "ne"
+                    | "contains"
+                    | "starts_with"
+                    | "ends_with";
+                  value:
+                    | string
+                    | number
+                    | boolean
+                    | Array<string>
+                    | Array<number>
+                    | null;
+                }>;
+              }
+            | {
+                model: "organizationRole";
+                update: {
+                  createdAt?: number;
+                  name?: string;
+                  organizationId?: string;
+                  permission?: string;
+                  permissions?: Array<string>;
+                  role?: string;
+                  updatedAt?: null | number;
+                };
+                where?: Array<{
+                  connector?: "AND" | "OR";
+                  field:
+                    | "organizationId"
+                    | "role"
+                    | "name"
+                    | "permissions"
+                    | "permission"
+                    | "createdAt"
+                    | "updatedAt"
+                    | "_id";
                   mode?: "sensitive" | "insensitive";
                   operator?:
                     | "lt"
@@ -3228,6 +3436,50 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                 }>;
               }
             | {
+                model: "organizationRole";
+                update: {
+                  createdAt?: number;
+                  name?: string;
+                  organizationId?: string;
+                  permission?: string;
+                  permissions?: Array<string>;
+                  role?: string;
+                  updatedAt?: null | number;
+                };
+                where?: Array<{
+                  connector?: "AND" | "OR";
+                  field:
+                    | "organizationId"
+                    | "role"
+                    | "name"
+                    | "permissions"
+                    | "permission"
+                    | "createdAt"
+                    | "updatedAt"
+                    | "_id";
+                  mode?: "sensitive" | "insensitive";
+                  operator?:
+                    | "lt"
+                    | "lte"
+                    | "gt"
+                    | "gte"
+                    | "eq"
+                    | "in"
+                    | "not_in"
+                    | "ne"
+                    | "contains"
+                    | "starts_with"
+                    | "ends_with";
+                  value:
+                    | string
+                    | number
+                    | boolean
+                    | Array<string>
+                    | Array<number>
+                    | null;
+                }>;
+              }
+            | {
                 model: "invitation";
                 update: {
                   createdAt?: number;
@@ -3307,7 +3559,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             ok: true;
             touch: boolean;
             user: { id: string; name: string };
-            workspace: { id: string; name: string; role: string; slug: string };
+            workspace: {
+              id: string;
+              made: null | { name: string; permissions: Array<string> };
+              name: string;
+              role: string;
+              slug: string;
+            };
           }
         | {
             end?: string;
@@ -3331,7 +3589,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             ok: true;
             touch: boolean;
             user: { id: string; name: string };
-            workspace: { id: string; name: string; role: string; slug: string };
+            workspace: {
+              id: string;
+              made: null | { name: string; permissions: Array<string> };
+              name: string;
+              role: string;
+              slug: string;
+            };
           }
         | {
             end?: string;
@@ -3419,7 +3683,12 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           id: string;
           lastUsedAt: number;
           permissions: Array<string>;
-          workspace: { id: string; name: string; role: string };
+          workspace: {
+            id: string;
+            made: null | { name: string; permissions: Array<string> };
+            name: string;
+            role: string;
+          };
         }>,
         Name
       >;
@@ -3500,7 +3769,12 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "query",
         "internal",
         { userId: string },
-        Array<{ id: string; name: string; role: string }>,
+        Array<{
+          id: string;
+          made: null | { name: string; permissions: Array<string> };
+          name: string;
+          role: string;
+        }>,
         Name
       >;
     };
@@ -4040,9 +4314,10 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           makerPays: boolean;
           overlap: number;
           secret: { end: string; hash: string; start: string };
+          withheld: Array<string>;
           workspaceId: string;
         },
-        { name: string } | null,
+        { name: string } | { refused: "beyond" } | null,
         Name
       >;
       reply: FunctionReference<
@@ -4413,6 +4688,95 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { customerId: string },
         string | null,
+        Name
+      >;
+    };
+    cancellations: {
+      get: FunctionReference<
+        "query",
+        "internal",
+        { id: string },
+        {
+          contract: string;
+          email: string;
+          endsAt?: number;
+          endsOn?: string;
+          entityId?: string;
+          id: string;
+          kind: "ordinary" | "cause";
+          left?:
+            "no_plan" | "several_plans" | "later_end" | "cause" | "refused";
+          locale?: string;
+          name: string;
+          productId?: string;
+          reason?: string;
+          receivedAt: number;
+          scheduled?: boolean;
+          settledAt?: number;
+          subscriptionId?: string;
+          userId?: string;
+        } | null,
+        Name
+      >;
+      latest: FunctionReference<
+        "query",
+        "internal",
+        { entityId?: string },
+        Array<{
+          contract: string;
+          email: string;
+          endsAt?: number;
+          endsOn?: string;
+          entityId?: string;
+          id: string;
+          kind: "ordinary" | "cause";
+          left?:
+            "no_plan" | "several_plans" | "later_end" | "cause" | "refused";
+          locale?: string;
+          name: string;
+          productId?: string;
+          reason?: string;
+          receivedAt: number;
+          scheduled?: boolean;
+          settledAt?: number;
+          subscriptionId?: string;
+          userId?: string;
+        }>,
+        Name
+      >;
+      leftToTeam: FunctionReference<"mutation", "internal", {}, null, Name>;
+      receive: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          contract: string;
+          email: string;
+          endsOn?: string;
+          kind: "ordinary" | "cause";
+          locale?: string;
+          name: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          reason?: string;
+          runEffects?: string;
+        },
+        number,
+        Name
+      >;
+      settle: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          endsAt?: number;
+          entityId?: string;
+          id: string;
+          left?:
+            "no_plan" | "several_plans" | "later_end" | "cause" | "refused";
+          productId?: string;
+          scheduled?: boolean;
+          subscriptionId?: string;
+          userId?: string;
+        },
+        null,
         Name
       >;
     };
@@ -6465,6 +6829,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         {
           description?: string;
           events: Array<string>;
+          notice?: string;
           url: string;
           workspaceId: string;
         },
@@ -6473,6 +6838,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             createdAt: number;
             description?: string;
             events: Array<string>;
+            failingSince?: number;
             id: string;
             off?: "paused" | "gone" | "failing" | "copied";
             url: string;
@@ -6568,6 +6934,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           createdAt: number;
           description?: string;
           events: Array<string>;
+          failingSince?: number;
           id: string;
           off?: "paused" | "gone" | "failing" | "copied";
           url: string;
@@ -6623,6 +6990,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           description?: string | null;
           endpointId: string;
           events?: Array<string>;
+          notice?: string;
           paused?: boolean;
           url?: string;
           workspaceId: string;
@@ -6631,6 +6999,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           createdAt: number;
           description?: string;
           events: Array<string>;
+          failingSince?: number;
           id: string;
           off?: "paused" | "gone" | "failing" | "copied";
           url: string;
@@ -8400,6 +8769,82 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    restored: {
+      renew: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          documents?: {
+            namespaces: string;
+            read: string;
+            remove: string;
+            removeNamespace: string;
+          };
+          effects: string;
+          gifts: string;
+          hooks: string;
+          jobs?: string;
+          referrals: string;
+          threads?: { read: string; remove: string };
+          webhooks?: string;
+        },
+        null,
+        Name
+      >;
+    };
+    roles: {
+      create: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          max: number;
+          name: string;
+          permissions: Array<string>;
+          workspaceId: string;
+        },
+        { id: string } | { refused: "name_taken" | "full" },
+        Name
+      >;
+      holders: FunctionReference<
+        "query",
+        "internal",
+        { most: number; permission: string; workspaceId: string },
+        Array<string>,
+        Name
+      >;
+      list: FunctionReference<
+        "query",
+        "internal",
+        { workspaceId: string },
+        Array<{
+          id: string;
+          invitations: number;
+          members: number;
+          name: string;
+          permissions: Array<string>;
+        }>,
+        Name
+      >;
+      remove: FunctionReference<
+        "mutation",
+        "internal",
+        { id: string; workspaceId: string },
+        null | { refused: "unknown" | "in_use" },
+        Name
+      >;
+      update: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          id: string;
+          name: string;
+          permissions: Array<string>;
+          workspaceId: string;
+        },
+        null | { refused: "unknown" | "name_taken" },
+        Name
+      >;
+    };
     slugs: {
       accept: FunctionReference<
         "query",
@@ -9306,6 +9751,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           createdAt: number;
           id: string;
           logo: null | string;
+          made: null | { name: string; permissions: Array<string> };
           name: string;
           role: string;
           slug: string;
@@ -9339,6 +9785,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
               expiresAt: number;
               id: string;
               inviterId: string;
+              made: null | { name: string; permissions: Array<string> };
               role: string;
               workspaceId: string;
             }>;
@@ -9358,6 +9805,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             id: string;
             inviterId: string;
             role: string;
+            roleName: null | string;
             workspaceId: string;
             workspaceName: string;
           }>;
@@ -9365,6 +9813,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             createdAt: number;
             id: string;
             logo: null | string;
+            made: null | { name: string; permissions: Array<string> };
             name: string;
             role: string;
             slug: string;

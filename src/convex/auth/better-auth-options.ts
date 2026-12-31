@@ -189,7 +189,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
       id: string
       role: string
       email: string
-      organization: { name: string }
+      organization: { id: string, name: string }
       inviter: { user: { id: string, name: string, email: string } }
     }) => {
       // Accept links must open the app (SITE_URL), never the Convex site URL —
@@ -209,7 +209,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
         inviterName: data.inviter.user.name,
         inviterEmail: data.inviter.user.email,
         workspaceName: data.organization.name,
-        role: data.role,
+        role: await runtime?.roleReads?.nameOf(emailCtx!, { workspaceId: data.organization.id, role: data.role }) ?? data.role,
       }, { senderId: data.inviter.user.id })
     }
     : undefined

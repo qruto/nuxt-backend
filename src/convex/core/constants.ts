@@ -68,15 +68,6 @@ export const RESERVED_CLAIMS: readonly string[] = [
   'middle_name', 'nickname', 'profile', 'picture', 'website', 'gender', 'birthdate', 'zoneinfo', 'locale',
   'address', 'updated_at',
 ]
-/**
- * The workspace roles that manage its billing: buy, change or cancel the
- * plan, open the portal, read orders and invoices. Any other member reads
- * the plan and spends the credits. The server checks it on every billing
- * call, and `getBilling` reports it for `useBilling().canManage`.
- */
-export const BILLING_MANAGER_ROLES: readonly string[] = ['owner', 'admin']
-/** The roles that run a workspace: they invite people, make and close its invite link, and change its name. */
-export const WORKSPACE_MANAGER_ROLES: readonly string[] = ['owner', 'admin']
 /** The most members a workspace takes: the member list is read whole. */
 export const WORKSPACE_MEMBERS_MAX = 1000
 /** How long a workspace's invite link works unless `auth.workspaces.inviteLink.expiresIn` says otherwise: 7 days. */
@@ -136,6 +127,8 @@ export const APPEAL_WINDOW_MS = 183 * 24 * 60 * 60 * 1000
 export const DEFAULT_SETTINGS_PATH = '/settings'
 /** Where the gifts page mounts by default: the `gifts` page key. */
 export const DEFAULT_GIFTS_PATH = '/gifts'
+/** Where a person cancels a contract without signing in (§ 312k BGB): the `cancel` page key. */
+export const DEFAULT_CANCEL_PATH = '/cancel'
 /** Where a referral link lands (`/r/<code>`): the `referral` page key. */
 export const DEFAULT_REFERRAL_PATH = '/r/:code'
 export const DEFAULT_PROFILE_PATH = '/profile'

@@ -5,6 +5,7 @@ import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, RECENT_SIGN_IN_TTL, SIGN_IN_MET
 import { backendEnvironment, readEnv } from './delivery.js'
 import { requiresPasskeyOnlyAdmins } from './environment.js'
 import { backendError } from './errors.js'
+import { isBuiltInRole, OWN_PERMISSIONS, type OwnPermission, type PermissionRanks, permissionsHeld, ranksAtLeast, rolesOf } from './roles.js'
 
 // Who may call what. Every gated function of the package names its row —
 // the access it needs, whether an administrator impersonating the caller may
@@ -37,8 +38,8 @@ type PolicyGuards<Kind extends 'query' | 'mutation' | 'action'> = { sensitive?: 
  * - `'public'`: anyone, signed in or not.
  * - `'user'`: a signed-in person; `entity` acts for the billing entity
  *   (`'read'`: anyone in it, `'manage'`: someone who manages its billing).
- * - `'member'`: a member of the active workspace, read fresh; `roles` narrows
- *   it to those workspace roles.
+ * - `'member'`: a member of the active workspace, read fresh; `permission`
+ *   narrows it to those whose role there holds it.
  * - `'admin'`: an administrator, role read fresh, in person: an
  *   administrator acting as someone is refused.
  * - `'internal'`: the package, your backend code and `npx convex run`.
@@ -48,7 +49,7 @@ type PolicyGuards<Kind extends 'query' | 'mutation' | 'action'> = { sensitive?: 
 export type Policy<Kind extends 'query' | 'mutation' | 'action' = 'mutation'>
   = | { access: 'public' | 'internal' }
     | ({ access: 'user', entity?: 'read' | 'manage', feature?: string } & PolicyGuards<Kind>)
-    | ({ access: 'member', roles?: readonly string[], feature?: string } & PolicyGuards<Kind>)
+    | ({ access: 'member', permission?: string, feature?: string } & PolicyGuards<Kind>)
     | ({ access: 'admin' } & PolicyGuards<Kind>)
 
 /**
@@ -157,6 +158,18 @@ export function refuseCaller(claims: Record<string, unknown>, rule: CallerRule, 
   if (refused) throw refused
 }
 
+/** A membership as a check takes it: the workspace, and the role there as the member table holds it. */
+export interface HeldRole {
+  workspaceId: string
+  role: string
+}
+
+/** A role a workspace made, as a fresh check reads it. */
+export interface WorkspaceRoleNow {
+  name: string
+  permissions: readonly string[]
+}
+
 /** An account as a fresh check reads it. */
 export interface AccountNow {
   role: string
@@ -215,8 +228,36 @@ export function createAccessReads(findOne: AdapterFindOne) {
       return user ? { role: user.role || 'user', banned: user.banned === true, passkeyOnly: user.passkeyOnly === true } : null
     })
 
+  /** A role a workspace made, as its table holds it now; `null` once it is deleted, and for a name no workspace's role has. */
+  const workspaceRole = (ctx: ReadCtx, workspaceId: string, role: string, reread?: boolean): Promise<WorkspaceRoleNow | null> =>
+    once(ctx, `role:${workspaceId}:${role}`, reread, async () => {
+      const row = await ctx.runQuery(findOne, {
+        model: 'organizationRole',
+        where: [{ field: 'organizationId', value: workspaceId }, { field: 'role', value: role }],
+      }) as { name?: string | null, permissions?: readonly string[] | null } | null
+      return row ? { name: row.name ?? role, permissions: row.permissions ?? [] } : null
+    })
+
+  /** What the roles of a membership a workspace made hold; nothing is read for the built-in ones. */
+  const granted = async (ctx: ReadCtx, { workspaceId, role }: HeldRole, reread?: boolean): Promise<Set<string>> => {
+    const made = await Promise.all(rolesOf(role).filter(name => !isBuiltInRole(name)).map(name => workspaceRole(ctx, workspaceId, name, reread)))
+    return new Set(made.flatMap(found => [...found?.permissions ?? []]))
+  }
+
   return {
     account,
+    workspaceRole,
+    /**
+     * Whether a membership may do one of the package's own things
+     * (`billing:manage`): its built-in role ranks high enough, or a role
+     * its workspace made holds the permission.
+     */
+    holds: async (ctx: ReadCtx, membership: HeldRole, permission: OwnPermission, reread?: boolean): Promise<boolean> =>
+      rolesOf(membership.role).some(name => ranksAtLeast(name, OWN_PERMISSIONS[permission]))
+      || (await granted(ctx, membership, reread)).has(permission),
+    /** Every permission a membership holds, of the ones `ranks` names, in its order. */
+    held: async (ctx: ReadCtx, membership: HeldRole, ranks: PermissionRanks, reread?: boolean): Promise<string[]> =>
+      permissionsHeld(membership.role, await granted(ctx, membership, reread), ranks),
     /**
      * The account of the caller a token names, as {@link AccountNow}; `null`
      * once it is deleted, or once the session the token was made for has
@@ -245,6 +286,11 @@ export function createAccessReads(findOne: AdapterFindOne) {
         }) as { role?: string | null } | null
         return member ? member.role || 'member' : null
       }),
+    /** Whether a person may do one of the package's own things in a workspace, their membership and role read now; `null` when they are no member of it. */
+    async memberHolds(ctx: ReadCtx, userId: string, workspaceId: string, permission: OwnPermission, reread?: boolean): Promise<boolean | null> {
+      const role = await this.memberRole(ctx, userId, workspaceId, reread)
+      return role === null ? null : this.holds(ctx, { workspaceId, role }, permission, reread)
+    },
     /** A workspace's slug and name, as the workspace table holds them now; `null` once it is deleted. */
     workspace: (ctx: ReadCtx, workspaceId: string, reread?: boolean): Promise<{ slug: string, name: string } | null> =>
       once(ctx, `workspace:${workspaceId}`, reread, async () => {

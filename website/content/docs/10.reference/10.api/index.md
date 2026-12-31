@@ -86,7 +86,8 @@ Who may open a page.
 interface PageAccessRules {
   admin?: true // The app's administrators alone, by the server's own rule
   role?: string | readonly string[] // An app-wide role of your own, or several
-  workspace?: string | true | readonly string[] // The active workspace
+  workspace?: true // `true` lets in any member of the active workspace
+  permission?: string // What the person's role in the active workspace must let them do
   feature?: string // A feature the active workspace's plan includes
   hidden?: boolean // Changes no check
 }

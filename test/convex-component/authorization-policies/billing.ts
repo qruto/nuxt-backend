@@ -29,6 +29,10 @@ export const billingPolicies: Record<string, Policy> = {
   'backend:cancelSubscription': { access: 'manage', owned: true, impersonation: 'refused' },
   'backend:acceptSaveOffer': { access: 'manage', owned: 'provider', impersonation: 'refused' },
   'backend:withdraw': { access: 'manage', owned: true, impersonation: 'refused' },
+  'backend:requestCancellation': {
+    access: 'public',
+    byDesign: 'The cancel page (§ 312k BGB) must work without a sign-in. It passes the bot check and the per-mailbox and deployment-wide limits, answers the same whether the address has an account or not, and ends a plan only with its period; the confirmation goes to that address, and says how to undo it.',
+  },
   'backend:uncancelSubscription': { access: 'manage', owned: true, impersonation: 'refused' },
   'backend:cancelPlanChange': { access: 'manage', owned: true, impersonation: 'refused' },
   'backend:pauseSubscription': { access: 'manage', owned: true, impersonation: 'refused' },

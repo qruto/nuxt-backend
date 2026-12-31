@@ -18,6 +18,7 @@ import { type CallerCtx, identityOf } from './caller.js'
 import { type AuthorizationComponents, type AuthorizationCtx, createAuthorization } from './authorization.js'
 import { RECENT_SIGN_IN_TTL } from './constants.js'
 import { backendError, getBackendError } from './errors.js'
+import { OWN_RANKS } from './roles.js'
 import { type AdapterFindOne, type Administrators, createAccessReads, type Policy, refuseStaleSignIn, requireAdministratorNow } from './policy.js'
 
 // The one builder the package makes its own functions with. Each function
@@ -119,8 +120,17 @@ export async function callerId(ctx: CallerCtx): Promise<string> {
   return identity.subject
 }
 
+/**
+ * The caller's active workspace, once a `member` policy let them into it.
+ *
+ * @internal
+ */
+export async function activeWorkspaceId(ctx: CallerCtx): Promise<string> {
+  return (await identityOf(ctx) as unknown as { activeOrganizationId: string }).activeOrganizationId
+}
+
 /** A policy's optional fields, whatever its access and kind. */
-function guardsOf(policy: Policy<Kind>): { recentSignIn?: true | number, sensitive?: true, feature?: string, roles?: readonly string[], entity?: 'read' | 'manage' } {
+function guardsOf(policy: Policy<Kind>): { recentSignIn?: true | number, sensitive?: true, feature?: string, permission?: string, entity?: 'read' | 'manage' } {
   return policy as never
 }
 
@@ -138,6 +148,7 @@ function checkPolicy(policy: Policy<Kind>, kind: Kind, deps: PackagedDeps, name:
   }
   checkSignInWindow(guardsOf(policy).recentSignIn, kind, name)
   checkEntity((policy as { entity?: unknown }).entity, access, deps, name)
+  checkPermission(guardsOf(policy).permission, access, name)
   if (guardsOf(policy).feature !== undefined && !deps.requireFeature) {
     throw new TypeError(`[nuxt-backend] ${name}: a feature policy needs billing.`)
   }
@@ -148,6 +159,12 @@ function checkSignInWindow(window: true | number | undefined, kind: Kind, name: 
   if (window === undefined) return
   if (kind === 'query') throw new TypeError(`[nuxt-backend] ${name}: recentSignIn is for mutations and actions: a query is not rerun as time passes.`)
   if (window !== true && (!Number.isFinite(window) || window <= 0)) throw new TypeError(`[nuxt-backend] ${name}: recentSignIn is true or a number of milliseconds above 0, not ${String(window)}.`)
+}
+
+/** Refuse a permission outside a `member` policy, or one that is none of the package's own: its functions name no permission of the app's. */
+function checkPermission(permission: unknown, access: unknown, name: string): void {
+  if (permission === undefined) return
+  if (access !== 'member' || !OWN_RANKS.has(permission as string)) throw new TypeError(`[nuxt-backend] ${name}: a policy's permission is one of ${[...OWN_RANKS.keys()].join(', ')}, on a 'member' policy, not ${JSON.stringify(permission)}.`)
 }
 
 /** Refuse an entity policy that is not a `user` one, names no access, or has no billing to check it. */
@@ -186,7 +203,7 @@ async function identityClaims(ctx: AuthorizationCtx): Promise<Record<string, unk
 
 /** The claims of the caller a `user` or `member` policy admits, or the refusal: a workspace's member, the billing entity's, or a signed-in account. */
 async function admittedClaims(ctx: AuthorizationCtx, policy: Policy<Kind>, kind: Kind, deps: PackagedDeps, within: number | undefined): Promise<Record<string, unknown>> {
-  const { sensitive, roles, entity } = guardsOf(policy)
+  const { sensitive, permission, entity } = guardsOf(policy)
   const visit = within !== undefined || sensitive === true ? { impersonation: 'refused' as const } : {}
   if (entity !== undefined) {
     // The billing entity's own check: signed in, not banned, and in the entity (a billing manager of it for `manage`), read fresh.
@@ -195,7 +212,7 @@ async function admittedClaims(ctx: AuthorizationCtx, policy: Policy<Kind>, kind:
   }
   const authorization = authorizationOf(deps.components)
   const rule = { fresh: kind !== 'query', ...visit }
-  if (policy.access === 'member') return (await authorization.requireWorkspace(ctx, { ...rule, ...(roles ? { role: [...roles] } : {}) })).user.claims
+  if (policy.access === 'member') return (await authorization.requireWorkspace(ctx, { ...rule, ...(permission ? { permission } : {}) })).user.claims
   return (await authorization.requireUser(ctx, rule)).claims
 }
 

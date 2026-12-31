@@ -16,7 +16,9 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useReturnPath()` | Where a person goes once a page that interrupted them is done: the page they were headed for, else where sign-in leads. |
 | `useEmailChange()` | The email change behind `<ProfileSettings>`, with a code sent to the current address and one to the new address. |
 | `useWorkspace()` | The person's workspaces: the list, the switch, the members, and invitations to send, accept, decline and cancel. |
-| `useWorkspaceInviteLink()` | The active workspace's invite link, for its owners and admins. |
+| `useWorkspaceInviteLink()` | The active workspace's invite link, for whoever manages its members. |
+| `useWorkspaceRoles()` | The roles the active workspace makes of its own, beside the built-in owner, admin and member: a name and a list of permissions, such as a "Bookkeeper" who only handles the payments. |
+| `usePermissions()` | What the person may do in their workspace, live: a role changed for them, or what the role holds, shows at once. |
 | `usePasskeys()` | The person's passkeys: list, register, rename and remove them. |
 | `useTwoFactor()` | The authenticator app (TOTP) as a second step after a sign-in code, for the signed-in account. |
 | `useSessions()` | Device-session management: list, revoke one, revoke the rest. |
@@ -65,7 +67,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `<AccessDenied>` | What a signed-in person sees when a page isn't open to them. |
 | `<AcceptInvitation>` | Where an invited person accepts or declines a workspace invitation. |
 | `<JoinWorkspace>` | What a workspace's invite link opens (`/join#<token>`). |
-| `<WorkspaceSettings>` | Lists, creates and switches workspaces (`WorkspaceList`), manages the members (`WorkspaceMembers`), the invite link (`WorkspaceInviteLink`) and the plan (`WorkspaceBilling`), and tops up credits (`WorkspaceCredits`). |
+| `<WorkspaceSettings>` | Lists, creates and switches workspaces (`WorkspaceList`), manages the members (`WorkspaceMembers`), the invite link (`WorkspaceInviteLink`), the workspace's own roles (`WorkspaceRoles`) and the plan (`WorkspaceBilling`), and tops up credits (`WorkspaceCredits`). |
 | `<ProfileSettings>` | The account's profile, where a person changes their name, email address, language and email choices. |
 | `<SecuritySettings>` | Everything that guards the account: passkeys, the authenticator app, sessions, sign-in alerts and signing out. |
 | `<ReauthenticateDialog>` | The "Confirm it's you" dialog, which opens when the server refuses an action with `reauthentication_required`. |
@@ -88,7 +90,7 @@ Nitro auto-imports, in server code: `backendAuth`.
 |---|---|
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `ReceivedInvitation`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInvitation`, `WorkspaceInviteInput`, `WorkspaceMember`, `WorkspaceOptions`, `WorkspacesView`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`, `AgentsOptions`.
+Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `JoinedWorkspace`, `ReceivedInvitation`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInvitation`, `WorkspaceInviteInput`, `WorkspaceMember`, `WorkspaceOptions`, `WorkspaceRole`, `WorkspaceRoles`, `WorkspacesView`, `SensitiveAction`, `RolePermission`, `AccountOptions`, `AdminOptions`, `AuthOptions`, `AgentsOptions`.
 
 ### `nuxt-backend/auth.config`
 
@@ -145,6 +147,7 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 | `site-gated-page` | auth | Gated pages |
 | `site-auth-proxy` | auth | Sign-in proxy |
 | `consent-urls` | auth | Consent documents |
+| `legal-details` | auth | Legal details |
 | `admin-bootstrap` | auth | First administrator |
 | `account-deletions` | auth | Account deletions |
 | `page-paths` | auth | Page paths |
@@ -172,7 +175,7 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 
 The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line. The core skill, `nuxt-backend`, has in its `references/backend.md` what each public one takes and answers, and the methods of `backend`.
 
-- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`, `getWorkspaces`, `getInviteLink`, `createInviteLink`, `revokeInviteLink`, `previewInviteLink`, `joinWorkspace`, `transferWorkspace`
-- audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`, `runHooks`
+- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`, `getWorkspaces`, `getInviteLink`, `createInviteLink`, `revokeInviteLink`, `previewInviteLink`, `joinWorkspace`, `transferWorkspace`, `listWorkspaceRoles`, `createWorkspaceRole`, `updateWorkspaceRole`, `deleteWorkspaceRole`
+- audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`, `runHooks`, `resumeAfterRestore`
 - account: `exportAccountData`, `getAccountExport`, `runErasure`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
 - admin: `listAdminUsers`, `getAdminUser`, `listAdminWorkspaces`, `getAdminWorkspace`

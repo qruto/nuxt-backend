@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { busyAttributes } from '../../../core/a11y'
-import { valueLabel } from '../../../core/composables/use-labels'
 import type { WorkspaceMembersProps } from '../../../parts'
 import type { WorkspaceMember } from '../../composables/use-workspace'
-import { hasAnyRole } from '../../utils/roles'
-import { type AssignableRole, memberName } from './workspace-members'
+import { memberName } from './workspace-members'
 import { injectWorkspaceSettingsContext } from './workspace-settings'
 
-/** `<WorkspaceSettings>`'s members: who is in the active workspace and as what; for its owners and admins, the roles, the removal, the invitation by email and those still waiting; for an owner, handing it over; and leaving it. */
+/** `<WorkspaceSettings>`'s members: who is in the active workspace and as what; for whoever manages the members, the roles, the removal, the invitation by email and those still waiting; for an owner, handing it over; and leaving it. */
 defineOptions({ name: 'WorkspaceMembers' })
 const props = defineProps<WorkspaceMembersProps>()
 const view = injectWorkspaceSettingsContext('WorkspaceMembers')
@@ -18,21 +16,20 @@ const context = computed(() => view.context.value)
 const pending = (key: string) => context.value.pending === key
 const members = computed(() => props.workspace.members.value)
 const isSelf = (member: WorkspaceMember) => member.userId === props.workspace.member.value?.userId
-const roleName = (role: string) => valueLabel(view.labels, 'settings', 'members.roles', role)
-/** Whether the person may change this row: they run the workspace, and it is neither theirs nor an owner's. */
-const isEditable = (member: WorkspaceMember) => context.value.canManageMembers && !isSelf(member) && !hasAnyRole(member.role, 'owner')
+/** Whether the person may change this row: it isn't theirs, and its role is one they may give. An owner's never is. */
+const isEditable = (member: WorkspaceMember) => context.value.canManageMembers && !isSelf(member) && context.value.assignableRoles.some(({ id }) => id === member.role)
 
 // The role just chosen stays on screen until the live list says it.
 const chosen = reactive(new Map<string, string>())
 watch(members, () => chosen.clear())
 async function changeRole(member: WorkspaceMember, event: Event) {
-  const role = (event.target as HTMLSelectElement).value as AssignableRole
+  const role = (event.target as HTMLSelectElement).value
   chosen.set(member.id, role)
   if (!await context.value.changeRole(member, role)) chosen.delete(member.id)
 }
 
 const email = ref('')
-const role = ref<AssignableRole>('member')
+const role = ref('member')
 async function invite() {
   if (await context.value.inviteMember(email.value, role.value)) email.value = ''
 }
@@ -77,23 +74,19 @@ async function invite() {
               @change="changeRole(member, $event)"
             >
               <option
+                v-for="option in context.assignableRoles"
+                :key="option.id"
                 data-settings="role-option"
-                value="admin"
+                :value="option.id"
               >
-                {{ roleName('admin') }}
-              </option>
-              <option
-                data-settings="role-option"
-                value="member"
-              >
-                {{ roleName('member') }}
+                {{ option.name }}
               </option>
             </select>
           </template>
           <span
             v-else
             data-settings="member-role"
-          >{{ roleName(member.role) }}</span>
+          >{{ context.roleName(member.role) }}</span>
           <button
             v-if="context.isOwner && !isSelf(member)"
             data-settings="transfer"
@@ -148,16 +141,12 @@ async function invite() {
             data-settings="input-invite-role"
           >
             <option
+              v-for="option in context.assignableRoles"
+              :key="option.id"
               data-settings="role-option"
-              value="member"
+              :value="option.id"
             >
-              {{ roleName('member') }}
-            </option>
-            <option
-              data-settings="role-option"
-              value="admin"
-            >
-              {{ roleName('admin') }}
+              {{ option.name }}
             </option>
           </select>
         </label>
@@ -187,7 +176,7 @@ async function invite() {
           >
             <span data-settings="member-name">{{ invitation.email }}</span>
             <span data-settings="member-actions">
-              <span data-settings="member-role">{{ roleName(invitation.role) }}</span>
+              <span data-settings="member-role">{{ context.roleName(invitation.role) }}</span>
               <button
                 data-settings="cancel-invitation"
                 type="button"

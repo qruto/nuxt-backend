@@ -30,6 +30,16 @@ export const backend = defineBackend({
   // another in the console's Access tab, so Panels is open to everyone, and
   // can be closed to invited people or a waitlist with no deploy.
   access: { phases: ['public', 'invite-only', 'early-access'] },
+  // What a person or a program may be allowed to do here. Deleting is for the
+  // workspace's owner and admins, and for a role they give it to under
+  // Settings, Roles, such as "Editor" (strips.ts asks for it). Everyone in
+  // the workspace reads strips and draws them, so strips.ts asks for neither:
+  // these two are what an API key is given (v1.ts lists what each opens).
+  permissions: {
+    'strips:delete': 'Delete strips other people started',
+    'strips:read': { label: 'Read strips', role: 'member' },
+    'strips:draw': { label: 'Draw strips, for credits', role: 'member' },
+  },
   hooks: {
     // The onboarding sequence below, once an account exists. The packaged
     // welcome email has already gone out.
@@ -148,20 +158,21 @@ export const backend = defineBackend({
       description: 'Three more ideas to start a strip from.',
     },
   },
-  // What a program may be allowed to do. Owners and administrators pick from
-  // these for an API key on the settings page, and a person for their AI
-  // assistant on the consent page, by the words here. v1.ts lists what each
-  // one opens.
-  permissions: {
-    'strips:read': 'Read strips',
-    'strips:draw': 'Draw strips, for credits',
-  },
+  // The workspace's own programs, with API keys made on the settings page.
   apiKeys: {},
   // People connect Claude, ChatGPT or another AI assistant to Panels at
   // /mcp, and see and disconnect them at /connected-apps. The assistant's
   // model reads this text.
   agents: {
     instructions: 'Panels turns an idea into a comic strip of three panels. A strip belongs to a workspace, and drawing one costs credits.',
+  },
+  // What a workspace's other systems can hear about, at an address its owner
+  // adds under Settings, Webhooks. strips.ts sends both.
+  webhooks: {
+    events: {
+      'strip.ready': { label: 'A strip is ready', data: v.object({ id: v.string(), idea: v.string() }) },
+      'strip.deleted': { label: 'Someone deleted a strip', data: v.object({ id: v.string() }) },
+    },
   },
   // Photos only, up to 8 MB, 200 files and 500 MB a workspace, stripped of
   // their EXIF and GPS data.
@@ -177,15 +188,16 @@ export const backend = defineBackend({
   // product sells one currency (Stripe, Dodo, Creem), only the catalog's own
   // prices are sold, and the pricing page offers no other.
   // `lifecycle` turns on what a provider leaves to the app: the EU withdrawal
-  // button in the settings, an email before a year renews, and one offer to
-  // someone who cancels, by the reason they give. An offer the provider
-  // can't make (Polar alone pauses and discounts) is never shown.
+  // button in the settings, an email before a year renews, the cancel page
+  // Germany asks for, and one offer to someone who cancels in the settings, by
+  // the reason they give. An offer the provider can't make is never shown.
   billing: {
     catalog,
     products,
     lifecycle: {
       withdrawal: true,
       renewalReminders: true,
+      cancelPage: true,
       saveOffers: { too_expensive: { discount: 'stay30' }, unused: { pause: { months: 2 } } },
     },
   },

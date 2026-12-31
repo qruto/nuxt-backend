@@ -16,7 +16,7 @@
  * @internal
  */
 export const REQUIRED_FUNCTION_EXPORTS = {
-  auth: ['getAuthUser', 'authConfig', 'updateProfile', 'listSessions', 'revokeSession', 'listSignInAlerts', 'getWorkspaces', 'getInviteLink', 'createInviteLink', 'revokeInviteLink', 'previewInviteLink', 'joinWorkspace', 'transferWorkspace'],
+  auth: ['getAuthUser', 'authConfig', 'updateProfile', 'listSessions', 'revokeSession', 'listSignInAlerts', 'getWorkspaces', 'getInviteLink', 'createInviteLink', 'revokeInviteLink', 'previewInviteLink', 'joinWorkspace', 'transferWorkspace', 'listWorkspaceRoles', 'createWorkspaceRole', 'updateWorkspaceRole', 'deleteWorkspaceRole'],
   billing: [
     'getBilling',
     'getPricing',
@@ -52,7 +52,7 @@ export const REQUIRED_FUNCTION_EXPORTS = {
     'refundOrder',
   ],
   email: ['getEmailStatus', 'previewEmails', 'sendEmailPreview', 'sendSequenceEmail', 'sweepSequence', 'getEmailPreferences', 'setEmailTopic', 'unsubscribeAllTopics', 'getEmailLink', 'unsubscribeByLink', 'confirmEmailTopic', 'recordTimeZone', 'syncEmail', 'listAnnouncements', 'dismissAnnouncement', 'getAdminAnnouncements', 'publishAnnouncement', 'endAnnouncement', 'previewAnnouncement', 'sendAnnouncement', 'cancelAnnouncement', 'listAdminSuppressions', 'liftSuppression'],
-  audit: ['listActivity', 'listWorkspaceActivity', 'listAdminActivity', 'getActivation', 'dismissActivation', 'runHooks'],
+  audit: ['listActivity', 'listWorkspaceActivity', 'listAdminActivity', 'getActivation', 'dismissActivation', 'runHooks', 'resumeAfterRestore'],
   notifications: ['listNotifications', 'getUnreadCount', 'markNotificationsRead', 'getNotificationChannels', 'setNotificationChannel', 'getPushConfig', 'subscribePush', 'unsubscribePush', 'runDelivery'],
   account: ['exportAccountData', 'getAccountExport', 'runErasure', 'getConsents', 'getConsentTerms', 'grantConsent', 'withdrawConsent', 'chooseStorage', 'getAccountDeletion', 'cancelAccountDeletion', 'getOnboarding', 'completeOnboarding'],
 

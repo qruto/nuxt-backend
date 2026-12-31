@@ -4,6 +4,7 @@
 // that a job which fails gives them back. The playground's prepared models
 // draw, so no key is needed.
 import { appCli } from './app-cli.mjs'
+import { asPerson } from './as-person.mjs'
 
 /** On the free plan, with the credits for one strip and no more (backend/samplePeople.ts). */
 const FREE = 'delivered+free@resend.dev'
@@ -15,12 +16,7 @@ export async function jobTrip({ app, env, expect, until, auth, signIn, call }) {
   await signIn(FREE)
   const { user } = await auth('/get-session')
   const { token } = await auth('/convex/token')
-  const ask = async (path, args, kind) => {
-    const answer = await call(path, token, args, kind)
-    if (answer.status !== 'success') throw new Error(`${path} answered ${JSON.stringify(answer)}`)
-    return answer.value
-  }
-  const credits = async () => (await ask('backend:getCredits')).meters[0].balance
+  const { ask, credits } = asPerson(call, token)
   /** A new strip on its way: its id, and its job's. */
   const draw = async (idea) => {
     const id = await ask('strips:create', { idea }, 'mutation')

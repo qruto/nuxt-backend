@@ -41,6 +41,7 @@ const NOTIFICATIONS_LABELS = {
   actorKey: 'An API key',
   actorAgent: 'An AI assistant',
   workspaceUnnamed: 'a workspace',
+  webhookUnnamed: 'a webhook',
   // A kind with no words of its own: an app's kind nobody wrote labels for.
   fallbackTitle: 'New activity',
   // A notification by email: its button, and the line under it.
@@ -72,6 +73,12 @@ const NOTIFICATIONS_LABELS = {
     ending: { title: 'An API key in {workspace} is about to end', body: '{label} stops working in {days} days. Replace its secret to keep it working.' },
     maker_left: { title: 'Someone who made API keys left {workspace}', body: 'These keys still work, and that person knows their secrets: {labels}. Replace the secrets to be safe.' },
   },
+  // {label} is the name its workspace gave a webhook; an email and a push show `webhookUnnamed` for one with none.
+  webhook: {
+    added: { title: 'A new webhook in {workspace}', body: '{actor} added {label}. Another system now hears what happens in the workspace. If nobody meant to, turn it off in the settings.' },
+    moved: { title: 'A webhook in {workspace} leads somewhere else', body: '{actor} changed the address of {label}. If nobody meant to, turn it off in the settings.' },
+    off: { title: 'A webhook in {workspace} turned off', body: 'Nothing goes to {label} any more, because the other system stopped accepting it. Once that system works again, turn the webhook on in the settings.' },
+  },
   admin: {
     role_changed: { title: 'Your role changed', body: 'An administrator set your role to {role}.' },
   },
@@ -84,6 +91,9 @@ const NOTIFICATIONS_LABELS = {
     subscription_past_due: { title: 'A payment failed', body: 'Update the payment method of {workspace} to keep its plan.', bodyYours: 'Update your payment method to keep your plan.' },
     order_paid: { title: 'Payment received', body: 'An order of {amount} was paid.' },
     order_refunded: { title: 'An order was refunded', body: '{amount} was refunded.' },
+    order_disputed: { title: 'A payment is in dispute', body: 'A bank is checking a payment of {amount}. Any credits it gave are taken back for now.' },
+    dispute_won: { title: 'A disputed payment stands', body: 'The bank confirmed a payment of {amount}. Any credits it gave are back.' },
+    dispute_lost: { title: 'A disputed payment was returned', body: 'The bank returned {amount}. Any credits that payment gave stay off the balance.' },
     credits_low: { title: 'Running low on {unit}', body: '{workspace} has {balance} {unit} left.', bodyYours: 'You have {balance} {unit} left.' },
     credits_exhausted: { title: 'Out of {unit}', body: 'Top up {workspace} to keep going.', bodyYours: 'Top up to keep going.' },
     save_offer_accepted: { title: 'The plan of {workspace} was kept', body: '{actor} took an offer instead of canceling.', titleYours: 'Your plan was kept' },

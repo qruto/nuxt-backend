@@ -8,6 +8,7 @@ import { readEnv } from '../core/delivery.js'
 import type { CatalogDiscounts } from './discounts.js'
 import { addMonths, type CatalogInterval } from './catalog.js'
 import { planOfProduct } from './catalog-keys.js'
+import { createCancellations } from './cancellation.js'
 import type { BillingPasses } from './passes.js'
 import { consentOfOrder, EMAIL_OPT_OUT_METADATA } from './consent.js'
 import { type BillingSubscriptions, CANCELLATION_COMMENT_MAX } from './subscriptions.js'
@@ -22,7 +23,7 @@ import { createWithdrawals, withdrawalEnds, type WithdrawalKit } from './withdra
 // beyond the provider's own. The cancel flow's save offers, the renewal
 // consent proof, the annual renewal reminder for short cycles, an abandoned
 // checkout's hand-off to the lifecycle emails; the EU withdrawal button is
-// `withdrawal.ts`'s. Every rule that keeps a save offer lawful is the
+// `withdrawal.ts`'s, the cancel page `cancellation.ts`'s. Every rule that keeps a save offer lawful is the
 // server's: the browser only names one.
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -144,7 +145,7 @@ export function createLifecycle(
     }
     if ('downgrade' in rule) return await downgradeTo(ctx, subscription, rule.downgrade)
     // A provider that takes codes alone makes no discount offer.
-    if (capabilities.discounts !== 'catalog') return null
+    if (capabilities.discounts !== 'subscription') return null
     const discount = discounts.discountOf(rule.discount)
     if (!discount || discount.code || !discount.productIds.includes(subscription.productId)) return null
     return { kind: 'discount' as const, discount: discount.key }
@@ -363,7 +364,7 @@ export function createLifecycle(
    * entity's. The caller checks the administrator.
    */
   const consoleOf = async (ctx: RunQueryCtx, entityId?: string): Promise<AdminBilling> => {
-    const rows = await ctx.runQuery(records.lifecycleConsole, entityId ? { entityId } : {})
+    const [rows, cancellations] = await Promise.all([ctx.runQuery(records.lifecycleConsole, entityId ? { entityId } : {}), ctx.runQuery(components.backend.cancellations.latest, entityId ? { entityId } : {})])
     const names = new Map<string, Promise<string>>()
     const name = (productId: string): Promise<string> => {
       let named = names.get(productId)
@@ -391,6 +392,22 @@ export function createLifecycle(
         plan: (await name(row.productId)) || row.productId,
         at: row.at,
         refund: row.refund ?? null,
+      }))),
+      cancellations: await Promise.all(cancellations.map(async row => ({
+        id: row.id,
+        kind: row.kind,
+        reason: row.reason ?? null,
+        name: row.name,
+        email: row.email,
+        contract: row.contract,
+        endsOn: row.endsOn ?? null,
+        receivedAt: row.receivedAt,
+        entityId: row.entityId ?? null,
+        subscriptionId: row.subscriptionId ?? null,
+        plan: row.productId === undefined ? null : (await name(row.productId)) || row.productId,
+        scheduled: row.scheduled === true,
+        endsAt: row.endsAt ?? null,
+        left: row.left ?? null,
       }))),
       consents: await Promise.all(rows.consents.map(async row => ({
         entityId: row.entityId,
@@ -466,7 +483,7 @@ export function createLifecycle(
     await ctx.runMutation(records.markOnce, mark)
   }
 
-  return { cancel, getCancelFlow, acceptOffer, getWithdrawal, withdraw, recordConsent, confirmConsent, remindRenewal, abandonCheckout, consoleOf, confirmPurchase, softOptIn }
+  return { cancel, getCancelFlow, acceptOffer, getWithdrawal, withdraw, recordConsent, confirmConsent, remindRenewal, abandonCheckout, consoleOf, confirmPurchase, softOptIn, cancellations: createCancellations(context, { subscriptions, freePlan, nameOf, settingsPath }) }
 }
 
 /** The billing lifecycle of one billing instance. */

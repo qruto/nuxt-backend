@@ -2,20 +2,38 @@ import type { RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import type { AuthorizationComponents } from './authorization.js'
 import { packagedBuilders } from './packaged.js'
+import { BUILT_IN_ROLES, type BuiltInRole, isBuiltInRole, OWN_GRANTABLE, OWN_RANKS, type PermissionRanks, type RolePermission } from './roles.js'
 
 // The app's permissions, one list for everything that is given some of them:
-// a workspace's API keys now, custom roles and people's agents on the same
-// names. The app says what each lets its holder do; the package only asks
-// whether a caller holds one.
+// a workspace's roles, its API keys and people's agents. The app says what
+// each lets its holder do and which built-in role has it; the package only
+// asks whether a caller holds one.
 
 /**
- * What a holder may be allowed to do, by name: `'strips:write'` and what a
- * person reads beside its checkbox, as plain text or a label key
- * (`group.key`) that reads in their language, over
- * `appConfig.backend.labels` and the `backend.<group>.<key>` messages of
- * `@nuxtjs/i18n`.
+ * What a permission says: what a person reads beside its checkbox, and who
+ * holds it with no role of the workspace's own.
  */
-export type PermissionDefinitions = Readonly<Record<string, string>>
+export interface PermissionDefinition {
+  /**
+   * Plain text, or a label key (`group.key`) that reads in the person's
+   * language, over `appConfig.backend.labels` and the
+   * `backend.<group>.<key>` messages of `@nuxtjs/i18n`.
+   */
+  label: string
+  /**
+   * The lowest built-in role that has it: `'member'` for everyone in the
+   * workspace, `'admin'` (the default) for its admins and owners,
+   * `'owner'` for its owners alone.
+   */
+  role?: BuiltInRole
+}
+
+/**
+ * What a holder may be allowed to do in the app, by name. The value is a
+ * {@link PermissionDefinition}, or its label alone for one that admins and
+ * owners have: `{ 'strips:write': 'Create and change comic strips' }`.
+ */
+export type PermissionDefinitions = Readonly<Record<string, string | PermissionDefinition>>
 
 /** One permission, as a page lists it. */
 export interface Permission {
@@ -31,6 +49,10 @@ export interface Permissions {
   list: readonly Permission[]
   /** Whether the app declares this name. */
   has: (name: string) => boolean
+  /** Everything a role a workspace makes may hold: the app's, then the package's. Handing the workspace over is no role's but its owner's. */
+  grantable: readonly RolePermission[]
+  /** Every name a function may ask for, the app's and then the package's own, with the lowest built-in role that holds it. */
+  ranks: PermissionRanks
 }
 
 /** A name: a resource, then what is done to it, each lower case. Every one is a valid OAuth scope too. */
@@ -49,11 +71,15 @@ const PERMISSIONS_MAX = 100
 export const RESERVED_RESOURCES: readonly string[] = ['agents', 'api-keys', 'backend', 'billing', 'members', 'roles', 'webhooks', 'workspace']
 
 /** What is wrong with one permission, or nothing. */
-function permissionProblem(name: string, label: unknown): string | undefined {
+function permissionProblem(name: string, definition: PermissionDefinition): string | undefined {
+  const { label, role, ...unknown } = definition
   if (!NAME.test(name) || name.length > NAME_MAX) return `is a resource and an action in lower case, such as 'strips:write', of at most ${NAME_MAX} characters`
   const resource = name.slice(0, name.indexOf(':'))
   if (RESERVED_RESOURCES.includes(resource)) return `starts with \`${resource}\`, which is the package's own: name the app's resource, such as 'strips:write'`
   if (typeof label !== 'string' || !label.trim() || label.length > LABEL_MAX) return `needs what a person reads beside its checkbox: a text of at most ${LABEL_MAX} characters, or a label key`
+  if (role !== undefined && !isBuiltInRole(role)) return `has a \`role\` that is none of ${BUILT_IN_ROLES.map(name => `'${name}'`).join(', ')}: name the lowest one that holds it`
+  const [key] = Object.keys(unknown)
+  if (key) return `takes \`label\` and \`role\`, not \`${key}\``
   return undefined
 }
 
@@ -62,14 +88,20 @@ function permissionProblem(name: string, label: unknown): string | undefined {
  * cannot work fails the push, naming it.
  */
 export function checkPermissions(definitions: PermissionDefinitions = {}): Permissions {
-  const entries = Object.entries(definitions)
+  const entries = Object.entries(definitions).map(([name, value]): [string, PermissionDefinition] => [name, typeof value === 'object' && value !== null ? value : { label: value }])
   if (entries.length > PERMISSIONS_MAX) throw new TypeError(`[nuxt-backend] defineBackend: \`permissions\` takes at most ${PERMISSIONS_MAX}, not ${entries.length}.`)
-  for (const [name, label] of entries) {
-    const problem = permissionProblem(name, label)
+  for (const [name, definition] of entries) {
+    const problem = permissionProblem(name, definition)
     if (problem) throw new TypeError(`[nuxt-backend] defineBackend: the permission ${JSON.stringify(name)} ${problem}.`)
   }
   const names = new Set(entries.map(([name]) => name))
-  return { list: entries.map(([name, label]) => ({ name, label })), has: name => names.has(name) }
+  const declared = entries.map(([name, { label, role = 'admin' }]): RolePermission => ({ name, label, role }))
+  return {
+    list: declared.map(({ name, label }) => ({ name, label })),
+    has: name => names.has(name),
+    grantable: [...declared, ...OWN_GRANTABLE],
+    ranks: new Map([...declared.map(({ name, role }) => [name, role] as const), ...OWN_RANKS]),
+  }
 }
 
 /**

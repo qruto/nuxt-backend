@@ -18,6 +18,8 @@ export interface BuildCapabilities {
   notifications: boolean
   /** `defineBackend` sets `admin.reports`, or options the build cannot read: the Reports tab. */
   reports: boolean
+  /** `defineBackend` turns `billing.lifecycle.cancelPage` on, or options the build cannot read: the `cancel` page. */
+  cancelPage: boolean
   /** The functions directory has a `jobs` module: the Queue tab. */
   jobs: boolean
   /** `defineBackend` has an `agents` key, or options the build cannot read: people connect their AI assistants. */
@@ -47,6 +49,7 @@ export async function detectCapabilities(rootDir: string): Promise<BuildCapabili
     billing: hasBackend && setsOption(file, 'billing') !== false,
     notifications: hasBackend,
     reports: hasBackend && setsOption(file, 'admin.reports') !== false,
+    cancelPage: hasBackend && setsOption(file, 'billing.lifecycle.cancelPage') !== false,
     jobs: modules ? modules.includes('jobs') : existsSync(join(rootDir, functionsDir, 'jobs.ts')),
     agents: hasBackend && setsOption(file, 'agents') !== false,
     api: issuesKeys ? readdirSync(join(rootDir, functionsDir)).flatMap(name => API_FILE.exec(name)?.[1] ?? []).sort() : [],

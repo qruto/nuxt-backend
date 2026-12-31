@@ -3,6 +3,7 @@
 import acceptInvitation from './accept-invitation'
 import accessibility from './accessibility'
 import admin from './admin'
+import cancel from './cancel'
 import connect from './connect'
 import connectedApps from './connected-apps'
 import gifts from './gifts'
@@ -28,6 +29,7 @@ export const BACKEND_PAGE_DEFS = [
   acceptInvitation,
   accessibility,
   admin,
+  cancel,
   connect,
   connectedApps,
   gifts,
@@ -64,6 +66,8 @@ export interface ModulePagesOptions {
   accessibility?: string | false
   /** The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone who is not an administrator). Default `/admin`. */
   admin?: string | false
+  /** The cancellation form German consumer law asks for (§ 312k BGB), open without signing in: link it from every page as "Verträge hier kündigen". Default `/cancel`, in an app that sets `billing.lifecycle.cancelPage`. */
+  cancel?: string | false
   /** Where a person allows an AI assistant or refuses it: the assistant sends them here (private, and only in an app whose backend has `agents`). Default `/connect`. The module writes it into the functions directory's `config.generated.ts`, which the backend names to assistants. */
   connect?: string | false
   /** The AI assistants a person connected, each with a button that ends its access, and the address to connect one more (private, and only in an app whose backend has `agents`). Default `/connected-apps`. */
@@ -90,7 +94,7 @@ export interface ModulePagesOptions {
   report?: string | false
   /** Passkeys, sessions, account deletion and the account's recent activity (private). Default `/security`. */
   security?: string | false
-  /** Workspace, plan and credit settings, and the workspace's activity for its owners and admins (private). Default `/settings`. */
+  /** Workspace, plan and credit settings, and the workspace's activity for whoever may read it (private). Default `/settings`. */
   settings?: string | false
   /** The subprocessor list (public): each service that processes personal data for the app, what it handles, where, and its agreement. It covers the capabilities the app uses, and is marked "not legal advice". Default `/legal/subprocessors`. */
   subprocessors?: string | false

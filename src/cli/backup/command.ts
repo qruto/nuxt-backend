@@ -74,7 +74,7 @@ const restore = withContract('backup restore', {
   sideEffects: ['writes the dev deployment', 'writes project files'],
   byFlag: { '--prod --yes': ['writes production', 'writes project files'] },
   confirms: 'everything it holds is replaced with what the copy holds',
-  data: '`{ tables: [{ name, rows }], files, safetyCopy, returned }`. `files` counts the uploads in the copy, and is `null` for a copy made without them. `safetyCopy` is the encrypted copy of what was there before. `returned` lists the ids of accounts deleted since the copy was made, which are back',
+  data: '`{ tables: [{ name, rows }], files, safetyCopy, returned, stoppedWorkflows }`. `files` counts the uploads in the copy, and is `null` for a copy made without them. `safetyCopy` is the encrypted copy of what was there before. `returned` lists the ids of accounts deleted since the copy was made, which are back. `stoppedWorkflows` lists the workflows that were under way and can\'t go on here, as `{ name, runs }`, and is `null` when the app was not asked',
   exitCodes: {
     1: 'the copy is damaged, or Convex refused the import',
     3: 'it needs the private key, `BACKUP_PRIVATE_KEY`, or a sign-in to Convex',

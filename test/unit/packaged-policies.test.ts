@@ -11,11 +11,11 @@ import { OPT_IN_POLICIES, POLICIES, type Policy as ProbePolicy } from '../convex
 // every function with both; the domains still on Convex's untyped builders
 // are listed, and the list only shrinks.
 
-interface Row { name: string, domain: string, kind: 'query' | 'mutation' | 'action', visibility: 'public' | 'internal', returns: string | null, policy: { access: string, sensitive?: true, recentSignIn?: true | number, roles?: string[], feature?: string, entity?: string } | null }
+interface Row { name: string, domain: string, kind: 'query' | 'mutation' | 'action', visibility: 'public' | 'internal', returns: string | null, policy: { access: string, sensitive?: true, recentSignIn?: true | number, permission?: string, feature?: string, entity?: string } | null }
 const rows = manifest.functions as Row[]
 
 /** The domains, every one of whose functions is on the package's builder. */
-const ON_THE_BUILDER = ['access', 'account', 'admin', 'agents', 'ai', 'apiKeys', 'auth', 'billing', 'email', 'events', 'flags', 'limits', 'notifications', 'permissions', 'presence', 'referrals', 'storage', 'waitlist', 'webhooks']
+const ON_THE_BUILDER = ['access', 'account', 'admin', 'agents', 'ai', 'apiKeys', 'auth', 'billing', 'email', 'events', 'flags', 'limits', 'notifications', 'outgoing', 'permissions', 'presence', 'referrals', 'restored', 'storage', 'waitlist', 'webhooks']
 
 describe('the package\'s functions on its builder', () => {
   it('lists every domain', () => {
@@ -38,7 +38,7 @@ describe('the package\'s functions on its builder', () => {
 
 /**
  * The probe suite's words for the policy's: `authed` is `user`; `manage` is a
- * `member` policy that names workspace roles (the workspace's own trail), or a
+ * `member` policy that names a permission (`members:manage`), or a
  * `user` one acting for the billing entity (`entity: 'manage'`), and
  * billing's `member` is a `user` one reading it (`entity: 'read'`). An
  * impersonation it refuses is `sensitive`, except for an administrator's,
@@ -46,7 +46,7 @@ describe('the package\'s functions on its builder', () => {
  */
 function probeAccess(probe: ProbePolicy, policy: NonNullable<Row['policy']>): string {
   if (probe.access === 'authed') return 'user'
-  if (probe.access === 'manage') return policy.roles ? 'member' : policy.entity === 'manage' ? 'user' : 'manage'
+  if (probe.access === 'manage') return policy.permission ? 'member' : policy.entity === 'manage' ? 'user' : 'manage'
   if (probe.access === 'member' && policy.entity !== undefined) return policy.entity === 'read' ? 'user' : 'member'
   return probe.access
 }
@@ -104,8 +104,9 @@ const EXPECTED: Record<string, string> = {
   createCheckout: 'user+entity=manage+sensitive',
   createGiftCheckout: 'user+sensitive',
   createInvite: 'admin+recentSignIn',
-  createInviteLink: 'member+roles=admin,owner+recentSignIn',
+  createInviteLink: 'member+permission=members:manage+recentSignIn',
   createPortal: 'user+entity=manage+sensitive',
+  createWorkspaceRole: 'member+permission=roles:manage+recentSignIn',
   decideAppeal: 'admin+recentSignIn',
   decideReport: 'admin+recentSignIn',
   declineConnection: 'user+sensitive',
@@ -113,6 +114,7 @@ const EXPECTED: Record<string, string> = {
   listConnectedApps: 'user',
   reviewConnection: 'user+sensitive',
   declineWaitlist: 'admin+recentSignIn',
+  deleteWorkspaceRole: 'member+permission=roles:manage+sensitive',
   runDelivery: 'internal',
   dismissActivation: 'user+sensitive',
   dismissAnnouncement: 'user+sensitive',
@@ -152,7 +154,7 @@ const EXPECTED: Record<string, string> = {
   getFlags: 'public',
   getAdminFunnel: 'admin',
   getAdminInbox: 'admin',
-  getInviteLink: 'member+roles=admin,owner+sensitive',
+  getInviteLink: 'member+permission=members:manage+sensitive',
   getInvoiceUrl: 'user+entity=manage',
   getMemberTicket: 'user+sensitive',
   getModerationStatement: 'user',
@@ -196,17 +198,32 @@ const EXPECTED: Record<string, string> = {
   listSessions: 'user',
   listSignInAlerts: 'user',
   listPermissions: 'member',
-  listApiKeys: 'member+roles=admin,owner',
-  createApiKey: 'member+roles=admin,owner+recentSignIn',
-  replaceApiKey: 'member+roles=admin,owner+recentSignIn',
-  updateApiKey: 'member+roles=admin,owner+recentSignIn',
-  revokeApiKey: 'member+roles=admin,owner+sensitive',
+  listApiKeys: 'member+permission=api-keys:manage',
+  createApiKey: 'member+permission=api-keys:manage+recentSignIn',
+  replaceApiKey: 'member+permission=api-keys:manage+recentSignIn',
+  updateApiKey: 'member+permission=api-keys:manage+recentSignIn',
+  revokeApiKey: 'member+permission=api-keys:manage+sensitive',
   storeApiKey: 'internal',
   admitApiKey: 'internal',
   remindOfApiKey: 'internal',
+  // Outgoing webhooks: an address is where a workspace's data goes, so who
+  // manages them says which, in person. Taking one away waits for no sign-in.
+  listWebhookEndpoints: 'member+permission=webhooks:manage',
+  addWebhookEndpoint: 'member+permission=webhooks:manage+recentSignIn',
+  updateWebhookEndpoint: 'member+permission=webhooks:manage+recentSignIn',
+  replaceWebhookSecret: 'member+permission=webhooks:manage+recentSignIn',
+  setWebhookPaused: 'member+permission=webhooks:manage+sensitive',
+  removeWebhookEndpoint: 'member+permission=webhooks:manage+sensitive',
+  testWebhookEndpoint: 'member+permission=webhooks:manage+sensitive',
+  listWebhookDeliveries: 'member+permission=webhooks:manage',
+  getWebhookDelivery: 'member+permission=webhooks:manage',
+  replayWebhookDelivery: 'member+permission=webhooks:manage+sensitive',
+  replayWebhookFailures: 'member+permission=webhooks:manage+sensitive',
+  recordWebhookOff: 'internal',
   listUsageEvents: 'user+entity=read',
   listAdminUsers: 'admin',
-  listWorkspaceActivity: 'member+roles=admin,owner',
+  listWorkspaceActivity: 'member+permission=workspace:activity',
+  listWorkspaceRoles: 'member',
   listAdminWorkspaces: 'admin',
   markNotificationsRead: 'user+sensitive',
   noteWaitlist: 'admin+recentSignIn',
@@ -219,16 +236,18 @@ const EXPECTED: Record<string, string> = {
   recordSource: 'user+sensitive',
   recordTimeZone: 'user+sensitive',
   refundOrder: 'admin+recentSignIn',
+  requestCancellation: 'public',
   replayWebhook: 'admin+recentSignIn',
   replyToInbox: 'admin+recentSignIn',
   reportContent: 'user+sensitive',
   rescheduleGift: 'user+sensitive',
   resendGift: 'user+sensitive',
   resolveReferral: 'admin+recentSignIn',
+  resumeAfterRestore: 'internal',
   resumeSubscription: 'user+entity=manage+sensitive',
   resyncEntitlements: 'internal',
   revokeInvite: 'admin+recentSignIn',
-  revokeInviteLink: 'member+roles=admin,owner',
+  revokeInviteLink: 'member+permission=members:manage',
   revokeSession: 'user+sensitive',
   revokeShareLink: 'user',
   runBillingEffects: 'internal',
@@ -251,12 +270,13 @@ const EXPECTED: Record<string, string> = {
   syncEmail: 'internal',
   syncEntitlements: 'user+entity=read',
   syncInbound: 'internal',
-  transferWorkspace: 'member+roles=owner+recentSignIn',
+  transferWorkspace: 'member+permission=workspace:transfer+recentSignIn',
   uncancelSubscription: 'user+entity=manage+sensitive',
   unsubscribeAllTopics: 'user+sensitive',
   unsubscribeByLink: 'public',
   unsubscribePush: 'user+sensitive',
   updateProfile: 'user',
+  updateWorkspaceRole: 'member+permission=roles:manage+recentSignIn',
   getWaitlistStatus: 'public',
   listRoomMembers: 'user+sensitive',
   sendHeartbeat: 'user+sensitive',
@@ -309,9 +329,14 @@ describe('the lock', () => {
   })
 
   it('reads each guard in one order, with a value where it is more than true', () => {
-    expect(policyText({ access: 'member', recentSignIn: 30_000, roles: ['owner', 'admin'], sensitive: true, feature: 'sso' })).toBe('member+roles=admin,owner+feature=sso+sensitive+recentSignIn=30000')
-    // Roles in any order read the same: the lock line does not depend on the source's order.
-    expect(policyText({ access: 'member', roles: ['admin', 'owner'] })).toBe(policyText({ access: 'member', roles: ['owner', 'admin'] }))
+    expect(policyText({ access: 'member', recentSignIn: 30_000, permission: 'roles:manage', sensitive: true, feature: 'sso' })).toBe('member+permission=roles:manage+feature=sso+sensitive+recentSignIn=30000')
+  })
+
+  it('leaves out no guard a packaged function has', () => {
+    for (const { name, policy } of rows.filter(row => row.policy)) {
+      const { access, ...guards } = policy!
+      expect(policyText(policy).split('+').map(guard => guard.split('=')[0]).sort(), name).toEqual([access, ...Object.keys(guards)].sort())
+    }
   })
 
   it('shows a weakened access as a changed function, as a new argument is', () => {

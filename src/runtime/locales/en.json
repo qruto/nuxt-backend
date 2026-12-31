@@ -346,7 +346,7 @@
       "bestValue": "Best value",
       "oneTime": "One-time payment",
       "includesPlan": "Everything in {plan}, with nothing to renew",
-      "endsSubscription": "Your subscription ends with the period you paid for.",
+      "endsSubscription": "Your current subscription won't renew.",
       "buy": "Buy",
       "signInToBuy": "Sign in to buy",
       "owned": "Yours for good",
@@ -366,6 +366,7 @@
         "month": "Switch to monthly billing",
         "year": "Switch to yearly billing"
       },
+      "afterTrial": "You can change plans once your trial ends.",
       "scheduled": "Starts on {date}",
       "cancel": "Cancel plan",
       "uncancel": "Keep plan",
@@ -483,6 +484,39 @@
         "revoking": "Closing…",
         "revoked": "The link is closed."
       },
+      "roles": {
+        "title": "Roles",
+        "intro": "Every workspace has owners, admins and members. Add a role for someone who needs something in between, such as a bookkeeper who only handles the payments.",
+        "add": "Add role",
+        "adding": "New role",
+        "editing": "Edit role",
+        "name": "Name",
+        "can": {
+          "title": "What it can do",
+          "billing": "Handle the plan and the payments",
+          "members": "Invite people, and change or remove members",
+          "roles": "Add and change roles",
+          "apiKeys": "Make, change and turn off API keys",
+          "webhooks": "Choose which other systems hear what happens here",
+          "workspace": "Change the name and the address of the workspace",
+          "activity": "See what happened in the workspace"
+        },
+        "beyond": "Your own role can't do this",
+        "nothing": "Can only look around",
+        "save": "Save role",
+        "saving": "Saving the role…",
+        "saved": "The role “{name}” is saved.",
+        "back": "Cancel",
+        "edit": "Edit",
+        "editNamed": "Edit the role {name}",
+        "delete": "Delete",
+        "deleteNamed": "Delete the role {name}",
+        "deleting": "Deleting the role…",
+        "deleteConfirm": "Delete the role “{name}”?",
+        "deleted": "The role “{name}” is deleted.",
+        "holders": "{count} person | {count} people",
+        "unused": "Nobody has it yet"
+      },
       "plan": "Plan",
       "free": "Free",
       "unknownPlan": "Unknown plan",
@@ -506,7 +540,7 @@
       "formerBilled": "{plan} is still paid through {provider}, our previous payment provider. To change or cancel it, use the link in the receipts {provider} emailed you.",
       "formerEnds": "{plan} is paid through {provider}, our previous payment provider, and ends on {date}.",
       "formerContact": "Can't find it? Contact us",
-      "managed": "Your workspace's owner and admins manage its plan.",
+      "managed": "Your role doesn't include this workspace's plan. Its owner and admins can change it.",
       "portal": "Manage billing",
       "updatePayment": "Update payment method",
       "openingPortal": "Opening the portal…",
@@ -607,6 +641,7 @@
       "name": "Name",
       "nameHint": "What will use the key, such as “Website” or “Accounting”.",
       "permissions": "What it may do",
+      "beyond": "Your own role can't do this",
       "ends": "Works for",
       "endDays": "{count} day | {count} days",
       "endYears": "{count} year | {count} years",
@@ -666,6 +701,125 @@
       "revoked": "“{name}” is turned off.",
       "confirmAccept": "Turn off",
       "confirmCancel": "Cancel"
+    },
+    "webhooks": {
+      "title": "Webhooks",
+      "hint": "A webhook tells another system what happens in this workspace as soon as it happens, such as your accounting or your own website.",
+      "empty": "No webhooks yet.",
+      "create": "New webhook",
+      "full": "This workspace has all the webhooks it can ({max}). Remove one to add another.",
+      "createTitle": "New webhook",
+      "editTitle": "Change “{name}”",
+      "url": "Address",
+      "urlHint": "Where the other system listens. It starts with https:// and can be reached from the internet.",
+      "description": "Name",
+      "descriptionHint": "What listens there, such as “Accounting”. You can leave it empty.",
+      "events": "What it hears about",
+      "everyEvent": "Everything, and whatever the app adds later",
+      "someEvents": "Only what you choose",
+      "add": "Add webhook",
+      "adding": "Adding the webhook…",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "“{name}” is saved.",
+      "cancel": "Cancel",
+      "replaceTitle": "New secret for “{name}”",
+      "replaceHint": "Put the new secret wherever the other system keeps the old one.",
+      "oldSecret": "The old secret",
+      "overlaps": {
+        "none": "Stops now, because someone else may have it",
+        "day": "Works for one more day",
+        "week": "Works for one more week"
+      },
+      "replaceSubmit": "Make new secret",
+      "replacing": "Making the secret…",
+      "secretTitle": "The secret of “{name}”",
+      "secretHint": "Copy it now into the other system, which uses it to check that a message really comes from here. It is shown once.",
+      "secret": "Secret",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Your browser didn't allow copying. Select the secret and copy it yourself.",
+      "done": "Done",
+      "statuses": {
+        "on": "On",
+        "struggling": "Not answering",
+        "paused": "Off",
+        "gone": "Off",
+        "failing": "Off",
+        "copied": "Off here"
+      },
+      "statusHints": {
+        "struggling": "It has accepted nothing since {date}. After five days of that, it turns off by itself.",
+        "gone": "The other system answered that nothing listens at this address any more, so the webhook turned off. Change the address or turn it on again.",
+        "failing": "It accepted nothing for five days, so it turned off. Turn it on once the other system works again.",
+        "copied": "This is a copy of the app, and nothing goes from it to an address added in the original. Turn it on to send from here too."
+      },
+      "edit": "Change",
+      "editNamed": "Change webhook {name}",
+      "replace": "New secret",
+      "replaceNamed": "New secret for webhook {name}",
+      "test": "Send a test",
+      "testNamed": "Send a test to webhook {name}",
+      "testing": "Sending…",
+      "tested": "A test is on its way to “{name}”. See below how it went.",
+      "turnOff": "Turn off",
+      "turnOffNamed": "Turn off webhook {name}",
+      "turningOff": "Turning off…",
+      "turnedOff": "“{name}” is off.",
+      "turnOn": "Turn on",
+      "turnOnNamed": "Turn on webhook {name}",
+      "turningOn": "Turning on…",
+      "turnedOn": "“{name}” is on.",
+      "remove": "Remove",
+      "removeNamed": "Remove webhook {name}",
+      "removing": "Removing…",
+      "removeConfirm": "Remove “{name}”? It hears nothing more, and the list of what was sent to it goes too.",
+      "removed": "“{name}” is removed.",
+      "confirmAccept": "Remove",
+      "confirmCancel": "Cancel",
+      "log": "What was sent",
+      "logNamed": "What was sent to webhook {name}",
+      "logLoading": "Loading what was sent…",
+      "logEmpty": "Nothing was sent in the last 30 days.",
+      "logEmptyFailed": "Nothing failed in the last 30 days.",
+      "filter": "Show",
+      "filters": {
+        "all": "Everything",
+        "failed": "Only what failed"
+      },
+      "testEvent": "A test",
+      "deliveryStatuses": {
+        "pending": "On its way",
+        "delivered": "Accepted",
+        "failed": "Failed"
+      },
+      "nextTry": "next try {date}",
+      "details": "Details",
+      "detailsNamed": "Details of {event}, {date}",
+      "tries": "Tries",
+      "noTries": "Not tried yet.",
+      "results": {
+        "ok": "accepted ({status})",
+        "status": "refused ({status})",
+        "redirect": "sent on to another address ({status}), which is not followed",
+        "gone": "nothing listens there any more (410)",
+        "timeout": "no answer in 15 seconds",
+        "unreachable": "could not be reached",
+        "refused_address": "the address isn't public",
+        "unresolved": "the address wasn't found",
+        "interrupted": "cut short here, so it may have arrived"
+      },
+      "body": "What was sent",
+      "bodyLoading": "Loading…",
+      "resend": "Send again",
+      "resendNamed": "Send again {event}, {date}",
+      "resending": "Sending…",
+      "resent": "It is on its way again.",
+      "resendFailed": "Send all that failed again",
+      "resentFailed": "All that failed is on its way again.",
+      "newer": "Newer",
+      "older": "Older",
+      "pageLoading": "Loading…"
     },
     "history": {
       "title": "Payments",
@@ -767,7 +921,10 @@
           "member_role_changed": "{actor} made {subject} {role} of {workspace}",
           "invite_link_created": "{actor} made an invite link to {workspace}",
           "invite_link_revoked": "{actor} closed the invite link to {workspace}",
-          "transferred": "{actor} handed {workspace} over to {subject}"
+          "transferred": "{actor} handed {workspace} over to {subject}",
+          "role_created": "{actor} added the role {role} to {workspace}",
+          "role_updated": "{actor} changed the role {role} in {workspace}",
+          "role_deleted": "{actor} deleted the role {role} in {workspace}"
         },
         "api_key": {
           "created": "{actor} made the API key {label}",
@@ -840,6 +997,9 @@
           "extra_subscription_ended": "{actor} canceled and refunded a second plan",
           "order_paid": "{actor} recorded a payment",
           "order_refunded": "{actor} recorded a refund",
+          "order_disputed": "{actor} recorded a disputed payment",
+          "dispute_won": "{actor} recorded a won dispute",
+          "dispute_lost": "{actor} recorded a lost dispute",
           "refund_issued": "{actor} issued a refund",
           "credits_low": "{actor} brought the credits to their low mark",
           "credits_exhausted": "{actor} used up the credits",
@@ -848,6 +1008,7 @@
           "save_offer_accepted": "{actor} accepted an offer to stay",
           "checkout_abandoned": "{actor} left a checkout unpaid",
           "contract_withdrawn": "{actor} withdrew from a purchase",
+          "cancellation_received": "{actor} canceled a plan on the cancel page",
           "trial_pass_started": "{actor} started a trial"
         },
         "gift": {
@@ -867,7 +1028,15 @@
           "suppression_lifted": "{actor} lifted an email suppression"
         },
         "webhook": {
-          "replayed": "{actor} replayed a webhook delivery"
+          "replayed": "{actor} replayed a webhook delivery",
+          "added": "{actor} added the webhook {label}",
+          "moved": "{actor} changed the address of the webhook {label}",
+          "updated": "{actor} changed the webhook {label}",
+          "secret_replaced": "{actor} replaced the secret of the webhook {label}",
+          "paused": "{actor} turned off the webhook {label}",
+          "resumed": "{actor} turned on the webhook {label}",
+          "removed": "{actor} removed the webhook {label}",
+          "off": "{actor} turned off the webhook {label}, which accepted nothing any more"
         },
         "account": {
           "created": "{actor} signed up",
@@ -1467,6 +1636,9 @@
         "withdrawalsTitle": "Withdrawals",
         "withdrawalsHint": "Each purchase ended at once, and its refund goes out by itself. Where the table asks you to send one, do it within 14 days: the share they did not use if the person agreed at checkout to pay for what they use, otherwise everything.",
         "withdrawalsEmpty": "No withdrawals.",
+        "cancellationsTitle": "Cancellations",
+        "cancellationsHint": "What people sent on the cancel page. A plan ends with its period by itself. Where something is left to you, write to the person with the day their contract ends.",
+        "cancellationsEmpty": "No cancellations.",
         "consentsTitle": "Renewal consent proofs",
         "consentsHint": "What each renewing checkout showed and who agreed to it, kept at least three years.",
         "consentsEmpty": "No consent proofs yet.",
@@ -1483,7 +1655,11 @@
           "terms": "Terms version",
           "consentedAt": "Agreed",
           "startConsent": "Agreed to pay for use",
-          "refund": "Refund"
+          "refund": "Refund",
+          "person": "Person",
+          "contract": "Contract in their words",
+          "asked": "Asked to end",
+          "left": "Left to you"
         },
         "refunds": {
           "manual": "Yours to send",
@@ -1491,6 +1667,23 @@
           "pending": "On its way",
           "sent": "Sent",
           "none": "Nothing due"
+        },
+        "cancellations": {
+          "cause": "For cause: {reason}",
+          "earliest": "As soon as possible",
+          "ends": "{plan}, ends on {date}",
+          "period": "{plan}, ends with its period",
+          "running": "{plan}, not canceled",
+          "unmatched": "None found"
+        },
+        "left": {
+          "none": "Nothing",
+          "open": "In progress",
+          "no_plan": "Find the contract",
+          "several_plans": "Ask which plan they mean",
+          "later_end": "End the plan on that day",
+          "cause": "Read their reason: the plan may end sooner",
+          "refused": "End the plan at your billing provider"
         },
         "offers": {
           "pause": "Pause for {count} month | Pause for {count} months",
@@ -1848,6 +2041,29 @@
       "done": "We received your withdrawal on {at}. A receipt is on its way to your email.",
       "failed": "The withdrawal didn't go through. Try again."
     },
+    "cancelPage": {
+      "title": "Cancel contracts here",
+      "kind": "Type of cancellation",
+      "kinds": {
+        "ordinary": "Ordinary cancellation",
+        "cause": "Cancellation for cause"
+      },
+      "reason": "Your reason",
+      "name": "Your name",
+      "email": "Email address on your account",
+      "emailHint": "We find your contract by it and send the confirmation there.",
+      "contract": "Which contract?",
+      "contractHint": "For example, the name of your plan.",
+      "end": "When should it end?",
+      "earliest": "As soon as possible",
+      "onDate": "On a date",
+      "date": "End date",
+      "send": "Cancel now",
+      "sending": "Canceling…",
+      "sent": "We received your cancellation on {at}. We're emailing you a confirmation.",
+      "save": "Save a copy",
+      "copy": "Cancellation sent on {at} with the “{button}” button on {site}"
+    },
     "referral": {
       "title": "Invite friends",
       "intro": "Share your link. When a friend signs up and pays, you both get a reward.",
@@ -1998,7 +2214,8 @@
     "access": {
       "title": "You don't have access to this page",
       "message": "Your account doesn't have the access this page needs. Ask an administrator if you need it.",
-      "messageWorkspace": "Your role in this workspace doesn't include this page. Switch to another workspace, or ask its owner for access.",
+      "messageWorkspace": "This page is for the members of a workspace. Open one of your workspaces first.",
+      "messagePermission": "Your role in this workspace doesn't include this page. Switch to another workspace, or ask its owner for access.",
       "messageBanned": "This account is banned.",
       "signedInAs": "Signed in as {email}.",
       "home": "Go to the home page",
@@ -2207,6 +2424,8 @@
         "merchant": "{merchant} sells our plans and credits to you as merchant of record, and handles payment, taxes and invoices under its own terms.",
         "merchantLink": "Its terms for buyers",
         "withdrawal": "Where the law gives you a right to withdraw from a purchase, your settings show how while it applies.",
+        "cancel": "You can also cancel without signing in.",
+        "cancelLink": "Cancel contracts here",
         "contentTitle": "Your content",
         "content": "You keep the rights to what you create. You give us what we need to store it and show it to the people you share it with. Don't upload anything illegal, or anything that harms others.",
         "report": "Report content that breaks the law or these terms. Our team reviews it, and the person whose content we restrict hears why and how to appeal.",
@@ -2358,7 +2577,7 @@
           "kept": "A year after the credits were given."
         },
         "billingProofs": {
-          "holds": "Proof of the consent to a renewing subscription: the plan, the price and interval shown, the terms version, when and by whom. Proof of each EU withdrawal: when and by whom.",
+          "holds": "Proof of the consent to a renewing subscription: the plan, the price and interval shown, the terms version, when and by whom. Proof of each EU withdrawal: when and by whom. Each cancellation sent through the cancel page: the name, the address and the words given, when it came, and the plan it ended.",
           "kept": "Three years, or a year after the subscription ended where that is later. The proof of a checkout that started no subscription, two days."
         },
         "gifts": {
@@ -2691,6 +2910,7 @@
       "actorKey": "An API key",
       "actorAgent": "An AI assistant",
       "workspaceUnnamed": "a workspace",
+      "webhookUnnamed": "a webhook",
       "fallbackTitle": "New activity",
       "emailOpen": "Open",
       "emailNote": "You can choose which notifications reach you by email on your profile.",
@@ -2770,6 +2990,20 @@
           "body": "These keys still work, and that person knows their secrets: {labels}. Replace the secrets to be safe."
         }
       },
+      "webhook": {
+        "added": {
+          "title": "A new webhook in {workspace}",
+          "body": "{actor} added {label}. Another system now hears what happens in the workspace. If nobody meant to, turn it off in the settings."
+        },
+        "moved": {
+          "title": "A webhook in {workspace} leads somewhere else",
+          "body": "{actor} changed the address of {label}. If nobody meant to, turn it off in the settings."
+        },
+        "off": {
+          "title": "A webhook in {workspace} turned off",
+          "body": "Nothing goes to {label} any more, because the other system stopped accepting it. Once that system works again, turn the webhook on in the settings."
+        }
+      },
       "admin": {
         "role_changed": {
           "title": "Your role changed",
@@ -2813,6 +3047,18 @@
         "order_refunded": {
           "title": "An order was refunded",
           "body": "{amount} was refunded."
+        },
+        "order_disputed": {
+          "title": "A payment is in dispute",
+          "body": "A bank is checking a payment of {amount}. Any credits it gave are taken back for now."
+        },
+        "dispute_won": {
+          "title": "A disputed payment stands",
+          "body": "The bank confirmed a payment of {amount}. Any credits it gave are back."
+        },
+        "dispute_lost": {
+          "title": "A disputed payment was returned",
+          "body": "The bank returned {amount}. Any credits that payment gave stay off the balance."
         },
         "credits_low": {
           "title": "Running low on {unit}",
@@ -3086,7 +3332,9 @@
       "forbidden_banned": "This account is banned.",
       "forbidden_banned_until": "This account is banned until {date}.",
       "forbidden_not_member": "You're not a member of this workspace.",
-      "forbidden_not_billing_manager": "Only the workspace's owner and admins manage its billing.",
+      "forbidden_permission": "Your role in this workspace doesn't allow this. Ask its owner or an admin.",
+      "forbidden_not_billing_manager": "Your role in this workspace doesn't include its billing. Ask its owner or an admin.",
+      "forbidden_beyond_own_role": "You can give or take away only what your own role can do.",
       "forbidden_impersonating": "An administrator acting as this account can't do this.",
       "forbidden_admin_target": "You can't do this to an administrator's account.",
       "forbidden_passkey_only_admin": "Here, administrators use a passkey. In your security settings, add a passkey and turn on passkey-only sign-in, then sign in again with the passkey.",
@@ -3141,6 +3389,10 @@
       "invalid_input_link_expired": "This invite link has expired. Ask for a new one.",
       "invalid_input_link_used_up": "Every place on this invite link is taken. Ask for a new one.",
       "invalid_input_memberId": "Choose another member of this workspace.",
+      "invalid_input_role_name": "Give the role a name of up to 40 characters.",
+      "invalid_input_role_name_taken": "Another role has that name.",
+      "invalid_input_too_many_roles": "This workspace has as many roles as it can have.",
+      "invalid_input_role_in_use": "Someone still has this role, or is invited with it. Give them another one first.",
       "invalid_input_twoFactorCode": "That code isn't right. Check your authenticator app and try again.",
       "invalid_input_backup_code": "That backup code isn't right, or it was used already.",
       "invalid_input_two_factor_expired": "That sign-in took too long. Start again with a new sign-in code.",
@@ -3173,6 +3425,15 @@
       "invalid_input_api_key_permissions": "Choose at least one thing the key may do.",
       "invalid_input_api_key_days": "Choose how long the key works.",
       "invalid_input_api_key_credits": "Enter a number of credits above zero, or leave it empty for no cap.",
+      "invalid_input_url": "Enter the whole address, such as https://example.com/page.",
+      "invalid_input_not_https": "The address has to start with https://.",
+      "invalid_input_credentials": "Leave the user name and the password out of the address.",
+      "invalid_input_port": "That port can't be used. Leave it out, or use one from 1024 up.",
+      "invalid_input_private_host": "That address can't be reached from the internet. Use a public one, by its name.",
+      "invalid_input_too_many_webhooks": "This workspace has as many webhooks as it can. Remove one first.",
+      "invalid_input_events": "Choose at least one event.",
+      "invalid_input_endpointId": "That webhook is gone.",
+      "invalid_input_deliveryId": "That is no longer kept, so it can't be sent again.",
       "invalid_input_file": "That file can't be kept. Try another one.",
       "invalid_input_over_budget": "This is bigger than any plan allows in a day. Make it smaller.",
       "invalid_input_oversized": "This is too much at once. Shorten it and try again.",
@@ -3197,6 +3458,7 @@
       "not_ready_refund_pending_until": "A refund of this order is on its way, so this request refunded nothing. Try again after {date}.",
       "not_ready_connected_apps_full": "You have as many connected apps as an account can. Disconnect one you no longer use, then try again.",
       "not_ready_environment": "This is turned off on this deployment.",
+      "not_ready_webhook_off": "This webhook is off. Turn it on first.",
       "unavailable": "This isn't available right now. Try again shortly.",
       "unavailable_not_configured": "This isn't set up on this app yet.",
       "unavailable_test_mode": "This app is in test mode and only emails test addresses, so this address can't receive mail here.",
@@ -3419,6 +3681,37 @@
         },
         "amount": "The amount is {amount}.",
         "next": "Send it by {until}. The purchase at your billing provider is {id}."
+      },
+      "cancellationReceipt": {
+        "subject": "We received your cancellation",
+        "intro": "We received your cancellation on {at} (UTC).",
+        "ends": "Your {plan} plan ends on {date}. You won't be charged again.",
+        "period": "Your {plan} plan ends with the period you paid for. You won't be charged again.",
+        "open": "We're checking which contract you mean. We'll write to you with the day it ends.",
+        "cause": "You gave a reason to end the contract sooner. We'll read it and write to you.",
+        "content": "What you sent us:\nType: {kind}\nName: {name}\nEmail: {email}\nContract: {contract}\nEnd: {end}",
+        "kinds": {
+          "ordinary": "Ordinary cancellation",
+          "cause": "Cancellation for cause"
+        },
+        "earliest": "As soon as possible",
+        "reason": "Reason: {reason}",
+        "undo": "If you didn't send this, sign in and undo it in your billing settings.",
+        "action": "Open billing settings"
+      },
+      "cancellationLeft": {
+        "subject": "A cancellation needs you",
+        "intro": "Someone canceled on your cancel page on {at} (UTC).",
+        "reasons": {
+          "no_plan": "We found no running paid plan under their email address. Find the contract by what they wrote.",
+          "several_plans": "More than one paid plan runs under their email address. Ask which one they mean, or end the one they describe.",
+          "later_end": "They asked for an end later than the period that is paid for. End the plan on that day.",
+          "cause": "The plan ends with its period. Read the reason they gave, and decide whether it ends sooner.",
+          "refused": "Your billing provider did not take the cancellation. End the plan there, with its period."
+        },
+        "plan": "The plan is {plan}. Its subscription at your billing provider is {id}.",
+        "planEnds": "The plan is {plan}, and it ends on {date}. Its subscription at your billing provider is {id}.",
+        "next": "The person has a confirmation that we received this. Write to them with the day their contract ends."
       },
       "purchaseConfirmation": {
         "subject": "Your purchase: {item}",

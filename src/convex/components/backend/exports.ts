@@ -10,6 +10,7 @@ import { exportedNotification } from './notifications.js'
 import { administratorActs } from './parties.js'
 import { exportedReferral } from './referrals.js'
 import { exportedDecision, exportedReport } from './reports.js'
+import { madeRole } from './roles.js'
 import { exportedFile } from './storage.js'
 
 /**
@@ -85,12 +86,22 @@ function ownActivity({ actorId, impersonatorId, ...row }: Doc<'auditEvents'>) {
   return { ...exported(row), ...actor, impersonated: impersonatorId !== undefined }
 }
 
+/** A role as a person reads it: the name of one the workspace made, with what it lets them do. */
+async function roleWords(ctx: QueryCtx, organizationId: string, role: string) {
+  const made = await madeRole(ctx, organizationId, role)
+  return made ? { role: made.name, permissions: made.permissions } : { role }
+}
+
 /** A workspace the account belongs to, with its role. */
 async function membership(member: Doc<'member'>, ctx: QueryCtx) {
   const id = ctx.db.normalizeId('organization', member.organizationId)
   const workspace = id ? await ctx.db.get('organization', id) : null
-  return { id: member.organizationId, name: workspace?.name ?? null, slug: workspace?.slug ?? null, role: member.role, joinedAt: member.createdAt }
+  return { id: member.organizationId, name: workspace?.name ?? null, slug: workspace?.slug ?? null, ...await roleWords(ctx, member.organizationId, member.role), joinedAt: member.createdAt }
 }
+
+/** An invitation to a workspace, with the role it gives. */
+const invitation = async (row: Doc<'invitation'>, ctx: QueryCtx) =>
+  ({ ...exported(row), ...(row.role ? await roleWords(ctx, row.organizationId, row.role) : {}) })
 
 /**
  * Every list of an account's export, by the name the file gives it, in the
@@ -110,9 +121,9 @@ export const EXPORT_LISTS = {
   knownDevices: { source: 'knownDevices', reads: ({ userId }) => [read('knownDevices', rows => rows.withIndex('userId_fingerprint', q => q.eq('userId', userId).gt('fingerprint', '')), ({ browser, os, firstSeenAt, lastSeenAt, alertedAt }) => ({ browser: browser ?? null, os: os ?? null, firstSeenAt, lastSeenAt, alertedAt: alertedAt ?? null }))] },
   connectedApps: { source: 'agents', reads: ({ userId }) => [read('agentConnections', rows => rows.withIndex('by_userId', q => q.eq('userId', userId)).order('desc'), ({ app, workspaceId, permissions, createdAt, lastUsedAt, expiresAt }) => ({ app: app.name, host: app.host ?? null, workspaceId, permissions, createdAt, lastUsedAt, expiresAt }))] },
   workspaces: { source: 'workspaces', reads: ({ userId }) => [read('member', rows => rows.withIndex('userId', q => q.eq('userId', userId)), membership)] },
-  invitationsSent: { source: 'workspaces', reads: ({ userId }) => [read('invitation', rows => rows.withIndex('inviterId', q => q.eq('inviterId', userId)).order('desc'))] },
+  invitationsSent: { source: 'workspaces', reads: ({ userId }) => [read('invitation', rows => rows.withIndex('inviterId', q => q.eq('inviterId', userId)).order('desc'), invitation)] },
   inviteLinks: { source: 'workspaces', reads: ({ userId }) => [read('workspaceInviteLinks', rows => rows.withIndex('createdBy', q => q.eq('createdBy', userId)), ({ workspaceId, createdAt, expiresAt, maxUses, uses }) => ({ workspaceId, createdAt, expiresAt, maxUses, uses }))] },
-  invitationsReceived: { source: 'workspaces', reads: () => [], byAddress: email => [read('invitation', rows => rows.withIndex('email', q => q.eq('email', email)).order('desc'))] },
+  invitationsReceived: { source: 'workspaces', reads: () => [], byAddress: email => [read('invitation', rows => rows.withIndex('email', q => q.eq('email', email)).order('desc'), invitation)] },
   // The invitations to the closed app an administrator made for the address, the tickets that admitted the account, and its own to give away.
   accessInvitations: { source: 'access', reads: () => [], byAddress: email => [read('accessAdmissions', rows => rows.withIndex('email', q => q.eq('email', email)).order('desc'), ({ createdBy: _by, ...row }) => exported(row))] },
   accessTickets: { source: 'access', reads: ({ userId }) => [read('accessRedemptions', rows => rows.withIndex('userId', q => q.eq('userId', userId)).order('desc'), ({ inviteId: _invite, inviterId: _inviter, ...row }) => exported(row))] },
@@ -154,6 +165,7 @@ export const EXPORT_LISTS = {
   },
   billingWithdrawals: { source: 'billingProofs', reads: ({ userId }) => [read('billingWithdrawals', rows => rows.withIndex('userId', q => q.eq('userId', userId)).order('desc'))] },
   // The recipient's own account and workspace ids are theirs, not the purchaser's, as the sent-gift listing keeps them.
+  billingCancellations: { source: 'billingProofs', reads: () => [], byAddress: email => [read('billingCancellations', rows => rows.withIndex('email', q => q.eq('email', email)).order('desc'))] },
   giftsBought: { source: 'gifts', reads: ({ userId }) => [read('billingGifts', rows => rows.withIndex('purchaserUserId_createdAt', q => q.eq('purchaserUserId', userId)).order('desc'), ({ discountId: _discount, claimedByUserId: _claimer, claimedEntityId: _claimed, claimingUserId: _claiming, claimingEntityId: _claimingEntity, ...row }) => exported(row))] },
   giftsReceived: { source: 'gifts', reads: () => [], byAddress: email => (['paid', 'claimed'] as const).map(status => read('billingGifts', rows => rows.withIndex('recipientEmail_status', q => q.eq('recipientEmail', email).eq('status', status)).order('desc'), giftReceived)) },
   // The content it reported in a click, the notices sent from its address, and the decisions on content it wrote.

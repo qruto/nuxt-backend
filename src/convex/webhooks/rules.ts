@@ -22,6 +22,11 @@ export const WEBHOOK_LOG_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 export const WEBHOOK_SECRET_OVERLAP_MS = DAY
 export const WEBHOOK_SECRET_OVERLAP_MAX_MS = 7 * DAY
 
+/** What people call an address: its description, or its host. Never the rest of it, which may hold a secret of the receiver's. */
+export function webhookName({ url, description }: { url: string, description?: string }): string {
+  return description ?? new URL(url).host
+}
+
 /** The secret prefix of the Standard Webhooks specification. */
 const SECRET_PREFIX = 'whsec_'
 
@@ -182,6 +187,8 @@ export const vWebhookEndpoint = v.object({
   description: v.optional(v.string()),
   /** Set while nothing is sent to it, with why. */
   off: v.optional(vWebhookSilent),
+  /** Since when nothing was received, once five tries in a row failed: after five days of that it goes off. */
+  failingSince: v.optional(v.number()),
   createdAt: v.number(),
 })
 

@@ -14,7 +14,7 @@ import { inRuntimeLocale } from '../helpers/runtime-locale'
 const received = ref<Array<Record<string, unknown>>>([])
 const sent = ref<Array<Record<string, unknown>>>([])
 const loading = ref(false)
-const managed = ref<Array<{ id: string, name: string, role: string }>>([])
+const managed = ref<Array<{ id: string, name: string, permissions: string[] }>>([])
 const gifts = {
   received: computed(() => received.value),
   unclaimed: computed(() => received.value.filter(gift => gift.status === 'paid')),
@@ -110,7 +110,7 @@ describe('<GiftList>', () => {
 
   it('offers the workspaces a person manages when there is more than one, and claims into the chosen one', async () => {
     received.value = [{ ...waiting, pack: undefined, plan: 'pro', months: 3 }]
-    managed.value = [{ id: 'org-a', name: 'Studio', role: 'owner' }, { id: 'org-b', name: 'Family', role: 'admin' }]
+    managed.value = [{ id: 'org-a', name: 'Studio', permissions: ['billing:manage'] }, { id: 'org-b', name: 'Family', permissions: ['billing:manage'] }]
     const wrapper = mount(GiftList)
     expect(wrapper.find('[data-gift="entry-what"]').text()).toBe('3 months of Pro')
     const select = wrapper.find('select')

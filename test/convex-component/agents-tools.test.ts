@@ -170,6 +170,21 @@ describe('an assistant does no more', () => {
     expect(await use(token, 'postStrips', { title: 'More' })).toHaveProperty('answer')
   })
 
+  test('than a role the workspace made lets its person do, as it is now', async () => {
+    const workspaceId = await seedWorkspace(t, { name: 'Studio' })
+    const grace = await asUser(t, { email: 'grace@example.com', workspace: workspaceId, workspaceRole: 'owner' })
+    const { id } = await grace.mutation(api.backend.createWorkspaceRole, { name: 'Reader', permissions: ['strips:read'] })
+    const bob = await asUser(t, { email: 'bob@example.com', name: 'Bob', workspace: workspaceId, workspaceRole: id })
+    const token = await tokenOf(bob, undefined, workspaceId)
+    expect((await use(token, 'whoami')).answer.permissions).toEqual(['strips:read'])
+    expect(await use(token, 'getStrips')).toHaveProperty('answer')
+    expect(await toolsOf(token)).not.toContain('postStrips')
+
+    await grace.mutation(api.backend.updateWorkspaceRole, { id, name: 'Reader', permissions: [] })
+    expect(await toolsOf(token)).toEqual(['whoami'])
+    expect((await bob.query(api.backend.listConnectedApps, {})).apps[0].permissions).toEqual([])
+  })
+
   test('than the page let its person give', async () => {
     const workspaceId = await seedWorkspace(t, { name: 'Studio' })
     const bob = await asUser(t, { email: 'bob@example.com', name: 'Bob', workspace: true })

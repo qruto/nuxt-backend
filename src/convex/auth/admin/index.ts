@@ -9,6 +9,8 @@ import type { EventTrail } from '../../events/index.js'
 import type { Email } from '../../email/index.js'
 import { createReports, type ReportsApi, type ReportsOptions, type ReportsRateLimiter } from '../../ai/reports/index.js'
 import { type BackendPaths, resolveBackendPaths } from '../../core/paths.js'
+import { workspaceRefs } from '../workspace-functions.js'
+import { roleRefs } from '../workspace-roles.js'
 
 export type { WebhookDelivery, WebhookReplay } from './webhooks.js'
 export type { AdminFunnel, FunnelStep } from '../../events/funnel.js'
@@ -58,8 +60,10 @@ export interface AdminMembership {
   workspaceId: string
   name: string
   slug: string
-  /** The account's role in the workspace. */
+  /** The account's role in the workspace: `owner`, `admin`, `member`, or the id of one the workspace made. */
   role: string
+  /** The name of a role the workspace made; `null` for a built-in one. */
+  roleName: string | null
   /** When it joined, epoch ms. */
   joinedAt: number
 }
@@ -116,8 +120,10 @@ export interface AdminWorkspaceMember {
   userId: string
   name: string
   email: string
-  /** The member's role in the workspace. */
+  /** The member's role in the workspace: `owner`, `admin`, `member`, or the id of one the workspace made. */
   role: string
+  /** The name of a role the workspace made; `null` for a built-in one. */
+  roleName: string | null
   /** The member's account is an administrator's (one of the admin roles, or named by id): it cannot be impersonated. */
   administrator: boolean
   banned: boolean
@@ -129,7 +135,9 @@ export interface AdminWorkspaceMember {
 export interface AdminInvitation {
   id: string
   email: string
+  /** The role it gives, as a member's. */
   role: string
+  roleName: string | null
   /** When it lapses, epoch ms. */
   expiresAt: number
 }
@@ -358,6 +366,7 @@ export function setupAdmin<DM extends GenericDataModel = GenericDataModel>(compo
 /** The implementation of both. */
 export function setupAdmin(components: AdminComponents, typedOptions: object = {}): Admin {
   const options = typedOptions as SetupAdminOptions
+  const [roles, joined] = [roleRefs(components as never), workspaceRefs(components as never)]
   const { adapter, directory } = components.backend as { adapter: { findOne: FindOne, findMany: FindMany }, directory: { search: FunctionReference<'query', 'internal', { model: SearchedModel, term: string, numItems: number }, unknown[]> } }
   // The launch access's ledger, in a component that has it.
   const ticketOf = (components.backend as { access?: { ticketOf?: FunctionReference<'query', 'internal', { userId: string }, { kind: string, label?: string } | null> } }).access?.ticketOf
@@ -447,10 +456,11 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
       if (!row) return null
       const workspaces: AdminMembership[] = []
       const memberships = await rowsWhere<MemberRow>(ctx, 'member', 'userId', row._id)
+      const made = new Map((await ctx.runQuery(joined.list, { userId: row._id })).map(({ id, made }) => [id, made?.name ?? null]))
       for (const membership of memberships.rows) {
         const workspace = await byId<OrganizationRow>(ctx, 'organization', membership.organizationId)
         if (!workspace) continue
-        workspaces.push({ workspaceId: workspace._id, name: workspace.name, slug: workspace.slug, role: membership.role || 'member', joinedAt: membership.createdAt })
+        workspaces.push({ workspaceId: workspace._id, name: workspace.name, slug: workspace.slug, role: membership.role || 'member', roleName: made.get(workspace._id) ?? null, joinedAt: membership.createdAt })
       }
       const devices = await rowsWhere<SessionRow>(ctx, 'session', 'userId', row._id)
       const sessions = devices.rows
@@ -487,6 +497,8 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
       if (!workspace) return null
       const members: AdminWorkspaceMember[] = []
       const memberships = await rowsWhere<MemberRow>(ctx, 'member', 'organizationId', workspace._id)
+      const made = new Map((await ctx.runQuery(roles.list, { workspaceId: workspace._id })).map(({ id, name }) => [id, name]))
+      const roleOf = (role: string | null | undefined) => ({ role: role || 'member', roleName: made.get(role ?? '') ?? null })
       for (const membership of memberships.rows) {
         const user = await byId<UserRow>(ctx, 'user', membership.userId)
         const role = user?.role || 'user'
@@ -494,7 +506,7 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
           userId: membership.userId,
           name: user?.name ?? '',
           email: user?.email ?? '',
-          role: membership.role || 'member',
+          ...roleOf(membership.role),
           administrator: isAdministrator({ id: membership.userId, role }, administrators),
           banned: user?.banned === true,
           joinedAt: membership.createdAt,
@@ -503,7 +515,7 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
       const sent = await rowsWhere<InvitationRow>(ctx, 'invitation', 'organizationId', workspace._id)
       const invitations = sent.rows
         .filter(invitation => invitation.status === 'pending')
-        .map(invitation => ({ id: invitation._id, email: invitation.email, role: invitation.role || 'member', expiresAt: invitation.expiresAt }))
+        .map(invitation => ({ id: invitation._id, email: invitation.email, ...roleOf(invitation.role), expiresAt: invitation.expiresAt }))
       return { workspace: workspaceOf(workspace), members, invitations, truncated: memberships.more || sent.more }
     },
   })

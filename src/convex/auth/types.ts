@@ -9,6 +9,7 @@ import type { Email } from '../email/index.js'
 import type { EmailLifecycleRunner } from '../email/lifecycle/index.js'
 import type { User, Workspace } from '../core/authorization.js'
 import type { BackendPaths } from '../core/paths.js'
+import type { RoleOptions } from './workspace-roles.js'
 
 // The public types of `nuxt-backend/auth`, which the entry re-exports, plus
 // the unexported helper types a public signature mentions
@@ -215,6 +216,8 @@ export interface AuthIntegrations<DM extends GenericDataModel = GenericDataModel
   account?: AuthAccount
   /** Billing's part of a workspace's transfer. @internal */
   ownerChanged?: OwnerChanged
+  /** The app's permissions, and whether a workspace pays: what the roles it makes may hold. @internal */
+  roles?: RoleOptions
 }
 
 /** Billing's part of a workspace's transfer: the provider's customer follows its new owner. */
@@ -230,15 +233,15 @@ export type AdminPluginOptions = Parameters<typeof admin>[0]
 
 /** What the `'workspace:created'` and `'workspace:deleted'` hooks receive: the workspace, and the account that made it (its first owner) or deleted it. */
 export interface WorkspaceEvent {
-  workspace: Omit<Workspace, 'role'>
+  workspace: Omit<Workspace, 'role' | 'permissions'>
   userId: string
 }
 
 /** What the `'member:added'` and `'member:removed'` hooks receive. */
 export interface WorkspaceMemberEvent {
-  workspace: Omit<Workspace, 'role'>
+  workspace: Omit<Workspace, 'role' | 'permissions'>
   userId: string
-  /** The member's role: `owner`, `admin` or `member`. */
+  /** The member's role: `owner`, `admin`, `member`, or the id of one the workspace made. */
   role: string
 }
 
@@ -275,12 +278,22 @@ export interface WorkspaceInfo {
   createdAt: number
 }
 
+/** A workspace a person is in, and what they may do there. */
+export interface JoinedWorkspace extends WorkspaceInfo {
+  /** Their role: `owner`, `admin`, `member`, or the id of a role the workspace made. */
+  role: string
+  /** The name of the role the workspace made; `null` for a built-in one, which every page words itself. */
+  roleName: string | null
+  /** Everything the role lets them do, the app's permissions and the package's. */
+  permissions: string[]
+}
+
 /** A member of a workspace, with their account. */
 export interface WorkspaceMember {
   /** The membership's id, which a change of role, a removal or a hand-over names. */
   id: string
   userId: string
-  /** `owner`, `admin` or `member`. */
+  /** `owner`, `admin`, `member`, or the id of a role the workspace made. */
   role: string
   /** When they joined, epoch ms. */
   joinedAt: number
@@ -295,7 +308,7 @@ export interface WorkspaceInvitation {
   workspaceId: string
   /** The address it was sent to. */
   email: string
-  /** The role the person gets on accepting. */
+  /** The role the person gets on accepting: a built-in one, or the id of one the workspace made. */
   role: string
   /** Epoch ms. */
   expiresAt: number
@@ -306,18 +319,20 @@ export interface WorkspaceInvitation {
 /** An invitation the signed-in person has received. */
 export interface ReceivedInvitation extends WorkspaceInvitation {
   workspaceName: string
+  /** The name of the role, where the workspace made it; `null` for a built-in one. */
+  roleName: string | null
 }
 
-/** A person's workspaces with their role in each, who is in the active one, and the invitations they have not answered: what `useWorkspace` reads. */
+/** A person's workspaces with what they may do in each, who is in the active one, and the invitations they have not answered: what `useWorkspace` reads. */
 export interface WorkspacesView {
-  workspaces: Array<WorkspaceInfo & { role: string }>
-  /** The active workspace's members, and for its owners and admins the invitations it sent; `null` without one. */
+  workspaces: JoinedWorkspace[]
+  /** The active workspace's members, and for whoever manages them the invitations it sent that give no more than their own role holds; `null` without one. */
   current: { id: string, members: WorkspaceMember[], invitations: WorkspaceInvitation[] } | null
   /** The invitations sent to the person's address, the expired ones too. */
   received: ReceivedInvitation[]
 }
 
-/** The invite link a workspace's owners and admins can make (`auth.workspaces.inviteLink`). */
+/** The invite link whoever manages a workspace's members can make (`auth.workspaces.inviteLink`). */
 export interface InviteLinkOptions {
   /** How long a link works, in milliseconds, an hour at least. Default 7 days. */
   expiresIn?: number
@@ -326,7 +341,7 @@ export interface InviteLinkOptions {
 }
 
 /**
- * A workspace's invite link, as its owners and admins read it: `off` in an
+ * A workspace's invite link, as whoever manages its members reads it: `off` in an
  * app without them, `none` until someone makes one. A link that ended
  * (`expired`, `used-up`) stays readable until a new one takes its place.
  */
@@ -341,7 +356,7 @@ export type InviteLink
       maxUses: number
       /** Epoch ms. */
       expiresAt: number
-      /** The owner or admin who made it. */
+      /** The account that made it. */
       createdBy: string
     }
 
@@ -359,14 +374,21 @@ export type WorkspaceHook<E, DM extends GenericDataModel = GenericDataModel>
 
 /**
  * Workspace options. Every account gets a personal workspace on its first
- * sign-in, set active, so a session always has an active workspace. The
- * roles are the built-in `owner`, `admin` and `member`.
+ * sign-in, set active, so a session always has an active workspace. Its
+ * roles are the built-in `owner`, `admin` and `member`, and the ones it
+ * makes of its own from the app's `permissions`.
  */
 export interface WorkspaceOptions<DM extends GenericDataModel = GenericDataModel> {
   /** How long an invitation can be accepted, in milliseconds, an hour at least. Default 48 hours. */
   invitationExpiresIn?: number
   /**
-   * The link a workspace's owners and admins share to let people in as
+   * How many roles a workspace makes of its own, 100 at most: a name, and
+   * what its holders may do. Default 20; `0` turns them off, and the ones
+   * made before stay until they are deleted.
+   */
+  customRoles?: number
+  /**
+   * The link whoever manages a workspace's members shares to let people in as
    * members: how long one works and how many people it takes. On by default,
    * with 7 days and 50 people; `false` turns links off, and the ones made
    * before stop working.

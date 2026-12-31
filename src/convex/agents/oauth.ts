@@ -170,7 +170,7 @@ async function issued(ctx: AgentCtx, result: AgentTokens, pair: { access: string
 }
 
 /** The permissions a connection holds that the app still declares. */
-export function declared(permissions: readonly string[], server: Pick<AgentServer, 'permissions'>): string[] {
+function declared(permissions: readonly string[], server: Pick<AgentServer, 'permissions'>): string[] {
   return server.permissions.filter(name => permissions.includes(name))
 }
 

@@ -1,0 +1,99 @@
+/*
+ * WebhookForm's default styles, on its data-* hooks. Theme through the --bk-*
+ * tokens (tokens.css) or the hooks themselves: every rule sits in
+ * `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  [data-webhooks='form'] {
+    display: grid;
+    gap: 0.6rem;
+    max-width: 34rem;
+  }
+
+  /* The new webhook's own frame. */
+  [data-webhooks='form'][data-form='create'] {
+    padding: 1rem;
+    border: var(--bk-border-width-surface, var(--bk-border-width)) solid var(--bk-edge);
+    box-shadow: var(--bk-shadow);
+    border-radius: var(--bk-radius);
+  }
+
+  /* In its webhook's row, which has a frame already. */
+  [data-webhooks='webhook'] [data-webhooks='form'] {
+    margin-top: 0.5rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--bk-edge);
+  }
+
+  [data-webhooks='form-title'] {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  [data-webhooks='field'] {
+    display: grid;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  [data-webhooks='input-url'],
+  [data-webhooks='input-description'] {
+    font-weight: 400;
+  }
+
+  [data-webhooks='events'],
+  [data-webhooks='event-list'],
+  [data-webhooks='overlap'] {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  [data-webhooks='legend'] {
+    margin-bottom: 0.4rem;
+    padding: 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  [data-webhooks='option'] {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.45rem;
+    font-size: 0.88rem;
+  }
+
+  /* The events to choose from belong to the choice above them. */
+  [data-webhooks='event-list'] {
+    padding-inline-start: 1.6rem;
+  }
+
+  [data-webhooks='form-hint'] {
+    margin: 0;
+    color: var(--bk-muted);
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+
+  [data-webhooks='form-error'] {
+    margin: 0;
+    color: var(--bk-error);
+    font-size: 0.85rem;
+  }
+
+  [data-webhooks='form-actions'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  [data-webhooks='submit'] {
+    background: var(--bk-background-accent, var(--bk-accent));
+    border-color: var(--bk-accent);
+    color: var(--bk-on-accent);
+  }
+}

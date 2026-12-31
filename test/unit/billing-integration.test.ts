@@ -73,15 +73,19 @@ interface MakeCtxOptions {
 
 /**
  * The auth tables as the adapter answers `findOne` for one caller: their
- * account (`null` once deleted), their live session, and their role in each workspace they
- * belong to — no row for any other.
+ * account (`null` once deleted), their live session, their role in each workspace they
+ * belong to — no row for any other — and what each role a workspace made (`made`) holds.
  */
-function authTables(memberships: Record<string, string>, account: { role?: string, banned?: boolean } | null = { role: 'user', banned: false }) {
+function authTables(memberships: Record<string, string>, account: { role?: string, banned?: boolean } | null = { role: 'user', banned: false }, made: Record<string, string[]> = {}) {
   return (ref: unknown, args: unknown) => {
     if (String(ref) !== 'adapter.findOne') return undefined
     const { model, where = [] } = (args ?? {}) as { model?: string, where?: Array<{ field: string, value: unknown }> }
     if (model === 'user') return account
     if (model === 'session') return { userId: 'u1' }
+    if (model === 'organizationRole') {
+      const permissions = made[where.find(clause => clause.field === 'role')?.value as string]
+      return permissions ? { name: 'Made', permissions } : null
+    }
     const workspace = where.find(clause => clause.field === 'organizationId')?.value as string
     return model === 'member' && memberships[workspace] ? { role: memberships[workspace] } : null
   }
@@ -516,8 +520,8 @@ describe('resyncEntitlements', () => {
 })
 
 describe('billing entity resolution (billTo)', () => {
-  function identityCtx(claims: Record<string, unknown> | null, memberships: Record<string, string> = { 'org-1': 'owner' }) {
-    const member = authTables(memberships)
+  function identityCtx(claims: Record<string, unknown> | null, memberships: Record<string, string> = { 'org-1': 'owner' }, made: Record<string, string[]> = {}) {
+    const member = authTables(memberships, undefined, made)
     return {
       runQuery: vi.fn(componentReads({}, member)),
       runMutation: makeCtx().runMutation,
@@ -662,6 +666,19 @@ describe('billing entity resolution (billTo)', () => {
     memberships['org-1'] = 'member'
     expect(await instance.requireEntity(ctx as never, { access: 'manage' })).toMatchObject({ id: 'org-1' })
     await expect(instance.requireEntity(ctx as never, { access: 'manage', reread: true })).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'not_billing_manager' } })
+  })
+
+  it('lets a role the workspace made manage billing exactly when it holds billing:manage', async () => {
+    const instance = setup()
+    const caller = (...permissions: string[]) => identityCtx({ subject: 'u1', activeOrganizationId: 'org-1' }, { 'org-1': 'role-made' }, { 'role-made': permissions })
+    const accountant = caller('billing:manage')
+    expect(await instance.requireEntity(accountant as never, { access: 'manage' })).toMatchObject({ id: 'org-1' })
+    expect(await handlerOf(instance.api.getBilling)(accountant, {})).toMatchObject({ canManage: true })
+    const manager = caller('members:manage', 'workspace:manage')
+    await expect(instance.requireEntity(manager as never, { access: 'manage' })).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'not_billing_manager' } })
+    expect(await handlerOf(instance.api.getBilling)(manager, {})).toMatchObject({ canManage: false })
+    // Both read what the workspace has, as every member does.
+    for (const ctx of [accountant, manager]) expect(await instance.requireEntity(ctx as never, { access: 'member' })).toMatchObject({ id: 'org-1' })
   })
 
   it('keeps your own resolver\'s refusal: a read answers null for it, getBilling says no, a crash stays one', async () => {

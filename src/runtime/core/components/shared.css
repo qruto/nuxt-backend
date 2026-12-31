@@ -79,7 +79,7 @@
 @layer nuxt-backend.shared {
   /* ── Shared element defaults across all families ─────────────────────────── */
 
-  :where([data-pricing='table'], [data-settings='root'], [data-profile='root'], [data-security='root'], [data-invitation], [data-gift='banner'], [data-history='root'], [data-usage='root'], [data-account='root'], [data-audit='root'], [data-admin='users'], [data-admin='workspaces'], [data-admin='system'], [data-admin='console'], [data-impersonation='banner'], [data-credits='banner'], [data-access='root'], [data-unavailable='root'], [data-connect='root'], [data-connected-apps='root'], [data-api-keys='root']) :where(button) {
+  :where([data-pricing='table'], [data-settings='root'], [data-profile='root'], [data-security='root'], [data-invitation], [data-gift='banner'], [data-history='root'], [data-usage='root'], [data-account='root'], [data-audit='root'], [data-admin='users'], [data-admin='workspaces'], [data-admin='system'], [data-admin='console'], [data-impersonation='banner'], [data-credits='banner'], [data-access='root'], [data-unavailable='root'], [data-connect='root'], [data-connected-apps='root'], [data-api-keys='root'], [data-webhooks='root']) :where(button) {
     padding: 0.55rem 0.9rem;
     border: var(--bk-border-width-control, var(--bk-border-width)) solid var(--bk-edge);
     box-shadow: var(--_bk-press-shadow, var(--bk-shadow-control));
@@ -116,6 +116,28 @@
     font: inherit;
   }
 
+  /* A closed list looks the same in every browser: without `appearance`,
+     Safari on a Mac draws a button of its own inside the border. What opens
+     stays the system's. The arrow is two strokes in the text's color, so
+     color a select with `background-color`: `background` drops the arrow. */
+  :where([data-backend]) :where(select:not([multiple], [size])) {
+    appearance: none;
+    padding-inline-end: 2rem;
+    background-image: linear-gradient(45deg, transparent 38%, currentcolor 40% 60%, transparent 62%), linear-gradient(-45deg, transparent 38%, currentcolor 40% 60%, transparent 62%);
+    background-position: right 1.1rem center, right 0.8rem center;
+    background-repeat: no-repeat;
+    background-size: 0.3rem 0.3rem;
+  }
+
+  :where([data-backend]) :where(select:not([multiple], [size]):dir(rtl)) {
+    background-position: left 0.8rem center, left 1.1rem center;
+  }
+
+  /* Chromium's own dimming, for the browsers that have none. */
+  :where([data-backend]) :where(select:disabled) {
+    opacity: 0.7;
+  }
+
   /* A pill's radius would cut the corners of a field several lines tall. */
   :where([data-backend]) :where(textarea) {
     border-radius: var(--bk-radius);
@@ -144,19 +166,19 @@
     color: var(--bk-muted);
   }
 
-  :where([data-settings='message'], [data-profile='message'], [data-security='message'], [data-connected-apps='message']) {
+  :where([data-settings='message'], [data-profile='message'], [data-security='message'], [data-connected-apps='message'], [data-api-keys='message'], [data-webhooks='message']) {
     margin: 0;
     padding: 0.55rem 0.7rem;
     border-radius: var(--bk-radius);
     font-size: 0.85rem;
   }
 
-  :where([data-settings='message'][data-tone='ok'], [data-profile='message'][data-tone='ok'], [data-security='message'][data-tone='ok'], [data-connected-apps='message'][data-tone='ok']) {
+  :where([data-settings='message'][data-tone='ok'], [data-profile='message'][data-tone='ok'], [data-security='message'][data-tone='ok'], [data-connected-apps='message'][data-tone='ok'], [data-api-keys='message'][data-tone='ok'], [data-webhooks='message'][data-tone='ok']) {
     background: color-mix(in srgb, var(--bk-ok) 12%, transparent);
     color: var(--bk-ok);
   }
 
-  :where([data-settings='message'][data-tone='error'], [data-profile='message'][data-tone='error'], [data-security='message'][data-tone='error'], [data-connected-apps='message'][data-tone='error']) {
+  :where([data-settings='message'][data-tone='error'], [data-profile='message'][data-tone='error'], [data-security='message'][data-tone='error'], [data-connected-apps='message'][data-tone='error'], [data-api-keys='message'][data-tone='error'], [data-webhooks='message'][data-tone='error']) {
     background: color-mix(in srgb, var(--bk-error) 12%, transparent);
     color: var(--bk-error);
   }

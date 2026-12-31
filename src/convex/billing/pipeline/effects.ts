@@ -144,6 +144,9 @@ const ACTIVITY: Record<string, BackendEventType> = {
   'subscription.ended': 'billing.subscription_revoked',
   'order.paid': 'billing.order_paid',
   'order.refunded': 'billing.order_refunded',
+  'order.disputed': 'billing.order_disputed',
+  'order.dispute_won': 'billing.dispute_won',
+  'order.dispute_lost': 'billing.dispute_lost',
 }
 
 /** The activity trail's event an effect records, or `billing.subscription_updated` for any other change of a subscription; `null` for none. */

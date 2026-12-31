@@ -179,7 +179,7 @@ Put a copy back in place of everything a deployment holds: open it, check it, co
 - `--yes`: Confirm the write to production: everything it holds is replaced with what the copy holds
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ tables: [{ name, rows }], files, safetyCopy, returned }`. `files` counts the uploads in the copy, and is `null` for a copy made without them. `safetyCopy` is the encrypted copy of what was there before. `returned` lists the ids of accounts deleted since the copy was made, which are back.
+`--json`: the envelope, whose `data` is `{ tables: [{ name, rows }], files, safetyCopy, returned, stoppedWorkflows }`. `files` counts the uploads in the copy, and is `null` for a copy made without them. `safetyCopy` is the encrypted copy of what was there before. `returned` lists the ids of accounts deleted since the copy was made, which are back. `stoppedWorkflows` lists the workflows that were under way and can't go on here, as `{ name, runs }`, and is `null` when the app was not asked.
 
 ### `npx nuxt-backend analyze`
 

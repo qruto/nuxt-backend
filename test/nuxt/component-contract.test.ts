@@ -6,6 +6,7 @@ import type { StorageId } from 'nuxt-convex-module/client'
 import type { UploadQueueItem, UseUploadQueueOptions } from '../../src/runtime/data/composables/use-upload-queue'
 import type { OwnedPack, Pack, Plan, PricedPromotion } from '#hub/billing-records'
 import type { ApiKey } from '../../src/runtime/auth/composables/use-api-keys'
+import type { WebhookEndpoint } from '../../src/runtime/auth/composables/use-webhooks'
 import { COMPONENT_CONTRACT, type ContractState, type ContractedComponent } from './component-contract'
 import { backendError } from '#hub/errors'
 import { failureOf, isTransient } from '../../src/runtime/core/utils/backend-error'
@@ -61,9 +62,9 @@ const LIFETIME: Pack[] = [
 ]
 // Two workspaces share a name, so only their slugs tell their rows apart.
 const WORKSPACES = [
-  { id: 'ws1', name: 'Personal', slug: 'personal', logo: null, createdAt: 1, role: 'owner' },
-  { id: 'ws2', name: 'Acme', slug: 'acme', logo: null, createdAt: 2, role: 'owner' },
-  { id: 'ws3', name: 'Acme', slug: 'acme-labs', logo: null, createdAt: 3, role: 'owner' },
+  { id: 'ws1', name: 'Personal', slug: 'personal', logo: null, createdAt: 1, role: 'owner', roleName: null, permissions: ['billing:manage'] },
+  { id: 'ws2', name: 'Acme', slug: 'acme', logo: null, createdAt: 2, role: 'owner', roleName: null, permissions: ['billing:manage'] },
+  { id: 'ws3', name: 'Acme', slug: 'acme-labs', logo: null, createdAt: 3, role: 'owner', roleName: null, permissions: ['billing:manage'] },
 ]
 // Who is in it: the person, its owner, and two an owner may change.
 const MEMBERS = [
@@ -197,7 +198,9 @@ const world = {
   sessionsLoading: ref(false),
   sessionsError: ref<Failure | null>(null),
   apiKeys: ref<ApiKey[] | undefined>([]),
+  webhooks: ref<WebhookEndpoint[] | undefined>([]),
   apiKeysError: ref<Failure | null>(null),
+  webhooksError: ref<Failure | null>(null),
   reauthRequired: ref(false),
   reauthStep: ref('choose'),
   reauthPending: ref(false),
@@ -374,6 +377,28 @@ const organization = {
   removeMember: vi.fn(never),
   transfer: vi.fn(never),
   leave: vi.fn(never),
+}
+/** The one role the active workspace made, and what the person may do in it: everything, for one who manages the plan. */
+const workspaceRoles = {
+  roles: computed(() => [{ id: 'role-1', name: 'Bookkeeper', permissions: ['billing:manage'], members: 0, invitations: 0 }]),
+  permissions: computed(() => [{ name: 'billing:manage', label: 'Manage the plan', role: 'admin' }, { name: 'members:manage', label: 'Manage the members', role: 'admin' }]),
+  assignable: computed(() => ['member', 'admin', 'role-1']),
+  max: computed(() => 20),
+  nameOf: (role: string) => ({ 'role-1': 'Bookkeeper', 'owner': 'Owner', 'admin': 'Admin' })[role] ?? 'Member',
+  create: vi.fn(never),
+  update: vi.fn(never),
+  remove: vi.fn(never),
+  isLoading: computed(() => false),
+  isReady: computed(() => true),
+  isPending: computed(() => false),
+  error: computed(() => null),
+}
+const permissions = {
+  can: () => world.canManage.value,
+  permissions: computed(() => []),
+  isLoading: computed(() => false),
+  isReady: computed(() => true),
+  error: computed(() => null),
 }
 /** The active workspace's invite link, working. */
 const inviteLink = {
@@ -570,9 +595,31 @@ const API_KEYS: ApiKey[] = ['Website', 'Website shop'].map((name, index) => ({
   id: `key_${index}`, name, permissions: ['strips:read'], status: 'active', start: 'panels_live_0123', end: `abc${index}`, creator: 'Ada', createdAt: Date.parse('2026-08-01T10:00:00.000Z'),
   expiresAt: null, revokedAt: null, lastUsedAt: null, monthlyCredits: null, spent: 0, replaced: null,
 }))
+// Two webhooks of one host: each button names its own.
+const WEBHOOKS: WebhookEndpoint[] = ['Accounting', 'Accounting archive'].map((description, index) => ({
+  id: `hook_${index}`, url: `https://hooks.acme.com/${index}`, events: index ? ['strip.finished'] : [], description, createdAt: Date.parse('2026-08-01T10:00:00.000Z'),
+}))
+const webhooks = {
+  webhooks: world.webhooks,
+  events: computed(() => [{ type: 'strip.finished', label: 'A strip is ready' }]),
+  canManage: computed(() => world.canManage.value && world.webhooks.value !== undefined),
+  max: computed(() => 20),
+  isLoading: computed(() => false),
+  isReady: computed(() => world.webhooks.value !== undefined),
+  isPending: computed(() => false),
+  error: world.webhooksError,
+  add: vi.fn(never),
+  update: vi.fn(never),
+  replaceSecret: vi.fn(never),
+  turnOff: vi.fn(never),
+  turnOn: vi.fn(never),
+  remove: vi.fn(never),
+  sendTest: vi.fn(never),
+}
 const apiKeys = {
   keys: world.apiKeys,
   permissions: computed(() => [{ name: 'strips:read', label: 'Read strips' }]),
+  assignable: computed(() => ['strips:read']),
   canManage: computed(() => world.canManage.value && world.apiKeys.value !== undefined),
   max: computed(() => 50),
   maxDays: computed(() => 365),
@@ -849,7 +896,7 @@ const sourceQuestion = {
 }
 
 /** Every action a component can start, each a mock: a second press of a busy button must call none of them. */
-const ACTIONS = [notifications, billing, credits, auth, admin, organization, inviteLink, orders, usage, gifts, loginFlow, waitlistFlow, consents, emailChange, passkeys, sessions, reauthentication, sourceQuestion, connectedApps]
+const ACTIONS = [notifications, billing, credits, auth, admin, organization, workspaceRoles, inviteLink, orders, usage, gifts, loginFlow, waitlistFlow, consents, emailChange, passkeys, sessions, reauthentication, sourceQuestion, connectedApps]
   .flatMap(composable => Object.entries(composable as Record<string, unknown>))
   .concat([['checkoutLink', checkoutLink], ['portalSession', portalSession], ['submitContact', submitContact], ['completeOnboarding', completeOnboarding], ['dismissActivation', dismissActivation], ['joinWorkspace', joinWorkspace], ['answerConnection', answerConnection]])
   .filter((entry): entry is [string, ReturnType<typeof vi.fn>] => vi.isMockFunction(entry[1]))
@@ -871,6 +918,8 @@ vi.mock('../../src/runtime/auth/composables/use-return-path', () => ({ useReturn
 // The auth client a passkey form loads before the tap: nothing to load here.
 vi.mock('../../src/runtime/auth/utils/passkey-prompt', () => ({ preparePasskeyPrompt: () => {} }))
 vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({ useWorkspace: () => organization }))
+vi.mock('../../src/runtime/auth/composables/use-permissions', () => ({ usePermissions: () => permissions }))
+vi.mock('../../src/runtime/auth/composables/use-workspace-roles', () => ({ useWorkspaceRoles: () => workspaceRoles }))
 vi.mock('../../src/runtime/auth/composables/use-workspace-invite-link', () => ({ useWorkspaceInviteLink: () => inviteLink }))
 vi.mock('../../src/runtime/billing/composables/use-orders', () => ({ useOrders: () => orders }))
 vi.mock('../../src/runtime/billing/composables/use-usage', () => ({ useUsage: () => usage }))
@@ -900,6 +949,7 @@ vi.mock('../../src/runtime/billing/composables/use-features', () => ({ useFeatur
 vi.mock('../../src/runtime/auth/composables/use-login-flow', () => ({ useLoginFlow: () => loginFlow }))
 vi.mock('../../src/runtime/access/composables/use-waitlist', () => ({ useWaitlist: () => waitlistFlow, waitlistSteps: () => waitlistFlow }))
 vi.mock('../../src/runtime/auth/composables/use-api-keys', () => ({ useApiKeys: () => apiKeys }))
+vi.mock('../../src/runtime/auth/composables/use-webhooks', () => ({ useWebhooks: () => webhooks }))
 vi.mock('../../src/runtime/auth/composables/use-email-change', () => ({ useEmailChange: () => emailChange }))
 vi.mock('../../src/runtime/auth/composables/use-passkeys', () => ({ usePasskeys: () => passkeys }))
 vi.mock('../../src/runtime/auth/composables/use-sessions', async importOriginal => ({
@@ -1017,7 +1067,9 @@ const INVITATION = { id: 'inv_1', workspaceName: 'Acme', inviterEmail: 'grace@ex
 function reset(): void {
   vi.clearAllMocks()
   world.apiKeys.value = API_KEYS
+  world.webhooks.value = WEBHOOKS
   world.apiKeysError.value = null
+  world.webhooksError.value = null
   world.authed.value = true
   world.authLoading.value = false
   world.referral.value = 'ready'
@@ -1331,6 +1383,22 @@ const STAGING: Record<ContractedComponent, Staging> = {
           world.apiKeysError.value = failure()
         },
         shows: '[data-api-keys="error"]',
+      },
+      refused: { before: () => (world.canManage.value = false), shows: null },
+    },
+  },
+  WebhookSettings: {
+    props: { confirm: () => true },
+    states: {
+      ready: { shows: '[data-webhooks="webhook"] [data-webhooks="webhook-actions"]' },
+      empty: { before: () => (world.webhooks.value = []), shows: '[data-webhooks="empty"][role="status"]' },
+      pending: { busy: '[data-webhooks="remove"]', shows: '[data-webhooks="root"][aria-busy="true"]' },
+      error: {
+        before: () => {
+          world.webhooks.value = undefined
+          world.webhooksError.value = failure()
+        },
+        shows: '[data-webhooks="error"]',
       },
       refused: { before: () => (world.canManage.value = false), shows: null },
     },

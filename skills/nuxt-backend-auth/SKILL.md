@@ -71,7 +71,7 @@ holds the rules every change follows; this one covers who the caller is and what
 `returns` required (`v.null()` when nothing comes back):
 
 - `user.query(...)` gets `ctx.user`;
-- `member.mutation(...)` adds `ctx.workspace`; `roles: ['owner']` narrows it to workspace roles;
+- `member.mutation(...)` adds `ctx.workspace`; `permission: 'strips:publish'` asks for one its role holds;
 - `admin.*` requires an administrator, in person, and its mutations and actions a recent sign-in;
 - beside `args`: `feature: 'reports'` (a plan's feature, `feature_required` otherwise),
   `sensitive: true` (refuses an administrator's visit), `recentSignIn: true` and `limit`.
@@ -89,11 +89,19 @@ In Nitro, `backendAuth(event)` runs Convex calls as the signed-in user.
 ## Workspaces
 
 - `useWorkspace()` is the whole client side, one live read: the workspaces with the person's `role`
-  in each, the active one (`current`), its `members` (`name`, `email`, `role`) and `invitations`,
-  `receivedInvitations`, and `create`, `update`, `setActive`, `transfer` (a new owner), `leave`,
-  `remove`, `invite`. `<WorkspaceSettings>` renders them, the `members` section included, and `<Gate role>` and `<Gate workspace>` show a region only to the right callers.
+  and `permissions` in each, the active one (`current`), its `members` (`name`, `email`, `role`) and
+  `invitations`, `receivedInvitations`, and `create`, `update`, `setActive`, `transfer` (a new
+  owner), `leave`, `remove`, `invite`. `<WorkspaceSettings>` renders them, the `members` and `roles` sections included.
 - The active workspace rides on the session token, so switching re-runs every workspace-scoped
   query against the new tenant, and billing follows it.
+- What a person may do there is a permission, never the name of a role. Declare the app's in
+  `defineBackend({ permissions: { 'strips:publish': 'Publish strips' } })`: admins and owners have it, or
+  everyone with `{ label, role: 'member' }`. Ask with `permission:` on `member`, `auth: { permission }` on a page,
+  `<Gate permission>` and `usePermissions().can()`. The package's own are `billing:manage`, `members:manage`,
+  `roles:manage`, `api-keys:manage`, `webhooks:manage`, `workspace:manage`, `workspace:activity` and the
+  owner's `workspace:transfer`.
+- Owners and admins make roles from those permissions at `/settings`, or with `useWorkspaceRoles()`; nobody
+  gives more than their own role holds: https://nuxt-backend.dev/docs/build/auth/access/roles.
 - An invitation by email lands on `/accept-invitation` (`<AcceptInvitation>`). One link for a whole
   team is `useWorkspaceInviteLink()`; it opens `/join` (`<JoinWorkspace>`).
 - `auth.workspaces` sets the rules: `canCreate` (who may make a workspace, on which plan),
@@ -111,8 +119,8 @@ In Nitro, `backendAuth(event)` runs Convex calls as the signed-in user.
   beside a checkbox. `agents.instructions` tells the assistant's model what the app is.
 - Its tools are the endpoints of `backend/v1.ts` that have `tool: true` (nuxt-backend-data, "An API for
   other programs"), named by method and path: `GET /strips/{id}` is `getStripsById`. No `apiKeys` needed.
-- An assistant holds what its person ticked, cut to what their role holds now: owners and admins give
-  permissions, a plain member none. In a handler `ctx.caller.kind` is `'agent'`, `ctx.caller.userId` the person.
+- An assistant holds what its person ticked, cut to what their role in the workspace holds now, a role
+  the workspace made included. In a handler `ctx.caller.kind` is `'agent'`, `ctx.caller.userId` the person.
 - `useConnectedApps()` (`apps`, `address`, `disconnect(id)`) and `<ConnectedApps>` show and end
   connections, `<ConnectApp>` is the consent page. The app needs a server (`nuxt build`), the
   root of its domain and `SITE_URL`: https://nuxt-backend.dev/docs/build/auth/accounts/assistants.
@@ -183,9 +191,10 @@ exact paths only.
 - [Build a custom sign-in page](https://nuxt-backend.dev/docs/build/auth/sign-in/custom-page): Replace /login with a page of your own, and keep redirects, passkey autofill and every step working. Restyle `<AuthForm>` through its slots, swap one part, or write all the markup on useLoginFlow. Reach for `useLoginFlow()`.
 - [Stop bots](https://nuxt-backend.dev/docs/build/auth/sign-in/bots): Check that a person, not a script, asks for a sign-in code. The check is BotID on Vercel and a Cloudflare Turnstile challenge on any other host, and your own public forms can use it too. Reach for `useHumanCheck()`.
 - [Sign users in](https://nuxt-backend.dev/docs/build/auth/sign-in): Sign people in with an email code or a passkey, on the ready-made /login page or one of your own. Read the session with useAuth, and set up passkey autofill, passkey-only accounts and account recovery. Reach for `useLoginFlow()`.
-- [Protect pages and routes](https://nuxt-backend.dev/docs/build/auth/access/pages): Open a page only to the right people with definePageMeta({ auth }). Ask for a sign-in, an app-wide role, a workspace role or a plan feature, hide a page behind a 404, and guard server routes.
+- [Protect pages and routes](https://nuxt-backend.dev/docs/build/auth/access/pages): Open a page only to the right people with definePageMeta({ auth }). Ask for a sign-in, an app-wide role, a permission in the workspace or a plan feature, hide a page behind a 404, and guard server routes.
+- [Give roles permissions](https://nuxt-backend.dev/docs/build/auth/access/roles): Say what each person may do in a workspace. Name your app's permissions, ask for one in a function, on a page or on a part of it, and let workspaces make roles of their own.
 - [Require a recent sign-in](https://nuxt-backend.dev/docs/build/auth/access/step-up): Ask the person to confirm it's them before a sensitive action. Add recentSignIn to your own functions, show the dialog that asks, and look up every action that asks already. Reach for `useReauthentication()`.
-- [Control access](https://nuxt-backend.dev/docs/build/auth/access): Decide who may open a page and who may call a backend function. Covers the user, member and admin builders, every option a function can ask for, app-wide and workspace roles, and where to check each one. Reach for `verifyHuman()` from `nuxt-backend/server`.
+- [Control access](https://nuxt-backend.dev/docs/build/auth/access): Decide who may open a page and who may call a backend function. Covers the user, member and admin builders, every option a function can ask for, app-wide roles, workspace permissions, and where to check each one. Reach for `verifyHuman()` from `nuxt-backend/server`.
 - [Export and delete an account](https://nuxt-backend.dev/docs/build/auth/accounts/data): Give people a file of their data, and let them delete their account after a grace period they can cancel. Add your own tables, so both cover them too. Reach for `nuxt-backend/auth`.
 - [Record consents](https://nuxt-backend.dev/docs/build/auth/accounts/consents): Record who agreed to which version of your terms, ask again when they change, and add opt-ins of your own. Ask before optional cookies and storage, and refuse sign-ups under a minimum age, with what COPPA and GDPR Art. 8 ask about children.
 - [Connect AI assistants](https://nuxt-backend.dev/docs/build/auth/accounts/assistants): Let people use your app from Claude, ChatGPT, Cursor or another assistant over MCP. You say which of your functions are tools. They sign in, pick a workspace, choose what it may do, and can end its access at any time. Reach for `nuxt-backend/auth`.

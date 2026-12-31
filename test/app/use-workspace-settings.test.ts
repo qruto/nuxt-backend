@@ -142,7 +142,7 @@ describe('useWorkspaceSettings', () => {
 
   it('shows every section by default', async () => {
     holding(null)
-    expect((await read()).sections.value).toEqual(['workspaces', 'members', 'billing', 'credits'])
+    expect((await read()).sections.value).toEqual(['workspaces', 'members', 'roles', 'billing', 'credits'])
   })
 
   it('asks for no pricing while it shows neither the plan nor the credits', async () => {

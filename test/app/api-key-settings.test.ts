@@ -29,7 +29,7 @@ const PERMISSIONS = [{ name: 'strips:read', label: 'Read strips' }, { name: 'str
 let backend: MockBackend
 /** The keys the workspace has, which the actions below change as the server would. */
 let keys: ApiKey[]
-const page = (fields: object = {}) => ({ keys: [...keys], max: 50, maxDays: 365, credits: true, ...fields })
+const page = (fields: object = {}) => ({ keys: [...keys], max: 50, maxDays: 365, credits: true, assignable: PERMISSIONS.map(({ name }) => name), ...fields })
 beforeEach(() => {
   keys = [apiKey('k1')]
   backend = mockBackend({ user: { email: 'ada@example.com' }, workspaces: [{ id: 'w1', name: 'Acme', slug: 'acme', role: 'owner' }], activeWorkspace: 'w1' })
@@ -163,6 +163,17 @@ describe('a new key', () => {
     expect((await ends(null)).offered).toEqual(['30 days', '90 days', '1 year', 'Until it is turned off'])
   })
 
+  it('offers what the person\'s own role holds, and says so of the rest', async () => {
+    backend.stub('backend:listApiKeys', () => page({ assignable: ['strips:read'] }))
+    const wrapper = await show()
+    await press(wrapper, 'create')
+    const [read, write] = wrapper.findAll('[data-api-keys="option"]')
+    expect(read!.find('input').attributes('disabled')).toBeUndefined()
+    expect(write!.find('input').attributes('disabled')).toBe('')
+    expect(write!.find('[data-api-keys="option-hint"]').text()).toBe('Your own role can\'t do this')
+    expect(read!.find('[data-api-keys="option-hint"]').exists()).toBe(false)
+  })
+
   it('has no cap to set in an app without billing', async () => {
     backend.stub('backend:listApiKeys', () => page({ credits: false }))
     const wrapper = await show()
@@ -195,6 +206,21 @@ describe('a key that is there', () => {
     expect(backend.callsTo('backend:replaceApiKey')).toEqual([{ id: 'k1', overlap: 'none', days: 90 }])
     expect(part(wrapper, 'secret').text()).toContain('The secret of “Website”')
     expect(wrapper.emitted('replaced')).toEqual([['k1']])
+  })
+
+  it('that may do more than the person gets no new secret from them, and may only lose what they lack', async () => {
+    keys = [apiKey('k1', { permissions: ['strips:read', 'strips:write'] }), apiKey('k2')]
+    backend.stub('backend:listApiKeys', () => page({ assignable: ['strips:read'] }))
+    const wrapper = await show()
+    const [more, same] = wrapper.findAll('[data-api-keys="key"]')
+    expect(more!.findAll('button').map(button => button.attributes('data-api-keys'))).toEqual(['edit', 'revoke'])
+    expect(same!.find('[data-api-keys="replace"]').exists()).toBe(true)
+    await press(wrapper, 'edit')
+    const write = wrapper.findAll('[data-api-keys="input-permission"]')[1]!
+    expect(write.attributes('disabled')).toBeUndefined()
+    await write.setValue(false)
+    await send(wrapper)
+    expect(backend.callsTo('backend:updateApiKey')).toMatchObject([{ id: 'k1', permissions: ['strips:read'] }])
   })
 
   it('that stopped gets one with no question about the old secret, which never works again', async () => {

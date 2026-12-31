@@ -3,8 +3,8 @@ import { getBackendError } from '#hub/errors'
 import type { BillingComponents, SetupBillingConfig } from '../../src/convex/billing/types/setup'
 import { setupBilling } from '#hub/billing'
 
-// `getAdminBilling` serves every billing entity's save offers, withdrawals
-// and renewal consent proofs, so it is an `admin` function: the one
+// `getAdminBilling` serves every billing entity's save offers, withdrawals,
+// cancellations and renewal consent proofs, so it is an `admin` function: the one
 // administrator check, by the list `admin` names (`adminRoles`,
 // `adminUserIds`), the account's role read fresh from the user table, never
 // from the token, and in person. Anyone else is refused in words, as every
@@ -20,11 +20,12 @@ const components = {
     billing: {},
     gifts: {},
     subscriptions: { lifecycleConsole },
+    cancellations: { latest: 'ref:cancellations.latest' },
     webhooks: { record: 'ref:webhooks.record', settle: 'ref:webhooks.settle', listRecent: 'ref:webhooks.listRecent' },
   },
 } as unknown as BillingComponents
 
-const empty = { saveOffers: [], withdrawals: [], consents: [] }
+const empty = { saveOffers: [], withdrawals: [], cancellations: [], consents: [] }
 
 const member = { subject: 'u1', email: 'member@example.com', sessionId: 's1' }
 const admin = { ...member, role: 'admin' }
@@ -36,7 +37,7 @@ function read(claims: Record<string, unknown> | null, config: Partial<SetupBilli
   const billing = setupBilling(components, { email: { sendTemplate: async () => null }, ...config } as SetupBillingConfig)
   const ctx = {
     auth: { getUserIdentity: vi.fn(async () => claims) },
-    runQuery: vi.fn(async (ref: unknown, args?: unknown) => ref === lifecycleConsole ? empty : ref === 'ref:findOne' ? (args as { model: string }).model === 'session' ? { userId: 'u1' } : stored : null),
+    runQuery: vi.fn(async (ref: unknown, args?: unknown) => ref === lifecycleConsole ? empty : ref === 'ref:cancellations.latest' ? [] : ref === 'ref:findOne' ? (args as { model: string }).model === 'session' ? { userId: 'u1' } : stored : null),
   }
   const handler = (billing.api.getAdminBilling as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<unknown> })._handler
   return { ctx, result: handler(ctx, args) }

@@ -23,9 +23,9 @@ vi.mock('#hub/built-billing', async () => {
   // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
   const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
   nameFunctionsUnderBackend()
-  const { CATALOG, recordEmails } = await import('./commerce-suite')
+  const { CATALOG, promotions, recordEmails } = await import('./commerce-suite')
   const setupBilling: typeof source.setupBilling = (components, config) => {
-    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: { notify: 'billing@acme.com' }, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { stripe: { products: fixture.ids, meters: {} } } } })
+    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: { notify: 'billing@acme.com' }, cancelPage: { notify: 'billing@acme.com' }, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { stripe: { products: fixture.ids, discounts: promotions(fixture.ids.pro), meters: {} } } } })
     return fixture.billing
   }
   return { ...source, setupBilling }
@@ -162,6 +162,7 @@ commerceSuite({
       if (subscription) return subscriptionCall(call, state, subscription)
       if (call.path.startsWith('subscription_schedules')) return scheduleCall(call, state)
       if (call.path.startsWith('prices/')) return json(priceOf(call.path.slice('prices/'.length)))
+      if (call.path === 'coupons/disc_launch') return json({ id: 'disc_launch', object: 'coupon', metadata: {} })
       if (call.path === 'promotion_codes') return list([{ id: 'promo_1', object: 'promotion_code', code: query('code') }])
       if (call.path === 'invoices') return list(invoices(state).filter(invoice => invoice.customer === query('customer')))
       if (call.path.startsWith('invoices/')) {

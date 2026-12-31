@@ -14,6 +14,7 @@ import { deletionGuardsOf, entityListenersOf } from './entities.js'
 import { identitySessionId } from './identity.js'
 import type { AuthRuntime } from './runtime.js'
 import { assertInviteLinkOptions, workspaceFunctions } from './workspace-functions.js'
+import { CUSTOM_ROLES_MAX, type RoleOptions, roleReads, workspaceRoleFunctions } from './workspace-roles.js'
 import { userSessions } from './sessions.js'
 
 /** The app's paths: the `paths` of the generated `config.generated.ts`. */
@@ -26,10 +27,12 @@ export { storesLastSignInCookie } from './plugins.js'
 // declaration order; the rest of the implementation sits next to this file,
 // one responsibility per module.
 export type { BackendWorkspaces } from './workspace-functions.js'
+export type { WorkspaceRole, WorkspaceRoles } from './workspace-roles.js'
 export type {
   InviteLink,
   InviteLinkOptions,
   InviteLinkPreview,
+  JoinedWorkspace,
   ReceivedInvitation,
   WorkspaceCreateInput,
   WorkspaceInfo,
@@ -82,6 +85,7 @@ function authApi<DM extends GenericDataModel>(
   keepPath?: string,
   rateLimiter?: PackagedRateLimiter,
   ownerChanged?: OwnerChanged,
+  roles: RoleOptions = {},
 ) {
   const authComponent = createAuthComponent<DM>(components.backend)
   const adapter = componentAdapterRefs(components)
@@ -215,12 +219,13 @@ function authApi<DM extends GenericDataModel>(
     listSessions,
     revokeSession,
     listSignInAlerts,
-    ...workspaceFunctions({ components, fn, options: options.workspaces, runtime, ownerChanged }),
+    ...workspaceFunctions({ components, fn, options: options.workspaces, ranks: roles.permissions?.ranks, runtime, ownerChanged }),
+    ...workspaceRoleFunctions({ components, fn, max: options.workspaces?.customRoles, ...roles, record: runtime.audit!.recordBackendEvent }),
   }
 }
 
 /** The `workspaces` options the auth domain reads; the organization plugin's own options pass through none. */
-const WORKSPACE_KEYS = new Set(['invitationExpiresIn', 'inviteLink', 'canCreate', 'canInvite'])
+const WORKSPACE_KEYS = new Set(['invitationExpiresIn', 'inviteLink', 'customRoles', 'canCreate', 'canInvite'])
 
 /** The shortest `invitationExpiresIn`: an hour. A length meant in seconds falls under it. */
 const MIN_INVITATION_TTL = 60 * 60 * 1000
@@ -244,9 +249,12 @@ const WORKSPACE_REPLACEMENTS: Readonly<Record<string, string>> = {
  */
 function assertWorkspaceOptions(workspaces: unknown): void {
   if (!workspaces || typeof workspaces !== 'object') return
-  const { invitationExpiresIn } = workspaces as { invitationExpiresIn?: number }
+  const { invitationExpiresIn, customRoles } = workspaces as { invitationExpiresIn?: number, customRoles?: number }
   if (invitationExpiresIn !== undefined && !(Number.isFinite(invitationExpiresIn) && invitationExpiresIn >= MIN_INVITATION_TTL)) {
     throw new TypeError(`[nuxt-backend] defineBackend({ auth }): \`workspaces.invitationExpiresIn\` is a number of milliseconds, an hour at least, not ${invitationExpiresIn}: \`7 * DAY\`, with \`DAY\` from 'nuxt-backend/server'.`)
+  }
+  if (customRoles !== undefined && !(Number.isInteger(customRoles) && customRoles >= 0 && customRoles <= CUSTOM_ROLES_MAX)) {
+    throw new TypeError(`[nuxt-backend] defineBackend({ auth }): \`workspaces.customRoles\` is how many roles a workspace makes of its own, from 0 to ${CUSTOM_ROLES_MAX}, not ${JSON.stringify(customRoles)}.`)
   }
   assertInviteLinkOptions((workspaces as { inviteLink?: unknown }).inviteLink)
   const unknown = Object.keys(workspaces).filter(key => !WORKSPACE_KEYS.has(key))
@@ -303,9 +311,9 @@ export function setupAuth<
   options: SetupAuthOptions<DM>,
 ): AuthInstance<DM> & ReturnType<typeof authApi<DM>> {
   assertSetupOptions(options)
-  const { email: _email, rateLimiter: _rateLimiter, onUserCreated: _onUserCreated, canSignIn: _canSignIn, onWorkspaceCreated: _onWorkspaceCreated, onWorkspaceDeleted: _onWorkspaceDeleted, onMemberAdded: _onMemberAdded, onMemberRemoved: _onMemberRemoved, audit: _audit, account: _account, ownerChanged: _ownerChanged, access, ...buildOptions } = options
+  const { email: _email, rateLimiter: _rateLimiter, onUserCreated: _onUserCreated, canSignIn: _canSignIn, onWorkspaceCreated: _onWorkspaceCreated, onWorkspaceDeleted: _onWorkspaceDeleted, onMemberAdded: _onMemberAdded, onMemberRemoved: _onMemberRemoved, audit: _audit, account: _account, ownerChanged: _ownerChanged, roles, access, ...buildOptions } = options
   const authComponent = createAuthComponent<DM>(components.backend)
-  const runtime = { ...resolveIntegrations(components, integrationsOf(options)), ...(access ? { access: access.gate } : {}), paths: resolveBackendPaths(options.paths) }
+  const runtime = { ...resolveIntegrations(components, integrationsOf(options)), ...(access ? { access: access.gate } : {}), roleReads: roleReads(components, roles?.permissions), paths: resolveBackendPaths(options.paths) }
 
   // Every workspace and account it makes is told to billing's free plan: through
   // the listener `nuxt-backend/http` connects, else by its function's name.
@@ -317,6 +325,6 @@ export function setupAuth<
   return {
     authComponent,
     createAuth,
-    ...authApi(components, buildOptions, createAuth, runtime, options.account?.keepPath, options.rateLimiter as PackagedRateLimiter | undefined, options.ownerChanged),
+    ...authApi(components, buildOptions, createAuth, runtime, options.account?.keepPath, options.rateLimiter as PackagedRateLimiter | undefined, options.ownerChanged, roles),
   }
 }

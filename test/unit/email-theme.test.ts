@@ -241,8 +241,8 @@ describe('an email of blocks', () => {
     const themed = renderer({ theme })
     for (const preview of await themed.previews()) {
       expect(preview.html, preview.key).toContain('background:#fff7e6')
-      // A notice with nothing to press or copy (a welcome, a changed address, a kept account, a withdrawal's receipt, a code not sent to a passkey-only account, a report's receipt or outcome, an appeal's outcome) wears no accent.
-      const plain = ['welcome', 'emailChanged', 'deletionCanceled', 'reportReceived', 'noticeReceived', 'noticeDecided', 'appealDecided', 'withdrawalReceipt', 'withdrawalRefundDue', 'purchaseConfirmation'].includes(preview.template) || preview.key === 'otp-passkey-only'
+      // A notice with nothing to press or copy (a welcome, a changed address, a kept account, a withdrawal's receipt, a cancellation left to the team, a code not sent to a passkey-only account, a report's receipt or outcome, an appeal's outcome) wears no accent.
+      const plain = ['welcome', 'emailChanged', 'deletionCanceled', 'reportReceived', 'noticeReceived', 'noticeDecided', 'appealDecided', 'withdrawalReceipt', 'withdrawalRefundDue', 'cancellationLeft', 'purchaseConfirmation'].includes(preview.template) || preview.key === 'otp-passkey-only'
       expect(preview.html, preview.key).toContain(plain ? 'color:#1c1620' : 'background:#d500f9')
       expect(preview.html, preview.key).toContain('font-family:&#39;Helvetica Neue&#39;')
     }

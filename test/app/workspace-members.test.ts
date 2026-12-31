@@ -93,7 +93,7 @@ describe('the members of a workspace', () => {
     expect(backend.callsTo('organization.updateMemberRole')).toEqual([{ memberId: 'm-linus', role: 'admin', organizationId: 'acme' }])
     expect(select().element.value).toBe('admin')
     backend.stub('organization.updateMemberRole', () => {
-      throw backendError('forbidden', { reason: 'workspace_role' })
+      throw backendError('forbidden', { reason: 'permission' })
     })
     await select().setValue('member')
     await flushPromises()

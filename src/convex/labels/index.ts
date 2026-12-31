@@ -23,6 +23,7 @@ import connectedApps from './groups/connectedApps.js'
 import pricing from './groups/pricing.js'
 import settings from './groups/settings.js'
 import apiKeys from './groups/apiKeys.js'
+import webhooks from './groups/webhooks.js'
 import history from './groups/history.js'
 import usage from './groups/usage.js'
 import audit from './groups/audit.js'
@@ -35,6 +36,7 @@ import credits from './groups/credits.js'
 import upgrade from './groups/upgrade.js'
 import cancelFlow from './groups/cancelFlow.js'
 import withdrawal from './groups/withdrawal.js'
+import cancelPage from './groups/cancelPage.js'
 import referral from './groups/referral.js'
 import pastDue from './groups/pastDue.js'
 import quota from './groups/quota.js'
@@ -87,6 +89,7 @@ export const LABELS = {
   pricing,
   settings,
   apiKeys,
+  webhooks,
   history,
   usage,
   audit,
@@ -99,6 +102,7 @@ export const LABELS = {
   upgrade,
   cancelFlow,
   withdrawal,
+  cancelPage,
   referral,
   pastDue,
   quota,

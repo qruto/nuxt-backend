@@ -76,6 +76,43 @@ const SETTINGS_LABELS = {
     revoking: 'Closing…',
     revoked: 'The link is closed.',
   },
+  // The roles a workspace makes of its own. {name} is a role's name.
+  roles: {
+    title: 'Roles',
+    intro: 'Every workspace has owners, admins and members. Add a role for someone who needs something in between, such as a bookkeeper who only handles the payments.',
+    add: 'Add role',
+    adding: 'New role',
+    editing: 'Edit role',
+    name: 'Name',
+    // The list of what a role lets its holders do, and what each of the package's own reads as. The app's stand first.
+    can: {
+      title: 'What it can do',
+      billing: 'Handle the plan and the payments',
+      members: 'Invite people, and change or remove members',
+      roles: 'Add and change roles',
+      apiKeys: 'Make, change and turn off API keys',
+      webhooks: 'Choose which other systems hear what happens here',
+      workspace: 'Change the name and the address of the workspace',
+      activity: 'See what happened in the workspace',
+    },
+    // Beside what the person's own role can't do: they can't give it, or take it away.
+    beyond: 'Your own role can\'t do this',
+    nothing: 'Can only look around',
+    save: 'Save role',
+    saving: 'Saving the role…',
+    saved: 'The role “{name}” is saved.',
+    back: 'Cancel',
+    edit: 'Edit',
+    editNamed: 'Edit the role {name}',
+    delete: 'Delete',
+    deleteNamed: 'Delete the role {name}',
+    deleting: 'Deleting the role…',
+    deleteConfirm: 'Delete the role “{name}”?',
+    deleted: 'The role “{name}” is deleted.',
+    // How many people have a role.
+    holders: '{count} person | {count} people',
+    unused: 'Nobody has it yet',
+  },
   plan: 'Plan',
   free: 'Free',
   unknownPlan: 'Unknown plan',
@@ -102,7 +139,7 @@ const SETTINGS_LABELS = {
   formerEnds: '{plan} is paid through {provider}, our previous payment provider, and ends on {date}.',
   formerContact: 'Can\'t find it? Contact us',
   // What a member who manages none of the workspace's billing reads in place of the plan's buttons.
-  managed: 'Your workspace\'s owner and admins manage its plan.',
+  managed: 'Your role doesn\'t include this workspace\'s plan. Its owner and admins can change it.',
   // The plan's buttons, what each says while it runs, and how it went.
   portal: 'Manage billing',
   updatePayment: 'Update payment method',

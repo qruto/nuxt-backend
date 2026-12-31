@@ -6,6 +6,7 @@ import { translateBackendError } from '../../../convex/core/errors.js'
 import { intlLocaleOf } from '../utils/active-locale'
 import { type BackendError, failureOf, isUnexpected, isUnworded } from '../utils/backend-error'
 import { logOriginal } from '../utils/diagnostics'
+import { formatNumber } from '../utils/format'
 import { englishLabels } from '../utils/label-registry'
 import { useBackendConfig } from './use-backend-config'
 
@@ -174,6 +175,9 @@ export function useLabels<G extends LabelGroup>(group: G, overrides?: MaybeRefOr
   // The locale's language when `i18n.locales` names one, else its code, as a tag `Intl` takes.
   const locale = computed(() => intlLocaleOf(i18n))
 
+  /** A number in a label, as the language writes it ("10,000 credits"), with every digit it has. */
+  const written = (value: number) => formatNumber(value, { maximumFractionDigits: 20 }, locale.value)
+
   // An English locale holds the package's English as its own messages: registered for it, they are still the package's.
   const englishLocale = () => locale.value !== undefined && /^en(?:-|$)/i.test(locale.value)
 
@@ -187,17 +191,16 @@ export function useLabels<G extends LabelGroup>(group: G, overrides?: MaybeRefOr
     if (!i18n?.te(message)) return undefined
     // A placeholder without a value stays as written, as the formatter
     // leaves it; vue-i18n would leave it out.
-    const named: Record<string, unknown> = { ...params }
-    // vue-i18n indexes a message's forms by the count, and a fraction is no index: it takes the form for many, as in the formatter, and still reads as itself.
+    const named: Record<string, unknown> = Object.fromEntries(Object.entries(params).map(([name, value]) => [name, typeof value === 'number' ? written(value) : value]))
+    // vue-i18n indexes a message's forms by the count, and a fraction is no index: it takes the form for many, as in the formatter.
     const fraction = typeof params.count === 'number' && !Number.isInteger(params.count)
-    if (fraction) named.count = String(params.count)
     for (const name of english === undefined ? [] : placeholders(english)) named[name] ??= `{${name}}`
     // A key this locale leaves out falls back quietly: the package's English is the plan, not a slip.
     const text = i18n.t(message, named, { ...(typeof params.count === 'number' ? { plural: fraction ? 2 : params.count } : {}), missingWarn: false, fallbackWarn: false })
     // `te` answers through the fallback chain, so the package's own English, reached
     // from another locale or registered for an English one, is not the locale's own.
     const inLocale = i18n.te(message, currentLocale()) && !englishLocale()
-    return sources === 'all' || inLocale || english === undefined || text !== formatLabel(english, params) ? text : undefined
+    return sources === 'all' || inLocale || english === undefined || text !== formatLabel(english, params, written) ? text : undefined
   }
 
   /**
@@ -212,14 +215,14 @@ export function useLabels<G extends LabelGroup>(group: G, overrides?: MaybeRefOr
     const override = sources === 'messages' ? undefined : overrideOf(key)
     if (override !== undefined) {
       if (import.meta.dev) warnOnce(path, () => overrideWarning(path, override))
-      return formatLabel(override, params)
+      return formatLabel(override, params, written)
     }
     if (sources === 'overrides') return path
     if (import.meta.dev && groupName === 'notifications') warnOnce(path, () => shadowWarning(path, overrideOf(key.replace(/Yours$/, ''))))
     const english = englishLabel(path, groupName === group)
     const message = fromMessages(path, params, english, sources)
     if (message !== undefined) return message
-    return english === undefined || sources !== 'all' ? path : formatLabel(english, params)
+    return english === undefined || sources !== 'all' ? path : formatLabel(english, params, written)
   }
 
   const t = (key: string, params: LabelParams = {}) =>

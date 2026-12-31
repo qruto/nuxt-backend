@@ -18,7 +18,7 @@
  * hash of its return validator (`-` when it declares none) and its policy
  * (`-` when it has none yet), read from the package's own list
  * (src/convex/api.manifest.json). A policy reads as its access, then each
- * guard: `user+sensitive`, `member+roles=owner,admin`,
+ * guard: `user+sensitive`, `member+permission=members:manage`,
  * `admin+recentSignIn`; so a function whose access is weakened, `admin`
  * to `user`, is a changed line as a new argument is. Internal functions are
  * not listed: nothing outside the deployment can call them. `overrides`
@@ -108,18 +108,16 @@ export function lockOf(functions: readonly PackagedFunction[], { exports, overri
 
 /**
  * A policy as its lock line reads it: the access, then each guard in a fixed
- * order (`entity`, `roles`, `feature`, `sensitive`, `recentSignIn`), a
- * value after `=` where it is more than `true` (a list sorted); `-` for none.
+ * order (`entity`, `permission`, `feature`, `sensitive`, `recentSignIn`), a
+ * value after `=` where it is more than `true`; `-` for none.
  */
 export function policyText(policy: PackagedFunction['policy']): string {
   if (!policy) return '-'
-  const guards = ['entity', 'roles', 'feature', 'sensitive', 'recentSignIn'].flatMap((key) => {
+  const guards = ['entity', 'permission', 'feature', 'sensitive', 'recentSignIn'].flatMap((key) => {
     const value = policy[key]
     if (value === undefined) return []
     if (value === true) return [key]
-    // A list is sorted, so the line does not depend on the order the source wrote it in.
-    const text = Array.isArray(value) ? [...value].map(String).sort().join(',') : typeof value === 'string' || typeof value === 'number' ? String(value) : JSON.stringify(value)
-    return [`${key}=${text}`]
+    return [`${key}=${typeof value === 'string' || typeof value === 'number' ? value : JSON.stringify(value)}`]
   })
   return [policy.access, ...guards].join('+')
 }

@@ -41,11 +41,11 @@ Everything here is a key of `defineBackend` in `backend/backend.ts`, and the pac
 
 - A promotion is an entry of the catalog's `discounts`: `percentOff` or `amountOff`, `duration` (`'once'`, `'forever'` or
   `{ months }`), `products`, `code`, `perCustomer`, `maxRedemptions`, `endsAt`. Push it with `npx nuxt-backend billing sync`.
-  It needs Polar; on another provider, make the code in its dashboard and pass `discountCode`.
+  It works at checkout on every provider. Creem has no `perCustomer` and no `startsAt`, Stripe no `startsAt`.
 - New terms get a new key, and `retired: true` ends the old one. Never move `endsAt` later to keep an offer going.
 - Show it with `<PricingTable discount="launch" />`, or `checkout({ plan: 'studio' }, { discount: 'launch' })`.
 - For some customers only, leave out `code` and choose in `billing: { checkoutDiscount }`. For someone who already pays,
-  `backend.billing.applyDiscount(ctx, { entityId, discount })`: it checks nobody, so decide and record who gets it first.
+  `backend.billing.applyDiscount(ctx, { entityId, discount })`: it checks nobody, so decide and record who gets it first (Polar and Stripe).
 - A campaign link is `/pricing?discount=CODE&utm_source=…`. On your own page, pass `useCampaign().checkoutOptions` on.
 - Gifts: `/gifts`, `<GiftForm>`, or `useGifts().send('credits500', { recipientEmail })`. Limit them with
   `billing: { canGift, giftLimit: { rate, period } }`. A cancel needs `withReauthentication`. Every provider but Creem.

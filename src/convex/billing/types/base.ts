@@ -20,7 +20,7 @@ export interface BillingRateLimiter {
   // mutation and action contexts still assigns to this shape.
   limit(
     ctx: RunWriteCtx,
-    name: 'billingSync',
+    name: 'billingSync' | 'cancellation' | 'cancellationGlobal',
     options?: { key?: string, throws?: boolean },
   ): Promise<{ ok: boolean, retryAfter?: number }>
 }

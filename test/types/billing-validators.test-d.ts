@@ -1,6 +1,6 @@
 import type { Infer } from 'convex/values'
 import { describe, expectTypeOf, test } from 'vitest'
-import type { AdminBilling, CancelFlow } from '../../src/convex/billing/types/lifecycle'
+import type { AdminBilling, CancelFlow, CancellationRequest, Withdrawal } from '../../src/convex/billing/types/lifecycle'
 import type { Billing, BillingCapabilities, CreditBalance, OpenCheckout, PlanChange, PlanPass, Pricing, Quota, Subscription } from 'nuxt-backend/billing'
 import type { Refund } from '../../src/convex/billing/providers/records'
 import type { Order, UsageEvent } from '../../src/convex/billing/types/options'
@@ -14,6 +14,8 @@ import type * as validators from '../../src/convex/billing/validators'
 // function's validator refuses at run time.
 
 type Of<Name extends keyof typeof validators> = Infer<(typeof validators)[Name]>
+/** Each member of a union as one object, as a validator reads it. */
+type Flat<T> = T extends unknown ? { [Key in keyof T]: T[Key] } : never
 
 describe('billing\'s return validators', () => {
   test('read what getBilling\'s types say', () => {
@@ -35,6 +37,11 @@ describe('billing\'s return validators', () => {
     expectTypeOf<Of<'vOrder'>>().toEqualTypeOf<Order>()
     expectTypeOf<Of<'vUsageEvent'>>().toEqualTypeOf<UsageEvent>()
     expectTypeOf<{ offers: boolean, reasons: Array<Of<'vCancellationReason'>> }>().toEqualTypeOf<CancelFlow>()
+  })
+
+  test('read what the cancel page sends and the withdrawal button reads', () => {
+    expectTypeOf<Of<'vCancellationRequest'>>().toEqualTypeOf<CancellationRequest>()
+    expectTypeOf<Of<'vWithdrawal'>>().toEqualTypeOf<Flat<Withdrawal>>()
   })
 
   test('read what the referral views\' types say', () => {

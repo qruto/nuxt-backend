@@ -133,9 +133,11 @@ describe('the tiers\' authorization against the real adapter', () => {
 
     const member = await authorization.requireMember(
       identityCtx({ ...claims, activeOrganizationId: organizationId }),
-      { role: ['admin', 'owner'] },
+      { permission: 'members:manage' },
     )
     expect(member).toMatchObject({ workspaceId: organizationId, role: 'admin' })
+    await expect(authorization.requireMember(identityCtx({ ...claims, activeOrganizationId: organizationId }), { permission: 'workspace:transfer' }))
+      .rejects.toMatchObject({ data: { code: 'forbidden', reason: 'permission' } })
   })
 
   test('requireMember rejects a non-member of the active workspace', async () => {

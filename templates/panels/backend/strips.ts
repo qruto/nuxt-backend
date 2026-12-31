@@ -100,7 +100,7 @@ async function withUrls(ctx: QueryCtx, strip: Doc<'strips'>) {
 }
 
 /** What a `member` function knows of its caller. */
-type Caller = { user: { id: string }, workspace: { role: string } }
+type Caller = { user: { id: string }, workspace: { permissions: readonly string[] } }
 
 /** The strips a page shows, each with its panels' URLs. */
 async function withPanels(ctx: QueryCtx & Caller, strips: Doc<'strips'>[]) {
@@ -111,9 +111,9 @@ async function withPanels(ctx: QueryCtx & Caller, strips: Doc<'strips'>[]) {
   })))
 }
 
-/** Whether the caller may delete a strip of their workspace: its author may, and so may the workspace's owners and administrators. */
+/** Whether the caller may delete a strip of their workspace: its author may, and so may anyone whose role allows it (`permissions` in backend.ts). */
 function canDelete({ user, workspace }: Caller, strip: Doc<'strips'>): boolean {
-  return strip.authorId === user.id || workspace.role.split(',').some(role => role === 'owner' || role === 'admin')
+  return strip.authorId === user.id || workspace.permissions.includes('strips:delete')
 }
 
 // A strip starts from an idea, the author's own or one the page suggests.
@@ -326,6 +326,8 @@ export const savePanel = internalMutation({
     }
     await ctx.db.patch('strips', stripId, { panels: [...strip.panels, { imageId, caption }], status: last ? 'ready' : 'queued' })
     if (last) await announceReady(ctx, strip)
+    // The workspace's own systems hear of it too, at the addresses it added.
+    if (last) await backend.webhooks.send(ctx, { workspaceId: strip.workspaceId, type: 'strip.ready', data: { id: stripId, idea: strip.idea } })
   },
 })
 
@@ -450,6 +452,7 @@ export const remove = member.mutation({
     if (await ctx.runQuery(components.backend.reports.isReported, { subject: { table: 'strips', id } })) throw backendError('forbidden', { reason: 'reported' })
     await deleteStrip(ctx, strip)
     await ctx.db.delete('strips', id)
+    await backend.webhooks.send(ctx, { workspaceId: strip.workspaceId, type: 'strip.deleted', data: { id } })
   },
 })
 

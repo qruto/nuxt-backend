@@ -189,7 +189,7 @@ export const raise = internalAction({
  * that gave up on it: `cause` names what, and is told once a UTC day however
  * often it happens. `message` says what to do, and never whose it is.
  */
-export async function needsAttention(ctx: MutationCtx, cause: 'billing_effect' | 'billing_delivery' | 'withdrawal' | 'withdrawal_due' | 'erasure', message: string): Promise<void> {
+export async function needsAttention(ctx: MutationCtx, cause: 'billing_effect' | 'billing_delivery' | 'withdrawal' | 'withdrawal_due' | 'cancellation' | 'erasure', message: string): Promise<void> {
   await ctx.scheduler.runAfter(0, internal.alerts.raise, {
     alert: { kind: 'needs_attention', key: `needs_attention:${cause}`, period: dateOf(Date.now()), level: 'error', message, data: { cause } },
   })

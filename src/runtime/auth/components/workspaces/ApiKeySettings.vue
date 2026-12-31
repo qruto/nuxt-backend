@@ -1,18 +1,19 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import ConfirmDialog from '../../../core/components/ConfirmDialog.vue'
 import type { BackendLabels, LabelOverrides } from '../../../core/composables/use-labels'
 import type { BackendError } from '../../../core/utils/backend-error'
-import { focusDropped, returnFocus } from '../../../core/utils/focus-return'
 import { VNodes } from '../../../core/utils/vnodes'
 import { useApiKeySettings } from '../../composables/use-api-key-settings'
+import { useSettingsFocus } from '../../utils/settings-focus'
 import type { ApiKeySettingsSlots } from './api-key-settings'
 
 /**
- * The active workspace's API keys, for its owners and admins: what each key
+ * The active workspace's API keys, for whoever manages them: what each key
  * may do, when it was last used and when it ends, and the forms that make a
- * key, change it, give it a new secret and turn it off. A new secret shows
- * once, until the person closes it (`ApiKeySecret`). It renders nothing for
+ * key, change it, give it a new secret and turn it off. Nobody gives a key
+ * more than their own role holds. A new secret shows once, until the person
+ * closes it (`ApiKeySecret`). It renders nothing for
  * a member who may not manage the keys, so a page can mount it for everyone.
  * To write your own markup, use `useApiKeySettings` with a
  * `<ReauthenticateDialog>` beside it.
@@ -67,24 +68,12 @@ const root = ref<HTMLElement | null>(null)
 const failed = computed(() => (apiKeys.keys.value === undefined ? apiKeys.error.value : null))
 const isShown = computed(() => apiKeys.canManage.value || failed.value !== null)
 
-// Focus follows what the person asked for: into the form as it opens and
-// onto the secret as it shows, then back to the button that opened the form.
-// When that went too, onto the outcome or the section, never the page.
-let opener: string | null = null
-watch([() => form.value && `${form.value.kind}:${form.value.key?.id ?? ''}`, issued], async ([open, secret]) => {
-  await nextTick()
-  const find = (hook: string) => root.value?.querySelector<HTMLElement>(hook)
-  if (open) {
-    opener = open
-    find('[data-api-keys="form"] :is(input, select)')?.focus()
-  }
-  else if (secret) find('[data-api-keys="secret-value"]')?.focus()
-  else if (focusDropped()) returnFocus(find(`[data-opens="${opener}"]`) ?? find('[data-api-keys="message"]') ?? root.value)
-})
-// Turning a key off takes its row's buttons away with it.
-watch(message, async () => {
-  await nextTick()
-  if (message.value && focusDropped()) returnFocus(root.value?.querySelector<HTMLElement>('[data-api-keys="message"]'))
+useSettingsFocus({
+  family: 'api-keys',
+  root,
+  form: () => form.value && `${form.value.kind}:${form.value.key?.id ?? ''}`,
+  secret: () => issued.value !== null,
+  message: () => message.value,
 })
 </script>
 

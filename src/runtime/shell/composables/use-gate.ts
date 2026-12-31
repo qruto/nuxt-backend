@@ -2,8 +2,8 @@ import { computed, type ComputedRef, effectScope, getCurrentInstance, isRef, typ
 import { useNuxtApp } from '#imports'
 import { useFeatures, type UseFeaturesReturn } from '../../billing/composables/use-features'
 import { useWorkspace, type UseWorkspaceReturn } from '../../auth/composables/use-workspace'
+import { usePermissions, type UsePermissionsReturn } from '../../auth/composables/use-permissions'
 import { useAuthSession } from '../../auth/utils/auth-session'
-import { hasAnyRole } from '../../auth/utils/roles'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useHydrated } from '../../core/utils/hydrated'
 import type { GateContent } from '../components/gate'
@@ -20,8 +20,10 @@ export interface UseGateOptions {
   signedIn?: MaybeRefOrGetter<boolean | null | undefined>
   /** An app-wide role, or several: any one passes. */
   role?: MaybeRefOrGetter<string | string[] | null | undefined>
-  /** `true`: the session has an active workspace. A built-in role or a list (`'owner'`, `['owner', 'admin']`): the person holds one of them there. */
-  workspace?: MaybeRefOrGetter<boolean | string | readonly string[] | null | undefined>
+  /** `true`: the session has an active workspace, which the content receives. */
+  workspace?: MaybeRefOrGetter<boolean | null | undefined>
+  /** What the person's role in the active workspace lets them do, as `usePermissions().can` says, or several: any one passes. */
+  permission?: MaybeRefOrGetter<string | readonly string[] | null | undefined>
   /** A feature of the active workspace's plan, by its catalog key, or several: any one passes. */
   feature?: MaybeRefOrGetter<string | readonly string[] | null | undefined>
   /** A quota of the plan, by its catalog key: passes while it has room for `amount` more. */
@@ -39,7 +41,7 @@ export type GateState
     | { kind: 'loading', reading: 'session' | 'workspace' | 'plan' }
     /** A check failed. */
     | { kind: 'fallback' }
-    /** The workspace, the person's membership in it, or the plan could not be read. */
+    /** The workspace, what the person may do in it, or the plan could not be read. */
     | { kind: 'error', error: BackendError }
     /** The plan has no room left on `quota` for `amount` more. */
     | { kind: 'quota', quota: string, name: string, limit: number, used: number, amount: number }
@@ -63,10 +65,10 @@ const anyOf = (value: string | readonly string[], check: (entry: string) => bool
 /** A quota's key as words when neither the app nor the catalog names it: `team_projects` → `team projects`. */
 const wordsOf = (quota: string) => quota.replace(/[_-]+/g, ' ')
 /** The checks a gate can name. */
-type CheckName = 'signedIn' | 'role' | 'workspace' | 'feature' | 'quota'
-const CHECKS: readonly CheckName[] = ['signedIn', 'role', 'workspace', 'feature', 'quota']
+type CheckName = 'signedIn' | 'role' | 'workspace' | 'permission' | 'feature' | 'quota'
+const CHECKS: readonly CheckName[] = ['signedIn', 'role', 'workspace', 'permission', 'feature', 'quota']
 /** What each check reads while its value is not known yet. */
-const READING = { signedIn: 'session', role: 'session', workspace: 'workspace', feature: 'plan', quota: 'plan' } as const
+const READING = { signedIn: 'session', role: 'session', workspace: 'workspace', permission: 'workspace', feature: 'plan', quota: 'plan' } as const
 /** Whether a value names a check: `null`, `undefined` and `false` name none. */
 const names = (value: unknown) => value !== undefined && value !== null && value !== false
 /** How many the content needs room for: a whole number, at least one, whatever the app passed. */
@@ -99,7 +101,7 @@ export function useGate(options: UseGateOptions = {}): UseGateReturn {
   /** A check given as a ref or a getter that reads `undefined`: named, and not known yet. */
   const unknown = () => CHECKS.find((check) => {
     const option = options[check]
-    return (isRef(option) || typeof option === 'function') && toValue(option) === undefined
+    return (isRef(option) || typeof option === 'function') && toValue(option as MaybeRefOrGetter<unknown>) === undefined
   })
   const named = () => CHECKS.some(check => names(toValue(options[check])))
 
@@ -108,12 +110,14 @@ export function useGate(options: UseGateOptions = {}): UseGateReturn {
   // that never names them subscribes to neither.
   const scope = effectScope()
   const workspaceRead = shallowRef<UseWorkspaceReturn | null>(null)
+  const permissionsRead = shallowRef<UsePermissionsReturn | null>(null)
   const planRead = shallowRef<UseFeaturesReturn | null>(null)
   // During setup a read injects from the component, as any composable does;
   // one named later has no component to inject from, and reads the app's.
   const start = <T>(read: () => T): T => scope.run(() => (getCurrentInstance() ? read() : nuxtApp.runWithContext(read) as T))!
-  watch(() => [names(toValue(options.workspace)), names(toValue(options.feature)) || names(toValue(options.quota))], ([workspace, plan]) => {
+  watch(() => [names(toValue(options.workspace)), names(toValue(options.permission)), names(toValue(options.feature)) || names(toValue(options.quota))], ([workspace, permission, plan]) => {
     if (workspace && !workspaceRead.value) workspaceRead.value = start(useWorkspace)
+    if (permission && !permissionsRead.value) permissionsRead.value = start(() => usePermissions())
     if (plan && !planRead.value) planRead.value = start(() => useFeatures())
   }, { immediate: true, flush: 'sync' })
 
@@ -128,19 +132,28 @@ export function useGate(options: UseGateOptions = {}): UseGateReturn {
     return undefined
   }
 
-  /** The active workspace, and a built-in role in it. */
+  /** The active workspace. */
   function workspaceCheck(content: GateContent): GateState | undefined {
-    const required = toValue(options.workspace)
-    if (!names(required)) return undefined
+    if (!names(toValue(options.workspace))) return undefined
     const workspaces = workspaceRead.value
     // Named a moment ago: its read is on its way.
     if (!workspaces || workspaces.isLoading.value) return { kind: 'loading', reading: 'workspace' }
     const current = workspaces.current.value
     const error = workspaces.error.value
     if (!current) return error ? { kind: 'error', error } : { kind: 'fallback' }
-    if (typeof required !== 'boolean' && !anyOf(required!, name => hasAnyRole(current.role, name))) return { kind: 'fallback' }
     content.workspace = current
     return undefined
+  }
+
+  /** What the person may do in the active workspace. */
+  function permissionCheck(): GateState | undefined {
+    const required = toValue(options.permission)
+    if (!names(required)) return undefined
+    const permissions = permissionsRead.value
+    // Named a moment ago: its read is on its way.
+    if (!permissions || permissions.isLoading.value) return { kind: 'loading', reading: 'workspace' }
+    if (permissions.error.value) return { kind: 'error', error: permissions.error.value }
+    return anyOf(required!, name => permissions.can(name)) ? undefined : { kind: 'fallback' }
   }
 
   /** The plan's feature and quota: room left, or the refusal. */
@@ -175,7 +188,7 @@ export function useGate(options: UseGateOptions = {}): UseGateReturn {
 
   const state = computed<GateState>(() => {
     const content: GateContent = {}
-    for (const step of [session, () => workspaceCheck(content), () => planCheck(content)]) {
+    for (const step of [session, () => workspaceCheck(content), permissionCheck, () => planCheck(content)]) {
       const refused = step()
       if (refused !== undefined) return refused
     }

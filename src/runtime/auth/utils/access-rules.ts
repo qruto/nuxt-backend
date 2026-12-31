@@ -11,7 +11,7 @@
  *
  * The page guard is for the screen only. Every backend function the page
  * calls checks the caller again: the `user`, `member` and `admin` builders,
- * with their `roles` and `feature`.
+ * with their `permission` and `feature`.
  */
 export interface PageAccessRules {
   /**
@@ -24,13 +24,16 @@ export interface PageAccessRules {
   admin?: true
   /** An app-wide role of your own, or several: any one passes (`useAuth().hasRole`). For administrators, use `admin: true`. */
   role?: string | readonly string[]
+  /** `true` lets in any member of the active workspace; without one the page is refused. Read fresh on each guarded navigation. */
+  workspace?: true
   /**
-   * The active workspace: `true` lets in any member, a built-in role or a
-   * list of them (`'owner'`, `['owner', 'admin']`) only those who hold one
-   * there. Read fresh from the auth server on each guarded navigation.
-   * Without an active workspace the page is refused.
+   * What the person's role in the active workspace must let them do
+   * (`usePermissions().can`): a permission the app declares, such as
+   * `'strips:write'`, or one of the package's, such as `'billing:manage'`.
+   * It holds for whoever has it, by a built-in role or by one the workspace
+   * made. A name nobody declared refuses everyone.
    */
-  workspace?: true | string | readonly string[]
+  permission?: string
   /** A feature the active workspace's plan includes, by its catalog key (`useFeatures().has`). */
   feature?: string
   /**
@@ -45,13 +48,13 @@ export interface PageAccessRules {
 export type PageAuth = true | PageAccessRules
 
 /** The rules a page can name: any other key refuses the page (a misspelled `roles` must not open it). */
-export const PAGE_ACCESS_RULE_KEYS = ['admin', 'role', 'workspace', 'feature', 'hidden'] as const satisfies ReadonlyArray<keyof PageAccessRules>
+export const PAGE_ACCESS_RULE_KEYS = ['admin', 'role', 'workspace', 'permission', 'feature', 'hidden'] as const satisfies ReadonlyArray<keyof PageAccessRules>
 
-/** Why the page guard refused a signed-in person: the rule they failed (`role` for `admin` too). */
-export type AccessDeniedReason = 'role' | 'workspace' | 'feature' | 'banned'
+/** Why the page guard refused a signed-in person: the rule they failed (`role` for `admin` too, `workspace` for a `permission` with no active workspace). */
+export type AccessDeniedReason = 'role' | 'workspace' | 'permission' | 'feature' | 'banned'
 
 /** Every reason the page guard gives, in the order it checks them. */
-export const ACCESS_DENIED_REASONS: readonly AccessDeniedReason[] = ['banned', 'role', 'workspace', 'feature']
+export const ACCESS_DENIED_REASONS: readonly AccessDeniedReason[] = ['banned', 'role', 'workspace', 'permission', 'feature']
 
 /** What the guard's 403 carries in `error.data`. */
 export interface AccessDeniedData {

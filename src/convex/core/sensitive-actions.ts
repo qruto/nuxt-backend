@@ -195,6 +195,12 @@ const ROWS = {
   '/organization/remove-member': STEP_UP,
   '/organization/update-member-role': STEP_UP,
   '/organization/delete': STEP_UP,
+  // Off: a workspace's roles are made by the package's own functions, below.
+  '/organization/create-role': OWN,
+  '/organization/update-role': OWN,
+  '/organization/delete-role': OWN,
+  '/organization/get-role': VISIT,
+  '/organization/list-roles': VISIT,
 
   // The workspace's invite link lets people in as an invitation does, so making one asks for as much.
   'backend:createInviteLink': { ...STEP_UP, limit: WRITE },
@@ -203,6 +209,12 @@ const ROWS = {
   // Joining is the person's own to do.
   'backend:joinWorkspace': { ...OWN, limit: WRITE },
   'backend:transferWorkspace': { ...STEP_UP, limit: WRITE },
+
+  // A role is what everyone who has it may do: making one or changing what it holds asks as giving one does.
+  'backend:createWorkspaceRole': { ...STEP_UP, limit: WRITE },
+  'backend:updateWorkspaceRole': { ...STEP_UP, limit: WRITE },
+  // One nobody has: nobody loses anything by it.
+  'backend:deleteWorkspaceRole': { ...OWN, limit: WRITE },
 
   // ── Administration ─────────────────────────────────────────────────────
   // Every administrator route spends the per-caller `admin` limit, but the
@@ -279,6 +291,8 @@ const ROWS = {
   // The cancel flow's offer, taken by the entity it was made to, and the EU withdrawal: never behind a recent sign-in, which would stand in a legal right's way.
   'backend:acceptSaveOffer': { ...OWN, limit: BILLING_SYNC },
   'backend:withdraw': { ...OWN, limit: { caller: 'billingSync' } },
+  // German law's cancellation button takes no account, and the plan it names only ends with its period: undone in the settings.
+  'backend:requestCancellation': { ...VISIT, limit: { address: 'cancellation', global: 'cancellationGlobal' } },
   'backend:uncancelSubscription': { ...OWN, limit: BILLING_SYNC },
   'backend:cancelPlanChange': { ...OWN, limit: BILLING_SYNC },
   'backend:pauseSubscription': { ...OWN, limit: BILLING_SYNC },
@@ -371,6 +385,18 @@ const ROWS = {
   'backend:approveConnection': { ...STEP_UP, limit: WRITE },
   'backend:declineConnection': OWN,
   'backend:disconnectApp': OWN,
+
+  // An address gets the workspace's data: whoever manages the webhooks says where it goes, in person.
+  'backend:addWebhookEndpoint': { ...STEP_UP, limit: WRITE },
+  'backend:updateWebhookEndpoint': { ...STEP_UP, limit: WRITE },
+  'backend:replaceWebhookSecret': { ...STEP_UP, limit: WRITE },
+  // Turning one off, or removing it, is how a leak is stopped: it waits for no sign-in. Off spends no `write` either; on does.
+  'backend:setWebhookPaused': { ...OWN, limit: WRITE },
+  'backend:removeWebhookEndpoint': OWN,
+  // Each of these only sends to an address somebody approved already.
+  'backend:testWebhookEndpoint': { ...OWN, limit: WRITE },
+  'backend:replayWebhookDelivery': { ...OWN, limit: WRITE },
+  'backend:replayWebhookFailures': { ...OWN, limit: WRITE },
 
   // A person's referrals are theirs. `ensureReferralCode` writes the code the first time it is asked for.
   'backend:ensureReferralCode': { ...OWN, limit: WRITE },

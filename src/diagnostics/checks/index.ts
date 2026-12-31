@@ -13,6 +13,7 @@ import { deploymentRoute } from '../context'
 import { ERASE_OVERDUE_ACCOUNTS, FIRST_ADMINISTRATOR, PROVIDER_SETTINGS, PUSH_DEPLOYMENT_ENV, REPAIR_FILES, RETRY_BILLING_EFFECTS, SYNC_EMAIL } from '../repairs'
 import { overdueDeletionFindings, pagePathFindings } from './auth'
 import { billingCatalogFindings, failedEffectFindings, readBillingLaunch, billingProviderFindings, meterUsageReader, productionAdapter, productionBillsIn, productionCatalogCheck, unreadableDeliveryFindings } from './billing'
+import { legalDetailsFindings } from './legal'
 import { envDefaultsFindings, functionContractFindings, scaffoldFindings } from './data'
 import { emailSetupFindings } from './email'
 import { installableFindings } from './notifications'
@@ -44,6 +45,8 @@ export const CHECKS: Readonly<Record<CapabilityName, readonly DoctorCheck[]>> = 
     // The accounts people asked to delete that are still there a day past their date.
     { id: 'auth.deletions', capability: 'auth', fix: ERASE_OVERDUE_ACCOUNTS, run: async context => await context.deployed() === null ? [] : overdueDeletionFindings(context.rootDir, { prod: context.prod }) },
     { id: 'auth.consents', capability: 'auth', run: context => consentFindings(context.rootDir, { prod: context.prod }) },
+    // Under --prod, who runs the app, on the legal pages it serves.
+    { id: 'auth.legal', capability: 'auth', run: async context => context.prod ? legalDetailsFindings(context.appConfig) : [] },
     // Under --prod, the origin production's SITE_URL names, compared and never printed.
     { id: 'auth.site-origin', capability: 'auth', run: async (context) => {
       const posture = await context.posture()

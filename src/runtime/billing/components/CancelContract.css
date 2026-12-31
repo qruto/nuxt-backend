@@ -1,0 +1,75 @@
+/*
+ * The cancel page's form and its receipt, on their data-* hooks. Theme
+ * through the --bk-* tokens (tokens.css) or the hooks themselves: every rule
+ * sits in `@layer nuxt-backend`, so any rule of the app's wins.
+ */
+@layer nuxt-backend {
+  [data-cancel='form'],
+  [data-cancel='receipt'] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-width: 40rem;
+    color: var(--bk-ink);
+  }
+
+  :where([data-cancel='form'], [data-cancel='receipt']) :is(p, dl, dd) {
+    margin: 0;
+  }
+
+  /* Each question closer to its own answer than to the one before. */
+  :where([data-cancel='form'] > :is(label, fieldset, button)) {
+    margin: 0.75rem 0 0;
+  }
+
+  [data-cancel='hint'],
+  [data-cancel='term'] {
+    color: var(--bk-muted);
+  }
+
+  [data-cancel='choices'] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.5rem 0.75rem;
+    border: var(--bk-border-width-surface, var(--bk-border-width)) solid var(--bk-edge);
+    border-radius: var(--bk-radius);
+    box-shadow: var(--bk-shadow);
+  }
+
+  [data-cancel='choice'] {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+  }
+
+  [data-cancel='content'] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  [data-cancel='answer'] {
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+
+  [data-cancel='error'] {
+    color: var(--bk-error);
+  }
+
+  [data-cancel='sent'] {
+    color: var(--bk-ok);
+  }
+
+  [data-cancel='send'],
+  [data-cancel='save'] {
+    align-self: flex-start;
+  }
+
+  [data-cancel='send'] {
+    border-color: var(--bk-accent);
+    background: var(--bk-background-accent, var(--bk-accent));
+    color: var(--bk-on-accent);
+  }
+}

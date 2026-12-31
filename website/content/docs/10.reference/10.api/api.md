@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/api"
-description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, admitApiKey, admitEmails and 178 more."
+description: "The exports of nuxt-backend/api, as TypeScript: acceptSaveOffer, addWebhookEndpoint, admitApiKey and 196 more."
 kind: reference
 navigation:
   title: "nuxt-backend/api"
@@ -13,6 +13,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 ## Constants
 
 - `acceptSaveOffer`: a public action of billing, with the `billing` key.
+- `addWebhookEndpoint`: a public mutation of outgoing, with the `webhooks` key.
 - `admitApiKey`: an internal mutation of apiKeys, with the `apiKeys` key.
 - `admitEmails`: a public mutation of access.
 - `admitWaitlist`: a public mutation of waitlist.
@@ -39,10 +40,12 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `createInvite`: a public mutation of access.
 - `createInviteLink`: a public mutation of auth.
 - `createPortal`: a public action of billing, with the `billing` key.
+- `createWorkspaceRole`: a public mutation of auth.
 - `decideAppeal`: a public mutation of admin, with the `admin.reports` key.
 - `decideReport`: a public mutation of admin, with the `admin.reports` key.
 - `declineConnection`: a public mutation of agents, with the `agents` key.
 - `declineWaitlist`: a public mutation of waitlist.
+- `deleteWorkspaceRole`: a public mutation of auth.
 - `disconnectApp`: a public mutation of agents, with the `agents` key.
 - `dismissActivation`: a public mutation of events.
 - `dismissAnnouncement`: a public mutation of email.
@@ -100,6 +103,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `getUnreadCount`: a public query of notifications.
 - `getWaitlistQuestions`: a public query of waitlist.
 - `getWaitlistStatus`: a public query of waitlist.
+- `getWebhookDelivery`: a public query of outgoing, with the `webhooks` key.
 - `getWithdrawal`: a public query of billing, with the `billing` key.
 - `getWorkspaces`: a public query of auth.
 - `grantConsent`: a public mutation of account.
@@ -129,7 +133,10 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `listSessions`: a public query of auth.
 - `listSignInAlerts`: a public query of auth.
 - `listUsageEvents`: a public action of billing, with the `billing` key.
+- `listWebhookDeliveries`: a public query of outgoing, with the `webhooks` key.
+- `listWebhookEndpoints`: a public query of outgoing, with the `webhooks` key.
 - `listWorkspaceActivity`: a public query of events.
+- `listWorkspaceRoles`: a public query of auth.
 - `markNotificationsRead`: a public mutation of notifications.
 - `noteWaitlist`: a public mutation of waitlist.
 - `pauseSubscription`: a public action of billing, with the `billing` key.
@@ -141,15 +148,22 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `receiveNotice`: an internal mutation of admin, with the `admin.reports` key.
 - `recordSource`: a public mutation of events.
 - `recordTimeZone`: a public mutation of email.
+- `recordWebhookOff`: an internal mutation of outgoing, with the `webhooks` key.
 - `refundOrder`: a public action of billing, with the `billing` key.
 - `remindOfApiKey`: an internal mutation of apiKeys, with the `apiKeys` key.
+- `removeWebhookEndpoint`: a public mutation of outgoing, with the `webhooks` key.
 - `replaceApiKey`: a public action of apiKeys, with the `apiKeys` key.
+- `replaceWebhookSecret`: a public mutation of outgoing, with the `webhooks` key.
 - `replayWebhook`: a public action of webhooks.
+- `replayWebhookDelivery`: a public mutation of outgoing, with the `webhooks` key.
+- `replayWebhookFailures`: a public mutation of outgoing, with the `webhooks` key.
 - `replyToInbox`: a public action of email.
 - `reportContent`: a public mutation of admin, with the `admin.reports` key.
+- `requestCancellation`: a public action of billing, with the `billing` key.
 - `rescheduleGift`: a public action of billing, with the `billing` key.
 - `resendGift`: a public action of billing, with the `billing` key.
 - `resolveReferral`: a public mutation of referrals, with the `referrals` key.
+- `resumeAfterRestore`: an internal mutation of restored.
 - `resumeSubscription`: a public action of billing, with the `billing` key.
 - `resyncEntitlements`: an internal action of billing, with the `billing` key.
 - `reviewConnection`: a public action of agents, with the `agents` key.
@@ -175,6 +189,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `setNotificationChannel`: a public mutation of notifications.
 - `setReferralSharing`: a public mutation of referrals, with the `referrals` key.
 - `setUserRole`: an internal mutation of auth.
+- `setWebhookPaused`: a public mutation of outgoing, with the `webhooks` key.
 - `startFreePlan`: an internal action of billing, with the `billing` key.
 - `startUpload`: a public mutation of storage.
 - `storeApiKey`: an internal mutation of apiKeys, with the `apiKeys` key.
@@ -184,6 +199,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `syncEmail`: an internal action of email.
 - `syncEntitlements`: a public action of billing, with the `billing` key.
 - `syncInbound`: an internal action of email.
+- `testWebhookEndpoint`: a public mutation of outgoing, with the `webhooks` key.
 - `transferWorkspace`: a public mutation of auth.
 - `uncancelSubscription`: a public action of billing, with the `billing` key.
 - `unsubscribeAllTopics`: a public mutation of email.
@@ -191,5 +207,7 @@ Every packaged function under its one name: `export * from 'nuxt-backend/api'` i
 - `unsubscribePush`: a public mutation of notifications.
 - `updateApiKey`: a public mutation of apiKeys, with the `apiKeys` key.
 - `updateProfile`: a public mutation of auth.
+- `updateWebhookEndpoint`: a public mutation of outgoing, with the `webhooks` key.
+- `updateWorkspaceRole`: a public mutation of auth.
 - `withdraw`: a public action of billing, with the `billing` key.
 - `withdrawConsent`: a public mutation of account.

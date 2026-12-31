@@ -50,6 +50,7 @@ import { webhooksPolicies } from './webhooks'
 import { accessOptInPolicies } from './access'
 import { presenceOptInPolicies } from './presence'
 import { apiKeysOptInPolicies } from './api-keys'
+import { outgoingOptInPolicies } from './outgoing'
 import { waitlistOptInPolicies } from './waitlist'
 import { filesOptInPolicies } from './files'
 import { referralsOptInPolicies } from './referrals'
@@ -78,7 +79,7 @@ export const POLICIES: Record<string, Policy> = {
  * Every public function beyond what the scaffold exported before
  * defineBackend: content reports (`admin.reports`), launch phases,
  * invitations and member tickets (`access`), the waitlist, files and share links, who is in a
- * room (`presence`), API keys (`apiKeys`), referrals (`referrals`), people's AI assistants (`agents`), and the contact form (`email.contact`) and support inbox.
+ * room (`presence`), API keys (`apiKeys`), outgoing webhooks (`webhooks`), referrals (`referrals`), people's AI assistants (`agents`), and the contact form (`email.contact`) and support inbox.
  * The probes call them the same way, on the same app with each option on
  * (`authorization-probes.test.ts`), its principal's world seeded with what
  * they act on.
@@ -91,6 +92,7 @@ export const OPT_IN_POLICIES: Record<string, Policy> = {
   ...filesOptInPolicies,
   ...presenceOptInPolicies,
   ...apiKeysOptInPolicies,
+  ...outgoingOptInPolicies,
   ...referralsOptInPolicies,
   ...agentsOptInPolicies,
   ...emailOptInPolicies,

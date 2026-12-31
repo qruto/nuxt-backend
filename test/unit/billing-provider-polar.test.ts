@@ -564,7 +564,7 @@ describe('polar on the wire', () => {
   it('calls the sandbox or production under /v1, with the token as a bearer', async () => {
     await adapter.getSubscription('sub_1')
     expect(last().url.href).toBe('https://sandbox-api.polar.sh/v1/subscriptions/sub_1')
-    expect(last().headers).toMatchObject({ 'authorization': `Bearer ${token}`, 'polar-version': '2026-10' })
+    expect(last().headers).toMatchObject({ 'authorization': `Bearer ${token}`, 'polar-version': POLAR_API_VERSION })
     await make('production').getSubscription('sub/1')
     expect(last().url.href).toBe('https://api.polar.sh/v1/subscriptions/sub%2F1')
   })
@@ -820,6 +820,17 @@ describe('polar on the wire', () => {
     expect(`${last().method} ${last().url.pathname}`).toBe('PATCH /v1/webhooks/endpoints/endpoint_1/secret')
   })
 
+  it('sends the limit per customer with the discount, and retires one by its end, its tag and no code', async () => {
+    const made = await adapter.discounts.upsert({ key: 'launch', code: 'LAUNCH', percentOff: 20, productIds: ['prod_a'], perCustomer: 1, metadata: { team: 'growth' } })
+    expect(last().json).toMatchObject({ max_redemptions_per_customer: 1 })
+    expect(made.perCustomer).toBe(1)
+    await adapter.discounts.retire!(made)
+    expect(last().json).toEqual({ ends_at: expect.any(String), code: null, metadata: { team: 'growth', key: 'launch', managedBy: 'nuxt-backend', retired: true } })
+    // One that has ended keeps the end it had.
+    await adapter.discounts.retire!({ ...made, endsAt: 1 })
+    expect(last().json).not.toHaveProperty('ends_at')
+  })
+
   it('reads what only Polar has: the organization, the checkout fields and the checkout links that still sell', async () => {
     world.objects['checkout-links'] = [{ id: 'link_1', label: 'Launch', products: [{ id: 'prod_a' }, { id: 'prod_old', is_archived: true }] }, { id: 'link_2', label: null, products: [] }]
     expect(await adapter.organization.read()).toEqual({ slug: 'acme', multipleSubscriptions: false, proration: 'invoice', featureGracePeriod: 3, portal: { updatePlan: true, pause: false } })
@@ -859,18 +870,18 @@ describe('polar on the wire', () => {
     const url = 'https://app.example/billing/events'
     const patches: Json[] = []
     const holding = (api_version: string) => createPolarProvider({ apiKey: token, environment: 'sandbox', fetch: (async (_url: unknown, init?: RequestInit) => {
-      // Polar answers a read, and an update, with an empty secret.
-      const endpoint = { id: 'endpoint_1', url, events: ['order.paid'], enabled: true, secret: '', api_version }
+      // Polar answers a read, and an update, without the secret.
+      const endpoint = { id: 'endpoint_1', url, events: ['order.paid'], enabled: true, api_version }
       if (init?.method === 'PATCH') patches.push(JSON.parse(String(init.body)) as Json)
       return new Response(JSON.stringify(init?.method === 'PATCH' ? endpoint : { items: [endpoint], pagination: { max_page: 1 } }))
     }) as typeof fetch }).webhooks
-    expect(await holding('2026-04').find(url)).toEqual({ id: 'endpoint_1', enabled: true, events: ['order.paid'], secret: null, outdated: { from: '2026-04', to: '2026-10' } })
-    expect(await holding('2026-10').find(url)).toEqual({ id: 'endpoint_1', enabled: true, events: ['order.paid'], secret: null })
+    expect(await holding('2026-04').find(url)).toEqual({ id: 'endpoint_1', enabled: true, events: ['order.paid'], secret: null, outdated: { from: '2026-04', to: POLAR_API_VERSION } })
+    expect(await holding(POLAR_API_VERSION).find(url)).toEqual({ id: 'endpoint_1', enabled: true, events: ['order.paid'], secret: null })
     expect(await holding('2026-04').ensure(url, ['order.paid'])).toEqual({ id: 'endpoint_1', secret: null })
     // One set to a later version by hand stays there.
-    expect(await holding('2027-01').find(url)).not.toHaveProperty('outdated')
-    await holding('2027-01').ensure(url, ['order.paid'])
-    expect(patches).toEqual([{ events: ['order.paid'], enabled: true, api_version: '2026-10' }, { events: ['order.paid'], enabled: true }])
+    expect(await holding('2027-04').find(url)).not.toHaveProperty('outdated')
+    await holding('2027-04').ensure(url, ['order.paid'])
+    expect(patches).toEqual([{ events: ['order.paid'], enabled: true, api_version: POLAR_API_VERSION }, { events: ['order.paid'], enabled: true }])
   })
 
   it('goes on under Polar\'s current version once Polar has removed its own, and never reads that 404 as a thing that is not there', async () => {
@@ -880,14 +891,14 @@ describe('polar on the wire', () => {
       asked.push(version)
       // As the sandbox answers a version it does not serve (2026-12-31): no `error`, and no version named.
       if (version) return new Response(JSON.stringify({ detail: 'Not Found' }), { status: 404 })
-      const headers = { 'polar-version': '2027-04' }
+      const headers = { 'polar-version': '2027-10' }
       if (input.pathname.endsWith('/nobody')) return new Response(JSON.stringify({ error: 'ResourceNotFound' }), { status: 404, headers })
       if (init?.method === 'POST') return new Response(JSON.stringify({ id: 'endpoint_1', secret: 'made-up' }), { headers })
       return new Response(JSON.stringify({ id: 'cus_1', items: [] }), { headers })
     }) as typeof fetch })
     expect(await served.customers.known('nobody')).toBe(false)
     expect(await served.customers.known('cus_1')).toBe(true)
-    expect(asked).toEqual(['2026-10', undefined, '2026-10', undefined])
+    expect(asked).toEqual([POLAR_API_VERSION, undefined, POLAR_API_VERSION, undefined])
     // Told once, it asks for the current version from then on, and makes an endpoint in it.
     expect(await served.customers.find({ id: 'entity_1', kind: 'user', email: 'delivered+wire@resend.dev' })).toEqual({ id: 'cus_1' })
     expect(asked.slice(4)).toEqual([undefined])
@@ -896,7 +907,7 @@ describe('polar on the wire', () => {
 
   it('creates the endpoint in the raw format, and reports usage by the customer and the ledger entry\'s id', async () => {
     expect(await adapter.webhooks!.ensure('https://app.example/billing/events', POLAR_READ_EVENTS)).toEqual({ id: 'endpoint_1', secret: 'made-up' })
-    expect(last().json).toEqual({ url: 'https://app.example/billing/events', format: 'raw', events: [...POLAR_READ_EVENTS], api_version: '2026-10' })
+    expect(last().json).toEqual({ url: 'https://app.example/billing/events', format: 'raw', events: [...POLAR_READ_EVENTS], api_version: POLAR_API_VERSION })
     // A sum meter reads the units where `billing sync` made it sum them; a count meter counts the event.
     await adapter.usage!.ingest([{ id: 'spend_1', customerId: 'cus_1', meter: 'credits', property: 'amount', units: 3, at: Date.UTC(2026, 11, 1), metadata: { userId: 'ada', amount: 99 } }, { id: 'spend_2', customerId: 'cus_1', meter: 'renders', units: 1, at: Date.UTC(2026, 11, 1) }])
     expect(last().json).toEqual({ events: [{ name: 'credits', customer_id: 'cus_1', external_id: 'spend_1', timestamp: '2026-12-01T00:00:00.000Z', metadata: { userId: 'ada', amount: 3 } }, { name: 'renders', customer_id: 'cus_1', external_id: 'spend_2', timestamp: '2026-12-01T00:00:00.000Z', metadata: {} }] })

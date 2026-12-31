@@ -97,4 +97,11 @@ describe('what each sells', () => {
     expect(Object.values(plans!).map(plan => plan.quotas!.projects)).toEqual([1, 20, 'unlimited'])
     expect([packs, meters]).toEqual([undefined, undefined])
   })
+
+  it('a service with an API: no plan to pay for, and packs whose credits cost less the more there are', () => {
+    const { plans, packs } = catalogs.api
+    expect(plans).toEqual({ free: { name: 'Free', description: 'For building and testing.', prices: { month: 0 }, credits: { meter: 'credits', units: 1000, once: true } } })
+    const perThousand = Object.values(packs!).map(({ price, credits }) => (price as number) / credits!.units * 1000)
+    expect(perThousand).toEqual([100, 90, 80])
+  })
 })

@@ -35,6 +35,8 @@ const features = {
   hasPlan: () => false,
 }
 
+/** Whether the provider changes a plan while its trial runs: every one but Creem. */
+const trialChanges = ref(true)
 /** The catalog's free plan, which the server names as the plan of an entity without a subscription; `null` for a catalog without one. */
 const freePlan = ref<string | null>(null)
 const billing = {
@@ -57,7 +59,7 @@ const billing = {
   pendingChange: computed(() => pendingChange.value),
   // A switch the preview cannot describe goes at once: the cards here keep their one-press buttons.
   changeOf: () => null,
-  capabilities: computed(() => null),
+  capabilities: computed(() => (trialChanges.value ? null : { trialChanges: false })),
   isPending: computed(() => false),
   canManage: computed(() => canManage.value),
   canTrial: computed(() => trialLeft.value && subscription.value === null),
@@ -440,6 +442,7 @@ beforeEach(() => {
   failedCheckout.value = false
   former.value = null
   backendConfig.legal = {}
+  trialChanges.value = true
   trialLeft.value = true
   pendingChange.value = null
   grantedBenefits.value = []
@@ -902,11 +905,11 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
 
   it.each([
     // The unit's own word comes from the app's language, English here.
-    ['en', '2400 credits / year', '500 credits / month'],
-    ['de', '2400 credits / Jahr', '500 credits / Monat'],
-    ['es', '2400 credits al año', '500 credits al mes'],
-    ['fr', '2400 credits / an', '500 credits / mois'],
-    ['ru', '2400 credits в год', '500 credits в месяц'],
+    ['en', '2,400 credits / year', '500 credits / month'],
+    ['de', '2,400 credits / Jahr', '500 credits / Monat'],
+    ['es', '2,400 credits al año', '500 credits al mes'],
+    ['fr', '2,400 credits / an', '500 credits / mois'],
+    ['ru', '2,400 credits в год', '500 credits в месяц'],
   ])('says how often a yearly plan grants its credits, the year\'s at once or each month\'s (%s)', async (locale, atOnce, eachMonth) => {
     const { backend } = (await import(`../../src/runtime/locales/${locale}.json`) as { default: { backend: { pricing: Record<string, unknown> } } }).default
     // Pro grants the year's credits at once, Ultra a month's at a time (`meterCycle: 'month'`).
@@ -941,7 +944,7 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     expect(pro().attributes('data-interval')).toBe('year')
     expect(pro().find('[data-pricing="plan-price"]').text()).toBe('€90/yr')
     expect(pro().find('[data-pricing="plan-savings"]').text()).toBe('Save 16%')
-    expect(pro().find('[data-feature="credits"]').text()).toBe('2400 credits / year')
+    expect(pro().find('[data-feature="credits"]').text()).toBe('2,400 credits / year')
     // A plan with no yearly price keeps showing its monthly one.
     expect(wrapper.findAll('[data-pricing="plan"]')[0]!.find('[data-pricing="plan-price"]').text()).toBe('€5/mo')
     await flushPromises()
@@ -1019,6 +1022,23 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     const pro = mount(PricingTable).findAll('[data-pricing="plan"]')[1]!
     expect(pro.find('[data-pricing="plan-action"]').exists()).toBe(false)
     expect(pro.find('[data-pricing="plan-scheduled"]').text()).toBe('Starts on Oct 19, 2027')
+  })
+
+  it('says why no plan can be switched to while a trial holds it, at a provider that changes none in one', () => {
+    trialChanges.value = false
+    pricingPlans.value = [...yearly(), planOf('team', 'Team', 2900)]
+    subscription.value = { id: 'sub1', status: 'trialing', plan: 'pro', interval: 'month' }
+    const cards = mount(PricingTable).findAll('[data-pricing="plan"]')
+    const team = cards.at(-1)!
+    expect(team.find('[data-pricing="plan-action"]').exists()).toBe(false)
+    expect(team.find('[data-pricing="plan-held"]').text()).toBe('You can change plans once your trial ends.')
+    // Its own card still cancels.
+    expect(cards[1]!.find('[data-pricing="plan-action"]').attributes('data-intent')).toBe('cancel')
+    // Once the trial is over the switch is there.
+    subscription.value = { id: 'sub1', status: 'active', plan: 'pro', interval: 'month' }
+    const after = mount(PricingTable).findAll('[data-pricing="plan"]').at(-1)!
+    expect(after.find('[data-pricing="plan-held"]').exists()).toBe(false)
+    expect(after.find('[data-pricing="plan-action"]').attributes('data-intent')).toBe('upgrade')
   })
 
   it.each([
@@ -1185,6 +1205,16 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     expect(big!.attributes('data-best-value')).toBeDefined()
     expect(big!.find('[data-pricing="best-value"]').text()).toBe('Best value')
     expect(big!.find('[data-pricing="pack-saving"]').text()).toBe('20% less per credit')
+    backendConfig.billing.packs = [{ key: 'credits100' }]
+  })
+
+  it('writes thousands as the language does, so a pack named after them says so once', () => {
+    const pack = (key: string, name: string) => ({ key, productId: `prod_${key}`, name, description: null, amount: 1000, currency: 'eur', credits: { meter: 'credits', units: 10_000, rollover: true }, features: [], featureKeys: [], isBestValue: false })
+    pricingPacks.value = [pack('credits10k', '10,000 credits'), pack('large', 'Large')]
+    backendConfig.billing.packs = []
+    const [named, large] = mount(PricingTable).findAll('[data-pricing="pack"]')
+    expect(named!.find('[data-pricing="pack-credits"]').exists()).toBe(false)
+    expect(large!.find('[data-pricing="pack-credits"]').text()).toBe('10,000 credits')
     backendConfig.billing.packs = [{ key: 'credits100' }]
   })
 
@@ -1929,6 +1959,16 @@ describe('WorkspaceSettings billing section', () => {
     expect(wrapper.find(`[data-settings="${action}"]`).exists()).toBe(true)
   })
 
+  it('says why there is no Change plan while a trial holds the plan, and nothing of it once the plan is set to end', () => {
+    trialChanges.value = false
+    plan({ status: 'trialing' })
+    const wrapper = mount(WorkspaceSettings)
+    expect(wrapper.find('[data-settings="change-plan"]').exists()).toBe(false)
+    expect(wrapper.find('[data-settings="plan-hint"]').text()).toBe('You can change plans once your trial ends.')
+    plan({ status: 'trialing', cancelAtPeriodEnd: true })
+    expect(mount(WorkspaceSettings).find('[data-settings="plan-hint"]').exists()).toBe(false)
+  })
+
   it('asks for a new payment method on a failed payment, in the portal', async () => {
     plan({ status: 'past_due' })
     const wrapper = mount(WorkspaceSettings)
@@ -2093,7 +2133,7 @@ describe('WorkspaceSettings billing section', () => {
     canManage.value = false
     const member = mount(WorkspaceSettings)
     expect(member.find('[data-settings="benefit-list"]').exists()).toBe(true)
-    expect(member.find('[data-settings="managed"]').text()).toBe('Your workspace\'s owner and admins manage its plan.')
+    expect(member.find('[data-settings="managed"]').text()).toBe('Your role doesn\'t include this workspace\'s plan. Its owner and admins can change it.')
   })
 
   it('says a return from checkout is being finished, busy until the new plan reads back', () => {

@@ -214,7 +214,7 @@ describe('init --json', () => {
     })
 
     it.each([
-      [['--catalog', 'saas'], '--catalog takes subscription, ai-credits, lifetime, team, not "saas".'],
+      [['--catalog', 'saas'], '--catalog takes subscription, ai-credits, lifetime, team, api, not "saas".'],
       [['--catalog', 'team', '--agents'], '--agents writes the agent files and nothing else'],
     ])('refuses %j before it writes anything', async (args, message) => {
       const before = readdirSync(rootDir)

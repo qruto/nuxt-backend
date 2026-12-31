@@ -127,7 +127,7 @@ describe('requireWorkspace / requireMember', () => {
 
   it('returns the active workspace, read fresh: a removed member is refused whatever the token says', async () => {
     const { workspace } = await authorization.requireWorkspace(fakeCtx(signedIn, { member: { role: 'member' }, organization: { slug: 'acme', name: 'Acme' } }))
-    expect(workspace).toStrictEqual({ id: 'org-1', slug: 'acme', name: 'Acme', role: 'member' })
+    expect(workspace).toStrictEqual({ id: 'org-1', slug: 'acme', name: 'Acme', role: 'member', permissions: [] })
     const removed = fakeCtx(signedIn, {})
     await expect(authorization.requireWorkspace(removed)).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'not_member' } })
     expect(removed.runQuery).toHaveBeenCalledWith(expect.anything(), { model: 'member', where: [{ field: 'organizationId', value: 'org-1' }, { field: 'userId', value: 'user-1' }] })
@@ -165,10 +165,10 @@ describe('requireWorkspace / requireMember', () => {
     expect(readsOf(ctx)).toEqual(['user', 'session', 'member', 'member'])
   })
 
-  it('requireMember rejects non-members and insufficient workspace roles', async () => {
+  it('requireMember rejects non-members, and a role without the permission', async () => {
     await expect(authorization.requireMember(fakeCtx(signedIn, {}))).rejects.toThrow(/not a member/)
-    await expect(authorization.requireMember(fakeCtx(signedIn, { member: { role: 'member' } }), { role: 'owner' }))
-      .rejects.toThrow(/workspace role/)
+    await expect(authorization.requireMember(fakeCtx(signedIn, { member: { role: 'member' } }), { permission: 'billing:manage' }))
+      .rejects.toMatchObject({ data: { code: 'forbidden', reason: 'permission' } })
   })
 })
 

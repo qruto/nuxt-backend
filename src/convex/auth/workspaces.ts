@@ -1,7 +1,7 @@
 import type { organization } from 'better-auth/plugins'
+import { defaultAc } from 'better-auth/plugins/organization/access'
 import type { GenericDataModel } from 'convex/server'
-import type { Workspace } from '../core/authorization.js'
-import type { GuardVerdict, WorkspaceOptions } from './types.js'
+import type { GuardVerdict, WorkspaceEvent, WorkspaceOptions } from './types.js'
 import { APIError } from 'better-auth/api'
 import { WORKSPACE_MEMBERS_MAX } from '../core/constants.js'
 import { logBackend } from '../core/log.js'
@@ -67,7 +67,7 @@ type PluginOrganization = { id: string, name: string, slug: string }
 type PluginMember = { userId: string, role: string }
 
 /** A workspace as the package's hooks pass it on. */
-const workspaceOf = ({ id, name, slug }: PluginOrganization): Omit<Workspace, 'role'> => ({ id, name, slug })
+const workspaceOf = ({ id, name, slug }: PluginOrganization): WorkspaceEvent['workspace'] => ({ id, name, slug })
 
 /**
  * Tell the app's `'workspace:created'` hook, then billing: a workspace is a
@@ -231,6 +231,13 @@ export function organizationOptions<DM extends GenericDataModel>(
     ? async ({ member, organization }: { member: PluginMember, organization: PluginOrganization }) => onMemberAdded(ctx, { workspace: workspaceOf(organization), userId: member.userId, role: member.role })
     : undefined
   return {
+    // The roles a workspace makes are rows of the plugin's, so an invitation
+    // and a change of role take one, and its routes ask it what its holder
+    // may do. The package's own functions make them (workspace-roles.ts):
+    // the plugin's routes for that are off.
+    ac: defaultAc as unknown as OrganizationOptions['ac'],
+    dynamicAccessControl: { enabled: true },
+    schema: { organizationRole: { additionalFields: { name: { type: 'string', required: true }, permissions: { type: 'string[]', required: true } } } },
     // The plugin's own limits are 100 of each, and the first is how many members its reads return too.
     membershipLimit: WORKSPACE_MEMBERS_MAX,
     invitationLimit: WORKSPACE_MEMBERS_MAX,

@@ -1,22 +1,22 @@
 {
   "tarball": {
     "measured": {
-      "bytes": 11683203,
-      "files": 2334
+      "bytes": 12354091,
+      "files": 2433
     },
     "ceiling": {
-      "bytes": 12300000,
-      "files": 2451
+      "bytes": 13000000,
+      "files": 2555
     }
   },
   "install": {
     "measured": {
-      "bytes": 74242879,
-      "files": 13213
+      "bytes": 72880060,
+      "files": 12908
     },
     "ceiling": {
-      "bytes": 78000000,
-      "files": 13874
+      "bytes": 76600000,
+      "files": 13554
     }
   },
   "starter": {
@@ -49,27 +49,27 @@
     "measured": {
       "start": {
         "pages": 19,
-        "words": 21484
+        "words": 21481
       },
       "build": {
-        "pages": 96,
-        "words": 124588
+        "pages": 97,
+        "words": 126441
       },
       "test": {
         "pages": 7,
-        "words": 7876
+        "words": 7888
       },
       "ship": {
         "pages": 20,
-        "words": 36912
+        "words": 37508
       },
       "operate": {
         "pages": 9,
-        "words": 19884
+        "words": 20129
       },
       "reference": {
         "pages": 42,
-        "words": 150536
+        "words": 152634
       }
     },
     "ceiling": {
@@ -78,24 +78,24 @@
         "words": 22600
       },
       "build": {
-        "pages": 101,
-        "words": 131000
+        "pages": 102,
+        "words": 133000
       },
       "test": {
         "pages": 8,
-        "words": 8270
+        "words": 8290
       },
       "ship": {
         "pages": 21,
-        "words": 38800
+        "words": 39400
       },
       "operate": {
         "pages": 10,
-        "words": 20900
+        "words": 21200
       },
       "reference": {
         "pages": 45,
-        "words": 159000
+        "words": 161000
       }
     }
   },

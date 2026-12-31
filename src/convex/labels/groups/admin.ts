@@ -618,6 +618,9 @@ const ADMIN_LABELS = {
     withdrawalsTitle: 'Withdrawals',
     withdrawalsHint: 'Each purchase ended at once, and its refund goes out by itself. Where the table asks you to send one, do it within 14 days: the share they did not use if the person agreed at checkout to pay for what they use, otherwise everything.',
     withdrawalsEmpty: 'No withdrawals.',
+    cancellationsTitle: 'Cancellations',
+    cancellationsHint: 'What people sent on the cancel page. A plan ends with its period by itself. Where something is left to you, write to the person with the day their contract ends.',
+    cancellationsEmpty: 'No cancellations.',
     consentsTitle: 'Renewal consent proofs',
     consentsHint: 'What each renewing checkout showed and who agreed to it, kept at least three years.',
     consentsEmpty: 'No consent proofs yet.',
@@ -635,6 +638,10 @@ const ADMIN_LABELS = {
       consentedAt: 'Agreed',
       startConsent: 'Agreed to pay for use',
       refund: 'Refund',
+      person: 'Person',
+      contract: 'Contract in their words',
+      asked: 'Asked to end',
+      left: 'Left to you',
     },
     // A withdrawal's refund: yours to send (`due` where the amount is known), on its way, sent, or nothing due.
     refunds: {
@@ -643,6 +650,24 @@ const ADMIN_LABELS = {
       pending: 'On its way',
       sent: 'Sent',
       none: 'Nothing due',
+    },
+    // A cancellation from the cancel page: the end they asked for, the plan it was matched to, and what is left to do for it.
+    cancellations: {
+      cause: 'For cause: {reason}',
+      earliest: 'As soon as possible',
+      ends: '{plan}, ends on {date}',
+      period: '{plan}, ends with its period',
+      running: '{plan}, not canceled',
+      unmatched: 'None found',
+    },
+    left: {
+      none: 'Nothing',
+      open: 'In progress',
+      no_plan: 'Find the contract',
+      several_plans: 'Ask which plan they mean',
+      later_end: 'End the plan on that day',
+      cause: 'Read their reason: the plan may end sooner',
+      refused: 'End the plan at your billing provider',
     },
     offers: {
       pause: 'Pause for {count} month | Pause for {count} months',

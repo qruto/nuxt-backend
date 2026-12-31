@@ -184,14 +184,14 @@ export const HOME_FILE_NOTES: Readonly<Record<HomeFiles['owner'], string>> = {
 
 /** What the star export's functions are for, each group with the manifest's domains in it. */
 export const FUNCTION_GROUPS: ReadonlyArray<{ name: string, domains: ReadonlyArray<keyof typeof FACTS.functions> }> = [
+  { name: 'Sign-in and accounts', domains: ['auth', 'account', 'agents'] },
   { name: 'Billing and credits', domains: ['billing'] },
   { name: 'Email and notifications', domains: ['email', 'notifications'] },
-  { name: 'Sign-in and accounts', domains: ['auth', 'account', 'agents'] },
   { name: 'Access and waitlist', domains: ['access', 'waitlist'] },
-  { name: 'Files, presence and API keys', domains: ['storage', 'presence', 'permissions', 'apiKeys'] },
+  { name: 'API keys and webhooks', domains: ['apiKeys', 'permissions', 'outgoing', 'webhooks'] },
+  { name: 'AI, files and flags', domains: ['ai', 'storage', 'presence', 'flags', 'limits'] },
   { name: 'Activity and referrals', domains: ['events', 'referrals'] },
   { name: 'Admin console', domains: ['admin'] },
-  { name: 'AI, flags and limits', domains: ['ai', 'flags', 'limits', 'webhooks'] },
 ]
 
 /** How many public functions the star export deploys. */

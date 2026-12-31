@@ -27,7 +27,7 @@ function sampleParams(message: string): Record<string, string | number> {
 
 describe('the label registry', () => {
   it('holds every group a packaged component renders', () => {
-    expect(Object.keys(LABELS).sort()).toEqual(['access', 'account', 'activation', 'admin', 'ai', 'announcement', 'apiKeys', 'audit', 'auth', 'connect', 'connectedApps', 'connection', 'consent', 'contact', 'credits', 'deletion', 'email', 'errors', 'feedback', 'gift', 'history', 'impersonation', 'invitation', 'legal', 'maintenance', 'notifications', 'onboarding', 'preferences', 'pricing', 'profile', 'quota', 'reauthenticate', 'report', 'security', 'settings', 'shell', 'source', 'unavailable', 'upgrade', 'upload', 'usage', 'waitlist', 'cancelFlow', 'withdrawal', 'pastDue', 'referral'].sort())
+    expect(Object.keys(LABELS).sort()).toEqual(['access', 'account', 'activation', 'admin', 'ai', 'announcement', 'apiKeys', 'audit', 'auth', 'cancelFlow', 'cancelPage', 'connect', 'connectedApps', 'connection', 'consent', 'contact', 'credits', 'deletion', 'email', 'errors', 'feedback', 'gift', 'history', 'impersonation', 'invitation', 'legal', 'maintenance', 'notifications', 'onboarding', 'pastDue', 'preferences', 'pricing', 'profile', 'quota', 'reauthenticate', 'referral', 'report', 'security', 'settings', 'shell', 'source', 'unavailable', 'upgrade', 'upload', 'usage', 'waitlist', 'webhooks', 'withdrawal'])
 
     expect(all.length).toBeGreaterThan(200)
   })
@@ -58,6 +58,8 @@ describe('the label registry', () => {
   it('picks the last form for a count that is not a whole number', () => {
     expect(formatLabel('one credit | {count} credits', { count: 1.5 })).toBe('1.5 credits')
     expect(formatLabel('no credits | one credit | {count} credits', { count: 1.5 })).toBe('1.5 credits')
+    // The writer the reader's language comes with writes the numbers, and leaves text alone; the count still picks the form.
+    expect(formatLabel('one credit | {count} credits of {limit} in {code}', { count: 10_000, limit: 25_000, code: '10000' }, value => value.toLocaleString('en'))).toBe('10,000 credits of 25,000 in 10000')
     expect(formatLabel('no credits | one credit | {count} credits', { count: 0.5 })).toBe('0.5 credits')
   })
 

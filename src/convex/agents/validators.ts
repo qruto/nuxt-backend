@@ -1,4 +1,5 @@
 import { type Infer, v } from 'convex/values'
+import { vMadeRole } from '../auth/validators.js'
 
 // What the component says of a connected app, read by both halves: the
 // component's functions return it, the routes and the pages' functions take it.
@@ -14,6 +15,9 @@ export const vAgentApp = v.object({
   name: v.string(),
   host: v.optional(v.string()),
 })
+
+/** The person's role in a workspace, now, and what it holds where the workspace made it. */
+const vHeld = { role: v.string(), made: vMadeRole }
 
 /** A connection: whose it is, where it acts, and what it may do. */
 export const vAgentConnection = v.object({
@@ -61,8 +65,7 @@ export const vAgentCheck = v.union(
     ok: v.literal(true),
     connection: vAgentConnection,
     user: v.object({ id: v.string(), name: v.string() }),
-    /** With the person's role there, now. */
-    workspace: v.object({ id: v.string(), slug: v.string(), name: v.string(), role: v.string() }),
+    workspace: v.object({ id: v.string(), slug: v.string(), name: v.string(), ...vHeld }),
     /** The use is worth writing down: `touch` is called next. */
     touch: v.boolean(),
   }),
@@ -79,8 +82,7 @@ export type AgentCheck = Infer<typeof vAgentCheck>
 export const vConnectedApp = v.object({
   id: v.string(),
   app: vAgentApp,
-  /** With the person's role there, now. */
-  workspace: v.object({ id: v.string(), name: v.string(), role: v.string() }),
+  workspace: v.object({ id: v.string(), name: v.string(), ...vHeld }),
   /** What the person allowed, whatever their role holds now. */
   permissions: v.array(v.string()),
   /** When the person allowed it, epoch ms. */
@@ -93,5 +95,5 @@ export const vConnectedApp = v.object({
 export type ConnectedAppRow = Infer<typeof vConnectedApp>
 
 /** One of the person's workspaces, to pick from, with their role there. */
-export const vAgentWorkspace = v.object({ id: v.string(), name: v.string(), role: v.string() })
+export const vAgentWorkspace = v.object({ id: v.string(), name: v.string(), ...vHeld })
 export type AgentWorkspace = Infer<typeof vAgentWorkspace>

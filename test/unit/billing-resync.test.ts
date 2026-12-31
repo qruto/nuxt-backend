@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { setupBilling } from '#hub/billing'
+import { POLAR_API_VERSION } from '../../src/convex/billing/providers/polar/version'
 import { markRateLimited, providerRateLimit, retryAfterMs } from '../../src/convex/billing/rate-limit'
 
 // `billing resync` against a provider that answers 429: the sweep reads its
@@ -52,7 +53,7 @@ beforeEach(() => {
     // The customer's paid orders, read back after its subscriptions: none.
     if (url.href.startsWith(POLAR) && url.pathname === '/v1/orders/') return new Response(JSON.stringify({ items: [], pagination: { total_count: 0, max_page: 1 } }), { status: 200, headers: { 'content-type': 'application/json' } })
     const customer = /^\/v1\/customers\/cus_(\w+)$/.exec(url.pathname)?.[1]
-    if (url.href.startsWith(POLAR) && customer) return new Response(JSON.stringify(strangers.has(customer) ? { error: 'ResourceNotFound' } : { id: `cus_${customer}` }), { status: strangers.has(customer) ? 404 : 200, headers: { 'content-type': 'application/json', 'polar-version': '2026-10' } })
+    if (url.href.startsWith(POLAR) && customer) return new Response(JSON.stringify(strangers.has(customer) ? { error: 'ResourceNotFound' } : { id: `cus_${customer}` }), { status: strangers.has(customer) ? 404 : 200, headers: { 'content-type': 'application/json', 'polar-version': POLAR_API_VERSION } })
     if (!url.href.startsWith(POLAR) || url.pathname !== '/v1/subscriptions/') throw new Error(`unexpected fetch to ${url.href}`)
     // The customer is the entity's, as `records.customerOf` answers below.
     const entityId = url.searchParams.get('customer_id')!.replace(/^cus_/, '')

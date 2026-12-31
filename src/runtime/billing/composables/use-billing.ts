@@ -532,9 +532,9 @@ export interface UseBillingReturn {
   /**
    * Whether the caller may buy and manage the billing — check out, change,
    * cancel, pause or resume the plan, open the portal — as the server
-   * decides it (`getBilling`), with the same fresh
-   * reads: a workspace's owner and admins may, its other members read the
-   * plan and spend the credits, an administrator impersonating someone may
+   * decides it (`getBilling`), with the same fresh reads: whoever's role in
+   * the workspace holds `billing:manage` may (its owner and admins, and any
+   * role it gave that to), its other members read the plan and spend the credits, an administrator impersonating someone may
    * not, and with `billTo: 'user'` every account manages its own. `true`
    * while that is not known (signed out, loading), so a pricing page still
    * shows its plans to a visitor; the server refuses whoever it must either

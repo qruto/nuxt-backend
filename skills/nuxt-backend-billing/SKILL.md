@@ -22,8 +22,9 @@ holds the rules every change follows. Gifts, promotions, plan passes and the can
   can't do is refused as `unavailable`, reason `provider_unsupported`; in a page, ask `useBilling().capabilities`.
 - `npx nuxt-backend add billing --catalog <name>` writes that key and a first catalog. The name is what the app sells:
   `subscription` (projects per plan, a trial), `ai-credits` (free credits, a plan with more, a pack), `lifetime` (Pro by
-  the month, by the year or once for good) or `team` (one price per workspace, members free). Its names, prices and limits
-  are examples: change them before the first `billing sync`. `init` takes the same flag. An app that has a catalog keeps it.
+  the month, by the year or once for good), `team` (one price per workspace, members free) or `api` (packs of credits for
+  calls with an API key, no subscription). Its names, prices and limits are examples: change them before the first
+  `billing sync`. `init` takes the same flag. An app that has a catalog keeps it.
 
 ## The catalog
 
@@ -92,8 +93,9 @@ holds the rules every change follows. Gifts, promotions, plan passes and the can
 
 ## Who may buy
 
-- Only the owner and admins of a workspace check out, open the portal, change the plan and read invoices. Any member
-  reads the plan and spends credits. An administrator visiting an account can't spend or buy.
+- Only people whose role holds `billing:manage` (the owner, admins, a role the workspace made for it)
+  check out, open the portal, change the plan and read invoices. Any member reads the plan and spends credits. An
+  administrator visiting an account can't spend or buy.
 - In a page, `useBilling().canManage`. In a function,
   `backend.billing.requireEntity(ctx, { access: 'manage', impersonation: 'refused' })`.
 - Decide `billTo` before launch: a later change leaves every plan and balance behind.
