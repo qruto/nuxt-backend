@@ -146,7 +146,7 @@ The live queries, server rendering and auth plumbing underneath come from [`nuxt
 
 Create any of them with `npm create nuxt@latest my-app -- -t gh:qruto/nuxt-backend/<path>`:
 
-- [`templates/starter`](./templates/starter): the app to build on, with the files `init` writes and nothing else.
+- [`templates/starter`](./templates/starter): the app to build on. It has a home page with your prices, a blog, a page for signed-in people, and the files `init` writes.
 - [`templates/panels`](./templates/panels): the app the [tutorial](https://nuxt-backend.dev/docs/start/tutorial) builds, and the [playground](https://nuxt-backend.dev/docs/start/playground). An idea and a photo become a comic strip.
 - [`examples/advanced`](./examples/advanced): every customization in one app.
 

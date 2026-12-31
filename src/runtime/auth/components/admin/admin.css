@@ -104,12 +104,12 @@
     box-shadow: var(--bk-shadow-overlay);
     border-inline-start: 1px solid var(--bk-edge);
     background: var(--bk-background-overlay);
-    color: CanvasText;
+    color: var(--bk-ink-overlay);
     overflow-y: auto;
   }
 
   [data-admin='drawer']::backdrop {
-    background: color-mix(in srgb, CanvasText 35%, transparent);
+    background: color-mix(in srgb, black 55%, transparent);
   }
 
   [data-admin='drawer-header'] {

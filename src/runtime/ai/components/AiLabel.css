@@ -42,7 +42,7 @@
     box-shadow: var(--bk-shadow-overlay);
     border-radius: var(--bk-radius);
     background: var(--bk-background-overlay);
-    color: var(--bk-ink);
+    color: var(--bk-ink-overlay);
     font-size: 0.85rem;
   }
 

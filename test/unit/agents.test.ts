@@ -449,8 +449,8 @@ describe('mergeMcpJson', () => {
 })
 
 describe('the template apps', () => {
-  it.each(['templates/starter', 'examples/advanced'])('%s ships the agent files exactly as init writes them', (app) => {
-    expect(read(`${app}/AGENTS.md`)).toBe(mergeAgentsMd(undefined).content)
+  it.each(['templates/starter', 'examples/advanced'])('%s ships the agent files as init writes them, with its own notes beside the section', (app) => {
+    expect(mergeAgentsMd(read(`${app}/AGENTS.md`), { force: true }).action).toBe('unchanged')
     expect(read(`${app}/.mcp.json`)).toBe(mergeMcpJson(undefined).content)
   })
 })
