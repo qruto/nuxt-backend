@@ -28,7 +28,7 @@ It runs on [Convex](https://convex.dev), a live database with server functions, 
 - **Billing:** plans, prepaid credits and gifts from a catalog in code, with a pricing page, checkout and a customer portal. Polar is the default. Stripe Managed Payments, Dodo Payments and Creem are experimental.
 - **Email and notifications:** every email your app needs, in your brand and each person's language, with an in-app inbox and web push.
 - **AI:** model calls and streams that spend credits, generation jobs, chat, and moderation. Experimental.
-- **Data:** live queries, search, file uploads, background jobs and retention rules.
+- **Data:** live queries, search, file uploads, background jobs, webhooks to your customers' systems and retention rules.
 - **Growth:** launch phases, a waitlist, invites, referrals, promotions and announcements.
 - **Protection and operations:** rate limits, bot checks, feature flags, error reports and revenue metrics.
 - **The pages:** `/login`, `/pricing`, `/settings`, `/admin` and more. Change them with CSS tokens, words, slots or your own page at the same path.
