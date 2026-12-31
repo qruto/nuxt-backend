@@ -73,11 +73,18 @@ function sample() {
   return stdout
 }
 
+/** A request to this machine and nowhere else. */
+async function local(url, init) {
+  const { hostname } = new URL(url)
+  if (hostname !== 'localhost' && hostname !== '127.0.0.1') throw new Error(`${hostname} is not this machine`)
+  // fallow-ignore-next-line security-sinks -- a loopback address alone gets past the line above; verified 2026-12-31
+  return await fetch(url, init)
+}
+
 const cookies = new Map()
 /** The app's auth, as its sign-in page calls it, with the cookies a browser keeps. */
 async function auth(path, body) {
-  // fallow-ignore-next-line security-sinks -- the app this script started on this machine, at the paths named below; verified 2026-12-31
-  const response = await fetch(`${origin}/api/auth${path}`, {
+  const response = await local(`${origin}/api/auth${path}`, {
     method: body ? 'POST' : 'GET',
     headers: { origin, cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join('; '), ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body && JSON.stringify(body),
@@ -93,10 +100,9 @@ async function auth(path, body) {
 
 /** A query of the app's own, as the person the token names. */
 async function query(path, token) {
-  const [, url] = readFileSync(join(app, '.env.local'), 'utf8').match(/^(?:CONVEX_URL|NUXT_PUBLIC_\w*URL)="?(http:\/\/(?:127\.0\.0\.1|localhost):\d+)/m) ?? []
+  const [, url] = readFileSync(join(app, '.env.local'), 'utf8').match(/^(?:CONVEX_URL|NUXT_PUBLIC_\w*URL)="?(http:\/\/[^\s"]+)/m) ?? []
   if (!url) throw new Error('.env.local names no local deployment')
-  // fallow-ignore-next-line security-sinks -- the app's local deployment: the match above takes a loopback address alone; verified 2026-12-31
-  const response = await fetch(`${url}/api/query`, {
+  const response = await local(`${url}/api/query`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'authorization': `Bearer ${token}` },
     body: JSON.stringify({ path, args: {}, format: 'json' }),
@@ -107,8 +113,7 @@ async function query(path, token) {
 try {
   start()
   await until('the Convex functions', () => /Convex functions ready/.test(terminal), READY_MS)
-  // fallow-ignore-next-line security-sinks -- plain http to the dev server this script started on this machine; verified 2026-12-31
-  await until(`the sign-in page at ${origin}/login`, () => fetch(`${origin}/login`).then(({ ok }) => ok, () => false), READY_MS)
+  await until(`the sign-in page at ${origin}/login`, () => local(`${origin}/login`).then(({ ok }) => ok, () => false), READY_MS)
   expect('`npx nuxt-backend dev --anonymous` serves the app, with no account', true)
 
   const listed = sample()

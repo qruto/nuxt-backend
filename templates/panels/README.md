@@ -11,21 +11,24 @@ machine to try the package. It uses only the package's public APIs.
 ## Run it
 
 ```bash
-npm create nuxt@latest my-panels -- -t gh:qruto/nuxt-backend/templates/panels
+pnpm create nuxt@latest my-panels -t gh:qruto/nuxt-backend/templates/panels
 cd my-panels
-npx nuxt-backend dev --anonymous
+pnpm exec nuxt-backend dev --anonymous
 ```
+
+With npm, the first line is `npm create nuxt@latest my-panels -- -t gh:qruto/nuxt-backend/templates/panels`,
+and `npx` takes the place of `pnpm exec` here and below.
 
 `--anonymous` runs the backend on your machine, with no account. Leave it running, and add the sample
 data from a second terminal:
 
 ```bash
-npm run sample
+pnpm run sample
 ```
 
 Open <http://localhost:3000/login>, choose **Continue with email code**, and enter
 `delivered+owner@resend.dev`. The code is in the first terminal, at the end of the line with
-`auth.otp_echo`. `npm run sample` lists the other people you can sign in as.
+`auth.otp_echo`. `pnpm run sample` lists the other people you can sign in as.
 
 Without an AI key, prepared captions and pictures stand in for the models, on your machine only
 (`backend/sampleModels.ts`). Everything around them is real: the queue, the credits, the
@@ -66,7 +69,7 @@ Yarn and Bun ignore it.
 | `backend/sampleModels.ts`, `backend/local.ts` | The prepared models, and the check that keeps them and the sample data on your machine | |
 | `backend/strips.test.ts`, `test/app/`, `e2e/` | The backend, page and browser tests | 6 |
 
-Every other file in `backend/` is what `npx nuxt-backend init` writes.
+Every other file in `backend/` is what `pnpm exec nuxt-backend init` writes.
 
 ## Connect your own accounts
 
@@ -84,9 +87,9 @@ AI_GATEWAY_API_KEY=
 Then send them to your backend, and see what works:
 
 ```bash
-npx nuxt-backend env push
-npx nuxt-backend billing sync   # after BILLING_ACCESS_TOKEN: makes the plans and packs in your sandbox
-npx nuxt-backend doctor         # what is connected, and what is missing
+pnpm exec nuxt-backend env push
+pnpm exec nuxt-backend billing sync   # after BILLING_ACCESS_TOKEN: makes the plans and packs in your sandbox
+pnpm exec nuxt-backend doctor         # what is connected, and what is missing
 ```
 
 Pay with the card `4242 4242 4242 4242`, any date in the future and any CVC. Once email is connected,
@@ -97,8 +100,8 @@ sign in with a test address such as `delivered+owner@resend.dev`: your own is re
 
 Panels sells through Polar until `BILLING_PROVIDER` names another merchant of record. To try one:
 
-1. Set `BILLING_PROVIDER` (`stripe`, `dodo` or `creem`), `BILLING_ACCESS_TOKEN` (its test-mode secret key) and `BILLING_WEBHOOK_SECRET` in `.env.local`, then `npx nuxt-backend env push`.
-2. Run `npx nuxt-backend billing sync`: it creates Studio (a monthly and a yearly price) and the two packs in the provider's test mode, and writes their ids to `backend/billing.generated.ts`.
+1. Set `BILLING_PROVIDER` (`stripe`, `dodo` or `creem`), `BILLING_ACCESS_TOKEN` (its test-mode secret key) and `BILLING_WEBHOOK_SECRET` in `.env.local`, then `pnpm exec nuxt-backend env push`.
+2. Run `pnpm exec nuxt-backend billing sync`: it creates Studio (a monthly and a yearly price) and the two packs in the provider's test mode, and writes their ids to `backend/billing.generated.ts`.
 3. Point the provider's webhook at `https://<your deployment>.convex.site/billing/events`, with the events [the merchants page](https://nuxt-backend.dev/docs/build/billing/providers#the-webhook) lists.
 
 Plans, packs, credits, the plan's head start, checkout and the portal then run on that provider. Gifts, discounts and the admin console's Revenue view are Polar's alone: on another provider they refuse as `unavailable`. So the launch offer and the offers to someone who cancels don't show there, and an invited friend gets no discount; the one who invited them still gets their credits.
@@ -106,8 +109,8 @@ Plans, packs, credits, the plan's head start, checkout and the portal then run o
 ## Test
 
 ```bash
-npx vitest run                  # the backend and page tests, with no deployment
-npx playwright test             # the paid path, against `npx nuxt-backend dev`
+pnpm exec vitest run              # the backend and page tests, with no deployment
+pnpm exec playwright test         # the paid path, against `pnpm exec nuxt-backend dev`
 ```
 
 The browser run signs in with a code from the dev inbox and pays with Polar's test card, so it
@@ -116,7 +119,7 @@ needs the sandboxes above.
 ## Deploy
 
 ```bash
-npx nuxt-backend deploy --sandbox
+pnpm exec nuxt-backend deploy --sandbox
 ```
 
 `--sandbox` runs the production deployment as a demo: every provider stays in its test mode, and
