@@ -5,7 +5,7 @@ import type { BackendError } from '../../core/utils/backend-error'
 
 /**
  * The EU withdrawal button (Consumer Rights Directive Art. 11a, from
- * 2026-06-19), for a plan or credit pack inside its withdrawal period. The
+ * 2026-06-19), for a plan or a pack inside its withdrawal period. The
  * person confirms, choosing one purchase if they have several, and the
  * server emails a receipt with the date and time. The purchase ends at once,
  * its unused credits leave the balance, and the refund goes out by itself, or

@@ -258,7 +258,7 @@ describe('a function\'s feature', () => {
   function billingGranting(...granted: string[]) {
     return {
       requireFeature: vi.fn(async (_ctx: unknown, feature: string) => {
-        if (!granted.includes(feature)) throw backendError('feature_required', { feature, plans: ['pro'] })
+        if (!granted.includes(feature)) throw backendError('feature_required', { feature, plans: ['pro'], packs: [] })
       }),
     }
   }

@@ -59,7 +59,7 @@ const billing = {
   },
   refundCredits: async () => {},
   requireFeature: async (_ctx: unknown, feature: string) => {
-    throw backendError('feature_required', { feature, plans: [] })
+    throw backendError('feature_required', { feature, plans: [], packs: [] })
   },
   recordEvent: async () => {},
 } as unknown as Billing

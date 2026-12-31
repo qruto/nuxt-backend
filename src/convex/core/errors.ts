@@ -24,7 +24,7 @@ const personMessage = v.optional(v.string())
  * - `forbidden` — signed in, but not allowed; `reason` says why (`banned`,
  *   `role`, `permission`, `not_member`, `workspace_role`, `admin_only`,
  *   `not_owner`, `impersonating`, `admin_target`,
- *   `sign_in_refused`, `already_subscribed`,
+ *   `sign_in_refused`, `already_subscribed`, `already_owned`,
  *   `not_billing_manager`, `gift_refused`,
  *   `gift_refunded`, `not_recipient`, `no_email`, `bot_check`,
  *   `other_account`, `other_workspace`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`,
@@ -46,7 +46,8 @@ const personMessage = v.optional(v.string())
  * - `insufficient_credits` — the balance can't cover the spend.
  * - `feature_required` — the billing entity's plan does not include the
  *   feature the call needs; `plans` names the catalog plans on sale that
- *   do, in pricing order (none when no plan on sale includes it).
+ *   do, and `packs` the packs that sell it for good, in pricing order
+ *   (none when nothing on sale includes it).
  * - `quota_exceeded` — the billing entity's plan allows `limit` of the
  *   `quota`, `used` are held, and `amount` more do not fit; `plans` names
  *   the catalog plans on sale that allow enough, in pricing order.
@@ -99,7 +100,7 @@ export const BACKEND_ERRORS = {
   },
   feature_required: {
     status: 402,
-    data: v.object({ feature: v.string(), plans: v.array(v.string()), message: personMessage }),
+    data: v.object({ feature: v.string(), plans: v.array(v.string()), packs: v.array(v.string()), message: personMessage }),
   },
   quota_exceeded: {
     status: 402,

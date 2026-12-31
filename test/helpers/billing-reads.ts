@@ -20,6 +20,8 @@ export function billingRead(fields: Partial<Billing> = {}): Billing {
     plan: subscription?.plan ?? null,
     subscriptions: subscription ? [subscription] : [],
     pass: subscription?.pass ?? null,
+    owned: [],
+    covered: { plans: [], packs: [] },
     former: null,
     credits: [],
     checkout: null,
@@ -69,9 +71,9 @@ export function planRead(key: string, prices: Partial<Record<CatalogInterval, st
   }
 }
 
-/** A credit pack of the catalog, sold as `productId`. */
+/** A pack of the catalog, sold as `productId`. */
 export function packRead(key: string, productId: string, fields: Partial<Pack> = {}): Pack {
-  return { key, productId, name: key, description: null, amount: 500, currency: 'usd', isBestValue: false, ...fields }
+  return { key, productId, name: key, description: null, amount: 500, currency: 'usd', features: [], featureKeys: [], isBestValue: false, ...fields }
 }
 
 /** A `getPricing` answer with these plans and packs. */

@@ -73,7 +73,7 @@ export const TASK_SKILLS = [
   },
   {
     name: 'nuxt-backend-billing',
-    covers: 'the catalog, plans, checkout, the portal, feature gates, plan quotas and credits',
+    covers: 'the catalog, plans, one-time purchases, checkout, the portal, feature gates, plan quotas and credits',
     docs: ['/docs/build/billing'],
     entrypoints: ['nuxt-backend/billing'],
     composables: ['useBilling', 'useFeatures', 'useCredits', 'usePricing', 'usePricingTable', 'useWorkspaceBilling', 'useWorkspaceSettings', 'useOrders', 'useUsage', 'useWithdrawal', 'formatMoney', 'useBillingCheckoutLink', 'useBillingPortalLink', 'useUpgradePrompt', 'useCancelFlow', 'useWithdrawalButton'],

@@ -55,7 +55,7 @@ function route(served: Parameters<typeof provider>[0], events: ProviderEvent[] =
   return {
     provider: provider(served, events),
     secrets: [signingSecret()],
-    catalog: { free: [], credits: [] },
+    catalog: { free: [], credits: [], owned: [] },
     apply: args => t.mutation(api.pipeline.applyDelivery, args),
     refuse: async (outcome, deliveryId, note) => {
       await t.mutation(api.webhooks.record, { service: 'billing', deliveryId, outcome, ...(note === undefined ? {} : { note }) })

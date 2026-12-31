@@ -51,8 +51,8 @@ const PRICING: Pricing = {
     { ...PRO, key: 'team', name: 'Team', gift: undefined },
   ],
   packs: [
-    { key: 'credits100', productId: 'prod_c100', name: '100 credits', description: null, amount: 500, currency: 'usd', isBestValue: false },
-    { key: 'credits500', productId: 'prod_c500', name: '500 credits', description: null, amount: 2000, currency: 'usd', isBestValue: true },
+    { key: 'credits100', productId: 'prod_c100', name: '100 credits', description: null, amount: 500, currency: 'usd', features: [], featureKeys: [], isBestValue: false },
+    { key: 'credits500', productId: 'prod_c500', name: '500 credits', description: null, amount: 2000, currency: 'usd', features: [], featureKeys: [], isBestValue: true },
   ],
   currency: 'usd',
   currencies: ['usd'],

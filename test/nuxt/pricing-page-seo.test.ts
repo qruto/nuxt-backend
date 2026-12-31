@@ -17,7 +17,7 @@ const PLANS: Plan[] = [
   } },
   { key: 'legacy', name: 'Legacy', description: null, retired: true, features: [], featureKeys: [], prices: { month: { productId: 'l_m', amount: 1900, currency: 'usd', monthly: 1900 } } },
 ]
-const PACKS: Pack[] = [{ key: 'credits500', productId: 'c', name: '500 credits', description: null, amount: 4000, currency: 'eur', isBestValue: false }]
+const PACKS: Pack[] = [{ key: 'credits500', productId: 'c', name: '500 credits', description: null, amount: 4000, currency: 'eur', features: [], featureKeys: [], isBestValue: false }]
 
 const { useSeoMeta, useHead } = vi.hoisted(() => ({ useSeoMeta: vi.fn(), useHead: vi.fn() }))
 mockNuxtImport('useSeoMeta', () => useSeoMeta)

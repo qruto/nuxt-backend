@@ -31,6 +31,7 @@ const components = {
     records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'customerEntities', 'openCheckout', 'openCheckoutOf', 'recordCheckout', 'dropCheckout', 'ordersOf', 'orderOf', 'usageOf', 'keepInvoice', 'askRefund', 'refundNotMade', 'effectRecords', 'recordConsent'].map(name => [name, `ref:records.${name}`])),
     subscriptions: Object.fromEntries(['recordConsent', 'purchasedAt', 'isMarked', 'markOnce', 'withdrawablePacks'].map(name => [name, `ref:lifecycle.${name}`])),
     ledger: { setPlanState: 'ref:ledger.setPlanState' },
+    packs: { owned: 'ref:packs.owned' },
     consents: { latest: 'ref:consents.latest' },
   },
 } as never
@@ -98,6 +99,7 @@ function componentAnswer(claims: Record<string, unknown> | null, stored: { role?
   }
   switch (key) {
     case 'subscriptionChanges': return []
+    case 'packs.owned': return []
     case 'records.subscriptionsOf': return records.subscriptions[(args as { entityId: string }).entityId] ?? []
     case 'records.customerOf': return records.customer
     case 'records.customerEntities': return []
@@ -458,7 +460,7 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
       return (calls[0]!.benefits as Array<{ benefitId: string }>).map(benefit => benefit.benefitId)
     }
     const former = { ...liveSubscription, provider: 'stripe', productId: 'price_former' }
-    const cached = { activeProductIds: ['price_former'], benefits: [reports], meters: [] }
+    const cached = { activeProductIds: ['price_former'], owned: [], benefits: [reports], meters: [] }
     expect(await written([former], cached)).toEqual(['local:reports'])
     // Nothing cached for that plan: nothing of another's is taken for it.
     expect(await written([former], { ...cached, activeProductIds: ['prod_a'] })).toEqual([])

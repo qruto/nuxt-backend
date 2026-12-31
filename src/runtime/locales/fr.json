@@ -287,6 +287,12 @@
       "perCredit": "{price} par {unit}",
       "lessPerCredit": "{percent} % de moins par {unit}",
       "bestValue": "Meilleure offre",
+      "oneTime": "Paiement unique",
+      "includesPlan": "Tout ce qu’inclut {plan}, sans renouvellement",
+      "endsSubscription": "Votre abonnement prend fin avec la période déjà payée.",
+      "buy": "Acheter",
+      "signInToBuy": "Se connecter pour acheter",
+      "owned": "À vous pour toujours",
       "promotion": {
         "once": "{off} de réduction sur le premier paiement, puis {price}",
         "months": "{off} de réduction pendant {count} mois, puis {price} | {off} de réduction pendant {count} mois, puis {price}",
@@ -458,6 +464,9 @@
       "keepPlan": "Conserver le forfait",
       "keeping": "Conservation du forfait…",
       "kept": "Le forfait sera de nouveau renouvelé.",
+      "owned": "À vous pour toujours",
+      "ownedSince": "depuis le {date}",
+      "subscriptionEnds": "votre abonnement prend fin le {date}",
       "gifted": "Offert",
       "giftedUntil": "offert jusqu’au {date}",
       "keepGiftedPlan": "Conserver ce forfait",
@@ -1625,7 +1634,9 @@
     "upgrade": {
       "message": "Votre forfait n’inclut pas cette fonction.",
       "availableOn": "Disponible avec {plans}.",
+      "availableOnce": "Un seul paiement le débloque pour toujours : {packs}.",
       "upgrade": "Passer à {plan}",
+      "buy": "Acheter {pack}",
       "seePlans": "Voir les forfaits",
       "askManager": "Demandez au propriétaire ou à un administrateur de l’espace de travail de changer de forfait.",
       "dismiss": "Plus tard"
@@ -1679,6 +1690,8 @@
       "confirmText": "Votre forfait prend fin immédiatement. Nous vous envoyons un reçu par e-mail et remboursons ce qui vous est dû.",
       "confirmPack": "Vous n’avez pas utilisé {unused} crédits sur {total}. Ils quittent votre solde maintenant et {amount} sont remboursés sur votre moyen de paiement d’origine. Nous vous envoyons un reçu par e-mail.",
       "confirmPackOpen": "Vos crédits non utilisés quittent votre solde maintenant. Nous vous envoyons un reçu par e-mail et remboursons ce qui vous est dû sous 14 jours.",
+      "confirmLifetime": "Ce que vous avez acheté prend fin maintenant et {amount} sont remboursés sur votre moyen de paiement d’origine. Nous vous envoyons un reçu par e-mail.",
+      "confirmLifetimeOpen": "Ce que vous avez acheté prend fin maintenant. Nous vous envoyons un reçu par e-mail et remboursons ce qui vous est dû sous 14 jours.",
       "confirm": "Confirmer la rétractation",
       "confirming": "Rétractation…",
       "back": "Revenir en arrière",
@@ -1763,6 +1776,7 @@
       "kind": "Quoi offrir",
       "kinds": {
         "pack": "Des crédits",
+        "lifetime": "Un achat unique",
         "pass": "Un forfait"
       },
       "packChoice": "Quel pack",
@@ -1827,6 +1841,7 @@
       "claim": "Recevoir le cadeau",
       "claiming": "Réception…",
       "claimed": "Cadeau reçu. Vos {unit} arrivent dans un instant.",
+      "claimedLifetime": "Cadeau reçu. Il est à vous pour toujours.",
       "claimedPass": "Cadeau reçu. Votre forfait commence maintenant.",
       "claimFailed": "Impossible de recevoir le cadeau. Réessayez."
     },
@@ -2893,6 +2908,7 @@
       "forbidden_under_age": "Nous ne pouvons pas créer de compte pour vous.",
       "forbidden_email_unverified": "Confirmez d’abord votre adresse e-mail : connectez-vous avec un code envoyé à cette adresse.",
       "forbidden_sole_owner": "Vous êtes le seul propriétaire d’un espace de travail dont d’autres personnes sont membres. Nommez d’abord un autre membre propriétaire.",
+      "forbidden_already_owned": "Vous possédez déjà ceci. Vous l’avez payé une fois et cela n’expire pas.",
       "forbidden_paid_subscription": "Cet espace de travail a un forfait payant. Résiliez-le avant de supprimer l’espace de travail.",
       "forbidden_cannot_share": "Vous ne pouvez pas partager cet élément.",
       "reauthentication_required": "Confirmez votre identité pour continuer : cette action nécessite une connexion récente.",
@@ -2944,7 +2960,7 @@
       "invalid_input_discount_active": "Ce forfait ne peut pas être modifié tant qu’une remise s’y applique.",
       "invalid_input_former_provider": "Ce forfait est encore facturé par notre ancien prestataire de paiement. Pour le résilier ou en changer, utilisez le lien dans l’e-mail de reçu de ce prestataire.",
       "invalid_input_withdrawal_closed": "Aucun achat n’est plus dans son délai de rétractation : il n’y a rien dont vous rétracter.",
-      "invalid_input_retired": "Ce forfait n’est plus proposé. Choisissez-en un autre.",
+      "invalid_input_retired": "Ceci n’est plus proposé. Faites un autre choix.",
       "invalid_input_free_plan": "Le forfait gratuit reste actif jusqu’à ce qu’un forfait payant le remplace. Choisissez un forfait pour passer au niveau supérieur.",
       "invalid_input_currency": "Les prix ne sont pas proposés dans cette devise. Choisissez-en une autre.",
       "invalid_input_no_change_scheduled": "Aucun changement de forfait n’est programmé : il n’y a rien à annuler.",
@@ -3179,7 +3195,9 @@
         "plan": "Le forfait a pris fin. Nous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.",
         "planOpen": "Le forfait a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.",
         "pack": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Nous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.",
-        "packOpen": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours."
+        "packOpen": "Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.",
+        "lifetime": "Ce que vous aviez acheté a pris fin. Nous vous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.",
+        "lifetimeOpen": "Ce que vous aviez acheté a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours."
       },
       "withdrawalRefundDue": {
         "subject": "Remboursement dû : rétractation de {item}",

@@ -368,6 +368,8 @@ export const billingTables = {
     customerId: v.optional(v.string()),
     activeProductIds: v.array(v.string()),
     benefits: v.array(vEntitlementBenefit),
+    /** The catalog keys of the packs it owns for good (`billingOwnedPacks`): absent for none. */
+    owned: v.optional(v.array(v.string())),
     meters: v.array(vEntitlementMeter),
     // In-flight spend reservations; see vPendingSpend. Optional so existing
     // rows validate.
@@ -429,6 +431,32 @@ export const billingTables = {
   })
     .index('userId', ['userId'])
     .index('entityId', ['entityId']),
+  // Each pack an entity owns for good: a feature, or a plan, bought with one
+  // payment (or claimed from a gift). By the pack's catalog key, so no change
+  // of price, product or provider takes it away: a refund in full, a dispute
+  // or a withdrawal does, and one that fails or is won gives it back.
+  billingOwnedPacks: defineTable({
+    /** The billing entity that owns it. */
+    entityId: v.string(),
+    /** The pack's key in the catalog. */
+    pack: v.string(),
+    /** The order that paid for it; absent for one given. */
+    provider: v.optional(vBillingProvider),
+    orderId: v.optional(v.string()),
+    /** The gift it was claimed from. */
+    giftId: v.optional(v.string()),
+    /** Since when: its payment or its claim, epoch ms. A plan's months of credits are stepped from it. */
+    at: v.number(),
+    /** When a refund that failed, or a dispute that was won, gave it back. */
+    restoredAt: v.optional(v.number()),
+    /** When its money went back. Absent while it is owned. */
+    endedAt: v.optional(v.number()),
+    /** Its buyer withdrew from the purchase: it stays over, whatever the refund does. */
+    withdrawn: v.optional(v.boolean()),
+  })
+    .index('entityId_endedAt', ['entityId', 'endedAt'])
+    .index('provider_orderId', ['provider', 'orderId'])
+    .index('giftId', ['giftId']),
   // Each credit grant on an adapter provider, where no provider meter keeps
   // the balance: once per `externalId` (an order, a free plan's month, a
   // welcome, a refund), so a redelivered event grants once. A plan's grant

@@ -26,7 +26,7 @@ export function trialHoldsPlan(subscription: Subscription | null | undefined, ca
  * subscription's own amount unless given: one that is unknown waits, as the
  * server does; a price given without an amount, or in another currency, is
  * not compared. `null` for
- * a switch there is none to make: from the free plan or a pass, to the price
+ * a switch there is none to make: from the free plan, a pass or a plan held for good, to the price
  * it is on, or in a trial where the provider's `capabilities` take none.
  */
 export function previewPlanChange(
@@ -35,7 +35,7 @@ export function previewPlanChange(
   capabilities: Billing['capabilities'] | null | undefined,
   from: { amount?: number | null, currency?: string | null } | null | undefined = subscription,
 ): PlanChangePreview | null {
-  if (!subscription || subscription.free === true || subscription.pass || trialHoldsPlan(subscription, capabilities)) return null
+  if (!subscription || subscription.free === true || subscription.pass || subscription.owned || trialHoldsPlan(subscription, capabilities)) return null
   const { interval } = price
   if (subscription.plan === price.plan && (subscription.interval ?? 'month') === interval) return null
   const fromInterval = subscription.interval ?? undefined

@@ -27,6 +27,9 @@ const membership = queryGeneric({ args: {}, handler: async ctx => await requireM
 const billingEntity = queryGeneric({ args: {}, handler: async ctx => await billing.resolveEntity(ctx) })
 const env = queryGeneric({ args: {}, handler: async () => ({ AUTH_SECRET: process.env.AUTH_SECRET, SITE_URL: process.env.SITE_URL, CONVEX_SITE_URL: process.env.CONVEX_SITE_URL }) })
 const feature = queryGeneric({ args: { userId: v.string(), key: v.string() }, handler: async (ctx, { userId, key }) => billing.hasFeature(ctx, key, { userId }) })
+// The same gate in an app that sells the feature for good, in a pack.
+const shop = setupBilling(components as never, { email, catalog: { meters: {}, features: { export_4k: { description: 'Export in 4K' } }, plans: {}, packs: { export4k: { name: 'Export in 4K', price: 900, features: ['export_4k'] } } } })
+const shopFeature = queryGeneric({ args: { userId: v.string(), key: v.string() }, handler: async (ctx, { userId, key }) => shop.hasFeature(ctx, key, { userId }) })
 // Storage as an app keeps a photo: an upload claimed, then checked and stripped in the background.
 const storage = setupStorage(components as never)
 const claim = mutationGeneric({
@@ -58,7 +61,7 @@ const classify = actionGeneric({
 })
 const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
-  './whoami.js': () => Promise.resolve({ whoami, membership, billingEntity, env, feature }),
+  './whoami.js': () => Promise.resolve({ whoami, membership, billingEntity, env, feature, shopFeature }),
   './files.js': () => Promise.resolve({ claim, fileUrl, download }),
   './kit.js': () => Promise.resolve({ refund, classify }),
 }, { mounts: { generation: workflow } })
@@ -69,6 +72,7 @@ const membershipRef = makeFunctionReference<'query'>('whoami:membership')
 const billingEntityRef = makeFunctionReference<'query'>('whoami:billingEntity')
 const envRef = makeFunctionReference<'query', Record<string, never>, Record<string, string | undefined>>('whoami:env')
 const featureRef = makeFunctionReference<'query', { userId: string, key: string }, boolean>('whoami:feature')
+const shopFeatureRef = makeFunctionReference<'query', { userId: string, key: string }, boolean>('whoami:shopFeature')
 const claimRef = makeFunctionReference<'mutation', { fileId: string }>('files:claim')
 const fileUrlRef = makeFunctionReference<'query', { fileId: string }, string | null>('files:fileUrl')
 const downloadRef = makeFunctionReference<'action', { url: string }, { status: number, type: string | null, size: number }>('files:download')
@@ -317,6 +321,20 @@ describe('seedBilling and seedCredits', () => {
     const cached = await t.query(getByUser, { userId: ada.workspaceId! })
     expect(cached?.meters).toEqual(expect.arrayContaining([expect.objectContaining({ meterId: 'meter_coins', balance: 2 }), expect.objectContaining({ meterId: 'meter_pages', balance: 12 })]))
     expect(await t.query(featureRef, { userId: ada.workspaceId!, key: 'export' })).toBe(true)
+  })
+
+  test('leave a pack owned for good, whose feature the gates read from the catalog', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    const owns = () => t.query(shopFeatureRef, { userId: ada.workspaceId!, key: 'export_4k' })
+    await seedBilling(t, ada.workspaceId!)
+    expect(await owns()).toBe(false)
+    await seedBilling(t, ada.workspaceId!, { owned: ['export4k'] })
+    expect(await owns()).toBe(true)
+    // Seeded again, it is owned once.
+    await seedBilling(t, ada.workspaceId!, { owned: ['export4k'], credits: { meter_coins: 5 } })
+    const owned = components.backend.packs.owned as unknown as FunctionReference<'query', 'internal', { entityId: string }, Array<{ pack: string }>>
+    expect((await t.query(owned, { entityId: ada.workspaceId! })).map(({ pack }) => pack)).toEqual(['export4k'])
   })
 
   test('make the provider\'s customer when asked, and keep it through seedCredits', async () => {

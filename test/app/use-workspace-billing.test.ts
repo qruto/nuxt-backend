@@ -64,8 +64,10 @@ async function section(): Promise<UseWorkspaceBillingReturn> {
 
 describe('useWorkspaceBilling: the plan\'s state', () => {
   it('reads every state a running plan can be in, in the order they are tried, and what each offers', async () => {
+    const pro = { pack: 'lifetime', name: 'Lifetime access', plan: 'pro', since: 0 }
     const cases: Array<[Partial<Subscription>, string, string[]]> = [
       [gifted(), 'gifted', ['keep-gifted']],
+      [{ id: 'owned:lifetime', owned: pro, interval: null, currentPeriodEnd: null }, 'owned', ['portal']],
       [{ status: 'past_due' }, 'past_due', ['portal', 'change-plan', 'cancel']],
       [{ status: 'paused', resumesAt: Date.parse('2099-05-01T00:00:00.000Z') }, 'paused', ['resume', 'portal']],
       [{ cancelAtPeriodEnd: true }, 'canceling', ['uncancel', 'portal']],
@@ -75,7 +77,8 @@ describe('useWorkspaceBilling: the plan\'s state', () => {
       [{}, 'active', ['portal', 'change-plan', 'pause', 'cancel']],
     ]
     for (const [fields, state, actions] of cases) {
-      backendWith(subscription(fields))
+      const backend = backendWith(subscription(fields))
+      if (fields.owned) backend.state.queries['backend:getBilling'] = billingRead({ subscription: subscription(fields), owned: [fields.owned], covered: { plans: ['pro'], packs: ['lifetime'] } })
       const read = await section()
       expect(read.state.value, state).toBe(state)
       expect(read.actions.value, state).toEqual(actions)

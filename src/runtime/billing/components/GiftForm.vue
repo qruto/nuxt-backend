@@ -2,11 +2,12 @@
 import { computed, useId } from 'vue'
 import { busyAttributes } from '../../core/a11y'
 import { GIFT_MESSAGE_MAX, useGiftForm, type GiftField } from '../composables/use-gift-form'
+import { isLifetimePack } from '../utils/lifetime-pack'
 import { useLabels, type BackendLabels, type LabelKey, type LabelOverrides } from '../../core/composables/use-labels'
 import type { BackendError } from '../../core/utils/backend-error'
 
 /**
- * The form for sending a gift: a credit pack, or a plan for a set length of
+ * The form for sending a gift: a pack, or a plan for a set length of
  * time. The person picks the gift, the recipient's email, a note and a
  * delivery day, then pays in their own checkout (`useGifts().send`). The
  * lengths are the ones the plan is gifted for, at their live prices. A
@@ -116,7 +117,7 @@ async function submit() {
             :name="id('kind')"
             :value="kind"
           >
-          {{ t(`kinds.${kind}` as LabelKey<BackendLabels['gift']>) }}
+          {{ t(`kinds.${kind === 'pack' && form.packs.value.some(isLifetimePack) ? 'lifetime' : kind}` as LabelKey<BackendLabels['gift']>) }}
         </label>
       </fieldset>
       <fieldset

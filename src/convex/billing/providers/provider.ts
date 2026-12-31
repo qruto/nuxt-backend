@@ -48,7 +48,7 @@ export interface BillingCapabilities {
   catalog: boolean
   /** Whether one product can be priced in several currencies and the checkout can pick one. */
   currencies: boolean
-  /** Whether a credit pack or a plan pass can be sold as a gift. Not on Creem: its page always takes a discount code, so a gift could be bought for less and given whole. */
+  /** Whether a pack or a plan pass can be sold as a gift. Not on Creem: its page always takes a discount code, so a gift could be bought for less and given whole. */
   gifts: boolean
   /** Whether the checkout takes the buyer's name to prefill beside the email (`CheckoutInput.name`): Polar `customer_name`, Dodo `customer.name`. Stripe's and Creem's checkouts take an email only. */
   prefillName: boolean

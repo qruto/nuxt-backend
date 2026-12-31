@@ -146,7 +146,7 @@ const BACKEND_ERRORS: {
   }
   feature_required: {
     status: 402
-    data: VObject<{ … }, { … }, 'required', 'feature' | 'message' | 'plans'>
+    data: VObject<{ … }, { … }, 'required', 'feature' | 'message' | 'plans' | 'packs'>
   }
   quota_exceeded: {
     status: 402

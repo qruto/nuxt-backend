@@ -163,6 +163,8 @@ describe('getBilling', () => {
       subscription: null,
       subscriptions: [],
       pass: null,
+      owned: [],
+      covered: { plans: [], packs: [] },
       former: null,
       credits: [expect.objectContaining({ meter: 'credits', balance: 10 })],
       checkout: null,

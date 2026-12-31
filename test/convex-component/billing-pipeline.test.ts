@@ -23,6 +23,7 @@ const DAY = 24 * 60 * 60 * 1000
 const T0 = Date.UTC(2026, 11, 1)
 const catalog: Args['catalog'] = {
   free: ['prod_free'],
+  owned: [],
   credits: [
     { productId: 'prod_pro', meterId: 'credits', units: 100, source: 'plan', rollover: false },
     { productId: 'prod_pack', meterId: 'credits', units: 50, source: 'pack', rollover: true },
@@ -474,7 +475,7 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
   describe.each(['polar', 'stripe', 'dodo', 'creem'] as const)('a change of plan that keeps the paid period, on %s', (provider) => {
     const END = T0 + 30 * DAY
     const units: Record<string, number> = { prod_pro: 100, prod_max: 400, prod_ultra: 1000, prod_small: 20 }
-    const plans = { free: ['prod_free'], credits: [...Object.entries(units).map(([productId, credits]) => ({ productId, meterId: 'credits', units: credits, source: 'plan' as const, rollover: false })), { productId: 'prod_max', meterId: 'exports', units: 10, source: 'plan' as const, rollover: false }] }
+    const plans = { free: ['prod_free'], owned: [], credits: [...Object.entries(units).map(([productId, credits]) => ({ productId, meterId: 'credits', units: credits, source: 'plan' as const, rollover: false })), { productId: 'prod_max', meterId: 'exports', units: 10, source: 'plan' as const, rollover: false }] }
     const spend = (spent: number) => t.run(async (ctx) => {
       const row = (await ctx.db.query('billingEntitlements').first())!
       await ctx.db.patch('billingEntitlements', row._id, { meters: row.meters.map((meter: { meterId: string, balance: number, consumedUnits: number }) => meter.meterId === 'credits' ? { ...meter, consumedUnits: meter.consumedUnits + spent, balance: meter.balance - spent } : meter) })

@@ -251,7 +251,7 @@ export interface GiftEmailData {
    * out, but still their own text, so write your HTML with the `html` tag, which escapes it.
    */
   purchaserName?: string
-  /** What the gift is: the credit pack's product name, or the plan's name for a plan pass. */
+  /** What the gift is: the pack's product name, or the plan's name for a plan pass. */
   item: string
   /** For a plan pass, how many months it lasts: the template then writes "3 months of Pro". */
   months?: number
@@ -314,8 +314,8 @@ export interface RenewalReminderEmailData {
 export interface WithdrawalReceiptEmailData {
   /** The person who withdrew. */
   email: string
-  /** What was withdrawn from. */
-  kind: 'plan' | 'pack'
+  /** What was withdrawn from: a plan, a pack of credits, or one that sold a feature or a plan for good (`lifetime`). */
+  kind: 'plan' | 'pack' | 'lifetime'
   /** Its name. */
   item: string
   /** When the withdrawal was received, epoch milliseconds. */
@@ -328,7 +328,7 @@ export interface WithdrawalReceiptEmailData {
 export interface WithdrawalRefundDueEmailData {
   /** An address `billing.lifecycle.withdrawal.notify` names. */
   email: string
-  /** The name of the plan or the credit pack that was withdrawn from. */
+  /** The name of the plan or the pack that was withdrawn from. */
   item: string
   /** The plan's subscription, or the pack's order, at the billing provider: to find the payment by. */
   id: string
@@ -1125,7 +1125,7 @@ export const EMAIL_PREVIEW_SAMPLES: readonly PreviewSample[] = [
   { key: 'renewalReminder', template: 'renewalReminder', note: 'Once a year, to the billing managers of a plan renewing every month.', data: site => ({ email: SAMPLE_EMAIL, plan: 'Pro', amount: 2900, currency: 'usd', interval: 'month', intervalCount: 1, renewsAt: Date.UTC(2027, 0, 15), manageUrl: `${site}/settings` }) } satisfies PreviewSample<'renewalReminder'>,
   { key: 'withdrawalReceipt', template: 'withdrawalReceipt', note: 'To the person who pressed the withdrawal button.', data: () => ({ email: SAMPLE_EMAIL, kind: 'plan', item: 'Pro', withdrawnAt: Date.UTC(2027, 0, 15, 14, 2), refund: { amount: 2175, currency: 'usd' } }) } satisfies PreviewSample<'withdrawalReceipt'>,
   { key: 'withdrawalRefundDue', template: 'withdrawalRefundDue', note: 'To the addresses `billing.lifecycle.withdrawal.notify` names, when a refund of a withdrawal did not go out by itself.', data: () => ({ email: SAMPLE_EMAIL, item: 'Pro', id: 'sub_sample', withdrawnAt: Date.UTC(2027, 0, 15, 14, 2), refund: { amount: 2175, currency: 'usd' }, reason: 'partial' }) } satisfies PreviewSample<'withdrawalRefundDue'>,
-  { key: 'purchaseConfirmation', template: 'purchaseConfirmation', note: 'To the buyer of a credit pack or a plan whose checkout recorded what they agreed to.', data: site => ({ email: SAMPLE_EMAIL, item: '500 credits', paidAt: Date.UTC(2027, 0, 15, 14, 2), withdrawal: { until: Date.UTC(2027, 1, 2, 12), url: `${site}/settings` } }) } satisfies PreviewSample<'purchaseConfirmation'>,
+  { key: 'purchaseConfirmation', template: 'purchaseConfirmation', note: 'To the buyer of a pack or a plan whose checkout recorded what they agreed to.', data: site => ({ email: SAMPLE_EMAIL, item: '500 credits', paidAt: Date.UTC(2027, 0, 15, 14, 2), withdrawal: { until: Date.UTC(2027, 1, 2, 12), url: `${site}/settings` } }) } satisfies PreviewSample<'purchaseConfirmation'>,
   { key: 'giftPassEnding', template: 'giftPassEnding', note: 'To a workspace\'s billing managers, a week before a plan pass ends.', data: site => ({ email: SAMPLE_EMAIL, plan: 'Pro', workspace: 'Analytical Engines', endsAt: Date.UTC(2027, 0, 15), keepUrl: `${site}/settings` }) } satisfies PreviewSample<'giftPassEnding'>,
   {
     key: 'notification',

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useLabels, type BackendLabels, type LabelOverrides } from '../../core/composables/use-labels'
 import { formatNumber } from '../../core/utils/format'
-import { planNames, useUpgradeOffer } from '../../billing/utils/upgrade-offer'
+import { offerNames, useUpgradeOffer } from '../../billing/utils/upgrade-offer'
 import { SingleRoot } from '../../core/utils/vnodes'
 import type { GateQuotaContext } from './gate'
 
@@ -48,7 +48,7 @@ const sentence = computed(() => {
   const words = [ctx.limit === 0 ? t('notIncluded', { quota: props.name }) : t('reached', { used: count(ctx.used), limit: count(ctx.limit), quota: props.name })]
   // Some room is left, only not enough for what the content needs.
   if (ctx.amount > 1 && ctx.limit > ctx.used) words.push(t('needs', { amount: count(ctx.amount) }))
-  if (ctx.plans.length > 0) words.push(t('availableOn', { plans: planNames(ctx.plans, locale.value) }))
+  if (ctx.plans.length > 0) words.push(t('availableOn', { plans: offerNames(ctx.plans, locale.value) }))
   return words.join(' ')
 })
 </script>

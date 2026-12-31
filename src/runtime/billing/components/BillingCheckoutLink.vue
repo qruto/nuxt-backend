@@ -7,7 +7,7 @@ import type { BackendError } from '../../core/utils/backend-error'
 import type { BillingLinkSlots } from './billing-links'
 
 /**
- * A link that opens a checkout for a plan or a credit pack, for the caller's
+ * A link that opens a checkout for a plan or a pack, for the caller's
  * billing entity. The click creates the session through the app's
  * `createCheckout`, so rendering the link opens no checkout, and a refusal
  * is emitted as `error` (a `BackendError`). It renders nothing for a caller
@@ -35,7 +35,7 @@ const props = withDefaults(defineProps<{
   plan?: string
   /** The plan's interval; its monthly price, or its only one, when left out. */
   interval?: CatalogInterval
-  /** The credit pack to sell instead, by its catalog key (`'credits500'`). */
+  /** The pack to sell instead, by its catalog key (`'credits500'`). */
   pack?: string
   /** Whether the buyer ticked a consent box of your own: the one labelled `DIGITAL_CONSENT.text` for a credit pack, or `PLAN_CONSENT.text` for a plan. Pass `'content'` for a pack's box labelled `DIGITAL_CONTENT_CONSENT.text`. `false` is refused. Left out, the link shows its own box while `appConfig.backend.billing.digitalConsent` (packs) or `planConsent` (plans) asks for one. */
   digitalConsent?: boolean | 'content'

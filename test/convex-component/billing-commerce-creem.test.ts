@@ -3,7 +3,7 @@ import { hmacSha256Hex } from '../../src/convex/billing/providers/http'
 import type { BillingEvent } from '../../src/convex/billing/types/setup'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { fakeCredential } from '../helpers/secrets'
-import { commerceSuite, json, soldTo, stubApi, type FakeEvent } from './commerce-suite'
+import { commerceSuite, PACK_PRICES, json, soldTo, stubApi, type FakeEvent } from './commerce-suite'
 
 // Billing on Creem end to end: the shared adapter flows (commerce-suite.ts)
 // against a fake of Creem's API, its webhooks signed with the
@@ -15,7 +15,7 @@ import { commerceSuite, json, soldTo, stubApi, type FakeEvent } from './commerce
 
 const fixture = vi.hoisted(() => ({
   billing: undefined as Billing | undefined,
-  ids: { 'pro': 'prod_pro_month', 'pro:year': 'prod_pro_year', 'basic:year': 'prod_basic_year', 'credits100': 'prod_pack_100' },
+  ids: { 'pro': 'prod_pro_month', 'pro:year': 'prod_pro_year', 'basic:year': 'prod_basic_year', 'credits100': 'prod_pack_100', 'export4k': 'prod_export_4k', 'lifetime': 'prod_lifetime' },
 }))
 
 vi.mock('#hub/built-billing', async () => {
@@ -143,9 +143,9 @@ commerceSuite({
       const transaction = { id: orderId, object: 'transaction', amount: 1200, amount_paid: 1200, tax_amount: 0, currency: 'USD', type: 'invoice', status: 'paid', subscription: subscription.id, customer: (subscription.customer as { id: string }).id, period_start: Date.parse(String(subscription.current_period_start_date)), period_end: Date.parse(String(subscription.current_period_end_date)), created_at: paidAt(orderId) }
       return { type: 'subscription.paid', object: changed(subscription, { last_transaction_id: orderId, last_transaction: transaction }) }
     },
-    pack: (entityId, orderId, metadata = {}) => ({
+    pack: (entityId, orderId, metadata = {}, pack = 'credits100') => ({
       type: 'checkout.completed',
-      object: { id: `ch_${orderId}`, customer: { id: 'cust_1' }, product: { id: fixture.ids.credits100 }, order: { id: `ord_${orderId}`, transaction: orderId, status: 'paid', amount_paid: 500, currency: 'USD', updated_at: iso(paidAt(orderId)) }, metadata: metadata.entity_id ? metadata : { ...metadata, ...soldTo(entityId) } },
+      object: { id: `ch_${orderId}`, customer: { id: 'cust_1' }, product: { id: fixture.ids[pack] }, order: { id: `ord_${orderId}`, transaction: orderId, status: 'paid', amount_paid: PACK_PRICES[pack], currency: 'USD', updated_at: iso(paidAt(orderId)) }, metadata: metadata.entity_id ? metadata : { ...metadata, ...soldTo(entityId) } },
     }),
     refund: (orderId, refundId) => ({ type: 'refund.created', object: { id: refundId, transaction: { id: orderId }, refund_amount: 500, refund_currency: 'USD', status: 'succeeded', created_at: Date.now() } }),
     dispute: orderId => ({ type: 'dispute.created', object: { id: `disp_${orderId}`, transaction: { id: orderId }, amount: 500, currency: 'USD', created_at: Date.now() } }),

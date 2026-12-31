@@ -4,7 +4,7 @@ import { refuseInvalidDiscounts, refuseUnpricedDiscounts, syncDiscounts } from '
 import { addCurrencyPrices } from './prices'
 import { derivedPassKeys, productKeys, refuseInvalidGifts, syncPassProducts } from './passes'
 import { checkoutFieldWrite, describeMeterDrift, describeProductDrift, existsOrDrift, resolvePriceCurrency } from './objects'
-import { findPlanProduct, pushPlanTrial, recordPlanProduct, refuseInvalidPrices, refuseMissingDefaultCurrency, refuseMissingOrganizationCurrency, refuseOnceCredits, refuseSharedKeys, refuseUnpricedPlans, retirePlan, unpricedPlanProducts, zeroPrices } from './plans'
+import { findPlanProduct, pushPlanTrial, recordPacks, recordPlanProduct, refuseInvalidPacks, refuseInvalidPrices, refuseMissingDefaultCurrency, refuseMissingOrganizationCurrency, refuseOnceCredits, refuseSharedKeys, refuseUnpricedPlans, removedPacks, retirePack, retirePlan, unpricedPlanProducts, zeroPrices } from './plans'
 import type { ProviderFeature } from '../../convex/billing/providers/objects'
 import type { PolarProvider } from '../../convex/billing/providers/polar/index'
 import type { ProductPriceWrite, ProductWrite, ProviderProduct, UsagePriceWrite } from '../../convex/billing/providers/provider'
@@ -15,7 +15,7 @@ import { attachPlanQuotas, attachRetiredPlanQuotas, droppedQuotasKeys, ensurePla
 
 // The provider reconciliation behind `nuxt-backend billing sync` — its
 // contract (find-or-create, drift reported, nothing deleted; the trial
-// pushed, a retired plan archived, the package's credit grants detached, the
+// pushed, a retired plan or pack archived, the package's credit grants detached, the
 // catalog's discounts patched in place) is on the command, in ../billing.ts.
 
 /** Whether a feature a product grants is a credit grant the package made. */
@@ -179,6 +179,7 @@ export async function syncBillingCatalog(
   refuseSharedKeys(catalog)
   refuseUnpricedPlans(catalog)
   refuseInvalidPrices(catalog)
+  refuseInvalidPacks(catalog)
   refuseOnceCredits(catalog)
   refuseInvalidGifts(catalog, new Set(catalogKeys(catalog)))
   refuseInvalidQuotas(catalog)
@@ -465,15 +466,20 @@ export async function syncBillingCatalog(
   recordQuotaKeys(ids, catalog)
 
   for (const [key, pack] of Object.entries(catalog.packs ?? {})) {
+    const existing = managedProducts.find(item => isManaged(item, key))
+    if (pack.retired) {
+      await retirePack(provider, existing, key, { dryRun, log, ids, adopt })
+      continue
+    }
     // Purchased credits keep by default (rollover). Without it, what a
     // customer bought lapses at their next billing cycle: say so.
-    if (pack.credits.rollover === false) {
+    if (pack.credits?.rollover === false) {
       log.push({ action: 'warn', kind: 'product', key, note: 'rollover is off: unspent credits from this pack lapse at the customer\'s next billing cycle, and pricing compares no per-credit price for it' })
     }
     const checkoutFields = checkoutFieldsOf(key, pack.customFields)
     const amounts = packPricesByCurrency(pack, currency)
     const prices = fixedPricesOf(amounts, pack)
-    // A pack grants no feature: the credit ledger grants its credits on the paid order.
+    // The product carries no feature at the provider: the deployment grants the credits, and keeps who owns the rest, on the paid order.
     const found = await ensureProduct(key, [], () => ({
       key,
       name: pack.name,
@@ -481,7 +487,7 @@ export async function syncBillingCatalog(
       interval: null,
       prices,
       ...checkoutFields,
-    }), managedProducts.find(item => isManaged(item, key)))
+    }), existing)
     await addCurrencyPrices(provider, found, prices, key, { dryRun, log })
   }
 
@@ -496,9 +502,8 @@ export async function syncBillingCatalog(
     log,
   })
 
-  // Which products are packs: the runtime lets a gift buy only these.
-  const packKeys = Object.keys(catalog.packs ?? {}).filter(key => key in ids.products)
-  if (packKeys.length > 0) ids.packs = packKeys
+  log.push(...removedPacks(catalog, previous))
+  recordPacks(ids, catalog)
 
   // --- Discounts (the catalog's promotions), on the products' ids ---
   // Only read for a catalog that declares any, or did at the last sync (what

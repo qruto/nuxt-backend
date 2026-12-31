@@ -33,7 +33,7 @@ function plan(key: string, prices: Plan['prices'], fields: Partial<Plan> = {}): 
   return { key, name: key.toUpperCase(), description: null, retired: false, prices, features: [], featureKeys: [], ...fields }
 }
 function pack(key: string, units: number | null, amount: number, meter = 'credits'): Pack {
-  return { key, productId: `prod_${key}`, name: key, description: null, amount, currency: 'usd', isBestValue: false, ...(units === null ? {} : { credits: { meter, units, rollover: true } }) }
+  return { key, productId: `prod_${key}`, name: key, description: null, amount, currency: 'usd', features: [], featureKeys: [], isBestValue: false, ...(units === null ? {} : { credits: { meter, units, rollover: true } }) }
 }
 
 const PRICING: Pricing = {

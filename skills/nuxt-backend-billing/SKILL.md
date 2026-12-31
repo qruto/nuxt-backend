@@ -1,6 +1,6 @@
 ---
 name: nuxt-backend-billing
-description: Billing in a Nuxt app on nuxt-backend. The catalog as code (meters, plans, packs, features and promotions in backend/billing.catalog.ts, then billing sync), the billing providers (Polar, Stripe, Dodo, Creem), pricing with PricingTable, checkout and the customer portal, plan changes, feature gates and plan quotas, prepaid credits and top-ups, orders and usage history, and who may manage billing in a workspace. Use when adding or changing plans, prices, a paywall, feature gate or plan quota, a checkout or portal button, credit spending or balances, or billing permissions. Read the nuxt-backend core skill first.
+description: Billing in a Nuxt app on nuxt-backend. The catalog as code (meters, plans, packs, features and promotions in backend/billing.catalog.ts, then billing sync), the billing providers (Polar, Stripe, Dodo, Creem), pricing with PricingTable, checkout and the customer portal, plan changes, feature gates and plan quotas, prepaid credits and top-ups, features and lifetime access sold for one payment, orders and usage history, and who may manage billing in a workspace. Use when adding or changing plans, prices, a one-time purchase, a paywall, feature gate or plan quota, a checkout or portal button, credit spending or balances, or billing permissions. Read the nuxt-backend core skill first.
 ---
 
 # nuxt-backend: billing
@@ -35,6 +35,8 @@ holds the rules every change follows. Gifts, promotions, plan passes and the can
   read it with `useBilling().isFree`, not from a missing subscription.
 - A trial runs once per owner. A pricing page of your own shows a plan's trial only while `useBilling().canTrial` is `true`.
 - Stop selling a plan with `retired: true`. Never delete it: people may still be on it.
+- A pack sells credits, or what its buyer owns for good: `features: ['export_4k']` or `plan: 'pro'` (lifetime access). Don't build a
+  one-time purchase of your own beside it. Retire such a pack, never delete it: its owners would lose what they bought.
 - A plan's features and limits are read from the deployed catalog: a change, a lower limit too, counts for every subscriber
   from the next deploy. A changed credit amount starts with the next period.
 - A changed price differs by provider. Polar: `billing sync` reports the drift and says what to do. Stripe: a new price id, and
@@ -50,6 +52,8 @@ holds the rules every change follows. Gifts, promotions, plan passes and the can
 - Buy by catalog key: `checkout({ plan: 'studio', interval: 'year' })`, `checkout({ pack: 'credits500' })`,
   `topUp('credits500')`. Links that do it: `<BillingCheckoutLink plan="studio">` and `<BillingPortalLink>`.
 - Someone who already pays changes plan, and doesn't check out again (`forbidden`, reason `already_subscribed`).
+- What is owned for good isn't sold again (`forbidden`, reason `already_owned`). Ask `useBilling().owns({ pack: 'export4k' })`
+  before you offer it.
 - A browser can't choose a trial, a product id, or a discount without a public code. Do that in a server function with
   `backend.billing.checkout(ctx, …)`.
 - A checkout returns only to `SITE_URL` or one of `billing: { trustedOrigins }`.
@@ -70,7 +74,7 @@ holds the rules every change follows. Gifts, promotions, plan passes and the can
   `await backend.billing.requireFeature(ctx, 'hd_export')`. Hiding it in the page is not enough. With `billTo: 'user'`,
   check in the handler.
 - In the page: `<Gate feature="hd_export">` with `<UpgradePrompt feature="hd_export" />` as its fallback. After a
-  refusal, `feature_required` and `quota_exceeded` carry the `plans` that help.
+  refusal, `feature_required` and `quota_exceeded` carry the `plans` that help, and `feature_required` the `packs` that sell it.
 - A quota counts what a workspace holds at once (experimental). Call `backend.billing.requireQuota(ctx, 'projects')` in the
   mutation that inserts, before the insert, and `releaseQuota` where it is removed. Never in an action or a query.
 
@@ -105,10 +109,11 @@ holds the rules every change follows. Gifts, promotions, plan passes and the can
 
 <!-- generated:tasks -->
 - [Set up billing](https://nuxt-backend.dev/docs/build/billing/setup): Turn billing on with one key in defineBackend, decide who pays and who may buy, bill each person instead of each workspace, and go live. Reach for `nuxt-backend/billing`.
-- [Define and sync your catalog](https://nuxt-backend.dev/docs/build/billing/catalog): Write your plans, credit packs, features and limits in billing.catalog.ts, and push them to your payment provider with one command. Change them later, or retire a plan without taking it from the people who have it. Reach for `nuxt-backend/billing`.
+- [Define and sync your catalog](https://nuxt-backend.dev/docs/build/billing/catalog): Write your plans, packs, features and limits in billing.catalog.ts, and push them to your payment provider with one command. Change them later, or retire a plan without taking it from the people who have it. Reach for `nuxt-backend/billing`.
 - [Customize the pricing page](https://nuxt-backend.dev/docs/build/billing/pricing-page): Your app has a pricing page at /pricing as soon as the catalog is synced. Change its words, its currencies and its order, or build a page of your own on the same data. Reach for `usePricing()`.
 - [Open checkout and the portal](https://nuxt-backend.dev/docs/build/billing/subscriptions/checkout): Send someone to the provider's payment page for a plan or a pack, bring them back, and open the customer portal. The server decides what may be sold, so a changed request can't buy something else. Reach for `useBilling()`.
 - [Gate features and limits by plan](https://nuxt-backend.dev/docs/build/billing/subscriptions/feature-gating): Keep a feature for the people who pay for it: check it in the function that does the work, hide it in the page, and show which plan has it. Limit how many projects or stories each plan allows. Reach for `useFeatures()`.
+- [Sell a feature or lifetime access](https://nuxt-backend.dev/docs/build/billing/subscriptions/one-time): Let people pay once and keep it: a single feature, or a whole plan for life. See what happens to a subscription they have, what a refund takes back, and how to stop selling it. Reach for `nuxt-backend/billing`.
 - [Show orders, invoices and usage](https://nuxt-backend.dev/docs/build/billing/subscriptions/orders): List what a workspace paid, open an invoice, show where its credits went, and refund an order. Reach for `useOrders()`.
 - [Manage subscriptions](https://nuxt-backend.dev/docs/build/billing/subscriptions): People see and change their plan on /settings: upgrade, switch to yearly, cancel, pause. Use the ready-made section, or build your own page with useBilling. Reach for `useBilling()`.
 - [Sell and spend credits](https://nuxt-backend.dev/docs/build/billing/credits): Charge for what people use: give credits with a plan, sell more in packs and show the balance. Spend them in your functions only when the work succeeds, and offer the right pack when someone runs out. Reach for `useCredits()`.

@@ -1,6 +1,6 @@
 import { storageAllows, storageFromCookieHeader } from '../../../convex/auth/account/consent'
 import { UPGRADE_DISMISSED_KEY } from '../../../convex/core/constants'
-import type { Plan } from '../composables/use-pricing'
+import type { Pack, Plan } from '../composables/use-pricing'
 
 /** What every slot of `<UpgradePrompt>` receives. */
 export interface UpgradePromptSlotContext {
@@ -13,7 +13,11 @@ export interface UpgradePromptSlotContext {
   plans: Plan[]
   /** The plan the action opens: the first of {@link UpgradePromptSlotContext.plans}. */
   plan: Plan | undefined
-  /** Where the action goes: the pricing page, on that plan (`?plan=<key>`) when there is one. */
+  /** The packs on sale that sell it for good, in catalog order. */
+  packs: Pack[]
+  /** The pack the action opens when no plan includes it: the first of {@link UpgradePromptSlotContext.packs}. */
+  pack: Pack | undefined
+  /** Where the action goes: the pricing page, on that plan (`?plan=<key>`) or else that pack (`?pack=<key>`) when there is one. */
   href: string
   /**
    * Whether the person may buy a plan: a workspace's owner or admin, anyone
@@ -31,7 +35,7 @@ export interface UpgradePromptSlotContext {
  */
 export interface UpgradePromptSlots {
   default: (context: UpgradePromptSlotContext) => unknown
-  /** The sentence: what the plan lacks, and which plans include it. */
+  /** The sentence: what the plan lacks, which plans include it, and which packs sell it for good. */
   message: (context: UpgradePromptSlotContext) => unknown
   /** The link to the pricing page, for someone who may buy a plan. */
   action: (context: UpgradePromptSlotContext) => unknown

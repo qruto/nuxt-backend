@@ -1,4 +1,4 @@
-import { type Catalog, CATALOG_INTERVALS, type CatalogInterval, type CatalogPlan, isFreePlan, packPricesByCurrency, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
+import { type Catalog, CATALOG_INTERVALS, type CatalogInterval, type CatalogPack, type CatalogPlan, isFreePlan, packPricesByCurrency, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
 import type { PolarProvider } from '../../convex/billing/providers/polar/index'
 import type { ProductTrial, ProviderProduct } from '../../convex/billing/providers/provider'
 import { type ProviderIds, isManaged, type SyncLogEntry } from './provider'
@@ -108,6 +108,52 @@ export function refuseOnceCredits(catalog: Catalog): void {
   }
 }
 
+/** Why a pack can't be sold, if it can't: it gives nothing, or something the catalog does not have. */
+function packProblem(catalog: Catalog, key: string, { credits, features = [], plan }: CatalogPack): string | undefined {
+  if (!credits && features.length === 0 && plan === undefined) return `packs.${key} gives its buyer nothing — add \`credits\`, or \`features\` or a \`plan\` to own for good`
+  const unknown = features.filter(feature => !(feature in (catalog.features ?? {})))
+  if (unknown.length > 0) return `packs.${key} sells ${unknown.join(', ')}, which ${unknown.length === 1 ? 'is no feature' : 'are no features'} of the catalog — declare ${unknown.length === 1 ? 'it' : 'them'} in \`features\``
+  if (plan === undefined) return undefined
+  const held = catalog.plans?.[plan]
+  if (!held) return `packs.${key} sells plan '${plan}' for good, which the catalog does not declare`
+  if (isFreePlan(held)) return `packs.${key} sells plan '${plan}' for good, which is free: nobody needs to pay for it`
+  return undefined
+}
+
+/**
+ * Refuse a pack nobody could use, before the provider hears of anything:
+ * one that gives nothing, or that sells for good a feature or a plan the
+ * catalog does not have, or the free plan. A retired pack is checked too:
+ * the catalog still says what its buyers own.
+ */
+export function refuseInvalidPacks(catalog: Catalog): void {
+  for (const [key, pack] of Object.entries(catalog.packs ?? {})) {
+    const problem = packProblem(catalog, key, pack)
+    if (problem) throw new Error(`[nuxt-backend] billing sync: ${problem}.`)
+  }
+}
+
+/** Write down which products are packs, sold or retired: what a gift may buy, and what the next sync misses when one leaves the catalog. */
+export function recordPacks(ids: ProviderIds, catalog: Catalog): void {
+  const packs = Object.keys(catalog.packs ?? {}).filter(key => key in ids.products)
+  if (packs.length > 0) ids.packs = packs
+}
+
+/**
+ * The packs of the last sync the catalog no longer has, each a warning: its
+ * buyers keep their credits, and lose a feature or a plan it sold for good,
+ * since only the catalog says what that was.
+ */
+export function removedPacks(catalog: Catalog, previous: ProviderIds | undefined): SyncLogEntry[] {
+  return (previous?.packs ?? []).filter(key => !(key in (catalog.packs ?? {}))).map(key => ({
+    action: 'warn',
+    kind: 'product',
+    key,
+    ...(previous?.products[key] ? { id: previous.products[key] } : {}),
+    note: 'removed from the catalog: if it sold a feature or a plan for good, its buyers have lost it. Put it back with `retired: true`, which takes it off sale and leaves them what they own',
+  }))
+}
+
 /** Refuse a key that names both a plan and a pack: one id is kept per key, so a checkout of the plan would sell the pack. */
 export function refuseSharedKeys(catalog: Catalog): void {
   const shared = Object.keys(catalog.packs ?? {}).filter(key => key in (catalog.plans ?? {}))
@@ -129,7 +175,7 @@ export function refuseMissingDefaultCurrency(catalog: Catalog, currency: string 
  * The plans and packs that have no price in the organization's default
  * presentment currency, as `plans.<key>` and `packs.<key>`: the provider
  * refuses to make a product without one, whatever currency the catalog
- * pins. The free plan is left out, and so are retired plans, which make
+ * pins. The free plan is left out, and so are retired plans and packs, which make
  * nothing: the sync prices a free product at nothing in that currency
  * itself. Empty when the organization's currency is not known.
  */
@@ -141,7 +187,7 @@ export function missingOrganizationCurrency(catalog: Catalog, currency: string |
       .filter(([, plan]) => !plan.retired && !isFreePlan(plan) && lacks(planPricesByCurrency(plan, currency).map(([code]) => code)))
       .map(([key]) => `plans.${key}`),
     ...Object.entries(catalog.packs ?? {})
-      .filter(([, pack]) => lacks(packPricesByCurrency(pack, currency).map(([code]) => code)))
+      .filter(([, pack]) => !pack.retired && lacks(packPricesByCurrency(pack, currency).map(([code]) => code)))
       .map(([key]) => `packs.${key}`),
   ]
 }
@@ -184,6 +230,10 @@ export function findPlanProduct(products: ProviderProduct[], key: string, interv
   return held.find(product => product.metadata?.interval === interval)
     ?? held.find(product => product.metadata?.interval === undefined && product.interval === interval)
 }
+
+/** What the log says of an adopted product of a retired plan or pack, and of one that was never made. */
+const ADOPTED_RETIRED = 'retired: an adopted product is left as-is — archive it in the provider dashboard if it still sells'
+const NEVER_SYNCED = 'retired before it was ever synced — nothing to archive, nothing created'
 
 /** A product's live trial as the log shows it. */
 function showTrial(trial: ProductTrial | null): string {
@@ -233,23 +283,37 @@ export async function retirePlan(
     const adopted = adopt[productKey]
     if (adopted) {
       recordPlanProduct(ids, key, interval, adopted)
-      log.push({ action: 'adopted', kind: 'product', key: productKey, id: adopted, note: 'retired: an adopted product is left as-is — archive it in the provider dashboard if it still sells' })
+      log.push({ action: 'adopted', kind: 'product', key: productKey, id: adopted, note: ADOPTED_RETIRED })
       continue
     }
     const product = findPlanProduct(products, key, interval)
     if (product) {
       recordPlanProduct(ids, key, interval, product.id)
-      await archivePlanProduct(provider, product, productKey, { dryRun, log })
+      await archiveProduct(provider, product, productKey, { dryRun, log })
     }
     else if (priced.includes(interval)) {
-      log.push({ action: 'warn', kind: 'product', key: productKey, note: 'retired before it was ever synced — nothing to archive, nothing created' })
+      log.push({ action: 'warn', kind: 'product', key: productKey, note: NEVER_SYNCED })
     }
   }
   if (Object.keys(ids.plans?.[key] ?? {}).length > 0) ids.retired = [...ids.retired ?? [], key]
 }
 
-/** Archive one product of a retired plan, unless it is already. */
-async function archivePlanProduct(
+/** Retire a pack: its product archived and its id kept, for those who bought it. Nothing is created for one retired before its first sync. */
+export async function retirePack(
+  provider: Pick<PolarProvider, 'catalog'>,
+  product: ProviderProduct | undefined,
+  key: string,
+  { dryRun, log, ids, adopt }: { dryRun: boolean, log: SyncLogEntry[], ids: ProviderIds, adopt: Record<string, string> },
+): Promise<void> {
+  const id = adopt[key] ?? product?.id
+  if (id) ids.products[key] = id
+  if (adopt[key]) log.push({ action: 'adopted', kind: 'product', key, id: adopt[key], note: ADOPTED_RETIRED })
+  else if (product) await archiveProduct(provider, product, key, { dryRun, log })
+  else log.push({ action: 'warn', kind: 'product', key, note: NEVER_SYNCED })
+}
+
+/** Archive one product of a retired plan or pack, unless it is already. */
+async function archiveProduct(
   provider: Pick<PolarProvider, 'catalog'>,
   product: ProviderProduct,
   productKey: string,
@@ -259,7 +323,7 @@ async function archivePlanProduct(
     log.push({ action: 'exists', kind: 'product', key: productKey, id: product.id, note: 'retired (archived)' })
     return
   }
-  const note = 'retired: archived, so it is sold to nobody new; subscribers keep it'
+  const note = 'retired: archived, so it is sold to nobody new; those who bought it keep it'
   if (dryRun) {
     log.push({ action: 'would-archive', kind: 'product', key: productKey, id: product.id, note })
     return

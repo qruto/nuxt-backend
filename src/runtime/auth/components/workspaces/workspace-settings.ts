@@ -22,7 +22,7 @@ export interface WorkspaceSettingsSlotContext extends MembersActions {
   inviteLink: UseWorkspaceInviteLinkReturn
   billing: UseBillingReturn
   credits: UseCreditsReturn
-  /** The packs to top up with: `appConfig.backend.billing.packs`, else every pack on sale. */
+  /** The packs to top up with: the credit packs of `appConfig.backend.billing.packs`, else every one on sale. */
   packs: CreditPack[]
   planName: string
   periodEnd: string | null

@@ -72,7 +72,7 @@ const billing = {
   },
   requireFeature: async (_ctx: unknown, feature: string) => {
     if (misbehave.plans === 'down') throw backendError('unavailable', { service: 'billing', reason: 'provider_refused' })
-    throw backendError('feature_required', { feature, plans: misbehave.plans === 'pro' ? ['pro'] : [] })
+    throw backendError('feature_required', { feature, plans: misbehave.plans === 'pro' ? ['pro'] : [], packs: [] })
   },
   recordEvent: async () => {},
 } as unknown as Billing

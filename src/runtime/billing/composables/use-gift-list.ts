@@ -71,8 +71,8 @@ export interface UseGiftListReturn {
   busy: Ref<string | null>
   /**
    * Receive one gift into the workspace in `target` (the personal one by
-   * default), announcing it: `claimedPass` for a plan pass, `claimed` for a
-   * pack. Resolves whether it went through: `false` when another action was
+   * default), announcing it: `claimedPass` for a plan pass, `claimedLifetime` for a
+   * pack that gives a feature or a plan for good, `claimed` for credits. Resolves whether it went through: `false` when another action was
    * running, or the claim was refused (in `error`).
    */
   claim: (giftId: string) => Promise<boolean>
@@ -221,8 +221,8 @@ export function useGiftList(options: UseGiftListOptions = {}): UseGiftListReturn
     busy,
     labels,
     claim: (giftId) => {
-      const pass = gifts.received.value?.find(gift => gift.id === giftId)?.plan !== undefined
-      return act(giftId, pass ? 'claimedPass' : 'claimed', () => gifts.claim(giftId, target.value[giftId] ? { workspaceId: target.value[giftId] } : {}))
+      const gift = gifts.received.value?.find(gift => gift.id === giftId)
+      return act(giftId, gift?.plan !== undefined ? 'claimedPass' : gift?.lifetime ? 'claimedLifetime' : 'claimed', () => gifts.claim(giftId, target.value[giftId] ? { workspaceId: target.value[giftId] } : {}))
     },
     resend: async (giftId) => {
       await act(giftId, 'resent', () => gifts.resend(giftId))
