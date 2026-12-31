@@ -98,7 +98,7 @@ describe('/settings', () => {
   it('leaves the credits and the usage out where the catalog sells none', async () => {
     const { asked } = person('owner', { meters: [] })
     const wrapper = await page(SettingsPage)
-    expect(wrapper.findAll('section[data-settings]').map(section => section.attributes('data-settings'))).toEqual(['section-workspaces', 'section-billing'])
+    expect(wrapper.findAll('section[data-settings]').map(section => section.attributes('data-settings'))).toEqual(['section-workspaces', 'section-members', 'section-billing'])
     expect(wrapper.find('[data-usage="root"]').exists()).toBe(false)
     expect(wrapper.find('[data-history="root"]').exists()).toBe(true)
     expect(asked.has('backend:getCredits')).toBe(true)
