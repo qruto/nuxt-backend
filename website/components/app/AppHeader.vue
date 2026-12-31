@@ -11,7 +11,9 @@ import type { ContentNavigationItem } from '@nuxt/content'
 // light/dark toggle: the scheme is the operating system's. The menu toggle
 // is the site's IconMenuToggle, which says whether the menu is open
 // (`aria-expanded`) and moves with the site's motion; pressed before the page
-// is alive, it opens the menu as soon as it is. The icons of the search and
+// is alive, it opens the menu as soon as it is. The narrowest phones set the
+// keys closer, for the name is some 3px wider where a system rounds each
+// letter to a whole pixel (Linux). The icons of the search and
 // of the drawer are drawn ahead (IconsAhead.vue). A status region says
 // when the reader picks another package manager (usePackageManager).
 const { isEnabled: isAssistantEnabled } = useAssistant()
@@ -34,7 +36,7 @@ const early = useEarlyPress('menu', () => {
     v-model:open="menuOpen"
     mode="drawer"
     :menu="{ inset: true }"
-    :ui="{ left: 'gap-5 lg:flex-none [&>a]:flex', center: 'flex-1 max-w-md mx-auto', right: 'lg:flex-none' }"
+    :ui="{ container: 'gap-1.5 sm:gap-3', left: 'gap-5 lg:flex-none [&>a]:flex', center: 'flex-1 max-w-md mx-auto', right: 'max-[22.5rem]:gap-0.5 lg:flex-none' }"
     :class="{ 'flex flex-col': subNavigationMode === 'header' }"
   >
     <AppHeaderCenter />

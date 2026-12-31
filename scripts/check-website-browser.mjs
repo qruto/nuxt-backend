@@ -233,15 +233,19 @@ async function tabPickedEarly(page) {
   if (open !== 'agent') throw new Error(`picked "agent", and "${open}" is open`)
 }
 
-/** Looks for a control of the header that is past the edge of the screen, or a page wider than it. */
+/**
+ * Looks for a control of the header that is past the edge of the screen, or a
+ * page wider than it. A control has to stop 4px short of the edge: the letters
+ * beside it are some 3px wider on Linux than on a Mac.
+ */
 async function headerFits(page) {
-  const past = await page.evaluate(() => {
+  const past = await page.evaluate((spare) => {
     const width = document.documentElement.clientWidth
     const names = [...document.querySelectorAll('body > div header :is(a, button)')]
-      .filter(control => control.checkVisibility() && control.getBoundingClientRect().right > width)
+      .filter(control => control.checkVisibility() && control.getBoundingClientRect().right > width - spare)
       .map(control => control.getAttribute('aria-label') ?? control.textContent.trim())
     return document.documentElement.scrollWidth > width ? [...names, 'the page itself'] : names
-  })
+  }, 4)
   if (past.length) throw new Error(`wider than the screen: ${past.join(', ')}`)
 }
 
