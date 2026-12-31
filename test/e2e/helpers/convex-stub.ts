@@ -88,8 +88,9 @@ type ClientMessage
     | { type: 'Mutation', requestId: string, udfPath: string, args?: unknown[] }
     | { type: 'Action', requestId: string, udfPath: string, args?: unknown[] }
 
-/** `module:function`; a bare module means its default export (`module:default`). */
+/** `module:function`; a bare module means its default export (`module:default`). `'*'`, every path without a handler, stays as it is. */
 function canonicalizeUdfPath(udfPath: string): string {
+  if (udfPath === '*') return udfPath
   const pieces = udfPath.split(':')
   const moduleName = (pieces.length === 1 ? pieces[0]! : pieces.slice(0, -1).join(':')).replace(/\.js$/, '')
   const functionName = pieces.length === 1 ? 'default' : pieces[pieces.length - 1]!
@@ -329,11 +330,11 @@ export function startConvexStub(options: ConvexStubOptions = {}): Promise<Convex
         requests,
         calls,
         on(path, handler) {
-          handlers.set(path === '*' ? path : canonicalizeUdfPath(path), handler)
+          handlers.set(canonicalizeUdfPath(path), handler)
           return stub
         },
         off(path) {
-          handlers.delete(path === '*' ? path : canonicalizeUdfPath(path))
+          handlers.delete(canonicalizeUdfPath(path))
           return stub
         },
         route(key, handler) {

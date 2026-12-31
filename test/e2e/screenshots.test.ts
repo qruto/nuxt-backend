@@ -49,6 +49,16 @@ const CATALOG: BackendAppConfigInput = {
   },
 }
 
+const AT = Date.parse('2026-02-01T09:12:00.000Z')
+const YOU = { kind: 'you', id: USER.id, name: USER.name }
+const GRACE = { kind: 'user', id: 'user_grace', name: 'Grace Hopper' }
+/** One page of a list, with nothing after it. */
+const onePage = (rows: object[]) => ({ page: rows, isDone: true, continueCursor: '' })
+/** A row of an activity list: who did what, in the workspace. */
+const activity = (type: string, actor: object, data: object = {}) => ({ id: type, type, at: AT, actor, subject: null, workspace: { id: WORKSPACE.id, name: WORKSPACE.name }, impersonated: false, targetId: null, data })
+/** One page of what the billing provider lists. */
+const listed = (items: object[]) => ({ items, pagination: { totalCount: items.length, maxPage: 1 } })
+
 const stub = await startConvexStub({
   handlers: {
     'backend:getAuthUser': () => USER,
@@ -57,6 +67,16 @@ const stub = await startConvexStub({
     'backend:getInviteLink': () => ({ state: 'active', token: INVITE_TOKEN, uses: 3, maxUses: 50, expiresAt: Date.parse('2099-01-01'), createdBy: USER.id }),
     'backend:previewInviteLink': () => ({ status: 'valid', workspace: { id: 'org_studio', name: 'Grace Studio', logo: null }, member: false }),
     'backend:listSessions': () => [{ id: SESSION.id, userAgent: SESSION.userAgent, createdAt: Date.parse(SESSION.createdAt), updatedAt: Date.parse(SESSION.updatedAt), expiresAt: Date.parse(SESSION.expiresAt), current: true }],
+    'backend:listSignInAlerts': () => [{ at: AT, browser: 'Firefox', os: 'Windows', recovery: false }],
+    'backend:listActivity': () => onePage([activity('auth.passkey_added', YOU)]),
+    'backend:listWorkspaceActivity': () => onePage([activity('workspace.invitation_accepted', GRACE, { role: 'member' })]),
+    'backend:listNotifications': () => onePage([]),
+    'backend:getUnreadCount': () => ({ count: 0, more: false }),
+    'backend:getOnboarding': () => ({ onboardedAt: null }),
+    'backend:getAccountExport': () => ({ latest: null, remaining: 3 }),
+    'backend:getEmailPreferences': () => [{ key: 'news', name: 'News', description: 'What is new in the app.', subscribed: true, pending: false }],
+    'backend:listOrders': () => listed([{ id: 'order_1', reason: 'purchase', status: 'paid', amount: 2000, taxAmount: 0, refundedAmount: 0, currency: 'usd', paidAt: AT, periodStart: null, periodEnd: null, productId: 'prod_credits500', name: '500 credits', subscriptionId: null, invoiceNumber: 'A-0001', hasInvoice: true }]),
+    'backend:listUsageEvents': () => listed([{ id: 'usage_1', timestamp: new Date(AT).toISOString(), name: 'credits', units: 12 }]),
     'backend:getPricing': () => ({
       plans: [
         { key: 'starter', name: 'Starter plan', description: null, retired: false, features: [], quotas: { projects: 3 }, prices: { month: { productId: 'prod_starter', amount: 900, currency: 'usd', monthly: 900, credits: { meter: 'credits', units: 100, rollover: false } }, year: { productId: 'prod_starter_year', amount: 9000, currency: 'usd', monthly: 750, savings: 16 } } },
@@ -157,6 +177,7 @@ describe('module pages, photographed', { timeout: 120_000 }, () => {
     expect(response?.status(), key).toBeLessThan(500)
     await page.waitForSelector(READY[key] ?? 'main', { timeout: 15_000 })
     await page.waitForLoadState('networkidle')
+    expect(await page.getByRole('alert').filter({ hasText: 'Something went wrong' }).count(), `${key} shows an error`).toBe(0)
     await page.screenshot({ path: `${outDir}${key}-${width}-${scheme}.png`, fullPage: true })
     // Nothing sideways, down to the narrowest screen WCAG 1.4.10 names.
     if (width === 390) {
