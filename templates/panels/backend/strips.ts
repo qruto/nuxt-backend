@@ -100,7 +100,7 @@ async function withUrls(ctx: QueryCtx, strip: Doc<'strips'>) {
 }
 
 /** What a `member` function knows of its caller. */
-type Caller = { user: { id: string }, workspace: { permissions: string[] } }
+type Caller = { user: { id: string }, workspace: { permissions: readonly string[] } }
 
 /** The strips a page shows, each with its panels' URLs. */
 async function withPanels(ctx: QueryCtx & Caller, strips: Doc<'strips'>[]) {
