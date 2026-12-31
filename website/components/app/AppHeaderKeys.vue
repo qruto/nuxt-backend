@@ -5,8 +5,9 @@ import { PLAYGROUND_PAGE } from '~~/shared/page-keys'
  * The two places the header names: the docs, and the page that sets up the
  * playground on the reader's own machine. Lettering on the plate
  * (`k-flat`), not keys: they lead somewhere, a key does something. The one
- * the reader is in is underlit (`aria-current`): the playground's on its
- * page, the docs' anywhere else in them.
+ * the reader is in is sunk in the plate (`aria-current`), as the docs' tab and
+ * page under it are: the playground's on its page, the docs' anywhere else in
+ * them.
  */
 const route = useRoute()
 

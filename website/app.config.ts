@@ -143,7 +143,12 @@ export default defineAppConfig({
     separator: {
       compoundVariants: [{ orientation: 'horizontal', color: 'neutral', class: { border: 'rule-carved' } }],
     },
-    navigationMenu: { slots: { link: 'font-display text-base/5' } },
+    // The docs' tabs are places too, as the pages in the sidebar are.
+    navigationMenu: {
+      slots: { link: 'font-display text-base/5 place' },
+      compoundVariants: [{ variant: 'pill', active: true, class: { link: 'place-at' } }],
+      defaultVariants: { highlight: false },
+    },
     breadcrumb: { slots: { link: 'font-display text-base/5' } },
     // A sheet that comes from an edge of a small screen stands off it on every
     // side: a slab in its whole frame, over a page gone dark.
@@ -173,7 +178,7 @@ export default defineAppConfig({
     chatPromptSubmit: { slots: { base: 'k k-go k-xs text-(--go-ink)' } },
     contentNavigation: {
       slots: {
-        link: 'font-display text-base/5',
+        link: 'font-display text-base/5 place',
         // Docus's string, at the pixel icons' own size: 18px, three quarters
         // of their grid, is a whole number of pixels on a dense screen.
         linkLeadingIcon: 'size-4.5 mx-px',
@@ -183,8 +188,9 @@ export default defineAppConfig({
         // A name too long for its line takes a second one.
         linkTitle: 'text-clip text-pretty',
       },
-      // The page you are on sits in a milled pill.
-      compoundVariants: [{ variant: 'link', active: true, class: { link: 'slot' } }],
+      // The page you are on is sunk in the plate, and nothing runs beside it.
+      compoundVariants: [{ variant: 'link', active: true, class: { link: 'place-at' } }],
+      defaultVariants: { highlight: false },
     },
     pageLinks: { slots: { title: 'font-display text-base/5 emb-sm', link: 'font-display text-base/5', linkLeadingIcon: 'size-4.5' } },
     contentSurround: { slots: { link: 'plaque', linkTitle: 'font-display text-lg/6 emb-sm' } },

@@ -10,7 +10,11 @@ import { type PackageManager, runWith } from '~~/shared/pm'
  * wraps where it does not fit and never clips, between words, so an option
  * such as `--agents` stays whole; an address too long for a phone breaks after a slash. `large` is for a screen: lit lettering as
  * large as the text around it says, a tone lighter than a title, the cursor
- * after it, raised a hair, because small letters stand low in their line. The well is cut in whatever it stands on, the plate or the glass.
+ * after it, raised a hair, because small letters stand low in their line. From a
+ * tablet up it is one line as long as its well whichever manager is picked, so
+ * its size comes from how many letters it has (`--n`; one is 0.4em wide). What
+ * wraps starts under the command and not under its prompt. The well is cut in
+ * whatever it stands on, the plate or the glass.
  */
 const props = withDefaults(defineProps<{
   command: string | Record<PackageManager, string>
@@ -21,28 +25,30 @@ const props = withDefaults(defineProps<{
 const { pm } = usePackageManager()
 /** The command as words, each in the parts it may break between: one form, or one for each manager. */
 const forms = computed(() => (typeof props.command === 'string' ? [[undefined, props.command] as const] : Object.entries(props.command))
-  .map(([name, command]) => ({ name, words: command.split(' ').map(word => word.split(/(?<=\/)/)) })))
+  .map(([name, command]) => ({ name, n: command.length, words: command.split(' ').map(word => word.split(/(?<=\/)/)) })))
 const copied = computed(() => typeof props.command === 'string' ? runWith(pm.value, props.command) : props.command[pm.value])
 </script>
 
 <template>
   <div
-    class="slot flex max-w-full items-center justify-between gap-4 p-(--gap) [--slot-r:calc(var(--r-sm)+var(--gap))] in-[.lcd]:[--slot-r:var(--r-sm)]"
+    class="slot flex max-w-full items-center justify-between gap-4 p-(--gap) [--slot-r:calc(var(--r-sm)+var(--gap))]"
     :class="props.large
-      ? 'ps-5 [--gap:10px] [--k-h:46px] sm:ps-7 sm:[--gap:12px] sm:[--k-h:50px]'
+      ? 'ps-5 [--gap:10px] [--k-h:44px] sm:ps-6 sm:[--gap:12px] sm:[--k-h:48px]'
       : 'ps-4 [--gap:6px] [--k-h:34px]'"
   >
     <code
-      class="min-w-0 text-start wrap-anywhere"
+      class="flex min-w-0 text-start wrap-anywhere"
       :class="props.large ? 'px px-soft -translate-y-[0.045em] leading-[0.95]' : 'font-mono text-sm'"
     ><span
-      class="select-none"
+      class="pe-[0.5em] select-none"
       :class="props.large ? 'opacity-55' : 'text-(--ink-dim)'"
       aria-hidden="true"
-    >$ </span><span
+    >$</span><span><span
       v-for="form in forms"
       :key="form.name"
       :data-pm-variant="form.name"
+      :class="{ '@min-[36rem]:text-[length:calc((100cqw-7rem)/(var(--n)*0.405+1.8))]': props.large }"
+      :style="props.large ? { '--n': form.n } : undefined"
     ><template
       v-for="(word, index) in form.words"
       :key="index"
@@ -54,7 +60,7 @@ const copied = computed(() => typeof props.command === 'string' ? runWith(pm.val
       v-if="props.large"
       class="caret"
       aria-hidden="true"
-    /></code>
+    /></span></code>
     <CopyKey
       :text="copied"
       :name="props.name"

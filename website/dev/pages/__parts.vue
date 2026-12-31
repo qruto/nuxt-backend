@@ -176,7 +176,10 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
         </div>
       </section>
 
-      <section class="grid gap-4">
+      <section
+        id="chrome"
+        class="grid gap-4"
+      >
         <h2 class="stamp">
           Chrome
         </h2>
@@ -195,6 +198,21 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
             >Docs</Key>
           </span>
         </div>
+        <div class="slot dial flex h-11 items-center gap-3 px-4 [--rest:3rem]">
+          <i aria-hidden="true" /><span class="stamp">slot dial</span>
+        </div>
+        <ul class="flex gap-1">
+          <li
+            v-for="part in ['place', 'place place-at']"
+            :key="part"
+          >
+            <a
+              href="#chrome"
+              class="relative isolate block px-3 py-2 font-display text-base/5 before:absolute before:inset-0 before:-z-1 before:rounded-md"
+              :class="part === 'place' ? 'place text-(--ink-dim)' : 'place place-at text-(--ok)'"
+            >{{ part }}</a>
+          </li>
+        </ul>
         <div class="min-w-0">
           <div class="code-plate px-4 py-2 text-sm">
             <span class="stamp">code-plate</span>
@@ -387,6 +405,28 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
         <h2 class="stamp">
           The screens
         </h2>
+        <div class="lcd p-6">
+          <div class="tabbed grid">
+            <fieldset class="flex">
+              <legend class="sr-only">
+                Tabs on a well
+              </legend>
+              <label
+                v-for="(name, index) in ['tab', 'another tab']"
+                :key="name"
+                class="tab"
+              ><input
+                type="radio"
+                name="parts-tab"
+                class="sr-only"
+                :checked="index === 0"
+              >{{ name }}</label>
+            </fieldset>
+            <div class="slot rounded-ss-none! p-5">
+              tabbed: the open tab and its well are one piece
+            </div>
+          </div>
+        </div>
         <div class="grid gap-8 md:grid-cols-2">
           <div class="lcd lcd-cast grid gap-4 p-5">
             <p class="relative w-fit text-7xl leading-none">
@@ -475,8 +515,6 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
         </div>
         <span class="digit grid size-8 place-items-center text-xl font-bold">1</span>
         <span class="recede plaque p-4">Leans back as it leaves</span>
-        <span class="drift plaque p-4 [--drift:2rem]">Passes slower than the page</span>
-        <span class="headway" />
         <div class="lcd stand max-w-sm p-5">
           <p>Stands up as it comes into view, and so do its wires.</p>
           <svg
@@ -492,11 +530,11 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
               type="button"
               class="k k-lcd"
             >
-              A key of pixels
+              A key on a screen
             </button>
             <button
               type="button"
-              class="k k-lcd k-lcd-on"
+              class="k k-go"
             >
               The one to press
             </button>
@@ -516,6 +554,16 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
             class="keycap deal p-4"
             :style="{ '--nth': nth }"
           >{{ card }}</span>
+        </div>
+        <div class="scene [--after:20svh]">
+          <div class="lcd grid gap-1 p-5 text-2xl [view-timeline:--screen]">
+            <span
+              v-for="(line, nth) in ['Each line lights', 'as the reader', 'comes to it']"
+              :key="line"
+              class="px relay"
+              :style="{ '--nth': nth }"
+            >{{ line }}</span>
+          </div>
         </div>
         <span class="unit unit-float p-4">A sheet over the page</span>
         <div class="flex flex-wrap gap-3">
@@ -570,7 +618,7 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
       </section>
 
       <section class="groove bay">
-        <h2 class="rise emb font-display text-4xl">
+        <h2 class="emb font-display text-4xl">
           A section's groove, margins and heading
         </h2>
         <p>The rest of it, one item away.</p>

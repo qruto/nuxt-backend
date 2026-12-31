@@ -25,7 +25,7 @@ const agents = HOME_AGENTS.map(({ name, icon }) => ({ name, icon, href: AGENT_PR
       <a
         :href="agent.href"
         :aria-label="`Install with ${agent.name}`"
-        class="k k-name in-[.lcd]:k-lcd in-[.lcd]:[--k-r:0px]"
+        class="k tracking-normal! normal-case! [--k-fs:13px] in-[.lcd]:k-lcd"
       >
         <UIcon
           :name="agent.icon"

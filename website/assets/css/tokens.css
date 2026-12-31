@@ -32,7 +32,7 @@
   --bg:         light-dark(#f3f9f5, #101512);
   --surface:    light-dark(#ffffff, #181e1b);
   --surface-hi: light-dark(#ffffff, #212824);
-  --sink:       light-dark(#dff0e5, #0a120d);
+  --sink:       light-dark(#dff0e5, #080e0a);
   --seam:       light-dark(#add0ba, #25342b);
 
   /* Keys (the parts vocabulary builds on these): a face lit from above,
@@ -54,10 +54,10 @@
   --lit:      light-dark(#ffffff, rgb(222 255 234 / 0.28));
   --foot:     light-dark(rgb(9 74 38 / 0.13), rgb(2 12 7 / 0.20));
   --key-wall: light-dark(#b3c4ba, #1c2f24);
-  --cast:     light-dark(rgb(9 74 38 / 0.13), rgb(120 220 160 / 0.10));
-  --dent:     light-dark(rgb(9 74 38 / 0.24), rgb(2 12 7 / 0.62));
-  --lip:      light-dark(#ffffff, rgb(200 255 220 / 0.10));
-  --rim:      light-dark(rgb(9 74 38 / 0.16), rgb(170 255 205 / 0.09));
+  --cast:     light-dark(rgb(9 74 38 / 0.13), rgb(0 5 2 / 0.60));
+  --dent:     light-dark(rgb(9 74 38 / 0.24), rgb(0 5 2 / 0.90));
+  --lip:      light-dark(#ffffff, rgb(200 255 220 / 0.17));
+  --rim:      light-dark(rgb(9 74 38 / 0.18), rgb(170 255 205 / 0.13));
   /* The thin line round a face, which says where it ends: its own colour, a
      little lighter by night and a little deeper by day. The light along the top
      lies on it. */
@@ -309,11 +309,11 @@
   /* What a modal lays over the page behind it: the shade, not a flat grey. */
   --scrim: light-dark(rgb(9 74 38 / 0.38), rgb(2 12 7 / 0.62));
   --inset-1:
-    inset 0 1px 2px light-dark(rgb(9 74 38 / 0.14), rgb(2 12 7 / 0.55)),
-    inset 0 -1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.05));
+    inset 0 0 0 1px light-dark(rgb(9 74 38 / 0.11), rgb(170 255 205 / 0.09)),
+    inset 0 1px 0 light-dark(rgb(9 74 38 / 0.14), rgb(0 5 2 / 0.70));
   --inset-2:
-    inset 0 2px 4px light-dark(rgb(9 74 38 / 0.16), rgb(2 12 7 / 0.65)),
-    inset 0 -1px 0 light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.06));
+    inset 0 0 0 1px light-dark(rgb(9 74 38 / 0.14), rgb(170 255 205 / 0.11)),
+    inset 0 2px 0 light-dark(rgb(9 74 38 / 0.14), rgb(0 5 2 / 0.80));
 
   /* Glows: the bare glow is an LED (a live dot, a finding, a delivery
      outcome), -soft a resting primary control, -ring an active one.
@@ -338,23 +338,23 @@
     0 -0.8px 0.4px light-dark(rgb(255 255 255 / 0.90), rgb(255 255 255 / 0.12)),
     0 0.8px 0.4px light-dark(rgb(9 74 38 / 0.26), rgb(2 12 7 / 0.60));
   /* The parts' relief (depth.css): `engr` cuts a label. `emb` stands a title
-     on the metal: a face lit from above (`--emb-hi` to `--emb-lo`), and what
-     is under it, all in `em`, so a larger title stands higher. By day a title is
-     deep green, as the letters on the first screen are, and it casts a pale
-     tint of the same green, as they do: a dark shade under a dark letter only
-     makes the letter fatter. At night the letter is pale, so its wall is the
-     dark one: the edge along the top is the lightest, the face is in the
-     middle, and the wall is the darkest. `emb-sm` is the same in one ink, for a
-     title that carries more than letters (a rule, a link, code). */
-  --emb-ink:  light-dark(#137a40, #e2efe7);
-  --emb-hi:   light-dark(#168048, #ffffff);
-  --emb-lo:   light-dark(#0e5a31, #a9d6b9);
-  --emb-line: light-dark(#0a4a25, #2a7549);
-  --emb-wall: light-dark(#7fd3a0, #143a25);
-  --emb-cast: light-dark(rgb(9 74 38 / 0.22), rgb(2 12 7 / 0.60));
+     on the metal as a cast letter: a face lit from above (`--emb-hi` to
+     `--emb-lo`), a crisp lit rim along its top (`--emb-rim`), a dark foot where
+     it turns away (`--emb-foot`), and one short soft shade on the metal under
+     it (`--emb-cast`), all in `em`, so a larger title stands higher. The rim and
+     the foot are thin and without blur, so they draw an edge; only the shade is
+     soft. `emb-sm` is the same in one ink, for a title that carries more than
+     letters (a rule, a link, code). */
+  --emb-ink:  light-dark(#137a40, #dcebe2);
+  --emb-hi:   light-dark(#147f46, #ecf6f0);
+  --emb-lo:   light-dark(#0b5229, #9cc9ad);
+  --emb-rim:  light-dark(#62cf95, #ffffff);
+  --emb-foot: light-dark(#06361b, #23583a);
+  --emb-cast: light-dark(rgb(9 74 38 / 0.30), rgb(0 5 2 / 0.85));
   --emb-sm:
-    0 0.07em 0 var(--emb-wall),
-    0 0.12em 0.1em var(--emb-cast);
+    0 min(-0.5px, -0.03em) 0 var(--emb-rim),
+    0 max(0.5px, 0.03em) 0 var(--emb-foot),
+    0 0.09em 0.08em var(--emb-cast);
   --engr:
     0 1px 0 light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.08)),
     0 -1px 0 light-dark(rgb(9 74 38 / 0.18), rgb(2 12 7 / 0.70));
@@ -416,8 +416,8 @@
    above. They stand on every material that has its own six, because a
    property resolves its var()s where it is declared.
      --raised           a face level with its neighbours: a lit top edge and a
-                        shaded foot, a pixel each, so neither outweighs the
-                        other
+                        shaded foot, a crisp pixel each, so neither outweighs
+                        the other
      --key-shadow       the same face on a wall a pixel high, and its cast
      --key-shadow-down  the key down in the plate; the list runs in the same
                         order, so one eases into the other
@@ -425,21 +425,21 @@
    */
 :root, .lcd, .socket, .code-plate, .keycap, .k-go {
   --raised:
-    inset 0 1px 1px var(--lit),
-    inset 0 -1px 1px var(--foot);
+    inset 0 1px 0 var(--lit),
+    inset 0 -1px 0 var(--foot);
   --key-shadow:
     var(--raised),
     0 1px 0 var(--key-wall),
-    0 2px 3px var(--cast);
+    0 2px 2px var(--cast);
   --key-shadow-down:
-    inset 0 1px 1px var(--dent),
-    inset 0 -1px 1px var(--lit),
+    inset 0 1px 0 var(--dent),
+    inset 0 -1px 0 var(--lit),
     0 0 0 var(--key-wall),
-    0 1px 1px var(--lip);
+    0 1px 0 var(--lip);
   --slot:
     inset 0 0 0 1px var(--rim),
-    inset 0 2px 1px var(--dent),
-    0 1px 1px var(--lip);
+    inset 0 2px 0 var(--dent),
+    0 1px 0 var(--lip);
 }
 
 /* ── A coloured ground ──────────────────────────────────────────
@@ -471,7 +471,7 @@
   --lit: light-dark(var(--pale), color-mix(in srgb, var(--glint) 42%, transparent));
   --foot: light-dark(color-mix(in srgb, var(--shade) 34%, transparent), rgb(2 12 7 / 0.22));
   --key-wall: light-dark(color-mix(in oklab, var(--shade) 78%, #fff), color-mix(in oklab, var(--light) 26%, #04120a));
-  --cast: light-dark(color-mix(in srgb, var(--shade) 34%, transparent), color-mix(in srgb, var(--light) 14%, transparent));
+  --cast: light-dark(color-mix(in srgb, var(--shade) 34%, transparent), rgb(0 5 2 / 0.60));
   --dent: light-dark(color-mix(in srgb, var(--shade) 72%, transparent), rgb(2 12 7 / 0.75));
   --lip: light-dark(color-mix(in srgb, var(--pale) 85%, transparent), rgb(200 255 220 / 0.12));
   --rim: light-dark(color-mix(in srgb, var(--shade) 78%, transparent), color-mix(in srgb, var(--light) 18%, transparent));

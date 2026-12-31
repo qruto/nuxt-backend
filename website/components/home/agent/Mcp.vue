@@ -39,7 +39,7 @@ function decide(to: boolean | undefined) {
       <template v-if="answer === undefined">
         <button
           type="button"
-          class="k k-lcd k-lcd-on"
+          class="k k-go"
           @click="decide(true)"
         >Allow</button>
         <button

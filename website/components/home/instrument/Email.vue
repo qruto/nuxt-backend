@@ -85,7 +85,7 @@ usePlayOnce(root, { blank: () => (stops.value = READERS.map(() => 0)), play: () 
           <p class="max-w-[48ch] text-(--lcd-ink) text-pretty">
             {{ reader.body }}
           </p>
-          <span class="k k-lcd k-lcd-on mx-0.5">{{ reader.open }}</span>
+          <span class="k k-go">{{ reader.open }}</span>
         </div>
         <p
           class="text-xs leading-relaxed text-(--lcd-ink)"

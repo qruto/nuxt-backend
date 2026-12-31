@@ -5,7 +5,7 @@ import type { ContentNavigationItem } from '@nuxt/content'
 // source), changed: every control looks like what it does, and what does the
 // same looks the same. What leads somewhere is lettering (Docs, Playground,
 // the release's menu, GitHub's mark), what is written in is a well (the
-// search), and a setting is a small screen (the package manager). From lg up the
+// search), and a setting is a key (the package manager). From lg up the
 // places stand beside the logo, the search in the middle and the rest at the
 // right; below lg a drawer carries them. There is no
 // light/dark toggle: the scheme is the operating system's. The menu toggle
@@ -34,7 +34,7 @@ const early = useEarlyPress('menu', () => {
     v-model:open="menuOpen"
     mode="drawer"
     :menu="{ inset: true }"
-    :ui="{ left: 'gap-5 lg:flex-none [&>a]:flex', center: 'flex-1 max-w-md mx-auto', right: 'lg:flex-none', container: '[--k-tube:17px]' }"
+    :ui="{ left: 'gap-5 lg:flex-none [&>a]:flex', center: 'flex-1 max-w-md mx-auto', right: 'lg:flex-none' }"
     :class="{ 'flex flex-col': subNavigationMode === 'header' }"
   >
     <AppHeaderCenter />
