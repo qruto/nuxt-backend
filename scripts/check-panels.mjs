@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { local } from './lib/local-fetch.mjs'
 
 const app = resolve(process.argv[2] ?? '.')
 const origin = 'http://localhost:3000'
@@ -71,14 +72,6 @@ function sample() {
   const { status, stdout, stderr } = spawnSync('npm', ['run', 'sample'], { cwd: app, env, encoding: 'utf8' })
   if (status !== 0) throw new Error(`npm run sample failed:\n${stderr.trim()}`)
   return stdout
-}
-
-/** A request to this machine and nowhere else. */
-async function local(url, init) {
-  const { hostname } = new URL(url)
-  if (hostname !== 'localhost' && hostname !== '127.0.0.1') throw new Error(`${hostname} is not this machine`)
-  // fallow-ignore-next-line security-sinks -- a loopback address alone gets past the line above; verified 2026-12-31
-  return await fetch(url, init)
 }
 
 const cookies = new Map()
