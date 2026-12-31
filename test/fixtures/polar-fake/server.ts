@@ -1,4 +1,5 @@
 import { BILLING_WEBHOOK_PROVISION_EVENTS } from '../../../src/convex/billing/catalog'
+import { POLAR_API_VERSION } from '../../../src/convex/billing/providers/polar/version'
 import { catalogRoutes } from './api-catalog'
 import { commerceRoutes } from './api-commerce'
 import { customerRoutes } from './api-customers'
@@ -118,7 +119,7 @@ export function createPolarFake(options: FakeOptions) {
     else {
       const id = newId()
       // As `billing sync` leaves it: subscribed to the events the package reads, and here to every one the fake sends.
-      const endpoint: EndpointRecord = { id, url, secret, format: 'raw', events: [...new Set([...BILLING_WEBHOOK_PROVISION_EVENTS, ...Object.keys(EVENT_DATA)])], enabled: true, createdAt: now() }
+      const endpoint: EndpointRecord = { id, url, secret, apiVersion: POLAR_API_VERSION, format: 'raw', events: [...new Set([...BILLING_WEBHOOK_PROVISION_EVENTS, ...Object.keys(EVENT_DATA)])], enabled: true, createdAt: now() }
       state.endpoints[id] = endpoint
     }
   }
@@ -251,7 +252,12 @@ export function createPolarFake(options: FakeOptions) {
   const handle = async (request: Request): Promise<Response> => {
     const url = new URL(request.url)
     const path = url.pathname.replace(/\/+$/, '') || '/'
-    if (path.startsWith('/v1/')) return handleApi(request, url, path)
+    if (path.startsWith('/v1/')) {
+      // Every answer names the version it was made under.
+      const answer = await handleApi(request, url, path)
+      answer.headers.set('polar-version', request.headers.get('polar-version') ?? POLAR_API_VERSION)
+      return answer
+    }
     try {
       return await handleControl(request, path) ?? await handlePage(request, path) ?? json(404, { error: 'ResourceNotFound' })
     }

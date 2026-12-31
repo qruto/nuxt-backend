@@ -1,5 +1,4 @@
 import { RateLimiter } from '@convex-dev/rate-limiter'
-import { Resend } from 'resend'
 import type { FunctionReference, RegisteredAction, RegisteredMutation, RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import { admissionEmail, type AccessPhase } from '../tickets.js'
@@ -24,6 +23,7 @@ import {
 } from './rules.js'
 import { type DeclineRefs, keepDeclinesOf } from './declines.js'
 import type { Email } from '../../email/index.js'
+import { emailProvider } from '../../email/provider.js'
 import { verifyHuman } from '../../core/functions.js'
 import type { Access, AccessComponents, AccessCtx } from '../index.js'
 import { DEFAULT_LIMITS } from '../../core/rate-limit.js'
@@ -491,7 +491,7 @@ async function readCaps(limiter: CapsLimiter | undefined, ctx: Pick<AccessCtx, '
   let emails: WaitlistCaps['emails'] = null
   if (key) {
     try {
-      const usage = await new Resend(key).usage.get()
+      const usage = await (await emailProvider(key)).usage.get()
       if (!usage.error) emails = { used: usage.data.emails.daily.used, limit: usage.data.emails.daily.limit }
     }
     catch (error) {
