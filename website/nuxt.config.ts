@@ -140,11 +140,12 @@ export default defineNuxtConfig({
         // depth (2) keeps them out of "On this page".
         toc: { depth: 3 },
         highlight: {
-          // Docus's list plus two. `http` for raw request/response samples,
+          // Docus's list plus three. `http` for raw request/response samples,
           // which render as plain text without it.
           // `dotenv` so the `.env.local` samples can be fenced as what they
           // are rather than borrowing `bash`, as they do today.
-          langs: ['bash', 'diff', 'json', 'js', 'ts', 'html', 'css', 'vue', 'shell', 'mdc', 'md', 'yaml', 'http', 'dotenv'],
+          // `ini` for an `.npmrc`.
+          langs: ['bash', 'diff', 'json', 'js', 'ts', 'html', 'css', 'vue', 'shell', 'mdc', 'md', 'yaml', 'http', 'dotenv', 'ini'],
         },
       },
     },

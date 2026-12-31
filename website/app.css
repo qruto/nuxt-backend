@@ -369,6 +369,7 @@ div:has(> pre.lcd-page):not(:has(> .code-plate), .code-plate ~ *)::after {
   inset: 1px;
   border-radius: calc(var(--r) - 1px);
   background: var(--lcd-page);
+  clip-path: inset(1px 0 0 round calc(var(--r) - 1px)); /* below the light along the top */
   mask: linear-gradient(270deg, #000 2.5rem, transparent var(--copy-lane));
   pointer-events: none;
 }
