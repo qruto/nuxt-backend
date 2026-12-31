@@ -230,6 +230,13 @@ describe('component tokens', () => {
     }
   })
 
+  it('colors every checkbox, radio and progress bar from one rule on the root', () => {
+    expect(shared).toMatch(/:where\(\[data-backend\]\) \{\s*accent-color: var\(--bk-accent\);/)
+    for (const [name, css] of stylesheets) {
+      if (name !== 'core/components/shared.css') expect(css, name).not.toContain('accent-color: var(--bk-accent)')
+    }
+  })
+
   it('draws the arrow of every select once, and no component\'s rule drops it', () => {
     expect(shared).toMatch(/:where\(select:not\(\[multiple\], \[size\]\)\) \{\s*appearance: none;/)
     for (const [name, css] of stylesheets) {

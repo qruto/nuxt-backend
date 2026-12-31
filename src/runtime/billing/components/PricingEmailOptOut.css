@@ -24,7 +24,6 @@
 
   [data-pricing='email-opt-out-box'] {
     margin: 0;
-    accent-color: var(--bk-accent);
   }
 
   [data-pricing='email-opt-out-box']:focus-visible {

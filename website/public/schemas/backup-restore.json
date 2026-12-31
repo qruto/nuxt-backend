@@ -122,7 +122,7 @@
           ]
         },
         "stoppedWorkflows": {
-          "description": "The workflows of the copy that can't go on in this deployment, because the copy is another one's; `null` when the app was not asked.",
+          "description": "The workflows of the copy that can't go on in this deployment, because the copy is another one's or the app no longer has their functions; `null` when the app was not asked.",
           "anyOf": [
             {
               "type": "array",

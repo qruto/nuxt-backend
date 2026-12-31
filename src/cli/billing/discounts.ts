@@ -379,6 +379,7 @@ function reportLeftKeys(catalog: Catalog, managed: HeldDiscount[], log: SyncLogE
 /** Create a discount the provider has none of for its key; on a dry run, only say so. */
 async function createDiscount(key: string, terms: DiscountTerms, { provider, dryRun, log }: DiscountSyncContext): Promise<HeldDiscount | undefined> {
   if (dryRun) {
+    await provider.discounts.check?.(undefined, { key, ...terms })
     log.push({ action: 'would-create', kind: 'discount', key })
     return undefined
   }
@@ -407,12 +408,14 @@ async function updateDiscount(key: string, existing: HeldDiscount, wanted: Disco
     if (drift.length === 0) log.push({ action: 'exists', kind: 'discount', key, id: existing.id })
     return existing
   }
+  const write = { id: existing.id, key, ...patch }
   if (dryRun) {
+    await provider.discounts.check?.(existing, write)
     log.push({ action: 'would-update', kind: 'discount', key, id: existing.id, note: fields.join(', ') })
     return existing
   }
   // Stripe and Creem answer a new discount for most changes: the id the app applies changes with it.
-  const updated = await provider.discounts.upsert({ id: existing.id, key, ...patch })
+  const updated = await provider.discounts.upsert(write)
   log.push({ action: 'updated', kind: 'discount', key, id: updated.id, note: fields.join(', ') })
   return updated
 }

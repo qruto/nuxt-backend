@@ -67,7 +67,6 @@
   [data-upload='progress'] {
     flex: 1;
     min-width: 6rem;
-    accent-color: var(--bk-accent);
   }
 
   [data-upload='status'] {

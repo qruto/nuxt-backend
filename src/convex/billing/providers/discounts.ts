@@ -1,4 +1,4 @@
-import type { DiscountTerms } from './objects.js'
+import type { DiscountTerms, DiscountWrite, HeldDiscount } from './objects.js'
 
 // What the discounts of the adapters that hold them as one object each
 // share (Stripe, Dodo, Creem).
@@ -23,8 +23,15 @@ export const REDEEMED_BEFORE = 'redeemed_before'
 /** The cap a discount that takes another's place has left, refused where none is. */
 export function capLeft(key: string, cap: number | null, redeemed: number): number | null {
   if (cap === null) return null
-  if (cap <= redeemed) throw new TypeError(`[nuxt-backend] billing sync: discount '${key}' was redeemed ${redeemed} times, as often as its \`maxRedemptions\` allows: retire it, or raise the cap.`)
+  if (cap <= redeemed) throw new TypeError(`[nuxt-backend] billing sync: discount '${key}' was redeemed ${redeemed === 1 ? 'once' : `${redeemed} times`}, and its \`maxRedemptions\` is ${cap}: raise the cap, or retire it.`)
   return cap - redeemed
+}
+
+/** What a dry run asks of an adapter whose `movesOf` says when a change takes a new discount: whether the cap has any left for it. */
+export const checkCap = (movesOf: (held: HeldDiscount, discount: DiscountWrite) => { terms: DiscountTerms, anew: boolean }) => async (held: HeldDiscount | undefined, discount: DiscountWrite): Promise<void> => {
+  if (!held) return
+  const { terms, anew } = movesOf(held, discount)
+  if (anew) capLeft(discount.key, terms.maxRedemptions, held.redemptions)
 }
 
 /** A date as an ISO string, `null` for none. */

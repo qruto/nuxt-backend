@@ -40,7 +40,6 @@
 
   [data-pricing='interval-input'] {
     margin: 0;
-    accent-color: var(--bk-accent);
   }
 
   [data-pricing='interval-savings'] {

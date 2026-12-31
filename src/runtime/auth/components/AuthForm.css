@@ -18,6 +18,7 @@
     flex-direction: column;
     gap: 0.9rem;
     max-width: 24rem;
+    accent-color: var(--auth-accent);
     color: var(--auth-ink);
   }
 

@@ -87,10 +87,6 @@
     gap: 0.55rem;
   }
 
-  [data-connect='permission-input'] {
-    accent-color: var(--bk-accent);
-  }
-
   [data-connect='actions'] {
     display: flex;
     flex-wrap: wrap;

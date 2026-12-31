@@ -28,7 +28,6 @@
   [data-preferences='topic-input'] {
     inline-size: 1rem;
     block-size: 1rem;
-    accent-color: var(--bk-accent);
   }
 
   [data-preferences='topic-input']:focus-visible {
@@ -112,7 +111,6 @@
   [data-preferences='channel-input'] {
     inline-size: 1rem;
     block-size: 1rem;
-    accent-color: var(--bk-accent);
   }
 
   [data-preferences='channel-input']:focus-visible {

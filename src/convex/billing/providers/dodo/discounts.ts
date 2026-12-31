@@ -111,11 +111,15 @@ export function dodoDiscounts({ call, list, products }: { call: ProviderCall, li
   const remove = async (discountId: string): Promise<void> => {
     await call('discount removal', { method: 'DELETE', path: `discounts/${id(discountId)}` })
   }
+  /** The products say how long a payment lasts, for a discount of so many months alone. */
+  const soldFor = async ({ months, productIds }: Partial<DiscountTerms>): Promise<ProviderProduct[]> => months || productIds ? await products() : []
   return {
     list,
+    check: async (held, { id: _id, key, metadata: _tags, ...asked }) => {
+      bodyOf(key, { ...NO_TERMS, ...held, ...asked }, await soldFor(asked))
+    },
     upsert: async ({ id: discountId, key, metadata: _tags, ...asked }) => {
-      // The products say how long a payment lasts, for a discount of so many months alone.
-      const sold = asked.months || asked.productIds ? await products() : []
+      const sold = await soldFor(asked)
       if (!discountId) {
         const terms = { ...NO_TERMS, ...asked }
         return read('discount creation', await call('discount creation', { method: 'POST', path: 'discounts', body: { ...bodyOf(key, terms, sold), code: terms.code ?? randomCode(), preserve_on_plan_change: true } }))

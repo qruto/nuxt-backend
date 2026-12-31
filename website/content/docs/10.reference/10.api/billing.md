@@ -292,6 +292,7 @@ interface BillingProvider {
   discounts: {
     list: () => Promise<HeldDiscount[]>
     upsert: (discount: DiscountWrite) => Promise<HeldDiscount>
+    check?: (held: HeldDiscount | undefined, discount: DiscountWrite) => Promise<void>
     remove: (discountId: string) => Promise<void>
     retire?: (discount: HeldDiscount) => Promise<void>
     missing?: readonly ('startsAt' | 'perCustomer')[]

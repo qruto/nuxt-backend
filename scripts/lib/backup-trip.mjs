@@ -104,7 +104,7 @@ export async function backupTrip({ app, env, owner, strip, expect, until, auth, 
   await convex('run', '--component', 'backend', 'signingKeys:retire', JSON.stringify({ keyVersion: Number.MAX_SAFE_INTEGER }))
   await signIn(MEMBER)
   expect('the deployment signs sessions under its own secret', Boolean(await token()))
-  const foreign = await backup('restore', 'rows.zip.age')
+  const foreign = await backup('restore', 'rows.zip.age', '--no-safety-copy')
   expect('another deployment\'s copy restores', foreign.ok, foreign)
   await signIn(MEMBER)
   expect('and people sign in, although its signing key can\'t be read here', Boolean(await token()))

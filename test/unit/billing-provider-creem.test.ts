@@ -1051,6 +1051,15 @@ describe('creem, the catalog\'s discounts', () => {
     // Its cap used up, it is refused with the old one still there.
     await expect(adapter.discounts.upsert({ id: 'dis_4', key: 'beta30', maxRedemptions: 100 })).rejects.toThrow('redeemed 125 times')
     expect(await adapter.discounts.list()).toMatchObject([{ id: 'dis_4' }])
+    // A dry run asks the same first, and writes nothing. A name changes in place, whatever is left.
+    const [used] = await adapter.discounts.list()
+    const written = writesOf(sent).length
+    await expect(adapter.discounts.check!(used, { id: 'dis_4', key: 'beta30', maxRedemptions: 125 })).rejects.toThrow('redeemed 125 times, and its `maxRedemptions` is 125')
+    await expect(adapter.discounts.check!({ ...used!, redemptions: 1 }, { id: 'dis_4', key: 'beta30', maxRedemptions: 1 })).rejects.toThrow('redeemed once, and its')
+    await adapter.discounts.check!(used, { id: 'dis_4', key: 'beta30', maxRedemptions: 126 })
+    await adapter.discounts.check!({ ...used!, maxRedemptions: 125 }, { id: 'dis_4', key: 'beta30', name: 'Beta' })
+    await adapter.discounts.check!(undefined, beta)
+    expect(writesOf(sent)).toHaveLength(written)
     await expect(adapter.discounts.upsert({ id: 'dis_1', key: 'beta30', name: 'Gone' })).rejects.toMatchObject({ statusCode: 404 })
   })
 

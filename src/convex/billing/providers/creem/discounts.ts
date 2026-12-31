@@ -1,6 +1,6 @@
-import { capLeft, changedFields, durationOf, isoDate, NO_TERMS, readDuration, REDEEMED_BEFORE } from '../discounts.js'
+import { capLeft, changedFields, checkCap, durationOf, isoDate, NO_TERMS, readDuration, REDEEMED_BEFORE } from '../discounts.js'
 import { num, pathSegment as id, type ProviderCall, str, strs } from '../http.js'
-import type { DiscountTerms, HeldDiscount } from '../objects.js'
+import type { DiscountTerms, DiscountWrite, HeldDiscount } from '../objects.js'
 import { type BillingProvider, MANAGED_BY } from '../provider.js'
 import { BillingHttpError, ProviderAnswerError } from '../types.js'
 import { creemTime } from './read.js'
@@ -83,6 +83,13 @@ function bodyOf(key: string, terms: DiscountTerms): Raw {
   }
 }
 
+/** What a write moves of a discount held at Creem: its name, and what only a new discount can have. */
+function movesOf(held: HeldDiscount, { id: _id, key, metadata: _tags, ...asked }: DiscountWrite): { terms: DiscountTerms, name: unknown, anew: boolean } {
+  const terms: DiscountTerms = { ...held, ...asked }
+  const { name, ...changed } = changedFields({ ...bodyOf(key, terms), code: terms.code }, { ...bodyOf(key, held), code: held.code })
+  return { terms, name, anew: Object.keys(changed).length > 0 }
+}
+
 /** The discounts of the Creem adapter. */
 export function creemDiscounts({ call, list }: { call: ProviderCall, list: () => Promise<HeldDiscount[]> }): BillingProvider['discounts'] {
   const remove = async (discountId: string): Promise<void> => {
@@ -110,13 +117,14 @@ export function creemDiscounts({ call, list }: { call: ProviderCall, list: () =>
   }
   return {
     list,
-    upsert: async ({ id: discountId, key, metadata: _tags, ...asked }) => {
-      const held = discountId ? (await list()).find(discount => discount.id === discountId) : undefined
-      if (discountId && !held) throw new BillingHttpError('creem', 'discount write', 404)
-      const terms: DiscountTerms = { ...NO_TERMS, ...held, ...asked }
-      if (!held) return create(key, terms, 0)
-      const { name, ...changed } = changedFields({ ...bodyOf(key, terms), code: terms.code }, { ...bodyOf(key, held), code: held.code })
-      if (Object.keys(changed).length > 0) return replace(held, key, terms)
+    check: checkCap(movesOf),
+    upsert: async (discount) => {
+      const { id: discountId, key, metadata: _tags, ...asked } = discount
+      if (!discountId) return create(key, { ...NO_TERMS, ...asked }, 0)
+      const held = (await list()).find(each => each.id === discountId)
+      if (!held) throw new BillingHttpError('creem', 'discount write', 404)
+      const { terms, name, anew } = movesOf(held, discount)
+      if (anew) return replace(held, key, terms)
       return name === undefined ? held : write({ external_id: externalIdOf(key, held.code, Number(held.metadata[REDEEMED_BEFORE] ?? 0)), name })
     },
     remove,

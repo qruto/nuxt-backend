@@ -9,6 +9,7 @@ import { main } from '../../src/cli/main'
 import { encryptFile, readPublicKeys } from '../../src/cli/backup/keys'
 import type { Envelope } from '../../src/cli/contract'
 import type { BackupCreateReport } from '../../src/cli/backup/command'
+import { LOST_RUNS } from '../../src/cli/backup/resume'
 import type { BackupRestoreReport } from '../../src/cli/backup/restore'
 import type { BackupInitReport } from '../../src/cli/backup/workflow'
 import { ConvexCliError, runConvex } from '#hub/convex-cli'
@@ -33,8 +34,8 @@ const piet = { _id: 'u2', email: 'piet@example.test' }
 
 let rootDir: string
 let temporary: string
-/** Uploads by their path in a copy: the app's own, and those the package's component keeps. And the handle of each function it has, by name; none when the app was never deployed there. */
-let deployment: { data: Data, uploads: Record<string, string>, functions?: Record<string, string> }
+/** Uploads by their path in a copy: the app's own, and those the package's component keeps. And the handle of each function it has, by name; none when the app was never deployed there. And what each pool waits for in vain. */
+let deployment: { data: Data, uploads: Record<string, string>, functions?: Record<string, string>, lost?: Record<string, unknown[]> }
 const UPLOADS = { '_storage/f1.txt': 'a drawing', '_components/backend/_storage/f2.txt': 'an avatar' }
 /** Every ZIP the stand-in saw, to look for one left behind. */
 let zips: string[]
@@ -70,6 +71,13 @@ async function convex(_rootDir: string, args: string[]): Promise<{ stdout: strin
     replaceAll(readFileSync(args.at(-1)!))
   }
   else if (args.includes('signingKeys:retire')) deployment.data[KEYS] = []
+  else if (args.at(-1)!.includes('query(\'jwks\')')) return { stdout: JSON.stringify((deployment.data[KEYS] ?? []).map(key => key._id)), stderr: '' }
+  else if (args.at(-1) === LOST_RUNS) {
+    const lost = deployment.lost?.[args[args.indexOf('--component') + 1]!]
+    if (!lost) throw new Error('convex run timed out after 30s')
+    return { stdout: JSON.stringify(lost), stderr: '' }
+  }
+  else if (args.includes('complete:complete')) return { stdout: 'null', stderr: '' }
   else if (args.includes('lib:kick')) {
     if (args.at(-1)!.includes('gone')) throw new Error('convex run exited with code 1')
   }
@@ -130,7 +138,7 @@ async function encryptedAs(file: string, plain: Buffer): Promise<void> {
 }
 
 /** What the Convex CLI was run with, a ZIP's path left out. */
-const ran = () => vi.mocked(runConvex).mock.calls.map(([, args]) => args.filter(arg => !arg.endsWith('.zip')).join(' '))
+const ran = () => vi.mocked(runConvex).mock.calls.map(([, args]) => args.filter(arg => !arg.endsWith('.zip')).join(' ').replace(/(--inline-query) [\s\S]+/, '$1'))
 
 async function backup<Data>(...args: string[]): Promise<Envelope<Data>> {
   stdout = []
@@ -435,7 +443,7 @@ describe('backup restore', () => {
     const { ok, next } = await backup<BackupRestoreReport>('restore', 'queues.zip.age', '--no-safety-copy')
     const kick = (name: string, component = 'workflow/workpool') => `run --component ${component}/batchWorker lib:kick {"name":"${name}"}`
     // The app had stopped one itself. The workpool first puts its own functions in its queue's row again.
-    expect(ran()).toEqual(['import --replace-all -y', 'run --component counts worker:pingWorker {}', kick('ops', 'counts'), 'run --component workflow/workpool loop:main {}', kick('main'), kick('gone'), kick('mail'), 'run backend:resumeAfterRestore {"workflows":[]}'])
+    expect(ran()).toEqual(['run --component backend --inline-query', 'import --replace-all -y', 'run --component counts worker:pingWorker {}', kick('ops', 'counts'), 'run --component workflow/workpool loop:main {}', kick('main'), kick('gone'), kick('mail'), 'run backend:resumeAfterRestore {"workflows":[]}'])
     // One that does not start fails nothing: the data is back.
     expect(ok).toBe(true)
     expect(stderr.join('\n')).toContain('started 3 job queues again. In another deployment than the copy\'s, 2 of them run only once the next job is added')
@@ -463,7 +471,31 @@ describe('backup restore', () => {
     deployment.functions = { 'exports:ready': 'function://elsewhere' }
     const elsewhere = await backup<BackupRestoreReport>('restore', 'flows.zip.age', '--no-safety-copy')
     expect(elsewhere.data.stoppedWorkflows).toEqual([{ name: 'exports:ready', runs: 2 }, { name: 'mails:drip', runs: 1 }])
-    expect(stderr.join('\n')).toContain('exports:ready (2), mails:drip (1). Start again the ones you still need.')
+    expect(stderr.join('\n')).toContain('can\'t go on in another deployment than the copy\'s: exports:ready (2). Start again the ones you still need.')
+    expect(stderr.join('\n')).toContain('can\'t go on, because this deployment has no such functions: mails:drip (1).')
+  })
+
+  it('ends what was running when the copy was made, which would keep its place in its pool for a week', async () => {
+    const pool = (running: string[]) => [{ _id: 'state', running: running.map(workId => ({ workId })) }]
+    Object.assign(deployment.data, {
+      '_components/backend/_components/workflow/_components/workpool/internalState': pool(['a', 'b']),
+      '_components/backend/_components/outgoingPool/internalState': pool(['c']),
+      '_components/backend/_components/planStarts/internalState': pool([]),
+      '_components/resend/_components/emailWorkpool/internalState': pool(['d']),
+    })
+    await backup('create', '--out', 'running.zip.age')
+    vi.mocked(runConvex).mockClear()
+    // Of the workflows' two, one still runs. The third pool does not answer.
+    const ended = { workId: 'a', attempt: 0, runResult: { kind: 'failed', error: 'over' } }
+    deployment.lost = { 'backend/workflow/workpool': [ended], 'backend/outgoingPool': [] }
+    const { ok } = await backup<BackupRestoreReport>('restore', 'running.zip.age')
+    const [complete, ...others] = ran().filter(line => line.includes('complete:complete'))
+    expect(complete).toBe(`run --component backend/workflow/workpool complete:complete ${JSON.stringify({ jobs: [ended] })}`)
+    expect(others).toEqual([])
+    expect(ran().filter(line => line.endsWith('--inline-query'))).toHaveLength(3)
+    expect(ok).toBe(true)
+    expect(stderr.join('\n')).toContain('1 background call was running when the copy was made')
+    expect(stderr.join('\n')).toContain('what resend/emailWorkpool was running when the copy was made may keep its place there for a week')
   })
 
   it('leaves the command to run when the app does not answer after the import', async () => {
@@ -502,13 +534,16 @@ describe('backup restore', () => {
     expect(ran()).toEqual([])
   })
 
-  it('drops the signing keys of another deployment, which this one cannot read', async () => {
+  it.each([
+    ['with the copy it makes first', [], []],
+    ['without one', ['--no-safety-copy'], null],
+  ])('drops the signing keys of another deployment, which this one cannot read, %s', async (_how, flags, returned) => {
     deployment.data = { [USERS]: [{ _id: 'other' }], [KEYS]: [{ _id: 'k9' }] }
-    const { data } = await backup<BackupRestoreReport>('restore', copy)
+    const { data } = await backup<BackupRestoreReport>('restore', copy, ...flags)
     expect(ran().at(-1)).toBe(`run --component backend signingKeys:retire {"keyVersion":${Number.MAX_SAFE_INTEGER}}`)
     expect(deployment.data[KEYS]).toEqual([])
     // No account in common: these are not accounts someone deleted.
-    expect(data.returned).toEqual([])
+    expect(data.returned).toEqual(returned)
   })
 
   it('writes production with --prod --yes alone, and sends the seller to the provider', async () => {
