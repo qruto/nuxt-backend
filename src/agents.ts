@@ -1,7 +1,6 @@
 /**
  * The files `nuxt-backend init` writes for coding agents: a section of
- * `AGENTS.md` (read by Codex, Cursor, Copilot, Claude Code through
- * `@AGENTS.md`, and most others), the developer MCP server in `.mcp.json`,
+ * `AGENTS.md` (read by Codex, Cursor, Copilot, Claude Code and most others), the developer MCP server in `.mcp.json`,
  * and a copy of the agent skills the package ships in `.agents/skills/`.
  * The section names the installed version and points at those skills inside
  * the package, so an agent reads guidance for exactly that version. The
@@ -9,6 +8,7 @@
  */
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
+import { detectAgent } from 'std-env'
 import { packageDir, packageVersion } from './dirs'
 import { finding, type PreflightFinding } from './diagnostics/findings'
 import { CORE_SKILL, RETIRED_SKILLS, TASK_SKILLS } from './guidance/skills'
@@ -32,6 +32,9 @@ export const PROJECT_SKILLS = '.agents/skills'
 
 /** Claude Code reads its own folder, where `init` links each skill when the project uses Claude Code. */
 const CLAUDE_SKILLS = '.claude/skills'
+
+/** The files Claude Code reads instead of AGENTS.md when a project has one, unless that file imports it. */
+const CLAUDE_FILES = ['CLAUDE.md', '.claude/CLAUDE.md', 'CLAUDE.local.md']
 
 /** `words` as Markdown list-item lines of at most `width` columns, continued under a two-space indent. */
 function wrapItem(words: string, width = 100): string {
@@ -394,17 +397,38 @@ function projectSkills(rootDir: string): ProjectSkills {
   return { source, shipped, missing, differ, retired, unknown, claudeDiffer, managed }
 }
 
+/** Whether the project uses Claude Code: its folder or one of its files is there, or Claude Code runs this command. */
+function usesClaudeCode(rootDir: string): boolean {
+  return ['.claude', ...CLAUDE_FILES].some(path => existsSync(join(rootDir, path))) || Boolean(detectAgent().name?.startsWith('claude'))
+}
+
 /**
- * In a project that uses Claude Code (a `.claude/` folder or a `CLAUDE.md`),
- * link each of `names` from `.claude/skills` to its copy in `.agents/skills`,
- * as the skills CLI links it, or copy it there when the link can't be made.
- * An entry already there is left alone, except the copies in `refresh`,
+ * What to say when Claude Code reads a file of its own instead of
+ * AGENTS.md, and that file neither imports AGENTS.md nor is a link to it.
+ * The file is the person's: `init` never edits it.
+ */
+function claudeFileMessage(rootDir: string): string | undefined {
+  const own = CLAUDE_FILES.filter(path => existsSync(join(rootDir, path)))
+  const readsBoth = own.some((path) => {
+    const text = readFileSync(join(rootDir, path), 'utf8')
+    return /@\S*AGENTS\.md/.test(text) || text.includes(AGENTS_START)
+  })
+  if (!own[0] || readsBoth) return undefined
+  const line = own[0] === '.claude/CLAUDE.md' ? '@../AGENTS.md' : '@AGENTS.md'
+  return `Claude Code reads ${own[0]} instead of AGENTS.md. Add a line with \`${line}\` to it, and it reads both`
+}
+
+/**
+ * In a project that uses Claude Code (`usesClaudeCode`), link each of
+ * `names` from `.claude/skills` to its copy in `.agents/skills`, as the
+ * skills CLI links it, or copy it there when the link can't be made. An
+ * entry already there is left alone, except the copies in `refresh`,
  * which become the shipped skill. Returns the names it linked or copied, and
  * the ones it refreshed.
  */
 function linkClaudeSkills(rootDir: string, source: string, names: string[], refresh: string[]): { linked: string[], refreshed: string[] } {
   const done = { linked: [] as string[], refreshed: [] as string[] }
-  if (!existsSync(join(rootDir, '.claude')) && !existsSync(join(rootDir, 'CLAUDE.md'))) return done
+  if (!usesClaudeCode(rootDir)) return done
   for (const name of names) {
     const link = join(rootDir, CLAUDE_SKILLS, name)
     const target = join(rootDir, PROJECT_SKILLS, name)
@@ -535,12 +559,8 @@ export function writeAgentFiles(rootDir: string, { force = false, version }: { f
   const skills = applyAgentSkills(rootDir, force)
   messages.push(...skills.messages)
 
-  // Claude Code reads CLAUDE.md, and follows AGENTS.md only when CLAUDE.md
-  // imports it. Say so; never edit the user's CLAUDE.md.
-  const claude = readIfExists(join(rootDir, 'CLAUDE.md'))
-  if (claude !== undefined && !claude.includes('AGENTS.md')) {
-    messages.push('CLAUDE.md does not mention AGENTS.md. Add a line with `@AGENTS.md` so Claude Code reads it too')
-  }
+  const claude = claudeFileMessage(rootDir)
+  if (claude) messages.push(claude)
   return { agentsMd: agents.action, mcpJson: mcp.action, skills: skills.report, messages }
 }
 

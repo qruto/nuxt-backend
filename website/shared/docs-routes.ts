@@ -709,6 +709,7 @@ export const DOCS_ALIASES: Record<string, string> = {
   '/docs/changelog': '/docs/operate/releases/changelog',
   '/changelog': '/docs/operate/releases/changelog',
   '/docs/stability': '/docs/operate/releases/stability',
+  '/privacy': '/docs/operate/releases/site-privacy',
   '/docs/tutorial': '/docs/start/tutorial',
   '/docs/compliance': '/docs/ship/compliance',
 }

@@ -208,8 +208,8 @@
     {
       "ask": "Tell a function a component lacks from a deployment that did not answer: `convex function-spec --component <path>`, or a distinct exit code or JSON error from `convex run --component` for a missing function",
       "owner": "get-convex/convex-js",
-      "blocks": "UPG (`nuxt-backend upgrade` says a deployment runs an older backend, and to push it first)",
-      "fallback": "The upgrade reads the end of `convex run`'s error output, which is the component's function list the CLI prints after \"Could not find function\""
+      "blocks": "CLI (a command says a deployment runs an older backend, and to push it first)",
+      "fallback": "src/convex-cli.ts looks for \"Could not find function\" in `convex run`'s error output"
     },
     {
       "ask": "Publish @vercel/firewall with npm provenance again: 1.2.3 to 1.2.6 carry none, where 1.2.2 and earlier did, so pnpm's trust policy refuses them",
@@ -227,7 +227,7 @@
       "ask": "Let the Nuxt modules of @vercel/analytics and @vercel/speed-insights take options (an `enabled` flag, or skipping their script off Vercel): today each always injects it, a debug script from the CDN in dev and a `/_vercel/…` path no other host serves",
       "owner": "vercel/analytics",
       "blocks": "SITE",
-      "fallback": "website/nuxt.config.ts installs both modules in a Vercel build only (website/shared/vercel.ts)"
+      "fallback": "website/nuxt.config.ts installs the module it uses in a Vercel build only (website/shared/vercel.ts)"
     },
     {
       "ask": "Let the assistant's system prompt follow the MCP server it is pointed at, or take extra instructions from `docus.assistant`: it names only `list-pages` and `get-page`, whatever tools the server offers",
