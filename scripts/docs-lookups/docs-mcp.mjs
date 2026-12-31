@@ -4,8 +4,7 @@
  * env variable as the env table states it, every composable as the
  * composables table states it, and every component with its section on its
  * family page. Each record is built by the same function the reference page
- * renders, so a tool never says something the page does not. The rename map
- * `get-upgrade-guide` reads is the core skill's own `references/renames.json`.
+ * renders, so a tool never says something the page does not.
  */
 import { BACKEND_ENV } from '../../src/convex/core/env-registry.ts'
 import { DOCS_MCP_TOOLS } from '../../website/shared/docs-mcp.ts'

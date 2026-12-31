@@ -66,7 +66,7 @@ export default defineNuxtModule<ModuleOptions>({
   // `npx nuxt module add nuxt-backend` is the whole install: its `nuxt
   // prepare` calls onInstall once, and at an interactive terminal it sets the
   // project up as `npx nuxt-backend init` does, installing `convex` too. On a
-  // newer version than the app recorded, onUpgrade says what `upgrade` does.
+  // newer version than the app recorded, onUpgrade says what to run.
   // Nuxt records the version in the app's `.nuxtrc` (`setups.nuxt-backend`)
   // for any module that declares either hook, so only a published build
   // declares them: run from source, in this repository's own prepare, there
