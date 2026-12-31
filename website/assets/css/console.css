@@ -296,7 +296,7 @@
   overflow: clip;
   border: var(--bank-rim, 1px) solid var(--seam);
   border-radius: var(--bank-r, var(--r-sm));
-  background: var(--seam);
+  background: var(--bank-line, var(--seam));
 
   & > :not(.k) {
     background: var(--key-face);
@@ -668,7 +668,9 @@
 
 /* A device drawn as a block of code is (`lcd-page`): one line a pixel wide round
    its pieces and one between them, in their own colour, and no light, shade or
-   second line beside it. At night it still lights the page round it. */
+   second line beside it. At night it still lights the page round it, and the
+   line between two keys is deeper than the keys: in the frame's own shade it
+   would be as light as their faces, and gone. */
 @utility socket-line {
   --socket: 1px;
   --socket-split: 1px;
@@ -677,6 +679,7 @@
   --socket-relief: 0 0 26px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 7%, transparent));
   --lcd-relief: 0 0 #0000;
   --bank-rim: 0px;
+  --bank-line: light-dark(var(--seam), color-mix(in oklab, var(--light) 9%, #07100b));
   --bank-relief: 0 0 #0000;
 }
 
