@@ -21,7 +21,8 @@
   @media (width >= 40rem) { --top: 9dvh; }
 }
 
-body:has(> .search-screen) .search-field { visibility: hidden; }
+/* Clear, not hidden: the focus comes back to it as the dialog goes. */
+body:has(> .search-screen) .search-field { opacity: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   .search-screen[data-state='open'] { animation: search-in 300ms var(--ease-out); }
