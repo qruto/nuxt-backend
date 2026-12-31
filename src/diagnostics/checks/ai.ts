@@ -19,11 +19,16 @@ const CONVEX_GATEWAY_PROVIDER = '@convex-dev/ai-sdk-provider'
 const keyFix = (flag: string): string => flag ? GATEWAY_KEY_FIX.prod : GATEWAY_KEY_FIX.dev
 
 /** Whether routes may send some model through the Convex AI Gateway: ones doctor cannot read may. */
-export const routesNameConvex = (routes: Readonly<Record<string, readonly NamedGateway[]>> | 'unread' | undefined): boolean =>
+const routesNameConvex = (routes: Readonly<Record<string, readonly NamedGateway[]>> | 'unread' | undefined): boolean =>
   routes === 'unread' || Object.values(routes ?? {}).some(order => order.includes('convex'))
 
 /** Whether an order may send calls through the Convex AI Gateway: the default one, one doctor cannot read, or one that names it. */
-export const namesConvex = (order: readonly NamedGateway[] | 'unread' | undefined): boolean => order === undefined || order === 'unread' || order.includes('convex')
+const namesConvex = (order: readonly NamedGateway[] | 'unread' | undefined): boolean => order === undefined || order === 'unread' || order.includes('convex')
+
+/** Whether the app's model calls may go through the Convex AI Gateway, which bills the Convex team in dollars. */
+export function usesConvexGateway(rootDir: string): boolean {
+  return convexGatewayProviderInstalled(rootDir) && (namesConvex(chosenGateways(rootDir)) || routesNameConvex(chosenRoutes(rootDir)))
+}
 
 /** The spending limit the Convex AI Gateway counts against, and how to set it. */
 const SPENDING_LIMIT = 'Cap its spend with `npx convex deployment usage-limits set` (the `aiGatewayCostDollars` limit).'

@@ -171,7 +171,8 @@
             "environment",
             "gate",
             "protection-secret",
-            "site-url"
+            "site-url",
+            "usage-warnings"
           ]
         },
         "capability": {

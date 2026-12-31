@@ -445,14 +445,15 @@ describe('production\'s usage alerts', () => {
     expect(usageAlertsFinding([limit({})], { convexGateway: false })).toMatchObject({ id: 'monitoring-usage-alerts', status: 'pass' })
     const gateway = usageAlertsFinding([limit({})], { convexGateway: true })
     expect(gateway).toMatchObject({ status: 'warn' })
-    expect(gateway.fixHint).toBe('npx convex deployment usage-limits set --prod --metric aiGatewayCostDollars --window month --type warning --limit <dollars>')
+    expect(gateway.fixHint).toBe('npx nuxt-backend deploy sets it, or with your own numbers: npx convex deployment usage-limits set --prod --metric aiGatewayCostDollars --window day --type warning --limit 20')
     expect(usageAlertsFinding([limit({}), limit({ metric: 'aiGatewayCostDollars', window: 'day' })], { convexGateway: true })).toMatchObject({ status: 'pass' })
   })
 
   it('warns without one: a disable limit, or one switched off, tells nobody first', () => {
     const finding = usageAlertsFinding([limit({ limitType: 'disable' }), limit({ enabled: false })], { convexGateway: false })
     expect(finding).toMatchObject({ status: 'warn' })
-    expect(finding.fixHint).toContain('--metric functionCalls --window month --type warning')
+    expect(finding.message).toContain('functionCalls or databaseIoGb or dataEgressGb')
+    expect(finding.fixHint).toContain('--metric functionCalls --window day --type warning --limit 1000000')
   })
 
   it('warns while a limit is past, and passes when the limits cannot be read', () => {
