@@ -12,8 +12,10 @@ the rules every change follows. Commands that write production run only when the
 ## Test and lint
 
 - `backendTest(schema, modules)` from `nuxt-backend/test` builds the app in
-  `convex-test`; `asUser(t, { role, workspace, agent })` signs a caller in with real claims and a
-  personal workspace; `t.upload()`, `drain(t, vi)`, `seedBilling`, `stubStorage()` beside it.
+  `convex-test`; `asUser(t, { email, role, workspace, workspaceRole })` signs a caller in with real
+  claims and a personal workspace; `t.upload()`, `drain(t, vi)`, `seedBilling`, `stubStorage()` beside it.
+- Install first: `npm install -D vitest convex-test @edge-runtime/vm` for functions (environment
+  `edge-runtime`), `@nuxt/test-utils @vue/test-utils happy-dom` for pages (environment `nuxt`).
 - `plugins: [backendVitest()]` from `nuxt-backend/test-utils` in each Vitest project: it lets
   `nuxt-backend/test` run from the installed package. Page tests: `mockBackend()` beside it.
 - `backendEslint()` from `nuxt-backend/eslint` applies Convex's lint rules to `backend/`:
@@ -28,10 +30,10 @@ npx nuxt-backend deploy --build
 ```
 
 with a production deploy key, `CONVEX_DEPLOY_KEY`, in the host's environment (the user makes it in
-the Convex dashboard). Each build pushes `backend/`, builds the app against it and runs the package's
-data migrations. Plain `npx convex deploy --cmd …` works too, but runs no migrations: follow it with
-`npx nuxt-backend upgrade --prod --yes` after a package update.
+the Convex dashboard). Each build pushes `backend/` and builds the app against it. Plain
+`npx convex deploy --cmd …` works too, once `AUTH_SECRET` and `SITE_URL` are set.
 
+- **In git:** `backend/_generated/`. The app imports its API from it, so a build without it fails.
 - **On the host:** `CONVEX_DEPLOY_KEY`. The build sets `NUXT_PUBLIC_BACKEND_URL`;
   `NUXT_PUBLIC_BACKEND_SITE_URL` is for a custom domain or a self-hosted deployment.
 - **On the deployment:** `AUTH_SECRET` and `SITE_URL` (required: the push fails without them),
@@ -160,6 +162,7 @@ unless the user asks. Overrides, rollouts, key rules and the audit trail are in
 - [Monitor errors and uptime](https://nuxt-backend.dev/docs/operate/monitoring): Connect Sentry to get a report when something breaks, an alert before a quota runs out, and a check that your app is up. Reach for `nuxt-backend/server`.
 - [Roll out features and pause services](https://nuxt-backend.dev/docs/operate/flags): Show a new feature to some people first, then to everyone, without a deploy. Pause sign-ups, checkout or AI with one switch when something goes wrong. Reach for `nuxt-backend/flags`.
 - [Respond to incidents and restore](https://nuxt-backend.dev/docs/operate/runbooks): Find the steps for what breaks in production, from webhooks that fail to a secret that leaked. Make a backup, restore it, and undo a deploy.
+- [Upgrade to a new version](https://nuxt-backend.dev/docs/operate/releases/upgrade): Move your app to a new release: install it, repair the project's files, check your code, then deploy.
 - [Monitor production](https://nuxt-backend.dev/docs/operate): Where to look once real people use your app: what is up, what failed, what it costs, and what to do about it.
 <!-- /generated:tasks -->
 

@@ -324,13 +324,16 @@ export function isModerationKey(name: string): boolean {
 /**
  * A moderation provider's key, once the backend names a provider that reads
  * it: without it, the provider refuses every check, and the content it would
- * check is refused as unchecked.
+ * check is refused as unchecked. One named inside a condition may be off, so
+ * its missing key is said and nothing is asked for.
  */
 export function moderationKeyFinding(name: string, providers: readonly NamedModerationProvider[], deployed: readonly string[], { prod }: { prod: boolean }): PreflightFinding {
   const id = deploymentEnvId(name)
-  const readers = providers.filter(provider => provider.env.includes(name)).map(provider => provider.id)
+  const reading = providers.filter(provider => provider.env.includes(name))
+  const readers = reading.map(provider => provider.id)
   if (readers.length === 0) return finding(id, 'pass', `${name} is not needed: no backend file names a moderation provider that reads it.`)
   if (deployed.includes(name)) return finding(id, 'pass', `${name} is set on the deployment: ${listed(readers)} can check content.`)
+  if (reading.every(provider => provider.conditional)) return finding(id, 'pass', `The backend names ${listed(readers)} inside a condition doctor does not read, and ${name} is not set on the deployment: set it before the condition turns the provider on, as without it every check is refused.`)
   return finding(
     id,
     'warn',

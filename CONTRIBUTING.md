@@ -517,9 +517,10 @@ never see it.
 **What the hooks leave to CI.** A green push is not a promise of a green pipeline. The `test`
 job and the type checks run in CI only (`pnpm gate` runs them locally), and these need CI itself:
 `e2e`, the end-to-end tests (they build the example apps and drive them with
-Playwright, minutes, and upload a screenshot of every module page as the
-`module-page-screenshots` artifact; `pnpm qa:screenshots` takes the same set locally into
-`.qa/module-pages/`), the run of it and of the Linux leg of `test` on the Node floor `engines`
+Playwright, minutes, once each in Chromium, Firefox and WebKit, the engine of Safari, and upload a
+screenshot of every module page as the `module-page-screenshots-<browser>` artifacts;
+`pnpm qa:screenshots` takes the same set locally into `.qa/module-pages/`. `E2E_BROWSER=webkit pnpm test:e2e`
+picks the browser, after `pnpm exec playwright-core install webkit`), the run of it and of the Linux leg of `test` on the Node floor `engines`
 promises, `pack` (the tarball gate,
 real npm and pnpm consumer installs side by side, a strict-pnpm one, a Convex codegen from the
 installed copy, the consumer type check, `npm audit signatures`), `website` (the docs site's
@@ -688,7 +689,7 @@ change still gets. Add a case there when a page starts promising something the c
 about this package (the docs site publishes it at `/.well-known/skills/`), and an agent follows it
 to the letter: a small core skill, `nuxt-backend`, with the ground rules, install and version
 checks and the names that don't exist, which routes each task to a task skill beside it
-(`nuxt-backend-auth`, `-billing`, `-email`, `-ai`, `-data`, `-ui`, `-ship`, `-upgrade`).
+(`nuxt-backend-auth`, `-billing`, `-email`, `-ai`, `-data`, `-ui`, `-ship`).
 [`src/guidance/skills.ts`](./src/guidance/skills.ts) names them and what of the public surface
 each covers. They follow the public API: when you rename a composable or a component, change the
 install flow or move a docs page, update the skill that covers it in the same change.
@@ -702,30 +703,25 @@ The package ships the skills too (`files` lists `skills`), so an app's agent rea
 that list names are generated: `pnpm generate` runs
 [`scripts/agent-guidance.mjs`](./scripts/agent-guidance.mjs), which writes the core's router, its
 own tasks, the wrong-name list and the API at a glance, and each task skill's tasks, between the
-`<!-- generated:… -->` markers of each `SKILL.md`; the core's `references/api.md`,
-`references/surface.json` (the public-surface manifest) and `references/renames.json`; each task
-skill's `references/api.md`; and the upgrade skill's `references/upgrade.md`. Never edit those by
-hand: change the registry they read (a docs page's `source`, `src/guidance/skills.ts`,
+`<!-- generated:… -->` markers of each `SKILL.md`; the core's `references/api.md`
+and `references/surface.json` (the public-surface manifest); and each task skill's
+`references/api.md`. Never edit those by hand: change the registry they read (a docs page's `source`, `src/guidance/skills.ts`,
 `src/guidance/wrong-names.ts`, a doc comment) and regenerate.
 [`test/docs/agent-guidance.test.ts`](./test/docs/agent-guidance.test.ts) fails on a stale file, and
 on a public name, command, doctor finding or how-to page no skill covers. Agents load a
 `SKILL.md` whole, so the core stays within 12 kB and each task skill within 20 kB
 (`agent-skill.test.ts`): lists go to `references/`.
 
-**The rename map is reference data for the names a release renamed.** While a section of the
-[Upgrade page](./website/content/docs/07.operate/9.releases/3.upgrade.md) lists the names it renamed,
-reshaped or removed, [`src/guidance/renames/`](./src/guidance/renames/index.ts) has an entry for each,
-naming the section, in the fragment of its release and domain (`0.8/billing.ts`, `0.8/auth.ts`,
-…); `pnpm generate` writes the entries to `renames.json` and `upgrade.md`. The test fails while a
-section of the page has no entry, while an entry names something its section does not, and while a
-Gone column lists a removed composable, component, factory, type or constant that no entry carries. `nuxt-backend upgrade` reads none of it: it rewrites no code, so a breaking change
-goes in the changelog and on the Upgrade page, with the edit to make, and not in a codemod. The
-entries up to 0.7.2 left with their sections: the Upgrade page at the `v0.7.2` tag keeps them.
+**Before 1.0, a breaking change is one edit.** Rename or remove the name everywhere, keep no old one
+beside it, and give the edit an app makes in the commit's body: the changelog takes it from there. No
+shim, no codemod, and no branch in the code that reads what an older version wrote.
 
-A change that needs the data an earlier release wrote changed
-adds a package migration: an entry in
-[`src/convex/core/package-migrations.ts`](./src/convex/core/package-migrations.ts) and its definition in
-the component's `migrations.ts`, which the command runs on each deployment once.
+**A change to stored data needs a migration**, from the release after 0.9.0 on. The
+package has none today. To add one: give the `backend` component a `migrations.ts` that defines it
+with [`@convex-dev/migrations`](https://www.convex.dev/components/migrations), nested in its
+`convex.config.ts`; make the schema accept both shapes for that release; and have the hourly
+maintenance pass (`maintenance.ts`) start it until it reports done, so each deployment migrates itself
+and no person runs a command. The next release drops the old shape.
 
 ## Try Everything
 

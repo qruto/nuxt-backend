@@ -580,13 +580,13 @@ describe('a running job', () => {
     expect(logged('warn')).toContain('ai.job_cancel_failed')
   })
 
-  test('queued before arguments had a limit never stops the line: stalled, or of a kind a deploy removed', async () => {
+  test('with the largest arguments never stops the line: stalled, or of a kind a deploy removed', async () => {
     const t = withTesting(testApp())
     const policy = { concurrency: 3, perOwner: 1, stallAfter: 5 * MINUTE, tiers: [] }
     const call = (name: string, args: Record<string, unknown>) => t.mutation((backend.jobs as Record<string, unknown>)[name] as FunctionReference<'mutation'>, args)
-    const large = { mode: 'none', document: 'x'.repeat(980 * 1024) }
+    const large = { mode: 'none', document: 'x'.repeat(63 * 1024) }
     const join = (owner: string, kind = 'misfire', args: Record<string, unknown> = large) => call('join', { kind: `strips:${kind}`, args, owner, cost: 0, budgetCounted: 0, policy }) as Promise<string>
-    // Three that stopped showing signs of life, started when nothing bounded them.
+    // Three that stopped showing signs of life.
     const stalled = [await join('workspace-a'), await join('workspace-b'), await join('workspace-c')]
     for (const jobId of stalled) {
       await t.mutation(backendTesting.setRunning, { jobId })

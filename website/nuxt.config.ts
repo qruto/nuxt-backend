@@ -285,9 +285,8 @@ export default defineNuxtConfig({
         license: 'MIT',
         version: DOCS_VERSION.line,
       },
-      // The public-surface manifest and the rename map (the core skill's
-      // files, which `skills` above serves and prerenders), the doctor
-      // report's schema and the page that lists all of it: in the discovery
+      // The public-surface manifest (the core skill's file, which `skills`
+      // above serves and prerenders), the doctor report's schema and the page that lists all of it: in the discovery
       // Link header, the API catalog and the Markdown 404.
       links: AGENT_LINKS,
     },

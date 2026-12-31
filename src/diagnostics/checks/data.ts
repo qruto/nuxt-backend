@@ -5,6 +5,7 @@ import { devScriptFinding } from '../../cli/dev'
 import { DEPLOY_COMMAND } from '../../cli/deploy/host'
 import { envExampleFinding } from '../../env-example'
 import { bundleDuplicatesFindings } from '../../bundle-duplicates'
+import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectEnvDefaultNames } from '../../env-defaults'
@@ -51,13 +52,15 @@ export function functionContractFindings(rootDir: string, identifiers: ReadonlyS
       )]
 }
 
-/** Filesystem check the startup preflight can't do: has codegen run? */
+/** Filesystem check the startup preflight can't do: has codegen run, and does a host's build get what it wrote? */
 function codegenFinding(rootDir: string): PreflightFinding {
-  const functionsDir = resolveFunctionsDir(rootDir)
-  const hasGenerated = existsSync(join(rootDir, functionsDir, '_generated'))
-  return hasGenerated
-    ? finding('convex-codegen', 'pass', `${functionsDir}/_generated present.`)
-    : finding('convex-codegen', 'warn', `${functionsDir}/_generated missing — Convex features no-op until codegen runs.`, 'Run: npx nuxt-backend dev')
+  const generated = `${resolveFunctionsDir(rootDir)}/_generated`
+  if (!existsSync(join(rootDir, generated))) return finding('convex-codegen', 'warn', `${generated} missing — Convex features no-op until codegen runs.`, 'Run: npx nuxt-backend dev')
+  // No git, or no repository: nothing is ignored.
+  const ignored = spawnSync('git', ['check-ignore', '--quiet', generated], { cwd: rootDir, stdio: 'ignore', timeout: 10_000 }).status === 0
+  return ignored
+    ? finding('convex-codegen', 'warn', `${generated} present, but .gitignore names it — a host builds from what you commit, and the app's build fails without it.`, `Take ${generated} out of .gitignore and commit it.`)
+    : finding('convex-codegen', 'pass', `${generated} present.`)
 }
 
 /**

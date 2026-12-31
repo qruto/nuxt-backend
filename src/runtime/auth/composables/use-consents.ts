@@ -3,7 +3,7 @@ import { computed, getCurrentInstance, inject, ref, shallowRef, watch, type Comp
 import { tryUseNuxtApp, useState } from '#imports'
 import { useBetterAuth } from 'nuxt-convex-module/better-auth/client'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import { AGE_KIND, allowedFor, choiceOwner, encodeChoice, encodeStorage, parseStorage, STORAGE_PURPOSES, type CookieChoice, type StoragePurpose } from '../../../convex/auth/account/consent.js'
+import { AGE_KIND, allowedFor, encodeChoice, encodeStorage, STORAGE_PURPOSES, type CookieChoice, type StoragePurpose } from '../../../convex/auth/account/consent.js'
 import type { Consents, ConsentTerms } from '../../../convex/auth/account/index'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
@@ -289,9 +289,7 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
       })
       return
     }
-    // A choice that does not say whose it is may still only take away.
-    const here = value && choiceOwner(value) === null ? parseStorage(value) : theirs
-    const both = here === null ? fromLedger : here.filter(purpose => fromLedger.includes(purpose))
+    const both = theirs === null ? fromLedger : theirs.filter(purpose => fromLedger.includes(purpose))
     if (value !== encodeChoice(both, userId)) writeStorageChoice(cookie, both, userId, lastSignIn)
   }, { immediate: true })
 

@@ -463,7 +463,7 @@ export const FINDING_DOCS = {
   'account-deletions': {
     checks: 'No account is still there more than a day past its deletion date. Warns when one or more is. Doctor counts them on the deployment (`convex run --component backend --inline-query`), which returns the number and no account.\n\nA deletion is postponed while the account is the only owner of a workspace that others belong to. It has a new date and is not counted. No finding when the deployment cannot be read.',
     why: 'The call that erases an account is scheduled when someone asks for the deletion. If that call is lost, the account and its data stay, though its owner was told they would go.',
-    fix: 'Run `npx nuxt-backend doctor --fix`, which asks you to confirm, or `npx nuxt-backend upgrade` (`--prod --yes` for production). Both schedule the deletions again. An account past its date is erased at once, for good. A cancelled deletion stays cancelled.',
+    fix: 'Run `npx nuxt-backend doctor --fix`, with `--prod --yes` for production. It asks you to confirm, then erases these accounts, for good. A cancelled deletion stays cancelled.',
   },
   'admin-bootstrap': {
     checks: 'An account on the deployment holds the `admin` role. Doctor reads the auth tables of the `backend` component with `convex run --component backend --inline-query`, which answers `true` or `false` and reads no address. Passes when an account\'s roles include `admin`, as in `admin,support`. Warns when none does.\n\nOnly the `admin` role counts. If your administrators hold only a role of your own, give them `admin` as well. No finding when the deployment cannot be read, or when none of its first 8,000 accounts is an administrator and it holds more.',
@@ -601,9 +601,9 @@ export const FINDING_DOCS = {
     fix: 'Check the `llms` options in nuxt.config, and that the build ran its module.',
   },
   'convex-codegen': {
-    checks: '`<functions dir>/_generated` exists.',
-    why: 'Without codegen, the app has no typed API and the platform features no-op.',
-    fix: 'Run `npx convex dev` (or `npx nuxt-backend dev`).',
+    checks: '`<functions dir>/_generated` exists, and git doesn\'t ignore it.',
+    why: 'Without codegen, the app has no typed API and the platform features no-op. A host builds from what you commit, so a folder left out of git stops the app\'s build there.',
+    fix: 'Run `npx convex dev` (or `npx nuxt-backend dev`), take the folder out of `.gitignore` and commit it.',
   },
   'backend-file': {
     checks: '`<functions dir>/backend.ts` exists, calls `defineBackend`, and exports the packaged functions: `export * from \'nuxt-backend/api\'`, or a list of them. Doctor reads the source without running it. No finding before there is a functions directory, or in Convex Auth mode.',
@@ -619,7 +619,7 @@ export const FINDING_DOCS = {
   'managed-files': {
     checks: 'The three managed files, `convex.config.ts`, `auth.config.ts` and `http.ts`, hold this version\'s text. For `http.ts`, that includes an import of each file in the functions directory that defines an `ai.stream`. A managed file opens with `// nuxt-backend: managed <hash>`, the hash of the text the package wrote. White space, quotes, semicolons and trailing commas don\'t change the hash.\n\nPasses when each file is current, or has no marker line, which makes it your own. Warns in three cases:\n\n- The file is missing.\n- The file is stale: it still matches its hash, but this version writes another text for your app.\n- The file was edited by hand: its text no longer matches its hash.\n\nNo finding before there is a functions directory, or in Convex Auth mode.',
     why: 'When a version changes a managed file, the CLI rewrites it, which adds that version\'s new mounts and routes. The CLI never rewrites an edited file, so that file misses every later change.',
-    fix: 'For a missing or stale file, run `npx nuxt-backend doctor --fix`. `dev`, `deploy` and `upgrade` write it too. To keep an edited file as your own, delete its marker line. To get the package\'s text back, delete the file and run `npx nuxt-backend doctor --fix`.',
+    fix: 'For a missing or stale file, run `npx nuxt-backend doctor --fix`. `dev` and `deploy` write it too. To keep an edited file as your own, delete its marker line. To get the package\'s text back, delete the file and run `npx nuxt-backend doctor --fix`.',
   },
   'stream-imports': {
     checks: 'Your own `http.ts` loads every file that defines an `ai.stream`, itself or through the files it imports. Reported only when your app defines a stream and `http.ts` is your own or edited by hand. The managed `http.ts` imports those files by itself. Warns for each file it misses, with the import to add.',
@@ -631,7 +631,7 @@ export const FINDING_DOCS = {
     fails: 'the lock is missing or unreadable, or a public function was added, removed or changed since it was written',
     otherwise: 'passes',
     why: 'With `export *`, a function becomes public as soon as a version adds it. The lock shows that as a diff in a pull request, and doctor fails a version bump nobody reviewed.',
-    fix: 'If the lock is missing, run `npx nuxt-backend doctor --fix`. If it is stale, review the difference, then run `npx nuxt-backend upgrade`, which rewrites the lock and prints each change. Commit the lock. `doctor --fix` never overwrites an existing one.',
+    fix: 'Run `npx nuxt-backend doctor --fix`, which rewrites the lock and names each function added, removed or changed. Review the change and commit it.',
   },
   'api-overrides': {
     checks: '`backend.ts` replaces no packaged function by accident. An export of your own with a packaged function\'s name wins over `export *`.\n\n- **An internal packaged function** fails. Some of them the package schedules by name, such as `startFreePlan` and `runDelivery`.\n- **A public one** warns until `api.lock.json` lists it under `overrides`.\n- **A name that two `export *` lines share** fails. It is no clash when `backend.ts` exports that name from `nuxt-backend/api` by name, because that wins over every star.\n\n[`api-exports`](#api-exports) reports what this check cannot read.',
@@ -652,7 +652,7 @@ export const FINDING_DOCS = {
     fix: '`doctor --fix` points it at `nuxt-backend dev`.',
   },
   'convex-config': {
-    checks: '`convex.config.ts` mounts every component your app needs. The list comes from the managed `convex.config.ts` of the installed version. It also includes an optional component once a backend file imports it directly: the action cache, an aggregate, migrations, or `Crons` from `@convex-dev/crons`.\n\nIf the `backend` mount forwards its own `env` object, it must forward every name the component declares, `MONITORING_DSN` among them. A mount counts anywhere in the file, inside a branch too. To leave a component out on purpose, mark it `// nuxt-backend-unmounted: <name>`.\n\nFails when a backend file already needs a missing component. It needs one through `components.<name>`, a `defineBackend` option that reads it, or a direct import of an optional one. Warns on any other gap, and when the file does not parse.',
+    checks: '`convex.config.ts` mounts every component your app needs. The list comes from the managed `convex.config.ts` of the installed version. It also includes an optional component once a backend file imports it directly: the action cache, an aggregate, migrations, or `Crons` from `@convex-dev/crons`.\n\nIf the `backend` mount forwards its own `env` object, it must forward every name the component declares, `MONITORING_DSN` among them. A mount counts anywhere in the file, inside a branch too. To leave a component out on purpose, mark it `// nuxt-backend-unmounted: <name>`.\n\nEach mounted component must be the release this package calls, `@convex-dev/workpool` 0.5 for one. An install over an old `node_modules` can leave an older copy where Convex looks.\n\nFails when a backend file already needs a missing component. It needs one through `components.<name>`, a `defineBackend` option that reads it, or a direct import of an optional one. Warns on any other gap, and when the file does not parse.',
     fails: 'a backend file already needs a missing component',
     why: 'A project created by an earlier release lacks the components later ones added, and the features that need them stay off. If your code needs a component that nothing mounts, the push fails.',
     fix: 'Run `npx nuxt-backend doctor --fix`. It adds each missing import, `app.use(…)` and forwarded name, in the order the managed file and the component list them. It keeps a BOM, CRLF line ends and comments, and parses the result again before writing it.\n\nIt mounts only on a top-level `defineApp()` variable. It changes nothing, and says why, in these cases:\n\n- The file does not parse.\n- The app is built in a function.\n- An import cannot be matched to a mount.\n- A name from the managed file is mounted from another file.\n- The package of an optional mount is not installed.',

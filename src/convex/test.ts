@@ -87,8 +87,7 @@ type AnySchema = SchemaDefinition<GenericSchema, boolean>
  * instance, the way the app mounts it: under its name, with its real schema
  * (indexes and document validation included), and with its children
  * registered beneath it: the email provider at `<name>/resend`, the
- * package's migrations at `<name>/migrations`, the waitlist's queue
- * and mirror at `<name>/waitlistRank` and `<name>/waitlistMirror`, and the
+ * waitlist's queue and mirror at `<name>/waitlistRank` and `<name>/waitlistMirror`, and the
  * growth funnel's counts at `<name>/funnelCounts` — convex-test
  * resolves a component's own child calls to those paths.
  *
@@ -118,7 +117,6 @@ function register<Schema extends AnySchema>(
   t.registerComponent(name, schema, { ...modules, [TEST_KIT_MODULE]: () => Promise.resolve(testKitModule) })
   // The provider's helper is not generic over the app schema (it never reads it).
   resend.register(t as unknown as TestConvex<AnySchema>, `${name}/resend`)
-  migrations.register(t as unknown as TestConvex<AnySchema>, `${name}/migrations`)
   // The waitlist's queue (an aggregate, with the batch worker its queued writes run on) and its mirror's workpool.
   aggregate.register(t as unknown as TestConvex<AnySchema>, `${name}/waitlistRank`)
   batchWorker.register(t as unknown as TestConvex<AnySchema>, `${name}/waitlistRank/batchWorker`)
@@ -563,7 +561,11 @@ export interface DrainOptions {
  * @experimental
  */
 export interface TestBilling {
-  /** The provider's product ids the entity holds. Default none. */
+  /**
+   * The provider's product ids the entity holds: they decide its plan, and
+   * with it the plan's quotas. Before the first `billing sync`, a free
+   * plan's id is `local:plan:<key>`. Default none.
+   */
   products?: string[]
   /** The feature keys its benefits grant, as `hasFeature` reads them. Default none. */
   features?: string[]

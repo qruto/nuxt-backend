@@ -4,9 +4,8 @@
 
 Every public name of the installed package, with the first sentence of its doc comment. The file
 ships inside the package, so it describes exactly the version in `node_modules`.
-[surface.json](surface.json) holds the same names as data, and [renames.json](renames.json) the
-names a release renamed or removed; the `nuxt-backend-upgrade` skill lists them as a table. Each task
-skill's own `references/api.md` has the part it covers. The docs: https://nuxt-backend.dev/docs/reference.
+[surface.json](surface.json) holds the same names as data. Each task skill's own
+`references/api.md` has the part it covers. The docs: https://nuxt-backend.dev/docs/reference.
 
 ## Auto-imported composables
 
@@ -178,7 +177,7 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 
 - Nitro auto-imports, in server code: `backendAuth`.
 - Route middleware:  sends a signed-out visitor to sign in.
-- The page guard (`backend-access`, global, so a page never names it in `middleware`): `definePageMeta({ auth: { admin, role, workspace, feature, hidden } })` opens a page only to a signed-in person who passes every rule given; a signed-out visitor goes to sign in, and a signed-in one who fails gets a 403 whose `error.data.reason` names the rule.
+- The page guard (`backend-access`, global, so a page never names it in `middleware`): `definePageMeta({ auth: { admin, role, workspace, feature, hidden } })` opens a page only to a signed-in person who passes every rule given; a signed-out visitor goes to sign in, and a signed-in one who fails gets a 403 whose `error.data.reason` names the rule. While the backend doesn't answer, everyone gets a 503.
 
 ## Pages
 
@@ -751,24 +750,6 @@ Print the sign-in codes a dev deployment sent to a sandbox address (default deli
 
 `--json`: the envelope, whose `data` is `{ address, messages: [{ from, subject, receivedAt, code }], code }`. The newest message comes first, and `code` is its code. Bodies are never printed.
 
-### `npx nuxt-backend upgrade`
-
-Move the app to the installed version: repair the scaffold as doctor --fix does, rewrite api.lock.json, run the package's data migrations, and schedule again the account deletions an earlier release left without a call. It rewrites none of the app's code, and names the steps left in order, billing resync among them, without running them.
-
-- `--cwd`: Project directory
-- `--dry-run`: Show what the scaffold repairs would change, as diffs, and where the data migrations stand; write nothing
-- `--diff`: Print the upstream changes to each ejected file, or to the one named after it (`--diff PricingTable`), as a unified diff; write nothing
-- `<name>`: With --diff: the ejected file to diff
-- `--prod`: Run the data migrations on the production deployment
-- `--yes`: Confirm the write to production: the production data is migrated, and the accounts whose deletion an earlier release left past its date are erased
-- `--json`: Print one JSON document, the envelope; progress goes to stderr
-
-`--json`: the envelope, whose `data` is `{ from, to, scaffold: { written, changes, diffs }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, erasures: { state, deletions, due, retries, sweeps, reason } }`.
-
-`migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`. `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`. `erasures` counts accounts and never names one, and its counts are 0 until the deployment is read. `scaffold.diffs` is there with `--dry-run` only.
-
-With `--diff`, `data` is `{ ejected: [{ target, file, from, to, changes, diff }] }`.
-
 ### `npx nuxt-backend eject`
 
 Copy a part's, a page's or an email's packaged source into the app, stamped with its version, so the app owns it; api lists the packaged functions backend.ts exports, by name.
@@ -776,20 +757,21 @@ Copy a part's, a page's or an email's packaged source into the app, stamped with
 - `--cwd`: Project directory
 - `<target>`: A part or a component (`PricingPlanCard`), `page:<key>`, `email:<name>`, or `api`: backend.ts's star as the list of the functions it exports
 - `--list`: Print every name it can eject, and change nothing
+- `--diff`: Print what changed in the packaged source of each file the app ejected, or of the one named, since the version it was ejected from, and change nothing
 - `--force`: Overwrite a file of that name already in the app
 - `--dry-run`: Name the files it would write, and write none
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ target, version, written, todo? }`. `written` lists the files it wrote, each stamped with `version`. With `--list`, `data` is `[{ target, kind, ejected }]`.
+`--json`: the envelope, whose `data` is `{ target, version, written, todo? }`. `written` lists the files it wrote, each stamped with `version`. With `--list`, `data` is `[{ target, kind, ejected }]`. With `--diff`, it is `[{ target, file, from, to, changes, removed?, diff? }]`.
 
 ### `npx nuxt-backend deploy`
 
-Take production from nothing to a passing doctor --prod: link or create the production deployment, push its env, push the backend, sync the billing catalog, run the package's data migrations, set warnings on its usage, register both webhooks, write the app's env into the Vercel project, then run doctor --prod. Safe to run again.
+Take production from nothing to a passing doctor --prod: link or create the production deployment, push its env, push the backend, sync the billing catalog, set warnings on its usage, register both webhooks, write the app's env into the Vercel project, then run doctor --prod. Safe to run again.
 
 - `--cwd`: Project directory
 - `--dry-run`: Print every step it would take, and change nothing
 - `--sandbox`: A demo or staging app: set BACKEND_ENVIRONMENT=sandbox instead of production, and sync to the providers' test modes
-- `--build`: Run as the host's build command: put the env the first push needs on production (AUTH_SECRET, SITE_URL from the host), then convex deploy builds the app against the backend with the project's package manager; on production, then run the package's data migrations and set warnings on its usage, and on a new preview put its env there first
+- `--build`: Run as the host's build command: put the env the first push needs on production (AUTH_SECRET, SITE_URL from the host), then convex deploy builds the app against the backend with the project's package manager; on production, then set warnings on its usage, and on a new preview put its env there first
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
 `--json`: the envelope, whose `data` is `{ environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`. `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`. `doctor` is `{ pass, warn, fail, failing }` or null. Values never appear.
@@ -829,19 +811,21 @@ Run the developer MCP server for your coding agent over stdio: doctor, the capab
 
 A refusal is a `ConvexError` with one of these codes; `getBackendError(error)` reads it.
 
-| Code | Status | Meaning |
-|---|---|---|
-| `unauthenticated` | 401 | Nobody is signed in, or the session is gone. |
-| `forbidden` | 403 | Signed in, but not allowed; `reason` says why (`banned`, `role`, `permission`, `not_member`, `workspace_role`, `admin_only`, `not_owner`, `impersonating`, `admin_target`, `sign_in_refused`, `already_subscribed`, `not_billing_manager`, `gift_refused`, `gift_refunded`, `not_recipient`, `no_email`, `bot_check`, `other_account`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`, `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal also carries `kind`, the required consent not yet accepted at its latest version. A `ticket_required` refusal also carries `phase`, the launch phase that asks for a ticket, and `invite`, how the invite code given checked (`expired`, `used-up`, `revoked`, `unknown`), when one was. |
-| `reauthentication_required` | 403 | The call is a sensitive action, and the session's sign-in is older than it takes: sign in again (`useReauthentication`), then retry. Better Auth's own refusals of a session too old for its route read as this code too. |
-| `no_workspace` | 409 | The call needs an active workspace and there is none. |
-| `rate_limited` | 429 | A named limit is spent; `retryAfter` is in milliseconds. The job queue's budget (`limit: 'jobBudget'`) also names the `plans` on sale whose tier would fit the job now, in pricing order. |
-| `insufficient_credits` | 402 | The balance can't cover the spend. |
-| `feature_required` | 402 | The billing entity's plan does not include the feature the call needs; `plans` names the catalog plans on sale that do, in pricing order (none when no plan on sale includes it). |
-| `quota_exceeded` | 402 | The billing entity's plan allows `limit` of the `quota`, `used` are held, and `amount` more do not fit; `plans` names the catalog plans on sale that allow enough, in pricing order. |
-| `invalid_input` | 400 | An argument the call refuses; `field` names it, and `reason` says why when the field alone does not (`otp_expired`, `passkey_cancelled`, `no_password`, `retired`, `has_account`). A job bigger than any budget of the queue is `over_budget` on `cost`, with its `need` and the owner's `units`; one whose arguments are too large is `oversized` on `args`, both in bytes; a step's model refusing the content is `content_blocked` on `prompt`. |
-| `not_ready` | 409 | There is nothing to act on yet, and retrying will not change that: `reason` says what has to happen first (`no_customer`, `not_synced`, `no_catalog`, `not_paid`, and `no_budget`: AI on a sandbox deployment whose AI domain sets no `spendLimit`). An order's refund that waits for another one is `refund_pending`, the one that does pass: at `until`, in epoch ms, at the latest; without one, once the provider settles a refund it holds as pending. |
-| `unavailable` | 503 | A service can't serve the call; `service` and `reason` say which and why. Only `provider_refused` may pass on a retry; the others need the deployment fixed, but a kill switch's (`signups_paused`, `checkout_paused`, `ai_paused`, service `signups`, `checkout` or `ai`), which an administrator turns off, billing's `not_launched` (a production deployment with no provider token or production catalog yet), which launching it ends, and its `refund_refused` (the provider declined this refund request, which refunded nothing more: a balance short of it, which passes once it is topped up, or a payment refunded already, still being refunded, past its window, disputed, or one whose refund failed before (Stripe takes no other); the server error names which, by the provider's code, and what to settle there: a gift refund that failed at once has no code, and its error points to the refund on the payment in the provider's dashboard). Nothing throws service `backend` with reason `unexpected`: it is how a composable's `error` reads a failure without a code (a crash, an app's own error), and says nothing about whether a service is down. |
+A `?` marks a field that can be left out; `backendError(code, data)` refuses with one from your own function.
+
+| Code | Status | Data | Meaning |
+|---|---|---|---|
+| `unauthenticated` | 401 | `message?` | Nobody is signed in, or the session is gone. |
+| `forbidden` | 403 | `reason`, `message?`, `phase?`, `invite?`, `kind?`, `until?`, `waitlist?` | Signed in, but not allowed; `reason` says why (`banned`, `role`, `permission`, `not_member`, `workspace_role`, `admin_only`, `not_owner`, `impersonating`, `admin_target`, `sign_in_refused`, `already_subscribed`, `not_billing_manager`, `gift_refused`, `gift_refunded`, `not_recipient`, `no_email`, `bot_check`, `other_account`, `other_workspace`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`, `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal also carries `kind`, the required consent not yet accepted at its latest version. A `ticket_required` refusal also carries `phase`, the launch phase that asks for a ticket, and `invite`, how the invite code given checked (`expired`, `used-up`, `revoked`, `unknown`), when one was. |
+| `reauthentication_required` | 403 | `message?` | The call is a sensitive action, and the session's sign-in is older than it takes: sign in again (`useReauthentication`), then retry. Better Auth's own refusals of a session too old for its route read as this code too. |
+| `no_workspace` | 409 | `message?` | The call needs an active workspace and there is none. |
+| `rate_limited` | 429 | `retryAfter?` (ms), `limit?`, `plans?`, `message?` | A named limit is spent; `retryAfter` is in milliseconds. The job queue's budget (`limit: 'jobBudget'`) also names the `plans` on sale whose tier would fit the job now, in pricing order. |
+| `insufficient_credits` | 402 | `meter?`, `balance`, `need`, `message?` | The balance can't cover the spend. |
+| `feature_required` | 402 | `feature`, `plans`, `message?` | The billing entity's plan does not include the feature the call needs; `plans` names the catalog plans on sale that do, in pricing order (none when no plan on sale includes it). |
+| `quota_exceeded` | 402 | `quota`, `limit`, `used`, `amount`, `plans`, `message?` | The billing entity's plan allows `limit` of the `quota`, `used` are held, and `amount` more do not fit; `plans` names the catalog plans on sale that allow enough, in pricing order. |
+| `invalid_input` | 400 | `field`, `reason?`, `need?`, `units?`, `message?` | An argument the call refuses; `field` names it, and `reason` says why when the field alone does not (`otp_expired`, `passkey_cancelled`, `no_password`, `retired`, `has_account`). A job bigger than any budget of the queue is `over_budget` on `cost`, with its `need` and the owner's `units`; one whose arguments are too large is `oversized` on `args`, both in bytes; a step's model refusing the content is `content_blocked` on `prompt`. |
+| `not_ready` | 409 | `reason`, `until?`, `message?` | There is nothing to act on yet, and retrying will not change that: `reason` says what has to happen first (`no_customer`, `not_synced`, `no_catalog`, `not_paid`, and `no_budget`: AI on a sandbox deployment whose AI domain sets no `spendLimit`). An order's refund that waits for another one is `refund_pending`, the one that does pass: at `until`, in epoch ms, at the latest; without one, once the provider settles a refund it holds as pending. |
+| `unavailable` | 503 | `service`, `reason`, `message?` | A service can't serve the call; `service` and `reason` say which and why. Only `provider_refused` may pass on a retry; the others need the deployment fixed, but a kill switch's (`signups_paused`, `checkout_paused`, `ai_paused`, service `signups`, `checkout` or `ai`), which an administrator turns off, billing's `not_launched` (a production deployment with no provider token or production catalog yet), which launching it ends, and its `refund_refused` (the provider declined this refund request, which refunded nothing more: a balance short of it, which passes once it is topped up, or a payment refunded already, still being refunded, past its window, disputed, or one whose refund failed before (Stripe takes no other); the server error names which, by the provider's code, and what to settle there: a gift refund that failed at once has no code, and its error points to the refund on the payment in the provider's dashboard). Nothing throws service `backend` with reason `unexpected`: it is how a composable's `error` reads a failure without a code (a crash, an app's own error), and says nothing about whether a service is down. |
 
 ## Capabilities
 
@@ -1025,6 +1009,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 ## Packaged functions
 
 The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
+[backend.md](backend.md) has what each public one takes and answers, and the methods of `backend`.
 Names agents guess instead: `api.backend.getAuthUser`, not `api.auth.getCurrentUser`; `api.backend.getBilling`, not `api.billing.getSubscription`; `api.backend.getCredits`, not `api.billing.getBalance`.
 
 - auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`

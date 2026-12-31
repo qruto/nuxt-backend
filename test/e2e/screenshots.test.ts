@@ -5,6 +5,7 @@ import { createPage, setup, url } from '@nuxt/test-utils/e2e'
 import type { NuxtConfig } from '@nuxt/schema'
 import { BACKEND_PAGE_DEFS, resolvedBackendPages } from '../../src/pages'
 import type { BackendAppConfigInput } from '../../src/runtime/config'
+import { browserOptions, engine } from './helpers/browser'
 import { startConvexStub } from './helpers/convex-stub'
 import { billingRead } from '../helpers/billing-reads'
 import { prepareStarterVariant } from './helpers/example-app'
@@ -13,13 +14,13 @@ import { prepareStarterVariant } from './helpers/example-app'
 // `templates/starter`, with `billing` turned on in `backend.ts` so the
 // pricing page has plans to show, against a stub deployment, signed in for the pages
 // behind the auth middleware, at a phone and a desktop width, in the light
-// and the dark scheme. The screenshots land in `.qa/module-pages/` (CI uploads them
-// as the `module-page-screenshots` artifact), so a pull request that changes
+// and the dark scheme. The screenshots land in `.qa/module-pages/<engine>/` (CI uploads them
+// as the `module-page-screenshots-<engine>` artifacts), so a pull request that changes
 // how a packaged page looks can be compared with main by eye.
 //
 // `pnpm qa:screenshots` runs this file alone.
 
-const outDir = fileURLToPath(new URL('../../.qa/module-pages/', import.meta.url))
+const outDir = fileURLToPath(new URL(`../../.qa/module-pages/${engine}/`, import.meta.url))
 
 process.env.NUXT_TELEMETRY_DISABLED ||= '1'
 
@@ -102,6 +103,7 @@ await setup({
   rootDir,
   server: true,
   browser: true,
+  browserOptions,
   setupTimeout: 600_000,
   nuxtConfig: {
     telemetry: false,
@@ -149,6 +151,13 @@ describe('module pages, photographed', { timeout: 120_000 }, () => {
     await page.waitForSelector(READY[key] ?? 'main', { timeout: 15_000 })
     await page.waitForLoadState('networkidle')
     await page.screenshot({ path: `${outDir}${key}-${width}-${scheme}.png`, fullPage: true })
+    // Nothing sideways, down to the narrowest screen WCAG 1.4.10 names.
+    if (width === 390) {
+      for (const narrow of [390, 320]) {
+        await page.setViewportSize({ width: narrow, height: 900 })
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), `${key} scrolls sideways at ${narrow} px`).toBeLessThanOrEqual(narrow)
+      }
+    }
     await page.close()
   })
 })

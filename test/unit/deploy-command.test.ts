@@ -5,7 +5,6 @@ import { PassThrough } from 'node:stream'
 import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { deploy } from '../../src/cli/deploy'
-import { PACKAGE_MIGRATIONS } from '../../src/convex/core/package-migrations'
 import { createPolarFake } from '../fixtures/polar-fake/server'
 import { asPerson } from '../helpers/person'
 import type { Envelope } from '../../src/cli/contract'
@@ -27,10 +26,6 @@ const production = vi.hoisted(() => ({
   exists: true,
   calls: [] as Array<{ args: string[], input?: string }>,
   spawned: [] as string[][],
-  /** What production answers `migrations:status` and `migrations:run` with. */
-  migrations: [] as unknown[],
-  /** Answers to those calls ahead of `migrations`, the first first. */
-  migrationAnswers: [] as unknown[][],
   /** Why the push stops with `--yes` too: Convex's question about an index it would delete. */
   stops: null as string | null,
   /** The email account behind production's `syncEmail`; null while its backend has none. */
@@ -65,8 +60,6 @@ vi.mock('#hub/convex-cli', async (importOriginal) => {
         return { stdout: 'Deployed', stderr: '' }
       }
       if (words[0] === 'deployment' && words[1] === 'token') return { stdout: `Created a deploy key.\n${'prod:happy-otter-123|host-deploy-key-secret'}\n`, stderr: '' }
-      // The package's data migrations, each done.
-      if (words.includes('migrations:status') || words.includes('migrations:run')) return { stdout: JSON.stringify(production.migrationAnswers.shift() ?? production.migrations), stderr: '' }
       if (words.includes('backend:syncEmail') && production.email) {
         // As the deployment does: a webhook it makes comes back with its signing secret, this once.
         const { webhook = 'auto', dryRun } = JSON.parse(words.at(-1)!) as { webhook?: string, dryRun: boolean }
@@ -79,7 +72,6 @@ vi.mock('#hub/convex-cli', async (importOriginal) => {
         if (words[2] === 'set') production.limits.push({ metric: flag('metric'), window: flag('window'), limitType: flag('type'), limit: Number(flag('limit')), enabled: true })
         return { stdout: JSON.stringify(production.limits), stderr: '' }
       }
-      if (words.includes('erasures:lost')) return { stdout: '{"deletions":0,"due":0,"retries":0}', stderr: '' }
       throw Object.assign(new Error(`convex ${words[0]} exited with code 1: Could not find function`), { missingFunction: true })
     }),
     spawnConvex: vi.fn(async (_rootDir: string, args: string[], options: { stdin?: 'ignore' } = {}) => {
@@ -97,14 +89,12 @@ let stderr: string[]
 beforeEach(() => {
   dir = realpathSync(mkdtempSync(join(tmpdir(), 'deploy-command-')))
   rootDir = join(dir, 'app')
-  mkdirSync(rootDir)
+  mkdirSync(join(rootDir, 'backend/_generated'), { recursive: true })
   for (const name of ['CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN', 'CONVEX_DEPLOYMENT', 'SITE_URL', 'NUXT_SITE_URL', 'BILLING_ACCESS_TOKEN', 'EMAIL_API_KEY', 'VERCEL_PROJECT_PRODUCTION_URL', 'VERCEL_BRANCH_URL', 'BACKEND_ENVIRONMENT']) vi.stubEnv(name, undefined)
   production.env.clear()
   production.exists = true
   production.calls.length = 0
   production.spawned.length = 0
-  production.migrations = PACKAGE_MIGRATIONS.map(({ name, since, does }) => ({ name, since, does, state: 'done', processed: 0 }))
-  production.migrationAnswers = []
   production.email = null
   production.limits = null
   production.stops = null
@@ -180,6 +170,17 @@ describe('nuxt-backend deploy, the command', () => {
     expect(production.calls).toEqual([])
   })
 
+  it('refuses to build an app whose codegen was left out of git, and changes nothing', async () => {
+    rmSync(join(rootDir, 'backend/_generated'), { recursive: true })
+    vi.stubEnv('CONVEX_DEPLOY_KEY', DEPLOY_KEY)
+    vi.stubEnv('VERCEL_PROJECT_PRODUCTION_URL', 'panels.vercel.app')
+    await run('--build')
+    expect(process.exitCode).toBe(1)
+    expect(stderr.join('\n')).toContain('backend/_generated/ is not in this build')
+    expect(production.calls).toEqual([])
+    expect(production.spawned).toEqual([])
+  })
+
   it('as the host\'s build command, puts the first push\'s env on production by stdin, then ships both halves', async () => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', DEPLOY_KEY)
     vi.stubEnv('VERCEL_PROJECT_PRODUCTION_URL', 'panels.vercel.app')
@@ -187,23 +188,8 @@ describe('nuxt-backend deploy, the command', () => {
     expect(sets().map(call => call.args)).toEqual([['env', 'set', '--prod', 'AUTH_SECRET'], ['env', 'set', '--prod', 'SITE_URL']])
     expect(production.env.get('SITE_URL')).toBe('https://panels.vercel.app')
     expect(production.spawned).toEqual([['deploy', '--cmd', 'npm run build', '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL']])
-    // Then production's data migrations, on the backend just pushed.
-    expect(production.calls.map(call => call.args).filter(args => args.includes('--component')).map(args => args.at(-2))).toEqual(['migrations:status', 'erasures:lost', '--inline-query'])
-    expect(stderr.join('\n')).toContain('deploy --build: the data migrations: every data migration done; every account deletion has its call')
     expect(process.exitCode).toBeUndefined()
     expect(stderr.join('\n')).not.toContain(production.env.get('AUTH_SECRET')!)
-  })
-
-  it('names deploy --build, not upgrade, while it follows the migrations it started', async () => {
-    vi.stubEnv('CONVEX_DEPLOY_KEY', DEPLOY_KEY)
-    vi.stubEnv('VERCEL_PROJECT_PRODUCTION_URL', 'panels.vercel.app')
-    const at = (state: string) => PACKAGE_MIGRATIONS.map(({ name, since, does }) => ({ name, since, does, state, processed: 0 }))
-    // Pending when read, running once started, done on the next read.
-    production.migrationAnswers = [at('pending'), at('running')]
-    await run('--build')
-    const progress = stderr.filter(line => line.includes('package migrations done'))
-    expect(progress).toEqual([`[nuxt-backend] deploy --build: 0 of ${PACKAGE_MIGRATIONS.length} package migrations done…`])
-    expect(process.exitCode).toBeUndefined()
   })
 
   it('prints every step it would take as one JSON document under --dry-run --json, and writes nothing', async () => {
@@ -349,7 +335,6 @@ describe('nuxt-backend deploy, the command', () => {
   })
 
   it('syncs the catalog to production\'s billing with the shell\'s token, stores the webhook\'s secret on production, and pushes again for the new ids', async () => {
-    mkdirSync(join(rootDir, 'backend'))
     writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), 'export default { plans: { pro: { name: \'Pro\', prices: { month: 900 } } } }\n')
     for (const name of ['AUTH_SECRET', 'SITE_URL', 'BILLING_ACCESS_TOKEN']) production.env.set(name, 'kept')
     production.env.set('BACKEND_ENVIRONMENT', 'production')
@@ -384,7 +369,6 @@ describe('nuxt-backend deploy, the command', () => {
     // A provider that quotes the refused token back in its answer, which the provider client puts in its error.
     { provider: 'refuses the token', says: 'HTTP 401', answer: (token: string): Response => Response.json({ error: 'invalid_token', detail: `The access token ${token} is invalid.` }, { status: 401 }) },
   ])('fails the billing catalog step when the provider $provider, runs every step after it, and prints one JSON report, the token never printed', async ({ says, answer }) => {
-    mkdirSync(join(rootDir, 'backend'))
     writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), 'export default { plans: { pro: { name: \'Pro\', prices: { month: 900 } } } }\n')
     for (const name of ['AUTH_SECRET', 'SITE_URL', 'BILLING_ACCESS_TOKEN', 'EMAIL_API_KEY']) production.env.set(name, 'kept')
     production.env.set('BACKEND_ENVIRONMENT', 'production')
@@ -401,7 +385,7 @@ describe('nuxt-backend deploy, the command', () => {
     const { data: report } = JSON.parse(stdout[0]!) as Envelope<DeployReport>
     const ids = report.steps.map(step => step.id)
     expect(report.steps.find(step => step.id === 'billing-catalog')).toMatchObject({ outcome: 'failed', detail: expect.stringContaining(says) })
-    expect(ids.slice(ids.indexOf('billing-catalog') + 1)).toEqual(['data-migrations', 'usage-warnings', 'email-webhook', 'email-sync', 'app-env', 'gate'])
+    expect(ids.slice(ids.indexOf('billing-catalog') + 1)).toEqual(['usage-warnings', 'email-webhook', 'email-sync', 'app-env', 'gate'])
     expect(report.doctor).not.toBeNull()
     expect(process.exitCode).toBe(1)
     expect(`${stdout.join('\n')}\n${stderr.join('\n')}`).not.toContain(token)

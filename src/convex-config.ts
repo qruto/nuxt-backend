@@ -276,6 +276,33 @@ function installed(rootDir: string, pkg: string): boolean {
   }
 }
 
+/** The version of `pkg` that resolves from `from`, a file or a folder's `package.json`; `undefined` when none does. */
+function versionFrom(from: string, pkg: string): string | undefined {
+  try {
+    return (createRequire(from)(`${pkg}/package.json`) as { version?: string }).version
+  }
+  catch {
+    return undefined
+  }
+}
+
+/** The release line a caret range keeps to: `0.5` of 0.5.1, `2` of 2.3.0. */
+const lineOf = (version: string): string => /^0\.\d+|^\d+/.exec(version)?.[0] ?? version
+
+/**
+ * The mounted components that resolve, from the app, to another release line
+ * than the one this package calls. An install over an existing
+ * `node_modules` can leave the older copy another dependency needs at the
+ * top, where Convex's bundler looks.
+ */
+function strayMounts(rootDir: string, mounts: ConvexConfigDrift['mounts']): Array<{ pkg: string, found: string, wanted: string }> {
+  return mounts.filter(mount => mount.mounted && mount.from.startsWith('@convex-dev/')).flatMap(({ from }) => {
+    const pkg = from.replace(/\/convex\.config(?:\.js)?$/, '')
+    const [found, wanted] = [versionFrom(join(rootDir, 'package.json'), pkg), versionFrom(import.meta.url, pkg)]
+    return found && wanted && lineOf(found) !== lineOf(wanted) ? [{ pkg, found, wanted }] : []
+  })
+}
+
 /** The mounts `convex.config.ts` should have: the scaffold's, then each optional one a backend file asks for. */
 function expectedMounts(magicast: Magicast, usage: BackendUsage): ExpectedMount[] {
   const mounts = scaffoldMounts(magicast)
@@ -393,8 +420,17 @@ function mountFields(mounts: ReturnType<typeof mountDrift>): Pick<ConvexConfigDr
   return { missingMounts: mounts.missing.map(mount => mount.from), usedButUnmounted: mounts.used.map(mount => mount.local), blocked: mounts.blocked, mounts: mounts.mounts }
 }
 
-/** The finding for a drift with nothing missing. */
-function passing(drift: ConvexConfigDrift): PreflightFinding {
+/** The finding for a drift with nothing missing: each mounted component is of the release this package calls, or which is not. */
+function mountedFinding(rootDir: string, drift: ConvexConfigDrift): PreflightFinding {
+  const stray = strayMounts(rootDir, drift.mounts)
+  if (stray.length > 0) {
+    return finding(
+      'convex-config',
+      'warn',
+      `${drift.functionsDir}/convex.config.ts mounts ${stray.map(({ pkg, found, wanted }) => `${pkg} ${found}, where nuxt-backend calls ${wanted}`).join(', and ')}: a deployment that ran the newer one refuses the push, as its data no longer fits the schema.`,
+      `Add it to the app's own dependencies, so the install puts that version where Convex looks: \`npm install ${stray.map(({ pkg, wanted }) => `${pkg}@^${wanted}`).join(' ')}\`.`,
+    )
+  }
   return finding('convex-config', 'pass', `Every component the managed ${drift.functionsDir}/convex.config.ts mounts is mounted.`)
 }
 
@@ -411,7 +447,7 @@ export async function convexConfigFinding(rootDir: string): Promise<PreflightFin
     ...drift.missingForwards.length ? [`${functionsDir}/convex.config.ts does not forward ${drift.missingForwards.join(', ')} to the backend component`] : [],
     ...drift.blocked.map(entry => `${entry.name} is left alone: ${functionsDir}/convex.config.ts ${entry.reason}`),
   ]
-  if (gaps.length === 0) return passing(drift)
+  if (gaps.length === 0) return mountedFinding(rootDir, drift)
   const fixHint = missing.length + drift.missingForwards.length > 0
     ? `Run \`npx nuxt-backend doctor --fix\` to add them; mark a component you left out on purpose with \`// ${UNMOUNTED_MARKER} <name>\`.`
     : 'Resolve it by hand: doctor --fix will not guess.'

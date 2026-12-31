@@ -12,6 +12,8 @@ describe('the security defaults', () => {
   it('a production build requires Trusted Types, with the policies the package creates, and keeps the nonce', () => {
     expect(securityDefaults(false)).toEqual({
       nonce: true,
+      // Vite 8 ignores what it asks for, and warns on every build.
+      removeLoggers: false,
       headers: { contentSecurityPolicy: { 'worker-src': ['\'self\''], 'manifest-src': ['\'self\''], 'require-trusted-types-for': '\'script\'', 'trusted-types': ['vue', 'nuxt-backend', 'default'] } },
     })
     expect(TRUSTED_TYPES_POLICIES).toContain('vue')

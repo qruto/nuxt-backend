@@ -85,7 +85,7 @@ describe('the reads, as an agent calls them', () => {
     expect(report).toMatchObject({ command: 'check', deployment: { kind: 'cloud-dev' } })
     expect(report.data.steps.map(step => step.name)).toEqual(['tests', 'setup'])
     // This deployment lists its variables, and answers no `function-spec`.
-    expect(report.data.unchecked).toEqual(['Tests: Vitest is not installed, so no test ran.', 'The deployment: it did not answer, so its functions were not read.'])
+    expect(report.data.unchecked).toEqual(['Tests: Vitest is not installed, so no test ran (npm install -D vitest convex-test @edge-runtime/vm @nuxt/test-utils @vue/test-utils happy-dom adds what function and page tests need).', 'The deployment: it did not answer, so its functions were not read.'])
     await close()
   })
 

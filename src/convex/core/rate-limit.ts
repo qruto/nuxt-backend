@@ -43,21 +43,16 @@ export interface RateLimiterComponents {
  * and `emailOtpAttempt` per account where a signed-in caller's password is
  * checked. Override them for tighter ones.
  *
- * The three busiest deployment-wide ceilings, `emailOtpGlobal`, `aiGlobal`
- * and `passkeySignInGlobal`, apply their updates asynchronously
- * (`applyUpdates: 'asynchronously'`): a request checks the window on a
- * snapshot and queues its token, so the requests that spend one never
- * conflict over the window's single row. Under a burst the ceiling lets
- * through every request that read the window before the queue caught up,
- * so more than its rate. The queue then applies every queued spend, without
- * stopping at zero, so the window ends below zero and the overshoot is
- * taken from the next windows: a flood keeps the ceiling closed for longer
- * than one window. What bounds a flood of codes to ever new addresses in
- * front of it is `emailOtpClient`, once `PROTECTION_PROOF_SECRET` tells
- * the visitors apart.
- * An override of one of these three replaces its whole config: without
- * `applyUpdates` it is transactional again, and may be sharded; an
- * asynchronous limit can't be.
+ * The busiest deployment-wide ceilings, `emailOtpGlobal`,
+ * `signUpOtpGlobal`, `aiGlobal` and `passkeySignInGlobal`, are split over ten
+ * rows (`shards: 10`), so the requests that spend one at the same moment
+ * rarely write the same row and wait for each other. A request takes from the
+ * fuller of two shards picked at random: the ceiling is never passed, and
+ * close to it a request may be refused while another shard has a little left.
+ * An override replaces the whole config, so keep `shards` in it for a busy
+ * app, with a rate of ten for each shard or more. What bounds a flood of codes
+ * to ever new addresses in front of the ceiling is `emailOtpClient`, once
+ * `PROTECTION_PROOF_SECRET` tells the visitors apart.
  *
  * ## Covering other auth routes
  *
@@ -104,7 +99,7 @@ export const DEFAULT_LIMITS = {
    * them refuses spends none of it. Raise it when a launch legitimately signs
    * in more than that.
    */
-  emailOtpGlobal: { kind: 'fixed window', rate: 300, period: HOUR, applyUpdates: 'asynchronously' },
+  emailOtpGlobal: { kind: 'fixed window', rate: 300, period: HOUR, shards: 10 },
   /**
    * Checks of an emailed code, per address. Every route that checks a code
    * (sign-in, verification, both steps of an email change, a password reset
@@ -160,7 +155,7 @@ export const DEFAULT_LIMITS = {
    * up. Over it, a guest job is refused with `rate_limited`. Raise it when a
    * launch legitimately lets more visitors try than that.
    */
-  aiGlobal: { kind: 'fixed window', rate: 300, period: HOUR, applyUpdates: 'asynchronously' },
+  aiGlobal: { kind: 'fixed window', rate: 300, period: HOUR, shards: 10 },
   /**
    * Administrator actions on somebody else, per administrator. Covers every
    * `/admin/*` route that acts on somebody else (list, create, update,
@@ -230,7 +225,7 @@ export const DEFAULT_LIMITS = {
    * more sign-in pages than that open in an hour (a page left open in view
    * spends about thirteen).
    */
-  passkeySignInGlobal: { kind: 'fixed window', rate: 3000, period: HOUR, applyUpdates: 'asynchronously' },
+  passkeySignInGlobal: { kind: 'fixed window', rate: 3000, period: HOUR, shards: 10 },
   /**
    * Sign-in codes to addresses with no account yet, across the whole
    * deployment. Spent in place of `emailOtpGlobal` by a code that would create
@@ -238,7 +233,7 @@ export const DEFAULT_LIMITS = {
    * day never holds up existing people's codes. Raise it for a launch that
    * signs up more than that in an hour.
    */
-  signUpOtpGlobal: { kind: 'fixed window', rate: 200, period: HOUR },
+  signUpOtpGlobal: { kind: 'fixed window', rate: 200, period: HOUR, shards: 10 },
   /**
    * Invite checks, per caller (`checkInvite`, behind `useInvite().check` and
    * the `/invite` page). The caller is the signed-in account, else the client's

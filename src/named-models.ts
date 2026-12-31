@@ -306,6 +306,34 @@ function isSet({ bare, at }: AiSetting): boolean {
   return at === 'shorthand' || (typeof at === 'number' && !/^(?:false|null|undefined)\b/.test(bare.slice(at)))
 }
 
+/** The words of a condition before a bracket, `...(on && {` or `on ? {`; not `?.`. */
+const CONDITION = /&&|\|\||\?(?!\.)/
+
+/** Where the bracket that holds `at` opens in `bare`; `-1` when none does. */
+function opening(bare: string, at: number): number {
+  let depth = 0
+  for (let index = at - 1; index >= 0; index--) {
+    if (CLOSE.includes(bare[index]!)) depth++
+    else if (OPEN.includes(bare[index]!) && depth-- === 0) return index
+  }
+  return -1
+}
+
+/**
+ * Whether the option at `at` is written inside a condition, as in
+ * `{ ...(on && { contentSafety }) }`: each object literal around it is read
+ * for one before it, out to the call or the assignment that takes the options.
+ */
+function underCondition(bare: string, at: number): boolean {
+  for (let open = opening(bare, at); open >= 0; open = opening(bare, open)) {
+    const before = bare.slice(0, open).trimEnd()
+    if (/[\w$=]$/.test(before)) return false
+    const from = Math.max(before.lastIndexOf(','), opening(bare, open)) + 1
+    if (CONDITION.test(before.slice(from))) return true
+  }
+  return false
+}
+
 /** The options of `ai.moderation` that name a provider. */
 const MODERATION_ROLES = ['contentSafety', 'secondOpinion', 'knownAbuse'] as const
 
@@ -319,6 +347,8 @@ export interface NamedModerationProvider {
   env: readonly string[]
   /** The `region` beside `provider: 'azure'`, as a literal. */
   region?: string
+  /** The option is written inside a condition, which doctor does not read: the provider may be off. */
+  conditional?: true
 }
 
 /** The package's adapter for each role: its `provider` name, and the env it reads. */
@@ -343,16 +373,22 @@ function providerAt(plain: string, bare: string, at: number, role: NamedModerati
   return { id, role, env, ...region ? { region } : {} }
 }
 
+/** Where each entry of a provider option starts: the value itself, or the parts of a list; `-1` for one doctor cannot read. */
+function entryStarts(bare: string, at: ReadProperty): number[] {
+  if (typeof at !== 'number') return [-1]
+  if (bare[at] !== '[') return [at]
+  return topLevelParts(bare, at, closing(bare, at)).map(([from]) => from + /^\s*/.exec(bare.slice(from))![0].length)
+}
+
 /** The moderation providers the backend in `rootDir` names, every entry of a list included: what doctor checks the keys and the region of. */
 export function moderationProviders(rootDir: string): NamedModerationProvider[] {
   const named = new Map<string, NamedModerationProvider>()
   for (const role of MODERATION_ROLES) {
-    for (const setting of aiSettings(rootDir, 'moderation', role).filter(isSet)) {
-      const { plain, bare, at } = setting
-      const starts = typeof at !== 'number' ? [-1] : bare[at] === '[' ? topLevelParts(bare, at, closing(bare, at)).map(([from]) => from + /^\s*/.exec(bare.slice(from))![0].length) : [at]
-      for (const start of starts) {
+    for (const { plain, bare, at } of aiSettings(rootDir, 'moderation', role).filter(isSet)) {
+      const conditional = typeof at === 'number' && underCondition(bare, at)
+      for (const start of entryStarts(bare, at)) {
         const provider = providerAt(plain, bare, start, role)
-        named.set(`${role} ${provider.id}`, provider)
+        named.set(`${role} ${provider.id}`, conditional ? { ...provider, conditional } : provider)
       }
     }
   }

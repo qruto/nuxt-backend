@@ -96,7 +96,7 @@ describe('the global flags', () => {
 
   it('confirm every write to production but deploy\'s, whose only target it is', () => {
     const writers = [...COMMAND_CONTRACTS].filter(([, contract]) => [contract.sideEffects, ...Object.values(contract.byFlag ?? {})].flat().includes('writes production'))
-    expect(writers.map(([path]) => path).sort()).toEqual(['access admit', 'billing resync', 'billing sync', 'deploy', 'doctor', 'email sync', 'env push', 'env rotate', 'upgrade'])
+    expect(writers.map(([path]) => path).sort()).toEqual(['access admit', 'billing resync', 'billing sync', 'deploy', 'doctor', 'email sync', 'env push', 'env rotate'])
     for (const [path, contract] of writers) {
       const unconfirmed = [['', contract.sideEffects] as const, ...Object.entries(contract.byFlag ?? {})].filter(([flags, effects]) => effects.includes('writes production') && !flags.endsWith('--yes'))
       expect(unconfirmed.map(([flags]) => flags), path).toEqual(path === 'deploy' ? ['', '--build'] : [])

@@ -4,6 +4,7 @@ import { $fetch, createPage, setup, url } from '@nuxt/test-utils/e2e'
 import type { Page } from 'playwright-core'
 import { LAST_SIGN_IN_COOKIE } from '#hub/constants'
 import { STORAGE_COOKIE } from '../../src/convex/auth/account/consent'
+import { browserOptions } from './helpers/browser'
 
 // How this browser last signed in, in a real production build: the server
 // render reads the request's cookie and hands it to the browser with the
@@ -22,6 +23,7 @@ await setup({
   rootDir,
   server: true,
   browser: true,
+  browserOptions,
   // A cold production build; the margin is for slower CI runners.
   setupTimeout: 600_000,
 })

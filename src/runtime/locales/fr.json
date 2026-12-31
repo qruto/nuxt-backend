@@ -1765,6 +1765,11 @@
       "switchingAccount": "Déconnexion…",
       "switchAccountFailed": "Impossible de vous déconnecter. Réessayez."
     },
+    "unavailable": {
+      "title": "Cette page ne peut pas s’afficher pour le moment",
+      "message": "Le serveur ne répond pas. Réessayez dans un instant.",
+      "retry": "Réessayer"
+    },
     "waitlist": {
       "title": "Rejoindre la liste d’attente",
       "intro": "Nous ouvrons l’accès par vagues. Indiquez votre e-mail et nous vous enverrons un code pour le confirmer.",

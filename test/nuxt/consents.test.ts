@@ -300,25 +300,26 @@ describe('useConsents', () => {
       expect(isAsking.value).toBe(true)
     })
 
-    it('reads a choice that does not say whose it is for a visitor alone, and never lets it add to an account', async () => {
+    it('reads a choice that does not say whose it is for nobody, and never lets it add to an account', async () => {
       purposes.value = ['analytics', 'replay']
       document.cookie = `${STORAGE_COOKIE}=analytics; path=/`
       authenticated.value = false
       const { storage, isAsking } = inSetup(() => useConsents())
-      expect(storage.value.analytics).toBe(true)
+      expect(storage.value.analytics).toBe(false)
+      expect(isAsking.value).toBe(true)
       authenticated.value = true
       await flushPromises()
       expect(calls.choose).not.toHaveBeenCalled()
       expect(isAsking.value).toBe(true)
       view.value = viewOf({ storage: ['replay'] })
       await flushPromises()
-      expect(storage.value).toEqual({ preferences: false, analytics: false, replay: false })
+      expect(storage.value).toEqual({ preferences: false, analytics: false, replay: true })
     })
 
     // The other browser's own cookie won, so analytics and replay ran on there for up to six months.
     it('stops what the person withdrew in another browser, and turns on nothing this one declined', async () => {
       purposes.value = ['analytics', 'replay']
-      document.cookie = `${STORAGE_COOKIE}=analytics; path=/`
+      chose(['analytics'], 'u1')
       view.value = viewOf({ storage: ['analytics', 'replay'] })
       const { storage } = inSetup(() => useConsents())
       await flushPromises()
@@ -368,12 +369,11 @@ describe('useConsents', () => {
     it('leaves the choice of an administrator\'s browser alone while they visit an account', async () => {
       purposes.value = ['analytics']
       visiting.value = true
-      document.cookie = `${STORAGE_COOKIE}=analytics; path=/`
+      chose(['analytics'], null)
       view.value = viewOf({ storage: [] })
       inSetup(() => useConsents())
       await flushPromises()
-      expect(document.cookie).toContain(`${STORAGE_COOKIE}=analytics`)
-      expect(document.cookie).not.toContain('%40')
+      expect(document.cookie).toContain(`${STORAGE_COOKIE}=analytics%40visitor`)
       view.value = viewOf({ storage: null })
       await flushPromises()
       expect(calls.choose).not.toHaveBeenCalled()
@@ -382,7 +382,7 @@ describe('useConsents', () => {
     it('shows no choice until the page has hydrated, as the server did, and tells integrations at once', async () => {
       purposes.value = ['analytics']
       authenticated.value = false
-      document.cookie = `${STORAGE_COOKIE}=analytics; path=/`
+      chose(['analytics'], null)
       const app = useNuxtApp()
       const heard = vi.fn()
       app.hook('backend:storage', heard)

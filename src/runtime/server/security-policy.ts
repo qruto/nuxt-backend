@@ -20,6 +20,28 @@ export function trustPrerenderedScripts(nitroApp: RenderNitroApp): void {
   })
 }
 
+/** A `Host` header that names this machine: `localhost`, a `.localhost` name, or a loopback address, with any port. */
+const THIS_MACHINE = /^(?:(?:[\w-]+\.)*localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d+)?$/i
+
+/**
+ * Lets a production build open on the machine it runs on (`nuxt preview`).
+ * `upgrade-insecure-requests` sends every file of the page to `https://`,
+ * where nothing answers. Chrome and Firefox leave this machine's own
+ * addresses out of that; Safari does not, so its page had no styles and
+ * never started. The rule is left out of a page asked for over plain http at
+ * such an address, with no proxy in front: nobody but this machine gets there.
+ */
+function openOnThisMachine(nitroApp: RenderNitroApp): void {
+  nitroApp.hooks.hook('render:html', (_html, { event }) => {
+    const headers = event.context.security?.rules?.headers
+    const policy = headers ? headers.contentSecurityPolicy : undefined
+    if (typeof policy !== 'object' || policy === null) return
+    const { headers: asked } = event
+    if (asked.has('x-forwarded-proto') || asked.has('x-forwarded-for') || !THIS_MACHINE.test(asked.get('host') ?? '')) return
+    delete (policy as Record<string, unknown>)['upgrade-insecure-requests']
+  })
+}
+
 /**
  * The package's one Content Security Policy plugin: on nuxt-security's
  * route rules hook, the app-wide policy lets in what the package's features
@@ -28,11 +50,14 @@ export function trustPrerenderedScripts(nitroApp: RenderNitroApp): void {
  * narrowed to the build's deployment; one the server's env names instead
  * takes its place (`pointAtDeployment`). While the build prerenders, it also drops `'strict-dynamic'`
  * from the pages it writes ({@link trustPrerenderedScripts}); a page rendered
- * on request keeps it, beside its nonce. `nuxt/server` is its only server
+ * on request keeps it, beside its nonce, and opens on this machine over plain
+ * http in every browser ({@link openOnThisMachine}). `nuxt/server` is its only server
  * import, so the same file runs on Nitro 2 and Nitro 3.
  */
 export default function securityPolicyPlugin(nitroApp: SecurityNitroApp): void {
-  if (import.meta.prerender) trustPrerenderedScripts(nitroApp as unknown as RenderNitroApp)
+  const renders = nitroApp as unknown as RenderNitroApp
+  if (import.meta.prerender) trustPrerenderedScripts(renders)
+  else openOnThisMachine(renders)
   nitroApp.hooks.hook('nuxt-security:routeRules', (rules) => {
     const csp = appPolicy(rules)
     if (!csp) return

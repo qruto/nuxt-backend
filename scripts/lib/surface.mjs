@@ -297,7 +297,7 @@ function bindingOf(statement, name) {
 }
 
 /** Where the type `name` is declared, from `file`: its own declaration, or through an import or a re-export. */
-function typeDeclaration(file, name, depth = 0) {
+export function typeDeclaration(file, name, depth = 0) {
   if (depth > 8) return undefined
   for (const statement of sourceOf(file).statements) {
     if (isTypeDeclaration(statement) && statement.name.text === name) return { file, statement }
@@ -308,12 +308,28 @@ function typeDeclaration(file, name, depth = 0) {
   return undefined
 }
 
-/** The member names of one type node: a literal's own, a reference's, or every part of an intersection's. */
-function membersOfType(file, node, depth) {
-  if (ts.isTypeLiteralNode(node)) return node.members.filter(member => member.name).map(member => member.name.getText())
-  if (ts.isIntersectionTypeNode(node)) return node.types.flatMap(type => membersOfType(file, type, depth))
-  if (ts.isTypeReferenceNode(node)) return typeMembers(file, node.typeName.getText(), depth + 1) ?? []
-  return []
+/** The named members a list of type elements declares, each with the `file` it is in. */
+const namedMembers = (file, members) => members.filter(member => member.name).map(member => ({ file, member }))
+
+/** The members of a declared interface or object type, what it `extends` included. */
+function membersOfDeclaration({ file, statement }, depth) {
+  if (ts.isTypeAliasDeclaration(statement)) return membersOf(file, statement.type, depth)
+  const inherited = (statement.heritageClauses ?? []).flatMap(clause => clause.types).flatMap(type => membersOf(file, type, depth))
+  return [...namedMembers(file, statement.members), ...inherited]
+}
+
+/**
+ * The members of a type node, each as `{ file, member }` with the file that
+ * declares it: a literal's own, every part of an intersection's, and those of
+ * the interface or object type a reference names, followed into other modules
+ * and packages. None for any other type.
+ */
+export function membersOf(file, node, depth = 0) {
+  if (ts.isTypeLiteralNode(node)) return namedMembers(file, node.members)
+  if (ts.isIntersectionTypeNode(node)) return node.types.flatMap(type => membersOf(file, type, depth))
+  const name = ts.isTypeReferenceNode(node) ? node.typeName : ts.isExpressionWithTypeArguments(node) ? node.expression : undefined
+  const found = name && typeDeclaration(file, name.getText(), depth + 1)
+  return found ? membersOfDeclaration(found, depth + 1) : []
 }
 
 /**
@@ -321,14 +337,9 @@ function membersOfType(file, node, depth) {
  * what it `extends` included, followed into other modules and packages.
  * `undefined` when the type cannot be found.
  */
-export function typeMembers(file, name, depth = 0) {
-  const found = typeDeclaration(file, name, depth)
-  if (!found) return undefined
-  const { statement } = found
-  if (ts.isTypeAliasDeclaration(statement)) return membersOfType(found.file, statement.type, depth)
-  const inherited = (statement.heritageClauses ?? []).flatMap(clause => clause.types)
-    .flatMap(type => typeMembers(found.file, type.expression.getText(), depth + 1) ?? [])
-  return [...new Set([...statement.members.filter(member => member.name).map(member => member.name.getText()), ...inherited])]
+export function typeMembers(file, name) {
+  const found = typeDeclaration(file, name)
+  return found && [...new Set(membersOfDeclaration(found, 0).map(({ member }) => member.name.getText()))]
 }
 
 /** How a member's type reads a binding: a computed ref, a function of an item, or a plain attribute object. */
@@ -336,17 +347,6 @@ function bindingKind(node) {
   if (ts.isFunctionTypeNode(node)) return 'function'
   if (ts.isTypeReferenceNode(node) && ['ComputedRef', 'Ref', 'ShallowRef'].includes(node.typeName.getText())) return 'ref'
   return 'object'
-}
-
-/** The members of a type node, each with its type node: a literal's own, or the interface a reference names. */
-function typedMembersOf(file, node, depth) {
-  if (ts.isTypeLiteralNode(node)) return node.members.filter(member => member.name && member.type).map(member => ({ name: member.name.getText(), type: member.type, method: ts.isMethodSignature(member) }))
-  if (!ts.isTypeReferenceNode(node) || depth > 8) return []
-  const found = typeDeclaration(file, node.typeName.getText(), depth + 1)
-  if (!found) return []
-  const { statement } = found
-  if (ts.isTypeAliasDeclaration(statement)) return typedMembersOf(found.file, statement.type, depth + 1)
-  return statement.members.filter(member => member.name).map(member => ({ name: member.name.getText(), type: member.type, method: ts.isMethodSignature(member) }))
 }
 
 /**
@@ -361,7 +361,7 @@ export function bindingsOf(file, returnType) {
   const bind = found.statement.members.find(member => member.name?.getText() === 'bind')
   if (!bind?.type) return undefined
   const kinds = { ref: [], function: [], object: [] }
-  for (const member of typedMembersOf(found.file, bind.type, 0)) kinds[member.method ? 'function' : bindingKind(member.type)].push(member.name)
+  for (const { member } of membersOf(found.file, bind.type)) kinds[ts.isMethodSignature(member) ? 'function' : bindingKind(member.type)].push(member.name.getText())
   return kinds
 }
 

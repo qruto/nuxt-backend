@@ -7,10 +7,8 @@ import { buildCmd, runBuild } from '../../src/cli/deploy/build'
 import { EMAIL_WEBHOOK_EVENTS, ensureEmailWebhook, type EmailWebhookClient } from '../../src/cli/deploy/email-webhook'
 import { buildCommandAdvice, deployHost, vercelEnvNames, vercelListsDeployment, type DeployHost } from '../../src/cli/deploy/host'
 import { packageManagerOf, type PackageManager } from '../../src/cli/deploy/package-manager'
-import { migrationsOutcome, productionOrigin, runDeploy, type DeployDeps, type DeployReport } from '../../src/cli/deploy/run'
+import { productionOrigin, runDeploy, type DeployDeps, type DeployReport } from '../../src/cli/deploy/run'
 import { ensureUsageWarnings, type UsageLimitsClient } from '../../src/cli/deploy/usage-warnings'
-import type { DeploymentMigrations } from '../../src/cli/upgrade/data'
-import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../src/convex/core/package-migrations'
 import { EMAIL_EVENTS } from 'nuxt-backend/email'
 import type { Stage } from '../../src/convex/core/environment'
 import { finding } from '../../src/diagnostics/findings'
@@ -26,26 +24,6 @@ const BILLING_TOKEN = 'polar_oat_secret-token'
 const EMAIL_KEY = 're_secret-key'
 const WEBHOOK_SECRET = 'whsec_secret'
 const DEPLOY_KEY = 'prod:happy-otter-123|secret-deploy-key'
-
-/** No account deletion lost its call. */
-const NONE_LOST: DeploymentMigrations['erasures'] = { state: 'none', deletions: 0, due: 0, retries: 0, sweeps: [] }
-
-/** Production's migrations, each in `state` (a failed one with its error). */
-function migrated(state: PackageMigrationStatus['state'] = 'done', erasures = NONE_LOST): DeploymentMigrations {
-  const overall = state === 'done' ? 'done' : state === 'failed' ? 'failed' : state
-  return {
-    data: { deployment: 'production', state: overall, migrations: PACKAGE_MIGRATIONS.map(({ name, since, does }) => ({ name, since, does, state, processed: 0, ...(state === 'failed' ? { error: 'a row did not parse' } : {}) })) },
-    erasures,
-  }
-}
-
-/** What the migrations report when production did not answer `migrations:status`: failed under --prod, with none of them read. */
-function unanswered(): DeploymentMigrations {
-  return {
-    data: { deployment: 'production', state: 'failed', reason: 'the production deployment did not answer: convex run timed out', migrations: PACKAGE_MIGRATIONS.map(({ name, since, does }) => ({ name, since, does, state: 'pending', processed: 0 })) },
-    erasures: { ...NONE_LOST, state: 'failed', reason: 'the production deployment\'s account deletions could not be read' },
-  }
-}
 
 /** A production deployment in memory: its env, and every call the run made. */
 function fakeProduction({ exists = true, names = [] as string[], environment = undefined as Stage | null | undefined } = {}) {
@@ -119,7 +97,6 @@ function deps(production: ReturnType<typeof fakeProduction>, overrides: Partial<
     region: { expected: null, actual: null },
     postalAddress: true,
   }) as never)
-  const migrate = vi.fn<NonNullable<DeployDeps['migrate']>>(async () => migrated())
   const value: DeployDeps = {
     backend: production.backend,
     host: fakeHost().host,
@@ -127,14 +104,13 @@ function deps(production: ReturnType<typeof fakeProduction>, overrides: Partial<
     billingSync,
     emailWebhook,
     emailSync,
-    migrate,
     doctor,
     buildAdvice: null,
     botCheck: true,
     print: line => printed.push(line),
     ...overrides,
   }
-  return { deps: value, printed, billingSync, emailWebhook, emailSync, migrate, doctor }
+  return { deps: value, printed, billingSync, emailWebhook, emailSync, doctor }
 }
 
 /** A person at a terminal, answering the question whether to create production. */
@@ -167,7 +143,6 @@ describe('nuxt-backend deploy', () => {
       'protection-secret': 'done',
       'backend': 'done',
       'billing-catalog': 'done',
-      'data-migrations': 'done',
       'email-webhook': 'done',
       'email-sync': 'done',
       'app-env': 'done',
@@ -451,79 +426,12 @@ describe('nuxt-backend deploy', () => {
   })
 })
 
-describe('the data migrations on deploy', () => {
-  it('run on production after the last push, and say what they did', async () => {
-    const production = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
-    const run = deps(production)
-    let pushedBefore = -1
-    run.migrate.mockImplementationOnce(async () => {
-      pushedBefore = production.calls.push
-      return migrated()
-    })
-    const { exitCode, report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
-    expect(exitCode).toBe(0)
-    expect(run.migrate).toHaveBeenCalledWith({ dryRun: false })
-    expect(pushedBefore).toBe(1)
-    const step = report.steps.find(entry => entry.id === 'data-migrations')!
-    expect(step).toMatchObject({ capability: 'data', outcome: 'done', detail: 'every data migration done; every account deletion has its call' })
-  })
-
-  it('read where they stand on a dry run, and wait for a push that did not go', async () => {
-    const production = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
-    const dry = deps(production)
-    dry.migrate.mockImplementationOnce(async () => migrated('pending'))
-    const planned = await deployed({ dryRun: true, sandbox: false }, dry.deps)
-    expect(dry.migrate).toHaveBeenCalledWith({ dryRun: true })
-    expect(planned.report.steps.find(step => step.id === 'data-migrations')).toMatchObject({ outcome: 'planned', detail: expect.stringContaining(`would run ${PACKAGE_MIGRATIONS[0]!.name}`) })
-
-    const waiting = deps(fakeProduction({ names: ['AUTH_SECRET'], environment: 'production' }), { env: {} })
-    const skipped = await deployed({ dryRun: false, sandbox: false }, waiting.deps)
-    expect(outcomes(skipped.report)).toMatchObject({ 'backend': 'skipped', 'data-migrations': 'skipped' })
-    expect(waiting.migrate).not.toHaveBeenCalled()
-  })
-
-  it('fail the deploy when one fails, naming it, and leave the rest running', async () => {
-    const failing = deps(fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' }))
-    failing.migrate.mockImplementationOnce(async () => migrated('failed'))
-    const failed = await deployed({ dryRun: false, sandbox: false }, failing.deps)
-    expect(failed.exitCode).toBe(1)
-    expect(failed.report.steps.find(step => step.id === 'data-migrations')).toMatchObject({ outcome: 'failed', detail: expect.stringMatching(new RegExp(`^${PACKAGE_MIGRATIONS[0]!.name} failed \\(a row did not parse\\).*: fix it, then run npx nuxt-backend upgrade --prod --yes$`)) })
-    // The gate still runs: the rest of the deploy is not held back.
-    expect(failing.doctor).toHaveBeenCalled()
-    expect(migrationsOutcome(migrated('running'), false)).toMatchObject({ outcome: 'done', detail: expect.stringContaining('still running on production\'s scheduler') })
-  })
-
-  it('say which account deletions were scheduled again, plan them on a dry run, and skip the step when production refuses', () => {
-    const lost = { ...NONE_LOST, deletions: 2, due: 1, retries: 1 }
-    const outcome = (erasures: DeploymentMigrations['erasures'], dryRun = false) => migrationsOutcome(migrated('done', erasures), dryRun)
-    expect(outcome({ ...lost, state: 'rescheduled' })).toMatchObject({ outcome: 'done', detail: expect.stringContaining('; 2 account deletions and 1 erasure retry scheduled again') })
-    expect(outcome({ ...lost, state: 'pending' }, true)).toMatchObject({ outcome: 'planned', detail: expect.stringContaining('1 account whose deletion date has passed is erased for good now; 1 account is erased on its deletion date') })
-    expect(outcome({ ...NONE_LOST, state: 'needs-push', reason: 'older' }, true).detail).toContain('once the backend is pushed, the account deletions')
-    expect(outcome({ ...lost, state: 'failed', reason: 'offline' })).toMatchObject({ outcome: 'skipped', detail: expect.stringMatching(/not all scheduled again \(offline\): .*upgrade --prod --yes/) })
-  })
-
-  it('skip the step, and fail nothing, when production does not answer them', async () => {
-    const quiet = deps(fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' }))
-    quiet.migrate.mockImplementationOnce(async () => unanswered())
-    const run = await deployed({ dryRun: false, sandbox: false }, quiet.deps)
-    expect(run.exitCode).toBe(0)
-    expect(run.report.steps.find(step => step.id === 'data-migrations')).toMatchObject({ outcome: 'skipped', detail: 'the production deployment did not answer: convex run timed out: the deploy goes on; run npx nuxt-backend upgrade --prod --yes to finish them' })
-
-    const throwing = deps(fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' }))
-    throwing.migrate.mockRejectedValueOnce(new Error('convex run exited with code 1'))
-    expect((await deployed({ dryRun: false, sandbox: false }, throwing.deps)).report.steps.find(step => step.id === 'data-migrations')).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining('convex run exited with code 1') })
-
-    expect(migrationsOutcome({ ...migrated(), data: { deployment: 'production', state: 'needs-push', reason: 'production runs an older backend', migrations: [] } }, false).outcome).toBe('skipped')
-  })
-})
-
 describe('deploy --build', () => {
-  const build = (env: Record<string, string>, names: string[] = [], packageManager: PackageManager = 'npm') => {
+  const build = (env: Record<string, string>, names: string[] = [], packageManager: PackageManager = 'npm', missingCodegen: string | null = null) => {
     const production = fakeProduction({ names })
     const convexDeploy = vi.fn(async () => 0)
-    const migrate = vi.fn(async () => migrated())
     const printed: string[] = []
-    return { production, convexDeploy, migrate, printed, run: () => runBuild({ backend: production.backend, convexDeploy, env, packageManager, migrate, print: line => printed.push(line) }) }
+    return { production, convexDeploy, printed, run: () => runBuild({ backend: production.backend, convexDeploy, env, missingCodegen, packageManager, print: line => printed.push(line) }) }
   }
 
   it('puts the env the first push needs on production, then ships both halves', async () => {
@@ -534,6 +442,16 @@ describe('deploy --build', () => {
     // BACKEND_ENVIRONMENT stays unset: every provider in its test mode until deploy makes the app live.
     expect(production.env.has('BACKEND_ENVIRONMENT')).toBe(false)
     expect(convexDeploy).toHaveBeenCalledWith(['deploy', '--cmd', 'npm run build', '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL'])
+  })
+
+  it.each([
+    ['production', DEPLOY_KEY],
+    ['preview', 'preview:team:app|secret'],
+  ])('refuses a %s build without the codegen the app imports, before it writes anything', async (_type, key) => {
+    const { production, convexDeploy, run } = build({ CONVEX_DEPLOY_KEY: key, VERCEL_PROJECT_PRODUCTION_URL: 'panels.vercel.app' }, [], 'npm', 'backend/_generated')
+    await expect(run()).rejects.toThrow('backend/_generated/ is not in this build, and the app imports its API from it. Commit the folder')
+    expect(production.calls.set).toEqual([])
+    expect(convexDeploy).not.toHaveBeenCalled()
   })
 
   it('leaves what production holds', async () => {
@@ -574,43 +492,11 @@ describe('deploy --build', () => {
     expect(buildCmd(true, {}, manager)).toBe(preview)
   })
 
-  it('runs production\'s data migrations once the push is up, and fails the build only when one fails', async () => {
-    const prod = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY }, ['AUTH_SECRET', 'SITE_URL'])
-    expect(await prod.run()).toBe(0)
-    expect(prod.migrate).toHaveBeenCalledTimes(1)
-    expect(prod.migrate.mock.invocationCallOrder[0]).toBeGreaterThan(prod.convexDeploy.mock.invocationCallOrder[0]!)
-    expect(prod.printed).toEqual(['[nuxt-backend] deploy --build: the data migrations: every data migration done; every account deletion has its call'])
-
-    const failing = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY }, ['AUTH_SECRET', 'SITE_URL'])
-    failing.migrate.mockImplementationOnce(async () => migrated('failed'))
-    expect(await failing.run()).toBe(1)
-
-    // The backend is up already: a production that did not answer warns, and
-    // the app built against it ships.
-    const quiet = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY }, ['AUTH_SECRET', 'SITE_URL'])
-    quiet.migrate.mockImplementationOnce(async () => unanswered())
-    expect(await quiet.run()).toBe(0)
-    expect(quiet.printed).toEqual(['[nuxt-backend] deploy --build: the data migrations (warning): the production deployment did not answer: convex run timed out: the deploy goes on; run npx nuxt-backend upgrade --prod --yes to finish them'])
-    const throwing = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY }, ['AUTH_SECRET', 'SITE_URL'])
-    throwing.migrate.mockRejectedValueOnce(new Error('convex run exited with code 1'))
-    expect(await throwing.run()).toBe(0)
-
-    const unpushed = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY }, ['AUTH_SECRET', 'SITE_URL'])
-    unpushed.convexDeploy.mockResolvedValueOnce(2)
-    expect(await unpushed.run()).toBe(2)
-    expect(unpushed.migrate).not.toHaveBeenCalled()
-
-    // A preview starts from its own data: nothing to migrate there.
-    const preview = build({ CONVEX_DEPLOY_KEY: 'preview:team:app|secret', BILLING_ACCESS_TOKEN: 'polar_oat_sandbox' })
-    expect(await preview.run()).toBe(0)
-    expect(preview.migrate).not.toHaveBeenCalled()
-  })
-
   it('sets the usage warnings on production alone, once the push is up, quiet when they are there, and never fails the build for them', async () => {
     const usage = (outcome: 'done' | 'unchanged' | 'skipped', env: Record<string, string> = { CONVEX_DEPLOY_KEY: DEPLOY_KEY }, code = 0) => {
       const printed: string[] = []
       const usageWarnings = vi.fn(async () => ({ outcome, detail: 'said' }))
-      const run = () => runBuild({ backend: fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'] }).backend, convexDeploy: async () => code, env, packageManager: 'npm', usageWarnings, print: line => printed.push(line) })
+      const run = () => runBuild({ backend: fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'] }).backend, convexDeploy: async () => code, env, missingCodegen: null, packageManager: 'npm', usageWarnings, print: line => printed.push(line) })
       return { printed, usageWarnings, run }
     }
     const first = usage('done')
@@ -642,13 +528,11 @@ describe('deploy --build', () => {
       const production = build({ ...minted, ...key, VERCEL_ENV: 'production' })
       expect(await production.run()).toBe(0)
       expect(production.production.calls.set).toEqual(['AUTH_SECRET', 'SITE_URL'])
-      expect(production.migrate).toHaveBeenCalledTimes(1)
 
       const preview = build({ ...minted, ...key, VERCEL_ENV: 'preview' })
       expect(await preview.run()).toBe(0)
       expect(preview.production.calls.set).toEqual([])
       expect(preview.convexDeploy).toHaveBeenCalledWith(expect.arrayContaining([expect.stringContaining('env push --preview --site-url')]))
-      expect(preview.migrate).not.toHaveBeenCalled()
     }
     for (const env of [minted, { ...minted, VERCEL_ENV: 'development' }] as Record<string, string>[]) {
       const { convexDeploy, run } = build(env)
@@ -840,7 +724,6 @@ describe('the host', () => {
     mkdirSync(join(rootDir, '.vercel'))
     writeFileSync(join(rootDir, '.vercel', 'project.json'), '{}')
     expect(deployHost(rootDir).kind).toBe('vercel')
-    // The package's own command: a plain `convex deploy` runs no data migrations.
     expect(buildCommandAdvice(rootDir)).toContain('ships the backend first: npx nuxt-backend deploy --build (')
     writeFileSync(join(rootDir, 'vercel.json'), JSON.stringify({ buildCommand: 'npx nuxt-backend deploy --build' }))
     expect(buildCommandAdvice(rootDir)).toBeNull()

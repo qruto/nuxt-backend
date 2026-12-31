@@ -162,7 +162,6 @@
             "billing-catalog",
             "billing-ids",
             "billing-token",
-            "data-migrations",
             "deployment",
             "dev-inbox",
             "email-key",

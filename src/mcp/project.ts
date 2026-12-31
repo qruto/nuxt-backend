@@ -1,6 +1,6 @@
 /**
- * The tools that read: what `check`, `doctor`, `upgrade --dry-run`, `billing check`
- * and `email inbox` print under `--json`, each from the code that command
+ * The tools that read: what `check`, `doctor`, `billing check` and
+ * `email inbox` print under `--json`, each from the code that command
  * runs. `doctor`, `capabilities` and `billing_check` are the diagnostics
  * engine's results (src/diagnostics/engine.ts), and `billing_check` reads
  * the provider through the provider interface, so they answer as `doctor`,
@@ -13,7 +13,6 @@ import { CAPABILITY_NAMES, type CapabilityName } from '../convex/core/capabiliti
 import { billingCheck } from '../cli/billing/check'
 import { deploymentOf, envelope } from '../cli/contract'
 import { DEFAULT_INBOX_ADDRESS, inboxRefusal, readInbox } from '../cli/inbox'
-import { runUpgrade, upgradeEnvelope } from '../cli/upgrade'
 import { diagnose, doctorEnvelope, reportedCapabilities } from '../diagnostics/engine'
 import { deploymentBackendEnvironment } from '../env-push'
 import { defineTool, messageOf, ToolRefusal, type DevTool } from './tools'
@@ -53,13 +52,6 @@ export function projectTools(): DevTool[] {
         const { report, project } = await diagnose(rootDir, { prod })
         return { deployment: report.deployment, project, status: report.status, capabilities: reportedCapabilities(report.capabilities) }
       },
-    }),
-    defineTool({
-      name: 'upgrade_plan',
-      title: 'Upgrade plan',
-      description: 'What `npx nuxt-backend upgrade` would do, as `upgrade --dry-run --json` prints it: the scaffold files it would write, with their diffs, the functions the lock gains and loses, the ejected files an older version wrote, and where the package\'s data migrations stand. Writes nothing.',
-      input: z.object({}),
-      run: async (_args, { rootDir, prod }) => upgradeEnvelope(rootDir, await runUpgrade(rootDir, { dryRun: true, prod, print: toStderr }), prod),
     }),
     defineTool({
       name: 'billing_check',

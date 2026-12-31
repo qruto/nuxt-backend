@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve } from 'node:path'
+import { engine } from './browser'
 
 export interface PreparedExampleApp {
   /** Absolute path of the `<functionsDir>/_generated` directory. */
@@ -117,10 +118,11 @@ export interface StarterVariant extends PreparedExampleApp {
  * serve (pricing, a referral link, a plan feature) needs an app that does,
  * as an app does after the Quickstart's second checkpoint. The copy sits in
  * the repository's `.tmp/` (ignored), so Node resolves its dependencies
- * from the repository's node_modules, and `cleanup` removes it.
+ * from the repository's node_modules, and `cleanup` removes it. Named for
+ * the browser too, so runs in two of them can go side by side.
  */
 export function prepareStarterVariant(name: string, keys: string): StarterVariant {
-  const rootDir = join(repoRoot, '.tmp', `e2e-${name}`)
+  const rootDir = join(repoRoot, '.tmp', `e2e-${name}-${engine}`)
   rmSync(rootDir, { recursive: true, force: true })
   const starter = join(repoRoot, 'templates/starter')
   cpSync(starter, rootDir, { recursive: true, filter: source => !BUILD_OUTPUT.has(relative(starter, source).split(/[\\/]/).pop() ?? '') })

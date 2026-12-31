@@ -567,8 +567,7 @@ export function setupNotifications(components: NotificationsComponents, options:
     const words = await worded(delivery, recipient)
     if (!words) return
     const subject = readEnv('SITE_URL') ?? 'https://localhost'
-    const { deviceId, ...rest } = delivery
-    const only = delivery.deviceIds ?? (deviceId === undefined ? undefined : [deviceId])
+    const only = delivery.deviceIds
     const devices = (await ctx.runQuery(refs.push.devices, { userId: delivery.userId })).filter(device => !only || only.includes(device.id))
     const attempt = delivery.attempt ?? 1
     const message = { title: words.title, ...(words.body ? { body: words.body } : {}), navigate: words.url, lang: words.locale }
@@ -576,7 +575,7 @@ export function setupNotifications(components: NotificationsComponents, options:
     const { busy, wait } = await pushToAll(ctx, delivery.event, devices, send)
     if (busy.length === 0) return
     // Tried again together once every wait is over: one job a try, however many devices are busy.
-    if (attempt < PUSH_ATTEMPTS) await ctx.scheduler.runAfter(Math.min(wait, PUSH_RETRY_MAX_MS), self, { ...rest, attempt: attempt + 1, deviceIds: busy })
+    if (attempt < PUSH_ATTEMPTS) await ctx.scheduler.runAfter(Math.min(wait, PUSH_RETRY_MAX_MS), self, { ...delivery, attempt: attempt + 1, deviceIds: busy })
     else logBackend('warn', 'notifications.push_failed', `A ${delivery.event.type} push was not delivered to ${busy.length} device(s): their push service stayed busy (${delivery.event.id}).`)
   }
 

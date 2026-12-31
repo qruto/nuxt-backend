@@ -94,7 +94,7 @@ for (const required of [
   'dist/convex/components/backend/_generated/server.js',
   // The sources `eject email:<name>` copies into an app.
   'src/convex/email/emails/welcome.ts',
-  // What `init`, `dev` and `upgrade` write into an app's functions directory:
+  // What `init`, `dev` and `doctor --fix` write into an app's functions directory:
   // the starter's own files, read where the package is installed, and the
   // list of packaged functions `api.lock.json` is rendered from.
   'templates/starter/backend/backend.ts',
@@ -108,9 +108,8 @@ for (const required of [
   // skill's SKILL.md is required below, from the registry.
   'skills/nuxt-backend/SKILL.md',
   'skills/nuxt-backend/references/api.md',
+  'skills/nuxt-backend/references/backend.md',
   'skills/nuxt-backend/references/surface.json',
-  'skills/nuxt-backend/references/renames.json',
-  'skills/nuxt-backend-upgrade/references/upgrade.md',
   // Every skill src/guidance/skills.ts names: the core and each task skill,
   // with the API file of each one that owns names.
   ...AGENT_SKILLS.map(skill => skill.name).flatMap(name => [

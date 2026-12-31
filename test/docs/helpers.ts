@@ -2,7 +2,6 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, posix, resolve, sep } from 'node:path'
 import ts from 'typescript'
 import { frontmatter } from '../../scripts/lib/frontmatter.mjs'
-import { headingAnchor } from '../../src/guidance/renames'
 import { DOCS_SOURCES, REFERENCE_DIR } from '../../website/shared/docs-routes'
 import { isAheadOfCode } from '../../website/shared/planned'
 
@@ -14,6 +13,16 @@ const root = process.cwd()
 export const GENERATED_REFERENCE = `website/content/${REFERENCE_DIR}/`
 export const at = (file: string) => resolve(root, file)
 export const read = (file: string) => readFileSync(at(file), 'utf8')
+
+/**
+ * A heading's anchor on the docs site, as Nuxt Content writes it
+ * (`@nuxtjs/mdc`, runtime/parser/compiler.js): lowercase words joined by one
+ * `-`, punctuation and code ticks dropped, `_` kept, and a `_` before an
+ * anchor that would start with a digit. The dashes of `--prod` fold into the
+ * one before the word: "only with `--prod`" is `only-with-prod`.
+ */
+export const headingAnchor = (heading: string): string =>
+  heading.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/[\s-]+/g, '-').replace(/^-|-$/g, '').replace(/^(\d)/, '_$1')
 
 /** The anchors the site gives a page's headings, a link in one counted as its text. */
 export const headingAnchors = (markdown: string): string[] =>

@@ -51,11 +51,15 @@ async function runAll(checks: readonly DoctorCheck[], context: DoctorContext): P
  * Production posture over the findings: with production's own value read,
  * `BACKEND_ENVIRONMENT` has settled its status (a `sandbox` warns on
  * purpose), and so has billing's launch state: before billing launches, the
- * findings that only say so warn rather than fail (`billing-launch`).
+ * findings that only say so warn rather than fail (`billing-launch`). The
+ * backend's URL in this shell is not production's: once the live site's
+ * sign-in proxy reached the deployment, its warning would contradict that.
  */
 function productionFindings(findings: PreflightFinding[], { posture, launch }: { posture: ProductionPosture | null, launch: BillingLaunch | null }): PreflightFinding[] {
   const launched = launch ? withBillingLaunch(findings, launch, `${BACKEND_MODULE}:startFreePlan`) : { findings, settled: [] }
-  return applyProductionPosture(launched.findings, new Set([...posture ? ['deployment-backend-environment'] : [], ...launched.settled]))
+  const proxied = findings.some(({ id, status }) => id === 'site-auth-proxy' && status === 'pass')
+  const current = proxied ? launched.findings.filter(({ id, status }) => id !== 'backend-site-url' || status === 'pass') : launched.findings
+  return applyProductionPosture(current, new Set([...posture ? ['deployment-backend-environment'] : [], ...launched.settled]))
 }
 
 /** The findings of one run, with production posture applied under `--prod`. */
