@@ -61,7 +61,7 @@ const PRODUCT_RECHECK_MS = 24 * 60 * 60_000
  * month's bounds, and for a subscription's month the order that pays for
  * it.
  */
-type CycleMonth = NonNullable<ReturnType<typeof monthOfPlan>> & { externalId: string, start: number, end: number, paidBy?: { subscriptionId: string, since: number, trialOver: boolean }, pass?: string }
+type CycleMonth = NonNullable<ReturnType<typeof monthOfPlan>> & { externalId: string, start: number, end: number, paidBy?: { subscriptionId: string, since: number, trialEnd?: number }, pass?: string }
 
 /** The ledger grant of one month of the cycle: what it is paid by, and the pass it is for, where it has them. */
 function monthGrant(entityId: string, month: CycleMonth, keep: string[]) {
@@ -189,7 +189,7 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
       // Keyed by the subscription, the plan and the month's start: the same month whenever the cycle runs, a new one where the period moved,
       // and one per plan of a period, so a plan change adds the new plan's difference once (a price change keeps Stripe's period start).
       return month && window
-        ? [{ ...month, ...window, externalId: `cycle:${subscription.id}:${month.key}:${window.start}`, paidBy: { subscriptionId: subscription.id, since: periodStart - DAY_MS, trialOver: subscription.status !== 'trialing' && subscription.trialEnd !== null } }]
+        ? [{ ...month, ...window, externalId: `cycle:${subscription.id}:${month.key}:${window.start}`, paidBy: { subscriptionId: subscription.id, since: periodStart - DAY_MS, ...(subscription.status === 'trialing' || subscription.trialEnd === null ? {} : { trialEnd: subscription.trialEnd }) } }]
         : []
     })
   }

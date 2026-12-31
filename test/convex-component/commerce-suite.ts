@@ -617,6 +617,43 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(api.calls.slice(before).filter(call => call.method !== 'GET')).toEqual([])
       expect(await current(ada)).toMatchObject({ status: 'active', plan: 'pro' })
     })
+
+    // Polar calls the plan active before it charges the card, and the trial's order of nothing names the day the trial was to end on.
+    test('a yearly plan whose trial is ended early grants its month once the first charge went through', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
+      try {
+        const ada = await freeAda()
+        const [day, now] = [86_400_000, Date.now()]
+        const at = now + 2 * day
+        const says = (status: string, end: number) => ({ polar: { status, trial_end: new Date(end).toISOString() }, stripe: { status, trial_end: end / 1000 }, dodo: { trial_period_days: 7 }, creem: { status } }[fixture.name])
+        const trial = { ...events.renewed(events.yearly(ada.workspaceId!, 'basic'), now + 7 * day), ...says('trialing', now + 7 * day) }
+        const deliverAs = async (state: Record<string, unknown>) => {
+          api.subscriptions[String(state.id ?? state.subscription_id)] = state
+          expect((await deliver(events.updated(state))).status).toBe(200)
+          await runScheduledNow()
+        }
+        const charge = async (event: FakeEvent) => {
+          expect((await deliver(event)).status).toBe(200)
+          await runScheduledNow()
+        }
+        await deliverAs(trial)
+        expect(await current(ada)).toMatchObject({ status: 'trialing' })
+        await charge(JSON.parse(JSON.stringify(events.charge(trial, 'order_trial')).replace(/"((?:total_|net_|refundable_)?amount(?:_paid)?)":\d+/g, '"$1":0')) as FakeEvent)
+        expect(await credits(ada)).toBe(100)
+        await spend(ada, 3)
+        vi.setSystemTime(at)
+        const year = { ...events.renewed(events.renewed(trial, at), at + 365 * day), ...says('active', at) }
+        await deliverAs(year)
+        expect(await current(ada)).toMatchObject({ status: 'active' })
+        expect(await credits(ada)).toBe(97)
+        await charge(events.charge(year, 'order_first'))
+        expect(await credits(ada)).toBe(100)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
     /** A second workspace of a person's own, with them in it. */
     const secondWorkspaceOf = async (person: Caller): Promise<Caller> => {
       const workspaceId = await seedWorkspace(t, { name: 'Second' })

@@ -5655,11 +5655,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           keep?: Array<string>;
           meterId: string;
           orderId?: string;
-          paidBy?: {
-            since: number;
-            subscriptionId: string;
-            trialOver?: boolean;
-          };
+          paidBy?: { since: number; subscriptionId: string; trialEnd?: number };
           pass?: string;
           provider?: "polar" | "stripe" | "dodo" | "creem";
           rollover: boolean;
