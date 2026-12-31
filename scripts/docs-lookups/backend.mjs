@@ -81,7 +81,7 @@ export function componentFunctionsTable() {
 const SCHEMA_DIR = 'src/convex/components/backend/schema'
 
 /** The schema's table groups: the export that holds them, and the module that owns them. The page lists them in this order. */
-const TABLE_GROUPS = { tables: 'adapter', billingTables: 'billing and gifts', aiTables: 'ai', webhookTables: 'webhooks', emailTables: 'email', maintenanceTables: 'maintenance', auditTables: 'audit', flagTables: 'flags', accountTables: 'account', consentTables: 'consents', inboundTables: 'inbound', accessTables: 'access', waitlistTables: 'waitlist', referralTables: 'referrals', storageTables: 'storage', jobTables: 'jobs', notificationTables: 'notifications', preferenceTables: 'preferences', announcementTables: 'announcements', lifecycleTables: 'lifecycle', monitoringTables: 'monitoring', reportTables: 'reports', suppressionTables: 'suppressions', deviceTables: 'devices', apiKeyTables: 'apiKeys', funnelTables: 'funnel' }
+const TABLE_GROUPS = { tables: 'adapter', billingTables: 'billing and gifts', aiTables: 'ai', webhookTables: 'webhooks', emailTables: 'email', maintenanceTables: 'maintenance', auditTables: 'audit', flagTables: 'flags', accountTables: 'account', consentTables: 'consents', inboundTables: 'inbound', accessTables: 'access', waitlistTables: 'waitlist', referralTables: 'referrals', storageTables: 'storage', jobTables: 'jobs', notificationTables: 'notifications', preferenceTables: 'preferences', announcementTables: 'announcements', lifecycleTables: 'lifecycle', monitoringTables: 'monitoring', reportTables: 'reports', suppressionTables: 'suppressions', deviceTables: 'devices', apiKeyTables: 'apiKeys', funnelTables: 'funnel', outgoingTables: 'outgoing' }
 
 /**
  * The module a schema declaration's tables belong to, or `undefined` for a
@@ -287,12 +287,17 @@ function constantOf(file, name) {
 /** A window measured from an event: `1 day after expiry`. */
 const after = event => value => `${duration(value)} after ${event}`
 
-const bytes = value => value % 1_048_576 === 0 ? `${value / 1_048_576} MiB` : `${value} bytes`
+const bytes = value => value % 1_048_576 === 0 ? `${value / 1_048_576} MiB` : value % 1024 === 0 ? `${value / 1024} KiB` : `${value} bytes`
 
 /** The windows and lifetimes the package enforces: the constant behind each and how to read its value. */
 const RETENTION = [
   ['src/convex/core/webhook-guard.ts', 'WEBHOOK_BODY_LIMIT', 'Webhook body', bytes],
   ['src/convex/components/backend/webhooks.ts', 'MIN_RETENTION_MS', 'Webhook delivery log', after('it was received')],
+  ['src/convex/webhooks/rules.ts', 'WEBHOOK_LOG_RETENTION_MS', 'Outgoing webhook and its log', after('it was sent')],
+  ['src/convex/webhooks/rules.ts', 'WEBHOOK_ENDPOINTS_MAX', 'Outgoing webhook addresses', value => `${value} per workspace`],
+  ['src/convex/webhooks/rules.ts', 'WEBHOOK_BODY_MAX', 'Outgoing webhook body', bytes],
+  ['src/convex/webhooks/rules.ts', 'WEBHOOK_TIMEOUT_MS', 'Outgoing webhook answer', duration],
+  ['src/convex/webhooks/rules.ts', 'WEBHOOK_FAILING_MAX_MS', 'Outgoing webhook address that fails', value => `turned off after ${duration(value)}`],
   ['src/convex/email/sandbox-inbox.ts', 'SANDBOX_INBOX_WINDOW_MS', 'Dev inbox window', duration],
   ['src/convex/email/sandbox-inbox.ts', 'SANDBOX_INBOX_LIMIT', 'Dev inbox read', value => `${value} messages`],
   ['src/convex/ai/context.ts', 'DEFAULT_STREAM_TIMEOUT_MS', 'Metered stream reservation', duration],

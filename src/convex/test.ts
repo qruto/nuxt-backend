@@ -119,6 +119,7 @@ function register<Schema extends AnySchema>(
   workflow.register(any, `${name}/workflow`)
   workpool.register(any, `${name}/planStarts`)
   workpool.register(any, `${name}/waitlistMirror`)
+  workpool.register(any, `${name}/outgoingPool`)
   // An aggregate, with the batch worker its queued writes run on: the waitlist's order, and the growth funnel's counts.
   for (const counts of ['waitlistRank', 'funnelCounts']) {
     aggregate.register(any, `${name}/${counts}`)

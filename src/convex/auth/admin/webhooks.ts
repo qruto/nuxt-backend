@@ -41,7 +41,7 @@ export interface WebhookReplay {
 }
 
 /** The functions `backend/backend.ts` deploys. */
-export interface WebhooksApi {
+export interface WebhookLogApi {
   /**
    * The delivery log, newest first: every verified delivery of both
    * providers with its outcome, and a row per kind of request refused
@@ -61,13 +61,13 @@ export interface WebhooksApi {
   replayWebhook: RegisteredAction<'public', { service: WebhookService, deliveryId: string }, Promise<WebhookReplay>>
 }
 
-/** What the webhooks domain returns. */
-export interface Webhooks {
+/** What the webhook log's domain returns. */
+export interface WebhookLog {
   /** The functions to re-export from `backend/backend.ts`. */
-  api: WebhooksApi
+  api: WebhookLogApi
 }
 
-export interface SetupWebhooksOptions {
+export interface SetupWebhookLogOptions {
   /** The app-wide roles that read the log and replay, read fresh on every call. Default `['admin']`: keep it equal to the admin plugin's. */
   adminRoles?: string[]
   /** The accounts that read the log and replay by id, whatever their role. */
@@ -79,7 +79,7 @@ export interface SetupWebhooksOptions {
 }
 
 /** The `backend` component as the log reads it: the log, and the auth adapter administrators are read through. */
-export interface WebhooksComponents {
+export interface WebhookLogComponents {
   backend: unknown
 }
 
@@ -150,7 +150,7 @@ function replayable(): (row: LoggedDelivery) => boolean {
  * functions behind the admin console's
  * Webhooks tab and DevTools' webhook feed.
  */
-export function setupWebhooks(components: WebhooksComponents, options: SetupWebhooksOptions = {}): Webhooks {
+export function setupWebhookLog(components: WebhookLogComponents, options: SetupWebhookLogOptions = {}): WebhookLog {
   const backend = components.backend as { webhooks: WebhookRefs, audit?: unknown }
   const refs = backend.webhooks
   const administrators: Administrators = { roles: options.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: options.adminUserIds ?? [] }
@@ -185,5 +185,5 @@ export function setupWebhooks(components: WebhooksComponents, options: SetupWebh
     },
   })
 
-  return { api: { listAdminWebhooks, replayWebhook } as WebhooksApi }
+  return { api: { listAdminWebhooks, replayWebhook } as WebhookLogApi }
 }

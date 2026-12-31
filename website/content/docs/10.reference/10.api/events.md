@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/events"
-description: "The exports of nuxt-backend/events, as TypeScript: defineActivation, vBackendEvent, EventsOptions and 13 more."
+description: "The exports of nuxt-backend/events, as TypeScript: defineActivation, vBackendEvent, vWebhookEndpoint and 22 more."
 kind: reference
 navigation:
   title: "nuxt-backend/events"
@@ -50,6 +50,54 @@ const vBackendEvent: VObject<{
   id: VString<string, 'required'>
   at: VFloat64<number, 'required'>
 }, 'required', 'id' | 'at' | 'type' | 'actorId' | 'impersonatorId' | 'subjectId' | 'entityId' | 'targetId' | 'data' | `data.${string}`>
+```
+
+### vWebhookEndpoint
+
+An address as its workspace reads it.
+
+```ts
+const vWebhookEndpoint: VObject<{
+  off?: 'copied' | 'paused' | 'failing' | 'gone'
+  description?: string
+  id: string
+  events: string[]
+  url: string
+  createdAt: number
+}, {
+  id: VString<string, 'required'>
+  url: VString<string, 'required'>
+  events: VArray<string[], VString<string, 'required'>, 'required'>
+  description: VString<string | undefined, 'optional'>
+  off: VUnion<'copied' | 'paused' | 'failing' | 'gone' | undefined, [VLiteral<'paused', 'required'>, VLiteral<'gone', 'required'>, VLiteral<'failing', 'required'>, VLiteral<'copied', 'required'>], 'optional', never>
+  createdAt: VFloat64<number, 'required'>
+}, 'required', 'id' | 'off' | 'description' | 'events' | 'url' | 'createdAt'>
+```
+
+### vWebhookDelivery
+
+A delivery as the log lists it.
+
+```ts
+const vWebhookDelivery: VObject<{
+  nextTryAt?: number
+  id: string
+  type: string
+  status: 'failed' | 'pending' | 'delivered'
+  attempts: { … }[]
+  createdAt: number
+  eventId: string
+  endpointId: string
+}, {
+  id: VString<string, 'required'>
+  endpointId: VString<string, 'required'>
+  eventId: VString<string, 'required'>
+  type: VString<string, 'required'>
+  status: VUnion<'failed' | 'pending' | 'delivered', [VLiteral<'pending', 'required'>, VLiteral<'delivered', 'required'>, VLiteral<'failed', 'required'>], 'required', never>
+  createdAt: VFloat64<number, 'required'>
+  nextTryAt: VFloat64<number | undefined, 'optional'>
+  attempts: VArray<{ … }[], VObject<{ … }, { … }, 'required', 'at' | 'status' | 'duration' | 'result'>, 'required'>
+}, 'required', 'id' | 'type' | 'status' | 'attempts' | 'createdAt' | 'eventId' | 'endpointId' | 'nextTryAt'>
 ```
 
 ## Types
@@ -229,3 +277,130 @@ interface Source {
   campaign: string | null // The first campaign they arrived through
 }
 ```
+
+### WebhookEventDefinition
+
+An event an app sends.
+
+```ts
+interface WebhookEventDefinition {
+  label: string // What it says happened
+  data?: GenericValidator // The shape of its `data`
+}
+```
+
+### WebhooksOptions
+
+`defineBackend({ webhooks })`.
+
+```ts
+interface WebhooksOptions {
+  // The events by name, each with its label, or with its label and the shape of its `data`
+  events: Record<string, string | WebhookEventDefinition>
+}
+```
+
+Uses [`WebhookEventDefinition`](#webhookeventdefinition).
+
+### WebhookEvent
+
+An event as `backend.webhooks.events` lists it.
+
+```ts
+interface WebhookEvent {
+  type: string
+  label: string
+}
+```
+
+### WebhookEndpoint
+
+An address of a workspace.
+
+```ts
+type WebhookEndpoint = Infer<typeof vWebhookEndpoint>
+```
+
+Uses [`vWebhookEndpoint`](#vwebhookendpoint).
+
+### OutgoingDelivery
+
+One event to one address.
+
+```ts
+type OutgoingDelivery = Infer<typeof vWebhookDelivery>
+```
+
+Uses [`vWebhookDelivery`](#vwebhookdelivery).
+
+### WebhookSend
+
+What [`BackendWebhooks.send`](#backendwebhooks) takes.
+
+```ts
+interface WebhookSend {
+  workspaceId: string
+  type: string // One of the events `defineBackend` names
+  data: object // What the receiver gets, as JSON
+  key?: string // Sends the event once, however often the same key is used
+}
+```
+
+### BackendWebhooks
+
+`backend.webhooks`: tell a customer's own systems what happened.
+
+```ts
+interface BackendWebhooks {
+  events: readonly WebhookEvent[] // The events of `defineBackend({ webhooks })`
+  // Send an event to every address of a workspace that listens to it
+  send: (ctx: WriteCtx, event: WebhookSend) => Promise<{ … }>
+  // Add an address
+  addEndpoint: (ctx: WriteCtx, endpoint: {
+    workspaceId: string
+    url: string
+    events?: readonly string[]
+    description?: string
+  }) => Promise<{ … }>
+  // The workspace's addresses, oldest first
+  listEndpoints: (ctx: ReadCtx, of: { workspaceId: string }) => Promise<{ … }[]>
+  // Change an address, what it listens to, or its description
+  updateEndpoint: (ctx: WriteCtx, change: {
+    workspaceId: string
+    endpointId: string
+    url?: string
+    events?: readonly string[]
+    description?: string | null
+    paused?: boolean
+  }) => Promise<{ … }>
+  // Remove an address, and its part of the log
+  removeEndpoint: (ctx: WriteCtx, of: { workspaceId: string, endpointId: string }) => Promise<void>
+  // A new signing secret for an address, shown once
+  rotateSecret: (ctx: WriteCtx, of: {
+    workspaceId: string
+    endpointId: string
+    overlapMs?: number
+  }) => Promise<{ … }>
+  // Send a test event to one address, whatever it listens to
+  sendTest: (ctx: WriteCtx, of: { workspaceId: string, endpointId: string }) => Promise<{ … }>
+  // What was sent to an address, newest first
+  listDeliveries: (ctx: ReadCtx, of: {
+    workspaceId: string
+    endpointId: string
+    status?: 'failed' | 'pending' | 'delivered'
+    paginationOpts: PaginationOptions
+  }) => Promise<PaginationResult<{ … }>>
+  // One delivery with the text it sends
+  getDelivery: (ctx: ReadCtx, of: { workspaceId: string, deliveryId: string }) => Promise<{ … } & { … } | null>
+  // Send a delivery again
+  replay: (ctx: WriteCtx, of: { workspaceId: string, deliveryId: string }) => Promise<void>
+  // Send everything again that failed at one address since a time
+  replayFailed: (ctx: WriteCtx, of: {
+    workspaceId: string
+    endpointId: string
+    since: number
+  }) => Promise<void>
+}
+```
+
+Uses [`WebhookEvent`](#webhookevent), [`WebhookSend`](#webhooksend).
