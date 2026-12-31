@@ -124,7 +124,7 @@ This takes out `console.error` too.
 
 ### In development
 
-`nuxt dev` turns four protections off, because they break a local page: Trusted Types, the request limiter of `nuxt-security`, `upgrade-insecure-requests` and HSTS, the header that keeps browsers on HTTPS. A production build keeps all four, with one exception: opened on `localhost`, as `nuxt preview` does, a page rendered on request leaves out `upgrade-insecure-requests`. Safari would look for every file of it on HTTPS.
+`nuxt dev` turns four protections off, because they break a local page: Trusted Types, the request limiter of `nuxt-security`, `upgrade-insecure-requests` and HSTS, the header that keeps browsers on HTTPS. A production build keeps all four, with one exception, `upgrade-insecure-requests`: on `localhost`, where `nuxt preview` opens the app, Safari would look for every file of a page on HTTPS. So a page rendered on request leaves the rule out there, and a page the build writes never has it. On an HTTPS page, a browser without the rule still loads an `<img src>`, sound and video over HTTPS, and blocks what else is named over HTTP.
 
 A value you set for the last three is for production. To try one locally, set it under `$development`:
 

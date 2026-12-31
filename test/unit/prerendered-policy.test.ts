@@ -9,7 +9,7 @@ const runtimeConfig = { app: { cdnURL: '' }, public: {} }
 vi.mock('nuxt/server', () => ({ useRuntimeConfig: () => runtimeConfig }))
 
 const { prerenderedPolicy } = await import('../../src/runtime/server/csp')
-const { default: securityPolicyPlugin, trustPrerenderedScripts } = await import('../../src/runtime/server/security-policy')
+const { default: securityPolicyPlugin, openPrerenderedPages } = await import('../../src/runtime/server/security-policy')
 
 const DEFAULT = ['\'self\'', 'https:', '\'unsafe-inline\'', '\'strict-dynamic\'', '\'nonce-{{nonce}}\'']
 
@@ -23,7 +23,7 @@ function hooksOf(plugin: (app: never) => void) {
 /** The policy nuxt-security writes a prerendered page's headers from, after the plugin ran. */
 function afterRender(contentSecurityPolicy: unknown, ssg: unknown = { hashScripts: true }) {
   const rules = { headers: { contentSecurityPolicy }, ssg }
-  hooksOf(trustPrerenderedScripts).get('render:html')!({}, { event: { context: { security: { rules } } } })
+  hooksOf(openPrerenderedPages).get('render:html')!({}, { event: { context: { security: { rules } } } })
   return rules.headers.contentSecurityPolicy
 }
 
@@ -63,6 +63,12 @@ describe('the policy plugin while the build prerenders', () => {
     expect(afterRender({ 'script-src': DEFAULT }, { hashScripts: false })).toEqual({ 'script-src': DEFAULT })
     expect(afterRender({ 'script-src': DEFAULT }, false)).toEqual({ 'script-src': DEFAULT })
     expect(afterRender(false)).toBe(false)
+  })
+
+  it('asks for nothing over https, hashes or not: the file may be opened on this machine', () => {
+    const policy = { 'script-src': DEFAULT, 'img-src': ['\'self\''], 'upgrade-insecure-requests': true }
+    expect(afterRender(policy)).toEqual({ 'script-src': ['\'self\'', '\'nonce-{{nonce}}\''], 'img-src': ['\'self\''] })
+    expect(afterRender(policy, { hashScripts: false })).toEqual({ 'script-src': DEFAULT, 'img-src': ['\'self\''] })
   })
 
   it('never touches a page rendered on request', () => {
