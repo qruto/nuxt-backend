@@ -121,14 +121,15 @@ function money(amount: number, currency: string, locale: string | undefined): st
 }
 
 /**
- * The headless cancel flow `<CancelFlow>` renders: one optional question,
- * then at most one offer, then the end, with "Cancel my plan" on every
- * screen. When no offer can stand, the question's button is "Cancel my
- * plan" itself, and a confirmation comes before the plan ends. Every rule
- * that keeps an offer lawful is the server's (`useBilling().cancel`, read
- * ahead by `getCancelFlow`): this only shows what it answered. It drives
- * a form through steps, so its actions never reject: a failed step stays
- * where it is, with the reason in `error`.
+ * `<CancelFlow>` without its markup: one optional question, then at most one
+ * offer, then the end. "Cancel my plan" is on every screen. When no offer
+ * can stand, the question's button is "Cancel my plan" itself, and a
+ * confirmation comes before the plan ends.
+ *
+ * Every rule that keeps an offer lawful is the server's
+ * (`useBilling().cancel`, read ahead by `getCancelFlow`), and this only
+ * shows what it answered. It takes a form through steps, so its actions
+ * never reject: a failed step stays where it is, with the reason in `error`.
  */
 export function useCancelFlow(options: UseCancelFlowOptions = {}): UseCancelFlowReturn {
   const billing = useBilling()

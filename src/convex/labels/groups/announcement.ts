@@ -10,7 +10,7 @@ const ANNOUNCEMENT_LABELS = {
   // The link's words, when the administrator gave none.
   link: 'Read more',
   dismiss: 'Dismiss',
-  dismissFailed: 'The announcement could not be dismissed. Try again.',
+  dismissFailed: 'Couldn\'t dismiss the announcement. Try again.',
 } satisfies LabelTree
 
 export default ANNOUNCEMENT_LABELS

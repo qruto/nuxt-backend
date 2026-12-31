@@ -11,16 +11,16 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 
 | Composable | What it does |
 |---|---|
-| `getBackendError()` | Read a refusal out of anything a call threw or resolved with: a `backendError()` from a Convex function, the rate limiter's own `RateLimited` error, an auth client's `{ data, error }` result or its `error`, a Better Auth `APIError`, and any of these as an `Error`'s `cause`. |
+| `getBackendError()` | Read a refusal out of anything a call threw or resolved with. |
 | `useBackendClient()` | The base module's, from `nuxt-convex-module/client`, under a neutral name. |
 | `useConnectionState()` | The base module's, from `nuxt-convex-module/client`, under a neutral name. |
 | `useSearch()` | Reactive, debounced full-text search. |
-| `useWorkflowStatus()` | Reactively track a durable Workflow's status. |
+| `useWorkflowStatus()` | Tracks the status of a durable Workflow, live. |
 | `useRoomPresence()` | Who is here: keep the signed-in person in a room (a page, a document, `workspace:<id>`) while the page is open and visible, and list who else is there, live. |
-| `useShareLink()` | One row's share link: whether it has a live one and since when, read live, and the actions that turn it on (or mint a new one) and off, through `getShareLink`, `enableShareLink` and `revokeShareLink` of `backend/backend.ts`. |
+| `useShareLink()` | One row's share link: whether it is on, since when, and the actions that turn it on and off. |
 | `useUpload()` | Send a file to storage from a page, with its progress and a way to stop it: a file of any size, straight from the browser. |
 | `useUploadQueue()` | Send many files to storage, a few at a time, each with its own progress, outcome and retry. |
-| `preparePhoto()` | Make one photo ready to send, in the browser: decoded (a HEIC through `heic-to` when this browser can't open it, loaded only then), turned upright by its EXIF orientation, scaled down to `longEdge`, and re-encoded as `type` (JPEG by default) on a canvas, which keeps the pixels and drops every metadata tag, GPS included. |
+| `preparePhoto()` | Makes one photo ready to send, in the browser: upright, scaled down, re-encoded and without metadata. |
 | `isPhotoFile()` | Whether a file picked, dropped or pasted is worth preparing as a photo: an image type other than SVG and GIF, or a HEIC the device left untyped. |
 | `PhotoPrepError()` | A photo `preparePhoto` could not make ready, as the refusal it is: `invalid_input` on `file`, with `reason`. |
 
@@ -30,15 +30,15 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 
 | Composable | What it does |
 |---|---|
-| `useUploadField()` | The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, send it with `useUploadQueue`, then hand its id to your `claim`, the first argument, where the deployment checks it. |
+| `useUploadField()` | `<UploadField>` without its markup: pick a file, upload it, and have your deployment check it. |
 | `useConnectionStatus()` | `<ConnectionStatus>` without its markup: the live connection's state for a person. |
 
 ## Components
 
 | Component | What it renders |
 |---|---|
-| `<ConnectionStatus>` | The live connection's state, in words, for a person: nothing while it is up; "Reconnecting…" once a drop has lasted `delay`; "You're offline." as soon as the browser is; and how many changes wait to be sent meanwhile. |
-| `<UploadField>` | A labelled file field that uploads through the upload URL the storage domain mints, then calls `claim`, where the deployment checks the file. |
+| `<ConnectionStatus>` | Says in words when the live connection drops, and nothing while it's up. |
+| `<UploadField>` | A labelled file field that uploads a file, then asks your deployment to check it. |
 
 ## Import paths
 

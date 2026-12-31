@@ -60,14 +60,16 @@ export interface UseFeaturesReturn {
 }
 
 /**
- * Reactive feature-gating for the current user — the SaaS access primitive.
- * Backed by the `getFeatures` query (the component's webhook-synced cache), so it
- * updates live as subscriptions/benefits change. Zero-arg via the auto-provided
- * `api.backend`; pass `{ api }` to override. The read never throws:
- * a failed one shows in `error`, and gates closed. A gate in the UI is for
- * the UI: enforce in the function with `billing.requireFeature` or its
- * `feature` declaration, and a quota with `billing.requireQuota`, which read
- * the same cache and match the same way.
+ * The features the person's plan includes, live, to decide what the page
+ * shows. It reads the `getFeatures` query (the component's webhook-synced
+ * cache), so it updates as subscriptions and benefits change. It works with
+ * no arguments through the auto-provided `api.backend`. Pass `{ api }` to
+ * override it. The read never throws: a failed one shows in `error`, and
+ * gates closed.
+ *
+ * A gate in the UI is for the UI. Enforce a feature in the function with
+ * `billing.requireFeature` or its `feature` declaration, and a quota with
+ * `billing.requireQuota`. They read the same cache and match the same way.
  *
  * @example
  * ```vue

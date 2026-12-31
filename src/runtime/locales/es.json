@@ -225,7 +225,7 @@
       "title": "Invitación",
       "loading": "Cargando la invitación…",
       "missing": "Este enlace de invitación no es válido o ha caducado.",
-      "failed": "Algo salió mal: {message}",
+      "failed": "No funcionó. {message}",
       "invited": "{inviter} te invitó a unirte a {workspace}.",
       "invitedAs": "{inviter} te invitó a unirte a {workspace} como {role}.",
       "roles": {
@@ -460,7 +460,7 @@
       "title": "Pagos",
       "invoice": "Factura",
       "invoiceOpening": "Abriendo la factura…",
-      "invoiceFailed": "No se pudo abrir la factura",
+      "invoiceFailed": "No se pudo abrir la factura. Inténtalo de nuevo.",
       "statuses": {
         "pending": "Pendiente",
         "paid": "Pagado",
@@ -1543,7 +1543,7 @@
       "topUp": "Recargar",
       "topUpPack": "Comprar {pack}",
       "toppingUp": "Abriendo el pago…",
-      "topUpFailed": "No se pudo iniciar la recarga",
+      "topUpFailed": "No se pudo iniciar la recarga. Inténtalo de nuevo.",
       "dismiss": "Descartar"
     },
     "upgrade": {
@@ -1706,7 +1706,7 @@
       "sentBack": "Pagado. El regalo sale el día que elegiste; lo verás en Enviados.",
       "paymentFailed": "Tu pago no se completó. No se te ha cobrado nada y puedes intentarlo de nuevo.",
       "nothingToGive": "Todavía no hay nada a la venta para regalar.",
-      "sendFailed": "No se pudo enviar el regalo",
+      "sendFailed": "No se pudo enviar el regalo. Inténtalo de nuevo.",
       "soon": "Los planes llegan pronto, y con ellos los regalos.",
       "itemPack": "{name}",
       "itemPass": "{count} mes de {plan} | {count} meses de {plan}",
@@ -1744,7 +1744,7 @@
       "cancelConfirm": "¿Cancelar el regalo para {recipient} ({what})? Se reembolsa la compra completa y ya no se podrá recibir.",
       "cancelKeep": "Mantener el regalo",
       "cancelHint": "Al cancelar se reembolsa la compra completa. Un regalo ya recibido no se puede cancelar.",
-      "actionFailed": "No funcionó",
+      "actionFailed": "No funcionó. Inténtalo de nuevo.",
       "received": "{sender} te envió un regalo.",
       "receivedWithMessage": "{sender} te envió un regalo: «{message}»",
       "someone": "Alguien",
@@ -1752,7 +1752,7 @@
       "claiming": "Recibiendo…",
       "claimed": "Regalo recibido. Tus {unit} llegarán en un momento.",
       "claimedPass": "Regalo recibido. Tu plan empieza ahora.",
-      "claimFailed": "No se pudo recibir el regalo"
+      "claimFailed": "No se pudo recibir el regalo. Inténtalo de nuevo."
     },
     "access": {
       "title": "No tienes acceso a esta página",
@@ -1764,7 +1764,7 @@
       "switchWorkspace": "Cambiar de espacio de trabajo",
       "switchAccount": "Iniciar sesión con otra cuenta",
       "switchingAccount": "Cerrando sesión…",
-      "switchAccountFailed": "No se pudo cerrar la sesión"
+      "switchAccountFailed": "No se pudo cerrar la sesión. Inténtalo de nuevo."
     },
     "waitlist": {
       "title": "Únete a la lista de espera",
@@ -2076,7 +2076,7 @@
           "kept": "Mientras exista la cuenta; una invitación, con respuesta o sin ella, 30 días después de su caducidad."
         },
         "auth": {
-          "holds": "La cuenta: nombre, dirección y direcciones anteriores, idioma, rol en la aplicación y bloqueo, y si completó el primer uso y descartó la lista de activación; sus sesiones con su navegador y dirección de red; sus llaves de acceso; la clave de su app de autenticación y sus códigos de respaldo, cifrados con el secreto de autenticación; los códigos de inicio de sesión y de cambio de correo pendientes para su dirección, almacenados como hashes con clave.",
+          "holds": "La cuenta: nombre, imagen, dirección y direcciones anteriores, idioma, rol en la aplicación y bloqueo, y si completó el primer uso y descartó la lista de activación; sus sesiones con su navegador y dirección de red; sus llaves de acceso; la clave de su app de autenticación y sus códigos de respaldo, cifrados con el secreto de autenticación; un hash con clave de su código de recuperación; el último método de inicio de sesión, y si entra solo con llaves de acceso o también con una app de autenticación; los códigos de inicio de sesión y de cambio de correo pendientes para su dirección, almacenados como hashes con clave.",
           "kept": "Mientras exista la cuenta; una sesión, un día después de su caducidad; un código, una hora después de su caducidad."
         },
         "knownDevices": {
@@ -2675,7 +2675,7 @@
         "create": "Crear espacio de trabajo",
         "creating": "Creando…",
         "created": "Espacio de trabajo «{name}» creado.",
-        "createFailed": "No se pudo crear el espacio de trabajo.",
+        "createFailed": "No se pudo crear el espacio de trabajo. Inténtalo de nuevo.",
         "manage": "Gestionar espacios de trabajo"
       }
     },
@@ -2891,7 +2891,7 @@
       "unavailable_provider_unsupported": "El proveedor de pagos no puede hacer esto, así que no ha cambiado nada.",
       "unavailable_stalled": "Esta tarea dejó de responder. Se te reembolsaron los créditos.",
       "unavailable_job_failed": "Esta tarea falló. Se te reembolsaron los créditos.",
-      "unavailable_unexpected": "Algo salió mal.",
+      "unavailable_unexpected": "Algo salió mal. Inténtalo de nuevo.",
       "unavailable_ai": "Las funciones de IA no están disponibles ahora mismo. Inténtalo de nuevo en breve.",
       "unavailable_billing": "La facturación no está disponible ahora mismo. Inténtalo de nuevo en breve.",
       "unavailable_checkout": "Las compras no están disponibles ahora mismo. Inténtalo de nuevo en breve.",

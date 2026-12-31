@@ -55,12 +55,11 @@ export interface UseAiLabelReturn {
 }
 
 /**
- * The AI-generated label without its markup: its words, and with a
- * provenance record the details it opens — the models, the date and a link
- * to check the content credentials — as state and bindings. The details are
- * a native popover the label's button opens, so they need no script to
- * open, close on Escape and return focus. `<AiLabel>` is this with the
- * package's markup.
+ * `<AiLabel>` without its markup: the label's words and, with a provenance
+ * record, the details it opens. The details are the models, the date and a
+ * link to check the content credentials, as state and bindings. They are a
+ * native popover the label's button opens, so they need no script to open,
+ * close on Escape and return focus.
  *
  * @example
  * ```vue

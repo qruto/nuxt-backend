@@ -79,9 +79,9 @@ const EXPIRED_VERIFICATION_RETENTION_MS = 60 * 60 * 1000
 const IDLE_RATE_LIMIT_RETENTION_MS = 24 * 60 * 60 * 1000
 
 /**
- * A request still `reserved` (or `streaming`) this long after it was created is deleted:
- * its stream's release never ran, and the credit reservation it stood for
- * has long expired on the billing side (it holds no balance past its TTL).
+ * A request still `reserved` (or `streaming`) this long after it was created is
+ * deleted. Its stream's release never ran. The credit reservation it stood for
+ * has long expired on the billing side, and holds no balance past its TTL.
  */
 const STUCK_AI_REQUEST_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -106,7 +106,7 @@ export const ABANDONED_EMAIL_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
  */
 export const AUDIT_EVENT_RETENTION_MS = 365 * 24 * 60 * 60 * 1000
 
-/** An invitation is kept this long after it expired, so an unanswered one can still show as expired and a settled one (accepted, rejected or canceled) in the list of whoever sent it. */
+/** An invitation is kept this long after it expired, so whoever sent it still sees it in their list. An unanswered one can still show as expired, and a settled one as accepted, rejected or canceled. */
 const EXPIRED_INVITATION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
 /** Every status an invitation has. */
@@ -139,12 +139,11 @@ const UNCONFIRMED_CONSENT_RETENTION_MS = 2 * 24 * 60 * 60 * 1000
 export const LIFECYCLE_RECORD_RETENTION_MS = 2 * 365 * 24 * 60 * 60 * 1000
 
 /**
- * A closed report or notice, and a decision with its appeal, are deleted
- * this long after they were closed or made: the 183 days a decision may be
- * appealed, then a year more. The year covers the appeal's answer, a
- * dispute settlement body and the yearly transparency report (DSA Art.
- * 20(1), 21 and 15). A decision whose appeal is still open waits for its
- * answer.
+ * A closed report or notice, and a decision with its appeal, are deleted this
+ * long after they were closed or made. That is the 183 days a decision may be
+ * appealed, then a year more. The year covers the appeal's answer, a dispute
+ * settlement body and the yearly transparency report (DSA Art. 20(1), 21 and
+ * 15). A decision whose appeal is still open waits for its answer.
  */
 export const REPORT_RETENTION_MS = 548 * 24 * 60 * 60 * 1000
 

@@ -225,7 +225,7 @@
       "title": "Einladung",
       "loading": "Einladung wird geladen…",
       "missing": "Dieser Einladungslink ist ungültig oder abgelaufen.",
-      "failed": "Etwas ist schiefgelaufen: {message}",
+      "failed": "Das hat nicht funktioniert. {message}",
       "invited": "{inviter} hat Sie eingeladen, {workspace} beizutreten.",
       "invitedAs": "{inviter} hat Sie eingeladen, {workspace} als {role} beizutreten.",
       "roles": {
@@ -460,7 +460,7 @@
       "title": "Zahlungen",
       "invoice": "Rechnung",
       "invoiceOpening": "Rechnung wird geöffnet…",
-      "invoiceFailed": "Die Rechnung konnte nicht geöffnet werden",
+      "invoiceFailed": "Die Rechnung konnte nicht geöffnet werden. Versuchen Sie es erneut.",
       "statuses": {
         "pending": "Ausstehend",
         "paid": "Bezahlt",
@@ -1543,7 +1543,7 @@
       "topUp": "Aufladen",
       "topUpPack": "{pack} kaufen",
       "toppingUp": "Kasse wird geöffnet…",
-      "topUpFailed": "Das Aufladen konnte nicht gestartet werden",
+      "topUpFailed": "Das Aufladen konnte nicht gestartet werden. Versuchen Sie es erneut.",
       "dismiss": "Ausblenden"
     },
     "upgrade": {
@@ -1706,7 +1706,7 @@
       "sentBack": "Bezahlt. Das Geschenk wird am gewählten Tag verschickt; Sie finden es unter „Gesendet“.",
       "paymentFailed": "Ihre Zahlung ist nicht durchgegangen. Ihnen wurde nichts berechnet, und Sie können es erneut versuchen.",
       "nothingToGive": "Noch gibt es nichts zu verschenken.",
-      "sendFailed": "Das Geschenk konnte nicht gesendet werden",
+      "sendFailed": "Das Geschenk konnte nicht gesendet werden. Versuchen Sie es erneut.",
       "soon": "Die Tarife starten in Kürze, und mit ihnen die Geschenke.",
       "itemPack": "{name}",
       "itemPass": "{count} Monat {plan} | {count} Monate {plan}",
@@ -1744,7 +1744,7 @@
       "cancelConfirm": "Geschenk an {recipient} ({what}) stornieren? Der Kauf wird vollständig erstattet, und das Geschenk kann nicht mehr empfangen werden.",
       "cancelKeep": "Geschenk behalten",
       "cancelHint": "Bei einer Stornierung wird der Kauf vollständig erstattet. Ein bereits empfangenes Geschenk kann nicht storniert werden.",
-      "actionFailed": "Das hat nicht funktioniert",
+      "actionFailed": "Das hat nicht funktioniert. Versuchen Sie es erneut.",
       "received": "{sender} hat Ihnen ein Geschenk gesendet.",
       "receivedWithMessage": "{sender} hat Ihnen ein Geschenk gesendet: „{message}“",
       "someone": "Jemand",
@@ -1752,7 +1752,7 @@
       "claiming": "Wird empfangen…",
       "claimed": "Geschenk empfangen. Die {unit} kommen gleich an.",
       "claimedPass": "Geschenk empfangen. Ihr Tarif beginnt jetzt.",
-      "claimFailed": "Das Geschenk konnte nicht empfangen werden"
+      "claimFailed": "Das Geschenk konnte nicht empfangen werden. Versuchen Sie es erneut."
     },
     "access": {
       "title": "Sie haben keinen Zugriff auf diese Seite",
@@ -1764,7 +1764,7 @@
       "switchWorkspace": "Workspace wechseln",
       "switchAccount": "Mit anderem Konto anmelden",
       "switchingAccount": "Wird abgemeldet…",
-      "switchAccountFailed": "Abmelden fehlgeschlagen"
+      "switchAccountFailed": "Abmelden fehlgeschlagen. Versuchen Sie es erneut."
     },
     "waitlist": {
       "title": "Auf die Warteliste",
@@ -2076,7 +2076,7 @@
           "kept": "So lange wie das Konto; eine Einladung, beantwortet oder nicht, bis 30 Tage nach ihrem Ablauf."
         },
         "auth": {
-          "holds": "Das Konto: Name, Adresse und frühere Adressen, Sprache, App-Rolle und Sperre sowie ob es die Ersteinrichtung abgeschlossen und die Aktivierungs-Checkliste ausgeblendet hat; seine Sitzungen mit Browser und Netzwerkadresse; seine Passkeys; der Schlüssel seiner Authenticator-App und die Backup-Codes, verschlüsselt mit dem Auth-Secret; die Anmelde- und E-Mail-Änderungscodes, die für seine Adresse ausstehen, gespeichert als schlüsselbasierte Hashes.",
+          "holds": "Das Konto: Name, Bild, Adresse und frühere Adressen, Sprache, App-Rolle und Sperre sowie ob es die Ersteinrichtung abgeschlossen und die Aktivierungs-Checkliste ausgeblendet hat; seine Sitzungen mit Browser und Netzwerkadresse; seine Passkeys; der Schlüssel seiner Authenticator-App und die Backup-Codes, verschlüsselt mit dem Auth-Secret; ein schlüsselbasierter Hash seines Wiederherstellungscodes; die zuletzt verwendete Anmeldemethode und ob es sich nur mit Passkeys oder zusätzlich mit einer Authenticator-App anmeldet; die Anmelde- und E-Mail-Änderungscodes, die für seine Adresse ausstehen, gespeichert als schlüsselbasierte Hashes.",
           "kept": "So lange wie das Konto; eine Sitzung bis einen Tag nach ihrem Ablauf, ein Code bis eine Stunde nach seinem Ablauf."
         },
         "knownDevices": {
@@ -2675,7 +2675,7 @@
         "create": "Workspace erstellen",
         "creating": "Wird erstellt…",
         "created": "Workspace „{name}“ erstellt.",
-        "createFailed": "Der Workspace konnte nicht erstellt werden.",
+        "createFailed": "Der Workspace konnte nicht erstellt werden. Versuchen Sie es erneut.",
         "manage": "Workspaces verwalten"
       }
     },
@@ -2891,7 +2891,7 @@
       "unavailable_provider_unsupported": "Der Zahlungsanbieter kann das nicht, es hat sich also nichts geändert.",
       "unavailable_stalled": "Dieser Job reagiert nicht mehr. Ihre Credits wurden erstattet.",
       "unavailable_job_failed": "Dieser Job ist fehlgeschlagen. Ihre Credits wurden erstattet.",
-      "unavailable_unexpected": "Etwas ist schiefgelaufen.",
+      "unavailable_unexpected": "Etwas ist schiefgelaufen. Versuchen Sie es erneut.",
       "unavailable_ai": "KI-Funktionen sind gerade nicht verfügbar. Versuchen Sie es in Kürze erneut.",
       "unavailable_billing": "Die Abrechnung ist gerade nicht verfügbar. Versuchen Sie es in Kürze erneut.",
       "unavailable_checkout": "Käufe sind gerade nicht möglich. Versuchen Sie es in Kürze erneut.",

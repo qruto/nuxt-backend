@@ -92,7 +92,7 @@ Everything here is a key of `defineBackend` in `backend/backend.ts`, and the pac
 - [Send lifecycle emails](https://nuxt-backend.dev/docs/build/growth/engage/lifecycle-emails): Write to people at the moments that matter: a welcome, a tip after a quiet day, a notice before a trial ends. Turn on ready-made emails, or write a series of your own in code. Reach for `nuxt-backend/data`.
 - [Announce product news](https://nuxt-backend.dev/docs/build/growth/engage/announcements): Tell people about a release from the admin console: a notice in your app that they can dismiss, and, if you like, an email to everyone who opted in. Reach for `nuxt-backend/email`.
 - [Handle cancellations and win people back](https://nuxt-backend.dev/docs/build/growth/engage/cancel-flow): Ask why someone leaves, make one fair offer that fits the answer, and let them go in one step if they want to. Write again later to those who agreed. Reach for `useBilling()`.
-- [Keep people engaged](https://nuxt-backend.dev/docs/build/growth/engage): Lead new people to their first result with a welcome and a checklist, write to them at the right moment, tell them what's new, and let them cancel in one step.
+- [Keep people engaged](https://nuxt-backend.dev/docs/build/growth/engage): Lead new people to their first result with a welcome and a checklist. Write to them at the right moment, tell them what's new, and let them cancel in one step.
 - [Measure growth](https://nuxt-backend.dev/docs/build/growth/measure): See where people come from and where you lose them, from the waitlist to the first payment, and what you earn. Your own deployment counts it, without cookies and without another service. Reach for `nuxt-backend/auth`.
 <!-- /generated:tasks -->
 

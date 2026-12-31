@@ -96,7 +96,7 @@ describe('errorMessage with a fallback', () => {
   it('says the fallback for a failure with no code and no sentence of its own, never the error\'s own message', () => {
     for (const crash of [new Error('[CONVEX A(billing:claimGift)] Server Error'), new Error('Network down', { cause: { message: 'Network down', status: 503, statusText: 'Service Unavailable' } }), 'a string', null]) {
       expect(sentenceOr(crash)).toBe('The gift could not be claimed.')
-      expect(sentence(crash)).toBe('Something went wrong.')
+      expect(sentence(crash)).toBe('Something went wrong. Try again in a moment.')
     }
     // An app's own sentence for the generic failure, where a component has none.
     config.labels = { errors: { unavailable_unexpected: 'That did not work (app).' } }
@@ -108,7 +108,7 @@ describe('errorMessage with a fallback', () => {
     expect(sentenceOr(backendError('forbidden', { reason: 'not_member' }))).toBe('You\'re not a member of this workspace.')
     expect(sentenceOr(new ConvexError('That gift was claimed already.'))).toBe('That gift was claimed already.')
     // A composable's `error`, already read.
-    expect(sentenceOr({ code: 'unavailable', data: { service: 'backend', reason: 'unexpected' }, message: 'Something went wrong.' })).toBe('The gift could not be claimed.')
+    expect(sentenceOr({ code: 'unavailable', data: { service: 'backend', reason: 'unexpected' }, message: 'Something went wrong. Try again in a moment.' })).toBe('The gift could not be claimed.')
     expect(sentenceOr({ code: 'rate_limited', data: { retryAfter: 3000 }, message: 'Too many requests. Try again in 3 seconds.' })).toBe('Too many requests. Try again in 3 seconds.')
   })
 
@@ -120,7 +120,7 @@ describe('errorMessage with a fallback', () => {
 
     diagnostics.enabled = true
     expect(sentenceOr(crash)).toBe('The gift could not be claimed.')
-    expect(sentence(crash)).toBe('Something went wrong.')
+    expect(sentence(crash)).toBe('Something went wrong. Try again in a moment.')
     expect(logged.mock.calls).toEqual([['[nuxt-backend] unexpected failure:', crash]])
     // A refusal is no surprise: nothing to log.
     sentence(backendError('forbidden', { reason: 'not_member' }))

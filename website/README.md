@@ -79,8 +79,9 @@ uncheck *Use project's Ignore Build Step*.
 | `ENABLE_EXPERIMENTAL_COREPACK` | `1` | Uses the `packageManager` pin instead of Vercel's own pnpm |
 | `VERCEL_FORCE_NO_BUILD_CACHE` | `1` | No restored `node_modules`: with the hoisted linker, a cached tree plus a changed lockfile fails `pnpm install` with `ERR_PNPM_EEXIST` on the nested `node_modules` it tries to rename. The install costs a minute more and is deterministic. Vercel still packs a cache after each build, so `vercel-build.sh` deletes `node_modules` first (above) |
 | Production env | `NUXT_SITE_URL=https://nuxt-backend.dev` | The canonical origin. Nothing of Convex, email, billing or auth: the site has no backend |
-| Analytics, Speed Insights | **on** (each tab → Enable) | The site loads their scripts from `/_vercel/…` in a Vercel build (`shared/vercel.ts`); until each is on, its script answers 404 |
-| Security → OIDC federation | **on** (the default), and the team can use the AI Gateway | The docs assistant reaches its model with the deployment's OIDC token: no `AI_GATEWAY_API_KEY` on the project. Without a token at build time the assistant is left out |
+| Speed Insights | **on** (its tab → Enable) | The site loads its script from `/_vercel/…` in a Vercel build (`shared/vercel.ts`); until it is on, the script answers 404 |
+| Web Analytics | **off** | The site doesn't count its visitors, and [This site's privacy](https://nuxt-backend.dev/docs/operate/releases/site-privacy) says so. Turning it on takes `@vercel/analytics/nuxt` in `INSIGHTS_MODULES` and a row on that page |
+| Security → OIDC federation | **on** (the default), and the team can use the AI Gateway, on a paid plan | The docs assistant reaches its model with the deployment's OIDC token: no `AI_GATEWAY_API_KEY` on the project. It asks only providers that keep no questions and train on none (`zeroDataRetention`, `disallowPromptTraining`), which a Hobby team is refused. Without a token at build time the assistant is left out |
 | Firewall rules | `docs-assistant`, `docs-mcp` (below) | The edge rate limits `server/middleware/0.firewall.ts` checks; an id with no rule lets every request through |
 | AI Gateway → Budgets | a project budget (`vercel ai-gateway budgets set project <name> --limit <usd> --refresh-period monthly`) | Every docs-assistant question is a billed model call from an anonymous visitor: the budget caps the month whatever the rate limits let through |
 | Integrations → Sentry | installed and linked to this project | It sets `NEXT_PUBLIC_SENTRY_DSN` and the source-map names; the package's monitoring capability wires `@sentry/nuxt` from them at build |
@@ -122,7 +123,7 @@ pnpm dev          # the docs site, and the playground (templates/panels) on your
 The docs assistant stays out of a local build unless `.env.local` holds an `AI_GATEWAY_API_KEY`
 (`shared/assistant.ts`); with one, every question is a billed model call on that key. An OIDC token
 `vercel env pull` wrote there does not count, and neither does the `VERCEL="1"` it writes beside it
-(with `VERCEL_ENV="development"`). Vercel's analytics modules and the Firewall check stay out of every
+(with `VERCEL_ENV="development"`). Vercel's Speed Insights module and the Firewall check stay out of every
 build and server that is not on Vercel.
 
 ## The docs MCP host

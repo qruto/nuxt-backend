@@ -709,6 +709,7 @@ export const DOCS_ALIASES: Record<string, string> = {
   '/docs/changelog': '/docs/operate/releases/changelog',
   '/changelog': '/docs/operate/releases/changelog',
   '/docs/stability': '/docs/operate/releases/stability',
+  '/privacy': '/docs/operate/releases/site-privacy',
   '/docs/tutorial': '/docs/start/tutorial',
   '/docs/compliance': '/docs/ship/compliance',
 }
@@ -809,6 +810,10 @@ export const GENERATED_SECTIONS: readonly string[] = [
   '/docs/reference/cheat-sheet#environment-variables',
   '/docs/reference/cheat-sheet#error-codes',
   '/docs/reference/cheat-sheet#headless-composables',
+  '/docs/reference/cli#billing-reset',
+  '/docs/reference/cli#billing-resync',
+  '/docs/reference/cli#email-inbox',
+  '/docs/reference/cli#open',
   '/docs/reference/cli/diagnostics#account-deletions',
   '/docs/reference/cli/diagnostics#admin-bootstrap',
   '/docs/reference/cli/diagnostics#agent-docs',

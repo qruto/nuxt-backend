@@ -73,15 +73,16 @@ const names = (value: unknown) => value !== undefined && value !== null && value
 const neededOf = (amount: number) => Math.max(1, Number.isFinite(amount) ? Math.ceil(amount) : 1)
 
 /**
- * `<Gate>` without its markup: whether the checks it names admit the
- * person, and while they do not, why. Naming any check also asks for a
- * sign-in. It decides what the screen shows, never what a person may do:
- * the function behind the content checks the same rule. A check given as a
- * ref or a getter loads while it reads `undefined`, so a feature that
- * arrives late is checked when it does, and the gate shows neither the
- * content nor the fallback before. The workspace and the plan are read
- * from the first time a check names them: a role gate subscribes to no
- * plan.
+ * `<Gate>` without its markup: whether the checks it names admit the person,
+ * and while they do not, why. Naming any check also asks for a sign-in. It
+ * decides what the screen shows, never what a person may do: the function
+ * behind the content checks the same rule.
+ *
+ * A check given as a ref or a getter loads while it reads `undefined`. A
+ * feature that arrives late is therefore checked when it does, and the gate
+ * shows neither the content nor the fallback before. The workspace and the
+ * plan are read from the first time a check names them, so a role gate
+ * subscribes to no plan.
  *
  * @example
  * ```ts

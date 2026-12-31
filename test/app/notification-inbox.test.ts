@@ -82,7 +82,7 @@ describe('<NotificationInbox>, on the backend mock', () => {
     expect(bell.get('[data-notifications="count"]').attributes('aria-hidden')).toBe('true')
     expect(bell.attributes('popovertarget')).toBe(inbox.get('[data-notifications="panel"]').attributes('id'))
     expect(inbox.findAll('[data-notifications="title"]').map(title => title.text())).toEqual(['New activity', 'Running low on credits', 'New activity', 'A passkey was added'])
-    expect(inbox.findAll('[data-notifications="body"]').map(body => body.text())).toEqual(['Acme has 10 credits left.', 'If this was not you, remove it in your security settings.'])
+    expect(inbox.findAll('[data-notifications="body"]').map(body => body.text())).toEqual(['Acme has 10 credits left.', 'If this wasn\'t you, remove it in your security settings.'])
     expect(inbox.findAll('[data-notifications="item"]').map(item => item.attributes('data-state'))).toEqual(['unread', 'unread', 'unread', 'read'])
   })
 

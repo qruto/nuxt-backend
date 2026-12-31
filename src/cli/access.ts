@@ -33,7 +33,7 @@ function admitLines({ admitted, skipped, expiresAt }: AccessAdmitReport, { prod,
 const accessAdmit = withContract('access admit', {
   sideEffects: ['writes the dev deployment'],
   byFlag: { '--prod --yes': ['writes production'] },
-  data: '`{ admitted, skipped: [{ email, reason }], expiresAt }`: `reason` is `malformed`, `reserved` or `account`, and `expiresAt` epoch ms',
+  data: '`{ admitted, skipped: [{ email, reason }], expiresAt }`. `reason` is `malformed`, `reserved` or `account`. `expiresAt` is in epoch milliseconds',
   exitCodes: {
     0: 'each address holds an invitation, or was skipped with its reason',
   },

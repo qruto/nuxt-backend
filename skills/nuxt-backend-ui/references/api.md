@@ -12,8 +12,8 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | Composable | What it does |
 |---|---|
 | `useLabels()` | The labels of one packaged component's group, resolved for the person reading them. |
-| `usePagePath()` | Where a ready-made page lives, for a link to it: the path the module mounted it at (the `pages` module option, else its default), in the active locale when the app uses `@nuxtjs/i18n` (through its `localePath`, so `/pricing` reads `/fr/pricing` under a prefix strategy). |
-| `useBackendConfig()` | `appConfig.backend` with the package defaults merged in — the shipped components read content (plan catalog, labels, brand) through this, so a partial user config is always safe to read. |
+| `usePagePath()` | The path a ready-made page is mounted at, for a link to it. |
+| `useBackendConfig()` | `appConfig.backend` with the package defaults filled in, so a partial config is always safe to read. |
 
 ## Headless composables
 
@@ -29,9 +29,9 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 
 | Component | What it renders |
 |---|---|
-| `<Gate>` | Renders its content only for the people every check it names admits: signed in (`signed-in`), an app-wide role (`role`), the active workspace or a role in it (`workspace`), a feature of the plan (`feature`), or room left on a quota (`quota`, `amount`). |
-| `<BackendNotices>` | One region for every notice that holds for the whole session, on every page: an administrator acting as the account, maintenance, a failed payment, a scheduled deletion, low credits, a gift to claim and announcements. |
-| `<AppShell>` | The frame of a signed-in app, for your layout: a header with your brand and links, the workspace switcher, the notification bell and the account menu, then the app-wide notices, then your page in the `<main>` landmark, with the consent dialog and the connection status closing it, and the "Confirm it's you" dialog of a sensitive action once one needs it. |
+| `<Gate>` | Renders its content only for the people every check on it admits. |
+| `<BackendNotices>` | One region for the notices that hold for the whole session, on every page. |
+| `<AppShell>` | The frame of a signed-in app, for your layout. |
 
 ## CLI
 
@@ -46,4 +46,4 @@ Copy a part's, a page's or an email's packaged source into the app, stamped with
 - `--dry-run`: Name the files it would write, and write none
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ target, version, written, todo? }`: each file it wrote, with the version stamped in it; with `--list`, `[{ target, kind, ejected }]`.
+`--json`: the envelope, whose `data` is `{ target, version, written, todo? }`. `written` lists the files it wrote, each stamped with `version`. With `--list`, `data` is `[{ target, kind, ejected }]`.
