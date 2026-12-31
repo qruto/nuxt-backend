@@ -54,6 +54,7 @@ async function sendInvite() {
           <div class="row">
             <select
               :value="workspace.id"
+              aria-label="Active workspace"
               @change="setActive(($event.target as HTMLSelectElement).value)"
             >
               <option
@@ -71,6 +72,7 @@ async function sendInvite() {
               <input
                 v-model="workspaceName"
                 placeholder="New workspace"
+                aria-label="Name of the new workspace"
               >
               <button type="submit">
                 Create
@@ -85,6 +87,7 @@ async function sendInvite() {
               v-model="inviteEmail"
               type="email"
               placeholder="teammate@example.com"
+              aria-label="Email address of the person you invite"
             >
             <button type="submit">
               Invite by email
@@ -99,8 +102,9 @@ async function sendInvite() {
       https://nuxt-backend.dev/docs/reference/configuration/project-files
     -->
 
+    <!-- In the page before it says anything, so a screen reader speaks each notice. -->
     <p
-      v-if="notice"
+      role="status"
       class="muted"
     >
       {{ notice }}

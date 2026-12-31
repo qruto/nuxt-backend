@@ -30,6 +30,7 @@ const menu = usePopoverDisclosure()
       <span
         data-shell="avatar"
         aria-hidden="true"
+        :data-initials="account.image.value ? undefined : account.initials.value"
       >
         <img
           v-if="account.image.value"
@@ -41,7 +42,6 @@ const menu = usePopoverDisclosure()
           loading="lazy"
           referrerpolicy="no-referrer"
         >
-        <template v-else>{{ account.initials.value }}</template>
       </span>
       <span data-shell="account-name">{{ account.name.value }}</span>
     </button>
