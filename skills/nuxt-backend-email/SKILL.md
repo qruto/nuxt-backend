@@ -59,6 +59,10 @@ change follows.
 - Notify people about an event of yours in three steps: `backend.events.recordBackendEvent(ctx, { type:
   'app.x', subjectId, entityId, targetId })`; `notifications: { notify: { 'app.x': { channels: ['app',
   'email', 'push'], link } } }` in `defineBackend`; and its words under `labels.notifications.x`.
+- One kind, its own email: `email: async ({ event, words, link, actor }, { ctx, byDefault }) => ({ subject,
+  blocks })` beside `link`. Read your tables with `ctx.runQuery(internal.…)`; return `null` for no email.
+  It has no `to`. Pictures: `{ image: { src, alt, url } }` with `storage.fileUrl`. Someone else's words:
+  `{ quote: { text, by } }`, never `paragraph`.
 - Add `transactional: true` only to a kind people wait for: it skips the weekly limit and quiet hours.
 - When you delete what a notification points at, call `backend.notifications.forget(ctx, { kind, target })`.
 - Push: `npx nuxt-backend env push` creates the keys. Never replace them later. Call

@@ -77,7 +77,7 @@ type Strip = { _id: string, status: string, jobId?: string, photoId?: string, co
 let t: App
 let fake: PolarFake
 /** What reached the email provider's API: each message's body. */
-let mail: Array<{ to?: string | string[], subject?: string }>
+let mail: Array<{ to?: string | string[], subject?: string, html?: string }>
 
 /** The email provider's API, answered here: every message is taken and recorded. */
 async function emailProvider(request: Request): Promise<Response> {
@@ -645,7 +645,10 @@ describe('templates/panels/backend', () => {
     expect(await stored(stale)).toBe(false)
     const inbox = await ada.query(fn<'query'>('backend:listNotifications'), { paginationOpts: { numItems: 10, cursor: null } }) as { page: Array<{ type: string }> }
     expect(inbox.page.filter(item => item.type === 'app.strip_ready')).toHaveLength(1)
-    expect(mail.filter(message => message.subject === 'Your strip is ready')).toHaveLength(1)
+    // The email shows the strip: its idea, and its first panel, which opens it.
+    const ready = mail.filter(message => message.subject === 'Your strip is ready')
+    expect(ready).toHaveLength(1)
+    expect(ready[0]!.html).toMatch(new RegExp(`<a href="${SITE}/strips/${id}"[^>]*><img src="[^"]+" alt="Surf"`))
   })
 
   test('the ready email follows the author\'s channels', async () => {

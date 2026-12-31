@@ -144,6 +144,10 @@ describe('an app\'s notify option', () => {
     expect(notifyProblem({ 'app.strip_ready': { channels: ['sms'] } } as never)).toContain('channels are')
     expect(notifyProblem({ 'app.strip_ready': { channels: ['email'], transactional: true } })).toBeNull()
     expect(notifyProblem({ 'app.strip_ready': { channels: ['email'], transactional: 'yes' } } as never)).toContain('true or false')
+    expect(notifyProblem({ 'app.strip_ready': { channels: ['app', 'email'], email: () => null } })).toBeNull()
+    expect(notifyProblem({ 'app.strip_ready': { channels: ['email'], email: 'Ready' } } as never)).toContain('is a function')
+    // An email written for a kind that never goes by email would never be sent.
+    expect(notifyProblem({ 'app.strip_ready': { channels: ['app', 'push'], email: () => null } })).toContain('Add `email` to its channels')
   })
 
   it('is transactional only where it says so', () => {
