@@ -1420,6 +1420,17 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await credits(ada)).toBe(30)
     })
 
+    // Since 2026-12-16 Creem's order holds the product's currency, and the buyer's in `fx_*`, which a refund is in.
+    test.runIf(fixture.name === 'creem')('takes every credit of a pack back when it was paid in another currency than its price and refunded whole', async () => {
+      const ada = await freeAda()
+      const pack = events.pack(ada.workspaceId!, 'pi_pack_1')
+      await deliver({ ...pack, object: { ...pack.object, order: { ...(pack.object.order as object), currency: 'EUR', fx_currency: 'GBP', fx_amount_paid: 425 } } })
+      expect(await credits(ada)).toBe(130)
+      const refund = events.refund('pi_pack_1', 'refund_1')
+      await deliver({ ...refund, object: { ...refund.object, refund_amount: 425, refund_currency: 'GBP' } })
+      expect(await credits(ada)).toBe(30)
+    })
+
     // Directive 2011/83/EU, Art. 8(7): without the confirmation of the consent the buyer may still withdraw.
     test('confirms a pack bought with the consent to its buyer by email, once, and no other purchase', async () => {
       const ada = await freeAda()

@@ -610,6 +610,55 @@ describe('creem, through the pipeline', () => {
     expect(rows.calls()).toEqual([])
   })
 
+  describe('a pack priced in euros and paid in pounds', () => {
+    // As Creem's SDK 2.5.0 documents the order since 2026-12-16: `amount_paid` in the product's currency, `fx_*` in the buyer's. The transaction and its refunds are in the buyer's.
+    const charged = orderState({ id: 'tran_pack', subscriptionId: null, reason: 'purchase', periodStart: null, periodEnd: null, amount: 850, taxAmount: 142, currency: 'gbp' })
+    const checkout = checkoutData({ ...charged, amount: 1000, taxAmount: 167, currency: 'eur' })
+    const paid = { ...checkout, order: { ...(checkout.order as Json), fx_amount: 708, fx_currency: 'GBP', fx_rate: 0.85, fx_tax_amount: 142, fx_amount_due: 850, fx_amount_paid: 850 } }
+    const refundOf = (amount: number, id = 'ref_1') => reversalData(refundState({ id, orderId: 'tran_pack', amount, currency: 'gbp' }))
+
+    it('is an order in the currency the buyer was charged, so its whole refund is one', async () => {
+      const rows = run()
+      expect(await rows.arrive('checkout.completed', paid)).toBe('applied')
+      expect(rows.orders.get('tran_pack')).toMatchObject({ amount: 850, taxAmount: 142, currency: 'gbp' })
+      expect(await rows.arrive('refund.created', refundOf(425))).toBe('applied')
+      expect(rows.orders.get('tran_pack')).toMatchObject({ status: 'partially_refunded', refundedAmount: 425 })
+      expect(await rows.arrive('refund.created', refundOf(425, 'ref_2'))).toBe('applied')
+      expect(rows.orders.get('tran_pack')).toMatchObject({ status: 'refunded', refundedAmount: 850 })
+      expect(rows.calls()).toEqual([])
+    })
+
+    it('stored in the product\'s currency by an earlier version, is read again before its refund counts', async () => {
+      const rows = run()
+      expect(await rows.arrive('checkout.completed', checkout)).toBe('applied')
+      expect(rows.orders.get('tran_pack')).toMatchObject({ amount: 1000, currency: 'eur' })
+      rows.transactions.set('tran_pack', transactionData(charged))
+      expect(await rows.arrive('refund.created', refundOf(850))).toBe('applied')
+      expect(rows.orders.get('tran_pack')).toMatchObject({ status: 'refunded', refundedAmount: 850, amount: 850, currency: 'gbp', productId: charged.productId })
+      expect(rows.effects()).toEqual(['order.paid', 'order.refunded'])
+      expect(rows.calls()).toEqual(['GET /v1/transactions'])
+    })
+
+    it('reads what was due where Creem names no amount paid, and is no order without a currency', async () => {
+      const order = paid.order as Json
+      const due = run()
+      expect(await due.arrive('checkout.completed', { ...paid, order: { ...order, fx_amount_paid: null } })).toBe('applied')
+      expect(due.orders.get('tran_pack')).toMatchObject({ amount: 850, currency: 'gbp' })
+      const unnamed = run()
+      await unnamed.arrive('checkout.completed', { ...paid, order: { ...order, currency: null, fx_currency: null } })
+      expect(unnamed.orders.size).toBe(0)
+    })
+
+    it.each([['cannot be read', undefined], ['still names the other currency', 'eur']])('counts the refund all the same when the order %s, and asks once', async (_name, currency) => {
+      const rows = run()
+      await rows.arrive('checkout.completed', checkout)
+      if (currency) rows.transactions.set('tran_pack', transactionData({ ...charged, currency }))
+      expect(await rows.arrive('refund.created', refundOf(850))).toBe('applied')
+      expect(rows.orders.get('tran_pack')).toMatchObject({ refundedAmount: 850 })
+      expect(rows.calls()).toEqual(['GET /v1/transactions'])
+    })
+  })
+
   it('a dispute takes its order back from the day it opens, and stays open: Creem sends nothing of its outcome', async () => {
     const rows = run()
     const pack = orderState({ id: 'tran_pack', subscriptionId: null, reason: 'purchase', periodStart: null, periodEnd: null })
