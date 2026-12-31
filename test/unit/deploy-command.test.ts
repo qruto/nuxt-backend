@@ -370,7 +370,7 @@ describe('nuxt-backend deploy, the command', () => {
     const { data: report } = JSON.parse(stdout[0]!) as Envelope<DeployReport>
     const ids = report.steps.map(step => step.id)
     expect(report.steps.find(step => step.id === 'billing-catalog')).toMatchObject({ outcome: 'failed', detail: expect.stringContaining(says) })
-    expect(ids.slice(ids.indexOf('billing-catalog') + 1)).toEqual(['data-migrations', 'email-webhook', 'email-sync', 'app-env', 'gate'])
+    expect(ids.slice(ids.indexOf('billing-catalog') + 1)).toEqual(['data-migrations', 'usage-warnings', 'email-webhook', 'email-sync', 'app-env', 'gate'])
     expect(report.doctor).not.toBeNull()
     expect(process.exitCode).toBe(1)
     expect(`${stdout.join('\n')}\n${stderr.join('\n')}`).not.toContain(token)

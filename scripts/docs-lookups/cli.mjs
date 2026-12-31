@@ -711,7 +711,7 @@ export const FINDING_DOCS = {
     checks: 'Production\'s usage limits, as `npx convex deployment usage-limits list --prod --json` prints them: an active `warning` limit on some metric, and on `aiGatewayCostDollars` too when models go through the Convex AI Gateway (`@convex-dev/ai-sdk-provider` installed). A limit past its threshold warns. Limits that cannot be read pass, saying so.',
     prodOnly: true,
     why: 'The deployment cannot read its own usage, so the backend raises no alert for it: Convex\'s `warning` usage limit is the alert, an email to the team on a production deployment, before a bill or a `disable` limit that pauses the whole app.',
-    fix: 'Set one with `npx convex deployment usage-limits set --prod --metric functionCalls --window month --type warning --limit <calls>`, and `--metric aiGatewayCostDollars` in dollars for the gateway ([Alerts](/docs/operate/monitoring#alerts)).',
+    fix: 'Run `npx nuxt-backend deploy`, which sets the warnings a production lacks and keeps those it has, or set one with your own number: `npx convex deployment usage-limits set --prod --metric functionCalls --window day --type warning --limit <calls>`, and `--metric aiGatewayCostDollars` in dollars for the gateway ([Convex usage](/docs/operate/monitoring#convex-usage)).',
   },
   'analytics-activation': {
     checks: 'The event kind of the app\'s own (`app.…`) that `defineBackend({ events: { activation } })` names in `backend/backend.ts` is recorded by another backend file. No activation named (an account\'s first `app.*` event counts) and a package kind say nothing.',

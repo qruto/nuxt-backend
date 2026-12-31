@@ -26,7 +26,7 @@ import { BUILD_COMMAND, DEPLOY_COMMAND, type DeployHost } from './host'
 export type DeployOutcome = 'done' | 'unchanged' | 'planned' | 'skipped' | 'failed'
 
 export interface DeployStep {
-  id: 'deployment' | 'environment' | 'auth-secret' | 'site-url' | 'billing-token' | 'email-key' | 'protection-secret' | 'dev-inbox' | 'backend' | 'billing-catalog' | 'billing-ids' | 'data-migrations' | 'email-webhook' | 'email-sync' | 'app-env' | 'gate'
+  id: 'deployment' | 'environment' | 'auth-secret' | 'site-url' | 'billing-token' | 'email-key' | 'protection-secret' | 'dev-inbox' | 'backend' | 'billing-catalog' | 'billing-ids' | 'data-migrations' | 'usage-warnings' | 'email-webhook' | 'email-sync' | 'app-env' | 'gate'
   capability: CapabilityName
   title: string
   outcome: DeployOutcome
@@ -77,6 +77,8 @@ export interface DeployDeps {
   emailSync?: (options: { dryRun: boolean }) => Promise<EmailSyncReport | null>
   /** Production's data migrations and the account deletions an earlier release scheduled, as `upgrade --prod --yes` runs them (a dry run reads where they stand). Absent: the step is skipped. */
   migrate?: (options: { dryRun: boolean }) => Promise<DeploymentMigrations>
+  /** Convex's warnings on production's usage, each set where production has none. Absent: the step is skipped. */
+  usageWarnings?: (options: { dryRun: boolean }) => Promise<Pick<DeployStep, 'outcome' | 'detail'>>
   /** `doctor --prod`'s findings. */
   doctor: () => Promise<PreflightFinding[]>
   /** Why the host's build would not ship the backend; null when it does or cannot be told. */
@@ -502,6 +504,15 @@ async function migrationsStep(state: DeployState): Promise<void> {
   }
 }
 
+/**
+ * 9c. The warnings on production's usage: Convex emails the team on a day a
+ * loop or a bot runs the bill up. It needs no push, only the deployment.
+ */
+async function usageWarningsStep(state: DeployState): Promise<void> {
+  if (!state.deps.usageWarnings) return
+  record(state, { id: 'usage-warnings', capability: 'monitoring', title: 'The usage warnings', ...await state.deps.usageWarnings({ dryRun: state.options.dryRun }) })
+}
+
 /** Production's `/email/events` endpoint, or null while its HTTP origin is not known. */
 async function emailEndpoint(state: DeployState): Promise<string | null> {
   const url = state.url ?? (state.options.dryRun ? await state.deps.backend.url() : null)
@@ -654,7 +665,7 @@ function deployErrors({ errors, stopped }: DeployState): Failure[] {
  * Take production from nothing to a passing `doctor --prod`: link or create
  * the deployment, push its env, push the backend, sync the billing catalog
  * (and push again when that wrote new ids), run the data migrations on it,
- * register both webhooks, write the app's env into its host, then run the
+ * set the warnings on its usage, register both webhooks, write the app's env into its host, then run the
  * gate. A step that needs what another could not get is skipped and says
  * so; the next run picks it up.
  */
@@ -669,6 +680,7 @@ export async function runDeploy(options: DeployOptions, deps: DeployDeps): Promi
     await backendStep(state)
     await catalogIdsStep(state, await billingStep(state))
     await migrationsStep(state)
+    await usageWarningsStep(state)
     await emailWebhookStep(state)
     await emailSyncStep(state)
     await appEnvStep(state)
