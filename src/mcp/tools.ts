@@ -38,6 +38,8 @@ export interface DevTool {
   inputSchema: InputSchema
   /** False for a tool that may change something: it writes only when asked to ({@link writes}), and `--prod` never lists it. */
   readOnly: boolean
+  /** True for a tool that writes nothing itself but runs the project's own code, its tests, which may: a client is told it is not read-only. */
+  runsCode: boolean
   /** True for a tool that reaches beyond the project: a provider's account, or the docs. */
   provider: boolean
   run: (args: Record<string, unknown>, context: ToolContext) => Promise<unknown>
@@ -70,6 +72,7 @@ export function defineTool<S extends z.ZodObject>(definition: {
   description: string
   input: S
   readOnly?: boolean
+  runsCode?: boolean
   provider?: boolean
   run: (args: z.output<S>, context: ToolContext) => Promise<unknown>
 }): DevTool {
@@ -80,6 +83,7 @@ export function defineTool<S extends z.ZodObject>(definition: {
     description: definition.description,
     inputSchema: schema,
     readOnly: definition.readOnly ?? true,
+    runsCode: definition.runsCode ?? false,
     provider: definition.provider ?? false,
     async run(args, context) {
       const parsed = definition.input.safeParse(args)

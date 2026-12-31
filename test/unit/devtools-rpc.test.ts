@@ -34,6 +34,7 @@ afterEach(() => {
 
 /** A run of the diagnostics engine with these findings, as `diagnose` answers it. */
 const diagnosisOf = (findings: PreflightFinding[]): Diagnosis => ({
+  unread: [],
   findings,
   report: { deployment: { kind: 'cloud-dev', id: 'dev:brave-fox-123' }, status: 'ok', capabilities: [], summary: '' },
   project: { package: null, installed: '0.7.0', backend: null },

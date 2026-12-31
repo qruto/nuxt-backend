@@ -1,5 +1,5 @@
 /**
- * The tools that read: what `doctor`, `upgrade --dry-run`, `billing check`
+ * The tools that read: what `check`, `doctor`, `upgrade --dry-run`, `billing check`
  * and `email inbox` print under `--json`, each from the code that command
  * runs. `doctor`, `capabilities` and `billing_check` are the diagnostics
  * engine's results (src/diagnostics/engine.ts), and `billing_check` reads
@@ -7,6 +7,8 @@
  * `deploy` and the DevTools tab do. None of them writes anything.
  */
 import { z } from 'zod'
+import { runCheck } from '../check/run'
+import { CHECK_STEPS } from '../check/steps'
 import { CAPABILITY_NAMES, type CapabilityName } from '../convex/core/capabilities'
 import { billingCheck } from '../cli/billing/check'
 import { deploymentOf, envelope } from '../cli/contract'
@@ -24,6 +26,17 @@ export const toStderr = (line: string): void => console.error(line)
 
 export function projectTools(): DevTool[] {
   return [
+    defineTool({
+      name: 'check',
+      title: 'Check',
+      description: 'Whether a change is done: `nuxt typecheck` over the app and the backend, the Vitest tests, and what `doctor` fails for, as `npx nuxt-backend check --json` prints it. Call it after a change, before saying that it works. `ok` is true only when nothing failed, and `data.unchecked` names what it left out without failing for it; backend types it could not check are in `errors`. It runs the project\'s tests, which do what they do, and takes as long as the type check and the tests do. The setup it reads is production\'s when the server runs with --prod.',
+      runsCode: true,
+      input: z.object({ only: z.array(z.enum(CHECK_STEPS)).optional().describe('Run only these steps') }),
+      run: async ({ only }, { rootDir, prod }) => {
+        const { results: _, ...outcome } = await runCheck(rootDir, { prod, ...(only?.length ? { only } : {}) }, toStderr)
+        return envelope('check', outcome)
+      },
+    }),
     defineTool({
       name: 'doctor',
       title: 'Doctor',

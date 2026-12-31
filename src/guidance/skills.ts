@@ -52,7 +52,7 @@ export const CORE_SKILL = {
   covers: 'the ground rules, install, the CLI and env, and where each task lives',
   docs: ['/docs/start', '/docs/test/sandboxes', '/docs/test/doctor'],
   entrypoints: ['nuxt-backend', 'nuxt-backend/server', 'nuxt-backend/api', 'nuxt-backend/app', 'nuxt-backend/convex.config', 'nuxt-backend/_generated/component'],
-  commands: ['init', 'add', 'dev', 'open'],
+  commands: ['init', 'add', 'dev', 'check', 'open'],
   // The `scaffold` group holds `agent-files`, which checks the coding-agent files this skill explains.
   findings: ['deployment', 'scaffold'],
 } as const satisfies AgentSkill

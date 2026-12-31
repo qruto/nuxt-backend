@@ -936,6 +936,11 @@
       "--cwd",
       "--anonymous"
     ],
+    "check": [
+      "--cwd",
+      "--only",
+      "--json"
+    ],
     "doctor": [
       "--cwd",
       "--fix",

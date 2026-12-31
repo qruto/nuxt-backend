@@ -20,6 +20,7 @@ import { schemaErrors } from '../helpers/json-schema'
 const runs = vi.hoisted(() => ({ repair: 0, upgrade: [] as boolean[], envPush: [] as boolean[] }))
 
 const diagnosis: Diagnosis = {
+  unread: [],
   findings: [],
   report: { deployment: { kind: 'cloud-dev', id: 'dev:happy-otter-123' }, status: 'ok', capabilities: [], summary: '' },
   project: { package: '^0.7.0', installed: '0.7.0', backend: null },
@@ -180,7 +181,8 @@ describe('the write tools', () => {
     const { client, call, close } = await connect({ prod: true })
     const { tools } = await client.listTools()
     expect(tools.map(tool => tool.name)).not.toEqual(expect.arrayContaining(['fix']))
-    expect(tools.every(tool => tool.annotations?.readOnlyHint === true)).toBe(true)
+    // `check` runs the project's tests, so it alone is not called read-only.
+    expect(tools.filter(tool => tool.annotations?.readOnlyHint !== true).map(tool => tool.name)).toEqual(['check'])
     expect(await call('upgrade', { dry_run: false, confirm: true })).toMatchObject({ isError: true, text: expect.stringContaining('--prod --yes') })
     expect(runs).toEqual({ repair: 0, upgrade: [], envPush: [] })
     await close()
