@@ -55,7 +55,7 @@ shines. What carries it differs:
 | A well is | near-black | one step under the ground, never a mid grey |
 | A screen lights | a breath of the page round it | nothing: its colour is enough |
 | Dirt looks like | a pale sheet or a grey haze | mid greys, wide soft shadows, a glow on the page, a colour laid over a grey |
-| A menu opens as | the lit glass | the near-white glass code is read on, edged in green, as white as the key it comes out of |
+| A menu opens as | the lit glass | near-white glass, edged in green, as white as the key it comes out of |
 
 
 - **The ground** (`--bg`, painted by `--matte-bg`): near-black, or the palest

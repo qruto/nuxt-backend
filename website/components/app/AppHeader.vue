@@ -23,7 +23,11 @@ const { announcement } = usePackageManager()
 
 const { icons } = useAppConfig().ui
 const navigation = inject<Ref<ContentNavigationItem[]>>('navigation')
-const ahead = computed(() => [icons.close, ...(navigation?.value ?? []).map(item => item.icon as string | undefined)])
+const ahead = computed(() => [
+  icons.close,
+  ...(navigation?.value ?? []).map(item => item.icon as string | undefined),
+  ...SEARCH_TOPICS.map(topic => topic.icon),
+])
 
 const menuOpen = ref(false)
 const early = useEarlyPress('menu', () => {

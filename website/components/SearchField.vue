@@ -22,7 +22,8 @@ const field = useTemplateRef<HTMLElement>('field')
 const hovered = useElementHover(field)
 const { typed, turn, type } = useSearchPrompt()
 
-watch(hovered, over => type(over ? Infinity : 0))
+// A tap leaves its element "hovered", so the open search stops the prompt too.
+watch(() => hovered.value && !open.value, over => type(over ? Infinity : 0))
 // Once for the whole visit: the header stays as the reader goes from page to page.
 onMounted(() => {
   if (field.value?.offsetParent && window.matchMedia('(width >= 40rem)').matches) type(2)
@@ -62,7 +63,7 @@ onMounted(() => {
           v-for="key in keys"
           :key="key"
           :value="key"
-          class="h-auto min-w-0 bg-transparent px-0 font-mono text-[11px] text-current shadow-none! text-shadow-none ring-0"
+          class="h-auto min-w-0 bg-transparent px-0 font-mono text-[11px] text-current shadow-none! text-shadow-none! ring-0"
         />
       </span>
     </span>

@@ -74,7 +74,9 @@ function catchTyping() {
     focus()
   }
 }
-watch(open, value => value ? catchTyping() : stopCatching(), { flush: 'sync' })
+// An early press has opened the search before this is here, so each of these
+// watchers also answers a dialog that is open already.
+watch(open, value => value ? catchTyping() : stopCatching(), { flush: 'sync', immediate: open.value })
 
 if (useFts) {
   // Once the screen has come on: opening the index is work for the main
@@ -100,12 +102,12 @@ const measure = () => {
   style.setProperty('--field-w', `${width}px`)
   style.setProperty('--field-s', `${height / 56}`)
 }
-watch(open, measure, { flush: 'sync' })
+watch(open, measure, { flush: 'sync', immediate: open.value })
 
-// The dialog's prompt goes on with what the field was typing, for as long as
-// there is nothing in it: each topic once.
+// The dialog's prompt types as the field's does, two topics and no more: what
+// moves beside a list being read has to stop by itself within five seconds.
 const { typed, type } = useSearchPrompt()
-watch(() => open.value && !term.value, empty => type(empty ? SEARCH_TOPICS.length : 0))
+watch(() => open.value && !term.value, empty => type(empty ? 2 : 0), { immediate: open.value })
 
 /** The docs' own tabs, each with what is in it, and what readers come for. */
 const groups = computed(() => [
@@ -135,10 +137,10 @@ const keyboard = useMediaQuery('(hover: hover) and (width >= 40rem)')
     :groups="useFts ? groups : undefined"
     :color-mode="false"
     :transition="false"
-    :placeholder="typed"
+    :placeholder="typed || ' '"
     :input="{ 'aria-label': SEARCH_NAME }"
     :close="{ class: 'k k-xs k-cap', size: 'xs' }"
-    class="search-screen lcd menu fixed! top-(--top) -translate-y-0! will-change-transform h-auto! max-h-[min(34rem,82dvh)] sm:max-h-[min(42rem,82dvh)]"
+    class="search-screen lcd menu fixed! top-(--top) -translate-y-0! will-change-transform h-auto! max-h-[min(26rem,82dvh)] sm:max-h-[min(42rem,82dvh)]"
     :ui="{
       input: 'search-line h-14 [&>input]:h-14 [&>input]:ps-12 [&>input]:pe-14 [&>input]:font-display [&>input]:text-2xl [&>input]:text-(--lcd-ok) [&>input]:caret-(--ok-lit) [&>input]:placeholder:text-(--lcd-ok)/80',
       group: 'p-2',
@@ -162,7 +164,7 @@ const keyboard = useMediaQuery('(hover: hover) and (width >= 40rem)')
             v-for="key in keys"
             :key="key"
             :value="key"
-            class="k k-cap pointer-events-none [--k-fs:11px] [--k-h:20px] [--k-px:5px]"
+            class="k k-cap pointer-events-none [--k-fs:11px] [--k-h:20px]"
           />
           {{ does }}
         </span>

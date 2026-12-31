@@ -115,7 +115,7 @@
      the same lit green, a few tones paler. */
   --lcd-page-lit:    light-dark(#e9fff0, var(--lcd-lit));
   --lcd-page-ground: light-dark(#d2fddf, var(--lcd-ground));
-  --lcd-page-foot:   light-dark(#b2f8c7, var(--lcd-foot));
+  --lcd-page-foot:   light-dark(#bffbd1, var(--lcd-foot));
   --lcd-page: linear-gradient(180deg, var(--lcd-page-lit), var(--lcd-page-ground) min(45%, var(--fall)), var(--lcd-page-foot));
   /* The glass of a menu, which opens out of a white key: near-white by day. */
   --lcd-sheet-lit:  light-dark(#ffffff, var(--lcd-lit));
@@ -332,7 +332,8 @@
   /* One pixel of the reader's own screen, the unit of every edge that is
      drawn: a part of a pixel comes out as blur. */
   --dot-px: 1px;
-  @media (resolution >= 1.5dppx) { --dot-px: 0.5px; }
+  @media (resolution >= 1.5dppx) { --dot-px: calc(2px / 3); }
+  @media (resolution >= 2dppx) { --dot-px: 0.5px; }
   @media (resolution >= 2.5dppx) { --dot-px: calc(2px / 3); }
 
   /* ── Carved and raised type ───────────────────────────────────

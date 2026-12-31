@@ -175,6 +175,8 @@
       --k-seam: var(--plate-line);
     }
   }
+  /* Sunk, it has the line of its well. */
+  &:is(:active, .k-down, [aria-current], [aria-pressed='true'], [data-state='open']) { --k-seam: transparent; }
   &[data-state='open'] {
     background: var(--k-face-down);
     box-shadow: 0 0 #0000, 0 0 #0000, var(--k-shadow-down);
@@ -752,8 +754,9 @@
   --lcd-cast: 0 0 #0000;
   --lcd-relief: inset 0 1px 0 light-dark(var(--pale), color-mix(in srgb, var(--glint) 30%, transparent));
 
-  @media (resolution >= 1.5dppx) { --cell: 1.5px; --gap-px: 0.5px; --lcd-rim: 2px; }
-  @media (resolution >= 2.5dppx) { --cell: calc(5px / 3); --gap-px: calc(1px / 3); --lcd-rim: 2px; }
+  @media (resolution >= 1.5dppx) { --gap-px: calc(2px / 3); --lcd-rim: 2px; }
+  @media (resolution >= 2dppx) { --cell: 1.5px; --gap-px: 0.5px; }
+  @media (resolution >= 2.5dppx) { --cell: calc(5px / 3); --gap-px: calc(1px / 3); }
 
   & > svg {
     width: calc(var(--cell) * 16);
@@ -761,16 +764,17 @@
     overflow: visible;
   }
 
-  /* The matrix starts where the chest does: in the middle of the glass. */
+  /* The matrix starts where the chest does: in the middle of the glass. A plain
+     screen has two pixels to a unit, room for the lines one way only. */
   &::after {
     --mesh: light-dark(rgb(222 255 231 / 0.42), rgb(3 14 8 / 0.42));
     background:
-      linear-gradient(90deg, var(--mesh) var(--gap-px), transparent 0),
+      linear-gradient(90deg, var(--mesh-across, var(--mesh)) var(--gap-px), transparent 0),
       linear-gradient(180deg, var(--mesh) var(--gap-px), transparent 0);
     background-position: calc(50% + var(--cell) / 2) calc(50% + var(--cell) / 2);
     background-size: var(--cell) var(--cell);
 
-    @media (resolution < 1.5dppx) { display: none; }
+    @media (resolution < 1.5dppx) { --mesh-across: transparent; }
   }
 }
 
@@ -781,7 +785,7 @@
 @utility lcd-page {
   --lcd-rim: 3px;
   --lcd-face:
-    linear-gradient(90deg, light-dark(rgb(0 90 40 / 0.035), transparent) 1px, transparent 1px) 0 0 / 3px 100%,
+    linear-gradient(90deg, light-dark(rgb(0 90 40 / 0.035), transparent) 1px, transparent 1px) 0 0 / 3px 100% padding-box,
     var(--lcd-page);
   --lcd-relief:
     inset 0 0 0 1px light-dark(color-mix(in srgb, var(--shade) 34%, transparent), var(--line)),
@@ -811,7 +815,7 @@
   --lcd-frame: 0 0 #0000;
   --lcd-relief: inset 0 1px 0 light-dark(var(--pale), color-mix(in srgb, var(--glint) 12%, transparent));
   /* It opens from a white key or a field of the header, so by day its glass is
-     the near-white one that is read line by line: a green sheet out of a white
+     near-white: a green sheet out of a white
      key is another part. */
   --lcd-face: var(--lcd-sheet);
   --lcd-scan: light-dark(transparent, rgb(2 12 7 / 0.20));
