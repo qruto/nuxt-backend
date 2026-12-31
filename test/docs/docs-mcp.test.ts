@@ -271,6 +271,46 @@ describe('the server', () => {
     for (const name of toolNames.filter(name => name !== 'get-page' && name !== 'list-pages')) expect(body.result?.instructions, name).toContain(`\`${name}\``)
   })
 
+  /**
+   * One call of the 2026-07-28 revision, as a client of it sends it: no
+   * `initialize` first, its version in the header and in `_meta`, and the
+   * method, and a tool's name, in headers too.
+   */
+  async function callModern(method: string, params: Record<string, unknown> = {}, headers: Record<string, string> = {}, version = '2026-07-28') {
+    const response = await answer(new Request(`${SITE_URL}${DOCS_MCP_ROUTE}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'accept': 'application/json, text/event-stream', 'mcp-protocol-version': version, 'mcp-method': method, ...headers },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: {
+        'io.modelcontextprotocol/protocolVersion': version,
+        'io.modelcontextprotocol/clientInfo': { name: 'test', version: '0' },
+        'io.modelcontextprotocol/clientCapabilities': {},
+      } } }),
+    }))
+    return { response, body: await response.json() as RpcBody & { result?: { supportedVersions?: string[] } } }
+  }
+
+  it('answers a client of the 2026-07-28 revision, with the same tools and no session', async () => {
+    const discovered = await callModern('server/discover')
+    expect(discovered.response.status).toBe(200)
+    expect(discovered.body.result?.supportedVersions).toContain('2026-07-28')
+    expect(discovered.body.result?.instructions).toContain('`search`')
+    const listed = await callModern('tools/list')
+    expect(listed.response.headers.get('mcp-session-id')).toBeNull()
+    expect(listed.body.result?.tools?.map(entry => entry.name)).toEqual(toolNames)
+    const called = await callModern('tools/call', { name: 'get-env-var', arguments: { name: 'AUTH_SECRET' } }, { 'mcp-name': 'get-env-var' })
+    expect(called.response.headers.get('content-type')).toContain('application/json')
+    expect(JSON.parse(called.body.result!.content![0]!.text!)).toMatchObject({ found: true, name: 'AUTH_SECRET' })
+  })
+
+  it('opens no stream for changes, as its tools never change, and names the versions it speaks to a newer client', async () => {
+    const listen = await callModern('subscriptions/listen', { notifications: { toolsListChanged: true } })
+    expect(listen.response.headers.get('content-type')).toContain('application/json')
+    expect(listen.body.error).toBeDefined()
+    const newer = await callModern('tools/list', {}, {}, '2099-01-01')
+    expect(newer.response.status).toBe(400)
+    expect(newer.body.error).toMatchObject({ data: { supported: expect.arrayContaining(['2026-07-28']) } })
+  })
+
   it('lists every tool as read-only, each with its input', async () => {
     const { body } = await call('tools/list', {})
     const tools = body.result?.tools ?? []

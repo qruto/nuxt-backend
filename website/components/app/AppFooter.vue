@@ -28,6 +28,9 @@ const { github } = useAppConfig()
       >
         Contributing
       </ULink>
+      <ULink to="/docs/operate/releases/site-privacy">
+        Privacy
+      </ULink>
     </nav>
 
     <template #right>

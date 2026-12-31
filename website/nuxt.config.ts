@@ -57,9 +57,9 @@ export default defineNuxtConfig({
     // wires @sentry/nuxt (a dependency here) once a build sees a DSN, the
     // `NEXT_PUBLIC_SENTRY_DSN` Sentry's Vercel integration sets, or MONITORING_DSN.
     'nuxt-backend',
-    // Vercel's Web Analytics and Speed Insights (shared/vercel.ts): their
-    // official modules, cookie-free, in a build on Vercel only, where their
-    // scripts are served from the site's own origin.
+    // Vercel's Speed Insights (shared/vercel.ts): its official module,
+    // cookie-free, in a build on Vercel only, where its script is served
+    // from the site's own origin.
     ...insightsModules(process.env),
     Sonda({ enabled: analyze }),
     // Keeps `onServerPrefetch` in the client build, where Nuxt strips it by

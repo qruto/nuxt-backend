@@ -80,13 +80,17 @@ Commit these files, so everyone's agent reads the same thing.
 
 ### With Claude Code
 
-Claude Code reads `CLAUDE.md`. Add this line to it, and it reads `AGENTS.md` too:
+Claude Code reads `AGENTS.md` by itself, from version 2.1.277 on. There is nothing to set up.
+
+If your project has a `CLAUDE.md`, Claude Code reads that file instead. Add this line to it, and it reads both:
 
 ```md [CLAUDE.md]
 @AGENTS.md
 ```
 
-`init` reminds you, and never edits that file. If your project has a `CLAUDE.md` or a `.claude/` folder, each skill is linked from `.claude/skills/` as well.
+A `CLAUDE.local.md` or a `.claude/CLAUDE.md` counts too. In the second, write `@../AGENTS.md`. `init` tells you when the line is missing, and never edits these files. Claude Code's docs have [the full rules](https://code.claude.com/docs/en/memory#agents-md).
+
+Claude Code finds skills in `.claude/skills/`. `init` links each one from there when Claude Code runs it, or when your project has one of the files above or a `.claude/` folder.
 
 ### Refresh them, or skip them
 
