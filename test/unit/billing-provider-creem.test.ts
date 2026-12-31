@@ -820,6 +820,15 @@ describe('creem, on the wire', () => {
     expect(sent).toHaveLength(2)
   })
 
+  it('reads why Creem refused from its message, which is all it says it in', async () => {
+    const said = async (body: unknown) => await wire(() => new Response(JSON.stringify(body), { status: 400 })).adapter.getSubscription('sub_1').catch((error: { code?: string }) => error.code)
+    expect(await said({ status: 400, error: 'Bad Request', message: ['Insufficient balance'] })).toBe('insufficient_balance')
+    expect(await said({ status: 400, error: 'Bad Request', message: ['Insufficient balance. Please wait for incoming payments before requesting this refund.'] })).toBe('insufficient_balance')
+    expect(await said({ status: 409, code: 'subscription_has_active_discount', message: ['A discount is active'] })).toBe('subscription_has_active_discount')
+    // Nothing, an address, or a whole paragraph is no code.
+    for (const message of [undefined, [], ['ada@example.com is taken'], ['x'.repeat(81)]]) expect(await said({ status: 400, error: 'Bad Request', message })).toBeUndefined()
+  })
+
   it('a refund Creem cancelled or failed took nothing back; any other answer is open until refund.created settles it', async () => {
     const answered = async (status: unknown) => (await wire(request => request.method === 'GET' ? { ...store.packTransaction, refunded_amount: 200 } : { status }).adapter.refundOrder({ orderId: 'tran_1', idempotencyKey: 'k' }))
     for (const status of ['canceled', 'failed']) expect(await answered(status), status).toMatchObject({ status: 'failed', amount: 400 })

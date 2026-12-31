@@ -1513,15 +1513,19 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         await deliver(events.charge(subscription, 'order_year_1'))
         await runScheduledNow()
         expect(await credits(ada)).toBe(400)
-        // A year on the subscription renews, and the cycle grants the new period's month before its order arrives.
+        await spend(ada, 3)
+        // A year on the subscription renews: the new period's month waits for its order.
         // Ten days into the renewed year, the same calendar month the old one ended in.
         vi.setSystemTime(Date.UTC(2028, 0, 20, 12))
         const renewed = events.renewed(subscription, Date.UTC(2029, 0, 10, 12))
         expect((await deliver(events.updated(renewed))).status).toBe(200)
         await runScheduledNow()
-        expect(await credits(ada)).toBe(400)
-        // Last year's order delivered again claims none of the new period's months.
+        expect(await credits(ada)).toBe(397)
+        // Last year's order delivered again pays for none of the new period's months.
         expect((await deliver(events.charge(subscription, 'order_year_1'))).status).toBe(200)
+        await runScheduledNow()
+        await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
+        expect(await credits(ada)).toBe(397)
         expect((await deliver(events.charge(renewed, 'order_year_2'))).status).toBe(200)
         await runScheduledNow()
         expect(await credits(ada)).toBe(400)
@@ -1534,6 +1538,45 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         vi.setSystemTime(Date.UTC(2028, 1, 10, 12))
         await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
         expect(await credits(ada)).toBe(0)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
+    test('grants a renewed yearly plan\'s month once its renewal is paid, though the charge failed first, and once', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
+      try {
+        const ada = await freeAda()
+        const subscription = events.renewed(events.yearly(ada.workspaceId!), Date.UTC(2028, 0, 10, 12))
+        const id = String(subscription.id ?? subscription.subscription_id)
+        const deliverAs = async (state: Record<string, unknown>) => {
+          api.subscriptions[id] = state
+          expect((await deliver(events.updated(state))).status).toBe(200)
+          await runScheduledNow()
+        }
+        api.subscriptions[id] = subscription
+        await deliver(events.created(subscription))
+        await deliver(events.charge(subscription, 'order_year_1'))
+        await runScheduledNow()
+        await spend(ada, 3)
+        vi.setSystemTime(Date.UTC(2028, 0, 10, 13))
+        const renewed = events.renewed(subscription, Date.UTC(2029, 0, 10, 12))
+        await deliverAs(renewed)
+        expect(await credits(ada)).toBe(397)
+        await deliverAs({ ...renewed, status: 'past_due' })
+        expect(await credits(ada)).toBe(397)
+        // The card is good again: active first, then its order.
+        vi.setSystemTime(Date.UTC(2028, 0, 12, 13))
+        await deliverAs(renewed)
+        expect(await credits(ada)).toBe(397)
+        expect((await deliver(events.charge(renewed, 'order_year_2'))).status).toBe(200)
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(400)
+        await spend(ada, 3)
+        await deliverAs(renewed)
+        await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
+        expect(await credits(ada)).toBe(397)
       }
       finally {
         vi.useRealTimers()
@@ -2305,6 +2348,25 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await current(ada)).toBeNull()
     })
 
+    test.runIf(pauses)('ends a paused plan\'s credits and starts the free plan\'s, though the pause is told after the paid period ended', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] })
+      try {
+        const { ada, subscription } = await subscribedAda()
+        expect(await credits(ada)).toBe(400)
+        await ada.action(fn<'action'>('backend:pauseSubscription'), pause())
+        vi.advanceTimersByTime(31 * 24 * 3600_000)
+        expect((await deliver(events.updated(api.subscriptions[String(subscription.id ?? subscription.subscription_id)]!))).status).toBe(200)
+        await t.finishInProgressScheduledFunctions()
+        vi.advanceTimersByTime(1)
+        await t.finishInProgressScheduledFunctions()
+        expect((await features(ada))?.plans).toEqual(['local:plan:free'])
+        expect(await credits(ada)).toBe(30)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
     test.runIf(pauses)('keeps a paused plan\'s features until the period it paid for ends, then the free plan\'s until it resumes', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] })
       try {
@@ -2790,6 +2852,33 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await credits(ada)).toBe(400)
     })
 
+    test('grants a renewed month once its charge is paid, though the provider starts the period first and the charge fails', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
+      try {
+        const ada = await freeAda()
+        const id = (subscription: Record<string, unknown>) => String(subscription.id ?? subscription.subscription_id)
+        const subscription = events.renewed(events.subscription(ada.workspaceId!), Date.UTC(2027, 1, 10, 12))
+        api.subscriptions[id(subscription)] = subscription
+        await deliver(events.created(subscription))
+        await deliver(events.charge(subscription, 'order_plan_1'))
+        await spend(ada, 3)
+        vi.setSystemTime(Date.UTC(2027, 1, 10, 12, 1))
+        const renewed = events.renewed(subscription, Date.UTC(2027, 2, 10, 12))
+        for (const state of [renewed, { ...renewed, status: 'past_due' }, renewed]) {
+          api.subscriptions[id(subscription)] = state
+          expect((await deliver(events.updated(state))).status).toBe(200)
+          await runScheduledNow()
+          expect(await credits(ada)).toBe(397)
+        }
+        expect((await deliver(events.charge(renewed, 'order_plan_2'))).status).toBe(200)
+        await runScheduledNow()
+        expect(await credits(ada)).toBe(400)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
     test('keeps a past-due yearly plan\'s month and grants it no next one until it is paid again', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
       try {
@@ -2977,6 +3066,15 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       }
     })
 
+    test('says the provider turned a refund down, and why in the log, rather than to try again', async () => {
+      const ada = await freeAda()
+      await deliver(events.pack(ada.workspaceId!, 'pi_pack_1'))
+      const admin = await signUp({ email: 'admin@example.com', role: 'admin' })
+      api.objects.refundAnswer = { code: 'INSUFFICIENT_WALLET_FUNDS' }
+      expect(await refusal(admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'pi_pack_1', reason: 'customer_request' }))).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'refund_refused' } })
+      expect(await credits(ada)).toBe(130)
+    })
+
     if (fixture.name === 'dodo') {
       test('keeps an order\'s invoice PDF once, serves it from storage after, refuses a body that is no PDF, and deletes it with the account\'s billing', async () => {
         const { ada } = await subscribedAda()
@@ -3150,6 +3248,21 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(refund?.requestedBy).toBe(requestedBy)
       }
       expect((await t.query(components.backend.records.effectRecords, { provider: fixture.name, refundId: 'refund:pi_pack_1:500:0:0' })).refund).toBeNull()
+    })
+
+    // An order stored in its product's currency, whose refund comes in the buyer's: the two amounts are no match.
+    test.runIf(fixture.name === 'creem')('gives the refund of an order stored in another currency to the administrator who asked for it', async () => {
+      const ada = await freeAda()
+      await deliver(events.pack(ada.workspaceId!, 'pi_pack_1'))
+      const admin = await signUp({ email: 'admin@example.com', role: 'admin' })
+      await admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'pi_pack_1', reason: 'customer_request' })
+      Object.assign(api.objects.pi_pack_1!, { amount: 425, amount_paid: 425, currency: 'GBP' })
+      const refund = events.refund('pi_pack_1', 'refund_1')
+      await deliver({ ...refund, object: { ...refund.object, refund_amount: 425, refund_currency: 'GBP' } })
+      const row = async (refundId: string) => (await t.query(components.backend.records.effectRecords, { provider: fixture.name, refundId })).refund
+      expect(await row('refund_1')).toMatchObject({ status: 'succeeded', amount: 425, currency: 'gbp', requestedBy: admin.userId })
+      expect(await row('refund:pi_pack_1:500:0:0')).toBeNull()
+      expect(await credits(ada)).toBe(30)
     })
 
     describe('the credits an order\'s refunds take back', () => {

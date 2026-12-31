@@ -6,7 +6,7 @@ import { billingProviderName, createBillingProvider } from './providers/index.js
 import type { BillingCapabilities, BillingProvider } from './providers/provider.js'
 import type { ProviderSubscription } from './providers/records.js'
 import type { BillingProviderName, ProviderEnvironment } from './providers/types.js'
-import { BillingHttpError, BillingUnsupportedError } from './providers/types.js'
+import { BillingHttpError, BillingUnsupportedError, ProviderAnswerError } from './providers/types.js'
 import type { UpdatedSubscription } from './types/base.js'
 import type { CatalogIds, CreditMeterConfig } from './types/records.js'
 
@@ -343,12 +343,14 @@ export function catalogProductsById(definition: Catalog, ids: CatalogIds): Array
 
 /**
  * The provider's error codes that refuse a refund for good, whatever a
- * retry does, and what to do instead: Dodo's (its error code list) and
- * Stripe's. A refund is paid from the merchant's balance at the provider.
+ * retry does, and what to do instead: Dodo's (its error code list), Stripe's
+ * and Creem's. A refund is paid from the merchant's balance at the provider.
  */
 const REFUND_REFUSALS: Readonly<Record<string, string>> = {
   INSUFFICIENT_WALLET_FUNDS: 'Dodo pays a refund from your wallet balance, which is below it. Refund it once new payments have settled (Payouts → Balances), or email Dodo support with the payment id.',
   balance_insufficient: 'Stripe pays a refund from your balance, which is below it. Refund it once new payments have settled, or add funds to the balance.',
+  // Creem's, read from its message: it names no code (see the Creem adapter's creemRefusalCode).
+  insufficient_balance: 'Creem pays a refund from your store\'s balance, which is below it. Refund it once new payments have settled, or ask Creem\'s support.',
   REFUND_WINDOW_EXPIRED: 'the payment is past the provider\'s refund window (Dodo\'s is 30 days): settle it with the customer another way.',
   EXISTING_REFUND_REQUEST_PROCESSING: 'an earlier refund of it is still processing: its outcome arrives on the webhook.',
   PAYMENT_ALREADY_REFUNDED: 'it was refunded already.',
@@ -362,8 +364,42 @@ const REFUND_REFUSALS: Readonly<Record<string, string>> = {
   charge_disputed: 'the customer disputed it: the dispute settles it.',
 }
 
+/**
+ * A refund the provider turned down: what {@link REFUND_REFUSALS} says of its
+ * code, else its answer as it is. `undefined` for a failure that says nothing
+ * of the refund: no answer, a rate limit, an outage, the same request still
+ * under way (409), or a key the provider rejects.
+ */
+function refundDeclined(error: BillingHttpError, operation: string): Error | undefined {
+  const known = error.code ? REFUND_REFUSALS[error.code] : undefined
+  const final = !(error instanceof ProviderAnswerError) && !error.retryable && ![401, 403, 409].includes(error.statusCode)
+  if (!known && !final) return undefined
+  const why = known ? `(${error.code}): ${known}` : `(HTTP ${error.statusCode}${error.code ? `, ${error.code}` : ''}), so nothing was paid back: look at the payment in its dashboard, which says what stands in the way.`
+  return backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${error.provider} declined the ${operation} ${why}`)
+}
+
 /** The refusal of a plan change on a subscription whose discount the provider lets no change past (Creem). */
 export const discountHolds = (): Error => backendError('invalid_input', { field: 'subscriptionId', reason: 'discount_active' }, '[nuxt-backend] changePlan: the provider changes no plan while a discount is on the subscription.')
+
+/** A plan change the provider turned down: a discount is on the subscription (Creem), or the card was declined for the difference (Polar), so the plan stays as it was. */
+function planChangeDeclined(error: BillingHttpError): Error | undefined {
+  if (error.code === 'subscription_has_active_discount') return discountHolds()
+  return error.statusCode === 402 ? backendError('not_ready', { reason: 'not_paid' }, `[nuxt-backend] changePlan: ${error.provider} could not charge for the change, so the plan stays as it was.`) : undefined
+}
+
+/** A discount the provider turns down for good (ended, used up, held already), which is the caller's to hear. */
+function discountDeclined(error: BillingHttpError): Error | undefined {
+  if (error.retryable || error.statusCode < 400) return undefined
+  return backendError('invalid_input', { field: 'discount' }, '[nuxt-backend] applyDiscount: the provider refused the discount — it has ended, is used up, or the subscription holds it already.')
+}
+
+/** What a provider's answer says of the operation it was asked for, where it is more than "not now". */
+const DECLINED: Readonly<Record<string, (error: BillingHttpError, operation: string) => Error | undefined>> = {
+  'refund': refundDeclined,
+  'gift refund': refundDeclined,
+  'plan change': planChangeDeclined,
+  'discount change': discountDeclined,
+}
 
 /**
  * What an adapter's refusal reads as at the package boundary:
@@ -378,21 +414,9 @@ export function adapterFailure(error: unknown, operation: string): Error {
   if (error instanceof BillingUnsupportedError) {
     return backendError('unavailable', { service: 'billing', reason: 'provider_unsupported' }, error.message)
   }
-  const declined = error instanceof BillingHttpError && error.code ? REFUND_REFUSALS[error.code] : undefined
-  if (declined && /refund/.test(operation)) {
-    return backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${(error as BillingHttpError).provider} declined the ${operation} (${(error as BillingHttpError).code}): ${declined}`)
-  }
-  if (operation === 'plan change' && error instanceof BillingHttpError && error.code === 'subscription_has_active_discount') return discountHolds()
-  // The card was declined for the difference (Polar): the plan stays as it was.
-  if (operation === 'plan change' && error instanceof BillingHttpError && error.statusCode === 402) return backendError('not_ready', { reason: 'not_paid' }, `[nuxt-backend] changePlan: ${error.provider} could not charge for the change, so the plan stays as it was.`)
-  // A discount the provider turns down for good (ended, used up, held already) is the caller's to hear.
-  if (operation === 'discount change' && error instanceof BillingHttpError && !error.retryable && error.statusCode >= 400) {
-    return backendError('invalid_input', { field: 'discount' }, `[nuxt-backend] applyDiscount: the provider refused the discount — it has ended, is used up, or the subscription holds it already.`)
-  }
-  if (error instanceof BillingHttpError || error instanceof TypeError) {
-    return backendError('unavailable', { service: 'billing', reason: 'provider_refused' }, `[nuxt-backend] Billing is temporarily unavailable — the provider refused the ${operation}. Try again shortly.`)
-  }
-  return error instanceof Error ? error : new Error(String(error))
+  if (!(error instanceof BillingHttpError || error instanceof TypeError)) return error instanceof Error ? error : new Error(String(error))
+  return (error instanceof BillingHttpError ? DECLINED[operation]?.(error, operation) : undefined)
+    ?? backendError('unavailable', { service: 'billing', reason: 'provider_refused' }, `[nuxt-backend] Billing is temporarily unavailable — the provider refused the ${operation}. Try again shortly.`)
 }
 
 /** Run one adapter call, its failure turned into the package's refusal (see {@link adapterFailure}). */
