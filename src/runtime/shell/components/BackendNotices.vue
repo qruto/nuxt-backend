@@ -11,15 +11,14 @@ import NoticeAnnouncement from './NoticeAnnouncement.vue'
 import NoticePastDue from './NoticePastDue.vue'
 
 /**
- * One region for every notice that holds for the whole session, on every
- * page: an administrator acting as the account, maintenance, a failed
- * payment, a scheduled deletion, low credits, a gift to claim and announcements. Place it once in your layout; it renders nothing
- * until a notice applies, then shows each one that does, most important
- * first (`NOTICE_ORDER`). Each notice has a named slot that replaces it and
- * receives its state and actions; an empty slot turns it off. Its words are
- * the `impersonation`, `maintenance`, `pastDue`, `deletion`, `credits`,
- * `gift` and `announcement` labels.
- * The logic is `useBackendNotices`, so markup of your own can do the same.
+ * One region for the notices that hold for the whole session, on every page.
+ * They cover an administrator acting as the account, maintenance, a failed
+ * payment, a scheduled deletion, low credits, a gift to claim and
+ * announcements. Place it once in your layout: it renders nothing until a
+ * notice applies, then shows each one that does, most important first
+ * (`NOTICE_ORDER`). Each notice has a named slot that replaces it and
+ * receives its state and actions, and an empty slot turns it off. To write
+ * your own markup, use `useBackendNotices`.
  *
  * The packaged pages render it in their frame. A page shows one region
  * however many are mounted: the first one set up (the layout's, before a

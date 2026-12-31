@@ -7,16 +7,16 @@ import { type AdminWorkspacesSlots, provideAdminWorkspacesContext, useAdminDrawe
 import type { BackendError } from '../../../core/utils/backend-error'
 
 /**
- * Every workspace of the app, read-only, for its administrators: a search
- * by name, a page at a time (`AdminWorkspacesTable`), and a drawer with one
- * workspace's members and open invitations (`AdminWorkspaceDrawer`). An
- * administrator acts inside a workspace only by impersonating a member
- * ("Impersonate" on their row), which opens the visit in that workspace and
- * takes a recent sign-in; a member who is an administrator offers none.
- * The logic is `useAdminWorkspaces`, so markup of your own can do the same.
+ * Every workspace of the app, read-only, for its administrators. They search
+ * by name, a page at a time (`AdminWorkspacesTable`), and open one workspace
+ * in a drawer with its members and open invitations
+ * (`AdminWorkspaceDrawer`). To act inside a workspace, an administrator
+ * impersonates a member from the member's row, which takes a recent sign-in
+ * and opens the visit in that workspace. A member who is an administrator
+ * can't be impersonated. To write your own markup, use `useAdminWorkspaces`.
  *
- * `data-admin` attributes, a slot for every region, and its copy from the
- * `admin` labels. Renders nothing for a caller who is no administrator.
+ * It renders nothing for a caller who is no administrator. Style it by its
+ * `data-admin` attributes, or replace a region through its slot.
  *
  * @example
  * ```vue

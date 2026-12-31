@@ -46,12 +46,12 @@ export interface UseShareLinkReturn {
 }
 
 /**
- * One row's share link: whether it has a live one and since when, read
- * live, and the actions that turn it on (or mint a new one) and off,
- * through `getShareLink`, `enableShareLink` and `revokeShareLink` of
- * `backend/backend.ts`. The table must be marked with
+ * One row's share link: whether it is on, since when, and the actions that
+ * turn it on and off. The state is read live, and turning the link on again
+ * replaces the earlier one. It calls `getShareLink`, `enableShareLink` and
+ * `revokeShareLink` of `backend/backend.ts`. The table must be marked with
  * `storage.shareable(table, { path, canShare })`. The link itself is shown
- * once, in the tab that minted it: only its hash is stored.
+ * once, in the tab that made it, because only its hash is stored.
  *
  * @example
  * ```vue

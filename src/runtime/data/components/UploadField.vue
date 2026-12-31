@@ -7,14 +7,13 @@ import { focusedIn, focusStranded, returnFocus } from '../../core/utils/focus-re
 import type { UploadFieldSlots } from './upload-field'
 
 /**
- * A labelled file field that uploads through the upload URL the storage domain
- * mints, then calls `claim`, where the deployment checks the file. v-model
- * is set only once the claim went through. The keyboard path is a button
- * that opens the native picker; dropping a file onto the field is a second
- * path. A refused file says why, for another one; a file that failed on the
- * way says so with a Try again button, which picks up where it stopped. The
- * logic is `useUploadField`, so markup of your own can do the same with its
- * bindings.
+ * A labelled file field that uploads a file, then asks your deployment to
+ * check it. A person picks the file with a button, or drops it on the field.
+ * The file goes to the upload URL the storage domain creates, then your
+ * `claim` runs, and `v-model` is set only once the claim succeeds. A refused
+ * file says why, so the person can pick another, and a file that failed on
+ * the way gets a Try again button that resumes where it stopped. To write
+ * your own markup, use `useUploadField` with its bindings.
  *
  * @example
  * ```vue

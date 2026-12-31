@@ -1,6 +1,6 @@
 import type { FunctionReference, RegisteredAction, RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
-import { Resend } from 'resend'
+import type { Resend } from 'resend'
 import { DEFAULT_ADMIN_ROLES } from '../../core/constants.js'
 import { backendEnvironment, readEnv, requireProviderAdminEnvironment } from '../../core/delivery.js'
 import { billingEnvironment, runsProviderAdminActions } from '../../core/environment.js'
@@ -12,6 +12,7 @@ import { vWebhookDeliveryRow } from '../../components/backend/schema.js'
 import { type Audit, setupAudit } from '../../events/index.js'
 import { BILLING_CAPABILITIES, requireCapability } from '../../billing/providers/capabilities.js'
 import { billingProviderName, createBillingProvider } from '../../billing/providers/index.js'
+import { emailProvider } from '../../email/provider.js'
 import { listAll } from '../../email/sync.js'
 import type { LoggedDelivery, WebhookOutcome, WebhookService } from '../../core/webhook-guard.js'
 
@@ -127,7 +128,7 @@ async function emailWebhookId(resend: Resend, path: string): Promise<string> {
 async function replayEmail(deliveryId: string, path: string): Promise<void> {
   const key = readEnv('EMAIL_API_KEY')
   if (!key) throw backendError('unavailable', { service: 'email', reason: 'not_configured' }, '[nuxt-backend] Replaying an email delivery needs EMAIL_API_KEY on the deployment.')
-  const resend = new Resend(key)
+  const resend = await emailProvider(key)
   const webhookId = await emailWebhookId(resend, path)
   const { error } = await resend.webhooks.events.replay({ webhookId, eventId: deliveryId })
   if (error) throw refused('email', error.message)

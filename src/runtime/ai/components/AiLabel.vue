@@ -4,15 +4,14 @@ import { useAiLabel, type JobProvenance } from '../composables/use-ai-label'
 import type { AiLabelSlots } from './ai-label'
 
 /**
- * The visible "AI-generated" label the EU AI Act (Art. 50) asks for, beside
- * an image or a text a model made. Alone, it is the label; with a
- * `provenance` record (`useJob().provenance`, `ai.provenanceOf`), the label
- * is a button that opens its details: the models, the date, and a link to
- * check the image's content credentials.
+ * The visible "AI-generated" label, for an image or a text a model made. The
+ * EU AI Act (Art. 50) asks for it. With a `provenance` record
+ * (`useJob().provenance`, `ai.provenanceOf`), the label is a button that
+ * opens its details: the models, the date, and a link to check the image's
+ * content credentials. To write your own markup, use `useAiLabel`.
  *
- * Its words come from the `ai` labels: reword or translate them, keeping
- * the meaning ("AI-generated", "Made with AI"). `useAiLabel` is the same
- * without the markup.
+ * Its words come from the `ai` labels. Reword or translate them, but keep
+ * the meaning ("AI-generated", "Made with AI").
  *
  * @example
  * ```vue

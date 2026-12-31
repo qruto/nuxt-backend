@@ -86,11 +86,11 @@ export type PausableService = 'signups' | 'checkout' | 'ai'
  */
 export const BACKEND_FLAGS = {
   pause_signups: {
-    description: 'New accounts are refused, invited and administrator-created ones included, before a sign-in code is sent; existing accounts sign in as before.',
+    description: 'New accounts are refused before a sign-in code is sent, invited and administrator-created ones included. Existing accounts sign in as before.',
     pauses: 'signups',
   },
   pause_checkout: {
-    description: 'New checkouts, plan switches and gift purchases are refused; running plans, cancelling, the billing portal and gift claims keep working.',
+    description: 'New checkouts, plan switches and gift purchases are refused. Running plans, canceling, the billing portal and gift claims keep working.',
     pauses: 'checkout',
   },
   pause_ai: {
@@ -161,11 +161,11 @@ function definitionProblem(definition: FlagDefinition): string | null {
 }
 
 /**
- * A subject's bucket for a flag, from 0 to {@link ROLLOUT_BUCKETS} − 1: a
+ * A subject's bucket for a flag, from 0 to {@link ROLLOUT_BUCKETS} − 1. It is a
  * 32-bit FNV-1a hash of the flag's key and the subject's id, mixed by
  * MurmurHash3's finalizer. The same key and id give the same bucket in every
- * runtime, every time; another flag gives the same subject an unrelated one,
- * so two 10% rollouts do not pick the same 10%.
+ * runtime, every time. Another flag gives the same subject an unrelated one, so
+ * two 10% rollouts do not pick the same 10%.
  */
 export function flagBucket(key: string, subjectId: string): number {
   const input = `${key}:${subjectId}`

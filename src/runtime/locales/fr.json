@@ -225,7 +225,7 @@
       "title": "Invitation",
       "loading": "Chargement de l’invitation…",
       "missing": "Ce lien d’invitation n’est pas valide ou a expiré.",
-      "failed": "Une erreur s’est produite : {message}",
+      "failed": "Cela n’a pas fonctionné. {message}",
       "invited": "{inviter} vous invite à rejoindre {workspace}.",
       "invitedAs": "{inviter} vous invite à rejoindre {workspace} en tant que {role}.",
       "roles": {
@@ -460,7 +460,7 @@
       "title": "Paiements",
       "invoice": "Facture",
       "invoiceOpening": "Ouverture de la facture…",
-      "invoiceFailed": "Impossible d’ouvrir la facture",
+      "invoiceFailed": "Impossible d’ouvrir la facture. Réessayez.",
       "statuses": {
         "pending": "En attente",
         "paid": "Payé",
@@ -1542,7 +1542,7 @@
       "topUp": "Recharger",
       "topUpPack": "Acheter {pack}",
       "toppingUp": "Ouverture du paiement…",
-      "topUpFailed": "Impossible de lancer la recharge",
+      "topUpFailed": "Impossible de lancer la recharge. Réessayez.",
       "dismiss": "Fermer"
     },
     "upgrade": {
@@ -1705,7 +1705,7 @@
       "sentBack": "Payé. Le cadeau part le jour choisi ; vous le trouverez dans Envoyés.",
       "paymentFailed": "Votre paiement n’a pas abouti. Rien n’a été débité, et vous pouvez réessayer.",
       "nothingToGive": "Aucun cadeau n’est encore en vente.",
-      "sendFailed": "Le cadeau n’a pas pu être envoyé",
+      "sendFailed": "Le cadeau n’a pas pu être envoyé. Réessayez.",
       "soon": "Les forfaits arrivent bientôt, et les cadeaux avec eux.",
       "itemPack": "{name}",
       "itemPass": "{count} mois de {plan} | {count} mois de {plan}",
@@ -1743,7 +1743,7 @@
       "cancelConfirm": "Annuler le cadeau pour {recipient} ({what}) ? L’achat est intégralement remboursé, et le cadeau ne pourra plus être reçu.",
       "cancelKeep": "Garder le cadeau",
       "cancelHint": "L’annulation rembourse intégralement l’achat. Un cadeau déjà reçu ne peut pas être annulé.",
-      "actionFailed": "Cela n’a pas fonctionné",
+      "actionFailed": "Cela n’a pas fonctionné. Réessayez.",
       "received": "{sender} vous a envoyé un cadeau.",
       "receivedWithMessage": "{sender} vous a envoyé un cadeau : « {message} »",
       "someone": "Quelqu’un",
@@ -1751,7 +1751,7 @@
       "claiming": "Réception…",
       "claimed": "Cadeau reçu. Vos {unit} arrivent dans un instant.",
       "claimedPass": "Cadeau reçu. Votre forfait commence maintenant.",
-      "claimFailed": "Impossible de recevoir le cadeau"
+      "claimFailed": "Impossible de recevoir le cadeau. Réessayez."
     },
     "access": {
       "title": "Vous n’avez pas accès à cette page",
@@ -1763,7 +1763,7 @@
       "switchWorkspace": "Changer d’espace de travail",
       "switchAccount": "Se connecter avec un autre compte",
       "switchingAccount": "Déconnexion…",
-      "switchAccountFailed": "Impossible de vous déconnecter"
+      "switchAccountFailed": "Impossible de vous déconnecter. Réessayez."
     },
     "waitlist": {
       "title": "Rejoindre la liste d’attente",
@@ -2073,7 +2073,7 @@
           "kept": "Aussi longtemps que le compte ; une invitation, avec ou sans réponse, 30 jours après son expiration."
         },
         "auth": {
-          "holds": "Le compte : nom, adresse et adresses précédentes, langue, rôle dans l’application et bannissement, et s’il a terminé le premier lancement et fermé la liste de tâches d’activation ; ses sessions avec leur navigateur et leur adresse réseau ; ses clés d’accès ; la clé de son application d’authentification et ses codes de secours, chiffrés avec le secret d’authentification ; les codes de connexion et de changement d’e-mail en attente pour son adresse, stockés sous forme de hachages à clé.",
+          "holds": "Le compte : nom, image, adresse et adresses précédentes, langue, rôle dans l’application et bannissement, et s’il a terminé le premier lancement et fermé la liste de tâches d’activation ; ses sessions avec leur navigateur et leur adresse réseau ; ses clés d’accès ; la clé de son application d’authentification et ses codes de secours, chiffrés avec le secret d’authentification ; un hachage à clé de son code de récupération ; la dernière méthode de connexion utilisée, et s’il se connecte uniquement par clé d’accès ou aussi avec une application d’authentification ; les codes de connexion et de changement d’e-mail en attente pour son adresse, stockés sous forme de hachages à clé.",
           "kept": "Aussi longtemps que le compte ; une session, un jour après son expiration ; un code, une heure après son expiration."
         },
         "knownDevices": {
@@ -2672,7 +2672,7 @@
         "create": "Créer un espace de travail",
         "creating": "Création…",
         "created": "Espace de travail « {name} » créé.",
-        "createFailed": "Impossible de créer l’espace de travail.",
+        "createFailed": "Impossible de créer l’espace de travail. Réessayez.",
         "manage": "Gérer les espaces de travail"
       }
     },
@@ -2888,7 +2888,7 @@
       "unavailable_provider_unsupported": "Le prestataire de paiement ne peut pas faire cela, rien n’a donc changé.",
       "unavailable_stalled": "Cette tâche a cessé de répondre. Vos crédits ont été remboursés.",
       "unavailable_job_failed": "Cette tâche a échoué. Vos crédits ont été remboursés.",
-      "unavailable_unexpected": "Une erreur s’est produite.",
+      "unavailable_unexpected": "Une erreur s’est produite. Réessayez.",
       "unavailable_ai": "Les fonctionnalités d’IA ne sont pas disponibles pour le moment. Réessayez dans un instant.",
       "unavailable_billing": "La facturation n’est pas disponible pour le moment. Réessayez dans un instant.",
       "unavailable_checkout": "Les achats ne sont pas disponibles pour le moment. Réessayez dans un instant.",

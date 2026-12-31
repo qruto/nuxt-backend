@@ -113,30 +113,32 @@ const RETRIES = 6
 const RETRY_DELAY_MS = 500
 
 /**
- * Asking the person to confirm it is them before a sensitive action: the
+ * Asks the person to confirm it is them before a sensitive action. It is the
  * client half of `requireRecentSignIn` and of the routes that take a recent
  * sign-in. A sensitive action refused as `reauthentication_required` goes
- * through `withReauthentication`, which opens `<ReauthenticateDialog>`
- * (`<AppShell>` brings it, and the packaged settings components carry their
- * own; in a layout without either, mount one yourself), waits for the
- * person to sign in again — passkey first, or a code to the account's own
- * address and then the authenticator app's, where the account has one — and
- * runs the action once more.
+ * through `withReauthentication`. That opens `<ReauthenticateDialog>`, waits
+ * for the person to sign in again and runs the action once more.
  *
- * Signing in again opens a new session for the same account: the server
- * refuses another account's passkey (`forbidden`, reason `other_account`),
- * keeps the active workspace, and signs the old session out once every code
- * checked, so a person who cancels half way stays signed in. The flow then
- * refreshes the session and waits for the live connection to take up the
- * new token, so the retried action carries the new sign-in; while it still
- * carries the old one, the action is tried again a moment later, a few times.
+ * The person signs in with a passkey first, or with a code to the account's
+ * own address and then the authenticator app's, where the account has one.
+ * `<AppShell>` brings the dialog, and the packaged settings components
+ * render their own. In a layout without either, mount one yourself.
  *
- * The state is the app's: every call reads the same `isRequired`, `step`
- * and `error`, so one dialog serves every action, and a component that
- * builds its own dialog wires these to its markup and says `prompt: true`.
- * With nothing on the page to ask, `withReauthentication` rejects with a
+ * Signing in again opens a new session for the same account. The server
+ * refuses another account's passkey (`forbidden`, reason `other_account`)
+ * and keeps the active workspace. It signs the old session out once every
+ * code checked, so a person who cancels half way stays signed in. The flow
+ * then refreshes the session and waits for the live connection to take up
+ * the new token, so the retried action has the new sign-in. While the action
+ * still has the old one, it is tried again a moment later, a few times.
+ *
+ * The state is the app's: every call reads the same `isRequired`, `step` and
+ * `error`, so one dialog serves every action. A component that builds its
+ * own dialog wires these to its markup and says `prompt: true`. With nothing
+ * on the page to ask, `withReauthentication` rejects with a
  * `reauthentication_required` error that says what to add. The step actions
- * never reject; `reauthenticate` and `withReauthentication` resolve or reject.
+ * never reject, while `reauthenticate` and `withReauthentication` resolve or
+ * reject.
  *
  * @example
  * ```vue

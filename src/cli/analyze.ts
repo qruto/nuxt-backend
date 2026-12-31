@@ -31,7 +31,7 @@ function readOptions(args: { only?: string } & Partial<Record<(typeof FLAG_OF_BU
 
 export const analyze = withContract('analyze', {
   sideEffects: ['reads only'],
-  data: '`{ version, ranAt, bundles: [{ id, title, bytes, gzipBytes, sourceMapBytes, parts, packages, shares, insights, notes }], budgets: [{ bundle, flag, limit, bytes, over, grew }], failures: [{ half, message }] }`: `id` is `convex`, `client` or `server`, and `bytes` is the code without source maps',
+  data: '`{ version, ranAt, bundles: [{ id, title, bytes, gzipBytes, sourceMapBytes, parts, packages, shares, insights, notes }], budgets: [{ bundle, flag, limit, bytes, over, grew }], failures: [{ half, message }] }`. `id` is `convex`, `client` or `server`. `bytes` is the size of the code without source maps',
   exitCodes: {
     0: 'measured, and within every budget given',
     1: 'a bundle is over its budget, `backend/_generated/` is missing, or a build failed',

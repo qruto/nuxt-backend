@@ -14,9 +14,12 @@ const ROOT = resolve(import.meta.dirname, '../..')
  * What a mutation's path names and only an action runs: `prepare` checks a
  * prompt with the safety classifier when it is given `moderate`, which
  * `prepareCall` alone passes, in the metered actions. The classifier's own
- * `ctx` type asks for an action's (`ModerationCtx`).
+ * `ctx` type asks for an action's (`ModerationCtx`). `email`
+ * is the domain `setupEmail` builds once, as the app's file loads: a
+ * handler that names it runs none of the building, and a function it calls
+ * on it is still followed.
  */
-const ACTION_ONLY = new Set(['prepare > moderation', 'prepare > requireSafe'])
+const ACTION_ONLY = new Set(['prepare > moderation', 'prepare > requireSafe', 'email > setupEmail'])
 
 /** Loaded by `nuxt-backend/test` alone, in Node: no deployment holds them. */
 const TEST_ONLY = new Set(['test.ts', 'ai/test-models.ts'].map(file => resolve(ROOT, 'src/convex', file)))

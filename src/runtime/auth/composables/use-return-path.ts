@@ -26,13 +26,14 @@ export function returnPathFrom(redirect: unknown, fallback: string, loginPaths: 
 }
 
 /**
- * Where the person goes once a page that interrupted them is done: the page
- * they were headed for, from the `?redirect=` the sign-in and the first-run
- * redirect carry (kept to a path on this site, so a link can never send
- * them elsewhere, and never to the sign-in page, which would ask them to
- * sign in again), else where sign-in lands (`redirects.afterSignIn`, `/`
- * without it). Where the ready-made `/login` and `/welcome` pages go; a page
- * of your own in their place reads it the same way.
+ * Where a person goes once a page that interrupted them is done: the page
+ * they were headed for, else where sign-in leads. The first comes from the
+ * `?redirect=` that the sign-in and the first-run redirect add. It is kept
+ * to a path on this site, so a link can never send them elsewhere, and is
+ * never the sign-in page, which would ask again. The second is
+ * `redirects.afterSignIn`, or `/` without it. The ready-made `/login` and
+ * `/welcome` pages go there, and a page of your own in their place reads it
+ * the same way.
  *
  * @example
  * ```vue [app/pages/welcome.vue]

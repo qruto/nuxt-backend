@@ -116,15 +116,17 @@ export interface UseWorkspaceBillingReturn {
 }
 
 /**
- * The billing section of `/settings` without its markup: the state the
- * plan is in, in the order the section tries them (a gifted plan, a failed
- * payment, a pause, a cancellation, a pause or a plan change set for the
- * period's end, a trial, else active), a read that failed as a failure rather than
- * a plan, a return from checkout still finishing as busy, and what each
- * state calls for, with the rules each offer follows: a switch only while
- * nothing is scheduled, a pause only while none is, and its resume date
- * counted the way the provider counts months. `<WorkspaceSettings>`'s
- * billing section is this with the package's markup.
+ * The billing section of `/settings` without its markup: the state the plan
+ * is in, and what that state calls for. It tries the states in this order:
+ * gifted, a failed payment, a pause, a cancellation, a pause or plan change
+ * set for the period's end, a trial, else active. A read that failed is a
+ * failure, never a plan. A return from checkout that is still finishing
+ * reads as busy.
+ *
+ * Each offer follows its rule. A switch is offered only while no plan change
+ * or cancellation is scheduled, and a pause only while no pause is. The
+ * pause's resume date is counted the way the provider counts months.
+ * `<WorkspaceSettings>`'s billing section is this with the package's markup.
  *
  * @example
  * ```vue

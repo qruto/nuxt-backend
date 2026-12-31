@@ -25,7 +25,7 @@ const picked = computed(() => HOME_PROVIDERS.find(provider => provider.id === id
           to="/docs/build/billing/providers"
           :words="`${inWordsCapitalized(HOME_PROVIDERS.length)} merchants of record`"
         />
-        sell for you and remit the sales tax. One variable picks yours, and your code stays the same.
+        sell for you and pay the sales tax. One variable picks yours, and your code stays the same.
       </HomeSectionHead>
 
       <div class="stand socket @container">

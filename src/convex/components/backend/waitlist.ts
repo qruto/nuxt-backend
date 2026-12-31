@@ -1,9 +1,10 @@
 import { DirectAggregate } from '@convex-dev/aggregate'
 import { vOnCompleteArgs } from '@convex-dev/workpool'
 import { v } from 'convex/values'
-import { Resend } from 'resend'
+import type { Resend } from 'resend'
 import { ADMISSION_TTL_MS } from '../../access/tickets.js'
 import { undeliverableReason } from '../../core/delivery.js'
+import { emailProvider } from '../../email/provider.js'
 import { listAll, listTopics } from '../../email/sync.js'
 import { backendError } from '../../core/errors.js'
 import { LAUNCH_NEWS_KIND, LAUNCH_NEWS_VERSION } from '../../auth/account/consent.js'
@@ -858,7 +859,7 @@ export const mirrorOne = internalAction({
     const key = env.EMAIL_API_KEY
     const reason = undeliverableReason(target.email)
     if (!key || reason) return { skipped: reason ?? 'no-key' }
-    const resend = new Resend(key)
+    const resend = await emailProvider(key)
     const audience = target.segmentId && target.topicId ? { segmentId: target.segmentId, topicId: target.topicId } : await audienceOf(ctx, resend, entryId)
     await writeContact(resend, target.email, audience)
     // The address it wrote: should the person have left meanwhile, the job's end removes the contact again.
@@ -905,7 +906,7 @@ export const removeContact = internalAction({
     if (!key || undeliverableReason(email)) return null
     const target = await ctx.runQuery(internal.waitlist.removalTarget, { email })
     if (!target) return null
-    const { contacts } = new Resend(key)
+    const { contacts } = await emailProvider(key)
     const { shared, segmentId, topicId } = target
     const calls = shared
       ? [

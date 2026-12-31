@@ -7,7 +7,7 @@ import type { LabelTree } from '../format.js'
 const IMPERSONATION_LABELS = {
   // The banner's accessible name.
   label: 'Administrator visit',
-  message: 'You are acting as {name}.',
+  message: 'You\'re acting as {name}.',
   ends: 'The visit ends at {time}.',
   stop: 'Stop impersonating',
   stopping: 'Returning to your account…',

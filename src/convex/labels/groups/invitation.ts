@@ -5,7 +5,7 @@ const INVITATION_LABELS = {
   title: 'Invitation',
   loading: 'Loading invitation…',
   missing: 'This invitation link is invalid or has expired.',
-  failed: 'Something went wrong: {message}',
+  failed: 'That didn\'t work. {message}',
   invited: '{inviter} invited you to join {workspace}.',
   invitedAs: '{inviter} invited you to join {workspace} as {role}.',
   // The workspace roles the package defines; a custom role shows as it is named.

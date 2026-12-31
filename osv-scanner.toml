@@ -12,30 +12,30 @@
 # minimatch 10.2.6: both advisories are fixed only in minimatch 11, a major the
 # dependents' ranges do not allow, and 10.x gets no backport. TypeDoc 0.28 crashes on 11
 # (it calls `matchOne`, which 11 removed), so an override cannot close them. The dependents are
-# typescript-eslint (ESLint, and @intlify/unplugin-vue-i18n's build-time
-# parser), editorconfig (js-beautify's CLI), readdir-glob (archiver, under
-# nitropack) and TypeDoc: lint, docs, test and build tooling, each matching the
-# repository's own config patterns, never request input.
+# typescript-eslint and eslint-plugin-import-x (ESLint), editorconfig
+# (js-beautify's CLI), readdir-glob (archiver, under nitropack) and TypeDoc:
+# lint, docs, test and build tooling, each matching the repository's own
+# config patterns, never request input.
 [[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
-effectiveUntil = 2027-01-31T00:00:00Z
-reason = "minimatch 10.2.6: fixed only in minimatch 11. The amplification needs `optimizationLevel` 2 or higher; the default is 1 and none of the dependents (typescript-eslint, editorconfig, readdir-glob, typedoc) sets it. Lint, docs, test and build tooling only."
+effectiveUntil = 2027-04-30T00:00:00Z
+reason = "minimatch 10.2.6: fixed only in minimatch 11. The amplification needs `optimizationLevel` 2 or higher; the default is 1 and none of the dependents (typescript-eslint, eslint-plugin-import-x, editorconfig, readdir-glob, typedoc) sets it. Lint, docs, test and build tooling only."
 
 [[IgnoredVulns]]
 id = "GHSA-c859-jr93-m5j4"
-effectiveUntil = 2027-01-31T00:00:00Z
+effectiveUntil = 2027-04-30T00:00:00Z
 reason = "minimatch 10.2.6: `escape()` fixed only in minimatch 11. Of the dependents only editorconfig calls `escape()`, and only js-beautify's CLI loads editorconfig; @vue/test-utils bundles js-beautify's formatter and loads neither."
 
 # zod 3.25.76: no 3.x release carries the fix.
 [[IgnoredVulns]]
 id = "GHSA-mrhx-c7xc-m3w5"
-effectiveUntil = 2027-01-31T00:00:00Z
+effectiveUntil = 2027-04-30T00:00:00Z
 reason = "zod 3.25.76: fixed only in 4.6.6. Website build only: @nuxt/content (and zod-to-json-schema under it) validates this repository's committed docs content at build time, never request input. The package's runtime resolves zod 4.6.7."
 
 # cron-parser: @convex-dev/crons 0.2.4, the newest, asks for ^4.9.0.
 [[IgnoredVulns]]
 id = "GHSA-r9w7-75q6-r884"
-effectiveUntil = 2027-01-31T00:00:00Z
+effectiveUntil = 2027-04-30T00:00:00Z
 reason = "cron-parser 4.9.0: fixed only in 5.10.1. A development dependency here and an optional peer of the package, which never calls it: an app that mounts the crons component does. The docs' example builds the schedule from a checked hour, not from a person's text."
 
 # osv.dev's copies of these advisories lost the upper bound of an unfixed older
@@ -43,20 +43,20 @@ reason = "cron-parser 4.9.0: fixed only in 5.10.1. A development dependency here
 # (and Dependabot) have the ranges right, and the lockfile resolves the fix.
 [[IgnoredVulns]]
 id = "GHSA-vjh5-4x84-xrqp"
-effectiveUntil = 2027-01-31T00:00:00Z
-reason = "nuxt and @nuxt/nitro-server 4.7.0: fixed in 4.6.2. osv.dev's record lost the `< 4.0.0` bound of the unfixed Nuxt 3 range."
+effectiveUntil = 2027-04-30T00:00:00Z
+reason = "nuxt and @nuxt/nitro-server 4.7.1: fixed in 4.6.2. osv.dev's record lost the `< 4.0.0` bound of the unfixed Nuxt 3 range."
 
 [[IgnoredVulns]]
 id = "GHSA-96x6-fvhx-49hg"
-effectiveUntil = 2027-01-31T00:00:00Z
-reason = "nuxt 4.7.0: fixed in 4.6.4. Same osv.dev record fault as GHSA-vjh5-4x84-xrqp."
+effectiveUntil = 2027-04-30T00:00:00Z
+reason = "nuxt 4.7.1: fixed in 4.6.4. Same osv.dev record fault as GHSA-vjh5-4x84-xrqp."
 
 [[IgnoredVulns]]
 id = "GHSA-f3x9-2chm-73c8"
-effectiveUntil = 2027-01-31T00:00:00Z
-reason = "nuxt and @nuxt/nitro-server 4.7.0: fixed in 4.6.4. Same osv.dev record fault as GHSA-vjh5-4x84-xrqp."
+effectiveUntil = 2027-04-30T00:00:00Z
+reason = "nuxt and @nuxt/nitro-server 4.7.1: fixed in 4.6.4. Same osv.dev record fault as GHSA-vjh5-4x84-xrqp."
 
 [[IgnoredVulns]]
 id = "GHSA-hf59-9xwc-2g4p"
-effectiveUntil = 2027-01-31T00:00:00Z
-reason = "nuxt and @nuxt/nitro-server 4.7.0: fixed in 4.6.4. Same osv.dev record fault as GHSA-vjh5-4x84-xrqp."
+effectiveUntil = 2027-04-30T00:00:00Z
+reason = "nuxt and @nuxt/nitro-server 4.7.1: fixed in 4.6.4. Same osv.dev record fault as GHSA-vjh5-4x84-xrqp."

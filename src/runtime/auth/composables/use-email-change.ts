@@ -58,12 +58,13 @@ export interface UseEmailChangeReturn {
 }
 
 /**
- * The headless email change behind `<ProfileSettings>`: a code from the
- * current address proves the person asking still holds it, a code from the
- * new address proves they hold that one too. No link is ever sent, so nobody
- * who merely opens an email can change the account.
+ * The email change behind `<ProfileSettings>`, with a code sent to the
+ * current address and one to the new address. The first code proves the
+ * person asking still holds the current address, and the second that they
+ * hold the new one too. No link is ever sent, so nobody who merely opens an
+ * email can change the account.
  *
- * Like `useLoginFlow`, a step machine that never rejects: a failed step
+ * Like `useLoginFlow`, it works in steps and never rejects. A failed step
  * leaves `step` where it was and puts the reason in `error` (with the wait
  * of a rate limit in `retryAfter`).
  */

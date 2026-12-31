@@ -5,12 +5,12 @@ import { buildAuthOptions } from '../../src/convex/auth/better-auth-options'
 import { authSchema } from '#hub/component-schema'
 import '../../src/convex/components/backend/adapter'
 
-// The component adapter derives its Better Auth table map from a private,
-// hand-maintained plugin list (`options` in adapter.ts), while the runtime
-// instances are built by `buildAuthOptions`. The two are only kept in
-// sync by convention — this test makes the convention executable by capturing
-// the adapter's options getter at the `createApi` seam (the real
-// implementation still runs) and comparing plugin ids and derived tables.
+// The component adapter names the auth library's unique fields itself
+// (`options` in adapter.ts): the plugins that declare them would bring their
+// routes into a module every signed-in request loads. The runtime instances
+// are built by `buildAuthOptions`. This test holds the two together, by
+// capturing the adapter's options getter at the `createApi` seam (the real
+// implementation still runs).
 
 const captured = vi.hoisted(() => ({
   adapterOptions: undefined as (() => BetterAuthOptions) | undefined,
@@ -25,10 +25,6 @@ vi.mock('@convex-dev/better-auth', async (importOriginal) => {
   return { ...actual, createApi }
 })
 
-function pluginIds(options: Pick<BetterAuthOptions, 'plugins'>): string[] {
-  return [...new Set((options.plugins ?? []).map(plugin => plugin.id))].sort()
-}
-
 /** Table names (as stored) the Better Auth schema of these options needs. */
 function tableNames(options: BetterAuthOptions): string[] {
   return [...new Set(Object.values(getAuthTables(options)).map(table => table.modelName))].sort()
@@ -39,49 +35,34 @@ function adapterOptions(): BetterAuthOptions {
   return captured.adapterOptions!()
 }
 
-/**
- * The runtime plugin surface: the instance `buildAuthOptions` builds. The
- * adapter schema must cover it.
- */
+/** The fields no two rows of a table may share, as `table.field`: all the adapter reads of the schema beside its tables. */
+function uniqueFields(options: BetterAuthOptions): string[] {
+  return Object.values(getAuthTables(options)).flatMap((table) => {
+    const single = (table.indexes ?? []).flatMap(index => index.unique && index.fields.length === 1 ? [index.fields[0]!] : [])
+    const compound = (table.indexes ?? []).flatMap(index => index.unique && index.fields.length > 1 ? [index.fields.join('+')] : [])
+    const marked = Object.entries(table.fields).flatMap(([key, field]) => field.unique ? [field.fieldName ?? key] : [])
+    return [...new Set([...single, ...compound, ...marked])].map(field => `${table.modelName}.${field}`)
+  }).sort()
+}
+
+/** The options of the instance `buildAuthOptions` builds, whose schema the adapter answers for. */
 function runtimeOptions(config: Parameters<typeof buildAuthOptions>[1] = {}): BetterAuthOptions {
   return buildAuthOptions({} as never, config) as BetterAuthOptions
 }
 
-describe('adapter schema plugins ⇄ runtime plugins', () => {
-  it('the adapter derives its schema from exactly the default runtime plugin set', () => {
-    const adapter = pluginIds(adapterOptions())
+describe('adapter schema ⇄ runtime plugins', () => {
+  // The runtime default turns Better Auth's own limiter off; the adapter
+  // answers for its table too, for an app that opts in through
+  // `authOptions.rateLimit`.
+  const optedIn = () => runtimeOptions({ authOptions: { rateLimit: { storage: 'database' } } })
 
-    expect(adapter).toStrictEqual(pluginIds(runtimeOptions()))
-    // The named defaults, so a change on either side reads as intent here too.
-    expect(adapter).toStrictEqual(['admin', 'convex', 'email-otp', 'last-login-method', 'nuxt-backend-client-address', 'nuxt-backend-secret-rotation', 'organization', 'passkey', 'passkey-only', 'reauthentication-second-step', 'two-factor', 'two-factor-after-code'])
+  it('the adapter keeps unique exactly the fields the runtime plugins declare unique', () => {
+    expect(uniqueFields(adapterOptions())).toStrictEqual(uniqueFields(optedIn()))
+    expect(uniqueFields(adapterOptions())).toContain('organization.slug')
   })
 
-  it('the tables the adapter maps cover the runtime instances, and the component schema owns them all', () => {
-    const adapterTables = tableNames(adapterOptions())
-    const runtimeTables = tableNames(runtimeOptions())
-
-    for (const table of runtimeTables) {
-      expect(adapterTables, `runtime table "${table}" has no adapter mapping`).toContain(table)
-    }
-    for (const table of adapterTables) {
-      expect(Object.keys(authSchema.tables), `table "${table}" is missing from the component schema`).toContain(table)
-    }
-  })
-
-  it('the only table beyond the default runtime set is the opt-in database rate-limit store', () => {
-    // Better Auth adds `rateLimit` to its schema only when
-    // `rateLimit.storage === 'database'`. The runtime default turns Better
-    // Auth's own limiter off (the package's `setupRateLimiter` guards code /
-    // agent flows instead), while the adapter declares database
-    // storage so the table stays mappable for consumers who opt in through
-    // `authOptions.rateLimit` — at which point both sides agree exactly.
-    const adapterTables = tableNames(adapterOptions())
-    const runtimeTables = tableNames(runtimeOptions())
-
-    expect(adapterOptions().rateLimit).toStrictEqual({ storage: 'database' })
-    expect(adapterTables.filter(table => !runtimeTables.includes(table))).toStrictEqual(['rateLimit'])
-    expect(tableNames(runtimeOptions({ authOptions: { rateLimit: { storage: 'database' } } })))
-      .toStrictEqual(adapterTables)
+  it('the component schema owns every table the runtime plugins write', () => {
+    expect(Object.keys(authSchema.tables)).toEqual(expect.arrayContaining(tableNames(optedIn())))
   })
 
   it('declares in schema.ts exactly the fields the runtime plugins write, table by table', () => {
@@ -89,9 +70,8 @@ describe('adapter schema plugins ⇄ runtime plugins', () => {
     // say) must land in the component schema too, or every write fails
     // validation; a field nothing writes is dead weight. Better Auth's `id`
     // is Convex's `_id`, so it never appears on either side.
-    const options = runtimeOptions({ authOptions: { rateLimit: { storage: 'database' } } })
     const schemaTables = authSchema.tables as unknown as Record<string, { validator: { fields: Record<string, unknown> } }>
-    for (const table of Object.values(getAuthTables(options))) {
+    for (const table of Object.values(getAuthTables(optedIn()))) {
       const runtimeFields = Object.entries(table.fields).map(([key, field]) => field.fieldName ?? key).sort()
       const schemaFields = Object.keys(schemaTables[table.modelName]!.validator.fields).sort()
       expect(schemaFields, `schema.ts "${table.modelName}"`).toStrictEqual(runtimeFields)

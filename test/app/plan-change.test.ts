@@ -305,7 +305,7 @@ describe('<PricingTable>\'s switch confirmation', () => {
     await flushPromises()
     await card(wrapper, 'Team').find('[data-pricing="plan-action"]').trigger('click')
     expect(part(wrapper, 'pricing', 'change-confirm').attributes('data-applies')).toBe('checkout')
-    expect(part(wrapper, 'pricing', 'change-when').text()).toBe('$29/mo from checkout on. Your gifted plan stops once you check out, and the time left on it does not carry over.')
+    expect(part(wrapper, 'pricing', 'change-when').text()).toBe('$29/mo from checkout on. Your gifted plan stops once you check out, and the time left on it doesn\'t carry over.')
     // The provider switches no pass (the server refuses it, a free product): its checkout replaces it in place.
     await part(wrapper, 'pricing', 'confirm-change').trigger('click')
     await flushPromises()

@@ -48,12 +48,12 @@ function secretOf(totpURI: string): string {
 }
 
 /**
- * The authenticator app as a second step after a sign-in code (TOTP), for
- * the signed-in account: turn it on (`start`, then `confirm` with the
- * app's first code), off, and new backup codes. A passkey sign-in asks for
- * no second step: the passkey is one already. `<SecuritySettings>`
- * renders all of it; wrap the actions in
- * `useReauthentication().withReauthentication` when building your own.
+ * The authenticator app (TOTP) as a second step after a sign-in code, for
+ * the signed-in account. Turn it on with `start`, then `confirm` with the
+ * app's first code, turn it off, or make new backup codes. A passkey sign-in
+ * asks for no second step, because the passkey is one already.
+ * `<SecuritySettings>` renders all of it. When you build your own, wrap the
+ * actions in `useReauthentication().withReauthentication`.
  *
  * @example
  * ```vue

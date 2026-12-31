@@ -15,70 +15,70 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useAuth()` | Who is signed in: the session, the app-wide role, whether they are an administrator, whether an administrator is visiting, and signing out. |
 | `useConnectionState()` | The base module's, from `nuxt-convex-module/client`, under a neutral name. |
 | `useBackendClient()` | The base module's, from `nuxt-convex-module/client`, under a neutral name. |
-| `useLoginFlow()` | The headless login flow behind `<AuthForm>` — bring your own markup and wire these refs/actions to it. |
-| `useEmailChange()` | The headless email change behind `<ProfileSettings>`: a code from the current address proves the person asking still holds it, a code from the new address proves they hold that one too. |
-| `useWorkspace()` | Workspace state and actions: the list, the switch, the members and the full invitation flow (invite / accept / decline / cancel — the packaged `AcceptInvitation` component and `/accept-invitation` page build on these). |
+| `useLoginFlow()` | The login flow behind `<AuthForm>`, for markup of your own. |
+| `useEmailChange()` | The email change behind `<ProfileSettings>`, with a code sent to the current address and one to the new address. |
+| `useWorkspace()` | The person's workspaces: the list, the switch, the members, and invitations to send, accept, decline and cancel. |
 | `useSearch()` | Reactive, debounced full-text search. |
-| `useBilling()` | Reactive billing state plus the full subscription lifecycle — checkout, portal, plan change and undoing a scheduled one, cancel (with its save offer) and uncancel, pause/resume — linked to your auth user. |
-| `useFeatures()` | Reactive feature-gating for the current user — the SaaS access primitive. |
-| `useCredits()` | Reactive prepaid-credit balance for the current user, plus a `topUp()` checkout and a `refresh()` re-sync. |
-| `usePricing()` | The app's plans and credit packs as a pricing page shows them — every plan with its monthly and yearly price, what a year saves, its trial and the credits it grants per cycle; every pack with its price per credit and which is the best value — read through `backend:getPricing`, in the visitor's currency where the catalog prices it. |
-| `useCampaign()` | The campaign a visitor arrived with, read from the address: a campaign link's discount code and its UTM attribution, ready for checkout. |
-| `useOrders()` | The signed-in customer's billing history — past charges from the records the backend keeps of every paid order, plus the per-order invoice link. |
-| `useUsage()` | Consumption history for a credit meter, read from the deployment's credit ledger — each spend your server settled, on every provider. |
-| `useGifts()` | Gifts, from both sides. |
-| `useWithdrawal()` | The EU withdrawal window: whether the signed-in billing manager's purchase is still inside the withdrawal period of the Consumer Rights Directive's Art. 9 (the 14 days after the purchase day), until when, and the withdrawal itself, the function its Art. 11a asks for: what `<WithdrawalButton>` is built on, for a section of your own around it. |
+| `useBilling()` | The person's subscription, live, with checkout, the portal and every change to the plan. |
+| `useFeatures()` | The features the person's plan includes, live, to decide what the page shows. |
+| `useCredits()` | The person's prepaid-credit balance, live, with a `topUp()` checkout and a `refresh()` re-sync. |
+| `usePricing()` | The app's plans and credit packs, with their live prices, as a pricing page shows them. |
+| `useCampaign()` | The campaign a visitor arrived with, read from the address: its discount code and UTM attribution, ready for checkout. |
+| `useOrders()` | The signed-in customer's past charges, each with a link to its invoice. |
+| `useUsage()` | The spends of a credit meter, one by one, read from the deployment's credit ledger. |
+| `useGifts()` | Gifts, from both sides: what a person received, and what they sent. |
+| `useWithdrawal()` | Whether a purchase can still be withdrawn from under EU law, until when, and the withdrawal itself. |
 | `useReferrals()` | A person's referral code, link and rewards: the data behind `<ReferralCard>`, for a page of your own. |
-| `useReferralInvite()` | The state of the page a referral link (`/r/<code>`) opens, headless: what the link offers, the sign-in that returns to the page, and the claim. |
+| `useReferralInvite()` | The page a referral link (`/r/<code>`) opens, without its markup: what the link offers, the sign-in that returns to the page, and the claim. |
 | `useAdminReferrals()` | The admin console's Referrals tab, as data: the program's totals, the top referrers, the flagged queue and one referrer's history, and the decision an administrator makes on a flagged referral. |
-| `usePasskeys()` | Passkey management over the auth client — list, register, rename, remove. |
-| `useTwoFactor()` | The authenticator app as a second step after a sign-in code (TOTP), for the signed-in account: turn it on (`start`, then `confirm` with the app's first code), off, and new backup codes. |
+| `usePasskeys()` | The person's passkeys: list, register, rename and remove them. |
+| `useTwoFactor()` | The authenticator app (TOTP) as a second step after a sign-in code, for the signed-in account. |
 | `useRoomPresence()` | Who is here: keep the signed-in person in a room (a page, a document, `workspace:<id>`) while the page is open and visible, and list who else is there, live. |
 | `useSessions()` | Device-session management: list, revoke one, revoke the rest. |
-| `useSignInAlerts()` | What an account shows around its sign-ins, without the markup: the latest sign-ins from a device it had not used before, and with its recovery code (the ones the person is also emailed about), each with its device and time, and a button that signs that device out while it is still signed in and is not this browser. |
-| `useReauthentication()` | Asking the person to confirm it is them before a sensitive action: the client half of `requireRecentSignIn` and of the routes that take a recent sign-in. |
-| `useAuditLog()` | The activity trail, a page at a time: the signed-in account's own (sign-ins, passkeys, email and session changes, workspaces joined, an administrator's actions on it), the active workspace's for its owners and admins, or every event for administrators. |
+| `useSignInAlerts()` | An account's latest sign-ins from a new device or with its recovery code, each with its device and time. |
+| `useReauthentication()` | Asks the person to confirm it is them before a sensitive action. |
+| `useAuditLog()` | The activity trail, a page at a time, for an account, a workspace or the whole app. |
 | `useAccount()` | The account itself: its profile, its export and its deletion. |
 | `useConsents()` | What a signed-in person agreed to, and the consent manager for optional storage. |
-| `useAdminDirectory()` | The admin console's data and actions: a paged, searchable list of every account or every workspace, one account or workspace in full, and the administrator's actions on an account. |
-| `useFlag()` | Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan, as `backend/backend.ts` declares the flag and the admin console overrides it. |
+| `useAdminDirectory()` | The admin console's data and actions: a paged, searchable list of accounts or workspaces, one in full, and an administrator's actions on an account. |
+| `useFlag()` | Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan. |
 | `useAdminFlags()` | The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listAdminFlags` and `setFlag` of `backend/backend.ts`. |
-| `useAccessPhase()` | The app's launch phase, so a page offers what a visitor can do now: join the waitlist in early access, bring an invite code while invite only, sign up once public. |
-| `useInvite()` | Redeem an invite code or an access link on a page of your own: check it before anyone signs in, and keep it for the tab so the sign-in hands it over with the code. |
+| `useAccessPhase()` | The app's launch phase, so a page offers what a visitor can do now: join the waitlist, bring an invite code or sign up. |
+| `useInvite()` | Redeems an invite code or an access link on a page of your own. |
 | `useMemberTicket()` | A member's ticket (`access.memberTickets`), on markup of your own: the access link a member shares while the app is closed, admitting a few friends past the waitlist. |
 | `useAdminAccess()` | The admin console's Access tab, as data: the launch phase and its change, the invite codes and access links, the member tickets, and the invitations by address, through `backend/backend.ts`. |
 | `useWaitlist()` | Join the waitlist, and read a place in it, on markup of your own: the steps `<WaitlistForm>` runs. |
 | `useAdminWaitlist()` | The admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/backend.ts`. |
-| `useShareLink()` | One row's share link: whether it has a live one and since when, read live, and the actions that turn it on (or mint a new one) and off, through `getShareLink`, `enableShareLink` and `revokeShareLink` of `backend/backend.ts`. |
-| `preparePhoto()` | Make one photo ready to send, in the browser: decoded (a HEIC through `heic-to` when this browser can't open it, loaded only then), turned upright by its EXIF orientation, scaled down to `longEdge`, and re-encoded as `type` (JPEG by default) on a canvas, which keeps the pixels and drops every metadata tag, GPS included. |
+| `useShareLink()` | One row's share link: whether it is on, since when, and the actions that turn it on and off. |
+| `preparePhoto()` | Makes one photo ready to send, in the browser: upright, scaled down, re-encoded and without metadata. |
 | `isPhotoFile()` | Whether a file picked, dropped or pasted is worth preparing as a photo: an image type other than SVG and GIF, or a HEIC the device left untyped. |
 | `PhotoPrepError()` | A photo `preparePhoto` could not make ready, as the refusal it is: `invalid_input` on `file`, with `reason`. |
 | `useNotifications()` | The signed-in account's in-app notifications, live: newest first, paged with `loadMore`, with the unread count and the actions that mark them read. |
-| `useEmailPreferences()` | The email topics the signed-in person receives and their notification channels, kind by kind, live, and the actions that change them: the same choices as the profile's Email section, the unsubscribe page and the provider's own page, which all stay in step. |
+| `useEmailPreferences()` | The signed-in person's email topics and notification channels, live, with the actions that change them. |
 | `useEmailLink()` | The unsubscribe page without its markup: what the link names, and one press that leaves the topic (or every topic), or confirms a double opt-in. |
 | `usePushSubscription()` | Web push on this device, for the signed-in person: whether the browser can take it, whether this device is subscribed, the permission, and the actions that subscribe and unsubscribe it. |
-| `useInstallPrompt()` | Offer the install of the app from a button of its own: whether the browser handed over its install dialog, whether the app is installed, and the action that opens the dialog. |
+| `useInstallPrompt()` | Offers to install the app from a button of your own. |
 | `useAnnouncements()` | The announcements an administrator published that the signed-in person has not dismissed, live: what `<BackendNotices>`' `announcement` notice shows. |
 | `useAdminAnnouncements()` | The admin console's Announcements tab, as data: every announcement with its notice and its broadcast, and the changes an administrator makes, through `backend/backend.ts`. |
 | `useReportForm()` | A report about content of the app's, without its markup. |
 | `useReportAppeal()` | The appeal of a content decision, without its markup: the decision a `#appeal=<token>` link names, the appeal's state, and sending it once. |
 | `useOnboarding()` | The first run at `/welcome` without its markup: the steps in order, where the person is, moving between them, and the stamp that ends it. |
 | `useActivation()` | The activation checklist without its markup: the first tasks `defineActivation` declares, which of them are done, the progress, and dismissing it. |
-| `useAdminInbox()` | The admin console's Inbox tab, as data: what people sent through the contact form and by email (reply addresses, workspace addresses, the support inbox), newest first, and the replies an administrator sends to the support inbox's threads, through `backend/backend.ts`. |
-| `getBackendError()` | Read a refusal out of anything a call threw or resolved with: a `backendError()` from a Convex function, the rate limiter's own `RateLimited` error, an auth client's `{ data, error }` result or its `error`, a Better Auth `APIError`, and any of these as an `Error`'s `cause`. |
-| `formatMoney()` | Money the way the provider states it — a minor-unit integer plus an ISO currency code — rendered in `locale`, else the app's active `@nuxtjs/i18n` locale, else English: never the visitor's own, so a server render and the browser write it alike. |
-| `useBackendConfig()` | `appConfig.backend` with the package defaults merged in — the shipped components read content (plan catalog, labels, brand) through this, so a partial user config is always safe to read. |
+| `useAdminInbox()` | The admin console's Inbox tab, as data: the messages people sent, newest first, and an administrator's replies. |
+| `getBackendError()` | Read a refusal out of anything a call threw or resolved with. |
+| `formatMoney()` | Formats money the way the provider states it: a minor-unit integer and an ISO currency code. |
+| `useBackendConfig()` | `appConfig.backend` with the package defaults filled in, so a partial config is always safe to read. |
 | `useLabels()` | The labels of one packaged component's group, resolved for the person reading them. |
-| `usePagePath()` | Where a ready-made page lives, for a link to it: the path the module mounted it at (the `pages` module option, else its default), in the active locale when the app uses `@nuxtjs/i18n` (through its `localePath`, so `/pricing` reads `/fr/pricing` under a prefix strategy). |
-| `useReturnPath()` | Where the person goes once a page that interrupted them is done: the page they were headed for, from the `?redirect=` the sign-in and the first-run redirect carry (kept to a path on this site, so a link can never send them elsewhere, and never to the sign-in page, which would ask them to sign in again), else where sign-in lands (`redirects.afterSignIn`, `/` without it). |
+| `usePagePath()` | The path a ready-made page is mounted at, for a link to it. |
+| `useReturnPath()` | Where a person goes once a page that interrupted them is done: the page they were headed for, else where sign-in leads. |
 | `useEmailStatus()` | Reactive delivery status for a sent email, by the id `send` returned (a value, ref or getter; tracking pauses while it is `null`, `undefined` or blank). |
-| `useSandboxInbox()` | The mail a test address (a value, ref or getter; reading pauses while it is `null`, `undefined` or blank) received within the last hour, refreshed while the page is open — so a demo, a preview deployment or an e2e run can finish an email-code sign-in without a real mailbox. |
-| `useWorkflowStatus()` | Reactively track a durable Workflow's status. |
-| `useAiStream()` | Drive a metered, persisted AI text stream (an `ai.stream(...)` definition from `nuxt-backend/ai`). |
+| `useSandboxInbox()` | The mail a test address received within the last hour, refreshed while the page is open. |
+| `useWorkflowStatus()` | Tracks the status of a durable Workflow, live. |
+| `useAiStream()` | Runs a metered AI text stream that is also saved on the server (an `ai.stream(...)` definition from `nuxt-backend/ai`). |
 | `useJob()` | One queued job, live: its status, what holds it and its place in line while it waits, its progress while it runs, and its result or the reason it failed. |
 | `useChat()` | A chat with a model, live: the person's threads, the open thread's messages with the reply streaming into them, and sending. |
-| `useHumanCheck()` | Proof that a person makes a call: the client half of `verifyHuman`, for the calls that reach the deployment over the live connection and never pass through the app's server (a waitlist join, a contact form, a report). |
-| `useRateLimit()` | How much of a rate limit the signed-in person has left, live, before they run into it: a button that waits the limit out and counts the seconds, instead of a call that comes back `rate_limited`. |
+| `useHumanCheck()` | Proof that a person makes a call, for the calls that go straight to the deployment. |
+| `useRateLimit()` | How much of a rate limit the signed-in person has left, live, before they run into it. |
 
 The base module's, auto-imported under neutral names: `useQuery`, `useQuery_experimental`, `useQueries`, `useMutation`, `useAction`, `useUpload`, `uploadFile`, `useUploadQueue`, `useStorageUrl`, `usePreloadedQuery`, `useAsyncQuery`, `usePaginatedQuery`, `usePaginatedQuery_experimental`, `useAsyncPaginatedQuery`, `loadAuthClient`, `usePreloadedAuthQuery`, `resolveAuthRedirect`. Its
 types, auto-imported too: `AsyncQueryData`, `AsyncQueryOptions`, `AsyncQueryReturn`, `AsyncQueryStatus`, `AsyncPaginatedQueryData`, `AsyncPaginatedQueryOptions`, `AsyncPaginatedQueryReturn`.
@@ -89,31 +89,31 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 
 | Composable | What it does |
 |---|---|
-| `useAuthForm()` | `<AuthForm>` without its markup: `useLoginFlow` as the form runs it, opening on the way this browser last signed in, with saved passkeys in the email field's autofill, and past the passkey offer in a browser that cannot run one; with the form's heading and words. |
-| `useReauthenticateDialog()` | `<ReauthenticateDialog>` without its markup: `useReauthentication` as the dialog runs it, open only in the one dialog whose turn it is, with whether this browser can use a passkey and the dialog's words. |
-| `useConsentPrompt()` | `<ConsentPrompt>` without its markup: the consents a person has not given at their current version, the age when it was never answered, and the optional storage question after them, answered one at a time. |
+| `useAuthForm()` | `<AuthForm>` without its markup: `useLoginFlow` as the form runs it, with the form's heading and words. |
+| `useReauthenticateDialog()` | `<ReauthenticateDialog>` without its markup: `useReauthentication` as the dialog runs it, with the dialog's words. |
+| `useConsentPrompt()` | `<ConsentPrompt>` without its markup: what the person still has to answer, one question at a time. |
 | `useOnboardingFlow()` | `<OnboardingFlow>` without its markup: `useOnboarding` with the package's steps, where the `plan` step stays only while the catalog sells a plan. |
-| `useHowDidYouHear()` | "How did you hear about us?" without its markup: the answers offered, the one picked, an "Other" answer's own words, and keeping the answer (or the skip) once, with the first-touch campaign the address carries. |
+| `useHowDidYouHear()` | `<HowDidYouHear>` without its markup: the answers offered, the one picked, and an "Other" answer's own words. |
 | `useProfileSettings()` | `<ProfileSettings>` without its markup: the name, the address change a step at a time, the email topics and the language, with one message for what the last action did. |
-| `useSecuritySettings()` | `<SecuritySettings>` without its markup: passkeys, the authenticator app, sessions and sign-in alerts, each action behind a recent sign-in where it needs one and a confirmation where it destroys something, one message for what the last action did. |
+| `useSecuritySettings()` | `<SecuritySettings>` without its markup: passkeys, the authenticator app, sessions and sign-in alerts. |
 | `useAccountData()` | `<AccountData>` without its markup: the account's export and its deletion, with the typed confirmation, one action at a time, and what each did in words. |
-| `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces to switch between and create (`useWorkspace`), the plan in every state its subscription can be in with what each state calls for (`useWorkspaceBilling`), and the credits to top up (`useCredits`), one action at a time, each outcome in one message region and a failure never thrown. |
+| `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces, the plan and the credits. |
 | `useAcceptInvitation()` | `<AcceptInvitation>` without its markup: the invitation the link names, read in the browser, and the answers to it, one at a time. |
-| `useAdminUsers()` | `<AdminUsers>` without its markup: every account a page at a time, the search, the account open in the drawer, and what an administrator does to it (its role, a ban, its sessions, acting as it), one at a time, behind a recent sign-in where it needs one. |
+| `useAdminUsers()` | `<AdminUsers>` without its markup: every account a page at a time, the search, and the account open in the drawer. |
 | `useAdminWorkspaces()` | `<AdminWorkspaces>` without its markup: every workspace a page at a time, the search, the workspace open in the drawer with its members, and acting inside it as one of them. |
-| `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the app's copy joined with the live prices (`usePricing`) at the interval shown, each marked current, requested, an upgrade or a downgrade against the subscription (`useBilling`) by its plan and interval; the packs; what each card's button does (a checkout with the address's campaign, a subscriber's switch confirmed in one step, a cancellation, a sign-in link that comes back to the plan picked); and the actions themselves, one at a time, a failure held in `error` rather than thrown. |
-| `useWorkspaceBilling()` | The billing section of `/settings` without its markup: the state the plan is in, in the order the section tries them (a gifted plan, a failed payment, a pause, a cancellation, a pause or a plan change set for the period's end, a trial, else active), a read that failed as a failure rather than a plan, a return from checkout still finishing as busy, and what each state calls for, with the rules each offer follows: a switch only while nothing is scheduled, a pause only while none is, and its resume date counted the way the provider counts months. |
+| `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the credit packs, and what each card's button does. |
+| `useWorkspaceBilling()` | The billing section of `/settings` without its markup: the state the plan is in, and what that state calls for. |
 | `useBillingCheckoutLink()` | `<BillingCheckoutLink>` without its markup: create a checkout session for one item of the catalog when the person asks, and open it. |
 | `useBillingPortalLink()` | `<BillingPortalLink>` without its markup: open the provider's customer portal, where a subscriber manages payment methods and invoices. |
 | `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
-| `useCancelFlow()` | The headless cancel flow `<CancelFlow>` renders: one optional question, then at most one offer, then the end, with "Cancel my plan" on every screen. |
-| `useWithdrawalButton()` | The headless EU withdrawal button `<WithdrawalButton>` renders, over `useWithdrawal()`: shown for a purchase inside its withdrawal period, to a billing manager, while `billing.lifecycle.withdrawal` is on. |
-| `useGiftForm()` | The gift form without its markup: a credit pack or a plan pass with its length (the lengths the plan is gifted for, at their live prices), the recipient, a note and a delivery day, and the send, which signs a visitor in and brings them back, then opens the purchaser's checkout over `useGifts().send`. |
-| `useGiftList()` | The gift lists without their markup: what a person received and sent, with names, dates and states in their language, and every action over `useGifts()`, a cancel behind a recent sign-in. |
-| `useNotificationInbox()` | `<NotificationInbox>` without its markup: the notifications, where the inbox is, the button's name with the unread count in it, and the bindings for a button and a list that open on the browser's own popover. |
-| `useContactForm()` | The contact form without its markup: a name and an address for a visitor, the message alone for a signed-in account (so the same form on a page behind sign-in is a feedback form), the bot check, a honeypot, and the deployment's refusals. |
-| `useUploadField()` | The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL the storage domain mints, then hand the storage id to your `claim`, the first argument, where the deployment checks it. |
-| `useAiLabel()` | The AI-generated label without its markup: its words, and with a provenance record the details it opens — the models, the date and a link to check the content credentials — as state and bindings. |
+| `useCancelFlow()` | `<CancelFlow>` without its markup: one optional question, then at most one offer, then the end. |
+| `useWithdrawalButton()` | `<WithdrawalButton>` without its markup, over `useWithdrawal()`. |
+| `useGiftForm()` | `<GiftForm>` without its markup: what to give, who receives it and when, and the checkout that pays for it. |
+| `useGiftList()` | `<GiftList>` without its markup: the gifts a person received and sent, and every action on them. |
+| `useNotificationInbox()` | `<NotificationInbox>` without its markup: the notifications, and bindings for a button and the list it opens. |
+| `useContactForm()` | `<ContactForm>` without its markup: the fields, the bot check, a honeypot and the deployment's refusals. |
+| `useUploadField()` | `<UploadField>` without its markup: pick a file, upload it, and have your deployment check it. |
+| `useAiLabel()` | `<AiLabel>` without its markup: the label's words and, with a provenance record, the details it opens. |
 | `useAppShell()` | The app shell without its markup: who is signed in, the links of the account menu, signing out, and the workspace switcher. |
 | `useGate()` | `<Gate>` without its markup: whether the checks it names admit the person, and while they do not, why. |
 | `useBackendNotices()` | `<BackendNotices>` without its markup: whether this notice region is the one the page shows, and the order its notices come in. |
@@ -121,56 +121,56 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `useConnectionStatus()` | `<ConnectionStatus>` without its markup: the live connection's state for a person. |
 | `useLegalProcessors()` | `<LegalProcessors>` without its markup: the processors an app hands personal data to, each with what it handles, where, and its agreement. |
 | `useLegalStorage()` | `<LegalStorage>` without its markup: the cookies and the browser storage an app keeps, for its cookie notice. |
-| `useLegalDetail()` | `<LegalDetail>` without its markup: one company detail from `appConfig.backend.legal`, the contact and the data protection officer as links when they are an address or a URL, the mediator as its name, linking its site. |
+| `useLegalDetail()` | `<LegalDetail>` without its markup: one company detail from `appConfig.backend.legal`. |
 | `useLegalVersion()` | `<LegalVersion>` without its markup: the version of one consent kind, the one the consent ledger records when someone agrees. |
-| `useLegalContactPoints()` | `<LegalContactPoints>` without its markup: the single points of contact the Digital Services Act asks every host to name (Art. 11 for authorities, Art. 12 for the people who use the app), from `appConfig.backend.legal.contactPoints`. |
-| `useLegalModeration()` | `<LegalModeration>` without its markup: the automated tools that check content, from `appConfig.backend.legal.moderation`, each with whether its verdict takes effect on its own or waits for a person (DSA Art. 14). |
+| `useLegalContactPoints()` | `<LegalContactPoints>` without its markup: the contacts the EU Digital Services Act asks every host to name. |
+| `useLegalModeration()` | `<LegalModeration>` without its markup: the automated tools that check content, from `appConfig.backend.legal.moderation`. |
 
 ## Components
 
 | Component | What it renders |
 |---|---|
-| `<AuthForm>` | The complete passwordless sign-in flow (passkeys + email OTP) in one component: semantic markup where every element carries a `data-auth` attribute, built from parts (`AuthFormChoose`, `AuthFormCode`, …) that a same-named component of the app's replaces, and a slot per step. |
-| `<WaitlistForm>` | Join the waitlist: the address, your questions, the launch-news box (unticked), then the sign-in code that proves the address, then the person's place, a link to share and a way to leave. |
-| `<ReauthenticateDialog>` | "Confirm it's you": the dialog a sensitive action opens when the server refuses it as `reauthentication_required`. |
-| `<ProfileSettings>` | Account profile: identity chrome (avatar initials, verification / role / workspace badges), display-name editing, the email change, by a code from each address, and, with `@nuxtjs/i18n` and two locales or more, the person's language, which their emails are written in. |
-| `<SecuritySettings>` | Everything that guards the account: passkey management (add / inline rename / remove), active device sessions (revoke one / revoke others), the latest sign-ins from a new device (each signs its session out while it lasts), and signing this browser out. |
-| `<ConsentPrompt>` | Asks for the consents a person has not given at their current version, and nothing else: the required kinds `defineBackend({ account: { consents } })` declares after a version rises (the page waits behind a dialog until they are accepted), the age of an account that never answered the minimum age, and, while the app uses optional storage, one question per browser with **Allow** and **Decline** of equal weight. |
-| `<OnboardingFlow>` | The first run a new account sees once, at `/welcome`: a few short steps. |
-| `<ActivationChecklist>` | The first tasks that lead to value, with progress, for a page of your app: the tasks `defineActivation` declares, each ticked off when its event is recorded, "2 of 4 done", a link per open task and a Dismiss button. |
-| `<HowDidYouHear>` | One optional question after sign-up: "How did you hear about us?". |
-| `<AccountData>` | The account's data rights: download everything the app keeps of the account in one file, and delete the account, once the person typed their address to confirm it. |
-| `<WorkspaceSettings>` | Workspace, plan, and credits management — the billing entity is the active workspace, so switching workspaces switches the subscription. |
-| `<AcceptInvitation>` | Accept/decline UI for a workspace-invitation link (`/accept-invitation?id=<invitationId>` — the URL invitation emails point at). |
-| `<AuditLog>` | The activity trail as a list, a page at a time: the signed-in account's own (`scope="mine"`, the default), the active workspace's for its owners and admins (`scope="workspace"`), or every event for administrators (`scope="all"`). |
-| `<PricingTable>` | A complete pricing table, rendered on the server: plan cards from the live pricing (`usePricing`, which reads `backend:getPricing`), a monthly / yearly switch with what a year saves, subscribe / switch / cancel actions, credit packs compared credit for credit, a contact card, and a customer-portal link. |
-| `<BillingCheckoutLink>` | A link that opens a checkout for the caller's billing entity. |
-| `<BillingPortalLink>` | A link that opens the billing customer portal for the caller's billing entity, through the app's `createPortal`, on click. |
-| `<BillingHistory>` | The customer's past charges with their invoice links — every row read from the records the backend keeps of every paid order. |
-| `<UsageHistory>` | Metered consumption, event by event, from the deployment's credit ledger on every provider: each spend your server settled, the same records that drew the credit balance down (the provider's meter gets a one-way mirror of them). |
-| `<UpgradePrompt>` | What someone whose plan lacks a feature sees: a sentence naming the plans on sale that include it, in pricing order, and a link to the first of them on the pricing page (`/pricing?plan=<key>`). |
-| `<CancelFlow>` | Cancelling takes one step; a save offer is one optional step. |
-| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its withdrawal period, a plan or a credit pack, then a confirm step, "Confirm withdrawal", where a person with several of them chooses one. |
-| `<GiftForm>` | The gift form: a credit pack or a plan pass with its length (the lengths the plan is gifted for, at their live prices), the recipient's email, a note and a delivery day, then the purchaser's own checkout (`useGifts().send`). |
-| `<GiftList>` | The gifts a person received, each to claim into a workspace they manage, and the gifts they sent, each with what they can still do until it is claimed: resend its notice, address it to someone else, date it again, or cancel it for a refund, asked first and behind a recent sign-in. |
-| `<ReferralCard>` | A person's referral link, with copy and share buttons and the disclosure of the reward: the link is `/r/<code>` on this site, made the first time the card is read. |
-| `<AdminUsers>` | Every account of the app, for its administrators: a search by address, a page at a time (`AdminUsersTable`), and a drawer with one account in full (`AdminUserDrawer`): its role, its ban, its device sessions and workspaces, and "Impersonate". |
-| `<AdminWorkspaces>` | Every workspace of the app, read-only, for its administrators: a search by name, a page at a time (`AdminWorkspacesTable`), and a drawer with one workspace's members and open invitations (`AdminWorkspaceDrawer`). |
-| `<Gate>` | Renders its content only for the people every check it names admits: signed in (`signed-in`), an app-wide role (`role`), the active workspace or a role in it (`workspace`), a feature of the plan (`feature`), or room left on a quota (`quota`, `amount`). |
-| `<BackendNotices>` | One region for every notice that holds for the whole session, on every page: an administrator acting as the account, maintenance, a failed payment, a scheduled deletion, low credits, a gift to claim and announcements. |
-| `<AccessDenied>` | What a signed-in person sees when a page is not open to them: the page guard's 403 (`definePageMeta({ auth: { role, workspace, feature } })`) on the module's error page or your app's `error.vue`, or a refusal of your own. |
-| `<ConnectionStatus>` | The live connection's state, in words, for a person: nothing while it is up; "Reconnecting…" once a drop has lasted `delay`; "You're offline." as soon as the browser is; and how many changes wait to be sent meanwhile. |
-| `<UploadField>` | A labelled file field that uploads through the upload URL the storage domain mints, then calls `claim`, where the deployment checks the file. |
-| `<NotificationInbox>` | What the app told a person, in the app: a button whose accessible name carries the unread count, and the list it opens on the browser's own popover, newest first. |
-| `<ContactForm>` | A contact form for visitors, and a feedback form for signed-in people: the same component. |
-| `<AppShell>` | The frame of a signed-in app, for your layout: a header with your brand and links, the workspace switcher, the notification bell and the account menu, then the app-wide notices, then your page in the `<main>` landmark, with the consent dialog and the connection status closing it, and the "Confirm it's you" dialog of a sensitive action once one needs it. |
-| `<AiLabel>` | The visible "AI-generated" label the EU AI Act (Art. 50) asks for, beside an image or a text a model made. |
-| `<LegalProcessors>` | The processors an app on the package hands personal data to, as a table: who, what each handles, where, and its agreement. |
-| `<LegalStorage>` | Every cookie and storage key the package writes for the capabilities the app uses, then the app's own (`appConfig.backend.legal.storage`), as a table: its name, where it lives, what it is for, how long it lasts, and whether it waits for the person's permission. |
-| `<LegalDetail>` | One of the company details `appConfig.backend.legal` holds, inside a sentence of yours: the company, its address and phone, the contact, the data protection officer, the registration number, the share capital, the VAT line, the publication director, the host or the consumer mediator. |
-| `<LegalVersion>` | The version of one of your documents, as `defineBackend({ account: { consents } })` declares it in `backend/backend.ts`: the version the consent ledger records when someone agrees, so the page and the record never disagree. |
-| `<LegalContactPoints>` | The single points of contact the EU Digital Services Act asks every host to name: one for the authorities of the member states, the Commission and the Board (Art. 11), one for the people who use the app (Art. 12, `legal.contact` unless you name another), and the languages you answer in, from `appConfig.backend.legal.contactPoints`. |
-| `<LegalModeration>` | How content is moderated, as the EU Digital Services Act asks a host's terms to say (Art. 14): a person on your team decides every report, every notice and every appeal, through the admin console's Reports tab; and the automated tools that check content (`appConfig.backend.legal.moderation`), each with what it checks and whether its verdict takes effect on its own or waits for a person. |
+| `<AuthForm>` | The complete passwordless sign-in form, with passkeys and emailed codes. |
+| `<WaitlistForm>` | The form a person joins the waitlist with, from their address to their place in line. |
+| `<ReauthenticateDialog>` | The "Confirm it's you" dialog, which opens when the server refuses an action with `reauthentication_required`. |
+| `<ProfileSettings>` | The account's profile, where a person changes their name, email address, language and email choices. |
+| `<SecuritySettings>` | Everything that guards the account: passkeys, the authenticator app, sessions, sign-in alerts and signing out. |
+| `<ConsentPrompt>` | Asks a person for the consents they haven't given at their current version. |
+| `<OnboardingFlow>` | The first run a new account sees once, at `/welcome`, as a few short steps. |
+| `<ActivationChecklist>` | A checklist of the first tasks that lead to value, for a page of your app. |
+| `<HowDidYouHear>` | Asks one optional question after sign-up, "How did you hear about us?", with a Skip button. |
+| `<AccountData>` | The account's data rights: download everything the app keeps about it, or delete it. |
+| `<WorkspaceSettings>` | Lists, creates and switches workspaces (`WorkspaceList`), manages the plan (`WorkspaceBilling`) and tops up credits (`WorkspaceCredits`). |
+| `<AcceptInvitation>` | Where an invited person accepts or declines a workspace invitation. |
+| `<AuditLog>` | The activity trail as a list, one page at a time. |
+| `<PricingTable>` | A complete pricing table with plans, credit packs and checkout, rendered on the server. |
+| `<BillingCheckoutLink>` | A link that opens a checkout for a plan or a credit pack, for the caller's billing entity. |
+| `<BillingPortalLink>` | A link that opens the billing provider's customer portal for the caller's billing entity. |
+| `<BillingHistory>` | The customer's past charges, each with a link to its invoice. |
+| `<UsageHistory>` | The customer's metered usage, event by event, on every provider. |
+| `<UpgradePrompt>` | What a person sees when their plan lacks a feature: the plans that include it, and a link to one. |
+| `<CancelFlow>` | Cancels the plan in one step, with one optional question and at most one save offer. |
+| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19), for a plan or credit pack inside its withdrawal period. |
+| `<GiftForm>` | The form for sending a gift: a credit pack, or a plan for a set length of time. |
+| `<GiftList>` | The gifts a person received and the gifts they sent. |
+| `<ReferralCard>` | A person's referral link, with copy and share buttons and what the reward is. |
+| `<AdminUsers>` | Every account of the app, for its administrators. |
+| `<AdminWorkspaces>` | Every workspace of the app, read-only, for its administrators. |
+| `<Gate>` | Renders its content only for the people every check on it admits. |
+| `<BackendNotices>` | One region for the notices that hold for the whole session, on every page. |
+| `<AccessDenied>` | What a signed-in person sees when a page isn't open to them. |
+| `<ConnectionStatus>` | Says in words when the live connection drops, and nothing while it's up. |
+| `<UploadField>` | A labelled file field that uploads a file, then asks your deployment to check it. |
+| `<NotificationInbox>` | What the app told a person: a button with the unread count, and the list it opens. |
+| `<ContactForm>` | A contact form for visitors that is also a feedback form for signed-in people. |
+| `<AppShell>` | The frame of a signed-in app, for your layout. |
+| `<AiLabel>` | The visible "AI-generated" label, for an image or a text a model made. |
+| `<LegalProcessors>` | A table of the processors that handle your app's personal data. |
+| `<LegalStorage>` | A table of every cookie and storage key your app writes. |
+| `<LegalDetail>` | Prints one company detail from `appConfig.backend.legal`, such as the address or the VAT line, inside a sentence of yours. |
+| `<LegalVersion>` | Prints the version of one of your documents, such as the terms. |
+| `<LegalContactPoints>` | The single points of contact the EU Digital Services Act asks every host to name. |
+| `<LegalModeration>` | Says how content is moderated, as the EU Digital Services Act asks a host's terms to do (Art. 14). |
 
 The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, `<AuthLoading>`, `<AuthRefreshing>`, `<AuthBoundary>`, `<StorageImage>`.
 
@@ -185,23 +185,23 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 | Key | Default path | What it is |
 |---|---|---|
 | `acceptInvitation` | `/accept-invitation` | Where an invited person accepts a workspace invitation (private). |
-| `accessibility` | `/legal/accessibility` | The accessibility statement (public): the standard the app follows, how it is checked, and where to report a barrier, filled from `appConfig.backend.legal` and marked "not legal advice". |
+| `accessibility` | `/legal/accessibility` | The accessibility statement (public): the standard the app follows, how it is checked, and where to report a barrier. |
 | `admin` | `/admin` | The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone who is not an administrator). |
 | `gifts` | `/gifts` | The gifts a person sent and received, with resend, change, cancel and claim (private). |
-| `invite` | `/invite` | Where an access link lands (public, kept out of search indexes): it checks the link's token, or a code typed by hand, and sends the person on to sign in. |
-| `keepAccount` | `/account/keep` | Where the "keep my account" link of a scheduled deletion lands (public, kept out of search indexes). |
+| `invite` | `/invite` | The page an access link opens (public, kept out of search indexes). |
+| `keepAccount` | `/account/keep` | The page the "keep my account" link of a scheduled deletion opens (public, kept out of search indexes). |
 | `login` | `/login` | The sign-in page (public, kept out of search indexes), and where the page guard sends a signed-out visitor. |
 | `pricing` | `/pricing` | The pricing page (public). |
-| `privacy` | `/legal/privacy` | The privacy policy (public): who runs the app, the data map, the subprocessors, the cookies and how a person exports or deletes their data, filled from `appConfig.backend.legal` and the capabilities the app uses, and marked "not legal advice". |
+| `privacy` | `/legal/privacy` | The privacy policy (public): who runs the app, the data map, the subprocessors, the cookies, and how a person exports or deletes their data. |
 | `profile` | `/profile` | The account profile (private). |
-| `referral` | `/r/:code` | Where a referral link lands (`/r/<code>`; public, kept out of search indexes): it says who invited the visitor and what they get, and signing up there claims the referral. |
-| `report` | `/report` | The public notice form (DSA Art. 16, the TAKE IT DOWN Act's removal request), open to people without an account, and where a statement of reasons' appeal link lands (`#appeal=<token>`). |
+| `referral` | `/r/:code` | The page a referral link opens (`/r/<code>`, public, kept out of search indexes), which says who invited the visitor and what they get. |
+| `report` | `/report` | The public notice form (DSA Art. 16, the TAKE IT DOWN Act's removal request), open to people without an account. |
 | `security` | `/security` | Passkeys, sessions, account deletion and the account's recent activity (private). |
 | `settings` | `/settings` | Workspace, plan and credit settings, and the workspace's activity for its owners and admins (private). |
-| `subprocessors` | `/legal/subprocessors` | The subprocessor list (public): each service that processes personal data for the capabilities the app uses, what it handles, where, and its agreement; marked "not legal advice". |
-| `terms` | `/legal/terms` | The terms of service (public): the company and contact, accounts and sign-in, plans and renewal, the merchant of record's role and the content rules, filled from `appConfig.backend.legal` and the capabilities the app uses, and marked "not legal advice". |
-| `unsubscribe` | `/unsubscribe` | Where a topic email's unsubscribe link and a double opt-in's confirmation link land (public, kept out of search indexes and caches): one press leaves the topic, or confirms it. |
-| `waitlist` | `/waitlist` | The waitlist (public, kept out of search indexes): the join in early access, and a person's place in the line, read from the signed token in a status link's fragment; it follows the launch phase. |
+| `subprocessors` | `/legal/subprocessors` | The subprocessor list (public): each service that processes personal data for the app, what it handles, where, and its agreement. |
+| `terms` | `/legal/terms` | The terms of service (public): the company and contact, accounts and sign-in, plans and renewal, the merchant of record's role, and the content rules. |
+| `unsubscribe` | `/unsubscribe` | The page a topic email's unsubscribe link or a double opt-in's confirmation link opens (public, kept out of search indexes and caches). |
+| `waitlist` | `/waitlist` | The waitlist (public, kept out of search indexes), where a person joins in early access and sees their place in line. |
 | `welcome` | `/welcome` | The first run a new account sees once after its first sign-in: name, workspace, teammates and a plan, with steps of your own (private). |
 
 ## Import paths
@@ -221,7 +221,7 @@ Types: `AccessDeniedData`, `PageAccessRules`, `AdminTabMeta`, `ModuleOptions`.
 | `defineBackend()` | The whole backend, from one call in `backend/backend.ts`. |
 | `BACKEND_ERRORS` | Every code the package throws, with the HTTP status an auth route answers it with and the validator its data is checked against where it is thrown. |
 | `backendError()` | Build the error for a refusal: `throw backendError('forbidden', { reason: 'role' })`. |
-| `getBackendError()` | Read a refusal out of anything a call threw or resolved with: a `backendError()` from a Convex function, the rate limiter's own `RateLimited` error, an auth client's `{ data, error }` result or its `error`, a Better Auth `APIError`, and any of these as an `Error`'s `cause`. |
+| `getBackendError()` | Read a refusal out of anything a call threw or resolved with. |
 | `verifyHuman()` | Check that a call comes from a person, in a function of your own: a waitlist join, a contact form, a referral claim, any call that reaches the deployment over the live connection and never through the app's server. |
 | `checkIn()` | Check a scheduled job in to its monitor, from an action: the job named `send weekly digest` checks in to `send-weekly-digest`. |
 | `isReportable()` | Whether a failure is worth a report: a crash or an app's own error (no catalog code), or a service that cannot serve the call (`unavailable`). |
@@ -488,7 +488,7 @@ Types: `AdminAccess`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `Invite
 | `BACKEND_FLAGS` | The package's own flags, which the package itself honors: three kill switches and the maintenance banner. |
 | `defineFlags()` | Declare the app's flags: each key with its default and what it turns on. |
 | `MAX_FLAG_TARGETS` | The most ids (or plan keys) one target list of an override names. |
-| `flagBucket()` | A subject's bucket for a flag, from 0 to `ROLLOUT_BUCKETS` − 1: a 32-bit FNV-1a hash of the flag's key and the subject's id, mixed by MurmurHash3's finalizer. |
+| `flagBucket()` | A subject's bucket for a flag, from 0 to `ROLLOUT_BUCKETS` − 1. |
 | `ROLLOUT_BUCKETS` | How finely a rollout is cut: a subject's bucket is one of this many, so a rollout takes hundredths of a percent. |
 
 Types: `AdminFlag`, `BackendFlag`, `FlagDefinition`, `FlagOverride`, `FlagSubject`, `FlagValues`.
@@ -584,7 +584,7 @@ Scaffold the backend files, .env.example, and nuxt.config wiring (re-run to rest
 - `--dry-run`: Print the plan, and write nothing
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ created, nuxtConfig, agentsMd, mcpJson, skills, pnpmWorkspace, appComponent, devScript, convexDependency, mcpSdkDependency }`, or with `--agents` `{ agentsMd, mcpJson, skills, mcpSdkDependency, pnpmWorkspace }`, where `skills` is `{ installed, refreshed, removed, stale }`, each a list of skill names, and `pnpmWorkspace` is `created`, `added`, `unchanged`, `manual` or null.
+`--json`: the envelope, whose `data` is `{ created, nuxtConfig, agentsMd, mcpJson, skills, pnpmWorkspace, appComponent, devScript, convexDependency, mcpSdkDependency }`. With `--agents`, it is `{ agentsMd, mcpJson, skills, mcpSdkDependency, pnpmWorkspace }`. `skills` is `{ installed, refreshed, removed, stale }`, each a list of skill names. `pnpmWorkspace` is `created`, `added`, `unchanged`, `manual` or null.
 
 ### `npx nuxt-backend add`
 
@@ -597,7 +597,7 @@ Turn a capability on: write its config, its env names and the files it cannot do
 - `--dry-run`: Name the files it would write, write none, and run the checks
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ capability, state, files, env: [{ name, set }] }`: `state` is `live`, `test`, `missing` or `failing`, `files` those it wrote, and `set` whether a name is set here; values never appear.
+`--json`: the envelope, whose `data` is `{ capability, state, files, env: [{ name, set }] }`. `state` is `live`, `test`, `missing` or `failing`. `files` lists the files it wrote, and `set` says whether a name is set here. Values never appear.
 
 ### `npx nuxt-backend dev`
 
@@ -628,7 +628,7 @@ Show each capability's state — live, test, missing or failing — and the vers
 - `--only`: Check only these capabilities, comma-separated: auth, data, jobs, billing, email, notifications, ai, protection, monitoring, flags, analytics, hosting
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ project, status, capabilities, findings, summary, repairs? }`: each finding is `{ id, capability, title, status, message, fix, docs, fixable }`; with `--fix`, `repairs` names the repairs made.
+`--json`: the envelope, whose `data` is `{ project, status, capabilities, findings, summary, repairs? }`. Each finding is `{ id, capability, title, status, message, fix, docs, fixable }`. With `--fix`, `repairs` names the repairs made.
 
 ### `npx nuxt-backend env push`
 
@@ -644,7 +644,7 @@ Sync backend env from .env(.local) to the Convex deployment (dev deployments als
 - `--yes`: Confirm the write to production
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ results: [{ name, action, detail, outcome, error? }], missingRequired }`; values never appear.
+`--json`: the envelope, whose `data` is `{ results: [{ name, action, detail, outcome, error? }], missingRequired }`. Values never appear.
 
 ### `npx nuxt-backend env rotate`
 
@@ -658,7 +658,7 @@ Rotate AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET with no downt
 - `--yes`: Confirm the write to production
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ name, steps: [{ step, outcome, note? }], state, retiresAt? }`: `outcome` is `done`, `planned`, `skipped` or `manual`, and `state` `rotating`, `rotated` or `unchanged`; values never appear.
+`--json`: the envelope, whose `data` is `{ name, steps: [{ step, outcome, note? }], state, retiresAt? }`. `outcome` is `done`, `planned`, `skipped` or `manual`. `state` is `rotating`, `rotated` or `unchanged`. Values never appear.
 
 ### `npx nuxt-backend billing sync`
 
@@ -668,13 +668,13 @@ Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Po
 - `--prod`: Sync the live catalog to the provider's production, and write the production deployment
 - `--env`: The billing environment to sync, where it is not the target's own: `--prod --env sandbox` syncs the test catalog for a demo app's production deployment (sandbox | production; default: production with --prod, else the one the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)
 - `--webhook`: Provision the webhook endpoint at this URL (default: <site>/billing/events of the deployment written; pass "off" to skip)
-- `--force`: Store the webhook endpoint's secret even over a BILLING_WEBHOOK_SECRET the deployment already holds
+- `--force`: Store the webhook endpoint's secret even over a BILLING_WEBHOOK_SECRET the deployment already holds (on Polar, which shows a secret only as it makes one, the endpoint gets a new one)
 - `--adopt`: Adopt existing objects (products, meters, custom fields): key=<id>[,key=<id>…] — recorded as-is, benefits untouched
 - `--dry-run`: Print the plan, and write nothing
 - `--yes`: Confirm the write to production
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`: `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`, and `webhook.secret` `stored`, `kept`, `not-stored` or `none`, never the value.
+`--json`: the envelope, whose `data` is `{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`. `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`. `webhook.secret` is `stored`, `kept`, `not-stored` or `none`, never the value.
 
 ### `npx nuxt-backend billing check`
 
@@ -684,7 +684,7 @@ Compare the provider BILLING_PROVIDER names with billing.catalog.ts and billing.
 - `--prod`: Check production: its deployment, the billing environment that deployment is set to, and its webhook endpoint
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ environment, findings, differences, warnings, webhook }`: `findings` are doctor's billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), `warnings` its `warn` entries, and `webhook` the endpoint as the sync would leave it.
+`--json`: the envelope, whose `data` is `{ environment, findings, differences, warnings, webhook }`. `findings` are doctor's billing findings. `differences` are the entries of `billing sync --dry-run` that would change the provider (`would-*`), or that the sync reports and leaves alone (`drift`). `warnings` are its `warn` entries, and `webhook` is the endpoint as the sync would leave it.
 
 ### `npx nuxt-backend billing reset`
 
@@ -695,7 +695,7 @@ Start the dev deployment's billing over in the organization BILLING_ACCESS_TOKEN
 - `--dry-run`: Print the plan, and write nothing
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ sync, cleared: [{ component, table, status, note? }], freePlan: { status, note? } }`: `sync` is the `data` of `billing sync`, a table's `status` is `cleared`, `planned`, `failed` or `skipped`, and the free plan's `queued`, `planned`, `skipped` or `failed`.
+`--json`: the envelope, whose `data` is `{ sync, cleared: [{ component, table, status, note? }], freePlan: { status, note? } }`. `sync` is the `data` of `billing sync`. A table's `status` is `cleared`, `planned`, `failed` or `skipped`. The free plan's is `queued`, `planned`, `skipped` or `failed`.
 
 ### `npx nuxt-backend billing resync`
 
@@ -708,7 +708,9 @@ Read every billing entity's entitlements again from the billing provider into th
 - `--yes`: Confirm the write to production
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ status, queued, more, entities: [{ id, outcome }] }`: `status` is `queued` (every billing entity, the first page counted in `queued`, with `more` after it), `synced` (each one `--entity` names) or `planned`, and an entity's `outcome` `synced`, `gone`, `failed` or `planned`; the deployment logs each entity a sweep gives up on (`billing.resync_failed`) and the tally at the end (`billing.resync_done`).
+`--json`: the envelope, whose `data` is `{ status, queued, more, entities: [{ id, outcome }] }`. `status` is `queued` for a sweep of every billing entity, `synced` when `--entity` names them, or `planned`. `queued` counts the first page of a sweep, and `more` says whether others follow. An entity's `outcome` is `synced`, `gone`, `failed` or `planned`.
+
+A sweep runs on the deployment, which logs each entity it gives up on (`billing.resync_failed`) and the totals at the end (`billing.resync_done`).
 
 ### `npx nuxt-backend access admit`
 
@@ -723,7 +725,7 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 - `--yes`: Confirm the write to production
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ admitted, skipped: [{ email, reason }], expiresAt }`: `reason` is `malformed`, `reserved` or `account`, and `expiresAt` epoch ms.
+`--json`: the envelope, whose `data` is `{ admitted, skipped: [{ email, reason }], expiresAt }`. `reason` is `malformed`, `reserved` or `account`. `expiresAt` is in epoch milliseconds.
 
 ### `npx nuxt-backend email sync`
 
@@ -736,7 +738,7 @@ Create the email topics, the accounts' segment and the contact properties the `e
 - `--yes`: Confirm the write to production
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders: [{ variable, domain, status?, region, dmarc, dns? }], region, inbound }`: `webhook.secret` is `stored`, `not-stored` or `none`, never the value; a sender's `dns` is what verifies its domain until it is verified, `{ host, links }` to open or `{ records }` to add by hand; and `inbound` is the support inbox, or `null`.
+`--json`: the envelope, whose `data` is `{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders: [{ variable, domain, status?, region, dmarc, dns? }], region, inbound }`. `webhook.secret` is `stored`, `not-stored` or `none`, never the value. A sender's `dns` is what verifies its domain, until it is verified: `{ host, links }` to open, or `{ records }` to add by hand. `inbound` is the support inbox, or `null`.
 
 ### `npx nuxt-backend email inbox`
 
@@ -747,7 +749,7 @@ Print the sign-in codes a dev deployment sent to a sandbox address (default deli
 - `--prod`: Refused: the inbox is read on dev deployments only
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ address, messages: [{ from, subject, receivedAt, code }], code }`: newest first, `code` the newest message's; bodies are never printed.
+`--json`: the envelope, whose `data` is `{ address, messages: [{ from, subject, receivedAt, code }], code }`. The newest message comes first, and `code` is its code. Bodies are never printed.
 
 ### `npx nuxt-backend upgrade`
 
@@ -761,7 +763,11 @@ Move the app to the installed version: repair the scaffold as doctor --fix does,
 - `--yes`: Confirm the write to production: the production data is migrated, and the accounts whose deletion an earlier release left past its date are erased
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ from, to, scaffold: { written, changes, diffs }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, erasures: { state, deletions, due, retries, sweeps, reason } }`: `migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`, and it counts accounts, never names one (0 until the deployment is read); `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `{ ejected: [{ target, file, from, to, changes, diff }] }`.
+`--json`: the envelope, whose `data` is `{ from, to, scaffold: { written, changes, diffs }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, erasures: { state, deletions, due, retries, sweeps, reason } }`.
+
+`migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`. `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`. `erasures` counts accounts and never names one, and its counts are 0 until the deployment is read. `scaffold.diffs` is there with `--dry-run` only.
+
+With `--diff`, `data` is `{ ejected: [{ target, file, from, to, changes, diff }] }`.
 
 ### `npx nuxt-backend eject`
 
@@ -774,7 +780,7 @@ Copy a part's, a page's or an email's packaged source into the app, stamped with
 - `--dry-run`: Name the files it would write, and write none
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ target, version, written, todo? }`: each file it wrote, with the version stamped in it; with `--list`, `[{ target, kind, ejected }]`.
+`--json`: the envelope, whose `data` is `{ target, version, written, todo? }`. `written` lists the files it wrote, each stamped with `version`. With `--list`, `data` is `[{ target, kind, ejected }]`.
 
 ### `npx nuxt-backend deploy`
 
@@ -786,7 +792,7 @@ Take production from nothing to a passing doctor --prod: link or create the prod
 - `--build`: Run as the host's build command: put the env the first push needs on production (AUTH_SECRET, SITE_URL from the host), then convex deploy builds the app against the backend with the project's package manager; on production, then run the package's data migrations, and on a new preview put its env there first
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`: `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`, `doctor` is `{ pass, warn, fail, failing }` or null; values never appear.
+`--json`: the envelope, whose `data` is `{ environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`. `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`. `doctor` is `{ pass, warn, fail, failing }` or null. Values never appear.
 
 ### `npx nuxt-backend analyze`
 
@@ -799,7 +805,7 @@ Measure the backend's Convex bundle and the Nuxt app's client and server bundles
 - `--max-server`: Fail when the Nuxt server bundle is larger
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ version, ranAt, bundles: [{ id, title, bytes, gzipBytes, sourceMapBytes, parts, packages, shares, insights, notes }], budgets: [{ bundle, flag, limit, bytes, over, grew }], failures: [{ half, message }] }`: `id` is `convex`, `client` or `server`, and `bytes` is the code without source maps.
+`--json`: the envelope, whose `data` is `{ version, ranAt, bundles: [{ id, title, bytes, gzipBytes, sourceMapBytes, parts, packages, shares, insights, notes }], budgets: [{ bundle, flag, limit, bytes, over, grew }], failures: [{ half, message }] }`. `id` is `convex`, `client` or `server`. `bytes` is the size of the code without source maps.
 
 ### `npx nuxt-backend open`
 
@@ -810,7 +816,7 @@ Open a dashboard in the browser: convex (the default), vercel, billing or email.
 - `--prod`: Open production's side: its deployment, and the billing provider's live mode
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ target, url, opened }`: `opened` is false wherever nobody is at a terminal, and under `--json`, where the URL is only printed.
+`--json`: the envelope, whose `data` is `{ target, url, opened }`. `opened` is false when there is no terminal, and under `--json`, which only prints the URL.
 
 ### `npx nuxt-backend mcp`
 
@@ -848,11 +854,11 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `jobs` | Scheduled jobs, durable workflows, queued work, cached action results, migrations and the backend's own hourly maintenance. |  |
 | `billing` | Plans with monthly and yearly prices, prepaid credits, a server-rendered pricing page, feature gates, gifts and the customer portal, from a catalog in code. | `BILLING_PROVIDER`, `BILLING_ACCESS_TOKEN`, `BILLING_WEBHOOK_SECRET` |
 | `email` | Transactional and marketing mail from one template registry, with delivery tracking and the dev inbox. | `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_MARKETING_FROM`, `EMAIL_REGION`, `EMAIL_WEBHOOK_SECRET`, `EMAIL_DEV_INBOX` |
-| `notifications` | An in-app inbox for every event the backend records about a person and for events of your own, live and in each person's language, with the unread count and marking read; the kinds that allow it by email, and as web push to each device a person allowed, under their channel choices. | `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY` |
+| `notifications` | An in-app inbox for every event the backend records about a person, and for events of your own. It is live and in each person's language, with the unread count and marking read. The kinds that allow it also go out by email, and as web push to each device a person allowed, under their channel choices. | `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY` |
 | `ai` | Metered model calls and streams: each call reserves prepaid credits, runs the model by its provider/model id, then settles at the cost it reports. | `AI_GATEWAY_API_KEY`, `PROVENANCE_PRIVATE_KEY`, `PROVENANCE_CERTIFICATE`, `CONTENT_SAFETY_ENDPOINT`, `CONTENT_SAFETY_KEY`, `SECOND_OPINION_KEY`, `KNOWN_ABUSE_KEY` |
 | `protection` | Bot checks on the requests that send a sign-in code or create an account, and on the calls of your own that verifyHuman guards. | `PROTECTION_PROOF_SECRET`, `PROTECTION_CLIENT_IP_HEADER`, `PROTECTION_CHALLENGE_SECRET_KEY`, `NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY` |
 | `monitoring` | Error reports from the browser, the Nuxt server and the backend's actions, cron check-ins, and a health endpoint for uptime checks. | `MONITORING_DSN` |
-| `flags` | Feature flags read inside queries and mutations, targeted by account, workspace, plan or a stable percentage, and the kill switches that pause sign-ups, checkout and AI or put up a maintenance banner. |  |
+| `flags` | Feature flags read inside queries and mutations, targeted by account, workspace, plan or a stable percentage. Kill switches pause sign-ups, checkout and AI, or put up a maintenance banner. |  |
 | `analytics` | Revenue metrics in the admin console: recurring revenue, subscriptions and churn, checkouts, usage per meter and the cancel flow's save offers, summed from the records billing keeps. |  |
 | `hosting` | The app on its host: one-command production, the app's env written into the host, and the live site's HTTPS, security headers, backend and docs for agents checked. |  |
 
@@ -994,12 +1000,12 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `EMAIL_FROM` | email | deployment | optional | the provider onboarding sender is used |
 | `EMAIL_MARKETING_FROM` | email | deployment | optional | marketing mail goes from EMAIL_FROM |
 | `EMAIL_REGION` | email | deployment | optional | the provider's default region |
-| `EMAIL_WEBHOOK_SECRET` | email | deployment | optional | delivery events are rejected — useEmailStatus stays at "sent" |
+| `EMAIL_WEBHOOK_SECRET` | email | deployment | optional | delivery events are rejected, so useEmailStatus stays at "sent" |
 | `EMAIL_DEV_INBOX` | email | deployment | dev-only | the dev inbox's page reader (getSandboxInbox, behind useSandboxInbox) answers nothing; the CLI's inbox still reads |
 | `BILLING_PROVIDER` | billing | deployment | optional | billing sells through Polar, on the Convex component the package builds billing on |
-| `BILLING_ACCESS_TOKEN` | billing | deployment | optional | billing reads answer empty; on production billing is not launched (the pricing reads "Plans open soon" and every sale is refused as not_launched), elsewhere a checkout is refused as not_configured |
-| `BILLING_WEBHOOK_SECRET` | billing | deployment | optional | billing events are rejected — entitlements refresh only on demand (syncEntitlements) |
-| `AI_GATEWAY_API_KEY` | ai | deployment | optional | a provider/model id the backend names goes through the Convex AI Gateway alone, on Convex Cloud with a paid plan and @convex-dev/ai-sdk-provider installed; anywhere else (a free plan, a self-hosted deployment) it is refused when called. Under defineBackend({ ai: { gateway: 'vercel' } }) it is refused everywhere |
+| `BILLING_ACCESS_TOKEN` | billing | deployment | optional | billing reads answer empty. On production, billing is not launched: the pricing reads "Plans open soon" and every sale is refused as not_launched. Elsewhere a checkout is refused as not_configured |
+| `BILLING_WEBHOOK_SECRET` | billing | deployment | optional | billing events are rejected, so entitlements refresh only on demand (syncEntitlements) |
+| `AI_GATEWAY_API_KEY` | ai | deployment | optional | a provider/model id the backend names goes through the Convex AI Gateway alone. That needs Convex Cloud with a paid plan, and @convex-dev/ai-sdk-provider installed. Anywhere else (a free plan, a self-hosted deployment) the id is refused when called. Under defineBackend({ ai: { gateway: 'vercel' } }) it is refused everywhere |
 | `CONTENT_SAFETY_ENDPOINT` | ai | deployment | optional | Azure AI Content Safety refuses every check it is asked for (`unavailable`, reason `not_configured`), so content it would check is refused as unchecked |
 | `CONTENT_SAFETY_KEY` | ai | deployment | optional | as without CONTENT_SAFETY_ENDPOINT: the two call the resource together |
 | `SECOND_OPINION_KEY` | ai | deployment | optional | the second opinion refuses every check it is asked for, so a score in the gray band is refused as unchecked |
@@ -1008,10 +1014,10 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `PROVENANCE_CERTIFICATE` | ai | deployment | optional | as without PROVENANCE_PRIVATE_KEY: the two sign together |
 | `PUSH_PUBLIC_KEY` | notifications | deployment | optional | the in-app inbox and email notifications work, but web push does not: `getPushConfig` answers no key, so `usePushSubscription` reads unsupported |
 | `PUSH_PRIVATE_KEY` | notifications | deployment | optional | as without PUSH_PUBLIC_KEY: the two sign together |
-| `PROTECTION_PROOF_SECRET` | protection | both | optional | the auth routes that send a code take no proof of a bot check: on Vercel, BotID still refuses the bots that come through the app, but not the ones that call the deployment's own URL |
-| `PROTECTION_CLIENT_IP_HEADER` | protection | app | optional | the app's server takes a visitor's address from the connection, or behind a proxy on a private network from the last public entry of `x-forwarded-for`: behind a CDN, that is the CDN's address, so visitors share one rate limit per address. On Vercel, Cloudflare, Netlify, Deno Deploy and AWS Lambda it reads the header the host writes. A server built with Nitro's `bun` or `deno-server` preset is not told who connects, so it reads no address, and visitors share that limit too |
+| `PROTECTION_PROOF_SECRET` | protection | both | optional | the auth routes that send a code take no proof of a bot check. On Vercel, BotID still refuses the bots that come through the app, but not the ones that call the deployment's own URL |
+| `PROTECTION_CLIENT_IP_HEADER` | protection | app | optional | the app's server takes a visitor's address from the connection, or behind a proxy on a private network from the last public entry of `x-forwarded-for`. Behind a CDN, that is the CDN's address, so visitors share one rate limit per address. On Vercel, Cloudflare, Netlify, Deno Deploy and AWS Lambda it reads the header the host writes. A server built with Nitro's `bun` or `deno-server` preset is not told who connects, so it reads no address, and visitors share that limit too |
 | `PROTECTION_CHALLENGE_SECRET_KEY` | protection | deployment | optional | the deployment verifies no challenge answer, so off Vercel nothing checks for bots |
-| `MONITORING_DSN` | monitoring | deployment | optional | the backend reports nothing: errors in its actions and its cron check-ins go nowhere (the browser and the Nuxt server report on the DSN the app reads, and in dev a local error log stands in) |
+| `MONITORING_DSN` | monitoring | deployment | optional | the backend reports nothing: errors in its actions and its cron check-ins go nowhere. The browser and the Nuxt server report on the DSN the app reads, and in dev a local error log stands in |
 | `NUXT_PUBLIC_BACKEND_URL` | data | app | optional | derived from the deployment the platform CLI names in .env.local; set it to point at another deployment |
 | `NUXT_PUBLIC_BACKEND_SITE_URL` | data | app | optional | the HTTP routes' origin is the .convex.site twin of the deployment's URL |
 | `NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY` | protection | app | optional | no challenge widget renders, so the deployment's PROTECTION_CHALLENGE_SECRET_KEY refuses every code request that carries no proof |
