@@ -474,7 +474,7 @@
   --bloom: transparent;
   --glyph: var(--led-off);
   --led-face: var(--led-off);
-  --led-glow: inset 0 1px 1px light-dark(rgb(9 74 38 / 0.22), rgb(2 12 7 / 0.6)), 0 1px 0 light-dark(rgb(255 255 255 / 0.9), transparent);
+  --led-glow: inset 0 1px 1px light-dark(rgb(0 104 48 / 0.22), rgb(2 12 7 / 0.6)), 0 1px 0 light-dark(rgb(255 255 255 / 0.9), transparent);
 }
 
 @keyframes led-pulse {
@@ -734,6 +734,29 @@
   --lcd-cast: 0 0 56px light-dark(transparent, color-mix(in srgb, var(--bloom, var(--ok-bloom)) 10%, transparent));
 }
 
+/* The house mark: a screen so small that its glass is all there is. One line
+   runs round it, and it has no socket, no scan line and no shade by day. A unit
+   of the chest is two pixels, or three of a dense screen's, so its edges are
+   whole pixels and the glass is clear on every side of it. */
+@utility lcd-mark {
+  --lcd-r: var(--r-sm);
+  --lcd-rim: 0px;
+  --lcd-scan: transparent;
+  --lcd-sheen: transparent;
+  --lcd-frame: 0 0 #0000;
+  --lcd-cast: 0 0 #0000;
+  --lcd-relief: inset 0 0 0 1px light-dark(color-mix(in oklab, var(--shade) 80%, #fff), var(--line));
+
+  & > svg {
+    width: 32px;
+    height: 32px;
+    overflow: visible;
+
+    @media (resolution >= 1.5dppx) { width: 24px; height: 24px; }
+    @media (resolution >= 2.5dppx) { width: calc(80px / 3); height: calc(80px / 3); }
+  }
+}
+
 /* A screen that is read line by line (code, a menu, the search): by day its
    glass is near-white, so a long read never sits on colour. */
 @utility lcd-page {
@@ -744,7 +767,7 @@
   --lcd-scan: light-dark(transparent, rgb(0 0 0 / 0.20));
   --lcd-relief:
     inset 0 1px 0 var(--lit),
-    inset 0 0 0 1px light-dark(rgb(9 74 38 / 0.14), var(--line));
+    inset 0 0 0 1px light-dark(rgb(0 104 48 / 0.14), var(--line));
   --lcd-cast: 0 0 0 transparent;
 }
 
@@ -769,6 +792,11 @@
   --lcd-edge: linear-gradient(light-dark(#5fce8a, color-mix(in oklab, var(--light) 34%, #14211a)) 0 0);
   --lcd-frame: 0 0 #0000;
   --lcd-relief: inset 0 1px 0 light-dark(var(--pale), color-mix(in srgb, var(--glint) 12%, transparent));
+  /* It opens from a white key or a field of the header, so by day its glass is
+     the near-white one that is read line by line: a green sheet out of a white
+     key is another part. */
+  --lcd-face: var(--lcd-page);
+  --lcd-scan: light-dark(transparent, rgb(2 12 7 / 0.20));
   /* The row of the page the reader is on: a tint of the glass. */
   --ui-bg-elevated: color-mix(in srgb, var(--light) 16%, transparent);
 
@@ -782,7 +810,7 @@
       color: var(--lcd-ink);
 
       &::before {
-        background: light-dark(var(--sink), color-mix(in srgb, var(--light) 24%, transparent));
+        background: light-dark(color-mix(in oklab, var(--light) 24%, #fff), color-mix(in srgb, var(--light) 24%, transparent));
         box-shadow: var(--slot);
       }
     }
@@ -815,7 +843,7 @@
 
 /* The unlit dots of a matrix display, behind what is lit. */
 @utility dots {
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--c, var(--ok-lit)) 17%, transparent) 1.3px, transparent 1.8px);
+  background-image: radial-gradient(circle, light-dark(color-mix(in srgb, var(--shade, var(--ok-bloom)) 22%, transparent), color-mix(in srgb, var(--c, var(--ok-lit)) 17%, transparent)) 1.3px, transparent 1.8px);
   background-size: var(--dot, 9px) var(--dot, 9px);
 }
 
@@ -921,80 +949,6 @@
   52% { opacity: 0.8; }
   64% { opacity: 0.35; }
   100% { opacity: 1; }
-}
-
-/* ── The dial ───────────────────────────────────────────────────── */
-
-/* The search as the dial of a radio, where a reader tunes in to a page: one
-   well with nothing set in it, a scale cut along its foot and a lit needle that
-   stands before the words, as a cursor does. The needle goes where the pointer
-   is, or the finger (`--x`, plugins/screen-light.client.ts), and lights the scale
-   around it; left alone, it goes back. */
-@property --needle {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
-}
-
-@utility dial {
-  --needle: var(--rest, 2.75rem);
-  transition: --needle 0.16s var(--ease-out);
-  --tick: light-dark(rgb(9 74 38 / 0.30), rgb(170 255 205 / 0.24));
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
-
-  &::before, &::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: auto 14px 4px var(--scale-at, 14px);
-    height: var(--scale, 7px);
-    background:
-      repeating-linear-gradient(90deg, var(--tick) 0 1px, transparent 0 7px) 0 100% / 100% 57% no-repeat,
-      repeating-linear-gradient(90deg, var(--tick) 0 1px, transparent 0 35px) 0 0 / 100% 100% no-repeat;
-  }
-  &::after {
-    --tick: var(--ok-lit);
-    mask: radial-gradient(ellipse 3.5rem 100% at calc(var(--needle) - var(--scale-at, 14px)) 100%, #000, transparent);
-  }
-
-  /* The needle. */
-  & > i {
-    position: absolute;
-    inset: 9px auto 4px 0;
-    width: 2px;
-    border-radius: 2px;
-    background: var(--ok-lit);
-    translate: var(--needle);
-  }
-
-  &:active { --needle: var(--x, var(--rest, 2.75rem)); }
-  @media (hover: hover) {
-    &:hover { --needle: var(--x, var(--rest, 2.75rem)); }
-  }
-}
-
-/* The dial of a phone's header: the lens and beside it the scale, as tall as
-   the lens, for there are no words. The needle runs along it once as the page
-   comes on, and stops where it rests. The narrowest phone has the lens alone:
-   the rest is past the well's edge, and cut off there. */
-@utility dial-small {
-  --rest: 3.5rem;
-  --scale: 12px;
-  --scale-at: 40px;
-
-  &::before, &::after { bottom: calc(50% - 6px); }
-  & > i { inset: 25% auto 25% 0; }
-
-  @media (prefers-reduced-motion: no-preference) {
-    animation: dial-tune 1.1s var(--ease-out) 0.7s backwards;
-  }
-}
-
-@keyframes dial-tune {
-  0% { --needle: 41px; }
-  55% { --needle: 5.25rem; }
 }
 
 /* ── The flip switch ────────────────────────────────────────────── */
@@ -1384,7 +1338,7 @@
     inset 0 1px 0 rgb(255 255 255 / 0.6),
     inset 0 -1px 1px color-mix(in oklab, var(--cap), black 34%),
     0 2px 0 color-mix(in oklab, var(--cap), black 34%),
-    0 2px 0 4px light-dark(rgb(9 74 38 / 0.11), rgb(2 12 7 / 0.60)),
+    0 2px 0 4px light-dark(rgb(0 104 48 / 0.11), rgb(2 12 7 / 0.60)),
     0 3px 0 4px light-dark(rgb(255 255 255 / 0.8), rgb(200 255 220 / 0.14));
 
   & > * { filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.25)); }

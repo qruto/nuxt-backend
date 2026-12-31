@@ -21,18 +21,18 @@
 // passes the objects directly and casts the narrower type away.
 
 /** The well a code block sits in, per theme: `--sink`. */
-export const CODE_GROUND = { light: '#dff0e5', dark: '#080e0a' } as const
+export const CODE_GROUND = { light: '#daf6e4', dark: '#080e0a' } as const
 
 export const codeInk = {
   light: {
-    fg: '#101512', //    15.58:1: --ink
-    dim: '#1f3a2b', //    10.44:1: identifiers
-    punct: '#3a5245', //  7.17:1: punctuation and operators
-    faint: '#4a6252', //  5.61:1: comments (--ink-faint in a well)
-    warn: '#963800', //   6.20:1: keywords (amber-600)
-    ok: '#01662c', //     6.04:1: strings (green-600)
-    okAlt: '#007936', //  4.68:1: numbers (green-500)
-    err: '#ac0311', //    6.39:1: invalid and deleted (red-600)
+    fg: '#101512', //    16.07:1: --ink
+    dim: '#1f3a2b', //    10.77:1: identifiers
+    punct: '#255c3d', //  6.83:1: punctuation and operators (--ink-dim)
+    faint: '#356b4c', //  5.44:1: comments (--ink-faint in a well)
+    warn: '#963800', //   6.39:1: keywords (amber-600)
+    ok: '#01662c', //     6.22:1: strings (green-600)
+    okAlt: '#007936', //  4.83:1: numbers (green-500)
+    err: '#ac0311', //    6.59:1: invalid and deleted (red-600)
   },
   dark: {
     fg: '#e7ece8', //    16.63:1: --ink

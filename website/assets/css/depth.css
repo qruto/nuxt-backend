@@ -56,9 +56,9 @@
    screen. The slab's own frame, and a cast on every side. */
 @utility unit-float {
   --unit-shadow:
-    0 0 0 1px light-dark(rgb(9 74 38 / 0.10), rgb(0 5 2 / 0.60)),
-    0 3px 8px light-dark(rgb(9 74 38 / 0.16), rgb(0 5 2 / 0.50)),
-    0 18px 48px light-dark(rgb(9 74 38 / 0.24), rgb(0 5 2 / 0.70));
+    0 0 0 1px light-dark(rgb(0 104 48 / 0.10), rgb(0 5 2 / 0.60)),
+    0 3px 8px light-dark(rgb(0 104 48 / 0.16), rgb(0 5 2 / 0.50)),
+    0 18px 48px light-dark(rgb(0 104 48 / 0.24), rgb(0 5 2 / 0.70));
 }
 
 /* ── Wells ──────────────────────────────────────────────────────── */
@@ -193,16 +193,16 @@
 
 /* A title, raised off the metal and lit from above: a face that
    darkens toward its foot, line by line (`lh`), a thin line round every letter,
-   which parts it from the ground, a wall under it and a cast, the parts a key
-   has. The line and the shadows are the glyphs' own (`drop-shadow`): a stroke
+   which parts it from the ground, and a wall under it, the parts a key has, and
+   at night a cast. The line and the shadows are the glyphs' own (`drop-shadow`): a stroke
    or a text-shadow would lie over a face painted through the text. */
 @utility emb {
   color: transparent;
   background: linear-gradient(180deg, var(--emb-hi) 24%, var(--emb-lo) 90%) 0 0 / 100% 1lh;
   background-clip: text;
   filter:
-    drop-shadow(0 min(-0.5px, -0.024em) 0 var(--emb-rim))
-    drop-shadow(0 max(0.5px, 0.024em) 0 var(--emb-foot))
+    drop-shadow(0 calc(-1 * round(up, 0.02em, var(--dot-px))) 0 var(--emb-rim))
+    drop-shadow(0 round(up, 0.034em, var(--dot-px)) 0 var(--emb-foot))
     drop-shadow(0 0.045em 0.045em var(--emb-cast));
 }
 
@@ -213,7 +213,7 @@
   --emb-lo: var(--c);
   --emb-rim: light-dark(color-mix(in oklab, var(--bloom) 72%, #fff), color-mix(in oklab, var(--c) 14%, #fff));
   --emb-foot: light-dark(color-mix(in oklab, var(--c) 66%, #04120a), color-mix(in oklab, var(--c) 40%, #04120a));
-  --emb-cast: light-dark(color-mix(in srgb, var(--c) 30%, transparent), rgb(0 5 2 / 0.85));
+  --emb-cast: light-dark(transparent, rgb(0 5 2 / 0.85));
 }
 
 /* The same relief in one ink, for a title that carries more than letters: a

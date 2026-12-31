@@ -198,12 +198,7 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
             >Docs</Key>
           </span>
         </div>
-        <div class="slot dial flex h-11 items-center gap-3 px-4 [--rest:3rem]">
-          <i aria-hidden="true" /><span class="stamp">slot dial</span>
-        </div>
-        <div class="slot dial dial-small flex h-11 w-27 items-center px-4">
-          <i aria-hidden="true" />
-        </div>
+        <SearchField class="w-80" />
         <ul class="flex gap-1">
           <li
             v-for="part in ['place', 'place place-at']"
@@ -475,6 +470,7 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
             A screen read line by line: code, a menu, the search.
           </p>
         </div>
+        <Mark class="lcd-mark" />
         <div class="lcd lcd-bare p-5">
           <span class="px text-2xl">A screen from edge to edge</span>
         </div>

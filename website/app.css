@@ -375,7 +375,7 @@ form.pointer-events-none {
     box-shadow:
       inset 0 1px 0 light-dark(#fff, rgb(255 255 255 / 0.08)),
       0 0 0 1px var(--seam),
-      0 10px 28px light-dark(rgb(9 74 38 / 0.16), rgb(0 0 0 / 0.5));
+      0 10px 28px light-dark(rgb(0 104 48 / 0.16), rgb(0 0 0 / 0.5));
     outline-offset: 2px;
 
     &:focus-visible { outline: 2px solid var(--focus); }
