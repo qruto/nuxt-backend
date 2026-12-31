@@ -37,8 +37,9 @@ export interface BillingLifecycle {
    * the `withdrawalReceipt` email. The purchase ends at once, its unused
    * credits leave the balance, and the refund goes out by itself: the share
    * the buyer did not use if they ticked the consent box, else everything
-   * they paid. `notify` names the addresses, one or several, emailed about
-   * a refund that is left to you, with the reason and the day it is due.
+   * they paid, as for a feature or a plan bought for good. `notify` names
+   * the addresses, one or several, emailed about a refund that is left to
+   * you, with the reason and the day it is due.
    * For where the provider does not offer the button.
    */
   withdrawal?: boolean | { notify?: string | readonly string[] }
@@ -105,8 +106,8 @@ export interface CancelFlow {
 /**
  * A purchase and its withdrawal period, as `getWithdrawal` reads it: what
  * `<WithdrawalButton>` shows until `endsAt`. A plan has a
- * `subscriptionId`; a credit pack an `orderId`, its credits and what is
- * owed for the ones not used.
+ * `subscriptionId`; a pack an `orderId`, its credits and what is
+ * owed for the ones not used, or the whole price for what it sold for good.
  */
 export type Withdrawal = {
   /** When it was bought, epoch ms: when a pack's order was paid; of a plan, its checkout's confirmed renewal consent, else the subscription's start. */
@@ -128,7 +129,9 @@ export type Withdrawal = {
   orderId: string
   /** The pack's catalog key, `null` for a product the catalog does not name. */
   pack: string | null
-  /** The credits it came with, and how many of them are left. */
+  /** The pack sold a feature or a plan for good, which ends with the withdrawal. */
+  lifetime?: true
+  /** The credits it came with, and how many of them are left: none for a pack that sold no credits. */
   credits: { total: number, unused: number }
   /**
    * What goes back for the credits left, in the currency's smallest unit,
@@ -169,7 +172,7 @@ export interface AdminBilling {
     entityId: string
     /** Of a plan. */
     subscriptionId: string | null
-    /** Of a credit pack. */
+    /** Of a pack. */
     orderId: string | null
     userId: string
     /** The name of the plan or the pack. */

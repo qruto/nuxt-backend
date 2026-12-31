@@ -287,6 +287,12 @@
       "perCredit": "{price} por {unit}",
       "lessPerCredit": "Un {percent}% menos por {unit}",
       "bestValue": "Mejor precio",
+      "oneTime": "Pago único",
+      "includesPlan": "Todo lo de {plan}, sin renovaciones",
+      "endsSubscription": "Tu suscripción termina con el periodo que ya pagaste.",
+      "buy": "Comprar",
+      "signInToBuy": "Inicia sesión para comprar",
+      "owned": "Tuyo para siempre",
       "promotion": {
         "once": "{off} de descuento en el primer pago, luego {price}",
         "months": "{off} de descuento durante {count} mes, luego {price} | {off} de descuento durante {count} meses, luego {price}",
@@ -458,6 +464,9 @@
       "keepPlan": "Mantener plan",
       "keeping": "Manteniendo el plan…",
       "kept": "El plan vuelve a renovarse.",
+      "owned": "Tuyo para siempre",
+      "ownedSince": "desde el {date}",
+      "subscriptionEnds": "tu suscripción termina el {date}",
       "gifted": "Regalado",
       "giftedUntil": "regalado hasta el {date}",
       "keepGiftedPlan": "Mantener este plan",
@@ -1625,7 +1634,9 @@
     "upgrade": {
       "message": "Tu plan no incluye esto.",
       "availableOn": "Disponible en {plans}.",
+      "availableOnce": "Un solo pago lo desbloquea para siempre: {packs}.",
       "upgrade": "Mejorar a {plan}",
+      "buy": "Comprar {pack}",
       "seePlans": "Ver planes",
       "askManager": "Pide al propietario o a un administrador del espacio de trabajo que mejore el plan.",
       "dismiss": "Ahora no"
@@ -1679,6 +1690,8 @@
       "confirmText": "Tu plan termina ahora. Te enviamos un justificante por correo y reembolsamos lo que corresponda.",
       "confirmPack": "No has usado {unused} de {total} créditos. Salen de tu saldo ahora y {amount} vuelven a tu método de pago original. Te enviamos un justificante por correo.",
       "confirmPackOpen": "Tus créditos sin usar salen de tu saldo ahora. Te enviamos un justificante por correo y reembolsamos lo que corresponda en un plazo de 14 días.",
+      "confirmLifetime": "Lo que compraste termina ahora y {amount} vuelven a tu método de pago original. Te enviamos un justificante por correo.",
+      "confirmLifetimeOpen": "Lo que compraste termina ahora. Te enviamos un justificante por correo y reembolsamos lo que corresponda en un plazo de 14 días.",
       "confirm": "Confirmar desistimiento",
       "confirming": "Desistiendo…",
       "back": "Volver",
@@ -1763,6 +1776,7 @@
       "kind": "Qué regalar",
       "kinds": {
         "pack": "Créditos",
+        "lifetime": "Una compra única",
         "pass": "Un plan"
       },
       "packChoice": "Qué paquete",
@@ -1827,6 +1841,7 @@
       "claim": "Recibir regalo",
       "claiming": "Recibiendo…",
       "claimed": "Regalo recibido. Tus {unit} llegarán en un momento.",
+      "claimedLifetime": "Regalo recibido. Es tuyo para siempre.",
       "claimedPass": "Regalo recibido. Tu plan empieza ahora.",
       "claimFailed": "No se pudo recibir el regalo. Inténtalo de nuevo."
     },
@@ -2893,6 +2908,7 @@
       "forbidden_under_age": "No podemos crearte una cuenta.",
       "forbidden_email_unverified": "Primero confirma tu dirección de correo: inicia sesión con un código enviado a ella.",
       "forbidden_sole_owner": "Eres el único propietario de un espacio de trabajo al que pertenecen otras personas. Primero haz propietario a otro miembro.",
+      "forbidden_already_owned": "Esto ya es tuyo. Lo pagaste una vez y no caduca.",
       "forbidden_paid_subscription": "Este espacio de trabajo tiene un plan de pago. Cancélalo antes de eliminar el espacio de trabajo.",
       "forbidden_cannot_share": "No puedes compartir esto.",
       "reauthentication_required": "Confirma que eres tú para continuar: esto requiere un inicio de sesión reciente.",
@@ -2944,7 +2960,7 @@
       "invalid_input_discount_active": "Este plan no se puede cambiar mientras tenga un descuento.",
       "invalid_input_former_provider": "Este plan lo sigue cobrando nuestro proveedor de pagos anterior. Para cancelarlo o cambiarlo, usa el enlace del correo con su recibo.",
       "invalid_input_withdrawal_closed": "Ninguna compra sigue dentro de su plazo de desistimiento, así que no hay nada de lo que desistir.",
-      "invalid_input_retired": "Ese plan ya no se ofrece. Elige otro.",
+      "invalid_input_retired": "Eso ya no se ofrece. Elige otra opción.",
       "invalid_input_free_plan": "El plan gratuito se mantiene hasta que lo sustituya un plan de pago. Elige un plan para mejorar.",
       "invalid_input_currency": "No se ofrecen precios en esa moneda. Elige otra.",
       "invalid_input_no_change_scheduled": "No hay ningún cambio de plan programado, así que no hay nada que deshacer.",
@@ -3179,7 +3195,9 @@
         "plan": "El plan ha terminado. Reembolsamos {amount} al método de pago original en un plazo de 14 días.",
         "planOpen": "El plan ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.",
         "pack": "Los créditos que no habías usado han salido de tu saldo. Reembolsamos {amount} al método de pago original en un plazo de 14 días.",
-        "packOpen": "Los créditos que no habías usado han salido de tu saldo. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días."
+        "packOpen": "Los créditos que no habías usado han salido de tu saldo. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.",
+        "lifetime": "Lo que compraste ha terminado. Te devolvemos {amount} al método de pago original en un plazo de 14 días.",
+        "lifetimeOpen": "Lo que compraste ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días."
       },
       "withdrawalRefundDue": {
         "subject": "Reembolso pendiente: desistimiento de {item}",

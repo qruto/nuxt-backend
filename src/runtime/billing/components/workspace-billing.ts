@@ -23,11 +23,11 @@ export type { PlanSwitch } from '../utils/plan-switch'
 /**
  * The states a running plan can be in, in the order they are tried: the
  * first that holds is the one shown. A plan pass gifted until its end date,
- * a failed payment, a pause, a cancellation set for the period's end, a
+ * a plan held for good, a failed payment, a pause, a cancellation set for the period's end, a
  * pause or a plan change scheduled for it, a trial, else active. The Subscriptions
  * page lists them in this order (test/docs pins it).
  */
-export const PLAN_STATES = ['gifted', 'past_due', 'paused', 'canceling', 'pausing', 'changing', 'trialing', 'active'] as const
+export const PLAN_STATES = ['gifted', 'owned', 'past_due', 'paused', 'canceling', 'pausing', 'changing', 'trialing', 'active'] as const
 
 /** The state a running plan is in: the first of {@link PLAN_STATES} that holds. */
 export type PlanState = typeof PLAN_STATES[number]
@@ -81,21 +81,21 @@ export interface UseWorkspaceBillingReturn {
    * failed payment the portal first, then the plan's ways back (resume,
    * keep, cancel the scheduled change), the portal, then a switch, a pause
    * and a cancellation where each is open. A gifted plan's one offer is to
-   * keep it. Empty for anyone who does not manage the billing
+   * keep it, and one held for good offers the portal alone. Empty for anyone who does not manage the billing
    * (`useBilling().canManage`), on the free plan, while loading and after a
    * failed read.
    */
   actions: ComputedRef<WorkspaceBillingAction[]>
-  /** Whether a switch is offered: a running plan, not gifted, set to end, paused or already changing, with a price to switch to (`change.targets`). */
+  /** Whether a switch is offered: a running plan, not gifted, held for good, set to end, paused or already changing, with a price to switch to (`change.targets`). */
   switchable: ComputedRef<boolean>
   /**
-   * Whether a pause is offered: a running plan, not gifted, set to end,
+   * Whether a pause is offered: a running plan, not gifted, held for good, set to end,
    * paused, past due or in its trial (the provider pauses only an active
    * subscription), with no pause scheduled (`resumesAt` is `null`), on a
    * provider that pauses until a date (`useBilling().canPause`).
    */
   pausable: ComputedRef<boolean>
-  /** Whether a cancellation is offered: a running plan, not gifted, set to end already or paused, which the provider would refuse a second one for. */
+  /** Whether a cancellation is offered: a running plan, not gifted, held for good, set to end already or paused, which the provider would refuse a second one for. */
   cancellable: ComputedRef<boolean>
   /** The lengths a pause is offered for, in months: {@link PAUSE_MONTHS}. */
   pauseLengths: readonly number[]
@@ -118,7 +118,7 @@ export interface UseWorkspaceBillingReturn {
 /**
  * The billing section of `/settings` without its markup: the state the plan
  * is in, and what that state calls for. It tries the states in this order:
- * gifted, a failed payment, a pause, a cancellation, a pause or plan change
+ * gifted, held for good, a failed payment, a pause, a cancellation, a pause or plan change
  * set for the period's end, a trial, else active. A read that failed is a
  * failure, never a plan. A return from checkout that is still finishing
  * reads as busy.
@@ -152,8 +152,11 @@ export function useWorkspaceBilling(options: UseWorkspaceBillingOptions = {}): U
   const billing = useBilling()
   const change = usePlanSwitch({ labels: () => toValue(options.labels), enabled: () => toValue(options.enabled) !== false })
   const gifted = computed(() => billing.pass.value !== null)
+  // Bought with one payment: a subscription to it, if one still runs, only runs out.
+  const owned = computed(() => !gifted.value && billing.plan.value != null && billing.owns({ plan: billing.plan.value }))
   const holds: Record<PlanState, () => boolean> = {
     gifted: () => gifted.value,
+    owned: () => owned.value,
     past_due: () => billing.isPastDue.value,
     paused: () => billing.isPaused.value,
     canceling: () => billing.cancelAtPeriodEnd.value,
@@ -171,14 +174,16 @@ export function useWorkspaceBilling(options: UseWorkspaceBillingOptions = {}): U
     if (!billing.isSubscribed.value) return 'free'
     return PLAN_STATES.find(key => holds[key]()) ?? 'active'
   })
-  // A running plan the person changes themselves: not gifted, not set to end, not paused.
-  const running = computed(() => billing.isSubscribed.value && !gifted.value && !billing.cancelAtPeriodEnd.value && !billing.isPaused.value)
+  // A running plan the person changes themselves: not gifted, not held for good, not set to end, not paused.
+  const running = computed(() => billing.isSubscribed.value && !gifted.value && !owned.value && !billing.cancelAtPeriodEnd.value && !billing.isPaused.value)
   const switchable = computed(() => running.value && billing.pendingChange.value === null && (change.targets.value?.length ?? 0) > 0)
   // The provider pauses only an active subscription, never one in its trial, and only one that pauses until a date.
   const pausable = computed(() => billing.canPause.value && running.value && !billing.isPastDue.value && !billing.isTrialing.value && billing.resumesAt.value === null)
   const actions = computed<WorkspaceBillingAction[]>(() => {
     const now = state.value
     if (!(PLAN_STATES as readonly string[]).includes(now) || !billing.canManage.value) return []
+    // Nothing of it renews, so there is nothing to keep, change or cancel.
+    if (now === 'owned') return ['portal']
     const offered: Array<WorkspaceBillingAction | false> = [
       gifted.value && 'keep-gifted',
       // A failed payment's first way back is the payment method.

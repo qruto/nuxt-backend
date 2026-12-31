@@ -101,7 +101,7 @@ This table is generated from the rows that the contract tests check. It gives ea
 | `<SecuritySettings>` | `data-security` | `security` | `passkeys`, `passkey`, `two-factor`, `sessions`, `session`, `alerts`, `danger`, `footer` | `passkey-added`, `passkey-removed`, `two-factor-enabled`, `two-factor-disabled`, `session-revoked`, `sessions-revoked`, `signed-out`, `error` | ready, loading, pending, error |
 | `<AcceptInvitation>` | `data-invitation` | `invitation` | `loading`, `ready`, `accepted`, `declined`, `missing`, `error` | `accepted`, `declined`, `error` | loading, ready, pending, accepted, declined, missing, error |
 | `<JoinWorkspace>` | `data-invitation` | `invitation` | `loading`, `ready`, `joined`, `member`, `closed`, `error` | `joined`, `error` | loading, ready, refused, pending, joined, member, closed, error |
-| `<PricingTable>` | `data-pricing` | `pricing` | `header`, `interval`, `currency`, `loading`, `empty`, `soon`, `plan`, `plan-action`, `contact`, `packs`, `pack`, `portal`, `error`, `footer` | `update:interval`, `checkout-opened`, `plan-changed`, `canceled`, `uncanceled`, `topped-up`, `error` | loading, empty, soon, ready, yearly, currencies, promotion, pending, confirm-cancel, error, refused |
+| `<PricingTable>` | `data-pricing` | `pricing` | `header`, `interval`, `currency`, `loading`, `empty`, `soon`, `plan`, `plan-action`, `contact`, `lifetime`, `packs`, `pack`, `portal`, `error`, `footer` | `update:interval`, `checkout-opened`, `plan-changed`, `canceled`, `uncanceled`, `topped-up`, `error` | loading, empty, soon, ready, yearly, currencies, promotion, lifetime, pending, confirm-cancel, error, refused |
 | `<BillingCheckoutLink>` | `data-billing` | none: the link's words are your `default` slot | `default` | `error` | ready, pending, refused |
 | `<BillingPortalLink>` | `data-billing` | none: the link's words are your `default` slot | `default` | `error` | ready, pending, refused |
 | `<BillingHistory>` | `data-history` | `history` | `header`, `loading`, `empty`, `order`, `pager`, `error`, `footer` | `invoice-opened`, `error` | loading, empty, ready, pending, error |
@@ -116,7 +116,7 @@ This table is generated from the rows that the contract tests check. It gives ea
 | `<GiftForm>` | `data-gift` | `gift` | none | `checkout-opened`, `error` | ready, loading, empty, pending, error, sent |
 | `<GiftList>` | `data-gift` | `gift` | none | none | ready, loading, empty, error |
 | `<ReferralCard>` | `data-referral` | `referral` | none | `copied`, `shared`, `error` | ready, loading, error, refused |
-| `<WorkspaceSettings>` | `data-settings` | `settings` | `workspaces`, `workspace`, `create`, `members`, `billing`, `credits`, `footer` | `workspace-created`, `workspace-switched`, `member-invited`, `workspace-transferred`, `workspace-left`, `plan-canceled`, `plan-uncanceled`, `plan-resumed`, `change-canceled`, `plan-changed`, `plan-paused`, `topped-up`, `error` | ready, loading, pending, error, refused, trialing, past-due, paused, canceling, changing, confirm-cancel |
+| `<WorkspaceSettings>` | `data-settings` | `settings` | `workspaces`, `workspace`, `create`, `members`, `billing`, `credits`, `footer` | `workspace-created`, `workspace-switched`, `member-invited`, `workspace-transferred`, `workspace-left`, `plan-canceled`, `plan-uncanceled`, `plan-resumed`, `change-canceled`, `plan-changed`, `plan-paused`, `topped-up`, `error` | ready, loading, pending, error, refused, trialing, past-due, paused, canceling, changing, owned, confirm-cancel |
 | `<Gate>` | `data-quota` | `quota` | `default`, `fallback`, `loading`, `error` | none | loading, ready, refused, error |
 | `<BackendNotices>` | none: only your slots | none | `impersonation`, `maintenance`, `past-due`, `deletion`, `low-credits`, `gift`, `announcement` | none | empty, ready |
 | `<AccessDenied>` | `data-access` | `access` | `header`, `default`, `footer` | `signed-out`, `error` | ready, pending, error |
@@ -163,15 +163,15 @@ Each component has a section on its family's page: the page that renders it, its
 | [`<AcceptInvitation>`](/docs/reference/components/workspaces#acceptinvitation) | Workspaces and admin | Where an invited person accepts or declines a workspace invitation. |
 | [`<JoinWorkspace>`](/docs/reference/components/workspaces#joinworkspace) | Workspaces and admin | What a workspace's invite link opens (`/join#<token>`). |
 | [`<AuditLog>`](/docs/reference/components/workspaces#auditlog) | Workspaces and admin | The activity trail as a list, one page at a time. |
-| [`<PricingTable>`](/docs/reference/components/billing#pricingtable) | Billing | A complete pricing table with plans, credit packs and checkout, rendered on the server. |
-| [`<BillingCheckoutLink>`](/docs/reference/components/billing#billingcheckoutlink) | Billing | A link that opens a checkout for a plan or a credit pack, for the caller's billing entity. |
+| [`<PricingTable>`](/docs/reference/components/billing#pricingtable) | Billing | A complete pricing table with plans, packs and checkout, rendered on the server. |
+| [`<BillingCheckoutLink>`](/docs/reference/components/billing#billingcheckoutlink) | Billing | A link that opens a checkout for a plan or a pack, for the caller's billing entity. |
 | [`<BillingPortalLink>`](/docs/reference/components/billing#billingportallink) | Billing | A link that opens the billing provider's customer portal for the caller's billing entity. |
 | [`<BillingHistory>`](/docs/reference/components/billing#billinghistory) | Billing | The customer's past charges, each with a link to its invoice. |
 | [`<UsageHistory>`](/docs/reference/components/billing#usagehistory) | Billing | The customer's metered usage, event by event, on every provider. |
-| [`<UpgradePrompt>`](/docs/reference/components/billing#upgradeprompt) | Billing | What a person sees when their plan lacks a feature: the plans that include it, and a link to one. |
+| [`<UpgradePrompt>`](/docs/reference/components/billing#upgradeprompt) | Billing | What a person sees when their plan lacks a feature: the plans that include it, the packs that sell it for good, and a link to one. |
 | [`<CancelFlow>`](/docs/reference/components/billing#cancelflow) | Billing | Cancels the plan in one step, with one optional question and at most one save offer. |
-| [`<WithdrawalButton>`](/docs/reference/components/billing#withdrawalbutton) | Billing | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19), for a plan or credit pack inside its withdrawal period. |
-| [`<GiftForm>`](/docs/reference/components/billing#giftform) | Billing | The form for sending a gift: a credit pack, or a plan for a set length of time. |
+| [`<WithdrawalButton>`](/docs/reference/components/billing#withdrawalbutton) | Billing | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19), for a plan or a pack inside its withdrawal period. |
+| [`<GiftForm>`](/docs/reference/components/billing#giftform) | Billing | The form for sending a gift: a pack, or a plan for a set length of time. |
 | [`<GiftList>`](/docs/reference/components/billing#giftlist) | Billing | The gifts a person received and the gifts they sent. |
 | [`<ReferralCard>`](/docs/reference/components/billing#referralcard) | Billing | A person's referral link, with copy and share buttons and what the reward is. |
 | [`<AdminUsers>`](/docs/reference/components/workspaces#adminusers) | Workspaces and admin | Every account of the app, for its administrators. |

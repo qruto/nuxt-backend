@@ -239,7 +239,7 @@ export type CheckoutOptions = {
   plan?: string
   /** The interval of the plan's price; its monthly one when omitted, else its only one. */
   interval?: CatalogInterval
-  /** A credit pack's catalog key, instead of a plan. */
+  /** A pack's catalog key, instead of a plan. */
   pack?: string
   /** The origin of the page embedding the checkout (for the iframe handshake). */
   origin: string
@@ -311,8 +311,10 @@ export type CheckoutOptions = {
    * version and the time, into the checkout, the provider and the paid order
    * keep it, and the buyer is emailed a confirmation that states it
    * (`purchaseConfirmation`). `false` is refused as `invalid_input`
-   * (`digitalConsent`), and so is `'content'` for a plan. Omit it where no
-   * box was shown: the buyer keeps their 14 days, whatever they use.
+   * (`digitalConsent`), and so is `'content'` for a plan, or for a pack
+   * that sells one, and `true` for a pack that sells a feature or a plan for
+   * good. Omit it where no box was shown: the buyer keeps their 14 days,
+   * whatever they use.
    */
   digitalConsent?: boolean | 'content'
   /**

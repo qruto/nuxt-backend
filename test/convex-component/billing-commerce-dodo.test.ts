@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 import type { BillingEvent } from '../../src/convex/billing/types/setup'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { signingSecret } from '../helpers/secrets'
-import { commerceSuite, json, soldTo, stubApi, type FakeEvent } from './commerce-suite'
+import { commerceSuite, PACK_PRICES, json, soldTo, stubApi, type FakeEvent } from './commerce-suite'
 
 // Billing on Dodo Payments end to end: the shared adapter flows
 // (commerce-suite.ts) against a fake of Dodo's API, its webhooks signed to
@@ -14,7 +14,7 @@ import { commerceSuite, json, soldTo, stubApi, type FakeEvent } from './commerce
 const fixture = vi.hoisted(() => ({
   billing: undefined as Billing | undefined,
   heard: [] as BillingEvent[],
-  ids: { 'pro': 'pdt_pro_month', 'pro:year': 'pdt_pro_year', 'basic:year': 'pdt_basic_year', 'credits100': 'pdt_pack_100' },
+  ids: { 'pro': 'pdt_pro_month', 'pro:year': 'pdt_pro_year', 'basic:year': 'pdt_basic_year', 'credits100': 'pdt_pack_100', 'export4k': 'pdt_export_4k', 'lifetime': 'pdt_lifetime' },
   // A month of Pro as a gift: its one-time purchase product, as `billing sync` writes it.
   passes: { pro: { months: { 1: 'pdt_pro_gift_1' } } },
 }))
@@ -218,7 +218,7 @@ commerceSuite({
       const period = { subscription_id: subscription.subscription_id, starts_at: subscription.previous_billing_date, ends_at: subscription.next_billing_date }
       return { type: 'payment.succeeded', object: payment(orderId, String(subscription.product_id), 1200, { subscription_id: subscription.subscription_id, product_cart: null, charge_type: 'renewal', service_periods: [period], metadata: subscription.metadata }) }
     },
-    pack: (entityId, orderId, metadata = {}) => ({ type: 'payment.succeeded', object: payment(orderId, fixture.ids.credits100, 500, { metadata: metadata.entity_id ? metadata : { ...metadata, ...soldTo(entityId) } }) }),
+    pack: (entityId, orderId, metadata = {}, pack = 'credits100') => ({ type: 'payment.succeeded', object: payment(orderId, fixture.ids[pack], PACK_PRICES[pack], { metadata: metadata.entity_id ? metadata : { ...metadata, ...soldTo(entityId) } }) }),
     refund: (orderId, refundId) => ({ type: 'refund.succeeded', object: { refund_id: refundId, payment_id: orderId, amount: 500, currency: 'USD', status: 'succeeded', is_partial: false, created_at: iso(Date.now()) } }),
     dispute: orderId => ({ type: 'dispute.opened', object: { dispute_id: `dsp_${orderId}`, payment_id: orderId, amount: '500', currency: 'USD', dispute_status: 'dispute_opened', created_at: iso(Date.now()) } }),
     disputeClosed(orderId, outcome) {

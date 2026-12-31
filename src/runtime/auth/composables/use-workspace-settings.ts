@@ -14,6 +14,7 @@ import { useFeatures } from '../../billing/composables/use-features'
 import { usePricing, type PricingInterval } from '../../billing/composables/use-pricing'
 import { createBillingSection, useWorkspaceBilling, type BillingSection, type PlanSwitchOption, type UseWorkspaceBillingReturn } from '../../billing/components/workspace-billing'
 import { useDigitalConsent } from '../../billing/utils/digital-consent'
+import { isLifetimePack } from '../../billing/utils/lifetime-pack'
 import { createMembersSection } from '../components/workspaces/workspace-members'
 import type { WorkspaceSettingsSection, WorkspaceSettingsSlotContext } from '../components/workspaces/workspace-settings'
 import { type ConfirmFn, type Confirmation, useConfirmation } from '../../core/utils/confirmation'
@@ -191,13 +192,14 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
     options.onWorkspaceSwitched?.(id)
   })
   const planName = (key: string) => pricing.plans.value?.find(entry => entry.key === key)?.name
-  const packName = (key: string) => pricing.packs.value?.find(entry => entry.key === key)?.name
+  const packOffer = (key: string) => pricing.packs.value?.find(entry => entry.key === key)
+  const packName = (key: string) => packOffer(key)?.name
   const consent = useDigitalConsent(() => packs.value.length > 0 && billing.canManage.value)
   // A gifted plan's holder buys the plan to keep it: the one purchase of a plan here.
   const planConsent = useDigitalConsent(() => plan.actions.value.includes('keep-gifted') && billing.canManage.value, 'plan')
   const buyPack = async (key: string) => void await run(`pack:${key}`, () => t('toppingUp'), async () => {
     if (!packName(key)) return
-    await credits.topUp(key, { redirect: true, ...consent.option() })
+    await credits.topUp(key, { redirect: true, ...consent.option(packOffer(key)) })
     options.onToppedUp?.(key)
   })
   const refreshCredits = async () => void await run('refresh', () => t('refreshing'), () => credits.refresh())
@@ -214,10 +216,13 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
     onWorkspaceLeft: id => options.onWorkspaceLeft?.(id),
   })
 
-  // The app's packs, in its order; without any, every pack on sale, as `<PricingTable>` shows them.
-  const packs = computed<CreditPack[]>(() => config.billing.packs.length > 0
+  // The app's credit packs, in its order; without any, every one on sale, as `<PricingTable>` shows them. One sold for good tops nothing up: the pricing page sells it.
+  const packs = computed<CreditPack[]>(() => (config.billing.packs.length > 0
     ? asWritten<CreditPack[]>(config.billing.packs)
-    : (pricing.packs.value ?? []).map(pack => ({ key: pack.key })))
+    : (pricing.packs.value ?? []).map(pack => ({ key: pack.key }))).filter(({ key }) => {
+    const offer = packOffer(key)
+    return !offer || !isLifetimePack(offer)
+  }))
 
   /** Every price on sale the plan can switch to (`plan.change.targets`), in the section's words: each named with its period, priced in the subscription's currency. */
   function switchOptions(): PlanSwitchOption[] {

@@ -9,7 +9,7 @@ import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import type { CatalogInterval, MeterUnit } from '../../../convex/billing/catalog.js'
-import type { Billing, EntitlementBenefit, EntitlementMeter, FormerPlan, PricedTrial, Pricing, Quota, Subscription } from '../../../convex/billing/types/records.js'
+import type { Billing, EntitlementBenefit, EntitlementMeter, FormerPlan, OwnedPack, PricedTrial, Pricing, Quota, Subscription } from '../../../convex/billing/types/records.js'
 import type { CancellationReason } from '../../../convex/billing/types/base.js'
 import type { Order } from '../../../convex/billing/types/options.js'
 import type { Campaign } from '../../../convex/events/funnel.js'
@@ -23,7 +23,7 @@ import { onSite } from '../utils/pricing-bindings'
 import { createCheckout, notConfigured } from './billing-provider'
 
 export type { Campaign, CancelFlow, CancelOutcome, SaveOffer, Withdrawal }
-export type { Billing, FormerPlan, Subscription } from '../../../convex/billing/types/records.js'
+export type { Billing, FormerPlan, OwnedPack, Subscription } from '../../../convex/billing/types/records.js'
 export type { Order } from '../../../convex/billing/types/options.js'
 export type { SubscriptionStatus } from '../../../convex/billing/providers/records.js'
 export type { BillingCapabilities } from '../../../convex/billing/providers/provider.js'
@@ -270,11 +270,11 @@ export type UsageArgs = {
 
 /**
  * Args of the `createGiftCheckout` action: the purchaser's own checkout of a gift
- * for someone else: a credit pack by its catalog key, or a plan as a pass by
+ * for someone else: a pack by its catalog key, or a plan as a pass by
  * its key and a length in months.
  */
 export type GiftCheckoutArgs = {
-  /** The credit pack's catalog key (`credits500`). */
+  /** The pack's catalog key (`credits500`). */
   pack?: string
   /** A plan's catalog key, with its `months`: a plan pass. */
   plan?: string
@@ -299,8 +299,10 @@ export interface ReceivedGift {
   id: string
   /** The sender's name, at most 40 characters with no links. */
   purchaserName?: string
-  /** The credit pack's catalog key. */
+  /** The pack's catalog key. */
   pack?: string
+  /** The pack gives a feature or a plan the recipient owns for good. */
+  lifetime?: true
   /** For a plan pass, the plan's catalog key and how many months it lasts. */
   plan?: string
   months?: number
@@ -410,7 +412,9 @@ export interface CheckoutOptions {
    * and they pay for what they used if they withdraw. The server records
    * the proof and emails the buyer a confirmation. `false` rejects the
    * checkout as `invalid_input` (`digitalConsent`), so keep the buy button
-   * off until the box is ticked. Omit it where no box shows.
+   * off until the box is ticked. Omit it where no box shows, and for a pack
+   * that sells a plan for good, which takes neither. One that sells a
+   * feature for good takes `'content'` alone.
    */
   digitalConsent?: boolean | 'content'
 }
@@ -463,7 +467,8 @@ export interface UseBillingReturn {
    * The current subscription, as the server holds it (`getBilling`):
    * its plan and interval by catalog key, its status, and its times as
    * epoch ms. `undefined` while loading. A gifted plan pass is one marked
-   * `pass`. `null` without one: on the free plan, which is no subscription
+   * `pass`, and a plan held for good, with no subscription, one marked
+   * `owned`. `null` without one: on the free plan, which is no subscription
    * (`plan` names it), with no plan at all, or signed out.
    */
   subscription: ComputedRef<Subscription | null | undefined>
@@ -486,6 +491,24 @@ export interface UseBillingReturn {
    * plan: `isSubscribed` is `true` and `isFree` `false` while it runs.
    */
   pass: ComputedRef<GiftedPass | null>
+  /**
+   * The packs the workspace owns for good, a feature or a plan bought with
+   * one payment, each with its name, since when, and the `plan` it holds.
+   * Empty until known. A plan held for good reads as a plan held:
+   * `isSubscribed` is `true` and `isFree` `false`, and without a running
+   * subscription `subscription` is one marked `owned`, with no renewal and
+   * nothing to change or cancel.
+   */
+  owned: ComputedRef<OwnedPack[]>
+  /**
+   * Whether the workspace has, for good, all that a plan or a pack gives:
+   * `owns({ pack: 'export4k' })`, `owns({ plan: 'pro' })`. A checkout of it
+   * is refused (`forbidden`, reason `already_owned`), so offer none. The
+   * server decides it: a plan is owned too when the one held for good gives
+   * all it does. `false` until known. Reactive in a `computed` or the
+   * template.
+   */
+  owns: (item: { plan: string } | { pack: string }) => boolean
   /**
    * The paid plan the workspace still has at the provider the app billed
    * with before (`BILLING_PROVIDER` changed): that provider, the plan's
@@ -837,6 +860,8 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
       const pass = held.value?.pass
       return pass ? { plan: pass.plan, ...(pass.months === undefined ? {} : { months: pass.months }), startedAt: new Date(pass.startedAt), endsAt: new Date(pass.endsAt), ...(pass.trial ? { trial: true as const } : {}) } : null
     }),
+    owned: computed(() => read.value?.owned ?? []),
+    owns: item => ('pack' in item ? read.value?.covered?.packs.includes(item.pack) : read.value?.covered?.plans.includes(item.plan)) === true,
     former: computed(() => read.value?.former ?? null),
     isLoading: computed(() => (signedOut.value ? settling() : billingRead.isLoading.value)),
     isReady: billingRead.isReady,

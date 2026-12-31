@@ -13,7 +13,8 @@ import { injectPricingTableLabels } from './pricing-table'
  * `<BillingCheckoutLink>` that sells a pack, unless
  * `appConfig.backend.billing.digitalConsent` is `false`. Its words are the
  * `pricing` label `digitalConsent`, or `digitalContentConsent` with
- * `'content'`, for digital content that ends the right. With `plan`, it is
+ * `'content'`, for digital content that ends the right, which a pack that
+ * sells a feature for good asks too. With `plan`, it is
  * the box of a plan's purchase, which `appConfig.backend.billing.planConsent`
  * turns on, in the words of the label `planConsent`.
  */

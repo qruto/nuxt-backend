@@ -1,6 +1,6 @@
 import { type Auth, createFunctionHandle, type GenericActionCtx, type GenericDataModel, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
-import { planPricesByCurrency, providerTrialOf, trialDaysOf } from './catalog.js'
+import { type CatalogPack, isOwnedPack, planPricesByCurrency, providerTrialOf, trialDaysOf } from './catalog.js'
 import { adapterCall, adapterFailure, type CatalogProduct, catalogProductOf, pricesManyCurrencies } from './adapter.js'
 import type { CheckoutInput } from './providers/provider.js'
 import type { ProviderEntity } from './providers/records.js'
@@ -14,6 +14,7 @@ import type { CatalogDiscounts, KeyedDiscount } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
 import type { CheckoutAsked } from './ledger-events.js'
+import { requireUnheldPlan, requireUnownedPack } from './owned.js'
 import { isHeld } from './reads.js'
 import { campaignMetadata, discountCodeOf, type PurchaseRules, trialPayload } from './purchase.js'
 import type { RunWriteCtx } from './types/base.js'
@@ -98,14 +99,18 @@ function checkoutMetadata(options: CheckoutOptions, openedBy: string | undefined
 }
 
 /**
- * Refuse a checkout whose buyer left the consent box unticked, and digital
- * content's consent for a plan: a plan is a service, which keeps its
- * withdrawal period.
+ * Refuse a checkout whose buyer left the consent box unticked, and a consent
+ * whose wording is not the purchase's: digital content's for a plan, held
+ * for good or not, which is a service and keeps its withdrawal period, and
+ * the credits' for a pack that sells something for good, whose buyer gets
+ * the whole price back within the 14 days.
  */
-function requireConsent({ digitalConsent, pack }: CheckoutOptions): void {
+function requireConsent({ digitalConsent, pack }: CheckoutOptions, packs: Record<string, CatalogPack> | undefined): void {
   if (digitalConsent === undefined) return
   if (digitalConsent === false) throw backendError('invalid_input', { field: 'digitalConsent' }, '[nuxt-backend] Billing: the buyer left the consent unticked, so nothing may be delivered within their 14 days. Keep the buy button off until they tick it, and leave `digitalConsent` out where no box shows.')
-  if (pack === undefined && digitalConsent === 'content') throw backendError('invalid_input', { field: 'digitalConsent' }, '[nuxt-backend] Billing: `digitalConsent: \'content\'` is for a credit pack that is digital content. A plan keeps its withdrawal period: pass `true`, for a box labelled `PLAN_CONSENT.text`.')
+  const sold = pack === undefined ? undefined : packs?.[pack]
+  if (digitalConsent === 'content' && (pack === undefined || sold?.plan !== undefined)) throw backendError('invalid_input', { field: 'digitalConsent' }, '[nuxt-backend] Billing: `digitalConsent: \'content\'` is for a pack that is digital content. A plan keeps its withdrawal period: pass `true` for a subscription, for a box labelled `PLAN_CONSENT.text`, and nothing for a plan sold for good.')
+  if (digitalConsent === true && sold && isOwnedPack(sold)) throw backendError('invalid_input', { field: 'digitalConsent' }, '[nuxt-backend] Billing: `digitalConsent: true` is for a pack that sells credits alone, whose buyer pays for the ones they use. Whoever withdraws from a feature or a plan bought for good within 14 days gets the whole price back: leave `digitalConsent` out.')
 }
 
 /** A provider's refusal of the discount or the code a checkout asked it to apply. */
@@ -124,6 +129,8 @@ export function createCheckoutFunctions(
   { recordConsent }: Pick<BillingLifecycleOps, 'recordConsent'>,
   askCheckout: (ctx: RunWriteCtx, checkout: CheckoutAsked, how: { type: string, quiet?: boolean }) => Promise<'open' | 'completed' | 'expired' | 'processing'>,
 ) {
+  /** What the reads of the plans and packs held for good need. */
+  const owning = { components, adapter, catalogIds }
   // The pause_checkout kill switch, read on every checkout.
   const paused = pauseCheck(components.backend)
   /** Product id → the catalog plan and interval it prices: what `checkoutDiscount` is told. */
@@ -152,6 +159,18 @@ export function createCheckoutFunctions(
       { reason: 'already_subscribed', message: ALREADY_SUBSCRIBED },
       '[nuxt-backend] checkout: this billing account already holds a subscription — switch it with changePlan, or turn on multipleSubscriptions.',
     )
+  }
+
+  /**
+   * Refuse to sell what the entity has: a plan beside a paid one
+   * ({@link requireNoHeldSubscription}), a plan it holds for good, or a pack
+   * that sells for good what it owns.
+   */
+  const requireNotHeld = async (ctx: RunWriteCtx, userId: string, { productId, pack }: Asked): Promise<void> => {
+    if (pack !== undefined) return requireUnownedPack(ctx, owning, userId, pack, 'checkout')
+    await requireNoHeldSubscription(ctx, userId, productId)
+    const plan = planOfProduct.get(productId)
+    if (plan) await requireUnheldPlan(ctx, owning, userId, plan.plan, 'checkout')
   }
 
   /**
@@ -279,16 +298,16 @@ export function createCheckoutFunctions(
     if (options.currency && pricesManyCurrencies(mode.catalog)) requireCapability('currencies', 'choose the currency at checkout')
     const product = catalogProductOf(mode.catalog, mode.ids, productId)
     if (!product) throw outsideCatalog(options.pack === undefined ? 'plan' : 'pack')
-    await requireNoHeldSubscription(ctx, userId, productId)
+    await requireNotHeld(ctx, userId, options)
     const profile = await profileOf(ctx, userId)
     const trialDays = await trialFor(ctx, userId, profile, product, options.trial)
     const openedBy = (await ctx.auth?.getUserIdentity())?.subject
     const input = checkoutInputOf(entity, options, { productId, product, profile, buyer: await buyerOf(ctx, entity, options.prefill?.email), discountCode, trialDays, openedBy })
     const returnId = crypto.randomUUID()
     const consent = consentGiven(product.kind, options.digitalConsent)
-    // A plan paid meanwhile (another tab's, its delivery not here yet) is held once the reuse applies it: no second plan checkout opens.
+    // A plan, or a pack that sells for good, paid meanwhile (another tab's, its delivery not here yet) is held once the reuse applies it: no second checkout of it opens.
     // One open with the consent holds its proof already: the first tick's time stands.
-    const held = await heldCheckout(ctx, { entityId: userId, productId, key: returnId, openedBy }, { ...input, successUrl: options.successUrl, ...(consent ? { digitalConsent: consentVersion(consent) } : {}) }, () => requireNoHeldSubscription(ctx, userId, productId))
+    const held = await heldCheckout(ctx, { entityId: userId, productId, key: returnId, openedBy }, { ...input, successUrl: options.successUrl, ...(consent ? { digitalConsent: consentVersion(consent) } : {}) }, () => requireNotHeld(ctx, userId, options))
     if (held) return held
     try {
       // A plan or pack checkout comes back with an id, which the client's checkout-return plugin reads to refresh the entitlements once.
@@ -341,7 +360,7 @@ export function createCheckoutFunctions(
    * terms, handed out again rather than a second one opened (a second
    * click, a second tab, a page come back to), once the provider says it
    * is still open. One paid already has its order applied and is completed,
-   * and `paid` checks again what may be sold (a plan's is held now), one
+   * and `paid` checks again what may be sold (what it sold is held now), one
    * expired is marked so (quietly: the buyer is here), and the next held
    * one is asked about, or a new one's place held. `rate_limited`
    * while the same one is still being opened; else `null`, the new one's
@@ -422,10 +441,11 @@ export function createCheckoutFunctions(
     await refusePaused(paused, ctx, 'checkout')
     requireLaunched('checkout')
     const productId = productOfItem(catalogIds, options)
+    if (options.pack !== undefined && adapter.catalog.packs?.[options.pack]?.retired) throw backendError('invalid_input', { field: 'pack', reason: 'retired' }, '[nuxt-backend] Billing: `pack` names a retired pack, which sells to nobody new.')
     requireTrustedUrl(options.origin, 'origin')
     requireTrustedUrl(options.successUrl, 'successUrl')
     requireClientMetadata(options.metadata)
-    requireConsent(options)
+    requireConsent(options, adapter.catalog.packs)
     if (options.customerIpAddress !== undefined && !isIpAddress(options.customerIpAddress)) {
       throw backendError('invalid_input', { field: 'customerIpAddress' }, '[nuxt-backend] Billing: `customerIpAddress` is no IP address.')
     }
@@ -452,7 +472,7 @@ export function createCheckoutFunctions(
 
   /**
    * The client's checkout, of one catalog item: a plan by its key and
-   * interval, or a credit pack by its key. The server finds the provider's
+   * interval, or a pack by its key. The server finds the provider's
    * product. It takes the buyer's name and email to prefill, a discount
    * code, a public promotion of the catalog by key and campaign
    * attribution, every one checked by {@link startCheckout}. The trial and a

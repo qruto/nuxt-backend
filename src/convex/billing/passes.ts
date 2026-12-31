@@ -6,14 +6,16 @@ import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { hasAnyRole } from '../core/policy.js'
 import { sha256Hex } from '../core/tokens.js'
+import { passProductOf } from './catalog-keys.js'
 import type { BillingContext } from './context.js'
 import { notRecipient } from './gift-access.js'
+import { holdsForGood } from './owned.js'
 import { readEnv } from '../core/delivery.js'
 import type { BillingCustomers } from './customers.js'
 import type { BillingFreePlan, QueueCtx } from './free-plan.js'
 import { isHeld } from './reads.js'
 import { trialAddress } from './welcome.js'
-import type { CatalogIds, Gift } from './types/records.js'
+import type { Gift } from './types/records.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 
 // Plan passes: a plan held for a time with no card and no renewal (a plan
@@ -27,6 +29,9 @@ import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 // lapses, and the entity is back on the free plan.
 
 const DAY_MS = 24 * 60 * 60 * 1000
+
+/** How often a reward's months are looked at again while their holder owns the plan for good. */
+const OWNED_RECHECK_MS = 30 * DAY_MS
 
 // Months count as the provider counts a monthly period (catalog.ts, shared with the plan section's pause).
 export { addMonths }
@@ -44,12 +49,6 @@ export interface Manager { userId: string, email: string }
 
 /** The pass an entity holds now, as the component answers it. */
 export interface ActivePass { id: string, plan: string, months?: number, startedAt: number, endsAt: number, trial?: true, rewardId?: string }
-
-/** The product a pass holds its plan by: the plan's monthly one, else its first priced one. */
-export function passProductOf(catalogIds: CatalogIds | undefined, plan: string): string | undefined {
-  const products = catalogIds?.plans?.[plan]
-  return products?.month ?? Object.values(products ?? {})[0]
-}
 
 /**
  * The pass an entity holds now, with its plan's product: `null` with none,
@@ -126,8 +125,8 @@ export function createPasses(
 
   /**
    * Claim a plan pass into an entity the recipient manages. Only an entity
-   * on the free plan takes it, and only one without a pass running:
-   * `forbidden`, reason `already_subscribed`. The gift is held for this
+   * on the free plan takes it, and only one without a pass running, or the
+   * plan held for good: `forbidden`, reason `already_subscribed`. The gift is held for this
    * claim first, so a second claim, the purchaser's cancellation or a refund
    * can't land half way: they wait, or are refused (`gift_claimed`). The pass
    * lasts `months` from now; its first month of the plan's credits is
@@ -138,7 +137,7 @@ export function createPasses(
       throw backendError('not_ready', { reason: 'no_catalog' }, '[nuxt-backend] claimGift: this plan pass cannot be applied — the catalog has no product for its plan, or no free plan for it to return to.')
     }
     const taken = backendError('forbidden', { reason: 'already_subscribed' }, '[nuxt-backend] claimGift: this billing account already holds a plan. A pass goes to a workspace on the free plan — claim it into another, or later.')
-    if (await ctx.runQuery(gifts.activePass, { entityId }) || await paidSubscription(ctx, entityId)) throw taken
+    if (await ctx.runQuery(gifts.activePass, { entityId }) || await paidSubscription(ctx, entityId) || await holdsForGood(ctx, context, entityId, gift.plan)) throw taken
     const hold = { giftId: gift.id, userId: recipient.userId, entityId, until: Date.now() + CLAIM_HOLD_MS }
     const held = await ctx.runMutation(gifts.reservePass, { ...hold, email: recipient.email, provider: context.adapter.name })
     if (held === 'taken') throw taken
@@ -230,6 +229,12 @@ export function createPasses(
     if (pass) await finish(ctx, { id: pass.id, plan: pass.plan, claimedEntityId: entityId }, 'kept')
   }
 
+  /** The entity bought a plan for good: a pass of a plan it `covers` is over, the plan kept. */
+  const planOwned = async (ctx: RunWriteCtx, entityId: string, covers: (plan: string) => boolean): Promise<void> => {
+    const pass = await ctx.runQuery(gifts.activePass, { entityId })
+    if (pass && covers(pass.plan)) await finish(ctx, { id: pass.id, plan: pass.plan, claimedEntityId: entityId }, 'kept')
+  }
+
   /**
    * A new entity's free plan just started: with a reverse trial in the
    * catalog, it holds the plan for the trial's length, once per address
@@ -280,14 +285,16 @@ export function createPasses(
    * names, else the one plan the catalog offers as a gift. Answers `pass`
    * (also for this reward's own pass, from a run that stopped before it was
    * noted), or when to try again: a referrer on a paid plan gets the months
-   * once it is back on the free plan, and one holding another pass once
-   * that pass ends. The months are never stacked on a plan, nor lost.
+   * once it is back on the free plan, one holding another pass once
+   * that pass ends, and one who owns the plan for good only should that
+   * purchase be refunded. The months are never stacked on a plan, nor lost.
    */
   const rewardMonths = async (ctx: RunWriteCtx, input: RewardInput & { plan?: string }): Promise<'pass' | { waitUntil: number }> => {
     const { rewardId, userId, entityId, months } = input
     const waiting = await rewardWait(ctx, entityId, rewardId)
     if (waiting) return waiting
     const { plan, productId } = rewardPlan(input.plan)
+    if (await holdsForGood(ctx, context, entityId, plan)) return { waitUntil: Date.now() + OWNED_RECHECK_MS }
     const endsAt = addMonths(Date.now(), months)
     if (await ctx.runMutation(gifts.startRewardPass, { rewardId, userId, entityId, plan, months, productId, endsAt })) {
       await registerSweep(ctx)
@@ -299,7 +306,7 @@ export function createPasses(
     return now?.rewardId === rewardId ? 'pass' : { waitUntil: now?.endsAt ?? Date.now() + DAY_MS }
   }
 
-  return { claimPass, follow, noticeEnding, paidPlanStarted, planName, managersOf, startReverseTrial, rewardMonths }
+  return { claimPass, follow, noticeEnding, paidPlanStarted, planOwned, planName, managersOf, startReverseTrial, rewardMonths }
 }
 
 /** The passes of one billing instance. */

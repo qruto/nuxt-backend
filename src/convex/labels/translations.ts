@@ -189,6 +189,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         planOpen: 'Тариф прекращён. Причитающийся возврат будет отправлен на исходный способ оплаты в течение 14 дней.',
         pack: 'Кредиты, которые вы не использовали, списаны с баланса. Мы вернём {amount} на исходный способ оплаты в течение 14 дней.',
         packOpen: 'Кредиты, которые вы не использовали, списаны с баланса. Причитающийся возврат будет отправлен на исходный способ оплаты в течение 14 дней.',
+        lifetime: 'То, что вы купили, больше не действует. Мы вернём {amount} на исходный способ оплаты в течение 14 дней.',
+        lifetimeOpen: 'То, что вы купили, больше не действует. Причитающийся возврат будет отправлен на исходный способ оплаты в течение 14 дней.',
       },
       withdrawalRefundDue: {
         subject: 'Нужно вернуть деньги: отказ от покупки {item}',
@@ -727,6 +729,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         planOpen: 'Der Tarif ist beendet. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.',
         pack: 'Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Wir erstatten {amount} innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode.',
         packOpen: 'Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.',
+        lifetime: 'Was Sie gekauft hatten, ist beendet. Wir erstatten {amount} innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode.',
+        lifetimeOpen: 'Was Sie gekauft hatten, ist beendet. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.',
       },
       withdrawalRefundDue: {
         subject: 'Erstattung fällig: Widerruf von {item}',
@@ -1265,6 +1269,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         planOpen: 'El plan ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.',
         pack: 'Los créditos que no habías usado han salido de tu saldo. Reembolsamos {amount} al método de pago original en un plazo de 14 días.',
         packOpen: 'Los créditos que no habías usado han salido de tu saldo. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.',
+        lifetime: 'Lo que compraste ha terminado. Te devolvemos {amount} al método de pago original en un plazo de 14 días.',
+        lifetimeOpen: 'Lo que compraste ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.',
       },
       withdrawalRefundDue: {
         subject: 'Reembolso pendiente: desistimiento de {item}',
@@ -1803,6 +1809,8 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         planOpen: 'Le forfait a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.',
         pack: 'Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Nous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.',
         packOpen: 'Les crédits que vous n’aviez pas utilisés ont quitté votre solde. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.',
+        lifetime: 'Ce que vous aviez acheté a pris fin. Nous vous remboursons {amount} sur le moyen de paiement d’origine sous 14 jours.',
+        lifetimeOpen: 'Ce que vous aviez acheté a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.',
       },
       withdrawalRefundDue: {
         subject: 'Remboursement dû : rétractation de {item}',

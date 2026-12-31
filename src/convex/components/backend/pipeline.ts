@@ -11,6 +11,7 @@ import type { Doc, Id } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
 import { needsAttention } from './alerts.js'
 import { changeWithin, chargeAnew, grantCreditsIn, isOvertaken, lapseSubscriptionIn, payAnew, planGrantLeft, replacedAt, resumePlanGrant, reversedOf, takeBack } from './ledger.js'
+import { ownPackIn, settleOwnedPacks } from './packs.js'
 import { billingEffectFields, vBillingProvider } from './schema.js'
 import { confirmConsentIn } from './subscriptions.js'
 import { claimOf, logDelivery } from './webhooks.js'
@@ -114,6 +115,9 @@ const vProductCredits = v.object({
   rollover: v.boolean(),
 })
 
+/** A product whose paid order is owned from then on: the pack that sells a feature or a plan for good, by its catalog key. */
+const vOwnedProduct = v.object({ productId: v.string(), pack: v.string() })
+
 const vOutcome = v.union(v.literal('applied'), v.literal('unchanged'), v.literal('stale'), v.literal('final'), v.literal('free'), v.literal('refetch'), v.literal('refused'))
 
 /** The mutation's answer (`ApplyDeliveryResult`). */
@@ -126,7 +130,7 @@ const vApplyDeliveryResult = v.object({
 })
 
 /** The catalog as the mutation reads it: the free products, and what each product's paid order grants. */
-type Catalog = { free: string[], credits: Array<Infer<typeof vProductCredits>> }
+type Catalog = { free: string[], credits: Array<Infer<typeof vProductCredits>>, owned: Array<Infer<typeof vOwnedProduct>> }
 
 /** A billing entity the app's own records hold: a user, a workspace, or one a provider's customer was linked to before. `null` for none. */
 async function entityKind(ctx: { db: QueryCtx['db'] }, entityId: string): Promise<'user' | 'workspace' | null> {
@@ -541,7 +545,15 @@ async function isExtra(ctx: MutationCtx, provider: BillingProviderName, subscrip
   return (await subscriptionDoc(ctx, provider, subscriptionId))?.extra === true
 }
 
-/** Grant what the catalog says a paid order's product buys: a plan's credits for the subscription's period, or what was left of them when the plan comes back in it, and a pack's for good. */
+/** Record what a paid order's pack sells for good, the feature or the plan, as the entity's. A gift's is its claimer's, once claimed. */
+async function ownPacks(ctx: MutationCtx, catalog: Catalog, entityId: string, productId: string | null, order: Doc<'billingOrders'> | null): Promise<void> {
+  if (!order || order.metadata.giftId !== undefined) return
+  for (const { pack } of catalog.owned.filter(entry => entry.productId === productId)) {
+    await ownPackIn(ctx, { entityId, pack, at: order.paidAt, provider: order.provider, orderId: order.orderId })
+  }
+}
+
+/** Grant what the catalog says a paid order's product buys: a plan's credits for the subscription's period, or what was left of them when the plan comes back in it, and a pack's for good, with the feature or the plan it sells. */
 async function grantOrder(ctx: MutationCtx, provider: BillingProviderName, catalog: Catalog, entityId: string, move: Extract<LedgerMove, { kind: 'order.grant' }>): Promise<void> {
   const period = move.periodStart === null ? {} : { cycleStart: move.periodStart, ...(move.periodEnd === null ? {} : { cycleEnd: move.periodEnd }) }
   // A gift's purchase grants its pack to nobody until the gift is claimed; one that bought no gift is granted by the gift's handler (billing/ledger-gifts.ts).
@@ -553,6 +565,7 @@ async function grantOrder(ctx: MutationCtx, provider: BillingProviderName, catal
     if (credit.source === 'plan' && move.subscriptionId) await grantPlan(ctx, order, { ...grant, subscriptionId: move.subscriptionId })
     else await grantCreditsIn(ctx, grant)
   }
+  await ownPacks(ctx, catalog, entityId, move.productId, order)
   if (move.subscriptionId !== null && move.periodStart !== null) {
     // An order that lands after a change replaced its period pays for no month of the new one.
     const until = order ? await replacedAt(ctx, order) : null
@@ -574,10 +587,11 @@ async function payMonths(ctx: MutationCtx, entityId: string, subscriptionId: str
   }
 }
 
-/** Bring what is taken back of each grant of an order to what its refunds and disputes hold now, the one that moved counted. A plan's open grant that a later charge pays for anew ({@link chargeAnew}) stays, under that charge. Answers how many credits went back to the balance. */
+/** Bring what is taken back of each grant of an order, and the packs it bought for good, to what its refunds and disputes hold now, the one that moved counted. A plan's open grant that a later charge pays for anew ({@link chargeAnew}) stays, under that charge. Answers how many credits went back to the balance. */
 async function moveOrderGrants(ctx: MutationCtx, provider: BillingProviderName, entityId: string, move: Extract<LedgerMove, { kind: 'order.revoke' | 'order.restore' }>): Promise<number> {
   const order = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', move.orderId)).unique()
   if (!order) return 0
+  await settleOwnedPacks(ctx, order)
   const reversed = await reversedOf(ctx, order)
   const anew = move.kind === 'order.revoke' ? await chargeAnew(ctx, order) : null
   // The meters that charge granted on itself need nothing of this order's.
@@ -750,7 +764,7 @@ export const applyDelivery = mutation({
     events: v.array(vDeliveredEvent),
     reads: v.optional(v.array(vApplicableEvent)),
     unreadable: v.optional(v.array(v.object({ providerType: v.string(), objectId: vNullableString, kind: v.optional(v.union(v.literal('subscription'), v.literal('order'), v.literal('refund'))) }))),
-    catalog: v.object({ free: v.array(v.string()), credits: v.array(vProductCredits) }),
+    catalog: v.object({ free: v.array(v.string()), credits: v.array(vProductCredits), owned: v.array(vOwnedProduct) }),
     runEffects: v.optional(v.string()),
     /** A rebuild (`billing resync`): the rows and the ledger are written, and nothing goes into the outbox, as nothing happened that the app has not heard. */
     quiet: v.optional(v.boolean()),

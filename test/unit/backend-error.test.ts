@@ -125,7 +125,7 @@ describe('isTransient', () => {
       backendError('reauthentication_required', {}),
       backendError('no_workspace', {}),
       backendError('insufficient_credits', { balance: 1, need: 5 }),
-      backendError('feature_required', { feature: 'export', plans: ['pro'] }),
+      backendError('feature_required', { feature: 'export', plans: ['pro'], packs: [] }),
       backendError('quota_exceeded', { quota: 'projects', limit: 3, used: 3, amount: 1, plans: ['pro'] }),
       backendError('invalid_input', { field: 'email' }),
     ]

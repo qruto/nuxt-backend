@@ -53,7 +53,7 @@ const HELD_STATUSES = new Set(['active', 'trialing', 'past_due'])
 interface Owed { due: number | null, currency: string, orders: Array<{ orderId: string, amount: number, whole: boolean }> }
 
 /** A purchase just withdrawn from: `id` is the subscription's, or a pack's order's. */
-interface Withdrawn { kind: Withdrawal['kind'], id: string, item: string, withdrawnAt: number }
+interface Withdrawn { kind: EmailData<'withdrawalReceipt'>['kind'], id: string, item: string, withdrawnAt: number }
 
 /** What is left of a refund to an administrator, and why. */
 type RefundLeft = Pick<EmailData<'withdrawalRefundDue'>, 'refund' | 'reason'>
@@ -64,7 +64,7 @@ const LEFT_REASONS = ['unconfirmed', 'declined', 'partial'] as const
 /** What the withdrawal asks of the rest of the billing. */
 export interface WithdrawalKit {
   subscriptions: Pick<BillingSubscriptions, 'subscriptionToChange'>
-  freePlan: Pick<BillingFreePlan, 'isFreeProduct'>
+  freePlan: Pick<BillingFreePlan, 'isFreeProduct' | 'start'>
   refunds: Pick<ReturnType<typeof createRefunds>, 'refund' | 'settleAsk' | 'mayArrive'>
   /** A product's name as the app sells it. */
   nameOf: (ctx: RunQueryCtx, productId: string) => Promise<string>
@@ -91,19 +91,19 @@ export function createWithdrawals(
   }
 
   /**
-   * The withdrawal periods of the entity's credit packs, or of the one
+   * The withdrawal periods of the entity's packs, or of the one
    * `orderId` names. None for digital content its buyer gave the right up
-   * for, nor for a pack whose credits, asked for at once, are all used: the
-   * service is performed.
+   * for, nor for a pack of credits alone whose credits, asked for at once,
+   * are all used: the service is performed.
    */
   const packPeriods = async (ctx: RunQueryCtx, entityId: string, orderId?: string): Promise<Array<{ period: Withdrawal & { kind: 'pack' }, askedAtOnce: boolean }>> => {
     const packs = await ctx.runQuery(records.withdrawablePacks, { entityId, provider, ...(orderId === undefined ? {} : { orderId }) })
-    return packs.flatMap(({ orderId, productId, paidAt, currency, metadata, credits, dueAtOnce, due }) => {
+    return packs.flatMap(({ orderId, productId, paidAt, currency, metadata, credits, owns, dueAtOnce, due }) => {
       const consent = consentOfOrder(metadata)
-      if (consent?.endsWithdrawal || (consent && credits.unused === 0)) return []
+      if (consent?.endsWithdrawal || (consent && !owns && credits.unused === 0)) return []
       return [{
         askedAtOnce: consent !== null,
-        period: { kind: 'pack' as const, orderId, pack: productId === null ? null : packOfProduct(catalogIds, productId), credits, refund: consent ? dueAtOnce : due, currency, startedAt: paidAt, endsAt: withdrawalEnds(paidAt) },
+        period: { kind: 'pack' as const, orderId, pack: productId === null ? null : packOfProduct(catalogIds, productId), ...(owns ? { lifetime: true as const } : {}), credits, refund: consent ? dueAtOnce : due, currency, startedAt: paidAt, endsAt: withdrawalEnds(paidAt) },
       }]
     })
   }
@@ -168,7 +168,7 @@ export function createWithdrawals(
   }
 
   /** Refund what a withdrawal owes, order by order. Answers what is left to an administrator, `null` for nothing. */
-  const payBack = async (ctx: RunWriteCtx, kind: Withdrawal['kind'], owed: Owed | null, requestedBy: string): Promise<RefundLeft | null> => {
+  const payBack = async (ctx: RunWriteCtx, kind: Withdrawn['kind'], owed: Owed | null, requestedBy: string): Promise<RefundLeft | null> => {
     if (!owed) return { refund: null, reason: 'unknown' }
     const { due, currency, orders } = owed
     if (due === 0) return null
@@ -219,9 +219,9 @@ export function createWithdrawals(
   }
 
   /**
-   * Withdraw from a credit pack: what is left of it leaves the balance, in
-   * the transaction that records the withdrawal and what it owes, so nothing
-   * is spent in between.
+   * Withdraw from a pack: what is left of its credits leaves the balance and
+   * what it sold for good is over, in the transaction that records the
+   * withdrawal and what it owes, so nothing is spent in between.
    */
   const withdrawPack = async (ctx: RunWriteCtx & { auth?: Auth }, orderId: string): Promise<{ withdrawnAt: number }> => {
     const { id: entityId } = await requireEntity(ctx, BILLING_ACCESS.change)
@@ -233,8 +233,10 @@ export function createWithdrawals(
     const caller = await callerOf(ctx, entityId)
     const made = await ctx.runMutation(records.withdrawPack, { entityId, provider, orderId, userId: caller.userId, askedAtOnce: open.askedAtOnce })
     if (!made) throw withdrawalClosed('orderId')
-    const { at: withdrawnAt, productId, ...owed } = made
-    await settle(ctx, entityId, caller, { kind: 'pack', id: orderId, productId, withdrawnAt }, owed)
+    const { at: withdrawnAt, productId, owned, ...owed } = made
+    // The plan it held for good is over: the free plan's features and credits are back, or those of what they still hold.
+    if (owned) await freePlan.start(ctx, entityId).catch(error => logBackend('error', 'billing.owned_unsettled', `A withdrawal from order ${orderId} went through, but the plan and credits of billing entity ${entityId} could not be written again: run \`npx nuxt-backend billing resync\` for it.`, error))
+    await settle(ctx, entityId, caller, { kind: owned ? 'lifetime' : 'pack', id: orderId, productId, withdrawnAt }, owed)
     return { withdrawnAt }
   }
 
@@ -289,14 +291,14 @@ export function createWithdrawals(
   }
 
   /**
-   * Withdraw from a purchase inside its withdrawal period: a credit pack by
+   * Withdraw from a purchase inside its withdrawal period: a pack by
    * its `orderId`, else a plan. What it bought ends at once, the caller gets
    * a receipt by email, and the money goes back by itself, less what they
    * used if they agreed to pay for it at checkout.
    */
   const withdraw = async (ctx: RunWriteCtx & { auth?: Auth }, { orderId, ...target }: SubscriptionTarget & { orderId?: string } = {}): Promise<{ withdrawnAt: number }> => {
     if (orderId === undefined) return await withdrawPlan(ctx, target)
-    if (target.subscriptionId !== undefined) throw backendError('invalid_input', { field: 'orderId' }, '[nuxt-backend] withdraw: name one purchase, a plan by `subscriptionId` or a credit pack by `orderId`.')
+    if (target.subscriptionId !== undefined) throw backendError('invalid_input', { field: 'orderId' }, '[nuxt-backend] withdraw: name one purchase, a plan by `subscriptionId` or a pack by `orderId`.')
     return await withdrawPack(ctx, orderId)
   }
 

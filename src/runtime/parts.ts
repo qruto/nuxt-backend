@@ -117,14 +117,14 @@ export interface PricingPlanCardProps extends PricingPartProps {
   /** The plan: its live pricing at the interval shown, joined with the app's copy. */
   plan: ResolvedPlan
 }
-/** `PricingPackCard`: one credit pack. */
+/** `PricingPackCard`: one pack, of credits or of what it sells for good. */
 export interface PricingPackCardProps extends PricingPartProps {
   /** The pack: its live pricing, joined with the app's copy. */
   pack: ResolvedPack
 }
 /** `PricingDigitalConsent`: the consent box of a purchase. */
 export interface PricingDigitalConsentProps {
-  /** Of a plan rather than a credit pack. */
+  /** Of a plan rather than a pack. */
   plan?: boolean
 }
 

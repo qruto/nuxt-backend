@@ -26,7 +26,8 @@
   [data-pricing='plan-action'][data-intent='subscribe'],
   [data-pricing='plan-action'][data-intent='upgrade'],
   [data-pricing='plan-action'][data-intent='uncancel'],
-  [data-pricing='plan-action'][data-intent='sign-in'] {
+  [data-pricing='plan-action'][data-intent='sign-in'],
+  [data-pricing='pack-action'][data-intent='sign-in'] {
     background: var(--bk-background-accent, var(--bk-accent));
     border: var(--bk-border-width-control, var(--bk-border-width)) solid var(--bk-accent);
     border-radius: var(--bk-radius-control);
@@ -45,6 +46,7 @@
     color: var(--bk-muted);
   }
 
+  [data-pricing='lifetime'],
   [data-pricing='packs'] {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));

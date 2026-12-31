@@ -72,7 +72,7 @@ export interface BillingDomain {
    *   key and campaign attribution; the trial, a promotion without a code
    *   and a discount by id are `billing.checkout`'s.
    * - `createPortal` returns only to the site.
-   * - `createGiftCheckout` gifts a catalog credit pack by its key, or a
+   * - `createGiftCheckout` gifts a pack of the catalog by its key, or a
    *   plan as a pass by its key and a length in months; `deliverAt` dates it.
    * - `listGifts` lists the caller's gifts, received or sent;
    *   `resendGift`, `changeGiftRecipient`, `rescheduleGift` and
@@ -166,9 +166,9 @@ export interface BillingDomain {
     getCancelFlow: RegisteredQuery<'public', { subscriptionId?: string }, Promise<CancelFlow | null>>
     /** Apply the save offer the cancel flow made, by its id. */
     acceptSaveOffer: RegisteredAction<'public', { offerId: string }, Promise<null>>
-    /** The caller's purchases with an EU withdrawal period, plans and credit packs, newest first, for the withdrawal button; `null` for anyone who may not manage the billing. */
+    /** The caller's purchases with an EU withdrawal period, plans and packs, newest first, for the withdrawal button; `null` for anyone who may not manage the billing. */
     getWithdrawal: RegisteredQuery<'public', Record<string, never>, Promise<{ periods: Withdrawal[] } | null>>
-    /** Withdraw from a purchase inside its withdrawal period, a plan by its `subscriptionId` or a credit pack by its `orderId`: it ends at once, and a receipt goes out. */
+    /** Withdraw from a purchase inside its withdrawal period, a plan by its `subscriptionId` or a pack by its `orderId`: it ends at once, and a receipt goes out. */
     withdraw: RegisteredAction<'public', { subscriptionId?: string, orderId?: string }, Promise<{ withdrawnAt: number }>>
     /** Undo a scheduled cancellation. */
     uncancelSubscription: ReturnType<typeof actionGeneric>
@@ -421,8 +421,9 @@ export interface BillingDomain {
   /**
    * Refuse the call unless the billing entity's plan grants `feature`
    * (matched as `billing.hasFeature` matches it): `feature_required`,
-   * whose `plans` names the catalog plans on sale that include it, in
-   * pricing order, for `<UpgradePrompt :plans>` to offer. Without
+   * whose `plans` names the catalog plans on sale that include it, and
+   * `packs` the packs that sell it for good, in pricing order, for
+   * `<UpgradePrompt :plans :packs>` to offer. Without
    * `userId` the caller is checked first, as `requireEntity` checks a
    * member, and refused as it refuses. An empty `feature` is refused as
    * `invalid_input` (field `feature`). The `feature: key` field of

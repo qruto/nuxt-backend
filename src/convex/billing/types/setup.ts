@@ -187,8 +187,8 @@ export interface BillingComponents {
       dropWithdrawal: FunctionReference<'mutation', 'internal', { subscriptionId: string }, null>
       settleWithdrawal: FunctionReference<'mutation', 'internal', { provider: BillingProviderName, subscriptionId: string, since: number, period: { start: number, end: number | null }, currency: string, trial: boolean }, { due: number | null, currency: string, orders: Array<{ orderId: string, amount: number, whole: boolean }> } | null>
       refundLeft: FunctionReference<'mutation', 'internal', { provider: BillingProviderName }, null>
-      withdrawablePacks: FunctionReference<'query', 'internal', { entityId: string, provider: BillingProviderName, orderId?: string }, Array<{ orderId: string, productId: string | null, paidAt: number, currency: string, metadata: Record<string, string>, credits: { total: number, unused: number }, dueAtOnce: number | null, due: number | null }>>
-      withdrawPack: FunctionReference<'mutation', 'internal', { entityId: string, provider: BillingProviderName, orderId: string, userId: string, askedAtOnce: boolean }, { at: number, productId: string, due: number | null, currency: string, orders: Array<{ orderId: string, amount: number, whole: boolean }> } | null>
+      withdrawablePacks: FunctionReference<'query', 'internal', { entityId: string, provider: BillingProviderName, orderId?: string }, Array<{ orderId: string, productId: string | null, paidAt: number, currency: string, metadata: Record<string, string>, credits: { total: number, unused: number }, owns: boolean, dueAtOnce: number | null, due: number | null }>>
+      withdrawPack: FunctionReference<'mutation', 'internal', { entityId: string, provider: BillingProviderName, orderId: string, userId: string, askedAtOnce: boolean }, { at: number, productId: string, owned: boolean, due: number | null, currency: string, orders: Array<{ orderId: string, amount: number, whole: boolean }> } | null>
       withdrawalOf: FunctionReference<'query', 'internal', { subscriptionId: string }, { at: number, userId: string } | null>
       lifecycleConsole: FunctionReference<'query', 'internal', { entityId?: string }, {
         saveOffers: Array<{ id: string, entityId: string, subscriptionId: string, reason: string, offer: SaveOfferTerms, madeAt: number, acceptedAt?: number }>
@@ -213,6 +213,8 @@ export interface BillingComponents {
     records: ComponentApi['records']
     /** The credit ledger of those providers: grants, their lapse and their reversal. */
     ledger: ComponentApi['ledger']
+    /** The packs billing entities own for good: a feature or a plan one payment bought. */
+    packs: ComponentApi['packs']
     /**
      * The plan quotas' counts: what each billing entity claimed of a quota,
      * beside what the storage module keeps under a quota key, so a quota

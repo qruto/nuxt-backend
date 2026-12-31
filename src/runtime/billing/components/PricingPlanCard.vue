@@ -35,6 +35,7 @@ const unit = useMeterUnit()
     :data-canceling="canceling || undefined"
     :data-retired="plan.isRetired || undefined"
     :data-free="plan.isFree || undefined"
+    :data-owned="plan.isOwned || undefined"
     :data-trial="view.offersTrial(plan) || undefined"
     :data-highlight="plan.highlight || undefined"
     :data-requested="plan.isRequested || undefined"

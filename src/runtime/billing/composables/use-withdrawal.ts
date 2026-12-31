@@ -20,8 +20,9 @@ export interface UseWithdrawalOptions {
 export interface UseWithdrawalReturn {
   /**
    * The purchases inside their withdrawal period, newest first, for a
-   * billing manager: a plan (`kind: 'plan'`) or a credit pack (`kind:
-   * 'pack'`, with the credits left and what goes back for them). Empty
+   * billing manager: a plan (`kind: 'plan'`) or a pack (`kind: 'pack'`,
+   * with the credits left and what goes back, and `lifetime` where it sold
+   * a feature or a plan for good). Empty
    * without one (none open, signed out, a member who manages no billing, or
    * `billing.lifecycle.withdrawal` off), `undefined` while they load. Each
    * leaves by itself when its period ends.

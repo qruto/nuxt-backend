@@ -36,7 +36,7 @@ function checkedFeature(feature: unknown, what: string): string {
  * (`grantsFeature`), so the two gates agree on every benefit.
  */
 export function createFeatures(
-  { cache, sold, billTo, allowedEntity, requireEntity, products, catalogIds }: BillingContext,
+  { cache, sold, billTo, allowedEntity, requireEntity, products, catalogIds, adapter }: BillingContext,
   { readPricing }: Pick<BillingPricing, 'readPricing'>,
 ) {
   /** Each plan product's catalog key: a plan's monthly and yearly products are both the plan. Packs are no plan. */
@@ -52,17 +52,26 @@ export function createFeatures(
   const activePlans: BillingDomain['activePlans'] = async (ctx, options = {}) => {
     const entityId = options.userId ?? (await allowedEntity(ctx, { access: 'member' }))?.id
     if (!entityId) return []
-    const productIds = (await ctx.runQuery(cache.getByUser, { userId: entityId }))?.activeProductIds ?? []
-    return [...new Set(productIds.flatMap(productId => planKeyOf.get(productId) ?? []))]
+    const row = await ctx.runQuery(cache.getByUser, { userId: entityId })
+    // A plan held for good counts beside a subscription to another one.
+    const forGood = (row?.owned ?? []).flatMap(pack => adapter.catalog.packs?.[pack]?.plan ?? [])
+    const active = [...new Set([...(row?.activeProductIds ?? []).flatMap(productId => planKeyOf.get(productId) ?? []), ...forGood])]
+    // The free plan is what is held with nothing paid for.
+    return forGood.length > 0 ? active.filter(plan => plan !== catalogIds?.free) : active
   }
 
-  /** Whether the entity's plan grants `feature` now. */
+  /** Whether the entity's plan, or a pack it owns, grants `feature` now. */
   const granted = async (ctx: RunQueryCtx, entityId: string, feature: string): Promise<boolean> =>
     (await grantsOf(ctx, { cache, sold }, entityId)).some(grant => grantsFeature(grant, feature))
 
-  /** The plans on sale that include `feature`, by catalog key, in pricing order. */
-  const plansWith = async (ctx: RunQueryCtx, feature: string): Promise<string[]> =>
-    (await readPricing(ctx)).plans.filter(plan => !plan.retired && plan.featureKeys.includes(feature)).map(plan => plan.key)
+  /** The plans on sale that include `feature`, and the packs that sell it for good, by catalog key, in pricing order. */
+  const offersOf = async (ctx: RunQueryCtx, feature: string): Promise<{ plans: string[], packs: string[] }> => {
+    const { plans, packs } = await readPricing(ctx)
+    return {
+      plans: plans.filter(plan => !plan.retired && plan.featureKeys.includes(feature)).map(plan => plan.key),
+      packs: packs.filter(pack => pack.featureKeys.includes(feature)).map(pack => pack.key),
+    }
+  }
 
   const hasFeature: BillingDomain['hasFeature'] = async (ctx, feature, options = {}) => {
     const key = checkedFeature(feature, 'hasFeature')
@@ -76,12 +85,13 @@ export function createFeatures(
     if (key === '') throw backendError('invalid_input', { field: 'feature' }, '[nuxt-backend] requireFeature: name the feature, by its catalog key.')
     const entityId = options.userId ?? (await requireEntity(ctx, { access: 'member' })).id
     if (await granted(ctx, entityId, key)) return
-    const plans = await plansWith(ctx, key)
+    const { plans, packs } = await offersOf(ctx, key)
+    const sellers = [...plans, ...packs]
     const holder = billTo === 'workspace' ? 'workspace' : 'account'
     throw backendError(
       'feature_required',
-      { feature: key, plans },
-      `[nuxt-backend] This ${holder}'s plan does not include "${key}"${plans.length > 0 ? `; ${plans.join(', ')} ${plans.length === 1 ? 'does' : 'do'}` : ', and no plan on sale does'}.`,
+      { feature: key, plans, packs },
+      `[nuxt-backend] This ${holder}'s plan does not include "${key}"${sellers.length > 0 ? `; ${sellers.join(', ')} ${sellers.length === 1 ? 'does' : 'do'}` : ', and nothing on sale does'}.`,
     )
   }
 

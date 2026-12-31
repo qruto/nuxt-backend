@@ -72,6 +72,8 @@ export interface Entitlements {
   customerId: string | null
   activeProductIds: string[]
   benefits: EntitlementBenefit[]
+  /** The catalog keys of the packs it owns for good: a feature, or a plan, bought with one payment. */
+  owned: string[]
   meters: EntitlementMeter[]
 }
 
@@ -513,7 +515,7 @@ export interface PricedPlanGift {
   lengths: PricedGiftLength[]
 }
 
-/** A credit pack as a pricing page shows it, from its live product. */
+/** What a pricing page shows of a pack: credits, or a feature or a plan sold for good, with one payment. */
 export interface Pack {
   key: string
   productId: string
@@ -522,10 +524,18 @@ export interface Pack {
   amount: number
   currency: string
   credits?: PricedCredits
+  /** The names of the features its buyer owns from then on, those of the `plan` it sells first; none for a pack of credits alone. */
+  features: string[]
+  /** The catalog keys of those features: what gates check, to match a pack to a feature. */
+  featureKeys: string[]
+  /** The catalog key of the plan its buyer holds for good, for a pack that sells one. */
+  plan?: string
+  /** Beside `plan`: the plans its buyer need not pay for any more, by key, that one and those that give nothing more. A subscription to one of them ends with the period paid for. */
+  covers?: string[]
   /**
    * What one credit costs, in the currency's smallest unit (unrounded).
-   * Absent for a pack the comparison skips: no single credit benefit, a
-   * custom or $0 price, or credits that do not roll over.
+   * Absent for a pack the comparison skips: no credits, a custom or $0
+   * price, credits that do not roll over, or a feature or a plan beside them.
    */
   perCredit?: number
   /**
@@ -625,13 +635,25 @@ export interface PlanPass {
   trial?: true
 }
 
+/** A pack the billing entity owns for good: what one payment bought, a feature or a plan. */
+export interface OwnedPack {
+  /** The pack's catalog key. */
+  pack: string
+  /** Its name, as the catalog has it. */
+  name: string
+  /** Since when, epoch ms. */
+  since: number
+  /** The catalog key of the plan it holds, for a pack that sells one. */
+  plan?: string
+}
+
 /**
  * A subscription as `getBilling` reads it, the same on every provider:
  * its plan by catalog key, times in epoch ms. Built from the
  * `billingSubscriptions` records, never from a provider's own shape.
  */
 export interface Subscription {
-  /** The provider's subscription id: what a lifecycle call's `subscriptionId` names. A plan pass reads as `pass:<giftId>`. */
+  /** The provider's subscription id: what a lifecycle call's `subscriptionId` names. A plan pass reads as `pass:<giftId>`, a plan held for good as `owned:<pack>`. */
   id: string
   /** The plan's catalog key. A product the catalog no longer names reads as its provider product id. */
   plan: string
@@ -661,6 +683,8 @@ export interface Subscription {
   free?: true
   /** A plan pass, read as the plan it holds. */
   pass?: PlanPass
+  /** A plan held for good, read as the plan: paid for once, with no renewal and nothing to cancel. */
+  owned?: OwnedPack
 }
 
 /** One credit balance of the billing entity, on a meter the catalog names. */
@@ -721,12 +745,16 @@ export interface Billing {
   softOptIn: boolean
   /** The current plan's catalog key: the free plan's key on the free plan; `null` with no plan at all. */
   plan: string | null
-  /** The current subscription, a plan pass read as one; `null` on the free plan with no record of it. */
+  /** The current subscription, a plan pass or a plan held for good read as one; `null` on the free plan with no record of it. */
   subscription: Subscription | null
   /** Every live subscription: more than one only with `multipleSubscriptions`. */
   subscriptions: Subscription[]
   /** The plan pass the entity holds, `null` for none. */
   pass: PlanPass | null
+  /** The packs it owns for good, a feature or a plan each, the first one first; whatever its plan is now. */
+  owned: OwnedPack[]
+  /** The plans and packs that would give it nothing it does not own for good, by catalog key: a checkout of one is refused (`forbidden`, reason `already_owned`). */
+  covered: { plans: string[], packs: string[] }
   /** The paid plan the entity still has at a former provider, `null` for none. Neither `plan` nor `subscription` reads it. */
   former: FormerPlan | null
   credits: CreditBalance[]

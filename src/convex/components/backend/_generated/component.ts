@@ -3933,6 +3933,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             meterId: string;
             rollover?: boolean;
           }>;
+          owned: Array<string>;
         } | null,
         Name
       >;
@@ -5655,6 +5656,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           keep?: Array<string>;
           meterId: string;
           orderId?: string;
+          owned?: string;
           paidBy?: { since: number; subscriptionId: string; trialEnd?: number };
           pass?: string;
           provider?: "polar" | "stripe" | "dodo" | "creem";
@@ -6067,6 +6069,37 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    packs: {
+      own: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          at: number;
+          entityId: string;
+          giftId?: string;
+          orderId?: string;
+          pack: string;
+          provider?: "polar" | "stripe" | "dodo" | "creem";
+        },
+        string,
+        Name
+      >;
+      owned: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string },
+        Array<{
+          at: number;
+          giftId?: string;
+          id: string;
+          orderId?: string;
+          pack: string;
+          provider?: "polar" | "stripe" | "dodo" | "creem";
+          restoredAt?: number;
+        }>,
+        Name
+      >;
+    };
     pipeline: {
       applyDelivery: FunctionReference<
         "mutation",
@@ -6082,6 +6115,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
               units: number;
             }>;
             free: Array<string>;
+            owned: Array<{ pack: string; productId: string }>;
           };
           deliveryId: string;
           events: Array<
@@ -8216,6 +8250,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           dueAtOnce: number | null;
           metadata: Record<string, string>;
           orderId: string;
+          owns: boolean;
           paidAt: number;
           productId: null | string;
         }>,
@@ -8243,6 +8278,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           currency: string;
           due: number | null;
           orders: Array<{ amount: number; orderId: string; whole: boolean }>;
+          owned: boolean;
           productId: string;
         },
         Name

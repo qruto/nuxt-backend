@@ -13,7 +13,7 @@ import { usePagePath } from '../../core/composables/use-page-path'
 import { useGifts } from './use-gifts'
 import { usePricing } from './use-pricing'
 
-/** What a gift holds: a credit pack, or a plan for a number of months (a pass). */
+/** What a gift holds: a pack, or a plan for a number of months (a pass). */
 export type GiftKind = 'pack' | 'pass'
 
 /** The fields a refusal of a gift can name, as the form marks them. */
@@ -57,7 +57,7 @@ export interface UseGiftFormReturn {
   kind: Ref<GiftKind>
   /** The kinds on sale: `pack` with a pack to give, `pass` with a giftable plan. None where the provider sells no gifts (Creem). */
   kinds: ComputedRef<GiftKind[]>
-  /** The credit packs on sale, in catalog order. */
+  /** The packs on sale, in catalog order: credits, and what a pack sells for good. */
   packs: ComputedRef<Pack[]>
   /** The plans a pass can be bought for: paid, on sale, with gift lengths (`gift: { months }` in the catalog). */
   plans: ComputedRef<Plan[]>
@@ -115,7 +115,7 @@ export interface UseGiftFormReturn {
 
 /**
  * `<GiftForm>` without its markup: what to give, who receives it and when,
- * and the checkout that pays for it. The gift is a credit pack, or a plan
+ * and the checkout that pays for it. The gift is a pack, or a plan
  * pass for one of the lengths the plan is gifted for, at its live price. The
  * form takes the recipient, a note and a delivery day. Sending signs a
  * visitor in and brings them back, then opens the purchaser's checkout

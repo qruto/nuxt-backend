@@ -539,6 +539,12 @@ export interface TestBilling {
   /** The balance of each meter, by its key in your catalog's `meters`. Default none. */
   credits?: Record<string, number>
   /**
+   * The packs it owns for good, by their key in your catalog's `packs`: a
+   * feature or a plan bought with one payment. The gates read what they
+   * sell from the catalog. Default none; one it owns already stays.
+   */
+  owned?: string[]
+  /**
    * The provider's customer the entity is: an id, or `true` for its
    * customer (a fresh one the first time, the same one after). Default
    * none, as before a first checkout, so nothing reaches the provider. A
@@ -548,11 +554,15 @@ export interface TestBilling {
   customer?: string | true
 }
 
-/** The billing cache's functions in the component, through the generic component refs. */
+/** The billing cache's functions in the component, and the packs an entity owns, through the generic component refs. */
 type BillingRefs = {
   billing: {
     upsert: FunctionReference<'mutation', 'internal', Record<string, unknown>, null>
     getByUser: FunctionReference<'query', 'internal', { userId: string }, { customerId: string | null, activeProductIds: string[], benefits: Array<Record<string, unknown>>, meters: Array<{ meterId: string, consumedUnits: number, creditedUnits: number, balance: number }> } | null>
+  }
+  packs: {
+    owned: FunctionReference<'query', 'internal', { entityId: string }, Array<{ pack: string }>>
+    own: FunctionReference<'mutation', 'internal', { entityId: string, pack: string, at: number }, string>
   }
 }
 
@@ -577,8 +587,8 @@ async function seedCustomer<Schema extends AnySchema>(t: TestConvex<Schema>, ent
 /**
  * Give a billing entity the plans, features and credits a sync from the
  * provider would leave it: the entitlement cache every gate, `hasFeature`,
- * quota and credit spend reads. Replaces what the entity had. No provider is
- * called.
+ * quota and credit spend reads. Replaces what the entity had, apart from the
+ * packs it owns for good. No provider is called.
  *
  * The entity is the one billing charges: the workspace by default
  * (`ada.workspaceId`), the account with `billTo: 'user'` (`ada.userId`).
@@ -605,6 +615,9 @@ export async function seedBilling<Schema extends AnySchema>(t: TestConvex<Schema
     benefits: (billing.features ?? []).map(key => ({ id: `grant-${key}`, benefitId: `benefit-${key}`, type: 'custom', metadata: { key } })),
     meters: Object.entries(billing.credits ?? {}).map(([meterId, balance]) => ({ meterId, consumedUnits: 0, creditedUnits: balance, balance })),
   })
+  if (!billing.owned?.length) return
+  const owned = new Set((await t.query(refs.packs.owned, { entityId })).map(({ pack }) => pack))
+  for (const pack of billing.owned) if (!owned.has(pack)) await t.mutation(refs.packs.own, { entityId, pack, at: Date.now() })
 }
 
 /**

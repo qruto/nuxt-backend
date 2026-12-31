@@ -5,7 +5,6 @@ import { logBackend } from '../core/log.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import { readEnv } from '../core/delivery.js'
 import type { CatalogDiscounts } from './discounts.js'
-import type { BillingFreePlan } from './free-plan.js'
 import { addMonths, type CatalogInterval } from './catalog.js'
 import { planOfProduct } from './catalog-keys.js'
 import type { BillingPasses } from './passes.js'
@@ -81,7 +80,7 @@ export function createLifecycle(
   subscriptions: BillingSubscriptions,
   discounts: CatalogDiscounts,
   passes: Pick<BillingPasses, 'managersOf' | 'planName'>,
-  freePlan: Pick<BillingFreePlan, 'isFreeProduct'>,
+  freePlan: WithdrawalKit['freePlan'],
   refunds: WithdrawalKit['refunds'],
 ) {
   const { components, config, catalogIds, requireEntity, allowedEntity, recordEvent, cache, adapter, capabilities, reads } = context

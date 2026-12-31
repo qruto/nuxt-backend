@@ -45,7 +45,7 @@ function convexToken(): string {
 const CATALOG: BackendAppConfigInput = {
   billing: {
     plans: [{ key: 'starter', blurb: 'To get going' }, { key: 'pro', blurb: 'Everything, monthly', highlight: true }],
-    packs: [{ key: 'credits500' }],
+    packs: [{ key: 'credits500' }, { key: 'export4k', blurb: 'For films and print' }, { key: 'lifetime', blurb: 'Everything in Pro, paid once' }],
   },
 }
 
@@ -83,13 +83,17 @@ const stub = await startConvexStub({
         { key: 'pro', name: 'Pro plan', description: null, retired: false, features: ['Export your work'], quotas: { projects: 'unlimited' }, prices: { month: { productId: 'prod_pro', amount: 2900, currency: 'usd', monthly: 2900, credits: { meter: 'credits', units: 500, rollover: false } }, year: { productId: 'prod_pro_year', amount: 29000, currency: 'usd', monthly: 29000 / 12, savings: 16 } } },
       ],
       quotas: [{ key: 'projects', description: 'projects' }],
-      packs: [{ key: 'credits500', productId: 'prod_credits500', name: '500 credits', description: null, amount: 2000, currency: 'usd', credits: { meter: 'credits', units: 500, rollover: true }, isBestValue: false }],
+      packs: [{ key: 'credits500', productId: 'prod_credits500', name: '500 credits', description: null, amount: 2000, currency: 'usd', credits: { meter: 'credits', units: 500, rollover: true }, isBestValue: false },
+        // Sold for one payment: a feature the workspace owns already, and a plan it could own.
+        { key: 'export4k', productId: 'prod_export4k', name: 'Export in 4K', description: null, amount: 900, currency: 'usd', features: ['Export in 4K'], featureKeys: ['export_4k'], isBestValue: false },
+        { key: 'lifetime', productId: 'prod_lifetime', name: 'Lifetime access', description: null, amount: 24900, currency: 'usd', features: ['Reports', 'Priority support'], featureKeys: ['reports', 'support'], plan: 'pro', covers: ['starter', 'pro'], isBestValue: false },
+      ],
     }),
     'backend:getCredits': () => ({ meters: [{ key: 'credits', name: 'credits', balance: 120, creditedUnits: 500, consumedUnits: 380 }] }),
     'backend:getFeatures': () => ({ features: [] }),
     'backend:listGifts': () => [],
     // The workspace's owner: the pages show the buttons a billing manager gets.
-    'backend:getBilling': () => billingRead(),
+    'backend:getBilling': () => billingRead({ owned: [{ pack: 'export4k', name: 'Export in 4K', since: Date.parse('2026-03-01') }], covered: { plans: [], packs: ['export4k'] } }),
     // The admin console's accounts: the administrator and one other.
     'backend:listAdminUsers': () => ({
       page: [

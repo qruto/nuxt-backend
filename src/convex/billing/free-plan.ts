@@ -2,6 +2,7 @@ import { createFunctionHandle, type DefaultFunctionArgs, type FunctionReference,
 import { START_FREE_PLAN_FUNCTION } from '../core/constants.js'
 import type { BillingContext } from './context.js'
 import type { BillingCustomers, Caller } from './customers.js'
+import { ownedPlans } from './owned.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingEntity, EntityProfile } from './types/setup.js'
 import { type BillingSubscription, isHeld } from './reads.js'
@@ -64,7 +65,7 @@ interface FoundEntity { entity: BillingEntity, profile: EntityProfile | null, ac
 
 /** The free plan of one billing instance: started, recognised, and restarted when a paid plan ends. */
 export function createFreePlan(
-  { freePlan, billTo, reads, components, entityDeleting: deleting }: BillingContext,
+  { freePlan, billTo, reads, components, adapter, catalogIds, entityDeleting: deleting }: BillingContext,
   { profileOf }: Pick<BillingCustomers, 'profileOf'>,
 ) {
   // `startFreePlan`, by the name the app deploys it under: what the queue runs.
@@ -110,12 +111,12 @@ export function createFreePlan(
   const liveSubscriptions = async (ctx: RunQueryCtx, userId: string): Promise<BillingSubscription[]> =>
     (await reads.subscriptions(ctx, userId)).filter(isHeld)
 
-  /** Whether the entity holds a paid plan now, its trial included. */
+  /** Whether the entity holds a paid plan now: a subscription, its trial included, or a plan bought for good. */
   const paysForPlan = async (ctx: RunQueryCtx, userId: string): Promise<boolean> => {
     for (const subscription of await liveSubscriptions(ctx, userId)) {
       if (!await isFreeProduct(ctx, subscription.productId)) return true
     }
-    return false
+    return (await ownedPlans(ctx, { components, adapter, catalogIds }, userId)).length > 0
   }
 
   /** Queue the welcome credits for one entity. Each run is the same grant under the same key, so a retry never grants twice. */

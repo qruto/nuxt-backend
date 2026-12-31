@@ -13,16 +13,16 @@ import { providePricingTableContext, type PlanAction, type PricingSlotContext, t
 import type { BackendError } from '../../core/utils/backend-error'
 
 /**
- * A complete pricing table with plans, credit packs and checkout, rendered
- * on the server. It shows plan cards, a monthly and yearly switch with what
- * a year saves, credit packs compared credit for credit, a contact card and
- * a customer-portal link. A person can subscribe, switch plan or cancel from
- * it. Which plans show, and the highlight, come from
- * `appConfig.backend.billing` or the `plans` and `packs` props. So do their
- * blurbs and features, in place of the descriptions, limits and features of
- * the catalog. Names, prices, trials and credits always come live from
- * billing (`usePricing`, which reads `backend:getPricing`), so the page
- * matches what checkout charges.
+ * A complete pricing table with plans, packs and checkout, rendered on the
+ * server. It shows plan cards, a monthly and yearly switch with what a year
+ * saves, the packs that sell a feature or a plan for good, credit packs
+ * compared credit for credit, a contact card and a customer-portal link. A
+ * person can subscribe, switch plan or cancel from it. Which plans show, and
+ * the highlight, come from `appConfig.backend.billing` or the `plans` and
+ * `packs` props. So do their blurbs and features, in place of the
+ * descriptions, limits and features of the catalog. Names, prices, trials and
+ * credits always come live from billing (`usePricing`, which reads
+ * `backend:getPricing`), so the page matches what checkout charges.
  *
  * It's built from the parts `PricingPeriodSwitch`, `PricingCurrencySelect`,
  * `PricingPlanCard`, `PricingPackCard` and `PricingCancelConfirm`, and a
@@ -41,7 +41,7 @@ import type { BackendError } from '../../core/utils/backend-error'
  * which ends the gift in its place.
  *
  * The address picks what shows: `?interval=year` the yearly prices,
- * `?plan=<key>` the card it marks and scrolls into view. A promotion says
+ * `?plan=<key>` or `?pack=<key>` the card it marks and scrolls into view. A promotion says
  * its real terms and end date on each price it applies to. It runs by the
  * server's clock while the page hydrates, so its window reads the same in
  * the HTML and the browser. From the moment the page is on screen or is
@@ -59,7 +59,7 @@ defineOptions({ name: 'PricingTable' })
 const props = withDefaults(defineProps<{
   /** The plan cards, in order, with their copy. Default: `appConfig.backend.billing.plans`, else every plan on sale. */
   plans?: PricingPlan[]
-  /** The credit packs, in order. Default: `appConfig.backend.billing.packs`, else every pack on sale. */
+  /** The packs, in order, of credits and of what is owned for good. Default: `appConfig.backend.billing.packs`, else every pack on sale. */
   packs?: CreditPack[]
   /** A contact card after the plans; `null` hides the configured one. Default: `appConfig.backend.billing.contact`. */
   contact?: PricingContact | null
@@ -159,6 +159,7 @@ const { t } = table.labels
 const unit = useMeterUnit()
 const resolvedPlans = table.plans
 const resolvedPacks = table.packs
+const lifetimePacks = table.lifetime
 const contactCard = table.contact
 const shownError = table.errorText
 
@@ -168,6 +169,7 @@ const context = computed<PricingSlotContext>(() => ({
   pricing: table,
   plans: resolvedPlans.value,
   packs: resolvedPacks.value,
+  lifetime: lifetimePacks.value,
   currentPlan: table.currentPlan.value,
   contact: contactCard.value,
   interval: table.interval.value,
@@ -200,6 +202,7 @@ providePricingTableContext({
   uid,
   nameId: (kind, key) => `${uid}-${kind}-${key}`,
   planAction,
+  packSignIn: table.packSignIn,
   trialText: table.trialText,
   planPromotion: table.planPromotion,
   packPromotion: table.packPromotion,
@@ -210,11 +213,11 @@ providePricingTableContext({
   offersTrial: table.offersTrial,
 })
 
-// The card a link asked for (`?plan=<key>`) comes into view, gently unless motion is reduced.
+// The card a link asked for (`?plan=<key>`, `?pack=<key>`) comes into view, gently unless motion is reduced.
 onMounted(() => {
-  if (!resolvedPlans.value.some(plan => plan.isRequested)) return
+  if (![...resolvedPlans.value, ...lifetimePacks.value, ...resolvedPacks.value].some(card => card.isRequested)) return
   void nextTick(() => {
-    const card = root.value?.querySelector<HTMLElement>('[data-pricing="plan"][data-requested]')
+    const card = root.value?.querySelector<HTMLElement>('[data-pricing][data-requested]')
     const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     card?.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' })
   })
@@ -223,7 +226,14 @@ onMounted(() => {
 // Someone the provider before this one still bills can buy a second plan here: the table says so first.
 const { note: formerNote, contact: formerContact } = useFormerPlanNote(billing, plan => resolvedPlans.value.find(card => card.key === plan)?.name, () => t('formerPlan'))
 const formerText = computed(() => (onSale.value && !billing.isSubscribed.value && formerNote.value?.endsAt === null ? t('formerBilled', formerNote.value.words) : null))
-const listsPacks = computed(() => onSale.value && props.showPacks && resolvedPacks.value.length > 0)
+// What is sold for good, then the packs of credits. The consent box stands once, above the first list it is about.
+const packLists = computed(() => {
+  if (!onSale.value || !props.showPacks) return []
+  const lists = [{ name: 'lifetime' as const, packs: lifetimePacks.value }, { name: 'packs' as const, packs: resolvedPacks.value }].filter(list => list.packs.length > 0)
+  const asking = showsDigitalConsent.value ? lists.find(list => list.packs.some(pack => !pack.isOwned && table.asksConsent(pack))) : undefined
+  return lists.map(list => ({ ...list, asks: list === asking }))
+})
+const showsPortal = computed(() => props.showPortal && billing.isSubscribed.value && !billing.subscription.value?.owned && manages())
 // Who buys here, for a member who can't: the plan, and the credits where some are sold.
 const managedText = computed(() => resolvedPacks.value.length > 0 ? t('managed', { unit: unit.word(credits.unit.value ?? resolvedPacks.value[0]!.offer.credits?.unit) }) : t('managedPlan'))
 const portalText = computed(() => t(pending.value === 'portal' ? 'openingPortal' : 'portal'))
@@ -397,18 +407,21 @@ const busy = table.isLoading
     >
       {{ managedText }}
     </p>
-    <template v-if="listsPacks">
+    <template
+      v-for="list in packLists"
+      :key="list.name"
+    >
       <PricingDigitalConsent
-        v-if="showsDigitalConsent"
+        v-if="list.asks"
         v-model="digitalConsent"
       />
       <slot
-        name="packs"
+        :name="list.name"
         v-bind="context"
       >
-        <div data-pricing="packs">
+        <div :data-pricing="list.name">
           <template
-            v-for="pack in resolvedPacks"
+            v-for="pack in list.packs"
             :key="pack.key"
           >
             <slot
@@ -428,7 +441,7 @@ const busy = table.isLoading
       v-if="showsEmailOptOut"
       v-model="emailOptOut"
     />
-    <template v-if="showPortal && billing.isSubscribed.value && manages()">
+    <template v-if="showsPortal">
       <slot
         name="portal"
         v-bind="context"

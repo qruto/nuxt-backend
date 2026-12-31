@@ -287,6 +287,12 @@
       "perCredit": "{price} per {unit}",
       "lessPerCredit": "{percent}% less per {unit}",
       "bestValue": "Best value",
+      "oneTime": "One-time payment",
+      "includesPlan": "Everything in {plan}, with nothing to renew",
+      "endsSubscription": "Your subscription ends with the period you paid for.",
+      "buy": "Buy",
+      "signInToBuy": "Sign in to buy",
+      "owned": "Yours for good",
       "promotion": {
         "once": "{off} off the first payment, then {price}",
         "months": "{off} off for {count} month, then {price} | {off} off for {count} months, then {price}",
@@ -458,6 +464,9 @@
       "keepPlan": "Keep plan",
       "keeping": "Keeping the plan…",
       "kept": "The plan renews again.",
+      "owned": "Yours for good",
+      "ownedSince": "since {date}",
+      "subscriptionEnds": "your subscription ends on {date}",
       "gifted": "Gifted",
       "giftedUntil": "gifted until {date}",
       "keepGiftedPlan": "Keep this plan",
@@ -1625,7 +1634,9 @@
     "upgrade": {
       "message": "Your plan doesn't include this.",
       "availableOn": "Available on {plans}.",
+      "availableOnce": "One payment unlocks it for good: {packs}.",
       "upgrade": "Upgrade to {plan}",
+      "buy": "Buy {pack}",
       "seePlans": "See plans",
       "askManager": "Ask the workspace's owner or an admin to upgrade.",
       "dismiss": "Not now"
@@ -1679,6 +1690,8 @@
       "confirmText": "Your plan ends now. We email you a receipt, and refund what is due.",
       "confirmPack": "You haven't used {unused} of {total} credits. They leave your balance now, and {amount} goes back to your original payment method. We email you a receipt.",
       "confirmPackOpen": "Your unused credits leave your balance now. We email you a receipt, and refund what is due within 14 days.",
+      "confirmLifetime": "What you bought ends now, and {amount} goes back to your original payment method. We email you a receipt.",
+      "confirmLifetimeOpen": "What you bought ends now. We email you a receipt, and refund what is due within 14 days.",
       "confirm": "Confirm withdrawal",
       "confirming": "Withdrawing…",
       "back": "Go back",
@@ -1763,6 +1776,7 @@
       "kind": "What to give",
       "kinds": {
         "pack": "Credits",
+        "lifetime": "A one-time purchase",
         "pass": "A plan"
       },
       "packChoice": "Which pack",
@@ -1827,6 +1841,7 @@
       "claim": "Receive gift",
       "claiming": "Receiving…",
       "claimed": "Gift received. The {unit} arrive in a moment.",
+      "claimedLifetime": "Gift received. It's yours for good.",
       "claimedPass": "Gift received. Your plan starts now.",
       "claimFailed": "Couldn't receive the gift. Try again."
     },
@@ -2181,7 +2196,7 @@
           "kept": "As long as the account."
         },
         "billing": {
-          "holds": "The plans, features and credit balances of the account's billing entities, how much of each plan quota they hold, and their scheduled plan changes. Their customer ids at the provider, subscriptions, checkouts, paid orders and refunds: amounts, tax, currency, and who opened or asked for each, never a card. The invoice files kept for them. The save offers the cancel flow made them, the trial the account used, and the last month its personal workspace got the free plan's credits. On Stripe, Dodo or Creem, also the credit grants those orders made and the credits they spent.",
+          "holds": "The plans, features and credit balances of the account's billing entities, how much of each plan quota they hold, and their scheduled plan changes. Their customer ids at the provider, subscriptions, checkouts, paid orders and refunds: amounts, tax, currency, and who opened or asked for each, never a card. The invoice files kept for them. The save offers the cancel flow made them, the trial the account used, and the last month its personal workspace got the free plan's credits. The features and plans they bought for good. On Stripe, Dodo or Creem, also the credit grants those orders made and the credits they spent.",
           "kept": "As long as the entity; a deletion mark 30 days."
         },
         "welcomeCredits": {
@@ -2893,6 +2908,7 @@
       "forbidden_under_age": "We can't create an account for you.",
       "forbidden_email_unverified": "Confirm your email address first: sign in with a code sent to it.",
       "forbidden_sole_owner": "You're the only owner of a workspace others belong to. Make another member an owner first.",
+      "forbidden_already_owned": "You already own this. You paid for it once, and it doesn't end.",
       "forbidden_paid_subscription": "This workspace has a paid plan. Cancel it before you delete the workspace.",
       "forbidden_cannot_share": "You can't share this.",
       "reauthentication_required": "Confirm it's you to continue: this needs a recent sign-in.",
@@ -2944,7 +2960,7 @@
       "invalid_input_discount_active": "This plan can't be changed while a discount applies to it.",
       "invalid_input_former_provider": "Our previous payment provider still bills this plan. To cancel or change it, use the link in that provider's receipt email.",
       "invalid_input_withdrawal_closed": "No purchase is inside its withdrawal period any more, so there is nothing to withdraw from.",
-      "invalid_input_retired": "That plan is no longer offered. Pick another one.",
+      "invalid_input_retired": "That is no longer offered. Pick another one.",
       "invalid_input_free_plan": "The free plan stays until a paid plan replaces it. Choose a plan to upgrade.",
       "invalid_input_currency": "Prices aren't offered in that currency. Pick another one.",
       "invalid_input_no_change_scheduled": "No plan change is scheduled, so there is nothing to undo.",
@@ -3179,7 +3195,9 @@
         "plan": "The plan has ended. We refund {amount} to the original payment method within 14 days.",
         "planOpen": "The plan has ended. Any refund due is sent to the original payment method within 14 days.",
         "pack": "The credits you had not used have left your balance. We refund {amount} to the original payment method within 14 days.",
-        "packOpen": "The credits you had not used have left your balance. Any refund due is sent to the original payment method within 14 days."
+        "packOpen": "The credits you had not used have left your balance. Any refund due is sent to the original payment method within 14 days.",
+        "lifetime": "What you bought has ended. We refund {amount} to the original payment method within 14 days.",
+        "lifetimeOpen": "What you bought has ended. Any refund due is sent to the original payment method within 14 days."
       },
       "withdrawalRefundDue": {
         "subject": "Refund due: a withdrawal from {item}",

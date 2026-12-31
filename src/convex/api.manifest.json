@@ -674,7 +674,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "8df3b316a977809f",
+      "returns": "a8466f827202adde",
       "policy": {
         "access": "user",
         "entity": "read"
@@ -883,7 +883,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "d79be52005dcce59",
-      "returns": "d38bddd7e5c8a5b2",
+      "returns": "67007bce7a655efb",
       "policy": {
         "access": "public"
       },
@@ -1008,7 +1008,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "e650f1ab44232518",
+      "returns": "75562ecc76cd2962",
       "policy": {
         "access": "user",
         "entity": "manage",
@@ -1217,7 +1217,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "065a435131b7951f",
-      "returns": "92e811ccba5ed4fb",
+      "returns": "9ac7de963a53550b",
       "policy": {
         "access": "user"
       },

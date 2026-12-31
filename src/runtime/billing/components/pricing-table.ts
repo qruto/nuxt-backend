@@ -39,6 +39,8 @@ export interface ResolvedPlan extends PricingPlan {
   isRetired: boolean
   /** The free plan: every workspace is on it until it buys a plan, and back on it when that ends. Never checked out. */
   isFree: boolean
+  /** The workspace has all it gives for good, bought with one payment: nobody pays for it again. */
+  isOwned: boolean
   /** The plan the address names (`/pricing?plan=<key>`), as `<UpgradePrompt>` links to it. */
   isRequested: boolean
   /** The running promotion's offer on this price: what a payment costs with it. */
@@ -49,15 +51,25 @@ export interface ResolvedPlan extends PricingPlan {
   isDowngrade: boolean
 }
 
-/** A credit pack card: the app's copy for it joined with its live pricing. */
+/** A pack card, of credits or of what its buyer owns for good: the app's copy for it joined with its live pricing. */
 export interface ResolvedPack extends CreditPack {
   /** The pack as `getPricing` reads it. */
   offer: Pack
   name: string
   /** Its price, formatted. */
   price: string
-  /** The credits it grants, from its live benefit. */
+  /** The credits it grants, once. */
   credits?: number
+  /** The name of the plan its buyer holds for good, for a pack that sells one. */
+  planName?: string
+  /** The features its buyer owns for good, by the names people read: those of the plan it sells among them. */
+  features: string[]
+  /** The workspace has all it gives for good: nobody pays for it again. */
+  isOwned: boolean
+  /** Buying it ends the running subscription with the period paid for: it sells that plan for good, or a better one. */
+  endsSubscription: boolean
+  /** The pack the address names (`/pricing?pack=<key>`), as `<UpgradePrompt>` links to it. */
+  isRequested: boolean
   /** One credit's price, formatted, when the pack is compared. */
   perCredit?: string
   /** How many percent less per credit than the costliest pack on its meter. */
@@ -74,7 +86,10 @@ export interface PricingSlotContext {
   /** The table's state: the live pricing the cards are built from, the interval shown and the action running. */
   pricing: UsePricingTableReturn
   plans: ResolvedPlan[]
+  /** The packs of credits, bought as often as they are needed. */
   packs: ResolvedPack[]
+  /** The packs that sell a feature or a plan for good, bought once. */
+  lifetime: ResolvedPack[]
   currentPlan: ResolvedPlan | null
   /** The contact card's content, or `null` for none. */
   contact: PricingContact | null
@@ -137,9 +152,11 @@ export interface PricingTableSlots {
   'plan-action': (context: PricingSlotContext & { plan: ResolvedPlan }) => unknown
   /** The contact card after the plans. */
   'contact': (context: PricingSlotContext & { contact: PricingContact }) => unknown
+  /** Every pack that sells a feature or a plan for good. */
+  'lifetime': (context: PricingSlotContext) => unknown
   /** Every credit pack. */
   'packs': (context: PricingSlotContext) => unknown
-  /** A credit pack card. */
+  /** A pack card, of either kind. */
   'pack': (context: PricingSlotContext & { pack: ResolvedPack }) => unknown
   /** The button that opens the billing portal. */
   'portal': (context: PricingSlotContext) => unknown
@@ -154,7 +171,7 @@ export type PlanAction
   = | { kind: 'slot' }
     | { kind: 'sign-in', href: string, text: string }
     | { kind: 'none' }
-    | { kind: 'note', hook: 'plan-returns' | 'plan-scheduled', text: string }
+    | { kind: 'note', hook: 'plan-returns' | 'plan-scheduled' | 'plan-owned', text: string }
     | { kind: 'cancel' }
     | { kind: 'change', intent: string, idle: string, busy: string, target: PlanChangeTarget }
     | { kind: 'button', intent: string, idle: string, busy: string, run: () => unknown, trial?: boolean, unavailable?: boolean }
@@ -171,6 +188,8 @@ export interface PricingTableContext {
   nameId: (kind: 'plan' | 'pack' | 'contact', key: string) => string
   /** What a plan card's action area shows. */
   planAction: (plan: ResolvedPlan) => PlanAction
+  /** The sign-in page, coming back with this pack marked. */
+  packSignIn: (pack: ResolvedPack) => string
   /** `'7-day free trial'`: the length from the live product, the words from the labels. */
   trialText: (trial: PlanTrial) => string
   /** A plan price's promotion, in words: its terms and the regular price after it. */

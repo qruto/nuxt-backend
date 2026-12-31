@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 import type { BillingEvent } from '../../src/convex/billing/types/setup'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { signingSecret } from '../helpers/secrets'
-import { commerceSuite, json, stubApi, type FakeEvent } from './commerce-suite'
+import { commerceSuite, PACK_PRICES, json, stubApi, type FakeEvent } from './commerce-suite'
 
 // Billing on Polar end to end: the shared adapter flows (commerce-suite.ts)
 // against a fake of Polar's API, its webhooks signed to Standard Webhooks
@@ -15,7 +15,7 @@ import { commerceSuite, json, stubApi, type FakeEvent } from './commerce-suite'
 const fixture = vi.hoisted(() => ({
   billing: undefined as Billing | undefined,
   heard: [] as BillingEvent[],
-  ids: { 'pro': '0f3c7e1a-1d2b-4c5d-8e9f-a0b1c2d3e4f5', 'pro:year': '1a4d8f2b-2e3c-4d6e-9f0a-b1c2d3e4f5a6', 'basic:year': '2b5e9a3c-3f4d-4e7f-8a1b-c2d3e4f5a6b7', 'credits100': '3c6fab4d-4a5e-4f8a-9b2c-d3e4f5a6b7c8' },
+  ids: { 'pro': '0f3c7e1a-1d2b-4c5d-8e9f-a0b1c2d3e4f5', 'pro:year': '1a4d8f2b-2e3c-4d6e-9f0a-b1c2d3e4f5a6', 'basic:year': '2b5e9a3c-3f4d-4e7f-8a1b-c2d3e4f5a6b7', 'credits100': '3c6fab4d-4a5e-4f8a-9b2c-d3e4f5a6b7c8', 'export4k': '4d7abc5e-5b6f-4a9b-8c3d-e4f5a6b7c8d9', 'lifetime': '5e8bcd6f-6c7a-4bac-9d4e-f5a6b7c8d9ea' },
 }))
 
 // A paid order's steps, each made to throw once on the suite's word (commerce-suite.ts `tripwires`).
@@ -246,7 +246,7 @@ commerceSuite({
         items: [{ start_timestamp: subscription.current_period_start, end_timestamp: subscription.current_period_end }],
       }),
     }),
-    pack: (entityId, orderId, metadata = {}) => ({ type: 'order.paid', object: order(orderId, fixture.ids.credits100, 500, { customer: customer(entityId), metadata: { ...metadata, entity_id: entityId } }) }),
+    pack: (entityId, orderId, metadata = {}, pack = 'credits100') => ({ type: 'order.paid', object: order(orderId, fixture.ids[pack], PACK_PRICES[pack], { customer: customer(entityId), metadata: { ...metadata, entity_id: entityId } }) }),
     refund: (orderId, refundId) => ({ type: 'refund.created', object: { id: refundId, order_id: orderId, amount: 500, tax_amount: 0, currency: 'usd', status: 'succeeded', reason: 'customer_request', created_at: iso(Date.now()), modified_at: null } }),
     // A chargeback opened: Polar's own dispute object, versioned by its `modified_at`.
     dispute: orderId => ({ type: 'dispute.created', object: { id: `dsp_${orderId}`, order_id: orderId, payment_id: `pay_${orderId}`, amount: 500, tax_amount: 0, currency: 'usd', status: 'needs_response', resolved: false, closed: false, reason: 'fraudulent', evidence_due_by: iso(Date.now() + 7 * DAY), past_due: false, customer: { id: CUSTOMER }, case_id: null, created_at: iso(Date.now()), modified_at: null } }),

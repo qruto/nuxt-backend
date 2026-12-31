@@ -21,7 +21,7 @@ import { vBillingProvider, vEntitlementBenefit } from './schema.js'
  */
 
 /** The entity's entitlement row, made empty when it has none: a grant needs a row to land on. */
-async function entitlementRow(ctx: MutationCtx, userId: string): Promise<Doc<'billingEntitlements'>> {
+export async function entitlementRow(ctx: MutationCtx, userId: string): Promise<Doc<'billingEntitlements'>> {
   const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', userId)).unique()
   if (row) return row
   const id = await ctx.db.insert('billingEntitlements', { userId, activeProductIds: [], benefits: [], meters: [], updatedAt: Date.now() })
@@ -63,6 +63,9 @@ const PLAN_GRANTS_READ = 200
 
 /** The key prefix of a plan pass's months, as the app's credit cycle grants them: `pass:<giftId>:<month start>`. */
 const PASS_GRANT_PREFIX = 'pass:'
+
+/** The key prefix of the months of a plan bought for good, as the app's credit cycle grants them: `owned:<row id>:<since>:<month start>`. */
+const OWNED_GRANT_PREFIX = 'owned:'
 
 /**
  * Close the meter's open plan grants that do not roll over, each with what
@@ -226,6 +229,12 @@ const vGrantCredits = {
    */
   pass: v.optional(v.string()),
   /**
+   * A month of a plan bought for good: the owned pack (its row's id) the
+   * month is granted for. Read in this same transaction, so one refunded
+   * meanwhile grants nothing.
+   */
+  owned: v.optional(v.string()),
+  /**
    * Credits given back after a spend: as many as were spent since the
    * meter's last plan grant count as unspent again, so what came of the
    * plan's month ends with it, as it would have.
@@ -238,6 +247,13 @@ async function passRuns(ctx: MutationCtx, giftId: string, now: number): Promise<
   const id = ctx.db.normalizeId('billingGifts', giftId)
   const gift = id ? await ctx.db.get('billingGifts', id) : null
   return gift !== null && gift.passEndedAt === undefined && gift.passEndsAt !== undefined && gift.passEndsAt > now
+}
+
+/** Whether the pack a month is granted for is still owned. */
+async function isOwned(ctx: MutationCtx, ownedId: string): Promise<boolean> {
+  const id = ctx.db.normalizeId('billingOwnedPacks', ownedId)
+  const row = id ? await ctx.db.get('billingOwnedPacks', id) : null
+  return row !== null && row.endedAt === undefined
 }
 
 /** The stored order a grant is paid by: a yearly plan's month's, or the one named; `null` for none. */
@@ -555,9 +571,10 @@ async function awaitsCharge(ctx: MutationCtx, { subscriptionId, since, trialEnd 
   return paidBefore
 }
 
-/** Whether nothing pays for a month: its pass is over, or a yearly plan's period is not paid yet, or all that was paid for it was taken back. */
-async function isUnpaid(ctx: MutationCtx, { pass, paidBy }: GrantCreditsArgs, order: Doc<'billingOrders'> | null): Promise<boolean> {
+/** Whether nothing pays for a month: its pass is over, or the pack that holds the plan was refunded, or a yearly plan's period is not paid yet, or all that was paid for it was taken back. */
+async function isUnpaid(ctx: MutationCtx, { pass, owned, paidBy }: GrantCreditsArgs, order: Doc<'billingOrders'> | null): Promise<boolean> {
   if (pass !== undefined && !await passRuns(ctx, pass, Date.now())) return true
+  if (owned !== undefined && !await isOwned(ctx, owned)) return true
   if (paidBy === undefined) return false
   return order ? (await periodReversed(ctx, paidBy)).whole : await awaitsCharge(ctx, paidBy)
 }
@@ -959,6 +976,15 @@ export const lapsePass = mutation({
   },
 })
 
+/**
+ * Lapse the credits of a plan bought for good once its money went back:
+ * what is left of each month it granted (keyed `owned:<row>:`), rollover or
+ * not. A second call lapses nothing more.
+ */
+export async function lapseOwnedMonths(ctx: MutationCtx, entityId: string, ownedId: string): Promise<void> {
+  await lapseWhere(ctx, entityId, grant => grant.externalId.startsWith(`${OWNED_GRANT_PREFIX}${ownedId}:`), 'refunded')
+}
+
 /** The entity a grant under `externalId` went to, or `null` when none was made. */
 export const grantedTo = query({
   args: { externalId: v.string() },
@@ -984,6 +1010,7 @@ const ENTITY_ROWS: ReadonlyArray<(ctx: MutationCtx, entityId: string, count: num
   async (ctx, entityId, count) => dropRows(ctx, 'billingOrders', await ctx.db.query('billingOrders').withIndex('entityId_paidAt', q => q.eq('entityId', entityId)).take(count)),
   async (ctx, entityId, count) => dropRows(ctx, 'billingReversals', await ctx.db.query('billingReversals').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(count)),
   async (ctx, entityId, count) => dropRows(ctx, 'billingCreditGrants', await ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', entityId)).take(count)),
+  async (ctx, entityId, count) => dropRows(ctx, 'billingOwnedPacks', await ctx.db.query('billingOwnedPacks').withIndex('entityId_endedAt', q => q.eq('entityId', entityId)).take(count)),
   async (ctx, entityId, count) => dropRows(ctx, 'billingCheckouts', await ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', entityId)).take(count)),
   async (ctx, entityId, count) => dropRows(ctx, 'billingEffects', await ctx.db.query('billingEffects').withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).take(count)),
   // Last: a row for each spend, far more than of anything else.
@@ -992,7 +1019,7 @@ const ENTITY_ROWS: ReadonlyArray<(ctx: MutationCtx, entityId: string, count: num
 
 /**
  * Forget a billing entity's records here (an account's erasure): its
- * customers, subscriptions, orders, refunds, grants, usage, checkouts and
+ * customers, subscriptions, orders, refunds, grants, owned packs, usage, checkouts and
  * the outbox's effects. {@link FORGET_BATCH} rows at a time: what is left
  * goes in transactions of its own right after. The provider, the merchant of
  * record, keeps what tax law has it keep.

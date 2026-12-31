@@ -51,7 +51,7 @@ export interface UseGiftsReturn {
   error: ComputedRef<BackendError | null>
   /**
    * Buy a gift for someone else and open the purchaser's checkout, resolving
-   * with its URL: a credit pack by its catalog key, or a plan as a pass with
+   * with its URL: a pack by its catalog key, or a plan as a pass with
    * `months`. Rejects on failure, which `error` also holds.
    */
   send: (item: string, options: SendGiftOptions) => Promise<string>
@@ -75,7 +75,7 @@ export interface UseGiftsReturn {
 
 /**
  * Gifts, from both sides: what a person received, and what they sent. A gift
- * is a credit pack or a plan pass someone paid for on their own billing
+ * is a pack or a plan pass someone paid for on their own billing
  * account. The recipient claims it, which grants the credits or the plan to
  * a workspace they manage. Nothing is claimed without the recipient asking,
  * so show a "Receive" button, or the `gift` notice of `<BackendNotices>`.

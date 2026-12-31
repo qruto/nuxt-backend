@@ -97,13 +97,13 @@ function savingsOf(plan: Plan): number | undefined {
 /**
  * Compare the packs credit for credit: per meter and currency, each pack's
  * price per credit, how much less that is than the costliest one, and the
- * one cheapest. A pack with no single credit benefit, a $0 price or credits
- * that lapse is left out of the comparison.
+ * one cheapest. A pack with no credits, a $0 price, credits that lapse, or
+ * something sold for good beside them is left out of the comparison.
  */
 function comparePacks(packs: Pack[]): void {
   const groups = new Map<string, Pack[]>()
   for (const pack of packs) {
-    if (!pack.credits || pack.credits.units <= 0 || !pack.credits.rollover || pack.amount <= 0) continue
+    if (!pack.credits || pack.plan !== undefined || pack.featureKeys.length > 0 || pack.credits.units <= 0 || !pack.credits.rollover || pack.amount <= 0) continue
     pack.perCredit = pack.amount / pack.credits.units
     const group = `${pack.credits.meter ?? ''}\u0000${pack.currency}`
     groups.set(group, [...groups.get(group) ?? [], pack])
@@ -125,7 +125,9 @@ function packOf(productKey: string, row: ProductView, { meterNames, meterUnits, 
   const price = priceOf(row, currencies)
   if (row.archived || !price) return undefined
   const credits = creditsOf(row, { meterNames, meterUnits })
-  return { key: productKey, productId: row.id, name: row.name, description: row.description, ...price, ...(credits ? { credits } : {}), isBestValue: false, ...promotionOn(row, price, promotion, false) }
+  // What it sells for good: bought once, and owned from then on.
+  const forGood = { features: row.features.map(feature => feature.name), featureKeys: row.features.map(feature => feature.key), ...(row.plan === undefined ? {} : { plan: row.plan, covers: row.covers ?? [row.plan] }) }
+  return { key: productKey, productId: row.id, name: row.name, description: row.description, ...price, ...(credits ? { credits } : {}), ...forGood, isBestValue: false, ...promotionOn(row, price, promotion, false) }
 }
 
 /**

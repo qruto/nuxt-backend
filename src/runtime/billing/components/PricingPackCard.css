@@ -47,6 +47,37 @@
     color: var(--bk-accent);
   }
 
+  [data-pricing='pack'][data-requested] {
+    border-color: var(--bk-accent);
+  }
+
+  [data-pricing='pack-features'] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.2rem 0 0;
+    list-style: none;
+    font-size: 0.82rem;
+  }
+
+  [data-pricing='pack-feature']::before {
+    content: '✓ ';
+    color: var(--bk-accent);
+  }
+
+  [data-pricing='pack-action'][data-intent='sign-in'] {
+    text-align: center;
+    text-decoration: none;
+  }
+
+  [data-pricing='pack-owned'] {
+    margin-top: 0.4rem;
+    color: var(--bk-accent);
+    font-weight: 600;
+  }
+
+  [data-pricing='pack-once'],
+  [data-pricing='pack-ends-subscription'],
   [data-pricing='pack-credits'],
   [data-pricing='pack-per-credit'],
   [data-pricing='pack-blurb'] {

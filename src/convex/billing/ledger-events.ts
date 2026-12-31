@@ -14,6 +14,7 @@ import { createLedgerCycle, deliveryCatalogOf } from './ledger-cycle.js'
 import { adapterCall, type BillingAdapter } from './adapter.js'
 import { createLedgerMirror } from './ledger-mirror.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
+import { holdsForGood, ownedRows, ownsPack } from './owned.js'
 import { createPayers } from './payer.js'
 import { activityOf, type EffectHandler, type EffectHandlers, type PendingEffect, runEffects } from './pipeline/effects.js'
 import { namedEntity } from './pipeline/apply.js'
@@ -101,11 +102,11 @@ export interface LedgerEventKit {
   entitlements: Pick<BillingEntitlements, 'refreshEntitlements'>
   customers: Pick<BillingCustomers, 'recordTrial'>
   freePlan: BillingFreePlan
-  gifts: Pick<BillingGifts, 'ledgerOrderPaid' | 'ledgerOrderReversed' | 'ledgerRefundFailed' | 'passes'>
+  gifts: Pick<BillingGifts, 'ledgerOrderPaid' | 'ledgerOrderReversed' | 'ledgerRefundFailed' | 'passes' | 'owned'>
   lifecycle: Pick<BillingLifecycleOps, 'confirmConsent' | 'confirmPurchase' | 'remindRenewal' | 'softOptIn' | 'abandonCheckout'>
   referralOrders: RewardOrders
   hook: BillingEventHook | undefined
-  /** Refunds an order, for a second plan the package ends by itself. */
+  /** Refunds an order: a second plan's, which the package ends by itself, or a second payment for what is owned already. */
   refund: ReturnType<typeof createRefunds>['refund']
 }
 
@@ -136,7 +137,7 @@ const CLOCK_SKEW_MS = 5 * 60_000
 /** The outbox's runner, the route the provider delivers to, and the credit cycle, for one billing setup whose records the backend keeps. */
 export function createLedgerEvents(context: BillingContext, adapter: BillingAdapter, kit: LedgerEventKit) {
   const { components, recordEvent, reads, webhookLog, accessToken, freePlan, fn } = context
-  const { pipeline, records, ledger } = components.backend
+  const { pipeline, records, ledger, packs } = components.backend
   const payers = createPayers(context)
   const runnerReference = makeFunctionReference<'action', Record<string, never>>(RUN_BILLING_EFFECTS_FUNCTION)
   const catalog = deliveryCatalogOf(adapter, freePlan?.productId)
@@ -179,14 +180,22 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   const holdsAnother = async (ctx: RunWriteCtx, { entityId, subscriptionId }: PendingEffect): Promise<boolean> =>
     (await reads.ownSubscriptions(ctx, entityId)).some(other => other.id !== subscriptionId && other.productId !== freePlan?.productId && isHeld(other))
 
+  /** Whether the entity holds for good all that the subscription's plan gives. */
+  const ownedInstead = async (ctx: RunWriteCtx, { entityId, provider }: PendingEffect, { productId }: NonNullable<EffectRecords['subscription']>): Promise<boolean> => {
+    const plan = adapter.planAt(provider, productId)
+    return plan !== null && await holdsForGood(ctx, context, entityId, plan)
+  }
+
   /**
    * Whether an effect's news is not so: a late one's that is {@link OVERTAKEN},
    * or the end of a subscription whose entity has taken another since, which
    * must not be asked back. Where the app sells one plan, that end is no news
-   * however soon it is told: the provider's word of it came late.
+   * however soon it is told: the provider's word of it came late. Nor is the
+   * end of one whose plan the entity bought for good: it keeps the plan.
    */
   const overtaken = async (ctx: RunWriteCtx, effect: PendingEffect, subscription: EffectRecords['subscription']): Promise<boolean> => {
     if (!subscription) return false
+    if ((effect.kind === 'subscription.canceled' || effect.kind === 'subscription.ended') && await ownedInstead(ctx, effect, subscription)) return true
     if (effect.kind === 'subscription.ended') return (onePlan || isLate(effect)) && await holdsAnother(ctx, effect)
     return isLate(effect) && (OVERTAKEN[effect.kind]?.(subscription) ?? false)
   }
@@ -272,6 +281,12 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     return false
   }
 
+  /** An ended plan: the free one back, or with none to return to, a plan held for good granting its month again. */
+  const afterEnd = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    await kit.freePlan.restartAfterRevoke(ctx as QueueCtx, effect.entityId, effect.subscriptionId ?? '')
+    if (!freePlan) await cycle.wakeAt(ctx as QueueCtx, effect.entityId, Date.now())
+  }
+
   /** The plan as the records now hold it: the cache written again, a trial noted, a plan pass ended as kept by a paid plan, the yearly plan's monthly cycle started, the free plan back once a paid one ended. */
   const followSubscription = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
     await kit.entitlements.refreshEntitlements(ctx, effect.entityId)
@@ -281,10 +296,9 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       const subscription = (await reads.subscriptions(ctx, effect.entityId)).find(row => row.id === effect.subscriptionId)
       if (subscription) await cycle.wakeAt(ctx as QueueCtx, effect.entityId, (subscription.currentPeriodEnd ?? Date.now()) + 1000)
     }
-    if (effect.kind === 'subscription.ended') {
-      await kit.freePlan.restartAfterRevoke(ctx as QueueCtx, effect.entityId, effect.subscriptionId ?? '')
-      return
-    }
+    if (effect.kind === 'subscription.ended') return afterEnd(ctx, effect)
+    // From a checkout opened before its plan was bought for good: it ends with the period just paid for.
+    if (effect.kind === 'subscription.created') await kit.gifts.owned.endCovered(ctx, effect.entityId)
     if (['subscription.created', 'subscription.activated', 'subscription.renewed', 'subscription.plan_changed', 'subscription.recovered', 'subscription.resumed'].includes(effect.kind) && typeof effect.data.productId === 'string') {
       // A paid plan the entity took while it held a pass, active and paid (a trial is neither): the pass is over, the plan kept.
       if (effect.kind !== 'subscription.renewed') await kit.gifts.passes.paidPlanStarted(ctx, effect.entityId, { id: effect.subscriptionId ?? null, productId: effect.data.productId })
@@ -310,6 +324,9 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     const { order, subscription } = await recordsOf(ctx, effect)
     if (order && !subscription?.extra) await step(ctx, order)
   }
+
+  /** The pack that sells for good an order paid for, by its catalog key: none for any other order. */
+  const packOwnedBy = (order: Pick<OrderRecord, 'productId'>): string | undefined => catalog.owned.find(({ productId }) => productId === order.productId)?.pack
 
   // A paid order's steps, each noted once it is through, so a retry after one failed runs none of them twice.
   /** Its checkout's consent proof confirmed. */
@@ -340,7 +357,34 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       for (const credit of catalog.credits.filter(entry => entry.productId === order.productId && entry.source === 'pack')) {
         await ctx.runMutation(ledger.grantCredits, { userId: order.entityId, meterId: credit.meterId, amount: credit.units, externalId: `order:${order.provider}:${order.orderId}:${credit.meterId}`, source: 'pack', rollover: credit.rollover, provider: order.provider, orderId: order.orderId })
       }
+      const forGood = packOwnedBy(order)
+      if (forGood !== undefined) await ctx.runMutation(packs.own, { entityId: order.entityId, pack: forGood, at: order.paidAt, provider: order.provider, orderId: order.orderId })
     })
+  })
+
+  /**
+   * A pack that sells for good, paid: what follows the plan it holds
+   * (`owned.settle`), once. Paid for twice, from two checkouts opened before
+   * either was paid, the second payment goes back whole: its delivery takes
+   * that purchase away and leaves the first. Tried again until the provider
+   * took it.
+   */
+  const settlePurchase = withOrder(async (ctx, order) => {
+    if (packOwnedBy(order) === undefined) return
+    const rows = await ownedRows(ctx, context, order.entityId)
+    const at = rows.findIndex(row => row.orderId === order.orderId && row.provider === order.provider)
+    // A gift's, or refunded before this ran.
+    if (at === -1) return
+    if (!ownsPack(adapter.catalog, rows.slice(0, at), rows[at]!.pack)) return kit.gifts.owned.settle(ctx, order.entityId)
+    if (order.refundedAmount >= order.amount) return
+    logBackend('warn', 'billing.owned_twice', `Order ${order.orderId} of billing entity ${order.entityId} paid for a pack it owns already, from a checkout opened before the first one was paid. It is refunded.`)
+    const made = await kit.refund(ctx, { orderId: order.orderId, reason: 'duplicate' })
+    if (made.status === 'failed') throw backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] The refund of order ${order.orderId}, a second payment for a pack owned already, failed at ${order.provider}.`)
+  })
+
+  /** A refund, a dispute or the failure of either, of a pack that sells for good: the records hold it over, or give it back, and the plan and its credits follow. */
+  const followOwned = withOrder(async (ctx, order) => {
+    if (packOwnedBy(order) !== undefined) await kit.gifts.owned.settle(ctx, order.entityId)
   })
 
   /** A refund or a dispute: the referral it holds voided, the gift it bought void before its claim, but for a dispute still open, which may be won: its gift waits (`startClaim`, `reservePass`). Late, nothing for an order that counts as paid again (the refund failed, the dispute was won). */
@@ -380,17 +424,18 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   const handlersOf = (ctx: RunWriteCtx): EffectHandlers => {
     const bind = (handler: (ctx: RunWriteCtx, effect: PendingEffect) => Promise<void>): EffectHandler => effect => handler(ctx, effect)
     const subscription = { plan: bind(settleSubscription) }
-    const reversal = { reversal: bind(followReversal) }
+    const reversal = { reversal: bind(followReversal), owned: bind(followOwned) }
     return {
       'subscription.created': { ...subscription, reminder: bind(remindRenewal), extra: bind(noteExtra) },
       'subscription.renewed': { ...subscription, reminder: bind(remindRenewal) },
       ...Object.fromEntries(['activated', 'plan_changed', 'past_due', 'recovered', 'paused', 'resumed', 'canceled', 'uncanceled', 'change_scheduled', 'change_canceled', 'ended'].map(kind => [`subscription.${kind}`, subscription])),
-      'order.paid': { credits: bind(startPaidPeriod), consent: bind(confirmConsent), confirmation: bind(confirmPurchase), optIn: bind(softOptIn), referral: bind(holdReferral), gift: bind(fulfilGift), refund: bind(refundExtra), extra: bind(noteExtra) },
-      'order.named': { confirmation: bind(confirmPurchase) },
+      'order.paid': { credits: bind(startPaidPeriod), consent: bind(confirmConsent), confirmation: bind(confirmPurchase), optIn: bind(softOptIn), referral: bind(holdReferral), gift: bind(fulfilGift), owned: bind(settlePurchase), refund: bind(refundExtra), extra: bind(noteExtra) },
+      'order.named': { confirmation: bind(confirmPurchase), owned: bind(settlePurchase) },
       'order.refunded': reversal,
       'order.disputed': reversal,
       'order.dispute_lost': reversal,
-      'order.refund_failed': { refundFailed: bind(noteRefundFailed) },
+      'order.dispute_won': { owned: bind(followOwned) },
+      'order.refund_failed': { refundFailed: bind(noteRefundFailed), owned: bind(followOwned) },
       'checkout.abandoned': { abandoned: bind(abandonCheckout) },
       '*': { activity: bind(recordActivity), hook: bind(callHook) },
     }

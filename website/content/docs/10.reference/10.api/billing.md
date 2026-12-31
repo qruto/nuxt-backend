@@ -104,16 +104,21 @@ interface CatalogPlan {
 
 ### CatalogPack
 
-A one-time credit pack.
+What is paid for once.
 
 ```ts
 interface CatalogPack {
   name: string
   description?: string
   price: number | CatalogPackPrices // Price in cents, in the catalog's Catalog.currency
-  credits: CatalogCreditGrant // Credits granted once at purchase
+  credits?: CatalogCreditGrant // Credits granted once at purchase
+  // Feature keys the buyer owns from then on, whatever plan they are on: `features:
+  // ['export_4k']`
+  features?: string[]
+  plan?: string // The key of a paid plan the buyer holds for good
   taxBehavior?: CatalogTaxBehavior // Tax treatment of the price
   customFields?: string[] // Checkout field keys to collect
+  retired?: boolean // Take the pack off sale
 }
 ```
 
@@ -205,7 +210,7 @@ interface BillingCapabilities {
   catalog: boolean // Whether `catalog.upsert` and `catalog.archive` are implemented
   // Whether one product can be priced in several currencies and the checkout can pick one
   currencies: boolean
-  gifts: boolean // Whether a credit pack or a plan pass can be sold as a gift
+  gifts: boolean // Whether a pack or a plan pass can be sold as a gift
   prefillName: boolean // Whether the checkout takes the buyer's name to prefill beside the email
   erasure: boolean // Whether `customers.delete` exists
   replay: boolean // Whether the provider's API sends a webhook delivery again
@@ -707,6 +712,7 @@ type Withdrawal = { startedAt: number, endsAt: number } & ({
   kind: 'pack'
   orderId: string
   pack: string | null
+  lifetime?: true
   credits: { total: number, unused: number }
   refund: number | null
   currency: string
@@ -949,6 +955,7 @@ interface Entitlements {
   customerId: string | null
   activeProductIds: string[]
   benefits: EntitlementBenefit[]
+  owned: string[] // The catalog keys of the packs it owns for good
   meters: EntitlementMeter[]
 }
 ```
@@ -1146,7 +1153,7 @@ Uses [`CatalogInterval`](#cataloginterval), [`Price`](#price).
 
 ### Pack
 
-A credit pack as a pricing page shows it.
+What a pricing page shows of a pack.
 
 ```ts
 interface Pack {
@@ -1157,6 +1164,11 @@ interface Pack {
   amount: number
   currency: string
   credits?: PricedCredits
+  // The names of the features its buyer owns from then on, those of the `plan` it sells first
+  features: string[]
+  featureKeys: string[] // The catalog keys of those features
+  plan?: string // The catalog key of the plan its buyer holds for good
+  covers?: string[] // Beside `plan`: the plans its buyer need not pay for any more
   perCredit?: number // What one credit costs, in the currency's smallest unit
   // How many percent less per credit than the costliest pack on the same meter and currency,
   // rounded down
@@ -1251,6 +1263,7 @@ interface Subscription {
   pendingChange: PlanChange | null // The plan change scheduled for a later date
   free?: true // The catalog's free plan
   pass?: PlanPass // A plan pass, read as the plan it holds
+  owned?: OwnedPack // A plan held for good, read as the plan
 }
 ```
 
@@ -1299,9 +1312,13 @@ interface Billing {
   saveOffers: boolean // The cancel flow has a save offer for some reason
   softOptIn: boolean // A paid checkout joins email topics with `softOptIn`
   plan: string | null // The current plan's catalog key
-  subscription: Subscription | null // The current subscription, a plan pass read as one
+  // The current subscription, a plan pass or a plan held for good read as one
+  subscription: Subscription | null
   subscriptions: Subscription[] // Every live subscription
   pass: PlanPass | null // The plan pass the entity holds, `null` for none
+  owned: OwnedPack[] // The packs it owns for good, a feature or a plan each, the first one first
+  // The plans and packs that would give it nothing it does not own for good
+  covered: { plans: string[], packs: string[] }
   // The paid plan the entity still has at a former provider, `null` for none
   former: FormerPlan | null
   credits: CreditBalance[]

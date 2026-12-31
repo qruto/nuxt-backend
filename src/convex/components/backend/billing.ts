@@ -123,6 +123,7 @@ export const getByUser = query({
       customerId: v.union(v.string(), v.null()),
       activeProductIds: v.array(v.string()),
       benefits: v.array(vEntitlementBenefit),
+      owned: v.array(v.string()),
       meters: v.array(vEntitlementMeter),
     }),
     v.null(),
@@ -134,6 +135,7 @@ export const getByUser = query({
       customerId: row.customerId ?? null,
       activeProductIds: row.activeProductIds,
       benefits: row.benefits,
+      owned: row.owned ?? [],
       meters: row.meters,
     }
   },

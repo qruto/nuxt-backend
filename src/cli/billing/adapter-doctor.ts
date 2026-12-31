@@ -57,12 +57,12 @@ export async function polarIdFindings(rootDir: string, environment: 'sandbox' | 
   return [finding('billing-adapter-ids', 'fail', `billing.generated.ts names ${misshapen.join(', ')} for Polar in ${environment}: Polar takes ${ID_SHAPE.polar.what}, so their checkout fails.`, `Run \`npx nuxt-backend billing sync${environment === 'production' ? ' --prod' : ''}\` with BILLING_PROVIDER unset (Polar): it writes Polar's own ids.`)]
 }
 
-/** The catalog keys an adapter provider needs an id for: every price of a paid plan still sold, and every pack. */
+/** The catalog keys an adapter provider needs an id for: every price of a paid plan and every pack still sold. */
 export function adapterProductKeys(catalog: Catalog): string[] {
   const plans = Object.entries(catalog.plans ?? {})
     .filter(([, plan]) => !plan.retired && !isFreePlan(plan))
     .flatMap(([key, plan]) => pricedIntervals(plan).map(interval => planProductKey(key, interval)))
-  return [...plans, ...Object.keys(catalog.packs ?? {})]
+  return [...plans, ...Object.entries(catalog.packs ?? {}).filter(([, pack]) => !pack.retired).map(([key]) => key)]
 }
 
 /** What a provider's key looks like: Dodo's have no shape of their own. */

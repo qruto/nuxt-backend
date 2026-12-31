@@ -13,6 +13,7 @@ import { diagnostics } from '../../core/utils/diagnostics'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { askedInterval, promotionRuns, usePageClock } from '../utils/pricing-bindings'
 import { pricingStructuredData } from '../utils/pricing-seo'
+import { isLifetimePack } from '../utils/lifetime-pack'
 
 export type { PricedCredits, PricedOffer, Pack, Plan, Price, PricedPromotion, PricedTrial, Pricing } from '../../../convex/billing/types/records.js'
 
@@ -60,7 +61,7 @@ export interface UsePricingReturn {
    * subscribers still see their card): `undefined` until the pricing loads.
    */
   plans: ComputedRef<Plan[] | undefined>
-  /** The credit packs on sale, in catalog order: `undefined` until the pricing loads. */
+  /** The packs on sale, in catalog order: `undefined` until the pricing loads. */
   packs: ComputedRef<Pack[] | undefined>
   /**
    * The intervals a plan on sale is priced at by a price that still sells,
@@ -136,7 +137,8 @@ export interface UsePricingReturn {
   error: ComputedRef<BackendError | null>
   /**
    * The pack to offer someone short of `units` credits: the smallest that
-   * covers them, else the largest there is — on `meter` when one is named.
+   * covers them, else the largest there is — on `meter` when one is named,
+   * and never one bought once for a feature or a plan.
    * `undefined` while the pricing loads, or with no pack on that meter.
    * What an `insufficient_credits` refusal's call to action preselects
    * (`need - balance`), and the low-credits notice too.
@@ -164,10 +166,10 @@ export interface UsePricingReturn {
   setInterval: (interval: PricingInterval) => void
 }
 
-/** The smallest pack whose credits cover `units`, else the largest; packs without credits never. */
+/** The smallest pack whose credits cover `units`, else the largest; never one without credits, or one bought once for what it gives for good. */
 function smallestCovering(packs: Pack[], units: number, meter?: string): Pack | undefined {
   const candidates = packs
-    .filter(pack => pack.credits && (meter === undefined || pack.credits.meter === meter))
+    .filter(pack => pack.credits && !isLifetimePack(pack) && (meter === undefined || pack.credits.meter === meter))
     .sort((a, b) => a.credits!.units - b.credits!.units || a.amount - b.amount)
   return candidates.find(pack => pack.credits!.units >= units) ?? candidates.at(-1)
 }
@@ -191,7 +193,7 @@ function useDetectedCurrency() {
 }
 
 /**
- * The app's plans and credit packs, with their live prices, as a pricing
+ * The app's plans and packs, with their live prices, as a pricing
  * page shows them. A plan has its monthly and yearly price, what a year
  * saves, its trial and the credits it grants per cycle. A pack has its price
  * per credit, and which one is the best value. They are read through

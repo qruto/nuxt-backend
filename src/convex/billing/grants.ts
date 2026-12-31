@@ -10,9 +10,16 @@ import { MANAGED_BY } from './providers/provider.js'
 /** The prefix of an id the app made rather than the provider: the free plan's product, a catalog benefit. */
 export const LOCAL_ID_PREFIX = 'local:'
 
+/** What a pack bought for good is held as, by its catalog key: the app's own id, as no price, product or provider change may take it away. */
+export function ownedProductId(pack: string): string {
+  return `${LOCAL_ID_PREFIX}pack:${pack}`
+}
+
 /** What an entity holds, as the entitlement cache keeps it. */
 interface HeldGrants<Cached extends FeatureBenefit> {
   activeProductIds: readonly string[]
+  /** The keys of the packs it owns: a feature or a plan bought for good. */
+  owned?: readonly string[]
   benefits: readonly Cached[]
 }
 
@@ -22,8 +29,8 @@ const fromCatalog = ({ benefitId, metadata }: FeatureBenefit): boolean =>
 
 /**
  * The benefits an entity has now: what the catalog says each plan it holds
- * gives (`sold`, by product id), then the cached ones no plan in the catalog
- * accounts for. Those are a benefit that is not the catalog's, kept always,
+ * and each pack it owns gives (`sold`, by product id), then the cached ones
+ * nothing in the catalog accounts for. Those are a benefit that is not the catalog's, kept always,
  * and one of a plan the catalog no longer has, kept as it was cached.
  */
 export function currentGrants<Cached extends FeatureBenefit, Sold extends FeatureBenefit>(
@@ -32,12 +39,13 @@ export function currentGrants<Cached extends FeatureBenefit, Sold extends Featur
 ): Array<Cached | Sold> {
   if (!held) return []
   const granted = new Map<string, Sold>()
-  for (const productId of held.activeProductIds) {
+  const productIds = [...held.activeProductIds, ...(held.owned ?? []).map(ownedProductId)]
+  for (const productId of productIds) {
     for (const benefit of sold.get(productId) ?? []) if (!granted.has(benefit.benefitId)) granted.set(benefit.benefitId, benefit)
   }
   const keys = new Set([...granted.values()].map(featureKeyOf))
   // With every plan in the catalog, a catalog benefit none of them gives is one a plan dropped.
-  const accounted = held.activeProductIds.length > 0 && held.activeProductIds.every(productId => sold.has(productId))
+  const accounted = productIds.length > 0 && productIds.every(productId => sold.has(productId))
   const kept = held.benefits.filter(benefit => !fromCatalog(benefit) || !(accounted || keys.has(featureKeyOf(benefit))))
   return [...granted.values(), ...kept]
 }
