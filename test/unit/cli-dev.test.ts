@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -7,7 +8,7 @@ import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runConvex, spawnConvex } from '#hub/convex-cli'
 import { main } from '../../src/cli/main'
-import { adoptBackendDevScript, backendDevScript, devScriptFinding, devSiteUrl, nuxtDevCommand, runDev, shellQuote, splitDevArgs, type DevSteps } from '../../src/cli/dev'
+import { adoptBackendDevScript, backendDevScript, devScriptFinding, devSiteUrl, nuxtDevCommand, runDev, shellQuote, splitDevArgs, startCommand, type DevSteps } from '../../src/cli/dev'
 import { isEnvProvisioned, markEnvProvisioned, type EnvPushRunResult } from '../../src/env-push'
 
 // A self-hosted backend is asked for its BACKEND_ENVIRONMENT; nothing else here reaches the Convex CLI.
@@ -81,7 +82,7 @@ describe('runDev', () => {
     const { steps, convexCalls } = recordingSteps()
 
     expect(await runDev(rootDir, [], steps)).toBe(0)
-    expect(convexCalls.map(call => call.args)).toEqual([['dev', '--start', 'nuxt dev']])
+    expect(convexCalls.map(call => call.args)).toEqual([['dev', '--start', startCommand([])]])
     expect(steps.envPush).not.toHaveBeenCalled()
   })
 
@@ -92,7 +93,7 @@ describe('runDev', () => {
     expect(await runDev(rootDir, ['--port', '3001'], steps)).toBe(0)
     expect(convexCalls.map(call => call.args)).toEqual([
       ['dev', '--once', '--typecheck', 'disable'],
-      ['dev', '--start', 'nuxt dev --port 3001'],
+      ['dev', '--start', startCommand(['--port', '3001'])],
     ])
     expect(steps.envPush).toHaveBeenCalledOnce()
     expect(isEnvProvisioned(rootDir, 'dev:brave-fox-123')).toBe(true)
@@ -148,7 +149,7 @@ describe('runDev', () => {
     const { steps, convexCalls, lines } = recordingSteps({ onOnce: () => configureDeployment('dev:brave-fox-123'), envPush: vi.fn(async () => failed) })
 
     expect(await runDev(rootDir, [], steps)).toBe(0)
-    expect(convexCalls.at(-1)?.args).toEqual(['dev', '--start', 'nuxt dev'])
+    expect(convexCalls.at(-1)?.args).toEqual(['dev', '--start', startCommand([])])
     expect(lines).toContain('env push: EMAIL_API_KEY failed — offline')
     expect(isEnvProvisioned(rootDir, 'dev:brave-fox-123')).toBe(false)
   })
@@ -181,7 +182,7 @@ describe('runDev', () => {
 
     const next = recordingSteps()
     expect(await runDev(rootDir, [], next.steps)).toBe(0)
-    expect(next.convexCalls.map(call => call.args)).toEqual([['dev', '--start', 'nuxt dev']])
+    expect(next.convexCalls.map(call => call.args)).toEqual([['dev', '--start', startCommand([])]])
   })
 
   it('says that the variables could not be read on a deployment the app already had, and starts', async () => {
@@ -190,7 +191,7 @@ describe('runDev', () => {
     const { steps, convexCalls, lines } = recordingSteps({ envPush: vi.fn(async () => null) })
 
     expect(await runDev(rootDir, [], steps)).toBe(0)
-    expect(convexCalls.at(-1)?.args).toEqual(['dev', '--start', 'nuxt dev'])
+    expect(convexCalls.at(-1)?.args).toEqual(['dev', '--start', startCommand([])])
     expect(lines).toContain('env push failed: the variables dev:brave-fox-123 holds could not be read.')
     expect(lines.at(-1)).toContain('npx nuxt-backend env push')
   })
@@ -248,7 +249,7 @@ describe('runDev', () => {
 
     expect(await runDev(rootDir, [], steps)).toBe(0)
     expect(await runDev(rootDir, [], steps)).toBe(0)
-    expect(convexCalls.map(call => call.args)).toEqual([['dev', '--start', 'nuxt dev'], ['dev', '--start', 'nuxt dev']])
+    expect(convexCalls.map(call => call.args)).toEqual([['dev', '--start', startCommand([])], ['dev', '--start', startCommand([])]])
     expect(steps.envPush).toHaveBeenCalledOnce()
     expect(isEnvProvisioned(rootDir, name)).toBe(true)
   })
@@ -271,7 +272,7 @@ describe('runDev', () => {
 
     await runCommand(main, { rawArgs: ['dev', '--cwd', rootDir] })
     expect(process.exitCode).toBe(0)
-    expect(vi.mocked(spawnConvex).mock.calls.map(([, args]) => args)).toEqual([['dev', '--start', 'nuxt dev']])
+    expect(vi.mocked(spawnConvex).mock.calls.map(([, args]) => args)).toEqual([['dev', '--start', startCommand([])]])
     process.exitCode = undefined
   })
 
@@ -315,7 +316,7 @@ describe('--anonymous', () => {
     expect(await runDev(rootDir, [], steps, { anonymous: true })).toBe(0)
     expect(convexCalls.map(call => call.args)).toEqual([
       ['dev', '--once', '--typecheck', 'disable'],
-      ['dev', '--start', 'nuxt dev'],
+      ['dev', '--start', startCommand([])],
     ])
     expect(convexCalls.every(call => call.env.CONVEX_AGENT_MODE === 'anonymous')).toBe(true)
     expect(lines[0]).toContain('account-free local')
@@ -396,7 +397,7 @@ describe('--anonymous', () => {
     const { steps, convexCalls, lines } = recordingSteps()
 
     expect(await runDev(rootDir, [], steps, { anonymous: true })).toBe(0)
-    expect(convexCalls.map(call => call.args)).toEqual([['dev', '--start', 'nuxt dev']])
+    expect(convexCalls.map(call => call.args)).toEqual([['dev', '--start', startCommand([])]])
     expect(lines[0]).toContain(`${where} already names dev:brave-fox-123`)
   })
 })
@@ -405,7 +406,7 @@ describe('--anonymous', () => {
 describe('a local deployment set up again under the same name', () => {
   const NAME = 'anonymous:anonymous-agent'
   const SET_UP = ['dev', '--once', '--typecheck', 'disable']
-  const START = ['dev', '--start', 'nuxt dev']
+  const START = ['dev', '--start', startCommand([])]
 
   beforeEach(() => {
     mkdirSync(join(rootDir, 'backend'))
@@ -494,6 +495,58 @@ describe('arguments', () => {
     expect(shellQuote('my app')).toBe('"my app"')
     expect(shellQuote('$HOME')).toBe('"\\$HOME"')
     expect(nuxtDevCommand(['--dotenv', '.env.local', 'two words'])).toBe('nuxt dev --dotenv .env.local "two words"')
+  })
+})
+
+// Nuxt takes the terminal's keys, so a Ctrl-C or a `q` ends Nuxt alone, with
+// exit code 0, and `convex dev --start` goes on after a command that exits 0.
+// The command is run here as Convex runs it: by a shell, in a group of its own.
+describe('the end of Nuxt', () => {
+  /** What a stand-in for Convex saw: the signals it got, and how its command ended. */
+  interface Seen { signals: string[], code: number | null, signal: string | null }
+
+  /** Run the start command under a stand-in for Convex, with `nuxt` a script of `body`; `stop` has Convex pass a SIGINT on, as after a Ctrl-C that reaches it. */
+  function underConvex(body: string, { stop = false } = {}): Seen {
+    const bin = join(rootDir, 'node_modules/.bin')
+    mkdirSync(bin, { recursive: true })
+    writeFileSync(join(bin, 'nuxt.mjs'), body)
+    writeFileSync(join(bin, 'nuxt'), `#!/bin/sh\nexec "${process.execPath}" "${join(bin, 'nuxt.mjs')}" "$@"\n`, { mode: 0o755 })
+    writeFileSync(join(bin, 'nuxt.cmd'), `@"${process.execPath}" "${join(bin, 'nuxt.mjs')}" %*\r\n`)
+    writeFileSync(join(rootDir, 'convex.mjs'), `
+      import { spawn } from 'node:child_process'
+      const signals = []
+      process.on('SIGINT', () => signals.push('SIGINT'))
+      const child = spawn(${JSON.stringify(startCommand([]))}, [], { shell: true, stdio: ['ignore', 'pipe', 'inherit'], detached: process.platform !== 'win32' })
+      child.stdout.once('data', () => { if (${stop}) process.kill(-child.pid, 'SIGINT') })
+      // A moment for a signal that comes with the command's end.
+      child.on('exit', (code, signal) => setTimeout(() => console.log(JSON.stringify({ signals, code, signal })), 300))
+    `)
+    const run = spawnSync(process.execPath, [join(rootDir, 'convex.mjs')], { cwd: rootDir, encoding: 'utf8', env: { ...process.env, PATH: [bin, process.env.PATH].join(delimiter) }, timeout: 20_000 })
+    return JSON.parse(run.stdout) as Seen
+  }
+
+  const onWindows = process.platform === 'win32'
+
+  it('asks Convex to stop when Nuxt was quit from the terminal', () => {
+    expect(underConvex(`console.log('ready')`)).toEqual(onWindows ? { signals: [], code: 130, signal: null } : { signals: ['SIGINT'], code: 0, signal: null })
+  })
+
+  it('leaves a Nuxt that failed to Convex, with its exit code', () => {
+    expect(underConvex(`process.exit(3)`)).toEqual({ signals: [], code: 3, signal: null })
+  })
+
+  it.skipIf(onWindows)('sends no second signal when the stop came through Convex: that would cut its cleanup short', () => {
+    const quits = `process.on('SIGINT', () => setTimeout(() => process.exit(0), 100)); setInterval(() => {}, 1000); console.log('ready')`
+    expect(underConvex(quits, { stop: true })).toEqual({ signals: [], code: 0, signal: null })
+  })
+
+  it('ends the command well after a stop, and passes a failure of Convex on', async () => {
+    mkdirSync(join(rootDir, 'backend'))
+    configureDeployment('dev:brave-fox-123')
+    markEnvProvisioned(rootDir, 'dev:brave-fox-123')
+    for (const [ended, code] of [[130, 0], [0, 0], [1, 1]] as const) {
+      expect(await runDev(rootDir, [], recordingSteps({ convex: async () => ended }).steps)).toBe(code)
+    }
   })
 })
 

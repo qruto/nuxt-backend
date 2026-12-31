@@ -17,7 +17,8 @@
  * 3. `env push` on a dev deployment not yet provisioned (the same engine and
  *    marker as the module's dev-startup auto-provision);
  * 4. `convex dev --start "nuxt dev …"`: the first push now succeeds, codegen
- *    runs before Nuxt starts, and Convex owns the Nuxt process.
+ *    runs before Nuxt starts, and Convex owns the Nuxt process. Nuxt ending
+ *    ends Convex too (`startCommand`).
  *
  * `--anonymous` runs both Convex steps with `CONVEX_AGENT_MODE=anonymous` in
  * their env, so step 2 creates an account-free local deployment without a
@@ -60,6 +61,21 @@ export function shellQuote(arg: string): string {
 /** `nuxt dev` with the arguments this command was given, as one command line. */
 export function nuxtDevCommand(args: readonly string[]): string {
   return ['nuxt', 'dev', ...args].map(shellQuote).join(' ')
+}
+
+/**
+ * What `convex dev --start` runs: Nuxt, and then the end of Convex. Nuxt reads
+ * the terminal's keys itself, so a Ctrl-C or a `q` there ends Nuxt alone, with
+ * exit code 0. Convex takes that for a task that is done and goes on, with its
+ * local backend. The shell it started therefore asks it to stop, by the signal
+ * Convex cleans up on. A stop that came through Convex sets the trap off
+ * instead: a second signal would cut its cleanup short. Windows has no such
+ * signal: a failing command is what ends Convex there. A Nuxt that fails still
+ * fails the command by itself.
+ */
+export function startCommand(args: readonly string[], platform: NodeJS.Platform = process.platform): string {
+  const nuxt = nuxtDevCommand(args)
+  return platform === 'win32' ? `${nuxt} && exit ${INTERRUPTED}` : `trap 'exit 0' INT TERM; ${nuxt} && kill -INT $PPID`
 }
 
 /** Split this command's own `--cwd` and `--anonymous` off the raw arguments; the rest go to `nuxt dev`. */
@@ -334,7 +350,9 @@ export async function runDev(rootDir: string, nuxtArgs: readonly string[], steps
     steps.log(`Starting on what ${deployment} holds already. If Nuxt doesn't start, AUTH_SECRET or SITE_URL is missing there: run \`npx nuxt-backend env push\`.`)
   }
   const stopWatching = watchManagedFiles(rootDir, steps.log)
-  return steps.convex(['dev', '--start', nuxtDevCommand(nuxtArgs)], env).finally(stopWatching)
+  const code = await steps.convex(['dev', '--start', startCommand(nuxtArgs)], env).finally(stopWatching)
+  // Someone asked for the stop, by a key or a signal: that is how this command ends well.
+  return code === INTERRUPTED ? 0 : code
 }
 
 export const dev = withContract('dev', {
