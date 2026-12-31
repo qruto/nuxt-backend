@@ -212,6 +212,7 @@ describe('billing sync — promotions', () => {
     ['months that are no whole years on a yearly price', { ...launch, products: { plans: ['pro'] } }, /lasts 3 months and applies to a yearly price/],
     ['a plan the catalog does not declare', { ...launch, products: { plans: ['gold'] } }, /names plan 'gold'/],
     ['the free plan', { ...launch, duration: 'once' as const, products: { plans: ['free'] } }, /names the free plan/],
+    ['a pack the catalog does not declare', { ...launch, duration: 'once' as const, products: { packs: ['gold'] } }, /names pack 'gold', which the catalog does not declare/],
     ['no products', { ...launch, products: {} }, /applies to nothing/],
     ['a code that is no code', { ...launch, code: 'LAUNCH-20' }, /3 to 64 letters and digits/],
     ['both kinds of amount', { ...launch, amountOff: 500 } as unknown as CatalogDiscount, /one of `percentOff` and `amountOff`/],
@@ -219,6 +220,12 @@ describe('billing sync — promotions', () => {
     ['an end before its start', { ...launch, startsAt: '2099-12-31T00:00:00Z', endsAt: '2099-01-01T00:00:00Z' }, /ends before it starts/],
   ])('refuses %s before the provider hears of anything', async (_, discount, message) => {
     await expect(sync(catalog({ launch: discount }))).rejects.toThrow(message)
+    expect(fake.state.products).toEqual({})
+  })
+
+  it('refuses a discount on a retired pack, which sells to nobody new', async () => {
+    const packs = { export4k: { name: 'Export in 4K', price: 900, features: ['export_4k'], retired: true } }
+    await expect(sync(catalog({ launch: { ...launch, duration: 'once', products: { packs: ['export4k'] } } }, { packs, features: { export_4k: { description: 'Export in 4K' } } }))).rejects.toThrow(/names pack 'export4k', which is retired/)
     expect(fake.state.products).toEqual({})
   })
 
