@@ -6,40 +6,51 @@
 @layer theme, base, reset, nuxt-backend;
 
 @layer base {
-  /* Depth. The light comes from above: what you press or read stands up from
-     the page, with a lit top edge and a shadow under it, and what you fill in
-     or what holds something is cut into it, with the shadow inside. */
+  /* Depth. The light comes from above, and every edge is a crisp line of it:
+     what you press or read stands up from the page, lit along its top and dark
+     at its foot, and what you fill in or what holds something is cut into it. */
   :root {
     color-scheme: light dark;
     font-family: system-ui, sans-serif;
-    --page: light-dark(#edf1ee, #131715);
-    --ink: light-dark(#15201a, #e8efea);
-    --raised: light-dark(#ffffff, #1f2521);
-    --well: light-dark(#e2e8e4, #0c0f0d);
-    --lit: light-dark(#ffffff, rgb(255 255 255 / 0.12));
-    --shade: light-dark(rgb(16 48 32 / 0.16), rgb(0 0 0 / 0.55));
-    --lit-key: light-dark(rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.12));
-    --card-shadow: inset 0 1px 0 var(--lit), 0 1px 1px var(--shade), 0 8px 16px -8px var(--shade);
-    /* A flat face, rounded by the shadow along its foot: a contrast checker can't read text on a gradient. */
-    --key-face: light-dark(#fbfdfc, #2f3732);
-    --key-foot: inset 0 -8px 8px -8px var(--shade);
-    --key-shadow: inset 0 1px 0 var(--lit-key), var(--key-foot), 0 1px 1px var(--shade), 0 2px 4px -1px var(--shade);
-    --pressed-shadow: inset 0 2px 3px var(--shade);
-    --well-shadow: inset 0 2px 4px var(--shade), 0 1px 0 var(--lit);
+    --page: light-dark(#f3f9f5, #101512);
+    --ink: light-dark(#12331f, #dbe2dd);
+    --raised: light-dark(#ffffff, #181e1b);
+    --well: light-dark(#dff0e5, #080e0a);
+    --key: light-dark(#fafdfb, #29302c);
+    --lit: light-dark(#ffffff, rgb(222 255 234 / 0.28));
+    --foot: light-dark(rgb(9 74 38 / 0.13), rgb(2 12 7 / 0.2));
+    --dent: light-dark(rgb(9 74 38 / 0.24), rgb(0 5 2 / 0.9));
+    --lip: light-dark(#ffffff, rgb(200 255 220 / 0.17));
+    --cast: light-dark(rgb(9 74 38 / 0.13), rgb(0 5 2 / 0.6));
+    --wall: light-dark(#b3c4ba, #1c2f24);
+    /* A card, a key on its wall, the same key pressed, and a cut. A face is one
+       colour: a contrast checker can't read text on a gradient. */
+    --card-shadow: inset 0 1px 0 var(--lit), inset 0 -1px 0 var(--foot), 0 2px 2px var(--cast), 0 10px 18px -10px var(--cast);
+    --key-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.4), rgb(222 255 234 / 0.28)), inset 0 -1px 0 var(--foot), 0 1px 0 var(--wall), 0 2px 2px var(--cast);
+    --pressed-shadow: inset 0 1px 0 var(--dent), inset 0 -1px 0 var(--lit), 0 0 0 var(--wall), 0 1px 0 var(--lip);
+    --well-shadow: inset 0 2px 0 var(--dent), 0 1px 0 var(--lip);
+    /* A title is cast on the page, in `em`, so a larger one stands higher. A small label is cut into it. */
+    --title: light-dark(#137a40, #dcebe2);
+    --title-shadow: 0 min(-0.5px, -0.03em) 0 light-dark(#62cf95, #ffffff), 0 max(0.5px, 0.03em) 0 light-dark(#06361b, #23583a), 0 0.09em 0.08em light-dark(rgb(9 74 38 / 0.3), rgb(0 5 2 / 0.85));
+    --label-shadow: 0 1px 0 light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.08)), 0 -1px 0 light-dark(rgb(9 74 38 / 0.18), rgb(2 12 7 / 0.7));
     /* The packaged pages and buttons take the same surfaces from their tokens. */
     --bk-radius: 12px;
-    --bk-radius-control: 8px;
-    --bk-edge: light-dark(rgb(16 48 32 / 0.18), rgb(255 255 255 / 0.14));
-    --bk-muted: light-dark(#56625b, #a3aea7);
+    --bk-radius-control: 10px;
+    --bk-edge: light-dark(rgb(9 74 38 / 0.2), rgb(170 255 205 / 0.16));
+    --bk-muted: light-dark(#4f6858, #9da79f);
     --bk-surface: var(--raised);
     --bk-shadow: var(--card-shadow);
-    --bk-background-control: var(--key-face);
+    --bk-background-control: var(--key);
     --bk-shadow-control: var(--key-shadow);
-    --bk-shadow-control-hover: inset 0 1px 0 var(--lit-key), var(--key-foot), 0 2px 2px var(--shade), 0 5px 9px -2px var(--shade);
+    --bk-shadow-control-hover: 0 0 0 1px var(--bk-accent), var(--key-shadow);
     --bk-shadow-control-active: var(--pressed-shadow);
     --bk-offset-control-active: 0 1px;
     --bk-transition-control: box-shadow 120ms ease-out, translate 120ms ease-out;
   }
+  h1, h2, h3 { color: var(--title); }
+  h1, h2 { text-shadow: var(--title-shadow); }
+  h3, label, legend { text-shadow: var(--label-shadow); }
+  @media (prefers-contrast: more), (forced-colors: active) { h1, h2, h3, label, legend { text-shadow: none; } }
   /* An explicit page colour pair, which a contrast checker can read instead
      of assuming white. */
   body { margin: 0; line-height: 1.6; background: var(--page); color: var(--ink); }
@@ -49,11 +60,17 @@
   a { color: var(--bk-accent); }
   nav a { color: inherit; }
   .muted a { color: inherit; }
+  /* A place in the header is lettering, and the one you are in is sunk in the
+     bar, in place of the packaged underline: `!important` turns the order of
+     the layers round. */
+  [data-shell='nav'] a { padding: 0.3rem 0.65rem; border-radius: var(--bk-radius-control); }
+  [data-shell='nav'] a:hover { background: var(--key); box-shadow: var(--key-shadow); }
+  [data-shell='nav'] a.router-link-exact-active { background: var(--well); box-shadow: var(--well-shadow); text-decoration: none !important; }
   h1 { font-size: 1.6rem; letter-spacing: -0.02em; margin: 0; }
   .cover h1 { font-size: 3rem; }
   .cover p { margin: 0; }
   section { border: 1px solid var(--bk-edge); border-radius: var(--bk-radius); background: var(--raised); box-shadow: var(--card-shadow); padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; }
-  button, a.primary { padding: 0.45rem 0.8rem; border-radius: var(--bk-radius-control); border: 1px solid var(--bk-edge); background: var(--key-face); box-shadow: var(--key-shadow); color: inherit; font: inherit; cursor: pointer; transition: var(--bk-transition-control); }
+  button, a.primary { padding: 0.45rem 0.8rem; border-radius: var(--bk-radius-control); border: 1px solid var(--bk-edge); background: var(--key); box-shadow: var(--key-shadow); color: inherit; font: inherit; cursor: pointer; transition: var(--bk-transition-control); }
   button.primary, a.primary { background: var(--bk-accent); border-color: var(--bk-accent); color: var(--bk-on-accent); font-weight: 600; }
   a.primary { display: inline-block; padding: 0.6rem 1.1rem; text-decoration: none; }
   :is(button:not(:disabled), a.primary):hover { box-shadow: var(--bk-shadow-control-hover); }
@@ -101,7 +118,7 @@
 /* An open "Delete" makes its own card longer, not its neighbours. */
 .cards:has(details[open]) { align-items: start; }
 .card { display: grid; gap: 0.4rem; height: 100%; box-sizing: border-box; padding: 0.75rem; border: 1px solid var(--bk-edge); border-radius: var(--bk-radius); background: var(--raised); box-shadow: var(--card-shadow); color: inherit; text-decoration: none; align-content: start; transition: var(--bk-transition-control); }
-.card:hover { box-shadow: inset 0 1px 0 var(--lit), 0 2px 2px var(--shade), 0 14px 24px -10px var(--shade); translate: 0 -2px; }
+.card:hover { box-shadow: 0 0 0 1px var(--bk-accent), var(--card-shadow); translate: 0 -2px; }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { translate: none; } }
 .frames { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
 /* One panel's place: its picture, or an empty well until there is one. */
