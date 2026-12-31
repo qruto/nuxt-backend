@@ -1,7 +1,7 @@
 import { deployKeyType, mintsDeployKey, missingDeployKey } from '../../deployment'
 import { CommandFailure, refusal } from '../failure'
 import { execBinary, type PackageManager, runScript } from './package-manager'
-import { generateSecret, productionOrigin, type DeployBackend } from './run'
+import { generateSecret, productionOrigin, type DeployBackend, type DeployStep } from './run'
 
 // `nuxt-backend deploy --build`: the host's build command for an app that
 // starts on the host, such as the deploy template. The Convex Marketplace
@@ -11,7 +11,8 @@ import { generateSecret, productionOrigin, type DeployBackend } from './run'
 // that env there, then runs the build command every host uses: the backend
 // first, then the app against it, with the project's own package manager.
 // A preview sells from the catalog and billing.generated.ts the push
-// carries, so it needs no step of its own for products.
+// carries, so it needs no step of its own for products; production gets the
+// warnings on its usage.
 
 export interface BuildDeps {
   backend: Pick<DeployBackend, 'envNames' | 'setEnv'>
@@ -22,6 +23,8 @@ export interface BuildDeps {
   missingCodegen: string | null
   /** The project's package manager: what runs the app's build and the package's CLI. */
   packageManager: PackageManager
+  /** The warnings on production's usage, once the push is up. Absent: not set. */
+  usageWarnings?: () => Promise<Pick<DeployStep, 'outcome' | 'detail'>>
   print: (line: string) => void
 }
 
@@ -96,5 +99,13 @@ export async function runBuild(deps: BuildDeps): Promise<number> {
     const lacking = await firstPushEnv(deps)
     if (lacking) throw new CommandFailure({ code: 'first-push-env', message: lacking })
   }
-  return deps.convexDeploy(['deploy', '--cmd', buildCmd(preview, deps.env, deps.packageManager), '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL'])
+  const code = await deps.convexDeploy(['deploy', '--cmd', buildCmd(preview, deps.env, deps.packageManager), '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL'])
+  if (code === 0 && !preview) await warnOfUsage(deps)
+  return code
+}
+
+/** Set the warnings production lacks. Silent once it has them, and never what fails a build. */
+async function warnOfUsage({ usageWarnings, print }: BuildDeps): Promise<void> {
+  const step = await usageWarnings?.()
+  if (step && step.outcome !== 'unchanged') print(`[nuxt-backend] deploy --build: the usage warnings${step.outcome === 'skipped' ? ' (warning)' : ''}: ${step.detail}`)
 }

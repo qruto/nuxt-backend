@@ -44,8 +44,9 @@ the Convex dashboard). Each build pushes `backend/` and builds the app against i
 
 `npx nuxt-backend deploy` takes production from nothing to a passing `doctor --prod`: it finds or
 creates the production deployment, sets `BACKEND_ENVIRONMENT=production`, makes production's own
-secrets, pushes the backend, syncs the catalog, registers both webhooks, writes the app's env into the
-linked Vercel project and runs `doctor --prod`. It is safe to run again. Run `--dry-run` first.
+secrets, pushes the backend, syncs the catalog, sets Convex's usage warnings (an email, never a stop),
+registers both webhooks, writes the app's env into the linked Vercel project and runs `doctor --prod`.
+It is safe to run again. Run `--dry-run` first.
 `--sandbox` deploys a demo or staging app, with every provider in test mode.
 
 A key only the user holds (`SITE_URL`, `BILLING_ACCESS_TOKEN`, `EMAIL_API_KEY`) comes from the shell or

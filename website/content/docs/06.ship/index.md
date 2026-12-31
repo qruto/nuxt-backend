@@ -142,6 +142,7 @@ Where the command checks an item, its finding is named. The rest is yours.
 
 - [ ] Errors arrive in [Sentry](/docs/operate/monitoring#set-up-sentry), from the browser, your server and the backend (`deployment-monitoring-dsn`, `monitoring-app`).
 - [ ] An uptime service calls `/api/backend/health` ([The health endpoint](/docs/operate/monitoring#the-health-endpoint)).
+- [ ] Convex's [usage warnings](/docs/operate/monitoring#convex-usage) reach someone who reads them (`monitoring-usage-alerts`).
 - [ ] You know who may [pause](/docs/operate/flags#kill-switches) sign-ups, checkout or AI.
 - [ ] You have a [backup](/docs/operate/runbooks#back-up-restore-and-roll-back), and you restored one once.
 

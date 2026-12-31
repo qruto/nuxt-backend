@@ -1,4 +1,4 @@
-import { aiSpendLimitFinding, aiGatewayBudgetFinding, aiComponentsFinding, convexGatewayProviderInstalled, namesConvex, routesNameConvex } from './ai'
+import { aiSpendLimitFinding, aiGatewayBudgetFinding, aiComponentsFinding, usesConvexGateway } from './ai'
 import { billingDeploymentFindings } from '../../api-doctor'
 import type { CapabilityName } from '../../convex/core/capabilities'
 import { adminBootstrapFindings, deploymentHasAdmin } from '../../cli/admin'
@@ -9,7 +9,6 @@ import { protectionFindings } from '../../cli/protection'
 import { isLocalDeploymentId } from '../../deployment'
 import { configuredDeployment } from '../../env-push'
 import { monitoringFindings, readUsageLimits, usageAlertsFinding } from '../../monitoring'
-import { chosenGateways, chosenRoutes } from '../../named-models'
 import { deploymentRoute } from '../context'
 import { ERASE_OVERDUE_ACCOUNTS, FIRST_ADMINISTRATOR, PROVIDER_SETTINGS, PUSH_DEPLOYMENT_ENV, REPAIR_FILES, RETRY_BILLING_EFFECTS, SYNC_EMAIL } from '../repairs'
 import { overdueDeletionFindings, pagePathFindings } from './auth'
@@ -138,7 +137,7 @@ export const CHECKS: Readonly<Record<CapabilityName, readonly DoctorCheck[]>> = 
     { id: 'monitoring.app', capability: 'monitoring', run: async context => monitoringFindings(context.rootDir, { env: context.env, deployed: await context.deployed(), prod: context.prod }) },
     // Production's own usage warnings: Convex emails the team; the deployment cannot read its usage itself.
     { id: 'monitoring.usage-alerts', capability: 'monitoring', run: async context => context.prod
-      ? [usageAlertsFinding(await readUsageLimits(context.rootDir), { convexGateway: convexGatewayProviderInstalled(context.rootDir) && (namesConvex(chosenGateways(context.rootDir)) || routesNameConvex(chosenRoutes(context.rootDir))) })]
+      ? [usageAlertsFinding(await readUsageLimits(context.rootDir), { convexGateway: usesConvexGateway(context.rootDir) })]
       : [] },
     liveSiteCheck('monitoring'),
   ],

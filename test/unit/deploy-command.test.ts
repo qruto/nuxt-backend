@@ -30,6 +30,8 @@ const production = vi.hoisted(() => ({
   stops: null as string | null,
   /** The email account behind production's `syncEmail`; null while its backend has none. */
   email: null as { webhooks: string[] } | null,
+  /** Production's usage limits as the Convex CLI lists them; null when it cannot. */
+  limits: null as Array<Record<string, unknown>> | null,
 }))
 vi.mock('#hub/convex-cli', async (importOriginal) => {
   const original = await importOriginal<typeof import('#hub/convex-cli')>()
@@ -63,7 +65,12 @@ vi.mock('#hub/convex-cli', async (importOriginal) => {
         const { webhook = 'auto', dryRun } = JSON.parse(words.at(-1)!) as { webhook?: string, dryRun: boolean }
         const missing = webhook !== 'off' && !dryRun
         if (missing) production.email.webhooks.push(`${CLOUD}/email/events`)
-        return { stdout: JSON.stringify({ key: 'full', log: [{ action: 'created', kind: 'topic', key: 'news' }], topics: 1, flows: { declared: [], unsynced: [] }, webhook: missing ? { url: `${CLOUD}/email/events`, action: 'created', missingEvents: [], secret: 'whsec_only_once' } : { url: null, action: 'skipped', missingEvents: [] } }), stderr: '' }
+        return { stdout: JSON.stringify({ key: 'full', log: [{ action: 'created', kind: 'topic', key: 'news' }], topics: 1, senders: [], region: { expected: null, actual: null }, flows: { declared: [], unsynced: [] }, webhook: missing ? { url: `${CLOUD}/email/events`, action: 'created', missingEvents: [], secret: 'whsec_only_once' } : { url: null, action: 'skipped', missingEvents: [] } }), stderr: '' }
+      }
+      if (words[0] === 'deployment' && words[1] === 'usage-limits' && production.limits) {
+        const flag = (name: string) => words[words.indexOf(`--${name}`) + 1]
+        if (words[2] === 'set') production.limits.push({ metric: flag('metric'), window: flag('window'), limitType: flag('type'), limit: Number(flag('limit')), enabled: true })
+        return { stdout: JSON.stringify(production.limits), stderr: '' }
       }
       throw Object.assign(new Error(`convex ${words[0]} exited with code 1: Could not find function`), { missingFunction: true })
     }),
@@ -89,6 +96,7 @@ beforeEach(() => {
   production.calls.length = 0
   production.spawned.length = 0
   production.email = null
+  production.limits = null
   production.stops = null
   stdout = []
   stderr = []
@@ -246,6 +254,28 @@ describe('nuxt-backend deploy, the command', () => {
     expect(`${stdout.join('\n')}\n${stderr.join('\n')}`).not.toContain(key)
   }, 60_000)
 
+  it.each([
+    { app: 'whose models go through Convex\'s gateway', ai: 'gateway: [\'convex\', \'vercel\']', dollars: ['aiGatewayCostDollars 20'] },
+    { app: 'that routes some models through it', ai: 'gateway: \'vercel\', routes: { \'openai/*\': \'convex\' }', dollars: ['aiGatewayCostDollars 20'] },
+    { app: 'that uses another gateway alone', ai: 'gateway: \'vercel\'', dollars: [] },
+  ])('sets the usage warnings through the Convex CLI on production, for an app $app', async ({ ai, dollars }) => {
+    production.limits = [{ metric: 'databaseIoGb', window: 'month', limitType: 'warning', limit: 40, enabled: true }]
+    writeFileSync(join(rootDir, 'backend/backend.ts'), `export const backend = defineBackend({ ...config, ai: { ${ai} } })\n`)
+    // The gateway's provider in the app's node_modules, as an install leaves it.
+    const provider = join(rootDir, 'node_modules/@convex-dev/ai-sdk-provider')
+    mkdirSync(provider, { recursive: true })
+    writeFileSync(join(provider, 'package.json'), '{"name":"@convex-dev/ai-sdk-provider","version":"0.3.0"}')
+    vi.stubEnv('SITE_URL', 'https://panels.example.com')
+    await run('--json')
+    const set = production.calls.map(call => call.args.join(' ')).filter(line => line.startsWith('deployment usage-limits set'))
+    expect(set).toEqual(['functionCalls 1000000', 'dataEgressGb 2', ...dollars].map((warning) => {
+      const [metric, limit] = warning.split(' ')
+      return `deployment usage-limits set --prod --metric ${metric} --window day --type warning --limit ${limit}`
+    }))
+    const { data } = JSON.parse(stdout.at(-1)!) as Envelope<DeployReport>
+    expect(data!.steps.find(step => step.id === 'usage-warnings')).toMatchObject({ outcome: 'done' })
+  }, 60_000)
+
   it('makes no email webhook whose signing secret it would not store: without the key here, it names the command that does', async () => {
     production.env.set('EMAIL_API_KEY', 're_on_production')
     production.email = { webhooks: [] }
@@ -354,7 +384,7 @@ describe('nuxt-backend deploy, the command', () => {
     const { data: report } = JSON.parse(stdout[0]!) as Envelope<DeployReport>
     const ids = report.steps.map(step => step.id)
     expect(report.steps.find(step => step.id === 'billing-catalog')).toMatchObject({ outcome: 'failed', detail: expect.stringContaining(says) })
-    expect(ids.slice(ids.indexOf('billing-catalog') + 1)).toEqual(['email-webhook', 'email-sync', 'app-env', 'gate'])
+    expect(ids.slice(ids.indexOf('billing-catalog') + 1)).toEqual(['usage-warnings', 'email-webhook', 'email-sync', 'app-env', 'gate'])
     expect(report.doctor).not.toBeNull()
     expect(process.exitCode).toBe(1)
     expect(`${stdout.join('\n')}\n${stderr.join('\n')}`).not.toContain(token)

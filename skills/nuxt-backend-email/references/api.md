@@ -69,7 +69,7 @@ Print the sign-in codes a dev deployment sent to a sandbox address (default deli
 
 ### `npx nuxt-backend email sync`
 
-Create the email topics, the accounts' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment's webhook at every event the package reads (storing its signing secret where the deployment has none), read each sender's region and DMARC, and sync the support inbox.
+Create the email topics, the accounts' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment's webhook at every event the package reads (storing its signing secret where the deployment has none), add each sender's domain and print the link that adds its DNS records, and sync the support inbox.
 
 - `--cwd`: Project directory
 - `--prod`: Sync production's email account and write the production deployment
@@ -78,7 +78,7 @@ Create the email topics, the accounts' segment and the contact properties the `e
 - `--yes`: Confirm the write to production
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders, region, inbound }`. `webhook.secret` is `stored`, `not-stored` or `none`, never the value. `inbound` is the support inbox, or `null`.
+`--json`: the envelope, whose `data` is `{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders: [{ variable, domain, status?, region, dmarc, dns? }], region, inbound }`. `webhook.secret` is `stored`, `not-stored` or `none`, never the value. A sender's `dns` is what verifies its domain, until it is verified: `{ host, links }` to open, or `{ records }` to add by hand. `inbound` is the support inbox, or `null`.
 
 ## Doctor findings
 

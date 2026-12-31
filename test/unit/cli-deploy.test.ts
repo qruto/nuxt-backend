@@ -8,9 +8,11 @@ import { EMAIL_WEBHOOK_EVENTS, ensureEmailWebhook, type EmailWebhookClient } fro
 import { buildCommandAdvice, deployHost, vercelEnvNames, vercelListsDeployment, type DeployHost } from '../../src/cli/deploy/host'
 import { packageManagerOf, type PackageManager } from '../../src/cli/deploy/package-manager'
 import { productionOrigin, runDeploy, type DeployDeps, type DeployReport } from '../../src/cli/deploy/run'
+import { ensureUsageWarnings, type UsageLimitsClient } from '../../src/cli/deploy/usage-warnings'
 import { EMAIL_EVENTS } from 'nuxt-backend/email'
 import type { Stage } from '../../src/convex/core/environment'
 import { finding } from '../../src/diagnostics/findings'
+import { type DeploymentUsageLimit, type UsageWarning, usageWarnings } from '../../src/monitoring'
 import { ended } from '../helpers/cli-outcome'
 
 // `nuxt-backend deploy` against stand-ins for Convex, Vercel and the two
@@ -165,6 +167,31 @@ describe('nuxt-backend deploy', () => {
     // What the gate names: production's gaps in protection.
     expect(run.printed.join('\n')).toContain('⚠ Bot protection: No bot check is live.')
     expect(report.doctor).toEqual({ pass: 1, warn: 1, fail: 0, failing: [] })
+  })
+
+  it('names what is left to do for a sender\'s domain that is not verified: the link to open, or the command that prints the records', async () => {
+    const detail = async (sender: object, log: object[] = []) => {
+      const run = deps(fakeProduction({ exists: true }))
+      const plain = await run.emailSync({ dryRun: false })
+      run.emailSync.mockResolvedValue({ ...plain, log, senders: [{ variable: 'EMAIL_FROM', domain: 'mail.panels.example', region: 'eu-west-1', dmarc: null, ...sender }] } as never)
+      const { report } = await deployed({ dryRun: false, sandbox: false }, run.deps)
+      return report.steps.find(step => step.id === 'email-sync')
+    }
+    const made = [{ kind: 'domain', key: 'mail.panels.example', action: 'created' }]
+    expect(await detail({ status: 'pending', dns: { host: 'Cloudflare', links: ['https://dns.example/apply'] } }, made)).toMatchObject({
+      outcome: 'done',
+      detail: 'made domain mail.panels.example. mail.panels.example is not verified yet: open this link and approve its DNS records at Cloudflare: https://dns.example/apply',
+    })
+    expect(await detail({ status: 'pending', dns: { records: [] } })).toMatchObject({
+      outcome: 'unchanged',
+      detail: '1 topic, every one in place. mail.panels.example is not verified yet: npx nuxt-backend email sync --prod --yes prints the DNS records to add',
+    })
+    // A domain the provider refused was not made.
+    expect(await detail({ status: 'absent' }, [{ kind: 'domain', key: 'mail.panels.example', action: 'drift', note: 'not added: Your plan includes 1 domain.' }])).toMatchObject({
+      outcome: 'unchanged',
+      detail: '1 topic, every one in place. domain mail.panels.example: not added: Your plan includes 1 domain.',
+    })
+    expect((await detail({ status: 'verified' }))!.detail).toBe('1 topic, every one in place')
   })
 
   it('prints no value it handles', async () => {
@@ -465,6 +492,28 @@ describe('deploy --build', () => {
     expect(buildCmd(true, {}, manager)).toBe(preview)
   })
 
+  it('sets the usage warnings on production alone, once the push is up, quiet when they are there, and never fails the build for them', async () => {
+    const usage = (outcome: 'done' | 'unchanged' | 'skipped', env: Record<string, string> = { CONVEX_DEPLOY_KEY: DEPLOY_KEY }, code = 0) => {
+      const printed: string[] = []
+      const usageWarnings = vi.fn(async () => ({ outcome, detail: 'said' }))
+      const run = () => runBuild({ backend: fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'] }).backend, convexDeploy: async () => code, env, missingCodegen: null, packageManager: 'npm', usageWarnings, print: line => printed.push(line) })
+      return { printed, usageWarnings, run }
+    }
+    const first = usage('done')
+    expect(await first.run()).toBe(0)
+    expect(first.printed).toEqual(['[nuxt-backend] deploy --build: the usage warnings: said'])
+    const later = usage('unchanged')
+    expect(await later.run()).toBe(0)
+    expect(later.printed).toEqual([])
+    const unread = usage('skipped')
+    expect(await unread.run()).toBe(0)
+    expect(unread.printed).toEqual(['[nuxt-backend] deploy --build: the usage warnings (warning): said'])
+    for (const none of [usage('done', { CONVEX_DEPLOY_KEY: 'preview:team:app|secret' }), usage('done', undefined, 2)]) {
+      await none.run()
+      expect(none.usageWarnings).not.toHaveBeenCalled()
+    }
+  })
+
   it('refuses a build with no deploy key, or a dev one', async () => {
     for (const env of [{}, { CONVEX_DEPLOY_KEY: 'dev:happy-otter-123|secret' }] as Record<string, string>[]) {
       const { convexDeploy, run } = build(env)
@@ -503,6 +552,72 @@ describe('deploy --build', () => {
     const { convexDeploy, run } = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY }, ['AUTH_SECRET'])
     await expect(run()).rejects.toThrow('no SITE_URL')
     expect(convexDeploy).not.toHaveBeenCalled()
+  })
+})
+
+describe('the usage warnings', () => {
+  const limit = (metric: string, fields: Partial<DeploymentUsageLimit> = {}): DeploymentUsageLimit => ({ metric, window: 'day', limitType: 'warning', limit: 5, enabled: true, ...fields })
+  const production = (limits: DeploymentUsageLimit[] | null) => {
+    const warned: UsageWarning[] = []
+    const client: UsageLimitsClient = {
+      list: async () => limits && [...limits, ...warned.map(({ metric, limit: amount }) => limit(metric, { limit: amount }))],
+      warn: async warning => void warned.push(warning),
+    }
+    return { client, warned }
+  }
+  const live = { dryRun: false, convexGateway: false }
+
+  it('are set where production has none, and a second deploy changes nothing', async () => {
+    const { client, warned } = production([])
+    expect(await ensureUsageWarnings(client, live)).toMatchObject({ outcome: 'done', detail: expect.stringContaining('more than 1,000,000 function calls, 2 GB of database I/O, 2 GB of data egress') })
+    expect(warned.map(({ metric, limit }) => [metric, limit])).toEqual([['functionCalls', 1_000_000], ['databaseIoGb', 2], ['dataEgressGb', 2]])
+    expect(await ensureUsageWarnings(client, live)).toMatchObject({ outcome: 'unchanged' })
+    expect(warned).toHaveLength(3)
+  })
+
+  it('leave a warning of the developer\'s own as it is: another number, by the month, or switched off', async () => {
+    const { client, warned } = production([limit('functionCalls', { window: 'month' }), limit('databaseIoGb', { limit: 40 }), limit('dataEgressGb', { enabled: false })])
+    expect(await ensureUsageWarnings(client, live)).toMatchObject({ outcome: 'unchanged' })
+    expect(warned).toEqual([])
+  })
+
+  it('come beside a limit that stops the app, which warns nobody first, and never set one', async () => {
+    const { client, warned } = production([limit('functionCalls', { limitType: 'disable' })])
+    await ensureUsageWarnings(client, live)
+    expect(warned.map(({ metric }) => metric)).toContain('functionCalls')
+  })
+
+  it('count AI in dollars only for an app whose models go through Convex\'s gateway', async () => {
+    const { client, warned } = production([])
+    await ensureUsageWarnings(client, { dryRun: false, convexGateway: true })
+    expect(warned.at(-1)).toMatchObject({ metric: 'aiGatewayCostDollars', limit: 20 })
+  })
+
+  it('set nothing on a dry run', async () => {
+    const { client, warned } = production([])
+    expect(await ensureUsageWarnings(client, { dryRun: true, convexGateway: false })).toMatchObject({ outcome: 'planned', detail: expect.stringContaining('would have Convex email your team') })
+    expect(warned).toEqual([])
+  })
+
+  it('skip the step, and fail nothing, when the limits cannot be read or set', async () => {
+    expect(await ensureUsageWarnings(production(null).client, live)).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining('could not be read') })
+    const { client } = production([])
+    client.warn = async () => {
+      throw new Error('convex deployment exited with code 1')
+    }
+    expect(await ensureUsageWarnings(client, live)).toMatchObject({ outcome: 'skipped', detail: expect.stringContaining('convex deployment exited with code 1') })
+  })
+
+  it('are whole numbers of the metric\'s unit: Convex takes nothing below 1', () => {
+    for (const { limit: amount } of usageWarnings({ convexGateway: true })) expect(Number.isInteger(amount) && amount >= 1).toBe(true)
+  })
+
+  it('are a step of deploy, on a sandbox too, that a failed push does not hold back', async () => {
+    const usageWarningsStep = vi.fn(async () => ({ outcome: 'done' as const, detail: 'set' }))
+    const run = deps(fakeProduction(), { usageWarnings: usageWarningsStep })
+    const { data } = await runDeploy({ dryRun: false, sandbox: true }, { ...run.deps, backend: { ...run.deps.backend, push: async () => 'the push failed' } })
+    expect(usageWarningsStep).toHaveBeenCalledWith({ dryRun: false })
+    expect(data.steps.find(step => step.id === 'usage-warnings')).toMatchObject({ capability: 'monitoring', outcome: 'done' })
   })
 })
 

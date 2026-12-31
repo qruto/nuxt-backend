@@ -75,6 +75,30 @@
   },
   "additionalProperties": false,
   "$defs": {
+    "EmailDnsRecord": {
+      "description": "One DNS record the provider still looks for.",
+      "type": "object",
+      "required": [
+        "type",
+        "name",
+        "value"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
     "EmailSyncData": {
       "description": "What `email sync` did: the deployment's report, without the webhook's secret.",
       "type": "object",
@@ -158,6 +182,47 @@
                   "string",
                   "null"
                 ]
+              },
+              "status": {
+                "type": "string"
+              },
+              "dns": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "host",
+                      "links"
+                    ],
+                    "properties": {
+                      "host": {
+                        "type": "string"
+                      },
+                      "links": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "records"
+                    ],
+                    "properties": {
+                      "records": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/EmailDnsRecord"
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
               }
             },
             "additionalProperties": false
@@ -221,6 +286,7 @@
         "kind": {
           "enum": [
             "automation",
+            "domain",
             "property",
             "segment",
             "template",

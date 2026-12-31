@@ -32,7 +32,7 @@ The command asks for what it needs. It doesn't show a key as you enter it, keeps
 2. **Values.** Sets `BACKEND_ENVIRONMENT=production`, your address as `SITE_URL`, and the keys you gave. It makes production's own secrets, and never copies them from `.env.local`.
 3. **Backend.** Pushes `backend/` to production.
 4. **Billing.** Creates your [catalog](/docs/build/billing/catalog) and the webhook at the provider. If this writes new ids to `backend/billing.generated.ts`, commit that file.
-5. **Data.** Runs the package's data migrations.
+5. **Usage warnings.** Has Convex email your team on a day with [unusually high usage](/docs/operate/monitoring#convex-usage), before it becomes a bill.
 6. **Email.** Registers Resend's webhook, and creates your [topics](/docs/build/email/preferences).
 7. **The app's values.** On Vercel, it writes them into your project. On another host, it prints what to set.
 8. **Check.** Runs [`doctor --prod`](/docs/reference/cli#doctor) and says what is left to fix.
@@ -71,7 +71,7 @@ Set this as the build command on your host. The starter's `vercel.json` has it a
 npx nuxt-backend deploy --build
 ```
 
-Each build pushes the backend first, then builds the app against it, then runs the package's data migrations. It needs one value on the host: `CONVEX_DEPLOY_KEY`, with a **production deploy key** from your production deployment's settings in the Convex dashboard.
+Each build pushes the backend first, then builds the app against it, then sets the [usage warnings](/docs/operate/monitoring#convex-usage). It needs one value on the host: `CONVEX_DEPLOY_KEY`, with a **production deploy key** from your production deployment's settings in the Convex dashboard.
 
 | Host | Where the build command is | Where the values are |
 |---|---|---|
@@ -130,7 +130,7 @@ Set the [build command](#the-build-command) on your host, and deploy.
 ### Switch the providers over
 
 - **Billing:** `npx nuxt-backend billing sync --prod --yes` creates the live products and the webhook. Commit `backend/billing.generated.ts` and deploy again ([Go live](/docs/build/billing/setup#go-live)).
-- **Email:** verify your domain at Resend, set `EMAIL_FROM`, and run `npx nuxt-backend email sync --prod --yes` ([Go to production](/docs/build/email/resend#go-to-production)).
+- **Email:** set `EMAIL_FROM` and run `npx nuxt-backend email sync --prod --yes`. Open the link it prints to verify your domain ([Go to production](/docs/build/email/resend#go-to-production)).
 - **The rest, if you use it:** [bot protection](/docs/build/auth/sign-in/bots), the [AI gateway](/docs/build/ai/models/gateway#go-to-production) and [error reports](/docs/operate/monitoring#set-up-sentry).
 
 ### Make the first administrator

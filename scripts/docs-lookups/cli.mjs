@@ -480,7 +480,7 @@ export const FINDING_DOCS = {
     prodFails: 'the domain, the key or `EMAIL_FROM` keeps production from sending',
     prodOnly: true,
     why: 'The provider refuses mail from a domain its account has not verified. On launch day, every sign-in code would be refused.',
-    fix: 'Add the domain in the email provider\'s dashboard, publish the DNS records it lists and wait for it to verify. Or set `EMAIL_FROM` to an address on a verified domain. See [Get email into inboxes](/docs/build/email/delivery#get-email-into-inboxes). If the provider refuses the key, create a new one and set it: `npx convex env set --prod EMAIL_API_KEY`.',
+    fix: 'Run `npx nuxt-backend email sync --prod --yes`. It adds the domain to the account, and prints the link or the DNS records that verify it. Or set `EMAIL_FROM` to an address on a verified domain. See [Get email into inboxes](/docs/build/email/delivery#get-email-into-inboxes). If the provider refuses the key, create a new one and set it: `npx convex env set --prod EMAIL_API_KEY`.',
   },
   'email-reputation': {
     checks: 'Production\'s bounce and complaint rates stay below the email provider\'s limits. The provider counts the last 7 days, and doctor reads them with a full-access key. The bounce rate is bounced over sent, with a limit of 4%. The complaint rate is marked as spam over delivered, with a limit of 0.08%.\n\nPasses when both rates are under half their limit, or when nothing was sent that week. Warns from half the limit. At the limit or above, it fails once 100 or more were sent. With fewer sends it only warns, because one bounce moves the rate too far.',
@@ -711,7 +711,7 @@ export const FINDING_DOCS = {
     checks: 'Production warns your team before usage runs away. Doctor reads the limits from `npx convex deployment usage-limits list --prod --json`.\n\nPasses with an active `warning` limit on at least one metric. When models go through the Convex AI Gateway (`@convex-dev/ai-sdk-provider` installed), `aiGatewayCostDollars` needs one too. Warns when one is missing, or when usage is past a limit. If the limits cannot be read, it passes and says so.',
     prodOnly: true,
     why: 'The deployment cannot read its own usage, so the backend raises no alert for it. Convex\'s `warning` usage limit is that alert, and on production it emails the team. It arrives before a bill, or before a `disable` limit pauses the whole app.',
-    fix: 'Set one with `npx convex deployment usage-limits set --prod --metric functionCalls --window month --type warning --limit <calls>`. For the gateway, use `--metric aiGatewayCostDollars` with a limit in dollars. See [Alerts](/docs/operate/monitoring#alerts).',
+    fix: 'Run `npx nuxt-backend deploy`, which sets the warnings production lacks and keeps the ones it has. Or set one with your own number: `npx convex deployment usage-limits set --prod --metric functionCalls --window day --type warning --limit <calls>`. For the gateway, use `--metric aiGatewayCostDollars` with a limit in dollars. See [Convex usage](/docs/operate/monitoring#convex-usage).',
   },
   'analytics-activation': {
     checks: 'A backend file records your activation event. It is the `app.…` kind that `defineBackend({ events: { activation } })` names in `backend/backend.ts`. Warns when no backend file records that kind. No finding for one of the package\'s own kinds, or when you name none: an account\'s first `app.*` event counts then.',

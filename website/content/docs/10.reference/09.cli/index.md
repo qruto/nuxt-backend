@@ -289,7 +289,7 @@ The names of the deployment's variables say which are set, but not their values.
 
 ## `deploy`
 
-Take production from nothing to a passing `doctor --prod`, the managed files and the data migrations included. A second run leaves what is already right as it is.
+Take production from nothing to a passing `doctor --prod`, the managed files included. A second run leaves what is already right as it is.
 
 | Flag | Effect |
 |---|---|
@@ -464,7 +464,7 @@ Create the email topics and the webhook at the email provider, from the code. Wh
 
 **Side effects:** writes provider accounts; writes the dev deployment; --prod --yes: writes provider accounts, writes production.
 
-**`--json`:** `data` is `{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders, region, inbound }`. `webhook.secret` is `stored`, `not-stored` or `none`, never the value. `inbound` is the support inbox, or `null`.
+**`--json`:** `data` is `{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders: [{ variable, domain, status?, region, dmarc, dns? }], region, inbound }`. `webhook.secret` is `stored`, `not-stored` or `none`, never the value. A sender's `dns` is what verifies its domain, until it is verified: `{ host, links }` to open, or `{ records }` to add by hand. `inbound` is the support inbox, or `null`.
 
 **Exit codes:**
 

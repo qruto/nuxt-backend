@@ -110,6 +110,7 @@ beforeEach(() => {
   provider.listed = {
     '/topics': [{ id: 'topic_tips', name: 'Tips', description: 'How to get more out of Panels.', default_subscription: 'opt_in' }],
     '/segments': [{ id: 'segment_accounts', name: 'Accounts' }],
+    '/domains': ['panels.example', 'mail.panels.example', 'news.panels.example'].map(name => ({ id: `domain_${name}`, name, status: 'verified', region: 'eu-west-1' })),
   }
   provider.refused = []
   provider.dns = {}
@@ -291,8 +292,8 @@ describe('the senders', () => {
     }
     const report = await t.action(syncRef, { webhook: 'off' })
     expect(report.senders).toEqual([
-      { variable: 'EMAIL_FROM', domain: 'mail.panels.example', region: null, dmarc: 'quarantine' },
-      { variable: 'EMAIL_MARKETING_FROM', domain: 'news.panels.example', region: null, dmarc: 'reject' },
+      { variable: 'EMAIL_FROM', domain: 'mail.panels.example', region: 'eu-west-1', dmarc: 'quarantine', status: 'verified' },
+      { variable: 'EMAIL_MARKETING_FROM', domain: 'news.panels.example', region: 'eu-west-1', dmarc: 'reject', status: 'verified' },
     ])
     // The sender's own name first, then its parent's; the news domain had its own.
     expect(provider.lookups).toEqual(['_dmarc.mail.panels.example', '_dmarc.panels.example', '_dmarc.news.panels.example'])
