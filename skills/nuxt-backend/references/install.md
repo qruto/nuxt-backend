@@ -83,8 +83,8 @@ Check what `init` printed:
   directly, which starts Convex and Nuxt but not the rest of that script; ask the user before
   starting anything else it runs.
 - When it says it added `convex` to the dependencies, run the install once more.
-- When it says `CLAUDE.md does not mention AGENTS.md`, tell the user; don't edit `CLAUDE.md`
-  yourself.
+- When it says that Claude Code reads `CLAUDE.md` instead of `AGENTS.md`, tell the user; don't
+  edit `CLAUDE.md` yourself.
 - When it says agent skills belong to another version, run the command it names:
   `npx nuxt-backend init --agents`, or, for skills the skills CLI manages (this guide's own skill
   among them, when you installed it here), the `npx skills add ./node_modules/nuxt-backend/skills`

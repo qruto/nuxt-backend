@@ -1,9 +1,10 @@
 // WHAT THE SITE USES FROM VERCEL beside hosting, and where each part turns
 // on. /docs/ship/deploy/vercel describes the whole setup for apps:
 //
-// - Web Analytics and Speed Insights, through their official Nuxt modules
-//   (insightsModules): cookie-free, and only in a build on Vercel, where
-//   their scripts are served from the site's own origin;
+// - Speed Insights, through its official Nuxt module (insightsModules):
+//   cookie-free, and only in a build on Vercel, where its script is served
+//   from the site's own origin. No Web Analytics: nothing here needs to know
+//   who came from where, and /docs/operate/releases/site-privacy says so;
 // - the docs assistant's model, through the AI Gateway (shared/assistant.ts);
 // - rate limits from the Vercel Firewall (shared/firewall.ts);
 // - error reports through the package's monitoring capability, from the
@@ -26,14 +27,14 @@ export function onVercel(env: Readonly<Record<string, string | undefined>>): boo
 }
 
 /**
- * The official Nuxt modules of Vercel's Web Analytics and Speed Insights.
- * Each adds a client plugin that loads its script from `/_vercel/…`, which
- * only Vercel serves: a build anywhere else would ask for a script that is
- * not there (and in dev, for a debug script from Vercel's CDN).
+ * The official Nuxt module of Vercel's Speed Insights. It adds a client
+ * plugin that loads its script from `/_vercel/…`, which only Vercel serves:
+ * a build anywhere else would ask for a script that is not there (and in
+ * dev, for a debug script from Vercel's CDN).
  */
-export const INSIGHTS_MODULES = ['@vercel/analytics/nuxt', '@vercel/speed-insights/nuxt'] as const
+export const INSIGHTS_MODULES = ['@vercel/speed-insights/nuxt'] as const
 
-/** The insights modules a build installs: both on Vercel, none anywhere else. */
+/** The insights modules a build installs: Speed Insights on Vercel, none anywhere else. */
 export function insightsModules(env: Readonly<Record<string, string | undefined>>): string[] {
   return onVercel(env) ? [...INSIGHTS_MODULES] : []
 }
