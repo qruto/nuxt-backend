@@ -45,10 +45,10 @@ export function isLocalDeploymentId(deployment: string | null | undefined): bool
  * directory before.
  */
 export function lostLocalData(rootDir: string, deployment: string): boolean {
-  const [kind, name = ''] = deployment.split(':')
+  const homeFolder = deployment.replace(/^anonymous:/, 'anonymous-convex-backend-state/').replace(/^local:/, 'convex-backend-state/')
   return isLocalDeploymentId(deployment)
     && !existsSync(join(rootDir, '.convex/local/default/config.json'))
-    && !existsSync(join(homedir(), '.convex', kind === 'local' ? 'convex-backend-state' : 'anonymous-convex-backend-state', name))
+    && !existsSync(join(homedir(), '.convex', homeFolder))
 }
 
 /**
