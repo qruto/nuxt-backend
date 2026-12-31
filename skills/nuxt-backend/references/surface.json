@@ -482,7 +482,9 @@
     "nuxt-backend/events": {
       "values": [
         "defineActivation",
-        "vBackendEvent"
+        "vBackendEvent",
+        "vWebhookDelivery",
+        "vWebhookEndpoint"
       ],
       "types": [
         "Activation",
@@ -495,10 +497,17 @@
         "BackendEventData",
         "BackendEventInput",
         "BackendEventType",
+        "BackendWebhooks",
         "Campaign",
         "EventsOptions",
         "FunnelStep",
-        "Source"
+        "OutgoingDelivery",
+        "Source",
+        "WebhookEndpoint",
+        "WebhookEvent",
+        "WebhookEventDefinition",
+        "WebhookSend",
+        "WebhooksOptions"
       ]
     },
     "nuxt-backend/app": {

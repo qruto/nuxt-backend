@@ -94,6 +94,10 @@ Work that nobody has to wait for:
   Change rows that already exist while the app keeps running.
   :::
 
+  :::card{icon="i-pixelarticons-send" title="Send webhooks" to="/docs/build/data/webhooks"}
+  Tell a customer's own systems what happened in your app.
+  :::
+
   :::card{icon="i-pixelarticons-hourglass" title="Delete old data on a schedule" to="/docs/build/data/retention"}
   Keep rows only as long as you need them.
   :::
