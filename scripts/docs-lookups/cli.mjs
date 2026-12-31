@@ -601,9 +601,9 @@ export const FINDING_DOCS = {
     fix: 'Check the `llms` options in nuxt.config, and that the build ran its module.',
   },
   'convex-codegen': {
-    checks: '`<functions dir>/_generated` exists.',
-    why: 'Without codegen, the app has no typed API and the platform features no-op.',
-    fix: 'Run `npx convex dev` (or `npx nuxt-backend dev`).',
+    checks: '`<functions dir>/_generated` exists, and git doesn\'t ignore it.',
+    why: 'Without codegen, the app has no typed API and the platform features no-op. A host builds from what you commit, so a folder left out of git stops the app\'s build there.',
+    fix: 'Run `npx convex dev` (or `npx nuxt-backend dev`), take the folder out of `.gitignore` and commit it.',
   },
   'backend-file': {
     checks: '`<functions dir>/backend.ts` exists, calls `defineBackend`, and exports the packaged functions: `export * from \'nuxt-backend/api\'`, or a list of them. Doctor reads the source without running it. No finding before there is a functions directory, or in Convex Auth mode.',
@@ -652,7 +652,7 @@ export const FINDING_DOCS = {
     fix: '`doctor --fix` points it at `nuxt-backend dev`.',
   },
   'convex-config': {
-    checks: '`convex.config.ts` mounts every component your app needs. The list comes from the managed `convex.config.ts` of the installed version. It also includes an optional component once a backend file imports it directly: the action cache, an aggregate, migrations, or `Crons` from `@convex-dev/crons`.\n\nIf the `backend` mount forwards its own `env` object, it must forward every name the component declares, `MONITORING_DSN` among them. A mount counts anywhere in the file, inside a branch too. To leave a component out on purpose, mark it `// nuxt-backend-unmounted: <name>`.\n\nFails when a backend file already needs a missing component. It needs one through `components.<name>`, a `defineBackend` option that reads it, or a direct import of an optional one. Warns on any other gap, and when the file does not parse.',
+    checks: '`convex.config.ts` mounts every component your app needs. The list comes from the managed `convex.config.ts` of the installed version. It also includes an optional component once a backend file imports it directly: the action cache, an aggregate, migrations, or `Crons` from `@convex-dev/crons`.\n\nIf the `backend` mount forwards its own `env` object, it must forward every name the component declares, `MONITORING_DSN` among them. A mount counts anywhere in the file, inside a branch too. To leave a component out on purpose, mark it `// nuxt-backend-unmounted: <name>`.\n\nEach mounted component must be the release this package calls, `@convex-dev/workpool` 0.5 for one. An install over an old `node_modules` can leave an older copy where Convex looks.\n\nFails when a backend file already needs a missing component. It needs one through `components.<name>`, a `defineBackend` option that reads it, or a direct import of an optional one. Warns on any other gap, and when the file does not parse.',
     fails: 'a backend file already needs a missing component',
     why: 'A project created by an earlier release lacks the components later ones added, and the features that need them stay off. If your code needs a component that nothing mounts, the push fails.',
     fix: 'Run `npx nuxt-backend doctor --fix`. It adds each missing import, `app.use(…)` and forwarded name, in the order the managed file and the component list them. It keeps a BOM, CRLF line ends and comments, and parses the result again before writing it.\n\nIt mounts only on a top-level `defineApp()` variable. It changes nothing, and says why, in these cases:\n\n- The file does not parse.\n- The app is built in a function.\n- An import cannot be matched to a mount.\n- A name from the managed file is mounted from another file.\n- The package of an optional mount is not installed.',

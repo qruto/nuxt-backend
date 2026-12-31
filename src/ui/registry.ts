@@ -189,6 +189,7 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   component({ name: 'LegalModeration', folder: 'shell/components', capability: 'auth', global: true }),
   internal('ErrorPage', 'shell/components', 'auth'),
   internal('AccessDeniedPage', 'shell/components', 'auth'),
+  internal('UnavailablePage', 'shell/components', 'auth'),
   internal('PageFrame', 'shell/components', 'auth'),
 ]
 

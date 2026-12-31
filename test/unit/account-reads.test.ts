@@ -46,12 +46,23 @@ describe('useAccountReads', () => {
     expect(refetch).not.toHaveBeenCalled()
   })
 
-  it('reads again after a sign-in on a page that was mounted signed out, once for every component', async () => {
+  it('leaves the reads of the first sign-in alone on a page that was mounted signed out', () => {
     const { account, auth } = signIn(null)
+    const { refetch } = pendingRead()
+    const isOthers = reads(auth, refetch)
+    expect(isOthers()).toBe(true)
+    account.value = 'ada'
+    expect(isOthers()).toBe(false)
+    expect(refetch).not.toHaveBeenCalled()
+  })
+
+  it('reads again for the next account, once for every component', async () => {
+    const { account, auth } = signIn('ada')
     const { refetch, answer } = pendingRead()
     const [one, other] = [reads(auth, refetch), reads(auth, refetch)]
+    account.value = null
     expect(one()).toBe(true)
-    account.value = 'ada'
+    account.value = 'grace'
     expect(refetch).toHaveBeenCalledTimes(1)
     expect([one(), other()]).toEqual([true, true])
     await answer()

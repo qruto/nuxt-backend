@@ -2,12 +2,14 @@
 /// <reference path="./base-modules.d.ts" />
 import { getFunctionName, makeFunctionReference, type FunctionReference } from 'convex/server'
 import { computed, getCurrentInstance, watch, type App } from 'vue'
+import type { Router } from 'vue-router'
 import { clearNuxtState, tryUseNuxtApp } from '#app'
 import { ConvexAuthStateKey, ConvexClientKey } from '#backend-test-utils/base-client'
 import { resetBetterAuthState } from 'nuxt-convex-module/testing'
 import { LAST_SIGN_IN_STATE } from '../auth/utils/last-sign-in.js'
 import { BackendApiKey, beforeApiRead } from '../core/utils/namespace.js'
 import { BACKEND_MODULE, PACKAGED_NAMESPACES } from '../core/utils/packaged-namespaces.js'
+import { startNextVisitAfresh } from './fresh-visit.js'
 import { activeBackendMock, callFunction, internalsOf, readQuery, registry } from './mock.js'
 
 // Where the mock meets the base module: a client and an auth state under the
@@ -125,9 +127,9 @@ function provideOn(provides: Record<symbol, unknown>, replace: boolean): void {
 }
 
 /** The Nuxt app of the test environment, as `@nuxt/test-utils` finds it. */
-function nuxtApp(): { vueApp?: App, runWithContext?: <T>(fn: () => T) => T } | undefined {
+function nuxtApp(): { vueApp?: App, $router?: Router, runWithContext?: <T>(fn: () => T) => T } | undefined {
   const unctx = (globalThis as { __unctx__?: { get: (key: string) => { tryUse: () => { vueApp?: App } | undefined } } }).__unctx__
-  return tryUseNuxtApp() ?? unctx?.get('nuxt-app')?.tryUse()
+  return (tryUseNuxtApp() as { $router?: Router } | undefined) ?? unctx?.get('nuxt-app')?.tryUse()
 }
 
 /** The Vue app of the test environment's Nuxt app. */
@@ -165,6 +167,10 @@ registry.activated.add(provideOnNuxtApp)
 beforeApiRead.add(provideMockOnCurrentApp)
 registry.reset.add(resetBetterAuthState)
 registry.reset.add(forgetLastSignIn)
+registry.ended.add(() => {
+  const router = nuxtApp()?.$router
+  if (router) startNextVisitAfresh(router)
+})
 // A mock made before this module loaded is provided now.
 if (registry.active.value) provideOnNuxtApp()
 

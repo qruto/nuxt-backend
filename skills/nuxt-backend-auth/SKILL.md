@@ -22,8 +22,10 @@ holds the rules every change follows; this one covers who the caller is and what
   the `admin` key's `adminRoles` and `adminUserIds`, as `/admin` does, which a check for the
   role `admin` misses. A signed-in person who fails gets a fatal 403 with
   `data.reason` (`role`, `workspace`, `feature`, `banned`), which the module's error page shows with `<AccessDenied>`; an app's own
-  `error.vue` renders `<AccessDenied :error="error" />` for it. A key that is no rule refuses the
-  page. All of these only decide what is shown: the builder of the function the page calls
+  `error.vue` renders `<AccessDenied :error="error" />` for it. While the backend doesn't answer, a
+  guarded page gives a fatal 503 (a hidden one its 404): the module's error page offers to try again,
+  and an app's own `error.vue` needs a button that calls `reloadNuxtApp({ force: true })`. A key that
+  is no rule refuses the page. All of these only decide what is shown: the builder of the function the page calls
   (`user`, `member`, `admin`) is what protects the data.
 - The module mounts every page: `/login`, `/pricing`, `/settings`, `/profile`, `/security`,
   `/accept-invitation`, `/admin` (administrators only; anyone else, signed in or not, gets a

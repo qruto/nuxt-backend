@@ -185,9 +185,10 @@ describe('the nuxt-backend skills', () => {
   // Names shaped like this package's API or the base module's. The plain Vue
   // and Nuxt names an agent also writes (`useState`, `<NuxtPage>`) don't
   // match; a plausible-sounding invention (`useWorkspace`, `<PlanPicker>`)
-  // does, and fails unless it exists.
+  // does, and fails unless it exists. A type argument (`Promise<BillingEntity>`)
+  // is no tag: a word stands right before its `<`.
   const API_NAME = /\buse(?:Auth\w*|LoginFlow|Organization\w*|Workspace\w*|Member\w*|Invitation\w*|Billing\w*|Feature\w*|Credit\w*|Order\w*|Usage\w*|Gift\w*|Passkey\w*|Session\w*|Backend\w*|Email\w*|Sandbox\w*|Workflow\w*|Ai\w*|Search\w*|Aggregate|Count|Admin\w*|Presence\w*|Connection\w*|Convex\w*|Query\w*|Queries|Mutation|Action|Upload\w*|PaginatedQuery\w*|AsyncQuery|AsyncPaginatedQuery|Preloaded\w*|StorageUrl|BetterAuth)\b/g
-  const API_TAG = /<((?:Auth|Pricing|Billing|Credit|Organization|Role|Workspace|Gift|Passkey|Session|Account|Usage|Plan|Feature|Convex|Checkout|Invitation|Profile|Security|Sandbox|Member|Admin)\w*)\b/g
+  const API_TAG = /\B<((?:Auth|Pricing|Billing|Credit|Organization|Role|Workspace|Gift|Passkey|Session|Account|Usage|Plan|Feature|Convex|Checkout|Invitation|Profile|Security|Sandbox|Member|Admin)\w*)\b/g
   const registered = new Set([
     // This module: addImports / addComponent entries and server import aliases.
     ...[...readModuleSources().matchAll(/\b(?:name|as): '(\w+)'/g)].map(m => m[1]!),

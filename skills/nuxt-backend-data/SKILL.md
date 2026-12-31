@@ -20,7 +20,10 @@ rules every change follows.
   `row?.workspaceId !== ctx.workspace.id` and throws
   `backendError('forbidden', { reason: 'other_workspace' })`, the same for a missing row.
 - Read with `withIndex` and a bound (`take`, `paginate`), not `.filter()` or a bare `collect()`.
-- A table that names a person joins export and erasure with the `account.sources` key:
+- A table that names a person joins export and erasure:
+  `defineBackend({ account: { sources: { strips: { description, export, forget } } } })`, where
+  `export` is an internal query of `{ userId }` and `forget` an internal mutation of
+  `{ userId?, email? }` that answers `{ done }` and runs again until it is `true`:
   https://nuxt-backend.dev/docs/build/auth/accounts/data.
 - A new required field takes three steps: optional, a migration, then required.
 

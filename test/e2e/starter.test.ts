@@ -9,6 +9,7 @@ import type { NuxtConfig } from '@nuxt/schema'
 import type { Page } from 'playwright-core'
 import type { BackendAppConfigInput } from '../../src/runtime/config'
 import { axeViolations } from './helpers/axe'
+import { browserOptions } from './helpers/browser'
 import { startConvexStub } from './helpers/convex-stub'
 import { appFiles, prepareStarterVariant } from './helpers/example-app'
 import { leaksIn, leaksUnder, plantSecrets } from '../helpers/public-secrets'
@@ -75,6 +76,7 @@ const stub = await startConvexStub({
 // cookie names who is signed in, and the stub answers the token, the
 // session, the active workspace's member and the plan's features for it;
 // every other request stays signed out, as the rest of this file expects.
+// The session `outage` meets a backend that answers with failures of its own.
 const GUARDED_PAGE = fileURLToPath(new URL('../fixtures/access/members-only.vue', import.meta.url))
 const SENSITIVE_PAGE = fileURLToPath(new URL('../fixtures/access/sensitive-page.vue', import.meta.url))
 const SIGNED_IN = { member: 'user', admin: 'admin', support: 'support' } as const
@@ -90,12 +92,16 @@ function sessionToken(who: keyof typeof SIGNED_IN): string {
   // `iat` and `exp` both: the Convex client schedules the refresh from the two, and logs an error without either.
   return `${encode({ alg: 'none', typ: 'JWT' })}.${encode({ sub: id, ...claims, iat: now, exp: now + 3600 })}.`
 }
+const OUTAGE = /better-auth\.session_token=outage\b/
+const FAILURE = { status: 503, body: { message: 'Service Unavailable' } }
 stub
   .route('GET /api/auth/convex/token', (request) => {
+    if (OUTAGE.test(request.headers.cookie ?? '')) return FAILURE
     const who = whoIs(request.headers.cookie)
     return { body: { token: who ? sessionToken(who) : null } }
   })
   .route('GET /api/auth/get-session', (request) => {
+    if (OUTAGE.test(request.headers.cookie ?? '')) return FAILURE
     const who = whoIs(request.headers.cookie)
     return { body: who ? { user: accountOf(who), session: { id: `session_${who}`, userId: `user_${who}`, expiresAt: '2099-01-01T00:00:00.000Z' } } : null }
   })
@@ -137,6 +143,7 @@ await setup({
   rootDir,
   server: true,
   browser: true,
+  browserOptions,
   // The production build takes ~15s here; the margin is for slower CI runners.
   setupTimeout: 600_000,
   nuxtConfig: {
@@ -313,6 +320,16 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
     // asked for (with its slash escaped): where another account returns to.
     expect(html).toContain('"reason":')
     expect(html).toContain('members-only?tab=roles')
+  })
+
+  it('says that a page can\'t load right now while the backend fails, with no detour to the sign-in page', async () => {
+    const response = await fetch('/members-only', { headers: { cookie: 'better-auth.session_token=outage', accept: 'text/html' }, redirect: 'manual' })
+    expect(response.status).toBe(503)
+    const html = await response.text()
+    expect(html).toContain('data-unavailable="retry"')
+    expect(html).not.toContain('data-members-only')
+    // A hidden page stays hidden.
+    expect((await fetch('/console', { headers: { cookie: 'better-auth.session_token=outage', accept: 'text/html' }, redirect: 'manual' })).status).toBe(404)
   })
 
   it('opens a page with rules to a person who passes them, and keeps the render out of every cache', async () => {
@@ -522,7 +539,7 @@ describe('templates/starter in a browser', { timeout: 90_000 }, () => {
 })
 
 /** Sign a browser page in as `who`, through the session cookie the stub reads. */
-const signInAs = (page: Page, who: keyof typeof SIGNED_IN) => page.context().addCookies([{ name: 'better-auth.session_token', value: who, url: origin() }])
+const signInAs = (page: Page, who: keyof typeof SIGNED_IN | 'outage') => page.context().addCookies([{ name: 'better-auth.session_token', value: who, url: origin() }])
 
 describe('the page guard in a browser', { timeout: 90_000 }, () => {
   it('shows <AccessDenied> for a navigation its rules refuse, keeping the page\'s path', async () => {
@@ -565,13 +582,30 @@ describe('a sensitive action in a browser', { timeout: 90_000 }, () => {
   })
 })
 
+describe('templates/starter, a page while the backend fails', { timeout: 60_000 }, () => {
+  it('opens from its own "Try again" once the backend answers', async () => {
+    const page = await createPage()
+    try {
+      await signInAs(page, 'outage')
+      await page.goto(url('/members-only'), { waitUntil: 'hydration' })
+      await signInAs(page, 'admin')
+      await page.click('[data-unavailable="retry"]')
+      await page.waitForSelector('[data-members-only]', { timeout: 15_000 })
+      expect(new URL(page.url()).pathname).toBe('/members-only')
+    }
+    finally {
+      await page.close()
+    }
+  })
+})
+
 /**
  * The starter's own public pages, and every module page a signed-out visitor
  * reaches, at each step that changes its markup, for the axe smoke below. A
  * pull request that adds a module page adds its line here: where it is, how to get to the step, and what
  * shows once it is there.
  */
-const AXE_STEPS: Array<{ name: string, path: string, ready: string, as?: keyof typeof SIGNED_IN, act?: (page: Page) => Promise<void> }> = [
+const AXE_STEPS: Array<{ name: string, path: string, ready: string, as?: Parameters<typeof signInAs>[1], act?: (page: Page) => Promise<void> }> = [
   { name: '/', path: '/', ready: '[data-pricing="plan"]' },
   { name: '/blog', path: '/blog', ready: 'article' },
   { name: '/blog, a post', path: '/blog/first-post', ready: '.prose pre' },
@@ -595,6 +629,8 @@ const AXE_STEPS: Array<{ name: string, path: string, ready: string, as?: keyof t
   { name: '/pricing', path: '/pricing', ready: '[data-pricing="plan"]' },
   // The page guard's 403, signed in: <AccessDenied> in the module's error page.
   { name: '/members-only, refused', path: '/members-only', ready: '[data-access="switch-account"]', as: 'member' },
+  // The page guard's 503, while the backend fails.
+  { name: '/members-only, unavailable', path: '/members-only', ready: '[data-unavailable="retry"]', as: 'outage' },
 ]
 
 describe('templates/starter, checked by axe-core (WCAG 2.2 A and AA)', { timeout: 90_000 }, () => {

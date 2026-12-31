@@ -56,6 +56,12 @@ function installCrons() {
   writeFileSync(join(root, 'node_modules/@convex-dev/crons/package.json'), '{ "name": "@convex-dev/crons", "version": "0.2.3" }\n')
 }
 
+/** Put a stand-in component at the top of the app's `node_modules`, where Convex looks. */
+function hoist(name: string, version: string) {
+  mkdirSync(join(root, 'node_modules/@convex-dev', name), { recursive: true })
+  writeFileSync(join(root, 'node_modules/@convex-dev', name, 'package.json'), JSON.stringify({ name: `@convex-dev/${name}`, version }))
+}
+
 /** A backend file that schedules jobs at runtime, so the optional crons component is needed. */
 const DIGEST = 'import { Crons } from \'@convex-dev/crons\'\nimport { components } from \'./_generated/api\'\nexport const schedules = new Crons(components.crons)\n'
 
@@ -76,6 +82,29 @@ describe('convex-config and the managed files', () => {
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'warn', message: expect.stringContaining('does not mount workpool') })
     expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted workpool'])
     expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: [] })
+  })
+})
+
+describe('convex-config and the versions that resolve', () => {
+  const own = (name: string) => (JSON.parse(readFileSync(join(import.meta.dirname, '../../node_modules/@convex-dev', name, 'package.json'), 'utf-8')) as { version: string }).version
+
+  beforeEach(() => {
+    write('convex.config.ts', MANAGED_CONFIG)
+  })
+
+  it('warns when the app mounts an older release of a component than the package calls', async () => {
+    hoist('workpool', '0.4.15')
+    hoist('rate-limiter', own('rate-limiter'))
+    expect(await convexConfigFinding(root)).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining(`mounts @convex-dev/workpool 0.4.15, where nuxt-backend calls ${own('workpool')}:`),
+      fixHint: expect.stringContaining(`npm install @convex-dev/workpool@^${own('workpool')}\``),
+    })
+  })
+
+  it('passes another patch of the same release', async () => {
+    hoist('workpool', `${own('workpool').split('.').slice(0, 2).join('.')}.99`)
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
   })
 })
 

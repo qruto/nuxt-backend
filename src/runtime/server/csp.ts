@@ -8,7 +8,7 @@ export interface SecurityNitroApp {
 
 /** The same app while it renders a page: Nuxt's hook, with the rules nuxt-security keeps on the request. */
 export interface RenderNitroApp {
-  hooks: { hook: (name: 'render:html', run: (html: unknown, context: { event: { context: { security?: { rules?: RequestRules } } } }) => void) => unknown }
+  hooks: { hook: (name: 'render:html', run: (html: unknown, context: { event: { headers: Headers, context: { security?: { rules?: RequestRules } } } }) => void) => unknown }
 }
 
 /** The app-wide policy nuxt-security holds in its `/**` rule; `null` when the app turned it off or wrote none. */

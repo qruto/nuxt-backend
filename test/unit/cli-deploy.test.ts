@@ -400,11 +400,11 @@ describe('nuxt-backend deploy', () => {
 })
 
 describe('deploy --build', () => {
-  const build = (env: Record<string, string>, names: string[] = [], packageManager: PackageManager = 'npm') => {
+  const build = (env: Record<string, string>, names: string[] = [], packageManager: PackageManager = 'npm', missingCodegen: string | null = null) => {
     const production = fakeProduction({ names })
     const convexDeploy = vi.fn(async () => 0)
     const printed: string[] = []
-    return { production, convexDeploy, printed, run: () => runBuild({ backend: production.backend, convexDeploy, env, packageManager, print: line => printed.push(line) }) }
+    return { production, convexDeploy, printed, run: () => runBuild({ backend: production.backend, convexDeploy, env, missingCodegen, packageManager, print: line => printed.push(line) }) }
   }
 
   it('puts the env the first push needs on production, then ships both halves', async () => {
@@ -415,6 +415,16 @@ describe('deploy --build', () => {
     // BACKEND_ENVIRONMENT stays unset: every provider in its test mode until deploy makes the app live.
     expect(production.env.has('BACKEND_ENVIRONMENT')).toBe(false)
     expect(convexDeploy).toHaveBeenCalledWith(['deploy', '--cmd', 'npm run build', '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL'])
+  })
+
+  it.each([
+    ['production', DEPLOY_KEY],
+    ['preview', 'preview:team:app|secret'],
+  ])('refuses a %s build without the codegen the app imports, before it writes anything', async (_type, key) => {
+    const { production, convexDeploy, run } = build({ CONVEX_DEPLOY_KEY: key, VERCEL_PROJECT_PRODUCTION_URL: 'panels.vercel.app' }, [], 'npm', 'backend/_generated')
+    await expect(run()).rejects.toThrow('backend/_generated/ is not in this build, and the app imports its API from it. Commit the folder')
+    expect(production.calls.set).toEqual([])
+    expect(convexDeploy).not.toHaveBeenCalled()
   })
 
   it('leaves what production holds', async () => {

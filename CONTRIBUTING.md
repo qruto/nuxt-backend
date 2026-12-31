@@ -517,9 +517,10 @@ never see it.
 **What the hooks leave to CI.** A green push is not a promise of a green pipeline. The `test`
 job and the type checks run in CI only (`pnpm gate` runs them locally), and these need CI itself:
 `e2e`, the end-to-end tests (they build the example apps and drive them with
-Playwright, minutes, and upload a screenshot of every module page as the
-`module-page-screenshots` artifact; `pnpm qa:screenshots` takes the same set locally into
-`.qa/module-pages/`), the run of it and of the Linux leg of `test` on the Node floor `engines`
+Playwright, minutes, once each in Chromium, Firefox and WebKit, the engine of Safari, and upload a
+screenshot of every module page as the `module-page-screenshots-<browser>` artifacts;
+`pnpm qa:screenshots` takes the same set locally into `.qa/module-pages/`. `E2E_BROWSER=webkit pnpm test:e2e`
+picks the browser, after `pnpm exec playwright-core install webkit`), the run of it and of the Linux leg of `test` on the Node floor `engines`
 promises, `pack` (the tarball gate,
 real npm and pnpm consumer installs side by side, a strict-pnpm one, a Convex codegen from the
 installed copy, the consumer type check, `npm audit signatures`), `website` (the docs site's

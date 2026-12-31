@@ -23,6 +23,9 @@ import { setForDevelopment } from './development'
  *   'script'`, with the policies the package creates (`vue`, `nuxt-backend`
  *   and the narrow `default`, src/runtime/core/trusted-types.ts). Not in
  *   development, where Vite's error overlay writes markup no policy passes;
+ * - no `removeLoggers`, in a production build. It drops `console` calls
+ *   through an esbuild option Vite 8 ignores: the calls stay in, and every
+ *   build warns of it twice (nuxt-security 2.7.0);
  * - in development, no request limiter, no `upgrade-insecure-requests` and
  *   no HSTS. Every reload, DevTools probe and test run counts against the
  *   limiter, whose 429s read as page failures, and on a plain-http dev port
@@ -49,6 +52,7 @@ export function securityDefaults(dev: boolean): Record<string, unknown> {
   }
   return {
     nonce: true,
+    removeLoggers: false,
     headers: {
       contentSecurityPolicy: {
         ...own,

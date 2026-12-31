@@ -1768,6 +1768,11 @@
       "switchingAccount": "Signing out…",
       "switchAccountFailed": "Couldn't sign you out. Try again."
     },
+    "unavailable": {
+      "title": "This page can't load right now",
+      "message": "The server isn't answering. Try again in a moment.",
+      "retry": "Try again"
+    },
     "waitlist": {
       "title": "Join the waitlist",
       "intro": "We're opening in waves. Add your email and we'll send a code to confirm it.",

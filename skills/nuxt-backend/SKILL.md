@@ -110,7 +110,9 @@ values in `.env.local`, then run `npx nuxt-backend env push`. Never print or set
 ## The API at a glance
 
 Each import path and its main functions; [references/api.md](references/api.md) has every public
-name, [references/surface.json](references/surface.json) the same as data.
+name, [references/surface.json](references/surface.json) the same as data. Before you call one,
+search [references/backend.md](references/backend.md) for its name: each method of `backend` with its arguments, and
+what each `api.backend` function takes and answers.
 
 <!-- generated:api -->
 - `nuxt-backend`

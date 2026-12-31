@@ -30,11 +30,25 @@ async function preflightInput(context: DoctorContext): Promise<PreflightInput> {
   return { env: context.env, siteUrlConfigured: Boolean(context.siteUrl), ...(names ? { deployedNames: new Set(names) } : {}) }
 }
 
-/** A capability's env check, the one the dev server runs, over the run's context. */
+/**
+ * A capability's env check, the one the dev server runs, over the run's
+ * context. Under `--prod`, with production's names read, its
+ * `deployment-*` findings say what production lacks and how to set it
+ * there, so a name this shell lacks is not reported a second time.
+ */
 export function envCheck(capability: CapabilityName, fix?: Repair): DoctorCheck {
   const check = PREFLIGHT_CHECKS.find(candidate => candidate.capability === capability)
   if (!check) throw new Error(`${capability} has no env check`)
-  return { id: check.id, capability, run: async context => check.run(await preflightInput(context)), ...(fix ? { fix } : {}) }
+  return {
+    id: check.id,
+    capability,
+    run: async (context) => {
+      const input = await preflightInput(context)
+      const found = check.run(input)
+      return context.prod && input.deployedNames ? found.filter(({ id, status }) => status !== 'warn' || id === 'backend-site-url') : found
+    },
+    ...(fix ? { fix } : {}),
+  }
 }
 
 /** The deployment's env names, each reported by the capability it belongs to. */

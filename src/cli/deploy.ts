@@ -1,7 +1,10 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { botIdInstalled } from '../botid'
 import { runConvex, spawnConvex } from '../convex-cli'
 import { runDoctorChecks } from '../diagnostics/engine'
 import { deploymentBackendEnvironment, deploymentEnvNames, deploymentFunctionSpec, setDeploymentEnv } from '../env-push'
+import { resolveFunctionsDir } from '../functions-dir'
 import { keepManagedFiles } from '../scaffold'
 import { runBillingSync } from './billing'
 import { runEmailSync } from './email'
@@ -30,6 +33,12 @@ export function deployKeyOf(output: string): string {
   const key = output.split('\n').map(line => line.trim()).reverse().find(line => /^[\w-]+:[\w:-]+\|\S+$/.test(line))
   if (!key) throw new Error('npx convex deployment token create printed no deploy key')
   return key
+}
+
+/** The functions folder's codegen, when this checkout has none. */
+function missingCodegen(rootDir: string): string | null {
+  const generated = `${resolveFunctionsDir(rootDir)}/_generated`
+  return existsSync(join(rootDir, generated)) ? null : generated
 }
 
 /** The production deployment through the project's Convex CLI: the developer's login, or the production deploy key in the shell. */
@@ -77,7 +86,7 @@ export const deploy = withContract('deploy', {
     if (args.build) {
       if (args.sandbox || dryRun || json) throw refusal('--build takes no other flag: it never sets BACKEND_ENVIRONMENT, it writes, and its output is the build\'s.')
       const print = (line: string) => console.error(line)
-      const code = await runBuild({ backend: convexBackend(rootDir, { json: false }), convexDeploy: deployArgs => spawnConvex(rootDir, deployArgs), env: process.env, packageManager: packageManagerOf(rootDir), print })
+      const code = await runBuild({ backend: convexBackend(rootDir, { json: false }), convexDeploy: deployArgs => spawnConvex(rootDir, deployArgs), env: process.env, missingCodegen: missingCodegen(rootDir), packageManager: packageManagerOf(rootDir), print })
       // The host reads the build's own code, whatever it is.
       if (code !== 0) process.exitCode = code
       return undefined
