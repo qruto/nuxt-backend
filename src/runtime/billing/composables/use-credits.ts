@@ -1,11 +1,12 @@
-import { computed, type ComputedRef, inject, type MaybeRefOrGetter, toValue } from 'vue'
-import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
+import { computed, type ComputedRef, type MaybeRefOrGetter, toValue } from 'vue'
+import { useAction } from 'nuxt-convex-module/client'
 import type { MeterUnit } from '../../../convex/billing/catalog.js'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
+import { useAuthState } from '../../core/utils/session-gate'
 import { type BillingApi, type CheckoutOptions, createCheckout } from './use-billing'
 import { notConfigured } from './billing-provider'
 
@@ -116,7 +117,7 @@ export function useCredits(options: UseCreditsOptions = {}): UseCreditsReturn {
   const billing = useBackendNamespace<BillingApi>('billing', 'useCredits', options.api)
 
   // Read only for a signed-in session: signed out, there are no credits to read.
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
   const read = useLiveQuery(billing.getCredits, () => (signedOut.value ? 'skip' : {}))
   const credits = read.data

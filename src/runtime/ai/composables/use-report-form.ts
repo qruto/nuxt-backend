@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, type ComputedRef, inject, type MaybeRefOrGetter, ref, type Ref, toValue, useId, watch } from 'vue'
+import { computed, type ComputedRef, type MaybeRefOrGetter, ref, type Ref, toValue, useId, watch } from 'vue'
 import { useRequestURL, useRoute } from '#imports'
-import { ConvexAuthStateKey, useAction, useMutation } from 'nuxt-convex-module/client'
+import { useAction, useMutation } from 'nuxt-convex-module/client'
 import { backendError } from '../../../convex/core/errors.js'
 import type { NoticeInput } from '../../../convex/ai/reports/index.js'
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from '../../../convex/ai/reports/rules.js'
@@ -13,6 +13,7 @@ import { usePagePath } from '../../core/composables/use-page-path'
 import { useHumanCheck } from '../../protection/composables/use-human-check'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { missingFunction } from '../../core/utils/missing-function'
+import { useAuthState } from '../../core/utils/session-gate'
 
 export type { ReportReason } from '../../../convex/ai/reports/rules.js'
 
@@ -223,7 +224,7 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
   const mode: ReportFormMode = options.mode ?? 'notice'
   const labels = useLabels('report', () => toValue(options.labels))
   const api = useBackendNamespace<ReportFormApiRefs>('admin', 'useReportForm', options.api)
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const notify = mode === 'notice' && api.sendNotice ? useAction(api.sendNotice) : null
   const flag = mode === 'quick' && api.reportContent ? useMutation(api.reportContent) : null
   const human = useHumanCheck()

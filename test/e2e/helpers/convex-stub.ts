@@ -18,7 +18,7 @@ export interface RecordedCall {
   path: string
   args: unknown
   transport: 'http' | 'ws'
-  /** The bearer token an HTTP call carried, if any: who the caller is. */
+  /** The token an HTTP call carried, or its WebSocket signed in with, if any: who the caller is. */
   token?: string
 }
 
@@ -220,6 +220,7 @@ export function startConvexStub(options: ConvexStubOptions = {}): Promise<Convex
   wss.on('connection', (ws: WebSocket) => {
     sockets.add(ws)
     const version = { querySet: 0, identity: 0, ts: 0n }
+    let token: string | undefined
     const send = (message: Record<string, unknown>) => {
       if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(message))
     }
@@ -267,7 +268,7 @@ export function startConvexStub(options: ConvexStubOptions = {}): Promise<Convex
               continue
             }
             try {
-              const value = await invoke('query', modification.udfPath!, modification.args?.[0] ?? {}, 'ws')
+              const value = await invoke('query', modification.udfPath!, modification.args?.[0] ?? {}, 'ws', token)
               results.push({ type: 'QueryUpdated', queryId: modification.queryId, value: value ?? null, logLines: [] })
             }
             catch (error) {
@@ -282,6 +283,7 @@ export function startConvexStub(options: ConvexStubOptions = {}): Promise<Convex
           // Any token (or `tokenType: 'None'`) is accepted as-is: the identity
           // version bump is what the client waits for.
           const { baseVersion } = message
+          token = message.value
           version.identity = baseVersion
           transition({ identity: baseVersion + 1 }, [])
           return
@@ -292,7 +294,7 @@ export function startConvexStub(options: ConvexStubOptions = {}): Promise<Convex
           const kind: FunctionKind = message.type === 'Mutation' ? 'mutation' : 'action'
           const responseType = kind === 'mutation' ? 'MutationResponse' : 'ActionResponse'
           try {
-            const result = await invoke(kind, udfPath, args?.[0] ?? {}, 'ws')
+            const result = await invoke(kind, udfPath, args?.[0] ?? {}, 'ws', token)
             if (kind === 'action') {
               send({ type: responseType, requestId, success: true, result: result ?? null, logLines: [] })
               return

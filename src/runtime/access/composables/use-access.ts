@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, inject, ref, watch, type ComputedRef, type Ref } from 'vue'
+import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { useRoute, useRouter } from '#imports'
-import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
+import { useMutation } from 'nuxt-convex-module/client'
 import type { AdminAccess, AccessPhaseState, AdmitResult, MemberTicket } from '../../../convex/access/index'
 import type { AccessPhase, InviteKind, InviteStatus } from '../../../convex/access/tickets'
 import { normalizeShareCode } from '../../../convex/billing/referrals/rules'
@@ -12,7 +12,7 @@ import { forgetInvite, keepInvite, keptInvite, takeInviteFromAddress } from '../
 import { onPageOpen } from '../../core/utils/page-open'
 import { diagnostics } from '../../core/utils/diagnostics'
 import { awaitable, useLiveQuery } from '../../core/utils/live-query'
-import { useSessionGate } from '../../core/utils/session-gate'
+import { useSessionGate, useAuthState } from '../../core/utils/session-gate'
 import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 import { usePageOrigin } from '../../core/utils/page-origin'
@@ -222,7 +222,7 @@ export function useInvite(options: UseInviteOptions = {}): UseInviteReturn {
   }
 
   if (options.fromAddress) {
-    const auth = inject(ConvexAuthStateKey, null)
+    const auth = useAuthState()
     const open = () => {
       // The link's token leaves the address at once, kept for the tab, so a reload while the session settles still has it.
       const taken = takeInviteFromAddress(router)

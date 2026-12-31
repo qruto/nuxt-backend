@@ -1,8 +1,9 @@
-import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
-import { useAction, ConvexAuthStateKey } from 'nuxt-convex-module/client'
+import { computed, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { useAction } from 'nuxt-convex-module/client'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { claimsRefreshed, useReaderKey } from '../../core/utils/reader'
+import { useAuthState } from '../../core/utils/session-gate'
 import { type BillingApi, createProviderPager, type UsageEvent } from './use-billing'
 
 export interface UseUsageOptions {
@@ -79,7 +80,7 @@ export function useUsage(options: UseUsageOptions = {}): UseUsageReturn {
 
   // Usage is customer-scoped: the server resolves the billing entity from the
   // caller's identity, so a signed-out visitor has nothing to fetch.
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
 
   const runUsage = billing.listUsageEvents ? useAction(billing.listUsageEvents) : null

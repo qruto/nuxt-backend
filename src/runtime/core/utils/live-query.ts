@@ -1,9 +1,11 @@
 import type { FunctionArgs, FunctionReference, FunctionReference_future, FunctionReturnType } from 'convex/server'
-import { computed, hasInjectionContext, inject, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue'
-import { ConvexAuthStateKey, useQuery_experimental } from 'nuxt-convex-module/client'
+import { computed, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue'
+import { useQuery_experimental } from 'nuxt-convex-module/client'
 import { type AsyncQueryOptions, useAsyncQuery } from 'nuxt-convex-module/app'
 import { type BackendError, failureOf, isUnexpected } from './backend-error'
 import { diagnostics, logOriginal } from './diagnostics'
+import { afterHydration } from './hydrated'
+import { useAuthState } from './session-gate'
 
 /** A live query as composable state. */
 export interface LiveQuery<T> {
@@ -39,6 +41,9 @@ export interface LiveQueryOptions {
    */
   server?: boolean | Omit<AsyncQueryOptions, 'live'>
 }
+
+/** A read as the server renders it. */
+const UNREAD = { status: 'pending', data: undefined, error: undefined } as const
 
 type AnyQuery = FunctionReference<'query'> | FunctionReference_future<'query'>
 
@@ -83,16 +88,6 @@ function absent<T>(): LiveQuery<T> {
 }
 
 /**
- * Whether the session is still unknown: a read paused for a signed-out
- * visitor is not ready until the session says that is who is looking, so a
- * signed-in one never sees an empty page that claims to be ready.
- */
-function useSessionUnknown(): () => boolean {
-  const auth = hasInjectionContext() ? inject(ConvexAuthStateKey, null) : null
-  return () => auth?.isLoading.value === true
-}
-
-/**
  * Subscribe to a query the way every data composable reads: the result, the
  * loading and ready flags and the failure as refs, so a refused or crashed
  * query shows in `error` and never throws out of a render.
@@ -100,8 +95,13 @@ function useSessionUnknown(): () => boolean {
  * `query` is `undefined` for a function the app's backend does not export:
  * the read never loads, and is ready at once with nothing. `'skip'`
  * arguments, or `enabled: false`, pause it: ready with nothing too, once
- * the session is known. The return is awaitable either way; only a
+ * the session is known, so that a signed-in person never sees an empty page
+ * that claims to be ready. The return is awaitable either way; only a
  * `server` read waits for anything.
+ *
+ * A read the server left out shows nothing until the calling component has
+ * hydrated, even when its answer is already here (another component asked,
+ * or this one's code came late), so that the first render is the server's.
  */
 export function useLiveQuery<Query extends AnyQuery>(
   query: Query | undefined,
@@ -114,8 +114,8 @@ export function useLiveQuery<Query extends AnyQuery>(
     ? args
     : () => (toValue(options.enabled) === false ? 'skip' as const : toValue(args))
   const paused = computed(() => toValue(input) === 'skip')
-  const unknown = useSessionUnknown()
-  const pausedReady = () => !unknown()
+  const auth = useAuthState()
+  const pausedReady = () => auth?.isLoading.value !== true
 
   if (options.server) {
     const read = useAsyncQuery(query, input, options.server === true ? {} : options.server)
@@ -132,7 +132,8 @@ export function useLiveQuery<Query extends AnyQuery>(
     }, read)
   }
 
-  const state = useQuery_experimental({ query, args: input })
+  const read = useQuery_experimental({ query, args: input })
+  const state = afterHydration(() => read.value, UNREAD)
   const error = computed(() => (state.value.status === 'error' ? failureOf(state.value.error) : null))
   logUnexpected(error)
   return awaitable<LiveQuery<Result>>({

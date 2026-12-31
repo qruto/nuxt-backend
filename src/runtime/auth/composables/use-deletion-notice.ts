@@ -1,6 +1,6 @@
-import { computed, type ComputedRef, inject, onScopeDispose, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { computed, type ComputedRef, onScopeDispose, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useState } from '#imports'
-import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
+import { useMutation } from 'nuxt-convex-module/client'
 import type { AccountDeletion } from '../../../convex/auth/account/index'
 import { useActions } from '../../core/utils/actions'
 import { useLiveQuery } from '../../core/utils/live-query'
@@ -9,6 +9,7 @@ import { useAuthSession } from '../utils/auth-session'
 import type { AccountApi } from './use-account'
 import { formatDate } from '../../core/utils/format'
 import { defineBindings } from '../../core/utils/bindings'
+import { useAuthState } from '../../core/utils/session-gate'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
 
 /** What the `deletion` slot of `<BackendNotices>` receives. */
@@ -68,7 +69,7 @@ export interface UseDeletionNoticeReturn {
 export function useDeletionNotice(overrides?: MaybeRefOrGetter<LabelGroupOverrides<'deletion'> | undefined>): UseDeletionNoticeReturn {
   const api = useApiNamespace<AccountApi>('account')
   const labels = useLabels('deletion', () => toValue(overrides))
-  const state = inject(ConvexAuthStateKey, null)
+  const state = useAuthState()
   const signedOut = computed(() => state == null || !state.isAuthenticated.value)
   const read = useLiveQuery(api?.getAccountDeletion, () => (signedOut.value ? 'skip' : {}))
   const runKeep = api?.cancelAccountDeletion ? useMutation(api.cancelAccountDeletion) : null

@@ -1,6 +1,6 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, inject, type ComputedRef } from 'vue'
-import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
+import { computed, type ComputedRef } from 'vue'
+import { useMutation } from 'nuxt-convex-module/client'
 import type { EmailTopicPreference } from '../../../convex/email/preferences/index'
 import type { NotificationKindChoice } from '../../../convex/email/notifications/index'
 import type { NotificationChannel } from '../../../convex/email/notifications/rules'
@@ -11,6 +11,7 @@ import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
+import { useAuthState } from '../../core/utils/session-gate'
 
 export type { EmailTopicPreference } from '../../../convex/email/preferences/index'
 export type { NotificationKindChoice } from '../../../convex/email/notifications/index'
@@ -96,7 +97,7 @@ export interface UseEmailPreferencesReturn {
 export function useEmailPreferences(options: UseEmailPreferencesOptions = {}): UseEmailPreferencesReturn {
   const api = useBackendNamespace<EmailPreferencesApiRefs>('email', 'useEmailPreferences', options.api)
   const channelsApi = options.channelsApi ?? useApiNamespace<NotificationChannelsApiRefs>('notifications') ?? {}
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const read = useLiveQuery(api.getEmailPreferences, () => (signedOut.value ? 'skip' : {}))
   const channelRead = useLiveQuery(channelsApi.getNotificationChannels, () => (signedOut.value ? 'skip' : {}))

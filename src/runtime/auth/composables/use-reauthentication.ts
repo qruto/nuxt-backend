@@ -1,11 +1,11 @@
-import { computed, effectScope, inject, nextTick, watch, type ComputedRef, type Ref } from 'vue'
-import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
+import { computed, effectScope, nextTick, watch, type ComputedRef, type Ref } from 'vue'
 import { REAUTHENTICATE_HEADER, type SignInMethod } from '../../../convex/core/constants.js'
 import { backendError } from '../../../convex/core/errors.js'
 import { unwrapAuth } from '../utils/auth-result'
 import { stepState } from '../utils/auth-steps'
 import { canAsk, coordinator, type ReauthenticationStep, registerPrompt, settle, startOver } from '../utils/reauthentication'
 import { type BackendError, getBackendError } from '../../core/utils/backend-error'
+import { useAuthState } from '../../core/utils/session-gate'
 import { useLastSignInState } from '../utils/last-sign-in'
 import { needsTwoFactor, useAuthSession } from '../utils/auth-session'
 
@@ -155,7 +155,7 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
   const auth = useAuthSession()
   const state = coordinator()
   if (options.prompt) registerPrompt(state)
-  const connection = inject(ConvexAuthStateKey, null)
+  const connection = useAuthState()
   const lastMethod = useLastSignInState()
   // The app's, not the first caller's: it outlives the component that made it.
   const steps = state.steps ??= effectScope(true).run(stepState)!

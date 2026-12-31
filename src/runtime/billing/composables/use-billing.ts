@@ -1,6 +1,6 @@
 import type { FunctionReference } from 'convex/server'
-import { computed, inject, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
-import { useAction, ConvexAuthStateKey } from 'nuxt-convex-module/client'
+import { computed, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { useAction } from 'nuxt-convex-module/client'
 import { useActions } from '../../core/utils/actions'
 import { useBillingAccess } from '../utils/billing-access'
 import { previewPlanChange } from '../utils/plan-change-preview'
@@ -19,6 +19,7 @@ import type { CancelFlow, CancelOutcome, SaveOffer, Withdrawal } from '../../../
 import { openUrl } from '../../core/utils/open-url'
 import { toDate } from '../../core/utils/format'
 import { usePassed } from '../../core/utils/tick'
+import { useAuthState } from '../../core/utils/session-gate'
 import { onSite } from '../utils/pricing-bindings'
 import { createCheckout, notConfigured } from './billing-provider'
 
@@ -786,7 +787,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
   // reconnect window). It is also gated on auth state, read via `inject`
   // (not `useConvexAuth`, which throws) so `useBilling` still works without
   // the auth integration. When signed out, the user is simply on the free plan.
-  const auth = inject(ConvexAuthStateKey, null)
+  const auth = useAuthState()
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
   const billingRead = useLiveQuery(billing.getBilling, () => (signedOut.value ? 'skip' as const : {}))
 
