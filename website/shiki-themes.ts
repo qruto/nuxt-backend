@@ -8,9 +8,10 @@
 // The metal inks carry structure (identifiers, punctuation, comments),
 // yellow marks the language's own machinery (keywords, storage, tags: "look
 // here"), green marks values (strings, numbers, insertions: "go"), red marks
-// what is wrong (invalid, deleted). The ground is the well code sits in,
-// `--sink` in assets/css/tokens.css. Every ink clears 4.5:1 on it, which
-// test/docs/design-tokens.test.ts checks; the ratios are in the comments.
+// what is wrong (invalid, deleted). A line of code in a text sits in a well, `--sink` in
+// assets/css/tokens.css, and a block of it on a screen, `--lcd-page`. Every ink
+// clears 4.5:1 on both, which test/docs/design-tokens.test.ts checks; the
+// ratios in the comments are those in the well.
 //
 // `theme` is typed `string | Record<string, string>` by @nuxtjs/mdc, but both
 // consumers resolve a ThemeRegistration object at build time (@nuxt/content's
@@ -20,7 +21,7 @@
 // `import('@shikijs/themes/<name>')` that cannot resolve, so nuxt.config.ts
 // passes the objects directly and casts the narrower type away.
 
-/** The well a code block sits in, per theme: `--sink`. */
+/** The well a line of code sits in, per theme: `--sink`. */
 export const CODE_GROUND = { light: '#daf6e4', dark: '#080e0a' } as const
 
 export const codeInk = {
