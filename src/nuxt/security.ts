@@ -6,6 +6,9 @@ import { TRUSTED_TYPES_POLICIES } from '../runtime/core/trusted-types'
 import { appBrandLogoPath } from './brand'
 import { setForDevelopment } from './development'
 
+/** How many requests one address may make in five minutes before nuxt-security answers 429. */
+const REQUESTS_PER_WINDOW = 2000
+
 /**
  * What the package asks of `nuxt-security`, under the app's own options
  * (the app's `security` config wins key by key, `false` included):
@@ -26,6 +29,13 @@ import { setForDevelopment } from './development'
  * - no `removeLoggers`, in a production build. It drops `console` calls
  *   through an esbuild option Vite 8 ignores: the calls stay in, and every
  *   build warns of it twice (nuxt-security 2.7.0);
+ * - `fullscreen=(self)` in `Permissions-Policy`, where nuxt-security says
+ *   `fullscreen=()`: that one takes the fullscreen button away from every
+ *   video of the app's own;
+ * - in a production build, {@link REQUESTS_PER_WINDOW} requests in five minutes
+ *   from one address, where nuxt-security stops at 150. The limiter counts
+ *   every request the server answers, sign-in and the auth reads of each page
+ *   among them, and an office or a phone network is one address;
  * - in development, no request limiter, no `upgrade-insecure-requests` and
  *   no HSTS. Every reload, DevTools probe and test run counts against the
  *   limiter, whose 429s read as page failures, and on a plain-http dev port
@@ -40,6 +50,8 @@ import { setForDevelopment } from './development'
  */
 export function securityDefaults(dev: boolean): Record<string, unknown> {
   const own = { 'worker-src': ['\'self\''], 'manifest-src': ['\'self\''] }
+  // A string, so that an app's own list replaces it: Nuxt joins two lists.
+  const permissionsPolicy = { fullscreen: '(self)' }
   if (dev) {
     return {
       nonce: true,
@@ -47,13 +59,16 @@ export function securityDefaults(dev: boolean): Record<string, unknown> {
       headers: {
         contentSecurityPolicy: { ...own, 'upgrade-insecure-requests': false },
         strictTransportSecurity: false,
+        permissionsPolicy,
       },
     }
   }
   return {
     nonce: true,
     removeLoggers: false,
+    rateLimiter: { tokensPerInterval: REQUESTS_PER_WINDOW, interval: 300_000 },
     headers: {
+      permissionsPolicy,
       contentSecurityPolicy: {
         ...own,
         'require-trusted-types-for': '\'script\'',
