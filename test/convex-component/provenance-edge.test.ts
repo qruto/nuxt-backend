@@ -151,7 +151,7 @@ describe('an image that came with content credentials of its own', () => {
     // A PNG as a model that signs its own output sends it.
     const theirs = await readCredentials(other.privateKey, other.certificate) as SigningCredentials
     const sourceType = DIGITAL_SOURCE_TYPES.trainedAlgorithmicMedia
-    const signed = (await writeManifest(FORMAT_WRITERS['image/png'].addSourceType(PNG, sourceType), 'image/png', { generator: 'The model\'s maker', when: new Date(), sourceType }, theirs)).bytes
+    const signed = (await writeManifest(FORMAT_WRITERS['image/png'].addSourceType(PNG, sourceType), FORMAT_WRITERS['image/png'], { generator: 'The model\'s maker', when: new Date(), sourceType }, theirs)).bytes
     const t = appUnderTest()
     const ada = await asUser(t)
     const storageId = await ada.action(ref.store, { shape: 'sdk', bytes: signed.slice().buffer })

@@ -77,7 +77,7 @@ Install `ai` (the AI SDK) and the gateway's provider first.
 - Keep secrets out of prompts, show answers as text, and give a model no tool that writes.
 - Reports: `admin: { reports: { describe, hide, restore } }`, then `api.backend.reportContent`.
 - Generated images: `ai: { provenance: { name } }`, `ctx.storeImage(file, { inputs })`, and `<AiLabel>` beside
-  each one. The EU AI Act asks for both. `ctx.storeMedia` writes no mark into video or audio: show `<AiLabel>`.
+  each one. The EU AI Act asks for both. `ctx.storeMedia` signs MP4, MOV, M4A, MP3 and WAV up to 12 MB the same way.
 
 ## Tasks
 

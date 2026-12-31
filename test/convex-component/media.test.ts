@@ -12,6 +12,8 @@ import type { BillingDomain as Billing } from '../../src/convex/billing/types/su
 import { TEST_SPEECH_WAV, TEST_TRANSCRIPT, TEST_VIDEO_MP4 } from '../../src/convex/ai/test-models'
 import { withoutJobSweep } from '../helpers/job-sweep'
 import { exportedAccount } from '../helpers/account-export'
+import { mediaWriterOf } from '../../src/convex/ai/provenance/media-formats'
+import { generateProvenanceCredentials } from '../../src/provenance-keys'
 
 // A job that makes a clip with a voice, the way an app writes one: a step
 // for the video (ctx.video()), one for the speech (ctx.speech()) and one
@@ -30,7 +32,9 @@ const billing = {
 } as unknown as Billing
 
 const rateLimiter = setupRateLimiter(components as never)
-const ai = setupAi(components as never, { billing, rateLimiter })
+/** The app's `ai.provenance`: off, until a test turns it on. */
+const aiConfig: { billing: Billing, rateLimiter: typeof rateLimiter, provenance?: { name: string } } = { billing, rateLimiter }
+const ai = setupAi(components as never, aiConfig)
 const jobs = defineJobQueue(components as never, { ai })
 const storage = setupStorage(components as never)
 
@@ -122,7 +126,7 @@ const testing = {
     args: { id: v.string() },
     handler: async (ctx, { id }) => {
       const blob = await ctx.storage.get(id as never)
-      return blob ? { type: blob.type, size: blob.size, head: (await blob.arrayBuffer()).slice(0, 200) } : null
+      return blob ? { type: blob.type, size: blob.size, bytes: await blob.arrayBuffer() } : null
     },
   }),
   /** What the deployment's upload URL does with a file sent to it. */
@@ -168,7 +172,7 @@ async function made(t: App, ...steps: string[]) {
   return { person, clipId, jobId, clip, job, row }
 }
 
-const stored = (t: App, id: string) => t.action(internals<'action'>('testing', 'read'), { id }) as Promise<{ type: string, size: number, head: ArrayBuffer }>
+const stored = (t: App, id: string) => t.action(internals<'action'>('testing', 'read'), { id }) as Promise<{ type: string, size: number, bytes: ArrayBuffer }>
 const record = (t: App, id: string) => t.query(internals<'query'>('testing', 'record'), { id }) as Promise<Record<string, unknown>>
 const files = (t: App) => t.query(internals<'query'>('testing', 'files'), {}) as Promise<{ records: number, stored: number }>
 
@@ -181,8 +185,10 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
   file = undefined
   inputs = undefined
+  delete aiConfig.provenance
 })
 
 describe('a job that makes a clip', () => {
@@ -210,6 +216,66 @@ describe('a job that makes a clip', () => {
     expect(await (await asUser(t, { email: 'eve@example.com' })).query(ref.getFileUrl, { storageId: video })).toBeNull()
     const exported = await exportedAccount(t, backend as never, person.userId) as { files: Array<{ storageId: string }> }
     expect(exported.files.map(row => row.storageId).sort()).toEqual([video, speech].sort())
+  })
+})
+
+describe('with provenance on', () => {
+  const sign = () => {
+    const { privateKey, certificate } = generateProvenanceCredentials('Panels')
+    vi.stubEnv('PROVENANCE_PRIVATE_KEY', privateKey)
+    vi.stubEnv('PROVENANCE_CERTIFICATE', certificate)
+  }
+  const logged = () => vi.mocked(console.warn).mock.calls.flat().join(' ')
+  const bytesOf = async (t: App, id: string) => new Uint8Array((await stored(t, id)).bytes)
+
+  beforeEach(() => {
+    aiConfig.provenance = { name: 'Panels' }
+  })
+
+  test('the video and the speech say inside that a model made them, signed, each naming its own model', async () => {
+    sign()
+    const t = appUnderTest()
+    const { clip, job } = await made(t, 'film', 'narrate')
+    expect(job).toMatchObject({ status: 'done', provenance: { models: ['google/veo-3.1-fast', 'openai/gpt-4o-mini-tts'] } })
+    for (const [i, model] of ['google/veo-3.1-fast', 'openai/gpt-4o-mini-tts'].entries()) {
+      const bytes = await bytesOf(t, clip.files[i]!)
+      expect(mediaWriterOf(bytes)!.hasManifest(bytes)).toBe(true)
+      expect(Buffer.from(bytes).toString('latin1')).toContain(model)
+      expect(Buffer.from(bytes).toString('latin1')).toContain('digitalsourcetype/trainedAlgorithmicMedia')
+    }
+    expect(await record(t, clip.files[0]!)).toMatchObject({ size: (await bytesOf(t, clip.files[0]!)).length })
+  })
+
+  test('a file that takes no mark, or is too large to rewrite, is kept as it is, and the log says so', async () => {
+    sign()
+    const t = appUnderTest()
+    file = { uint8Array: Uint8Array.from([0x4F, 0x67, 0x67, 0x53, 0, 2, 0, 0]), mediaType: 'audio/ogg' }
+    expect(await stored(t, (await made(t, 'keep')).clip.files[0]!)).toMatchObject({ size: 8 })
+    expect(logged()).toContain('A generated audio/ogg was stored without content credentials')
+    const large = new Uint8Array(13 * 1024 * 1024)
+    large.set(TEST_VIDEO_MP4)
+    file = large
+    const sent = vi.fn(async (_url: string, init: { body: Uint8Array }) => Response.json({ storageId: await t.action(internals<'action'>('testing', 'upload'), { bytes: init.body.slice(0, 100).buffer, type: 'video/mp4' }) }))
+    vi.stubGlobal('fetch', sent)
+    await made(t, 'keep')
+    expect(sent.mock.calls[0]![1].body).toHaveLength(large.length)
+    expect(logged()).toContain('over 12 MB was stored without content credentials')
+  })
+
+  test('a file that breaks off is kept as it came: the model was paid for', async () => {
+    sign()
+    const t = appUnderTest()
+    file = Uint8Array.from([...TEST_VIDEO_MP4.subarray(0, 24), 0, 0, 1, 0, 0x6D, 0x64, 0x61, 0x74])
+    const { clip } = await made(t, 'keep')
+    expect(await stored(t, clip.files[0]!)).toMatchObject({ size: 32, type: 'video/mp4' })
+    expect(logged()).toContain('A generated video could not be signed')
+  })
+
+  test('without a key the file carries the source type alone', async () => {
+    const t = appUnderTest()
+    const bytes = await bytesOf(t, (await made(t, 'film')).clip.files[0]!)
+    expect(mediaWriterOf(bytes)!.hasManifest(bytes)).toBe(false)
+    expect(Buffer.from(bytes).toString('latin1')).toContain('trainedAlgorithmicMedia')
   })
 })
 

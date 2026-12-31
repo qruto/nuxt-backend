@@ -188,7 +188,7 @@ export function createRun(core: QueueCore, { billStep, chargeMade, requireRefund
         let value: unknown
         try {
           const scope = { jobId, calls, model: modelId }
-          const stores = { storeImage: imageStore(ctx, aiConfig.provenance, provenanceRows, scope), storeMedia: mediaStore(ctx, provenanceRows, scope) }
+          const stores = { storeImage: imageStore(ctx, aiConfig.provenance, provenanceRows, scope), storeMedia: mediaStore(ctx, aiConfig.provenance, provenanceRows, scope) }
           value = await definition.handler(Object.assign(ctx, { model: pick, ...makers, signal: deadline.signal, callSettings, job, ...stores }) as never, args as never)
         }
         catch (error) {

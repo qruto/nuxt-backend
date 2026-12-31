@@ -1,7 +1,8 @@
 import type { FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
 import type { GenericId } from 'convex/values'
-import { DIGITAL_SOURCE_TYPES, FORMAT_WRITERS, sniffFormat } from './formats.js'
+import { DIGITAL_SOURCE_TYPES, FORMAT_WRITERS, type FormatWriter, sniffFormat } from './formats.js'
 import { type CredentialsProblem, readCredentials, type SigningCredentials, writeManifest } from './manifest.js'
+import { mediaWriterOf } from './media-formats.js'
 import { logBackend } from '../../core/log.js'
 import { toHex } from '../../core/tokens.js'
 import { isRasterImage, sniffContentType } from '../../data/files.js'
@@ -9,7 +10,8 @@ import type { ModelCall } from '../models.js'
 
 // Content credentials on what a model made (`defineBackend({ ai: { provenance } })`, EU AI
 // Act Art. 50): `ctx.storeImage` writes the IPTC digital source type into a
-// generated image's XMP and a signed C2PA manifest beside it, and keeps it in
+// generated image's XMP and a signed C2PA manifest beside it (`ctx.storeMedia`
+// does for a video or a sound), and keeps it in
 // the backend component's storage as its owner's, with a record of what made
 // it: the quota counts it, an export lists it and an erasure deletes it, as
 // it does an upload `storage.claim` kept. The manifest is written and signed
@@ -77,9 +79,11 @@ export interface MediaStoreContext {
    * `ctx.speech()`), with a provenance record of the models, the time and
    * `inputs`. Like `ctx.storeImage`, it is kept in the `backend` component's
    * storage as the job's owner's: counted in the quota, listed in the
-   * owner's export and deleted with it. The file itself carries no mark
-   * that a model made it: show `<AiLabel>` beside it. Resolves with its id
-   * there, read through `storage.fileUrl`, `storage.signedUrl` or
+   * owner's export and deleted with it. With `ai: { provenance }` on, an
+   * MP4, MOV, M4A, MP3 or WAV up to 12 MB also carries the content
+   * credentials `ctx.storeImage` writes; any other file is kept as the
+   * model made it, and the log says so. Resolves with its id there, read
+   * through `storage.fileUrl`, `storage.signedUrl` or
    * `getFileUrl`, and deleted with `storage.release`.
    */
   storeMedia: (file: GeneratedMedia, options?: Pick<StoreImageOptions, 'inputs'>) => Promise<GenericId<'_storage'>>
@@ -163,58 +167,91 @@ export interface ImageStoreScope {
   model?: string
 }
 
-/** The image with the source type in its XMP, or as it is when its metadata takes no more: the model was paid for, so its store never fails here. */
-function markSource(writer: (typeof FORMAT_WRITERS)[keyof typeof FORMAT_WRITERS], bytes: Uint8Array, sourceType: string): Uint8Array {
+/** What a file is marked with: the generator's name, the model that made it, and the IPTC source type. */
+interface MarkFacts { generator: string, model?: string, sourceType: keyof typeof DIGITAL_SOURCE_TYPES }
+
+/** The file with the source type in its XMP, or as it is when its metadata takes no more: the model was paid for, so its store never fails here. */
+function markSource(writer: FormatWriter, bytes: Uint8Array, sourceType: string, what: string): Uint8Array {
   try {
     return writer.addSourceType(bytes, sourceType)
   }
   catch (error) {
-    const message = 'A generated image was stored without the IPTC source type: its metadata could not take it. Its provenance record was written.'
+    const message = `A generated ${what} was stored without the IPTC source type: its metadata could not take it. Its provenance record was written.`
     if (firstTime(message)) logBackend('warn', 'ai.provenance_skipped', message, error)
     return bytes
   }
 }
 
-/**
- * The image with its credentials: the source type in its XMP, and a signed
- * manifest when the deployment has a key. A format C2PA writing here does
- * not take, or a file that carries credentials of its own, is kept as it is.
- * The type is read from the bytes, never taken from the model's word: a file
- * that is no raster image (an SVG can carry script) is stored with none, so a
- * browser downloads it and never opens it as a page.
- */
-async function withCredentials(bytes: Uint8Array, facts: { generator: string, model?: string, sourceType: keyof typeof DIGITAL_SOURCE_TYPES }) {
-  const format = sniffFormat(bytes)
-  if (!format) {
-    const type = sniffContentType(bytes)
-    const message = `A generated ${type ?? 'file of an unknown type'} was stored without content credentials: JPEG, PNG and WebP carry them. Its provenance record was written.`
-    if (firstTime(message)) logBackend('warn', 'ai.provenance_skipped', message)
-    return { bytes, type: isRasterImage(type) ? type! : undefined }
+/** Whether a file carries credentials already. One whose structure can't be read says no, and the writes after it answer for that. */
+function hasManifest(writer: FormatWriter, bytes: Uint8Array): boolean {
+  try {
+    return writer.hasManifest(bytes)
   }
-  const writer = FORMAT_WRITERS[format]
-  if (writer.hasManifest(bytes)) {
+  catch {
+    return false
+  }
+}
+
+/**
+ * The file with its credentials: the source type in its XMP, and a signed
+ * manifest when the deployment has a key. One that carries credentials of
+ * its own is kept as it is.
+ */
+async function marked(writer: FormatWriter, bytes: Uint8Array, facts: MarkFacts, { what, format }: { what: string, format: string }): Promise<{ bytes: Uint8Array, manifest?: string }> {
+  if (hasManifest(writer, bytes)) {
     const message = `A generated ${format} carried content credentials of its own (the model's), which were kept as they are: a second manifest would break their hash. Its provenance record was written.`
     if (firstTime(message)) logBackend('warn', 'ai.provenance_skipped', message)
-    return { bytes, type: format }
+    return { bytes }
   }
   const sourceType = DIGITAL_SOURCE_TYPES[facts.sourceType]
-  const marked = markSource(writer, bytes, sourceType)
-  // Credentials that cannot be read store the image unsigned, never fail its store: the model was paid for.
+  const sourced = markSource(writer, bytes, sourceType, what)
+  // Credentials that cannot be read store the file unsigned, never fail its store: the model was paid for.
   const credentials = await signingCredentials().catch((): CredentialsProblem => 'unreadable')
   if (typeof credentials === 'string') {
-    const message = `Generated images are stored with the IPTC source type only, no signed manifest: ${PROBLEMS[credentials]}. Run \`npx nuxt-backend env push\` to generate them.`
+    const message = `Generated ${what}s are stored with the IPTC source type only, no signed manifest: ${PROBLEMS[credentials]}. Run \`npx nuxt-backend env push\` to generate them.`
     if (firstTime(message)) logBackend('warn', 'ai.provenance_unsigned', message)
-    return { bytes: marked, type: format }
+    return { bytes: sourced }
   }
   try {
-    const signed = await writeManifest(marked, format, { generator: facts.generator, model: facts.model, when: new Date(), sourceType }, credentials)
-    return { bytes: signed.bytes, type: format, manifest: signed.label }
+    const signed = await writeManifest(sourced, writer, { generator: facts.generator, model: facts.model, when: new Date(), sourceType }, credentials)
+    return { bytes: signed.bytes, manifest: signed.label }
   }
   catch (error) {
-    const message = 'A generated image could not be signed, and was stored with the IPTC source type only.'
+    const message = `A generated ${what} could not be signed, and was stored with the IPTC source type only.`
     if (firstTime(message)) logBackend('warn', 'ai.provenance_unsigned', message, error)
-    return { bytes: marked, type: format }
+    return { bytes: sourced }
   }
+}
+
+/**
+ * The image with its credentials, and the type it is kept with. A format
+ * C2PA writing here does not take is kept as it is. The type is read from
+ * the bytes, never taken from the model's word: a file that is no raster
+ * image (an SVG can carry script) is stored with none, so a browser
+ * downloads it and never opens it as a page.
+ */
+async function markedImage(bytes: Uint8Array, facts: MarkFacts) {
+  const format = sniffFormat(bytes)
+  if (format) return { ...await marked(FORMAT_WRITERS[format], bytes, facts, { what: 'image', format }), type: format as string }
+  const type = sniffContentType(bytes)
+  const message = `A generated ${type ?? 'file of an unknown type'} was stored without content credentials: JPEG, PNG and WebP carry them. Its provenance record was written.`
+  if (firstTime(message)) logBackend('warn', 'ai.provenance_skipped', message)
+  return { bytes, type: isRasterImage(type) ? type! : undefined }
+}
+
+/** The largest video or sound a mark is written into: the file, its marked copy and the step's own memory share a function's 64 MiB. */
+const MAX_MARKED_MEDIA_BYTES = 12 * 1024 * 1024
+
+/** The video or sound with its credentials. A format that takes none, or a file too large to rewrite in a function's memory, is kept as it is. */
+async function markedMedia(bytes: Uint8Array, type: string | undefined, facts: MarkFacts): Promise<{ bytes: Uint8Array, manifest?: string }> {
+  const what = type?.startsWith('video/') ? 'video' : 'sound'
+  const writer = mediaWriterOf(bytes)
+  if (writer && bytes.length <= MAX_MARKED_MEDIA_BYTES) return await marked(writer, bytes, facts, { what, format: type ?? what })
+  const message = writer
+    ? `A generated ${what} over ${MAX_MARKED_MEDIA_BYTES / 1024 / 1024} MB was stored without content credentials: a function has no memory to rewrite it. Its provenance record was written.`
+    : `A generated ${type ?? 'sound of an unknown type'} was stored without content credentials: MP4, MOV, M4A, MP3 and WAV carry them. Its provenance record was written.`
+  if (firstTime(message)) logBackend('warn', 'ai.provenance_skipped', message)
+  return { bytes }
 }
 
 /** What a store runs with: any action's context. */
@@ -234,7 +271,7 @@ export function imageStore(ctx: StoreCtx, config: ProvenanceConfig | undefined, 
     // The generator: the model the call names, else the last image model called, else the last model called.
     const imageModel = scope.calls.filter(call => call.state === 'finished' && call.kind === 'image').at(-1)?.model
     const generator = options.model ?? imageModel ?? models.at(-1)
-    const stored = await withCredentials(bytes, { generator: generatorName(config), model: generator, sourceType })
+    const stored = await markedImage(bytes, { generator: generatorName(config), model: generator, sourceType })
     return await keepBytes(ctx, rows, stored.bytes, {
       ...(stored.type ? { contentType: stored.type } : {}),
       ...whose(scope),
@@ -247,17 +284,24 @@ export function imageStore(ctx: StoreCtx, config: ProvenanceConfig | undefined, 
 }
 
 /** `ctx.storeMedia` for one job step's attempt. */
-export function mediaStore(ctx: StoreCtx, rows: ProvenanceRefs, scope: ImageStoreScope): MediaStoreContext['storeMedia'] {
+export function mediaStore(ctx: StoreCtx, config: ProvenanceConfig | undefined, rows: ProvenanceRefs, scope: ImageStoreScope): MediaStoreContext['storeMedia'] {
   return async (file, options = {}) => {
     const inputs = checkedInputs(options.inputs, 'storeMedia')
     const bytes = await bytesOf(file, 'storeMedia')
     const contentType = mediaTypeOf(bytes, file)
-    return await keepBytes(ctx, rows, bytes, {
+    const models = modelsOf(scope)
+    // The generator: the last model called that makes this kind of file, else the last one called.
+    const kind = contentType?.startsWith('video/') ? 'video' : 'speech'
+    const model = scope.calls.filter(call => call.state === 'finished' && call.kind === kind).at(-1)?.model ?? models.at(-1)
+    const sourceType = 'trainedAlgorithmicMedia'
+    const stored = config ? await markedMedia(bytes, contentType, { generator: generatorName(config), model, sourceType }) : { bytes, manifest: undefined }
+    return await keepBytes(ctx, rows, stored.bytes, {
       ...(contentType ? { contentType } : {}),
       ...whose(scope),
-      models: modelsOf(scope),
+      models,
       inputs,
-      sourceType: 'trainedAlgorithmicMedia',
+      sourceType,
+      ...(stored.manifest ? { manifest: stored.manifest } : {}),
     })
   }
 }
