@@ -21,7 +21,8 @@ import {
   DEFAULT_ACCEPTED_TYPES,
   DEFAULT_MAX_FILE_SIZE,
   isAcceptedType,
-  isRasterImage,
+  byteRange,
+  isShownInline,
   SIGNED_URL_PATH,
   MAX_SIGNED_URL_TTL,
   readsUrlClock,
@@ -751,19 +752,24 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
     if (!await firstVerified(urlSecrets(), secret => verifyFileUrl(secret, storageId, expires, signature))) return gone()
     const file = await ctx.runQuery(refs.storage.served, { storageId })
     if (!file) return gone()
-    // fallow-ignore-next-line security-sinks -- file.url is the deployment storage URL the component read with ctx.storage.getUrl for a record it owns, never a request value; verified 2026-10-27
-    const upstream = await fetch(file.url)
+    const range = byteRange(request.headers.get('Range'), file.size)
+    if (range === 'unsatisfiable') return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${file.size}`, 'Cache-Control': 'no-store' } })
+    // fallow-ignore-next-line security-sinks -- file.url is the deployment storage URL the component read with ctx.storage.getUrl for a record it owns, never a request value; verified 2026-12-31
+    const upstream = await fetch(file.url, range ? { headers: { Range: `bytes=${range.start}-${range.end}` } } : {})
     if (!upstream.ok || !upstream.body) return gone()
-    const image = isRasterImage(file.contentType)
+    // Storage that ignored the range sent the whole file, which is a full answer.
+    const part = upstream.status === 206 ? range : null
     return new Response(upstream.body, {
-      status: 200,
+      status: part ? 206 : 200,
       headers: {
         'Content-Type': file.contentType,
-        'Content-Length': String(file.size),
+        'Content-Length': String(part ? part.end - part.start + 1 : file.size),
+        ...(part ? { 'Content-Range': `bytes ${part.start}-${part.end}/${file.size}` } : {}),
+        'Accept-Ranges': 'bytes',
         'X-Content-Type-Options': 'nosniff',
-        // Anything but a raster image downloads, and nothing it holds runs.
-        'Content-Disposition': image ? 'inline' : 'attachment',
-        'Content-Security-Policy': 'default-src \'none\'; img-src \'self\'; sandbox',
+        // Pictures, video and sound show in the page; anything else downloads, and nothing it holds runs.
+        'Content-Disposition': isShownInline(file.contentType) ? 'inline' : 'attachment',
+        'Content-Security-Policy': 'default-src \'none\'; img-src \'self\'; media-src \'self\'; sandbox',
         'Cache-Control': `private, max-age=${Math.max(0, Math.floor((expires - Date.now()) / 1000))}`,
         'Referrer-Policy': 'no-referrer',
         'Cross-Origin-Resource-Policy': 'cross-origin',

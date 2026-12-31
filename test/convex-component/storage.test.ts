@@ -781,7 +781,7 @@ describe('acceptUpload', () => {
 })
 
 describe('signed URLs', () => {
-  test('serve the file until they expire, as a download unless it is an image, and 404 once altered', async () => {
+  test('serve the file until they expire, as a download unless a page can show it, and 404 once altered', async () => {
     const t = appUnderTest()
     const author = await asUser(t)
     const photoId = await author.mutation(ref.addOwnPhoto, { photo: png() })
@@ -801,6 +801,39 @@ describe('signed URLs', () => {
     expect((await t.fetch(path.replace(/signature=(.)/, (_, first: string) => `signature=${first === 'x' ? 'y' : 'x'}`))).status).toBe(404)
     vi.advanceTimersByTime(2 * HOUR)
     expect((await t.fetch(path)).status).toBe(404)
+  })
+
+  test('serve the part a player asks for, as Safari reads a video', async () => {
+    const t = appUnderTest()
+    const author = await asUser(t)
+    const photoId = await author.mutation(ref.addOwnPhoto, { photo: png() })
+    const path = (await t.query(ref.downloadUrl, { storageId: photoId }))!.slice('https://happy-otter-123.convex.site'.length)
+    const realFetch = globalThis.fetch
+    const asked: Array<string | null> = []
+    let honoured = true
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (!String(input instanceof Request ? input.url : input).includes('/api/storage/')) return realFetch(input, init)
+      asked.push(new Headers(init?.headers).get('range'))
+      return honoured ? new Response(new Uint8Array(png()).slice(0, 2), { status: 206 }) : new Response(new Uint8Array(png()), { status: 200 })
+    })
+    const part = await t.fetch(path, { headers: { Range: 'bytes=0-1' } })
+    expect(part.status).toBe(206)
+    expect(part.headers.get('accept-ranges')).toBe('bytes')
+    expect(part.headers.get('content-length')).toBe('2')
+    expect(part.headers.get('content-range')).toMatch(/^bytes 0-1\/\d+$/)
+    expect(asked).toEqual(['bytes=0-1'])
+
+    const size = Number(part.headers.get('content-range')!.split('/')[1])
+    const past = await t.fetch(path, { headers: { Range: `bytes=${size}-` } })
+    expect(past.status).toBe(416)
+    expect(past.headers.get('content-range')).toBe(`bytes */${size}`)
+
+    // Storage that ignores the range sends the whole file, and the answer says so.
+    honoured = false
+    const whole = await t.fetch(path, { headers: { Range: 'bytes=0-1' } })
+    expect(whole.status).toBe(200)
+    expect(whole.headers.get('content-range')).toBeNull()
+    expect(whole.headers.get('content-length')).toBe(String(size))
   })
 
   test('is null for a file that is gone', async () => {

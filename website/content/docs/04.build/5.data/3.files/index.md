@@ -188,7 +188,9 @@ export const downloadUrl = member.query({
 
 - **An open page stays fresh.** A live query gets a new link before the old one ends. That works for a `ttl` of at least an hour and less than a day. With a `ttl` of a day or more, the link isn't renewed while the page is open.
 - **A page with many images** loads each of them again every half `ttl`, when it gets a new link. Use a longer `ttl`, such as six hours.
-- **Only images are shown in the browser.** Every other type is downloaded, and so is an SVG, because it can contain scripts.
+- **Images, video and audio open in the page.** Every other type is downloaded, and so is an SVG, because it can contain scripts.
+- **For a video, use a `ttl` of a day or more.** With a shorter one, the link is renewed while the video plays, and it starts again. People can skip ahead in it, in Safari too.
+- **A file over 100 MB** can be played, but not downloaded in one piece. That is the limit of one answer on Convex (checked on 2026-12-31).
 - **Don't use it with `<NuxtImg>` for secret images:** the resized copy can outlive the link.
 
 ### Check an image
