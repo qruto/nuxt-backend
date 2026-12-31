@@ -2844,6 +2844,7 @@
       "invalid_input_no_cancel_scheduled": "Dieser Tarif ist nicht gekündigt, es gibt also nichts rückgängig zu machen.",
       "invalid_input_trial_running": "Dieser Tarif lässt sich während der Testphase nicht wechseln. Wechseln Sie ihn, sobald die Testphase endet.",
       "invalid_input_trial_ended": "Ihre Testphase deckt diesen Wechsel nicht mehr ab, Ihr Tarif ist daher unverändert. Prüfen Sie, was der Wechsel jetzt kostet, und versuchen Sie es dann noch einmal.",
+      "invalid_input_discount_refused": "Dieser Rabatt gilt nicht: Er ist abgelaufen, aufgebraucht oder nicht für diesen Kauf gedacht. Der Kauf zum regulären Preis ist weiterhin möglich.",
       "invalid_input_discount_active": "Dieser Tarif lässt sich nicht wechseln, solange ein Rabatt für ihn gilt.",
       "invalid_input_former_provider": "Diesen Tarif rechnet noch unser früherer Zahlungsanbieter ab. Zum Kündigen oder Ändern nutzen Sie den Link in der Beleg-E-Mail dieses Anbieters.",
       "invalid_input_withdrawal_closed": "Für keinen Kauf läuft noch die Widerrufsfrist, es gibt also nichts zu widerrufen.",

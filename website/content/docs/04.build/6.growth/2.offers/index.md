@@ -88,7 +88,7 @@ const { checkout } = useBilling()
 </template>
 ```
 
-If the offer has ended or this person already used it, the checkout is refused as `invalid_input` with `field: 'discount'`. Call it again without the discount to sell at the normal price. The pricing page does that by itself. Only one discount counts at a time.
+If the offer has ended or this person already used it, the checkout doesn't open. It's refused as `invalid_input` with `reason: 'discount_refused'`, so nobody lands on a payment page with a price they didn't expect. Tell the person, then call it again without the discount to sell at the normal price. The pricing page does this by itself: it takes the offer off the cards, says why, and the next click buys at the normal price. Only one discount counts at a time.
 
 To put it in a newsletter, share a [campaign link](#share-campaign-links).
 
@@ -131,7 +131,7 @@ const { checkout } = useBilling()
 </template>
 ```
 
-Here a code that no longer works refuses the checkout, as `invalid_input` on `discountCode`. Call `checkout` again without the code to sell anyway.
+Here too, a code that no longer works refuses the checkout with `reason: 'discount_refused'`. Say so, then call `checkout` again without the code.
 
 ### Read the results
 

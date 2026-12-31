@@ -1005,20 +1005,30 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     expect(pro.find('[data-pricing="plan-scheduled"]').text()).toBe('Starts on Oct 19, 2027')
   })
 
-  it('checks out without a campaign code the provider refuses, keeping the attribution and saying nothing', async () => {
+  it.each([
+    ['a campaign code the provider refuses', { code: 'invalid_input', field: 'discountCode', reason: 'discount_refused' }, 'That discount can\'t be used'],
+    ['a campaign code of an account with too many refused', { code: 'rate_limited', limit: 'discountCode', retryAfter: 1_200_000 }, 'Too many requests'],
+  ])('says so on %s, before any payment page opens, and buys without it on the next press', async (_, refusal, said) => {
     route.query = { discount: 'EXPIRED1', utm_source: 'newsletter' }
-    billing.checkout.mockRejectedValueOnce(new ConvexError({ code: 'invalid_input', field: 'discountCode', message: 'The provider refused the discount code.' }))
+    billing.checkout.mockRejectedValueOnce(new ConvexError(refusal))
     const wrapper = mount(PricingTable)
     await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
     await flushPromises()
+    expect(billing.checkout).toHaveBeenCalledTimes(1)
     expect(billing.checkout).toHaveBeenNthCalledWith(1, { plan: 'starter', interval: 'month' }, { redirect: true, discountCode: 'EXPIRED1', utm: { source: 'newsletter' } })
+    expect(wrapper.find('[data-pricing="error"]').text()).toContain(said)
+    await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
+    await flushPromises()
     expect(billing.checkout).toHaveBeenNthCalledWith(2, { plan: 'starter', interval: 'month' }, { redirect: true, utm: { source: 'newsletter' } })
     expect(wrapper.find('[data-pricing="error"]').exists()).toBe(false)
-    // Any other refusal is still the table's to show, and opens nothing again.
+  })
+
+  it('shows any other refusal of a checkout, and opens nothing', async () => {
+    const wrapper = mount(PricingTable)
     billing.checkout.mockRejectedValueOnce(new ConvexError({ code: 'invalid_input', field: 'plan', message: 'Not in the catalog.' }))
     await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
     await flushPromises()
-    expect(billing.checkout).toHaveBeenCalledTimes(3)
+    expect(billing.checkout).toHaveBeenCalledTimes(1)
     expect(wrapper.find('[data-pricing="error"]').exists()).toBe(true)
   })
 
@@ -1091,7 +1101,7 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     expect(mount(PricingTable, { props: { discount: 'launch' } }).find('[data-pricing="plan-promotion"]').exists()).toBe(false)
   })
 
-  it('checks out with the promotion on a price it applies to, and without it once the server refuses it', async () => {
+  it('checks out with the promotion on a price it applies to, and without it, on the cards too, once the server refuses it', async () => {
     withPromotion()
     route.query = { utm_source: 'newsletter' }
     const wrapper = mount(PricingTable, { props: { discount: 'launch' } })
@@ -1100,8 +1110,14 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     await starter!.trigger('click')
     await flushPromises()
     expect(billing.checkout).toHaveBeenLastCalledWith({ plan: 'starter', interval: 'month' }, { redirect: true, utm: { source: 'newsletter' } })
-    billing.checkout.mockRejectedValueOnce(new ConvexError({ code: 'invalid_input', field: 'discount', message: 'The provider refused it.' }))
+    billing.checkout.mockRejectedValueOnce(new ConvexError({ code: 'invalid_input', field: 'discount', reason: 'discount_refused' }))
+    expect(wrapper.find('[data-pricing="promotion-name"]').exists()).toBe(true)
     await pro!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-pricing="error"]').text()).toContain('You can still buy at the regular price')
+    expect(wrapper.find('[data-pricing="promotion-name"]').exists()).toBe(false)
+    expect(toValue(tableRead()?.discount)).toBeUndefined()
+    await wrapper.findAll('[data-pricing="plan"] [data-intent="subscribe"]')[1]!.trigger('click')
     await flushPromises()
     expect(billing.checkout).toHaveBeenNthCalledWith(2, { plan: 'pro', interval: 'month' }, { redirect: true, discount: 'launch', utm: { source: 'newsletter' } })
     expect(billing.checkout).toHaveBeenNthCalledWith(3, { plan: 'pro', interval: 'month' }, { redirect: true, utm: { source: 'newsletter' } })

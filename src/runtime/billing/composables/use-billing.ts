@@ -380,15 +380,15 @@ export interface CheckoutOptions {
   /**
    * A discount code to apply up front — a campaign link's, say. The
    * provider checks it like one the customer typed; one it refuses rejects
-   * the checkout as `invalid_input` (`discountCode`).
+   * the checkout as `invalid_input`, reason `discount_refused`.
    */
   discountCode?: string
   /**
    * A public promotion of the catalog to apply, by its key (`'launch'`): a
    * discount with a code, for a product it applies to. Any other key, or
    * one the provider no longer redeems (ended, used up), rejects the
-   * checkout as `invalid_input` (`discount`): check out again without it
-   * to sell at the regular price. Not beside `discountCode`.
+   * checkout as `invalid_input`, reason `discount_refused`: say so, then
+   * check out again without it to sell at the regular price. Not beside `discountCode`.
    */
   discount?: string
   /** Campaign attribution (a campaign link's UTM parameters), stored as `utm_*` metadata. */

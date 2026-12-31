@@ -115,7 +115,7 @@ Read every billing entity's entitlements again from the billing provider into th
 - `--yes`: Confirm the write to production
 - `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: the envelope, whose `data` is `{ status, queued, more, entities: [{ id, outcome }] }`: `status` is `queued` (every billing entity, the first page counted in `queued`, with `more` after it), `synced` (each one `--entity` names) or `planned`, and an entity's `outcome` `synced`, `gone`, `failed` or `planned`; the deployment logs each entity a sweep gives up on (`billing.resync_failed`) and the tally at the end (`billing.resync_done`).
+`--json`: the envelope, whose `data` is `{ status, queued, more, entities: [{ id, outcome }] }`: `status` is `queued` (every billing entity, the first page counted in `queued`, with `more` after it), `synced` (each one `--entity` names) or `planned`, and an entity's `outcome` `synced`, `gone`, `unknown` (the provider does not know its customer, so its records were left as they were), `failed` or `planned`; the deployment logs each entity a sweep gives up on (`billing.resync_failed`) or leaves for a customer the provider does not know (`billing.resync_unknown`) and the tally at the end (`billing.resync_done`).
 
 ## Doctor findings
 

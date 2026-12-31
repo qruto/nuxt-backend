@@ -212,9 +212,9 @@ export function createCheckoutFunctions(
     catch (error) {
       if (!(error instanceof RefusedOffer)) throw error
       refused = true
-      if (discountCode) throw backendError('invalid_input', { field: 'discountCode' }, '[nuxt-backend] Billing: the provider refused the discount code for this checkout.')
+      if (discountCode) throw backendError('invalid_input', { field: 'discountCode', reason: 'discount_refused' }, '[nuxt-backend] Billing: the provider refused the discount code for this checkout.')
       if (!discount) throw error
-      if (!picked) throw backendError('invalid_input', { field: 'discount' }, `[nuxt-backend] Billing: the provider refused discount '${discount.key}' for this checkout — it has ended, is used up, or this customer redeemed it already.`)
+      if (!picked) throw backendError('invalid_input', { field: 'discount', reason: 'discount_refused' }, `[nuxt-backend] Billing: the provider refused discount '${discount.key}' for this checkout — it has ended, is used up, or this customer redeemed it already.`)
       logBackend('warn', 'billing.checkout_discount_dropped', `The provider refused discount '${discount.key}', which the server picked (checkoutDiscount, or a referral's); the checkout opened at the regular price.`)
       return await adapterCheckout(ctx, entity, options, undefined)
     }

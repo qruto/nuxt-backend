@@ -115,14 +115,16 @@ describe('usePricingTable: a checkout', () => {
     expect(checkouts(backend)).toEqual([{ plan: 'pro', interval: 'month', discountCode: 'LAUNCH20' }])
   })
 
-  it('checks out again without a discount the server refuses, the attribution kept, and holds any other refusal in error', async () => {
+  it('says a discount the server refuses and takes it off the cards, sells at the regular price on the next press, the attribution kept, and holds any other refusal in error', async () => {
     const backend = buyer(PROMOTED)
     let refusals = 1
     backend.stub('backend:createCheckout', (args: { discount?: string }) => {
-      if (args.discount && refusals-- > 0) throw backendError('invalid_input', { field: 'discount' })
+      if (args.discount && refusals-- > 0) throw backendError('invalid_input', { field: 'discount', reason: 'discount_refused' })
       return { url: 'https://checkout.example.com/2' }
     })
     const table = await read({ discount: 'launch' }, '/pricing?utm_source=newsletter')
+    await table.subscribe('pro')
+    expect(table.error.value).toMatchObject({ code: 'invalid_input', data: { reason: 'discount_refused' } })
     await table.subscribe('pro')
     expect(table.error.value).toBeNull()
     expect(checkouts(backend)).toEqual([

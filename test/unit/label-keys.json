@@ -809,6 +809,7 @@
   "errors.invalid_input_trial_running": [],
   "errors.invalid_input_trial_ended": [],
   "errors.invalid_input_discount_active": [],
+  "errors.invalid_input_discount_refused": [],
   "errors.invalid_input_former_provider": [],
   "errors.invalid_input_retired": [],
   "errors.invalid_input_free_plan": [],

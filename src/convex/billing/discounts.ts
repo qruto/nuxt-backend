@@ -55,14 +55,14 @@ export function createCatalogDiscounts({ catalogIds }: Pick<BillingContext, 'cat
     if (!found || (client && !found.code)) {
       throw backendError(
         'invalid_input',
-        { field: 'discount' },
+        { field: 'discount', reason: 'discount_refused' },
         client
           ? '[nuxt-backend] Billing: `discount` names no public promotion of the catalog (a discount with a `code`).'
           : '[nuxt-backend] Billing: `discount` names no discount of the catalog — declare it in billing.catalog.ts and run `npx nuxt-backend billing sync`.',
       )
     }
     if (!productIds.some(id => found.productIds.includes(id))) {
-      throw backendError('invalid_input', { field: 'discount' }, `[nuxt-backend] Billing: discount '${key}' applies to none of this checkout's products.`)
+      throw backendError('invalid_input', { field: 'discount', reason: 'discount_refused' }, `[nuxt-backend] Billing: discount '${key}' applies to none of this checkout's products.`)
     }
     return found
   }
