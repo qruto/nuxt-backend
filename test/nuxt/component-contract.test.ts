@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, h, nextTick, reactive, ref, shallowRef, watch, type Component } from 'vue'
 import { config as testUtils, flushPromises, mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import type { StorageId, UploadQueueItem, UseUploadQueueOptions } from 'nuxt-convex-module/client'
+import type { StorageId } from 'nuxt-convex-module/client'
+import type { UploadQueueItem, UseUploadQueueOptions } from '../../src/runtime/data/composables/use-upload-queue'
 import type { Pack, Plan, PricedPromotion } from '#hub/billing-records'
 import { COMPONENT_CONTRACT, type ContractState, type ContractedComponent } from './component-contract'
 import { backendError } from '#hub/errors'
+import { failureOf, isTransient } from '../../src/runtime/core/utils/backend-error'
 
 // The component contract (component-contract.ts), held against every
 // component of the package's own: each is rendered in every state its row
@@ -262,6 +264,7 @@ const deletionNotice = {
   },
 }
 const credits = {
+  hasMeter: computed(() => (world.balance.value === undefined ? undefined : true)),
   balance: computed(() => world.balance.value),
   credited: computed(() => (world.balance.value === undefined ? undefined : 50)),
   consumed: computed(() => (world.balance.value === undefined ? undefined : 8)),
@@ -546,6 +549,7 @@ const pricing = {
   error: computed(() => world.pricingError.value),
   currency: computed(() => world.currencies.value[0]),
   currencies: computed(() => world.currencies.value),
+  quotas: computed(() => []),
   promotion: computed(() => world.promotion.value),
   // The promotion while it runs, by the clock of the render.
   activePromotion: computed(() => {
@@ -576,11 +580,11 @@ const config = {
 const checkoutLink = vi.fn(never)
 const portalSession = vi.fn(never)
 /**
- * The base module's upload queue, as <UploadField> drives it, one file at a
+ * The upload queue, as <UploadField> drives it, one file at a
  * time: the transfer goes as the world says, then the field's claim runs as
  * the queue's `after` step, and the item ends as the queue's would.
  */
-function uploadQueue(_generateUploadUrl: unknown, options: UseUploadQueueOptions = {}) {
+function uploadQueue(options: UseUploadQueueOptions = {}) {
   const items = ref<UploadQueueItem[]>([])
   const run = async (item: UploadQueueItem) => {
     item.status = 'uploading'
@@ -595,11 +599,11 @@ function uploadQueue(_generateUploadUrl: unknown, options: UseUploadQueueOptions
       await options.after?.(stored, item, new AbortController().signal)
       item.stage = null
       item.status = 'success'
-      await options.onItemSuccess?.(stored, item)
+      options.onItemSuccess?.(stored, item)
     }
     catch (caught) {
-      const error = caught as Error
-      item.refused = options.isRefusal?.(error, item) ?? false
+      const error = failureOf(caught)
+      item.refused = !isTransient(error)
       item.stage = null
       item.error = error
       item.status = 'error'
@@ -802,7 +806,7 @@ vi.mock('../../src/runtime/flags/composables/use-flags', async importOriginal =>
 // The billing links' own seams: the namespace, who may manage, the checkout and the portal action.
 vi.mock('../../src/runtime/core/utils/reader', () => ({ claimsRefreshed: shallowRef(0), useReaderKey: () => computed(() => 'u1:') }))
 vi.mock('../../src/runtime/core/utils/namespace', () => ({
-  useBackendNamespace: () => ({ createPortal: {}, generateUploadUrl: {}, submitContactMessage: contactRef, getCancelFlow: cancelFlowRef }),
+  useBackendNamespace: () => ({ createPortal: {}, submitContactMessage: contactRef, getCancelFlow: cancelFlowRef }),
   withoutWarning: <T>(_name: string, setup: () => T) => setup(),
   // The shell's seams: finishing the first run, the checklist, and a catalog that sells a plan.
   useApiNamespace: (name: string) => ({ account: { completeOnboarding: completeRef, getConsentTerms: consentTermsRef }, audit: { getActivation: activationRef, dismissActivation: dismissRef }, billing: { getPricing: {} }, referrals: {} } as Record<string, unknown>)[name],
@@ -843,8 +847,8 @@ vi.mock('nuxt-convex-module/client', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(),
   useAction: (reference: unknown) => (reference === contactRef ? submitContact : portalSession),
   useMutation: (reference: unknown) => (reference === completeRef ? completeOnboarding : dismissActivation),
-  useUploadQueue: uploadQueue,
 }))
+vi.mock('../../src/runtime/data/composables/use-upload-queue', () => ({ useUploadQueue: uploadQueue }))
 
 // Imported after the mocks above, so the components see them; registered by
 // name too, as Nuxt registers them, so a parent finds its parts.

@@ -118,6 +118,7 @@ In the job itself, only start steps and report progress. Read data and call mode
 **In a step:**
 
 - `ctx.model()` is the step's model. For the AI SDK's `generateImage`, use `ctx.image()`. Editing a picture works through [Vercel's gateway](/docs/build/ai/models/gateway#route-some-models-elsewhere) only.
+- `ctx.video()`, `ctx.speech()` and `ctx.transcription()` are for [video and speech](/docs/build/ai/jobs/media).
 - `ctx.callSettings` stops a call after the step's `timeout`, 3 minutes unless you set it, and leaves trying again to the queue.
 - `ctx.job` has the job's `id`, its `owner` (the workspace that pays) and `userId` (who started it). Nobody is signed in while a step runs.
 - Make one model call in each step. When a step is tried again, all of it runs again.
@@ -237,7 +238,7 @@ From your own functions, `jobs.get(ctx, jobId)` reads a job and `jobs.cancel(ctx
 ## Good to know
 
 - A step runs as a Convex action, so Convex stops it after 30 minutes, or after 10 in a file with `"use node"`.
-- Image models are alpha on Convex's gateway, so they may change (checked on 2026-10-25).
+- Image, video and voice models are alpha on Convex's gateway, so they may change (checked on 2026-12-31).
 - Jobs share the package's workflow component with [email sequences](/docs/build/growth/engage/lifecycle-emails). To separate them, install and [mount](/docs/build/data/convex#add-a-component) `@convex-dev/workflow`, and pass `components.workflow` as `workflow`.
 
 ## Before you launch
@@ -247,7 +248,7 @@ Check that all of this is true:
 - The price covers what a job costs you. Compare it with the [Costs tab](/docs/build/ai/jobs/credits#what-each-job-cost-you) after a few test runs.
 - `models` lists every model your steps call, with a rate below your provider's limit.
 - The gateway has a [spending limit](/docs/build/ai/models/gateway#cap-what-the-gateway-spends).
-- Generated pictures have a [label people can see](/docs/build/ai/provenance#show-it-in-a-page).
+- What a model made has a [label people can see](/docs/build/ai/provenance#show-it-in-a-page).
 - You know where the Queue tab is, and the [switch that stops AI](/docs/build/ai/models#pause-ai).
 
 ## Test it
@@ -294,6 +295,10 @@ The second `credits` is your meter's name in the catalog.
 
   :::card{icon="i-pixelarticons-sliders-horizontal" title="Operate the queue" to="/docs/build/ai/jobs/operate"}
   Pause it, speed it up, and run failed jobs again.
+  :::
+
+  :::card{icon="i-pixelarticons-clapperboard" title="Make video and speech" to="/docs/build/ai/jobs/media"}
+  Videos, voices that read a text, and recordings turned into text.
   :::
 
   :::card{icon="i-pixelarticons-wand" title="Build it step by step" to="/docs/start/tutorial/generate"}

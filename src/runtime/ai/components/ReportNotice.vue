@@ -87,6 +87,12 @@ const invalid = (field: string) => (notice.invalidField.value === field ? true :
     >
       {{ t('intimateNote') }}
     </p>
+    <p
+      v-if="form.reason === 'copyright'"
+      data-report="copyright-note"
+    >
+      {{ t('copyrightNote') }}
+    </p>
     <label :for="`${id}-details`">{{ t('details') }}</label>
     <textarea
       :id="`${id}-details`"

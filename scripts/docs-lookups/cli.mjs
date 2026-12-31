@@ -76,6 +76,11 @@ export const FINDING_DOCS = {
     why: 'Without it, every provider stays in its test mode. Mail reaches only the email provider\'s test addresses, checkout takes test cards, and nobody pays. A `development` value on production also trusts local origins and logs sign-in codes.',
     fix: 'Run `npx nuxt-backend env push` (`--prod` for production). It derives the value from the deployment\'s kind, and `doctor --fix` does the same. For a demo or staging app, set `sandbox` by hand: `npx convex env set --prod BACKEND_ENVIRONMENT sandbox`.',
   },
+  'storage-bucket': {
+    checks: 'The deployment holds all four `STORAGE_` names of [the bucket for large files](/docs/build/data/files/large-files), or none of them.',
+    why: 'With some of them missing the bucket is not used: every file goes to Convex storage, and files already in the bucket cannot be read.',
+    fix: 'Set the missing names with `npx convex env set` (`--prod` for production), or remove the rest.',
+  },
   'env-defaults': {
     checks: 'The project\'s preview env defaults hold `AUTH_SECRET` and `SITE_URL`, so a new preview deployment\'s first push goes through. Not checked with `--prod`, or when the defaults cannot be read.',
     why: 'A preview deployment starts with nothing but those defaults, and the push fails without the required pair.',
@@ -344,9 +349,9 @@ export const FINDING_DOCS = {
     fix: 'Name an [image provider](/docs/build/ai/content-safety/providers) in `defineBackend({ ai: { moderation: { contentSafety } } })`. Or name a classifier in `defineBackend({ ai: { moderation: { model } } })` that reads images and has a host in the region. See [Content safety](/docs/build/ai/content-safety).',
   },
   'ai-moderation-providers': {
-    checks: 'The moderation providers in `defineBackend({ ai: { moderation } })` cover what your app needs. A provider is `azure`, `openai`, `arachnid-shield` or one of your own. Passes when a backend file names none. Warns in two cases:\n\n- The backend checks images and has no known-abuse match.\n- `defineBackend({ ai: { inferenceRegion: \'eu\' } })` pins processing to the EU, and `azureContentSafety({ region })` names no EU region.',
-    why: 'Without a known-abuse match, an upload of known child sexual abuse material reaches the other providers. An Azure resource outside the EU processes images there.',
-    fix: 'Add `knownAbuse: { provider: \'arachnid-shield\' }`. Create the Content Safety resource in an EU region and name it. See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
+    checks: 'The moderation providers in `defineBackend({ ai: { moderation } })` cover what your app needs. A provider is `azure`, `openai` or one of your own. Passes when a backend file names none. Warns when `defineBackend({ ai: { inferenceRegion: \'eu\' } })` pins processing to the EU, and `azureContentSafety({ region })` names no EU region.',
+    why: 'An Azure resource outside the EU processes images there. The finding also says when images are compared with no list of known child sexual abuse material, because the package ships none.',
+    fix: 'Create the Content Safety resource in an EU region and name it. See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-content-safety-endpoint': {
     checks: '`CONTENT_SAFETY_ENDPOINT` is set on the deployment. It is needed once a backend file names `azure` for `contentSafety` in `defineBackend({ ai: { moderation } })`. Passes when no provider reads it.',
@@ -362,11 +367,6 @@ export const FINDING_DOCS = {
     checks: '`SECOND_OPINION_KEY` is set on the deployment. It is needed once a backend file names `openai` for `secondOpinion` in `defineBackend({ ai: { moderation } })`. Passes when no provider reads it.',
     why: 'Without it, the provider refuses every check (`unavailable`, reason `not_configured`). The content it would check is then refused as unchecked.',
     fix: 'Add `SECOND_OPINION_KEY` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
-  },
-  'deployment-known-abuse-key': {
-    checks: '`KNOWN_ABUSE_KEY` is set on the deployment. It is needed once a backend file names `arachnid-shield` for `knownAbuse` in `defineBackend({ ai: { moderation } })`. Passes when no provider reads it.',
-    why: 'Without it, the provider refuses every check (`unavailable`, reason `not_configured`). The content it would check is then refused as unchecked.',
-    fix: 'Add `KNOWN_ABUSE_KEY` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-ai-gateway-api-key': {
     checks: 'Every `provider/model` id your backend names has a gateway that can serve it. Doctor reads the ids written as strings in a `model` option or a `ctx.model()` call. It does not read an id built at run time. Passes when no model is named.\n\nThe gateway comes from the order in `defineBackend({ ai: { gateway } })`:\n\n- **Default order.** The Convex AI Gateway answers on Convex Cloud, on a paid plan with `@convex-dev/ai-sdk-provider` installed. `AI_GATEWAY_API_KEY` is optional there.\n- **`gateway: \'vercel\'`.** It needs `AI_GATEWAY_API_KEY` everywhere, and warns without it.\n- **`gateway: \'convex\'`.** It never reads the key. It warns without the provider package, on an anonymous local deployment and on a self-hosted one. A local deployment linked to a project passes, on that team\'s plan.\n\nWarns that the route is not checked when the order is not a literal doctor can read. Examples are a variable, the shorthand `{ gateway }`, an empty list, spread options, and two `defineBackend` calls that differ.',

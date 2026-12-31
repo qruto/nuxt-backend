@@ -8,7 +8,8 @@ export const vFileOwner = v.object({ userId: v.string(), workspaceId: v.optional
  * Files (see `storage.ts`). `files` holds one owner record per file the
  * app keeps: who owns it, whose quota counts it, its size and the type read
  * from its bytes, and, while a claimed upload is still being checked, what
- * the check looks for. `fileUsage` counts each quota holder's files and
+ * the check looks for. `uploads` holds one row per upload started and not
+ * yet claimed: the account it belongs to, and its file once it arrived. `fileUsage` counts each quota holder's files and
  * bytes in one row, so a check and a claim read and write the same document.
  * `shareLinks` holds one link per shared row of the app's: the SHA-256 of
  * its token, never the token.
@@ -19,6 +20,8 @@ export const storageTables = {
     storageId: v.id('_storage'),
     /** The copy served in its place once its metadata was stripped; absent while it is the file itself. */
     servedId: v.optional(v.id('_storage')),
+    /** Where its bytes are in the storage bucket, for a large file: `storageId` then holds a stand-in. */
+    objectKey: v.optional(v.string()),
     userId: v.string(),
     workspaceId: v.optional(v.string()),
     /** Whose quota counts it: the billing entity, or the workspace (else the account) the owner names. */
@@ -45,6 +48,17 @@ export const storageTables = {
     .index('sha256', ['sha256'])
     .index('userId_workspaceId', ['userId', 'workspaceId'])
     .index('workspaceId', ['workspaceId']),
+  uploads: defineTable({
+    /** The account that started it: the only one a claim keeps it for. */
+    userId: v.string(),
+    /** The file it sent, once it arrived. */
+    storageId: v.optional(v.id('_storage')),
+    /** Where its file goes in the storage bucket, and the only size the bucket takes there; absent for one sent to storage. */
+    objectKey: v.optional(v.string()),
+    size: v.optional(v.number()),
+  })
+    .index('storageId', ['storageId'])
+    .index('userId', ['userId']),
   fileUsage: defineTable({
     holder: v.string(),
     files: v.number(),

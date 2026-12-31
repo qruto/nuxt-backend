@@ -212,6 +212,7 @@ export const vPricing = v.object({
     startsAt: v.optional(v.string()),
     endsAt: v.optional(v.string()),
   })),
+  quotas: v.optional(v.array(v.object({ key: v.string(), description: v.string() }))),
   launched: v.optional(v.boolean()),
   capabilities: v.optional(vBillingCapabilities),
 })

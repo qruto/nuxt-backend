@@ -108,8 +108,8 @@ const says = (chain: readonly ErrorLike[], pattern: RegExp): boolean =>
  */
 export const CONTENT_REFUSAL = /content[-_ ]filter|content_policy|moderation_blocked|safety[_ ]system/i
 
-/** The AI SDK's `NoImageGeneratedError`: `generateImage` got no image back, which another attempt may get. */
-export const NO_IMAGE = /NoImageGeneratedError/
+/** The AI SDK's error for a model that answered with nothing: no image, video, speech or transcript, which another attempt may get. */
+export const NOTHING_MADE = /No(?:Image|Video|Speech|Transcript)GeneratedError/
 
 /**
  * A finish reason a provider gives an image answer its safety filter
@@ -161,9 +161,9 @@ export function catalogPayload(error: unknown): Record<string, unknown> | undefi
  * a `429` or the gateway's rate-limit error a throttle; a timeout, a `408`,
  * `5xx` or an error the provider marks retryable a passing failure; a call
  * that finished with a `content-filter` reason, or a provider that says it
- * refused the content ({@link CONTENT_REFUSAL}), a refused prompt; an image
- * call that got no image back (the AI SDK's `NoImageGeneratedError`) and
- * says no more an empty answer, tried once more at most.
+ * refused the content ({@link CONTENT_REFUSAL}), a refused prompt; a call
+ * that got no image, video, speech or transcript back ({@link NOTHING_MADE})
+ * and says no more an empty answer, tried once more at most.
  */
 export function classifyStepError(error: unknown, calls: readonly ModelCall[] = []): StepFailure {
   const payload = catalogPayload(error)
@@ -181,11 +181,11 @@ export function classifyStepError(error: unknown, calls: readonly ModelCall[] = 
     || (status !== undefined && (status === 408 || status >= 500))
     || says(chain, /Timeout|timed out|AbortError|ECONNRESET/i)
   if (retryable) return { kind: 'retryable', ...wait }
-  if (says(chain, NO_IMAGE)) return { kind: 'empty' }
+  if (says(chain, NOTHING_MADE)) return { kind: 'empty' }
   return { kind: 'fatal' }
 }
 
-/** How many attempts an empty image answer gets in all: the first, and one more. */
+/** How many attempts an empty answer gets in all: the first, and one more. */
 export const EMPTY_ATTEMPTS = 2
 
 /**
@@ -203,7 +203,7 @@ export function retryable(message: string): Error {
   return Object.assign(new Error(message), { isRetryable: true })
 }
 
-/** Whether a failure may pass on another attempt: a throttle, a timeout, a passing provider error, or an empty image answer. */
+/** Whether a failure may pass on another attempt: a throttle, a timeout, a passing provider error, or an empty answer. */
 export function isPassing(failure: StepFailure): failure is Extract<StepFailure, { kind: 'throttled' | 'retryable' | 'empty' }> {
   return failure.kind === 'throttled' || failure.kind === 'retryable' || failure.kind === 'empty'
 }

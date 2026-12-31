@@ -66,11 +66,16 @@ describe('the data map', () => {
   it('lists the moderation providers the config names, and leaves an app\'s own provider to the app', () => {
     const own = { id: 'own', check: async () => ({}) }
     expect(moderationProcessorsOf(undefined)).toEqual([])
-    expect(moderationProcessorsOf({ contentSafety: [own, { provider: 'azure', region: 'francecentral' }], secondOpinion: own, knownAbuse: { provider: 'arachnid-shield' } })).toEqual(['contentSafety', 'knownAbuse'])
+    expect(moderationProcessorsOf({ contentSafety: [own, { provider: 'azure', region: 'francecentral' }], secondOpinion: own, knownAbuse: { id: 'photodna', match: async () => ({ matched: false }) } } as never)).toEqual(['contentSafety'])
     const listed = subprocessorsInUse(() => true, ['contentSafety'])
     expect(listed).toContain('contentSafety')
     expect(listed).toContain('aiGateway')
     expect(listed).not.toContain('secondOpinion')
+  })
+
+  it('lists the storage bucket\'s provider, but for an app known to have none', () => {
+    expect(subprocessorsInUse()).toContain('bucket')
+    expect(subprocessorsInUse(() => true, undefined, false)).not.toContain('bucket')
   })
 })
 

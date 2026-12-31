@@ -75,6 +75,8 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'lifecycle.sendEvent': { idle: 'never', ends: 'after its attempts' },
   'preferences.removeContact': { idle: 'never', ends: 'after its attempts' },
   'preferences.writeContact': { idle: 'never', ends: 'after its attempts' },
+  'bucket.check': { idle: 'never', ends: 'when a large upload is checked, or after its attempts' },
+  'bucket.remove': { idle: 'never', ends: 'when the bucket deleted a file, or after its attempts' },
   'auth/account/index.ts eraseByName': { idle: 'never', ends: 'when the account is erased, or after its attempts' },
   'email/notifications/index.ts self': { idle: 'never', ends: 'when a push is delivered, or after its attempts' },
   'ai/jobs/run.ts RUN_QUEUE': { idle: 'never', ends: 'a claim at sign-up: after its attempts; a job\'s end: once, with a hook that hears of it' },

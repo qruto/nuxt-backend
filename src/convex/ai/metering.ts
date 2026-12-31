@@ -159,7 +159,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
       throw new Error('[nuxt-backend] ctx.model(): no model to call — set `model` on the action or under the `ai` key of defineBackend, or pass one.')
     }
     requireModelId(chosen, 'ctx.model()')
-    return meteredModel(routeModel(chosen, undefined, routing), calls, routing.region)
+    return meteredModel(routeModel(chosen, undefined, routing), calls, routing)
   }
 
   /**

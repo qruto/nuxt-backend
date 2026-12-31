@@ -109,4 +109,4 @@ This list is made from the code. Each name links to its reference.
 ## Not included
 
 - **Another database.** Convex stores your data, and that is what makes every page live. There is no adapter for SQL.
-- **Video processing.** You can store a video and offer it as a download. To stream it, use a video service.
+- **Video processing.** You can store a video and play it in a page as it is. To convert it, or to change its quality with the viewer's connection, use a video service.

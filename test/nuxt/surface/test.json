@@ -13,8 +13,7 @@
     "seedCredits",
     "seedWorkspace",
     "stubBilling",
-    "stubStorage",
-    "upload"
+    "stubStorage"
   ],
   "types": [
     "BackendTest",

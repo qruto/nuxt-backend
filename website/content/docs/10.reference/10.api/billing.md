@@ -1189,6 +1189,8 @@ interface Pricing {
   currencies?: string[] // Every currency the catalog prices its products in, its own first
   // The public promotion `getPricing` was asked for, when the catalog has one by that name
   promotion?: PricedPromotion
+  // Experimental. What the catalog's quotas count, in catalog order
+  quotas?: { key: string, description: string }[]
   launched?: boolean // Whether billing sells on this deployment yet
   capabilities?: BillingCapabilities // What the provider can do, as `getBilling` returns it
 }

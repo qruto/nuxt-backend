@@ -84,6 +84,16 @@ describe('the health route', () => {
     expect((await backendHealth(ctxOf(null), request())).merchant).toBeUndefined()
   })
 
+  it('names whose storage bucket large files go to, once the deployment names one whole', async () => {
+    const bucket = { STORAGE_ENDPOINT: 'https://account.r2.cloudflarestorage.com', STORAGE_BUCKET: 'acme-files', STORAGE_ACCESS_KEY_ID: 'i', STORAGE_SECRET_ACCESS_KEY: 's' }
+    deploymentEnv({ CONVEX_CLOUD_URL: CLOUD, ...bucket })
+    expect((await backendHealth(ctxOf(null), request())).bucket).toBe('r2')
+    deploymentEnv({ CONVEX_CLOUD_URL: CLOUD, ...bucket, STORAGE_ENDPOINT: 'https://s3.eu-central-1.amazonaws.com' })
+    expect((await backendHealth(ctxOf(null), request())).bucket).toBe('s3')
+    deploymentEnv({ CONVEX_CLOUD_URL: CLOUD, ...bucket, STORAGE_BUCKET: '' })
+    expect((await backendHealth(ctxOf(null), request())).bucket).toBeUndefined()
+  })
+
   it('states what the legal pages print of the configuration: the withdrawal button while the app sells, and the services that check content', async () => {
     const facts = { withdrawal: true, moderation: ['contentSafety'] }
     deploymentEnv({ CONVEX_CLOUD_URL: CLOUD, BILLING_ACCESS_TOKEN: 't' })

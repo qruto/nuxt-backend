@@ -577,7 +577,7 @@ describe('a metered call through the Convex AI Gateway', () => {
     ['a deployment outside Convex Cloud', '`getServiceToken("ai-gateway")` isn\'t available on this deployment because the AI gateway is a Convex Cloud service. Deploy to Convex Cloud, or call your model provider directly with your own API key.'],
   ])('knows the refusal of %s by the sentence the platform throws, and goes to the next gateway', async (_kind, sentence) => {
     convexGateway.token.mockRejectedValue(new Error(sentence))
-    expect(await convexGatewayModel('openai/gpt-5-mini')).toEqual({ unavailable: sentence })
+    expect(await convexGatewayModel({ id: 'openai/gpt-5-mini' })).toEqual({ unavailable: sentence })
     expect(convexGateway.models).toEqual([])
   })
 

@@ -45,6 +45,11 @@
     border-inline-start: 3px solid var(--bk-warn);
   }
 
+  [data-report='copyright-note'] {
+    padding: 0.5rem 0.75rem;
+    border-inline-start: 3px solid var(--bk-edge);
+  }
+
   [data-report='error'] {
     color: var(--bk-error);
   }

@@ -138,7 +138,7 @@ const BACKEND_ERRORS: {
   }
   rate_limited: {
     status: 429
-    data: VObject<{ … }, { … }, 'required', 'message' | 'plans' | 'limit' | 'retryAfter'>
+    data: VObject<{ … }, { … }, 'required', 'limit' | 'message' | 'plans' | 'retryAfter'>
   }
   insufficient_credits: {
     status: 402
@@ -150,7 +150,7 @@ const BACKEND_ERRORS: {
   }
   quota_exceeded: {
     status: 402
-    data: VObject<{ … }, { … }, 'required', 'quota' | 'used' | 'message' | 'plans' | 'limit' | 'amount'>
+    data: VObject<{ … }, { … }, 'required', 'quota' | 'limit' | 'used' | 'message' | 'plans' | 'amount'>
   }
   invalid_input: {
     status: 400

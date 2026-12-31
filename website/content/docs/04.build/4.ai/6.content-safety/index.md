@@ -218,7 +218,7 @@ async function send() {
 </template>
 ```
 
-The reason is `abuse`, `sexual`, `violence`, `spam`, `intimate`, `child_abuse`, `illegal` or `other`. `details` can say more, in up to 4,000 characters.
+The reason is `abuse`, `sexual`, `violence`, `spam`, `intimate`, `child_abuse`, `copyright`, `illegal` or `other`. `details` can say more, in up to 4,000 characters.
 
 A person needs to be signed in, and can send 10 reports an hour. Reporting the same thing twice updates the first report. The author never learns who reported them.
 

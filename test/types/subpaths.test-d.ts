@@ -54,7 +54,7 @@ import type { ImageStoreContext } from '../../src/convex/ai/provenance'
 import type { ReportedCost } from '../../src/convex/ai/config'
 import backendComponent from 'nuxt-backend/convex.config'
 import authConfig, { defineAuthConfig } from 'nuxt-backend/auth.config'
-import componentKit, { asUser, type BackendTest, backendTest, drain, fixtures, seedBilling, seedCredits, seedWorkspace, stubStorage, upload } from 'nuxt-backend/test'
+import componentKit, { asUser, type BackendTest, backendTest, drain, fixtures, seedBilling, seedCredits, seedWorkspace, stubStorage, type TestUser } from 'nuxt-backend/test'
 import { backendEslint } from 'nuxt-backend/eslint'
 import { backendVitest, type MockBackend, mockBackend } from 'nuxt-backend/test-utils'
 import type { BackendMockUser } from '../../src/runtime/test-utils/mock'
@@ -492,10 +492,10 @@ describe('integrations', () => {
     expectTypeOf(asUser).returns.resolves.toHaveProperty('userId')
     expectTypeOf(asUser).returns.resolves.toHaveProperty('query')
     expectTypeOf(seedWorkspace).returns.resolves.toBeString()
-    // An instance uploads, and answers with the storage id getFileUrl takes; the helpers seed billing, drain the scheduler and answer storage URLs.
+    // A person uploads, and gets the id their function claims; the helpers seed billing, drain the scheduler and answer storage URLs.
     expectTypeOf(backendTest).returns.returns.toExtend<BackendTest>()
-    expectTypeOf<BackendTest['upload']>().returns.resolves.toEqualTypeOf<GenericId<'_storage'>>()
-    expectTypeOf(upload).returns.resolves.toEqualTypeOf<GenericId<'_storage'>>()
+    expectTypeOf(asUser).returns.resolves.toExtend<TestUser>()
+    expectTypeOf<TestUser['upload']>().returns.resolves.toEqualTypeOf<string>()
     expectTypeOf(drain).returns.resolves.toBeVoid()
     expectTypeOf(seedBilling).returns.resolves.toBeVoid()
     expectTypeOf(seedCredits).returns.resolves.toBeVoid()
@@ -504,7 +504,7 @@ describe('integrations', () => {
     expectTypeOf(fixtures.unsafe).toEqualTypeOf<(found: string) => string>()
     expectTypeOf(fixtures.borderline).toEqualTypeOf<(category: string) => string>()
     expectTypeOf(fixtures.knownAbuse).toExtend<string>()
-    expectTypeOf(fixtures.png).toExtend<Parameters<BackendTest['upload']>[0]>()
+    expectTypeOf(fixtures.png).toExtend<Parameters<TestUser['upload']>[0]>()
     expectTypeOf(fixtures.storageUrl).toExtend<string>()
   })
 })

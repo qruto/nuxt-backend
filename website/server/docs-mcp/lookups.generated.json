@@ -85,6 +85,12 @@
       "url": "/docs/reference/cli/diagnostics#deployment-backend-environment",
       "entry": "### `deployment-backend-environment`\n\n`BACKEND_ENVIRONMENT` is set on the deployment. It names the kind of deployment, which decides:\n\n- the email test mode and the billing sandbox\n- whether auth trusts local origins\n- whether sign-in codes appear in the logs\n- the environment that error reports name\n\nUnder `--prod`, doctor reads the value with `convex env get`, and never prints it. Passes for `production`. Warns for `sandbox`, which a demo or staging app sets on purpose, and for a value that is none of the four. Fails for `development` or `preview`, or when it is not set.\n\n**Deployment BACKEND_ENVIRONMENT**. In dev: warns. Under `--prod`: fails when it is not set, or says `development` or `preview`; otherwise warns. `--fix` applies the fix.\n\n**Why it matters:** Without it, every provider stays in its test mode. Mail reaches only the email provider's test addresses, checkout takes test cards, and nobody pays. A `development` value on production also trusts local origins and logs sign-in codes.\n\n**Fix:** Run `npx nuxt-backend env push` (`--prod` for production). It derives the value from the deployment's kind, and `doctor --fix` does the same. For a demo or staging app, set `sandbox` by hand: `npx convex env set --prod BACKEND_ENVIRONMENT sandbox`."
     },
+    "storage-bucket": {
+      "capability": "data",
+      "title": "Storage bucket",
+      "url": "/docs/reference/cli/diagnostics#storage-bucket",
+      "entry": "### `storage-bucket`\n\nThe deployment holds all four `STORAGE_` names of [the bucket for large files](/docs/build/data/files/large-files), or none of them.\n\n**Storage bucket**. In dev: warns. Under `--prod`: a warning fails.\n\n**Why it matters:** With some of them missing the bucket is not used: every file goes to Convex storage, and files already in the bucket cannot be read.\n\n**Fix:** Set the missing names with `npx convex env set` (`--prod` for production), or remove the rest."
+    },
     "env-defaults": {
       "capability": "data",
       "title": "Preview env defaults",
@@ -551,7 +557,7 @@
       "capability": "ai",
       "title": "Moderation providers",
       "url": "/docs/reference/cli/diagnostics#ai-moderation-providers",
-      "entry": "### `ai-moderation-providers`\n\nThe moderation providers in `defineBackend({ ai: { moderation } })` cover what your app needs. A provider is `azure`, `openai`, `arachnid-shield` or one of your own. Passes when a backend file names none. Warns in two cases:\n\n- The backend checks images and has no known-abuse match.\n- `defineBackend({ ai: { inferenceRegion: 'eu' } })` pins processing to the EU, and `azureContentSafety({ region })` names no EU region.\n\n**Moderation providers**. In dev: warns. Under `--prod`: a warning fails.\n\n**Why it matters:** Without a known-abuse match, an upload of known child sexual abuse material reaches the other providers. An Azure resource outside the EU processes images there.\n\n**Fix:** Add `knownAbuse: { provider: 'arachnid-shield' }`. Create the Content Safety resource in an EU region and name it. See [Choose moderation providers](/docs/build/ai/content-safety/providers)."
+      "entry": "### `ai-moderation-providers`\n\nThe moderation providers in `defineBackend({ ai: { moderation } })` cover what your app needs. A provider is `azure`, `openai` or one of your own. Passes when a backend file names none. Warns when `defineBackend({ ai: { inferenceRegion: 'eu' } })` pins processing to the EU, and `azureContentSafety({ region })` names no EU region.\n\n**Moderation providers**. In dev: warns. Under `--prod`: a warning fails.\n\n**Why it matters:** An Azure resource outside the EU processes images there. The finding also says when images are compared with no list of known child sexual abuse material, because the package ships none.\n\n**Fix:** Create the Content Safety resource in an EU region and name it. See [Choose moderation providers](/docs/build/ai/content-safety/providers)."
     },
     "deployment-content-safety-endpoint": {
       "capability": "ai",
@@ -570,12 +576,6 @@
       "title": "Deployment SECOND_OPINION_KEY",
       "url": "/docs/reference/cli/diagnostics#deployment-second-opinion-key",
       "entry": "### `deployment-second-opinion-key`\n\n`SECOND_OPINION_KEY` is set on the deployment. It is needed once a backend file names `openai` for `secondOpinion` in `defineBackend({ ai: { moderation } })`. Passes when no provider reads it.\n\n**Deployment SECOND_OPINION_KEY**. In dev: warns. Under `--prod`: a warning fails.\n\n**Why it matters:** Without it, the provider refuses every check (`unavailable`, reason `not_configured`). The content it would check is then refused as unchecked.\n\n**Fix:** Add `SECOND_OPINION_KEY` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers)."
-    },
-    "deployment-known-abuse-key": {
-      "capability": "ai",
-      "title": "Deployment KNOWN_ABUSE_KEY",
-      "url": "/docs/reference/cli/diagnostics#deployment-known-abuse-key",
-      "entry": "### `deployment-known-abuse-key`\n\n`KNOWN_ABUSE_KEY` is set on the deployment. It is needed once a backend file names `arachnid-shield` for `knownAbuse` in `defineBackend({ ai: { moderation } })`. Passes when no provider reads it.\n\n**Deployment KNOWN_ABUSE_KEY**. In dev: warns. Under `--prod`: a warning fails.\n\n**Why it matters:** Without it, the provider refuses every check (`unavailable`, reason `not_configured`). The content it would check is then refused as unchecked.\n\n**Fix:** Add `KNOWN_ABUSE_KEY` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers)."
     },
     "deployment-ai-gateway-api-key": {
       "capability": "ai",
@@ -756,6 +756,52 @@
       ],
       "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
+    "STORAGE_ENDPOINT": {
+      "capability": "data",
+      "readOn": "Deployment and the app's server",
+      "required": "Optional",
+      "takes": "the S3 API endpoint of the bucket files over 8 MB go to: Cloudflare R2's, or Amazon S3's (`https://s3.<region>.amazonaws.com`), without the bucket's name. The Nuxt app reads it too, to let pages reach the bucket",
+      "example": "https://<account id>.r2.cloudflarestorage.com",
+      "without": "every file stays in Convex storage; in the Nuxt app's env, a page's security headers keep it from the bucket",
+      "checkedBy": [
+        "storage-bucket"
+      ],
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
+    },
+    "STORAGE_BUCKET": {
+      "capability": "data",
+      "readOn": "Deployment",
+      "required": "Optional",
+      "takes": "the bucket's name: a private one, for this deployment alone",
+      "example": "acme-files",
+      "without": "every file stays in Convex storage",
+      "checkedBy": [
+        "storage-bucket"
+      ],
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
+    },
+    "STORAGE_ACCESS_KEY_ID": {
+      "capability": "data",
+      "readOn": "Deployment",
+      "required": "Optional",
+      "takes": "the id of an access key that reads and writes objects in that bucket and nothing else",
+      "without": "every file stays in Convex storage",
+      "checkedBy": [
+        "storage-bucket"
+      ],
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
+    },
+    "STORAGE_SECRET_ACCESS_KEY": {
+      "capability": "data",
+      "readOn": "Deployment",
+      "required": "Optional",
+      "takes": "the secret of the access key STORAGE_ACCESS_KEY_ID names",
+      "without": "every file stays in Convex storage",
+      "checkedBy": [
+        "storage-bucket"
+      ],
+      "url": "/docs/reference/configuration/environment-variables#the-registry"
+    },
     "EMAIL_API_KEY": {
       "capability": "email",
       "readOn": "Deployment",
@@ -902,17 +948,6 @@
       "without": "the second opinion refuses every check it is asked for, so a score in the gray band is refused as unchecked",
       "checkedBy": [
         "deployment-second-opinion-key"
-      ],
-      "url": "/docs/reference/configuration/environment-variables#the-registry"
-    },
-    "KNOWN_ABUSE_KEY": {
-      "capability": "ai",
-      "readOn": "Deployment",
-      "required": "Optional",
-      "takes": "your Project Arachnid Shield credentials, as `username:password`: the account the Canadian Centre for Child Protection gives a vetted organization",
-      "without": "Arachnid Shield refuses every check, so every image the app moderates is refused as unchecked",
-      "checkedBy": [
-        "deployment-known-abuse-key"
       ],
       "url": "/docs/reference/configuration/environment-variables#the-registry"
     },
@@ -1312,6 +1347,20 @@
       "tier": "stable",
       "summary": "One row's share link: whether it is on, since when, and the actions that turn it on and off.",
       "api": "/docs/reference/nuxt/composables#usesharelink",
+      "url": "/docs/reference/nuxt/composables"
+    },
+    "useUpload": {
+      "tab": "Data",
+      "tier": "stable",
+      "summary": "Send a file to storage from a page, with its progress and a way to stop it: a file of any size, straight from the browser.",
+      "api": "/docs/reference/nuxt/composables#useupload",
+      "url": "/docs/reference/nuxt/composables"
+    },
+    "useUploadQueue": {
+      "tab": "Data",
+      "tier": "stable",
+      "summary": "Send many files to storage, a few at a time, each with its own progress, outcome and retry.",
+      "api": "/docs/reference/nuxt/composables#useuploadqueue",
       "url": "/docs/reference/nuxt/composables"
     },
     "preparePhoto": {
@@ -1899,7 +1948,7 @@
       "tier": "stable",
       "summary": "A complete pricing table with plans, credit packs and checkout, rendered on the server.",
       "url": "/docs/reference/components/billing#pricingtable",
-      "entry": "## `<PricingTable>`\n\nA complete pricing table with plans, credit packs and checkout, rendered on the server. It shows plan cards, a monthly and yearly switch with what a year saves, credit packs compared credit for credit, a contact card and a customer-portal link. A person can subscribe, switch plan or cancel from it. Which plans show, their blurbs and features, and the highlight come from `appConfig.backend.billing` or the `plans` and `packs` props. Names, prices, trials and credits always come live from billing (`usePricing`, which reads `backend:getPricing`), so the page matches what checkout charges.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/billing/components/PricingTable.vue` |\n| Rendered by | the `/pricing` page (`pages.pricing`); the `/welcome` page (`pages.welcome`), inside its component |\n| Family | `data-pricing` |\n| Labels | [`pricing`](/docs/reference/configuration/labels#groups) |\n| Slots | `header`, `interval`, `currency`, `loading`, `empty`, `soon`, `plan`, `plan-action`, `contact`, `packs`, `pack`, `portal`, `error`, `footer` |\n| Events | `update:interval`, `checkout-opened`, `plan-changed`, `canceled`, `uncanceled`, `topped-up`, `error` |\n| States | loading, empty, soon, ready, yearly, currencies, promotion, pending, confirm-cancel, error, refused |\n| Parts | `PricingPeriodSwitch`, `PricingCurrencySelect`, `PricingPlanCard`, `PricingPackCard`, `PricingCancelConfirm`, `PricingChangeConfirm`, `PricingDigitalConsent`, `PricingEmailOptOut` |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `plans` | `PricingPlan[]` | none | The plan cards, in order, with their copy. Default: `appConfig.backend.billing.plans`, else every plan on sale. |\n| `packs` | `CreditPack[]` | none | The credit packs, in order. Default: `appConfig.backend.billing.packs`, else every pack on sale. |\n| `contact` | `PricingContact \\| null` | none | A contact card after the plans; `null` hides the configured one. Default: `appConfig.backend.billing.contact`. |\n| `interval` | `PricingInterval` | none | The interval the plans show (`v-model:interval`). Default: the address's `?interval=` when a plan sells at it, else monthly, when a plan is priced by the month. |\n| `title` | `string` | none | A heading above the table; none by default. The shipped page passes the `pricing.title` label. |\n| `heading` | `'h1' \\| 'h2'` | `'h2'` | The element the title renders as. Use `'h1'` where the table is the whole page, as the shipped `/pricing` page does. Keep `'h2'`, the default, under a heading of the page's own. |\n| `showPacks` | `boolean` | `true` |  |\n| `showPortal` | `boolean` | `true` |  |\n| `redirect` | `boolean` | `true` | Same-tab redirect checkout (billing returns here). Default `true`. |\n| `discount` | `string` | none | A public promotion of the catalog to offer, by its key (`'launch'`). Each price it applies to shows its terms (\"20% off for 3 months, then $10/mo\") and its real end date, and its checkout applies it. It shows from its start to its end, and never to a paying subscriber, whose plan change takes no discount. Default: the campaign link's code (`?discount=`), when it is a promotion's. |\n| `successUrl` | `PricingSuccessUrls` | none | Where a checkout returns once paid, per kind: `{ plan: '/welcome', pack: '/credits' }`, or a function of the plan or pack bought. A path is on the site. Default: back to this page. |\n| `labels` | `LabelOverrides<BackendLabels['pricing']>` | none | Copy for this table, over `appConfig.backend.labels.pricing` and the translations. |\n\n**Accessibility:** The monthly / yearly switch is a fieldset of radios sharing one name under a legend, so the arrow keys move between them and the choice is announced. The currency switch is a select inside its label, with each currency named in the reader's language. A promotion is a line of text on each price it applies to: its name, its terms, the regular price after it and its end as a date. It is never a countdown or a struck-through price.\n\nEach plan, each pack and the contact card is a group named by its name. The name also describes the group's buttons, so a row of the same words reads apart in any language. A member who manages no billing reads one note instead of buttons.\n\nThe current plan's \"Cancel plan\" says whether it is expanded, and opens one group named by its first line. The group says what ends when, and has one button, which cancels. Escape or the same button closes it and keeps focus there. Once the cancellation went through, focus stays on the plan's button.\n\nA subscriber's switch button says whether it is expanded, and opens one group named by its question. The group says the price it moves to, when the switch happens and how the period settles, with \"Confirm switch\" and \"Not now\". Escape or \"Not now\" closes it and gives focus back to the button. Once the switch went through, focus moves to the card's button.\n\nA busy button keeps focus (`aria-disabled`) and says what it waits for, and a status announces it. Loading, empty and \"Plans open soon\" (billing not launched on the deployment) are polite statuses, and a failure is an alert. The table is `aria-busy` while the plans load or an action runs."
+      "entry": "## `<PricingTable>`\n\nA complete pricing table with plans, credit packs and checkout, rendered on the server. It shows plan cards, a monthly and yearly switch with what a year saves, credit packs compared credit for credit, a contact card and a customer-portal link. A person can subscribe, switch plan or cancel from it. Which plans show, and the highlight, come from `appConfig.backend.billing` or the `plans` and `packs` props. So do their blurbs and features, in place of the descriptions, limits and features of the catalog. Names, prices, trials and credits always come live from billing (`usePricing`, which reads `backend:getPricing`), so the page matches what checkout charges.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/billing/components/PricingTable.vue` |\n| Rendered by | the `/pricing` page (`pages.pricing`); the `/welcome` page (`pages.welcome`), inside its component |\n| Family | `data-pricing` |\n| Labels | [`pricing`](/docs/reference/configuration/labels#groups) |\n| Slots | `header`, `interval`, `currency`, `loading`, `empty`, `soon`, `plan`, `plan-action`, `contact`, `packs`, `pack`, `portal`, `error`, `footer` |\n| Events | `update:interval`, `checkout-opened`, `plan-changed`, `canceled`, `uncanceled`, `topped-up`, `error` |\n| States | loading, empty, soon, ready, yearly, currencies, promotion, pending, confirm-cancel, error, refused |\n| Parts | `PricingPeriodSwitch`, `PricingCurrencySelect`, `PricingPlanCard`, `PricingPackCard`, `PricingCancelConfirm`, `PricingChangeConfirm`, `PricingDigitalConsent`, `PricingEmailOptOut` |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `plans` | `PricingPlan[]` | none | The plan cards, in order, with their copy. Default: `appConfig.backend.billing.plans`, else every plan on sale. |\n| `packs` | `CreditPack[]` | none | The credit packs, in order. Default: `appConfig.backend.billing.packs`, else every pack on sale. |\n| `contact` | `PricingContact \\| null` | none | A contact card after the plans; `null` hides the configured one. Default: `appConfig.backend.billing.contact`. |\n| `interval` | `PricingInterval` | none | The interval the plans show (`v-model:interval`). Default: the address's `?interval=` when a plan sells at it, else monthly, when a plan is priced by the month. |\n| `title` | `string` | none | A heading above the table; none by default. The shipped page passes the `pricing.title` label. |\n| `heading` | `'h1' \\| 'h2'` | `'h2'` | The element the title renders as. Use `'h1'` where the table is the whole page, as the shipped `/pricing` page does. Keep `'h2'`, the default, under a heading of the page's own. |\n| `showPacks` | `boolean` | `true` |  |\n| `showPortal` | `boolean` | `true` |  |\n| `redirect` | `boolean` | `true` | Same-tab redirect checkout (billing returns here). Default `true`. |\n| `discount` | `string` | none | A public promotion of the catalog to offer, by its key (`'launch'`). Each price it applies to shows its terms (\"20% off for 3 months, then $10/mo\") and its real end date, and its checkout applies it. It shows from its start to its end, and never to a paying subscriber, whose plan change takes no discount. Default: the campaign link's code (`?discount=`), when it is a promotion's. |\n| `successUrl` | `PricingSuccessUrls` | none | Where a checkout returns once paid, per kind: `{ plan: '/welcome', pack: '/credits' }`, or a function of the plan or pack bought. A path is on the site. Default: back to this page. |\n| `labels` | `LabelOverrides<BackendLabels['pricing']>` | none | Copy for this table, over `appConfig.backend.labels.pricing` and the translations. |\n\n**Accessibility:** The monthly / yearly switch is a fieldset of radios sharing one name under a legend, so the arrow keys move between them and the choice is announced. The currency switch is a select inside its label, with each currency named in the reader's language. A promotion is a line of text on each price it applies to: its name, its terms, the regular price after it and its end as a date. It is never a countdown or a struck-through price.\n\nEach plan, each pack and the contact card is a group named by its name. The name also describes the group's buttons, so a row of the same words reads apart in any language. A member who manages no billing reads one note instead of buttons.\n\nThe current plan's \"Cancel plan\" says whether it is expanded, and opens one group named by its first line. The group says what ends when, and has one button, which cancels. Escape or the same button closes it and keeps focus there. Once the cancellation went through, focus stays on the plan's button.\n\nA subscriber's switch button says whether it is expanded, and opens one group named by its question. The group says the price it moves to, when the switch happens and how the period settles, with \"Confirm switch\" and \"Not now\". Escape or \"Not now\" closes it and gives focus back to the button. Once the switch went through, focus moves to the card's button.\n\nA busy button keeps focus (`aria-disabled`) and says what it waits for, and a status announces it. Loading, empty and \"Plans open soon\" (billing not launched on the deployment) are polite statuses, and a failure is an alert. The table is `aria-busy` while the plans load or an action runs."
     },
     "BillingCheckoutLink": {
       "tab": "Billing",

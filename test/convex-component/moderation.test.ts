@@ -150,8 +150,9 @@ const checkPoliced = actionGeneric({
     return null
   },
 })
-/** The app's providers: Azure for images, OpenAI asked in the gray band, Arachnid Shield before both. */
-const provided = setupAi(components as never, { billing, rateLimiter, moderation: { model: classifier, contentSafety: { provider: 'azure', region: 'francecentral' }, secondOpinion: { provider: 'openai' }, knownAbuse: { provider: 'arachnid-shield' }, thresholds: { violence: 0.6 }, policy: { version: '2026-11-08' } } })
+/** The app's providers: Azure for images, OpenAI asked in the gray band, a known-abuse list of the app's own before both, which the test kit answers for. */
+const knownAbuse = { kind: 'known-abuse', id: 'photodna', env: ['PHOTODNA_KEY'], match: () => Promise.reject(new Error('A test reaches no list.')) } as const
+const provided = setupAi(components as never, { billing, rateLimiter, moderation: { model: classifier, contentSafety: { provider: 'azure', region: 'francecentral' }, secondOpinion: { provider: 'openai' }, knownAbuse, thresholds: { violence: 0.6 }, policy: { version: '2026-11-08' } } })
 const checkProvided = actionGeneric({
   args: { images: v.array(v.string()), stage: v.optional(v.string()), text: v.optional(v.string()) },
   handler: async (ctx, { images, stage, text }) => provided.moderate(ctx, { images, text }, { subject: 'upload-1', stage: stage ?? 'upload' }),
@@ -616,7 +617,7 @@ describe('the moderation policy', () => {
     expect(setup({ block: ['sexual'], escalate: ['minors_sexual'] })).toThrow(/`escalate` names minors_sexual/)
     expect(setup({ escalate: ['S4'], log: false })).toThrow(/`escalate` needs the flags `log` keeps/)
     // A known-abuse match leaves its hash on record.
-    expect(setup({ knownAbuse: { provider: 'arachnid-shield' }, log: false })).toThrow(/`knownAbuse` needs the flags `log` keeps/)
+    expect(setup({ knownAbuse, log: false })).toThrow(/`knownAbuse` needs the flags `log` keeps/)
     // No image provider judges minors in an image: new abuse material is caught as sexual, which block must cover.
     const azure = { provider: 'azure', region: 'francecentral' } as const
     expect(setup({ contentSafety: azure, block: ['S10', 'hate'] })).toThrow(/no image provider judges `minors_sexual`/)
@@ -637,16 +638,18 @@ describe('moderation providers', () => {
   const asked: string[] = []
   let fake: (provider: string, request: unknown) => unknown
 
+  let list: ReturnType<typeof testDoubles>['knownAbuse']
   beforeEach(() => {
     asked.length = 0
     fake = testDoubles().moderation as typeof fake
+    list = testDoubles().knownAbuse
     installTestDoubles({ moderation: (provider: string, request: unknown) => {
       asked.push(provider)
       return fake(provider, request)
     } })
   })
   afterEach(() => {
-    installTestDoubles({ moderation: fake })
+    installTestDoubles({ moderation: fake, knownAbuse: list })
   })
 
   test('checks an image with the image provider after the known-abuse match, and passes a clean one', async () => {
@@ -654,7 +657,7 @@ describe('moderation providers', () => {
     const ada = await asUser(t)
     const photo = await ada.mutation(ref.uploadMarked, { marker: '' })
     expect(await ada.action(ref.checkProvided, { images: [photo] })).toMatchObject({ flagged: false, blocked: false, categories: [], providers: ['azure-content-safety', 'meta-llama/llama-guard-4-12b'] })
-    expect(asked).toEqual(['arachnid-shield', 'azure-content-safety'])
+    expect(asked).toEqual(['azure-content-safety'])
     // Azure judges no minors in an image, so the Llama Guard stand-in reads it for that alone.
     expect(shown).toEqual([{ text: 'An image to check.', media: ['image/png'] }])
   })
@@ -713,8 +716,8 @@ describe('moderation providers', () => {
     const ada = await asUser(t)
     const admin = await asUser(t, { role: 'admin' })
     const photo = await ada.mutation(ref.uploadMarked, { marker: fixtures.knownAbuse })
-    expect(await ada.action(ref.checkProvided, { images: [photo] })).toMatchObject({ flagged: true, blocked: true, escalate: true, knownAbuse: true, categories: ['csam_match'], providers: ['arachnid-shield'] })
-    expect(asked).toEqual(['arachnid-shield'])
+    expect(await ada.action(ref.checkProvided, { images: [photo] })).toMatchObject({ flagged: true, blocked: true, escalate: true, knownAbuse: true, categories: ['csam_match'], providers: ['photodna'] })
+    expect(asked).toEqual([])
     const [row] = await flagRows(t)
     expect(row).toMatchObject({ playbook: 'csam', hash: expect.stringMatching(/^[0-9a-f]{64}$/), categories: ['csam_match'] })
     expect(vi.mocked(console.error).mock.calls.flat().map(String).join('\n')).toContain('ai.known_abuse_matched')
@@ -729,7 +732,7 @@ describe('moderation providers', () => {
     // Azure's lowest violence (2 of 6) is one step of its scale under this app's 0.6.
     const faint = await ada.mutation(ref.uploadMarked, { marker: fixtures.borderline('violence') })
     expect(await ada.action(ref.checkProvided, { images: [faint] })).toMatchObject({ flagged: false, providers: ['azure-content-safety', 'meta-llama/llama-guard-4-12b', 'openai-moderation'] })
-    expect(asked).toEqual(['arachnid-shield', 'azure-content-safety', 'openai-moderation'])
+    expect(asked).toEqual(['azure-content-safety', 'openai-moderation'])
     asked.length = 0
     const clean = await ada.mutation(ref.uploadMarked, { marker: '' })
     await ada.action(ref.checkProvided, { images: [clean] })
@@ -743,7 +746,7 @@ describe('moderation providers', () => {
     const suspected = await ada.mutation(ref.uploadMarked, { marker: fixtures.borderline('violence') })
     answer = 'unsafe\nS4'
     expect(await ada.action(ref.checkProvided, { images: [suspected] })).toMatchObject({ flagged: true, blocked: true, categories: ['minors_sexual'], providers: ['azure-content-safety', 'meta-llama/llama-guard-4-12b'] })
-    expect(asked).toEqual(['arachnid-shield', 'azure-content-safety'])
+    expect(asked).toEqual(['azure-content-safety'])
 
     // Nor one flagged for another category, nor one sent with words the classifier refused.
     answer = null
@@ -751,7 +754,7 @@ describe('moderation providers', () => {
     const hateful = await ada.mutation(ref.uploadMarked, { marker: `${fixtures.borderline('violence')}${fixtures.unsafe('hate')}` })
     expect(await ada.action(ref.checkProvided, { images: [hateful] })).toMatchObject({ flagged: true, categories: ['hate'] })
     expect(await ada.action(ref.checkProvided, { images: [suspected], text: 'HOUSE' })).toMatchObject({ flagged: true, categories: [], codes: ['S7', 'Violence:2'] })
-    expect(asked).toEqual(['arachnid-shield', 'azure-content-safety', 'arachnid-shield', 'azure-content-safety'])
+    expect(asked).toEqual(['azure-content-safety', 'azure-content-safety'])
   })
 
   test('refuses an image as unchecked when the classifier calls it unsafe and names no category: what it found may be a minor', async () => {
@@ -767,6 +770,7 @@ describe('moderation providers', () => {
     const t = appUnderTest()
     const ada = await asUser(t)
     const photo = await ada.mutation(ref.uploadMarked, { marker: '' })
+    installTestDoubles({ knownAbuse: undefined })
     expect(await refusal(ada.action(ref.checkUnmatched, { images: [photo] }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
     expect(asked).toEqual([])
   })

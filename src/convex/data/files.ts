@@ -133,7 +133,7 @@ export function sniffContentType(input: Uint8Array | ArrayBuffer): string | null
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input)
   const signed = SIGNATURES.find(([, patterns]) => patterns.some(pattern => startsWith(bytes, pattern)))
   if (signed) return signed[0]
-  return containerType(bytes) ?? (isMpegFrame(bytes) ? 'audio/mpeg' : null) ?? (bytes.length > 0 ? textType(bytes) : null)
+  return containerType(bytes) ?? mpegAudioType(bytes) ?? (bytes.length > 0 ? textType(bytes) : null)
 }
 
 /** A type read from a container's own header: a RIFF form, or an ISO base media brand. */
@@ -144,8 +144,11 @@ function containerType(bytes: Uint8Array): string | null {
   return null
 }
 
-/** An MPEG audio frame's sync bits, which an MP3 without an ID3 tag opens with. */
-const isMpegFrame = (bytes: Uint8Array): boolean => bytes.length >= 2 && bytes[0] === 0xFF && (bytes[1]! & 0xE0) === 0xE0
+/** The type an MPEG audio frame's sync bits open: an MP3 without an ID3 tag, or an AAC stream, whose layer bits are zero. */
+function mpegAudioType(bytes: Uint8Array): string | null {
+  if (bytes.length < 2 || bytes[0] !== 0xFF || (bytes[1]! & 0xE0) !== 0xE0) return null
+  return (bytes[1]! & 0xF6) === 0xF0 ? 'audio/aac' : 'audio/mpeg'
+}
 
 /**
  * Image types that carry a camera's EXIF (GPS included) which
@@ -176,6 +179,11 @@ export function isAcceptedType(type: string | null, accept: readonly string[], {
 /** Whether a type renders as an image in a browser, safely: raster images only, never SVG. */
 export function isRasterImage(type: string | null | undefined): boolean {
   return typeof type === 'string' && type.startsWith('image/') && !SCRIPTABLE_TYPES.has(type)
+}
+
+/** Whether a file of this type opens in the page that names it: a raster image, a video or a sound, none of which can carry script. Any other downloads. */
+export function isShownInline(type: string | null | undefined): boolean {
+  return isRasterImage(type) || (typeof type === 'string' && /^(?:audio|video)\//.test(type))
 }
 
 /** The types {@link stripImageMetadata} rewrites. */
@@ -441,6 +449,33 @@ export function stripImageMetadata(input: Uint8Array | ArrayBuffer, type: string
   if (type === 'image/png') return stripPng(bytes)
   if (type === 'image/webp') return stripWebp(bytes)
   return bytes
+}
+
+// ── Byte ranges ────────────────────────────────────────────────────────
+
+/** The most of a file one range answers with, under the 100 MiB an HTTP action may return: a player asks for the rest next. */
+const MAX_RANGE_BYTES = 64 * 1024 * 1024
+
+/** A part of a file, both ends included, as a `Range` header counts them. */
+export interface ByteRange { start: number, end: number }
+
+/**
+ * The part of a file of `size` bytes a `Range` header asks for. A player
+ * reads a video in parts, and Safari plays none from a server that answers
+ * the whole file. `null` for no header, or one that is answered with the
+ * whole file (several ranges, another unit, a broken one);
+ * `unsatisfiable` for a part past the file's end.
+ */
+export function byteRange(header: string | null, size: number): ByteRange | 'unsatisfiable' | null {
+  const [, from = '', to = ''] = /^bytes=(\d*)-(\d*)$/.exec(header?.trim() ?? '') ?? []
+  if (!from && !to) return null
+  const last = size - 1
+  // `bytes=-500` is the last 500 bytes.
+  const start = from ? Number(from) : Math.max(0, size - Number(to))
+  const end = from && to ? Math.min(Number(to), last) : last
+  if (from && to && Number(to) < start) return null
+  if (start > last) return 'unsatisfiable'
+  return { start, end: Math.min(end, start + MAX_RANGE_BYTES - 1) }
 }
 
 // ── Signed URLs ────────────────────────────────────────────────────────

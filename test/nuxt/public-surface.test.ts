@@ -535,7 +535,7 @@ describe('@internal', () => {
 const REGISTRY: Registry = SNAPSHOTS['.']!.registry!
 
 /** The experimental tier, by the names STABILITY.md lists. */
-const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'backendTest', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorage', 'seedBilling', 'seedCredits', 'fixtures', 'fileExists', 'stubBilling', 'StubBillingOptions', 'DrainOptions', 'BackendTestOptions', 'BackendTest', 'TestUploadOptions', 'StubStorageOptions', 'TestBilling', './test-utils', 'EmailPreview', 'CatalogQuota', 'Quota', 'useGiftForm', 'DIGITAL_CONSENT', 'DIGITAL_CONTENT_CONSENT', 'PLAN_CONSENT']
+const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'backendTest', 'asUser', 'seedWorkspace', 'drain', 'stubStorage', 'seedBilling', 'seedCredits', 'fixtures', 'fileExists', 'stubBilling', 'StubBillingOptions', 'DrainOptions', 'BackendTestOptions', 'BackendTest', 'TestUploadOptions', 'StubStorageOptions', 'TestBilling', './test-utils', 'EmailPreview', 'CatalogQuota', 'Quota', 'useGiftForm', 'DIGITAL_CONSENT', 'DIGITAL_CONTENT_CONSENT', 'PLAN_CONSENT']
 
 /**
  * Experimental modules behind a stable import path, tagged on the module:
@@ -558,6 +558,8 @@ const EXPERIMENTAL_MEMBERS: Record<string, string> = {
   'CatalogPlan.gift': 'CatalogPlan.gift',
   'CatalogIds.quotas': 'CatalogIds.quotas',
   'Plan.quotas': 'Plan.quotas',
+  'Pricing.quotas': 'Pricing.quotas',
+  'UsePricingReturn.quotas': 'usePricing().quotas',
   'Plan.gift': 'Plan.gift',
   'BillingDomain.getQuota': 'billing.getQuota',
   'BillingDomain.requireQuota': 'billing.requireQuota',

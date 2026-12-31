@@ -50,6 +50,7 @@ const GUIDED_ELSEWHERE: Readonly<Record<string, string>> = {
   BILLING_ACCESS_TOKEN: 'a provider token: make a new one in the provider\'s dashboard, `env push --force BILLING_ACCESS_TOKEN`, then revoke the old one.',
   EMAIL_API_KEY: 'a provider token: make a new one in the provider\'s dashboard, `env push --force EMAIL_API_KEY`, then revoke the old one.',
   AI_GATEWAY_API_KEY: 'a provider token: make a new one in the provider\'s dashboard, `env push --force AI_GATEWAY_API_KEY`, then revoke the old one.',
+  STORAGE_SECRET_ACCESS_KEY: 'a bucket\'s access key: make a new one, set its id and its secret with `env push --force STORAGE_ACCESS_KEY_ID,STORAGE_SECRET_ACCESS_KEY`, then delete the old one. URLs it signed stop working then, and pages read new ones.',
 }
 
 /** One step, as `--json` reports it: `manual` is one the command cannot take, which a person takes in the provider's dashboard. */

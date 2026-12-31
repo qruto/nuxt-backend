@@ -52,6 +52,7 @@ export function createStreams(
             // before the HTTP call) gives its credits back, and can't be
             // opened from then on.
             expireAfter: streamTimeout === false ? undefined : streamTimeout,
+            keepFor: config.streamRetention,
           })
           return { streamId }
         }
