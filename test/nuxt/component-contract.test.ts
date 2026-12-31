@@ -909,9 +909,6 @@ vi.mock('../../src/runtime/auth/composables/use-sessions', async importOriginal 
 vi.mock('../../src/runtime/auth/composables/use-connected-apps', () => ({ useConnectedApps: () => connectedApps }))
 // Where the consent page sends the browser once the person answered: nowhere here.
 vi.mock('../../src/runtime/core/utils/open-url', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), leaveTo: () => {} }))
-vi.mock('../../src/runtime/core/utils/session-gate', () => ({
-  useSessionGate: () => ({ signedOut: computed(() => !world.authed.value), authLoading: computed(() => world.authLoading.value) }),
-}))
 vi.mock('../../src/runtime/auth/composables/use-reauthentication', () => ({
   useReauthentication: () => reauthentication,
   useDialogTurn: () => ({ active: computed(() => true), outcome: () => null }),
