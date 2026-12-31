@@ -316,6 +316,7 @@ const TOKEN_ROLES = {
   '--bk-background-accent': 'The face of accent buttons and badges, a color or a gradient, falling back to `--bk-accent`',
   '--bk-background-control': 'The face of every other drawn button, transparent while unset',
   '--bk-background-overlay': 'The opaque ground of dialogs, menus, popovers and drawers: a color, the browser\'s own page color while unset',
+  '--bk-ink-overlay': 'Text on that ground: black or white, whichever reads better on it, while unset',
   '--bk-shadow-control-hover': 'A drawn button under the pointer, keeping `--bk-shadow-control` while unset',
   '--bk-shadow-control-active': 'A drawn button while pressed, falling back to the hover shadow',
   '--bk-offset-control-hover': 'How far a drawn button moves under the pointer (a `translate` value), none while unset',
