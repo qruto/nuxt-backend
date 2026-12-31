@@ -182,8 +182,8 @@ export function modelIdOf(model: AiModel | undefined): string | undefined {
 
 export interface ModelCall {
   model: string
-  /** An image model's call (`ctx.image()`): what `ctx.storeImage` names as the image's generator. */
-  kind?: 'image'
+  /** What a model other than a language model made (`ctx.image()`, `ctx.video()`, `ctx.speech()`, `ctx.transcription()`): `ctx.storeImage` names an image model's as the image's generator. */
+  kind?: 'image' | 'video' | 'speech' | 'transcription'
   /**
    * - `finished`: it reached its end, with its usage and any cost;
    * - `open`: a stream that had not ended when the run did (the handler
@@ -200,7 +200,7 @@ export interface ModelCall {
   uncounted?: true
   /** Why a `failed` or `refused` call ended. */
   error?: unknown
-  /** Why a finished call stopped, as the AI SDK reports it (`stop`, `content-filter`, …), or why a refused image call drew nothing (`content-filter`, `no-image`). */
+  /** Why a finished call stopped, as the AI SDK reports it (`stop`, `content-filter`, …), or why a call that makes something else made nothing (`content-filter`, `no-image`, `no-video`, …). */
   finishReason?: string
 }
 
@@ -434,7 +434,7 @@ export function noticeConvexGateway(id: string, unavailable: string, fallback: s
 /** What a fallback route is called in the log. */
 export const FALLBACK_NAME = { missing: 'nothing, and is refused', gateway: 'the Vercel AI Gateway', own: 'the model a test installed' } as const
 
-/** How a model of one kind loads from each gateway: an embedding model, an image model. */
+/** How a model of one kind loads from each gateway: an embedding, an image, a video, a speech or a transcription model. */
 export interface GatewayLoaders<M> {
   convex: (provider: ConvexProvider, id: string) => M
   vercel: (gateway: ReturnType<Sdk['createGateway']>, id: string) => M

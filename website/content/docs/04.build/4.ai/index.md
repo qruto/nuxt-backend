@@ -126,6 +126,10 @@ Generated from the code, each name linked to its reference:
   Long work in a fair queue, with a place in line and a progress bar.
   :::
 
+  :::card{icon="i-pixelarticons-clapperboard" title="Make video and speech" to="/docs/build/ai/jobs/media"}
+  Videos, voices that read a text, and recordings turned into text.
+  :::
+
   :::card{icon="i-pixelarticons-message-text" title="Add chat" to="/docs/build/ai/chat"}
   Conversations that are kept, and answers from your own documents.
   :::

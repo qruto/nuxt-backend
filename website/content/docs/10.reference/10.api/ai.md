@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/ai"
-description: "The exports of nuxt-backend/ai, as TypeScript: retryable, priceTokens, vJobEnd and 46 more."
+description: "The exports of nuxt-backend/ai, as TypeScript: retryable, priceTokens, vJobEnd and 49 more."
 kind: reference
 navigation:
   title: "nuxt-backend/ai"
@@ -356,18 +356,26 @@ interface JobStepContext {
   model: (model?: LanguageModel) => LanguageModelV4 // The model to call
   // The image model to call with the AI SDK's `generateImage`
   image: (model?: AiImageModel) => ImageModelV4
+  // The video model to call with the AI SDK's `experimental_generateVideo`
+  video: (model?: AiVideoModel) => VideoModelV4
+  // The text-to-speech model to call with the AI SDK's `generateSpeech`
+  speech: (model?: AiSpeechModel) => SpeechModelV4
+  // The speech-to-text model to call with the AI SDK's `transcribe`
+  transcription: (model?: AiTranscriptionModel) => TranscriptionModelV4
   signal: AbortSignal // Aborted when the step's `timeout` runs out
-  // Settings to spread into `generateText`, `streamText` or `generateImage`
+  // Settings to spread into the AI SDK's call
   callSettings: { maxRetries: 0, abortSignal: AbortSignal }
   // The job it runs for, which attempt this is, and who it is for: its `owner`, the billing
   // entity that pays, and `userId`, the account that started it, when somebody signed in did
   job: StepJob
   // Store an image a model made
   storeImage: (file: GeneratedImage, options?: StoreImageOptions) => Promise<Id<'_storage'>>
+  // Store a video or an audio file a model made
+  storeMedia: (file: GeneratedImage, options?: Pick<StoreImageOptions, 'inputs'>) => Promise<Id<'_storage'>>
 }
 ```
 
-Uses [`AiImageModel`](#aiimagemodel), [`StoreImageOptions`](#storeimageoptions).
+Uses [`AiImageModel`](#aiimagemodel), [`AiVideoModel`](#aivideomodel), [`AiSpeechModel`](#aispeechmodel), [`AiTranscriptionModel`](#aitranscriptionmodel), [`StoreImageOptions`](#storeimageoptions).
 
 ### JobStepDefinition
 
@@ -375,7 +383,7 @@ A step of a job.
 
 ```ts
 interface JobStepDefinition<Args extends PropertyValidators, Result> {
-  model?: LanguageModel // The model its calls go to, a language or an image model's id
+  model?: LanguageModel // The model its calls go to, by its id, whatever it makes
   timeout?: number // How long its model calls may run
   args: Args
   handler: (ctx: GenericActionCtx<GenericDataModel> & JobStepContext, args: ObjectType<Args>) => Promise<Result>
@@ -537,6 +545,32 @@ interface Knowledge {
 ```
 
 Uses [`KnowledgeDocument`](#knowledgedocument), [`KnowledgePassage`](#knowledgepassage).
+
+### AiVideoModel
+
+A video model.
+
+```ts
+type AiVideoModel
+  = string
+  | Exclude<Parameters<typeof experimental_generateVideo>[0]['model'], string>
+```
+
+### AiSpeechModel
+
+A text-to-speech model.
+
+```ts
+type AiSpeechModel = string | Exclude<SpeechModel, string>
+```
+
+### AiTranscriptionModel
+
+A speech-to-text model.
+
+```ts
+type AiTranscriptionModel = string | Exclude<TranscriptionModel, string>
+```
 
 ### ModerationProvider
 

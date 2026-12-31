@@ -2145,8 +2145,8 @@
           "kept": "The days the app keeps flags (moderation.log.ttl, 183 by default), or none with log: false."
         },
         "aiProvenance": {
-          "holds": "What made each generated image a workspace's jobs stored: the models, when, and the ids of the rows and files it was made from, never their content.",
-          "kept": "Until its workspace goes: the record is what shows an image was generated, for as long as the image is shown."
+          "holds": "What made each image and each video or audio file a workspace's jobs stored: the models, when, and the ids of the rows and files it was made from, never their content.",
+          "kept": "Until its workspace goes: the record is what shows a file was generated, for as long as the file is shown."
         },
         "audit": {
           "holds": "The account's activity: sign-ins, passkeys, email and session changes, workspace and billing events, as ids, never an address or a name.",
@@ -2209,7 +2209,7 @@
           "kept": "While the provider suppresses the address; a week after it lifts the suppression."
         },
         "files": {
-          "holds": "The files an account uploaded and the images its jobs generated, with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token).",
+          "holds": "The files an account uploaded and the images, videos and audio its jobs generated, with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token).",
           "kept": "Until released by the app or erased; an upload nobody claimed a day."
         },
         "exports": {

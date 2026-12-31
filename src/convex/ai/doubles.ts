@@ -1,9 +1,11 @@
 import type { EmbeddingModel, ImageModel, LanguageModel } from 'ai'
+import type { SpeechModelObject, TranscriptionModelObject, VideoModelObject } from './media.js'
 import type { ProviderRequest } from './moderation-providers.js'
 
 /**
  * The doubles `nuxt-backend/test` installs, kept in one place: a model for
- * a `provider/model` id, an embedding model, an image model, and the
+ * a `provider/model` id, an embedding, an image, a video, a speech and a
+ * transcription model, and the
  * moderation providers' answers. The AI routes ask for one only once every
  * gateway and key has passed, and nothing the package ships but the test
  * kit installs any, so an app's deployment never reaches one. (This
@@ -22,6 +24,12 @@ export interface TestDoubles {
   embedding?: (id: string, dimension: number) => Exclude<EmbeddingModel, string>
   /** The image model for an id (`ctx.image()` in a job step). */
   image?: (id: string) => Extract<Exclude<ImageModel, string>, { specificationVersion: 'v4' }>
+  /** The video model for an id (`ctx.video()`). */
+  video?: (id: string) => VideoModelObject
+  /** The text-to-speech model for an id (`ctx.speech()`). */
+  speech?: (id: string) => SpeechModelObject
+  /** The speech-to-text model for an id (`ctx.transcription()`). */
+  transcription?: (id: string) => TranscriptionModelObject
   /** A moderation provider's answer to a request, as its JSON. */
   moderation?: (provider: string, request: ProviderRequest) => unknown
 }

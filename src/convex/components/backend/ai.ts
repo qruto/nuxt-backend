@@ -2,7 +2,7 @@ import { type FunctionHandle, paginationOptsValidator } from 'convex/server'
 import { type ObjectType, v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel.js'
 import { internal } from './_generated/api.js'
-import { action, internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
+import { action, type ActionCtx, internalMutation, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { releaseReservation, renewHold } from './billing.js'
 import { vAiDocument, vAiRequest, vAiStreamStatus } from './schema.js'
 import { fileOwnerOf, fileSha256, keepGenerated } from './storage.js'
@@ -388,7 +388,7 @@ const vSourceType = v.union(v.literal('trainedAlgorithmicMedia'), v.literal('com
 /** The most inputs one record names: ids of the app's own rows and files. */
 const MAX_INPUTS = 50
 
-/** What made a generated image, beside where it is kept: `storeImage`'s arguments, its bytes aside. */
+/** What made a generated file, beside where it is kept: `storeImage`'s arguments, its bytes aside. */
 const vImageRecord = {
   contentType: v.optional(v.string()),
   jobId: v.optional(v.string()),
@@ -410,7 +410,8 @@ async function storeBytes(storage: { store: (blob: Blob) => Promise<Id<'_storage
 }
 
 /**
- * Keep a generated image (`ctx.storeImage`) and record what made it: an
+ * Keep a generated image (`ctx.storeImage`), or a video or an audio file
+ * (`ctx.storeMedia`), and record what made it: an
  * action, so the bytes go straight to the component's storage and only the
  * storage id reaches the mutation that writes the owner record (a large
  * image never meets a mutation's argument limit after the model was paid).
@@ -427,15 +428,26 @@ export const storeGeneratedImage = action({
   args: vImageBytes,
   returns: v.id('_storage'),
   handler: async (ctx, { bytes, ...record }): Promise<Id<'_storage'>> => {
-    const stored = await storeBytes(ctx.storage, bytes, record)
-    try {
-      return await ctx.runMutation(internal.ai.recordImage, stored)
-    }
-    catch (error) {
-      await ctx.storage.delete(stored.storageId)
-      throw error
-    }
+    return await recordStored(ctx, await storeBytes(ctx.storage, bytes, record))
   },
+})
+
+/** Write a stored file's records, or delete its bytes when they are refused. */
+async function recordStored(ctx: ActionCtx, stored: ObjectType<typeof vRecordImage>): Promise<Id<'_storage'>> {
+  try {
+    return await ctx.runMutation(internal.ai.recordImage, stored)
+  }
+  catch (error) {
+    await ctx.storage.delete(stored.storageId)
+    throw error
+  }
+}
+
+/** A one-time URL a generated file too large for a function's argument is sent to, before `keepGeneratedUpload`. */
+export const generatedUploadUrl = mutation({
+  args: {},
+  returns: v.string(),
+  handler: async ctx => ctx.storage.generateUploadUrl(),
 })
 
 /**
@@ -452,7 +464,14 @@ export const storeImage = mutation({
 
 const vRecordImage = { ...vImageRecord, storageId: v.id('_storage'), size: v.number(), sha256: v.string() }
 
-/** The owner record and provenance of an image `storeGeneratedImage` stored, in one transaction. */
+/** Keep a generated file sent to a `generatedUploadUrl`, as `storeGeneratedImage` keeps the bytes it is handed. */
+export const keepGeneratedUpload = action({
+  args: vRecordImage,
+  returns: v.id('_storage'),
+  handler: async (ctx, stored): Promise<Id<'_storage'>> => await recordStored(ctx, { ...stored, contentType: stored.contentType ?? 'application/octet-stream' }),
+})
+
+/** The owner record and provenance of a file `storeGeneratedImage` or `keepGeneratedUpload` has in storage, in one transaction. */
 export const recordImage = internalMutation({
   args: vRecordImage,
   returns: v.id('_storage'),
@@ -460,17 +479,17 @@ export const recordImage = internalMutation({
 })
 
 /**
- * Write a stored image's owner record and its provenance row. Refused when
+ * Write a stored file's owner record and its provenance row. Refused when
  * the job it names is gone, or its owner is being erased: nobody would own
- * the image, so no later erasure would find it.
+ * the file, so no later erasure would find it.
  */
 async function recordImageRow(ctx: MutationCtx, args: ObjectType<typeof vRecordImage>): Promise<Id<'_storage'>> {
   const { storageId, size, sha256, contentType, jobId, owner, userId, inputs, ...record } = args
   const id = jobId ? ctx.db.normalizeId('jobs', jobId) : null
   const job = id ? await ctx.db.get('jobs', id) : null
-  if (jobId && !job) throw new Error(`[nuxt-backend] ctx.storeImage: the job ${jobId} was erased while its step ran, so its image is not kept.`)
+  if (jobId && !job) throw new Error(`[nuxt-backend] The job ${jobId} was erased while its step ran, so the file it made is not kept.`)
   const entity = job?.owner ?? owner ?? 'app'
-  if (await ctx.db.query('billingDeletions').withIndex('entityId', q => q.eq('entityId', entity)).first()) throw new Error('[nuxt-backend] ctx.storeImage: the owner was erased while the image was made, so it is not kept.')
+  if (await ctx.db.query('billingDeletions').withIndex('entityId', q => q.eq('entityId', entity)).first()) throw new Error('[nuxt-backend] The owner was erased while the file was made, so it is not kept.')
   await keepGenerated(ctx, {
     storageId,
     size,

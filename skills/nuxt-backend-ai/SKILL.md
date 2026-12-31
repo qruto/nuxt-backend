@@ -48,6 +48,10 @@ Install `ai` (the AI SDK) and the gateway's provider first.
 - `jobs.define({ meter, cost, args, handler })` orders steps with `job.run(internal.x.step, args)`;
   `jobs.step({ model, args, handler })` makes one model call each. The job's code runs again after a
   restart, so read data and call models in steps only. A step may run twice: replace, don't add.
+- Video and speech: in a step, `ctx.video()` for `experimental_generateVideo`, `ctx.speech()` for
+  `generateSpeech` (always name a `voice`), `ctx.transcription()` for `transcribe`, each with
+  `...ctx.callSettings`. Keep the file with `ctx.storeMedia(file, { inputs })`. A video takes minutes: set the
+  step's `timeout`, below the queue's `stallAfter`, and make one video in each step.
 - Start with `jobs.enqueue(ctx, internal.x.job, args)` in the mutation that writes the row. Follow it
   with `useJob(id)`. A failed job gives its credits back. With `charge: 'output'`, call
   `job.progress({ done, total })` after each thing made: a canceled job pays that share, or its whole `cost`.
@@ -73,7 +77,7 @@ Install `ai` (the AI SDK) and the gateway's provider first.
 - Keep secrets out of prompts, show answers as text, and give a model no tool that writes.
 - Reports: `admin: { reports: { describe, hide, restore } }`, then `api.backend.reportContent`.
 - Generated images: `ai: { provenance: { name } }`, `ctx.storeImage(file, { inputs })`, and `<AiLabel>` beside
-  each one. The EU AI Act asks for both.
+  each one. The EU AI Act asks for both. `ctx.storeMedia` writes no mark into video or audio: show `<AiLabel>`.
 
 ## Tasks
 
@@ -85,6 +89,7 @@ Install `ai` (the AI SDK) and the gateway's provider first.
 - [Give plans priority in the queue](https://nuxt-backend.dev/docs/build/ai/jobs/priority): Let paid plans start sooner, run more jobs at once and spend more in a day, while free jobs still get their turn. And let a visitor try one job before they sign up.
 - [Charge for a queued job](https://nuxt-backend.dev/docs/build/ai/jobs/credits): Set a job's price. The credits are reserved while it waits, charged when it starts, and given back when it fails. Or charge only for what it made.
 - [Operate the queue](https://nuxt-backend.dev/docs/build/ai/jobs/operate): Pause the queue, run more jobs at once, change what a plan gets, keep models under their rate limits, and run failed jobs again, all without a deploy.
+- [Make video and speech](https://nuxt-backend.dev/docs/build/ai/jobs/media): Turn a prompt into a video, a text into a voice, and a recording into text, in a job people pay for in credits.
 - [Run generation jobs](https://nuxt-backend.dev/docs/build/ai/jobs): Put long AI work in a queue. Each person sees their place in line and the progress, a job that fails gives the credits back, and a deploy doesn't interrupt it.
 - [Add knowledge search](https://nuxt-backend.dev/docs/build/ai/chat/knowledge-search): Let people search their workspace's documents by meaning, and let a chat answer from them. Each workspace only ever finds its own. Reach for `nuxt-backend/ai`.
 - [Add chat](https://nuxt-backend.dev/docs/build/ai/chat): Give each person a conversation with an AI model. Replies appear as they are written, are paid for in credits, and are still there after a reload. Reach for `nuxt-backend/ai`.

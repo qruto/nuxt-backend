@@ -3370,6 +3370,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
+      generatedUploadUrl: FunctionReference<
+        "mutation",
+        "internal",
+        {},
+        string,
+        Name
+      >;
       getByStream: FunctionReference<
         "query",
         "internal",
@@ -3443,6 +3450,26 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { jobId: string },
         Array<string>,
+        Name
+      >;
+      keepGeneratedUpload: FunctionReference<
+        "action",
+        "internal",
+        {
+          contentType?: string;
+          inputs: Array<string>;
+          jobId?: string;
+          manifest?: string;
+          models: Array<string>;
+          owner?: string;
+          sha256: string;
+          size: number;
+          sourceType:
+            "trainedAlgorithmicMedia" | "compositeWithTrainedAlgorithmicMedia";
+          storageId: string;
+          userId?: string;
+        },
+        string,
         Name
       >;
       keyAuthors: FunctionReference<

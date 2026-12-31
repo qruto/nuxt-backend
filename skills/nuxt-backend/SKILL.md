@@ -56,7 +56,7 @@ Each feature has a task skill in `node_modules/nuxt-backend/skills/<name>/`, and
 - `nuxt-backend-billing`: the catalog, plans, checkout, the portal, feature gates, plan quotas and credits. 14 tasks; reach for `nuxt-backend/billing`, `usePricing()`, `useBilling()`.
 - `nuxt-backend-growth`: launch phases, offers, referrals, gifts, lifecycle email and the funnel. 9 tasks; reach for `useGifts()`, `nuxt-backend/billing`, `nuxt-backend/data`.
 - `nuxt-backend-email`: transactional email, templates, delivery tracking, the dev inbox and notifications. 8 tasks; reach for `nuxt-backend/email`, `useEmailStatus()`.
-- `nuxt-backend-ai`: metered AI actions, streams and the job queue. 13 tasks; reach for `nuxt-backend/ai`, `useAiStream()`.
+- `nuxt-backend-ai`: metered AI actions, streams and the job queue. 14 tasks; reach for `nuxt-backend/ai`, `useAiStream()`.
 - `nuxt-backend-data`: the function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, retention, tokens and the Convex components for counts, queues, cached actions, crons and migrations. 14 tasks; reach for `nuxt-backend/server`, `nuxt-backend/data`.
 - `nuxt-backend-ui`: the packaged pages and components, their parts, theming, labels, translation, slots, the headless composables and eject. 4 tasks; reach for `useLabels()`.
 - `nuxt-backend-ship`: provider setup, tests, deploying, production checks, monitoring, flags and kill switches, webhooks and rate limits. 22 tasks; reach for `nuxt-backend/server`, `nuxt-backend/http`, `nuxt-backend/flags`.

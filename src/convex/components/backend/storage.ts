@@ -166,7 +166,7 @@ export const store = mutation({
 type FileOwner = { userId: string, workspaceId?: string }
 
 /**
- * Keep an image a model made (`ctx.storeImage`) as its owner's, in the
+ * Keep a file a model made (`ctx.storeImage`, `ctx.storeMedia`) as its owner's, in the
  * caller's transaction: already stored as it came by the component's action
  * (so its bytes are never a mutation's argument), its content credentials
  * intact, and counted in the holder's quota without a limit, since the model

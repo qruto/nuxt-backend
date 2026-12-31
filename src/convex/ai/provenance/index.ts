@@ -3,6 +3,7 @@ import type { GenericId } from 'convex/values'
 import { DIGITAL_SOURCE_TYPES, FORMAT_WRITERS, sniffFormat } from './formats.js'
 import { type CredentialsProblem, readCredentials, type SigningCredentials, writeManifest } from './manifest.js'
 import { logBackend } from '../../core/log.js'
+import { toHex } from '../../core/tokens.js'
 import { isRasterImage, sniffContentType } from '../../data/files.js'
 import type { ModelCall } from '../models.js'
 
@@ -66,11 +67,32 @@ export interface ImageStoreContext {
   storeImage: (file: GeneratedImage, options?: StoreImageOptions) => Promise<GenericId<'_storage'>>
 }
 
-type StoreArgs = { bytes: ArrayBuffer, contentType?: string, jobId?: string, owner?: string, userId?: string, models: string[], inputs: string[], sourceType: keyof typeof DIGITAL_SOURCE_TYPES, manifest?: string }
+/** A generated video or audio file, as `ctx.storeMedia` takes it: the AI SDK's generated file, a `Blob`, or its bytes. */
+export type GeneratedMedia = GeneratedImage
+
+/** `ctx.storeMedia` in a job step. */
+export interface MediaStoreContext {
+  /**
+   * Store a video or an audio file a model made (`ctx.video()`,
+   * `ctx.speech()`), with a provenance record of the models, the time and
+   * `inputs`. Like `ctx.storeImage`, it is kept in the `backend` component's
+   * storage as the job's owner's: counted in the quota, listed in the
+   * owner's export and deleted with it. The file itself carries no mark
+   * that a model made it: show `<AiLabel>` beside it. Resolves with its id
+   * there, read through `storage.fileUrl`, `storage.signedUrl` or
+   * `getFileUrl`, and deleted with `storage.release`.
+   */
+  storeMedia: (file: GeneratedMedia, options?: Pick<StoreImageOptions, 'inputs'>) => Promise<GenericId<'_storage'>>
+}
+
+/** What a generated file's owner record and provenance row are written with. */
+type StoreRecord = { contentType?: string, jobId?: string, owner?: string, userId?: string, models: string[], inputs: string[], sourceType: keyof typeof DIGITAL_SOURCE_TYPES, manifest?: string }
 
 /** The backend component's provenance rows, as the AI rails reach them. */
 export interface ProvenanceRefs {
-  storeGeneratedImage: FunctionReference<'action', 'internal', StoreArgs, string>
+  storeGeneratedImage: FunctionReference<'action', 'internal', StoreRecord & { bytes: ArrayBuffer }, string>
+  generatedUploadUrl: FunctionReference<'mutation', 'internal', Record<string, never>, string>
+  keepGeneratedUpload: FunctionReference<'action', 'internal', StoreRecord & { storageId: string, size: number, sha256: string }, string>
   getProvenance: FunctionReference<'query', 'internal', { storageId: string }, JobProvenance | null>
   jobProvenanceInputs: FunctionReference<'query', 'internal', { jobId: string }, string[]>
 }
@@ -115,19 +137,19 @@ function firstTime(message: string): boolean {
   return true
 }
 
-function checkedInputs(inputs: unknown): string[] {
+function checkedInputs(inputs: unknown, call: 'storeImage' | 'storeMedia'): string[] {
   if (inputs === undefined) return []
   if (!Array.isArray(inputs) || inputs.length > MAX_INPUTS || !inputs.every(input => typeof input === 'string' && input.length > 0 && input.length <= MAX_INPUT_LENGTH)) {
-    throw new TypeError(`[nuxt-backend] ctx.storeImage: \`inputs\` is a list of up to ${MAX_INPUTS} ids of your own rows and files.`)
+    throw new TypeError(`[nuxt-backend] ctx.${call}: \`inputs\` is a list of up to ${MAX_INPUTS} ids of your own rows and files.`)
   }
   return inputs as string[]
 }
 
-async function bytesOf(file: GeneratedImage): Promise<Uint8Array> {
+async function bytesOf(file: GeneratedImage, call: 'storeImage' | 'storeMedia'): Promise<Uint8Array> {
   if (file instanceof Uint8Array) return file
   if (file instanceof Blob) return new Uint8Array(await file.arrayBuffer())
   if (file && file.uint8Array instanceof Uint8Array) return file.uint8Array
-  throw new TypeError('[nuxt-backend] ctx.storeImage takes the file the AI SDK returned, a Blob, or its bytes.')
+  throw new TypeError(`[nuxt-backend] ctx.${call} takes the file the AI SDK returned, a Blob, or its bytes.`)
 }
 
 /** Who and what an image store records: its job, or its billing entity and member, and the models its run called. */
@@ -195,36 +217,96 @@ async function withCredentials(bytes: Uint8Array, facts: { generator: string, mo
   }
 }
 
+/** What a store runs with: any action's context. */
+type StoreCtx = Pick<GenericActionCtx<GenericDataModel>, 'runAction' | 'runMutation'>
+
 /** `ctx.storeImage` for one run: a job step's attempt or a metered action's call. */
-export function imageStore(ctx: Pick<GenericActionCtx<GenericDataModel>, 'runAction'>, config: ProvenanceConfig | undefined, rows: ProvenanceRefs, scope: ImageStoreScope): ImageStoreContext['storeImage'] {
+export function imageStore(ctx: StoreCtx, config: ProvenanceConfig | undefined, rows: ProvenanceRefs, scope: ImageStoreScope): ImageStoreContext['storeImage'] {
   return async (file, options = {}) => {
     if (!config) throw new TypeError('[nuxt-backend] ctx.storeImage writes content credentials: turn them on with defineBackend({ ai: { provenance: true } }), or store the file with ctx.storage.store.')
-    const inputs = checkedInputs(options.inputs)
+    const inputs = checkedInputs(options.inputs, 'storeImage')
     if (options.sourceType !== undefined && options.sourceType !== 'generated' && options.sourceType !== 'composite') {
       throw new TypeError('[nuxt-backend] ctx.storeImage: `sourceType` is \'generated\' or \'composite\'.')
     }
     const sourceType = options.sourceType === 'composite' ? 'compositeWithTrainedAlgorithmicMedia' : 'trainedAlgorithmicMedia'
-    const bytes = await bytesOf(file)
-    const called = [...new Set(scope.calls.filter(call => call.state === 'finished').map(call => call.model))]
-    const models = called.length > 0 ? called : scope.model ? [scope.model] : []
+    const bytes = await bytesOf(file, 'storeImage')
+    const models = modelsOf(scope)
     // The generator: the model the call names, else the last image model called, else the last model called.
     const imageModel = scope.calls.filter(call => call.state === 'finished' && call.kind === 'image').at(-1)?.model
     const generator = options.model ?? imageModel ?? models.at(-1)
     const stored = await withCredentials(bytes, { generator: generatorName(config), model: generator, sourceType })
-    // The component's action stores the bytes; only the id reaches its owner-record mutation.
-    const storageId = await ctx.runAction(rows.storeGeneratedImage, {
-      bytes: bufferOf(stored.bytes),
+    return await keepBytes(ctx, rows, stored.bytes, {
       ...(stored.type ? { contentType: stored.type } : {}),
-      ...(scope.jobId ? { jobId: scope.jobId } : {}),
-      ...(scope.owner ? { owner: scope.owner } : {}),
-      ...(scope.userId ? { userId: scope.userId } : {}),
+      ...whose(scope),
       models,
       inputs,
       sourceType,
       ...(stored.manifest ? { manifest: stored.manifest } : {}),
     })
-    return storageId as GenericId<'_storage'>
   }
+}
+
+/** `ctx.storeMedia` for one job step's attempt. */
+export function mediaStore(ctx: StoreCtx, rows: ProvenanceRefs, scope: ImageStoreScope): MediaStoreContext['storeMedia'] {
+  return async (file, options = {}) => {
+    const inputs = checkedInputs(options.inputs, 'storeMedia')
+    const bytes = await bytesOf(file, 'storeMedia')
+    const contentType = mediaTypeOf(bytes, file)
+    return await keepBytes(ctx, rows, bytes, {
+      ...(contentType ? { contentType } : {}),
+      ...whose(scope),
+      models: modelsOf(scope),
+      inputs,
+      sourceType: 'trainedAlgorithmicMedia',
+    })
+  }
+}
+
+/**
+ * The type a video or an audio file is kept with: read from its bytes, else
+ * the one the model gave it, when that names audio or video (a raw format
+ * such as PCM has no signature to read). Any other file is refused: a page or
+ * a drawing with script in it would open on the deployment's own origin.
+ */
+function mediaTypeOf(bytes: Uint8Array, file: GeneratedMedia): string | undefined {
+  const isMedia = (type: string | null | undefined): type is string => typeof type === 'string' && /^(?:audio|video)\/[\w.+-]+$/.test(type)
+  const type = sniffContentType(bytes)
+  if (isMedia(type)) return type
+  if (type) throw new TypeError(`[nuxt-backend] ctx.storeMedia keeps video and audio, and this file is ${type}: store an image with ctx.storeImage, and any other file with ctx.storage.store.`)
+  const named = file instanceof Blob ? file.type : file instanceof Uint8Array ? undefined : file.mediaType
+  return isMedia(named) ? named : undefined
+}
+
+/** The models a run's calls went to, else the one its step or action names. */
+function modelsOf(scope: ImageStoreScope): string[] {
+  const called = [...new Set(scope.calls.filter(call => call.state === 'finished').map(call => call.model))]
+  return called.length > 0 ? called : scope.model ? [scope.model] : []
+}
+
+/** Whose a stored file is: its job's, or its billing entity's and the member's who ran it. */
+const whose = ({ jobId, owner, userId }: ImageStoreScope): Pick<StoreRecord, 'jobId' | 'owner' | 'userId'> =>
+  ({ ...(jobId ? { jobId } : {}), ...(owner ? { owner } : {}), ...(userId ? { userId } : {}) })
+
+/** The most bytes handed to the component as a function's argument, which takes 16 MiB in all: a larger file goes to an upload URL. */
+const MAX_ARGUMENT_BYTES = 8 * 1024 * 1024
+
+/**
+ * Keep a generated file in the component's storage with its owner record.
+ * The component's action stores the bytes, and only the id reaches its
+ * owner-record mutation. A larger file, a video above all, is sent to one of
+ * the component's upload URLs first.
+ */
+async function keepBytes(ctx: StoreCtx, rows: ProvenanceRefs, bytes: Uint8Array, record: StoreRecord): Promise<GenericId<'_storage'>> {
+  if (bytes.byteLength <= MAX_ARGUMENT_BYTES) {
+    return await ctx.runAction(rows.storeGeneratedImage, { bytes: bufferOf(bytes), ...record }) as GenericId<'_storage'>
+  }
+  const url = await ctx.runMutation(rows.generatedUploadUrl, {})
+  // fallow-ignore-next-line security-sinks -- url is a one-time upload URL the deployment just made for its own storage, never a request's
+  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': record.contentType ?? 'application/octet-stream' }, body: bytes as BodyInit })
+  if (!response.ok) throw Object.assign(new Error(`[nuxt-backend] A generated file could not be stored: the deployment's storage answered ${response.status}.`), { isRetryable: true })
+  const { storageId } = await response.json() as { storageId: string }
+  const sha256 = toHex(await crypto.subtle.digest('SHA-256', bytes as BufferSource))
+  return await ctx.runAction(rows.keepGeneratedUpload, { storageId, size: bytes.byteLength, sha256, ...record }) as GenericId<'_storage'>
 }
 
 /** The bytes as an ArrayBuffer of their own, as a function argument takes them. */

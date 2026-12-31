@@ -149,8 +149,8 @@ export const aiTables = {
     .index('owner', ['owner'])
     .index('addedBy', ['addedBy']),
   /**
-   * What made each generated file `ctx.storeImage` stored (`defineBackend({
-   * ai: { provenance } })`): the models, when, and the ids of the app's own rows
+   * What made each generated file `ctx.storeImage` (`defineBackend({ ai: {
+   * provenance } })`) or `ctx.storeMedia` stored: the models, when, and the ids of the app's own rows
    * and files it was made from — never their content. The file itself
    * lives in the app's storage, its content credentials written in.
    */
