@@ -7,28 +7,30 @@ import { SingleRoot } from '../../core/utils/vnodes'
 import GateQuota from './GateQuota.vue'
 
 /**
- * Renders its content only for the people every check it names admits:
- * signed in (`signed-in`), an app-wide role (`role`), the active workspace
- * or a role in it (`workspace`), a feature of the plan (`feature`), or
- * room left on a quota (`quota`, `amount`). Naming any check also asks for
- * a sign-in, so a signed-out visitor gets the `fallback`. Exactly one slot
- * renders: the content, `fallback` when a check fails, `loading` while
- * they load (the server render, and the browser until it has hydrated), and
- * `error` when the workspace, the plan's features or its quotas could not be
- * read: never the content, and never the `fallback`, which would tell a
- * subscriber to buy what they have.
- * The logic is `useGate`, so markup of your own can do the same.
+ * Renders its content only for the people every check on it admits. It
+ * checks for a sign-in (`signed-in`), an app-wide role (`role`), a workspace
+ * or role in it (`workspace`), a plan's feature (`feature`) or room on a
+ * quota (`quota`, `amount`). Any check also asks for a sign-in, so a
+ * signed-out visitor gets the `fallback`. Exactly one slot renders: the
+ * content, `fallback` when a check fails, `loading` until the checks have
+ * loaded in the browser, or `error` when one couldn't be read. To write your
+ * own markup, use `useGate`.
  *
- * Without a `fallback`, a failed check renders nothing, except `quota`: it
+ * The server render, and the browser until it has hydrated, show `loading`.
+ * When the workspace, the plan's features or its quotas can't be read, the
+ * `fallback` stays hidden too: it would tell a subscriber to buy what they
+ * already have.
+ *
+ * Without a `fallback`, a failed check renders nothing, except `quota`. It
  * says how many are used of how many, names the plans on sale that allow
- * enough and links to the first on the pricing page; a workspace member who
- * manages no billing is asked to ask an owner or admin instead. Its words
- * are the `quota` labels, and its states `data-quota` attributes.
+ * enough, and links to the first on the pricing page. A workspace member who
+ * manages no billing is told to ask an owner or admin instead. Its words are
+ * the `quota` labels, and its states `data-quota` attributes.
  *
- * It decides what the screen shows, never what a person may do: the
- * function behind the content checks the same rule. A check bound to a
- * value not known yet (`:feature="tool?.feature"` while `tool` loads)
- * keeps it loading until the value arrives; `null` names no check.
+ * It decides what the screen shows, never what a person may do: the function
+ * behind the content checks the same rule. A check bound to a value not
+ * known yet (`:feature="tool?.feature"` while `tool` loads) keeps it loading
+ * until the value arrives, and `null` names no check.
  *
  * @example
  * ```vue

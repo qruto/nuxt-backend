@@ -27,7 +27,7 @@ const SETTINGS_LABELS = {
   onTrial: 'On trial',
   trialEnds: 'trial ends {date}',
   pastDue: 'Payment failed',
-  pastDueHint: 'The last payment did not go through. Update the payment method to keep the plan.',
+  pastDueHint: 'The last payment didn\'t go through. Update the payment method to keep the plan.',
   paused: 'Paused',
   resumes: 'resumes {date}',
   ends: 'ends {date}',

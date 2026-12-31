@@ -15,11 +15,12 @@ export interface UseWorkflowStatusReturn<Query extends FunctionReference<'query'
 }
 
 /**
- * Reactively track a durable {@link https://www.convex.dev/components/workflow |
- * Workflow}'s status. Pass a query that takes `{ workflowId }` (wrapping
- * `workflow.status`) and the id to watch (a value, ref or getter); the
- * subscription pauses while the id is `null`, `undefined` or blank and updates live as the workflow progresses. It never throws: a
- * failed read shows in `error`.
+ * Tracks the status of a durable
+ * [Workflow](https://www.convex.dev/components/workflow), live. Pass a query
+ * that takes `{ workflowId }` (wrapping `workflow.status`) and the id to
+ * watch, as a value, ref or getter. The subscription pauses while the id is
+ * `null`, `undefined` or blank. It never throws: a failed read shows in
+ * `error`.
  *
  * @example
  * ```vue

@@ -5,23 +5,22 @@ import { useConnectionStatus } from '../composables/use-connection-status'
 import type { ConnectionStatusSlotContext, ConnectionStatusSlots } from './connection-status'
 
 /**
- * The live connection's state, in words, for a person: nothing while it is
- * up; "Reconnecting…" once a drop has lasted `delay`; "You're offline." as
- * soon as the browser is; and how many changes wait to be sent meanwhile.
- * Display only: the client reconnects and sends the waiting changes on its
- * own, and the browser asks before a tab with unsent changes closes.
- * The logic is `useConnectionStatus`, so markup of your own can do the same.
+ * Says in words when the live connection drops, and nothing while it's up.
+ * It reads "Reconnecting…" once a drop has lasted `delay`, "You're offline."
+ * as soon as the browser is, and how many changes wait to be sent meanwhile.
+ * It only displays: the client reconnects and sends the waiting changes on
+ * its own. The browser asks before a tab with unsent changes closes. To
+ * write your own markup, use `useConnectionStatus`.
  *
  * Every ready-made page shows it in its status region, and says nothing
- * there while the app shows one of its own, in a layout around the page.
- * It reads the client's connection state once the client has a connection,
- * never opening one itself, and the browser's online state, in the browser
- * only, and shows what they say once mounted, so a server render and its
+ * there while the app shows one of its own, in a layout around the page. It
+ * reads the client's connection state once the client has a connection,
+ * never opening one itself, and the browser's online state. Both are read in
+ * the browser only and shown once mounted, so a server render and its
  * hydration agree.
  *
- * An always-mounted polite live region (`data-connection="status"`, with
- * `data-state`), its copy from the `connection` labels, and a slot for
- * words or an indicator of your own.
+ * It's an always-mounted polite live region (`data-connection="status"`,
+ * with `data-state`), with a slot for words or an indicator of your own.
  *
  * @example
  * ```vue

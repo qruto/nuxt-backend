@@ -65,11 +65,11 @@ export interface UseAiStreamReturn {
 }
 
 /**
- * Drive a metered, persisted AI text stream (an `ai.stream(...)` definition
- * from `nuxt-backend/ai`). Streams over HTTP while the text also persists
- * server-side — reload mid-stream (or pass `streamId`) and the persisted body
- * continues reactively. A stream that fails on the server releases its credits;
- * one you stop reading finishes there and is charged.
+ * Runs a metered AI text stream that is also saved on the server (an
+ * `ai.stream(...)` definition from `nuxt-backend/ai`). The text streams over
+ * HTTP. After a reload mid-stream, or when you pass `streamId`, the saved
+ * text continues reactively. A stream that fails on the server releases its
+ * credits. One you stop reading finishes there and is charged.
  *
  * @example
  * ```vue

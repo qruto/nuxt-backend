@@ -1,11 +1,12 @@
 import type { LabelTree } from '../format.js'
 
 /**
- * `<ConsentPrompt>`: the consents a person is asked to accept again after a
- * version rises, the age question for an account that never answered it, and
- * the consent manager's question about optional storage. The names of the
- * app's own kinds are the `title` of their declaration; `kinds` holds the
- * ones the package knows.
+ * `<ConsentPrompt>` and the consent manager: the words that ask about consents,
+ * age and optional storage. The prompt asks a person to accept a consent again
+ * after its version rises, and asks for the age of an account that never gave it.
+ * The consent manager asks about optional storage. The names of the app's own
+ * kinds are the `title` of their declaration; `kinds` holds the ones the
+ * package knows.
  */
 const CONSENT_LABELS = {
   title: 'Before you continue',

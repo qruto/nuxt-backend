@@ -5,24 +5,15 @@
  * (areas.mjs), each linked to its own reference entry. Written as
  * website/shared/what-you-get.json, which the component and the agent
  * Markdown both read.
- *
- * Beside the tabs, `first-run` is Start › What you just got: everything the
- * first `nuxt-backend dev` gives an app, read from the same registries plus
- * the scaffold (src/templates.ts), the env a new local deployment is given
- * (planEnvPush) and the component's maintenance
- * tasks, so a file, page, route or task added later appears there unedited.
  */
 import { BACKEND_ENV } from '../../src/convex/core/env-registry.ts'
-import { planEnvPush } from '../../src/env-push.ts'
 import { FINDINGS } from '../../src/diagnostics/findings/index.ts'
 import { BACKEND_PAGE_DEFS } from '../../src/pages/registry.ts'
 import { setupHelpers } from './backend.mjs'
 import { COMPONENT_AREAS, COMPOSABLE_AREAS, deadTags, envArea, HELPER_AREAS, PAGE_AREAS, ROUTE_AREAS, SERVER_AREAS, FINDING_GROUP_AREAS, tagOf } from './areas.mjs'
 import { findingIds } from './cli.mjs'
-import { scaffoldedFiles } from './configuration.mjs'
 import { familyPageOf } from './components.mjs'
 import { PAGES } from './paths.mjs'
-import { readText } from './source.mjs'
 import { allComposables, apiPageOf, AREAS, composableApi, pathSlug, registered } from './registry.mjs'
 
 /** Each kind as a landing lists it, and the page that lists all of them. */
@@ -65,52 +56,6 @@ function items() {
   ]
 }
 
-/** Where the first run's own kinds are documented. */
-const FIRST_RUN = {
-  files: '/docs/reference/configuration/project-files#every-file',
-  maintenance: '/docs/build/data/jobs#what-runs-by-itself',
-}
-
-/**
- * The component's maintenance tasks, by name: the keys of the object that
- * runs them, then the email records' prune, which the email provider
- * component batches itself.
- */
-function maintenanceTasks() {
-  const source = readText('src/convex/components/backend/maintenance.ts')
-  const start = source.indexOf('export const MAINTENANCE_TASKS = {')
-  const tasks = [...source.slice(start, source.indexOf('\n}', start)).matchAll(/^ {2}(\w+): async/gm)].map(([, name]) => name)
-  const email = source.match(/^const EMAIL_RECORDS_TASK = '(\w+)'$/m)?.[1]
-  if (start === -1 || tasks.length === 0 || !email) throw new Error('what-you-get: read no maintenance task from src/convex/components/backend/maintenance.ts')
-  return [...tasks, email]
-}
-
-/**
- * Everything the first run gives an app, by kind: the scaffold's files
- * (yours, then the ones the CLI, the module and Convex write), every page, route, composable and
- * component, the env a new local deployment is given, and the maintenance
- * the component starts running.
- */
-function firstRun(all) {
-  const files = scaffoldedFiles()
-  const file = name => ({ name: `backend/${name}`, to: FIRST_RUN.files })
-  const ofKind = kind => all.filter(item => item.kind === kind).map(({ name, to }) => ({ name, to }))
-  const provisioned = planEnvPush({ deployedNames: [], localEnv: {}, dev: true })
-    .filter(action => action.action === 'provision')
-    .map(action => action.name)
-  const env = [...new Set(provisioned)].map(name => ({ name, to: KINDS['Environment variables'] }))
-  return [
-    { kind: 'Your files', items: files.filter(entry => entry.yours).map(entry => file(entry.file)) },
-    { kind: 'Managed and generated files', items: [...files.filter(entry => !entry.yours).map(entry => entry.file), '_generated/'].map(file) },
-    { kind: 'Pages', items: ofKind('Pages') },
-    { kind: 'Routes', items: ofKind('Routes') },
-    { kind: 'Composables', items: ofKind('Composables') },
-    { kind: 'Components', items: ofKind('Components') },
-    { kind: 'Env it sets', items: env },
-    { kind: 'Maintenance', items: maintenanceTasks().map(name => ({ name, to: FIRST_RUN.maintenance })) },
-  ]
-}
-
 /** What each tab gets, by kind; and for the Reference tab, how many of each kind there are in all. */
 export function whatYouGet() {
   const all = items()
@@ -125,5 +70,5 @@ export function whatYouGet() {
     const count = all.filter(item => item.kind === kind).length
     return { kind, items: [{ name: `${count} in all`, to: KINDS[kind], label: `${count} in all: ${kind.toLowerCase()}` }] }
   })
-  return `${JSON.stringify({ ...byTab, reference, 'first-run': firstRun(all) }, null, 2)}\n`
+  return `${JSON.stringify({ ...byTab, reference }, null, 2)}\n`
 }

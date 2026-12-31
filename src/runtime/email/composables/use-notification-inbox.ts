@@ -65,11 +65,11 @@ export interface UseNotificationInboxReturn {
 }
 
 /**
- * `<NotificationInbox>` without its markup: the notifications, where the
- * inbox is, the button's name with the unread count in it, and the
- * bindings for a button and a list that open on the browser's own popover.
- * Escape closes the list and returns focus to the button, as the browser
- * does for any popover.
+ * `<NotificationInbox>` without its markup: the notifications, and bindings
+ * for a button and the list it opens. The button's name has the unread count
+ * in it, and `state` says where the inbox is. The list opens on the
+ * browser's own popover, so Escape closes it and returns focus to the
+ * button.
  *
  * @example
  * ```vue

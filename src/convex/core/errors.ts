@@ -489,11 +489,11 @@ function readOne(candidate: Record<string, unknown>): BackendError | null {
 }
 
 /**
- * Read a refusal out of anything a call threw or resolved with: a
- * `backendError()` from a Convex function, the rate limiter's own
- * `RateLimited` error, an auth client's `{ data, error }` result or its
- * `error`, a Better Auth `APIError`, and any of these as an `Error`'s
- * `cause`. `null` for anything else — a crash, an app's own error — so the
+ * Read a refusal out of anything a call threw or resolved with. It reads a
+ * `backendError()` from a Convex function, the rate limiter's own `RateLimited`
+ * error, and a Better Auth `APIError`. It also reads an auth client's
+ * `{ data, error }` result or its `error`, and any of these as an `Error`'s `cause`.
+ * Anything else, such as a crash or an app's own error, gives `null`, so the
  * caller keeps its own fallback.
  *
  * @example

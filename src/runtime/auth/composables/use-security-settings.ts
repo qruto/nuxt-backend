@@ -94,13 +94,14 @@ export interface UseSecuritySettingsReturn {
 
 /**
  * `<SecuritySettings>` without its markup: passkeys, the authenticator app,
- * sessions and sign-in alerts, each action behind a recent sign-in where it
- * needs one and a confirmation where it destroys something, one message for
- * what the last action did. Every action resolves `false` when it did not
- * run, and rejects when it fails. The passkey and authenticator actions ask
- * for a recent sign-in through `<ReauthenticateDialog>`, which `<AppShell>`
- * brings. Without either on the page, they reject at once with
- * `reauthentication_required`.
+ * sessions and sign-in alerts. An action asks for a recent sign-in where it
+ * needs one, and for a confirmation where it destroys something. One message
+ * says what the last action did. Every action resolves `false` when it did
+ * not run, and rejects when it fails.
+ *
+ * The passkey and authenticator actions ask for a recent sign-in through
+ * `<ReauthenticateDialog>`, which `<AppShell>` brings. Without either on the
+ * page, they reject at once with `reauthentication_required`.
  *
  * @example
  * ```ts

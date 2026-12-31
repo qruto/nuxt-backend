@@ -29,15 +29,15 @@ export interface UseFlagOptions {
 }
 
 /**
- * Whether a feature flag is on for whoever is looking: their account,
- * their active workspace and their plan, as `backend/backend.ts` declares
- * the flag and the admin console overrides it. One of the package's own
- * reads too: `useFlag('pause_checkout')` is on while checkout is paused.
+ * Whether a feature flag is on for whoever is looking: their account, their
+ * active workspace and their plan. `backend/backend.ts` declares the flag,
+ * and the admin console overrides it. It reads the package's own flags too:
+ * `useFlag('pause_checkout')` is on while checkout is paused.
  *
  * Returns one ref, live: `true` while the flag is on for the signed-in
- * person (or the visitor), `false` until the flags are read, after a failed
- * read, and for a flag the app does not declare. It is not awaitable: a
- * flag that is not read yet reads off.
+ * person (or the visitor). It is `false` until the flags are read, after a
+ * failed read, and for a flag the app does not declare. It is not awaitable:
+ * a flag that is not read yet reads off.
  *
  * Rendered on the server: the flags ride in the page's payload, so the
  * HTML already shows the flag as it is, and the read then stays live. Every

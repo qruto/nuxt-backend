@@ -74,13 +74,15 @@ function sections(appConfig: { backend?: BackendAppConfigInput }): Sections {
 type DeepReadonly<T extends object> = { readonly [K in keyof T]: DeepReadonlyValue<T[K]> }
 
 /**
- * `appConfig.backend` with the package defaults merged in — the shipped
- * components read content (plan catalog, labels, brand) through this, so a
- * partial user config is always safe to read. Every section the defaults
- * name is here, read from `useAppConfig` when you ask for it: a read inside
- * a `computed` or a template follows the app config as it changes (HMR, or
- * `updateAppConfig`). It is for reading: every section is a frozen copy, so
- * neither a section nor any key under it can be changed through it.
+ * `appConfig.backend` with the package defaults filled in, so a partial
+ * config is always safe to read. The packaged components read their content
+ * through it: the plan catalog, the labels and the brand.
+ *
+ * Every section the defaults name is here, read from `useAppConfig` when you
+ * ask for it. A read inside a `computed` or a template follows the app
+ * config as it changes (HMR, or `updateAppConfig`). It is for reading: every
+ * section is a frozen copy, so neither a section nor any key under it can be
+ * changed through it.
  */
 export function useBackendConfig(): DeepReadonly<BackendAppConfig> {
   const section = sections(useAppConfig() as { backend?: BackendAppConfigInput })
