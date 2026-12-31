@@ -591,14 +591,16 @@ export function createModels(state: FakeState, baseUrl: string) {
     customer: customer(state.customers[record.customerId]!),
   })
 
-  const endpoint = (record: FakeState['endpoints'][string]) => ({
+  /** An endpoint. Polar shows its secret as it makes one (`revealed`), and an empty text on any other answer. */
+  const endpoint = (record: FakeState['endpoints'][string], revealed = false) => ({
     id: record.id,
     createdAt: date(record.createdAt),
     modifiedAt: null,
     url: record.url,
     name: null,
     format: record.format,
-    secret: record.secret,
+    secret: revealed ? record.secret : '',
+    apiVersion: record.apiVersion,
     organizationId,
     events: record.events,
     enabled: record.enabled,

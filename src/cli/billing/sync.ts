@@ -85,6 +85,8 @@ export interface BillingSyncOptions extends ProviderTarget {
    * replace one the deployment already holds.
    */
   webhookBlocked?: string
+  /** The deployment takes the endpoint's secret: it holds none, or `--force` replaces its own. */
+  webhookTakesSecret?: boolean
 }
 
 export type { ProvisionedWebhook } from './webhook'
@@ -528,7 +530,7 @@ export async function syncBillingCatalog(
   log.push(...orphans(held, knownKeys, new Set(droppedQuotasKeys(catalog))))
 
   // --- Webhook endpoint ---
-  const webhook = options.webhookUrl ? await syncWebhookEndpoint(provider, 'polar', { url: options.webhookUrl, dryRun, blocked: options.webhookBlocked }, log) : undefined
+  const webhook = options.webhookUrl ? await syncWebhookEndpoint(provider, 'polar', { url: options.webhookUrl, dryRun, blocked: options.webhookBlocked, takesSecret: options.webhookTakesSecret }, log) : undefined
 
   return { log, ids, ...(webhook ? { webhook } : {}) }
 }

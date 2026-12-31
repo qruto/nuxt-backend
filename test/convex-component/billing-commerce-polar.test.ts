@@ -152,7 +152,7 @@ commerceSuite({
       const holding = Object.values(state.subscriptions)
       const [, external] = /^customers\/external\/(.+)$/.exec(call.path) ?? []
       // A customer no record links: a test holds `objects['external:<entityId>']`. One Polar does not know is a 404.
-      if (external && call.method === 'DELETE') return state.objects[`external:${decodeURIComponent(external)}`] ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ error: 'ResourceNotFound' }), { status: 404, headers: { 'content-type': 'application/json' } })
+      if (external && call.method === 'DELETE') return state.objects[`external:${decodeURIComponent(external)}`] ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ error: 'ResourceNotFound' }), { status: 404, headers: { 'content-type': 'application/json', 'polar-version': '2026-10' } })
       if (external) return holding.some(subscription => (subscription.customer as { external_id: string }).external_id === decodeURIComponent(external)) ? json({ id: CUSTOMER }) : undefined
       if (call.path === 'subscriptions') return page(holding.filter(subscription => subscription.customer_id === call.query.get('customer_id')))
       const orders = Object.values(state.objects).filter(object => 'billing_reason' in object)

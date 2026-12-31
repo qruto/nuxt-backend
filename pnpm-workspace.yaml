@@ -79,22 +79,31 @@ trustPolicy: no-downgrade
 
 # --- Security overrides ------------------------------------------------------
 # Pin transitive deps whose parents still request vulnerable ranges. Each entry
-# names the parent so the blast radius stays one package, targets a version the
-# lockfile already resolves elsewhere (no new code enters the tree), and lists
-# the condition for removing it.
+# names the parent, so the blast radius stays one package, or the range several
+# parents share, and lists the condition for removing it.
 overrides:
-  # js-beautify@2.0.3 (via @vue/test-utils, dev-only) asks for glob ^13.0.6. No
-  # 13.x release fixes the `ignore` brace-expansion limit or the absolute
-  # `ignore` bypass (GHSA-qxr8-q827-836c, GHSA-c6wh-w8c3-cv3g), both fixed in
-  # 14.0.6. js-beautify loads glob only in its CLI, which the test utils never
-  # run, and glob 14 keeps `globSync`. Remove when js-beautify allows ^14.
-  'js-beautify>glob': ^14.0.7
+  # convex@1.52.0 (latest) pins ws to exactly 8.23.1. The four advisories
+  # against it (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w,
+  # GHSA-25qv-j4h4-x525) are fixed in 8.23.4. An override does not travel with
+  # the package: an app gets the ws its own convex asks for. Remove when convex
+  # asks for 8.23.4 or later.
+  'convex>ws': ^8.23.4
+  # glob 14 has two advisories fixed only in 15 (GHSA-ph72-6qx5-m2gq in 15.0.5,
+  # GHSA-w4g8-mp59-hhc3 in 15.0.14). Its dependents ask for ^14 in their latest
+  # releases: @vercel/nft (Nitro's file tracer), @sentry/bundler-plugins and
+  # @npmcli/* (installed-check). They call `glob()` and `escape()` with options
+  # glob 15 keeps. Remove when they allow ^15.
+  'glob@^14': ^15.0.14
+  # js-beautify@2.0.3 (via @vue/test-utils, dev-only) asks for glob ^13.0.6,
+  # which has the same two and more. It loads glob only in its CLI, which the
+  # test utils never run. 2.1.0 asks for ^15: remove when the lockfile has it.
+  'js-beautify>glob': ^15.0.14
   # @mapbox/node-pre-gyp@2.0.3 (latest; via @vercel/nft, Nitro's file tracer)
   # asks for tar ^7.4.0, and the advisories against tar 7 are fixed only in 8.
   # nft loads node-pre-gyp for `find()` alone; only its install and package
   # commands load tar, and nothing here runs them. Remove when node-pre-gyp
   # allows ^8.
-  '@mapbox/node-pre-gyp>tar': ^8.0.2
+  '@mapbox/node-pre-gyp>tar': ^8.2.2
   # svgo@4.1.0 (latest; via cssnano and webpack's minimizer) asks for css-select
   # ^6 and css-what ^7, whose fixes are in css-select 7 (domutils 4) and
   # css-what 8. Remove when svgo allows both.

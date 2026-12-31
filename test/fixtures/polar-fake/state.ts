@@ -314,6 +314,8 @@ export interface EndpointRecord {
   id: string
   url: string
   secret: string
+  /** The API version its payloads come in. */
+  apiVersion: string
   format: 'raw' | 'discord' | 'slack'
   events: string[]
   enabled: boolean

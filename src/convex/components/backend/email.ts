@@ -1,10 +1,10 @@
-import { type EmailId, Resend, type SendEmailOptions, type vStatus } from '@convex-dev/resend'
+import type { FunctionArgs } from 'convex/server'
 import { type Infer, v } from 'convex/values'
 import { addressProblem } from '../../core/address.js'
 import { isSandboxAddress } from '../../core/delivery.js'
 import { isLive } from '../../core/environment.js'
 import { sendArgs, vSandboxMessage } from '../../email/validators.js'
-import { deliveryFields, vEmailStatus } from '../../email/status.js'
+import { deliveryFields, type DeliveryStatus, vEmailStatus } from '../../email/status.js'
 import { backendError } from '../../core/errors.js'
 import { components, internal } from './_generated/api.js'
 import { action, type ActionCtx, env, internalAction, internalMutation, internalQuery, type MutationCtx, mutation, query } from './_generated/server.js'
@@ -28,13 +28,16 @@ import { verifiedWebhookId } from '../../core/webhook-signatures.js'
  *   provider's test addresses receive mail. `production` delivers to
  *   arbitrary recipients
  * - `EMAIL_WEBHOOK_SECRET` — verifies delivery/bounce/open webhooks
+ *
+ * The component's functions are called as they are: its own client class
+ * would bring its webhook library into every function here, and the
+ * package verifies webhooks itself.
  */
-export function resendClient(): Resend {
-  return new Resend(components.resend, {
-    apiKey: env.EMAIL_API_KEY,
-    testMode: !isLive(env.BACKEND_ENVIRONMENT),
-    webhookSecret: env.EMAIL_WEBHOOK_SECRET,
-  })
+const provider = components.resend.lib
+
+/** What every send tells the provider component: the key, the mode, and how it tries a batch the provider did not take again. */
+function deliveryOptions(): FunctionArgs<typeof provider.sendEmail>['options'] {
+  return { apiKey: env.EMAIL_API_KEY ?? '', testMode: !isLive(env.BACKEND_ENVIRONMENT), initialBackoffMs: 30_000, retryAttempts: 5 }
 }
 
 const vSendArgs = v.object(sendArgs)
@@ -143,20 +146,26 @@ export async function enqueue(ctx: MutationCtx, message: Infer<typeof vSendArgs>
   if (!args) return null
   const common = {
     from,
-    to: args.to,
-    cc: args.cc,
-    bcc: args.bcc,
+    to: listOf(args.to) ?? [],
+    cc: listOf(args.cc),
+    bcc: listOf(args.bcc),
     replyTo: args.replyTo,
     headers: args.headers,
     // A repeated key returns the first send's id instead of a second email.
     ...(args.idempotencyKey ? { idempotencyKey: args.idempotencyKey } : {}),
   }
-  const options = (args.template
-    ? { ...common, subject: args.subject, template: args.template }
-    : { ...common, subject: args.subject ?? '', html: args.html, text: args.text }) as SendEmailOptions
-  const emailId = await resendClient().sendEmail(ctx, options)
+  const emailId = await ctx.runMutation(provider.sendEmail, {
+    options: deliveryOptions(),
+    ...common,
+    ...(args.template ? { subject: args.subject, template: args.template } : { subject: args.subject ?? '', html: args.html, text: args.text }),
+  })
   await ctx.scheduler.runAfter(BATCH_CHECK_MS, internal.email.checkBatch, { emailId, check: 1 })
   return emailId
+}
+
+/** One address or several, as a list; `undefined` for none given. */
+function listOf(addresses: string | string[] | undefined): string[] | undefined {
+  return typeof addresses === 'string' ? [addresses] : addresses
 }
 
 /** The address a held send is erased by: its first recipient, as accounts write it. */
@@ -213,7 +222,7 @@ const BATCH_REFUSED = /^Resend API error: (?:(?:400|403|413|422) |\{.*"statusCod
 
 /** Where a queued email stands: still to be sent, failed with its batch, or neither. */
 async function batchState(ctx: MutationCtx | ActionCtx, emailId: string): Promise<'waiting' | 'refused' | 'settled'> {
-  const email = await resendClient().status(ctx, emailId as EmailId)
+  const email = await ctx.runQuery(provider.getStatus, { emailId })
   if (email?.status === 'waiting' || email?.status === 'queued') return 'waiting'
   return email?.status === 'failed' && BATCH_REFUSED.test(email.errorMessage ?? '') ? 'refused' : 'settled'
 }
@@ -238,7 +247,7 @@ export const sendAlone = internalAction({
   returns: v.null(),
   handler: async (ctx, { emailId }) => {
     if (!env.EMAIL_API_KEY || await batchState(ctx, emailId) !== 'refused') return null
-    const email = await resendClient().get(ctx, emailId as EmailId)
+    const email = await ctx.runQuery(provider.get, { emailId })
     if (!email) return null
     const response = await postEmail(`alone:${emailId}`, email)
     if (!response || isPassing(response.status)) return null
@@ -266,10 +275,10 @@ export const settleAlone = internalMutation({
   handler: async (ctx, { emailId, resendId, refusal }) => {
     if (await batchState(ctx, emailId) !== 'refused') return null
     if (refusal === undefined) {
-      await ctx.runMutation(components.resend.lib.updateManualEmail, { emailId, status: 'sent', ...(resendId ? { resendId } : {}) })
+      await ctx.runMutation(provider.updateManualEmail, { emailId, status: 'sent', ...(resendId ? { resendId } : {}) })
       return null
     }
-    await ctx.runMutation(components.resend.lib.updateManualEmail, { emailId, status: 'failed', errorMessage: `The email provider refused it: ${refusal}` })
+    await ctx.runMutation(provider.updateManualEmail, { emailId, status: 'failed', errorMessage: `The email provider refused it: ${refusal}` })
     logBackend('warn', 'email.refused', 'The email provider refused an email; the others of its batch were sent without it. Its delivery status holds the provider\'s answer.')
     return null
   },
@@ -564,7 +573,7 @@ export const inbox = action({
 })
 
 interface ProviderDelivery {
-  status: Infer<typeof vStatus>
+  status: DeliveryStatus
   errorMessage?: string | null
   bounced?: boolean
   complained: boolean
@@ -621,7 +630,7 @@ export const status = query({
   args: { emailId: v.string() },
   returns: vEmailStatus,
   handler: async (ctx, args) => {
-    const email = await resendClient().status(ctx, args.emailId as EmailId)
+    const email = await ctx.runQuery(provider.getStatus, { emailId: args.emailId })
     return email && delivery(email)
   },
 })
@@ -653,7 +662,7 @@ export const get = query({
     finalizedAt: v.number(),
   }), v.null()),
   handler: async (ctx, args) => {
-    const email = await resendClient().get(ctx, args.emailId as EmailId)
+    const email = await ctx.runQuery(provider.get, { emailId: args.emailId })
     if (!email) return null
     // The provider stores cc/bcc but leaves them out of its declared type.
     const copies = email as { cc?: string[], bcc?: string[] }
@@ -682,7 +691,7 @@ export const cancel = mutation({
   args: { emailId: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    await resendClient().cancelEmail(ctx, args.emailId as EmailId)
+    await ctx.runMutation(provider.cancelEmail, { emailId: args.emailId })
     return null
   },
 })
@@ -692,7 +701,7 @@ export const cancel = mutation({
  * returns at once: the provider batches and re-schedules itself until the
  * backlog is gone, so both prunes are safe to call from a cron.
  */
-function scheduledCleanup(job: typeof components.resend.lib.cleanupOldEmails) {
+function scheduledCleanup(job: typeof provider.cleanupOldEmails) {
   return mutation({
     args: { olderThanMs: v.optional(v.number()) },
     returns: v.null(),
@@ -710,7 +719,7 @@ function scheduledCleanup(job: typeof components.resend.lib.cleanupOldEmails) {
  * and re-schedules itself until the backlog is gone — so this returns at once
  * and is safe to call from a cron. Exposed as `components.backend.email.cleanup`.
  */
-export const cleanup = scheduledCleanup(components.resend.lib.cleanupOldEmails)
+export const cleanup = scheduledCleanup(provider.cleanupOldEmails)
 
 /**
  * Prune abandoned emails — created more than `olderThanMs` ago (the nested
@@ -718,7 +727,7 @@ export const cleanup = scheduledCleanup(components.resend.lib.cleanupOldEmails)
  * webhook never arrived. Scheduled like {@link cleanup}. Exposed as
  * `components.backend.email.cleanupAbandoned`.
  */
-export const cleanupAbandoned = scheduledCleanup(components.resend.lib.cleanupAbandonedEmails)
+export const cleanupAbandoned = scheduledCleanup(provider.cleanupAbandonedEmails)
 
 /**
  * The event types the nested provider component tracks against sent-email
@@ -804,7 +813,7 @@ export const handleWebhook = action({
       // after ITS verification — forwarding pre-verified events skips the
       // duplicate check (and its missing-secret throw). Pinned by tests.
       try {
-        await ctx.runMutation(components.resend.lib.handleEmailEvent, { event: payload })
+        await ctx.runMutation(provider.handleEmailEvent, { event: payload })
       }
       catch (error) {
         logBackend('error', 'webhook.tracking_failed', 'An email delivery event could not update its email\'s status; the provider will send it again.', error)

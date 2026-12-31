@@ -233,8 +233,10 @@ export interface WebhookEndpoint {
   enabled: boolean
   /** The events it is subscribed to, by the provider's own names. */
   events: string[]
-  /** Its signing secret, where the provider reveals it on a read (Polar); `null` elsewhere. */
+  /** Its signing secret, where the provider reveals it on a read; `null` where it does not, which is all four today. */
   secret: string | null
+  /** The API version its payloads come in, where that is older than the one the adapter reads (Polar): `ensure` moves it on. */
+  outdated?: { from: string, to: string }
 }
 
 /** One spend of the credit ledger, mirrored to a provider meter. */
