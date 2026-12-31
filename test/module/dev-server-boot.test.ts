@@ -122,19 +122,20 @@ describe('a nuxt dev boot', () => {
   })
 })
 
-type SecurityView = { rateLimiter: unknown, headers: { strictTransportSecurity: unknown, contentSecurityPolicy: Record<string, unknown> } }
+type SecurityView = { rateLimiter: unknown, headers: { strictTransportSecurity: unknown, contentSecurityPolicy: Record<string, unknown>, permissionsPolicy: Record<string, unknown> } }
 
 // A limiter tuned for production at the top level used to turn the limiter back on in `nuxt dev`.
 describe('a nuxt dev boot of an app that sets its own limiter and HSTS for production', () => {
   const rateLimiter = { tokensPerInterval: 2000, interval: 300_000 }
   const strictTransportSecurity = { maxAge: 60 }
-  const boot = useBoot({ test: false, security: { rateLimiter, headers: { strictTransportSecurity, contentSecurityPolicy: { 'img-src': ['\'self\'', 'blob:'] } } } }, { dev: true })
+  const boot = useBoot({ test: false, security: { rateLimiter, headers: { strictTransportSecurity, contentSecurityPolicy: { 'img-src': ['\'self\'', 'blob:'] }, permissionsPolicy: { fullscreen: [] } } } }, { dev: true })
 
   it('keeps all three off in development, and the rest of the app\'s options as they are', () => {
     const security = boot.nuxt().options.security as unknown as SecurityView
     expect(security.rateLimiter).toBe(false)
     expect(security.headers.strictTransportSecurity).toBe(false)
     expect(security.headers.contentSecurityPolicy).toMatchObject({ 'upgrade-insecure-requests': false, 'img-src': ['\'self\'', 'blob:'] })
+    expect(security.headers.permissionsPolicy).toMatchObject({ fullscreen: [] })
   })
 })
 
@@ -180,13 +181,18 @@ describe('a Vercel build that reports errors', () => {
     expect(boot.nuxt().options.serverHandlers.map(handler => handler.route)).not.toContain(LOCAL_LOG_ROUTE)
   })
 
-  it('keeps nuxt-security\'s limiter, upgrade and HSTS', () => {
+  it('keeps nuxt-security\'s limiter with room for a page\'s own requests, its upgrade and HSTS', () => {
     const nuxt = boot.nuxt()
     const security = nuxt.options.security as unknown as { rateLimiter: unknown, headers: { strictTransportSecurity: unknown, contentSecurityPolicy: Record<string, unknown> } }
-    expect(security.rateLimiter).toMatchObject({ tokensPerInterval: 150 })
+    expect(security.rateLimiter).toMatchObject({ tokensPerInterval: 2000, interval: 300_000 })
     expect(security.headers.strictTransportSecurity).toMatchObject({ includeSubdomains: true })
     expect(security.headers.contentSecurityPolicy['upgrade-insecure-requests']).toBe(true)
     expect(nuxt.options.nitro.routeRules?.['/**']?.headers).toHaveProperty('Strict-Transport-Security')
+  })
+
+  it('lets the app\'s own page go fullscreen, and keeps nuxt-security\'s other browser features off', () => {
+    const { headers } = boot.nuxt().options.security as unknown as { headers: { permissionsPolicy: unknown } }
+    expect(headers.permissionsPolicy).toMatchObject({ fullscreen: '(self)', camera: [] })
   })
 
   it('sends the browser through the SDK\'s tunnel on the app\'s origin, and adds no source to connect-src for it', () => {

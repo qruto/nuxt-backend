@@ -130,7 +130,7 @@ A value you set for the last three is for production. To try one locally, set it
 
 ```ts [nuxt.config.ts]
 export default defineNuxtConfig({
-  security: { rateLimiter: { tokensPerInterval: 2000, interval: 300_000 } },
+  security: { rateLimiter: { tokensPerInterval: 5000, interval: 300_000 } },
   $development: {
     security: { rateLimiter: { tokensPerInterval: 50, interval: 60_000 } },
   },
@@ -141,6 +141,41 @@ export default defineNuxtConfig({
 
 - `convex: { security: false }` leaves your deployment's origins out of the policy, so you list them yourself.
 - `security: false` turns every header off. It isn't recommended. If you then send a policy of your own, allow the recovery script with a nonce, or set `backend: { chunkRecovery: false }`.
+
+## The request limit
+
+The server answers one address 2,000 times in five minutes, then says `429 Too Many Requests` until the five minutes are over. It counts pages, API routes and the sign-in calls your app forwards. The limit slows a script down. It is generous, because everyone in one office shares an address.
+
+Change it, or turn it off when your host or a firewall does this job:
+
+```ts [nuxt.config.ts]
+export default defineNuxtConfig({
+  security: {
+    rateLimiter: { tokensPerInterval: 5000, interval: 300_000 },
+    // or: rateLimiter: false,
+  },
+})
+```
+
+Each server process keeps its own count, so on a serverless host the real limit is higher. The limits that protect money, email and data are [counted in your deployment](/docs/ship/security/rate-limits), once for all processes.
+
+## Browser features
+
+A page may go fullscreen, so a video's fullscreen button works. The camera, the microphone, the location and screen sharing are off for every page. Turn one on under `permissionsPolicy`:
+
+```ts [nuxt.config.ts]
+export default defineNuxtConfig({
+  security: {
+    headers: {
+      permissionsPolicy: {
+        camera: ['self'],
+        // A video from another site, in an <iframe> with allow="fullscreen".
+        fullscreen: ['self', '"https://www.youtube-nocookie.com"'],
+      },
+    },
+  },
+})
+```
 
 ## What other sites may load
 
