@@ -7,8 +7,10 @@
 // the catalog that may notify in the app to a row here, and every billing
 // kind to the app alone.
 
+import type { GenericActionCtx, GenericDataModel } from 'convex/server'
 import { v } from 'convex/values'
 import { logBackend } from '../../core/log.js'
+import type { EmailMessage, EmailRenderContext, NotificationEmailData } from '../templates.js'
 import { BACKEND_EVENTS, type BackendEventType, type EventChannel, IN_APP_ONLY_AREAS, isBackendEventType } from '../../events/catalog.js'
 
 /**
@@ -230,12 +232,62 @@ export interface NotifyEvent {
   readonly data?: Readonly<Record<string, string | number | boolean | string[]>>
 }
 
+/** The email of one kind, as you write it: the message without its `to`, which is always the person notified. */
+export type NotificationEmailMessage = Omit<EmailMessage, 'to'>
+
+/** What a kind's `email` is written with, beside the notification itself. */
+export interface NotificationEmailContext extends EmailRenderContext {
+  /**
+   * The Convex action the email is sent from: read what it shows with
+   * `ctx.runQuery(internal.…)`, as it is at this moment.
+   */
+  ctx: GenericActionCtx<GenericDataModel>
+  /** The email every kind shares, from the same data: `{ ...await byDefault(notification), subject }` changes only its subject. */
+  byDefault: (notification: NotificationEmailData) => Promise<NotificationEmailMessage>
+}
+
+/**
+ * The email of one kind: a function of the notification and what to write it
+ * with, which answers the message, or `null` for none. Type one you keep in a
+ * file of its own with it:
+ * `export const stripReady: NotificationEmail = async ({ event, link }, { ctx }) => …`.
+ */
+export type NotificationEmail = (notification: NotificationEmailData, context: NotificationEmailContext) => NotificationEmailMessage | null | Promise<NotificationEmailMessage | null>
+
 /** What one event of an app's own becomes. */
 export interface NotifyKind {
   /** The channels it may use: `app` the inbox, `email` and `push` where the kind allows them. Narrowed by the channel matrix and by each person's choices. */
   channels: readonly NotificationChannel[]
   /** Where the notification links, from the event; a path of the app. Left out, it links nowhere. */
   link?: (event: NotifyEvent) => string | null | undefined
+  /**
+   * The email of this kind, in place of the one every kind shares: the
+   * strip's picture, the text of a reply. Give it `blocks` to keep your
+   * layout and brand. It is a template like the others, with `ctx` beside
+   * them to read your tables, and the package fills in the address. Answer
+   * `null` for no email, when what it is about is gone. When it throws, the
+   * shared email goes out instead.
+   *
+   * @example
+   * ```ts [backend/backend.ts]
+   * 'app.strip_ready': {
+   *   channels: ['app', 'email'],
+   *   link: event => `/strips/${event.targetId}`,
+   *   email: async ({ event, link }, { ctx }) => {
+   *     const strip = await ctx.runQuery(internal.strips.forEmail, { id: event.targetId! })
+   *     return strip && {
+   *       subject: `${strip.title} is ready`,
+   *       blocks: [
+   *         { image: { src: strip.coverUrl, alt: strip.title } },
+   *         { heading: strip.title },
+   *         { button: { label: 'Read it', url: link } },
+   *       ],
+   *     }
+   *   },
+   * },
+   * ```
+   */
+  email?: NotificationEmail
   /**
    * News the person is waiting for (a print they ordered is ready, a job of
    * theirs failed): its email and push skip the weekly cap and the quiet
@@ -249,6 +301,11 @@ export interface NotifyKind {
 
 /** The events of an app's own that notify: each type under `app.`, with what it becomes. */
 export type NotifyOptions = Readonly<Record<`app.${string}`, NotifyKind>>
+
+/** The `notify` entry of an app's own kind, or `undefined` for any other type. */
+export function notifyKind(notify: NotifyOptions, type: string): NotifyKind | undefined {
+  return Object.hasOwn(notify, type) ? notify[type as `app.${string}`] : undefined
+}
 
 /** What the component is told to do with an event of an app's own. */
 export interface NotificationPlan {
@@ -264,7 +321,7 @@ export interface NotificationPlan {
 export function isTransactional(notify: NotifyOptions, type: string): boolean {
   const kind = notificationKind(type)
   if (kind) return kind.transactional === true
-  return Object.hasOwn(notify, type) && notify[type as `app.${string}`]!.transactional === true
+  return notifyKind(notify, type)?.transactional === true
 }
 
 /** The longest link a notification keeps. */
@@ -291,14 +348,28 @@ export function notificationLabelKey(type: string): string {
 export function notifyProblem(notify: NotifyOptions): string | null {
   const packageKeys = new Set(Object.keys(BACKEND_EVENTS).map(notificationLabelKey))
   for (const [type, kind] of Object.entries(notify)) {
-    if (!/^app(?:\.[a-z][a-z0-9_]*)+$/.test(type)) return `${type}: a notify key is one of your own event types, under \`app.\` (\`app.strip_shared\`).`
-    if (type.length > 128) return `${type}: at most 128 characters.`
-    if (kind.channels.length === 0 || kind.channels.some(channel => !NOTIFICATION_CHANNELS.includes(channel))) {
-      return `${type}: channels are ${NOTIFICATION_CHANNELS.map(channel => `\`${channel}\``).join(', ')}, and a kind uses at least one.`
-    }
-    if (kind.transactional !== undefined && typeof kind.transactional !== 'boolean') return `${type}: \`transactional\` is true or false.`
-    if (packageKeys.has(notificationLabelKey(type))) return `${type}: its words (\`${notificationLabelKey(type)}\`) would replace a package kind's. Name it otherwise.`
+    const problem = typeProblem(type, packageKeys) ?? kindProblem(kind)
+    if (problem) return `${type}: ${problem}`
   }
+  return null
+}
+
+/** What is wrong with a `notify` key, or `null`. */
+function typeProblem(type: string, packageKeys: ReadonlySet<string>): string | null {
+  if (!/^app(?:\.[a-z][a-z0-9_]*)+$/.test(type)) return `a notify key is one of your own event types, under \`app.\` (\`app.strip_shared\`).`
+  if (type.length > 128) return 'at most 128 characters.'
+  if (packageKeys.has(notificationLabelKey(type))) return `its words (\`${notificationLabelKey(type)}\`) would replace a package kind's. Name it otherwise.`
+  return null
+}
+
+/** What is wrong with what a kind becomes, or `null`. */
+function kindProblem(kind: NotifyKind): string | null {
+  if (kind.channels.length === 0 || kind.channels.some(channel => !NOTIFICATION_CHANNELS.includes(channel))) {
+    return `channels are ${NOTIFICATION_CHANNELS.map(channel => `\`${channel}\``).join(', ')}, and a kind uses at least one.`
+  }
+  if (kind.email !== undefined && typeof kind.email !== 'function') return '`email` is a function that writes the kind\'s email.'
+  if (kind.email && !kind.channels.includes('email')) return 'it has an `email` and doesn\'t go by email. Add `email` to its channels.'
+  if (kind.transactional !== undefined && typeof kind.transactional !== 'boolean') return '`transactional` is true or false.'
   return null
 }
 
@@ -308,7 +379,7 @@ export function notifyProblem(notify: NotifyOptions): string | null {
  * leaves. The link is read from the event here, once, where it happened.
  */
 export function planNotification(notify: NotifyOptions, event: NotifyEvent): NotificationPlan | null {
-  const kind = Object.hasOwn(notify, event.type) ? notify[event.type as `app.${string}`] : undefined
+  const kind = notifyKind(notify, event.type)
   if (!kind || !event.subjectId) return null
   const channels = notificationChannels(event.type, kind.channels)
   if (channels.length === 0) return null

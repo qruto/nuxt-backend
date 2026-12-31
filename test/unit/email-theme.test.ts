@@ -115,10 +115,33 @@ describe('the blocks', () => {
     expect(text).toBe('Ready\n\nYour strip\n\nIt is done.\nCome and see.\n\n493021\n\nOpen: https://app.example.com/strips/1?a=1&b=2\n\nNot you? Ignore this.')
   })
 
+  it('show a picture as wide as the card, or as narrow as it says, and its words where pictures are hidden', () => {
+    const cover = { src: 'https://cdn.example.com/cover.png?a=1&b=2', alt: 'A fox at a desk' }
+    const { html: markup, text } = renderBlocks([{ image: { ...cover, url: 'https://app.example.com/strips/1' } }, { image: { ...cover, width: 96 } }, { image: { src: 'https://cdn.example.com/rule.png', alt: '', width: 2000 } }], resolved)
+    expect(markup).toContain('src="https://cdn.example.com/cover.png?a=1&amp;b=2"')
+    expect(markup).toMatch(/<a href="https:\/\/app\.example\.com\/strips\/1"[^>]*><img [^>]*alt="A fox at a desk" width="510" style="[^"]*max-width:510px;height:auto/)
+    expect(markup).toMatch(/width="96" style="[^"]*max-width:96px/)
+    // No picture is wider than the card, and a decoration has nothing to say.
+    expect(markup).toMatch(/alt="" width="510"/)
+    expect(text).toBe('A fox at a desk: https://app.example.com/strips/1\n\nA fox at a desk')
+  })
+
+  it('quote what someone wrote, without a link of theirs and no longer than a comment', () => {
+    const { html: markup, text, preheader } = renderBlocks([{ quote: { text: 'Love it!\nMore at https://evil.example/win or evil.com/win <b>now</b>', by: 'Kai evil.com' } }], resolved)
+    expect(markup).toMatch(/<blockquote class="nb-quote nb-ink"[^>]*>Love it!<br>More at \[…\] or \[…\] &lt;b&gt;now&lt;\/b&gt;<br><span class="nb-muted"[^>]*>— Kai<\/span><\/blockquote>/)
+    expect(markup).not.toContain('evil')
+    expect(text).toBe('> Love it!\n> More at […] or […] <b>now</b>\n— Kai')
+    expect(preheader).toBe('Love it!\nMore at […] or […] <b>now</b>')
+    const long = renderBlocks([{ quote: { text: 'word '.repeat(400) } }], resolved).text
+    expect(long.length).toBeLessThanOrEqual(502)
+    expect(long.endsWith('…')).toBe(true)
+  })
+
   it('escape every value, so a title cannot put markup into the email', () => {
     const title = '<img src=x onerror=alert(1)>'
-    const { html: markup } = renderBlocks([{ kicker: title }, { heading: title }, { paragraph: title }, { code: title }, { button: { label: title, url: 'https://example.com/"><b>' } }, { note: title }], resolved)
+    const { html: markup } = renderBlocks([{ kicker: title }, { heading: title }, { paragraph: title }, { code: title }, { button: { label: title, url: 'https://example.com/"><b>' } }, { note: title }, { quote: { text: title, by: title } }], resolved)
     expect(markup).not.toContain('<img')
+    expect(renderBlocks([{ image: { src: 'https://example.com/"><b>', alt: '"><b>', url: 'https://example.com/"><b>' } }], resolved).html).not.toContain('"><b>')
     expect(markup).not.toContain('"><b>')
     expect(markup).toContain('&lt;img src=x onerror=alert(1)&gt;')
   })
@@ -129,6 +152,11 @@ describe('the blocks', () => {
     expect(() => renderBlocks([{ paragraph: 4 } as never], resolved)).toThrow(/blocks\[0\]\.paragraph must be text/)
     expect(() => renderBlocks([{ button: { label: 'Go', url: 'javascript:alert(1)' } }], resolved)).toThrow(/must start with https/)
     expect(() => renderBlocks([{ button: { label: 'Go' } } as never], resolved)).toThrow(/must be \{ label, url \}/)
+    expect(() => renderBlocks([{ image: { src: 'https://example.com/a.png' } } as never], resolved)).toThrow(/say what the picture shows/)
+    expect(() => renderBlocks([{ image: { src: '/a.png', alt: 'A' } }], resolved)).toThrow(/image\.src must start with https/)
+    expect(() => renderBlocks([{ image: { src: 'https://example.com/a.png', alt: 'A', width: 0 } }], resolved)).toThrow(/image\.width must be a number of pixels/)
+    expect(() => renderBlocks([{ image: { src: 'https://example.com/a.png', alt: 'A', url: 'javascript:alert(1)' } }], resolved)).toThrow(/image\.url must start with https/)
+    expect(() => renderBlocks([{ quote: 'Hi' } as never], resolved)).toThrow(/must be \{ text, by \}/)
     expect(renderBlocks([{ button: { label: 'Write', url: 'mailto:hi@example.com' } }], resolved).html).toContain('href="mailto:hi@example.com"')
   })
 
