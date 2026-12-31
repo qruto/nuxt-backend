@@ -24,7 +24,7 @@
     border: var(--bk-border-width-surface, var(--bk-border-width)) solid color-mix(in srgb, var(--bk-warn) 40%, transparent);
     border-radius: var(--bk-radius-control);
     background: color-mix(in srgb, var(--bk-warn) 12%, var(--bk-background-overlay));
-    color: var(--bk-ink);
+    color: var(--bk-ink-overlay);
     font-size: 0.85rem;
     pointer-events: auto;
   }
