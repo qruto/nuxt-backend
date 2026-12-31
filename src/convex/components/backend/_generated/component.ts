@@ -6998,18 +6998,18 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null | string,
         Name
       >;
-      markMirrored: FunctionReference<
-        "mutation",
-        "internal",
-        { ids: Array<string>; refused?: boolean },
-        null,
-        Name
-      >;
       linkedCustomers: FunctionReference<
         "query",
         "internal",
         { limit: number; provider: "polar" | "stripe" | "dodo" | "creem" },
         Array<string>,
+        Name
+      >;
+      markMirrored: FunctionReference<
+        "mutation",
+        "internal",
+        { ids: Array<string>; refused?: boolean },
+        null,
         Name
       >;
       mirrorDrift: FunctionReference<

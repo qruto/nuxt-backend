@@ -94,6 +94,16 @@ function gaveUp(entityId: string, attempt: number, rateLimited: boolean, outlast
   return 'failed'
 }
 
+/** The line a finished sweep leaves in the log, a warning where the provider did not know a customer. */
+function logSweepDone(tally: Tally): void {
+  const failed = tally.failed > 0 ? ` Given up on: ${tally.failedIds.join(', ')}${tally.failed > tally.failedIds.length ? ` and ${tally.failed - tally.failedIds.length} more` : ''}; run billing resync --entity with them to try again.` : ''
+  const unlinked = tally.unlinked > 0 ? ` (${tally.unlinked} with no customer at the provider, so no subscription to read)` : ''
+  const unknown = tally.unknown > 0 ? `, ${tally.unknown} left as they were (the provider does not know their customer)` : ''
+  const done = `Billing resync finished: ${tally.synced + tally.unlinked} read again${unlinked}${unknown}, ${tally.gone} left to an erasure, ${tally.failed} given up on.${failed}`
+  if (tally.unknown > 0) logBackend('warn', 'billing.resync_done', done)
+  else logBackend('info', 'billing.resync_done', done)
+}
+
 /** The entitlement resync of one billing instance. */
 export function createResync(
   { adapter, components, config, billTo, entityDeleting, requireProviderAccess, fn }: BillingContext,
@@ -179,10 +189,7 @@ export function createResync(
       await ctx.scheduler.runAfter(after, reference, left.length > 0 ? { pending: left, cursor, last, tally, ...tried > 0 ? { tried } : {} } : { cursor, tally })
       return { queued: left.length, more: true }
     }
-    const failed = tally.failed > 0 ? ` Given up on: ${tally.failedIds.join(', ')}${tally.failed > tally.failedIds.length ? ` and ${tally.failed - tally.failedIds.length} more` : ''}; run billing resync --entity with them to try again.` : ''
-    const unlinked = tally.unlinked > 0 ? ` (${tally.unlinked} with no customer at the provider, so no subscription to read)` : ''
-    const unknown = tally.unknown > 0 ? `, ${tally.unknown} left as they were (the provider does not know their customer)` : ''
-    logBackend(tally.unknown > 0 ? 'warn' : 'info', 'billing.resync_done', `Billing resync finished: ${tally.synced + tally.unlinked} read again${unlinked}${unknown}, ${tally.gone} left to an erasure, ${tally.failed} given up on.${failed}`)
+    logSweepDone(tally)
     return { queued: 0, more: false }
   }
 
