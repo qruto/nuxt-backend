@@ -40,6 +40,7 @@
     "KnowledgeDocument",
     "KnowledgeOptions",
     "KnowledgePassage",
+    "KnownAbuseProvider",
     "MeteredActionOptions",
     "MeteredContext",
     "MeteredCost",

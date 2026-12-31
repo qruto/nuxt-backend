@@ -331,7 +331,8 @@ describe('a file over a function\'s argument limit', () => {
     file = { uint8Array: large, mediaType: 'video/mp4' }
     const bucket = fakeBucket()
     const { clip } = await made(t, 'keep')
-    const [[key, object]] = [...bucket.objects] as [[string, { bytes: Uint8Array, headers: Record<string, string> }]]
+    expect(bucket.objects.size).toBe(1)
+    const [key, object] = [...bucket.objects][0]!
     expect(key).toMatch(/^files\//)
     expect(object.headers).toMatchObject({ 'content-type': 'video/mp4', 'content-disposition': 'inline' })
     expect(object.bytes.byteLength).toBe(large.length)

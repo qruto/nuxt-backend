@@ -111,7 +111,7 @@ const partsOf = (bucket: Bucket, method: string, key: string, headers: Record<st
   ({ method, url: addressOf(bucket, key), headers, region: regionOf(bucket.endpoint), accessKeyId: bucket.accessKeyId, secretAccessKey: bucket.secretAccessKey, at })
 
 /** One request to the bucket from an action, signed in its headers. */
-async function request(bucket: Bucket, method: string, key: string, { headers = {}, body }: { headers?: Record<string, string>, body?: Uint8Array } = {}): Promise<Response> {
+async function callBucket(bucket: Bucket, method: string, key: string, { headers = {}, body }: { headers?: Record<string, string>, body?: Uint8Array } = {}): Promise<Response> {
   const at = Date.now()
   const signed = { ...headers, 'x-amz-content-sha256': 'UNSIGNED-PAYLOAD', 'x-amz-date': stampOf(at) }
   const parts = partsOf(bucket, method, key, signed, at)
@@ -165,7 +165,7 @@ export interface ObjectPart { bytes: Uint8Array, size: number, etag: string }
 
 /** Read an object's bytes from `start`, `length` at most, of the version `etag` names; `null` when it is gone, replaced or empty. */
 export async function readPart(bucket: Bucket, key: string, { start, length, etag }: { start: number, length: number, etag?: string }): Promise<ObjectPart | null> {
-  const response = await request(bucket, 'GET', key, { headers: { range: `bytes=${start}-${start + length - 1}`, ...(etag ? { 'if-match': etag } : {}) } })
+  const response = await callBucket(bucket, 'GET', key, { headers: { range: `bytes=${start}-${start + length - 1}`, ...(etag ? { 'if-match': etag } : {}) } })
   if (response.status === 404 || response.status === 412 || response.status === 416) return null
   if (!response.ok) throw await failed(response, 'send a file')
   const bytes = new Uint8Array(await response.arrayBuffer())
@@ -175,13 +175,13 @@ export async function readPart(bucket: Bucket, key: string, { start, length, eta
 
 /** Keep bytes under a key, with the headers they are served with. */
 export async function putObject(bucket: Bucket, key: string, body: Uint8Array, contentType: string): Promise<void> {
-  const response = await request(bucket, 'PUT', key, { headers: servedHeaders(contentType), body })
+  const response = await callBucket(bucket, 'PUT', key, { headers: servedHeaders(contentType), body })
   if (!response.ok) throw await failed(response, 'keep a file')
 }
 
 /** Copy the version `etag` names of an object to a key of its own, inside the bucket, with the headers it is served with. Answers whether that version was still there. */
 export async function copyObject(bucket: Bucket, from: string, to: string, { etag, contentType }: { etag: string, contentType: string }): Promise<boolean> {
-  const response = await request(bucket, 'PUT', to, {
+  const response = await callBucket(bucket, 'PUT', to, {
     headers: {
       ...servedHeaders(contentType),
       'x-amz-copy-source': `/${bucket.name}/${from}`,
@@ -199,6 +199,6 @@ export async function copyObject(bucket: Bucket, from: string, to: string, { eta
 
 /** Delete an object; one that is gone already is no failure. */
 export async function deleteObject(bucket: Bucket, key: string): Promise<void> {
-  const response = await request(bucket, 'DELETE', key)
+  const response = await callBucket(bucket, 'DELETE', key)
   if (!response.ok && response.status !== 404) throw await failed(response, 'delete a file')
 }

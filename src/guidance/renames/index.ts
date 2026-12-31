@@ -25,7 +25,7 @@
  * their sections: 0.7.0's are on the page as 0.7.2 published it
  * ({@link ARCHIVED_UPGRADE_PAGE}), whose `renames.json` still holds them.
  */
-import { AI_RENAMES as KNOWN_ABUSE_RENAMES } from './0.9/ai'
+import { KNOWN_ABUSE_RENAMES } from './0.9/ai'
 import { UPLOAD_RENAMES } from './0.9/data'
 import { AI_RENAMES } from './0.8/ai'
 import { INBOUND_RENAMES, LIFECYCLE_RENAMES, SEQUENCE_RENAMES } from './0.8/email'

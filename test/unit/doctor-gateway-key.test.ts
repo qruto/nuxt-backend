@@ -472,7 +472,7 @@ describe('doctor\'s moderation providers', () => {
   })
 
   it('says when the storage bucket is named by half', async () => {
-    app({ deployment: 'dev:happy-otter-123', backend: '' })
+    app({ deployment: 'dev:happy-otter-123', backend: {} })
     const bucketFinding = async (names: string) => {
       deployed.names = `AUTH_SECRET\nSITE_URL\n${names}`
       return (await runDoctorChecks(rootDir, { prod: false, only: ['data'] })).find(found => found.id === 'storage-bucket')

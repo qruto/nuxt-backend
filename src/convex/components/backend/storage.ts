@@ -374,7 +374,8 @@ export const claim = mutation({
     await ctx.db.delete('uploads', upload._id)
     await count(ctx, holder, 1, size)
     await registerQuotaCounters(ctx, counters)
-    await ctx.scheduler.runAfter(0, objectKey ? internal.bucket.check : internal.storage.check, { storageId })
+    if (objectKey) await ctx.scheduler.runAfter(0, internal.bucket.check, { storageId })
+    else await ctx.scheduler.runAfter(0, internal.storage.check, { storageId })
     return { size }
   },
 })
