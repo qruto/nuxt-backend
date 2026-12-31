@@ -20,7 +20,6 @@ test.each([
     user: { id: 'user_ada', name: 'Ada' },
     queries: {
       'strips:get': { _id: 'strip_1', idea: 'A cat learns to surf', status: 'ready', panels: [], authorId },
-      'demo:status': { demo: false, sharing: true },
     },
   })
   const page = await mountSuspended(StripPage)
@@ -37,7 +36,6 @@ test.each([
     queries: {
       'strips:get': null,
       'strips:review': { idea: 'A cat learns to surf', hidden: true, photoUrl: null, panels: [] },
-      'demo:status': { demo: false, sharing: true },
     },
   })
   const page = await mountSuspended(StripPage)
@@ -55,7 +53,6 @@ test.each([
     queries: {
       'strips:get': null,
       'strips:review': { idea: 'A cat learns to surf', hidden: true, photoUrl: null, panels: [] },
-      'demo:status': { demo: false, sharing: true },
     },
   })
   const page = await mountSuspended(StripPage)
@@ -69,7 +66,7 @@ test.each([
 test('a strip an administrator opens is loading until the backend answers', async () => {
   const backend = mockBackend({
     user: { id: 'user_ada', name: 'Ada', role: 'admin' },
-    queries: { 'strips:get': null, 'demo:status': { demo: false, sharing: true } },
+    queries: { 'strips:get': null },
   })
   const page = await mountSuspended(StripPage)
   await expect.poll(() => page.find('[role="status"]').exists()).toBe(true)
@@ -82,7 +79,7 @@ test('a strip an administrator opens is loading until the backend answers', asyn
 test('an administrator with no workspace open reads a reported strip too', async () => {
   const backend = mockBackend({
     user: { id: 'user_ada', name: 'Ada', role: 'admin' },
-    queries: { 'strips:review': { idea: 'A cat learns to surf', hidden: false, photoUrl: null, panels: [] }, 'demo:status': { demo: false, sharing: true } },
+    queries: { 'strips:review': { idea: 'A cat learns to surf', hidden: false, photoUrl: null, panels: [] } },
   })
   backend.fail('strips:get', { code: 'no_workspace' })
   const page = await mountSuspended(StripPage)
@@ -91,7 +88,7 @@ test('an administrator with no workspace open reads a reported strip too', async
 })
 
 test('an administrator the backend refuses reads why, not an empty page', async () => {
-  const backend = mockBackend({ user: { id: 'user_ada', name: 'Ada', role: 'admin' }, queries: { 'strips:get': null, 'demo:status': { demo: true, sharing: false } } })
+  const backend = mockBackend({ user: { id: 'user_ada', name: 'Ada', role: 'admin' }, queries: { 'strips:get': null } })
   backend.fail('strips:review', { code: 'forbidden' })
   const page = await mountSuspended(StripPage)
   await expect.poll(() => page.find('[role="alert"]').exists()).toBe(true)
@@ -104,7 +101,6 @@ test('an administrator the backend stops answering reads why, not the strip it a
     queries: {
       'strips:get': null,
       'strips:review': { idea: 'A cat learns to surf', hidden: true, photoUrl: null, panels: [] },
-      'demo:status': { demo: false, sharing: true },
     },
   })
   const page = await mountSuspended(StripPage)

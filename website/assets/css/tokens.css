@@ -250,7 +250,7 @@
      other, so there are five distances, and nothing in between. Two neighbours are never as far apart as the group
      they are in is from the next one.
        --space-near  a title and its line, a control and its label
-       --space-part  the parts of one thing: a demo and the words about it
+       --space-part  the parts of one thing: a screen and the words about it
        --space-head  a section's heading and what it heads: always well
                      under the way to the section before it, so that nobody
                      has to ask which one the heading belongs to
@@ -416,9 +416,8 @@
      --key-shadow-down  the key down in the plate; the list runs in the same
                         order, so one eases into the other
      --slot             a cut: shade under its upper lip, light on its lower
-   The playground's cover and its nameplate are screens by `@apply lcd`, and
-   its links and buttons keys, without the class. */
-:root, .lcd, .socket, .code-plate, .keycap, .k-go, [data-shell='root'] :is(.cover, a, button) {
+   */
+:root, .lcd, .socket, .code-plate, .keycap, .k-go {
   --raised:
     inset 0 1px 0 var(--lit),
     inset 0 -1px 0 var(--foot);
@@ -444,7 +443,7 @@
    to a colour a neutral is dirt. So the six colours of relief, the faces of the
    keys, the wells and the floor of the socket are all worked out here from
    those two, and the page's metal stays outside. */
-.lcd, .socket, .code-plate, .keycap, [data-shell='root'] :is(.cover, [data-shell='brand'] a) {
+.lcd, .socket, .code-plate, .keycap {
   --ok-lit: var(--lcd-ok);
   --warn-lit: var(--lcd-warn);
   --err-lit: var(--lcd-err);

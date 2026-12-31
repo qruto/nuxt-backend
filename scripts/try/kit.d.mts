@@ -1,9 +1,10 @@
 export declare const root: string
-export declare const websiteDir: string
+export declare const panelsDir: string
 export declare const DEFAULT_NAME: string
+export declare function linkPackage(): void
 export declare function bin(name: string): string
 export declare function readEnvFile(path: string): Record<string, string>
-export declare function websiteEnv(): Record<string, string>
+export declare function panelsEnv(): Record<string, string>
 export declare function deploymentRefusal(env: Record<string, string | undefined>, file?: string): string | null
 export declare function childEnv(extra?: Record<string, string | undefined>): NodeJS.ProcessEnv
 export declare function scrubDeploymentEnv(): void

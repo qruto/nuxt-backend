@@ -1,4 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { runCommand } from 'citty'
@@ -130,16 +132,61 @@ describe('runDev', () => {
     for (const host of [asked, ...others]) expect(lines.at(-1)).toContain(host)
   })
 
-  it('still starts after a failed env set, and leaves no marker so the next start retries', async () => {
+  it.each([
+    ['a new deployment', false],
+    ['one the app already had', true],
+  ])('still starts on %s when a variable Convex does not wait for failed, and leaves no marker so the next start retries', async (_label, configured) => {
     mkdirSync(join(rootDir, 'backend'))
-    configureDeployment('dev:brave-fox-123')
-    const failed: EnvPushRunResult = { ...cleanPush, results: [{ ...cleanPush.results[0]!, outcome: 'failed', error: 'offline' }] }
-    const { steps, convexCalls, lines } = recordingSteps({ envPush: vi.fn(async () => failed) })
+    if (configured) configureDeployment('dev:brave-fox-123')
+    const failed: EnvPushRunResult = { ...cleanPush, results: [...cleanPush.results, { action: { name: 'EMAIL_API_KEY', action: 'forward', detail: 'forwarded' }, outcome: 'failed', error: 'offline' }] }
+    const { steps, convexCalls, lines } = recordingSteps({ onOnce: () => configureDeployment('dev:brave-fox-123'), envPush: vi.fn(async () => failed) })
 
     expect(await runDev(rootDir, [], steps)).toBe(0)
     expect(convexCalls.at(-1)?.args).toEqual(['dev', '--start', 'nuxt dev'])
-    expect(lines).toContain('env push: AUTH_SECRET failed — offline')
+    expect(lines).toContain('env push: EMAIL_API_KEY failed — offline')
     expect(isEnvProvisioned(rootDir, 'dev:brave-fox-123')).toBe(false)
+  })
+
+  it('stops each time a variable Convex waits for could not be written, not only on the first run', async () => {
+    mkdirSync(join(rootDir, 'backend'))
+    const failed: EnvPushRunResult = { ...cleanPush, results: [{ ...cleanPush.results[0]!, outcome: 'failed', error: 'offline' }] }
+    const { steps, convexCalls, lines } = recordingSteps({ onOnce: () => configureDeployment('dev:brave-fox-123'), envPush: vi.fn(async () => failed) })
+
+    expect(await runDev(rootDir, [], steps)).toBe(1)
+    expect(await runDev(rootDir, [], steps)).toBe(1)
+    expect(convexCalls.map(call => call.args)).toEqual([['dev', '--once', '--typecheck', 'disable']])
+    expect(lines.at(-1)).toContain('Run this command again')
+  })
+
+  // Convex waits for the names a new deployment lacks: started without them, Nuxt never came up and nothing said why.
+  it.each([
+    ['its variables could not be read', async () => null, 'env push failed: the variables dev:brave-fox-123 holds could not be read.'],
+    ['a variable could not be written', async () => ({ ...cleanPush, results: [{ ...cleanPush.results[0]!, outcome: 'failed' as const, error: 'offline' }] }), 'env push: AUTH_SECRET failed — offline'],
+    ['the push was refused', async () => Promise.reject(new Error('not signed in')), 'env push failed: not signed in'],
+  ])('stops on a new deployment when %s, and the next run goes on from there', async (_label, push, line) => {
+    mkdirSync(join(rootDir, 'backend'))
+    const { steps, convexCalls, lines } = recordingSteps({ onOnce: () => configureDeployment('dev:brave-fox-123'), envPush: vi.fn(push) })
+
+    expect(await runDev(rootDir, [], steps)).toBe(1)
+    expect(convexCalls.map(call => call.args)).toEqual([['dev', '--once', '--typecheck', 'disable']])
+    expect(lines).toContain(line)
+    expect(lines.at(-1)).toContain('Run this command again')
+    expect(isEnvProvisioned(rootDir, 'dev:brave-fox-123')).toBe(false)
+
+    const next = recordingSteps()
+    expect(await runDev(rootDir, [], next.steps)).toBe(0)
+    expect(next.convexCalls.map(call => call.args)).toEqual([['dev', '--start', 'nuxt dev']])
+  })
+
+  it('says that the variables could not be read on a deployment the app already had, and starts', async () => {
+    mkdirSync(join(rootDir, 'backend'))
+    configureDeployment('dev:brave-fox-123')
+    const { steps, convexCalls, lines } = recordingSteps({ envPush: vi.fn(async () => null) })
+
+    expect(await runDev(rootDir, [], steps)).toBe(0)
+    expect(convexCalls.at(-1)?.args).toEqual(['dev', '--start', 'nuxt dev'])
+    expect(lines).toContain('env push failed: the variables dev:brave-fox-123 holds could not be read.')
+    expect(lines.at(-1)).toContain('npx nuxt-backend env push')
   })
 
   it('never provisions through a deploy key that selects another deployment, and says why', async () => {
@@ -268,6 +315,60 @@ describe('--anonymous', () => {
     expect(lines[0]).toContain('account-free local')
     expect(steps.envPush).toHaveBeenCalledOnce()
     expect(isEnvProvisioned(rootDir, 'anonymous:anonymous-agent')).toBe(true)
+  })
+
+  // Convex stops the backend of `convex dev --once` without waiting: an env push that found it still answering lost it halfway.
+  it('pushes the env only once the backend of the first run has stopped', async () => {
+    mkdirSync(join(rootDir, 'backend'))
+    const backend = createServer((_request, response) => {
+      response.end('anonymous-agent')
+    })
+    await new Promise<void>(resolve => backend.listen(0, '127.0.0.1', resolve))
+    const { port } = backend.address() as AddressInfo
+    let running = true
+    let runningAtPush: boolean | undefined
+    const { steps } = recordingSteps({
+      onOnce: () => {
+        writeFileSync(join(rootDir, '.env.local'), `CONVEX_DEPLOYMENT=anonymous:anonymous-agent\nCONVEX_URL=http://127.0.0.1:${port}\n`)
+        setTimeout(() => {
+          running = false
+          backend.close()
+          backend.closeAllConnections()
+        }, 300)
+      },
+      envPush: vi.fn(async () => {
+        runningAtPush = running
+        return cleanPush
+      }),
+    })
+
+    expect(await runDev(rootDir, [], steps, { anonymous: true })).toBe(0)
+    expect(runningAtPush).toBe(false)
+  })
+
+  it('starts nothing more when a Ctrl-C comes while that backend stops', async () => {
+    mkdirSync(join(rootDir, 'backend'))
+    const backend = createServer((_request, response) => {
+      response.end('anonymous-agent')
+    })
+    await new Promise<void>(resolve => backend.listen(0, '127.0.0.1', resolve))
+    const listeners = process.listenerCount('SIGINT')
+    const { steps, convexCalls } = recordingSteps({
+      onOnce: () => {
+        writeFileSync(join(rootDir, '.env.local'), `CONVEX_DEPLOYMENT=anonymous:anonymous-agent\nCONVEX_URL=http://127.0.0.1:${(backend.address() as AddressInfo).port}\n`)
+        setTimeout(() => process.emit('SIGINT'), 200)
+      },
+    })
+    try {
+      expect(await runDev(rootDir, [], steps, { anonymous: true })).toBe(130)
+      expect(convexCalls).toHaveLength(1)
+      expect(steps.envPush).not.toHaveBeenCalled()
+      expect(process.listenerCount('SIGINT')).toBe(listeners)
+    }
+    finally {
+      backend.close()
+      backend.closeAllConnections()
+    }
   })
 
   it('leaves the Convex CLI asking without it', async () => {

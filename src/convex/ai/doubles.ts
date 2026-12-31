@@ -8,9 +8,9 @@ import type { ProviderRequest } from './moderation-providers.js'
  * transcription model, and the
  * moderation providers' answers. The AI routes ask for one only once every
  * gateway and key has passed, and nothing the package ships but the test
- * kit installs any, so an app's deployment never reaches one. (This
- * repository's `pnpm try` installs a model of its own on its local
- * deployment: website/backend/tryModels.ts.)
+ * kit installs any, so an app's deployment never reaches one. (The Panels
+ * template installs models of its own, which answer on a developer's local
+ * deployment alone: templates/panels/backend/sampleModels.ts.)
  *
  * They live on `globalThis` under one symbol, so the test kit and the
  * component's modules share them when a bundler loads the package twice:

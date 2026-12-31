@@ -12,14 +12,10 @@
 # checks below are what the step gates on: every generated file, the typed
 # `api.d.ts` rather than the untyped placeholder the first codegen phase
 # writes, and `components.backend` typed against the package's ComponentApi.
-#
-# Usage: scripts/ci-convex-codegen.sh [--committed]
-#   --committed   also fail when the output differs from what git has, for an
-#                 app that commits its codegen (the website)
 set -euo pipefail
 
 # The convex CLI the app installed: its own node_modules, or the workspace
-# root's for the website (the generated files change shape between versions).
+# root's for templates/panels (the generated files change shape between versions).
 convex=''
 dir=$PWD
 while [ "$dir" != / ]; do
@@ -35,7 +31,7 @@ fi
 
 # Start without the generated files, so every check below is about what this
 # run wrote: a push that fails before codegen must not pass on files already
-# on disk (the website commits them).
+# on disk.
 generated_files=(api.d.ts api.js dataModel.d.ts server.d.ts server.js)
 for generated in "${generated_files[@]}"; do
   rm -f "backend/_generated/$generated"
@@ -68,11 +64,4 @@ if grep -q 'AnyApi' backend/_generated/api.d.ts; then
 fi
 if ! grep -q 'nuxt-backend/_generated/component' backend/_generated/api.d.ts; then
   echo "::error::backend/_generated/api.d.ts does not type components.backend against the package's ComponentApi"; exit 1
-fi
-# A new file codegen wrote counts as a difference too: `git diff` alone only
-# sees the tracked ones.
-if [ "${1:-}" = '--committed' ] && [ -n "$(git status --porcelain -- backend/_generated)" ]; then
-  git status --short -- backend/_generated
-  git diff -- backend/_generated
-  echo "::error::backend/_generated differs from what git has: commit the regenerated files"; exit 1
 fi

@@ -96,7 +96,7 @@ describe('composable actions are never unwrapped again', () => {
     ...prose,
     ...walk('src', ['.ts', '.vue']),
     ...walk('skills', ['.md']),
-    ...['website/pages', 'website/components', 'website/layouts', 'website/utils', 'examples', 'templates']
+    ...['website/pages', 'website/components', 'website/utils', 'examples', 'templates']
       .flatMap(dir => walk(dir, ['.vue', '.ts', '.md'], built)),
   ]
   /** What each `unwrapAuth(await X)` awaits, where X is not a raw client call (a step machine's `live(…)` around one included). */

@@ -142,7 +142,7 @@ export function builtEntry(specifier: string): string | null {
 
 /**
  * Whether an importer is test code: a test or a helper under test/, never an
- * app a test runs — test/fixtures, the website's backend, a template — whose
+ * app a test runs — test/fixtures, a template — whose
  * `nuxt-backend/*` keeps meaning the package an app installs.
  */
 export function isTestCode(importer: string | undefined): boolean {

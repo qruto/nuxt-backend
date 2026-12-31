@@ -4,7 +4,6 @@ description: "Build features on any AI model and sell them for credits: streamed
 kind: landing
 capability: ai
 status: experimental
-playground: /playground/strips
 api: /docs/reference/api/ai
 source: src/convex/ai/index.ts
 navigation:

@@ -45,7 +45,7 @@ function splitByCase(text: string): string[] {
 }
 
 /** scule's `pascalCase`: each word with its first letter raised, joined. */
-export function pascalCase(words: string | string[]): string {
+function pascalCase(words: string | string[]): string {
   return (Array.isArray(words) ? words : splitByCase(words)).map(word => word ? word[0]!.toUpperCase() + word.slice(1) : '').join('')
 }
 
@@ -92,7 +92,7 @@ export const siteComponents = () => componentsIn('website/components')
 
 /**
  * The components a template or a Markdown page names: `<HomeHero>`,
- * `<home-hero>`, `<LazyDemoSignInLive>` (as `DemoSignInLive`) and MDC's
+ * `<home-hero>`, `<LazyHomeHero>` (as `HomeHero`) and MDC's
  * `::home-hero`.
  */
 export function namedComponents(source: string): string[] {
@@ -130,9 +130,4 @@ export function reachableComponents(start: readonly string[], components = siteC
     queue.push(...namedComponents(read(file)))
   }
   return reached
-}
-
-/** Whether a component, or one it reaches, needs the backend client. */
-export function needsBackend(name: string, components = siteComponents()): boolean {
-  return [...reachableComponents([name], components).values()].some(file => BACKEND_CALL.test(read(file)))
 }

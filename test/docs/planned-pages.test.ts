@@ -66,8 +66,8 @@ describe('pages ahead of the code', () => {
   })
 
   it('point no key at code that does not exist yet, when planned', () => {
-    // Try live, API and Source lead into what is built; a planned page has none of it.
-    const keyed = pages.filter(page => page.meta.status === PLANNED && (page.meta.playground || page.meta.api || page.meta.source))
+    // API and Source lead into what is built; a planned page has none of it.
+    const keyed = pages.filter(page => page.meta.status === PLANNED && (page.meta.api || page.meta.source))
     expect(keyed.map(page => page.route)).toEqual([])
   })
 

@@ -65,7 +65,7 @@ Each feature has a task skill in `node_modules/nuxt-backend/skills/<name>/`, and
 
 This skill's own tasks:
 <!-- generated:tasks -->
-[Installation](https://nuxt-backend.dev/docs/start/installation), [Templates and the demo](https://nuxt-backend.dev/docs/start/templates), [Run the dev loop](https://nuxt-backend.dev/docs/start/dev-loop), [Build with a coding agent](https://nuxt-backend.dev/docs/start/agents), [Develop on real sandboxes](https://nuxt-backend.dev/docs/test/sandboxes), [Check your setup and your bundles](https://nuxt-backend.dev/docs/test/doctor).
+[Installation](https://nuxt-backend.dev/docs/start/installation), [Run the playground](https://nuxt-backend.dev/docs/start/playground), [Templates](https://nuxt-backend.dev/docs/start/templates), [Run the dev loop](https://nuxt-backend.dev/docs/start/dev-loop), [Build with a coding agent](https://nuxt-backend.dev/docs/start/agents), [Develop on real sandboxes](https://nuxt-backend.dev/docs/test/sandboxes), [Check your setup and your bundles](https://nuxt-backend.dev/docs/test/doctor).
 <!-- /generated:tasks -->
 
 ## Names that don't exist

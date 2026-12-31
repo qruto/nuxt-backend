@@ -2,38 +2,37 @@ import { relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_NAME, root, siblingOrigin, TRY_FLAGS } from '../../scripts/try/kit.mjs'
 import { NOTES_FILE } from '../../scripts/try/notes.mjs'
-import { PERSONAS } from '../../scripts/try/personas.mjs'
 import { CAPABILITIES } from '../../src/convex/core/capabilities/registry'
-import { playgroundRoutes } from '../helpers/playground-routes'
+import { PEOPLE } from '../../templates/panels/backend/samplePeople'
+import { panelsRoutes } from '../helpers/panels-routes'
 import { read } from './helpers'
 
 // CONTRIBUTING.md's "Try Everything" is the review checklist of `pnpm try`: every
-// playground page (Panels' and the module's under /playground) has a row in
-// it, under its capability's section, and every persona the kit seeds is in
-// its table. A page or a persona added later fails here until the guide says
-// how to try it.
+// page Panels serves has a row in it, under its capability's section, and
+// everyone in the sample data is in its table. A page or a person added
+// later fails here until the guide says how to try it.
 
 const contributing = read('CONTRIBUTING.md')
 const guideStart = contributing.indexOf('\n## Try Everything\n')
 const text = contributing.slice(guideStart, contributing.indexOf('\n## ', guideStart + 1))
 const checklist = text.slice(text.indexOf('\n### The checklist\n'))
 
-/** The checklist's sections by their heading, each with the playground routes its rows name in "Try it". */
+/** The checklist's sections by their heading, each with the routes its rows name in "Try it". */
 const sections = new Map(checklist.split(/^#### /m).slice(1).map((section) => {
   const [heading = '', ...body] = section.split('\n')
-  const routes = body.flatMap(line => line.match(/^\| [^|]+ \| `(\/playground[^`#?]*)`/)?.[1] ?? [])
+  const routes = body.flatMap(line => line.match(/^\| [^|]+ \| `(\/[^`#?]*)`/)?.[1] ?? [])
   return [heading.trim(), routes] as const
 }))
 
-/** Every page the playground serves: Panels' pages, and the module's where the site mounts them. */
-const pages = playgroundRoutes().filter(path => path !== '/playground/offline' && !path.includes(':'))
+/** Every page Panels serves that a reader can open by its address. */
+const pages = panelsRoutes().filter(path => !path.includes(':'))
 
 describe('the Try Everything guide', () => {
   it('is in CONTRIBUTING.md', () => {
     expect(guideStart).toBeGreaterThan(0)
   })
 
-  it('has a row for every playground page', () => {
+  it('has a row for every page', () => {
     const listed = new Set([...sections.values()].flat())
     expect(pages.length).toBeGreaterThan(20)
     expect(pages.filter(page => !listed.has(page))).toEqual([])
@@ -47,13 +46,13 @@ describe('the Try Everything guide', () => {
     expect([...sections.values()].flat().filter(route => !pages.includes(route))).toEqual([])
   })
 
-  it('names every persona the kit seeds, by the address it signs in with', () => {
-    const table = text.slice(text.indexOf('\n### Personas\n'), text.indexOf('\n### The checklist\n'))
-    for (const persona of PERSONAS) expect(table, persona.key).toContain(`| ${persona.label} | \`${persona.email}\` |`)
+  it('names everyone in the sample data, by the address they sign in with', () => {
+    const table = text.slice(text.indexOf('\n### Who to sign in as\n'), text.indexOf('\n### The checklist\n'))
+    for (const { key, name, email } of PEOPLE) expect(table, key).toContain(`| ${name} | \`${email}\` |`)
   })
 
-  it('signs each row in as a persona the kit seeds, or as anyone', () => {
-    const labels = new Set([...PERSONAS.map(persona => persona.label), 'Anyone', 'Any persona'])
+  it('signs each row in as someone in the sample data, or as anyone', () => {
+    const labels = new Set([...PEOPLE.map(({ name }) => name.split(' ')[0]!), 'Anyone'])
     const rows = checklist.split('\n').filter(line => /^\| [^|-][^|]*\| `\//.test(line))
     expect(rows.length).toBeGreaterThan(30)
     for (const row of rows) {

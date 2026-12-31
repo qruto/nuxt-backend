@@ -2,8 +2,8 @@
 import { computed } from 'vue'
 
 /**
- * A tiny, dependency-free stroke-icon set (24×24, currentColor) tuned for the
- * playground's nav + page headers. Simple geometric forms that read crisply at
+ * A tiny, dependency-free stroke-icon set (24×24, currentColor) for the
+ * site's own parts. Simple geometric forms that read crisply at
  * small sizes and inherit color/size from their parent.
  */
 const props = withDefaults(defineProps<{

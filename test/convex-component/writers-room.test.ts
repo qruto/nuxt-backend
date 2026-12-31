@@ -6,20 +6,24 @@ import { getBackendError } from '#hub/errors'
 import { asUser, backendTest, drain as drainScheduled, fixtures, seedWorkspace } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { exportedAccount } from '../helpers/account-export'
-import schema from '../../website/backend/schema'
+import schema from '../../templates/panels/backend/schema'
 
-// The playground's writers' room (website/backend/helper.ts, library.ts,
-// script.ts, votes.ts), run as the site runs it. Each test holds one
+// Panels' writers' room (templates/panels/backend/helper.ts, library.ts,
+// script.ts, votes.ts), run as the app runs it. Each test holds one
 // promise: a plan's notes are counted with the notes themselves and nothing
-// public goes round the count; every call that reaches a model asks for a
-// passkey on the public demo; a reply and a script cost one credit; a vote
+// public goes round the count; a reply and a script cost one credit; a vote
 // passes the bot check, a known idea and a limit, and keeps nobody's name;
 // and what the room keeps goes with its account or its workspace.
 
 // The first test loads the Agent and RAG components' modules.
 vi.setConfig({ testTimeout: 60_000 })
 
-const testApp = backendTest(schema, import.meta.glob(['../../website/backend/**/*.ts', '../../website/backend/_generated/*.js', '!**/*.d.ts', '!**/convex.config.ts', '!**/auth.config.ts']), { mounts: { shardedCounter: counterTest } })
+const functions = import.meta.glob<Record<string, { isPublic?: boolean }>>(['../../templates/panels/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts', '!**/*.test.ts'])
+const testApp = backendTest(schema, {
+  ...functions,
+  // convex-test finds the functions' root by its `_generated` directory.
+  '../../templates/panels/backend/_generated/api.js': () => Promise.resolve({}),
+}, { mounts: { shardedCounter: counterTest } })
 const { backend } = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 
 type App = ReturnType<typeof testApp>
@@ -42,7 +46,7 @@ let t: App
  */
 async function apartFromComponents() {
   await t.run(async (ctx) => {
-    for (let count = 0; count < 1_000; count++) await ctx.db.delete(await ctx.db.insert('cannedStrips', { ideaId: 'none', panels: [], ready: false }))
+    for (let count = 0; count < 1_000; count++) await ctx.db.delete(await ctx.db.insert('strips', { workspaceId: 'none', authorId: 'none', authorEmail: 'none', idea: 'none', status: 'draft', panels: [] }))
   })
 }
 
@@ -124,7 +128,7 @@ describe('the library', () => {
   test('has no public way round the quota', async () => {
     const ada = await onFree()
     // What a page can call: the store's own `add`, which knows no quota, is not among it.
-    const library = await import('../../website/backend/library') as unknown as Record<string, { isPublic?: boolean }>
+    const library = await functions['../../templates/panels/backend/library.ts']!()
     expect(Object.keys(library).filter(name => library[name]!.isPublic).sort()).toEqual(['add', 'documents', 'remove', 'search'])
     // A key would replace a note, and an upload has no length to check: neither is an argument.
     for (const extra of [{ key: 'mo' }, { storageId: 'file' }]) await expect(ada.mutation(fn<'mutation'>('library:add'), { title: 'Mo', text: 'Mo', ...extra })).rejects.toThrow()
@@ -181,39 +185,13 @@ describe('the helper and the script', () => {
   })
 })
 
-describe('on the public demo', () => {
-  test('every call that reaches a model takes a passkey sign-in', async () => {
-    const ada = await onFree({ signInMethod: 'email-otp' })
-    const note = await add(ada)
-    await drain()
-    vi.stubEnv('BACKEND_ENVIRONMENT', 'sandbox')
-    const calls: Array<(caller: Caller) => Promise<unknown>> = [
-      caller => caller.mutation(fn<'mutation'>('helper:send'), { text: 'Plan a strip' }),
-      caller => caller.action(fn<'action'>('script:start'), { idea: 'A whale learns to knit' }),
-      caller => add(caller, 'The harbour'),
-      caller => caller.action(fn<'action'>('library:search'), { query: 'whale' }),
-    ]
-    for (const call of calls) expect(await refusal(call(ada))).toMatchObject({ code: 'forbidden', data: { reason: 'passkey_required' } })
-    expect(await balance(ada)).toBe(30)
-    // Reading and removing reach no model, and stay open.
-    expect(await listed(ada)).toHaveLength(1)
-    await remove(ada, note)
-
-    const grace = await onFree({ signInMethod: 'passkey' })
-    for (const call of calls) await call(grace)
-    await drain()
-  })
-})
-
 describe('the vote', () => {
   const votes = () => t.query(fn<'query'>('votes:list'), {}) as Promise<Votes>
   const cast = (ideaId: string, human?: string | null) => t.action(fn<'action'>('votes:cast'), { ideaId, ...(human === undefined ? {} : { human }) })
 
-  test('counts for someone signed out, for ideas the demo has not drawn', async () => {
-    const { CANNED_IDEAS } = await import('../../website/backend/demo')
+  test('counts for someone signed out, and counts again', async () => {
     const before = await votes()
     expect(before.map(({ votes }) => votes)).toEqual([0, 0, 0, 0])
-    expect(before.filter(({ id, idea }) => CANNED_IDEAS.some(canned => canned.id === id || canned.idea === idea))).toEqual([])
     await cast(before[1]!.id)
     await cast(before[1]!.id, null)
     expect((await votes()).map(({ votes }) => votes)).toEqual([0, 2, 0, 0])

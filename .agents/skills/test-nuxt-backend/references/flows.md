@@ -22,11 +22,11 @@ Where the evidence is:
 | `webhookTallies` | `service`, `outcome`, `count`, `deliveryId` of the latest: one row for all duplicates, one for all bad signatures |
 | `auditEvents` | `type`, `actorId`, `targetId`: who did it |
 
-Every flow also leaves no `handler_error`, `unreadable` or `refused` delivery. A **notice** is a line at `/playground/notifications`. The app mails nothing for a payment: receipts and payment mails are the provider's own, and `pnpm cli email inbox` does not show them. Look for one in the provider's dashboard, and only where `providers.md` says that a sandbox sends it.
+Every flow also leaves no `handler_error`, `unreadable` or `refused` delivery. A **notice** is a line at `/notifications`. The app mails nothing for a payment: receipts and payment mails are the provider's own, and `pnpm cli email inbox` does not show them. Look for one in the provider's dashboard, and only where `providers.md` says that a sandbox sends it.
 
 ## 1. Subscription checkout
 
-1. `/playground/pricing`, monthly, **Subscribe** on Studio. Pay on the provider's page with its good card.
+1. `/pricing`, monthly, **Subscribe** on Studio. Pay on the provider's page with its good card.
 2. With the spare person, try the declined card: the page refuses, and no order appears.
 
 **Proof:** one subscription `active`; one order of 1200, plus tax where the provider adds it; one open plan grant of 400, Free's 30 closed; balance 400. Back on the site, "Finishing your purchase…" gives way to Studio. Notices "A subscription started" and "Payment received". The declined one has no order and no grant.
@@ -39,7 +39,7 @@ Every flow also leaves no `handler_error`, `unreadable` or `refused` delivery. A
 
 ## 3. Portal
 
-`/playground/settings`, **Manage billing**. Come back with the portal's own link.
+`/settings`, **Manage billing**. Come back with the portal's own link.
 
 **Proof:** the portal shows this buyer's subscription and orders, and nobody else's. For a person who never paid, the portal is not offered or is refused (`not_ready`, reason `no_customer`), and `billingCustomers` gets no row.
 
@@ -71,7 +71,7 @@ In the portal, add a good card again (the second one, where `providers.md` has t
 
 1. In the portal, make the card that fails at the next charge the one that renews.
 2. Force a renewal (`providers.md`).
-3. Open `/playground/settings` and follow its **Update payment method**. Put the good card back and pay what is open.
+3. Open `/settings` and follow its **Update payment method**. Put the good card back and pay what is open.
 
 **Proof, failed:** `status` `past_due`, one `past_due` effect and one notice "A payment failed"; Settings reads "Payment failed"; no paid order, no new grant, the balance as before.
 
@@ -95,7 +95,7 @@ await client.action({ [Symbol.for('functionName')]: 'backend:refundOrder' }, { o
 
 ## 9. Duplicate and replayed webhook
 
-Pick the delivery of the pack's payment in `/playground/admin`, tab **Webhooks**. Note the number of orders and grants, and the balance.
+Pick the delivery of the pack's payment in `/admin`, tab **Webhooks**. Note the number of orders and grants, and the balance.
 
 1. Press **Replay**. On Polar the page answers "The provider will send it again." On the other three it is refused: the provider offers it in its dashboard only.
 2. On those three, resend the same event from the dashboard (`providers.md`).
@@ -107,7 +107,7 @@ Pick the delivery of the pack's payment in `/playground/admin`, tab **Webhooks**
 Put the trial back, one day long, and let the dev server push it:
 
 ```ts
-// website/backend/billing.catalog.ts, in `studio`
+// templates/panels/backend/billing.catalog.ts, in `studio`
 trial: { interval: 'day', count: 1 },
 ```
 

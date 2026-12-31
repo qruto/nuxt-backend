@@ -18,7 +18,8 @@ project and the deployment, and a Nuxt DevTools tab. Every public name is brand-
 (`nuxt-backend/billing`, `useCredits`, `<PricingTable>`); the providers underneath are Convex,
 Better Auth, Polar and Resend.
 
-Docs: https://nuxt-backend.dev (live playground at /playground). MIT, signed releases with npm
+Docs: https://nuxt-backend.dev. A finished app to run locally:
+https://nuxt-backend.dev/docs/start/playground. MIT, signed releases with npm
 provenance. I maintain it; the entry for `modules/` is ready to copy if a pull request is easier
 for you: https://github.com/qruto/nuxt-backend/blob/main/.github/registry/backend.yml
 

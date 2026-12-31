@@ -130,7 +130,7 @@ const CODE = ['import { config } from \'./config.generated\'', 'export * from \'
         <div class="grid gap-6 md:grid-cols-2">
           <div class="plaque grid gap-2 p-6">
             <span class="stamp">plaque</span>
-            <p>A raised panel: a card, a surround link, a demo.</p>
+            <p>A raised panel: a card, a surround link.</p>
           </div>
           <a
             href="#faces"

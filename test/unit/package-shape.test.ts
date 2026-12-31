@@ -5,11 +5,9 @@ import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { readConvexConfigDrift } from '../../src/convex-config'
 
 const packageJsonPath = fileURLToPath(new URL('../../package.json', import.meta.url))
-const websiteBackendTsconfigPath = fileURLToPath(new URL('../../website/backend/tsconfig.json', import.meta.url))
 const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf-8')) as {
   exports: Record<string, unknown>
 }
-const websiteBackendTsconfig = readFileSync(websiteBackendTsconfigPath, 'utf-8')
 
 describe('package exports', () => {
   it('exposes the all-in-one backend component through neutral subpaths', () => {
@@ -103,18 +101,12 @@ describe('scaffold templates', () => {
   })
 })
 
-describe('website app', () => {
+describe('the Panels template', () => {
   it('mounts every component the managed convex.config.ts mounts, and presence beside them', async () => {
-    // The docs site's backend is Panels': its convex.config.ts is the app's
-    // own, the managed file without its marker line, with the presence
-    // component Panels mounts for who else has a strip open.
-    const drift = await readConvexConfigDrift(fileURLToPath(new URL('../../website', import.meta.url)))
+    // Its convex.config.ts is the app's own, the managed file without its
+    // marker line, with the presence component for who else has a strip open.
+    const drift = await readConvexConfigDrift(fileURLToPath(new URL('../../templates/panels', import.meta.url)))
     expect(drift).toMatchObject({ missingMounts: [], usedButUnmounted: [], unreadable: [] })
     expect(drift.mounts.find(mount => mount.name === 'presence')).toMatchObject({ mounted: true, scaffold: false })
-  })
-
-  it('does not enable React JSX in backend functions', () => {
-    expect(websiteBackendTsconfig).not.toContain('"jsx"')
-    expect(websiteBackendTsconfig).toContain('"moduleResolution": "Bundler"')
   })
 })

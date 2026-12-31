@@ -2,7 +2,6 @@
 title: "Auth, accounts and workspaces"
 description: "Sign people in with email codes and passkeys, and protect your pages and backend functions. Accounts, shared workspaces and an admin console come with it."
 kind: landing
-playground: /login
 api: /docs/reference/api/auth
 source: src/convex/auth/index.ts
 navigation:

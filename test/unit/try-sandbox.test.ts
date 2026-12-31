@@ -29,7 +29,7 @@ describe('the sandbox keys', () => {
   it('tells how to use the root\'s value without printing it', () => {
     const line = differingKeyLine('BILLING_ACCESS_TOKEN')
     expect(line).toContain('The deployment keeps its own BILLING_ACCESS_TOKEN, which differs from the root .env.local\'s')
-    expect(line).toContain('grep \'^BILLING_ACCESS_TOKEN=\' .env.local | cut -d= -f2- | (cd website && npx convex env set BILLING_ACCESS_TOKEN)')
+    expect(line).toContain('grep \'^BILLING_ACCESS_TOKEN=\' .env.local | cut -d= -f2- | (cd templates/panels && npx convex env set BILLING_ACCESS_TOKEN)')
     expect(line).not.toContain('polar_')
   })
 })
@@ -88,7 +88,7 @@ describe('the billing key', () => {
 
   it('is set by the command the kit prints from the file it is in', () => {
     const line = differingKeyLine('BILLING_ACCESS_TOKEN', keySource('BILLING_ACCESS_TOKEN', { BILLING_PROVIDER: 'stripe', BILLING_ACCESS_TOKEN: 'sk_test_1' }))
-    expect(line).toContain('grep \'^POLAR_ACCESS_TOKEN=\' .env.sandbox | cut -d= -f2- | (cd website && npx convex env set BILLING_ACCESS_TOKEN)')
+    expect(line).toContain('grep \'^POLAR_ACCESS_TOKEN=\' .env.sandbox | cut -d= -f2- | (cd templates/panels && npx convex env set BILLING_ACCESS_TOKEN)')
     expect(line).not.toContain('.env.local')
   })
 })

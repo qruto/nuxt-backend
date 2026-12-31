@@ -8,7 +8,7 @@ import type { Doc } from '#backend/dataModel'
 // failed, was canceled or is no longer kept offers to try again:
 // strips.retry makes it a draft.
 type Panel = Doc<'strips'>['panels'][number] & { url: string | null }
-const props = defineProps<{ strip: Omit<Doc<'strips'>, 'panels'> & { panels: Panel[], cost: number | null } }>()
+const props = defineProps<{ strip: Omit<Doc<'strips'>, 'panels'> & { panels: Panel[], cost: number } }>()
 const generate = useMutation(api.strips.generate)
 const retry = useMutation(api.strips.retry)
 const job = useJob(() => props.strip.jobId)
@@ -53,24 +53,12 @@ async function again() {
 
     <template v-if="strip.status === 'draft'">
       <button
-        v-if="strip.cost === 0"
-        type="button"
-        class="primary"
-        @click="start"
-      >
-        Copy this strip for free
-      </button>
-      <button
-        v-else-if="strip.cost !== null"
         type="button"
         class="primary"
         @click="start"
       >
         Draw this strip for {{ strip.cost }} credits
       </button>
-      <p v-else>
-        This idea is not drawn on the demo yet. Start from another one.
-      </p>
       <Gate feature="priority_queue">
         <p>Studio: your strip starts first.</p>
         <template #fallback>

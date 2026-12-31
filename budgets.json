@@ -34,12 +34,6 @@
       },
       "docs": {
         "bytes": 310478
-      },
-      "demo": {
-        "bytes": 297903
-      },
-      "demo-start": {
-        "bytes": 59504
       }
     },
     "ceiling": {
@@ -48,12 +42,6 @@
       },
       "docs": {
         "bytes": 327000
-      },
-      "demo": {
-        "bytes": 313000
-      },
-      "demo-start": {
-        "bytes": 62500
       }
     }
   },

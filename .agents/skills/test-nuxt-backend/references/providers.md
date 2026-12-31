@@ -6,8 +6,8 @@ On every provider:
 
 - **A card form** is an iframe: click a field by its position on a screenshot, then type with the keyboard. Stripe's takes a click by element reference too. Select-all does not clear a field: reload to enter another card.
 - **A refund** has no button and goes through `backend:refundOrder`, as an administrator who signed in within the last minutes (`reauthentication_required` otherwise). It needs a `reason` from the action's own list, such as `customer_request`.
-- **Referrals:** all `delivered+…` addresses are one mailbox to the app, so none can invite another. Take the referrer's link from a persona of `pnpm try`.
-- **`stay30`** is offered to someone who cancels, and only with `withdrawal` off in `website/backend/backend.ts`.
+- **Referrals:** all `delivered+…` addresses are one mailbox to the app, so none can invite another. Take the referrer's link from someone in the sample data (`npm run sample` in `templates/panels`).
+- **`stay30`** is offered to someone who cancels, and only with `withdrawal` off in `templates/panels/backend/backend.ts`.
 - **`billing check`** sends a delivery with a false signature on purpose: the `invalid_signature` tally it leaves is its own.
 - **A dispute**: buy a pack with the provider's dispute card. The order reads `disputed` within seconds and the pack's credits leave.
 
@@ -60,7 +60,7 @@ A thing the capability table lacks is refused as `unavailable`, reason `provider
 - **A whole month or year** (proven): a test clock. Make the clock and a customer on it with `api`, append one `billingCustomers` row for the workspace with `npx convex import --append` (this machine only), check out, then `api POST /v1/test_helpers/test_clocks/<clock>/advance`.
 - **Recover** (proven): the portal shows **Pay now** first. Paying there keeps the old card on the plan.
 - **Trial:** `'{"trial_end":"<unix seconds>"}'`, or `'{"trial_end":"now"}'`.
-- **Resend:** dashboard, the event, **Resend** (15 days). Same event id, so `duplicate`. With `listen` (proven): a temporary wrapper in `website/backend/http.ts` that answers 503 once the backend has handled the event makes the listener post the same one again.
+- **Resend:** dashboard, the event, **Resend** (15 days). Same event id, so `duplicate`. With `listen` (proven): a temporary wrapper in `templates/panels/backend/http.ts` that answers 503 once the backend has handled the event makes the listener post the same one again.
 - **Tax** is added by the country Stripe sees the buyer in. From France, Studio's order reads 1440 for the catalog's 1200, and a pack's 600 for 500.
 - **Mails:** a sandbox sends no receipt by itself.
 
@@ -81,7 +81,7 @@ A thing the capability table lacks is refused as `unavailable`, reason `provider
 - **Cards:** good `4111 1111 1111 1111`, declined `4507 9900 0000 0028`, no funds `4507 9900 0000 0010`. Any future date, any CVV. The page has two steps: name, then **Continue to payment**. A decline keeps the buyer there with a message, and leaves no row. The price includes the VAT, so an order's `amount` is the price.
 - **The store:** `node $P creem store` makes one without an account and keeps its key and claim token in `.env.sandbox`. It lives seven days. Until a person claims it at creem.io/claim, it has no dashboard and its buyers get no mail.
 - **Webhook:** `billing sync` does not make it. Without `CREEM_WEBHOOK_SECRET` in `.env.sandbox`, the script's `switch` does, and keeps the secret there.
-- **No return to the site:** Creem refuses a return address with a port on any host but `localhost`, so the buyer stays on its page. Open `/playground/pricing` by hand. To test the signed return, browse the dev server at `http://localhost:<port>`.
+- **No return to the site:** Creem refuses a return address with a port on any host but `localhost`, so the buyer stays on its page. Open `/pricing` by hand. To test the signed return, browse the dev server at `http://localhost:<port>`.
 - **Plan change, monthly to yearly** (proven): Creem refunds the whole month and charges the whole year. `subscription.paid` comes first and still names the old plan and period; `subscription.update` follows in two to four seconds. Where we read the subscription before Creem moved it, our answer is a 503, and the credits arrive with the next delivery, 30 seconds later. Expect both orders, and 4,800 plan credits. Back to monthly waits in our own records, so Creem shows nothing of it: check `pendingChange` in the settings page, then **Cancel the change**. The change itself runs in the last hour of the year. The backend reads the subscription from Creem first, so moving the date in our row alone does not start it.
 - **Plan change at the same interval** (proven 2026-12-29): a dearer plan is charged the difference and the period stays. A cheaper one with `proration-none` charges nothing before the renewal.
 - **Plan changes Creem refuses** (proven 2026-12-29): any in a trial (`subscription_not_active`), and any with a discount on the subscription (`subscription_has_active_discount`), even one for the first payment only. The app says `trial_running` and `discount_active`.

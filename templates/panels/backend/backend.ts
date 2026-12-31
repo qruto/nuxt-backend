@@ -1,5 +1,4 @@
-import { stage } from 'nuxt-backend/app'
-import { backendError, defineBackend } from 'nuxt-backend/server'
+import { defineBackend } from 'nuxt-backend/server'
 import { v } from 'convex/values'
 import { internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
@@ -17,57 +16,19 @@ export * from 'nuxt-backend/api'
 
 const MB = 1024 * 1024
 
-// The public demo (a `sandbox` deployment, demo.ts) is open to anyone, so it
-// holds no real address: every account there is a generated sandbox
-// identity, the email provider's test inbox with a long random label
-// (`delivered+<label>@resend.dev`), whose codes the sign-in page reads from
-// the dev inbox. Anywhere else, any address signs in.
-
-/** Whether this deployment is the public demo. */
-const isDemo = () => stage() === 'sandbox'
-
-/** A sandbox identity: the delivered test inbox with a random label of 16+ characters. */
-const SANDBOX_IDENTITY = /^delivered\+[a-z0-9]{16,}@resend\.dev$/
-
-/** Why the demo refused an address: what the forms and the server say. */
-const SANDBOX_IDENTITY_HELP = 'The demo is a sandbox: accounts use a generated address (delivered+…@resend.dev), and its mail shows up on the sign-in page.'
-
-/** Whether `email` may hold an account here: always, but on the public demo only a sandbox identity. */
-function admitsAddress(email: string): boolean {
-  return !isDemo() || SANDBOX_IDENTITY.test(email.trim().toLowerCase())
-}
-
 // The whole backend, in one call. `config` carries the paths from
 // nuxt.config and the labels from app.config; each key beside it turns a
 // domain on or changes one.
 export const backend = defineBackend({
   ...config,
+  // How many votes one idea takes from everyone together (votes.ts).
+  limits: { vote: { kind: 'token bucket', rate: 60, period: 60 * 1000 } },
   // Panels' brand: the package's own emails, sign-in codes and receipts
   // included, use the same layout. The logo is public/email-logo.png.
   brand: { ...config.brand, name: 'Panels', logo: '/email-logo.png', address: 'Panels, 1 Example Street, 10115 Berlin, Germany' },
-  auth: {
-    // The demo's addresses: `canSignIn` guards sign-in and sign-up, the
-    // invitation check and the update hook the other ways an address gets in.
-    canSignIn: async (_ctx, { email }) => admitsAddress(email) || { allowed: false, message: SANDBOX_IDENTITY_HELP },
-    workspaces: {
-      canInvite: async (_ctx, { email }) => admitsAddress(email) || { allowed: false, message: SANDBOX_IDENTITY_HELP },
-    },
-    authOptions: {
-      databaseHooks: {
-        user: {
-          update: {
-            before: async (user) => {
-              if (typeof user.email === 'string' && !admitsAddress(user.email)) throw backendError('invalid_input', { field: 'email', message: SANDBOX_IDENTITY_HELP })
-            },
-          },
-        },
-      },
-    },
-  },
   // Who may sign up. The first phase holds until an administrator picks
   // another in the console's Access tab, so Panels is open to everyone, and
-  // can be closed to invited people or a waitlist with no deploy. The demo's
-  // rule above (`canSignIn`) is asked after the phase, in each of them.
+  // can be closed to invited people or a waitlist with no deploy.
   access: { phases: ['public', 'invite-only', 'early-access'] },
   hooks: {
     // The onboarding sequence below, once an account exists. The packaged
@@ -110,8 +71,7 @@ export const backend = defineBackend({
   // The Reports tab: how to describe a reported strip, how to hide one, and
   // how to show it again when an appeal reverses the decision.
   // `files` are what a removed intimate image takes with it: the photo and
-  // the panels drawn from it, but not the demo's own, which every copy of a
-  // canned idea shows.
+  // the panels drawn from it.
   admin: {
     reports: {
       describe: async (ctx, { table, id }) => {
@@ -121,7 +81,7 @@ export const backend = defineBackend({
           title: strip.idea,
           url: routes.strip(id),
           authorId: strip.authorId,
-          files: [strip.photoId, ...(strip.cached ? [] : strip.panels.map(panel => panel.imageId))].filter(file => file !== undefined),
+          files: [strip.photoId, ...strip.panels.map(panel => panel.imageId)].filter(file => file !== undefined),
         }
       },
       hide: async (ctx, { table, id }) => {
@@ -212,7 +172,8 @@ export const backend = defineBackend({
   },
   // Moderation refuses a flagged photo (strips.ts); each image a job step
   // stores carries a signed C2PA manifest. A strip costs cents, so 5 dollars
-  // a UTC day holds a busy demo day; the sandbox refuses AI without a limit.
+  // a UTC day is room for a busy one, and a `sandbox` deployment refuses AI
+  // without a limit.
   ai: {
     moderation: { model: 'meta-llama/llama-guard-4-12b' },
     provenance: { name: 'Panels' },
@@ -227,11 +188,10 @@ export const { user, member, admin } = backend.functions
 // A finished strip can be shared by a link: a long random token in a URL
 // under routes.share (/s). Anyone with it reads the strip, without an
 // account, until the author turns the link off or leaves the workspace the
-// strip belongs to (strips.shared). The public demo shares nothing: a link
-// there would publish whatever anyone drew.
+// strip belongs to (strips.shared).
 backend.storage.shareable('strips', {
   path: routes.share,
-  canShare: async (ctx, strip) => !isDemo() && strip.authorId === ctx.user.id && strip.status === 'ready' && !strip.hidden && await isMember(ctx, strip.workspaceId, ctx.user.id),
+  canShare: async (ctx, strip) => strip.authorId === ctx.user.id && strip.status === 'ready' && !strip.hidden && await isMember(ctx, strip.workspaceId, ctx.user.id),
 })
 
 // Runs once on signup: a durable follow-up after the packaged welcome email.

@@ -39,7 +39,7 @@ You write one `backend` folder and a few pages. The package brings the rest: the
 
 ## See it finished
 
-The [demo](/docs/start/templates#try-the-demo) on this site is the same app, and so is the [Panels template](/docs/start/templates#panels). The tutorial's code is the template's code.
+[Run the playground](/docs/start/playground) to use the finished app on your own machine first. The tutorial's code is its code.
 
 The finished app also has features that the tutorial leaves out. Each is a key or a component, with a guide of its own:
 
@@ -55,7 +55,7 @@ The finished app also has features that the tutorial leaves out. Each is a key o
   Create the app and sign in. No account needed.
   :::
 
-  :::card{icon="i-pixelarticons-play" title="Try the demo" to="/docs/start/templates#try-the-demo"}
-  Use the finished app in your browser.
+  :::card{icon="i-pixelarticons-gamepad" title="Run the playground" to="/docs/start/playground"}
+  Use the finished app on your own machine.
   :::
 ::

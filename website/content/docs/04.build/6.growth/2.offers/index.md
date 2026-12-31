@@ -3,7 +3,6 @@ title: Run a promotion
 description: "Write a discount in your catalog: 20% off for three months, or a price only your early users get. Show its real terms, apply it at checkout or to someone who already subscribes, and share a link that applies it and records which campaign brought the customer."
 kind: how-to
 capability: billing
-playground: /playground/pricing
 api: /docs/reference/api/billing
 source: src/convex/billing/catalog.ts
 navigation:

@@ -13,7 +13,6 @@ const STEPS = [
   ['test'],
   ['test:types'],
   ['docs:reference:check'],
-  ['panels:sync', '--check'],
   ['test:quality'],
   ['test:security'],
 ]

@@ -3,20 +3,15 @@ title: Sign users in
 description: "Sign people in with an email code or a passkey, on the ready-made /login page or one of your own. Read the session with useAuth, and set up passkey autofill, passkey-only accounts and account recovery."
 kind: how-to
 capability: auth
-playground: /login
 api: /docs/reference/api/composables#useloginflow
 source: src/runtime/auth/composables/use-login-flow.ts
-demo: true
 navigation:
   icon: i-pixelarticons-login
 ---
 
 A person types their email address, gets a six-digit code, and is signed in. The first time, this creates their account. Then they can save a passkey, so the next sign-in takes a fingerprint and no code.
 
-The whole flow is ready at `/login`, and you write nothing to use it. Try it:
-
-::demo-sign-in
-::
+The whole flow is ready at `/login`, and you write nothing to use it. To try it before you have an app, [run the playground](/docs/start/playground).
 
 ## Read who is signed in
 

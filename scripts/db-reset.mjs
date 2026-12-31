@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Wipes the website's Convex data: the dev deployment by default, production
- * when a pull request needs it (the playground deploy rule in CONTRIBUTING.md).
+ * Wipes the playground's Convex data (templates/panels): the dev deployment
+ * by default, or with `--prod` the production one its deploy key names.
  *
  * The tables come from the schemas themselves — the app's, the backend
  * component's, and the one the Resend component ships — so a new
@@ -13,7 +13,7 @@
  * session signed with a newer one until then. So a wiped account's token goes
  * on verifying until it expires (15 minutes), and after an AUTH_SECRET
  * changed by hand, which the kept keys can't be read with, delete the
- * `jwks` rows in the Convex dashboard. The visitors' counters live in the
+ * `jwks` rows in the Convex dashboard. The writers' room's votes live in the
  * sharded counter component, whose one table is emptied the same way.
  *
  * Usage:
@@ -22,7 +22,7 @@
  *   pnpm db:reset --prod --yes backend     production — `--yes` is required
  *
  * Scopes:
- *   app      the website's own tables and the visitors' counters
+ *   app      the playground's own tables and its vote counts
  *   backend  the backend component: accounts, sessions, workspaces, agent
  *            OAuth, the billing cache, gifts, AI requests, uploads, webhook
  *            log, inbox
@@ -38,8 +38,8 @@ import { devDeployment, root } from './lib/dev-deployment.mjs'
 
 export const SCOPES = {
   app: {
-    schema: 'website/backend/schema.ts',
-    // The visitors' counters, kept by the sharded counter component.
+    schema: 'templates/panels/backend/schema.ts',
+    // The votes, kept by the sharded counter component.
     also: [{ component: 'shardedCounter', schema: 'node_modules/@convex-dev/sharded-counter/dist/component/schema.js' }],
   },
   backend: { component: 'backend', schema: 'src/convex/components/backend/schema.ts', keep: ['jwks'] },

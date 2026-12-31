@@ -13,7 +13,7 @@
  *
  * It acts on the cloud dev deployment of the root `.env.local`, or with
  * `--local` on the deployment on this machine that `pnpm try` made
- * (`website/.env.local`). Either has to be in `development`, and a live key
+ * (`templates/panels/.env.local`). Either has to be in `development`, and a live key
  * is refused. No provider reaches this machine, so `listen` hands the local
  * deployment the provider's events as they come, signed as the provider
  * signs them, until Ctrl-C. Dodo's come through its own CLI, a copy of which
@@ -59,11 +59,11 @@ const [name, command, ...rest] = process.argv.slice(2).filter(arg => arg !== '--
 const provider = Object.hasOwn(PROVIDERS, name ?? '') ? PROVIDERS[name] : undefined
 if (!provider || !['switch', 'cli', 'api', 'listen', 'store'].includes(command) || (command === 'store' && name !== 'creem') || (command === 'listen' && !(onThisMachine && (name !== 'dodo' || existsSync(rest[0] ?? ''))))) stop('Usage: provider.mjs <polar|stripe|dodo|creem> [--local] switch [--dry-run] | cli <arguments…> | api <METHOD> <path> [json] | listen (--local; for dodo, the path of its CLI too) | store [--replace] (creem)')
 
-/** Where the Convex CLI finds the deployment: the site keeps the one on this machine. */
-const home = onThisMachine ? join(root, 'website') : root
-const envFile = onThisMachine ? 'website/.env.local' : '.env.local'
+/** Where the Convex CLI finds the deployment: the playground keeps the one on this machine. */
+const home = onThisMachine ? join(root, 'templates/panels') : root
+const envFile = onThisMachine ? 'templates/panels/.env.local' : '.env.local'
 const local = readEnv(envFile)
-if (!(onThisMachine ? /^(?:local|anonymous):/ : /^dev:/).test(local.CONVEX_DEPLOYMENT ?? '')) stop(onThisMachine ? 'website/.env.local names no deployment on this machine: run `pnpm try` once.' : 'The root .env.local names no cloud dev deployment (CONVEX_DEPLOYMENT=dev:…).')
+if (!(onThisMachine ? /^(?:local|anonymous):/ : /^dev:/).test(local.CONVEX_DEPLOYMENT ?? '')) stop(onThisMachine ? 'templates/panels/.env.local names no deployment on this machine: run `pnpm try` once.' : 'The root .env.local names no cloud dev deployment (CONVEX_DEPLOYMENT=dev:…).')
 const override = OVERRIDES.find(key => key.includes('KEY') || key.includes('TOKEN') || key.includes('SELF_HOSTED') ? local[key] : false)
 if (override) stop(`${envFile} holds ${override}, which the Convex CLI would follow to another deployment. Remove it first.`)
 

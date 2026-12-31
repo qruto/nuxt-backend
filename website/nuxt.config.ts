@@ -1,14 +1,12 @@
 import { fileURLToPath } from 'node:url'
 import Sonda from 'sonda/nuxt'
 import { AGENT_SKILLS, CORE_SKILL } from '../src/guidance/skills'
+import { BACKEND_PAGE_DEFS } from '../src/pages'
 import { readDocsPages } from './modules/docs-pages'
 import { AGENT_LINKS, LLMS_DETAILS, llmsSections, SITEMAP_LABELS, skillsAddCommand } from './shared/agent-surfaces'
 import { ASSISTANT_API_PATH, ASSISTANT_RATE_LIMIT, assistantEnabled, assistantFaqQuestions } from './shared/assistant'
 import { DOCS_MCP_CARD, DOCS_MCP_NAME, DOCS_MCP_PAGE, DOCS_MCP_PATH, DOCS_MCP_RATE_LIMIT, DOCS_MCP_ROUTE, docsMcpUrl, MCP_SERVER_CARD_PATH } from './shared/docs-mcp'
 import { DOCS_VERSION } from './shared/docs-version'
-import { routes } from './backend/routes'
-import { MODULE_PAGES, ROOT_MODULE_PATHS } from './shared/module-pages'
-import { isPlaygroundPath, mountPanelsPages, PANELS_BASE } from './shared/panels'
 import { REPOSITORY } from './shared/page-keys'
 import { SITE } from './shared/site'
 import { THEME_COLOR } from './shared/theme-color'
@@ -40,11 +38,11 @@ const siteUrl = process.env.NUXT_SITE_URL || SITE.url
 // homepage repeat it, and test/docs/homepage.test.ts keeps them equal.
 const siteDescription = SITE.description
 
-// The whole site — product homepage, docs, and the playground — is one Nuxt
-// app. Docus (extended as a layer) provides the docs theme, Nuxt Content,
-// search, and SEO; `nuxt-backend` powers the live demos and the playground,
-// which is Panels, the app the tutorial builds, copied from templates/panels
-// (scripts/sync-panels.mjs) and mounted under /playground (shared/panels.ts).
+// The whole site, the product homepage and the docs, is one Nuxt app. Docus
+// (extended as a layer) provides the docs theme, Nuxt Content, search and SEO.
+// It has no Convex backend: `nuxt-backend` is here for its security headers
+// and its error reports. The playground is an app people run on their own
+// machine (templates/panels, /docs/start/playground).
 export default defineNuxtConfig({
   extends: ['docus'],
   modules: [
@@ -54,7 +52,8 @@ export default defineNuxtConfig({
     // setup: unlisted, it never reads the site's fonts and sets every social
     // card in its bundled Inter.
     '@nuxt/fonts',
-    // Error reports come through its monitoring capability, as in any app: it
+    // The security headers below are its nuxt-security's, and error reports
+    // come through its monitoring capability, as in any app: it
     // wires @sentry/nuxt (a dependency here) once a build sees a DSN, the
     // `NEXT_PUBLIC_SENTRY_DSN` Sentry's Vercel integration sets, or MONITORING_DSN.
     'nuxt-backend',
@@ -75,7 +74,7 @@ export default defineNuxtConfig({
     },
   ],
   // The maintainer's tools, in `nuxt dev` alone: the parts gallery at
-  // /__parts (design.md §Parts) and the try kit's review notes. A build, and
+  // /__parts (design.md §Parts). A build, and
   // `nuxt prepare`, run as production and never read the layer.
   $development: {
     extends: ['./dev'],
@@ -198,24 +197,6 @@ export default defineNuxtConfig({
     // The homepage's own card, the landing plate: the rule above would
     // otherwise draw it on the docs plate whatever Docus's template asks.
     '/': { ogImage: { component: 'Landing' } },
-    // The product homepage and docs prerender to static HTML. The playground
-    // (Panels and the module's pages) and login are interactive pages backed
-    // by live Convex queries — render them at runtime (SSR) instead.
-    // Prerendering them would crawl live pages that open Convex WebSockets,
-    // which keep `nuxt build` from exiting. They are the running app, not
-    // docs: no search engine indexes them, no sitemap lists them, and they get
-    // no OG image, as nothing about a signed-in session is worth rendering
-    // into a social card, and each one would cost a render.
-    [PANELS_BASE]: { prerender: false, ogImage: false, robots: false, sitemap: false },
-    [`${PANELS_BASE}/**`]: { prerender: false, ogImage: false, robots: false, sitemap: false },
-    '/login': { prerender: false, ogImage: false, robots: false, sitemap: false },
-    // The playground tour Panels replaced: its feature pages go to the
-    // playground, and the module's pages from their old group to where they
-    // mount now.
-    [`${PANELS_BASE}/client/**`]: { redirect: PANELS_BASE },
-    [`${PANELS_BASE}/platform/**`]: { redirect: PANELS_BASE },
-    [`${PANELS_BASE}/saas/**`]: { redirect: PANELS_BASE },
-    [`${PANELS_BASE}/vanilla/**`]: { redirect: `${PANELS_BASE}/**` },
     // The only rate-limited surface (see `security` below for why it is not
     // global). `/api/**` is one API call per request, so a per-minute budget
     // means what it says; declaring `security` here also gives these routes
@@ -275,36 +256,6 @@ export default defineNuxtConfig({
   experimental: { viewTransition: true },
   compatibilityDate: '2026-10-14',
   telemetry: false,
-  // The playground is Panels in its own shell (layouts/panels.vue, the
-  // template's default layout), not the Docus docs chrome: the layout and the
-  // hidden Docus header and footer are set here for every playground route,
-  // so the synced pages stay the template's bytes. `/login` is not one: a
-  // standalone full-screen page that opts out of layouts (login.vue).
-  hooks: {
-    // Panels' pages under /playground. Registered here, before any module's
-    // hook, so the module finds Panels' welcome at its welcome path when it
-    // mounts its pages, and its admin console adopts Panels' Demo tab.
-    'pages:extend'(pages) {
-      mountPanelsPages(pages, fileURLToPath(new URL('./pages', import.meta.url)))
-    },
-    // After every module has added its pages, so the module's pages under
-    // /playground get the shell too.
-    'pages:resolved'(pages) {
-      // `/playground/offline` is the standalone page a build without a
-      // deployment redirects to (middleware/playground-offline.global.ts);
-      // like /login it opts out of layouts itself.
-      const walk = (list: typeof pages, parent = '') => {
-        for (const page of list) {
-          const path = page.path.startsWith('/') ? page.path : `${parent}/${page.path}`
-          if (isPlaygroundPath(path) && path !== `${PANELS_BASE}/offline`) {
-            page.meta = { ...page.meta, layout: 'panels', header: false, footer: false }
-          }
-          if (page.children?.length) walk(page.children, path)
-        }
-      }
-      walk(pages)
-    },
-  },
   // What agents find on the site (nuxt-agent-discovery, which Docus
   // registers); shared/agent-surfaces.ts says what each document holds, and
   // /docs/start/agents/docs-for-agents lists them for people.
@@ -315,10 +266,6 @@ export default defineNuxtConfig({
     // folder at /.well-known/skills, so
     // `npx skills add https://nuxt-backend.dev` lists them too.
     skills: { dir: '../skills' },
-    // The playground (Panels and the module's pages) and /login are the
-    // running app, not docs: no Markdown twin, no entry in sitemap.md or llms.txt, and an agent that
-    // asks for one gets the page itself rather than a Markdown 404.
-    excludePrefixes: { extend: [PANELS_BASE, ...ROOT_MODULE_PATHS] },
     // llms.txt's preamble: the version line, when to use the package and
     // when not, and how an agent should work.
     llms: { details: LLMS_DETAILS },
@@ -345,12 +292,9 @@ export default defineNuxtConfig({
       links: AGENT_LINKS,
     },
   },
+  // None of the module's pages: nobody signs in here (modules/no-backend-client.ts).
   backend: {
-    // The module's pages in the playground beside Panels (shared/module-pages.ts),
-    // Panels' welcome among them, at routes.welcome.
-    pages: MODULE_PAGES,
-    // After sign-in, people land on their strips, as in the template.
-    redirects: { afterSignIn: routes.strips },
+    pages: Object.fromEntries(BACKEND_PAGE_DEFS.map(({ key }) => [key, false])),
   },
   // The error-reporting SDK's module, which the monitoring capability installs
   // once a build sees a DSN (above), with the options sdkBuildOptions says.
@@ -478,10 +422,8 @@ export default defineNuxtConfig({
   // queried by path, because a query comes back in path order, and
   // llms-full.txt follows these links: it reads as the docs do. The
   // generated API reference is left out of both: the Reference section names
-  // its index in prose, and /sitemap.md lists it. The playground, the skills
-  // and the notes are what the content can't know about; /playground is
-  // excluded from agent discovery, so its link stays the page and
-  // llms-full.txt skips it.
+  // its index in prose, and /sitemap.md lists it. The skills and the notes
+  // are what the content can't know about.
   llms: {
     domain: siteUrl,
     title: 'Nuxt backend',
@@ -492,20 +434,6 @@ export default defineNuxtConfig({
     },
     sections: [
       ...llmsSections(readDocsPages(fileURLToPath(new URL('./content', import.meta.url))), siteUrl),
-      {
-        title: 'Live playground',
-        description:
-          'Panels, the app the tutorial builds, running on the package for people: sign in with a one-time code or a '
-          + 'passkey, then turn an idea into a comic strip against a real Convex deployment in sandbox mode. It is an '
-          + 'app, not documentation, so it has no Markdown twin.',
-        links: [
-          {
-            title: 'Playground',
-            description: 'The tutorial\'s app, live, behind a sign-in.',
-            href: `${siteUrl}${PANELS_BASE}`,
-          },
-        ],
-      },
       {
         title: 'Agent skills',
         description:
@@ -584,7 +512,7 @@ export default defineNuxtConfig({
     // asset graph can spend is not a rate limit, it is an outage.
     //
     // Limiting therefore lives on the routes where a request is a request:
-    // `/api/**` below, which covers the auth proxy and the agent surface.
+    // `/api/**` above, which covers the agent surface.
     // Documents and static assets are unlimited here and belong behind the
     // CDN/edge in front of the deploy.
     rateLimiter: false,

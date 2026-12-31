@@ -8,7 +8,7 @@ import { backendVitest } from './src/runtime/test-utils/vitest.ts'
 const nuxtImportsTestAlias = fileURLToPath(new URL('./test/helpers/nuxt-imports.ts', import.meta.url))
 // `nuxt/server` for the server runtime the unit tests run: the real one needs a built server.
 const nuxtServerTestAlias = fileURLToPath(new URL('./test/helpers/nuxt-server.ts', import.meta.url))
-// The website's `~~/shared`, for the website modules a unit test runs (its offline middleware).
+// The website's `~~/shared`, for the website modules a unit test runs.
 const websiteSharedAlias = fileURLToPath(new URL('./website/shared', import.meta.url))
 /** The authorization probes: in the `security` project, out of `convex-component`. */
 const SECURITY_PROBES = ['test/convex-component/authorization-probes.test.ts']
@@ -91,9 +91,9 @@ export default defineConfig({
         },
       },
       {
-        // One tsconfig for every file: the playground guards test runs the
-        // website's functions, and website/tsconfig.json extends a .nuxt/ that
-        // only exists after `nuxt prepare website`, which this job skips.
+        // One tsconfig for every file: the Panels tests run the template's
+        // functions, and its tsconfig.json extends a .nuxt/ that only exists
+        // after `nuxt prepare templates/panels`, which this job skips.
         tsconfig: 'tsconfig.convex.json',
         // The authorization probes run the scaffold's own backend files, on
         // the build; the aliases answer the tests' own imports.

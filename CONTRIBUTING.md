@@ -61,23 +61,25 @@ pnpm test
 pnpm build
 ```
 
-The `website/` directory is a full Nuxt app (product homepage · docs · interactive playground) wired to the local package. Start it with:
+Two apps run on the local package: `website/` (the homepage and the docs) and the playground, `templates/panels/`. Start both with:
 
 ```bash
 pnpm dev
 ```
 
-Both serve through [portless](https://portless.sh): `pnpm dev` publishes the app
-at `https://nuxt-backend.localhost`, and `pnpm dev:lan` runs the same stack with
-the proxy in LAN mode, advertising `https://nuxt-backend.local` over mDNS so
+They serve through [portless](https://portless.sh): the docs at
+`https://nuxt-backend.localhost`, the playground at `https://panels.localhost`. The playground
+runs on the deployment the root `.env.local` names, and the docs need none:
+`pnpm dev:website` serves them alone. And `pnpm dev:lan` runs the same stack with
+the proxy in LAN mode, advertising `https://nuxt-backend.local` and `https://panels.local` over mDNS so
 phones and other devices on the same network can open it. Auth trusts one
 browser origin, `SITE_URL`, so for sign-in from a device set it to the LAN
 origin on the deployment (a `development` `BACKEND_ENVIRONMENT` keeps
-`https://nuxt-backend.localhost` signing in on this machine too), or use
+`https://panels.localhost` signing in on this machine too), or use
 `pnpm try --lan`, which does both on a local deployment:
 
 ```bash
-npx convex env set SITE_URL https://nuxt-backend.local
+npx convex env set SITE_URL https://panels.local
 ```
 
 Devices also need the portless CA trusted (or they'll see a certificate
@@ -86,24 +88,24 @@ warning); `portless trust` covers this machine only, and
 has the steps for iOS and Android. A running proxy keeps its mode (LAN or not):
 `portless proxy stop` before switching between `pnpm dev` and `pnpm dev:lan`.
 
-**Try everything on the providers' sandboxes.** `pnpm try` runs the whole site on a
+**Try everything on the providers' sandboxes.** `pnpm try` runs the playground on a
 local Convex deployment with every provider in its test mode (Polar's sandbox,
-Resend's test addresses), seeds a persona per kind of account, and serves at `https://nuxt-backend.localhost`; the
+Resend's test addresses), loads its sample data, and serves at `https://panels.localhost`; the
 [Try Everything](#try-everything)
 section below is its checklist, one row per playground page.
 
 ```bash
-pnpm try                # https://nuxt-backend.localhost
-pnpm try --lan          # https://nuxt-backend.local, for a phone on this network
+pnpm try                # https://panels.localhost
+pnpm try --lan          # https://panels.local, for a phone on this network
 pnpm try --tailscale    # this machine's tailnet name, trusted certificates (real iOS passkeys)
-pnpm try:reset          # empty the local deployment and seed the personas again
+pnpm try:reset          # empty the local deployment and load the sample data again
 pnpm try:notes          # the review notes left with N, as Markdown by page
 pnpm try:starter        # the packed package in a fresh templates/starter, at https://starter.localhost
 ```
 
 - **Two env files.** `pnpm dev` uses the deployment the root `.env.local` names,
-  which may be a cloud one. The try kit uses the one `website/.env.local` names,
-  the file the Convex CLI writes in `website/` (the component codegen uses it
+  which may be a cloud one. The try kit uses the one `templates/panels/.env.local`
+  names, the file the Convex CLI writes there (the component codegen uses it
   too): a local deployment only, provisioned with no account when there is none.
   It refuses a cloud or self-hosted deployment, a deploy key, and another
   checkout's local deployment holding the same ports.
@@ -113,19 +115,15 @@ pnpm try:starter        # the packed package in a fresh templates/starter, at ht
   Resend key) and the catalog synced to Polar's sandbox, email in test mode. When that file's
   `BILLING_PROVIDER` names another provider, its key stays out of Polar: the token is
   `POLAR_ACCESS_TOKEN` in the root `.env.sandbox`. It proxies the
-  deployment's two URLs beside the app (`https://api.nuxt-backend.localhost`,
-  `https://site.nuxt-backend.localhost`) and removes the proxies when it stops.
-- **Personas** come from the seed registry, `scripts/try/personas.mjs` and
-  `scripts/try/seeds.mjs`: an account and its workspace through the website's
-  `personas:*` functions (refused on any deployment that is not local: a
-  loopback URL with the `TRY_KIT_LOCAL` marker the kit sets), and the free
-  plan through the package's own start. Anything that costs a payment (a paid
-  plan, a pack, a gift) is bought once at Polar's sandbox checkout with the test
-  card: the kit lists which persona needs which purchase.
-  A feature that needs someone new adds a persona and the seed step for its
-  fields, and a row to the guide; `test/unit/try-personas.test.ts` and
-  `test/docs/try-guide.test.ts` fail until both are there.
-- **Review notes** are dev-only: `website/dev/modules/try-kit` adds the overlay
+  deployment's two URLs beside the app (`https://api.panels.localhost`,
+  `https://site.panels.localhost`) and removes the proxies when it stops.
+- **The people** are the template's own sample data, `templates/panels/backend/samplePeople.ts`, loaded by
+  `backend/sample.ts` as `npm run sample` does for a reader. It is refused anywhere but on a local
+  deployment. Anything that costs a payment (a paid plan, a pack, a gift) is bought once at Polar's
+  sandbox checkout with the test card: the kit lists who needs which purchase.
+  A feature that needs someone new adds a person there, and a row to the guide;
+  `test/docs/try-guide.test.ts` fails until both are there.
+- **Review notes** are dev-only: `scripts/try/layer/modules/try-kit` adds the overlay
   (press N) and its endpoint to `nuxt dev` alone, writing
   `.review/notes.jsonl`, which git ignores.
 - `PORTLESS=0 pnpm try` serves on `http://localhost:3000` with no proxy, and
@@ -144,7 +142,7 @@ other browser origin).
 `npx nuxt-backend`: the repository root has no `node_modules/.bin/nuxt-backend`, so `npx` fetches
 the published package from npm instead of running your checkout.
 
-**Re-linking the dev deployment.** The website's Convex dev deployment is the `CONVEX_DEPLOYMENT` in
+**Re-linking the dev deployment.** The playground's Convex dev deployment is the `CONVEX_DEPLOYMENT` in
 the root `.env.local`. If the Convex CLI answers "You don't have access to the selected project",
 you are signed in as a different Convex account: `npx convex logout`, then `npx convex dev` and
 sign in as the account that owns the project — or `npx convex dev --configure existing` to pick
@@ -156,32 +154,25 @@ one. When the deployment changes, check the URLs pinned in `.env.local` (`CONVEX
 production. Prefix the one command that needs it (`CONVEX_DEPLOY_KEY=… npx convex env set …`).
 `pnpm db:reset` drops a key exported in the shell before calling Convex, and
 stops when `.env.local` holds one (remove it by hand). Only `db:reset --prod` keeps the shell's
-key, for the deploy rule below. `env push --prod` / `doctor --prod` refuse a dev or preview key.
+key, for a production deployment of your own. `env push --prod` / `doctor --prod` refuse a dev or preview key.
 
 **Resetting data.** `pnpm db:reset` empties the dev deployment. It reads every table from the
 schemas themselves and clears each one with an empty `convex import --replace`. Pass scopes to
 narrow it:
 
-- `app`: the website's tables and counters.
+- `app`: the playground's tables and vote counts.
 - `backend`: the backend component (accounts, sessions, workspaces, the billing cache, gifts, uploads), but
   not the keys that sign sessions: Convex reads them every five minutes or so, and refuses sessions signed with newer ones until then.
   After you change `AUTH_SECRET` by hand the kept keys can't be read: delete the rows of the `jwks` table in the
   Convex dashboard.
 - `email`: the email provider's component.
 
-For example, `pnpm db:reset backend email`. There is no demo data to load again: for an app
-with its personas seeded, use the try kit, whose `pnpm try:reset` empties its local deployment
-and seeds them again.
+For example, `pnpm db:reset backend email`. The sample data loads on a local deployment
+only: `pnpm try:reset` empties that one and loads it again.
 
-**The playground deploy rule.** nuxt-backend.dev is deployed by hand
+**The deploy rule.** nuxt-backend.dev is deployed by hand
 ([website/README.md](./website/README.md#what-deploys)), and one deploy ships everything merged to
-`main` since the last, so every pull request must leave production working:
-
-- **Schema changes are additive** (new tables, optional fields), or the pull request names the
-  reset it needs, and the maintainer runs it on production just before deploying:
-  `pnpm db:reset --prod --yes <scopes>`. Without `--yes` it only lists what it would empty.
-- **New environment variables** are optional or derived from `AUTH_SECRET`, and are set on
-  production before the deploy.
+`main` since the last. The site has no backend, so a deploy touches no data.
 
 ### The DevTools panel
 
@@ -234,7 +225,7 @@ devtools-client-app/  # Nuxt DevTools panel app (served in the DevTools iframe)
 templates/            # `create nuxt` templates: standalone apps of the published package
 examples/             # Standalone apps of the published package — outside the pnpm workspace
 test/                 # Vitest unit, Convex component, Nuxt and end-to-end tests
-website/              # Nuxt app: product homepage · docs (Docus) · interactive playground
+website/              # Nuxt app: product homepage · docs (Docus)
 ```
 
 A test imports a public entry's source as `nuxt-backend/<subpath>` and a module many tests share
@@ -255,15 +246,11 @@ the *published* package, not `src/`). Each has a job beyond being documentation:
   link on every pull request: `preview.yml` hands it to pkg.pr.new as `--template` with the
   PR's package build wired in.
 - **[`templates/panels/`](./templates/panels)** — the app the tutorial builds, and the
-  site's playground: nuxt-backend.dev serves it under `/playground`. **Edit Panels in
-  `templates/panels/`, then run `pnpm panels:sync`**: `scripts/sync-panels.mjs` copies
-  `app/` to the site's root and `backend/` to `website/backend/` byte for byte (the layout
-  becomes `layouts/panels.vue`, the landing `pages/playground/index.vue`, and the site's
-  `backend/routes.ts` says `base = '/playground'`; the script's header lists every other
-  difference). The site's own files (its config, its docs pages, the docs demos' counter, the
-  writers' room, codegen) are the script's `OWNED`. CI runs
-  `node scripts/sync-panels.mjs --check`, and `test/unit/panels-sync.test.ts` pins the mount,
-  the catalog and the dependencies.
+  playground: a reader runs it on their own machine, with sample data and their own test accounts
+  ([Run the playground](https://nuxt-backend.dev/docs/start/playground)). `pnpm dev` and `pnpm try`
+  run it on this checkout: `scripts/link-panels.mjs` links the package and its dependencies into the
+  template's `node_modules`, which git ignores. Its `backend/billing.generated.ts` ships without
+  product ids: `billing sync` writes yours there, so leave that file out of a commit.
 - **[`examples/advanced/`](./examples/advanced)** — every customization seam at once (local
   component install, custom pages, overridden auth).
 
@@ -371,13 +358,13 @@ pull request and then fail the whole-repository run on `main`. Touch a file, own
 The other gates: ESLint (`pnpm lint`), both type checks (`pnpm test:types:lib` — the Nuxt
 module and the Convex code have separate tsconfigs), the manifest ranges
 (`pnpm check:manifest`: no peer range wider than what the dependency itself accepts), the test
-suite (`pnpm test`), the two drift checks — the Panels copy (`pnpm panels:sync --check`) and the API
+suite (`pnpm test`), the drift check — the API
 reference (`pnpm docs:reference:check`) must produce no diff — and the package shape (`pnpm check:tarball` after `pnpm pack`: [publint](https://publint.dev),
 [arethetypeswrong](https://arethetypeswrong.github.io), the content rules and the
 phantom-dependency walk in `scripts/check-tarball.mjs`), and the size budgets below.
 
 `pnpm gate` runs the local set in one go, in the order a pull request needs it: `pnpm generate`,
-lint, the test suite, both type checks, the two drift checks and both fallow runs. It stops at the
+lint, the test suite, both type checks, the drift check and both fallow runs. It stops at the
 first failure and prints each step's time at the end.
 
 `pnpm lint` runs one worker and keeps a cache in `node_modules/.cache/eslint/`. ESLint builds a type-aware TypeScript program of the whole repository per worker, so a run with one worker per core took 16 to 20 GB, and two at once filled a laptop's swap. The cache is keyed on each file's own content: when only a file it imports changed, a type-aware result can be stale. CI runs `pnpm lint:ci`, uncached, with a worker per core.
@@ -393,7 +380,7 @@ pages to a whole one), except the suppressions', whose ceiling is their count:
 | `tarball` | Every file the packed tarball carries, in bytes and files | `pnpm check:tarball` | fails |
 | `install` | What installing the tarball adds to an empty project, in bytes and files: the package and every dependency it brings, peers left out | `pnpm check:budgets` | warns on a pull request, fails on `main` and in the weekly run |
 | `starter` | The JavaScript every page of `templates/starter` loads before it runs (the client entry and the chunks it imports statically), gzipped bytes, built against the tarball | `pnpm check:budgets` | as `install` |
-| `website` | The docs site's heaviest initial JavaScript per page type (the home page, a docs page, a docs page with a demo) and what a demo loads once it starts, gzipped bytes, in the shape nuxt-backend.dev serves | `scripts/check-website-bundle.mjs`, after `nuxt build website` (CI's `website` job) | fails |
+| `website` | The docs site's heaviest initial JavaScript per page type (the home page, a docs page), gzipped bytes, in the shape nuxt-backend.dev serves | `scripts/check-website-bundle.mjs`, after `nuxt build website` (CI's `website` job) | fails |
 | `docs` | Pages and words per docs tab, the reference included | `test/docs/budgets.test.ts` (the docs contract) | fails |
 | `security-sink` | The `fallow-ignore-… security-sinks` suppressions in the code: a ceiling at the count, so it only goes down | `test/docs/budgets.test.ts` | fails, and fails too when the count drops below the ceiling, until `budgets:update` lowers it |
 
@@ -506,12 +493,12 @@ They mirror CI, split by how often each check can afford to run:
 
 | Hook | Runs | Mirrors | Cost |
 |---|---|---|---|
-| [`pre-commit`](./.githooks/pre-commit) | `fallow audit` on the branch's changed files, ESLint on the staged files, Panels drift, the skills mirror | `static` | ~8s |
+| [`pre-commit`](./.githooks/pre-commit) | `fallow audit` on the branch's changed files, ESLint on the staged files, the skills mirror | `static` | ~8s |
 | [`commit-msg`](./.githooks/commit-msg) | `commitlint` | `static` (commit messages) | instant |
 | [`pre-push`](./.githooks/pre-push) | `test:quality`, `test:security`, `check:manifest`, `pnpm generate` drift, `test:docs` | `static` (quality, security, manifest, generated files, docs contract) | ~1 min |
 
 `pre-commit` stays cheap enough to run on every commit: fallow looks only at what the branch
-changed, ESLint only at what the commit stages, and the Panels copy is a file comparison.
+changed, ESLint only at what the commit stages.
 `pre-push` runs once per push: the whole-project checks a scoped commit hook cannot see, the
 generated files (compared with the tree as it was, so uncommitted work of your own does not fail
 it) and the docs contract. The test suite and the type checks stay in CI, which runs them on every
@@ -577,7 +564,7 @@ the unit of the release plan that closes the gap:
 
 - `status: planned` and `plannedBy: <UNIT>`: the feature is not built yet. The page gets an
   unlit Planned chip and a callout first in its body ("Arrives in 0.8.0: described here so you
-  can see the whole package, and not in the playground yet").
+  can see the whole package").
 - `status: changing` and `changedBy: <UNIT>`: the feature is built, and the page shows its API
   as the release reshapes it (renamed, simplified, moved). The page gets an amber Changing chip
   and a callout ("Describes the 0.8.0 API. The code still has the previous one until RENAME
@@ -600,7 +587,7 @@ header says `Status: planned` or `Status: changing`, and the page's `llms.txt` d
 opens with its marker (`website/shared/planned.ts` holds the wording). Write the page as the
 release will ship it, with the names its unit's spec gives; where the spec leaves a name open,
 describe the capability and say the name lands with the unit. A planned page gets no
-`playground`, `api` or `source` key: they lead into code that does not exist yet. The pins
+`api` or `source` key: they lead into code that does not exist yet. The pins
 that hold a page to the code (real names, published subpaths, the experimental chip) skip both
 kinds of page; the rest of the contract applies. When the unit lands, it makes the code match
 the page and drops both fields, and the page joins the pins. A page that shows a built part and
@@ -621,30 +608,11 @@ code keys on a planned page, and a map in step with the frontmatter. A changing 
 documents a feature names its `capability` too; a concept gets none and stays off the map. The
 tutorial's parts name `tools`, since they are planned.
 
-The page header's keys come from three more fields, each optional: `playground` (the playground
-route that shows the feature running: **Try live**), `api` (its generated reference page) and
-`source` (the repository path of its code). `related` lists the routes the aside offers next. A
-page whose body holds a live demo block (`::demo-sign-in`, `::demo-counter`, `::demo-connection`)
-sets `demo: true`: it is where the backend client may load, and nowhere else in the docs does. The
+The page header's keys come from two more fields, each optional: `api` (its generated reference page)
+and `source` (the repository path of its code). `related` lists the routes the aside offers next. The
 aside's last-updated date comes from git at build time; no page writes it.
 [`test/docs/page-header.test.ts`](./test/docs/page-header.test.ts) holds each of these to a real
 target.
-
-**A live demo** runs a piece of the package on the page, against the site's deployment. A
-`::demo-x` block is `website/components/DemoX.vue`: a `<DemoBlock>` with a `title`, the `api` it
-shows, its `playground` page and an `#about` line, around `<LazyDemoXLive />`, the part that
-calls the backend (`DemoXLive.vue`, built from the parts like a playground page). The live part
-renders only once the backend client has loaded: when the block scrolls into view, or, with
-`load="click"`, when the reader presses its start key. Use that for a demo that shows nothing until
-the reader acts, such as signing in; a demo that shows something live by itself (a counter, a
-connection) loads when seen. Locally the demos run against the deployment in `.env.local`.
-Three checks hold a demo to this: `test/docs/page-header.test.ts` (the block sits on a
-`demo: true` page, and its live part is lazy and inside the deferred slot),
-`test/docs/live-demos.test.ts` (the frame and its loading), and `scripts/check-website-bundle.mjs`
-on the build (the pages with a live block are exactly the `demo: true` ones, and what a demo loads
-once it starts stays under `DEMO_CEILING`). A live part that acts, as signing in does, gets a test
-of its own in a DOM, keyboard included: `test/docs/sign-in-demo.test.ts` runs the real
-`useLoginFlow()` over a stand-in session.
 
 [`test/docs/page-contract.test.ts`](./test/docs/page-contract.test.ts) holds every page to the
 contract:
@@ -669,7 +637,7 @@ The components in use are Docus's, written in MDC syntax — keep to these rathe
 adding new ones: `::note`, `::tip` and `::warning` for callouts; `::field-group` with
 `:::field{name="…" type="…"}` children for options and parameters (the docs contract reads the
 field group on the configuration page); `::code-group` for one snippet under several package
-managers or files. A link into the live playground is the page's `playground` field, not a block. Links
+managers or files. Links
 between pages are root-relative routes (`/docs/build/auth/sign-in`), not paths on disk: the docs
 build fails on a broken one, `test/docs/docs-structure.test.ts` fails on a link to a redirect
 source, and the weekly link check covers the external URLs. Moving a page means a row in the
@@ -761,7 +729,7 @@ the component's `migrations.ts`, which the command runs on each deployment once.
 
 ## Try Everything
 
-`pnpm try` serves the docs and Panels on a local deployment, with every provider in its test mode, and seeds a persona for each kind of account. This section is its review checklist: each row is a page, what to do there, who to sign in as, and what should happen. [Development Setup](#development-setup) says which env files and URLs the kit uses.
+`pnpm try` serves the playground (`templates/panels`) on this checkout and a local deployment, with every provider in its test mode, and loads the sample data. A reader gets the same app from [Run the playground](https://nuxt-backend.dev/docs/start/playground). This section is the review checklist: each row is a page, what to do there, who to sign in as, and what should happen. [Development Setup](#development-setup) says which env files and URLs the kit uses.
 
 ### Start it
 
@@ -771,18 +739,18 @@ From a clone of the repository:
 pnpm try
 ```
 
-1. It reuses the website's local deployment (the one `website/.env.local` names) or provisions one with no account. It never touches a cloud deployment: `pnpm dev` keeps using the one the root `.env.local` names.
+1. It links this checkout into the template, and reuses its local deployment (the one `templates/panels/.env.local` names) or provisions one with no account. It never touches a cloud deployment: `pnpm dev` keeps using the one the root `.env.local` names.
 2. It pushes the deployment's env: `SITE_URL` set to the origin the app is served at, a generated `AUTH_SECRET`, and `BACKEND_ENVIRONMENT=development`, so any `https://*.localhost` origin of this machine signs in too and codes print in the terminal.
 3. It forwards the sandbox keys in the root `.env.local`, a Polar sandbox token (`BILLING_ACCESS_TOKEN`), a Resend key and an AI gateway key, and syncs the catalog to Polar's sandbox ([Develop on real sandboxes](https://nuxt-backend.dev/docs/test/sandboxes)). Without them, billing, email and AI read `missing`, and the rows that need a checkout or an email show empty states. The free plan with its 30 credits starts without a billing key, and prepared models stand in for the real ones ([Draw without a key](#draw-without-a-key)). When `pnpm dev` sells through another provider (`BILLING_PROVIDER` in that file), the kit takes Polar's token from `POLAR_ACCESS_TOKEN` in the root `.env.sandbox`.
-4. It serves the app at `https://nuxt-backend.localhost` through [portless](https://portless.sh), and the deployment's own URLs beside it (`https://api.nuxt-backend.localhost`, `https://site.nuxt-backend.localhost`), so a phone can reach them and no browser sees mixed content.
-5. It runs `convex dev`, seeds the personas and their strips, queues Panels' canned ideas to be drawn when the root `.env.local` holds an AI gateway key (`AI_GATEWAY_API_KEY`), and starts the docs and the playground.
+4. It serves the app at `https://panels.localhost` through [portless](https://portless.sh), and the deployment's own URLs beside it (`https://api.panels.localhost`, `https://site.panels.localhost`), so a phone can reach them and no browser sees mixed content.
+5. It runs `convex dev`, loads the sample data (`npm run sample` in the template), and starts the app. For the docs beside it, run `pnpm dev:website`.
 
 Ctrl-C stops everything it started. `pnpm try --name <name>` serves under another name, beside another checkout, and `PORTLESS=0 pnpm try` serves on `http://localhost:3000` with no proxy.
 
 #### On a phone
 
 ```bash
-pnpm try --lan        # https://nuxt-backend.local, for devices on this network
+pnpm try --lan        # https://panels.local, for devices on this network
 pnpm try --tailscale  # this machine's tailnet name, with trusted certificates
 ```
 
@@ -790,7 +758,7 @@ Each origin gets its own `SITE_URL`, since auth trusts that one origin. A portle
 
 #### Leave review notes
 
-On any page of the playground or the docs, press **N** (or the **Note** key in the corner, then click an element) to write a note about the element under the pointer. Each note keeps the page, a selector for the element, the start of its text and the viewport, in `.review/notes.jsonl` at the repository root, which git ignores. The overlay and its endpoint exist only in `nuxt dev`: a production build carries neither.
+On any page, press **N** (or the **Note** key in the corner, then click an element) to write a note about the element under the pointer. Each note keeps the page, a selector for the element, the start of its text and the viewport, in `.review/notes.jsonl` at the repository root, which git ignores. The overlay and its endpoint exist only in `nuxt dev`: a production build carries neither.
 
 ```bash
 pnpm try:notes                 # the notes as Markdown, by page
@@ -803,7 +771,7 @@ pnpm try:notes --out notes.md  # written to a file
 pnpm try:reset
 ```
 
-It empties every table of the local deployment but the session signing keys, and seeds the personas and their strips again, beside a running `pnpm try` or on its own. It queues no canned idea: draw them from the admin console's Demo tab. Polar's sandbox keeps its customers and orders: archive them in its dashboard for a clean slate.
+It empties every table of the local deployment but the session signing keys, and loads the sample data again, beside a running `pnpm try` or on its own. Polar's sandbox keeps its customers and orders: archive them in its dashboard for a clean slate.
 
 #### The starter, as a new user gets it
 
@@ -815,173 +783,163 @@ It packs the package, installs the tarball into a fresh copy of `templates/start
 
 A local deployment gets no webhooks from Polar or Resend, so the rows that wait on one (a renewal, a delivery status) need a cloud dev deployment or a tunnel.
 
-### Personas
+### Who to sign in as
 
-One click signs in as the owner, the member or the admin: the **Sign in as** key in the corner of every page, open on the sign-in page. It is the ordinary sign-in by code with the code read for you, from the local deployment's log, so the kit offers it only where it serves this machine alone: not with `--lan` or `--tailscale`.
+One click signs in as Olive, Milo or Ada: the **Sign in as** key in the corner of every page, open on the sign-in page. It is the ordinary sign-in by code with the code read for you, from the local deployment's log, so the kit offers it only where it serves this machine alone: not with `--lan` or `--tailscale`.
 
-Everyone signs in with a sign-in code too: type the address on the sign-in page, and the code prints in the `pnpm try` terminal, where a `development` deployment echoes every code. Every workspace starts on Panels' free plan, through the package's own start, with or without a billing key.
+Everyone signs in with a sign-in code too: type the address on the sign-in page, and the code prints in the `pnpm try` terminal, where a `development` deployment echoes every code. Every workspace starts on Panels' free plan, through the package's own start, with or without a billing key. The people are [`samplePeople.ts`](./templates/panels/backend/samplePeople.ts):
 
-| Persona | Sign in with | What it has |
+| Person | Sign in with | What they have |
 |---|---|---|
-| Admin | `delivered+tryplaygroundadmin@resend.dev` | The app-wide admin role: the admin console with its Reports, Queue, Costs, Flags, Analytics and Demo tabs. The dev inbox never shows an administrator's mail. |
-| Passkey-only admin | `delivered+trypasskeyonlyadmin@resend.dev` | An administrator who signs in with a passkey only, as the public demo requires of its admins. It has no passkey here, so nobody signs in as it: a code asked for it is never sent. |
-| Owner on Studio | `delivered+tryworkspaceowner@resend.dev` | Owns the Acme workspace, on the free plan until you subscribe it to Studio (see below): 400 credits a month and the queue's head start. Its strip "Two pigeons open a café" is drawn, and its "Your strip is ready" notification waits unread. Two notes in the writers' room's library, "Pip and Coo" and "The windowsill café", out of the free plan's three. |
-| Member | `delivered+tryworkspacemember@resend.dev` | A member of Acme: its plan, credits and strips, no billing or member management. Its strip "The office plant plots a takeover" stopped before it was drawn. |
-| Free user | `delivered+tryfreeplanpersona@resend.dev` | A personal workspace on the free plan, with 30 credits a month: one strip. Its drawn strip "A snail enters a marathon" has an open report from the owner. It answered "How did you hear about us?" with a podcast. |
-| Gift purchaser | `delivered+trygiftpurchaser@resend.dev` | Buys a credit pack, then gives one to the gift recipient. |
-| Gift recipient | `delivered+trygiftrecipient@resend.dev` | A credit pack gift waiting once the purchaser has paid for it, unclaimed. Reads German: the emails the package writes her are in German. |
-| Leaving user | `delivered+tryleavingpersona@resend.dev` | A personal workspace and nothing else, there to be deleted. Seeding again (`pnpm try`) brings it back. |
+| Olive Owner | `delivered+owner@resend.dev` | Owns the Acme workspace, on the free plan until you subscribe it to Studio (see below): 400 credits a month and the queue's head start. Its strip "Two pigeons open a café" is drawn, and its "Your strip is ready" notification waits unread. Two notes in the writers' room, "Pip and Coo" and "The windowsill café", out of the free plan's three. |
+| Milo Member | `delivered+member@resend.dev` | A member of Acme: its plan, credits and strips, no billing or member management. The strip "The office plant plots a takeover" stopped before it was drawn. |
+| Ada Admin | `delivered+admin@resend.dev` | The app-wide admin role: the admin console with its Reports, Queue, Costs, Flags and Analytics tabs. The dev inbox never shows an administrator's mail. |
+| Fern Free | `delivered+free@resend.dev` | A personal workspace on the free plan, with 30 credits a month: one strip. The drawn strip "A snail enters a marathon" has an open report from Olive. Fern answered "How did you hear about us?" with a podcast. |
+| Gus Giver | `delivered+giver@resend.dev` | Buys a credit pack, then gives one to Rita. |
+| Rita Recipient | `delivered+recipient@resend.dev` | A gift waiting once Gus has paid for it, unclaimed. The emails the package writes to Rita are in German. |
+| Pia Passkey | `delivered+passkeyadmin@resend.dev` | An administrator who signs in with a passkey only. The account has no passkey here, so nobody signs in as Pia: a code asked for the address is never sent. |
+| Lee Leaving | `delivered+leaving@resend.dev` | A personal workspace and nothing else, there to be deleted. Loading the sample data again (`pnpm try`) brings it back. |
 
-The drawn strips' panels are three small fixture images (`scripts/try/fixtures/`), stored as a drawing job stores its images: the workspace's files, with a provenance record. The stopped strip has no job behind it: only a signed-in member puts a metered job in line.
+The drawn strips' panels are three small prepared pictures (`backend/sampleModels.ts`), stored as a drawing job stores its images: the workspace's files, with a provenance record. The stopped strip has no job behind it: only a signed-in member puts a metered job in line.
 
 #### Draw without a key
 
-With no `AI_GATEWAY_API_KEY` in the root `.env.local`, prepared models stand in for the real ones on the kit's local deployment (`website/backend/tryModels.ts`): three captions, three of the fixture images, two seconds a call, nothing spent. The rest is the real thing: the line, the progress, the credits, the provenance record and the "Your strip is ready" notification. In the writers' room, the helper and the script answer word by word over the same two seconds, and the library finds a note by the words it shares with the question. A photo or a text is always found safe. Add a gateway key and start again for real drawings.
+With no `AI_GATEWAY_API_KEY` in the root `.env.local`, prepared models stand in for the real ones on a local deployment (`backend/sampleModels.ts`): three captions, three pictures, two seconds a call, nothing spent. The rest is the real thing: the line, the progress, the credits, the provenance record and the "Your strip is ready" notification. In the writers' room, the helper and the script answer word by word over the same two seconds, and the library finds a note by the words it shares with the question. A photo or a text is always found safe. Add a gateway key and start again for real drawings.
 
 #### Buy the paid states once
 
-Polar's sandbox takes a payment at its checkout only, so the seeding pays for nobody. It says which purchase gives which persona its state, and you make each once, with the test card (`4242 4242 4242 4242`, any future expiry, any CVC):
+Polar's sandbox takes a payment at its checkout only, so the sample data pays for nobody. It says who to buy what as, and you make each purchase once, with the test card (`4242 4242 4242 4242`, any future expiry, any CVC):
 
 | As | Buy | Gives |
 |---|---|---|
-| Owner on Studio | Subscribe Acme to Studio on `/playground/pricing`: **14-day free trial**, with nothing to pay today | The plan with its monthly credits and the `priority_queue` feature, for the owner and the member |
-| Gift purchaser | Buy 100 credits on `/playground/pricing`, then give a pack to `delivered+trygiftrecipient@resend.dev` on `/playground/gifts` | The orders, their invoices and the gift the recipient finds waiting |
+| Olive | Subscribe Acme to Studio on `/pricing`: **14-day free trial**, with nothing to pay today | The plan with its monthly credits and the `priority_queue` feature, for the owner and the member |
+| Gus | Buy 100 credits on `/pricing`, then give a pack to `delivered+recipient@resend.dev` on `/gifts` | The orders, their invoices and the gift the recipient finds waiting |
 
 A local deployment gets no webhooks from Polar, so each return from checkout refreshes the state once. `pnpm try:reset` empties the deployment but not Polar's sandbox, so a second run finds the customers it keeps.
 
 ### The checklist
 
-Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). **Anyone** means any persona that signs in.
+Grouped by [capability](https://nuxt-backend.dev/docs/reference/capabilities). **Anyone** means anyone who signs in.
 
 #### Auth
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Sign-in by code | `/login` | Any persona | Type the address and send the code: it prints in the `pnpm try` terminal, and entering it signs you in. The form offers to add a passkey (**Skip for now** goes on), then you land on the playground's first page, or on the page that asked you to sign in. In a persona's first day it opens the first run (`/playground/welcome`) instead, until that is finished or skipped. |
-| Strips by workspace | `/playground/strips` | Owner on Studio, then Member, then Free user | The owner and the member both see Acme's two strips as cards, "Two pigeons open a café" with its three panels and **Ready**, and "The office plant plots a takeover" with three empty frames and **Not ready yet**; the free user sees only "A snail enters a marathon". Opening an Acme strip's address as the free user, or an address with a mistake in it, says "No strip here". |
-| Workspaces | `/playground/settings` | Owner on Studio, then Member | The shell's switcher holds Acme and the owner's other workspaces, and switching changes every page. The owner sees Milo among Acme's members and can invite a sandbox address, which appears as pending; the member sees the members and manages none. |
-| Accept an invitation | `/playground/accept-invitation` | Owner on Studio, then Leaving user | Invite `delivered+tryleavingpersona@resend.dev` to Acme from the settings page, then open the invitation email's link (Resend's dashboard lists the sent email) signed in as the leaving user: the page names Acme, and accepting adds the account to it. |
-| First run | `/playground/welcome` | Owner on Studio, then Free user | Panels' own first run in place of the packaged page: name, workspace and team, then "How did you hear about us?". The free user answered it already, so that question is not asked again. |
-| Profile | `/playground/profile` | Anyone | The packaged profile page: a name change saves and shows in the shell. |
-| Passkeys and sessions | `/playground/security` | Anyone | Passkeys to add, the device sessions with this one marked, and **Sign in with passkeys only** once a passkey is added; signing in with a passkey then is what Panels asks of an idea of one's own on the public demo. |
-| Authenticator app | `/playground/security` | Free user | Turn on the authenticator app: scan its link, enter the app's first code, and keep the ten backup codes. Sign out and sign in with a code again: the form then asks for the app's code, or a backup code, before it opens a session. A passkey sign-in asks for none. |
-| Your data | `/playground/security` | Owner on Studio, then Leaving user | **Your data** gives a link to one JSON export of the account, its strips' files among them. As the owner, deleting is refused with `sole_owner`: Milo still belongs to Acme. As the leaving user it deletes the account and lands on the sign-in page; the admin console no longer lists it. |
-| Keep the account | `/playground/account/keep` | Leaving user | Where the "keep my account" link of a scheduled deletion lands: from that email it cancels the deletion; opened bare, it says there is nothing to cancel. |
-| Admin console | `/playground/admin` | Admin, then Member | The admin sees every persona under Users and Acme under Workspaces, read-only, with **Impersonate** on Milo; impersonating reloads Panels as him with the banner saying so. As the member, the console is the 404 of a page that does not exist. |
-| Launch phases | `/playground/admin` › **Access** | Admin, then Anyone | **Launch phase** reads "Now: Public". Move to Invite only: it asks to confirm that it is you when the last sign-in is over ten minutes old. Signed out, `/playground/waitlist` then says that signing up takes an invite, and a new address is refused on the sign-in page. Move back to Public after. |
-| Passkey-only admin | `/playground/admin` | Admin | **View** on Pia Passkey reads "Signs in with passkeys only." with **Allow sign-in codes again**. Asking a code for her address on the sign-in page sends none: the terminal shows the "Sign in with your passkey" email instead. |
+| Sign-in by code | `/login` | Anyone | Type the address and send the code: it prints in the `pnpm try` terminal, and entering it signs you in. The form offers to add a passkey (**Skip for now** goes on), then you land on the playground's first page, or on the page that asked you to sign in. On an account's first day it opens the first run (`/welcome`) instead, until that is finished or skipped. |
+| Strips by workspace | `/strips` | Olive, then Milo, then Fern | The owner and the member both see Acme's two strips as cards, "Two pigeons open a café" with its three panels and **Ready**, and "The office plant plots a takeover" with three empty frames and **Not ready yet**; the free user sees only "A snail enters a marathon". Opening an Acme strip's address as the free user, or an address with a mistake in it, says "No strip here". |
+| Workspaces | `/settings` | Olive, then Milo | The shell's switcher holds Acme and the owner's other workspaces, and switching changes every page. The owner sees Milo among Acme's members and can invite a sandbox address, which appears as pending; the member sees the members and manages none. |
+| Accept an invitation | `/accept-invitation` | Olive, then Lee | Invite `delivered+leaving@resend.dev` to Acme from the settings page, then open the invitation email's link (Resend's dashboard lists the sent email) signed in as the leaving user: the page names Acme, and accepting adds the account to it. |
+| First run | `/welcome` | Olive, then Fern | Panels' own first run in place of the packaged page: name, workspace and team, then "How did you hear about us?". Fern answered it already, so that question is not asked again. |
+| Profile | `/profile` | Anyone | The packaged profile page: a name change saves and shows in the shell. |
+| Passkeys and sessions | `/security` | Anyone | Passkeys to add, the device sessions with this one marked, and **Sign in with passkeys only** once a passkey is added. |
+| Authenticator app | `/security` | Fern | Turn on the authenticator app: scan its link, enter the app's first code, and keep the ten backup codes. Sign out and sign in with a code again: the form then asks for the app's code, or a backup code, before it opens a session. A passkey sign-in asks for none. |
+| Your data | `/security` | Olive, then Lee | **Your data** gives a link to one JSON export of the account, its strips' files among them. As the owner, deleting is refused with `sole_owner`: Milo still belongs to Acme. As the leaving user it deletes the account and lands on the sign-in page; the admin console no longer lists it. |
+| Keep the account | `/account/keep` | Lee | Where the "keep my account" link of a scheduled deletion lands: from that email it cancels the deletion; opened bare, it says there is nothing to cancel. |
+| Admin console | `/admin` | Ada, then Milo | The admin sees everyone under Users and Acme under Workspaces, read-only, with **Impersonate** on Milo; impersonating reloads Panels as Milo with the banner saying so. As the member, the console is the 404 of a page that does not exist. |
+| Launch phases | `/admin` › **Access** | Ada, then Anyone | **Launch phase** reads "Now: Public". Move to Invite only: it asks to confirm that it is you when the last sign-in is over ten minutes old. Signed out, `/waitlist` then says that signing up takes an invite, and a new address is refused on the sign-in page. Move back to Public after. |
+| Access links | `/invite` | Anyone | Where an access link lands: it checks the link's token and sends the person on to sign in. Opened bare, it asks for an invite code. |
+| Waitlist | `/waitlist` | Anyone | Signed out, "Everyone can sign up now: there's no waitlist." |
+| Passkey-only admin | `/admin` | Ada | **View** on Pia Passkey reads "Signs in with passkeys only." with **Allow sign-in codes again**. Asking a code for her address on the sign-in page sends none: the terminal shows the "Sign in with your passkey" email instead. |
 
 #### Data
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Landing | `/playground` | Anyone | Panels' landing: **Open your strips** once signed in, the launch offer (see Billing), and a link to the tutorial that builds it. |
-| First steps | `/playground/strips` | Owner on Studio | **Get started** reads "1 of 3 done": the seed drew a strip, so "Have a strip drawn" is ticked. Starting a strip ticks the first task; a passkey, added on the security page, ticks the second and completes the list. **Dismiss**, pressed before that, hides the list for good. |
-| Live strips | `/playground/strips` | Owner on Studio and Member | Start a strip in one browser as the owner: the member's list, open in another, shows it at once, and its status changes live as it draws. |
-| Find a strip | `/playground/strips` | Owner on Studio, then Free user | Type "pigeons" under **Find a strip**: Acme's "Two pigeons open a café" is left. The same word as the free user says "No strip has these words." |
-| Who else is looking | `/playground/strips` | Owner on Studio and Member | Open "Two pigeons open a café" as the owner in one browser and as the member in another: under the drawing, each page reads "Also looking:" with the other's name, and the line goes away a moment after one of them closes the tab. |
+| Landing | `/` | Anyone | Panels' landing: **Open your strips** once signed in, the launch offer (see Billing), and a link to the tutorial that builds it. |
+| First steps | `/strips` | Olive | **Get started** reads "1 of 3 done": the sample data has a drawn strip, so "Have a strip drawn" is ticked. Starting a strip ticks the first task; a passkey, added on the security page, ticks the second and completes the list. **Dismiss**, pressed before that, hides the list for good. |
+| Live strips | `/strips` | Olive and Milo | Start a strip in one browser as the owner: the member's list, open in another, shows it at once, and its status changes live as it draws. |
+| Find a strip | `/strips` | Olive, then Fern | Type "pigeons" under **Find a strip**: Acme's "Two pigeons open a café" is left. The same word as the free user says "No strip has these words." |
+| Who else is looking | `/strips` | Olive and Milo | Open "Two pigeons open a café" as the owner in one browser and as the member in another: under the drawing, each page reads "Also looking:" with the other's name, and the line goes away a moment after one of them closes the tab. |
+| Share a strip | `/strips` | Olive | A ready strip's page offers **Turn on a link**, and the link opens the strip for anyone, signed out too, until **Turn the link off**. |
 
 #### Jobs
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Draw a strip | `/playground/strips` | Free user | Start a strip from an idea of your own, then **Draw this strip for 30 credits**: it reads "Number 1 in line", then a progress bar as each of the three empty frames gets its panel, then "Your strip is ready" under the bell. The finished strip is three panels in a row (one under the other on a phone) with the AI label. **Cancel** while it runs gives the credits back. The header's credits read 0 after it, and drawing another sends you to pricing. |
-| Waiting in line | `/playground/strips` | Member | Draw two strips one after the other: a workspace draws one at a time, so the second says that it starts after the other. "The office plant plots a takeover" says it stopped before it was drawn; **Try again** makes it a draft. |
-| Queue tab | `/playground/admin` › **Queue** | Admin | The jobs in line and running, the canned ideas' among them, owned by the app. Pausing the queue holds every waiting job until it resumes. |
-| Demo tab | `/playground/admin/demo` | Admin | "This deployment is not a sandbox, so the demo's limits are off.", then how many of the four canned ideas are drawn. The kit queued them when it found a gateway key; **Draw the canned strips** queues the ones not drawn yet, as one free job each that the app runs for itself. |
+| Draw a strip | `/strips` | Fern | Start a strip from an idea of your own, then **Draw this strip for 30 credits**: it reads "Number 1 in line", then a progress bar as each of the three empty frames gets its panel, then "Your strip is ready" under the bell. The finished strip is three panels in a row (one under the other on a phone) with the AI label. **Cancel** while it runs gives the credits back. The header's credits read 0 after it, and drawing another sends you to pricing. |
+| Waiting in line | `/strips` | Milo | Draw two strips one after the other: a workspace draws one at a time, so the second says that it starts after the other. "The office plant plots a takeover" says it stopped before it was drawn; **Try again** makes it a draft. |
+| Queue tab | `/admin` › **Queue** | Ada | The jobs in line and running. Pausing the queue holds every waiting job until it resumes. |
 
 #### Billing
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Pricing | `/playground/pricing` | Free user | Free and Studio, with a **Monthly** / **Yearly** switch, and the two packs, 100 and 500 credits, with their price per credit. Free is marked current, with its 30 credits. |
-| Studio | `/playground/pricing` | Owner on Studio, then Member | Tick the consent and press **14-day free trial**: Polar's checkout says "14 days free" and "Due today $0". Paid with the test card, the settings read "On trial" with its last day, the header 400 credits, and a draft's page says "Studio: your strip starts first." The member reads the same plan and credits, and the same head start. |
-| Launch offer | `/playground` | Anyone, then Free user | **Studio, paid monthly, is 20% off for the first 3 months** opens the pricing page with the code `PANELS20`: Studio's card reads "Launch offer 20% off for 3 months, then $12/mo", and the free user's checkout starts with the code in its field. |
-| Plan and credits | `/playground/settings` | Owner on Studio, then Member | Acme's plan and balance; the owner can change or cancel the plan, the member reads them and manages nothing. |
-| An offer to stay | `/playground/settings` | Owner on Studio | **Cancel plan** asks for the reason. On a trial, and in the 14 days a purchase can be withdrawn, it then cancels with no offer. To see one, end the trial in Polar's sandbox dashboard, set `withdrawal: false` in `website/backend/backend.ts` (`pnpm panels:sync` puts it back), and in `website/` run `npx convex run backend:resyncEntitlements '{"entityId":"<workspace id>"}'` with Acme's id, from the `workspace` table of the `backend` component (`npx convex dashboard`). "Too expensive" then offers 30% off for 3 months. An offer is made once in 12 months, taken or not, so the other one, a pause of 2 months for "Not using it enough", needs another workspace or `pnpm try:reset`. |
-| Invite friends | `/playground/invite-friends` | Owner on Studio, then Anyone | Olive's link and what each side gets: 100 credits for her, 20% off the first payment for the friend. Opened signed out, the link says "Olive invited you." with **Sign up to claim**. The admin console's **Referrals** tab counts each one, and holds the reward for 30 days after the payment. |
-| Out of credits | `/playground/strips` | Free user | With the month's 30 credits spent, **Draw** sends you to pricing, where a pack tops the balance up. |
-| Gifts | `/playground/gifts` | Gift purchaser, then Gift recipient | The purchaser's **Sent** list holds the pack with its state, with resend, change and cancel until it is claimed; the recipient's **Received** list offers to receive it, and claiming adds its 100 credits. |
+| Pricing | `/pricing` | Fern | Free and Studio, with a **Monthly** / **Yearly** switch, and the two packs, 100 and 500 credits, with their price per credit. Free is marked current, with its 30 credits. |
+| Studio | `/pricing` | Olive, then Milo | Tick the consent and press **14-day free trial**: Polar's checkout says "14 days free" and "Due today $0". Paid with the test card, the settings read "On trial" with its last day, the header 400 credits, and a draft's page says "Studio: your strip starts first." The member reads the same plan and credits, and the same head start. |
+| Launch offer | `/` | Anyone, then Fern | **Studio, paid monthly, is 20% off for the first 3 months** opens the pricing page with the code `PANELS20`: Studio's card reads "Launch offer 20% off for 3 months, then $12/mo", and the free user's checkout starts with the code in its field. |
+| Plan and credits | `/settings` | Olive, then Milo | Acme's plan and balance; the owner can change or cancel the plan, the member reads them and manages nothing. |
+| An offer to stay | `/settings` | Olive | **Cancel plan** asks for the reason. On a trial, and in the 14 days a purchase can be withdrawn, it then cancels with no offer. To see one, end the trial in Polar's sandbox dashboard, set `withdrawal: false` in `templates/panels/backend/backend.ts` (put it back after), and in `templates/panels/` run `npx convex run backend:resyncEntitlements '{"entityId":"<workspace id>"}'` with Acme's id, from the `workspace` table of the `backend` component (`npx convex dashboard`). "Too expensive" then offers 30% off for 3 months. An offer is made once in 12 months, taken or not, so the other one, a pause of 2 months for "Not using it enough", needs another workspace or `pnpm try:reset`. |
+| Invite friends | `/invite-friends` | Olive, then Anyone | Olive's link and what each side gets: 100 credits for her, 20% off the first payment for the friend. Opened signed out, the link says "Olive invited you." with **Sign up to claim**. The admin console's **Referrals** tab counts each one, and holds the reward for 30 days after the payment. |
+| Out of credits | `/strips` | Fern | With the month's 30 credits spent, **Draw** sends you to pricing, where a pack tops the balance up. |
+| Gifts | `/gifts` | Gus, then Rita | The purchaser's **Sent** list holds the pack with its state, with resend, change and cancel until it is claimed; the recipient's **Received** list offers to receive it, and claiming adds its 100 credits. |
 
 #### Email
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Strip ready email | `/playground/strips` | Free user | Drawing a strip to the end sends "Your strip is ready" in Panels' brand, with a button back to the strip: Resend's dashboard lists it among the sent email. |
-| Email beside the inbox | `/playground/notifications` | Free user | The page sets where "Your strip is ready" reaches you in the app and as a push; the email of the same name goes out for every finished strip whatever they say. |
-| Email language | `/playground/gifts` | Gift purchaser, then Gift recipient | The gift email the purchase sends her is in German: her account reads German (`user.locale`). |
-| Email topics | `/playground/settings` | Anyone | The email topics a person can leave; leaving one stops its mail. |
-| Unsubscribe | `/playground/unsubscribe` | Anyone | Where a topic email's unsubscribe link lands: one press leaves the topic. Opened bare, it says the link is not valid. |
-| Contact form | `/playground/contact` | Owner on Studio, then Admin | A message of 10 characters or more is thanked, and is in the admin console's **Inbox** tab with who wrote it. The tab also says there is no support inbox to answer from: Panels has no receiving domain. |
-| Announcements and suppressions | `/playground/admin` › **Announcements** | Admin | Publish a notice: it shows at once on every page, Panels' included. The Suppressions tab lists the addresses Resend stopped delivering to, each with **Lift**. |
+| Strip ready email | `/strips` | Fern | Drawing a strip to the end sends "Your strip is ready" in Panels' brand, with a button back to the strip: Resend's dashboard lists it among the sent email. |
+| Email beside the inbox | `/notifications` | Fern | The page sets where "Your strip is ready" reaches you in the app and as a push; the email of the same name goes out for every finished strip whatever they say. |
+| Email language | `/gifts` | Gus, then Rita | The gift email the purchase sends her is in German: her account reads German (`user.locale`). |
+| Email topics | `/settings` | Anyone | The email topics a person can leave; leaving one stops its mail. |
+| Unsubscribe | `/unsubscribe` | Anyone | Where a topic email's unsubscribe link lands: one press leaves the topic. Opened bare, it says the link is not valid. |
+| Contact form | `/contact` | Olive, then Ada | A message of 10 characters or more is thanked, and is in the admin console's **Inbox** tab with who wrote it. The tab also says there is no support inbox to answer from: Panels has no receiving domain. |
+| Announcements and suppressions | `/admin` › **Announcements** | Ada | Publish a notice: it shows at once on every page, Panels' included. The Suppressions tab lists the addresses Resend stopped delivering to, each with **Lift**. |
 
 #### Notifications
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Strip ready | `/playground/notifications` | Owner on Studio | The bell holds "Your strip is ready", which the kit's seed announced through Panels' own `app.strip_ready` kind, beside "Milo joined Acme"; following it opens the strip and marks it read. |
-| Channels and push | `/playground/notifications` | Free user | "When a strip is ready" offers the in-app and push channels; turning one off stops it for the next strip. **Send notifications to this device** asks the browser's permission, and the next ready strip arrives as a push (`env push` generated the key pair). |
+| Strip ready | `/notifications` | Olive | The bell holds "Your strip is ready", which the sample data announced through Panels' own `app.strip_ready` kind, beside "Milo joined Acme"; following it opens the strip and marks it read. |
+| Channels and push | `/notifications` | Fern | "When a strip is ready" offers the in-app and push channels; turning one off stops it for the next strip. **Send notifications to this device** asks the browser's permission, and the next ready strip arrives as a push (`env push` generated the key pair). |
 
 #### AI
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Canned ideas | `/playground/admin/demo` | Admin, then Free user | Once the canned ideas' jobs finish, the Demo tab reads "4 of 4 canned ideas drawn." As the free user, each idea under "Start from an idea" on the strips page then reads "(free)", and a strip started from one is copied ready at once, with no model call and no credits. |
-| Story helper | `/playground/writers-room` | Owner on Studio | Send "Plan a strip about Pip and Coo": the answer arrives word by word, keeps to the note "Pip and Coo", and takes one credit. After a reload it is under **Earlier chats**. |
-| Notes | `/playground/writers-room` | Owner on Studio | Ask "Who runs the café?" under **Ask your notes**: the closest passages show with their note and how close they are. The head reads "2 of 3" on the free plan; a third note fills it, and the form gives way to a link to Studio, which keeps as many as you like. |
-| Script | `/playground/writers-room` | Free user | **Write the script** for an idea of your own: the three frames fill as the lines are written, for one credit. **Start this strip** then opens a new strip from the idea. |
-| Photo upload | `/playground/strips` | Free user | On the page of a strip not drawn yet, a JPEG, PNG or WebP photo under 8 MB is checked, stripped of its location data and shown; another type is refused. The drawing uses it. |
-| Reports | `/playground/admin` › **Reports** | Admin, then Free user, then Member | "A snail enters a marathon" with Olive's open report; hiding it takes it off the free user's list. As the member, **Report this strip** on "Two pigeons open a café" opens the reasons, and sending one thanks the reporter and adds a report here. A strip of one's own has no such line. |
-| Report form | `/playground/report` | Anyone | The public notice form, for people without an account too: a link, a reason and why. |
-| Spend limit | `/playground/admin` › **Costs** | Admin | What each person's model calls cost today. Panels caps a UTC day at 5 dollars: past it, `pause_ai` turns on until midnight UTC, and the Flags tab says the spend limit set it. |
+| Story helper | `/writers-room` | Olive | Send "Plan a strip about Pip and Coo": the answer arrives word by word, keeps to the note "Pip and Coo", and takes one credit. After a reload it is under **Earlier chats**. |
+| Notes | `/writers-room` | Olive | Ask "Who runs the café?" under **Ask your notes**: the closest passages show with their note and how close they are. The head reads "2 of 3" on the free plan; a third note fills it, and the form gives way to a link to Studio, which keeps as many as you like. |
+| Script | `/writers-room` | Fern | **Write the script** for an idea of your own: the three frames fill as the lines are written, for one credit. **Start this strip** then opens a new strip from the idea. |
+| Photo upload | `/strips` | Fern | On the page of a strip not drawn yet, a JPEG, PNG or WebP photo under 8 MB is checked, stripped of its location data and shown; another type is refused. The drawing uses it. |
+| Reports | `/admin` › **Reports** | Ada, then Fern, then Milo | "A snail enters a marathon" with Olive's open report; hiding it takes it off the free user's list. As the member, **Report this strip** on "Two pigeons open a café" opens the reasons, and sending one thanks the reporter and adds a report here. A strip of one's own has no such line. |
+| Report form | `/report` | Anyone | The public notice form, for people without an account too: a link, a reason and why. |
+| Spend limit | `/admin` › **Costs** | Ada | What each person's model calls cost today. Panels caps a UTC day at 5 dollars: past it, `pause_ai` turns on until midnight UTC, and the Flags tab says the spend limit set it. |
 
 #### Protection
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Human vote | `/playground/writers-room` | Anyone | Signed out too: press an idea under "What should Panels draw next?", and its count goes up at once in every open browser. Each vote carries a proof that `verifyHuman` reads. |
-| Bot protection | `/playground/admin` › **System** | Admin | The kit sets no protection secret, so the System tab reads protection as taking nothing, with why. |
+| Human vote | `/writers-room` | Anyone | Signed out too: press an idea under "What should Panels draw next?", and its count goes up at once in every open browser. Each vote carries a proof that `verifyHuman` reads. |
+| Bot protection | `/admin` › **System** | Ada | The kit sets no protection secret, so the System tab reads protection as taking nothing, with why. |
 
 #### Monitoring
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Health | `/playground/admin` › **System** | Admin | Each capability's state with why, as on a dev deployment; with no DSN set, DevTools › Backend › Monitoring lists the backend's reports. |
+| Health | `/admin` › **System** | Ada | Each capability's state with why, as on a dev deployment; with no DSN set, DevTools › Backend › Monitoring lists the backend's reports. |
 
 #### Flags
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Flags and kill switches | `/playground/admin` › **Flags** | Admin, then Free user | **Pause AI** asks first, then the free user's **Draw** is refused while every page still reads; turn it back off. |
-| A flag of the app's own | `/playground/admin` › **Flags** | Admin, then Free user | **Edit** `ideaExamples` and set it to **On**: the free user's strips page gains three more ideas to start from at once, with no reload. |
+| Flags and kill switches | `/admin` › **Flags** | Ada, then Fern | **Pause AI** asks first, then the free user's **Draw** is refused while every page still reads; turn it back off. |
+| A flag of the app's own | `/admin` › **Flags** | Ada, then Fern | **Edit** `ideaExamples` and set it to **On**: the free user's strips page gains three more ideas to start from at once, with no reload. |
 
 #### Analytics
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Growth funnel | `/playground/admin` › **Analytics** | Admin | **Growth** counts the personas as sign-ups in the week they were seeded, the ones with a drawn strip as activated, and breaks them down by how they heard: one podcast. |
-| Revenue | `/playground/admin` › **Analytics** | Admin | **Revenue**, read from Polar's sandbox: the paid personas' purchases, and the `credits` meter's usage. |
+| Growth funnel | `/admin` › **Analytics** | Ada | **Growth** counts the eight people as sign-ups in the week they were loaded, the ones with a drawn strip as activated, and breaks them down by how they heard: one podcast. |
+| Revenue | `/admin` › **Analytics** | Ada | **Revenue**, read from Polar's sandbox: the purchases made, and the `credits` meter's usage. |
 
 #### Hosting
 
 | Feature | Try it | As | Expected |
 |---|---|---|---|
-| Served by the host | `/playground` | Anyone | On the deployed site, the page arrives rendered by the host's Nuxt server against the public demo's sandbox deployment: `npx nuxt-backend doctor --prod --only hosting` probes it. On `pnpm try` the dev server serves it. |
-| Privacy policy | `/playground/legal/privacy` | Anyone | The packaged privacy policy, drawn from the capabilities Panels uses and marked as not legal advice. |
-| Terms | `/playground/legal/terms` | Anyone | The packaged terms: accounts, plans with Polar as merchant of record, the content rules with a link to the report form, and the AI features. |
-| Subprocessors | `/playground/legal/subprocessors` | Anyone | One row per service of a capability in use. |
-| Accessibility statement | `/playground/legal/accessibility` | Anyone | The statement, with where to report a barrier. |
-
-#### The public demo
-
-The site's `/playground` runs on a `sandbox` deployment, where Panels holds itself to a public demo (`backend/demo.ts`). `pnpm try` runs a `development` one, so these hold there only.
-
-| Feature | Try it | As | Expected |
-|---|---|---|---|
-| Sharing off | `/playground/strips` | Owner on Studio | Here a ready strip's page offers **Turn on a link**, and the link opens the strip for anyone, signed out too, until **Turn the link off**. On the demo the same section reads "Sharing is off on the public demo." with a link to run Panels yourself. |
-| Own ideas | `/playground/strips` | Free user | Here any idea draws. On the demo, an idea of one's own asks for a passkey sign-in, and strips start from the canned ideas, copied for free. |
-| Access links | `/playground/invite` | Anyone | Where an access link lands: it checks the link's token and sends the person on to sign in. Opened bare, it asks for an invite code. |
-| Waitlist | `/playground/waitlist` | Anyone | Signed out, "Everyone can sign up now: there's no waitlist." Panels sets no early access, here or on the demo. |
+| Served by the host | `/` | Anyone | The dev server renders it. On a deployed app the host does, and `npx nuxt-backend doctor --prod --only hosting` probes it. |
+| Privacy policy | `/legal/privacy` | Anyone | The packaged privacy policy, drawn from the capabilities Panels uses and marked as not legal advice. |
+| Terms | `/legal/terms` | Anyone | The packaged terms: accounts, plans with Polar as merchant of record, the content rules with a link to the report form, and the AI features. |
+| Subprocessors | `/legal/subprocessors` | Anyone | One row per service of a capability in use. |
+| Accessibility statement | `/legal/accessibility` | Anyone | The statement, with where to report a barrier. |
 
 ## Releasing
 
