@@ -13,7 +13,7 @@ import type * as validators from '../../src/convex/billing/validators'
 // a field the validator names, or the build fails, rather than a return the
 // function's validator refuses at run time.
 
-type Of<Name extends keyof typeof validators> = Infer<(typeof validators)[Name]>
+type Of<Name extends Extract<keyof typeof validators, `v${string}`>> = Infer<(typeof validators)[Name]>
 
 describe('billing\'s return validators', () => {
   test('read what getBilling\'s types say', () => {

@@ -13,7 +13,7 @@ const DAY = 24 * 60 * 60 * 1000
 const END = Date.UTC(2027, 1, 1)
 
 type Row = Record<string, unknown> & { id: string }
-const state = { row: null as Row | null, members: [] as object[], subscriptions: {} as Record<string, object[]> }
+const state = { row: null as Row | null, members: [] as Array<{ organizationId: string, manages: boolean }>, subscriptions: {} as Record<string, object[]> }
 const calls: Array<[string, Record<string, unknown>]> = []
 const sent: Array<{ name: string, data: Record<string, unknown> }> = []
 const events: object[] = []
@@ -48,6 +48,7 @@ function make({ cancelPage = true, billTo = 'user' }: { cancelPage?: boolean | {
     billTo,
     adapter: { name: 'polar' },
     reads: { subscriptions: async (_ctx: unknown, entityId: string) => state.subscriptions[entityId] ?? [] },
+    managesBilling: async (_ctx: unknown, _userId: string, workspaceId: string) => state.members.find(member => member.organizationId === workspaceId)?.manages ?? null,
     recordEvent: async (_ctx: unknown, entityId: string, event: object) => void events.push({ entityId, ...event }),
   } as unknown as BillingContext
   return createCancellations(context, {
@@ -104,12 +105,12 @@ describe('the plan a cancellation means', () => {
   })
 
   it('is a workspace\'s for the people who manage its billing, never for a plain member', async () => {
-    state.members = [{ organizationId: 'org_1', role: 'member' }]
+    state.members = [{ organizationId: 'org_1', manages: false }]
     state.subscriptions = { org_1: [plan('sub_1')], org_2: [plan('sub_2')] }
     const cancellations = make({ billTo: 'organization' })
     expect(await run(cancellations)).toMatchObject({ left: 'no_plan' })
     expect(endWithPeriod).not.toHaveBeenCalled()
-    state.members = [{ organizationId: 'org_1', role: 'member' }, { organizationId: 'org_2', role: 'owner' }]
+    state.members = [{ organizationId: 'org_1', manages: false }, { organizationId: 'org_2', manages: true }]
     expect(await run(cancellations)).toMatchObject({ entityId: 'org_2', subscriptionId: 'sub_2', scheduled: true })
   })
 
