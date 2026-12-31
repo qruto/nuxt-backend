@@ -189,9 +189,9 @@ export function useWorkspace(): UseWorkspaceReturn {
   const convex = useConvex()
   const { client } = auth
 
-  const list = useAuthRead(client, 'useListOrganizations')
-  const active = useAuthRead(client, 'useActiveOrganization')
-  const activeMember = useAuthRead(client, 'useActiveMember')
+  const list = useAuthRead(auth, 'useListOrganizations')
+  const active = useAuthRead(auth, 'useActiveOrganization')
+  const activeMember = useAuthRead(auth, 'useActiveMember')
   const refetch = () => Promise.all([list.value.refetch(), active.value.refetch(), activeMember.value.refetch()])
   const { own, isReading } = useAccountReads(auth, refetch)
 

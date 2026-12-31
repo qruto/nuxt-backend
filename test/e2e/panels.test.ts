@@ -88,6 +88,22 @@ describe('templates/panels (production build)', { timeout: 60_000 }, () => {
     }
   })
 
+  it('leaves the auth server alone on the pages a visitor reads signed out', async () => {
+    // Each request is a function call on the app's plan, and the first loads the auth client.
+    const page = await createPage()
+    const asked: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/api/auth/')) asked.push(new URL(request.url()).pathname)
+    })
+    try {
+      for (const path of ['/', '/pricing', '/s/a-secret-token']) await page.goto(url(path), { waitUntil: 'networkidle' })
+      expect(asked).toEqual([])
+    }
+    finally {
+      await page.close()
+    }
+  })
+
   it('says a share link that opens nothing no longer works, and keeps the page out of search', async () => {
     const html = await $fetch<string>('/s/not-a-token')
     expect(html).toContain('This link no longer works. Ask the author for a new one.')
