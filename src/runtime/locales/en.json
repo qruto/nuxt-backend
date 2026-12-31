@@ -268,6 +268,8 @@
         "year": "{count} {unit} / year"
       },
       "welcome": "{count} {unit} to start",
+      "limit": "{quota}: {limit}",
+      "unlimited": "{quota}: unlimited",
       "retired": "No longer offered",
       "packCredits": "{count} {unit}",
       "perCredit": "{price} per {unit}",
@@ -310,6 +312,7 @@
       "uncanceling": "Keeping the plan…",
       "openingPortal": "Opening the portal…",
       "managed": "Your workspace's owner and admins manage its plan and buy its {unit}.",
+      "managedPlan": "Your workspace's owner and admins manage its plan.",
       "finishingPurchase": "Finishing your purchase…",
       "paymentFailed": "Your payment didn't go through. You weren't charged, and you can try again.",
       "formerPlan": "Your earlier plan",

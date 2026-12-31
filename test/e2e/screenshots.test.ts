@@ -54,9 +54,10 @@ const stub = await startConvexStub({
     'backend:listSessions': () => [{ id: SESSION.id, userAgent: SESSION.userAgent, createdAt: Date.parse(SESSION.createdAt), updatedAt: Date.parse(SESSION.updatedAt), expiresAt: Date.parse(SESSION.expiresAt), current: true }],
     'backend:getPricing': () => ({
       plans: [
-        { key: 'starter', name: 'Starter plan', description: null, retired: false, features: [], prices: { month: { productId: 'prod_starter', amount: 900, currency: 'usd', monthly: 900, credits: { meter: 'credits', units: 100, rollover: false } }, year: { productId: 'prod_starter_year', amount: 9000, currency: 'usd', monthly: 750, savings: 16 } } },
-        { key: 'pro', name: 'Pro plan', description: null, retired: false, features: [], prices: { month: { productId: 'prod_pro', amount: 2900, currency: 'usd', monthly: 2900, credits: { meter: 'credits', units: 500, rollover: false } }, year: { productId: 'prod_pro_year', amount: 29000, currency: 'usd', monthly: 29000 / 12, savings: 16 } } },
+        { key: 'starter', name: 'Starter plan', description: null, retired: false, features: [], quotas: { projects: 3 }, prices: { month: { productId: 'prod_starter', amount: 900, currency: 'usd', monthly: 900, credits: { meter: 'credits', units: 100, rollover: false } }, year: { productId: 'prod_starter_year', amount: 9000, currency: 'usd', monthly: 750, savings: 16 } } },
+        { key: 'pro', name: 'Pro plan', description: null, retired: false, features: ['Export your work'], quotas: { projects: 'unlimited' }, prices: { month: { productId: 'prod_pro', amount: 2900, currency: 'usd', monthly: 2900, credits: { meter: 'credits', units: 500, rollover: false } }, year: { productId: 'prod_pro_year', amount: 29000, currency: 'usd', monthly: 29000 / 12, savings: 16 } } },
       ],
+      quotas: [{ key: 'projects', description: 'projects' }],
       packs: [{ key: 'credits500', productId: 'prod_credits500', name: '500 credits', description: null, amount: 2000, currency: 'usd', credits: { meter: 'credits', units: 500, rollover: true }, isBestValue: false }],
     }),
     'backend:getCredits': () => ({ meters: [{ key: 'credits', name: 'credits', balance: 120, creditedUnits: 500, consumedUnits: 380 }] }),

@@ -126,11 +126,13 @@ npx nuxt-backend env push
 ```
 
 Billing, credits and AI are one key each of `defineBackend` in `backend/backend.ts`
-([Project files](https://nuxt-backend.dev/docs/reference/configuration/project-files)). An app that
-sells adds `backend/billing.catalog.ts`, what `/pricing` sells, and with a Polar sandbox token in
-`.env.local` pushes it to the provider's sandbox:
+([Project files](https://nuxt-backend.dev/docs/reference/configuration/project-files)). To sell, turn
+billing on with first plans that fit your app: `subscription`, `ai-credits` or `team`. They are in
+`backend/billing.catalog.ts`, which `/pricing` shows. Make them yours, then, with a Polar sandbox
+token in `.env.local`, push them to the provider's sandbox:
 
 ```bash
+npx nuxt-backend add billing --catalog subscription
 npx nuxt-backend billing sync   # creates the products, writes backend/billing.generated.ts, loads them into the deployment
 ```
 

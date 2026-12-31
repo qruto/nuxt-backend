@@ -1327,6 +1327,7 @@ The person's prepaid-credit balance, live, with a `topUp()` checkout and a `refr
 function useCredits(options?: UseCreditsOptions): UseCreditsReturn
 
 interface UseCreditsReturn {
+  hasMeter: ComputedRef<boolean | undefined>
   balance: ComputedRef<number | undefined>
   credited: ComputedRef<number | undefined>
   consumed: ComputedRef<number | undefined>
@@ -1482,6 +1483,7 @@ interface UsePricingReturn {
   currencies: ComputedRef<string[]>
   promotion: ComputedRef<PricedPromotion | undefined>
   activePromotion: ComputedRef<PricedPromotion | undefined>
+  quotas: ComputedRef<{ … }[]>
   requested: ComputedRef<string | undefined>
   launched: ComputedRef<boolean | undefined>
   welcome: ComputedRef<Omit<PricedCredits, 'rollover'> | undefined>
@@ -1590,6 +1592,7 @@ interface Pricing {
   currency?: string
   currencies?: string[]
   promotion?: PricedPromotion
+  quotas?: { key: string, description: string }[]
   launched?: boolean
   capabilities?: BillingCapabilities
 }

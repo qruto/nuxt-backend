@@ -268,6 +268,8 @@
         "year": "{count} {unit} al año"
       },
       "welcome": "{count} {unit} para empezar",
+      "limit": "{quota}: {limit}",
+      "unlimited": "{quota}: sin límite",
       "retired": "Ya no se ofrece",
       "packCredits": "{count} {unit}",
       "perCredit": "{price} por {unit}",
@@ -310,6 +312,7 @@
       "uncanceling": "Manteniendo el plan…",
       "openingPortal": "Abriendo el portal…",
       "managed": "El propietario y los administradores de tu espacio de trabajo gestionan su plan y compran sus {unit}.",
+      "managedPlan": "El propietario y los administradores de tu espacio de trabajo gestionan su plan.",
       "finishingPurchase": "Finalizando tu compra…",
       "paymentFailed": "Tu pago no se completó. No se te ha cobrado nada y puedes intentarlo de nuevo.",
       "formerPlan": "Tu plan anterior",

@@ -4,6 +4,9 @@ import { relative, isAbsolute } from 'node:path'
 import { isCI } from 'std-env'
 import { execBinary, packageManagerOf } from '../cli/deploy/package-manager'
 import { packageDir } from '../dirs'
+import { runsConvexAuth } from '../convex-auth'
+import { STARTER_CATALOG_NAMES, STARTER_CATALOGS, type StarterCatalogName } from '../cli/billing/starter-catalogs'
+import { hasBilling, startBilling } from '../cli/capability-files'
 import { addedDependencies, formatNextSteps, installDeclaredDependencies, SETUP_RUNNING, setUpProject } from '../setup'
 import { logger } from './logger'
 
@@ -64,23 +67,58 @@ export async function installProject(nuxt: Nuxt, given: Partial<InstallSurroundi
     return
   }
 
-  // Ctrl+C and Esc answer null: without `cancel` they would answer `initial`.
-  const agents: unknown = await terminal.prompt('Write the files your coding agent reads (an AGENTS.md section, the agent skills and the nuxt-backend server in .mcp.json)?', { type: 'confirm', initial: true, cancel: 'null' })
-  if (typeof agents !== 'boolean') {
+  const sellable = !runsConvexAuth(rootDir) && !await hasBilling(rootDir)
+  const answers = await ask(terminal, { sellable })
+  if (!answers) {
     log(`nuxt-backend is installed, and its setup was cancelled: nothing was written. When you are ready, ${init}`)
     return
   }
-  const setup = setUpProject(rootDir, { agents, print: log })
-
-  let installed = false
-  if (addedDependencies(setup)) {
-    const packageManager = await surroundings.packageManager()
-    log(`Installing the dependencies setup added with ${packageManager}...`)
-    installed = await terminal.withTerminal(async () => surroundings.install(rootDir, packageManager))
-    if (!installed) log(`Installing did not finish: run \`${packageManager} install\` yourself.`)
-  }
-  log(formatNextSteps(setup, { installed }))
+  const setup = setUpProject(rootDir, { agents: answers.agents, print: log })
+  const started = answers.catalog ? await startBilling(rootDir, answers.catalog, log) : undefined
+  for (const { message } of started?.byHand ?? []) log(message)
+  const installed = addedDependencies(setup) && await installAdded(rootDir, surroundings)
+  log(formatNextSteps(setup, { installed, billing: started ? 'started' : sellable ? 'none' : undefined }))
 }
+
+/** Install the dependencies setup added; whether it worked. */
+async function installAdded(rootDir: string, { packageManager: nameOf, install, terminal, log }: InstallSurroundings): Promise<boolean> {
+  const packageManager = await nameOf()
+  log(`Installing the dependencies setup added with ${packageManager}...`)
+  const installed = await terminal.withTerminal(async () => install(rootDir, packageManager))
+  if (!installed) log(`Installing did not finish: run \`${packageManager} install\` yourself.`)
+  return installed
+}
+
+/** What the person chose at the terminal. */
+interface Answers {
+  /** Whether to write the agent files. */
+  agents: boolean
+  /** The first catalog to turn billing on with; `null` for an app that sells nothing yet. */
+  catalog: StarterCatalogName | null
+}
+
+/** Ask what setup writes, what the app sells only where it can start to; `undefined` once a question is cancelled. */
+async function ask(terminal: Pick<NuxtTerminal, 'prompt'>, { sellable }: { sellable: boolean }): Promise<Answers | undefined> {
+  // Ctrl+C and Esc answer null: without `cancel` they would answer `initial`.
+  const agents: unknown = await terminal.prompt('Write the files your coding agent reads (an AGENTS.md section, the agent skills and the nuxt-backend server in .mcp.json)?', { type: 'confirm', initial: true, cancel: 'null' })
+  if (typeof agents !== 'boolean') return undefined
+  if (!sellable) return { agents, catalog: null }
+  const sells: unknown = await terminal.prompt('What will your app sell? The answer writes its first plans, to change as you like.', {
+    type: 'select',
+    initial: NOTHING,
+    cancel: 'null',
+    options: [
+      { value: NOTHING, label: 'Nothing yet', hint: 'billing stays off until you add it' },
+      ...STARTER_CATALOG_NAMES.map(name => ({ value: name, label: STARTER_CATALOGS[name].sells, hint: STARTER_CATALOGS[name].hint })),
+    ],
+  })
+  if (sells === NOTHING) return { agents, catalog: null }
+  const catalog = STARTER_CATALOG_NAMES.find(name => name === sells)
+  return catalog && { agents, catalog }
+}
+
+/** The answer of an app that sells nothing yet. */
+const NOTHING = 'nothing'
 
 /** Whether `path` is `dir` or below it. */
 function isInside(path: string, dir: string): boolean {

@@ -17,11 +17,12 @@ import type { BackendError } from '../../core/utils/backend-error'
  * on the server. It shows plan cards, a monthly and yearly switch with what
  * a year saves, credit packs compared credit for credit, a contact card and
  * a customer-portal link. A person can subscribe, switch plan or cancel from
- * it. Which plans show, their blurbs and features, and the highlight come
- * from `appConfig.backend.billing` or the `plans` and `packs` props. Names,
- * prices, trials and credits always come live from billing (`usePricing`,
- * which reads `backend:getPricing`), so the page matches what checkout
- * charges.
+ * it. Which plans show, and the highlight, come from
+ * `appConfig.backend.billing` or the `plans` and `packs` props. So do their
+ * blurbs and features, in place of the descriptions, limits and features of
+ * the catalog. Names, prices, trials and credits always come live from
+ * billing (`usePricing`, which reads `backend:getPricing`), so the page
+ * matches what checkout charges.
  *
  * It's built from the parts `PricingPeriodSwitch`, `PricingCurrencySelect`,
  * `PricingPlanCard`, `PricingPackCard` and `PricingCancelConfirm`, and a
@@ -223,6 +224,8 @@ onMounted(() => {
 const { note: formerNote, contact: formerContact } = useFormerPlanNote(billing, plan => resolvedPlans.value.find(card => card.key === plan)?.name, () => t('formerPlan'))
 const formerText = computed(() => (onSale.value && !billing.isSubscribed.value && formerNote.value?.endsAt === null ? t('formerBilled', formerNote.value.words) : null))
 const listsPacks = computed(() => onSale.value && props.showPacks && resolvedPacks.value.length > 0)
+// Who buys here, for a member who can't: the plan, and the credits where some are sold.
+const managedText = computed(() => resolvedPacks.value.length > 0 ? t('managed', { unit: unit.word(credits.unit.value ?? resolvedPacks.value[0]!.offer.credits?.unit) }) : t('managedPlan'))
 const portalText = computed(() => t(pending.value === 'portal' ? 'openingPortal' : 'portal'))
 const busy = table.isLoading
 </script>
@@ -392,7 +395,7 @@ const busy = table.isLoading
       data-pricing="managed"
       role="note"
     >
-      {{ t('managed', { unit: unit.word(credits.unit.value ?? resolvedPacks[0]?.offer.credits?.unit) }) }}
+      {{ managedText }}
     </p>
     <template v-if="listsPacks">
       <PricingDigitalConsent

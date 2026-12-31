@@ -262,6 +262,7 @@ const deletionNotice = {
   },
 }
 const credits = {
+  hasMeter: computed(() => (world.balance.value === undefined ? undefined : true)),
   balance: computed(() => world.balance.value),
   credited: computed(() => (world.balance.value === undefined ? undefined : 50)),
   consumed: computed(() => (world.balance.value === undefined ? undefined : 8)),
@@ -546,6 +547,7 @@ const pricing = {
   error: computed(() => world.pricingError.value),
   currency: computed(() => world.currencies.value[0]),
   currencies: computed(() => world.currencies.value),
+  quotas: computed(() => []),
   promotion: computed(() => world.promotion.value),
   // The promotion while it runs, by the clock of the render.
   activePromotion: computed(() => {
