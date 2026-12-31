@@ -280,6 +280,23 @@ describe('component tokens', () => {
     expect(controls).toBeGreaterThan(20)
   })
 
+  it('grounds everything that floats over the page in --bk-background-overlay, the browser\'s page colour until an app sets it', () => {
+    expect(defaults['--bk-background-overlay']).toBe('Canvas')
+    let floating = 0
+    for (const [name, css] of stylesheets) {
+      if (name === 'core/components/tokens.css') continue
+      for (const [, selector, body] of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const rule = `${name} ${selector!.trim()}`
+        // A ground named here is one an app can't match to its own page.
+        expect(body, rule).not.toMatch(/background(?:-color)?:[^;]*\bCanvas\b/)
+        if (!body!.includes('box-shadow: var(--bk-shadow-overlay);')) continue
+        floating++
+        expect(body, rule).toContain('background: var(--bk-background-overlay);')
+      }
+    }
+    expect(floating).toBeGreaterThanOrEqual(8)
+  })
+
   it('never fills with the ink where it sets a text color: the ink is the text\'s color, and would hide it', () => {
     for (const [name, css] of stylesheets) {
       for (const [, selector, body] of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
