@@ -1,6 +1,7 @@
 import type { FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
 import { v } from 'convex/values'
 import { inviteHash, inviteLinkToken, type InviteStatus, rederived } from '../access/tickets.js'
+import { type CallerCtx, identityOf } from '../core/caller.js'
 import { INVITE_LINK_TTL, INVITE_LINK_USES, WORKSPACE_MANAGER_ROLES } from '../core/constants.js'
 import { backendError } from '../core/errors.js'
 import { callerId, type PackagedBuilders } from '../core/packaged.js'
@@ -77,8 +78,8 @@ interface WorkspaceFunctionDeps<DM extends GenericDataModel> {
 }
 
 /** The caller's active workspace, which the `member` policy let them into. */
-async function activeWorkspaceId(ctx: { auth: { getUserIdentity: () => Promise<unknown> } }): Promise<string> {
-  return (await ctx.auth.getUserIdentity() as { activeOrganizationId: string }).activeOrganizationId
+async function activeWorkspaceId(ctx: CallerCtx): Promise<string> {
+  return (await identityOf(ctx) as unknown as { activeOrganizationId: string }).activeOrganizationId
 }
 
 /** The refusal of a link that lets nobody in, on the token it was opened with. */
@@ -173,7 +174,7 @@ export function workspaceFunctions<DM extends GenericDataModel>({ components, fn
     args: { token: v.string() },
     returns: v.union(vInviteLinkPreview, v.null()),
     handler: async (ctx, { token }): Promise<InviteLinkPreview | null> => {
-      const link = await opened(ctx, token, (await ctx.auth.getUserIdentity())?.subject)
+      const link = await opened(ctx, token, (await identityOf(ctx))?.subject)
       if (!link || link.status === 'unknown' || link.status === 'revoked') return null
       const { id, name, logo } = link.workspace
       return { status: link.status, workspace: { id, name, logo }, member: link.member }

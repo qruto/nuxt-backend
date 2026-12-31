@@ -42,12 +42,13 @@ export function registerBackendAuth(resolver: Resolver): void {
   }
 }
 
-/** Signing in, the address behind the account, and the workspace it acts in. */
+/** Signing in, the address behind the account, the workspace it acts in and that workspace's API keys. */
 export const signIn: readonly Composable[] = [
   { name: 'useLoginFlow', from: './runtime/auth/composables/use-login-flow' },
   { name: 'useEmailChange', from: './runtime/auth/composables/use-email-change' },
   { name: 'useWorkspace', from: './runtime/auth/composables/use-workspace' },
   { name: 'useWorkspaceInviteLink', from: './runtime/auth/composables/use-workspace-invite-link' },
+  { name: 'useApiKeys', from: './runtime/auth/composables/use-api-keys' },
 ]
 
 /** Passkeys and the second factor. */

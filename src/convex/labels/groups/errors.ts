@@ -38,8 +38,10 @@ const ERROR_LABELS = {
   forbidden_sole_owner: 'You\'re the only owner of a workspace others belong to. Make another member an owner first.',
   forbidden_paid_subscription: 'This workspace has a paid plan. Cancel it before you delete the workspace.',
   forbidden_cannot_share: 'You can\'t share this.',
+  forbidden_api_key_limit: 'This workspace has as many API keys as it can. Turn one off first.',
   reauthentication_required: 'Confirm it\'s you to continue: this needs a recent sign-in.',
   no_workspace: 'Create or choose a workspace first.',
+  not_found: 'That isn\'t here any more. Reload the page.',
   rate_limited: 'Too many requests. Try again in a moment.',
   // The same refusal when the wait is known.
   rate_limited_for: 'Too many requests. Try again in {count} second. | Too many requests. Try again in {count} seconds.',
@@ -100,6 +102,11 @@ const ERROR_LABELS = {
   invalid_input_no_change_scheduled: 'No plan change is scheduled, so there is nothing to undo.',
   invalid_input_confirmation: 'Type your email address exactly as it is shown to confirm.',
   invalid_input_has_account: 'This address belongs to an account. Delete the account instead.',
+  // An API key's form.
+  invalid_input_api_key_name: 'Give the key a name of up to 60 characters.',
+  invalid_input_api_key_permissions: 'Choose at least one thing the key may do.',
+  invalid_input_api_key_days: 'Choose how long the key works.',
+  invalid_input_api_key_credits: 'Enter a number of credits above zero, or leave it empty for no cap.',
   // A file storage refused: `invalid_input` on `file`, and why.
   invalid_input_file: 'That file can\'t be kept. Try another one.',
   // A job the queue refused: bigger than any budget, more input than a job carries, or content a model refused.

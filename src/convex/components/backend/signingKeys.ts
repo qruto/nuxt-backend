@@ -14,7 +14,7 @@ import { keySecretVersion } from '../../core/secrets.js'
  *
  * `rotate` and `retire` are the keys' half of `nuxt-backend env rotate
  * AUTH_SECRET`. Internal: only the Convex CLI calls them (`convex run
- * --component backend keys:rotate`), with the deployment's admin key. Both
+ * --component backend signingKeys:rotate`), with the deployment's admin key. Both
  * take the version of the secret that signs now and leave its key alone: a
  * second key for the same version is what Convex would refuse, so keys never
  * rotate without the secret. `sealed` and `reseal` are the same command's:

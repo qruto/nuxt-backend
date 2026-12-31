@@ -233,7 +233,7 @@ export const backend = defineBackend({
 
 An administrator can run a failed job again, and then you hear a second end. `retries` counts the runs, so keep the newest, as above. Credits are already taken care of. If the owner's account is erased, its jobs are deleted and the hook doesn't run.
 
-From your own functions, `jobs.get(ctx, jobId)` reads a job and `jobs.cancel(ctx, jobId)` cancels it. Neither checks who is asking, so your function has to.
+From your own functions, `jobs.get(ctx, jobId)` reads a job and `jobs.cancel(ctx, jobId)` cancels it. Neither checks who is asking, so your function has to. A job that an [API key](/docs/build/data/api/endpoints#start-long-work) started has the key's id in `apiKey`.
 
 ## Good to know
 

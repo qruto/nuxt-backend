@@ -291,6 +291,7 @@ describe('scrubbing', () => {
   it('replaces addresses, credentials and secret parameters in text', () => {
     expect(scrubText('No account for ada@example.com at /verify?token=abc123&next=/home')).toBe('No account for [email] at /verify?token=[Filtered]&next=/home')
     expect(scrubText('Authorization: Bearer eyJhbGciOi.payload.sig failed')).toBe('Authorization: Bearer [Filtered] failed')
+    expect(scrubText('No key panels_live_0123456789abcdefghijABCDEFGHIJ0123456789abcdefghi, but panels_live_01ab is a hint')).toBe('No key [Filtered], but panels_live_01ab is a hint')
     expect(scrubText('api_key=re_123 code=482913 monkey=banana')).toBe('api_key=[Filtered] code=[Filtered] monkey=banana')
   })
 

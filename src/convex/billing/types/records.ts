@@ -259,6 +259,8 @@ export interface Reservation {
   meterId?: string
   /** Credits reserved. */
   value: number
+  /** The API key that spends, by id: what it settles counts against the key's monthly cap. */
+  apiKey?: string
 }
 
 /** A prepaid-credit refund: a grant in the credit ledger, on a sum meter. */

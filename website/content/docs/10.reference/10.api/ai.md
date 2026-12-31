@@ -379,7 +379,7 @@ A job as `getJob` reads it, for `useJob`.
 interface Job {
   id: string
   kind: string
-  status: 'failed' | 'canceled' | 'running' | 'queued' | 'done'
+  status: 'failed' | 'canceled' | 'done' | 'running' | 'queued'
   waitingOn?: 'owner' | 'paused' | 'line'
   position?: number | null
   estimatedWait?: number
@@ -417,7 +417,7 @@ interface AdminJob {
   owner: string
   userId?: string
   tier?: string
-  status: 'failed' | 'canceled' | 'running' | 'queued' | 'done'
+  status: 'failed' | 'canceled' | 'done' | 'running' | 'queued'
   guest: boolean // A job a signed-out visitor started
   attempts: number
   retries: number

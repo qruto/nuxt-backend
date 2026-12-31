@@ -9,6 +9,7 @@ import type {
   queryGeneric,
 } from 'convex/server'
 import { type Infer, v } from 'convex/values'
+import { identityOf } from '../core/caller.js'
 import { deliveryIdOf, SIGNATURE_HEADER_NAMES } from '../core/webhook-signatures.js'
 import { handleWebhookDelivery, parseSecretList, parseWebhookJson, type WebhookLogRefs, type WebhookVerdict } from '../core/webhook-guard.js'
 import {
@@ -1081,7 +1082,7 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
     handler: async (ctx, args) => {
       const record = await ctx.runQuery(refs.get, { emailId: args.emailId })
       if (!record) return null
-      const own = (await ctx.auth.getUserIdentity())?.email
+      const own = (await identityOf(ctx))?.email
       const recipients = [...record.to, ...(record.cc ?? []), ...(record.bcc ?? [])].map(to => parseAddress(to)?.address)
       const recipient = typeof own === 'string' && recipients.includes(normalizeEmail(own))
       if (!recipient) {

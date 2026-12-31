@@ -529,6 +529,78 @@
       "refresh": "Refresh",
       "refreshing": "Refreshing…"
     },
+    "apiKeys": {
+      "title": "API keys",
+      "hint": "A key lets another program work with this workspace, and do only what you allow. It keeps working when the person who made it leaves.",
+      "loading": "Loading the keys…",
+      "empty": "No keys yet.",
+      "create": "New key",
+      "full": "This workspace has all the working keys it can ({max}). Turn one off to make another.",
+      "createTitle": "New key",
+      "editTitle": "Change “{name}”",
+      "name": "Name",
+      "nameHint": "What will use the key, such as “Website” or “Accounting”.",
+      "permissions": "What it may do",
+      "ends": "Works for",
+      "endDays": "{count} day | {count} days",
+      "endYears": "{count} year | {count} years",
+      "endNever": "Until it is turned off",
+      "cap": "Most {unit} a month",
+      "capHint": "Leave it empty for no limit. Once the key has spent this much, it can spend no more until the next month.",
+      "make": "Make key",
+      "making": "Making the key…",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "“{name}” is saved.",
+      "cancel": "Cancel",
+      "replaceTitle": "New secret for “{name}”",
+      "replaceHint": "The key keeps its name and what it may do. Put the new secret wherever the old one is used.",
+      "oldSecret": "The old secret",
+      "overlaps": {
+        "none": "Stops now, because someone else may have it",
+        "day": "Works for one more day",
+        "week": "Works for one more week"
+      },
+      "replaceSubmit": "Make new secret",
+      "replacing": "Making the secret…",
+      "secretTitle": "The secret of “{name}”",
+      "secretHint": "Copy it now and keep it somewhere safe. It is shown once.",
+      "secret": "Secret",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Your browser didn't allow copying. Select the secret and copy it yourself.",
+      "done": "Done",
+      "statuses": {
+        "active": "Working",
+        "stopped": "Stopped",
+        "expired": "Ended",
+        "revoked": "Turned off"
+      },
+      "stoppedHint": "It stopped because the account that made it was blocked, or left the workspace. A new secret starts it again.",
+      "created": "made {date}",
+      "createdBy": "made {date} by {name}",
+      "expires": "works until {date}",
+      "expired": "ended {date}",
+      "endless": "no end date",
+      "revokedOn": "turned off {date}",
+      "lastUsed": "last used {date}",
+      "neverUsed": "not used yet",
+      "spent": "{count} {unit} this month",
+      "spentOf": "{count} of {cap} {unit} this month",
+      "replacedUnused": "The old secret, which ends in {end}, works until {date}. Nobody has used it.",
+      "replacedUsed": "The old secret, which ends in {end}, works until {date}. It was last used {used}.",
+      "edit": "Change",
+      "editNamed": "Change key {name}",
+      "replace": "New secret",
+      "replaceNamed": "New secret for key {name}",
+      "revoke": "Turn off",
+      "revokeNamed": "Turn off key {name}",
+      "revoking": "Turning off…",
+      "revokeConfirm": "Turn off “{name}”? Whatever uses it stops working at once, and it can't be turned on again.",
+      "revoked": "“{name}” is turned off.",
+      "confirmAccept": "Turn off",
+      "confirmCancel": "Cancel"
+    },
     "history": {
       "title": "Payments",
       "invoice": "Invoice",
@@ -569,6 +641,8 @@
         "you": "You",
         "administrator": "An administrator",
         "app": "The app",
+        "key": "The API key {name}",
+        "keyUnnamed": "A deleted API key",
         "erased": "A deleted account",
         "unknown": "Someone"
       },
@@ -576,6 +650,8 @@
         "you": "you",
         "administrator": "an administrator",
         "app": "the app",
+        "key": "the API key {name}",
+        "keyUnnamed": "a deleted API key",
         "erased": "a deleted account",
         "unknown": "someone"
       },
@@ -617,6 +693,14 @@
           "invite_link_created": "{actor} made an invite link to {workspace}",
           "invite_link_revoked": "{actor} closed the invite link to {workspace}",
           "transferred": "{actor} handed {workspace} over to {subject}"
+        },
+        "api_key": {
+          "created": "{actor} made the API key {label}",
+          "replaced": "{actor} replaced the secret of the API key {label}",
+          "updated": "{actor} changed the API key {label}",
+          "revoked": "{actor} turned off the API key {label}",
+          "ending": "{actor} warned that the API key {label} ends soon",
+          "maker_left": "{actor} warned that keys of a member who left still work"
         },
         "admin": {
           "impersonation_started": "{actor} began acting as {subject}",
@@ -2244,6 +2328,14 @@
           "holds": "Each device the account allowed web push on: the push service's address for it and the keys messages to it are encrypted with.",
           "kept": "Until the session it was turned on in ends, or the push service says the device is gone. Also until another account subscribes the device, or the account subscribes a newer one past twenty."
         },
+        "apiKeys": {
+          "holds": "The API keys an account made for its workspaces, and the ones it turned off: each key's name, permissions, dates and last use, and a hash of its secret.",
+          "kept": "As long as the key works, and 90 days after it ended. A replaced secret until it stops working."
+        },
+        "apiReplies": {
+          "holds": "What the app's API answered to a write sent with an Idempotency-Key, so a repeat gets the same answer.",
+          "kept": "24 hours."
+        },
         "announcements": {
           "holds": "Which announcements the account dismissed, and, for an administrator, the announcements they published or sent, by account id.",
           "kept": "An announcement and its dismissals 90 days after it expired."
@@ -2507,6 +2599,7 @@
       "actorAdministrator": "An administrator",
       "actorApp": "The app",
       "actorErased": "A former member",
+      "actorKey": "An API key",
       "workspaceUnnamed": "a workspace",
       "fallbackTitle": "New activity",
       "emailOpen": "Open",
@@ -2553,6 +2646,28 @@
         "transferred": {
           "title": "You own {workspace} now",
           "body": "{actor} handed it over to you, with its plan and credits."
+        }
+      },
+      "api_key": {
+        "created": {
+          "title": "A new API key in {workspace}",
+          "body": "{actor} made the key {label}. If nobody meant to, turn it off in the settings."
+        },
+        "replaced": {
+          "title": "An API key in {workspace} has a new secret",
+          "body": "{actor} replaced the secret of {label}. If nobody meant to, turn it off in the settings."
+        },
+        "revoked": {
+          "title": "An API key in {workspace} was turned off",
+          "body": "{actor} turned off {label}. Whatever used it can no longer call the app."
+        },
+        "ending": {
+          "title": "An API key in {workspace} is about to end",
+          "body": "{label} stops working in {days} days. Replace its secret to keep it working."
+        },
+        "maker_left": {
+          "title": "Someone who made API keys left {workspace}",
+          "body": "These keys still work, and that person knows their secrets: {labels}. Replace the secrets to be safe."
         }
       },
       "admin": {
@@ -2895,8 +3010,10 @@
       "forbidden_sole_owner": "You're the only owner of a workspace others belong to. Make another member an owner first.",
       "forbidden_paid_subscription": "This workspace has a paid plan. Cancel it before you delete the workspace.",
       "forbidden_cannot_share": "You can't share this.",
+      "forbidden_api_key_limit": "This workspace has as many API keys as it can. Turn one off first.",
       "reauthentication_required": "Confirm it's you to continue: this needs a recent sign-in.",
       "no_workspace": "Create or choose a workspace first.",
+      "not_found": "That isn't here any more. Reload the page.",
       "rate_limited": "Too many requests. Try again in a moment.",
       "rate_limited_for": "Too many requests. Try again in {count} second. | Too many requests. Try again in {count} seconds.",
       "rate_limited_job_budget": "You've reached today's limit. Resets in {count} minute. | You've reached today's limit. Resets in {count} minutes.",
@@ -2950,6 +3067,10 @@
       "invalid_input_no_change_scheduled": "No plan change is scheduled, so there is nothing to undo.",
       "invalid_input_confirmation": "Type your email address exactly as it is shown to confirm.",
       "invalid_input_has_account": "This address belongs to an account. Delete the account instead.",
+      "invalid_input_api_key_name": "Give the key a name of up to 60 characters.",
+      "invalid_input_api_key_permissions": "Choose at least one thing the key may do.",
+      "invalid_input_api_key_days": "Choose how long the key works.",
+      "invalid_input_api_key_credits": "Enter a number of credits above zero, or leave it empty for no cap.",
       "invalid_input_file": "That file can't be kept. Try another one.",
       "invalid_input_over_budget": "This is bigger than any plan allows in a day. Make it smaller.",
       "invalid_input_oversized": "This is too much at once. Shorten it and try again.",

@@ -30,6 +30,7 @@ const COMPOSERS = [
   'useAdminUsers',
   'useAdminWorkspaces',
   'useAnnouncementsTab',
+  'useApiKeySettings',
   'useAppShell',
   'useAuthForm',
   'useCancelFlow',

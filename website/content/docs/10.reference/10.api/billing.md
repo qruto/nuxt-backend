@@ -188,7 +188,7 @@ What a provider's API can do, as values.
 interface BillingCapabilities {
   // `until-date`: from the end of the period paid for until a date
   pause: 'none' | 'until-resumed' | 'until-date'
-  refunds: 'partial' | 'none' | 'full' // `partial`: any amount up to the order's
+  refunds: 'partial' | 'full' | 'none' // `partial`: any amount up to the order's
   invoices: 'link' | 'none' | 'pdf' // `link`: a hosted page
   // `signed`: the provider signs the query it appends to the success URL
   redirect: 'plain' | 'signed'
@@ -1034,6 +1034,7 @@ interface Reservation {
   meter?: string // The configured meter name
   meterId?: string // The raw meter id
   value: number // Credits reserved
+  apiKey?: string // The API key that spends, by id
 }
 ```
 

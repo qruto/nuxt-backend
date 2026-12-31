@@ -126,6 +126,15 @@ export const COMPONENT_CONTRACT = {
     states: ['loading', 'ready', 'refused', 'pending', 'joined', 'member', 'closed', 'error'],
     a11y: 'One message says where the link leads and what came of joining. It is a polite status, or an alert for a link that lets nobody in. A failure is an alert beside it, and the button that tries again stays. A signed-out person gets one real link, to sign in. The component is `aria-busy` while the link is read and while joining. The busy button says so and keeps focus (`aria-disabled`). Once joined, focus moves to the sentence that says it.',
   },
+  ApiKeySettings: {
+    file: 'auth/components/workspaces/ApiKeySettings',
+    family: 'api-keys',
+    labels: 'apiKeys',
+    slots: ['header', 'key'],
+    emits: ['created', 'updated', 'replaced', 'revoked', 'error'],
+    states: ['ready', 'empty', 'pending', 'error', 'refused'],
+    a11y: 'The section is named by its heading. Each key\'s buttons are named after the key they act on. The button that opens a form says whether it is expanded. Focus moves to the form\'s first field, and back to the button once the form closes. Escape closes it too.\n\nThe permissions and the choices about the old secret are groups with a legend, and every field has a visible label. A refused field is `aria-invalid` and described by the refusal, which is an alert. A new secret is a named read-only field that takes focus and selects itself, beside a button that copies it. Where the browser refuses to copy, a polite status says how to do it by hand.\n\nTurning a key off asks first, in a modal dialog that opens on the button that changes nothing. A busy button keeps focus (`aria-disabled`) and says what it waits for. An outcome is a polite status and a failure is an alert, and focus moves there when the button pressed went away. It renders nothing at all for a member who may not manage the keys.',
+  },
   PricingTable: {
     file: 'billing/components/PricingTable',
     family: 'pricing',

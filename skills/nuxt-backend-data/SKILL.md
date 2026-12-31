@@ -1,6 +1,6 @@
 ---
 name: nuxt-backend-data
-description: Data in a Nuxt app on nuxt-backend. Your own Convex tables and functions, live queries, mutations, actions and pagination from Vue, server rendering, error codes and how to read and throw them, search, counts and sums, who is online, checked file uploads, images, private URLs and share links, retention rules, workflows, queued work, cached action results, scheduled jobs, and migrations. Use when adding a Convex table or function, reading or writing app data, handling a refused call, searching or counting, uploading, showing or sharing files, deleting old rows, mounting a Convex component, or running background, bulk and scheduled work. Read the nuxt-backend core skill first.
+description: Data in a Nuxt app on nuxt-backend. Your own Convex tables and functions, live queries, mutations, actions and pagination from Vue, server rendering, error codes and how to read and throw them, search, counts and sums, who is online, checked file uploads, images, private URLs and share links, API keys and endpoints for other programs, retention rules, workflows, queued work, cached action results, scheduled jobs, and migrations. Use when adding a Convex table or function, reading or writing app data, handling a refused call, searching or counting, uploading, showing or sharing files, giving customers an API or API keys, deleting old rows, mounting a Convex component, or running background, bulk and scheduled work. Read the nuxt-backend core skill first.
 ---
 
 # nuxt-backend: data, files and jobs
@@ -92,6 +92,22 @@ The `storage` key of `defineBackend` changes that: `maxSize`, `accept`, `stripMe
   `defineBackend`, `useShareLink` on the page, `resolveShareLink(ctx, table, token)` in a public query.
   Serve its images with `signedUrl`, and never store or log the link.
 
+## An API for other programs
+
+- Turn it on in `defineBackend`: `permissions: { 'strips:read': 'Read comic strips' }` and
+  `apiKeys: {}`. Take `key` from `backend.functions` beside `member`.
+- The endpoints live in `backend/v1.ts`, served at `/api/v1` on the app's own address:
+  `export const { read, write, describe } = backend.defineApi({ 'GET /strips/{id}': key.query({
+  permission, summary, args, returns, handler }) })`. Export all three. `GET` takes `key.query`,
+  every other method `key.mutation`. Never write your own key table or `httpAction` for this.
+- In a handler, `ctx.workspace.id` is the key's workspace and `ctx.caller` the key. There is no
+  `ctx.user`. Compare `row?.workspaceId` with it and throw `backendError('not_found')`.
+- `returns` is checked, and an undeclared field answers a 500: return named fields, not rows.
+- `billing.spendCredits` and a job's `enqueue` charge the key's workspace. Long work answers a job id.
+- `Idempotency-Key`, limits per key, problem documents (RFC 9457) and `/api/v1/openapi.json` are
+  built in. Owners and admins manage keys on `/settings` (`<ApiKeySettings>`, `useApiKeys`).
+- Once customers call it, only add to a version. A breaking change is a new file, `backend/v2.ts`.
+
 ## Search, counts and background work
 
 Several of these are Convex components the app mounts itself: install it, delete the first line
@@ -141,6 +157,9 @@ Several of these are Convex components the app mounts itself: install it, delete
 - [Migrate data](https://nuxt-backend.dev/docs/build/data/jobs/migrations): Change rows that already exist while the app keeps running: try the migration first, run it in batches, and continue where it stopped. Then make a new field required without blocking the deploy.
 - [Background work](https://nuxt-backend.dev/docs/build/data/jobs): Run work after the request is over: once and later, on a schedule, or many jobs a few at a time. Also cache a slow call, and see what the package runs by itself.
 - [Convex](https://nuxt-backend.dev/docs/build/data/convex): Set up Convex, the service that runs your database and functions: the account, the region, development and production, the keys, adding a component, and what it costs.
+- [Write an endpoint](https://nuxt-backend.dev/docs/build/data/api/endpoints): Declare what a program can call with an API key: take input from the address and the body, change data once, charge credits, start long work, refuse a call, and add a version.
+- [Describe your API](https://nuxt-backend.dev/docs/build/data/api/description): Your API writes its own description, an OpenAPI file at /api/v1/openapi.json. Show it as a documentation page, make a client library from it, or keep it private.
+- [Let other programs in](https://nuxt-backend.dev/docs/build/data/api): Give a workspace API keys, so its own scripts and tools can read and change its data. You list what a key may call, and owners and admins make the keys on the settings page.
 <!-- /generated:tasks -->
 
 ## The API

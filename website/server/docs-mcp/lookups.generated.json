@@ -1132,6 +1132,13 @@
       "api": "/docs/reference/nuxt/composables#useworkspaceinvitelink",
       "url": "/docs/reference/nuxt/composables"
     },
+    "useApiKeys": {
+      "tab": "Data",
+      "tier": "stable",
+      "summary": "The API keys of the active workspace, for its owners and admins: the live list, and making, changing, replacing and turning off a key.",
+      "api": "/docs/reference/nuxt/composables#useapikeys",
+      "url": "/docs/reference/nuxt/composables"
+    },
     "useSearch": {
       "tab": "Data",
       "tier": "stable",
@@ -1641,6 +1648,14 @@
       "api": "/docs/reference/nuxt/composables#useworkspacesettings",
       "url": "/docs/reference/nuxt/composables"
     },
+    "useApiKeySettings": {
+      "tab": "Data",
+      "tier": "stable",
+      "summary": "`<ApiKeySettings>` without its markup: the workspace's keys, the one form that is open, the secret made last, and turning a key off.",
+      "import": "#backend/headless",
+      "api": "/docs/reference/nuxt/composables#useapikeysettings",
+      "url": "/docs/reference/nuxt/composables"
+    },
     "useAcceptInvitation": {
       "tab": "Auth",
       "tier": "stable",
@@ -1957,6 +1972,13 @@
       "summary": "What a workspace's invite link opens (`/join#<token>`).",
       "url": "/docs/reference/components/workspaces#joinworkspace",
       "entry": "## `<JoinWorkspace>`\n\nWhat a workspace's invite link opens (`/join#<token>`). It shows which workspace the link leads to, a way to sign in for someone who is signed out, and one button that joins. Joining makes the workspace the active one. Someone who is in it already can open it. A link that expired, has no places left or never existed says so. Owners and admins make the link in `<WorkspaceSettings>` or with `useWorkspaceInviteLink`.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/auth/components/workspaces/JoinWorkspace.vue` |\n| Rendered by | the `/join` page (`pages.join`) |\n| Family | `data-invitation` |\n| Labels | [`invitation`](/docs/reference/configuration/labels#groups) |\n| Slots | `loading`, `ready`, `joined`, `member`, `closed`, `error` |\n| Events | `joined`, `error` |\n| States | loading, ready, refused, pending, joined, member, closed, error |\n| Parts | none: swap the whole component |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `token` | `string` | none | The link's token. Defaults to the fragment of the current URL, which it is taken off. |\n| `labels` | `LabelOverrides<BackendLabels['invitation']>` | none | Copy for this component, over `appConfig.backend.labels.invitation` and the translations. |\n\n**Accessibility:** One message says where the link leads and what came of joining. It is a polite status, or an alert for a link that lets nobody in. A failure is an alert beside it, and the button that tries again stays. A signed-out person gets one real link, to sign in. The component is `aria-busy` while the link is read and while joining. The busy button says so and keeps focus (`aria-disabled`). Once joined, focus moves to the sentence that says it."
+    },
+    "ApiKeySettings": {
+      "tab": "Data",
+      "tier": "stable",
+      "summary": "The active workspace's API keys, for its owners and admins: what each key may do, when it was last used and when it ends, and the forms that make a key, change it, give it a new secret and turn it off.",
+      "url": "/docs/reference/components/workspaces#apikeysettings",
+      "entry": "## `<ApiKeySettings>`\n\nThe active workspace's API keys, for its owners and admins: what each key may do, when it was last used and when it ends, and the forms that make a key, change it, give it a new secret and turn it off. A new secret shows once, until the person closes it (`ApiKeySecret`). It renders nothing for a member who may not manage the keys, so a page can mount it for everyone. To write your own markup, use `useApiKeySettings` with a `<ReauthenticateDialog>` beside it.\n\n| At a glance |  |\n|---|---|\n| Registered from | `src/runtime/auth/components/workspaces/ApiKeySettings.vue` |\n| Rendered by | the `/settings` page (`pages.settings`) |\n| Family | `data-api-keys` |\n| Labels | [`apiKeys`](/docs/reference/configuration/labels#groups) |\n| Slots | `header`, `key` |\n| Events | `created`, `updated`, `replaced`, `revoked`, `error` |\n| States | ready, empty, pending, error, refused |\n| Parts | `ApiKeyRow`, `ApiKeyForm`, `ApiKeySecret` |\n| Tier | stable |\n\n**Props**\n\n| Prop | Type | Default | What it does |\n|---|---|---|---|\n| `confirm` | `(message: string) => boolean \\| Promise<boolean>` | none | Confirm turning a key off; return `false` to abort. Default: the component's own confirmation dialog. |\n| `labels` | `LabelOverrides<BackendLabels['apiKeys']>` | none | Copy for this component, over `appConfig.backend.labels.apiKeys` and the translations. |\n\n**Accessibility:** The section is named by its heading. Each key's buttons are named after the key they act on. The button that opens a form says whether it is expanded. Focus moves to the form's first field, and back to the button once the form closes. Escape closes it too.\n\nThe permissions and the choices about the old secret are groups with a legend, and every field has a visible label. A refused field is `aria-invalid` and described by the refusal, which is an alert. A new secret is a named read-only field that takes focus and selects itself, beside a button that copies it. Where the browser refuses to copy, a polite status says how to do it by hand.\n\nTurning a key off asks first, in a modal dialog that opens on the button that changes nothing. A busy button keeps focus (`aria-disabled`) and says what it waits for. An outcome is a polite status and a failure is an alert, and focus moves there when the button pressed went away. It renders nothing at all for a member who may not manage the keys."
     },
     "AuditLog": {
       "tab": "Auth",

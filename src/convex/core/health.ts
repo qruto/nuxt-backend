@@ -1,4 +1,5 @@
 import { httpActionGeneric, type GenericActionCtx, type GenericDataModel } from 'convex/server'
+import { identityOf } from './caller.js'
 import { BACKEND_ENV } from './env-registry.js'
 import { capabilityHealth } from './capabilities/health.js'
 import { detectCapabilities } from './capabilities/status.js'
@@ -166,7 +167,7 @@ export interface HealthAuth {
  */
 async function isAdmin(ctx: GenericActionCtx<GenericDataModel>, auth: HealthAuth | undefined, administrators: Administrators): Promise<boolean> {
   if (!auth?.safeGetAuthUser) return false
-  const identity = await ctx.auth.getUserIdentity()
+  const identity = await identityOf(ctx)
   if (!identity) return false
   const user = await auth.safeGetAuthUser(ctx as never).catch(() => null)
   if (!user || user.banned || !isAdministrator({ id: identity.subject, role: user.role || 'user' }, administrators)) return false

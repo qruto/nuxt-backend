@@ -1,4 +1,5 @@
-import type { Auth } from 'convex/server'
+import type { Auth, FunctionReturnType } from 'convex/server'
+import { apiKeyOf, callerOf } from '../core/caller.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import type { BillingEntitlements } from './entitlements.js'
 import { createLedgerMirror } from './ledger-mirror.js'
@@ -36,6 +37,36 @@ function holdArgs(hold: number | undefined): { hold?: number } {
   return hold === undefined ? {} : { hold: requireCreditAmount(hold, 'reserveCredits: `hold`') }
 }
 
+/** The quota an API key's monthly cap is refused under: no plan raises it, only the key's own settings. */
+const KEY_CAP_QUOTA = 'api_key_credits'
+
+/** Why the ledger refused a spend, as whoever asked for it reads it. */
+function spendRefusal(
+  { balance, reason, cap }: FunctionReturnType<BillingContext['cache']['debit']>,
+  { entityId, meter, value, apiKey }: { entityId: string, meter: string | undefined, value: number, apiKey: string | undefined },
+): Error {
+  if (cap) {
+    return backendError(
+      'quota_exceeded',
+      { quota: KEY_CAP_QUOTA, limit: cap.limit, used: cap.used, amount: value, plans: [], message: `This API key may spend ${cap.limit} credits a month, and ${cap.used} are used.` },
+      `[nuxt-backend] API key ${apiKey} is over its monthly cap: ${cap.used} of ${cap.limit} credits used, ${value} more asked for.`,
+    )
+  }
+  if (reason === 'insufficient') {
+    return backendError(
+      'insufficient_credits',
+      // A balance that is no number (the guard fails closed on one) reads as none left.
+      { meter, balance: Number.isFinite(balance) ? balance : 0, need: value },
+      `[nuxt-backend] Insufficient credits — balance ${balance}, need ${value}. Top up to continue.`,
+    )
+  }
+  return backendError(
+    'not_ready',
+    { reason: 'not_synced' },
+    `[nuxt-backend] Credit balance not synced yet for ${entityId} — call syncEntitlements (or open a billing view) and retry.`,
+  )
+}
+
 /** Prepaid credits: reserve, settle, release, spend and refund. */
 export function createCredits(
   context: BillingContext,
@@ -53,7 +84,7 @@ export function createCredits(
    */
   const callerEntityId = async (ctx: RunWriteCtx & { auth?: Auth }, what: string): Promise<string> => {
     // Server code with no caller: say how to name the entity instead.
-    if (!await ctx.auth?.getUserIdentity()) {
+    if (!await callerOf(ctx)) {
       throw backendError('unauthenticated', {}, `[nuxt-backend] ${what}: no billing entity — pass \`userId\` or call from an authenticated context.`)
     }
     return (await requireEntity(ctx, BILLING_ACCESS.spend)).id
@@ -85,7 +116,9 @@ export function createCredits(
         + 'spend value must be 1 per event, or configure a sum meter with a `property`.',
       )
     }
-    const debitArgs = { userId: entityId, meterId: meter.meterId, amount: value, externalId, allowOverage: event.allowOverage, ...holdArgs(event.hold) }
+    const apiKey = event.apiKey ?? apiKeyOf(ctx)
+    const spender = apiKey === undefined ? {} : { apiKey }
+    const debitArgs = { userId: entityId, meterId: meter.meterId, amount: value, externalId, allowOverage: event.allowOverage, ...holdArgs(event.hold), ...spender }
     let result = await ctx.runMutation(cache.debit, debitArgs)
     if (!result.ok && (result.reason === 'no-row' || result.reason === 'no-meter') && event.allowRefresh !== false) {
       // Cold cache (granted but never synced) — self-heal once, then retry.
@@ -94,22 +127,8 @@ export function createCredits(
       await refreshEntitlements(ctx as RunWriteCtx, entityId)
       result = await ctx.runMutation(cache.debit, debitArgs)
     }
-    if (!result.ok && result.reason === 'insufficient') {
-      throw backendError(
-        'insufficient_credits',
-        // A balance that is no number (the guard fails closed on one) reads as none left.
-        { meter: meter.key, balance: Number.isFinite(result.balance) ? result.balance : 0, need: value },
-        `[nuxt-backend] Insufficient credits — balance ${result.balance}, need ${value}. Top up to continue.`,
-      )
-    }
-    if (!result.ok) {
-      throw backendError(
-        'not_ready',
-        { reason: 'not_synced' },
-        `[nuxt-backend] Credit balance not synced yet for ${entityId} — call syncEntitlements (or open a billing view) and retry.`,
-      )
-    }
-    return { entityId, externalId, reserved: true, meter: meter.key, meterId: meter.meterId, value }
+    if (!result.ok) throw spendRefusal(result, { entityId, meter: meter.key, value, apiKey })
+    return { entityId, externalId, reserved: true, meter: meter.key, meterId: meter.meterId, value, ...spender }
   }
 
   /**
@@ -138,7 +157,7 @@ export function createCredits(
     // unguarded debit — the reservation is what made the spend safe against a
     // concurrent one.
     const value = Math.min(final, reserved)
-    const keys = { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: value }
+    const keys = { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: value, ...(reservation.apiKey === undefined ? {} : { apiKey: reservation.apiKey }) }
     // Nothing was spent: the whole hold goes back, and nothing is recorded (on a count meter it would bill a credit).
     if (value === 0) return await ctx.runMutation(cache.finalize, keys)
     const to = await mirror.target()

@@ -311,6 +311,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       actorAdministrator: 'Администратор',
       actorApp: 'Приложение',
       actorErased: 'Бывший участник',
+      actorKey: 'Ключ API',
       workspaceUnnamed: 'без названия',
       fallbackTitle: 'Новые события',
       emailOpen: 'Открыть',
@@ -357,6 +358,28 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         transferred: {
           title: 'Теперь вы владелец пространства {workspace}',
           body: 'Его передаёт вам {actor}, вместе с тарифом и кредитами.',
+        },
+      },
+      api_key: {
+        created: {
+          title: 'Новый ключ API в пространстве {workspace}',
+          body: 'Ключ: {label}. Создал: {actor}. Если это ошибка, отключите его в настройках.',
+        },
+        replaced: {
+          title: 'У ключа API в пространстве {workspace} новый секрет',
+          body: 'Ключ: {label}. Заменил секрет: {actor}. Если это ошибка, отключите ключ в настройках.',
+        },
+        revoked: {
+          title: 'Ключ API в пространстве {workspace} отключён',
+          body: 'Ключ: {label}. Отключил: {actor}. То, что им пользовалось, больше не может обращаться к приложению.',
+        },
+        ending: {
+          title: 'Срок ключа API в пространстве {workspace} скоро выйдет',
+          body: 'Ключ {label} перестанет работать через {days} дн. Чтобы он работал дальше, замените его секрет.',
+        },
+        maker_left: {
+          title: 'Из пространства {workspace} ушёл человек, который создавал ключи API',
+          body: 'Эти ключи ещё работают, и он знает их секреты: {labels}. Для надёжности замените секреты.',
         },
       },
       admin: {
@@ -849,6 +872,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       actorAdministrator: 'Ein Administrator',
       actorApp: 'Die App',
       actorErased: 'Ein ehemaliges Mitglied',
+      actorKey: 'Ein API-Schlüssel',
       workspaceUnnamed: 'einem Workspace',
       fallbackTitle: 'Neue Aktivität',
       emailOpen: 'Öffnen',
@@ -895,6 +919,28 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         transferred: {
           title: '{workspace} gehört jetzt Ihnen',
           body: 'Übergeben von {actor}, mit Tarif und Guthaben.',
+        },
+      },
+      api_key: {
+        created: {
+          title: 'Ein neuer API-Schlüssel in {workspace}',
+          body: '{actor} hat den Schlüssel {label} erstellt. War das nicht beabsichtigt, schalten Sie ihn in den Einstellungen ab.',
+        },
+        replaced: {
+          title: 'Ein API-Schlüssel in {workspace} hat ein neues Geheimnis',
+          body: '{actor} hat das Geheimnis von {label} ersetzt. War das nicht beabsichtigt, schalten Sie den Schlüssel in den Einstellungen ab.',
+        },
+        revoked: {
+          title: 'Ein API-Schlüssel in {workspace} wurde abgeschaltet',
+          body: '{actor} hat {label} abgeschaltet. Was ihn verwendet hat, kann die App nicht mehr aufrufen.',
+        },
+        ending: {
+          title: 'Ein API-Schlüssel in {workspace} läuft bald ab',
+          body: '{label} funktioniert in {days} Tagen nicht mehr. Ersetzen Sie das Geheimnis, damit er weiter gilt.',
+        },
+        maker_left: {
+          title: 'Jemand, der API-Schlüssel erstellt hat, hat {workspace} verlassen',
+          body: 'Diese Schlüssel gelten noch, und die Person kennt ihre Geheimnisse: {labels}. Ersetzen Sie die Geheimnisse, um sicherzugehen.',
         },
       },
       admin: {
@@ -1387,6 +1433,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       actorAdministrator: 'Un administrador',
       actorApp: 'La app',
       actorErased: 'Un antiguo miembro',
+      actorKey: 'Una clave de API',
       workspaceUnnamed: 'un espacio de trabajo',
       fallbackTitle: 'Nueva actividad',
       emailOpen: 'Abrir',
@@ -1433,6 +1480,28 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         transferred: {
           title: '{workspace} ahora es tuyo',
           body: 'Te lo traspasó {actor}, con su plan y sus créditos.',
+        },
+      },
+      api_key: {
+        created: {
+          title: 'Una nueva clave de API en {workspace}',
+          body: '{actor} creó la clave {label}. Si nadie quería hacerlo, desactívala en los ajustes.',
+        },
+        replaced: {
+          title: 'Una clave de API en {workspace} tiene un nuevo secreto',
+          body: '{actor} cambió el secreto de {label}. Si nadie quería hacerlo, desactiva la clave en los ajustes.',
+        },
+        revoked: {
+          title: 'Se desactivó una clave de API en {workspace}',
+          body: '{actor} desactivó {label}. Lo que la usaba ya no puede llamar a la app.',
+        },
+        ending: {
+          title: 'Una clave de API en {workspace} está a punto de caducar',
+          body: '{label} deja de funcionar en {days} días. Cambia su secreto para que siga funcionando.',
+        },
+        maker_left: {
+          title: 'Alguien que creó claves de API dejó {workspace}',
+          body: 'Estas claves siguen activas y esa persona conoce sus secretos: {labels}. Cambia los secretos para mayor seguridad.',
         },
       },
       admin: {
@@ -1925,6 +1994,7 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
       actorAdministrator: 'Un administrateur',
       actorApp: 'L’application',
       actorErased: 'Un ancien membre',
+      actorKey: 'Une clé API',
       workspaceUnnamed: 'un espace de travail',
       fallbackTitle: 'Nouvelle activité',
       emailOpen: 'Ouvrir',
@@ -1971,6 +2041,28 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         transferred: {
           title: 'Vous êtes désormais propriétaire de {workspace}',
           body: 'Transfert effectué par {actor}, forfait et crédits compris.',
+        },
+      },
+      api_key: {
+        created: {
+          title: 'Une nouvelle clé API dans {workspace}',
+          body: '{actor} a créé la clé {label}. Si personne ne l’a voulu, désactivez-la dans les paramètres.',
+        },
+        replaced: {
+          title: 'Une clé API de {workspace} a un nouveau secret',
+          body: '{actor} a remplacé le secret de {label}. Si personne ne l’a voulu, désactivez la clé dans les paramètres.',
+        },
+        revoked: {
+          title: 'Une clé API de {workspace} a été désactivée',
+          body: '{actor} a désactivé {label}. Ce qui l’utilisait ne peut plus appeler l’application.',
+        },
+        ending: {
+          title: 'Une clé API de {workspace} est sur le point d’expirer',
+          body: '{label} cesse de fonctionner dans {days} jours. Remplacez son secret pour qu’elle continue de fonctionner.',
+        },
+        maker_left: {
+          title: 'Une personne qui a créé des clés API a quitté {workspace}',
+          body: 'Ces clés fonctionnent encore, et cette personne connaît leurs secrets : {labels}. Remplacez les secrets par précaution.',
         },
       },
       admin: {

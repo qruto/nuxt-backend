@@ -7,7 +7,7 @@
  * before it retires the old one.
  *
  * The work is done here, where both secrets are already in hand: what the
- * deployment sends and takes is encrypted (`keys:sealed`, `keys:reseal`).
+ * deployment sends and takes is encrypted (`signingKeys:sealed`, `signingKeys:reseal`).
  */
 import { runConvex } from '../convex-cli'
 import { type AuthLibrarySecretConfig, authLibrarySecretOptions, type AuthSecretEntry, keySecretVersion } from '../convex/core/secrets'
@@ -33,8 +33,8 @@ export function authenticatorStore(rootDir: string, prod: boolean): Authenticato
     return JSON.parse(stdout) as unknown
   }
   return {
-    sealed: (keyVersion, cursor) => run('keys:sealed', { keyVersion, cursor }) as ReturnType<AuthenticatorStore['sealed']>,
-    reseal: (keyVersion, rows) => run('keys:reseal', { keyVersion, rows }) as Promise<number>,
+    sealed: (keyVersion, cursor) => run('signingKeys:sealed', { keyVersion, cursor }) as ReturnType<AuthenticatorStore['sealed']>,
+    reseal: (keyVersion, rows) => run('signingKeys:reseal', { keyVersion, rows }) as Promise<number>,
   }
 }
 

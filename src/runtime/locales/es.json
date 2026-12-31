@@ -529,6 +529,78 @@
       "refresh": "Actualizar",
       "refreshing": "Actualizando…"
     },
+    "apiKeys": {
+      "title": "Claves de API",
+      "hint": "Con una clave, otro programa trabaja con este espacio de trabajo y hace solo lo que permites. Sigue funcionando aunque se vaya la persona que la creó.",
+      "loading": "Cargando las claves…",
+      "empty": "Todavía no hay claves.",
+      "create": "Nueva clave",
+      "full": "Este espacio de trabajo tiene todas las claves activas que puede tener ({max}). Desactiva una para crear otra.",
+      "createTitle": "Nueva clave",
+      "editTitle": "Cambiar «{name}»",
+      "name": "Nombre",
+      "nameHint": "Qué va a usar la clave, por ejemplo «Sitio web» o «Contabilidad».",
+      "permissions": "Qué puede hacer",
+      "ends": "Funciona durante",
+      "endDays": "{count} día | {count} días",
+      "endYears": "{count} año | {count} años",
+      "endNever": "Hasta que se desactive",
+      "cap": "Máximo de {unit} al mes",
+      "capHint": "Déjalo vacío si no quieres límite. Cuando la clave haya gastado esa cantidad, no podrá gastar más hasta el mes siguiente.",
+      "make": "Crear clave",
+      "making": "Creando la clave…",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "saved": "«{name}» se guardó.",
+      "cancel": "Cancelar",
+      "replaceTitle": "Nuevo secreto para «{name}»",
+      "replaceHint": "La clave conserva su nombre y lo que puede hacer. Pon el nuevo secreto en todos los lugares donde se usa el anterior.",
+      "oldSecret": "El secreto anterior",
+      "overlaps": {
+        "none": "Deja de funcionar ya, porque otra persona podría tenerlo",
+        "day": "Funciona un día más",
+        "week": "Funciona una semana más"
+      },
+      "replaceSubmit": "Crear nuevo secreto",
+      "replacing": "Creando el secreto…",
+      "secretTitle": "El secreto de «{name}»",
+      "secretHint": "Cópialo ahora y guárdalo en un lugar seguro. Se muestra una sola vez.",
+      "secret": "Secreto",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "copyFailed": "Tu navegador no permitió copiar. Selecciona el secreto y cópialo tú.",
+      "done": "Listo",
+      "statuses": {
+        "active": "Activa",
+        "stopped": "Detenida",
+        "expired": "Caducada",
+        "revoked": "Desactivada"
+      },
+      "stoppedHint": "Se detuvo porque la cuenta que la creó fue bloqueada o salió del espacio de trabajo. Un nuevo secreto la pone en marcha otra vez.",
+      "created": "creada el {date}",
+      "createdBy": "creada el {date} por {name}",
+      "expires": "funciona hasta el {date}",
+      "expired": "caducó el {date}",
+      "endless": "sin fecha de fin",
+      "revokedOn": "desactivada el {date}",
+      "lastUsed": "último uso el {date}",
+      "neverUsed": "sin usar todavía",
+      "spent": "{count} {unit} este mes",
+      "spentOf": "{count} de {cap} {unit} este mes",
+      "replacedUnused": "El secreto anterior, que termina en {end}, funciona hasta el {date}. Nadie lo ha usado.",
+      "replacedUsed": "El secreto anterior, que termina en {end}, funciona hasta el {date}. Se usó por última vez el {used}.",
+      "edit": "Cambiar",
+      "editNamed": "Cambiar la clave {name}",
+      "replace": "Nuevo secreto",
+      "replaceNamed": "Nuevo secreto para la clave {name}",
+      "revoke": "Desactivar",
+      "revokeNamed": "Desactivar la clave {name}",
+      "revoking": "Desactivando…",
+      "revokeConfirm": "¿Desactivar «{name}»? Todo lo que la usa deja de funcionar al instante, y no se puede volver a activar.",
+      "revoked": "«{name}» está desactivada.",
+      "confirmAccept": "Desactivar",
+      "confirmCancel": "Cancelar"
+    },
     "history": {
       "title": "Pagos",
       "invoice": "Factura",
@@ -569,6 +641,8 @@
         "you": "Tu cuenta",
         "administrator": "Un administrador",
         "app": "La app",
+        "key": "La clave de API {name}",
+        "keyUnnamed": "Una clave de API eliminada",
         "erased": "Una cuenta eliminada",
         "unknown": "Alguien"
       },
@@ -576,6 +650,8 @@
         "you": "tu cuenta",
         "administrator": "un administrador",
         "app": "la app",
+        "key": "la clave de API {name}",
+        "keyUnnamed": "una clave de API eliminada",
         "erased": "una cuenta eliminada",
         "unknown": "alguien"
       },
@@ -617,6 +693,14 @@
           "invite_link_created": "{actor} creó un enlace de invitación a {workspace}",
           "invite_link_revoked": "{actor} cerró el enlace de invitación a {workspace}",
           "transferred": "{actor} traspasó {workspace} a {subject}"
+        },
+        "api_key": {
+          "created": "{actor} creó la clave de API {label}",
+          "replaced": "{actor} cambió el secreto de la clave de API {label}",
+          "updated": "{actor} modificó la clave de API {label}",
+          "revoked": "{actor} desactivó la clave de API {label}",
+          "ending": "{actor} avisó de que la clave de API {label} caduca pronto",
+          "maker_left": "{actor} avisó de que las claves de un miembro que se fue siguen activas"
         },
         "admin": {
           "impersonation_started": "{actor} empezó a actuar como {subject}",
@@ -2244,6 +2328,14 @@
           "holds": "Cada dispositivo en el que la cuenta permitió las notificaciones push web: la dirección del servicio push para ese dispositivo y las claves con las que se cifran los mensajes que recibe.",
           "kept": "Hasta que termine la sesión en la que se activó, el servicio push indique que el dispositivo ya no existe, la cuenta suscriba uno más reciente por encima de veinte o el dispositivo lo suscriba otra cuenta."
         },
+        "apiKeys": {
+          "holds": "Las claves de API que una cuenta creó para sus espacios de trabajo y las que desactivó: el nombre, los permisos, las fechas y el último uso de cada clave, y un hash de su secreto.",
+          "kept": "Mientras la clave funcione y 90 días después de su fin. Un secreto reemplazado, hasta que deje de funcionar."
+        },
+        "apiReplies": {
+          "holds": "Lo que la API de la app respondió a una escritura enviada con un Idempotency-Key, para que una repetición reciba la misma respuesta.",
+          "kept": "24 horas."
+        },
         "announcements": {
           "holds": "Qué anuncios descartó la cuenta y, en el caso de un administrador, los anuncios que publicó o envió, por id de cuenta.",
           "kept": "Un anuncio y sus descartes, 90 días después de su caducidad."
@@ -2507,6 +2599,7 @@
       "actorAdministrator": "Un administrador",
       "actorApp": "La app",
       "actorErased": "Un antiguo miembro",
+      "actorKey": "Una clave de API",
       "workspaceUnnamed": "un espacio de trabajo",
       "fallbackTitle": "Nueva actividad",
       "emailOpen": "Abrir",
@@ -2553,6 +2646,28 @@
         "transferred": {
           "title": "{workspace} ahora es tuyo",
           "body": "Te lo traspasó {actor}, con su plan y sus créditos."
+        }
+      },
+      "api_key": {
+        "created": {
+          "title": "Una nueva clave de API en {workspace}",
+          "body": "{actor} creó la clave {label}. Si nadie quería hacerlo, desactívala en los ajustes."
+        },
+        "replaced": {
+          "title": "Una clave de API en {workspace} tiene un nuevo secreto",
+          "body": "{actor} cambió el secreto de {label}. Si nadie quería hacerlo, desactiva la clave en los ajustes."
+        },
+        "revoked": {
+          "title": "Se desactivó una clave de API en {workspace}",
+          "body": "{actor} desactivó {label}. Lo que la usaba ya no puede llamar a la app."
+        },
+        "ending": {
+          "title": "Una clave de API en {workspace} está a punto de caducar",
+          "body": "{label} deja de funcionar en {days} días. Cambia su secreto para que siga funcionando."
+        },
+        "maker_left": {
+          "title": "Alguien que creó claves de API dejó {workspace}",
+          "body": "Estas claves siguen activas y esa persona conoce sus secretos: {labels}. Cambia los secretos para mayor seguridad."
         }
       },
       "admin": {
@@ -2895,8 +3010,10 @@
       "forbidden_sole_owner": "Eres el único propietario de un espacio de trabajo al que pertenecen otras personas. Primero haz propietario a otro miembro.",
       "forbidden_paid_subscription": "Este espacio de trabajo tiene un plan de pago. Cancélalo antes de eliminar el espacio de trabajo.",
       "forbidden_cannot_share": "No puedes compartir esto.",
+      "forbidden_api_key_limit": "Este espacio de trabajo tiene todas las claves de API que puede tener. Desactiva una primero.",
       "reauthentication_required": "Confirma que eres tú para continuar: esto requiere un inicio de sesión reciente.",
       "no_workspace": "Primero crea o elige un espacio de trabajo.",
+      "not_found": "Eso ya no está aquí. Recarga la página.",
       "rate_limited": "Demasiadas solicitudes. Inténtalo de nuevo en un momento.",
       "rate_limited_for": "Demasiadas solicitudes. Inténtalo de nuevo en {count} segundo. | Demasiadas solicitudes. Inténtalo de nuevo en {count} segundos.",
       "rate_limited_job_budget": "Alcanzaste el límite de hoy. Se restablece en {count} minuto. | Alcanzaste el límite de hoy. Se restablece en {count} minutos.",
@@ -2950,6 +3067,10 @@
       "invalid_input_no_change_scheduled": "No hay ningún cambio de plan programado, así que no hay nada que deshacer.",
       "invalid_input_confirmation": "Escribe tu dirección de correo exactamente como se muestra para confirmar.",
       "invalid_input_has_account": "Esta dirección pertenece a una cuenta. Elimina la cuenta en su lugar.",
+      "invalid_input_api_key_name": "Ponle a la clave un nombre de hasta 60 caracteres.",
+      "invalid_input_api_key_permissions": "Elige al menos una cosa que la clave pueda hacer.",
+      "invalid_input_api_key_days": "Elige cuánto tiempo funciona la clave.",
+      "invalid_input_api_key_credits": "Escribe un número de créditos mayor que cero, o déjalo vacío si no quieres límite.",
       "invalid_input_file": "Ese archivo no se puede guardar. Prueba con otro.",
       "invalid_input_over_budget": "Esto supera lo que cualquier plan permite en un día. Hazlo más pequeño.",
       "invalid_input_oversized": "Es demasiado de una vez. Acórtalo e inténtalo de nuevo.",

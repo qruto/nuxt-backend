@@ -404,6 +404,10 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   'backend:sendHeartbeat': owned => ({ roomId: 'probe', userId: owned.userId, sessionId: 'tab_probe', interval: 10_000 }),
   'backend:listRoomMembers': owned => ({ roomToken: owned.optIn!.roomToken }),
   'backend:leaveRoom': owned => ({ sessionToken: owned.optIn!.roomSessionToken }),
+  'backend:createApiKey': () => ({ name: 'Probe', permissions: ['strips:read'], days: 1 }),
+  'backend:replaceApiKey': owned => ({ id: owned.optIn!.apiKeyId, overlap: 'none', days: 1 }),
+  'backend:updateApiKey': owned => ({ id: owned.optIn!.apiKeyId, name: 'Probed' }),
+  'backend:revokeApiKey': owned => ({ id: owned.optIn!.apiKeyId }),
   'backend:claimReferral': () => ({ code: 'NOPE' }),
   'backend:getReferralPreview': owned => ({ code: owned.optIn!.referralCode }),
   'backend:setReferralSharing': () => ({ share: true }),
@@ -457,7 +461,7 @@ const RULE_REASONS: Record<string, readonly string[]> = {
  * `ConvexError("Unauthenticated")` from `getAuthUser`), a member who
  * manages no billing `not_billing_manager` or lacks the function's workspace
  * role `workspace_role`, and a removed one `not_member`,
- * someone else's id `invalid_input` on that id or `forbidden` as not
+ * someone else's id `invalid_input` on that id, `not_found`, or `forbidden` as not
  * theirs, and every other rule its own `forbidden` reason.
  */
 function refusedByRule(probe: Probe, rule: string, error: unknown): boolean {
@@ -465,6 +469,7 @@ function refusedByRule(probe: Probe, rule: string, error: unknown): boolean {
   if (probe === 'anonymous') return refusal ? refusal.code === 'unauthenticated' : (error as { data?: unknown } | null)?.data === 'Unauthenticated'
   if (rule === 'recent') return refusal?.code === 'reauthentication_required'
   if (rule === 'owned' && refusal?.code === 'invalid_input') return OWNED_FIELDS.includes(refusal.data.field ?? '')
+  if (rule === 'owned' && refusal?.code === 'not_found') return true
   const reasons = rule === 'manage' ? (probe === 'otherUser' ? ['not_billing_manager', 'workspace_role'] : ['not_member']) : RULE_REASONS[rule] ?? []
   return refusal?.code === 'forbidden' && reasons.includes(refusal.data.reason ?? '')
 }
@@ -679,6 +684,8 @@ interface OptInOwned {
   roomSessionToken: string
   /** A moderation decision about the principal's upload. */
   flagId: string
+  /** A working API key of the principal's workspace. */
+  apiKeyId: string
 }
 
 const APPEAL_TOKEN = 'probe-appeal-token-hidden-0001'
@@ -688,7 +695,7 @@ const internalRef = (path: string) => makeFunctionReference<'mutation'>(path) as
 
 /** The principal's things the opt-in functions act on. */
 async function seedOptIn(t: App, principal: TestUser, owned: Owned): Promise<Owned> {
-  const { reports, storage, waitlist, referrals, moderation } = components.backend!
+  const { reports, storage, waitlist, referrals, moderation, apiKeys } = components.backend!
   const [stripId, hiddenId, appealedId] = await Promise.all([0, 1, 2].map(() => run<string>(t, internalRef('probe:seedStrip'), { authorId: principal.userId })))
   const subject = (id: string) => ({ table: 'strips', id })
   for (const id of [stripId!, hiddenId!, appealedId!]) await run(t, reports!.fileReport!, { subject: subject(id), reporterId: 'reporter_probe', reason: 'abuse' })
@@ -707,7 +714,8 @@ async function seedOptIn(t: App, principal: TestUser, owned: Owned): Promise<Own
   const { roomToken, sessionToken: roomSessionToken } = await run<{ roomToken: string, sessionToken: string }>(t, (components.presence as unknown as { public: Record<string, FunctionReference<'mutation', 'internal'>> }).public.heartbeat!, { roomId: 'probe', userId: principal.userId, sessionId: 'tab_seed', interval: 10_000 })
   await run(t, moderation!.record!, { userId: principal.userId, stage: 'upload', categories: ['sexual'], blocked: true, escalate: false, model: 'azure-content-safety', providers: ['azure-content-safety'], automated: true, days: 90 })
   const flags = await t.query(moderation!.list! as unknown as FunctionReference<'query', 'internal'>, { paginationOpts: { numItems: 1, cursor: null } }) as { page: Array<{ id: string }> }
-  return { ...owned, optIn: { stripId: stripId!, storageId, sent: { uploadId, storageId: sentId }, appealToken: APPEAL_TOKEN, appealId: rows.appeals[0]!.id, waitlistToken, referralCode, roomToken, roomSessionToken, flagId: flags.page[0]!.id } }
+  const apiKeyId = await run<string>(t, apiKeys!.create!, { workspaceId: owned.workspaceId, name: 'Probe', permissions: ['strips:read'], createdBy: principal.userId, secret: { hash: 'probe', start: 'app_test_prob', end: 'e' }, maxLive: 5 })
+  return { ...owned, optIn: { apiKeyId, stripId: stripId!, storageId, sent: { uploadId, storageId: sentId }, appealToken: APPEAL_TOKEN, appealId: rows.appeals[0]!.id, waitlistToken, referralCode, roomToken, roomSessionToken, flagId: flags.page[0]!.id } }
 }
 
 const OPT_IN_SURFACE: Surface = { ...SCAFFOLD_SURFACE, seed: seedOptIn }
