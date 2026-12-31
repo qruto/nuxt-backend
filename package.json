@@ -86,10 +86,6 @@
       "types": "./dist/convex/entries/access.d.ts",
       "default": "./dist/convex/entries/access.js"
     },
-    "./flags": {
-      "types": "./dist/convex/entries/flags.d.ts",
-      "default": "./dist/convex/entries/flags.js"
-    },
     "./events": {
       "types": "./dist/convex/entries/events.d.ts",
       "default": "./dist/convex/entries/events.js"

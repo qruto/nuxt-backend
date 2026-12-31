@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/auth"
-description: "The exports of nuxt-backend/auth, as TypeScript: ACCOUNT_DATA_SOURCES, RECENT_SIGN_IN_TTL, IMPERSONATION_TTL and 19 more."
+description: "The exports of nuxt-backend/auth, as TypeScript: SENSITIVE_ACTIONS, CookieChoice, Onboarding and 15 more."
 kind: reference
 navigation:
   title: "nuxt-backend/auth"
@@ -11,30 +11,6 @@ navigation:
 The names of sign-in, the account and the admin console: the options of the `auth`, `account` and `admin` keys, and the sensitive-action table.
 
 ## Constants
-
-### ACCOUNT_DATA_SOURCES
-
-The package's participants.
-
-```ts
-const ACCOUNT_DATA_SOURCES: { workspaces, auth, knownDevices, access, waitlistDeclines, consents, referrals, billing, welcomeCredits, billingProofs, gifts, billingCustomer, rateLimits, aiRequests, jobs, aiCosts, aiThreads, aiDocuments, aiFlags, aiProvenance, audit, notifications, pushSubscriptions, announcements, lifecycle, emailSequences, inbound, reports, flags, funnel, email, emailRecords, emailPreferences, emailContact, suppressions, files, exports, deletions, erasures, monitoringUser }
-```
-
-### RECENT_SIGN_IN_TTL
-
-How recent a sign-in a sensitive action takes.
-
-```ts
-const RECENT_SIGN_IN_TTL: number
-```
-
-### IMPERSONATION_TTL
-
-How long a session an administrator opens by impersonating an account lasts.
-
-```ts
-const IMPERSONATION_TTL: number
-```
 
 ### SENSITIVE_ACTIONS
 
@@ -54,20 +30,6 @@ A person's choice, by purpose.
 
 ```ts
 type CookieChoice = Partial<Record<StoragePurpose, boolean>>
-```
-
-### AccountDataSource
-
-One of your own tables, joining export and erasure.
-
-```ts
-interface AccountDataSource {
-  description: string // What it holds of a person, in a sentence
-  // Your internal query that reads its rows of one account for an export
-  export?: FunctionReference<'query'>
-  // Your internal mutation that erases one batch of its rows
-  forget?: FunctionReference<'mutation'>
-}
 ```
 
 ### Onboarding

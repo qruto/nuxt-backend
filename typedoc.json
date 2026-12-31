@@ -55,7 +55,6 @@
     "src/convex/entries/data.ts",
     "src/convex/entries/events.ts",
     "src/convex/entries/access.ts",
-    "src/convex/entries/flags.ts",
     "src/runtime/test-utils/index.ts",
     "src/convex/test.ts",
     "src/convex/auth.config.ts",
@@ -92,6 +91,8 @@
   // change (test/nuxt/public-surface.test.ts freezes that surface). TypeDoc
   // warns when an entry stops being referenced, so the list cannot go stale.
   "intentionallyNotExported": [
+    "src/convex/flags/rules.ts:BACKEND_FLAGS",
+    "src/convex/events/catalog.ts:BACKEND_EVENTS",
     "src/convex/ai/chat.ts:ChatMessagePage",
     "src/convex/ai/chat.ts:ChatStreamArgs",
     "src/convex/test.ts:AnySchema",

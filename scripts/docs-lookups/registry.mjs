@@ -69,7 +69,7 @@ export function areaTitle(area) {
   return title
 }
 
-/** The generated API page at a slug, or its section of the first page: `/docs/reference/api/billing`, `/docs/reference/api#nuxt-backendflags`. */
+/** The generated API page at a slug, or its section of the first page: `/docs/reference/api/billing`, `/docs/reference/api#nuxt-backendaccess`. */
 export function apiPageOf(slug) {
   return REFERENCE_SECTIONS[slug] || existsSync(join(root, 'website/content', REFERENCE_DIR, `${slug}.md`)) ? referencePage(slug) : undefined
 }

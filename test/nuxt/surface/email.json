@@ -3,9 +3,7 @@
   "source": "src/convex/entries/email.ts",
   "kind": "convex",
   "exports": [
-    "EMAIL_EVENTS",
     "describeOrigin",
-    "forceColorScheme",
     "formatPrice",
     "html",
     "linkBlocks",

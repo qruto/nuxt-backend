@@ -228,7 +228,7 @@ export const backend = defineBackend({
 })
 ```
 
-`kind` is the job's file and name, so one hook serves them all. It runs as a mutation, once for each end. If it throws, only its own changes are undone.
+`kind` is the job's file and name, so one hook serves them all. It runs as a mutation, once for each end. If it throws, only its own changes are undone. To call another service, schedule an action from it. `vJobEnd` from `nuxt-backend/ai` is that action's `args`.
 
 An administrator can run a failed job again, and then you hear a second end. `retries` counts the runs, so keep the newest, as above. Credits are already taken care of. If the owner's account is erased, its jobs are deleted and the hook doesn't run.
 

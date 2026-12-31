@@ -819,5 +819,3 @@ async function rowOf<DM extends GenericDataModel>(ctx: GenericQueryCtx<DM>, tabl
   const normalized = ctx.db.normalizeId(table as TableNamesInDataModel<DM>, id)
   return normalized ? await ctx.db.get(table as TableNamesInDataModel<DM>, normalized) as DocumentByName<DM, TableNamesInDataModel<DM>> | null : null
 }
-
-export { DEFAULT_ACCEPTED_TYPES, DEFAULT_MAX_FILE_SIZE, MAX_SIGNED_URL_TTL, SIGNED_URL_TTL, sniffContentType, stripImageMetadata } from './files.js'

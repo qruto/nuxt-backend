@@ -3,8 +3,6 @@
   "source": "src/convex/entries/ai.ts",
   "kind": "convex",
   "exports": [
-    "DEFAULT_THRESHOLDS",
-    "MODERATION_CATEGORIES",
     "priceTokens",
     "retryable",
     "vJobEnd"

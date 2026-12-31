@@ -29,9 +29,6 @@ import type { EmailData } from '../../email/templates.js'
 /** The consents an app declares, and the purposes of optional storage the consent manager asks about. */
 export type { ConsentDeclarations, CookieChoice, StoragePurpose } from './consent.js'
 
-/** The registry of what the package keeps of a person, which the Privacy and data inventory page lists. */
-export { ACCOUNT_DATA_SOURCES } from './data.js'
-
 /** How many times a participant of the app's runs in a row before the erasure gives up on it. */
 const ERASURE_ATTEMPTS = 5
 

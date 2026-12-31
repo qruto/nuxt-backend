@@ -1637,15 +1637,6 @@
       ]
     },
     {
-      "kind": "Backend helpers",
-      "items": [
-        {
-          "name": "defineFlags",
-          "to": "/docs/reference/api#nuxt-backendflags"
-        }
-      ]
-    },
-    {
       "kind": "Findings",
       "items": [
         {
@@ -1722,9 +1713,9 @@
       "kind": "Backend helpers",
       "items": [
         {
-          "name": "5 in all",
+          "name": "4 in all",
           "to": "/docs/reference/cheat-sheet#backend-helpers",
-          "label": "5 in all: backend helpers"
+          "label": "4 in all: backend helpers"
         }
       ]
     },
