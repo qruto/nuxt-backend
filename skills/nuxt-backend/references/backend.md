@@ -10,6 +10,15 @@ What your own functions call on `backend`, and what each packaged function takes
 
 Three members come whole from elsewhere. `backend.functions` has the builders `user`, `member` and `admin`. `backend.limits` is a `RateLimiter` of `@convex-dev/rate-limiter`, and `backend.workflows` a `WorkflowManager` of `@convex-dev/workflow`.
 
+### `backend.functions`
+
+- `backend.functions.key.query<Args extends PropertyValidators, Returns extends GenericValidator>(definition: QueryEndpointOptions<Args, Returns>): Endpoint<'query'>`: An endpoint that only reads, for a `GET`.
+- `backend.functions.key.mutation<Args extends PropertyValidators, Returns extends GenericValidator>(definition: MutationEndpointOptions<Args, Returns>): Endpoint<'mutation'>`: An endpoint that changes something, for every other method.
+
+### `backend.defineApi`
+
+- `backend.defineApi(endpoints: ApiEndpoints): Api`: What other programs may call, by method and path.
+
 ### `backend.search`
 
 - `backend.search.define<T extends TableNamesInDataModel<DM>, I extends IndexName<DM, T>>(options: SearchOptions<DM, T, I>): RegisteredQuery<'public', { query: string; limit?: number }, Promise<Array<Doc<DM, T>>>>`: A ready search query over one of your tables: `{ query, limit? }` in, the matching documents out, best match first.
@@ -113,7 +122,7 @@ Three members come whole from elsewhere. `backend.functions` has the builders `u
 - `backend.billing.portal(ctx: RunWriteCtx & { auth?: Auth }, options?: { returnUrl?: string }): Promise<{ url: string }>`: A customer-portal session for the caller's billing entity, from server code — what `createPortal` returns.
 - `backend.billing.spendCredits(ctx: RunWriteCtx & { auth?: Auth }, event: SpendCreditsOptions): Promise<void>`: Spend prepaid credits — call from your own **server** action when a metered feature is used.
 - `backend.billing.refundCredits(ctx: RunWriteCtx & { auth?: Auth }, event: RefundCreditsOptions): Promise<void>`: Give credits back on a **sum** meter: a grant in the deployment's credit ledger, which the balance counts at once.
-- `backend.billing.reserveCredits(ctx: RunWriteCtx & { auth?: Auth }, event: SpendCreditsOptions & { allowRefresh?: boolean; hold?: number }): Promise<Reservation>`: The reserve step of a spend, alone — for flows that run work between the guard and the charge (`backend.ai.meteredAction` / streaming).
+- `backend.billing.reserveCredits(ctx: RunWriteCtx & { auth?: Auth }, event: SpendCreditsOptions & { allowRefresh?: boolean; hold?: number; apiKey?: string }): Promise<Reservation>`: The reserve step of a spend, alone — for flows that run work between the guard and the charge (`backend.ai.meteredAction` / streaming).
 - `backend.billing.settleSpend(ctx: RunWriteCtx, reservation: Reservation, options?: { name?: string; metadata?: Record<string, string | number | boolean>; timestamp?: Date; finalAmount?: number }): Promise<void>`: Finalize the spend in the deployment's own credit ledger, at `finalAmount` when given (never above the reservation), and record its usage.
 - `backend.billing.releaseSpend(ctx: RunWriteCtx, reservation: Reservation): Promise<void>`: Undo a reservation whose work failed — nothing is charged.
 - `backend.billing.resolveEntity(ctx: BillingEntityCtx): Promise<BillingEntity | null>`: Resolve the caller's billing entity the way every billing function does: `billing.resolveEntity` when given, else identity claims — the active workspace (`billTo: 'workspace'`) or the signed-in user.
@@ -303,14 +312,22 @@ The public functions `export * from 'nuxt-backend/api'` deploys, as `api.backend
 - mutation `resolveReferral({ id: string, resolution: 'release' | 'void' }): { resolved: boolean }`
 - mutation `setReferralSharing({ share: boolean }): null`
 
+### apiKeys
+
+- action `createApiKey({ name: string, permissions: string[], days?: number, monthlyCredits?: number }): { id: string, secret: string }`
+- query `listApiKeys(): { keys: { id: string, name: string, permissions: string[], status: 'active' | 'stopped' | 'expired' | 'revoked', start: string, end: string, creator: string | null, createdAt: number, expiresAt: number | null, revokedAt: number | null, lastUsedAt: number | null, monthlyCredits: number | null, spent: number, replaced: { end: string, expiresAt: number, lastUsedAt: number | null } | null }[], max: number, maxDays: number | null, credits: boolean } | null`
+- action `replaceApiKey({ id: string, overlap: 'none' | 'day' | 'week', days?: number }): { id: string, secret: string }`
+- mutation `revokeApiKey({ id: string }): null`
+- mutation `updateApiKey({ id: string, name?: string, permissions?: string[], monthlyCredits?: number | null }): null`
+
 ### events
 
 - mutation `dismissActivation(): null`
 - query `getActivation(): { tasks: { key: string, label: string, to: string | null, scope: 'person' | 'workspace', done: boolean, doneAt: number | null }[], done: number, total: number, progress: number, isComplete: boolean, isDismissed: boolean, readOnly: boolean } | null`
 - query `getSource(): { asked: boolean, answer: string | null, campaign: string | null } | null`
-- query `listActivity({ paginationOpts: PaginationOptions }): { page: { id: string, type: string, at: number, actor: { kind: 'you' | 'user' | 'administrator' | 'app' | 'erased', id: string | null, name: string | null }, subject: { kind: 'you' | 'user' | 'administrator' | 'app' | 'erased', id: string | null, name: string | null } | null, workspace: { id: string, name: string | null } | null, impersonated: boolean, targetId: string | null, data: Record<string, string | number | boolean | string[]> }[], continueCursor: string, isDone: boolean, splitCursor?: string | null, pageStatus?: 'SplitRecommended' | 'SplitRequired' | null } | null`
-- query `listAdminActivity({ paginationOpts: PaginationOptions }): { page: { id: string, type: string, at: number, actor: { kind: 'you' | 'user' | 'administrator' | 'app' | 'erased', id: string | null, name: string | null }, subject: { kind: 'you' | 'user' | 'administrator' | 'app' | 'erased', id: string | null, name: string | null } | null, workspace: { id: string, name: string | null } | null, impersonated: boolean, targetId: string | null, data: Record<string, string | number | boolean | string[]> }[], continueCursor: string, isDone: boolean, splitCursor?: string | null, pageStatus?: 'SplitRecommended' | 'SplitRequired' | null }`
-- query `listWorkspaceActivity({ paginationOpts: PaginationOptions }): { page: { id: string, type: string, at: number, actor: { kind: 'you' | 'user' | 'administrator' | 'app' | 'erased', id: string | null, name: string | null }, subject: { kind: 'you' | 'user' | 'administrator' | 'app' | 'erased', id: string | null, name: string | null } | null, workspace: { id: string, name: string | null } | null, impersonated: boolean, targetId: string | null, data: Record<string, string | number | boolean | string[]> }[], continueCursor: string, isDone: boolean, splitCursor?: string | null, pageStatus?: 'SplitRecommended' | 'SplitRequired' | null } | null`
+- query `listActivity({ paginationOpts: PaginationOptions }): { page: { id: string, type: string, at: number, actor: { kind: 'you' | 'user' | 'key' | 'administrator' | 'app' | 'erased', id: string | null, name: string | null }, subject: { kind: 'you' | 'user' | 'key' | 'administrator' | 'app' | 'erased', id: string | null, name: string | null } | null, workspace: { id: string, name: string | null } | null, impersonated: boolean, targetId: string | null, data: Record<string, string | number | boolean | string[]> }[], continueCursor: string, isDone: boolean, splitCursor?: string | null, pageStatus?: 'SplitRecommended' | 'SplitRequired' | null } | null`
+- query `listAdminActivity({ paginationOpts: PaginationOptions }): { page: { id: string, type: string, at: number, actor: { kind: 'you' | 'user' | 'key' | 'administrator' | 'app' | 'erased', id: string | null, name: string | null }, subject: { kind: 'you' | 'user' | 'key' | 'administrator' | 'app' | 'erased', id: string | null, name: string | null } | null, workspace: { id: string, name: string | null } | null, impersonated: boolean, targetId: string | null, data: Record<string, string | number | boolean | string[]> }[], continueCursor: string, isDone: boolean, splitCursor?: string | null, pageStatus?: 'SplitRecommended' | 'SplitRequired' | null }`
+- query `listWorkspaceActivity({ paginationOpts: PaginationOptions }): { page: { id: string, type: string, at: number, actor: { kind: 'you' | 'user' | 'key' | 'administrator' | 'app' | 'erased', id: string | null, name: string | null }, subject: { kind: 'you' | 'user' | 'key' | 'administrator' | 'app' | 'erased', id: string | null, name: string | null } | null, workspace: { id: string, name: string | null } | null, impersonated: boolean, targetId: string | null, data: Record<string, string | number | boolean | string[]> }[], continueCursor: string, isDone: boolean, splitCursor?: string | null, pageStatus?: 'SplitRecommended' | 'SplitRequired' | null } | null`
 - mutation `recordSource({ answer?: string | null, detail?: string, touch?: { source?: string, medium?: string, campaign?: string, term?: string, content?: string } }): { asked: boolean, answer: string | null, campaign: string | null }`
 
 ### storage
@@ -339,7 +356,7 @@ The public functions `export * from 'nuxt-backend/api'` deploys, as `api.backend
 - query `getNotificationChannels(): { type: string, channels: { channel: 'app' | 'email' | 'push', enabled: boolean }[] }[] | null`
 - query `getPushConfig(): { publicKey: string | null }`
 - query `getUnreadCount(): { count: number, more: boolean }`
-- query `listNotifications({ paginationOpts: PaginationOptions }): { page: { id: string, type: string, at: number, readAt: number | null, channels: string[], actor: { kind: 'you' | 'user' | 'administrator' | 'app' | 'erased', name: string | null }, workspace: { id: string, name: string | null } | null, targetId: string | null, link: string | null, data: Record<string, string | number | boolean | string[]>, entity: 'account' | 'workspace' | null }[], continueCursor: string, isDone: boolean, splitCursor?: string | null, pageStatus?: 'SplitRecommended' | 'SplitRequired' | null }`
+- query `listNotifications({ paginationOpts: PaginationOptions }): { page: { id: string, type: string, at: number, readAt: number | null, channels: string[], actor: { kind: 'you' | 'user' | 'key' | 'administrator' | 'app' | 'erased', name: string | null }, workspace: { id: string, name: string | null } | null, targetId: string | null, link: string | null, data: Record<string, string | number | boolean | string[]>, entity: 'account' | 'workspace' | null }[], continueCursor: string, isDone: boolean, splitCursor?: string | null, pageStatus?: 'SplitRecommended' | 'SplitRequired' | null }`
 - mutation `markNotificationsRead({ ids?: string[], all?: boolean }): { marked: number, done: boolean }`
 - mutation `setNotificationChannel({ type: string, channel: 'app' | 'email' | 'push', enabled: boolean }): null`
 - mutation `subscribePush({ endpoint: string, p256dh: string, auth: string }): null`
@@ -359,3 +376,7 @@ The public functions `export * from 'nuxt-backend/api'` deploys, as `api.backend
 
 - query `listAdminWebhooks({ limit?: number }): { service: string, deliveryId: string, type?: string, outcome: 'ok' | 'invalid_signature' | 'unknown_type' | 'handler_error' | 'duplicate' | 'oversized' | 'missing_secret' | 'unreadable' | 'refused' | 'stale' | 'unverified', note?: string, objects?: string, receivedAt: number, count?: number, replayedAt?: number, canReplay: boolean }[]`
 - action `replayWebhook({ service: 'billing' | 'email', deliveryId: string }): { replayedAt: number }`
+
+### permissions
+
+- query `listPermissions(): { name: string, label: string }[] | null`

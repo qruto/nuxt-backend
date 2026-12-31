@@ -65,6 +65,7 @@
       "useReferralInvite",
       "useAdminReferrals",
       "useWorkspace",
+      "useApiKeys",
       "usePasskeys",
       "useTwoFactor",
       "useRoomPresence",
@@ -95,6 +96,7 @@
       "useSecuritySettings",
       "useAccountData",
       "useWorkspaceSettings",
+      "useApiKeySettings",
       "useAcceptInvitation",
       "useAdminUsers",
       "useAdminWorkspaces",
@@ -168,7 +170,8 @@
       "UploadField",
       "UsageHistory",
       "WithdrawalButton",
-      "WorkspaceSettings"
+      "WorkspaceSettings",
+      "ApiKeySettings"
     ],
     "parts": [
       "AuthFormHeader",
@@ -208,6 +211,9 @@
       "WorkspaceBilling",
       "WorkspaceCredits",
       "AcceptInvitationActions",
+      "ApiKeyRow",
+      "ApiKeyForm",
+      "ApiKeySecret",
       "AuditLogEvent",
       "PricingPeriodSwitch",
       "PricingCurrencySelect",

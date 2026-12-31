@@ -1,5 +1,6 @@
 import type { GenericDataModel, GenericQueryCtx } from 'convex/server'
 import { v } from 'convex/values'
+import { identityOf } from '../core/caller.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { BillingFreePlan, QueueCtx } from './free-plan.js'
@@ -197,7 +198,7 @@ export function createBillingFunctions(
       // The open checkout's link is a way to pay: only for a manager in
       // person (as `createCheckout` requires), and only the one they opened.
       const buyer = await allowedEntity(ctx, BILLING_ACCESS.checkout)
-      const caller = buyer ? (await ctx.auth.getUserIdentity())?.subject : undefined
+      const caller = buyer ? (await identityOf(ctx))?.subject : undefined
       return {
         provider: adapter.name,
         capabilities,
@@ -288,7 +289,7 @@ export function createBillingFunctions(
       await throttleCaller(ctx, 'entitlement syncs')
       // The return reads the checkout, and applies its order once it is paid.
       // Found by its key, and the caller's if they opened it: a gift bought for their own workspace settles with a team one active.
-      if (checkoutId) await finishCheckout(ctx, userId, checkoutId.slice(0, 200), (await ctx.auth.getUserIdentity())?.subject)
+      if (checkoutId) await finishCheckout(ctx, userId, checkoutId.slice(0, 200), (await identityOf(ctx))?.subject)
       await refreshEntitlements(ctx, userId)
       return null
     },

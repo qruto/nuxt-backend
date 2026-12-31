@@ -57,6 +57,13 @@ export let RUN_HOOKS_FUNCTION = 'events:runHooks'
 /** The function the public report form files its notice through, in the app's own mutation. */
 export let RECEIVE_NOTICE_FUNCTION = 'admin:receiveNotice'
 
+/** The function `createApiKey` and `replaceApiKey` keep a new secret's hash through. */
+export let STORE_API_KEY_FUNCTION = 'apiKeys:storeApiKey'
+/** The function the API's route finds a request's key through. */
+export let ADMIT_API_KEY_FUNCTION = 'apiKeys:admitApiKey'
+/** The function a key's end is reminded of through, scheduled when the key gets it. */
+export let REMIND_API_KEY_FUNCTION = 'apiKeys:remindOfApiKey'
+
 /* eslint-enable import/no-mutable-exports */
 
 /** Where the app exports a function the package calls by name, for a message about one that is missing: the star of `backend/backend.ts`. */
@@ -89,4 +96,7 @@ export function nameFunctionsUnderBackend(): void {
   NOTIFICATION_DELIVERY_FUNCTION = underBackend(NOTIFICATION_DELIVERY_FUNCTION)
   RUN_HOOKS_FUNCTION = underBackend(RUN_HOOKS_FUNCTION)
   RECEIVE_NOTICE_FUNCTION = underBackend(RECEIVE_NOTICE_FUNCTION)
+  STORE_API_KEY_FUNCTION = underBackend(STORE_API_KEY_FUNCTION)
+  ADMIT_API_KEY_FUNCTION = underBackend(ADMIT_API_KEY_FUNCTION)
+  REMIND_API_KEY_FUNCTION = underBackend(REMIND_API_KEY_FUNCTION)
 }

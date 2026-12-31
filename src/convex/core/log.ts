@@ -12,6 +12,8 @@
  * @internal
  */
 export const LOG_CODES = {
+  'api_keys.warning_failed': 'Someone left a workspace, or was removed from it, and the workspace could not be told of the API keys whose secret that person has read. Look at the keys on its settings page.',
+  'api.failed': 'A call of the app\'s API failed for a reason that was no refusal: an endpoint threw, or answered something its `returns` does not declare. The program that called read a 500, which says none of it.',
   'auth.otp_echo': 'A sign-in code, echoed because BACKEND_ENVIRONMENT is development.',
   'email.skipped_no_api_key': 'An email was not sent: EMAIL_API_KEY is not set on the deployment.',
   'auth.email_change_notice_unsent': 'The old address was not told of an email change; the change itself went through.',

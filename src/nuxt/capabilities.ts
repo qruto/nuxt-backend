@@ -1,4 +1,4 @@
-import { existsSync, watch } from 'node:fs'
+import { existsSync, readdirSync, watch } from 'node:fs'
 import { join } from 'node:path'
 import type { Nuxt } from '@nuxt/schema'
 import { generatedModules } from '../aliases'
@@ -20,7 +20,12 @@ export interface BuildCapabilities {
   reports: boolean
   /** The functions directory has a `jobs` module: the Queue tab. */
   jobs: boolean
+  /** The versions of the API that other programs call, `v1` for the file `v1.ts`: none unless `defineBackend` has an `apiKeys` key, or options the build cannot read. */
+  api: string[]
 }
+
+/** A file whose endpoints are one version of the API. */
+const API_FILE = /^(v\d{1,4})\.ts$/
 
 const answers = new WeakMap<Nuxt, Promise<BuildCapabilities>>()
 
@@ -35,11 +40,13 @@ export async function detectCapabilities(rootDir: string): Promise<BuildCapabili
   const hasBackend = existsSync(join(rootDir, functionsDir, BACKEND_FILE))
   const file = hasBackend ? await backendFileOf(rootDir) : null
   const modules = generatedModules(rootDir, functionsDir)
+  const issuesKeys = hasBackend && setsOption(file, 'apiKeys') !== false
   return {
     billing: hasBackend && setsOption(file, 'billing') !== false,
     notifications: hasBackend,
     reports: hasBackend && setsOption(file, 'admin.reports') !== false,
     jobs: modules ? modules.includes('jobs') : existsSync(join(rootDir, functionsDir, 'jobs.ts')),
+    api: issuesKeys ? readdirSync(join(rootDir, functionsDir)).flatMap(name => API_FILE.exec(name)?.[1] ?? []).sort() : [],
   }
 }
 
@@ -61,10 +68,10 @@ export function buildCapabilities(nuxt: Nuxt): Promise<BuildCapabilities> {
 }
 
 /**
- * Follow `backend.ts` in development, which Nuxt does not watch: it watches
- * the app's files only. A save that turns a domain on or off restarts the
- * dev server, since the pages, plugins and styles of a domain are decided at
- * startup. Any other re-renders the plugin that maps the packaged
+ * Follow `backend.ts` and the API's files in development, which Nuxt does
+ * not watch: it watches the app's files only. A save that turns a domain on
+ * or off restarts the dev server, since the pages, plugins, styles and
+ * routes of a domain are decided at startup. Any other re-renders the plugin that maps the packaged
  * namespaces, whose keys (`referrals`, `ai`, `presence`) the file sets too.
  * A file that does not parse says nothing yet: the next save is read.
  */
@@ -81,7 +88,7 @@ function followBackendFile(nuxt: Nuxt, first: BuildCapabilities): void {
   }
   let timer: ReturnType<typeof setTimeout> | undefined
   const watcher = watch(functionsDir, (_event, name) => {
-    if (name !== BACKEND_FILE) return
+    if (name !== BACKEND_FILE && !API_FILE.test(name ?? '')) return
     clearTimeout(timer)
     // An editor writes a file in more than one step.
     timer = setTimeout(() => void read(), 200)

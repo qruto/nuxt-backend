@@ -1,4 +1,5 @@
 import type { Auth } from 'convex/server'
+import { identityOf } from '../core/caller.js'
 import { backendError, getBackendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { teamAddresses } from '../core/address.js'
@@ -130,7 +131,7 @@ export function createWithdrawals(
 
   /** Who withdraws, and the address their receipt goes to (`''` for an account with none). */
   const callerOf = async (ctx: { auth?: Auth }, entityId: string): Promise<{ userId: string, email: string }> => {
-    const identity = await ctx.auth?.getUserIdentity()
+    const identity = await identityOf(ctx)
     return { userId: identity?.subject ?? entityId, email: typeof identity?.email === 'string' ? identity.email : '' }
   }
 

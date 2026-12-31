@@ -28,6 +28,8 @@ export type { AccountDataSection, UseAccountDataOptions, UseAccountDataReturn } 
 // Workspaces and the admin panel.
 export { useWorkspaceSettings } from './auth/composables/use-workspace-settings'
 export type { UseWorkspaceSettingsOptions, UseWorkspaceSettingsReturn } from './auth/composables/use-workspace-settings'
+export { useApiKeySettings } from './auth/composables/use-api-key-settings'
+export type { ApiKeyDraft, ApiKeyField, ApiKeyForm, IssuedApiKey, UseApiKeySettingsOptions, UseApiKeySettingsReturn } from './auth/composables/use-api-key-settings'
 export { useAcceptInvitation } from './auth/composables/use-accept-invitation'
 export type { InvitationState, UseAcceptInvitationOptions, UseAcceptInvitationReturn } from './auth/composables/use-accept-invitation'
 export { useJoinWorkspace } from './auth/composables/use-join-workspace'

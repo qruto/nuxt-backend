@@ -11,7 +11,7 @@ import { vEventData } from '../email/notifications/rules.js'
  * account they acted on; `app`, nobody signed in (a webhook, a job);
  * `erased`, an account since erased.
  */
-export const vPartyKind = v.union(v.literal('you'), v.literal('user'), v.literal('administrator'), v.literal('app'), v.literal('erased'))
+export const vPartyKind = v.union(v.literal('you'), v.literal('user'), v.literal('key'), v.literal('administrator'), v.literal('app'), v.literal('erased'))
 
 /** Someone an entry names, as its reader may know them. */
 const vParty = v.object({

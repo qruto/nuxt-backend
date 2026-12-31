@@ -1,4 +1,5 @@
 import type { Auth } from 'convex/server'
+import { identityOf } from '../core/caller.js'
 import { backendError } from '../core/errors.js'
 import { type CallerRule, refuseCaller } from '../core/policy.js'
 import type { BillingContext } from './context.js'
@@ -26,7 +27,7 @@ type CallerReader = BillingContext['caller']
  * session ended, since the token was minted (read fresh).
  */
 export async function giftCaller(ctx: RunQueryCtx & { auth: Auth }, what: string, rule: CallerRule, caller: CallerReader) {
-  const identity = await ctx.auth.getUserIdentity()
+  const identity = await identityOf(ctx)
   if (!identity) throw backendError('unauthenticated', {}, `[nuxt-backend] ${what}: sign in first.`)
   const claims = identity as unknown as Record<string, unknown>
   refuseCaller(claims, rule, what)

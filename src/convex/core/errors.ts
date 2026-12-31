@@ -29,16 +29,19 @@ const personMessage = v.optional(v.string())
  *   `gift_refunded`, `not_recipient`, `no_email`, `bot_check`,
  *   `other_account`, `other_workspace`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`,
  *   `workspace_refused`, `join_refused`, `workspace_full`, `invite_links_off`,
- *   `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a
+ *   `consent_required`, `age_required`, `under_age`, `passkey_only_admin`, `api_key_limit`). A `banned` refusal of a
  *   sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal
  *   also carries `kind`, the required consent not yet accepted at its latest version. A
  *   `ticket_required` refusal also carries `phase`, the launch phase that
  *   asks for a ticket, and `invite`, how the invite code given checked
- *   (`expired`, `used-up`, `revoked`, `unknown`), when one was.
+ *   (`expired`, `used-up`, `revoked`, `unknown`), when one was. A `permission`
+ *   refusal of an API key's call also carries `permission`, the one the key lacks.
  * - `reauthentication_required` — the call is a sensitive action, and the
  *   session's sign-in is older than it takes: sign in again
  *   (`useReauthentication`), then retry. Better Auth's own refusals of a
  *   session too old for its route read as this code too.
+ * - `not_found` — what the call names is not there, or not the caller's to
+ *   know of: an endpoint of the API nobody listed, an API key of another workspace.
  * - `no_workspace` — the call needs an active workspace and there is none.
  * - `rate_limited` — a named limit is spent; `retryAfter` is in milliseconds.
  *   The job queue's budget (`limit: 'jobBudget'`) also names the `plans`
@@ -86,9 +89,10 @@ const personMessage = v.optional(v.string())
  */
 export const BACKEND_ERRORS = {
   unauthenticated: { status: 401, data: v.object({ message: personMessage }) },
-  forbidden: { status: 403, data: v.object({ reason: v.string(), message: personMessage, phase: v.optional(v.string()), invite: v.optional(v.string()), kind: v.optional(v.string()), until: v.optional(v.number()), waitlist: v.optional(v.object({ position: v.optional(v.number()), total: v.optional(v.number()), token: v.string() })) }) },
+  forbidden: { status: 403, data: v.object({ reason: v.string(), message: personMessage, permission: v.optional(v.string()), phase: v.optional(v.string()), invite: v.optional(v.string()), kind: v.optional(v.string()), until: v.optional(v.number()), waitlist: v.optional(v.object({ position: v.optional(v.number()), total: v.optional(v.number()), token: v.string() })) }) },
   reauthentication_required: { status: 403, data: v.object({ message: personMessage }) },
   no_workspace: { status: 409, data: v.object({ message: personMessage }) },
+  not_found: { status: 404, data: v.object({ message: personMessage }) },
   rate_limited: {
     status: 429,
     data: v.object({ retryAfter: v.optional(v.number()), limit: v.optional(v.string()), plans: v.optional(v.array(v.string())), message: personMessage }),

@@ -188,10 +188,10 @@ export const FUNCTION_GROUPS: ReadonlyArray<{ name: string, domains: ReadonlyArr
   { name: 'Email and notifications', domains: ['email', 'notifications'] },
   { name: 'Sign-in and accounts', domains: ['auth', 'account'] },
   { name: 'Access and waitlist', domains: ['access', 'waitlist'] },
+  { name: 'Files, presence and API keys', domains: ['storage', 'presence', 'permissions', 'apiKeys'] },
   { name: 'Activity and referrals', domains: ['events', 'referrals'] },
   { name: 'Admin console', domains: ['admin'] },
   { name: 'AI, flags and limits', domains: ['ai', 'flags', 'limits', 'webhooks'] },
-  { name: 'Files and presence', domains: ['storage', 'presence'] },
 ]
 
 /** How many public functions the star export deploys. */

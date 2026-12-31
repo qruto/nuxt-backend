@@ -6,6 +6,7 @@ import type {
   RegisteredQuery,
 } from 'convex/server'
 import { v } from 'convex/values'
+import { type CallerCtx, identityOf } from '../../core/caller.js'
 import {
   ALL_TOPICS,
   CONFIRMATION_TTL_MS,
@@ -316,9 +317,9 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
   // ── The public functions ─────────────────────────────────────────────
 
   /** The caller's account and address, once the policy let them through; refused when the account has no address. */
-  const caller = async (ctx: { auth: { getUserIdentity: () => Promise<{ subject: string, email?: string } | null> } }, what: string) => {
+  const caller = async (ctx: CallerCtx, what: string) => {
     const userId = await callerId(ctx)
-    const email = (await ctx.auth.getUserIdentity())?.email
+    const email = (await identityOf(ctx))?.email
     if (typeof email !== 'string' || !email) throw backendError('invalid_input', { field: 'email' }, `[nuxt-backend] ${what}: the account has no email address.`)
     return { userId, email: normalizeEmail(email) }
   }

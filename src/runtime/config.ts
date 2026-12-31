@@ -339,6 +339,7 @@ export const BACKEND_APP_CONFIG_KEYS = [
   'labels.invitation',
   'labels.pricing',
   'labels.settings',
+  'labels.apiKeys',
   'labels.history',
   'labels.usage',
   'labels.audit',

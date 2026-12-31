@@ -65,6 +65,8 @@ type InAppKind = { [K in BackendEventType]: 'in-app' extends (typeof BACKEND_EVE
 
 const SUBJECT_SECURITY = { audience: 'subject', page: 'security', transactional: true } as const
 const BILLING_ENTITY = { audience: 'entity', page: 'settings' } as const
+/** A key opens the workspace to a program: every owner and admin hears of one, whoever made it, themselves included. */
+const WORKSPACE_KEY = { audience: 'entity', page: 'settings', transactional: true } as const
 
 /**
  * The package's kinds that notify in the app, by event type. A kind of the
@@ -83,6 +85,11 @@ export const NOTIFICATION_KINDS = {
   'workspace.transferred': { audience: 'subject', page: 'settings', transactional: true },
   'workspace.member_removed': { audience: 'subject', page: 'settings', skipSelf: true },
   'workspace.member_role_changed': { audience: 'subject', page: 'settings', skipSelf: true },
+  'api_key.created': WORKSPACE_KEY,
+  'api_key.replaced': WORKSPACE_KEY,
+  'api_key.revoked': WORKSPACE_KEY,
+  'api_key.ending': WORKSPACE_KEY,
+  'api_key.maker_left': WORKSPACE_KEY,
   'admin.role_changed': { audience: 'subject', page: 'profile' },
   'billing.plan_changed': { ...BILLING_ENTITY, skipSelf: true },
   'billing.subscription_created': BILLING_ENTITY,

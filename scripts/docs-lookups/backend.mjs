@@ -81,7 +81,7 @@ export function componentFunctionsTable() {
 const SCHEMA_DIR = 'src/convex/components/backend/schema'
 
 /** The schema's table groups: the export that holds them, and the module that owns them. The page lists them in this order. */
-const TABLE_GROUPS = { tables: 'adapter', billingTables: 'billing and gifts', aiTables: 'ai', webhookTables: 'webhooks', emailTables: 'email', maintenanceTables: 'maintenance', auditTables: 'audit', flagTables: 'flags', accountTables: 'account', consentTables: 'consents', inboundTables: 'inbound', accessTables: 'access', waitlistTables: 'waitlist', referralTables: 'referrals', storageTables: 'storage', jobTables: 'jobs', notificationTables: 'notifications', preferenceTables: 'preferences', announcementTables: 'announcements', lifecycleTables: 'lifecycle', monitoringTables: 'monitoring', reportTables: 'reports', suppressionTables: 'suppressions', deviceTables: 'devices', funnelTables: 'funnel' }
+const TABLE_GROUPS = { tables: 'adapter', billingTables: 'billing and gifts', aiTables: 'ai', webhookTables: 'webhooks', emailTables: 'email', maintenanceTables: 'maintenance', auditTables: 'audit', flagTables: 'flags', accountTables: 'account', consentTables: 'consents', inboundTables: 'inbound', accessTables: 'access', waitlistTables: 'waitlist', referralTables: 'referrals', storageTables: 'storage', jobTables: 'jobs', notificationTables: 'notifications', preferenceTables: 'preferences', announcementTables: 'announcements', lifecycleTables: 'lifecycle', monitoringTables: 'monitoring', reportTables: 'reports', suppressionTables: 'suppressions', deviceTables: 'devices', apiKeyTables: 'apiKeys', funnelTables: 'funnel' }
 
 /**
  * The module a schema declaration's tables belong to, or `undefined` for a
@@ -139,6 +139,7 @@ export function deploymentRoutesTable() {
     [code(`${DEFAULT_AUTH_ROUTE}/*`), 'GET, POST', 'The app\'s auth proxy', 'Better Auth: sessions, codes and the route limits `auth` sets', `${code('backend.pages.auth')} in nuxt.config, through the paths file`],
     ...rows,
     [code(UNSUBSCRIBE_ROUTE), 'GET, POST', 'A mail client\'s one-click unsubscribe (RFC 8058), from the `List-Unsubscribe` header of every email sent under a topic', 'A token signed under `AUTH_SECRET`: `GET` sends the reader to the unsubscribe page, `POST` unsubscribes at once; mounted with the email events route', 'fixed'],
+    [code('/api/v1/*'), 'GET, POST, PUT, PATCH, DELETE', 'A program with an API key, through the app\'s own `/api/v1/**`', 'The key, its permission and its limits; `/api/v1/openapi.json` is public unless `apiKeys.openapi` says otherwise; mounted with the `apiKeys` key', 'fixed'],
     [code('/storage/<id>'), 'GET', 'Whoever holds a URL `storage.signedUrl` minted', 'A signature under the app\'s secret that expires (an hour by default, seven days at most); mounted with the `storage` key', 'fixed'],
     [code(DEFAULT_HEALTH_PATH), 'GET', `The app's ${code(HEALTH_ROUTE)}, or an uptime check`, 'Public: each capability\'s state only; the detail for an administrator\'s session (`admin.adminRoles`, `admin.adminUserIds`), or on a deployment named `development`', 'fixed'],
   ])
@@ -158,6 +159,7 @@ export function appRoutesTable() {
     [code(`${DEFAULT_AUTH_ROUTE}/**`), 'GET, POST', 'Public', 'The same-origin proxy to the deployment\'s auth routes', code('pages.auth')],
     [code(HUMAN_PROOF_ROUTE), 'POST', 'Public, behind the bot check', 'Signs a short-lived proof for one call that `verifyHuman` checks', 'fixed'],
     [code(HEALTH_ROUTE), 'GET', 'Public: each capability\'s state only; the detail for an admin, or on a deployment named `development`', 'The app\'s [health](/docs/operate/monitoring#the-health-endpoint), for uptime checks', 'fixed'],
+    [code('/api/v1/**'), 'any', 'An API key, checked on the deployment', 'Hands a program\'s call on to the deployment\'s [API](/docs/build/data/api), without cookies. Once the app has `apiKeys` and a `backend/v1.ts`; `v2.ts` adds `/api/v2/**`', 'fixed'],
     [code(VISITOR_IP_ROUTE), 'GET', 'Public, never cached', 'The caller\'s own IP address as the app\'s server sees it, which a checkout forwards for the billing provider\'s local pricing; nothing keeps it', 'fixed'],
     [code(PUSH_WORKER_URL), 'GET', 'Public', 'The web push service worker: shows a message the deployment sent and opens the app on a click; it caches nothing and controls no page outside its own scope', 'fixed'],
     [code(MANIFEST_ROUTE), 'GET', 'Public', 'The web app manifest, once `public/` holds the icons and app.config names the brand, and the app ships no manifest of its own', 'fixed'],

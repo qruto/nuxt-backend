@@ -1,5 +1,6 @@
 import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericMutationCtx, makeFunctionReference, paginationOptsValidator, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
+import { identityOf } from '../../core/caller.js'
 import { readEnv } from '../../core/delivery.js'
 import { plainName } from '../helpers.js'
 import type { EmailMessage, EmailRenderContext, EmailData, EmailTemplateName } from '../templates.js'
@@ -49,9 +50,9 @@ export type {
   NotifyOptions,
 } from './rules.js'
 
-/** Someone a notification names. `administrator`: unnamed, to the account they acted on, and to everyone for what they did while acting as an account. `app`: nobody signed in. `erased`: an account since erased. */
+/** Someone a notification names. `key`: one of the workspace's API keys, by its name. `administrator`: unnamed, to the account they acted on, and to everyone for what they did while acting as an account. `app`: nobody signed in. `erased`: an account since erased. */
 export interface NotificationParty {
-  kind: 'you' | 'user' | 'administrator' | 'app' | 'erased'
+  kind: 'you' | 'user' | 'key' | 'administrator' | 'app' | 'erased'
   name: string | null
 }
 
@@ -302,7 +303,13 @@ const PUSH_ATTEMPTS = 5
 const PUSH_RETRY_MAX_MS = 60 * 60 * 1000
 
 /** The words of a party, when the event names none by name. */
-const ACTOR_WORDS = { you: 'actorSomeone', user: 'actorSomeone', administrator: 'actorAdministrator', app: 'actorApp', erased: 'actorErased' } as const
+const ACTOR_WORDS = { you: 'actorSomeone', user: 'actorSomeone', key: 'actorKey', administrator: 'actorAdministrator', app: 'actorApp', erased: 'actorErased' } as const
+
+/** The names of the keys an event is about, as its words show them: people typed them too. */
+function keyNames({ label, labels }: Record<string, string | number | boolean | string[]>): Record<string, string> {
+  const shown = (name: unknown): string => plainName(String(name), 60) ?? '…'
+  return { ...(label === undefined ? {} : { label: shown(label) }), ...(Array.isArray(labels) ? { labels: labels.map(shown).join(', ') } : {}) }
+}
 
 /** A notification's words in a reader's language: its title and body, the kind's own (those for the reader's own account, when the billing entity is theirs) or the fallback. */
 function notificationWords(t: EmailRenderContext['t'], type: string, recipient: Recipient, data: Record<string, string | number | boolean | string[]>, entity: NotificationEntity | null): { title: string, body: string | null } {
@@ -311,6 +318,7 @@ function notificationWords(t: EmailRenderContext['t'], type: string, recipient: 
   // Names people typed: an email or a push of the app's carries no link from them.
   params.actor = plainName(recipient.actor.name ?? undefined, 40) ?? t(`notifications.${ACTOR_WORDS[recipient.actor.kind]}`)
   params.workspace = plainName(recipient.workspace ?? undefined, 60) ?? t('notifications.workspaceUnnamed')
+  if (type.startsWith('api_key.')) Object.assign(params, keyNames(data))
   // A package kind's words sit under `backend.notifications` (packaged); an app's own kind's under the same key of its messages.
   const key = type.startsWith('app.') ? `backend.notifications.${notificationLabelKey(type)}` : `notifications.${notificationLabelKey(type)}`
   const read = (part: 'title' | 'body') => {
@@ -451,7 +459,7 @@ export function setupNotifications(components: NotificationsComponents, options:
       if (!pushKeys()) throw backendError('unavailable', { service: 'push', reason: 'not_configured' }, '[nuxt-backend] subscribePush: web push is off on this deployment: set PUSH_PUBLIC_KEY and PUSH_PRIVATE_KEY (npx nuxt-backend env push generates them).')
       if (!isPushTarget(target)) throw backendError('invalid_input', { field: 'endpoint' }, '[nuxt-backend] subscribePush: pass the browser\'s push subscription: an https endpoint and its p256dh and auth keys.')
       // The device gets push while this session lasts.
-      const sessionId = identitySessionId(await ctx.auth.getUserIdentity())
+      const sessionId = identitySessionId(await identityOf(ctx))
       if (!sessionId || !await ctx.runMutation(refs.push.subscribe, { userId, sessionId, ...target })) throw backendError('unauthenticated', {}, '[nuxt-backend] subscribePush: this session is over. Sign in first.')
       return null
     },

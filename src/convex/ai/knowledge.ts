@@ -12,6 +12,7 @@ import {
   type RegisteredQuery,
 } from 'convex/server'
 import { v } from 'convex/values'
+import { identityOf } from '../core/caller.js'
 import type { Reservation } from '../billing/types/records.js'
 import { BILLING_ACCESS } from '../billing/context.js'
 import type { MeteredUsage, RunCtx } from './config.js'
@@ -259,7 +260,7 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
 
     /** The caller's billing entity: a member's, for reading; one who acts in person, for writing. */
     const entityFor = async (ctx: QueryCtx | MutationCtx | ActionCtx, access: 'read' | 'write') => {
-      const identity = await ctx.auth.getUserIdentity()
+      const identity = await identityOf(ctx)
       if (!identity) {
         if (access === 'read') return null
         throw backendError('unauthenticated', {}, '[nuxt-backend] Sign in to use the library.')

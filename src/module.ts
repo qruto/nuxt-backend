@@ -22,6 +22,7 @@ import { imageDependency } from './nuxt/image'
 import { registerStyles } from './nuxt/styles'
 import { registerPhotoDecoder } from './nuxt/photos'
 import { registerProtection } from './nuxt/protection'
+import { registerProgramPaths } from './nuxt/program-paths'
 import { registerSecurityRules, securityDefaults, securityDevOverrides, securityDisabled } from './nuxt/security'
 import { keepDevModulesUncached } from './nuxt/development'
 import { registerSearchIndexing } from './nuxt/site'
@@ -263,6 +264,8 @@ export default defineNuxtModule<ModuleOptions>({
     registerMonitoring(resolver, nuxt)
     // The visitor's address for the billing provider's local pricing: a checkout is created on the deployment.
     addServerHandler({ route: VISITOR_IP_ROUTE, method: 'get', handler: { nuxt: resolver.resolve('./runtime/server/visitor-ip') } })
+    // The API of an app that issues API keys, on the app's own address.
+    registerProgramPaths(capabilities.api.map(version => `/api/${version}/**`), resolver)
     // The preflight checks the env a first run needs, and a build's backend URL.
     runPreflight(options, nuxt)
 

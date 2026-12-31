@@ -1,5 +1,6 @@
 import type { Auth, FunctionReference, GenericActionCtx, GenericDataModel, RegisteredMutation, RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
+import { identityOf } from '../core/caller.js'
 import { vFlagOverride } from '../components/backend/schema.js'
 import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { backendError } from '../core/errors.js'
@@ -170,7 +171,7 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
 
   /** The caller as a flag sees them: the account and its active workspace, from the token. */
   async function callerSubject(ctx: FlagCtx): Promise<FlagSubject> {
-    const identity = await ctx.auth.getUserIdentity()
+    const identity = await identityOf(ctx)
     if (!identity) return {}
     const workspaceId = (identity as unknown as Record<string, unknown>).activeOrganizationId
     return { userId: identity.subject, workspaceId: typeof workspaceId === 'string' && workspaceId ? workspaceId : null }

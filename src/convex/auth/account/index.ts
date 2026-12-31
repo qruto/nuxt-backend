@@ -1,5 +1,6 @@
 import { type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericMutationCtx, type GenericQueryCtx, makeFunctionReference, type RegisteredAction, type RegisteredMutation, type RegisteredQuery, type Scheduler } from 'convex/server'
 import { v } from 'convex/values'
+import { identityOf } from '../../core/caller.js'
 import { AGE_KIND, ageVersion, assertDeclarations, type ConsentDeclaration, type ConsentDeclarations, encodeStorage, isCurrent, parseStorage, readAge, requiredKinds, STORAGE_KIND, STORAGE_PURPOSES, type StoragePurpose } from './consent.js'
 import { ERASE_ACCOUNT_FUNCTION } from '../../core/constants.js'
 import { ERASURE_LATE_ROUNDS } from '../../core/erasure.js'
@@ -911,7 +912,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     args: {},
     returns: v.union(vExportStatus, v.null()),
     handler: async (ctx): Promise<AccountExportStatus | null> => {
-      const identity = (await ctx.auth.getUserIdentity())!
+      const identity = (await identityOf(ctx))!
       return ctx.runQuery(refs.account.exportStatus, { userId: identity.subject })
     },
   })
@@ -984,7 +985,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     args: {},
     returns: v.union(vConsentView, v.null()),
     handler: async (ctx): Promise<Consents | null> => {
-      const identity = (await ctx.auth.getUserIdentity())!
+      const identity = (await identityOf(ctx))!
       return viewOf(ctx, identity.subject)
     },
   })
@@ -1090,7 +1091,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     args: {},
     returns: v.union(vDeletion, v.null()),
     handler: async (ctx): Promise<AccountDeletion | null> => {
-      const identity = (await ctx.auth.getUserIdentity())!
+      const identity = (await identityOf(ctx))!
       return ctx.runQuery(refs.account.deletion, { userId: identity.subject })
     },
   })
@@ -1119,7 +1120,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     args: {},
     returns: v.union(vOnboarding, v.null()),
     handler: async (ctx): Promise<Onboarding | null> => {
-      const identity = (await ctx.auth.getUserIdentity())!
+      const identity = (await identityOf(ctx))!
       const { onboardedAt } = await ctx.runQuery(refs.onboarding.marks, { userId: identity.subject })
       return { onboardedAt }
     },

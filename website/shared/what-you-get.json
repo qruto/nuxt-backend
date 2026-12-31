@@ -1212,6 +1212,10 @@
       "kind": "Components",
       "items": [
         {
+          "name": "<ApiKeySettings>",
+          "to": "/docs/reference/components/workspaces#apikeysettings"
+        },
+        {
           "name": "<ConnectionStatus>",
           "to": "/docs/reference/components/shell#connectionstatus"
         },
@@ -1231,6 +1235,10 @@
         {
           "name": "useBackendClient",
           "to": "/docs/reference/nuxt/composables#usebackendclient"
+        },
+        {
+          "name": "useApiKeys",
+          "to": "/docs/reference/nuxt/composables#useapikeys"
         },
         {
           "name": "useSearch",
@@ -1271,6 +1279,10 @@
         {
           "name": "useWorkflowStatus",
           "to": "/docs/reference/nuxt/composables#useworkflowstatus"
+        },
+        {
+          "name": "useApiKeySettings",
+          "to": "/docs/reference/nuxt/composables#useapikeysettings"
         },
         {
           "name": "useUploadField",
@@ -1423,6 +1435,10 @@
         {
           "name": "<JoinWorkspace>",
           "to": "/docs/reference/components/workspaces#joinworkspace"
+        },
+        {
+          "name": "<ApiKeySettings>",
+          "to": "/docs/reference/components/workspaces#apikeysettings"
         },
         {
           "name": "<AuditLog>",
@@ -1713,9 +1729,9 @@
       "kind": "Components",
       "items": [
         {
-          "name": "42 in all",
+          "name": "43 in all",
           "to": "/docs/reference/components",
-          "label": "42 in all: components"
+          "label": "43 in all: components"
         }
       ]
     },
@@ -1723,9 +1739,9 @@
       "kind": "Composables",
       "items": [
         {
-          "name": "107 in all",
+          "name": "109 in all",
           "to": "/docs/reference/nuxt/composables",
-          "label": "107 in all: composables"
+          "label": "109 in all: composables"
         }
       ]
     },

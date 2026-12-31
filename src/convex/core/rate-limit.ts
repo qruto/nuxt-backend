@@ -16,7 +16,8 @@ export interface RateLimiterComponents {
  * `passkeySignIn`, `passkeySignInGlobal`, `signUpOtpGlobal`, `inviteCheck`,
  * `inviteCheckGlobal`, `waitlistJoin`, `waitlistJoinGlobal`, `contact`, `contactGlobal`,
  * `inboundMail`, `inboundMailGlobal`, `report`, `reportGlobal`,
- * `reportAnonymousGlobal`, `write` and `upload` —
+ * `reportAnonymousGlobal`, `write`, `upload`, `apiKey`, `apiWorkspace` and
+ * `apiKeyCreate` —
  * guarding the flows the package itself drives.
  * Keyed per email/entity/caller at the call site (e.g. `limit(ctx,
  * 'emailOtp', { key: hash })`); the `*Global` ones are unkeyed. Extend or
@@ -332,6 +333,17 @@ export const DEFAULT_LIMITS = {
    * of `useUploadQueue` through.
    */
   upload: { kind: 'token bucket', rate: 100, period: HOUR, capacity: 20 },
+  /**
+   * Calls of the API, per key. Every call spends one before anything runs, so
+   * a loop in somebody's integration is turned away with `Retry-After`. An
+   * endpoint that writes may spend a tighter one of its own beside it
+   * (`key.mutation({ limit })`).
+   */
+  apiKey: { kind: 'token bucket', rate: 120, period: MINUTE, capacity: 60 },
+  /** Calls of the API, per workspace, all its keys together: more keys are not more calls. */
+  apiWorkspace: { kind: 'token bucket', rate: 600, period: MINUTE, capacity: 200 },
+  /** API keys made and secrets replaced, per workspace. Turning a key off spends nothing. */
+  apiKeyCreate: { kind: 'token bucket', rate: 10, period: HOUR, capacity: 10 },
 } as const satisfies Record<string, RateLimitConfig>
 
 /**

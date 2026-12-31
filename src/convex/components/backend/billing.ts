@@ -1,6 +1,7 @@
 import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
+import { countKeySpend, overKeyCap } from './apiKeys.js'
 import { retierOwner } from './jobs.js'
 import { opensStart } from './pipeline.js'
 import { recordUsage, usageOf, vUsageMirror } from './usage.js'
@@ -21,6 +22,7 @@ type PendingSpend = {
   externalId: string
   at: number
   until?: number
+  apiKey?: string
   releaseJobId?: string
 }
 
@@ -48,6 +50,12 @@ function giveBack(meters: Array<typeof vEntitlementMeter.type>, meterId: string,
  * they did while they were held.
  */
 const returnedOf = (hold: PendingSpend, used: number): number => hold.amount - Math.max(used, hold.lapsed ?? 0)
+
+/** The hold a spend takes on a meter. Its overage is what the balance could not cover now, counted once even when spends reserve side by side. */
+function holdOn(meter: typeof vEntitlementMeter.type, spend: Pick<PendingSpend, 'amount' | 'externalId' | 'until' | 'apiKey'>, now: number): PendingSpend {
+  const overage = spend.amount - Math.max(0, meter.balance)
+  return { ...spend, meterId: meter.meterId, at: now, ...(overage > 0 ? { overage } : {}) }
+}
 
 /** A row's holds as it stores them, with the time the first one lapses, which the sweep reads. */
 function holdFields(holds: PendingSpend[]): { pendingSpends: PendingSpend[], holdsLapseAt: number | undefined } {
@@ -212,13 +220,17 @@ export const debit = mutation({
      * queued job's credits, held until it starts. At most a week.
      */
     hold: v.optional(v.number()),
+    /** The API key that spends, by id: refused (`key-cap`) once its month's cap is used, however much the balance has. */
+    apiKey: v.optional(v.string()),
   },
   returns: v.object({
     ok: v.boolean(),
     balance: v.number(),
-    reason: v.optional(v.union(v.literal('no-row'), v.literal('no-meter'), v.literal('insufficient'))),
+    reason: v.optional(v.union(v.literal('no-row'), v.literal('no-meter'), v.literal('insufficient'), v.literal('key-cap'))),
+    /** The key's cap and what it has used of it, for `key-cap`. */
+    cap: v.optional(v.object({ limit: v.number(), used: v.number() })),
   }),
-  handler: async (ctx, { userId, meterId, amount, externalId, allowOverage, hold }) => {
+  handler: async (ctx, { userId, meterId, amount, externalId, allowOverage, hold, apiKey }) => {
     assertAmount(amount, 'debit: `amount`')
     if (hold !== undefined) assertAmount(hold, 'debit: `hold`')
     const row = await entitlementOf(ctx, userId)
@@ -239,6 +251,8 @@ export const debit = mutation({
     }
     // Settled already: a run that died after its settle and is tried again takes nothing twice.
     if (await usageOf(ctx, userId, externalId)) return { ok: true, balance: meter.balance }
+    const cap = await overKeyCap(ctx, apiKey, { amount, held: holds.filter(entry => entry.apiKey === apiKey).reduce((sum, entry) => sum + entry.amount, 0) }, now)
+    if (cap) return { ok: false, balance: meter.balance, reason: 'key-cap' as const, cap }
     // Written to fail closed: a balance that is not a number at all refuses
     // the spend, where `balance < amount` would be false and let it through.
     if (!(meter.balance >= amount) && !allowOverage) {
@@ -251,8 +265,7 @@ export const debit = mutation({
     }
     await ctx.db.patch('billingEntitlements', row._id, {
       meters,
-      // What the balance could not cover now: the overage, counted once even when spends reserve side by side.
-      ...holdFields([...holds, { meterId, amount, externalId, at: now, ...(amount > Math.max(0, meter.balance) ? { overage: amount - Math.max(0, meter.balance) } : {}), ...(until === undefined ? {} : { until }) }]),
+      ...holdFields([...holds, holdOn(meter, { amount, externalId, until, apiKey }, now)]),
       updatedAt: now,
     })
     return { ok: true, balance: meters[index]!.balance }
@@ -316,6 +329,8 @@ export const finalize = mutation({
     finalAmount: v.optional(v.number()),
     /** What the usage history records, and where the spend's overage is mirrored. Left out, nothing is recorded, and a hold that is gone is not charged. */
     spend: v.optional(v.object({ meterId: v.string(), name: v.string(), amount: v.number(), at: v.optional(v.number()), metadata: v.optional(vUsageMetadata), mirror: v.optional(vUsageMirror) })),
+    /** The API key that spent it, by id: counted against its month's cap. */
+    apiKey: v.optional(v.string()),
   },
   returns: v.object({
     settled: v.boolean(),
@@ -324,7 +339,7 @@ export const finalize = mutation({
     balanceBefore: v.number(),
     releaseJobId: v.optional(v.string()),
   }),
-  handler: async (ctx, { userId, externalId, finalAmount, spend }) => {
+  handler: async (ctx, { userId, externalId, finalAmount, spend, apiKey }) => {
     if (finalAmount !== undefined) assertAmount(finalAmount, 'finalize: `finalAmount`', { orZero: true })
     if (spend) assertAmount(spend.amount, 'finalize: `spend.amount`')
     const row = await entitlementOf(ctx, userId)
@@ -344,14 +359,18 @@ export const finalize = mutation({
       const balanceBefore = balanceOf(meters, spend.meterId)
       await write(giveBack(meters, spend.meterId, -amount))
       await recordUsage(ctx, { ...spend, userId, externalId, amount, overage: Math.max(0, amount - Math.max(0, balanceBefore)) })
+      await countKeySpend(ctx, apiKey, amount, now)
       return { settled: true, released: 0, balance: balanceBefore - amount, balanceBefore }
     }
     const final = Math.min(finalAmount ?? hold.amount, hold.amount)
     const released = returnedOf(hold, final)
     const after = giveBack(meters, hold.meterId, released)
     await write(after)
-    // What was not spent comes off the overage first: the credits covered the rest.
-    if (spend && final > 0) await recordUsage(ctx, { ...spend, userId, externalId, meterId: hold.meterId, amount: final, overage: Math.max(0, (hold.overage ?? 0) - (hold.amount - final)) })
+    if (spend && final > 0) {
+      // What was not spent comes off the overage first: the credits covered the rest.
+      await recordUsage(ctx, { ...spend, userId, externalId, meterId: hold.meterId, amount: final, overage: Math.max(0, (hold.overage ?? 0) - (hold.amount - final)) })
+      await countKeySpend(ctx, apiKey, final, now)
+    }
     const balance = balanceOf(after, hold.meterId)
     // Credits that lapsed while they were held are none of this balance's, spent or not.
     return { settled: true, released, balance, balanceBefore: balance + Math.max(0, final - (hold.lapsed ?? 0)), ...(hold.releaseJobId === undefined ? {} : { releaseJobId: hold.releaseJobId }) }

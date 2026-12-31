@@ -1,5 +1,6 @@
 import type { Auth, FunctionReference, GenericActionCtx, GenericDataModel, RegisteredMutation } from 'convex/server'
 import { v } from 'convex/values'
+import { identityOf } from './caller.js'
 import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, RECENT_SIGN_IN_TTL, SIGN_IN_METHOD_CLAIM, SIGN_IN_METHODS, type SignInMethod } from './constants.js'
 import { backendError } from './errors.js'
 import { eventRole } from '../events/catalog.js'
@@ -220,7 +221,7 @@ export function createAuthorization(components: AuthorizationComponents): Author
   const reads = createAccessReads(findOne)
 
   const getUser = async (ctx: AuthorizationCtx): Promise<User | null> => {
-    const identity = await ctx.auth.getUserIdentity()
+    const identity = await identityOf(ctx)
     if (!identity) return null
     const claims = identity as unknown as Record<string, unknown>
     return {

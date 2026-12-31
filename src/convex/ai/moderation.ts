@@ -1,4 +1,5 @@
 import type { FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
+import { callerIdOf, identityOf } from '../core/caller.js'
 import { backendError, getBackendError } from '../core/errors.js'
 import { sniffContentType } from '../data/files.js'
 import { logBackend } from '../core/log.js'
@@ -558,7 +559,7 @@ export function createModeration(config: { moderation?: ModerationOptions, routi
     if (policy.ttl === false || !flags) return undefined
     try {
       // In a job's step, nobody is signed in: the job's starter and owner, unless the check names its own.
-      const userId = about.userId ?? ctx.job?.userId ?? (await ctx.auth?.getUserIdentity())?.subject
+      const userId = about.userId ?? ctx.job?.userId ?? (await identityOf(ctx))?.subject
       const owner = about.owner ?? ctx.job?.owner
       return await ctx.runMutation(flags.record, { ...flagRecord(verdict, { ...about, userId, owner }, decision, policyVersion), policy: policy.snapshot, ...(legalHold ? { legalHold } : {}), days: policy.ttl / DAY_MS })
     }
@@ -586,7 +587,7 @@ export function createModeration(config: { moderation?: ModerationOptions, routi
   /** An image's bytes: an upload in the component's storage first, then a file of the app's own. */
   const readerFor = (ctx: ModerationCtx): ImageReader => async (storageId) => {
     if (storage) {
-      const userId = ctx.job?.userId ?? (await ctx.auth?.getUserIdentity())?.subject
+      const userId = ctx.job?.userId ?? await callerIdOf(ctx)
       const bytes = await ctx.runAction(storage.bytes, { storageId, ...(userId ? { userId } : {}) })
       if (bytes) return new Uint8Array(bytes)
     }
@@ -735,7 +736,7 @@ export function createModeration(config: { moderation?: ModerationOptions, routi
     }
     finally {
       clearTimeout(timer)
-      const identity = await ctx.auth?.getUserIdentity()
+      const identity = await identityOf(ctx)
       await recordCost?.(ctx, { ...(identity ? { userId: identity.subject } : {}), owner: 'app' }, calls)
     }
     const verdict = readVerdict(result.text)

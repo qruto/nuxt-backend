@@ -1,5 +1,6 @@
 import { type Auth, createFunctionHandle, type FunctionReference, type GenericDataModel, type GenericQueryCtx, makeFunctionReference, type Scheduler } from 'convex/server'
 import { v } from 'convex/values'
+import { identityOf } from '../core/caller.js'
 import { vReceivedGift, vSentGift } from './validators.js'
 import { BILLING_MANAGER_ROLES, RUN_GIFT_SWEEP_FUNCTION } from '../core/constants.js'
 import { hasAnyRole } from '../core/policy.js'
@@ -343,7 +344,7 @@ export function createGifts(
    * email.
    */
   const receivedGifts = async (ctx: GenericQueryCtx<GenericDataModel>) => {
-    const identity = await ctx.auth.getUserIdentity()
+    const identity = await identityOf(ctx)
     if (!identity) return null
     const claims = identity as unknown as Record<string, unknown>
     const email = typeof claims.email === 'string' && claims.emailVerified === true ? claims.email.toLowerCase() : null

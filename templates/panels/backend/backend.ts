@@ -137,6 +137,14 @@ export const backend = defineBackend({
       description: 'Three more ideas to start a strip from.',
     },
   },
+  // What a workspace's own programs may be allowed to do. Owners and
+  // administrators make API keys on the settings page, and pick from these by
+  // the words here. v1.ts lists what each one opens.
+  permissions: {
+    'strips:read': 'Read strips',
+    'strips:draw': 'Draw strips, for credits',
+  },
+  apiKeys: {},
   // Photos only, up to 8 MB, 200 files and 500 MB a workspace, stripped of
   // their EXIF and GPS data.
   storage: {
@@ -182,8 +190,8 @@ export const backend = defineBackend({
 })
 
 // The builders of Panels' own functions: a signed-in person, a member of the
-// active workspace, an admin.
-export const { user, member, admin } = backend.functions
+// active workspace, an admin, and a workspace's program with an API key (v1.ts).
+export const { user, member, admin, key } = backend.functions
 
 // A finished strip can be shared by a link: a long random token in a URL
 // under routes.share (/s). Anyone with it reads the strip, without an

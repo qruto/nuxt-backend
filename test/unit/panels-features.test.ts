@@ -23,6 +23,7 @@ const REASONS: Record<string, string[]> = {
   'The default is what Panels wants, and another value would only change a number, a role or a rule.': [
     'auth.admin', 'account.grace', 'admin.adminRoles', 'admin.adminUserIds', 'events.workspaceRoles', 'email.retention', 'email.caps',
     'notifications.kinds', 'billing.giftLimit', 'billing.credits', 'ai.credits', 'referrals.hold', 'presence.limit',
+    'apiKeys.prefix', 'apiKeys.maxPerWorkspace', 'apiKeys.maxDays', 'apiKeys.openapi',
   ],
   'It names a key, an address or a wrapper of the app\'s own, where the default reads the env or the package\'s.': [
     'auth.authConfig', 'billing.accessToken', 'billing.webhookSecret', 'billing.trustedOrigins', 'routes.billing', 'routes.email',

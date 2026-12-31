@@ -67,7 +67,7 @@ describe('rotating AUTH_SECRET', () => {
     expect(before.db.jwks).toHaveLength(1)
     const unsubscribe = await unsubscribeToken(OLD, 'contact_1', 'news')
 
-    // The rotation: the new secret beside the old, then the keys rotate (keys:rotate).
+    // The rotation: the new secret beside the old, then the keys rotate (signingKeys:rotate).
     vi.stubEnv('AUTH_SECRET', formatAuthSecret([{ version: Math.floor(Date.now() / 1000), value: NEW }, { version: 0, value: OLD }]))
     for (const row of before.db.jwks!) row.expiresAt = new Date(Date.now() - 1)
     const after = await deployment(before.db)

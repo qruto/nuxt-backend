@@ -1,0 +1,83 @@
+import type { LabelTree } from '../format.js'
+
+/** `<ApiKeySettings>`: a workspace's API keys. */
+const API_KEYS_LABELS = {
+  title: 'API keys',
+  hint: 'A key lets another program work with this workspace, and do only what you allow. It keeps working when the person who made it leaves.',
+  loading: 'Loading the keys…',
+  empty: 'No keys yet.',
+  create: 'New key',
+  // In place of the button that makes one, once the workspace has its most.
+  full: 'This workspace has all the working keys it can ({max}). Turn one off to make another.',
+  // The form that makes a key, and the one that changes it.
+  createTitle: 'New key',
+  editTitle: 'Change “{name}”',
+  name: 'Name',
+  nameHint: 'What will use the key, such as “Website” or “Accounting”.',
+  permissions: 'What it may do',
+  ends: 'Works for',
+  endDays: '{count} day | {count} days',
+  endYears: '{count} year | {count} years',
+  endNever: 'Until it is turned off',
+  // {unit} as the `credits` group says.
+  cap: 'Most {unit} a month',
+  capHint: 'Leave it empty for no limit. Once the key has spent this much, it can spend no more until the next month.',
+  make: 'Make key',
+  making: 'Making the key…',
+  save: 'Save',
+  saving: 'Saving…',
+  saved: '“{name}” is saved.',
+  cancel: 'Cancel',
+  // The form that gives a key a new secret, for one that ends soon or leaked.
+  replaceTitle: 'New secret for “{name}”',
+  replaceHint: 'The key keeps its name and what it may do. Put the new secret wherever the old one is used.',
+  oldSecret: 'The old secret',
+  overlaps: {
+    none: 'Stops now, because someone else may have it',
+    day: 'Works for one more day',
+    week: 'Works for one more week',
+  },
+  replaceSubmit: 'Make new secret',
+  replacing: 'Making the secret…',
+  // The secret, on the page only until the person closes it.
+  secretTitle: 'The secret of “{name}”',
+  secretHint: 'Copy it now and keep it somewhere safe. It is shown once.',
+  secret: 'Secret',
+  copy: 'Copy',
+  copied: 'Copied',
+  copyFailed: 'Your browser didn\'t allow copying. Select the secret and copy it yourself.',
+  done: 'Done',
+  // A key in the list. Each `…Named` label starts with the visible label it names, so speech input still finds the button by what it shows.
+  statuses: {
+    active: 'Working',
+    stopped: 'Stopped',
+    expired: 'Ended',
+    revoked: 'Turned off',
+  },
+  stoppedHint: 'It stopped because the account that made it was blocked, or left the workspace. A new secret starts it again.',
+  created: 'made {date}',
+  createdBy: 'made {date} by {name}',
+  expires: 'works until {date}',
+  expired: 'ended {date}',
+  endless: 'no end date',
+  revokedOn: 'turned off {date}',
+  lastUsed: 'last used {date}',
+  neverUsed: 'not used yet',
+  spent: '{count} {unit} this month',
+  spentOf: '{count} of {cap} {unit} this month',
+  replacedUnused: 'The old secret, which ends in {end}, works until {date}. Nobody has used it.',
+  replacedUsed: 'The old secret, which ends in {end}, works until {date}. It was last used {used}.',
+  edit: 'Change',
+  editNamed: 'Change key {name}',
+  replace: 'New secret',
+  replaceNamed: 'New secret for key {name}',
+  revoke: 'Turn off',
+  revokeNamed: 'Turn off key {name}',
+  revoking: 'Turning off…',
+  revokeConfirm: 'Turn off “{name}”? Whatever uses it stops working at once, and it can\'t be turned on again.',
+  revoked: '“{name}” is turned off.',
+  confirmAccept: 'Turn off',
+  confirmCancel: 'Cancel',
+} satisfies LabelTree
+
+export default API_KEYS_LABELS

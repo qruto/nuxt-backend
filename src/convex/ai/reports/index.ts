@@ -11,6 +11,7 @@ import {
   type TableNamesInDataModel,
 } from 'convex/server'
 import { type GenericId, v } from 'convex/values'
+import { identityOf } from '../../core/caller.js'
 import { clip } from '../../core/text.js'
 import { APPEAL_WINDOW_MS } from '../../core/constants.js'
 import { teamAddresses } from '../../core/address.js'
@@ -566,7 +567,7 @@ export function createReports(components: { backend: unknown }, options: Reports
     args: { subject: vSubject, reason: vReason, details: v.optional(v.string()), website: v.optional(v.string()) },
     returns: v.null(),
     handler: async (ctx, args) => {
-      const identity = (await ctx.auth.getUserIdentity())!
+      const identity = (await identityOf(ctx))!
       // The honeypot, a field people never see: a form that filled it is a bot's, and files nothing.
       if (args.website?.trim()) {
         logBackend('info', 'reports.honeypot', 'A report filled the honeypot; nothing was filed.')
