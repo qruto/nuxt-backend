@@ -102,6 +102,34 @@ describe('the skills registry', () => {
   })
 })
 
+// An agent that knows a name and not its shape guesses the shape: one read
+// `getCredits` as a list. So each entry is one line with the whole shape.
+describe('the backend reference', () => {
+  const reference = read('skills/nuxt-backend/references/backend.md')
+  const line = (start: string) => reference.split('\n').find(entry => entry.startsWith(start)) ?? ''
+
+  it('gives every public packaged function a line with what it takes and answers', () => {
+    const { functions } = JSON.parse(read('src/convex/api.manifest.json')) as { functions: Array<{ name: string, kind: string, visibility: string }> }
+    const publicOnes = functions.filter(item => item.visibility === 'public')
+    expect(publicOnes.length).toBeGreaterThan(100)
+    expect(publicOnes.filter(item => !line(`- ${item.kind} \`${item.name}(`)).map(item => item.name)).toEqual([])
+    expect(functions.filter(item => item.visibility === 'internal' && reference.includes(` \`${item.name}(`)).map(item => item.name), 'internal functions').toEqual([])
+    expect(line('- query `getCredits(')).toMatch(/^- query `getCredits\(\): null \| \{ meters: \{ meterId: string, .*balance: number.* \}\[\] \}`$/)
+    expect(line('- query `getFileUrl(')).toBe('- query `getFileUrl({ storageId: string }): string | null`')
+  })
+
+  it('gives every method of `backend` its arguments and a sentence', () => {
+    expect(line('- `backend.billing.requireQuota(')).toContain('quota: string, amount?: number')
+    expect(line('- `backend.access.waitlist.')).not.toBe('')
+    const bare = reference.split('\n').filter(entry => /^- `backend\./.test(entry) && (!entry.includes('`: ') || entry.includes('@inheritDoc')))
+    expect(bare, 'write a doc comment above each of these').toEqual([])
+  })
+
+  it('says beside each error code what data it carries', () => {
+    expect(read('skills/nuxt-backend/references/api.md')).toContain('| `invalid_input` | 400 | `field`, `reason?`,')
+  })
+})
+
 describe('the public-surface manifest', () => {
   it('lists every import path the package exports', () => {
     const subpaths = Object.keys((JSON.parse(read('package.json')) as { exports: Record<string, unknown> }).exports)

@@ -204,7 +204,7 @@ Run the developer MCP server for your coding agent over stdio: doctor, the capab
 
 ## Packaged functions
 
-The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
+The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line. The core skill, `nuxt-backend`, has in its `references/backend.md` what each public one takes and answers, and the methods of `backend`.
 
 - flags: `getFlags`, `listAdminFlags`, `setFlag`
 - limits: `getRateLimit`

@@ -122,18 +122,22 @@ export function functionRow(name, domain, fn, { module, needs } = {}) {
   if (!isRegistered(fn)) throw new Error(`[packaged-api] ${subject} cannot be classified: it is no Convex function.`)
   const kind = oneOf(fn, { isQuery: 'query', isMutation: 'mutation', isAction: 'action' }, 'query, mutation or action', subject)
   const visibility = oneOf(fn, { isPublic: 'public', isInternal: 'internal' }, 'public or internal function', subject)
+  const takes = fn.exportArgs()
   const returns = fn.exportReturns()
   return {
     name,
     domain,
     kind,
     visibility,
-    args: validatorHash(fn.exportArgs()),
+    args: validatorHash(takes),
     // `null` is what a function without a `returns` validator exports.
     returns: returns === 'null' ? null : validatorHash(returns),
     policy: policyRow(fn[POLICY]),
-    // What it spends, for the tests: the manifest leaves it out (manifestText).
+    // The manifest leaves the rest out (manifestText): what it spends, for the tests,
+    // and its validators as Convex exports them, for the agents' reference.
     spends: fn[SPENDS] ?? null,
+    takes,
+    answers: returns,
     ...(needs ? { needs } : {}),
     ...(module ? { module } : {}),
   }

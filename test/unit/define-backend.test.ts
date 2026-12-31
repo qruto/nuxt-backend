@@ -607,7 +607,7 @@ describe('the generated module and its manifest', () => {
       expect(row.returns, row.name).toSatisfy((hash: string | null) => hash === null || /^[0-9a-f]{16}$/.test(hash))
     }
     // `v.any()` hashes like any validator; a function off the package's builder lists no policy.
-    expect(rows.find(row => row.name === 'getAuthUser')).toEqual({ name: 'getAuthUser', domain: 'auth', kind: 'query', visibility: 'public', args: expect.any(String), returns: expect.any(String), policy: { access: 'user' }, spends: null })
+    expect(rows.find(row => row.name === 'getAuthUser')).toEqual({ name: 'getAuthUser', domain: 'auth', kind: 'query', visibility: 'public', args: expect.any(String), returns: expect.any(String), policy: { access: 'user' }, spends: null, takes: '{"type":"object","value":{}}', answers: expect.any(String) })
     expect(rows.find(row => row.name === 'revokeSession')).toMatchObject({ policy: { access: 'user', sensitive: true }, spends: null })
     expect(rows.find(row => row.name === 'updateProfile')?.spends).toBe('write')
     expect(rows.find(row => row.name === 'resyncEntitlements')).toMatchObject({ domain: 'billing', kind: 'action', visibility: 'internal', needs: 'billing' })
