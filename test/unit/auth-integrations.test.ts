@@ -781,8 +781,6 @@ describe('email that would not arrive', () => {
 
   it('lets a deletion through whatever email can reach, since none is sent', async () => {
     await expect(otpGuard(runtime())(deleteRequest('ada@example.com', { confirmation: 'ada@example.com' }))).resolves.toBeUndefined()
-    // A confirmation link an earlier release emailed still carries its token.
-    await expect(otpGuard(runtime())(deleteRequest('ada@example.com', { token: 'a-token' }))).resolves.toBeUndefined()
     expect(warn).not.toHaveBeenCalled()
   })
 
@@ -1024,6 +1022,7 @@ describe('routes the package turns off', () => {
       '/email-otp/check-verification-otp',
       '/send-verification-email',
       '/verify-email',
+      '/delete-user/callback',
       '/change-email',
       '/email-otp/request-password-reset',
       '/forget-password/email-otp',
@@ -1036,6 +1035,7 @@ describe('routes the package turns off', () => {
       '/email-otp/check-verification-otp',
       '/send-verification-email',
       '/verify-email',
+      '/delete-user/callback',
       '/change-email',
     ])
   })

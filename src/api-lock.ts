@@ -25,11 +25,10 @@
  * names the public packaged functions the app replaces on purpose with an
  * export of the same name in `backend.ts`; `doctor` reads it.
  *
- * `init` and `doctor --fix` write the lock only when it is missing,
- * `upgrade` rewrites it and prints what changed, and `doctor` fails while
- * it differs from what the installed package would deploy. `doctor --fix`
- * never writes over one: accepting a change to the public API is a
- * decision.
+ * `init` writes the lock where there is none. `doctor` fails while it
+ * differs from what the installed package would deploy, and names the
+ * functions; `doctor --fix` rewrites it, and the diff of the commit is
+ * where the change is reviewed.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

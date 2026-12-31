@@ -138,12 +138,6 @@ export const TASK_SKILLS = [
     findings: ['monitoring', 'site'],
     functions: ['flags', 'limits', 'webhooks'],
   },
-  {
-    name: 'nuxt-backend-upgrade',
-    covers: 'moving an app to a new version, and every name a release renamed or removed',
-    docs: ['/docs/operate/releases'],
-    commands: ['upgrade'],
-  },
 ] as const satisfies readonly AgentSkill[]
 
 /** Every shipped skill, the core first. */
@@ -154,7 +148,7 @@ export const AGENT_SKILLS: readonly AgentSkill[] = [CORE_SKILL, ...TASK_SKILLS]
  * that is dropped or renamed leaves its name here: `init --agents` deletes an
  * app's copy of these alone.
  */
-export const RETIRED_SKILLS: readonly string[] = []
+export const RETIRED_SKILLS: readonly string[] = ['nuxt-backend-upgrade']
 
 /**
  * The most bytes a `SKILL.md` may hold. Agents load the core with every task

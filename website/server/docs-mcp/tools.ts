@@ -5,7 +5,7 @@ import { getRequestURL, type H3Event } from 'h3'
 import { useEvent, useRuntimeConfig } from 'nitropack/runtime'
 import { z } from 'zod'
 import type { DocsMcpToolName } from '../../shared/docs-mcp'
-import { lookUp, type LookupKind, upgradeGuide } from './lookups'
+import { lookUp, type LookupKind } from './lookups'
 import { rankSections, SEARCH_LIMIT } from './search'
 import { docsSections } from './sections'
 
@@ -115,20 +115,6 @@ OUTPUT: the component's tab, tier, summary, entry (Markdown) and URL; for a name
   handler: ({ name }) => lookupResult('components', name),
 })
 
-const getUpgradeGuide = defineMcpTool({
-  description: `The rename map: every public name a release renamed, reshaped or removed, each with what replaced it and the section of the Upgrade page that explains it.
-
-WHEN TO USE: a name from an older release (in code, a tutorial or your memory) is not in the current docs. Pass it to find what it became; pass nothing to list the Upgrade page's sections. It starts at 0.8.0: the renames up to 0.7.2 are on the Upgrade page as 0.7.2 published it.
-
-OUTPUT: with a name, every entry it is the old or new side of (\`from\`, \`to\`, \`change\`, \`section\`, \`note\`, \`url\`); without one, the sections and how many names each one moves.`,
-  annotations: READ_ONLY,
-  inputSchema: {
-    name: z.string().max(200).optional().describe('An old or new name as your code spells it: a composable such as `useCredits()`, a member such as `useCredits().balance`, or a command with its flag such as `doctor --prod`'),
-  },
-  inputExamples: [{ name: 'useCredits()' }, {}],
-  handler: ({ name }) => upgradeGuide(name, siteOf(useEvent())),
-})
-
 /**
  * A tool under the name the docs MCP lists it by, with no cache (see the
  * top of this file): Docus's two ship with one. The toolkit names a tool it
@@ -167,5 +153,4 @@ export const DOCS_MCP_TOOL_DEFINITIONS = [
   named(getEnvVar, 'get-env-var'),
   named(getComposable, 'get-composable'),
   named(getComponent, 'get-component'),
-  named(getUpgradeGuide, 'get-upgrade-guide'),
 ]

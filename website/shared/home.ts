@@ -297,8 +297,8 @@ export const AGENT_FILES_COMMAND = 'npx nuxt-backend init --agents'
 
 /** The tools of the developer MCP server (src/mcp): those that only read, and those that write once a person agrees. */
 export const HOME_MCP_TOOLS = {
-  reads: ['check', 'doctor', 'capabilities', 'upgrade_plan', 'billing_check', 'inbox', 'docs'],
-  writes: ['fix', 'upgrade', 'env_push'],
+  reads: ['check', 'doctor', 'capabilities', 'billing_check', 'inbox', 'docs'],
+  writes: ['fix', 'env_push'],
 } as const
 
 /** The coding agents the docs name, each a maker's own mark. */
@@ -310,7 +310,7 @@ export const HOME_AGENTS: readonly HomeProvider[] = [
 ]
 
 /** The parts of the app an agent has a skill for, in the package's order: `nuxt-backend-<name>` each. */
-export const HOME_SKILLS = ['auth', 'billing', 'growth', 'email', 'ai', 'data', 'ui', 'ship', 'upgrade'] as const
+export const HOME_SKILLS = ['auth', 'billing', 'growth', 'email', 'ai', 'data', 'ui', 'ship'] as const
 
 /** One part of the agent kit. */
 interface HomeAgentTool {

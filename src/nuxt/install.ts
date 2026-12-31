@@ -88,7 +88,7 @@ function isInside(path: string, dir: string): boolean {
   return !to.startsWith('..') && !isAbsolute(to)
 }
 
-/** On a newer version than the one `.nuxtrc` recorded: say what upgrades the app, and change nothing. */
+/** On a newer version than the one `.nuxtrc` recorded: say what brings the app's own files to it, and change nothing. */
 export function announceUpgrade(previousVersion: string, version: string, log: (line: string) => void = line => logger.info(line)): void {
-  log(`nuxt-backend ${previousVersion} → ${version}: run \`npx nuxt-backend upgrade\` to repair the scaffold and run the package's data migrations, then \`npx nuxt-backend doctor\`.`)
+  log(`nuxt-backend ${previousVersion} → ${version}: read the changelog (https://nuxt-backend.dev/docs/operate/releases/changelog), then run \`npx nuxt-backend doctor --fix\`.`)
 }

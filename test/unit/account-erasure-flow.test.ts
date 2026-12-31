@@ -93,18 +93,15 @@ describe('deleting an account', () => {
     expect(JSON.stringify(error.mock.calls)).not.toContain('ada@example.com')
   })
 
-  it('holds a confirmation link an earlier release emailed to the same refusal', async () => {
-    const flow = await deleting(['workspace_acme'])
+  // Better Auth deletes by an emailed link too, which would skip the address typed and the sole owner's refusal.
+  it('has no confirmation link: the route is off, and a token stands for no typed address', async () => {
+    const flow = await deleting()
     const ada = await flow.signedIn('ada@example.com')
     const now = new Date()
-    flow.db.verification!.push({ id: 'v-delete', identifier: 'delete-account-old-link', value: ada.userId, expiresAt: new Date(now.getTime() + 3_600_000), createdAt: now, updatedAt: now })
-    expect(await refusal(await flow.get('/delete-user/callback?token=old-link', { cookie: ada.cookie }))).toMatchObject({ status: 403, code: 'forbidden', reason: 'sole_owner' })
+    flow.db.verification!.push({ id: 'v-delete', identifier: 'delete-account-link', value: ada.userId, expiresAt: new Date(now.getTime() + 3_600_000), createdAt: now, updatedAt: now })
+    expect((await flow.get('/delete-user/callback?token=link', { cookie: ada.cookie })).status).toBe(404)
+    expect(await refusal(await flow.post('/delete-user', { token: 'link' }, { cookie: ada.cookie }))).toMatchObject({ status: 400, code: 'invalid_input' })
     expect(flow.db.user).toHaveLength(1)
-    // Once ownership moved, the link deletes the account, and the erasure runs.
-    flow.soleOwnerships.mockResolvedValue([])
-    expect((await flow.get('/delete-user/callback?token=old-link', { cookie: ada.cookie })).status).toBe(200)
-    expect(flow.db.user).toHaveLength(0)
-    expect(flow.forget).toHaveBeenCalledWith(expect.anything(), { userId: ada.userId, email: 'ada@example.com', name: expect.any(String) })
   })
 
   it('holds an administrator\'s removal to the same refusal, and erases what it removes', async () => {
@@ -188,14 +185,6 @@ describe('deleting an account with a grace period', () => {
     expect(flow.scheduleDeletion).not.toHaveBeenCalled()
     expect((await flow.post('/delete-user', { confirmation: 'ada@example.com' }, { cookie: ada.cookie })).status).toBe(200)
     expect(flow.scheduleDeletion).toHaveBeenCalledExactlyOnceWith(expect.anything(), ada.userId)
-  })
-
-  it('schedules nothing for a wrong address beside a token: the token is Better Auth\'s to check', async () => {
-    const flow = await scheduling()
-    const ada = await flow.signedIn('ada@example.com')
-    expect((await flow.post('/delete-user', { confirmation: 'grace@example.com', token: 'made-up' }, { cookie: ada.cookie })).status).toBe(404)
-    expect(flow.scheduleDeletion).not.toHaveBeenCalled()
-    expect(flow.db.user).toHaveLength(1)
   })
 
   it('leaves an administrator\'s removal immediate: moderation skips the grace period', async () => {

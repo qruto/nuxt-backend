@@ -27,9 +27,8 @@ import { clip } from '../core/text.js'
  * gift, so they are refused from the client, in any letter case, and so is
  * `referralId`, which marks a referral reward's own checkout and keeps its
  * order out of the referral program's count, and so is the proof of a
- * `digitalConsent`, which only the server writes. The keys
- * earlier releases wrote stay reserved, and the `utm_` prefix is too: the
- * package writes it from {@link Campaign}.
+ * `digitalConsent`, which only the server writes. The `utm_` prefix is
+ * reserved too: the package writes it from {@link Campaign}.
  */
 const RESERVED_METADATA_KEYS = ['userId', 'gift', 'giftId', 'phase', 'recipientEmail', 'purchaserUserId', 'giftRecipient', 'openedBy', EMAIL_OPT_OUT_METADATA, 'referralId', CONSENT_METADATA_KEYS.at, CONSENT_METADATA_KEYS.version] as const
 

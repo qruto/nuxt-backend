@@ -108,13 +108,8 @@ const CORE_SKILL_FILES = `/.well-known/skills/${CORE_SKILL.name}`
 /** The core skill itself, as the site serves it. */
 export const CORE_SKILL_URL = `${CORE_SKILL_FILES}/SKILL.md`
 
-/**
- * The public-surface manifest and the rename map the core skill ships
- * (`references/surface.json`, `references/renames.json`), where the skills
- * route serves and prerenders them: the files of this build.
- */
+/** The public-surface manifest the core skill ships (`references/surface.json`), where the skills route serves and prerenders it: the file of this build. */
 export const SURFACE_URL = `${CORE_SKILL_FILES}/references/surface.json`
-export const RENAMES_URL = `${CORE_SKILL_FILES}/references/renames.json`
 
 /** The command that installs every skill the site publishes. */
 export const skillsAddCommand = (site: string) => `npx skills add ${site} --skill '*'`
@@ -145,8 +140,8 @@ export const LLMS_DETAILS: string[] = [
   + '`backend/_generated/`: `convex dev` rewrites it. Keep `export * from \'nuxt-backend/api\'` in '
   + '`backend/backend.ts`, which serves the functions the composables call by name: add yours in other files, '
   + 'and never edit a file whose first line is `// nuxt-backend: managed`. Use the package\'s neutral '
-  + `names, never a provider's: check a name against \`${SURFACE_URL}\` before you write it, and look up a 0.1 name `
-  + `in \`${RENAMES_URL}\`. Name the env you add by what it does, and never author or rename a \`CONVEX_*\` `
+  + `names, never a provider's: check a name against \`${SURFACE_URL}\` before you write it. `
+  + 'Name the env you add by what it does, and never author or rename a `CONVEX_*` '
   + 'variable: the Convex CLI owns those. Verify with `npx nuxt-backend doctor --json`, and open `/d/<finding-id>` '
   + 'for the fix of any finding it reports.',
   'Every page below is Markdown: the links point at each page\'s twin, and any page URL answers Markdown with `.md` '
@@ -195,7 +190,6 @@ export const DOCS_FOR_AGENTS = '/docs/start/agents/docs-for-agents'
  */
 export const AGENT_LINKS = [
   { href: SURFACE_URL, rel: 'describedby', type: 'application/json', title: `Public surface: every public name of nuxt-backend ${DOCS_VERSION.line}, as JSON` },
-  { href: RENAMES_URL, rel: 'version-history', type: 'application/json', title: 'Rename map: every name a release renamed, reshaped or removed, with its upgrade note' },
   { href: '/schemas/doctor.json', rel: 'describedby', type: 'application/schema+json', title: 'Doctor report schema: what `npx nuxt-backend doctor --json` prints' },
   { href: DOCS_FOR_AGENTS, rel: 'help', type: 'text/html', title: `Docs for agents: every machine-readable surface of this site, and these docs as MCP tools at ${DOCS_MCP_URL}, read-only, with no sign-in` },
 ]

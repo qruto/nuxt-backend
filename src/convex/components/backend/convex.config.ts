@@ -1,7 +1,6 @@
 import { defineComponent } from 'convex/server'
 import { v } from 'convex/values'
 import aggregate from '@convex-dev/aggregate/convex.config'
-import migrations from '@convex-dev/migrations/convex.config'
 import resend from '@convex-dev/resend/convex.config'
 import workpool from '@convex-dev/workpool/convex.config'
 
@@ -22,11 +21,6 @@ import workpool from '@convex-dev/workpool/convex.config'
  * of the box; the consumer only mounts `backend` and sets `EMAIL_API_KEY`. The
  * Resend client runs in `backend`'s own functions (see `email.ts`), so it stays
  * encapsulated behind this component's API.
- *
- * Migrations — the package's own data migrations (`migrations.ts`) run on
- * the migrations component nested here, so its record of how far each got
- * stays beside the tables they migrate, apart from the app's own migrations
- * component; `nuxt-backend upgrade` starts them.
  *
  * Waitlist — the order people wait in is an aggregate (`waitlistRank`, queued
  * writes), and the mirror of launch-news contacts to the email provider runs
@@ -69,7 +63,6 @@ const component = defineComponent('backend', {
 })
 
 component.use(resend)
-component.use(migrations)
 component.use(aggregate, { name: 'waitlistRank' })
 component.use(workpool, { name: 'waitlistMirror' })
 component.use(aggregate, { name: 'funnelCounts' })

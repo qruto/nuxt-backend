@@ -146,7 +146,7 @@ const ROWS = {
   // Deleting the account: immediate after a recent sign-in, with the
   // account's address typed to confirm (the request guard checks both).
   '/delete-user': { ...STEP_UP, limit: { caller: 'accountDelete' } },
-  // A confirmation link an earlier release emailed, until it expires.
+  // Off: the address is typed to confirm, never a link that is emailed.
   '/delete-user/callback': OWN,
   '/passkey/list-user-passkeys': VISIT,
   // A passkey signs in on its own: saving or removing one asks for a recent sign-in.

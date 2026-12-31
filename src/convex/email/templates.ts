@@ -851,7 +851,7 @@ function inLayout<Data>(template: (data: Data, context: EmailRenderContext) => E
 
 /**
  * The packaged template of each name, by the file it is in under emails/:
- * `emailChanged` is `email-changed.ts`. What `eject` copies and `upgrade` diffs.
+ * `emailChanged` is `email-changed.ts`. What `eject` copies and `eject --diff` compares.
  *
  * @internal
  */

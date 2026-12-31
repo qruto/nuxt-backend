@@ -1,13 +1,8 @@
-import { ARCHIVED_UPGRADE_PAGE, type Rename as SourceRename } from '../../../src/guidance/renames'
-import { type RenameMap, unpackRenames } from '../../../src/guidance/renames/map'
-import RENAME_MAP from '../../../skills/nuxt-backend/references/renames.json'
 import LOOKUPS from './lookups.generated.json'
 
-// What the docs MCP's lookup tools answer, as plain functions over two
-// generated files: lookups.generated.json (`pnpm docs:lookups` writes it from the
-// registries the reference pages are generated from) and the core skill's
-// rename map (`references/renames.json`, which `pnpm agents:generate`
-// writes). No Nitro: the tools in ./tools.ts call these with the site's
+// What the docs MCP's lookup tools answer, as plain functions over
+// lookups.generated.json (`pnpm docs:lookups` writes it from the registries
+// the reference pages are generated from). No Nitro: the tools in ./tools.ts call these with the site's
 // origin, and test/docs/docs-mcp.test.ts calls them directly.
 
 /** The lookups a name is found in. */
@@ -25,9 +20,6 @@ export type Found<T> = { found: true, name: string } & T
 
 /** One record of lookups.generated.json, with its URL made absolute. */
 type LookupRecord<K extends LookupKind> = Omit<(typeof LOOKUPS)[K][keyof (typeof LOOKUPS)[K]], 'url'> & { url: string }
-
-/** The Upgrade page, which every rename points into. */
-const UPGRADE_PAGE = '/docs/operate/releases/upgrade'
 
 /** What each kind is called in a message, and the page that lists every one. */
 const KINDS: { [K in LookupKind]: { what: string, page: string } } = {
@@ -110,46 +102,5 @@ export function lookUp<K extends LookupKind>(kind: K, raw: string, site: string)
     found: false,
     message: `nuxt-backend has no ${what} named "${raw.trim()}". Every one is listed on ${absolute(site, page)}.`,
     suggestions: suggest(Object.keys(table), wanted),
-  }
-}
-
-/**
- * One entry of the rename map, as a tool answers it: its section's title and
- * link, and its globs in full, where renames.json names both by a key.
- */
-export type Rename = SourceRename & { url: string }
-
-/** The generated map's entries. */
-const RENAMES = unpackRenames(RENAME_MAP as unknown as RenameMap)
-
-/**
- * The upgrade guide: with a name, every rename it is the old or the new
- * side of (an exact match first, then the entries that mention it); without
- * one, the Upgrade page's sections with how many names each one moves.
- * `renames` is the generated map; a test passes entries of its own.
- */
-export function upgradeGuide(raw: string | undefined, site: string, renames: readonly Rename[] = RENAMES) {
-  const guide = absolute(site, UPGRADE_PAGE)
-  const name = raw?.trim().replace(/^`|`$/g, '')
-  if (!name) {
-    const sections = new Map<string, { section: string, url: string, names: number }>()
-    for (const rename of renames) {
-      const entry = sections.get(rename.section) ?? { section: rename.section, url: rename.url, names: 0 }
-      entry.names += 1
-      sections.set(rename.section, entry)
-    }
-    return { guide, total: renames.length, sections: [...sections.values()] }
-  }
-  const needle = name.toLowerCase()
-  const exact = renames.filter(rename => rename.from.toLowerCase() === needle || rename.to?.toLowerCase() === needle)
-  const mentions = renames.filter(rename => !exact.includes(rename) && [rename.from, rename.to ?? ''].some(side => side.toLowerCase().includes(needle)))
-  const matches = [...exact, ...mentions]
-  if (matches.length) return { guide, name, renames: matches }
-  return {
-    guide,
-    name,
-    renames: [],
-    message: `No release since 0.8.0 renamed, reshaped or removed "${name}": it is current, never was a nuxt-backend name, or changed in 0.7.2 or earlier, on the Upgrade page as 0.7.2 published it (${ARCHIVED_UPGRADE_PAGE}). Check it against ${absolute(site, '/.well-known/skills/nuxt-backend/references/surface.json')}.`,
-    suggestions: suggest([...new Set(renames.map(rename => rename.from))], name),
   }
 }

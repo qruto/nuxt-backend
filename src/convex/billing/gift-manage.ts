@@ -44,10 +44,8 @@ export interface GiftKit {
   requireAddressAllowance: (ctx: RunQueryCtx, recipientEmail: string) => Promise<void>
   recordGift: (ctx: RunWriteCtx, entityId: string | undefined, event: Parameters<BillingContext['recordEvent']>[2]) => Promise<void>
   schedulerOf: (ctx: RunWriteCtx) => Scheduler | undefined
-  sweepReference: FunctionReference<'action', 'internal', { op?: 'sweep', giftId?: string }>
+  sweepReference: FunctionReference<'action', 'internal', { giftId?: string }>
   registerSweep: (ctx: RunWriteCtx) => Promise<void>
-  /** The same, failing when it cannot. */
-  keepSweep: (ctx: RunWriteCtx) => Promise<void>
   refundCancelled: LedgerGifts['refundCancelled']
 }
 
@@ -251,20 +249,13 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
    * a task that fails is logged and the rest go on, and the next sweep tries
    * it again. When more was due than one sweep takes and some of it got done,
    * it runs again a minute later; a run where everything failed (the
-   * provider down, say) leaves the rest to the hourly sweep. `register`
-   * only hands the component this function's handle again, which
-   * `nuxt-backend upgrade` runs: the one kept may name a function an
-   * earlier release deployed.
+   * provider down, say) leaves the rest to the hourly sweep.
    */
   const runGiftSweep = fn.action('runGiftSweep', {
     policy: { access: 'internal' },
     returns: v.null(),
-    args: { op: v.optional(v.union(v.literal('sweep'), v.literal('register'))), giftId: v.optional(v.string()) },
-    handler: async (ctx, { op, giftId }) => {
-      if (op === 'register') {
-        await kit.keepSweep(ctx)
-        return null
-      }
+    args: { giftId: v.optional(v.string()) },
+    handler: async (ctx, { giftId }) => {
       if (giftId) {
         await runTask(ctx, 'deliver', giftId)
         return null
@@ -280,7 +271,7 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
           logBackend('error', 'billing.gift_sweep_task_failed', `A gift sweep step (${task.kind}) failed; the next sweep tries it again.`, error)
         }
       }
-      if (more && done > 0) await ctx.scheduler.runAfter(SWEEP_AGAIN_MS, kit.sweepReference, { op: 'sweep' })
+      if (more && done > 0) await ctx.scheduler.runAfter(SWEEP_AGAIN_MS, kit.sweepReference, {})
       return null
     },
   })

@@ -147,4 +147,4 @@ Four more aliases point into the package, for the UI you write or [eject](/docs/
 | `#backend/parts` | [The props type of each part](/docs/reference/components/parts) | Yes |
 | `#backend/runtime/*` | The files an ejected copy imports | The alias only. The files behind it may move or change in any release |
 
-Don't import from `#backend/runtime` in code of your own. If an ejected file stops working after an upgrade, `npx nuxt-backend upgrade --diff <name>` shows the imports the original has now.
+Don't import from `#backend/runtime` in code of your own. If an ejected file stops working after an upgrade, `npx nuxt-backend eject --diff <name>` shows the imports the original has now.

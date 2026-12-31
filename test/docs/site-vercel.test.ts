@@ -14,8 +14,8 @@ import { at, contentFile, read, walk } from './helpers'
 
 // What the docs site uses from Vercel (website/shared/vercel.ts): the docs
 // assistant, on only with a credential; the Firewall's rate limits, checked
-// by a middleware that does nothing off Vercel; Web Analytics and Speed
-// Insights in a Vercel build only; and error reports through the package's
+// by a middleware that does nothing off Vercel; Speed Insights in a Vercel
+// build only; and error reports through the package's
 // monitoring layer, from a DSN the environment holds. And the page that
 // describes it all for apps, /docs/ship/deploy/vercel.
 
@@ -225,7 +225,7 @@ describe('the assistant\'s endpoint', () => {
         instructions: 'the docs prompt',
         tools: {},
         model: 'a-model',
-        providerOptions: { gateway: { caching: 'auto' } },
+        providerOptions: { gateway: { caching: 'auto', zeroDataRetention: true, disallowPromptTraining: true } },
         messages: [{ role: 'user', content: 'How do credits work?' }, { role: 'assistant', content: 'Prepaid.' }, { role: 'user', content: 'And top-ups?' }],
       })
     })
@@ -606,10 +606,10 @@ describe('the Firewall middleware', () => {
   })
 })
 
-describe('Web Analytics and Speed Insights', () => {
-  it('are installed in a Vercel build only', () => {
+describe('Speed Insights', () => {
+  it('is installed in a Vercel build only', () => {
     expect(insightsModules({})).toEqual([])
-    expect(insightsModules({ VERCEL: '1' })).toEqual(['@vercel/analytics/nuxt', '@vercel/speed-insights/nuxt'])
+    expect(insightsModules({ VERCEL: '1' })).toEqual(['@vercel/speed-insights/nuxt'])
     expect(insightsModules({ VERCEL: '1', VERCEL_ENV: 'production' })).toEqual([...INSIGHTS_MODULES])
     expect(insightsModules({ VERCEL: '1', VERCEL_ENV: 'preview' })).toEqual([...INSIGHTS_MODULES])
     // What `vercel env pull` writes into a local env file is not a Vercel build.
@@ -618,11 +618,12 @@ describe('Web Analytics and Speed Insights', () => {
     expect(modules).toContain('...insightsModules(process.env),')
   })
 
-  it('are the official modules, which the website resolves', () => {
+  it('is the official module, which the website resolves, and no visitor counter stands beside it', () => {
     const website = createRequire(at('website/package.json'))
     for (const module of INSIGHTS_MODULES) expect(() => website.resolve(module), module).not.toThrow()
     const { dependencies } = JSON.parse(read('website/package.json')) as { dependencies: Record<string, string> }
-    expect(Object.keys(dependencies)).toEqual(expect.arrayContaining(['@vercel/analytics', '@vercel/speed-insights', '@vercel/firewall']))
+    expect(Object.keys(dependencies)).toEqual(expect.arrayContaining(['@vercel/speed-insights', '@vercel/firewall']))
+    expect(Object.keys(dependencies)).not.toContain('@vercel/analytics')
   })
 })
 
