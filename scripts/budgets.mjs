@@ -15,8 +15,7 @@
  *   splits it into is its business). What the package's plugins, the auth
  *   client and anything else imported eagerly cost every app.
  * - `website`: the docs site's heaviest initial JavaScript per page type,
- *   gzipped (the home page, a docs page, a docs page with a live demo), and
- *   what a demo loads once it starts. check-website-bundle.mjs reads it,
+ *   gzipped (the home page, a docs page). check-website-bundle.mjs reads it,
  *   after `nuxt build website`.
  * - `docs`: pages and words per docs tab, the reference included. The docs
  *   contract (test/docs/budgets.test.ts) reads it.

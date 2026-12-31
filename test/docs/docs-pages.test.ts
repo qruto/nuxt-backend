@@ -82,7 +82,7 @@ describe('last-updated dates from git', () => {
 
 describe('a parsed page', () => {
   const body = () => ({ type: 'minimark', value: [['p', {}, 'Text.'], ['agent-prompt-links', {}]] as unknown[] })
-  const keys = { playground: '/playground/platform/email', api: '/docs/reference/api/email', source: 'src/convex/email/index.ts' }
+  const keys = { api: '/docs/reference/api/email', source: 'src/convex/email/index.ts' }
 
   // Docus's sitemap source reads `meta.modifiedAt`; `modifiedAt` is a column
   // of the docs collection, so it never lands in `meta` by itself.
@@ -108,7 +108,7 @@ describe('a parsed page', () => {
     expect((value[1] as unknown[]).length).toBeGreaterThan(2)
     expect(value[2]).toEqual(['home-console', {}])
     expect(JSON.stringify(value)).not.toContain('Version: ')
-    expect(JSON.stringify(value)).not.toContain('Try it live')
+    expect(JSON.stringify(value)).not.toContain('API reference')
   })
 
   // A box of `- [ ]` is an input with no name, and says nothing its item does not.
@@ -138,7 +138,7 @@ describe('a parsed page', () => {
     expect(copy.body.value[0]).toEqual(['p', {}, expect.stringMatching(/^Version: nuxt-backend .* · Tab: Build · Kind: how-to · Status: stable$/)])
     expect(copy.body.value[1]).toEqual(['p', {}, 'Every page: ', expect.anything(), expect.any(String), expect.anything()])
     expect(copy.body.value[2]).toEqual(['p', {}, 'Commands use npm; use your project\'s package manager.'])
-    expect(copy.body.value[3]).toEqual(['ul', {}, ['li', {}, ['a', { href: '/playground/platform/email' }, 'Try it live in the playground']], expect.anything(), expect.anything()])
+    expect(copy.body.value[3]).toEqual(['ul', {}, ['li', {}, ['a', { href: '/docs/reference/api/email' }, 'API reference']], expect.anything()])
   })
 })
 

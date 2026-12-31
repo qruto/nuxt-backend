@@ -18,8 +18,9 @@
     "website/server/**/*.ts",
     // The website's dev-only layer, which nuxt.config.ts extends under `$development` by path.
     "website/dev/pages/**/*.vue",
-    // Its modules' runtime files, which each names with `resolve()`.
-    "website/dev/modules/*/runtime/**/*.{ts,vue,css}",
+    // The try kit's layer (scripts/try/nuxt.mjs, website/dev), whose module names its runtime files with `resolve()`.
+    "scripts/try/layer/nuxt.config.ts",
+    "scripts/try/layer/modules/*/runtime/**/*.{ts,vue,css}",
     // The apps the module and e2e tests boot: Nuxt reads `app.vue` by convention.
     "test/fixtures/registration/app.vue",
     "test/fixtures/lazy-build/app.vue",
@@ -71,8 +72,7 @@
     // `pnpm exec attw`) rather than imported, so no static reference exists.
     "publint",
     "@arethetypeswrong/cli",
-    "@convex-dev/sharded-counter", // website/package.json has it; test/convex-component/website-counter.test.ts mounts it to run the site's counters
-    "tailwindcss", // what `@apply` in website/assets/css/panels.css asks for; it comes with the docs site's Docus layer
+    "tailwindcss", // what website/app.css imports; it comes with the docs site's Docus layer
     "playwright-core", // the e2e project's browser, which `scripts/check-website-browser.mjs` opens the built site with in CI
     "@iconify-json/carbon", // the DevTools panel's icons; UnoCSS loads the set by name at build time
     // The docs site's Vercel modules, installed by name in a Vercel build
@@ -83,12 +83,6 @@
     "@vercel/speed-insights",
     "@vercel/firewall",
     "docus",
-    // The website's own declaration (the package's is imported throughout
-    // src/). website/modules/deferred-backend-client stands in for its client
-    // plugin and reaches the real one through an alias set, at build, to the
-    // installed file's path — never by name. Without `nuxt prepare website`
-    // (CI's static job) nothing in website/ imports it by name.
-    "nuxt-convex-module",
     // test/docs/docs-mcp.test.ts mocks `#agent-discovery`, the alias the
     // module registers in the website (which gets it through docus).
     "nuxt-agent-discovery"
@@ -136,12 +130,6 @@
     "missing-suppression-reason": "error"
   },
 
-  // The one accepted cycle: the panels template's two halves, as the tutorial
-  // builds them. The demo's seed draws with the strip's own functions, and a
-  // strip asks whether it is on the demo; every use is inside a handler, or a
-  // hoisted function, so neither file needs the other to load first.
-  "circularDependencies": { "allow": [["website/backend/demo.ts", "website/backend/strips.ts"]] },
-
   // A pull request's audit (CI's Quality step, the pre-commit hook) fails on
   // every finding in the files it touches, not only on the ones fallow
   // attributes to the change. Under the default `new-only` gate a finding read
@@ -175,13 +163,7 @@
       "dup:658f325883d8481e:2", // a refund as the provider records store it (billing.tables.ts) ↔ as an administrator reads it (billing/validators.ts)
       // Public return types: each is its composable's reference table, with
       // the page's own words for the same fields.
-      "dup:130d33b5d0ca5470:2", // ProviderPager (use-billing.ts) ↔ UseUsageReturn (use-usage.ts)
-      // The panels template's `generate` and `retry`, which the tutorial
-      // quotes one at a time: each opens with the whole check it makes.
-      "dup:1b544c669b785933:2", // website/backend/strips.ts, a byte copy of templates/panels
-      "dup:899e87789924b309:2", // there too: `retry` and `remove`, each opening with the strip it takes
-      "dup:e27430844993190e:2", // there too: `get` and `review`, each reading an id that may be no strip's
-      "dup:f1c3c5e798528d67:2" // `exportFor` and `forgetFor` in counter.ts ↔ strips.ts: the arguments the `account` key calls both with
+      "dup:130d33b5d0ca5470:2" // ProviderPager (use-billing.ts) ↔ UseUsageReturn (use-usage.ts)
     ],
     "mode": "exact",
     "ignoreSymlinks": false,

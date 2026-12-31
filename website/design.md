@@ -39,8 +39,8 @@ its top looks round.
 
 ## 2. Materials
 
-The whole site sits on **one ground**, the homepage, the docs and the
-playground alike, and it has two states: the room at night (the reference) and
+The whole site sits on **one ground**, the homepage and the docs alike, and it
+has two states: the room at night (the reference) and
 the room by day. The reader's operating system picks which; there is no toggle.
 
 **The two themes are matched by eye, not by inversion.** Both must give one
@@ -127,7 +127,7 @@ so light pages read the same hue deep enough to be text. At the yellow's hue
 that is olive, and at amber's brown; both read as dirt on a white page and on
 green, so light text takes a burnt orange (`#b04300`). Nuxt UI binds its
 aliases to the same steps (500 light, 400 dark), so the docs chrome and the
-playground show one signal. "amber" is the ramp that carries the yellow, named
+parts show one signal. "amber" is the ramp that carries the yellow, named
 for the alias it backs.
 
 | Token | Light | Dark |
@@ -554,7 +554,7 @@ Tailwind's scan finds every part it must emit.
 | Part | Use | Ink |
 | --- | --- | --- |
 | `emb` | a page's or a section's title, raised off the metal: a face that darkens toward its foot, a lit edge along its top and a wall a twentieth of an em deep, all in `em`. By day a title is deep green, as the letters on the first screen are, and casts a pale tint of the same green: a dark shade under a dark letter only makes the letter fatter. At night the letter is pale, so its wall is the dark one, with one soft cast under it | `--emb-hi` to `--emb-lo` |
-| `emb-hue` | with `emb`, a title in the colour of the screen it belongs to (`hue-*`): the words under a demo, a group of services. Its edge, its wall and its cast are of that colour too | `--c` |
+| `emb-hue` | with `emb`, a title in the colour of the screen it belongs to (`hue-*`): the words under a screen, a group of services. Its edge, its wall and its cast are of that colour too | `--c` |
 | `emb-sm` | the same relief in one ink, for a title that carries more than letters (a rule, a link, code) or is small: h2 to h4, a group in the sidebar, the head of the contents, a panel | `--emb-ink` |
 | `engr` | an engraved label at any size | `--engrave-ink-sm` (4.5:1) |
 | `engr-lt` | the same cut in a brighter ink | `--ink-dim` |
@@ -583,7 +583,7 @@ There are five distances (tokens.css), and nothing in between:
 | Token | On a phone, on a desktop | Parts |
 | --- | --- | --- |
 | `--space-near` | 12px | a title and its line, a control and its label |
-| `--space-part` | 24px, 36px | the parts of one thing: a demo and the words about it, a table and its note |
+| `--space-part` | 24px, 36px | the parts of one thing: a screen and the words about it, a table and its note |
 | `--space-head` | 32px, 68px | a section's heading and what it heads |
 | `--space-item` | 52px, 88px | two things in one section |
 | `--space-bay` | 68px, 108px | a section's own edge, over and under the line of light |
@@ -613,7 +613,7 @@ far from the edge of a tablet as from its neighbour:
   makes it from the starter, in the reader's own package manager, and a switch
   of two keys puts the prompt for an agent in its place (`home/Install.vue`).
   Under it, smaller, is the line for an app that is there already.
-- Glass needs margins too: 24px on a service's screen, 32px on a demo's, 72px on
+- Glass needs margins too: 24px on a service's screen, 32px on an instrument's, 72px on
   the hero.
 - **No two blocks show the same thing.** Each has one display of its own, drawn
   from what the block says: a keypad that signs in, a rack of light for a
@@ -658,10 +658,8 @@ Where a slot is not enough, the site shadows the Docus component
 
 - **The header** has two kinds of control, and they never look alike. What
   **leads somewhere** is lettering (`k-nav k-flat`), with a lit strip on the
-  header's own seam under it while the reader is there or its menu is open. Docs and Playground say so for their whole
-  section (`aria-current="true"`), and Playground carries its LED, lit green and
-  steady: the playground is up unless its deployment says otherwise, and then it
-  is red. A lamp that waits, unlit or breathing, says something is wrong. The release line opens a menu of pages and of links out, so it is
+  header's own seam under it while the reader is there or its menu is open. Docs says so for its whole
+  section, and Playground for the one page that sets the playground up (`aria-current="true"`). The release line opens a menu of pages and of links out, so it is
   lettering with an arrow, and an amber LED stands before it until it is on npm.
   The search is what a reader fills, so it is a **well**, and the only one in the
   bar: a square key with the lens at its start, a cursor, and the shortcut's two
@@ -672,7 +670,7 @@ Where a slot is not enough, the site shadows the Docus component
   list. It changes every command on the site, so no command has tabs of its own.
   The two are one height, 32px, at every width, and a finger's reach goes 6px
   past their edges on both sides: a slim bar keeps the page the loud part. The switch of the sounds
-  (`<SoundSwitch>`, §11) holds nothing to read, so beside them it is its icon
+  (`<SoundSwitch>`, §10) holds nothing to read, so beside them it is its icon
   alone, as GitHub is its mark; below `lg` the drawer has both. The menus open
   as lit screens, from the control that opened them, and a press before the page
   is alive opens them too (`shared/early-press.ts` keeps it until then). The six tabs below are lit
@@ -681,8 +679,8 @@ Where a slot is not enough, the site shadows the Docus component
   line that opens its list; the menu toggle folds its three
   bars in CSS. The wordmark stands beside the mark at every width.
 - **The page header** carries the trail, a `stamp` chip for the page's kind
-  and an amber-lit Experimental chip, then the `k k-xs` keys: Try live
-  (with the playground's LED), API, Source and Copy page.
+  and an amber-lit Experimental chip, then the `k k-xs` keys: API, Source and
+  Copy page.
 - **The sidebar** collapses its groups, with the page's group open; an amber
   light marks where an experimental surface starts, and the tab row and the
   drawer say "Experimental" in words.
@@ -699,49 +697,9 @@ same one. A line icon of another set beside these is a foreign part.
 Never override `commandPalette.slots.input` or `contentNavigation.slots.*`
 without copying Docus's own strings first: defu replaces same-key strings.
 
-**A live demo** in the docs (a `::demo-*` block) is a `<DemoBlock>`: a
-`plaque` whose header is a `stamp` with an LED and the word for the demo's
-state (Ready, unlit; Connecting, amber; Live, green and breathing; Offline,
-red; Out of date, red; No backend, unlit), the demo's title and its call in
-a `slot slot-xs`. Below them, what it shows, then the live part, or until
-it is there a `slot` that says what will happen, with one key that starts
-the demo (GO), tries again, or reloads a page older than the site. The live
-part's own lights use the same words and colours. The footer names the deployment it runs against and leads to its
-playground page. The live part is built like a playground page: `<Key>`,
-`<Led>`, `<Lcd>`, `field` inputs and `<StateReadout>` for what a
-composable returns.
-
-**The playground** is Panels, the app the tutorial builds, copied from
-`templates/panels` (`scripts/sync-panels.mjs`) and mounted under
-`/playground`. Its shell is the template's own layout (`layouts/panels.vue`,
-the packaged `<AppShell>`), with no Docus chrome, and its pages are the
-template's bytes. Their look is the site's: `assets/css/panels.css` gives each
-rule of the template's stylesheet the site's tokens, makes the landing page a
-screen and the shell's header a `bar`, all under the shell's own attribute. The
-sign-in and offline cards are the site's too: a `plaque` with the nameplate and
-an `emb` title.
-
 ---
 
-## 10. The docs demos
-
-The packaged components read `--bk-*` tokens (the customization ladder's second
-rung). Inside `.bk-depth` and the playground's shell, app.css maps them onto the site's tokens
-(`--bk-accent: var(--ok)` …), so the packaged components in a docs demo and in
-the playground wear the site's palette.
-
-The demos' live parts are built on the parts, with no CSS of their own:
-`StateReadout` and `SandboxInbox` are slots, `StatusPill` a
-`slot slot-pill`, a text input a `field`, every label a `stamp`, every action
-a `<Key>` and every status light an `<Led>` beside the words for its state,
-so a state is never told by colour alone. A block lights one GO key at most,
-on its main action. A `<LabField>` labels one control by `for` and `id`; a
-row of keys is `as="div"`, a group the stamp names, so a label never wraps a
-key.
-
----
-
-## 11. Motion
+## 10. Motion
 
 - Everything a reader can press answers the pointer and the press. What has no
   press of its own sinks a pixel and dims (app.css), a panel only sinks, and a
@@ -750,8 +708,7 @@ key.
 - Presses are fast: 120–130ms, transform and shadow only (`--press`).
 - Transitions use `--transition` (180ms, an ease-out curve).
 - An LED breathes (`led-pulse`) beside a thing that runs while the reader looks
-  at it, a live demo or a job. One that says a thing is up is steady, as in the
-  header. Nothing else moves at rest.
+  at it, such as a job. One that says a thing is up is steady. Nothing else moves at rest.
 - The homepage moves with the reader's scroll, and each kind of thing in its own
   way: a screen stands up (`stand`), the service cards are dealt (`deal`), wires
   grow (`sprout`), words come up (`rise`), the first screen's pictures go
@@ -772,7 +729,7 @@ key.
   before the view transition takes its picture of the page).
 - Each capability's icon has a motion of its own (`shared/pixel-motion.ts`),
   played once as it comes into view and again under the pointer. The icons
-  are the homepage's first screen and its services; a demo between them draws
+  are the homepage's first screen and its services; an instrument between them draws
   something else.
 - `prefers-reduced-motion: reduce` stills every animation and transition
   (app.css).
@@ -802,7 +759,7 @@ a component does nothing for it but say what it is: its role,
 | a link, and a button with no body | a keyboard touched gently, softer than the rest |
 | a `fader`, an arrow key passing the items of a menu | a small key, quieter |
 
-- A field is silent, and so is a demo that plays by itself: only a reader's own
+- A field is silent, and so is an instrument that plays by itself: only a reader's own
   press sounds. Passing over a control never does.
 - It is quiet, and never the same recording twice in a row.
 - The header has the switch (`<SoundSwitch>`), on until the reader turns it
@@ -814,7 +771,7 @@ a component does nothing for it but say what it is: its role,
 
 ---
 
-## 12. QA hooks
+## 11. QA hooks
 
 - **`/__parts`** (dev only) shows every part in both themes; the design-parts
   test fails when a declared part is not written as a class there or in the
@@ -825,9 +782,7 @@ a component does nothing for it but say what it is: its role,
 - **Contrast**: `scripts/design-contrast.mjs` and the table in §3.
 - **Bundle**: `scripts/check-website-bundle.mjs` fails when a prerendered
   page's initial scripts reach the backend client or motion-v, or pass the
-  size ceiling; when the docs pages with a live demo are not exactly the
-  `demo: true` ones; and when a demo loads more than its own ceiling once it
-  starts.
+  size ceiling.
 - **Build**: `scripts/check-website-css.mjs` fails when the ramps, the tokens
   import, a font's width axis or a fallback face go missing from the built CSS,
   or an element default lands outside the base layer.

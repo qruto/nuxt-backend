@@ -87,9 +87,8 @@ describe('generatedModules', () => {
     expect(generatedModules(rootDir)).toEqual(['access'])
   })
 
-  it('reads the website\'s own codegen', () => {
-    const website = join(import.meta.dirname, '../../website')
-    expect(generatedModules(website)).toEqual(expect.arrayContaining(['backend', 'personas', 'strips']))
+  it('reads a real codegen\'s output', () => {
+    expect(generatedModules(join(import.meta.dirname, '../fixtures/zero-scaffold'))).toContain('backend')
   })
 })
 

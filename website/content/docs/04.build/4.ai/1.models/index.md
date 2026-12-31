@@ -4,7 +4,6 @@ description: "Call a model from any provider by its name, charge for what each c
 kind: how-to
 capability: ai
 status: experimental
-playground: /playground/strips
 api: /docs/reference/api/ai
 source: src/convex/ai/models.ts
 navigation:

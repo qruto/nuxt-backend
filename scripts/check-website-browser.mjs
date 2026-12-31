@@ -5,13 +5,11 @@
 // that blocks the page's own scripts leaves good HTML that does nothing, or
 // turns into Nuxt's error page.
 //
-// - The homepage, a docs page (both rendered at build time) and the
-//   playground (rendered on request) each load, start the app, and stay off
-//   the error page.
+// - The homepage and a docs page each load, start the app, and stay off the
+//   error page.
 // - A visitor keeps the policy of the page they came in on, so links are
-//   followed from each prerendered one: a docs page to the next, and the
-//   homepage to the playground and from there to sign-in. Each opens in the
-//   running app, with no reload.
+//   followed from each: a docs page to the next, and the homepage to the
+//   playground's page and on. Each opens in the running app, with no reload.
 // - The policy blocks no script on the way, inline handlers included, and no
 //   icon: one that the build did not bundle is asked for at Iconify's API,
 //   which the policy refuses, and its place stays empty.
@@ -30,7 +28,7 @@
 //
 // Run after `nuxt build website`. It needs playwright-core's Chromium:
 // `pnpm exec playwright-core install --only-shell chromium`. Against a build,
-// requests to any other host are refused: the build names a stand-in backend.
+// requests to any other host are refused.
 
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -42,9 +40,8 @@ const PUBLIC = 'website/.output/public'
 
 /** The visits: where each starts, then the links to follow from there. */
 const VISITS = [
-  { from: '/', links: ['/playground', '/login'] },
+  { from: '/', links: ['/docs/start/playground', '/docs/start'] },
   { from: '/docs/start', links: ['/docs/start/quickstart'] },
-  { from: '/playground', links: [] },
 ]
 
 /** How long a page may take to start, in milliseconds: a CI runner is slow, a page that never starts waits it out. */
@@ -93,7 +90,7 @@ async function settled(page) {
     const nuxt = document.querySelector('#__nuxt')?.__vue_app__?.config.globalProperties.$nuxt
     return nuxt && (!nuxt.isHydrating || nuxt.payload.error)
   }, undefined, { timeout: START_TIMEOUT }).catch(() => {})
-  // What loads once the page is idle. A live connection never goes idle, so this only waits so long.
+  // What loads once the page is idle.
   await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {})
   return page.evaluate(readPage)
 }

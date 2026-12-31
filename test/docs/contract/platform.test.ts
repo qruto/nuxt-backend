@@ -177,10 +177,10 @@ describe('nothing names what 0.2 removed', () => {
   // test/docs/agent-guidance.test.ts.
   const record = [contentFile('/docs/operate/releases/upgrade'), contentFile('/docs/operate/releases/changelog'), 'src/guidance/renames/', 'skills/nuxt-backend-upgrade/references/upgrade.md']
   const offered = (file: string) => read(file).replace(/<!-- generated:wrong-names -->[\s\S]*?<!-- \/generated:wrong-names -->/, '')
-  // The playground's app code too: it is what a reader copies from.
+  // The site's and Panels' code too: it is what a reader copies from.
   const built = (path: string) => /\/(?:node_modules|\.nuxt|\.output|\.data|_generated)(?:\/|$)/.test(path)
-  const playground = [...walk('website/pages', ['.vue', '.ts'], built), ...walk('website/components', ['.vue', '.ts'], built), ...walk('website/layouts', ['.vue'], built), ...walk('website/backend', ['.ts'], built), ...walk('templates/panels', ['.vue', '.ts'], built)]
-  const files = [...prose, at('AGENTS.md'), at('CONTRIBUTING.md'), at('STABILITY.md'), ...walk('src', ['.ts', '.vue']), ...walk('skills', ['.md']), ...playground]
+  const apps = [...walk('website/pages', ['.vue', '.ts'], built), ...walk('website/components', ['.vue', '.ts'], built), ...walk('templates/panels', ['.vue', '.ts'], built)]
+  const files = [...prose, at('AGENTS.md'), at('CONTRIBUTING.md'), at('STABILITY.md'), ...walk('src', ['.ts', '.vue']), ...walk('skills', ['.md']), ...apps]
     .filter(file => !record.some(page => page.endsWith('/') ? file.includes(page) : file.endsWith(page)))
   // Where a removed name is someone else's to keep, needle by needle: a
   // directory that speaks a provider's own names, never the package's.

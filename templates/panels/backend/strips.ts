@@ -4,7 +4,6 @@ import { v } from 'convex/values'
 import { api, components, internal } from './_generated/api'
 import type { Doc } from './_generated/dataModel'
 import { internalMutation, internalQuery, type MutationCtx, query, type QueryCtx } from './_generated/server'
-import { cannedIdea, cannedPanels, isDemo } from './demo'
 import { admin, backend, member } from './backend'
 import { jobs } from './jobs'
 import { isMember } from './members'
@@ -46,17 +45,17 @@ export const list = member.query({
   },
 })
 
-// One strip and what drawing it costs (`null`: not yet). The id is what the
-// address says, so any text may come: one that is no strip's reads as none.
+// One strip and what drawing it costs. The id is what the address says, so
+// any text may come: one that is no strip's reads as none.
 export const get = member.query({
   args: { id: v.string() },
-  returns: v.union(v.object({ ...stripView.fields, cost: v.union(v.number(), v.null()) }), v.null()),
+  returns: v.union(v.object({ ...stripView.fields, cost: v.number() }), v.null()),
   handler: async (ctx, { id }) => {
     const known = ctx.db.normalizeId('strips', id)
     const strip = known && await ctx.db.get('strips', known)
     if (strip?.workspaceId !== ctx.workspace.id || strip.hidden) return null
     const [shown] = await withPanels(ctx, [strip])
-    return { ...shown!, cost: await costOf(ctx, strip) }
+    return { ...shown!, cost: DRAW_COST }
   },
 })
 
@@ -74,16 +73,6 @@ export const find = member.query({
     return await withPanels(ctx, strips)
   },
 })
-
-/**
- * What drawing the strip costs, as its button says: on the demo a canned
- * idea is a free copy once its panels are in the cache, and `null` (no
- * button) before; everywhere else a strip costs a job's credits.
- */
-async function costOf(ctx: QueryCtx, strip: Doc<'strips'>): Promise<number | null> {
-  if (!isDemo() || strip.ideaId === undefined) return DRAW_COST
-  return (await cannedPanels(ctx, strip.ideaId)) ? 0 : null
-}
 
 /** A strip of the caller's workspace that may still change: another workspace's is `forbidden`, and so is one an administrator hid. */
 function ownStrip(strip: Doc<'strips'> | null, workspaceId: string): Doc<'strips'> {
@@ -103,7 +92,7 @@ function ownDraft(row: Doc<'strips'> | null, workspaceId: string): Doc<'strips'>
  * The panels with their images' URLs. The images are in the package's
  * storage, and `storage.fileUrl` is the app's own read: it reads any file,
  * so call it once the query decided who may see the strip, as every query
- * here does. A canned strip's images are the app's, never the reader's.
+ * here does.
  */
 async function withUrls(ctx: QueryCtx, strip: Doc<'strips'>) {
   if (strip.status !== 'ready') return []
@@ -127,32 +116,18 @@ function canDelete({ user, workspace }: Caller, strip: Doc<'strips'>): boolean {
   return strip.authorId === user.id || workspace.role.split(',').some(role => role === 'owner' || role === 'admin')
 }
 
-// A strip starts from an idea of the author's own, or from one of the
-// canned ideas (demo.ts) by its id. On the public demo, anyone may sign up
-// and the model calls are real, so an idea of one's own asks for a session
-// signed in with a passkey: `forbidden`, reason `passkey_required`.
+// A strip starts from an idea, the author's own or one the page suggests.
 export const create = member.mutation({
-  args: { idea: v.optional(v.string()), ideaId: v.optional(v.string()) },
+  args: { idea: v.string() },
   returns: v.id('strips'),
-  handler: async (ctx, { idea, ideaId }) => {
-    if ((idea === undefined) === (ideaId === undefined)) throw backendError('invalid_input', { field: 'idea', reason: 'idea_or_ideaId' })
-    let text: string
-    if (ideaId !== undefined) {
-      const canned = cannedIdea(ideaId)
-      if (!canned) throw backendError('invalid_input', { field: 'ideaId', reason: 'unknown_idea' })
-      text = canned.idea
-    }
-    else {
-      if (isDemo() && ctx.user.signInMethod !== 'passkey') throw backendError('forbidden', { reason: 'passkey_required' })
-      text = idea!.trim()
-      if (text.length < 3 || text.length > 200) throw backendError('invalid_input', { field: 'idea', reason: 'idea_length' })
-    }
+  handler: async (ctx, { idea }) => {
+    const text = idea.trim()
+    if (text.length < 3 || text.length > 200) throw backendError('invalid_input', { field: 'idea', reason: 'idea_length' })
     const id = await ctx.db.insert('strips', {
       workspaceId: ctx.workspace.id,
       authorId: ctx.user.id,
       authorEmail: ctx.user.email,
       idea: text,
-      ...(ideaId === undefined ? {} : { ideaId }),
       status: 'draft',
       panels: [],
     })
@@ -236,8 +211,8 @@ export const draw = jobs.define({
   },
 })
 
-/** The captions a model writes for an idea, one per panel. The demo's seed job (demo.ts) asks the same. */
-export async function captionsFor(model: LanguageModel, idea: string): Promise<string[]> {
+/** The captions a model writes for an idea, one per panel. */
+async function captionsFor(model: LanguageModel, idea: string): Promise<string[]> {
   const { text } = await generateText({
     model,
     prompt: `Write ${PANELS} short captions, one per line, for a comic strip about: ${idea}`,
@@ -250,7 +225,7 @@ export async function captionsFor(model: LanguageModel, idea: string): Promise<s
 }
 
 /** One panel drawn for a caption, from the strip's photo when it has one. */
-export async function panelFor(model: LanguageModel, caption: string, photo: string | null) {
+async function panelFor(model: LanguageModel, caption: string, photo: string | null) {
   const { files } = await generateText({
     model,
     messages: [{
@@ -325,7 +300,7 @@ export const savePanel = internalMutation({
   args: { stripId: v.id('strips'), jobId: v.string(), imageId: v.string(), caption: v.string(), index: v.number(), last: v.boolean() },
   handler: async (ctx, { stripId, jobId, imageId, caption, index, last }) => {
     const strip = await ctx.db.get('strips', stripId)
-    // Deleted while it drew (the demo's nightly reset), drawn by a job the
+    // Deleted while it drew, drawn by a job the
     // strip let go of (strips.retry), a panel saved already, or one that
     // came after its job was stopped: this image is no panel of the strip's.
     if (strip?.jobId !== jobId || strip.status !== 'queued' || index !== strip.panels.length) {
@@ -340,27 +315,12 @@ export const savePanel = internalMutation({
 // Puts the job in line. Before it does, `jobs.enqueue` checks what every
 // metered call checks: a signed-in member, the `pause_ai` switch off, room
 // in the `ai` rate limit and enough credits. A refusal rolls the whole
-// mutation back. On the demo a canned idea is copied from the cache
-// instead: no job, no model call and no credits, and until the seed job
-// drew it, nothing at all (`not_ready`, reason `idea_not_drawn`). The copy
-// is the cache's panels, so a photo on the strip plays no part in it. It is
-// ready as the button is pressed and costs nothing, so it is announced only
-// to an author who heard of no strip before: a free button never sends email
-// after email.
+// mutation back.
 export const generate = member.mutation({
   args: { id: v.id('strips') },
   returns: v.null(),
   handler: async (ctx, { id }) => {
-    const strip = ownDraft(await ctx.db.get('strips', id), ctx.workspace.id)
-    if (isDemo() && strip.ideaId !== undefined) {
-      const canned = await cannedPanels(ctx, strip.ideaId)
-      if (!canned) throw backendError('not_ready', { reason: 'idea_not_drawn' })
-      await ctx.db.patch('strips', id, { panels: canned, cached: true, status: 'ready' })
-      // Read from the activity, which keeps it when the strip is deleted.
-      const [ready] = await ctx.runQuery(components.backend.audit.firstEvents, { userId: strip.authorId, tasks: [{ key: 'ready', kind: 'app.strip_ready', scope: 'person' }] })
-      if (!ready?.at) await announceReady(ctx, strip)
-      return
-    }
+    ownDraft(await ctx.db.get('strips', id), ctx.workspace.id)
     const { jobId } = await jobs.enqueue(ctx, internal.strips.draw, { stripId: id })
     await ctx.db.patch('strips', id, { jobId, status: 'queued' })
   },
@@ -442,17 +402,14 @@ export const review = admin.query({
 
 /**
  * Delete a strip with what hangs off it, in the caller's transaction: its
- * photo, its panels (unless they are the demo cache's), its share link, and
- * the strip-ready notifications that link to it. Its room empties right
- * after, on its own (presence.ts). Deleting one strip (`remove`), an
- * account's erasure, a deleted workspace and the demo's nightly reset
- * (demo.ts) all run it.
+ * photo, its panels, its share link, and the strip-ready notifications that
+ * link to it. Its room empties right after, on its own (presence.ts).
+ * Deleting one strip (`remove`), an account's erasure and a deleted
+ * workspace all run it.
  */
-export async function deleteStrip(ctx: MutationCtx, strip: Doc<'strips'>) {
+async function deleteStrip(ctx: MutationCtx, strip: Doc<'strips'>) {
   await storage.release(ctx, strip.photoId)
-  if (!strip.cached) {
-    for (const panel of strip.panels) await storage.release(ctx, panel.imageId)
-  }
+  for (const panel of strip.panels) await storage.release(ctx, panel.imageId)
   await storage.revokeShareLink(ctx, 'strips', strip._id)
   // A strip notifies its author alone: one call, of up to 200, forgets it.
   await notifications.forget(ctx, { kind: 'app.strip_ready', target: strip._id })

@@ -14,8 +14,6 @@ const { errorMessage } = useLabels('errors')
 // the page: until it does, `user` is null, and the page can't tell a missing
 // strip from one it shows an administrator.
 const { user, isAdmin } = useAuth()
-// On the demo a canned idea is a copy of panels drawn once (backend/demo.ts).
-const demo = useQuery(api.demo.status, {})
 </script>
 
 <template>
@@ -27,12 +25,6 @@ const demo = useQuery(api.demo.status, {})
         :strip-id="strip._id"
         :photo-id="strip.photoId"
       />
-      <p
-        v-if="strip.status === 'draft' && demo?.demo && strip.ideaId"
-        class="muted"
-      >
-        On the demo, this idea is copied from panels drawn once: a photo you add is not used.
-      </p>
       <StripDrawing :strip="strip" />
       <ShareStrip
         v-if="strip.status === 'ready' && user?.id === strip.authorId"

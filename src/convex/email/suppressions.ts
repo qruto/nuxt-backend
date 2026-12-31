@@ -154,7 +154,7 @@ export function createSuppressions(deps: SuppressionsDeps): SuppressionsApi {
     args: { email: v.string() },
     returns: v.object({ lifted: v.boolean() }),
     handler: async (ctx, args): Promise<{ lifted: boolean }> => {
-      // A public sandbox (the playground) lets anyone be an administrator: a lift there changes the provider's list for real.
+      // A public sandbox lets anyone be an administrator: a lift there changes the provider's list for real.
       requireProviderAdminEnvironment('liftSuppression', 'lifting a suppression changes the email provider\'s list')
       const email = normalizeEmail(args.email)
       if (!email || !deps.refs) throw backendError('invalid_input', { field: 'email' }, '[nuxt-backend] liftSuppression: name a suppressed address.')

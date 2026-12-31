@@ -2,7 +2,6 @@
 title: "Data, files and jobs"
 description: "Build your own part of the backend: tables and functions, pages that update by themselves, files that people upload, links to share, and work that runs in the background."
 kind: landing
-playground: /playground/strips
 navigation:
   title: Overview
   icon: i-pixelarticons-database

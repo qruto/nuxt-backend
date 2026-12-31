@@ -3,7 +3,6 @@ title: Launch in phases
 description: "Open your app step by step: a waitlist while you build, invitations while you test with real people, then sign-up for everyone. You move between them in the admin console, without a deploy."
 kind: how-to
 capability: auth
-playground: /playground/admin
 source: src/convex/access/index.ts
 navigation:
   title: Launch phases

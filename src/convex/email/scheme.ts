@@ -1,6 +1,6 @@
 // The dark half of the email layout, by the media query that turns it on.
-// Kept apart from the layout itself, so a preview (the DevTools panel, a
-// playground page) can show the dark rendering without loading the labels.
+// Kept apart from the layout itself, so a preview (the DevTools
+// panel, a page of your own) can show the dark rendering without loading the labels.
 
 /** The media query the layout's dark styles sit under, exactly as the layout writes it. */
 export const DARK_SCHEME_QUERY = '@media (prefers-color-scheme: dark)'

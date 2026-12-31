@@ -2,7 +2,6 @@
 title: "Email and notifications"
 description: "How people hear from your app: sign-in codes and other emails that send themselves, emails of your own, replies, a contact form, notifications in the app and on the phone."
 kind: landing
-playground: /playground/notifications
 navigation:
   title: Overview
   icon: i-pixelarticons-compass

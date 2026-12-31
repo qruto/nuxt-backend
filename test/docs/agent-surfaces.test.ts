@@ -11,7 +11,6 @@ import { DOCS_MCP_CARD, DOCS_MCP_NAME, DOCS_MCP_PAGE, DOCS_MCP_ROUTE, DOCS_MCP_T
 import { DOCS_REDIRECTS, DOCS_TABS, REFERENCE_ROUTE } from '../../website/shared/docs-routes'
 import { DOCS_VERSION } from '../../website/shared/docs-version'
 import { PM_NOTE } from '../../website/shared/pm'
-import { ROOT_MODULE_PATHS } from '../../website/shared/module-pages'
 import { SITE as SITE_COPY } from '../../website/shared/site'
 import { at, contentFile, read, walk } from './helpers'
 
@@ -19,8 +18,7 @@ import { at, contentFile, read, walk } from './helpers'
 // the docs tree: llms.txt has a section per tab with every hand-written
 // page in reading order and the generated reference left out, the version
 // it names is the one the chip and /openapi.json name, each twin opens with
-// the page's header, sitemap.md goes by tab with kinds, and the app's own
-// pages stay out. scripts/check-website-agents.mjs holds a build to the
+// the page's header, and sitemap.md goes by tab with kinds. scripts/check-website-agents.mjs holds a build to the
 // same, and the live site every week.
 
 vi.mock('nitropack/runtime', () => ({ defineNitroPlugin: (plugin: unknown) => plugin }))
@@ -133,17 +131,6 @@ describe('llms.txt', () => {
     expect(AGENT_SKILLS.map(skill => skill.name)).toEqual([CORE_SKILL.name, ...TASK_SKILLS.map(skill => skill.name)])
     expect(config).toContain('`\\`${skillsAddCommand(siteUrl)}\\`; in an app,')
   })
-
-  // /playground is excluded from agent discovery, so nuxt-agent-discovery
-  // leaves its link the page instead of a /raw twin that does not exist,
-  // and llms-full.txt skips it.
-  it('keeps a Live playground section, its link the page itself', () => {
-    const playground = config.slice(config.indexOf('title: \'Live playground\','), config.indexOf('title: \'Agent skills\','))
-    expect(playground).toContain('href: `${siteUrl}${PANELS_BASE}`,')
-    expect(playground).toContain('no Markdown twin')
-    expect(config).toContain('excludePrefixes: { extend: [PANELS_BASE, ...ROOT_MODULE_PATHS] },')
-    expect(LLMS_HEADINGS.slice(-3)).toEqual(['Live playground', 'Agent skills', 'Notes'])
-  })
 })
 
 describe('the version these docs describe', () => {
@@ -166,7 +153,7 @@ describe('the version these docs describe', () => {
 })
 
 describe('the twins', () => {
-  const keys = { playground: '/playground/platform/email', api: '/docs/reference/api/email', source: 'src/convex/email/index.ts' }
+  const keys = { api: '/docs/reference/api/email', source: 'src/convex/email/index.ts' }
   const pointers: Node = ['p', {}, 'Every page: ', ['a', { href: '/llms.txt' }, 'llms.txt'], ' · Skill for coding agents: ', ['a', { href: CORE_SKILL_URL }, CORE_SKILL.name]]
   // The twin's commands stay npm, and it says so once.
   const note: Node = ['p', {}, PM_NOTE]
@@ -179,7 +166,6 @@ describe('the twins', () => {
     expect(page.value[2]).toEqual(note)
     expect(CORE_SKILL_URL).toBe(`/.well-known/skills/${CORE_SKILL.name}/SKILL.md`)
     expect(page.value[3]).toEqual(['ul', {},
-      ['li', {}, ['a', { href: '/playground/platform/email' }, 'Try it live in the playground']],
       ['li', {}, ['a', { href: '/docs/reference/api/email' }, 'API reference']],
       ['li', {}, ['a', { href: 'https://github.com/qruto/nuxt-backend/blob/main/src/convex/email/index.ts' }, 'Source']],
     ])
@@ -376,7 +362,6 @@ describe('discovery', () => {
     expect(card).toContain('...DOCS_MCP_CARD,')
     expect(card).toContain('documentation: DOCS_MCP_PAGE,')
     expect(card).toContain('version: DOCS_VERSION.line,')
-    expect(card).not.toContain('playground')
     expect(config).toContain('mcp: {\n    enabled: false,\n  },')
   })
 
@@ -422,12 +407,7 @@ describe('discovery', () => {
     for (const path of NOT_FOUND_LINKS) expect(linked.has(path), path).toBe(true)
   })
 
-  it('leaves the playground and the app\'s own pages out of every agent surface', () => {
-    expect(config).toContain('excludePrefixes: { extend: [PANELS_BASE, ...ROOT_MODULE_PATHS] },')
-    expect([...ROOT_MODULE_PATHS].sort()).toEqual(['/login'])
-  })
-
-  // Docus's default, `/mcp`, is the playground's OAuth-gated endpoint; the
+  // Docus's default, `/mcp`, is an app's OAuth-gated endpoint; the
   // assistant is on only with a credential (test/docs/site-vercel.test.ts).
   it('points the docs assistant at the docs MCP\'s route, which it calls in-process', () => {
     const assistant = config.slice(config.indexOf('  docus: {'), config.indexOf('  // Self-hosted webfonts.'))
@@ -455,7 +435,7 @@ describe('the build-output check', () => {
   })
 
   it('expects llms.txt\'s sections as the site builds them', () => {
-    expect(LLMS_HEADINGS).toEqual(['Overview', 'Documentation Sets', ...sections.map(section => section.title), 'Live playground', 'Agent skills', 'Notes'])
+    expect(LLMS_HEADINGS).toEqual(['Overview', 'Documentation Sets', ...sections.map(section => section.title), 'Agent skills', 'Notes'])
     // Docs for agents describes the same layout.
     expect(read(contentFile(DOCS_FOR_AGENTS))).toContain('links to the homepage\'s twin, to `/llms-full.txt`, to every page by tab, and to the skills')
   })
@@ -505,7 +485,6 @@ describe('the build-output check', () => {
         if (path === '/.well-known/skills/index.json') return send(200, 'application/json', JSON.stringify({ skills: [{ name: CORE_SKILL.name }] }))
         if (path === '/.well-known/mcp/server-card.json') return send(200, 'application/json', JSON.stringify({ authentication: { required: false }, endpoints: [{ url: `${SITE}/mcp` }] }))
         if (path === '/mcp') return send(200, 'application/json', '{}')
-        if (path === '/playground') return send(404, 'text/markdown', '# 404')
         return send(404, 'text/html', 'Not here')
       })
       await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
@@ -539,7 +518,7 @@ describe('the build-output check', () => {
       expect(said).toContain('the docs host\'s MCP server card does not point at the docs MCP, https://mcp.nuxt-backend.dev/mcp, with no sign-in and its tools: it lists no tools')
       expect(said).toContain('the docs MCP at /mcp on mcp.nuxt-backend.dev answered initialize 200, not its server info')
       expect(said).toContain('an anonymous call to /mcp on the site answered 200, not 404: the site serves no MCP endpoint')
-      expect(said).toContain('/playground answered an agent 404 text/markdown: it should get the page')
+      expect(said).toContain('/playground/strips answered 404 : the old public demo leads to the page that runs it locally')
     }, 30_000)
   })
 })

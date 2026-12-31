@@ -3,7 +3,6 @@ title: "Pages and components"
 description: "See every page your app has from the first day, from sign-in to the admin console, with its address and who can open it. You can move a page, turn it off or change how it looks."
 kind: landing
 capability: ui
-playground: /playground/pricing
 navigation:
   title: Overview
   icon: i-pixelarticons-compass
@@ -11,7 +10,7 @@ navigation:
 
 Install the module, and your app already has pages to sign in, buy a plan, manage a workspace and edit a profile. There is nothing to write. [Move one, or turn it off](#the-pages-you-have), with a line of config.
 
-See them in the demo: [pricing](/playground/pricing), [settings](/playground/settings), [profile](/playground/profile), [security](/playground/security) and [gifts](/playground/gifts).
+To see them all in a finished app first, [run the playground](/docs/start/playground).
 
 Each page is built from components that you can also place in pages of your own. Each component runs on a composable, so you can write all the markup yourself when you need to.
 

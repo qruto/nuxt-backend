@@ -147,7 +147,7 @@ describe('the Start tab', () => {
   it('answers the dev loop and the templates with pages of their own, not redirects', () => {
     const redirected = new Set(DOCS_REDIRECTS.map(redirect => redirect.from))
     for (const route of ['/docs/start/dev-loop', '/docs/start/templates']) expect(redirected.has(route), route).toBe(false)
-    expect(read(contentFile('/docs/start/templates'))).toContain('\n## Try the demo\n')
+    expect(read(contentFile('/docs/start/templates'))).toContain('\n## Panels\n')
     expect(read(contentFile('/docs/start/dev-loop'))).toContain('\n## See your backend in DevTools\n')
   })
 

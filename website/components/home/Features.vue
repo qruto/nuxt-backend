@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { GROUP_HUES, HOME_CAPABILITIES, HOME_FEATURES, isExperimental } from '~~/shared/home'
+import { PLAYGROUND_PAGE } from '~~/shared/page-keys'
 
 /**
  * The features at work. Each stands free on the ground, and only distance
@@ -24,9 +25,9 @@ const panels = ORDER.map(capability => ({
     <HomeSectionHead title="Press a key, it&nbsp;already works">
       Sign in with a code, spend credits on a picture, open a feature to a few people. All of it is ready on
       day one, and the <DocsLink
-        to="/playground"
+        :to="PLAYGROUND_PAGE"
         words="playground"
-      /> runs it for real.
+      /> runs it for real on your machine.
     </HomeSectionHead>
 
     <div class="grid gap-x-(--space-part) gap-y-(--space-item) lg:grid-cols-2">

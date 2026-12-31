@@ -19,7 +19,7 @@ export async function serveBuild(run) {
   const origin = `http://127.0.0.1:${port}`
   // fallow-ignore-next-line security-sinks -- this Node binary running the site this repository just built, no shell, fixed arguments; verified 2026-10-19
   const server = spawn(process.execPath, ['website/.output/server/index.mjs'], { env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', NITRO_PORT: String(port), NITRO_HOST: '127.0.0.1' }, stdio: ['ignore', 'ignore', 'pipe'] })
-  // The playground's SSR logs that the build names no deployment: noise, unless the server never starts.
+  // Kept for the error below, when the server never starts.
   let log = ''
   server.stderr.on('data', (chunk) => {
     log = `${log}${chunk}`.slice(-4000)

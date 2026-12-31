@@ -47,7 +47,7 @@ export const FEATURE_MAP = '/docs/reference/feature-map'
 export const FEATURE_MAP_STATUSES = `${FEATURE_MAP}#statuses`
 
 /** What a planned page's callout says, after its bold "Planned." and before the link to the Feature map. */
-export const PLANNED_NOTE = `Arrives in ${PLANNED_RELEASE}: described here so you can see the whole package, and not in the playground yet.`
+export const PLANNED_NOTE = `Arrives in ${PLANNED_RELEASE}: described here so you can see the whole package, and not in the code yet.`
 
 /** What a changing page's callout says, after its bold "Changing." and before the link to the Feature map. */
 export const changingNote = (unit: string): string => `Describes the ${PLANNED_RELEASE} API. The code still has the previous one until ${unit} lands.`

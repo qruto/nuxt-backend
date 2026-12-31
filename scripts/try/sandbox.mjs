@@ -11,7 +11,7 @@
  */
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { readEnvFile, root, websiteDir } from './kit.mjs'
+import { readEnvFile, root, panelsDir } from './kit.mjs'
 
 /** The keys forwarded, and the capability each one turns on. */
 export const SANDBOX_KEYS = {
@@ -70,7 +70,7 @@ export async function rootSandboxKeys({ local, sandbox } = {}) {
 export async function deploymentValue(name) {
   const { runConvex } = await import(pathToFileURL(join(root, 'src/convex-cli.ts')).href)
   try {
-    return (await runConvex(websiteDir, ['env', 'get', name])).stdout.trim()
+    return (await runConvex(panelsDir, ['env', 'get', name])).stdout.trim()
   }
   catch {
     return null
@@ -80,7 +80,7 @@ export async function deploymentValue(name) {
 /** Remove an env name from the deployment (`convex env remove`). */
 async function removeDeploymentValue(name) {
   const { runConvex } = await import(pathToFileURL(join(root, 'src/convex-cli.ts')).href)
-  await runConvex(websiteDir, ['env', 'remove', name])
+  await runConvex(panelsDir, ['env', 'remove', name])
 }
 
 /**
@@ -120,7 +120,7 @@ export async function forwardSandboxKeys(held, { keys, set, get = deploymentValu
   const differing = []
   for (const [name, value] of Object.entries(rootKeys)) {
     if (!held.includes(name)) {
-      await write(websiteDir, name, value)
+      await write(panelsDir, name, value)
       forwarded.push(name)
       continue
     }
@@ -140,7 +140,7 @@ export async function forwardSandboxKeys(held, { keys, set, get = deploymentValu
  */
 export function differingKeyLine(name, source = { file: '.env.local', name }) {
   const theirs = source.name === name ? '' : ` ${source.name}`
-  return `The deployment keeps its own ${name}, which differs from the root ${source.file}'s${theirs}; the kit never replaces a key the deployment holds. To use the root's, from the repository root: grep '^${source.name}=' ${source.file} | cut -d= -f2- | (cd website && npx convex env set ${name})`
+  return `The deployment keeps its own ${name}, which differs from the root ${source.file}'s${theirs}; the kit never replaces a key the deployment holds. To use the root's, from the repository root: grep '^${source.name}=' ${source.file} | cut -d= -f2- | (cd templates/panels && npx convex env set ${name})`
 }
 
 /** {@link differingKeyLine} for each name, with the file its value is in now. */
@@ -151,7 +151,7 @@ export async function differingKeyLines(names) {
 }
 
 /**
- * Create the website's catalog in Polar's sandbox (`nuxt-backend billing
+ * Create the playground's catalog in Polar's sandbox (`nuxt-backend billing
  * sync`): its ids land in `billing.generated.ts`, and the deployment loads
  * the products. A local deployment gets no webhooks from Polar, so the sync
  * leaves the webhook alone and says why. Resolves with whether it ran.
@@ -167,10 +167,10 @@ export async function syncSandboxCatalog(log, options = {}) {
     return false
   }
   const sync = options.sync ?? (await import(pathToFileURL(join(root, 'src/cli/billing.ts')).href)).runBillingSync
-  // The sync reads the token, and whose it is, from the process env or the website's own env files.
+  // The sync reads the token, and whose it is, from the process env or the playground's own env files.
   process.env.BILLING_ACCESS_TOKEN = keys.BILLING_ACCESS_TOKEN
   process.env.BILLING_PROVIDER = 'polar'
-  const { errors } = await sync(websiteDir, { environment: 'sandbox' }, { print: line => log(line) }).catch(error => ({ errors: [error] }))
+  const { errors } = await sync(panelsDir, { environment: 'sandbox' }, { print: line => log(line) }).catch(error => ({ errors: [error] }))
   if (errors.length > 0) log(`The catalog could not be synced to Polar's sandbox (${errors[0].message}): billing pages show empty states.`)
   return errors.length === 0
 }

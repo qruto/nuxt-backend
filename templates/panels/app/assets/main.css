@@ -23,7 +23,7 @@
   button { padding: 0.45rem 0.8rem; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); background: none; color: inherit; font: inherit; cursor: pointer; }
   button.primary { background: CanvasText; border-color: CanvasText; color: Canvas; font-weight: 600; }
   a.primary { display: inline-block; padding: 0.6rem 1.1rem; border-radius: 8px; background: CanvasText; color: Canvas; font-weight: 600; text-decoration: none; }
-  input, select { padding: 0.45rem 0.6rem; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); background: none; color: inherit; font: inherit; }
+  input, select, textarea { box-sizing: border-box; padding: 0.45rem 0.6rem; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); background: none; color: inherit; font: inherit; }
   ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
   li { display: flex; align-items: center; gap: 0.6rem; }
   .cards li { display: grid; grid-template-rows: 1fr auto; align-items: stretch; }
@@ -36,7 +36,22 @@
   details label { display: flex; gap: 0.5rem; align-items: center; }
   summary { cursor: pointer; }
   img { max-width: 100%; height: auto; }
+  .log article { max-width: 85%; padding: 0.6rem 0.8rem; border-radius: 10px; border: 1px solid color-mix(in srgb, currentColor 15%, transparent); white-space: pre-wrap; }
+  .log article[data-role='user'] { justify-self: end; background: color-mix(in srgb, currentColor 8%, transparent); }
+  .log > div { display: grid; gap: 0.6rem; }
+  .log button { justify-self: start; text-align: start; }
+  .script li { display: grid; gap: 0.4rem; align-content: start; min-height: 6rem; box-sizing: border-box; padding: 0.75rem; border-radius: 6px; border: 1px dashed color-mix(in srgb, currentColor 35%, transparent); }
+  .votes li { flex-wrap: wrap; }
+  .votes button { flex: 0 1 20rem; text-align: start; }
+  blockquote { margin: 0.5rem 0 0; padding-inline-start: 0.8rem; border-inline-start: 3px solid color-mix(in srgb, currentColor 25%, transparent); }
 }
+
+/* The writers' room (app/pages/writers-room.vue): the chat's log, a long
+   field of a form, the script's lines and the vote. */
+.log { width: 100%; box-sizing: border-box; min-height: 8rem; max-height: 24rem; overflow-y: auto; display: grid; gap: 0.75rem; align-content: start; }
+.page .field { display: grid; gap: 0.3rem; width: 100%; }
+.script { margin: 0; padding: 0; list-style: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .muted { opacity: 0.65; font-size: 0.9rem; }
 .row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }

@@ -25,27 +25,23 @@ const shown = computed(() => (searched.value.trim() ? results.value : strips.val
 const STATUS = { draft: 'Draft', queued: 'Not ready yet', ready: 'Ready' }
 /** The frames of a strip that wait for their picture: a card has three. */
 const emptyFrames = (strip: { status: string, panels: unknown[] }) => (strip.status === 'ready' ? 0 : Math.max(0, 3 - strip.panels.length))
-// The demo's facts (backend/demo.ts): the canned ideas, and whether an idea
-// of one's own needs a passkey sign-in. On the demo a canned idea is a free
-// copy once drawn, and its button waits until then; elsewhere it is a
-// suggestion, drawn like any other idea.
-const { data: demo } = useAsyncQuery(api.demo.status, {})
+// Ideas to start from, for someone with none of their own yet.
+const IDEAS = ['A cat learns to surf', 'The last bus on the moon', 'A robot bakes bread', 'A lighthouse keeper adopts a lost whale']
 // More ideas, behind a flag of Panels' own (the `flags` key of backend.ts):
-// the admin console's Flags tab turns it on. The demo has not drawn them.
+// the admin console's Flags tab turns it on.
 const ideaExamples = useFlag('ideaExamples')
 const EXAMPLES = ['Two clouds argue about rain', 'A dragon works in a library', 'A snowman books a beach holiday']
-const examples = computed(() => (ideaExamples.value && !demo.value?.demo ? EXAMPLES : []))
+const suggestions = computed(() => (ideaExamples.value ? [...IDEAS, ...EXAMPLES] : IDEAS))
 const create = useMutation(api.strips.create)
-// A refusal in the reader's language. `passkey_required` is Panels' own
-// reason, so its sentence is Panels' own label (app.config.ts).
+// A refusal in the reader's language.
 const { errorMessage } = useLabels('errors')
 const idea = ref('')
 const refusal = ref<string | null>(null)
 
-async function start(args: { idea: string } | { ideaId: string }) {
+async function start(text: string) {
   refusal.value = null
   try {
-    const id = await create(args)
+    const id = await create({ idea: text })
     idea.value = ''
     await navigateTo({ name: 'strips-id', params: { id } })
   }
@@ -65,7 +61,7 @@ async function start(args: { idea: string } | { ideaId: string }) {
       </h2>
       <form
         class="row"
-        @submit.prevent="start({ idea })"
+        @submit.prevent="start(idea)"
       >
         <label for="idea">Your idea</label>
         <input
@@ -74,7 +70,6 @@ async function start(args: { idea: string } | { ideaId: string }) {
           class="grow"
           placeholder="An owl opens a night school"
           required
-          :aria-describedby="demo?.ownIdeaNeedsPasskey ? 'idea-passkey' : undefined"
         >
         <button
           type="submit"
@@ -83,41 +78,23 @@ async function start(args: { idea: string } | { ideaId: string }) {
           Start a strip
         </button>
       </form>
-      <p
-        v-if="demo?.ownIdeaNeedsPasskey"
-        id="idea-passkey"
-        class="muted"
-      >
-        On the public demo, an idea of your own needs a passkey sign-in.
+      <p id="ideas">
+        Or start from one of these:
       </p>
-      <template v-if="demo?.ideas.length">
-        <p id="ideas">
-          Or start from one of these:
-        </p>
-        <div
-          class="row"
-          role="group"
-          aria-labelledby="ideas"
+      <div
+        class="row"
+        role="group"
+        aria-labelledby="ideas"
+      >
+        <button
+          v-for="suggestion in suggestions"
+          :key="suggestion"
+          type="button"
+          @click="start(suggestion)"
         >
-          <button
-            v-for="canned in demo.ideas"
-            :key="canned.id"
-            type="button"
-            :disabled="demo.demo && !canned.ready"
-            @click="start({ ideaId: canned.id })"
-          >
-            {{ canned.idea }}{{ demo.demo && canned.ready ? ' (free)' : '' }}
-          </button>
-          <button
-            v-for="example in examples"
-            :key="example"
-            type="button"
-            @click="start({ idea: example })"
-          >
-            {{ example }}
-          </button>
-        </div>
-      </template>
+          {{ suggestion }}
+        </button>
+      </div>
       <p
         v-if="refusal"
         role="alert"

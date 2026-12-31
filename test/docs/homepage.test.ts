@@ -35,9 +35,7 @@ import { component, homeConsole, npm, parts, renderComponent } from './sfc'
 // CLI's real output, so both are held to the code: each of its keys shows what
 // `doctor --only <capability>` prints for a configured app, line for line; the
 // install line is the Quickstart's; and the site's one description is the
-// same everywhere. Nothing on it is live: it never loads the backend
-// client, and its links into the playground leave the client's chunks
-// alone until a reader reaches for them.
+// same everywhere. Nothing on it is live: it never loads the backend client.
 
 // The configured app the console shows: a dev deployment with every env var
 // set, its routes mounted, a billing catalog of two
@@ -514,23 +512,9 @@ describe('the backend client', () => {
     const reached = reachableComponents([...blocks, ...chrome], components)
     expect([...reached.keys()]).toContain('HomeCommandLine')
     for (const [name, file] of reached) {
-      expect(name, 'a live block').not.toMatch(/^(?:DeferredBackend|Live|Demo)/)
+      expect(name, 'a live block').not.toMatch(/^Live/)
       expect(read(file), `${name} calls for the backend client`).not.toMatch(BACKEND_CALL)
     }
-  })
-
-  // A visible link prefetches its page's chunks, layout and middleware; the
-  // playground's carry Better Auth and convex/browser. On intent (hover,
-  // focus, touch) a reader who goes there loads them a moment early, and one
-  // who does not never downloads them.
-  it('is prefetched only on intent by the links into the playground', () => {
-    const files = walk('website/components', ['.vue']).filter(file => /\/components\/(?:app|docs|home)\//.test(file))
-    const links = files.flatMap(file => (read(file).match(/<(?:Key|NuxtLink|ULink)\b[^>]*>/g) ?? []).map(tag => [file, tag] as const))
-    const intoPlayground = links.filter(([file, tag]) => /\sto="\/(?:playground|login)\b/.test(tag) || file.endsWith('/DocsPageKeys.vue'))
-    expect(intoPlayground.length).toBeGreaterThanOrEqual(3)
-    // A phrase that links (DocsLink) carries it for every place it is used in.
-    expect(read('website/components/DocsLink.vue')).toContain('prefetch-on="interaction"')
-    for (const [file, tag] of intoPlayground) expect(tag, file).toContain('prefetch-on="interaction"')
   })
 })
 

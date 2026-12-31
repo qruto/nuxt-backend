@@ -1,29 +1,29 @@
 #!/usr/bin/env node
 /**
- * `pnpm try` — every feature of the playground (Panels, under /playground)
- * on this machine, on the providers' sandboxes, from one command:
+ * `pnpm try` — the playground (Panels, templates/panels) on this checkout of
+ * the package and on the providers' sandboxes, from one command. It is what
+ * a reader of /docs/start/playground gets, plus what a maintainer needs:
  *
- * 1. the website's local Convex deployment (`website/.env.local`), reused,
- *    or provisioned with no account when there is none; never a cloud one;
- * 2. its env: `env push` (a generated AUTH_SECRET, and `BACKEND_ENVIRONMENT`
+ * 1. this checkout linked where the playground installs the package;
+ * 2. its local Convex deployment (`templates/panels/.env.local`), reused, or
+ *    provisioned with no account when there is none; never a cloud one;
+ * 3. its env: `env push` (a generated AUTH_SECRET, and `BACKEND_ENVIRONMENT`
  *    as `development`: mail in test mode, the local origins trusted, codes
  *    echoed) and `SITE_URL` set to the origin the playground is served at;
- * 3. the sandbox keys of the root `.env.local` (a Polar sandbox token, a
+ * 4. the sandbox keys of the root `.env.local` (a Polar sandbox token, a
  *    Resend key) forwarded to the deployment, and the catalog synced to
  *    Polar's sandbox (scripts/try/sandbox.mjs, with Polar's token out of
  *    `.env.sandbox` when `pnpm dev` sells through another provider); email
  *    runs in test mode, to Resend's test addresses, which the dev inbox
  *    reads back;
- * 4. the deployment's two URLs proxied over HTTPS beside the app
+ * 5. the deployment's two URLs proxied over HTTPS beside the app
  *    (`https://api.<name>.localhost`, `https://site.<name>.localhost`), so a
  *    phone can reach them and no browser sees mixed content;
- * 5. `convex dev` for the website's functions, then the personas seeded
- *    (scripts/try/seeds.mjs) with their strips, and Panels' canned ideas
- *    drawn when the deployment holds an AI gateway key; the docs and the
- *    playground on `https://<name>.localhost`.
+ * 6. `convex dev` for the playground's functions, then its own sample data
+ *    (backend/sample.ts), and the app on `https://<name>.localhost`.
  *
- *   pnpm try                  https://nuxt-backend.localhost
- *   pnpm try --lan            https://nuxt-backend.local, for devices on this network
+ *   pnpm try                  https://panels.localhost
+ *   pnpm try --lan            https://panels.local, for devices on this network
  *   pnpm try --tailscale      the app on this machine's tailnet name, with trusted certificates
  *   pnpm try --name <name>    another name, to run beside another checkout
  *
@@ -38,10 +38,8 @@
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { bin, childEnv, convex, convexRun, createSession, deploymentAnswers, deploymentRefusal, foreignPortsMessage, localPorts, makeSigningKey, parseTryArgs, portHolder, portless, proxyDeployment, root, scrubDeploymentEnv, signInEnv, waitFor, websiteDir, websiteEnv } from './kit.mjs'
-import { PERSONAS } from './personas.mjs'
+import { bin, childEnv, convex, convexRun, createSession, deploymentAnswers, deploymentRefusal, foreignPortsMessage, linkPackage, localPorts, makeSigningKey, parseTryArgs, portHolder, portless, proxyDeployment, root, scrubDeploymentEnv, signInEnv, waitFor, panelsDir, panelsEnv } from './kit.mjs'
 import { deploymentValue, differingKeyLines, dropForeignBillingKey, forwardSandboxKeys, POLAR_TOKEN_HINT, syncSandboxCatalog } from './sandbox.mjs'
-import { seedPersonas } from './seeds.mjs'
 
 /** The HTTPS ports `tailscale serve` shares the deployment's two URLs on: outside portless's own (443, 8443…). */
 const TAILNET_PORTS = { api: 9443, site: 9444 }
@@ -53,23 +51,23 @@ function fail(message) {
   throw Object.assign(new Error(message), { tryKit: true })
 }
 
-/** The local deployment, provisioned anonymously (no account, no prompt) when `website/.env.local` names none. */
+/** The local deployment, provisioned anonymously (no account, no prompt) when `templates/panels/.env.local` names none. */
 async function ensureDeployment() {
-  let env = websiteEnv()
+  let env = panelsEnv()
   const refusal = deploymentRefusal(env)
   if (refusal) fail(refusal)
   if (!env.CONVEX_DEPLOYMENT) {
     log('No local deployment yet: provisioning one on this machine (no account needed)…')
     // Its first push fails on the env it has not been given yet; the deployment exists by then.
     await convex(['dev', '--once', '--typecheck', 'disable'], { env: childEnv({ CONVEX_AGENT_MODE: 'anonymous' }), timeout: 600_000 }).catch(() => {})
-    env = websiteEnv()
-    if (!env.CONVEX_DEPLOYMENT) fail('Could not provision a local deployment: run `CONVEX_AGENT_MODE=anonymous pnpm exec convex dev --once` in website/ to see why.')
+    env = panelsEnv()
+    if (!env.CONVEX_DEPLOYMENT) fail('Could not provision a local deployment: run `CONVEX_AGENT_MODE=anonymous pnpm exec convex dev --once` in templates/panels/ to see why.')
     // Whatever the CLI chose (a signed-in account can get a cloud one), the kit acts on a local deployment only.
     const chosen = deploymentRefusal(env)
     if (chosen) fail(chosen)
   }
   const ports = localPorts(env)
-  if (!ports) fail('website/.env.local names a local deployment but not its URLs (CONVEX_URL): run `pnpm exec convex dev --once` in website/ to write them.')
+  if (!ports) fail('templates/panels/.env.local names a local deployment but not its URLs (CONVEX_URL): run `pnpm exec convex dev --once` in templates/panels/ to write them.')
   if (await portHolder(env) === 'foreign') fail(foreignPortsMessage(env))
   return { deployment: env.CONVEX_DEPLOYMENT, ports }
 }
@@ -123,20 +121,18 @@ function serve(options, ports, session) {
 
 /** The deployment's env for the kit: pushed (a `development` BACKEND_ENVIRONMENT: local origins trusted, mail in test mode), SITE_URL at the app, the sandbox keys on it. Resolves with the capabilities whose key reached it: billing, email and the AI gateway. */
 async function provisionEnv(deployment, siteUrl) {
-  const { markEnvProvisioned, runEnvPush, setDeploymentEnv } = await import(pathToFileURL(join(root, 'src/env-push.ts')).href)
-  const run = await runEnvPush(websiteDir, { siteUrl })
+  const { markEnvProvisioned, runEnvPush } = await import(pathToFileURL(join(root, 'src/env-push.ts')).href)
+  const run = await runEnvPush(panelsDir, { siteUrl })
   if (!run) fail('Could not read the deployment\'s env names (`convex env list` failed).')
   for (const { action, outcome, error } of run.results) {
     if (outcome === 'failed') fail(`env push: ${action.name} failed — ${error}`)
   }
-  // The marker the website's persona functions require: only the kit sets it, on the local deployment it seeds.
-  if (!run.deployedNames.includes('TRY_KIT_LOCAL')) await setDeploymentEnv(websiteDir, 'TRY_KIT_LOCAL', '1')
-  // The deployment is a local one, so `env push` named it `development`: mail stays in test mode (every persona is a sandbox address) and the local origins are trusted.
+  // The deployment is a local one, so `env push` named it `development`: mail stays in test mode (every address of the sample data is a test one) and the local origins are trusted.
   // The sandbox keys, unless the deployment holds them already; one it holds with another value is named.
   // Polar's alone: another provider named on the deployment would be sent Polar's token.
   const provider = run.deployedNames.includes('BILLING_PROVIDER') ? await deploymentValue('BILLING_PROVIDER') : null
   if (provider && provider.toLowerCase() !== 'polar') {
-    fail(`The local deployment sells through ${provider} (its BILLING_PROVIDER), and the kit sells through Polar. Run \`npx convex env remove BILLING_PROVIDER\` in website/, then start again.`)
+    fail(`The local deployment sells through ${provider} (its BILLING_PROVIDER), and the kit sells through Polar. Run \`npx convex env remove BILLING_PROVIDER\` in templates/panels/, then start again.`)
   }
   const dropped = await dropForeignBillingKey(run.deployedNames)
   if (dropped) log('Removed BILLING_ACCESS_TOKEN from the deployment: it was another provider\'s key, and the kit sells through Polar.')
@@ -146,24 +142,26 @@ async function provisionEnv(deployment, siteUrl) {
   if (forwarded.length > 0) log(`Forwarded to the deployment: ${forwarded.join(', ')}.`)
   for (const line of await differingKeyLines(differing)) log(line)
   // What the dev server's own env check reads: the required names are on the deployment.
-  markEnvProvisioned(websiteDir, deployment)
+  markEnvProvisioned(panelsDir, deployment)
   for (const name of forwarded) held.add(name)
   return { billing: held.has('BILLING_ACCESS_TOKEN'), email: held.has('EMAIL_API_KEY'), ai: held.has('AI_GATEWAY_API_KEY') }
 }
 
-function banner(served, { billing, email, ai }) {
-  const width = Math.max(...PERSONAS.map(persona => persona.label.length))
-  log('Ready. The app runs on this machine, on the providers\' sandboxes:')
-  log(`  playground   ${served.app}/playground`)
-  log(`  docs         ${served.app}/docs/start`)
-  log('  try guide    CONTRIBUTING.md, "Try Everything"')
+/** What is up, and who to sign in as: `people` is what the sample data's `load` returned. */
+function banner(served, { billing, email, ai }, people) {
+  const width = Math.max(...people.map(({ name }) => name.length))
+  log('Ready. The playground runs on this machine, on the providers\' sandboxes:')
+  log(`  playground   ${served.app}`)
+  log('  what to try  CONTRIBUTING.md, "Try Everything"')
   log(`  billing      ${billing ? 'Polar\'s sandbox: pay with the test card 4242 4242 4242 4242' : `missing: ${POLAR_TOKEN_HINT}`}`)
   log(`  email        ${email ? 'Resend test mode: sign-in codes show on the sign-in page, read back from Resend (an admin\'s print here)' : 'missing: add EMAIL_API_KEY (a Resend key) to the root .env.local; codes print in this terminal'}`)
   log(`  ai           ${ai ? 'the AI gateway: real models draw the strips, within Panels\' daily spend limit' : 'prepared pictures stand in for the models: add AI_GATEWAY_API_KEY (a gateway key) to the root .env.local for real ones'}`)
   const oneClick = Object.keys(signInEnv(served.app)).length > 0
   log(`Sign in as${oneClick ? ' (the "Sign in as" key in the corner of any page does it in one click for the owner, the member and the admin)' : ''}:`)
-  // A passkey-only account signs in with a passkey alone, which none of them has here.
-  for (const persona of PERSONAS.filter(each => !each.passkeyOnly)) log(`  ${persona.label.padEnd(width)}  ${persona.email}`)
+  for (const { name, signInAs, see, buy } of people) {
+    log(`  ${name.padEnd(width)}  ${signInAs}`)
+    log(`  ${''.padEnd(width)}  ${see}${buy ? ` To buy: ${buy}` : ''}`)
+  }
   log('Press N on any page to leave a review note; `pnpm try:notes` exports them.')
 }
 
@@ -176,7 +174,7 @@ async function main() {
     console.error(`\x1B[31m[try]\x1B[0m ${error.message}`)
     process.exit(1)
   }
-  // The website's .env.local decides the deployment, for this process too:
+  // The playground's .env.local decides the deployment, for this process too:
   // a key or a deployment exported in the shell never comes along.
   scrubDeploymentEnv()
 
@@ -191,13 +189,14 @@ async function main() {
 }
 
 async function run(options, session) {
+  linkPackage()
   const { deployment, ports } = await ensureDeployment()
   const served = serve(options, ports, session)
   log(`Local deployment ${deployment}, served at ${served.app}`)
   const keyed = await provisionEnv(deployment, served.app)
 
-  session.start(bin('convex'), ['dev', '--typecheck', 'disable'], { cwd: websiteDir, env: childEnv() })
-  await waitFor(() => deploymentAnswers(`http://127.0.0.1:${ports.site}`), { timeoutMs: 300_000, what: 'the deployment to take the website\'s functions' })
+  session.start(bin('convex'), ['dev', '--typecheck', 'disable'], { cwd: panelsDir, env: childEnv() })
+  await waitFor(() => deploymentAnswers(`http://127.0.0.1:${ports.site}`), { timeoutMs: 300_000, what: 'the deployment to take the playground\'s functions' })
   await makeSigningKey(`http://127.0.0.1:${ports.site}`)
   // After its functions are in: billing sync loads the products with one of them.
   if (keyed.billing) await syncSandboxCatalog(log)
@@ -209,11 +208,10 @@ async function run(options, session) {
   else session.start(bin('portless'), [options.name, ...wrapper], { cwd: root, env: nuxtEnv })
 
   try {
-    await seedPersonas({ convexRun, ai: keyed.ai, log })
-    banner(served, keyed)
+    banner(served, keyed, await convexRun('sample:load'))
   }
   catch (error) {
-    log(`Seeding the personas failed: ${error.message}`)
+    log(`Loading the sample data failed: ${error.message}`)
   }
 }
 

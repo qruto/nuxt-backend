@@ -4,8 +4,8 @@ import { dirname, join } from 'node:path'
 import { createApp, toWebHandler } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { notesMarkdown, parseNotes } from '../../scripts/try/notes.mjs'
-import { createNotesHandler, fromOwnPage, NOTES_FILE_LIMIT, notesRefusal, parseReviewNote } from '../../website/dev/modules/try-kit/runtime/notes'
-import { CODE_ROUTE, NOTES_ROUTE } from '../../website/dev/modules/try-kit/runtime/route'
+import { createNotesHandler, fromOwnPage, NOTES_FILE_LIMIT, notesRefusal, parseReviewNote } from '../../scripts/try/layer/modules/try-kit/runtime/notes'
+import { CODE_ROUTE, NOTES_ROUTE } from '../../scripts/try/layer/modules/try-kit/runtime/route'
 
 // The try kit's review notes: the dev server takes them, a production
 // server never does, and `pnpm try:notes` turns them into Markdown.
@@ -27,10 +27,10 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-const note = { page: '/playground/platform/billing', url: 'https://nuxt-backend.localhost/playground/platform/billing', title: 'Billing', selector: 'main > h1', text: 'Billing', viewport: { width: 1280, height: 800 }, note: 'The plan name is cut off.' }
+const note = { page: '/settings', url: 'https://panels.localhost/settings', title: 'Billing', selector: 'main > h1', text: 'Billing', viewport: { width: 1280, height: 800 }, note: 'The plan name is cut off.' }
 
 /** One request to the endpoint, as a page of the site at `origin` sends it to `host`. */
-async function post(dev: boolean, body: unknown, origin = 'https://nuxt-backend.localhost', { host = 'nuxt-backend.localhost', served }: { host?: string, served?: string } = {}) {
+async function post(dev: boolean, body: unknown, origin = 'https://panels.localhost', { host = 'panels.localhost', served }: { host?: string, served?: string } = {}) {
   const app = createApp().use(NOTES_ROUTE, createNotesHandler({ file: () => file, dev, served: () => served }))
   return await toWebHandler(app)(new Request(`https://${host}${NOTES_ROUTE}`, {
     method: 'POST',
@@ -75,7 +75,7 @@ describe('the notes endpoint', () => {
     expect((await post(true, note, 'http://attacker.example:3000', { host: 'attacker.example:3000' })).status).toBe(403)
     expect(existsSync(file)).toBe(false)
     expect(fromOwnPage('http://localhost:3000', 'localhost:3000')).toBe(true)
-    expect(fromOwnPage('https://nuxt-backend.local', 'nuxt-backend.local')).toBe(true)
+    expect(fromOwnPage('https://panels.local', 'panels.local')).toBe(true)
     expect(fromOwnPage('http://127.0.0.1:3000', 'localhost:3000')).toBe(false)
   })
 
@@ -106,7 +106,7 @@ describe('the notes endpoint', () => {
 
 describe('the try-kit module', () => {
   it('registers nothing in a production build, and the endpoint and the overlay in dev', async () => {
-    const module = (await import('../../website/dev/modules/try-kit/index')).default as unknown as (options: object, nuxt: unknown) => Promise<unknown>
+    const module = (await import('../../scripts/try/layer/modules/try-kit/index')).default as unknown as (options: object, nuxt: unknown) => Promise<unknown>
     const nuxtOf = (dev: boolean) => ({ options: { dev, runtimeConfig: {} as Record<string, unknown> }, hook: vi.fn(), hooks: { addHooks: vi.fn() } })
     const production = nuxtOf(false)
     await module({}, production)
@@ -125,7 +125,7 @@ describe('the try-kit module', () => {
   })
 
   it('registers one-click sign-in only where the kit says which log holds the codes', async () => {
-    const module = (await import('../../website/dev/modules/try-kit/index')).default as unknown as (options: object, nuxt: unknown) => Promise<unknown>
+    const module = (await import('../../scripts/try/layer/modules/try-kit/index')).default as unknown as (options: object, nuxt: unknown) => Promise<unknown>
     const dev = () => module({}, { options: { dev: true, runtimeConfig: {} }, hook: vi.fn(), hooks: { addHooks: vi.fn() } })
     const routes = () => kit.addServerHandler.mock.calls.map(([handler]) => handler.route)
     vi.stubEnv('TRY_KIT_DEPLOYMENT_URL', '')
@@ -144,15 +144,15 @@ describe('pnpm try:notes', () => {
   it('groups the notes by page, in the order the pages were first noted, and skips a torn line', () => {
     const lines = [
       JSON.stringify({ ...note, at: '2026-10-19T10:00:00.000Z' }),
-      '{"page": "/playground", "no',
-      JSON.stringify({ page: '/docs/start', note: 'Typo in the intro.', selector: null, at: '2026-10-19T10:05:00.000Z' }),
+      '{"page": "/strips", "no',
+      JSON.stringify({ page: '/pricing', note: 'Typo in the intro.', selector: null, at: '2026-10-19T10:05:00.000Z' }),
       JSON.stringify({ ...note, note: 'Second line\nwith more detail', at: '2026-10-19T10:10:00.000Z' }),
     ].join('\n')
     const notes = parseNotes(lines)
     expect(notes).toHaveLength(3)
     const markdown = notesMarkdown(notes)
     expect(markdown).toContain('3 notes on 2 pages.')
-    expect(markdown.indexOf('## /playground/platform/billing')).toBeLessThan(markdown.indexOf('## /docs/start'))
+    expect(markdown.indexOf('## /settings')).toBeLessThan(markdown.indexOf('## /pricing'))
     expect(markdown).toContain('- The plan name is cut off.\n  <sub>`main > h1` · “Billing” · 1280×800 · 2026-10-19 10:00</sub>')
     expect(markdown).toContain('- Second line\n  with more detail')
     expect(markdown).toContain('- Typo in the intro.\n  <sub>the whole page · 2026-10-19 10:05</sub>')

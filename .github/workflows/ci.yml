@@ -236,9 +236,8 @@ jobs:
         run: pnpm run check:manifest
 
       # Everything `pnpm generate` writes is committed: the TypeDoc reference,
-      # the docs' generated regions and includes, the Panels copy the site
-      # serves under /playground, the pages registry, the label messages, the
-      # design tables and the agent skills' name lists. Regenerating must leave
+      # the docs' generated regions and includes, the pages registry, the label
+      # messages, the design tables and the agent skills' name lists. Regenerating must leave
       # no diff and no new file; one means the source and what is committed
       # disagree. Run `pnpm generate` and commit the result.
       - name: Generated files drift
@@ -825,15 +824,26 @@ jobs:
           "$GITHUB_WORKSPACE/scripts/ci-convex-codegen.sh"
           npx vitest run
 
+      # The four commands of "Run the playground" (/docs/start/playground), in
+      # that same copy: start it with no account, load the sample data, sign in
+      # with the code the terminal prints, and find the sample strip.
+      - name: Panels as its page starts it
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
+        timeout-minutes: 12
+        run: node scripts/check-panels.mjs "$RUNNER_TEMP/smoke-panels"
+
       # The steps above prove the tarball installs, builds and codegens. This
       # one proves its type declarations compile inside an app — the Nuxt half
       # (pages, composables) and the Convex half (the scaffolded functions
       # against `components.backend.*`). `vue-tsc` checks the sources and `attw`
       # checks that the types resolve; neither answers this, and this package's
-      # product is its types.
+      # product is its types. Panels, the largest app on the package, is checked
+      # the same way: nothing else type-checks its functions.
       - name: Consumer type check (built package)
         if: ${{ !cancelled() }}
-        run: pnpm run check:consumer-types "$RUNNER_TEMP/smoke-starter"
+        run: |
+          pnpm run check:consumer-types "$RUNNER_TEMP/smoke-starter"
+          pnpm run check:consumer-types "$RUNNER_TEMP/smoke-panels"
 
       # Checks the registry signature and provenance of every dependency the
       # install above pulled in. pnpm's `trustPolicy: no-downgrade` refuses a
@@ -863,8 +873,8 @@ jobs:
             )
           done
 
-  # The docs site + playground: type-checked and built the way a deploy builds
-  # it. `full` prepare, because both read website/.nuxt.
+  # The docs site: type-checked and built the way a deploy builds it. `full`
+  # prepare, because both read website/.nuxt.
   website:
     needs: changes
     if: ${{ github.event_name != 'pull_request' || needs.changes.outputs.website == 'true' }}
@@ -892,14 +902,13 @@ jobs:
         with:
           save-cache: ${{ github.ref == 'refs/heads/main' }}
 
-      # `website/backend/_generated` is Convex codegen, committed so a Vercel
-      # build needs no deployment. It must regenerate identically
-      # (scripts/ci-convex-codegen.sh: an anonymous local deployment, the typed
-      # output, no diff against the committed files).
+      # The playground on this checkout (templates/panels, which `full` prepare
+      # links it into): its codegen must come out typed, on an anonymous local
+      # deployment (scripts/ci-convex-codegen.sh).
       - name: Convex codegen (anonymous local deployment)
-        working-directory: website
+        working-directory: templates/panels
         run: |
-          "$GITHUB_WORKSPACE/scripts/ci-convex-codegen.sh" --committed
+          "$GITHUB_WORKSPACE/scripts/ci-convex-codegen.sh"
 
       # The packaged component's own `_generated/` (its ComponentApi, server
       # builders and data model) is committed and compiled into the tarball —
@@ -912,12 +921,12 @@ jobs:
       # CLI versions).
       - name: Component codegen drift
         if: ${{ !cancelled() }}
-        working-directory: website
+        working-directory: templates/panels
         env:
           CONVEX_AGENT_MODE: anonymous
         run: |
-          pnpm exec convex codegen --component-dir ../src/convex/components/backend
-          git diff --exit-code -- ../src/convex/components/backend/_generated
+          ../../node_modules/.bin/convex codegen --component-dir ../../src/convex/components/backend
+          git diff --exit-code -- ../../src/convex/components/backend/_generated
 
       # Convex runs `import()` in actions only, and convex-test runs it
       # anywhere: a query that loads an optional peer that way passes every
@@ -948,14 +957,12 @@ jobs:
       # The URLs, the token and the DSN are stand-ins: the build only needs
       # them well-formed, nothing serves this build, no Sentry token means
       # nothing uploads, the SDK's build plugin sends no telemetry
-      # (website/nuxt.config.ts), and the playground routes that would open a
-      # live connection are excluded from prerendering. The nuxt binary, not
-      # `pnpm exec`: with VERCEL set, pnpm's check before a run can read a
-      # changed setting and ask for a fresh install.
+      # (website/nuxt.config.ts). The nuxt binary, not `pnpm exec`: with
+      # VERCEL set, pnpm's check before a run can read a changed setting and ask
+      # for a fresh install.
       - name: Build (website, production shape)
         if: ${{ !cancelled() }}
         env: &production-shape
-          NUXT_PUBLIC_BACKEND_URL: https://example.convex.cloud
           NUXT_SITE_URL: https://nuxt-backend.example
           VERCEL: '1'
           VERCEL_ENV: production
@@ -970,11 +977,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/check-website-css.mjs
 
-      # The docs and the home page defer the backend client to the blocks
-      # that use it (website/modules/deferred-backend-client); this reads
-      # each prerendered page's initial scripts and fails when they reach it
-      # again, or grow past the ceiling. It also holds the live demos to the
-      # `demo: true` pages, and what a demo loads once it starts to its own
+      # The site has no backend, so no page may load the client the base module
+      # adds (website/modules/no-backend-client.ts); this reads each prerendered
+      # page's initial scripts and fails when they hold it, or grow past the
       # ceiling.
       - name: Check website bundle
         if: ${{ !cancelled() }}
@@ -995,8 +1000,8 @@ jobs:
         env: *production-shape
         run: node scripts/check-website-agents.mjs
 
-      # Opens that build in a real browser: the homepage, the docs and the
-      # playground have to start, their links have to open in the running app,
+      # Opens that build in a real browser: the homepage and the docs have
+      # to start, their links have to open in the running app,
       # and the Content Security Policy may block no script. The checks above
       # read files and responses, so they pass a page that a browser refuses
       # to start. The same headless shell as the e2e job.

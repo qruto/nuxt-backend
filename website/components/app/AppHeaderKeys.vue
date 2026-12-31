@@ -1,22 +1,18 @@
 <script setup lang="ts">
+import { PLAYGROUND_PAGE } from '~~/shared/page-keys'
+
 /**
- * The two places of the site: the docs and the playground, whose lamp is lit
- * from the first paint and stays as it is, unless the playground's deployment
- * is found not to answer: then it is red. Lettering on the plate (`k-flat`), not keys: they lead somewhere, a
- * key does something. The one the reader is in, anywhere in its section, is
- * underlit (`aria-current`). The playground prefetches on intent (hover,
- * focus, touch), not as soon as it is shown: its chunks carry the backend
- * client, which a page that does not use it never downloads
- * (modules/deferred-backend-client).
+ * The two places the header names: the docs, and the page that sets up the
+ * playground on the reader's own machine. Lettering on the plate
+ * (`k-flat`), not keys: they lead somewhere, a key does something. The one
+ * the reader is in is underlit (`aria-current`): the playground's on its
+ * page, the docs' anywhere else in them.
  */
 const route = useRoute()
-const status = usePlaygroundStatus()
 
-const within = (prefix: string) => route.path === prefix || route.path.startsWith(`${prefix}/`)
+const inPlayground = computed(() => route.path.replace(/\/$/, '') === PLAYGROUND_PAGE)
+const inDocs = computed(() => /^\/docs(?:\/|$)/.test(route.path) && !inPlayground.value)
 const current = (active: boolean) => active ? { 'aria-current': 'true' as const } : {}
-
-const LED = { live: 'ok', down: 'err', unknown: 'ok' } as const
-const SPOKEN = { live: ', live', down: ', unreachable', unknown: '' } as const
 </script>
 
 <template>
@@ -28,19 +24,17 @@ const SPOKEN = { live: ', live', down: ', unreachable', unknown: '' } as const
       to="/docs/start"
       size="nav"
       class="k-flat"
-      v-bind="current(within('/docs'))"
+      v-bind="current(inDocs)"
     >
       Docs
     </Key>
     <Key
-      to="/playground"
+      :to="PLAYGROUND_PAGE"
       size="nav"
       class="k-flat"
-      prefetch-on="interaction"
-      v-bind="current(within('/playground'))"
+      v-bind="current(inPlayground)"
     >
-      <Led :tone="LED[status]" />
-      Playground<span class="sr-only">{{ SPOKEN[status] }}</span>
+      Playground
     </Key>
   </nav>
 </template>

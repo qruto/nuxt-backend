@@ -35,7 +35,7 @@ export function component(file: string, modules: Record<string, unknown> = {}, g
 }
 
 /** NuxtLink as an anchor; the attributes a key passes fall through onto it. */
-export const NuxtLink = vue.defineComponent({
+const NuxtLink = vue.defineComponent({
   props: { to: { type: null, required: true } },
   setup: (props, { slots }) => () => vue.h('a', { href: String(props.to) }, slots.default?.()),
 })

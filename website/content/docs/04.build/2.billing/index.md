@@ -2,7 +2,6 @@
 title: "Billing and credits"
 description: "Sell plans and credits: write what you sell in one file, push it to a payment provider, and let your functions check who has paid. Tax, cards and invoices are the provider's work."
 kind: landing
-playground: /playground/pricing
 api: /docs/reference/api/billing
 source: src/convex/billing/index.ts
 navigation:

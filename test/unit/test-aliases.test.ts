@@ -41,10 +41,9 @@ describe('the alias map', () => {
 
   it('answers test code only: an app a test runs keeps the package its imports name', () => {
     for (const file of ['test/unit/test-aliases.test.ts', 'test/helpers/scaffold-backend.ts', 'test/convex-component/billing-flows.test.ts']) expect(isTestCode(root + file), file).toBe(true)
-    // The scaffold and other fixtures, the website's backend (try-personas runs
-    // it), a template, the package's own sources: `nuxt-backend/*` there is what
-    // `exports` gives an app.
-    for (const file of ['test/fixtures/registration/backend/backend.ts', 'website/backend/flags.ts', 'templates/panels/backend/flags.ts', 'src/module.ts', 'vitest.config.ts']) expect(isTestCode(root + file), file).toBe(false)
+    // The scaffold and other fixtures, a template, the package's own sources:
+    // `nuxt-backend/*` there is what `exports` gives an app.
+    for (const file of ['test/fixtures/registration/backend/backend.ts', 'templates/panels/backend/votes.ts', 'src/module.ts', 'vitest.config.ts']) expect(isTestCode(root + file), file).toBe(false)
     expect(isTestCode(undefined)).toBe(false)
   })
 

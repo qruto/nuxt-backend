@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { GROUP_HUES, HOME_CAPABILITIES } from '~~/shared/home'
+import { PLAYGROUND_PAGE } from '~~/shared/page-keys'
 import { CAPABILITY_ICONS } from '~~/shared/pixels'
 import { SITE } from '~~/shared/site'
 
@@ -13,9 +14,7 @@ import { SITE } from '~~/shared/site'
  * at the foot what the package brings and what it is, in a measure
  * that makes two lines of one length of it, with the way in, lit before it is
  * pressed, and the playground's key beside them. Every size is a share of the
- * glass, so the corner stays free at any width. Nothing here is live:
- * the homepage never loads the backend client (test/docs/homepage.test.ts),
- * and its playground key prefetches on intent.
+ * glass, so the corner stays free at any width.
  *
  * Scrolled away, the screen leans back into the dark (`recede`), its icons
  * going ahead of it and its dots staying behind (`drift`), and a line of
@@ -79,11 +78,10 @@ const [first, second] = SITE.title.split(', ')
               Get started
             </Key>
             <Key
-              to="/playground"
-              prefetch-on="interaction"
+              :to="PLAYGROUND_PAGE"
               class="k-lcd [--k-fs:28px] [--k-h:50px] [--k-px:20px] max-sm:[--k-px:8px]"
             >
-              Open the playground
+              Run the playground
             </Key>
           </div>
         </div>

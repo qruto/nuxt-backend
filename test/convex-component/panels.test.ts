@@ -14,20 +14,17 @@ import { signingSecret } from '../helpers/secrets'
 import catalogDefinition from '../../templates/panels/backend/billing.catalog'
 import schema from '../../templates/panels/backend/schema'
 import { withoutJobSweep } from '../helpers/job-sweep'
-import { exportedAccount } from '../helpers/account-export'
 
 // templates/panels/backend, the tutorial's app, run as the app runs: its own
-// strips, demo and jobs modules over its backend.ts, on
+// strips and jobs modules over its backend.ts, on
 // convex-test (test/helpers/scaffold-backend.ts resolves the imports, so
 // there is no codegen and no deployment). The billing provider is the fake
 // one, with Panels' own catalog synced to it, and every model answers with
 // nuxt-backend/test's mock, which draws a PNG for an image model's id. Each
 // test holds one promise of the tutorial: strips stay in their workspace, a
 // strip waits for credits, a cancel gives the hold back, and a drawn strip
-// ends ready, in the inbox, with its email queued. The public demo (a
-// sandbox deployment) holds its own: canned ideas copied for free, an idea
-// of one's own behind a passkey, no share links, a nightly reset, and the
-// day's spend limit that pauses AI.
+// ends ready, in the inbox, with its email queued. The writers' room and the
+// sample data have suites of their own (writers-room, panels-sample).
 
 const PANELS = '../../templates/panels/backend/'
 const SITE = 'http://localhost:3000'
@@ -659,19 +656,6 @@ describe('templates/panels/backend', () => {
     expect(mail.filter(message => message.subject === 'Your strip is ready')).toHaveLength(1)
   })
 
-  test('a cache panel saved twice is one panel', async () => {
-    await t.run(async ctx => ctx.db.insert('cannedStrips', { ideaId: 'surfing-cat', jobId: 'seed_1', panels: [], ready: false }))
-    const first = await storeImage()
-    const second = await storeImage()
-    const save = (imageId: string, index: number, last: boolean) => t.mutation(internalFn<'mutation'>('demo:cachePanel'), { ideaId: 'surfing-cat', jobId: 'seed_1', imageId, caption: 'Surf', index, last })
-    await save(first, 0, false)
-    // The step ran again after a restart.
-    await save(second, 0, false)
-    const [row] = await t.run(async ctx => ctx.db.query('cannedStrips').collect())
-    expect(row).toMatchObject({ panels: [{ imageId: first }], ready: false })
-    expect(await stored(second)).toBe(false)
-  })
-
   test('the ready email follows the author\'s channels', async () => {
     const ada = await withCredits('delivered+channels@resend.dev')
     // The kind offers each channel, and the author turns email off.
@@ -736,26 +720,9 @@ describe('templates/panels/backend', () => {
     expect(await strip(grace, kept)).toMatchObject({ idea: 'A dog learns to ski' })
   })
 
-  test('a canned idea off the demo is a suggestion, drawn like any other', async () => {
-    await seedCache()
-    const ada = await withCredits('delivered+suggestion@resend.dev')
-    const before = await balance(ada)
-    const id = await ada.mutation(fn<'mutation'>('strips:create'), { ideaId: 'surfing-cat' }) as string
-    expect(await strip(ada, id)).toMatchObject({ cost: 30 })
-    holdTheClock()
-    await ada.mutation(fn<'mutation'>('strips:generate'), { id })
-    const queued = (await strip(ada, id))!
-    expect(queued.jobId).toBeTruthy()
-    expect(await balance(ada)).toBe(before! - 30)
-    await drain()
-    const ready = (await strip(ada, id))!
-    expect(ready).toMatchObject({ status: 'ready' })
-    expect((ready as Strip & { cached?: boolean }).cached).toBeUndefined()
-  })
-
-  test('a removed intimate image takes the panels a strip shows along, and never the panels every canned copy shares', async () => {
+  test('a removed intimate image takes the photo and the panels a strip shows along', async () => {
     const ada = await asUser(t)
-    const remove = async (panel: string, extra: { cached?: true, photoId?: string } = {}) => {
+    const remove = async (panel: string, extra: { photoId?: string } = {}) => {
       const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
       await t.run(async ctx => ctx.db.patch(id as never, { status: 'ready', panels: [{ imageId: panel, caption: 'Surf' }], ...extra } as never))
       holdTheClock()
@@ -765,14 +732,11 @@ describe('templates/panels/backend', () => {
       await root.mutation(fn<'mutation'>('backend:decideReport'), { subject: { table: 'strips', id }, action: 'hide', reason: 'An intimate image.', ground: 'illegal', removeCopies: true })
       await drain()
     }
-    const canned = await storeImage()
     // Another picture than the panels, one byte of its pixels apart: a removal takes every identical file.
     const photoId = await storeImage(ada.workspaceId, TEST_IMAGE_PNG.map((byte, index) => index === TEST_IMAGE_PNG.length - 20 ? byte ^ 1 : byte))
-    await remove(canned, { cached: true, photoId })
-    expect([await stored(canned), await stored(photoId)]).toEqual([true, false])
     const drawn = await storeImage(ada.workspaceId)
-    await remove(drawn)
-    expect(await stored(drawn)).toBe(false)
+    await remove(drawn, { photoId })
+    expect([await stored(drawn), await stored(photoId)]).toEqual([false, false])
   })
 
   test('only a draft takes a photo: a strip keeps the one it was drawn from', async () => {
@@ -1014,188 +978,6 @@ describe('templates/panels/backend', () => {
     // The search finds it too: the field is gone, not `false`.
     expect(await ada.query(fn<'query'>('strips:find'), { query: 'surf' })).toHaveLength(1)
   })
-})
-
-const internalFn = <Kind extends 'query' | 'mutation'>(path: string) => makeFunctionReference<Kind>(path) as unknown as FunctionReference<Kind, 'internal'>
-
-/** The demo's cache, as the seed job leaves it: one drawn panel for the canned idea, the app's own file. */
-async function seedCache(ideaId = 'surfing-cat'): Promise<string> {
-  const imageId = await storeImage()
-  await t.run(async ctx => ctx.db.insert('cannedStrips', { ideaId, panels: [{ imageId, caption: 'A cat on a board' }], ready: true }))
-  return imageId
-}
-
-describe('templates/panels/backend and who may sign up', () => {
-  test('starts open to everyone, and an administrator closes and opens it again', async () => {
-    const phase = () => t.query(fn<'query'>('backend:getAccessPhase'), {})
-    // Nothing is stored yet, as on a deployment from before the phases: the first one listed holds.
-    expect(await phase()).toEqual({ phase: 'public', phases: ['public', 'invite-only', 'early-access'] })
-    const root = await administrator()
-    for (const next of ['invite-only', 'early-access', 'public']) {
-      await root.mutation(fn<'mutation'>('backend:setAccessPhase'), { phase: next })
-      expect(await phase()).toMatchObject({ phase: next })
-    }
-    const ada = await asUser(t)
-    expect(await refusal(ada.mutation(fn<'mutation'>('backend:setAccessPhase'), { phase: 'invite-only' }))).toMatchObject({ code: 'forbidden' })
-  })
-})
-
-describe('templates/panels/backend as the public demo', () => {
-  beforeEach(() => {
-    vi.stubEnv('BACKEND_ENVIRONMENT', 'sandbox')
-  })
-  afterEach(() => {
-    vi.stubEnv('BACKEND_ENVIRONMENT', '')
-  })
-
-  test('says what the pages fit: the demo, sharing off, own ideas behind a passkey', async () => {
-    await seedCache()
-    expect(await t.query(fn<'query'>('demo:status'), {})).toMatchObject({
-      demo: true,
-      sharing: false,
-      ownIdeaNeedsPasskey: true,
-      ideas: expect.arrayContaining([{ id: 'surfing-cat', idea: 'A cat learns to surf', ready: true }, expect.objectContaining({ ready: false })]),
-    })
-    vi.stubEnv('BACKEND_ENVIRONMENT', '')
-    expect(await t.query(fn<'query'>('demo:status'), {})).toMatchObject({ demo: false, sharing: true, ownIdeaNeedsPasskey: false })
-  })
-
-  test('copies a canned idea the demo drew: ready at once, no job, no model call, no credits', async () => {
-    const imageId = await seedCache()
-    // A new workspace, without a credit to its name.
-    const ada = await asUser(t, { email: 'delivered+canned@resend.dev' })
-    const id = await ada.mutation(fn<'mutation'>('strips:create'), { ideaId: 'surfing-cat' }) as string
-    // Its button says what it costs: nothing.
-    expect(await strip(ada, id)).toMatchObject({ cost: 0 })
-    await ada.mutation(fn<'mutation'>('strips:generate'), { id })
-    const ready = (await strip(ada, id))!
-    expect(ready).toMatchObject({ idea: 'A cat learns to surf', status: 'ready', cached: true, panels: [{ imageId, caption: 'A cat on a board', url: expect.any(String) }] })
-    expect(ready.jobId).toBeUndefined()
-    // The panel is the app's file: the strip's query reads it for the
-    // workspace, the package's own read gives it to nobody.
-    expect(await ada.query(fn<'query'>('backend:getFileUrl'), { storageId: imageId })).toBeNull()
-    // Nothing reached a model: the day's AI costs are empty.
-    expect(await t.query(backend().costs.summary, { since: 0 })).toMatchObject({ usd: 0, runs: 0 })
-    // The author still hears it is ready.
-    const inbox = await ada.query(fn<'query'>('backend:listNotifications'), { paginationOpts: { numItems: 10, cursor: null } }) as { page: Array<{ type: string }> }
-    expect(inbox.page).toContainEqual(expect.objectContaining({ type: 'app.strip_ready' }))
-    // An id that names no canned idea is refused on its field.
-    expect(await refusal(ada.mutation(fn<'mutation'>('strips:create'), { ideaId: 'nope' }))).toMatchObject({ code: 'invalid_input', data: { field: 'ideaId' } })
-  })
-
-  test('announces an author\'s first free copy alone, however many they make', async () => {
-    await seedCache()
-    const ada = await asUser(t, { email: 'delivered+copies@resend.dev' })
-    const grace = await asUser(t, { email: 'delivered+other@resend.dev' })
-    holdTheClock()
-    for (const author of [ada, ada, ada, grace]) {
-      const id = await author.mutation(fn<'mutation'>('strips:create'), { ideaId: 'surfing-cat' }) as string
-      await author.mutation(fn<'mutation'>('strips:generate'), { id })
-      expect(await strip(author, id)).toMatchObject({ status: 'ready' })
-      // Deleted, the first one still counts.
-      await author.mutation(fn<'mutation'>('strips:remove'), { id })
-    }
-    await drain()
-    const ready = mail.filter(message => message.subject === 'Your strip is ready').map(message => JSON.stringify(message.to))
-    expect(ready).toHaveLength(2)
-    expect(ready.filter(to => to.includes('delivered+copies@resend.dev'))).toHaveLength(1)
-  })
-
-  test('keeps the cache\'s panels when an intimate image is removed from a strip that copied them', async () => {
-    const imageId = await seedCache()
-    const ada = await asUser(t, { email: 'delivered+cannedremoval@resend.dev' })
-    const id = await ada.mutation(fn<'mutation'>('strips:create'), { ideaId: 'surfing-cat' }) as string
-    await ada.mutation(fn<'mutation'>('strips:generate'), { id })
-    // Decided off the demo, where an administrator needs no passkey: the strip is the same.
-    vi.stubEnv('BACKEND_ENVIRONMENT', '')
-    holdTheClock()
-    // Nothing of it is its own, so there are no copies to delete with it.
-    await removeIntimate(id, false)
-    await drain()
-    expect(await strip(ada, id)).toBeNull()
-    expect(await stored(imageId)).toBe(true)
-  })
-
-  test('refuses to draw a canned idea the cache does not hold yet: no job, no model call', async () => {
-    const ada = await withCredits('delivered+unready@resend.dev')
-    const before = await balance(ada)
-    const id = await ada.mutation(fn<'mutation'>('strips:create'), { ideaId: 'moon-bus' }) as string
-    // No button: the strip says so.
-    expect(await strip(ada, id)).toMatchObject({ cost: null })
-    holdTheClock()
-    expect(await refusal(ada.mutation(fn<'mutation'>('strips:generate'), { id }))).toMatchObject({ code: 'not_ready', data: { reason: 'idea_not_drawn' } })
-    await drain()
-    expect(await strip(ada, id)).toMatchObject({ status: 'draft' })
-    expect((await strip(ada, id))?.jobId).toBeUndefined()
-    expect(await balance(ada)).toBe(before)
-    expect(await t.query(backend().costs.summary, { since: 0 })).toMatchObject({ usd: 0, runs: 0 })
-  })
-
-  test('refuses an idea of one\'s own without a passkey session, and takes it with one', async () => {
-    const coded = await asUser(t, { signInMethod: 'email-otp' })
-    expect(await refusal(coded.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }))).toMatchObject({ code: 'forbidden', data: { reason: 'passkey_required' } })
-    // A canned idea needs no passkey.
-    expect(await coded.mutation(fn<'mutation'>('strips:create'), { ideaId: 'moon-bus' })).toEqual(expect.any(String))
-
-    const passkey = await asUser(t, { signInMethod: 'passkey' })
-    const id = await passkey.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
-    expect(await strip(passkey, id)).toMatchObject({ idea: 'A cat learns to surf', status: 'draft' })
-  })
-
-  test('shares nothing: turning a link on is refused', async () => {
-    await seedCache()
-    const ada = await asUser(t, { email: 'delivered+share@resend.dev' })
-    const id = await ada.mutation(fn<'mutation'>('strips:create'), { ideaId: 'surfing-cat' }) as string
-    await ada.mutation(fn<'mutation'>('strips:generate'), { id })
-    expect(await strip(ada, id)).toMatchObject({ status: 'ready' })
-    expect(await refusal(ada.mutation(fn<'mutation'>('backend:enableShareLink'), { table: 'strips', id }))).toMatchObject({ code: 'forbidden', data: { reason: 'cannot_share' } })
-    // Off the demo, the same strip shares.
-    vi.stubEnv('BACKEND_ENVIRONMENT', '')
-    expect(await ada.mutation(fn<'mutation'>('backend:enableShareLink'), { table: 'strips', id })).toMatchObject({ url: expect.stringContaining(`${SITE}/s/`) })
-  })
-
-  test('the nightly reset deletes strips older than a day with their files, and keeps the cache', async () => {
-    const photoId = await upload(TEST_IMAGE_PNG)
-    const cacheImage = await seedCache()
-    const ada = await asUser(t, { email: 'delivered+reset@resend.dev', signInMethod: 'passkey' })
-    const canned = await ada.mutation(fn<'mutation'>('strips:create'), { ideaId: 'surfing-cat' }) as string
-    await ada.mutation(fn<'mutation'>('strips:generate'), { id: canned })
-    const own = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
-    holdTheClock()
-    await ada.action(fn<'action'>('strips:attachPhoto'), { id: own, photoId })
-    await drain()
-    // A panel of its own, the workspace's, as the job saves one.
-    const ownImage = await storeImage(ada.workspaceId)
-    await t.run(async ctx => ctx.db.patch(own as never, { status: 'queued', jobId: 'job_own' } as never))
-    await t.mutation(internalFn<'mutation'>('strips:savePanel'), { stripId: own, jobId: 'job_own', imageId: ownImage, caption: 'Surf', index: 0, last: true })
-    const photoUrl = () => ada.query(fn<'query'>('backend:getFileUrl'), { storageId: photoId })
-    expect(await photoUrl()).toEqual(expect.any(String))
-    const readyNotifications = async () => (await ada.query(fn<'query'>('backend:listNotifications'), { paginationOpts: { numItems: 10, cursor: null } }) as { page: Array<{ type: string }> }).page.filter(item => item.type === 'app.strip_ready')
-    expect(await readyNotifications()).toHaveLength(2)
-
-    // Off the demo the reset does nothing.
-    vi.stubEnv('BACKEND_ENVIRONMENT', '')
-    expect(await t.mutation(internalFn<'mutation'>('demo:reset'), { now: Date.now() + 25 * 3600_000 })).toBe(false)
-    vi.stubEnv('BACKEND_ENVIRONMENT', 'sandbox')
-    // Within the day, the strips stay.
-    holdTheClock()
-    expect(await t.mutation(internalFn<'mutation'>('demo:reset'), { now: Date.now() + 3600_000 })).toBe(true)
-    await drain()
-    expect(await ada.query(fn<'query'>('strips:list'), {})).toHaveLength(2)
-
-    holdTheClock()
-    await t.mutation(internalFn<'mutation'>('demo:reset'), { now: Date.now() + 25 * 3600_000 })
-    await drain()
-    expect(await ada.query(fn<'query'>('strips:list'), {})).toEqual([])
-    // The photo went with its owner record, the strip's own panel too, and
-    // the notifications that linked to the strips; the canned panels are
-    // the app's and stay, and so does the cache.
-    expect(await photoUrl()).toBeNull()
-    expect(await stored(ownImage)).toBe(false)
-    expect(await stored(cacheImage)).toBe(true)
-    expect(await readyNotifications()).toEqual([])
-    expect(await t.query(fn<'query'>('demo:status'), {})).toMatchObject({ ideas: expect.arrayContaining([expect.objectContaining({ id: 'surfing-cat', ready: true })]) })
-  })
 
   test('a refused upload is deleted at once, not left for the sweep', async () => {
     // Over the 8 MB the template keeps: the claim refuses it on its size.
@@ -1210,66 +992,6 @@ describe('templates/panels/backend as the public demo', () => {
     expect((await strip(ada, id))?.photoId).toBeUndefined()
   })
 
-  test('an administrator\'s seed draws each canned idea once, for free', async () => {
-    const root = await asUser(t, { role: 'admin', signInMethod: 'passkey', passkeyOnly: true })
-    holdTheClock()
-    expect(await root.mutation(fn<'mutation'>('demo:seed'), {})).toEqual({ queued: 4 })
-    // Still in line: a second seed leaves them to finish, paying for nothing twice.
-    const lined = await t.run(async ctx => ctx.db.query('cannedStrips').collect())
-    expect(await root.mutation(fn<'mutation'>('demo:seed'), {})).toEqual({ queued: 0 })
-    expect(await t.run(async ctx => ctx.db.query('cannedStrips').collect())).toEqual(lined)
-    await drain()
-    const status = await t.query(fn<'query'>('demo:status'), {}) as { ideas: Array<{ ready: boolean }> }
-    expect(status.ideas.every(idea => idea.ready)).toBe(true)
-    // The panels are the app's files, not the administrator's: their export
-    // lists none, and the package's own read gives them nothing.
-    const cache = await t.run(async ctx => ctx.db.query('cannedStrips').collect())
-    const imageId = cache[0]!.panels[0]!.imageId
-    expect(await stored(imageId)).toBe(true)
-    expect(await root.query(fn<'query'>('backend:getFileUrl'), { storageId: imageId })).toBeNull()
-    expect(await exportedAccount(t, backend(), root.userId)).toMatchObject({ files: [] })
-    // Drawn already: a second seed queues nothing.
-    expect(await root.mutation(fn<'mutation'>('demo:seed'), {})).toEqual({ queued: 0 })
-    // Not for anyone else.
-    const ada = await asUser(t, { signInMethod: 'passkey' })
-    expect(await refusal(ada.mutation(fn<'mutation'>('demo:seed'), {}))).toMatchObject({ code: 'forbidden' })
-  })
-
-  test('a seed job that stopped is drawn again by the next seed', async () => {
-    const root = await asUser(t, { role: 'admin', signInMethod: 'passkey', passkeyOnly: true })
-    // The model writes no caption: every seed job fails.
-    answers.captions = '\n  \n'
-    holdTheClock()
-    expect(await root.mutation(fn<'mutation'>('demo:seed'), {})).toEqual({ queued: 4 })
-    await drain()
-    expect((await t.query(fn<'query'>('demo:status'), {}) as { ideas: Array<{ ready: boolean }> }).ideas.some(idea => idea.ready)).toBe(false)
-    answers.captions = null
-    holdTheClock()
-    expect(await root.mutation(fn<'mutation'>('demo:seed'), {})).toEqual({ queued: 4 })
-    await drain()
-    expect((await t.query(fn<'query'>('demo:status'), {}) as { ideas: Array<{ ready: boolean }> }).ideas.every(idea => idea.ready)).toBe(true)
-  })
-
-  test('a seed job an administrator retries tells one story: the panels of its first run go', async () => {
-    const root = await asUser(t, { role: 'admin', signInMethod: 'passkey', passkeyOnly: true })
-    answers.captions = 'First\nSecond'
-    answers.refused = 'Second'
-    holdTheClock()
-    await root.mutation(fn<'mutation'>('demo:seed'), {})
-    await drain()
-    const row = () => t.run(async ctx => ctx.db.query('cannedStrips').first()) as unknown as Promise<{ jobId: string, ready: boolean, panels: Array<{ caption: string, imageId: string }> }>
-    const first = await row()
-    expect(first).toMatchObject({ ready: false, panels: [{ caption: 'First' }] })
-    answers.captions = 'Third\nFourth'
-    answers.refused = null
-    holdTheClock()
-    const again = await administrator({ passkeyOnly: true })
-    await again.mutation(fn<'mutation'>('jobs:retryJob'), { jobId: first.jobId })
-    await drain()
-    expect(await row()).toMatchObject({ jobId: first.jobId, ready: true, panels: [{ caption: 'Third' }, { caption: 'Fourth' }] })
-    expect(await stored(first.panels[0]!.imageId)).toBe(false)
-  })
-
   test('the day\'s spend limit turns pause_ai on', async () => {
     registerTesting()
     // Midday UTC, before the credits are bought: the limit is per UTC day.
@@ -1282,7 +1004,6 @@ describe('templates/panels/backend as the public demo', () => {
     // The day has cost the app far past Panels' limit already, recorded
     // without one, so nothing paused yet.
     await t.mutation(backend().costs.record, { owner: 'elsewhere', usage: { usd: 1000, input: 1, output: 1, cached: 0 } })
-    // An idea of one's own, from a passkey session, is drawn by the models.
     const first = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
     await ada.mutation(fn<'mutation'>('strips:generate'), { id: first })
     await drain()
@@ -1291,5 +1012,22 @@ describe('templates/panels/backend as the public demo', () => {
     // the next UTC day).
     expect(await strip(ada, first)).toMatchObject({ status: 'ready' })
     expect(await t.query(backend().testing.events, {})).toContainEqual(expect.objectContaining({ type: 'ai.spend_limit_reached', data: expect.objectContaining({ limit: 5 }) }))
+  })
+})
+
+const internalFn = <Kind extends 'query' | 'mutation'>(path: string) => makeFunctionReference<Kind>(path) as unknown as FunctionReference<Kind, 'internal'>
+
+describe('templates/panels/backend and who may sign up', () => {
+  test('starts open to everyone, and an administrator closes and opens it again', async () => {
+    const phase = () => t.query(fn<'query'>('backend:getAccessPhase'), {})
+    // Nothing is stored yet, as on a deployment from before the phases: the first one listed holds.
+    expect(await phase()).toEqual({ phase: 'public', phases: ['public', 'invite-only', 'early-access'] })
+    const root = await administrator()
+    for (const next of ['invite-only', 'early-access', 'public']) {
+      await root.mutation(fn<'mutation'>('backend:setAccessPhase'), { phase: next })
+      expect(await phase()).toMatchObject({ phase: next })
+    }
+    const ada = await asUser(t)
+    expect(await refusal(ada.mutation(fn<'mutation'>('backend:setAccessPhase'), { phase: 'invite-only' }))).toMatchObject({ code: 'forbidden' })
   })
 })

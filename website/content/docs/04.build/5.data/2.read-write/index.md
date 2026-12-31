@@ -3,9 +3,7 @@ title: Query and update data
 description: "Read live data in Vue with useQuery, write with useMutation, and show a change before the server answers. Also call actions, load long lists a page at a time, search, and show when the connection drops."
 kind: how-to
 capability: data
-demo: true
 api: /docs/reference/api/data
-playground: /playground/strips
 navigation:
   title: Query and update
   icon: i-pixelarticons-zap
@@ -42,9 +40,6 @@ const create = useMutation(api.strips.create)
 ```
 
 Add a strip, and the list shows it in every open tab. There is nothing to refetch. The functions are the ones from [Your data](/docs/build/data/your-data), and the composables are auto-imported.
-
-::demo-counter
-::
 
 ## Read with `useQuery`
 
@@ -293,9 +288,6 @@ It shows nothing while the connection is up. Otherwise it says one of these, wit
 - "You're offline.", at once.
 
 The `connection` [labels](/docs/build/ui/customize/labels#the-groups) change its words. For your own design, its slot gives you `status` and `pendingChanges`.
-
-::demo-connection
-::
 
 `useConnectionState()` has the raw state, such as `isWebSocketConnected`. Use it only in the browser, inside `<ClientOnly>`: on the server it would open a connection.
 

@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 /**
  * The playground's dev server as `pnpm try` starts it, under portless:
- * `nuxt dev` for the website on the port portless gives it, with the local
- * deployment's `.env.local`.
+ * `nuxt dev` for templates/panels on the port portless gives it, with the
+ * local deployment's `.env.local`, over the layer beside this file
+ * (scripts/try/layer): the review notes and the one-click sign-in, which the
+ * template itself never has.
  *
  * Portless knows the app's public origin only once it runs the app: with
  * `--tailscale` it is this machine's tailnet name on a port portless picks
@@ -14,7 +16,8 @@
  * sign-in reads its codes with what `signInEnv` gives.
  */
 import { spawn } from 'node:child_process'
-import { bin, convex, root, signInEnv, websiteDir } from './kit.mjs'
+import { join } from 'node:path'
+import { bin, convex, root, signInEnv, panelsDir } from './kit.mjs'
 
 const expected = process.argv[2]
 const served = process.env.PORTLESS_TAILSCALE_URL || process.env.PORTLESS_URL || expected
@@ -26,6 +29,6 @@ if (served && served !== expected) {
 }
 
 // fallow-ignore-next-line security-sinks -- the repository's own nuxt binary, no shell, fixed arguments; verified 2026-10-19
-const nuxt = spawn(bin('nuxt'), ['dev', websiteDir, '--dotenv', '.env.local'], { cwd: root, stdio: 'inherit', env: { ...process.env, ...(served ? { NUXT_TRY_KIT_ORIGIN: served, ...signInEnv(served) } : {}) } })
+const nuxt = spawn(bin('nuxt'), ['dev', panelsDir, '--dotenv', '.env.local', '--extends', join(root, 'scripts/try/layer')], { cwd: root, stdio: 'inherit', env: { ...process.env, ...(served ? { NUXT_TRY_KIT_ORIGIN: served, ...signInEnv(served) } : {}) } })
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => nuxt.kill(signal))
 nuxt.on('exit', (code, signal) => process.exit(code ?? (signal ? 130 : 1)))

@@ -4,7 +4,7 @@ import { soundingPart, type KeySound } from '~~/shared/key-sounds'
  * Every control on the site sounds as it goes down and as it comes back up. One
  * set of listeners on the document reads the part that was pressed
  * (shared/key-sounds.ts), so a component does nothing for it. Only a
- * reader's own press sounds: a demo that plays by itself is silent.
+ * reader's own press sounds: an instrument that plays by itself is silent.
  */
 export default defineNuxtPlugin(() => {
   const { on, load, play } = useKeySounds()
