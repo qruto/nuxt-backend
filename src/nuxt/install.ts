@@ -1,7 +1,9 @@
 import { getAddDependencyCommand, useTerminal, type NuxtTerminal } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
-import { relative, isAbsolute } from 'node:path'
+import { existsSync } from 'node:fs'
+import { isAbsolute, join, relative } from 'node:path'
 import { isCI } from 'std-env'
+import { backendFileName } from '../backend-file'
 import { execBinary, packageManagerOf } from '../cli/deploy/package-manager'
 import { packageDir } from '../dirs'
 import { runsConvexAuth } from '../convex-auth'
@@ -49,7 +51,8 @@ function defaultSurroundings(nuxt: Nuxt): InstallSurroundings {
  * Set the project up on install, at an interactive terminal under
  * `nuxt prepare` or `nuxt dev`. Anywhere else (a build, CI, a test run, an
  * agent without a terminal), or when the person cancels the question, it
- * writes nothing and names `init`, which does the same.
+ * writes nothing and names `init`, which does the same. An app that has its
+ * `backend.ts`, such as a fresh copy of the starter, is not told to set up.
  */
 export async function installProject(nuxt: Nuxt, given: Partial<InstallSurroundings> = {}): Promise<void> {
   // The apps inside this package's own repository (the website, the
@@ -63,7 +66,7 @@ export async function installProject(nuxt: Nuxt, given: Partial<InstallSurroundi
   const rootDir = nuxt.options.rootDir
   const init = `run \`${execBinary(packageManagerOf(rootDir), 'nuxt-backend init')}\` to write the backend files, .env.example and the agent files.`
   if (nuxt.options.test || !prepareOrDev || !surroundings.interactive) {
-    log(`nuxt-backend is installed. Its setup runs at an interactive terminal: ${init}`)
+    nameSetup(rootDir, init, log)
     return
   }
 
@@ -78,6 +81,11 @@ export async function installProject(nuxt: Nuxt, given: Partial<InstallSurroundi
   for (const { message } of started?.byHand ?? []) log(message)
   const installed = addedDependencies(setup) && await installAdded(rootDir, surroundings)
   log(formatNextSteps(setup, { installed, billing: started ? 'started' : sellable ? 'none' : undefined }))
+}
+
+/** Name the setup nobody is there to answer, unless the app has its `backend.ts`: `init` wrote it, or it came with a template. */
+function nameSetup(rootDir: string, init: string, log: InstallSurroundings['log']): void {
+  if (!existsSync(join(rootDir, backendFileName(rootDir)))) log(`nuxt-backend is installed. Its setup runs at an interactive terminal: ${init}`)
 }
 
 /** Install the dependencies setup added; whether it worked. */

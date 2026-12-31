@@ -149,7 +149,7 @@ describe('the types step', () => {
     expect((await types()).errors).toMatchObject([{ code: 'nuxt-missing', fix: 'npm install' }])
     install('nuxt')
     // The suite's own temp directory has no node_modules above it, or the app would find those.
-    if (!isInstalled(rootDir, 'typescript')) expect((await types()).errors).toMatchObject([{ code: 'type-checker-missing', fix: 'npm install -D typescript vue-tsc' }])
+    if (!isInstalled(rootDir, 'typescript')) expect((await types()).errors).toMatchObject([{ code: 'type-checker-missing', fix: 'npm install -D typescript@6 vue-tsc' }])
   })
 })
 

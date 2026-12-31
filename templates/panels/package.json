@@ -30,6 +30,8 @@
     "@vue/test-utils": "^2.5.0",
     "convex-test": "^0.0.76",
     "happy-dom": "^21.0.3",
-    "vitest": "^5.0.4"
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.4",
+    "vue-tsc": "^3.3.14"
   }
 }

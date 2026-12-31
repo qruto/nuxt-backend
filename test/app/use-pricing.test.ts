@@ -248,6 +248,15 @@ describe('usePricing without getPricing', () => {
     expect(pricing.currency.value).toBeUndefined()
     expect(warn.mock.calls.map(call => String(call[0]))).toContainEqual(expect.stringContaining('usePricing() needs `getPricing`'))
   })
+
+  it('says nothing is missing where the page switched it off', async () => {
+    diagnostics.enabled = true
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    backendWith({})
+    const pricing = await read({ api: {}, enabled: false })
+    expect(pricing.plans.value).toEqual([])
+    expect(warn).not.toHaveBeenCalled()
+  })
 })
 
 describe('usePricing: the address and the offer window', () => {

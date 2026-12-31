@@ -145,6 +145,16 @@ describe('the install step', () => {
     expect(existsSync(join(rootDir, 'backend'))).toBe(false)
   })
 
+  it('says nothing of a setup where the app has its backend file, as a fresh copy of the starter has', async () => {
+    writeFileSync(join(rootDir, 'convex.json'), '{ "functions": "server-functions/" }\n')
+    mkdirSync(join(rootDir, 'server-functions'))
+    writeFileSync(join(rootDir, 'server-functions/backend.ts'), '')
+    const { given, lines } = surroundings({ interactive: false })
+    await installProject(nuxtAt(), given)
+    expect(lines).toEqual([])
+    expect(readdirSync(rootDir).sort()).toEqual(['convex.json', 'package.json', 'server-functions'])
+  })
+
   it('does nothing inside the install a setup runs', async () => {
     vi.stubEnv('NUXT_BACKEND_SETUP', '1')
     const { given, lines } = surroundings()

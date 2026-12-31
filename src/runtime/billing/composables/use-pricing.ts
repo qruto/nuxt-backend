@@ -226,7 +226,8 @@ function useDetectedCurrency() {
 export function usePricing(options: UsePricingOptions = {}): UsePricingReturn & PromiseLike<UsePricingReturn> {
   const billing = useBackendNamespace<NonNullable<UsePricingOptions['api']>>('billing', 'usePricing', options.api)
   if (!billing?.getPricing) {
-    if (diagnostics.enabled) {
+    // Switched off (`enabled: false`), it reads nothing, so nothing is missing.
+    if (diagnostics.enabled && toValue(options.enabled) !== false) {
       console.warn(missingFunction('getPricing', 'usePricing()', 'billing').message)
     }
     return awaitable({

@@ -15,9 +15,11 @@ export default defineNuxtConfig({
   },
   // The public pages share one frame, app/layouts/site.vue. The blog is
   // written to files by `nuxt build`: its index names the posts to write.
+  // The sitemap lists a path that is written out here, so `/pricing`, which
+  // exists only while you sell something, ends in `/**`: its page lists it.
   routeRules: {
     '/': { appLayout: 'site' },
-    '/pricing': { appLayout: 'site' },
+    '/pricing/**': { appLayout: 'site' },
     '/legal/**': { appLayout: 'site' },
     '/blog': { prerender: true },
     '/blog/**': { appLayout: 'site' },

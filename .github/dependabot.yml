@@ -107,6 +107,9 @@ updates:
       - dependency-name: nuxt-backend
       - dependency-name: '@convex-dev/*'
       - dependency-name: nuxt-convex-module
+      # vue-tsc 3 does not run on TypeScript 7, as in the package above.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
     groups:
       templates:
         patterns: ['*']

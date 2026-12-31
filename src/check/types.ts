@@ -69,6 +69,9 @@ async function blindSpot(rootDir: string): Promise<Failure | null> {
 /** The dev dependencies `nuxt typecheck` needs that the app lacks. None when it uses Golar, Nuxt's other checker. */
 const missingCheckers = (rootDir: string): string[] => isInstalled(rootDir, 'golar') ? [] : ['typescript', 'vue-tsc'].filter(name => !isInstalled(rootDir, name))
 
+/** What to install for each. `vue-tsc` 3 loads a file of TypeScript's that TypeScript 7, npm's `latest`, no longer has. */
+const CHECKER_SPECS: Record<string, string> = { 'typescript': 'typescript@6', 'vue-tsc': 'vue-tsc' }
+
 const INSTALL_DEV = { npm: 'npm install -D', pnpm: 'pnpm add -D', yarn: 'yarn add -D', bun: 'bun add -d' } as const
 
 /** What `nuxt typecheck` itself reported. */
@@ -76,7 +79,7 @@ async function checkerFailures(rootDir: string): Promise<Failure[]> {
   const cli = projectBin(rootDir, 'nuxt', ['nuxt', 'nuxi'])
   if (!cli) return [{ code: 'nuxt-missing', message: 'Nuxt is not installed in this project, so no type was checked.', fix: `${packageManagerOf(rootDir)} install` }]
   const missing = missingCheckers(rootDir)
-  if (missing.length > 0) return [{ code: 'type-checker-missing', message: `${missing.join(' and ')} ${missing.length === 1 ? 'is' : 'are'} not installed, and \`nuxt typecheck\` needs ${missing.length === 1 ? 'it' : 'them'}: no type was checked.`, fix: `${INSTALL_DEV[packageManagerOf(rootDir)]} ${missing.join(' ')}` }]
+  if (missing.length > 0) return [{ code: 'type-checker-missing', message: `${missing.join(' and ')} ${missing.length === 1 ? 'is' : 'are'} not installed, and \`nuxt typecheck\` needs ${missing.length === 1 ? 'it' : 'them'}: no type was checked.`, fix: `${INSTALL_DEV[packageManagerOf(rootDir)]} ${missing.map(name => CHECKER_SPECS[name]).join(' ')}` }]
   const { ok, timedOut, output } = await runProjectBin(rootDir, cli, ['typecheck'], { timeout: STEP_TIMEOUT })
   if (ok) return []
   if (timedOut) return [{ code: 'type-check-failed', message: `\`nuxt typecheck\` did not end within ${STEP_TIMEOUT / 60_000} minutes.` }]
