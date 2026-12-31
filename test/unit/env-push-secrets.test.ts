@@ -155,7 +155,7 @@ describe('a failing convex env set', () => {
 
   it('nuxt-backend dev logs the failure, never the value', async () => {
     const lines: string[] = []
-    await runDev(rootDir, [], { convex: async () => 0, envPush: () => runEnvPush(rootDir, {}), log: line => lines.push(line) })
+    await runDev(rootDir, [], { convex: async () => 0, envPush: () => runEnvPush(rootDir, {}), reaches: async () => true, log: line => lines.push(line) })
 
     expect(lines).toContain('env push: BILLING_ACCESS_TOKEN failed — convex env set exited with code 1: Error: the deployment refused the write')
     expectNowhere(secrets(), lines)

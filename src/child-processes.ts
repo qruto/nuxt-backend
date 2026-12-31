@@ -73,6 +73,18 @@ export function endWithProcess<T extends ChildProcess>(child: T): T {
   return child
 }
 
+/** Whether something still runs in the group `child` led (see {@link OWN_GROUP}). Always false on Windows, which has no groups. */
+function groupRuns(child: ChildProcess): boolean {
+  if (child.pid === undefined || process.platform === 'win32') return false
+  try {
+    return process.kill(-child.pid, 0)
+  }
+  catch (error) {
+    // Any other error says that it cannot be signalled, not that it is gone.
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH'
+  }
+}
+
 /** How long a child has to end after SIGTERM. */
 const STOP_GRACE = 5_000
 
@@ -80,7 +92,8 @@ const STOP_GRACE = 5_000
  * Stop `child` and what it started in its group: SIGTERM, then SIGKILL when
  * it has not closed within `grace` milliseconds. A process may listen to SIGTERM and stay, as the Convex CLI
  * does in a Vercel build. Its output is let go of too, so a process of its
- * own that still holds it cannot keep `close` from coming.
+ * own that still holds it cannot keep `close` from coming. What outlives the
+ * child in its group gets the SIGKILL too.
  */
 export function stopChild(child: ChildProcess, grace = STOP_GRACE): void {
   signalAll(child, 'SIGTERM')
@@ -89,5 +102,7 @@ export function stopChild(child: ChildProcess, grace = STOP_GRACE): void {
     child.stdout?.destroy()
     child.stderr?.destroy()
   }, grace)
-  child.once('close', () => clearTimeout(timer))
+  child.once('close', () => {
+    if (!groupRuns(child)) clearTimeout(timer)
+  })
 }

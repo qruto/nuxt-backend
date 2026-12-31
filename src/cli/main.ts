@@ -15,6 +15,7 @@ export const main = defineCommand({
     init: () => import('./init').then(module => module.init),
     add: () => import('./add').then(module => module.add),
     dev: () => import('./dev').then(module => module.dev),
+    check: () => import('./check').then(module => module.check),
     doctor: () => import('./doctor').then(module => module.doctor),
     env: () => import('./env').then(module => module.env),
     billing: () => import('./billing/command').then(module => module.billing),

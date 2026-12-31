@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { endWithProcess, stopChild } from '../../src/child-processes'
+import { endWithProcess, OWN_GROUP, stopChild } from '../../src/child-processes'
 import { type ConvexCliError, runConvex } from '#hub/convex-cli'
 
 // A child the package starts ends with it. Convex CLI runs outlived the
@@ -155,6 +155,18 @@ describe('stopChild', () => {
     // Windows has no signals: the child is ended with its tree, by none.
     expect(await closed(child)).toBe(process.platform === 'win32' ? null : 'SIGTERM')
     expect(Date.now() - from).toBeLessThan(4_000)
+  })
+
+  it.skipIf(process.platform === 'win32')('ends what the child started in its group too, when that ignores SIGTERM and the child does not', async () => {
+    const child = spawn(process.execPath, ['-e', `
+      require('node:child_process').spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); require('node:fs').writeFileSync(process.argv[1], String(process.pid)); setTimeout(() => {}, 30_000)", ${JSON.stringify(pidFile)}], { stdio: 'ignore' })
+      setTimeout(() => {}, 30_000)
+    `], { stdio: 'ignore', ...OWN_GROUP })
+    started.push(child)
+    await vi.waitFor(() => expect(existsSync(pidFile) && cliPid() > 0).toBe(true), { timeout: 10_000 })
+    stopChild(child, 300)
+    expect(await closed(child)).toBe('SIGTERM')
+    await vi.waitFor(() => expect(alive(cliPid())).toBe(false), { timeout: 5_000 })
   })
 
   it.skipIf(process.platform === 'win32')('ends one that ignores SIGTERM, even while a process of its own holds its output', async () => {

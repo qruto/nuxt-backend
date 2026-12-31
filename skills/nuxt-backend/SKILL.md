@@ -77,7 +77,7 @@ Common guesses that don't exist here; write the name after the arrow. Older name
 - **Composables:** `useUser()` → `useAuth().user`; `useSession()` → `useAuth()` (`useSessions()` lists devices); `useSignIn()` → `useLoginFlow()`; `useLogout()` → `useAuth().signOut`; `useOrganization()` → `useWorkspace()`; `useWorkspaces()` → `useWorkspace().workspaces`; `useMembers()` → `useWorkspace().members`; `useInvitations()` → `useWorkspace().invitations`; `useSubscription()` → `useBilling().subscription`; `useCheckout()` → `useBilling().checkout`; `usePlans()` → `usePricing().plans`; `useCreditBalance()` → `useCredits().balance`; `useEntitlements()` → `useFeatures()`; `useBackendError()` → `getBackendError(error)`.
 - **Components:** `<SignIn>` → `<AuthForm>`; `<LoginForm>` → `<AuthForm>`; `<PricingPlans>` → `<PricingTable>`; `<CheckoutButton>` → `<BillingCheckoutLink>`; `<CustomerPortalButton>` → `<BillingPortalLink>`; `<AuthGuard>` → `<Gate>` (a page: `definePageMeta({ auth: true })`); `<Paywall>` → `<Gate>` (with `feature`); `<UserProfile>` → `<ProfileSettings>`.
 - **Env:** `BETTER_AUTH_SECRET` → `AUTH_SECRET`; `BETTER_AUTH_URL` → `SITE_URL`; `RESEND_API_KEY` → `EMAIL_API_KEY`; `RESEND_WEBHOOK_SECRET` → `EMAIL_WEBHOOK_SECRET`; `POLAR_ACCESS_TOKEN` → `BILLING_ACCESS_TOKEN`; `POLAR_WEBHOOK_SECRET` → `BILLING_WEBHOOK_SECRET`; `POLAR_SERVER` → `BACKEND_ENVIRONMENT` (sandbox everywhere but production).
-- **Commands (`npx nuxt-backend …`):** `setup` → `init`; `check` → `doctor`; `sync` → `billing sync`.
+- **Commands (`npx nuxt-backend …`):** `setup` → `init`; `sync` → `billing sync`.
 - **Imports:** `nuxt-backend/better-auth` → `nuxt-backend/auth`; `nuxt-backend/polar` → `nuxt-backend/billing`; `nuxt-backend/resend` → `nuxt-backend/email`; `nuxt-backend/convex` → `nuxt-backend/convex.config`.
 <!-- /generated:wrong-names -->
 
@@ -88,11 +88,12 @@ Common guesses that don't exist here; write the name after the arrow. Older name
 | `npx nuxt-backend init` | Writes `backend/`, `convex.json`, `.env.example` and the agent files (`AGENTS.md`, `.mcp.json`, these skills in `.agents/skills/`), and adds the module to `nuxt.config`. `--agents`: only the agent files, after an upgrade |
 | `npx nuxt-backend add <capability>` | Turns a capability on: config, env names and files. Exits `3` and names the secret it waits on |
 | `npx nuxt-backend dev` | The `dev` script: creates a dev deployment on first run, pushes its env, runs Convex and Nuxt together. `--anonymous`: an account-free local deployment |
+| `npx nuxt-backend check` | Run it after a change, before you call it done: `nuxt typecheck`, the Vitest tests and `doctor`'s failures in one run. `unchecked` and the errors say what it could not check. `--only types,tests,setup` |
 | `npx nuxt-backend doctor` | Each capability as live, test, missing or failing, then checks env, codegen, routes, the function contract, webhooks, the catalog and agent files. `--fix` repairs what it can, `--prod` checks production, `--only <capability>` one capability |
 | `npx nuxt-backend env push` | Syncs `.env` and `.env.local` to the deployment |
 | `npx nuxt-backend billing sync` | Turns `backend/billing.catalog.ts` into products and `backend/billing.generated.ts` |
 | `npx nuxt-backend email inbox [address]` | Prints the codes a dev deployment sent to a test address |
-| `npx nuxt-backend mcp` | The MCP server `.mcp.json` runs: doctor, capabilities, upgrade plan, billing check, dev inbox, docs; writes plan first |
+| `npx nuxt-backend mcp` | The MCP server `.mcp.json` runs: check, doctor, capabilities, upgrade plan, billing check, dev inbox, docs; writes plan first |
 
 No command prompts you. `--json` prints one envelope, `{ ok, data, errors, next }`, on failure too
 (progress on stderr). Exit codes: `1` failed, `2` refused, `3` a person must act (`errors[].fix`),

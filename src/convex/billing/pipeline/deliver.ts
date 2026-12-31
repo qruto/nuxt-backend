@@ -93,6 +93,8 @@ class Planner {
   readonly stood = new Map<string, DeliveredOutcome>()
   /** The subscriptions the provider was asked for in this call. */
   private readonly asked: Set<string>
+  /** The orders read from the provider in this call. */
+  private readonly readOrders: Set<string>
   /** The objects whose read failed for good: never asked for again (`UnreadableEvent.kind`). */
   private readonly lost: Set<string>
   private readonly store: DeliveryStore
@@ -106,6 +108,7 @@ class Planner {
     this.free = free
     this.draft = new Draft(store)
     this.asked = new Set(reads.flatMap(event => event.type === 'subscription.updated' ? [event.subscription.id] : []))
+    this.readOrders = new Set(reads.flatMap(event => event.type === 'order.paid' ? [event.order.id] : []))
     this.lost = new Set(unreadable.flatMap(event => event.kind && event.objectId ? [`${event.kind}:${event.objectId}`] : []))
   }
 
@@ -165,10 +168,18 @@ class Planner {
     return row?.entityId ?? (entityId === null ? await this.store.credited(order.id, await this.draft.linked(order.customerId)) : null)
   }
 
+  /**
+   * A refund or a dispute. One in another currency than its order can't be
+   * measured against it, so the order is read first: up to 0.8.0 a Creem order
+   * paid in the buyer's currency was stored in the product's. Read once: if
+   * the two still differ, they are compared as they are.
+   */
   private async refunded(incoming: IncomingRefund): Promise<DeliveredOutcome> {
     const stored = await this.draft.get('refunds', incoming.refund.id)
     const orderId = incoming.refund.orderId ?? stored?.orderId
     const order = orderId ? await this.draft.get('orders', orderId) : null
+    const foreign = order !== null && order.currency !== incoming.refund.currency && !this.readOrders.has(order.orderId)
+    if (foreign && this.ask({ kind: 'order', id: order.orderId }) === 'refetch') return 'refetch'
     const applied = applyRefund(order, stored, incoming)
     if (order && applied.order) this.draft.orders.set(order.orderId, { ...order, ...applied.order })
     return this.settle(this.draft.refunds, incoming.refund.id, stored, applied)

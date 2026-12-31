@@ -57,7 +57,7 @@ function codegenFinding(rootDir: string): PreflightFinding {
   const hasGenerated = existsSync(join(rootDir, functionsDir, '_generated'))
   return hasGenerated
     ? finding('convex-codegen', 'pass', `${functionsDir}/_generated present.`)
-    : finding('convex-codegen', 'warn', `${functionsDir}/_generated missing — Convex features no-op until codegen runs.`, 'Run: npx convex dev')
+    : finding('convex-codegen', 'warn', `${functionsDir}/_generated missing — Convex features no-op until codegen runs.`, 'Run: npx nuxt-backend dev')
 }
 
 /**
@@ -107,7 +107,7 @@ export function deploymentEnvFindings(rootDir: string, deployed: string[] | null
   // A sandbox production publishes the dev inbox's reader on purpose (the star of backend.ts exports it): unset, its demo reads no code.
   const sandboxInbox = prod && posture?.environment === 'sandbox'
   if (!deployed) {
-    return [finding('deployment-env', 'warn', 'Could not read the deployment env (no deployment configured, or `npx convex env list` failed).', 'Run `npx convex dev` once to provision, then re-run doctor.')]
+    return [finding('deployment-env', 'warn', 'Could not read the deployment env (no deployment configured, or `npx convex env list` failed).', 'Run `npx nuxt-backend dev` once to set one up, then re-run doctor.')]
   }
   return [
     ...REQUIRED_DEPLOYMENT_ENV.map(name => requiredDeploymentEnvFinding(name, deployed.includes(name), prod)),

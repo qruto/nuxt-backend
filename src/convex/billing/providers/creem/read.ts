@@ -201,6 +201,20 @@ export function creemOrder(value: unknown, of: unknown = null): ProviderOrder | 
 }
 
 /**
+ * What the buyer of a one-time checkout was charged. Paid in another
+ * currency than the product's price, Creem's order holds the charge in its
+ * `fx_*` fields, and its other amounts in the product's currency (since
+ * 2026-12-16). The transaction and its refunds are in the buyer's, so the
+ * package's order is too: a refund is measured against it.
+ */
+function chargeOf(order: Raw): { amount: number | null, taxAmount: number | null, currency: string | null } {
+  const currency = str(order.fx_currency)
+  const amount = num(order.fx_amount_paid) ?? num(order.fx_amount_due)
+  if (currency && amount !== null) return { amount, taxAmount: num(order.fx_tax_amount), currency: currency.toLowerCase() }
+  return { amount: num(order.amount_paid) ?? num(order.amount_due), taxAmount: num(order.tax_amount), currency: str(order.currency)?.toLowerCase() ?? null }
+}
+
+/**
  * The order of a one-time checkout, under its transaction's id: the id a
  * refund names and `listOrders` answers. Creem's order carries its own
  * times; `updated_at` is when its payment landed (`created_at` is when the
@@ -210,10 +224,10 @@ function checkoutOrder(checkout: Raw): ProviderOrder | null {
   const order = raw(checkout.order)
   const id = idOf(order?.transaction)
   const customerId = idOf(checkout.customer) ?? idOf(order?.customer)
-  const amount = num(order?.amount_paid) ?? num(order?.amount_due)
-  const currency = str(order?.currency)
   const updatedAt = creemTime(order?.updated_at) ?? creemTime(order?.created_at)
-  if (order?.status !== 'paid' || !id || !customerId || amount === null || !currency || updatedAt === null) return null
+  if (order?.status !== 'paid' || !id || !customerId || updatedAt === null) return null
+  const { amount, taxAmount, currency } = chargeOf(order)
+  if (amount === null || !currency) return null
   return {
     id,
     customerId,
@@ -223,8 +237,8 @@ function checkoutOrder(checkout: Raw): ProviderOrder | null {
     checkoutId: str(checkout.id),
     reason: 'purchase',
     amount,
-    taxAmount: num(order.tax_amount),
-    currency: currency.toLowerCase(),
+    taxAmount,
+    currency,
     invoiceNumber: null,
     periodStart: null,
     periodEnd: null,

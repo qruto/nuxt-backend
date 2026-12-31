@@ -28,7 +28,9 @@ Find what you changed in the first column:
 | Anything, before you merge it | [All of them in CI](/docs/test/ci) | The same two keys, for the browser tests |
 | The busiest paths, before launch | [k6](/docs/test/e2e#load-test-before-launch) | A Convex project for the test |
 
-Two commands check what is not code: [`doctor`](/docs/test/doctor) finds what is missing or set wrong, and [`analyze`](/docs/test/doctor#see-what-is-inside-your-bundles) shows what is in your bundles.
+One command runs the type check, your Vitest tests and the setup checks together, and says what it could not check: [`npx nuxt-backend check`](/docs/reference/cli#check). Run it before you call a change done.
+
+Two more check what is not code: [`doctor`](/docs/test/doctor) finds what is missing or set wrong, and [`analyze`](/docs/test/doctor#see-what-is-inside-your-bundles) shows what is in your bundles.
 
 ## One Vitest config for both
 

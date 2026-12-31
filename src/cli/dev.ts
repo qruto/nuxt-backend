@@ -26,6 +26,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { spawnConvex } from '../convex-cli'
+import { noDeploymentMessage, reachesHost } from '../convex-hosts'
 import { configuredDeployment, isEnvProvisioned, markEnvProvisioned, runEnvPush, selectedDeployment, type EnvPushRunResult, type SelectedDeployment } from '../env-push'
 import { finding, type PreflightFinding } from '../diagnostics/findings'
 import { keepManagedFiles, scaffoldBackendFiles, watchManagedFiles } from '../scaffold'
@@ -40,6 +41,8 @@ export interface DevSteps {
   convex: (args: string[], env: NodeJS.ProcessEnv) => Promise<number>
   /** The `env push` engine against the configured deployment. */
   envPush: () => Promise<EnvPushRunResult | null>
+  /** Whether this machine reaches a host, asked when no deployment could be set up. */
+  reaches: (host: string) => Promise<boolean>
   log: (line: string) => void
 }
 
@@ -247,7 +250,7 @@ export async function runDev(rootDir: string, nuxtArgs: readonly string[], steps
   const deployment = await attachDeployment(rootDir, selected, env, steps, anonymous)
   if (deployment === INTERRUPTED) return INTERRUPTED
   if (!deployment) {
-    steps.log('No deployment is configured, so there is nothing to start against. Run `npx convex dev` once to set one up, then run this again.')
+    steps.log(await noDeploymentMessage(env.CONVEX_AGENT_MODE === 'anonymous', steps.reaches))
     return 1
   }
   await provisionEnv(rootDir, deployment, steps)
@@ -286,6 +289,7 @@ export const dev = withContract('dev', {
     process.exitCode = await runDev(rootDir, nuxtArgs, {
       convex: (args, env) => spawnConvex(rootDir, args, { env }),
       envPush: () => runEnvPush(rootDir, { ...(devSiteUrl(nuxtArgs) ? { devSiteUrl: devSiteUrl(nuxtArgs) } : {}) }),
+      reaches: host => reachesHost(rootDir, host),
       log,
     }, { anonymous })
   },
