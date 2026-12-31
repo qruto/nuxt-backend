@@ -1,7 +1,6 @@
 import { type ApiLock, lockDifference, lockLocation, lockOf, packagedFunctions, readLock, sameLock, writeLock } from '../api-lock'
 import { backendFileOf } from '../backend-file'
 import { configFileLocation, configPartsOf, syncConfigFile } from '../config-file'
-import { fixConvexConfig } from '../convex-config'
 import { type AppConfig, appConfigLoader } from '../diagnostics/context'
 import { scaffoldBackendFiles } from '../scaffold'
 import { adoptBackendDevScript } from './dev'
@@ -19,8 +18,7 @@ export interface ProjectRepairs {
  * `doctor --fix`'s file repairs, everything it does before it pushes env:
  * restore the files of the functions directory the project lacks (an
  * existing `backend.ts` is never overwritten), rewrite a managed file that
- * holds another version's text, add the mounts an own `convex.config.ts`
- * lacks, write `config.generated.ts` from nuxt.config and app.config when it
+ * holds another version's text, write `config.generated.ts` from nuxt.config and app.config when it
  * says something else (what the module does on its next start; left as it is
  * in a folder with no nuxt.config), bring `api.lock.json` to what the
  * installed package deploys, and replace a `dev` script that stalls on a new
@@ -41,12 +39,10 @@ export async function repairProjectFiles(rootDir: string, print: (line: string) 
 
 /**
  * The functions directory's half of the repairs: write what the scaffold
- * lacks, add the mounts, sync the generated config, and rewrite the lock
- * last. Resolves with the files it wrote.
+ * lacks, sync the generated config, and rewrite the lock last. Resolves with the files it wrote.
  */
 async function repairBackendFiles(rootDir: string, config: AppConfig | null, print: (line: string) => void, changed: (line: string) => void): Promise<string[]> {
   const written = scaffoldBackendFiles(rootDir, { log: print })
-  for (const change of await fixConvexConfig(rootDir)) changed(change)
   const parts = await configPartsOf(config as Parameters<typeof configPartsOf>[0])
   if (parts && syncConfigFile(rootDir, parts) === 'written') changed(`${configFileLocation(rootDir).name} → the paths nuxt.config declares, and the brand and labels of app.config`)
   await rewriteLock(rootDir, changed)

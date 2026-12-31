@@ -18,7 +18,7 @@ import type { RunWriteCtx } from './types/base.js'
 // The grant is the credit ledger's, keyed `welcome:<entityId>`, and the
 // ledger takes a key once: a retried grant, or a second start that raced the
 // first, gives nothing more. No billing provider is asked, so an app with
-// none connected grants them too. It runs on the free plan's workpool, apart
+// none connected grants them too. It runs on the free plan's queue, apart
 // from the start, so one that fails is retried alone.
 
 /**
@@ -43,7 +43,7 @@ export function welcomeKey(entityId: string): string {
   return `welcome:${entityId}`
 }
 
-/** The welcome credits of one billing instance: claimed per person, queued after the first start, granted on the workpool. */
+/** The welcome credits of one billing instance: claimed per person, queued after the first start, granted on its queue. */
 export function createWelcomeCredits(
   { catalogIds, entityDeleting, cache }: Pick<BillingContext, 'catalogIds' | 'entityDeleting' | 'cache'>,
   { refund }: Pick<BillingCredits, 'refund'>,
@@ -77,7 +77,7 @@ export function createWelcomeCredits(
   /**
    * Grant an entity's welcome credits on the ledger, which writes the
    * balance with the grant: nothing is left to read back. One that fails
-   * throws, for the workpool to retry.
+   * throws, for the queue to retry.
    */
   const run = async (ctx: RunWriteCtx, entityId: string): Promise<WelcomeGrant> => {
     if (!grant) return 'none'

@@ -48,7 +48,7 @@ export const CAPABILITIES = {
   jobs: {
     title: 'Jobs',
     purpose: 'Scheduled jobs, durable workflows, queued work, cached action results, migrations and the backend\'s own hourly maintenance.',
-    providers: [{ name: 'Convex', gives: 'the scheduler, and the crons, workflow, workpool, action cache and migrations components' }],
+    providers: [{ name: 'Convex', gives: 'the scheduler, and the crons and workflow components' }],
     development: 'the dev deployment\'s scheduler',
     env: [],
     findings: [],

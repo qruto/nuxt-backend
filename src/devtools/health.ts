@@ -1,4 +1,4 @@
-import { readConvexConfigDrift } from '../convex-config'
+import { readConvexConfig } from '../convex-config'
 import { runConvex } from '../convex-cli'
 import type { DevtoolsBackendHealth, DevtoolsMaintenanceTask } from './rpc-types'
 import { panelRefusal } from './target'
@@ -21,15 +21,14 @@ async function readMaintenance(rootDir: string): Promise<DevtoolsBackendHealth['
 }
 
 /**
- * The panel's Overview health: every component the scaffold or the app
- * mounts and whether it is mounted, and the backend component's
- * maintenance.
+ * The panel's Overview health: every component the backend needs or the
+ * app mounts, and the backend component's maintenance.
  */
 export async function readBackendHealth(rootDir: string, now: () => number = Date.now): Promise<DevtoolsBackendHealth> {
-  const [drift, maintenance] = await Promise.all([readConvexConfigDrift(rootDir), readMaintenance(rootDir)])
+  const [{ mounts }, maintenance] = await Promise.all([readConvexConfig(rootDir), readMaintenance(rootDir)])
   return {
     readAt: now(),
-    mounts: drift.mounts,
+    mounts,
     maintenance,
   }
 }

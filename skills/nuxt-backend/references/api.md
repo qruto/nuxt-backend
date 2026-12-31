@@ -498,7 +498,7 @@ Types: `AuthConfigOptions`.
 
 | Export | What it is |
 |---|---|
-| `backendTest()` | Your app under test: a fresh convex-test instance per call, with the `backend` component and every component the scaffolded `convex.config.ts` mounts (the action cache, aggregate, migrations, the billing provider, the rate limiter, workflows and the workpool) registered under the names it mounts them by, and the Agent and RAG components (`agent`, `rag`) when the app installs them. |
+| `backendTest()` | Your app under test: a fresh convex-test instance per call, with the `backend` component mounted, and the Agent and RAG components (`agent`, `rag`) when the app installs them. |
 | `upload()` | Send a file into the `backend` component's storage, claimed by nobody, as the browser leaves it after posting to an upload URL, and return its storage id. |
 | `fileExists()` | Whether a file is in the `backend` component's storage, by its storage id: what a test of a deletion, a sweep or an erasure checks. |
 | `stubStorage()` | Answer `fetch` for the files your functions stored, with their bytes and type, as the deployment's storage would: a model handed a photo by URL, or a signed URL's route reading the file, gets the real file under test. |
@@ -835,7 +835,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `api-overrides` | data | Replaced functions |
 | `api-exports` | data | Unchecked exports |
 | `dev-script` | data | Dev script |
-| `convex-config` | data | Mounts and routes |
+| `convex-config` | data | Component mounts |
 | `function-contract` | data | Function contract |
 | `agent-files` | data | Agent files |
 | `env-example` | data | .env.example |
@@ -899,7 +899,6 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `deployment-push-private-key` | notifications | Deployment PUSH_PRIVATE_KEY |
 | `installable` | notifications | Installable app |
 | `ai-stream-route` | ai | AI stream route |
-| `ai-components` | ai | Chat and knowledge components |
 | `ai-spend-limit` | ai | AI spend limit on a sandbox |
 | `ai-gateway-budget` | ai | AI gateway budget |
 | `ai-moderation-images` | ai | Image checks and the safety classifier |

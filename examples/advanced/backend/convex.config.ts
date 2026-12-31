@@ -2,9 +2,6 @@ import { defineApp } from 'convex/server'
 import { env, forwardEnv } from 'nuxt-backend/app'
 import { v } from 'convex/values'
 import backend from 'nuxt-backend/convex.config'
-import rateLimiter from '@convex-dev/rate-limiter/convex.config'
-import workflow from '@convex-dev/workflow/convex.config'
-import workpool from '@convex-dev/workpool/convex.config'
 
 // The package's file without its managed line, so the file is this app's.
 // Convex finds components by the imports here, so each one is a direct
@@ -19,8 +16,5 @@ const app = defineApp({
 })
 
 app.use(backend, { env: forwardEnv(app.env) })
-app.use(rateLimiter)
-app.use(workflow)
-app.use(workpool)
 
 export default app

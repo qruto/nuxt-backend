@@ -132,11 +132,9 @@ export interface EmailComponents {
      * has it; without it, every email is written in the default locale.
      */
     adapter?: { findOne: unknown }
+    /** The workflow component's functions, which the email sequences run on. */
+    workflow?: { workflow: unknown }
   }
-  /** The rate limiter component, when the app mounts one: the contact form and inbound mail spend its limits. */
-  rateLimiter?: unknown
-  /** The workflow component, which the email sequences run on. */
-  workflow?: { workflow?: unknown }
 }
 
 /**
@@ -1126,7 +1124,7 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
     },
   })
 
-  const sequences = createSequences({ refs: { runs: components.workflow?.workflow, noteSequence: components.backend.email.noteSequence, sequences: components.backend.email.sequences } as SequenceRefs, fn, send })
+  const sequences = createSequences({ refs: { runs: components.backend.workflow?.workflow, noteSequence: components.backend.email.noteSequence, sequences: components.backend.email.sequences } as SequenceRefs, fn, send })
 
   return {
     api: {

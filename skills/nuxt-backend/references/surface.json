@@ -1124,7 +1124,6 @@
     "deployment-push-private-key": "notifications",
     "installable": "notifications",
     "ai-stream-route": "ai",
-    "ai-components": "ai",
     "ai-spend-limit": "ai",
     "ai-gateway-budget": "ai",
     "ai-moderation-images": "ai",
