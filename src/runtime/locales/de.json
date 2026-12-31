@@ -287,6 +287,12 @@
       "perCredit": "{price} pro {unit}",
       "lessPerCredit": "{percent} % günstiger pro {unit}",
       "bestValue": "Bestes Angebot",
+      "oneTime": "Einmalzahlung",
+      "includesPlan": "Alles aus {plan}, ohne Verlängerung",
+      "endsSubscription": "Ihr Abo endet mit dem bezahlten Zeitraum.",
+      "buy": "Kaufen",
+      "signInToBuy": "Zum Kaufen anmelden",
+      "owned": "Dauerhaft Ihres",
       "promotion": {
         "once": "{off} Rabatt auf die erste Zahlung, danach {price}",
         "months": "{off} Rabatt für {count} Monat, danach {price} | {off} Rabatt für {count} Monate, danach {price}",
@@ -458,6 +464,9 @@
       "keepPlan": "Tarif behalten",
       "keeping": "Tarif wird behalten…",
       "kept": "Der Tarif verlängert sich wieder.",
+      "owned": "Dauerhaft Ihres",
+      "ownedSince": "seit {date}",
+      "subscriptionEnds": "Ihr Abo endet am {date}",
       "gifted": "Geschenkt",
       "giftedUntil": "geschenkt bis {date}",
       "keepGiftedPlan": "Diesen Tarif behalten",
@@ -1625,7 +1634,9 @@
     "upgrade": {
       "message": "Ihr Tarif enthält das nicht.",
       "availableOn": "Verfügbar in {plans}.",
+      "availableOnce": "Mit einer Zahlung dauerhaft freigeschaltet: {packs}.",
       "upgrade": "Upgrade auf {plan}",
+      "buy": "{pack} kaufen",
       "seePlans": "Tarife ansehen",
       "askManager": "Bitten Sie den Inhaber oder einen Admin des Workspaces um ein Upgrade.",
       "dismiss": "Nicht jetzt"
@@ -1679,6 +1690,8 @@
       "confirmText": "Ihr Tarif endet jetzt. Wir senden Ihnen eine Bestätigung per E-Mail und erstatten den fälligen Betrag.",
       "confirmPack": "Sie haben {unused} von {total} Credits nicht genutzt. Sie verlassen jetzt Ihr Guthaben, und {amount} gehen an Ihre ursprüngliche Zahlungsmethode zurück. Wir senden Ihnen eine Bestätigung per E-Mail.",
       "confirmPackOpen": "Ihre ungenutzten Credits verlassen jetzt Ihr Guthaben. Wir senden Ihnen eine Bestätigung per E-Mail und erstatten den fälligen Betrag innerhalb von 14 Tagen.",
+      "confirmLifetime": "Was Sie gekauft haben, endet jetzt, und {amount} gehen an Ihre ursprüngliche Zahlungsmethode zurück. Wir senden Ihnen eine Bestätigung per E-Mail.",
+      "confirmLifetimeOpen": "Was Sie gekauft haben, endet jetzt. Wir senden Ihnen eine Bestätigung per E-Mail und erstatten den fälligen Betrag innerhalb von 14 Tagen.",
       "confirm": "Widerruf bestätigen",
       "confirming": "Wird widerrufen…",
       "back": "Zurück",
@@ -1763,6 +1776,7 @@
       "kind": "Was verschenken",
       "kinds": {
         "pack": "Credits",
+        "lifetime": "Einen Einmalkauf",
         "pass": "Einen Tarif"
       },
       "packChoice": "Welches Paket",
@@ -1827,6 +1841,7 @@
       "claim": "Geschenk empfangen",
       "claiming": "Wird empfangen…",
       "claimed": "Geschenk empfangen. Die {unit} kommen gleich an.",
+      "claimedLifetime": "Geschenk empfangen. Es gehört dauerhaft Ihnen.",
       "claimedPass": "Geschenk empfangen. Ihr Tarif beginnt jetzt.",
       "claimFailed": "Das Geschenk konnte nicht empfangen werden. Versuchen Sie es erneut."
     },
@@ -2893,6 +2908,7 @@
       "forbidden_under_age": "Wir können kein Konto für Sie erstellen.",
       "forbidden_email_unverified": "Bestätigen Sie zuerst Ihre E-Mail-Adresse: Melden Sie sich mit einem Code an, den wir Ihnen dorthin senden.",
       "forbidden_sole_owner": "Sie sind der einzige Inhaber eines Workspaces, dem noch andere angehören. Machen Sie zuerst ein anderes Mitglied zum Inhaber.",
+      "forbidden_already_owned": "Das gehört Ihnen bereits. Sie haben einmal dafür bezahlt, und es endet nicht.",
       "forbidden_paid_subscription": "Dieser Workspace hat einen kostenpflichtigen Tarif. Kündigen Sie ihn, bevor Sie den Workspace löschen.",
       "forbidden_cannot_share": "Sie können das nicht teilen.",
       "reauthentication_required": "Bestätigen Sie Ihre Identität, um fortzufahren: Dafür ist eine aktuelle Anmeldung nötig.",
@@ -2944,7 +2960,7 @@
       "invalid_input_discount_active": "Dieser Tarif lässt sich nicht wechseln, solange ein Rabatt für ihn gilt.",
       "invalid_input_former_provider": "Diesen Tarif rechnet noch unser früherer Zahlungsanbieter ab. Zum Kündigen oder Ändern nutzen Sie den Link in der Beleg-E-Mail dieses Anbieters.",
       "invalid_input_withdrawal_closed": "Für keinen Kauf läuft noch die Widerrufsfrist, es gibt also nichts zu widerrufen.",
-      "invalid_input_retired": "Dieser Tarif wird nicht mehr angeboten. Wählen Sie einen anderen.",
+      "invalid_input_retired": "Das wird nicht mehr angeboten. Wählen Sie etwas anderes.",
       "invalid_input_free_plan": "Der kostenlose Tarif bleibt, bis ein kostenpflichtiger Tarif ihn ersetzt. Wählen Sie einen Tarif für ein Upgrade.",
       "invalid_input_currency": "In dieser Währung gibt es keine Preise. Wählen Sie eine andere.",
       "invalid_input_no_change_scheduled": "Es ist kein Tarifwechsel geplant, es gibt also nichts rückgängig zu machen.",
@@ -3179,7 +3195,9 @@
         "plan": "Der Tarif ist beendet. Wir erstatten {amount} innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode.",
         "planOpen": "Der Tarif ist beendet. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.",
         "pack": "Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Wir erstatten {amount} innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode.",
-        "packOpen": "Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen."
+        "packOpen": "Die Credits, die Sie nicht genutzt hatten, sind nicht mehr in Ihrem Guthaben. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.",
+        "lifetime": "Was Sie gekauft hatten, ist beendet. Wir erstatten {amount} innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode.",
+        "lifetimeOpen": "Was Sie gekauft hatten, ist beendet. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen."
       },
       "withdrawalRefundDue": {
         "subject": "Erstattung fällig: Widerruf von {item}",

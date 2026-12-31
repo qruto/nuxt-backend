@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 import { hmacSha256Hex } from '../../src/convex/billing/providers/http'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { fakeCredential } from '../helpers/secrets'
-import { commerceSuite, json, stubApi, type FakeApi, type FakeEvent } from './commerce-suite'
+import { commerceSuite, PACK_PRICES, json, stubApi, type FakeApi, type FakeEvent } from './commerce-suite'
 
 // Billing on Stripe Managed Payments end to end: the shared adapter flows
 // (commerce-suite.ts) against a fake of Stripe's API, forms in and JSON
@@ -15,7 +15,7 @@ import { commerceSuite, json, stubApi, type FakeApi, type FakeEvent } from './co
 
 const fixture = vi.hoisted(() => ({
   billing: undefined as Billing | undefined,
-  ids: { 'pro': 'price_pro_month', 'pro:year': 'price_pro_year', 'basic:year': 'price_basic_year', 'credits100': 'price_pack_100' },
+  ids: { 'pro': 'price_pro_month', 'pro:year': 'price_pro_year', 'basic:year': 'price_basic_year', 'credits100': 'price_pack_100', 'export4k': 'price_export_4k', 'lifetime': 'price_lifetime' },
 }))
 
 vi.mock('#hub/built-billing', async () => {
@@ -51,6 +51,8 @@ const PRICES: Record<string, { amount: number, interval: 'month' | 'year' | null
   [fixture.ids['pro:year']]: { amount: 12000, interval: 'year' },
   [fixture.ids['basic:year']]: { amount: 6000, interval: 'year' },
   [fixture.ids.credits100]: { amount: 500, interval: null },
+  [fixture.ids.export4k]: { amount: 900, interval: null },
+  [fixture.ids.lifetime]: { amount: 24900, interval: null },
 }
 const priceOf = (id: string) => ({ id, object: 'price', currency: 'usd', unit_amount: PRICES[id]?.amount ?? 0, recurring: PRICES[id]?.interval ? { interval: PRICES[id]!.interval, interval_count: 1 } : null })
 
@@ -254,9 +256,9 @@ commerceSuite({
       return { type: 'invoice.paid', object: invoice }
     },
     // A paid one-time session: its PaymentIntent is the order.
-    pack: (entityId, orderId, metadata = {}) => ({
+    pack: (entityId, orderId, metadata = {}, pack = 'credits100') => ({
       type: 'checkout.session.completed',
-      object: { id: `cs_${orderId}`, object: 'checkout.session', mode: 'payment', status: 'complete', payment_status: 'paid', payment_intent: orderId, customer: CUSTOMER, amount_total: 500, currency: 'usd', created: seconds(paidAt(orderId)), total_details: { amount_tax: 0 }, metadata: { ...metadata, entity_id: entityId, product_id: fixture.ids.credits100 }, line_items: { object: 'list', data: [{ price: priceOf(fixture.ids.credits100) }] } },
+      object: { id: `cs_${orderId}`, object: 'checkout.session', mode: 'payment', status: 'complete', payment_status: 'paid', payment_intent: orderId, customer: CUSTOMER, amount_total: PACK_PRICES[pack], currency: 'usd', created: seconds(paidAt(orderId)), total_details: { amount_tax: 0 }, metadata: { ...metadata, entity_id: entityId, product_id: fixture.ids[pack] }, line_items: { object: 'list', data: [{ price: priceOf(fixture.ids[pack]) }] } },
     }),
     refund: (orderId, refundId) => ({ type: 'refund.created', object: { id: refundId, object: 'refund', payment_intent: intentOf(orderId), amount: 500, currency: 'usd', status: 'succeeded', reason: null, created: seconds(Date.now()) } }),
     dispute: orderId => ({ type: 'charge.dispute.created', object: { id: `dp_${orderId}`, object: 'dispute', payment_intent: intentOf(orderId), amount: 500, currency: 'usd', status: 'needs_response', reason: 'fraudulent', created: seconds(Date.now()) } }),

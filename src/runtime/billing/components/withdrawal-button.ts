@@ -112,11 +112,12 @@ export function useWithdrawalButton(options: UseWithdrawalButtonOptions = {}): U
   const received = (at: number) => formatDate(at, { dateStyle: 'long', timeStyle: 'short' }, locale.value)
   // The last whole day of the period, which ends where the day ends last (UTC-12): the date to act by, wherever the reader is.
   const lastDay = ({ endsAt }: Withdrawal) => formatDate(endsAt - 1, { dateStyle: 'long', timeZone: 'Etc/GMT+12' }, locale.value)
-  /** What confirming does: a plan ends; a pack's unused credits go, and so much comes back for them. */
+  /** What confirming does: a plan ends, and so does what a pack sold for good; a credit pack's unused credits go; and so much comes back. */
   const confirmText = (purchase: Withdrawal) => {
     if (purchase.kind === 'plan') return t('confirmText')
-    if (purchase.refund === null) return t('confirmPackOpen')
-    return t('confirmPack', { ...purchase.credits, amount: formatMoney(purchase.refund, purchase.currency, locale.value) })
+    if (purchase.refund === null) return t(purchase.lifetime ? 'confirmLifetimeOpen' : 'confirmPackOpen')
+    const amount = formatMoney(purchase.refund, purchase.currency, locale.value)
+    return purchase.lifetime ? t('confirmLifetime', { amount }) : t('confirmPack', { ...purchase.credits, amount })
   }
 
   return {

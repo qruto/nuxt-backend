@@ -146,7 +146,7 @@ const EMAIL_LABELS = {
       month: 'every month | every {count} months',
     },
   },
-  // `plan` and `pack` say what goes back; `planOpen` and `packOpen` are for a refund still worked out.
+  // `plan`, `pack` and `lifetime` (a feature or a plan bought for good) say what goes back; each `…Open` is for a refund still worked out.
   withdrawalReceipt: {
     subject: 'We received your withdrawal from {item}',
     intro: 'We received your withdrawal from the {item} contract on {at} (UTC).',
@@ -154,6 +154,8 @@ const EMAIL_LABELS = {
     planOpen: 'The plan has ended. Any refund due is sent to the original payment method within 14 days.',
     pack: 'The credits you had not used have left your balance. We refund {amount} to the original payment method within 14 days.',
     packOpen: 'The credits you had not used have left your balance. Any refund due is sent to the original payment method within 14 days.',
+    lifetime: 'What you bought has ended. We refund {amount} to the original payment method within 14 days.',
+    lifetimeOpen: 'What you bought has ended. Any refund due is sent to the original payment method within 14 days.',
   },
   // To the team, for a refund of a withdrawal that did not go out by itself: why, how much, and until when.
   withdrawalRefundDue: {

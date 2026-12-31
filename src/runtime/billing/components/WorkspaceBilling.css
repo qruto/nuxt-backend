@@ -19,13 +19,15 @@
   /* Focus lands on the state once a cancellation went through: no ring for a line of text. */
   [data-settings='plan-status']:focus { outline: none; }
 
-  [data-settings='benefits'] {
+  [data-settings='benefits'],
+  [data-settings='owned'] {
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
   }
 
   [data-settings='benefits-title'],
+  [data-settings='owned-title'],
   [data-settings='confirm-title'],
   [data-settings='switch-title'],
   [data-settings='change-title'],
@@ -35,7 +37,8 @@
     font-weight: 600;
   }
 
-  [data-settings='benefit-list'] {
+  [data-settings='benefit-list'],
+  [data-settings='owned-list'] {
     list-style: none;
     margin: 0;
     padding: 0;
@@ -44,7 +47,8 @@
     gap: 0.3rem;
   }
 
-  [data-settings='benefit'] {
+  [data-settings='benefit'],
+  [data-settings='owned-pack'] {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -52,11 +56,13 @@
     font-size: 0.85rem;
   }
 
-  [data-settings='benefit-name'] {
+  [data-settings='benefit-name'],
+  [data-settings='owned-name'] {
     font-weight: 600;
   }
 
-  [data-settings='benefit-kind'] {
+  [data-settings='benefit-kind'],
+  [data-settings='owned-since'] {
     color: var(--bk-muted);
     font-size: 0.78rem;
   }

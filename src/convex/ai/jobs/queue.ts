@@ -684,9 +684,9 @@ export function joinLine(core: QueueCore) {
 
   // ── Joining the line ────────────────────────────────────────────────────
 
-  /** The plans on sale that grant any of `features` and the owner lacks, cheapest tier first. */
-  const plansFor = async (ctx: Ctx, owner: string, features: readonly string[]): Promise<string[]> => {
-    const plans: string[] = []
+  /** The plans and packs on sale that grant any of `features` and the owner lacks, cheapest tier first. */
+  const offersFor = async (ctx: Ctx, owner: string, features: readonly string[]): Promise<{ plans: string[], packs: string[] }> => {
+    const offers = { plans: new Set<string>(), packs: new Set<string>() }
     for (const feature of features) {
       try {
         await billing.requireFeature(ctx as never, feature, { userId: owner })
@@ -694,10 +694,11 @@ export function joinLine(core: QueueCore) {
       catch (error) {
         const refusal = getBackendError(error)
         if (refusal?.code !== 'feature_required') throw error
-        for (const plan of refusal.data.plans ?? []) if (!plans.includes(plan)) plans.push(plan)
+        for (const plan of refusal.data.plans ?? []) offers.plans.add(plan)
+        for (const pack of refusal.data.packs ?? []) offers.packs.add(pack)
       }
     }
-    return plans
+    return { plans: [...offers.plans], packs: [...offers.packs] }
   }
 
   /** Count the job's cost in its owner's budget window, or refuse it as the tier's budget says. */
@@ -714,14 +715,14 @@ export function joinLine(core: QueueCore) {
       if (cost > units) {
         const fitting = better.filter(tier => tier.units === undefined || tier.units >= cost)
         for (const tier of fitting) {
-          const plans = await plansFor(ctx, owner, [tier.feature!])
-          if (plans.length > 0) throw backendError('feature_required', { feature: tier.feature!, plans }, `[nuxt-backend] This job costs ${cost} credits, over the ${units} a day this plan's queue allows.`)
+          const offers = await offersFor(ctx, owner, [tier.feature!])
+          if (offers.plans.length + offers.packs.length > 0) throw backendError('feature_required', { feature: tier.feature!, ...offers }, `[nuxt-backend] This job costs ${cost} credits, over the ${units} a day this plan's queue allows.`)
         }
         throw backendError('invalid_input', { field: 'cost', reason: 'over_budget', need: cost, units }, `[nuxt-backend] This job costs ${cost} credits, over any budget of the queue (${units} here).`)
       }
       if (state.used + cost > units) {
         const fitting = better.filter(tier => tier.units === undefined || state.used + cost <= tier.units)
-        const plans = await plansFor(ctx, owner, fitting.map(tier => tier.feature!))
+        const { plans } = await offersFor(ctx, owner, fitting.map(tier => tier.feature!))
         const retryAfter = windowStart + period - now
         throw backendError('rate_limited', { limit: 'jobBudget', retryAfter, plans }, `[nuxt-backend] The queue's budget for this window is spent: ${state.used} of ${units} credits.`)
       }

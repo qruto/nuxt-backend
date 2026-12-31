@@ -1,11 +1,12 @@
 import { makeFunctionReference } from 'convex/server'
-import { addMonths, planCreditUnits } from './catalog.js'
+import { addMonths, isOwnedPack, planCreditUnits } from './catalog.js'
 import { START_FREE_PLAN_FUNCTION } from '../core/constants.js'
 import { type BillingAdapter, type CatalogProduct, catalogProductOf, catalogProductsById } from './adapter.js'
 import type { BillingContext } from './context.js'
 import type { DeliveryCatalog } from './pipeline/route.js'
 import { isHeld } from './reads.js'
 import { logBackend } from '../core/log.js'
+import { ownedPlans } from './owned.js'
 import { heldPass } from './passes.js'
 import type { FreePlanStart, QueueCtx } from './free-plan.js'
 import type { RunWriteCtx } from './types/base.js'
@@ -61,9 +62,9 @@ const PRODUCT_RECHECK_MS = 24 * 60 * 60_000
  * month's bounds, and for a subscription's month the order that pays for
  * it.
  */
-type CycleMonth = NonNullable<ReturnType<typeof monthOfPlan>> & { externalId: string, start: number, end: number, paidBy?: { subscriptionId: string, since: number, trialEnd?: number }, pass?: string }
+type CycleMonth = NonNullable<ReturnType<typeof monthOfPlan>> & { externalId: string, start: number, end: number, paidBy?: { subscriptionId: string, since: number, trialEnd?: number }, pass?: string, owned?: string }
 
-/** The ledger grant of one month of the cycle: what it is paid by, and the pass it is for, where it has them. */
+/** The ledger grant of one month of the cycle: what it is paid by, and the pass or the owned pack it is for, where it has them. */
 function monthGrant(entityId: string, month: CycleMonth, keep: string[]) {
   return {
     userId: entityId,
@@ -77,6 +78,7 @@ function monthGrant(entityId: string, month: CycleMonth, keep: string[]) {
     keep,
     ...(month.paidBy ? { paidBy: month.paidBy } : {}),
     ...(month.pass ? { pass: month.pass } : {}),
+    ...(month.owned ? { owned: month.owned } : {}),
   }
 }
 
@@ -104,19 +106,25 @@ function monthOfPlan(product: CatalogProduct) {
  * a monthly meter cycle grants nothing with its order: the cycle grants
  * its months. A trial of any other yearly plan grants one month
  * (`monthUnits`). A plan whose credits come once grants none by its order
- * either. A pack's credits keep unless the catalog says not.
+ * either. A pack's credits keep unless the catalog says not. A pack that
+ * sells a feature or a plan for good is `owned` by whoever pays for it.
  */
 export function deliveryCatalogOf(adapter: BillingAdapter, freeProductId: string | undefined): DeliveryCatalog {
-  const credits = catalogProductsById(adapter.catalog, adapter.ids).flatMap(([productId, product]): DeliveryCatalog['credits'] => {
+  const sold = catalogProductsById(adapter.catalog, adapter.ids)
+  const credits = sold.flatMap(([productId, product]): DeliveryCatalog['credits'] => {
     if (product.kind === 'pack') {
-      const pack = adapter.catalog.packs?.[product.key]
-      return pack ? [{ productId, meterId: pack.credits.meter, units: pack.credits.units, source: 'pack', rollover: pack.credits.rollover ?? true }] : []
+      const pack = adapter.catalog.packs?.[product.key]?.credits
+      return pack ? [{ productId, meterId: pack.meter, units: pack.units, source: 'pack', rollover: pack.rollover ?? true }] : []
     }
     const grant = product.plan.credits
     const units = grant && !grant.once && !monthlyCycleOf(product) ? planCreditUnits(grant, product.interval) : 0
     return units ? [{ productId, meterId: grant!.meter, units, ...(product.interval === 'year' ? { monthUnits: planCreditUnits(grant!, 'month') ?? Math.ceil(units / 12) } : {}), source: 'plan', rollover: grant!.rollover ?? false }] : []
   })
-  return { free: freeProductId ? [freeProductId] : [], credits }
+  const owned = sold.flatMap(([productId, { kind, key }]) => {
+    const pack = kind === 'pack' ? adapter.catalog.packs?.[key] : undefined
+    return pack && isOwnedPack(pack) ? [{ productId, pack: key }] : []
+  })
+  return { free: freeProductId ? [freeProductId] : [], credits, owned }
 }
 
 export function createLedgerCycle(context: BillingContext, adapter: BillingAdapter, refreshEntitlements: (ctx: RunWriteCtx, entityId: string) => Promise<void>) {
@@ -130,8 +138,25 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
   const nextRun = (entityId: string, personalOf: string | undefined) => ({ entityId, ...(personalOf ? { personalOf } : {}) })
 
   /**
+   * The months of the plans an entity holds for good, one per plan, stepped
+   * from the day it was bought with no end; `null` when it holds none. Keyed
+   * by the owned pack, and by when a refund that failed gave it back: what
+   * was left of the month lapsed as the money went, so it is granted anew.
+   */
+  const ownedMonths = async (ctx: RunWriteCtx, entityId: string, now: number): Promise<CycleMonth[] | null> => {
+    const plans = await ownedPlans(ctx, context, entityId)
+    if (plans.length === 0) return null
+    return plans.flatMap(({ id, productId, at, restoredAt }) => {
+      const month = monthOfPlan(productOf(productId))
+      // Read no earlier than its start: the provider dates the payment, by its own clock.
+      const window = monthOfPeriod(at, null, Math.max(now, at))
+      return month && window ? [{ ...month, ...window, externalId: `owned:${id}:${restoredAt ?? at}:${window.start}`, owned: id }] : []
+    })
+  }
+
+  /**
    * An entity's month with no subscription that grants: its pass's month,
-   * else the free plan's (what is left of an ended pass lapsing first). A
+   * else that of a plan it holds for good, else the free plan's (what is left of an ended pass lapsing first). A
    * personal workspace gets none in a month another one of the same person
    * had, and looks again when the next month starts.
    */
@@ -153,6 +178,8 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
     }
     // A pass that reached its end date: its credits lapse with it, before the gift sweep records the end.
     await ctx.runMutation(ledger.lapsePass, { entityId })
+    const owned = await ownedMonths(ctx, entityId, now)
+    if (owned) return owned
     const free = context.catalogIds?.free ? monthOfPlan(productOf(freePlan?.productId)) : null
     if (!free) return []
     if (billTo === 'workspace' && !await ctx.runMutation(cache.claimFreeMonth, { month: monthOf(now), ...nextRun(entityId, personalOf) })) {
@@ -165,7 +192,7 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
   /**
    * The plan credits a month of the cycle grants the entity, one per plan
    * by its key: each live yearly plan's on a monthly meter cycle, or the
-   * plan of a pass it holds, else the free plan's, while it holds no
+   * plan of a pass it holds, else a plan it holds for good ({@link ownedMonths}), else the free plan's, while it holds no
    * subscription that grants (a paused one stops at its period's end). A
    * pass's months are stepped from its start and cut at its end, keyed
    * `pass:<giftId>:<month start>`. A past-due plan grants none until a charge

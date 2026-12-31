@@ -119,6 +119,10 @@ const SETTINGS_LABELS = {
   keepPlan: 'Keep plan',
   keeping: 'Keeping the plan…',
   kept: 'The plan renews again.',
+  // A plan or a feature bought with one payment: nothing to renew. A subscription it replaced runs out first.
+  owned: 'Yours for good',
+  ownedSince: 'since {date}',
+  subscriptionEnds: 'your subscription ends on {date}',
   // A plan pass: gifted until its end date, with the one offer to keep the plan.
   gifted: 'Gifted',
   giftedUntil: 'gifted until {date}',

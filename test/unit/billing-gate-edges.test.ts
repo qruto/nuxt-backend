@@ -137,10 +137,10 @@ describe('what a gate takes', () => {
 })
 
 describe('feature gates', () => {
-  it('refuse a feature no plan on sale includes without naming a plan, in an account\'s words', async () => {
+  it('refuse a feature nothing on sale includes without naming a plan or a pack, in an account\'s words', async () => {
     const refused = await billing.requireFeature(makeCtx() as never, 'sso').catch((error: unknown) => error)
-    expect(getBackendError(refused)).toMatchObject({ code: 'feature_required', data: { feature: 'sso', plans: [] } })
-    expect(String((refused as Error).message)).toContain('This account\'s plan does not include "sso", and no plan on sale does')
+    expect(getBackendError(refused)).toMatchObject({ code: 'feature_required', data: { feature: 'sso', plans: [], packs: [] } })
+    expect(String((refused as Error).message)).toContain('This account\'s plan does not include "sso", and nothing on sale does')
     // The plan's own grants pass.
     await expect(billing.requireFeature(makeCtx() as never, 'reports')).resolves.toBeUndefined()
   })

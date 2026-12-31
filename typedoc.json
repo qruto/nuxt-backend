@@ -71,6 +71,7 @@
     "src/convex/billing/types/records.ts:PricedOffer",
     "src/convex/billing/types/records.ts:PricedPromotion",
     "src/convex/billing/types/records.ts:FormerPlan",
+    "src/convex/billing/types/records.ts:OwnedPack",
     "src/convex/events/index.ts:AuditParty",
     "src/runtime/auth/utils/auth-session.ts:Passkey",
     "src/convex/flags/rules.ts:BACKEND_FLAGS",

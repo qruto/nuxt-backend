@@ -2,7 +2,7 @@
 
 # nuxt-backend-billing: the API
 
-The public names of the catalog, plans, checkout, the portal, feature gates, plan quotas and credits, each with the first sentence of its doc comment.
+The public names of the catalog, plans, one-time purchases, checkout, the portal, feature gates, plan quotas and credits, each with the first sentence of its doc comment.
 
 The file ships inside the package, so it describes exactly the version in `node_modules`. The
 core skill, `nuxt-backend`, lists every public name in its own `references/api.md`.
@@ -14,7 +14,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useBilling()` | The person's subscription, live, with checkout, the portal and every change to the plan. |
 | `useFeatures()` | The features the person's plan includes, live, to decide what the page shows. |
 | `useCredits()` | The person's prepaid-credit balance, live, with a `topUp()` checkout and a `refresh()` re-sync. |
-| `usePricing()` | The app's plans and credit packs, with their live prices, as a pricing page shows them. |
+| `usePricing()` | The app's plans and packs, with their live prices, as a pricing page shows them. |
 | `useOrders()` | The signed-in customer's past charges, each with a link to its invoice. |
 | `useUsage()` | The spends of a credit meter, one by one, read from the deployment's credit ledger. |
 | `useWithdrawal()` | Whether a purchase can still be withdrawn from under EU law, until when, and the withdrawal itself. |
@@ -26,12 +26,12 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 
 | Composable | What it does |
 |---|---|
-| `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the credit packs, and what each card's button does. |
+| `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the packs, and what each card's button does. |
 | `useWorkspaceBilling()` | The billing section of `/settings` without its markup: the state the plan is in, and what that state calls for. |
 | `useWorkspaceSettings()` | `<WorkspaceSettings>` without its markup: the workspaces, the members, the plan and the credits. |
 | `useBillingCheckoutLink()` | `<BillingCheckoutLink>` without its markup: create a checkout session for one item of the catalog when the person asks, and open it. |
 | `useBillingPortalLink()` | `<BillingPortalLink>` without its markup: open the provider's customer portal, where a subscriber manages payment methods and invoices. |
-| `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
+| `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the packs that sell it for good, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
 | `useCancelFlow()` | `<CancelFlow>` without its markup: one optional question, then at most one offer, then the end. |
 | `useWithdrawalButton()` | `<WithdrawalButton>` without its markup, over `useWithdrawal()`. |
 
@@ -39,14 +39,14 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 
 | Component | What it renders |
 |---|---|
-| `<PricingTable>` | A complete pricing table with plans, credit packs and checkout, rendered on the server. |
-| `<BillingCheckoutLink>` | A link that opens a checkout for a plan or a credit pack, for the caller's billing entity. |
+| `<PricingTable>` | A complete pricing table with plans, packs and checkout, rendered on the server. |
+| `<BillingCheckoutLink>` | A link that opens a checkout for a plan or a pack, for the caller's billing entity. |
 | `<BillingPortalLink>` | A link that opens the billing provider's customer portal for the caller's billing entity. |
 | `<BillingHistory>` | The customer's past charges, each with a link to its invoice. |
 | `<UsageHistory>` | The customer's metered usage, event by event, on every provider. |
-| `<UpgradePrompt>` | What a person sees when their plan lacks a feature: the plans that include it, and a link to one. |
+| `<UpgradePrompt>` | What a person sees when their plan lacks a feature: the plans that include it, the packs that sell it for good, and a link to one. |
 | `<CancelFlow>` | Cancels the plan in one step, with one optional question and at most one save offer. |
-| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19), for a plan or credit pack inside its withdrawal period. |
+| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19), for a plan or a pack inside its withdrawal period. |
 
 ## Import paths
 
@@ -65,7 +65,7 @@ Types: `CancellationReason`, `RefundReason`, `ChangePlanOptions`, `CancelSubscri
 
 ### `npx nuxt-backend billing sync`
 
-Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (a credit benefit the package made is detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog's currency, retired plans archived — then store the webhook endpoint's secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Without --prod it writes the deployment .env.local names.
+Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (a credit benefit the package made is detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog's currency; what the catalog retired is archived — then store the webhook endpoint's secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Without --prod it writes the deployment .env.local names.
 
 - `--cwd`: Project directory
 - `--prod`: Sync the live catalog to the provider's production, and write the production deployment

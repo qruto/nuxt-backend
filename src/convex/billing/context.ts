@@ -116,7 +116,7 @@ export interface BillingContext {
    * and the ids in force.
    */
   adapter: BillingAdapter
-  /** What each of the catalog's products grants now, by product id: what `currentGrants` reads a held plan by. */
+  /** What each of the catalog's products and owned packs grants now, by product id: what `currentGrants` reads a held plan by. */
   sold: ReadonlyMap<string, SoldBenefit[]>
   /** The entity's subscriptions, products and customer, on every provider. */
   reads: BillingReads
@@ -421,7 +421,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
     memberRole: (ctx, userId, workspaceId) => reads.memberRole(ctx, userId, workspaceId),
     caller: (ctx, identity) => reads.caller(ctx, identity),
     adapter,
-    sold: soldGrants(adapter.products),
+    sold: soldGrants(adapter.products, adapter.catalog),
     reads: createBillingReads(adapter, components),
     capabilities: BILLING_CAPABILITIES[adapter.name],
     requireCapability: (name, operation, accepts) => requireCapability(adapter.name, name, operation, accepts),

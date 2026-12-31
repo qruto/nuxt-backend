@@ -142,6 +142,7 @@ export const EXPORT_LISTS = {
   billingOrders: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingOrders', rows => rows.withIndex('entityId_paidAt', q => q.eq('entityId', entityId)).order('desc'))) },
   billingReversals: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingReversals', rows => rows.withIndex('entityId_createdAt', q => q.eq('entityId', entityId)).order('desc'), ({ requestedBy: _by, ...row }) => exported(row))) },
   billingCreditGrants: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingCreditGrants', rows => rows.withIndex('userId_meterId', q => q.eq('userId', entityId)).order('desc'))) },
+  billingOwnedPacks: { source: 'billing', reads: person => entitiesOf(person).map(entityId => read('billingOwnedPacks', rows => rows.withIndex('entityId_endedAt', q => q.eq('entityId', entityId)).order('desc'))) },
   // The proofs of the account, and those of its entities that name no account.
   billingRenewalConsents: {
     source: 'billingProofs',

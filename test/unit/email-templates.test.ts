@@ -95,6 +95,16 @@ describe('packaged templates', () => {
     expect(gift.text).toMatch(/^Someone sent you a gift: 500 credits. Sign in to receive it.\n\nhttps:\/\/app.example.com\/\n/)
   })
 
+  it('tells who withdrew what ended, a plan, the credits left or what was owned for good, and what comes back', () => {
+    const next = (kind: 'plan' | 'pack' | 'lifetime', refund: { amount: number, currency: string } | null) =>
+      PACKAGED_EMAIL_TEMPLATES.withdrawalReceipt({ email: 'a@b.com', kind, item: 'Export in 4K', withdrawnAt: 0, refund }, context).text!.split('\n\n')[1]
+    const paid = { amount: 900, currency: 'usd' }
+    expect(next('lifetime', paid)).toBe('What you bought has ended. We refund $9 to the original payment method within 14 days.')
+    expect(next('lifetime', null)).toBe('What you bought has ended. Any refund due is sent to the original payment method within 14 days.')
+    expect(next('pack', paid)).toMatch(/^The credits you had not used have left your balance. We refund \$9/)
+    expect(next('plan', paid)).toMatch(/^The plan has ended. We refund \$9/)
+  })
+
   it('render a link that is only a path, as a deployment with no SITE_URL builds it, as text', () => {
     // A button takes only an absolute link: every one-link email says the path instead of failing.
     const path = renderContext('')

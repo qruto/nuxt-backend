@@ -22,7 +22,7 @@ ships inside the package, so it describes exactly the version in `node_modules`.
 | `useBilling()` | The person's subscription, live, with checkout, the portal and every change to the plan. |
 | `useFeatures()` | The features the person's plan includes, live, to decide what the page shows. |
 | `useCredits()` | The person's prepaid-credit balance, live, with a `topUp()` checkout and a `refresh()` re-sync. |
-| `usePricing()` | The app's plans and credit packs, with their live prices, as a pricing page shows them. |
+| `usePricing()` | The app's plans and packs, with their live prices, as a pricing page shows them. |
 | `useCampaign()` | The campaign a visitor arrived with, read from the address: its discount code and UTM attribution, ready for checkout. |
 | `useOrders()` | The signed-in customer's past charges, each with a link to its invoice. |
 | `useUsage()` | The spends of a credit meter, one by one, read from the deployment's credit ledger. |
@@ -104,11 +104,11 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `useJoinWorkspace()` | `<JoinWorkspace>` without its markup: the workspace an invite link leads to, the way to sign in, and joining it. |
 | `useAdminUsers()` | `<AdminUsers>` without its markup: every account a page at a time, the search, and the account open in the drawer. |
 | `useAdminWorkspaces()` | `<AdminWorkspaces>` without its markup: every workspace a page at a time, the search, the workspace open in the drawer with its members, and acting inside it as one of them. |
-| `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the credit packs, and what each card's button does. |
+| `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the packs, and what each card's button does. |
 | `useWorkspaceBilling()` | The billing section of `/settings` without its markup: the state the plan is in, and what that state calls for. |
 | `useBillingCheckoutLink()` | `<BillingCheckoutLink>` without its markup: create a checkout session for one item of the catalog when the person asks, and open it. |
 | `useBillingPortalLink()` | `<BillingPortalLink>` without its markup: open the provider's customer portal, where a subscriber manages payment methods and invoices. |
-| `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
+| `useUpgradePrompt()` | `<UpgradePrompt>` without its markup: the plans that unlock a feature, the packs that sell it for good, the link to the first, whether the person may buy it, and "Not now" with a cool-down. |
 | `useCancelFlow()` | `<CancelFlow>` without its markup: one optional question, then at most one offer, then the end. |
 | `useWithdrawalButton()` | `<WithdrawalButton>` without its markup, over `useWithdrawal()`. |
 | `useGiftForm()` | `<GiftForm>` without its markup: what to give, who receives it and when, and the checkout that pays for it. |
@@ -147,15 +147,15 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `<AcceptInvitation>` | Where an invited person accepts or declines a workspace invitation. |
 | `<JoinWorkspace>` | What a workspace's invite link opens (`/join#<token>`). |
 | `<AuditLog>` | The activity trail as a list, one page at a time. |
-| `<PricingTable>` | A complete pricing table with plans, credit packs and checkout, rendered on the server. |
-| `<BillingCheckoutLink>` | A link that opens a checkout for a plan or a credit pack, for the caller's billing entity. |
+| `<PricingTable>` | A complete pricing table with plans, packs and checkout, rendered on the server. |
+| `<BillingCheckoutLink>` | A link that opens a checkout for a plan or a pack, for the caller's billing entity. |
 | `<BillingPortalLink>` | A link that opens the billing provider's customer portal for the caller's billing entity. |
 | `<BillingHistory>` | The customer's past charges, each with a link to its invoice. |
 | `<UsageHistory>` | The customer's metered usage, event by event, on every provider. |
-| `<UpgradePrompt>` | What a person sees when their plan lacks a feature: the plans that include it, and a link to one. |
+| `<UpgradePrompt>` | What a person sees when their plan lacks a feature: the plans that include it, the packs that sell it for good, and a link to one. |
 | `<CancelFlow>` | Cancels the plan in one step, with one optional question and at most one save offer. |
-| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19), for a plan or credit pack inside its withdrawal period. |
-| `<GiftForm>` | The form for sending a gift: a credit pack, or a plan for a set length of time. |
+| `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19), for a plan or a pack inside its withdrawal period. |
+| `<GiftForm>` | The form for sending a gift: a pack, or a plan for a set length of time. |
 | `<GiftList>` | The gifts a person received and the gifts they sent. |
 | `<ReferralCard>` | A person's referral link, with copy and share buttons and what the reward is. |
 | `<AdminUsers>` | Every account of the app, for its administrators. |
@@ -637,7 +637,7 @@ Rotate AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET with no downt
 
 ### `npx nuxt-backend billing sync`
 
-Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (a credit benefit the package made is detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog's currency, retired plans archived — then store the webhook endpoint's secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Without --prod it writes the deployment .env.local names.
+Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (a credit benefit the package made is detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog's currency; what the catalog retired is archived — then store the webhook endpoint's secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Without --prod it writes the deployment .env.local names.
 
 - `--cwd`: Project directory
 - `--prod`: Sync the live catalog to the provider's production, and write the production deployment
@@ -830,12 +830,12 @@ A `?` marks a field that can be left out; `backendError(code, data)` refuses wit
 | Code | Status | Data | Meaning |
 |---|---|---|---|
 | `unauthenticated` | 401 | `message?` | Nobody is signed in, or the session is gone. |
-| `forbidden` | 403 | `reason`, `message?`, `phase?`, `invite?`, `kind?`, `until?`, `waitlist?` | Signed in, but not allowed; `reason` says why (`banned`, `role`, `permission`, `not_member`, `workspace_role`, `admin_only`, `not_owner`, `impersonating`, `admin_target`, `sign_in_refused`, `already_subscribed`, `not_billing_manager`, `gift_refused`, `gift_refunded`, `not_recipient`, `no_email`, `bot_check`, `other_account`, `other_workspace`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`, `workspace_refused`, `join_refused`, `workspace_full`, `invite_links_off`, `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal also carries `kind`, the required consent not yet accepted at its latest version. A `ticket_required` refusal also carries `phase`, the launch phase that asks for a ticket, and `invite`, how the invite code given checked (`expired`, `used-up`, `revoked`, `unknown`), when one was. |
+| `forbidden` | 403 | `reason`, `message?`, `phase?`, `invite?`, `kind?`, `until?`, `waitlist?` | Signed in, but not allowed; `reason` says why (`banned`, `role`, `permission`, `not_member`, `workspace_role`, `admin_only`, `not_owner`, `impersonating`, `admin_target`, `sign_in_refused`, `already_subscribed`, `already_owned`, `not_billing_manager`, `gift_refused`, `gift_refunded`, `not_recipient`, `no_email`, `bot_check`, `other_account`, `other_workspace`, `flag_off`, `email_unverified`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`, `workspace_refused`, `join_refused`, `workspace_full`, `invite_links_off`, `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a sign-in also carries `until`, when the ban ends (epoch ms), for a ban that ends. A `consent_required` refusal also carries `kind`, the required consent not yet accepted at its latest version. A `ticket_required` refusal also carries `phase`, the launch phase that asks for a ticket, and `invite`, how the invite code given checked (`expired`, `used-up`, `revoked`, `unknown`), when one was. |
 | `reauthentication_required` | 403 | `message?` | The call is a sensitive action, and the session's sign-in is older than it takes: sign in again (`useReauthentication`), then retry. Better Auth's own refusals of a session too old for its route read as this code too. |
 | `no_workspace` | 409 | `message?` | The call needs an active workspace and there is none. |
 | `rate_limited` | 429 | `retryAfter?` (ms), `limit?`, `plans?`, `message?` | A named limit is spent; `retryAfter` is in milliseconds. The job queue's budget (`limit: 'jobBudget'`) also names the `plans` on sale whose tier would fit the job now, in pricing order. |
 | `insufficient_credits` | 402 | `meter?`, `balance`, `need`, `message?` | The balance can't cover the spend. |
-| `feature_required` | 402 | `feature`, `plans`, `message?` | The billing entity's plan does not include the feature the call needs; `plans` names the catalog plans on sale that do, in pricing order (none when no plan on sale includes it). |
+| `feature_required` | 402 | `feature`, `plans`, `packs`, `message?` | The billing entity's plan does not include the feature the call needs; `plans` names the catalog plans on sale that do, and `packs` the packs that sell it for good, in pricing order (none when nothing on sale includes it). |
 | `quota_exceeded` | 402 | `quota`, `limit`, `used`, `amount`, `plans`, `message?` | The billing entity's plan allows `limit` of the `quota`, `used` are held, and `amount` more do not fit; `plans` names the catalog plans on sale that allow enough, in pricing order. |
 | `invalid_input` | 400 | `field`, `reason?`, `need?`, `units?`, `message?` | An argument the call refuses; `field` names it, and `reason` says why when the field alone does not (`otp_expired`, `passkey_cancelled`, `no_password`, `retired`, `has_account`). A job bigger than any budget of the queue is `over_budget` on `cost`, with its `need` and the owner's `units`; one whose arguments are too large is `oversized` on `args`, both in bytes; a step's model refusing the content is `content_blocked` on `prompt`. |
 | `not_ready` | 409 | `reason`, `until?`, `message?` | There is nothing to act on yet, and retrying will not change that: `reason` says what has to happen first (`no_customer`, `not_synced`, `no_catalog`, `not_paid`, `payment_declined`, and `no_budget`: AI on a sandbox deployment whose AI domain sets no `spendLimit`). An order's refund that waits for another one is `refund_pending`, the one that does pass: at `until`, in epoch ms, at the latest; without one, once the provider settles a refund it holds as pending. |

@@ -7,7 +7,7 @@ import { keepWake } from './wake.js'
 import { NOTICE_LIMIT, RECIPIENT_CHANGES } from '../../billing/gift-rules.js'
 
 /**
- * Gift purchases: one person pays for a credit pack that a recipient
+ * Gift purchases: one person pays for a pack that a recipient
  * (identified by email) claims. This module owns the `billingGifts`
  * lifecycle; the payments run at the app level in the billing domain (see
  * `src/convex/billing/gifts.ts`), which calls these functions

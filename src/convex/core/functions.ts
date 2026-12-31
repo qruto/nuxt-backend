@@ -58,7 +58,7 @@ export interface FunctionDeclaration {
   /**
    * A feature the caller's plan must include, matched as
    * `billing.requireFeature` matches it: anyone else is refused
-   * `feature_required`, its `plans` the plans on sale that include it.
+   * `feature_required`, its `plans` the plans on sale that include it, and its `packs` the packs that sell it for good.
    * On the `user` and `member` builders; needs the `billing` key of
    * `defineBackend`.
    */

@@ -65,6 +65,8 @@ export const vPlanPass = v.object({
   trial: v.optional(v.literal(true)),
 })
 
+export const vOwnedPack = v.object({ pack: v.string(), name: v.string(), since: v.number(), plan: v.optional(v.string()) })
+
 export const vSubscription = v.object({
   id: v.string(),
   plan: v.string(),
@@ -82,6 +84,7 @@ export const vSubscription = v.object({
   pendingChange: v.union(vPlanChange, v.null()),
   free: v.optional(v.literal(true)),
   pass: v.optional(vPlanPass),
+  owned: v.optional(vOwnedPack),
 })
 
 export const vCreditBalance = v.object({
@@ -117,6 +120,8 @@ export const vBilling = v.object({
   subscription: v.union(vSubscription, v.null()),
   subscriptions: v.array(vSubscription),
   pass: v.union(vPlanPass, v.null()),
+  owned: v.array(vOwnedPack),
+  covered: v.object({ plans: v.array(v.string()), packs: v.array(v.string()) }),
   former: v.union(vFormerPlan, v.null()),
   credits: v.array(vCreditBalance),
   checkout: v.union(vOpenCheckout, v.null()),
@@ -192,6 +197,10 @@ const vPricedPack = v.object({
   amount: v.number(),
   currency: v.string(),
   credits: v.optional(vPricedCredits),
+  features: v.array(v.string()),
+  featureKeys: v.array(v.string()),
+  plan: v.optional(v.string()),
+  covers: v.optional(v.array(v.string())),
   perCredit: v.optional(v.number()),
   lessPerCredit: v.optional(v.number()),
   isBestValue: v.boolean(),
@@ -224,6 +233,7 @@ export const vReceivedGift = v.object({
   id: v.string(),
   purchaserName: v.optional(v.string()),
   pack: v.optional(v.string()),
+  lifetime: v.optional(v.literal(true)),
   plan: v.optional(v.string()),
   months: v.optional(v.number()),
   productIds: v.array(v.string()),
@@ -311,6 +321,7 @@ export const vWithdrawal = v.union(
     kind: v.literal('pack'),
     orderId: v.string(),
     pack: v.union(v.string(), v.null()),
+    lifetime: v.optional(v.literal(true)),
     credits: v.object({ total: v.number(), unused: v.number() }),
     refund: v.union(v.number(), v.null()),
     currency: v.string(),

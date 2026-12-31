@@ -19,13 +19,19 @@ export function planOfProduct(ids: CatalogIds | undefined, productId: string): {
   return { plan: plan!, interval: interval as CatalogInterval }
 }
 
-/** A product's credit pack, `null` for one the catalog does not name. */
+/** The product a plan held with no subscription (a pass, or a plan owned for good) is read by: its monthly one, else its first priced one. */
+export function passProductOf(ids: CatalogIds | undefined, plan: string): string | undefined {
+  const products = ids?.plans?.[plan]
+  return products?.month ?? Object.values(products ?? {})[0]
+}
+
+/** A product's pack, `null` for one the catalog does not name. */
 export function packOfProduct(ids: CatalogIds | undefined, productId: string): string | null {
   const sold = ids?.superseded?.[productId]
   return ids?.packs?.find(pack => ids.products?.[pack] === productId || pack === sold) ?? null
 }
 
-/** What a public function names to buy or move to: a plan at an interval, or a credit pack. */
+/** What a public function names to buy or move to: a plan at an interval, or a pack. */
 export interface CatalogItem {
   plan?: string
   interval?: CatalogInterval
@@ -90,24 +96,28 @@ function planProduct(ids: CatalogIds | undefined, plan: string | undefined, inte
   return id
 }
 
-/** A subscription as the billing reads hold one, epoch ms, the plan change in force and a plan pass joined on. */
+/** A subscription as the billing reads hold one, epoch ms, the plan change in force and a plan pass or a plan held for good joined on. */
 export interface HeldSubscription extends Pick<BillingSubscription, 'id' | 'productId' | 'status' | 'cancelAtPeriodEnd' | 'createdAt' | 'currentPeriodStart' | 'currentPeriodEnd' | 'trialEnd' | 'endedAt' | 'amount' | 'currency' | 'pendingChange' | 'resumesAt'> {
   free?: true
   pass?: Subscription['pass']
+  owned?: Subscription['owned']
+}
+
+/** A plan change in force, its plan by catalog key. */
+function pendingChangeOf(ids: CatalogIds | undefined, change: HeldSubscription['pendingChange']): PlanChange | null {
+  if (!change) return null
+  const key = planOfProduct(ids, change.productId)
+  return { plan: key?.plan ?? change.productId, interval: key?.interval ?? null, appliesAt: change.appliesAt }
 }
 
 /** A held subscription in the package's own words: its plan by catalog key. */
 export function subscriptionOf(ids: CatalogIds | undefined, row: HeldSubscription): Subscription {
   const key = planOfProduct(ids, row.productId)
-  const change = row.pendingChange ? planOfProduct(ids, row.pendingChange.productId) : null
-  const pendingChange: PlanChange | null = row.pendingChange
-    ? { plan: change?.plan ?? row.pendingChange.productId, interval: change?.interval ?? null, appliesAt: row.pendingChange.appliesAt }
-    : null
   return {
     id: row.id,
-    plan: key?.plan ?? row.pass?.plan ?? row.productId,
-    // A pass bills at no interval, and starts when it was gifted, whatever the product it rides on.
-    interval: row.free || row.pass ? null : key?.interval ?? null,
+    plan: key?.plan ?? row.pass?.plan ?? row.owned?.plan ?? row.productId,
+    // A pass and a plan held for good bill at no interval, whatever the product they ride on; a pass starts when it was gifted.
+    interval: row.free || row.pass || row.owned ? null : key?.interval ?? null,
     status: row.status,
     cancelAtPeriodEnd: row.cancelAtPeriodEnd,
     startedAt: row.pass ? row.pass.startedAt : row.createdAt,
@@ -118,8 +128,9 @@ export function subscriptionOf(ids: CatalogIds | undefined, row: HeldSubscriptio
     resumesAt: row.resumesAt,
     amount: row.amount,
     currency: row.currency,
-    pendingChange,
+    pendingChange: pendingChangeOf(ids, row.pendingChange),
     ...(row.free ? { free: true as const } : {}),
     ...(row.pass ? { pass: row.pass } : {}),
+    ...(row.owned ? { owned: row.owned } : {}),
   }
 }

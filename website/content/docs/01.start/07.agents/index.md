@@ -29,7 +29,7 @@ A skill is a short guide an agent reads before it works. The agent always reads 
 |---|---|
 | `nuxt-backend` | The ground rules, install, the CLI and env, and where each task lives |
 | `nuxt-backend-auth` | Sign-in, sessions, passkeys, roles, user-scoped functions, workspaces and invitations, invite codes and the waitlist, the admin console with impersonation, the activity trail, consents, and account export and deletion |
-| `nuxt-backend-billing` | The catalog, plans, checkout, the portal, feature gates, plan quotas and credits |
+| `nuxt-backend-billing` | The catalog, plans, one-time purchases, checkout, the portal, feature gates, plan quotas and credits |
 | `nuxt-backend-growth` | Launch phases, offers, referrals, gifts, lifecycle email and the funnel |
 | `nuxt-backend-email` | Transactional email, templates, delivery tracking, the dev inbox and notifications |
 | `nuxt-backend-ai` | Metered AI actions, streams and the job queue |

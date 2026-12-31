@@ -41,6 +41,7 @@ import type * as moderation from "../moderation.js";
 import type * as monitoring from "../monitoring.js";
 import type * as notifications from "../notifications.js";
 import type * as onboarding from "../onboarding.js";
+import type * as packs from "../packs.js";
 import type * as parties from "../parties.js";
 import type * as people from "../people.js";
 import type * as pipeline from "../pipeline.js";
@@ -109,6 +110,7 @@ const fullApi: ApiFromModules<{
   monitoring: typeof monitoring;
   notifications: typeof notifications;
   onboarding: typeof onboarding;
+  packs: typeof packs;
   parties: typeof parties;
   people: typeof people;
   pipeline: typeof pipeline;

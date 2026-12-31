@@ -15,7 +15,8 @@ import { injectWorkspaceSettingsContext } from '../../auth/components/workspaces
 /**
  * `<WorkspaceSettings>`'s plan: its name and state (a trial's end, a failed
  * payment to update in the portal, a pause to resume, a cancellation to keep
- * the plan from, a scheduled pause or change to cancel), the one action each state
+ * the plan from, a scheduled pause or change to cancel, a plan held for good),
+ * the one action each state
  * calls for, what it includes, a switch to another plan or billing period
  * that says when it applies and how the period settles before it does, a
  * pause of one to three months from the period's end, and a cancellation
@@ -32,7 +33,7 @@ const { stateLine } = section
 const periodEnd = () => props.billing.subscription.value?.currentPeriodEnd
 
 /** A date phrase, when there is a date to put in it. */
-const when = (key: 'resumes' | 'ends' | 'trialEnds' | 'renews' | 'giftedUntil', value: unknown): string | null => {
+const when = (key: 'resumes' | 'ends' | 'trialEnds' | 'renews' | 'giftedUntil' | 'ownedSince' | 'subscriptionEnds', value: unknown): string | null => {
   const text = section.date(value)
   return text ? t(key, { date: text }) : null
 }
@@ -44,6 +45,10 @@ const ending = (): string | null => props.billing.cancelAtPeriodEnd.value
 const STATE_WORDS: Record<PlanState, () => [string, string | null]> = {
   // A plan someone gave: for how long, never a renewal.
   gifted: () => [t('gifted'), when('giftedUntil', props.billing.pass.value?.endsAt)],
+  // A plan bought with one payment: since when, or when the subscription it replaced runs out.
+  owned: () => [t('owned'), props.billing.cancelAtPeriodEnd.value
+    ? when('subscriptionEnds', periodEnd())
+    : when('ownedSince', props.billing.owned.value.find(pack => pack.plan !== undefined)?.since)],
   // A failed payment or a pause can also be set to end: the line says when.
   past_due: () => [t('pastDue'), ending()],
   paused: () => [t('paused'), when('resumes', props.billing.resumesAt.value) ?? ending()],
@@ -63,7 +68,7 @@ const STATE_WORDS: Record<PlanState, () => [string, string | null]> = {
   trialing: () => [t('onTrial'), when('trialEnds', props.billing.trialEnd.value)],
   active: () => [t('planActive'), when('renews', periodEnd())],
 }
-const TONES: Record<PlanState, 'ok' | 'warn' | 'error'> = { gifted: 'ok', past_due: 'error', paused: 'warn', canceling: 'warn', pausing: 'warn', changing: 'warn', trialing: 'ok', active: 'ok' }
+const TONES: Record<PlanState, 'ok' | 'warn' | 'error'> = { gifted: 'ok', owned: 'ok', past_due: 'error', paused: 'warn', canceling: 'warn', pausing: 'warn', changing: 'warn', trialing: 'ok', active: 'ok' }
 
 const words = computed(() => (section.state.value ? STATE_WORDS[section.state.value]() : null))
 // Busy until the plan is known (its name reads "—" until then), unless the
@@ -136,6 +141,7 @@ const actions = computed<PlanButton[]>(() => section.actions.value.flatMap(actio
 /** One benefit: its name (else what it gives), and what it gives. */
 const kind = (benefit: EntitlementBenefit) => valueLabel(labels, 'settings', 'benefitKinds', benefit.kind ?? 'other')
 const benefitsTitle = view.partId('benefits', 'title')
+const ownedTitle = view.partId('owned', 'title')
 </script>
 
 <template>
@@ -221,6 +227,31 @@ const benefitsTitle = view.partId('benefits', 'title')
             v-if="benefit.name"
             data-settings="benefit-kind"
           >{{ kind(benefit) }}</span>
+        </li>
+      </ul>
+    </div>
+    <!-- What was bought with one payment, by name: it stays, whatever the plan is. -->
+    <div
+      v-if="billing.owned.value.length > 0"
+      data-settings="owned"
+    >
+      <h4
+        :id="ownedTitle"
+        data-settings="owned-title"
+      >
+        {{ t('owned') }}
+      </h4>
+      <ul
+        data-settings="owned-list"
+        :aria-labelledby="ownedTitle"
+      >
+        <li
+          v-for="pack in billing.owned.value"
+          :key="pack.pack"
+          data-settings="owned-pack"
+        >
+          <span data-settings="owned-name">{{ pack.name }}</span>
+          <span data-settings="owned-since">{{ when('ownedSince', pack.since) }}</span>
         </li>
       </ul>
     </div>

@@ -7,7 +7,7 @@ import { refuseInvalidDiscounts, refuseUnpricedDiscounts, syncDiscounts } from '
 import { billingClient, keepSoldIds, ownFirst, type ProviderIds, type SyncLogEntry } from './provider'
 import { ID_SHAPE } from './adapter-doctor'
 import { giftablePlans, refuseInvalidGifts } from './passes'
-import { refuseSharedKeys } from './plans'
+import { recordPacks, refuseInvalidPacks, refuseSharedKeys, removedPacks } from './plans'
 import type { BillingSyncOptions, BillingSyncResult } from './sync'
 import { syncWebhookEndpoint } from './webhook'
 
@@ -35,8 +35,8 @@ function pricesOf(amounts: Array<[string | undefined, number | undefined]>, curr
 
 /**
  * What the catalog sells on a provider: each
- * price of a paid plan still sold and each pack, by catalog key, in the
- * currencies the provider takes. A retired plan's products are archived. None carries
+ * price of a paid plan and each pack still sold, by catalog key, in the
+ * currencies the provider takes. A retired one's products are archived. None carries
  * a trial: the checkout does, for an owner whose one trial is still unused,
  * where a product's own would run for everyone who buys it.
  */
@@ -49,7 +49,7 @@ export function adapterProducts(catalog: Catalog, provider: AdapterName): Wanted
       return { key: planProductKey(key, interval), name: plan.name, interval, prices: pricesOf(amounts, currency, plan.taxBehavior), trialDays: null }
     })
   })
-  const packs = Object.entries(sold.packs ?? {}).flatMap(([key, pack]) => {
+  const packs = Object.entries(sold.packs ?? {}).filter(([, pack]) => !pack.retired).flatMap(([key, pack]) => {
     const prices = pricesOf(packPricesByCurrency(pack, currency), currency, pack.taxBehavior)
     return prices.length > 0 ? [{ key, name: pack.name, interval: null, prices, trialDays: null }] : []
   })
@@ -155,10 +155,10 @@ async function syncProduct(client: BillingProvider, wanted: Wanted, held: Provid
 
 /**
  * `billing sync` on Stripe, Dodo or Creem: every product of the catalog
- * made or brought in line through the provider's `catalog`, the retired
- * plans' archived, its discounts where the provider holds them (Stripe),
+ * made or brought in line through the provider's `catalog`, those of retired
+ * plans and packs archived, its discounts where the provider holds them (Stripe),
  * and the ids by catalog key for `billing.generated.ts`.
- * Nothing a subscriber still holds leaves the map: a retired plan's ids
+ * Nothing a customer still holds leaves the map: a retired plan's or pack's ids
  * stay under its keys, and an id that sells nothing any more (a Stripe price
  * changed, an interval dropped) stays as `superseded` ({@link keepSoldIds}).
  * The webhook endpoint is made where the provider's API can (Stripe, Dodo).
@@ -174,6 +174,7 @@ export async function syncAdapterCatalog(
   const log: SyncLogEntry[] = []
   const ids: ProviderIds = { products: {}, meters: {} }
   refuseSharedKeys(catalog)
+  refuseInvalidPacks(catalog)
   refuseInvalidGifts(catalog, new Set([...Object.keys(catalog.plans ?? {}), ...Object.keys(catalog.packs ?? {})]))
   const products = adapterProducts(catalog, options.provider)
   const gifts = adapterGiftProducts(catalog, options.provider)
@@ -201,8 +202,10 @@ export async function syncAdapterCatalog(
     log.push(entry)
     if (id) ((ids.passes ??= {})[plan] ??= { months: {} }).months[String(months)] = id
   }
-  await retirePlans(client, catalog, { held, ids, previous: options.previous }, options.dryRun, log)
+  await retireProducts(client, catalog, { held, ids, previous: options.previous }, options.dryRun, log)
   keepSoldIds(ids, options.previous, sold)
+  log.push(...removedPacks(catalog, options.previous))
+  recordPacks(ids, catalog)
   // On the products' ids, so after them.
   if (discounts) await syncDiscounts(dated, { provider: { discounts }, ids, currency, dryRun: options.dryRun, adopt: options.adopt, previous: options.previous?.discounts, log })
   const webhook = options.webhookUrl ? await syncWebhookEndpoint(client, options.provider, { url: options.webhookUrl, dryRun: options.dryRun, blocked: options.webhookBlocked, takesSecret: options.webhookTakesSecret }, log) : undefined
@@ -238,10 +241,11 @@ function sellableKeys(catalog: Catalog): Set<string> {
   return new Set([...Object.keys(catalog.packs ?? {}), ...Object.keys(catalog.plans ?? {}).flatMap(plan => CATALOG_INTERVALS.map(interval => planProductKey(plan, interval)))])
 }
 
-/** A retired plan's products stop selling: archived, never deleted, and still read by their keys. */
-async function retirePlans(client: BillingProvider, catalog: Catalog, { held, ids, previous }: { held: Map<string, ProviderProduct>, ids: ProviderIds, previous: ProviderIds | undefined }, dryRun: boolean, log: SyncLogEntry[]): Promise<void> {
-  const retired = Object.entries(catalog.plans ?? {}).filter(([, plan]) => plan.retired).flatMap(([key, plan]) => pricedIntervals(plan).map(interval => planProductKey(key, interval)))
-  for (const key of retired) {
+/** The products of a retired plan or pack stop selling: archived, never deleted, and still read by their keys. */
+async function retireProducts(client: BillingProvider, catalog: Catalog, { held, ids, previous }: { held: Map<string, ProviderProduct>, ids: ProviderIds, previous: ProviderIds | undefined }, dryRun: boolean, log: SyncLogEntry[]): Promise<void> {
+  const plans = Object.entries(catalog.plans ?? {}).filter(([, plan]) => plan.retired).flatMap(([key, plan]) => pricedIntervals(plan).map(interval => planProductKey(key, interval)))
+  const packs = Object.entries(catalog.packs ?? {}).filter(([, pack]) => pack.retired).map(([key]) => key)
+  for (const key of [...plans, ...packs]) {
     const product = held.get(key)
     const id = product?.id ?? previous?.products[key]
     if (id) ids.products[key] = id

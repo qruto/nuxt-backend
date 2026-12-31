@@ -31,7 +31,7 @@ export interface ProviderIds {
   retired?: string[]
   /** A provider id the catalog no longer sells → the product key it sold: a Stripe price a price change replaced, or a plan's interval it stopped pricing, whose subscribers stay on it. */
   superseded?: Record<string, string>
-  /** The keys of `products` that are credit packs: what a gift may buy. */
+  /** The keys of `products` that are packs: what a gift may buy, retired ones apart. */
   packs?: string[]
   /** Plan key → its gift products: the one-time purchase product per length in months, outside `products`. */
   passes?: Record<string, CatalogPassIds>

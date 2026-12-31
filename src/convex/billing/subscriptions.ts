@@ -6,7 +6,8 @@ import { BILLING_ACCESS, type BillingContext, resolveLimit, resolvePage } from '
 import { logBackend } from '../core/log.js'
 import type { CatalogDiscounts } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
-import { productOfItem } from './catalog-keys.js'
+import { planOfProduct, productOfItem } from './catalog-keys.js'
+import { requireUnheldPlan } from './owned.js'
 import { planChangeRule, trialRunsAt } from './plan-change.js'
 import type { UpdatedSubscription, RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingDiscounts, SubscriptionTarget } from './types/options.js'
@@ -309,6 +310,7 @@ export function createSubscriptions(
       if (!adapter.capabilities.trialChanges && inTrial(subscription)) {
         throw backendError('invalid_input', { field: 'subscriptionId', reason: 'trial_running' }, `[nuxt-backend] changePlan: ${adapter.name} changes no plan while its trial runs.`)
       }
+      await requireUnheld(ctx, subscription.entityId, productId, 'changePlan')
       // A product the products table has loaded: a provider product that was never synced has no interval to compare.
       const target = await reads.product(ctx, productId)
       if (!target?.interval) {
@@ -322,6 +324,12 @@ export function createSubscriptions(
         trial = trialRunsAt(target.trial, subscription.createdAt, Date.now()) ? 'keep' : 'end'
       }
     }, true)
+  }
+
+  /** Refuse to go on with, or move to, a plan the entity holds for good: it would pay for what it owns. */
+  const requireUnheld = async (ctx: RunQueryCtx, entityId: string, productId: string, operation: string): Promise<void> => {
+    const plan = planOfProduct(catalogIds, productId)?.plan
+    if (plan !== undefined) await requireUnheldPlan(ctx, { components, adapter, catalogIds }, entityId, plan, operation)
   }
 
   const cancelSubscription: BillingDomain['cancelSubscription'] = (ctx, options = {}) => {
@@ -347,12 +355,13 @@ export function createSubscriptions(
   }
 
   // A provider refuses to undo a cancellation that is not scheduled, and so
-  // does this, before it is asked.
+  // does this, before it is asked. Nor is a plan held for good taken up again.
   const uncancelSubscription: BillingDomain['uncancelSubscription'] = (ctx, options = {}) =>
     changeSubscription(ctx, 'uncancellation', options, { kind: 'uncancel' }, (subscription) => {
       if (!subscription.cancelAtPeriodEnd) {
         throw backendError('invalid_input', { field: 'subscriptionId', reason: 'no_cancel_scheduled' }, '[nuxt-backend] uncancelSubscription: this subscription is not set to cancel.')
       }
+      return requireUnheld(ctx, subscription.entityId, subscription.productId, 'uncancelSubscription')
     })
 
   // A provider refuses to take back a plan change that is not scheduled: say

@@ -328,7 +328,12 @@ export interface CatalogPlan {
   quotas?: Record<string, number | 'unlimited'>
 }
 
-/** A one-time credit pack. */
+/**
+ * What is paid for once: credits, a feature, a plan for good, or any of them
+ * together. A pack that gives a feature or a plan is bought once per billing
+ * entity, which then owns it with no renewal and no end; one that sells
+ * credits alone can be bought again.
+ */
 export interface CatalogPack {
   name: string
   description?: string
@@ -339,11 +344,32 @@ export interface CatalogPack {
    */
   price: number | CatalogPackPrices
   /** Credits granted once at purchase. */
-  credits: CatalogCreditGrant
+  credits?: CatalogCreditGrant
+  /**
+   * Feature keys (from {@link Catalog.features}) the buyer owns from then on,
+   * whatever plan they are on: `features: ['export_4k']`. Every gate counts
+   * them like a plan's.
+   */
+  features?: string[]
+  /**
+   * The key of a paid plan the buyer holds for good (lifetime access):
+   * `plan: 'pro'`. They have all it includes, its features, its limits and
+   * its credits every month, with nothing to renew. A subscription to
+   * the same plan is cancelled at the end of its paid period. The
+   * credits go on every month for as long as the app runs, so price them in,
+   * or sell the plan's `features` instead.
+   */
+  plan?: string
   /** Tax treatment of the price. Defaults to the organization's setting. */
   taxBehavior?: CatalogTaxBehavior
   /** Checkout field keys (from {@link Catalog.customFields}) to collect. */
   customFields?: string[]
+  /**
+   * Take the pack off sale: `billing sync` archives its product, and
+   * everyone who bought it keeps what it gave. Keep a retired pack that gave
+   * a feature or a plan in the catalog, which says what its buyers own.
+   */
+  retired?: boolean
 }
 
 /**
@@ -677,6 +703,7 @@ export interface Catalog {
  *   },
  *   packs: {
  *     credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } },
+ *     lifetime: { name: 'Pro for life', price: 24900, plan: 'pro' },
  *   },
  *   features: { priority_support: { description: 'Priority support' } },
  * })
@@ -750,6 +777,40 @@ export function passPurchaseAmounts(plan: Pick<CatalogPlan, 'prices'>, months: n
 export function packPricesByCurrency(pack: Pick<CatalogPack, 'price'>, currency: string | undefined): Array<[string | undefined, number]> {
   if (typeof pack.price === 'number') return [[currency, pack.price]]
   return Object.entries(pack.price ?? {}).map(([code, price]) => [code.toLowerCase(), price])
+}
+
+/**
+ * Whether what a pack gives is owned from then on, a feature or a plan, so
+ * that it is bought once.
+ *
+ * @internal
+ */
+export function isOwnedPack(pack: Pick<CatalogPack, 'features' | 'plan'>): boolean {
+  return pack.plan !== undefined || (pack.features?.length ?? 0) > 0
+}
+
+/** Whether `limit` allows as much as `other`. */
+const allows = (limit: number | 'unlimited' | undefined, other: number | 'unlimited'): boolean =>
+  limit === 'unlimited' || (other !== 'unlimited' && (limit ?? 0) >= other)
+
+/**
+ * Whether a plan gives nothing that `held` does not: the same plan, or one
+ * with no other feature, no higher limit and no more credits a month. Who
+ * holds `held` for good would pay for such a plan for nothing.
+ *
+ * @internal
+ */
+export function coversPlan(catalog: Catalog, held: string, plan: string): boolean {
+  if (held === plan) return true
+  const more = catalog.plans?.[held]
+  const less = catalog.plans?.[plan]
+  if (!more || !less) return false
+  const features = new Set(more.features ?? [])
+  if ((less.features ?? []).some(feature => !features.has(feature))) return false
+  if (Object.entries(less.quotas ?? {}).some(([quota, limit]) => !allows(more.quotas?.[quota], limit))) return false
+  const units = less.credits && !less.credits.once ? planCreditUnits(less.credits, 'month') ?? 0 : 0
+  if (units === 0) return true
+  return more.credits?.meter === less.credits!.meter && !more.credits.once && (planCreditUnits(more.credits, 'month') ?? 0) >= units
 }
 
 /**

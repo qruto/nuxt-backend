@@ -142,13 +142,13 @@ describe('backendError', () => {
     expect(() => (backendError as (code: string) => unknown)('nope')).toThrow(/no such code/)
   })
 
-  it('carries a list field, each entry checked: feature_required\'s plans', () => {
-    const error = backendError('feature_required', { feature: 'reports', plans: ['pro', 'ultra'] })
-    expect(error.data).toEqual({ code: 'feature_required', feature: 'reports', plans: ['pro', 'ultra'] })
+  it('carries a list field, each entry checked: feature_required\'s plans and packs', () => {
+    const error = backendError('feature_required', { feature: 'reports', plans: ['pro', 'ultra'], packs: ['reports_for_good'] })
+    expect(error.data).toEqual({ code: 'feature_required', feature: 'reports', plans: ['pro', 'ultra'], packs: ['reports_for_good'] })
     expect(error.message).toBe('Your plan doesn\'t include this. Upgrade to use it.')
-    expect(backendError('feature_required', { feature: 'reports', plans: [] }).data.plans).toEqual([])
-    expect(() => backendError('feature_required', { feature: 'reports', plans: ['pro', 2] } as never)).toThrow(/does not match its catalog entry/)
-    expect(() => backendError('feature_required', { feature: 'reports', plans: 'pro' } as never)).toThrow(/does not match its catalog entry/)
+    expect(backendError('feature_required', { feature: 'reports', plans: [], packs: [] }).data.plans).toEqual([])
+    expect(() => backendError('feature_required', { feature: 'reports', plans: ['pro', 2], packs: [] } as never)).toThrow(/does not match its catalog entry/)
+    expect(() => backendError('feature_required', { feature: 'reports', plans: 'pro', packs: [] } as never)).toThrow(/does not match its catalog entry/)
     // The reader keeps the list as the catalog types it, and drops one that is not.
     expect(getBackendError(new ConvexError({ code: 'feature_required', feature: 'reports', plans: ['pro'] })))
       .toEqual({ code: 'feature_required', data: { feature: 'reports', plans: ['pro'] }, message: 'Your plan doesn\'t include this. Upgrade to use it.' })

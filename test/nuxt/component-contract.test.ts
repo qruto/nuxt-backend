@@ -4,7 +4,7 @@ import { config as testUtils, flushPromises, mount, RouterLinkStub, type VueWrap
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import type { StorageId } from 'nuxt-convex-module/client'
 import type { UploadQueueItem, UseUploadQueueOptions } from '../../src/runtime/data/composables/use-upload-queue'
-import type { Pack, Plan, PricedPromotion } from '#hub/billing-records'
+import type { OwnedPack, Pack, Plan, PricedPromotion } from '#hub/billing-records'
 import { COMPONENT_CONTRACT, type ContractState, type ContractedComponent } from './component-contract'
 import { backendError } from '#hub/errors'
 import { failureOf, isTransient } from '../../src/runtime/core/utils/backend-error'
@@ -50,8 +50,13 @@ const PLANS: Plan[] = [
   { key: 'pro', name: 'Pro', description: null, retired: false, features: [], featureKeys: ['reports'], quotas: { projects: 'unlimited' }, prices: { month: price('prod_pro', 900, 'month'), year: { ...price('prod_pro_year', 9000, 'year'), savings: 16 } } },
 ]
 const PACKS: Pack[] = [
-  { key: 'credits100', productId: 'prod_pack', name: '100 credits', description: null, amount: 500, currency: 'eur', credits: { units: 100, rollover: true }, perCredit: 5, isBestValue: false },
-  { key: 'credits500', productId: 'prod_pack_500', name: '500 credits', description: null, amount: 2000, currency: 'eur', credits: { units: 500, rollover: true }, perCredit: 4, lessPerCredit: 20, isBestValue: true },
+  { key: 'credits100', productId: 'prod_pack', name: '100 credits', description: null, amount: 500, currency: 'eur', credits: { units: 100, rollover: true }, perCredit: 5, features: [], featureKeys: [], isBestValue: false },
+  { key: 'credits500', productId: 'prod_pack_500', name: '500 credits', description: null, amount: 2000, currency: 'eur', credits: { units: 500, rollover: true }, perCredit: 4, lessPerCredit: 20, features: [], featureKeys: [], isBestValue: true },
+]
+/** Packs that sell a feature and a plan for good, bought once. */
+const LIFETIME: Pack[] = [
+  { key: 'export4k', productId: 'prod_export', name: 'Export in 4K', description: null, amount: 900, currency: 'eur', features: ['4K export'], featureKeys: ['export_4k'], isBestValue: false },
+  { key: 'lifetime', productId: 'prod_lifetime', name: 'Lifetime access', description: null, amount: 24900, currency: 'eur', features: [], featureKeys: [], plan: 'pro', covers: ['pro'], isBestValue: false },
 ]
 // Two workspaces share a name, so only their slugs tell their rows apart.
 const WORKSPACES = [
@@ -83,6 +88,8 @@ const world = {
   launched: ref(true),
   subscription: ref<Record<string, unknown> | null | undefined>(null),
   pendingChange: ref<{ plan: string, interval: 'month' | 'year', appliesAt: Date } | null>(null),
+  // What the workspace owns for good: a pack's key, its name, the plan it holds and since when.
+  owned: ref<OwnedPack[]>([]),
   benefits: ref<Array<Record<string, unknown>>>([]),
   billingLoading: ref(false),
   billingError: ref<Failure | null>(null),
@@ -201,6 +208,8 @@ const billing = {
   canManage: computed(() => world.canManage.value),
   canTrial: computed(() => world.subscription.value === null),
   former: computed(() => null),
+  owned: computed(() => world.owned.value),
+  owns: (item: { plan: string } | { pack: string }) => world.owned.value.some(({ pack, plan }) => ('pack' in item ? pack === item.pack : plan === item.plan)),
   error: computed(() => world.billingError.value),
   status: computed(() => (world.subscription.value?.status as string | undefined) ?? null),
   cancelAtPeriodEnd: computed(() => world.subscription.value?.cancelAtPeriodEnd === true),
@@ -942,6 +951,7 @@ function reset(): void {
   world.role.value = 'admin'
   world.plans.value = PLANS
   world.packs.value = PACKS
+  config.billing.packs = PACKS.map(({ key }) => ({ key }))
   world.pricingError.value = null
   world.currencies.value = ['usd']
   world.promotion.value = undefined
@@ -949,6 +959,7 @@ function reset(): void {
   config.billing.contact = { name: 'Enterprise', features: ['Volume pricing'], href: 'mailto:sales@example.com' }
   world.subscription.value = null
   world.pendingChange.value = null
+  world.owned.value = []
   world.benefits.value = []
   world.billingLoading.value = false
   world.billingError.value = null
@@ -1215,6 +1226,17 @@ const STAGING: Record<ContractedComponent, Staging> = {
       },
       // A catalog priced in two currencies: the switch, a select named by its label.
       'currencies': { before: () => (world.currencies.value = ['usd', 'eur']), shows: '[data-pricing="currency"] select[data-pricing="currency-select"]' },
+      // A feature and a plan sold for good: the owned one says so in place of its button.
+      'lifetime': {
+        before: () => {
+          world.packs.value = [...LIFETIME, ...PACKS]
+          config.billing.packs = world.packs.value.map(({ key }) => ({ key }))
+          world.owned.value = [{ pack: 'export4k', name: 'Export in 4K', since: Date.parse('2026-08-01') }]
+        },
+        busy: '[data-pricing="lifetime"] [data-pricing="pack-action"]',
+        shows: '[data-pricing="lifetime"] [data-pricing="pack"][data-owned] [data-pricing="pack-owned"]',
+        absent: ['[data-pricing="pack"][data-owned] [data-pricing="pack-action"]'],
+      },
       // A promotion on Pro's monthly price and the big pack: its terms and its real end, no countdown.
       'promotion': {
         before: () => {
@@ -1652,6 +1674,16 @@ const STAGING: Record<ContractedComponent, Staging> = {
           world.benefits.value = BENEFITS
         },
         shows: '[data-settings="workspace"][aria-current="true"]',
+      },
+      // Pro held for good, with one payment: nothing to renew or to cancel.
+      'owned': {
+        before: () => {
+          const pro = { pack: 'lifetime', name: 'Lifetime access', plan: 'pro', since: Date.parse('2026-08-01') }
+          subscribed({ owned: pro, interval: null, currentPeriodEnd: null })
+          world.owned.value = [pro]
+        },
+        shows: '[data-settings="plan-status"][data-state="owned"] ~ [data-settings="owned"] [data-settings="owned-pack"]',
+        absent: ['[data-settings="cancel"]'],
       },
       'trialing': { before: () => subscribed({ status: 'trialing', trialEnd: '2026-09-01T00:00:00.000Z' }), shows: '[data-settings="plan-status"][data-state="trialing"]' },
       'past-due': { before: () => subscribed({ status: 'past_due' }), busy: '[data-settings="portal"]', shows: '[data-settings="plan-status"][data-state="past_due"]' },

@@ -18,6 +18,9 @@ const WITHDRAWAL_LABELS = {
   // Of a credit pack: what is left of it, and what goes back.
   confirmPack: 'You haven\'t used {unused} of {total} credits. They leave your balance now, and {amount} goes back to your original payment method. We email you a receipt.',
   confirmPackOpen: 'Your unused credits leave your balance now. We email you a receipt, and refund what is due within 14 days.',
+  // Of a pack that sold a feature or a plan for good: it ends, and the whole price goes back.
+  confirmLifetime: 'What you bought ends now, and {amount} goes back to your original payment method. We email you a receipt.',
+  confirmLifetimeOpen: 'What you bought ends now. We email you a receipt, and refund what is due within 14 days.',
   confirm: 'Confirm withdrawal',
   confirming: 'Withdrawing…',
   back: 'Go back',

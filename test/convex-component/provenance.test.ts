@@ -40,7 +40,7 @@ const billing = {
     return { kind: 'workspace', id: identity.activeOrganizationId as string, email: identity.email as string }
   },
   requireFeature: async (_ctx: unknown, feature: string) => {
-    throw backendError('feature_required', { feature, plans: [] })
+    throw backendError('feature_required', { feature, plans: [], packs: [] })
   },
   recordEvent: async () => {},
 } as unknown as Billing

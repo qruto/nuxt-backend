@@ -5,12 +5,14 @@ import { logBackend } from '../core/log.js'
 import { withCheckoutReturn } from './checkout.js'
 import { adapterCall, adapterFailure, type BillingAdapter, pricesManyCurrencies } from './adapter.js'
 import type { BillingContext } from './context.js'
+import { isOwnedPack } from './catalog.js'
 import { notRecipient } from './gift-access.js'
+import { type BillingOwnedPacks, requireUnownedPack } from './owned.js'
 import { outcomeUnknown } from './refunds.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { Gift } from './types/records.js'
 
-// Gifts on the credit ledger, on every provider: a credit pack, or a plan
+// Gifts on the credit ledger, on every provider: a pack, or a plan
 // pass (passes.ts), bought as its plan's private gift product for the
 // length. The purchaser buys the pack itself, on
 // their own billing entity, with the gift's id in the checkout's metadata
@@ -19,9 +21,11 @@ import type { Gift } from './types/records.js'
 // pipeline skips a gift's order; this grants it when it bought none). The
 // recipient's claim needs no checkout: the backend component's ledger
 // grants the pack's credits to the entity they claim into, once, under the
-// gift's own key, as many as the pack held when it was bought. A refund or
-// a lost dispute of the purchase before the claim voids the gift, and an
-// open dispute holds its claim back; one after the claim leaves the credits with the recipient, as on Polar.
+// gift's own key, as many as the pack held when it was bought, and a pack
+// that sells a feature or a plan for good is that entity's from then on. A
+// refund or a lost dispute of the purchase before the claim voids the gift,
+// and an open dispute holds its claim back; one after the claim leaves what
+// it gave with the recipient, as on Polar.
 
 /** A paid order as the gift checks read it: the records' row. */
 export interface GiftOrder {
@@ -46,14 +50,15 @@ export interface LedgerGiftKit {
   recordGift: (ctx: RunWriteCtx, entityId: string | undefined, event: Parameters<BillingContext['recordEvent']>[2]) => Promise<void>
   recordClaimed: (ctx: RunWriteCtx, gift: Gift, entityId: string, userId: string | undefined) => Promise<void>
   overCap: (ctx: RunWriteCtx, gift: Gift, order: GiftPaidOrder) => Promise<boolean>
+  owned: Pick<BillingOwnedPacks, 'settle'>
 }
 
 /** What the purchaser reads when they have not paid for anything yet. */
-const NO_EARLIER_ORDER = 'Gifts open after your first purchase. Buy a plan or a credit pack first, then send one.'
+const NO_EARLIER_ORDER = 'Gifts open after your first purchase. Buy a plan or a pack first, then send one.'
 
 /** The half of gifts where the backend keeps the records, for one billing instance. */
 export function createLedgerGifts(context: BillingContext, adapter: BillingAdapter, kit: LedgerGiftKit) {
-  const { gifts, records, ledger } = context.components.backend
+  const { gifts, records, ledger, packs } = context.components.backend
   const { name } = adapter
 
   /**
@@ -102,10 +107,10 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
     return { url: session.url }
   }
 
-  /** A pack's credits as the catalog has them now: what a gift bought today holds. */
+  /** A pack's credits as the catalog has them now: what a gift bought today holds, none for one that sells no credits. */
   const packCredits = (packKey: string | undefined): NonNullable<Gift['packCredits']> | undefined => {
-    const pack = packKey ? adapter.catalog.packs?.[packKey] : undefined
-    return pack ? { meter: pack.credits.meter, units: pack.credits.units, rollover: pack.credits.rollover ?? true } : undefined
+    const credits = packKey ? adapter.catalog.packs?.[packKey]?.credits : undefined
+    return credits ? { meter: credits.meter, units: credits.units, rollover: credits.rollover ?? true } : undefined
   }
 
   /**
@@ -186,27 +191,50 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
     return true
   }
 
+  /** A gift's credits granted to `entityId`, once under the gift's key: the entity that has them, another one's where a claim racing this one granted first. */
+  const grantGift = async (ctx: RunWriteCtx, giftId: string, entityId: string, credits: NonNullable<Gift['packCredits']>): Promise<string> => {
+    const externalId = `gift:${giftId}`
+    const { granted } = await ctx.runMutation(ledger.grantCredits, { userId: entityId, meterId: credits.meter, amount: credits.units, externalId, source: 'pack', rollover: credits.rollover })
+    return granted ? entityId : (await ctx.runQuery(ledger.grantedTo, { externalId }) ?? entityId)
+  }
+
+  /** What follows a gift that is owned for good: its claim stands whatever fails here. */
+  const settleOwner = async (ctx: RunWriteCtx, entityId: string): Promise<void> => {
+    try {
+      await kit.owned.settle(ctx, entityId)
+    }
+    catch (error) {
+      logBackend('error', 'billing.owned_unsettled', `A gift gave billing entity ${entityId} a plan for good, but what follows could not all be done: a subscription to that plan may still renew. Look at it, and cancel it at the billing provider.`, error)
+    }
+  }
+
   /**
    * The recipient's claim of a pack: held against the purchaser's
-   * cancellation, then the pack's credits granted to the entity once,
-   * under the gift's key, and the gift marked claimed.
+   * cancellation, then what the pack sells for good is the entity's and its
+   * credits are granted, both once, under the gift's key, and the gift
+   * marked claimed. An entity that owns what the pack sells is refused
+   * (`already_owned`): the gift waits for another workspace of theirs, or
+   * for its sender to cancel it.
    */
   const claim = async (ctx: RunWriteCtx, gift: Gift, recipient: { userId: string, email: string }, entityId: string): Promise<void> => {
     // The terms bought; a gift from before they were kept reads the catalog.
     const credits = gift.packCredits ?? packCredits(gift.pack)
-    if (!credits) {
-      throw backendError('not_ready', { reason: 'no_catalog' }, '[nuxt-backend] claimGift: the catalog no longer has this gift\'s credit pack.')
+    const sold = gift.pack === undefined ? undefined : adapter.catalog.packs?.[gift.pack]
+    const forGood = sold !== undefined && isOwnedPack(sold) ? gift.pack : undefined
+    if (!credits && forGood === undefined) {
+      throw backendError('not_ready', { reason: 'no_catalog' }, '[nuxt-backend] claimGift: the catalog no longer has this gift\'s pack.')
     }
+    if (forGood !== undefined) await requireUnownedPack(ctx, context, entityId, forGood, 'claimGift')
     if (!await ctx.runMutation(gifts.startClaim, { giftId: gift.id, userId: recipient.userId, entityId, email: recipient.email, provider: name })) {
       if ((await ctx.runQuery(gifts.get, { giftId: gift.id }))?.recipientEmail !== recipient.email) throw notRecipient()
       throw backendError('forbidden', { reason: 'gift_refunded' }, '[nuxt-backend] claimGift: this gift is being cancelled by its sender, or its payment is disputed, so it can\'t be received.')
     }
-    const externalId = `gift:${gift.id}`
-    const { granted } = await ctx.runMutation(ledger.grantCredits, { userId: entityId, meterId: credits.meter, amount: credits.units, externalId, source: 'pack', rollover: credits.rollover })
-    // A claim racing this one into another workspace granted first: the gift records where the credits went.
-    const credited = granted ? entityId : (await ctx.runQuery(ledger.grantedTo, { externalId }) ?? entityId)
+    // A claim racing this one into another workspace came first: all of the gift goes there, and it records where.
+    const owner = forGood === undefined ? entityId : await ctx.runMutation(packs.own, { entityId, pack: forGood, at: Date.now(), giftId: gift.id })
+    const credited = credits ? await grantGift(ctx, gift.id, owner, credits) : owner
     await ctx.runMutation(gifts.markClaimed, { giftId: gift.id, userId: recipient.userId, entityId: credited })
     await kit.recordClaimed(ctx, gift, credited, recipient.userId)
+    if (forGood !== undefined) await settleOwner(ctx, credited)
   }
 
   /** End an unclaimed gift whose purchase was refunded, or its dispute lost. */
@@ -266,14 +294,14 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
 
   /**
    * A refund (in full or in part) or a lost dispute of an order: the gift it
-   * bought is void before its claim. One claimed, or being claimed, keeps
-   * its credits with the recipient, and the loss is logged.
+   * bought is void before its claim. One claimed, or being claimed, leaves
+   * what it gave with the recipient, and the loss is logged.
    */
   const orderReversed = async (ctx: RunWriteCtx, orderId: string): Promise<void> => {
     const gift = await ctx.runQuery(gifts.getByOrder, { billingOrderId: orderId })
     if (!gift || gift.status === 'refunded') return
     if (gift.status === 'claimed' || gift.claimingUserId !== undefined) {
-      logBackend('warn', 'billing.gift_refunded_after_claim', 'A gift purchase was refunded after its recipient claimed it; the credits stay with them.')
+      logBackend('warn', 'billing.gift_refunded_after_claim', 'A gift purchase was refunded after its recipient claimed it; what it gave stays with them.')
       return
     }
     await voidGift(ctx, gift)

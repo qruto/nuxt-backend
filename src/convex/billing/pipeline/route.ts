@@ -26,6 +26,8 @@ export interface DeliveryCatalog {
   free: string[]
   /** `monthUnits`: what one month of a yearly plan is worth, which is all its trial grants. */
   credits: Array<{ productId: string, meterId: string, units: number, monthUnits?: number, source: 'plan' | 'pack', rollover: boolean }>
+  /** The products that sell a feature or a plan for good, each with its pack's catalog key: who pays for one owns it. */
+  owned: Array<{ productId: string, pack: string }>
 }
 
 /** The outcomes the route logs itself: before any signature verified, or a signed delivery outside the provider's time window (`stale`). */

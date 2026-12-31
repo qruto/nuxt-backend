@@ -246,7 +246,7 @@ export function createProviderPager<Item>(
 /**
  * Build the `send(item, { recipientEmail, ... })` action of
  * {@link "runtime/billing/composables/use-gifts"!useGifts} over a billing
- * namespace. A gift is a credit pack, named by its catalog key
+ * namespace. A gift is a pack, named by its catalog key
  * (`credits500`), or a plan as a pass: its key with a length in `months`
  * the plan offers. The server refuses anything outside the catalog. The
  * purchaser pays on their own billing account and gets the receipt; the

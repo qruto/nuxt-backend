@@ -39,8 +39,10 @@ export const CATALOG: Catalog = {
   },
   packs: {
     credits100: { name: '100 credits', price: 500, credits: { meter: 'credits', units: 100 } },
+    export4k: { name: '4K export', price: 900, features: ['export_4k'] },
+    lifetime: { name: 'Pro for good', price: 24900, plan: 'pro' },
   },
-  features: { priority_queue: { description: 'Your strips start drawing first' } },
+  features: { priority_queue: { description: 'Your strips start drawing first' }, export_4k: { description: 'Save in 4K' } },
   quotas: { projects: { description: 'Projects' } },
 }
 
@@ -63,13 +65,19 @@ export interface FakeApi {
 /** A webhook event, before it is wrapped and signed. */
 export interface FakeEvent { type: string, object: Record<string, unknown> }
 
+/** A pack of the catalog, by its key: credits, a feature for good, and a plan for good. */
+export type SoldPack = 'credits100' | 'export4k' | 'lifetime'
+
+/** What each pack costs, in cents. */
+export const PACK_PRICES: Record<SoldPack, number> = { credits100: 500, export4k: 900, lifetime: 24900 }
+
 /** What one provider's suite gives the shared flows. */
 export interface ProviderFixture {
   name: 'polar' | 'stripe' | 'dodo' | 'creem'
   /** The path a checkout is created at, where it is not `checkouts` (Stripe's `checkout/sessions`). */
   checkoutPath?: string
-  /** The catalog keys' provider ids: `pro`, `pro:year`, `basic:year` and `credits100`. */
-  ids: { 'pro': string, 'pro:year': string, 'basic:year': string, 'credits100': string }
+  /** The catalog keys' provider ids. */
+  ids: Record<'pro' | 'pro:year' | 'basic:year' | SoldPack, string>
   /** Stub `fetch` with the provider's API. */
   fake: () => FakeApi
   /** Hold an event's object where the fake API answers it, as the provider holds it once it sends the event. */
@@ -88,8 +96,8 @@ export interface ProviderFixture {
     ended: (subscription: Record<string, unknown>) => FakeEvent
     /** The subscription's paid charge, an order of `orderId`. */
     charge: (subscription: Record<string, unknown>, orderId: string) => FakeEvent
-    /** A paid pack, its checkout's metadata beside the entity (a gift's `giftId`). */
-    pack: (entityId: string, orderId: string, metadata?: Record<string, string>) => FakeEvent
+    /** A paid pack, of 100 credits unless named, its checkout's metadata beside the entity (a gift's `giftId`). */
+    pack: (entityId: string, orderId: string, metadata?: Record<string, string>, pack?: SoldPack) => FakeEvent
     refund: (orderId: string, refundId: string) => FakeEvent
     dispute: (orderId: string) => FakeEvent
     /** That dispute closed, won or lost. Creem sends no outcome. */
@@ -356,7 +364,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       const pricing = await ada.query(fn<'query'>('backend:getPricing'), {}) as { plans: Array<{ key: string, prices: Record<string, { productId?: string }> }>, packs: Array<{ productId: string }> }
       const pro = pricing.plans.find(plan => plan.key === 'pro')
       expect([pro?.prices.month?.productId, pro?.prices.year?.productId]).toEqual([fixture.ids.pro, fixture.ids['pro:year']])
-      expect(pricing.packs.map(pack => pack.productId)).toEqual([fixture.ids.credits100])
+      expect(pricing.packs.map(pack => pack.productId)).toEqual([fixture.ids.credits100, fixture.ids.export4k, fixture.ids.lifetime])
       expect(await current(ada)).toBeNull()
       expect(await credits(ada)).toBe(30)
       expect(api.calls).toEqual([])
@@ -2304,16 +2312,16 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
 
         test('claims the pack as it was bought, though the catalog changed it since', async () => {
           const { giftId } = await bought()
-          const pack = CATALOG.packs!.credits100!
-          const units = pack.credits.units
-          pack.credits.units = 150
+          const pack = CATALOG.packs!.credits100!.credits!
+          const units = pack.units
+          pack.units = 150
           try {
             const recipient = await signUp({ email: RECIPIENT })
             expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId })).toBeNull()
             expect(await credits(recipient)).toBe(100)
           }
           finally {
-            pack.credits.units = units
+            pack.units = units
           }
         })
 
@@ -2887,6 +2895,214 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(await refusal(bob.action(fn<'action'>('backend:withdraw'), { orderId: 'pi_pack_1' }))).toMatchObject({ code: 'invalid_input', data: { reason: 'withdrawal_closed' } })
         expect(await refusal(bob.action(fn<'action'>('backend:withdraw'), { orderId: 'pi_pack_1', subscriptionId: 'sub_1' }))).toMatchObject({ code: 'invalid_input', data: { field: 'orderId' } })
         expect(refunds()).toEqual([])
+      })
+    })
+
+    describe('a pack that sells a feature or a plan for good', () => {
+      /** The free plan's own product: every other plan reads by the provider's. */
+      const FREE = 'local:plan:free'
+      const billing = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getBilling'), {})) as Billing
+      const buy = (caller: Caller, what: Record<string, unknown>) => refusal(caller.action(fn<'action'>('backend:createCheckout'), { ...what, origin: SITE, successUrl: `${SITE}/billing` }))
+      const hasFeature = async (caller: Caller, feature: string) => ((await features(caller))?.benefits ?? []).some(({ metadata }) => metadata?.key === feature)
+      /** Ada on the free plan, and the pack she paid for. */
+      const bought = async (pack: SoldPack, orderId = 'pi_good') => {
+        const ada = await freeAda()
+        expect((await deliver(events.pack(ada.workspaceId!, orderId, { openedBy: ada.userId }, pack))).status).toBe(200)
+        await runScheduledNow()
+        return ada
+      }
+      /** A refund of `amount` of an order, as the provider says it. */
+      const refundOf = (orderId: string, amount: number): FakeEvent => {
+        const refund = events.refund(orderId, `refund_${orderId}`)
+        return { ...refund, object: { ...refund.object, ...('refund_amount' in refund.object ? { refund_amount: amount } : { amount }) } }
+      }
+      const refunds = () => api.calls.filter(call => call.path === 'refunds' && call.method === 'POST')
+      /** The credit cycle's run for the workspace, which the workpool and the scheduler make. */
+      const cycle = (caller: Caller) => t.action(internalFn('backend:startFreePlan'), { entityId: caller.workspaceId! })
+
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.now() })
+        onTestFinished(() => {
+          vi.useRealTimers()
+        })
+      })
+
+      test('sells a feature once: it is there from the payment on, needs no plan, and is refused a second time', async () => {
+        const ada = await freeAda()
+        expect(await hasFeature(ada, 'export_4k')).toBe(false)
+        expect(await buy(ada, { pack: 'export4k' })).toBeNull()
+        expect(fixture.checkoutOf(opened().at(-1)!)).toEqual({ productId: fixture.ids.export4k, entityId: ada.workspaceId })
+        const paid = events.pack(ada.workspaceId!, 'pi_good', { openedBy: ada.userId }, 'export4k')
+        await deliver(paid)
+        await deliver(paid)
+        expect(await hasFeature(ada, 'export_4k')).toBe(true)
+        // No credits came with it, and the plan is what it was.
+        expect(await credits(ada)).toBe(30)
+        expect((await features(ada))?.plans).toEqual([FREE])
+        expect(await billing(ada)).toMatchObject({
+          plan: 'free',
+          subscription: null,
+          owned: [{ pack: 'export4k', name: '4K export', since: expect.any(Number) }],
+          covered: { plans: [], packs: ['export4k'] },
+        })
+        expect(await buy(ada, { pack: 'export4k' })).toMatchObject({ code: 'forbidden', data: { reason: 'already_owned' } })
+        expect(await buy(ada, { pack: 'credits100' })).toBeNull()
+      })
+
+      test('keeps the feature on every plan, and past the end of a paid one', async () => {
+        const { ada, subscription } = await subscribedAda()
+        await deliver(events.pack(ada.workspaceId!, 'pi_good', {}, 'export4k'))
+        expect([await hasFeature(ada, 'export_4k'), await hasFeature(ada, 'priority_queue')]).toEqual([true, true])
+        await deliver(events.ended(subscription))
+        await runScheduledNow()
+        expect([await hasFeature(ada, 'export_4k'), await hasFeature(ada, 'priority_queue')]).toEqual([true, false])
+      })
+
+      test('ends with a refund of the whole price, not of a part, and can be bought again after', async () => {
+        const ada = await bought('export4k')
+        await deliver(refundOf('pi_good', 300))
+        expect(await hasFeature(ada, 'export_4k')).toBe(true)
+        await deliver({ ...refundOf('pi_good', 600), object: { ...refundOf('pi_good', 600).object, [fixture.name === 'dodo' ? 'refund_id' : 'id']: 'refund_rest' } })
+        expect(await hasFeature(ada, 'export_4k')).toBe(false)
+        expect(await billing(ada)).toMatchObject({ owned: [], covered: { packs: [] } })
+        expect(await buy(ada, { pack: 'export4k' })).toBeNull()
+      })
+
+      test('is held back while its payment is disputed: won, it is theirs again, and lost, gone', async () => {
+        const ada = await bought('export4k')
+        await deliver(events.dispute('pi_good'))
+        expect(await hasFeature(ada, 'export_4k')).toBe(false)
+        if (!events.disputeClosed) return
+        await deliver(events.disputeClosed('pi_good', 'won'))
+        expect(await hasFeature(ada, 'export_4k')).toBe(true)
+      })
+
+      test('gives nothing for an order refunded before it lands', async () => {
+        const ada = await freeAda()
+        await deliver(refundOf('pi_good', PACK_PRICES.export4k))
+        await deliver(events.pack(ada.workspaceId!, 'pi_good', {}, 'export4k'))
+        expect(await hasFeature(ada, 'export_4k')).toBe(false)
+      })
+
+      test('sends the money of a second payment for the same thing back, and keeps the first', async () => {
+        const ada = await bought('export4k')
+        await deliver(events.pack(ada.workspaceId!, 'pi_again', { openedBy: ada.userId }, 'export4k'))
+        expect(refunds().map(refundedOrder)).toEqual([expect.stringContaining('pi_again')])
+        await deliver(refundOf('pi_again', PACK_PRICES.export4k))
+        expect(await hasFeature(ada, 'export_4k')).toBe(true)
+        expect((await billing(ada)).owned).toHaveLength(1)
+        expect(refunds()).toHaveLength(1)
+      })
+
+      test('sells a plan for good: its features, limits and a month of credits at a time, with no subscription', async () => {
+        const ada = await bought('lifetime')
+        expect(await credits(ada)).toBe(400)
+        expect(await features(ada)).toMatchObject({ plans: [fixture.ids.pro], quotas: { projects: { limit: 10 } } })
+        expect(await hasFeature(ada, 'priority_queue')).toBe(true)
+        // Pro gives all that Basic does, so neither has anything to sell them.
+        expect(await billing(ada)).toMatchObject({ plan: 'pro', subscription: { owned: { pack: 'lifetime' }, amount: 0, currentPeriodEnd: null }, owned: [{ pack: 'lifetime', plan: 'pro' }], covered: { plans: ['pro', 'basic'], packs: ['lifetime'] } })
+        expect(await buy(ada, { plan: 'pro' })).toMatchObject({ code: 'forbidden', data: { reason: 'already_owned' } })
+        expect(await buy(ada, { plan: 'basic', interval: 'year' })).toMatchObject({ data: { reason: 'already_owned' } })
+        // The next months: what is left of one doesn't roll over, and none is granted twice.
+        for (let month = 0; month < 3; month++) {
+          await spend(ada, 5)
+          await cycle(ada)
+          expect(await credits(ada)).toBe(395)
+          vi.setSystemTime(Date.now() + 32 * 24 * 3600_000)
+          await cycle(ada)
+          await cycle(ada)
+          expect(await credits(ada)).toBe(400)
+        }
+      })
+
+      test('takes the plan and what is left of its month back with the money, and returns to the free plan', async () => {
+        const ada = await bought('lifetime')
+        await spend(ada, 10)
+        await deliver(refundOf('pi_good', PACK_PRICES.lifetime))
+        await runScheduledNow()
+        expect(await features(ada)).toMatchObject({ plans: [FREE] })
+        expect(await hasFeature(ada, 'priority_queue')).toBe(false)
+        expect(await billing(ada)).toMatchObject({ plan: 'free', owned: [], covered: { plans: [], packs: [] } })
+        // The free month was granted already, before the purchase: the next one is.
+        expect(await credits(ada)).toBe(0)
+        vi.setSystemTime(Date.now() + 32 * 24 * 3600_000)
+        await cycle(ada)
+        expect(await credits(ada)).toBe(30)
+      })
+
+      test('ends the subscription it replaces with the period paid for, and grants no second month beside it', async () => {
+        const { ada, subscription } = await subscribedAda()
+        expect(api.calls.some(fixture.lifecycle.cancel)).toBe(false)
+        await deliver(events.pack(ada.workspaceId!, 'pi_good', { openedBy: ada.userId }, 'lifetime'))
+        await runScheduledNow()
+        expect(api.calls.filter(fixture.lifecycle.cancel)).toHaveLength(1)
+        expect(api.calls.some(fixture.lifecycle.cancelNow)).toBe(false)
+        expect(await credits(ada)).toBe(400)
+        // The subscription's end changes nothing: the plan stays, and so do a month's credits.
+        await deliver(events.ended(subscription))
+        await cycle(ada)
+        expect(await features(ada)).toMatchObject({ plans: [fixture.ids.pro] })
+        expect(await credits(ada)).toBe(400)
+        expect(await billing(ada)).toMatchObject({ plan: 'pro', subscription: { owned: { pack: 'lifetime' } } })
+      })
+
+      test('opens no checkout with a box that would end or cut a right it leaves whole', async () => {
+        const ada = await freeAda()
+        for (const [pack, digitalConsent] of [['export4k', true], ['lifetime', true], ['lifetime', 'content']] as const) expect(await buy(ada, { pack, digitalConsent })).toMatchObject({ code: 'invalid_input', data: { field: 'digitalConsent' } })
+        expect(await buy(ada, { pack: 'export4k', digitalConsent: 'content' })).toBeNull()
+      })
+
+      test('is withdrawn from for its whole price inside 14 days, and ends at once', async () => {
+        const ada = await bought('lifetime')
+        await spend(ada, 10)
+        const periods = async () => (await ada.query(fn<'query'>('backend:getWithdrawal'), {}) as { periods: Array<Record<string, unknown>> }).periods
+        expect(await periods()).toMatchObject([{ kind: 'pack', orderId: 'pi_good', pack: 'lifetime', lifetime: true, refund: PACK_PRICES.lifetime, currency: 'usd' }])
+        await ada.action(fn<'action'>('backend:withdraw'), { orderId: 'pi_good' })
+        await runScheduledNow()
+        expect(refunds().map(refundedOrder)).toEqual([expect.stringContaining('pi_good')])
+        expect(sentEmails.filter(email => email.name === 'withdrawalReceipt').map(email => email.data)).toMatchObject([{ kind: 'lifetime', item: 'Pro for good', refund: { amount: PACK_PRICES.lifetime, currency: 'usd' } }])
+        expect(await features(ada)).toMatchObject({ plans: [FREE] })
+        expect(await credits(ada)).toBe(0)
+        expect(await periods()).toEqual([])
+        // Whatever becomes of the refund, it is theirs no more.
+        await deliver(refundOf('pi_good', PACK_PRICES.lifetime))
+        expect((await billing(ada)).owned).toEqual([])
+      })
+
+      test('has no withdrawal from a feature whose buyer gave the right up as digital content', async () => {
+        const ada = await freeAda()
+        await deliver(events.pack(ada.workspaceId!, 'pi_good', { ...consentMetadata(Date.now(), 'content'), openedBy: ada.userId }, 'export4k'))
+        expect(await ada.query(fn<'query'>('backend:getWithdrawal'), {})).toEqual({ periods: [] })
+        expect(await hasFeature(ada, 'export_4k')).toBe(true)
+      })
+
+      test.runIf(fixture.name !== 'creem')('is given as a gift: the recipient owns it, its giver does not', async () => {
+        vi.stubEnv('EMAIL_API_KEY', 're_test_key')
+        onTestFinished(() => {
+          vi.stubEnv('EMAIL_API_KEY', '')
+        })
+        const ada = await freeAda()
+        await deliver(events.pack(ada.workspaceId!, 'pi_first'))
+        await ada.action(fn<'action'>('backend:createGiftCheckout'), { pack: 'lifetime', recipientEmail: 'delivered+gift@resend.dev', origin: SITE, successUrl: `${SITE}/gifts` })
+        const giftId = String((opened().at(-1)!.body.metadata as Record<string, string>).giftId)
+        await deliver(events.pack(ada.workspaceId!, 'pi_gift', { giftId }, 'lifetime'))
+        expect((await billing(ada)).owned).toEqual([])
+        const recipient = await signUp({ email: 'delivered+gift@resend.dev' })
+        expect(await recipient.query(fn<'query'>('backend:listGifts'), { direction: 'received' })).toMatchObject([{ id: giftId, pack: 'lifetime', lifetime: true, status: 'paid' }])
+        await recipient.action(fn<'action'>('backend:claimGift'), { giftId })
+        await recipient.action(fn<'action'>('backend:claimGift'), { giftId })
+        await runScheduledNow()
+        expect(await billing(recipient)).toMatchObject({ plan: 'pro', owned: [{ pack: 'lifetime', plan: 'pro' }] })
+        expect(await credits(recipient)).toBe(400)
+        expect((await billing(ada)).owned).toEqual([])
+      })
+
+      test('stays with its owner through a resync, which reads it from the records', async () => {
+        const ada = await bought('lifetime')
+        await t.action(internalFn('backend:resyncBilling'), { entityId: ada.workspaceId! }).catch(() => {})
+        await runScheduledNow()
+        expect(await billing(ada)).toMatchObject({ plan: 'pro', owned: [{ pack: 'lifetime' }] })
+        expect(await credits(ada)).toBe(400)
       })
     })
 

@@ -37,7 +37,7 @@ A component without its markup, for one you draw yourself. Not auto-imported: im
 | `<ActivationChecklist>` | A checklist of the first tasks that lead to value, for a page of your app. |
 | `<HowDidYouHear>` | Asks one optional question after sign-up, "How did you hear about us?", with a Skip button. |
 | `<ReferralCard>` | A person's referral link, with copy and share buttons and what the reward is. |
-| `<GiftForm>` | The form for sending a gift: a credit pack, or a plan for a set length of time. |
+| `<GiftForm>` | The form for sending a gift: a pack, or a plan for a set length of time. |
 | `<GiftList>` | The gifts a person received and the gifts they sent. |
 
 ## Doctor findings

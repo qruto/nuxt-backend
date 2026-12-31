@@ -62,6 +62,8 @@ const billing = {
   canManage: computed(() => canManage.value),
   canTrial: computed(() => trialLeft.value && subscription.value === null),
   former: computed(() => former.value),
+  owned: computed(() => []),
+  owns: () => false,
   canPause: computed(() => true),
   error: computed(() => billingError.value),
   checkout: vi.fn(async () => 'https://billing.example/checkout'),
@@ -127,7 +129,7 @@ function planOf(key: string, name: string, month: number | undefined, extra: { y
 
 const defaultPlans = (): Plan[] => [planOf('starter', 'Starter', 0), planOf('pro', 'Pro', 900)]
 const defaultPacks = (): Pack[] => [
-  { key: 'credits100', productId: 'prod_pack', name: '100 credits', description: null, amount: 500, currency: 'eur', credits: { meter: 'credits', units: 100, rollover: true }, isBestValue: false },
+  { key: 'credits100', productId: 'prod_pack', name: '100 credits', description: null, amount: 500, currency: 'eur', credits: { meter: 'credits', units: 100, rollover: true }, features: [], featureKeys: [], isBestValue: false },
 ]
 const pricingPlans = ref<Plan[] | undefined>(defaultPlans())
 const pricingPacks = ref<Pack[] | undefined>(defaultPacks())
@@ -1170,8 +1172,8 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
 
   it('compares the packs credit for credit, and marks the best value', () => {
     pricingPacks.value = [
-      { key: 'credits100', productId: 'prod_100', name: '100 credits', description: null, amount: 1000, currency: 'eur', credits: { meter: 'credits', units: 100, rollover: true }, perCredit: 10, isBestValue: false },
-      { key: 'credits500', productId: 'prod_500', name: 'Studio pack', description: null, amount: 4000, currency: 'eur', credits: { meter: 'credits', units: 500, rollover: true }, perCredit: 8, lessPerCredit: 20, isBestValue: true },
+      { key: 'credits100', productId: 'prod_100', name: '100 credits', description: null, amount: 1000, currency: 'eur', credits: { meter: 'credits', units: 100, rollover: true }, perCredit: 10, features: [], featureKeys: [], isBestValue: false },
+      { key: 'credits500', productId: 'prod_500', name: 'Studio pack', description: null, amount: 4000, currency: 'eur', credits: { meter: 'credits', units: 500, rollover: true }, perCredit: 8, lessPerCredit: 20, features: [], featureKeys: [], isBestValue: true },
     ]
     backendConfig.billing.packs = []
     const [small, big] = mount(PricingTable).findAll('[data-pricing="pack"]')
@@ -1189,8 +1191,8 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
   it('names a pack\'s units and a plan\'s by the unit the catalog gives their meter', () => {
     const pages = { one: 'page', other: 'pages' }
     pricingPacks.value = [
-      { key: 'credits100', productId: 'prod_100', name: 'A hundred', description: null, amount: 1000, currency: 'eur', credits: { meter: 'pages', unit: pages, units: 100, rollover: true }, perCredit: 10, isBestValue: false },
-      { key: 'credits1', productId: 'prod_1', name: 'One page', description: null, amount: 100, currency: 'eur', credits: { meter: 'pages', unit: pages, units: 1, rollover: true }, perCredit: 100, lessPerCredit: 20, isBestValue: false },
+      { key: 'credits100', productId: 'prod_100', name: 'A hundred', description: null, amount: 1000, currency: 'eur', credits: { meter: 'pages', unit: pages, units: 100, rollover: true }, perCredit: 10, features: [], featureKeys: [], isBestValue: false },
+      { key: 'credits1', productId: 'prod_1', name: 'One page', description: null, amount: 100, currency: 'eur', credits: { meter: 'pages', unit: pages, units: 1, rollover: true }, perCredit: 100, lessPerCredit: 20, features: [], featureKeys: [], isBestValue: false },
     ]
     backendConfig.billing.packs = []
     const [hundred, one] = mount(PricingTable).findAll('[data-pricing="pack"]')
@@ -1214,8 +1216,8 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
 
 describe('CreditsLowBanner: the pack that covers the shortfall', () => {
   const packs = (): Pack[] => [
-    { key: 'credits100', productId: 'prod_100', name: '100 credits', description: null, amount: 1000, currency: 'eur', credits: { meter: 'credits', units: 100, rollover: true }, isBestValue: false },
-    { key: 'credits500', productId: 'prod_500', name: '500 credits', description: null, amount: 4000, currency: 'eur', credits: { meter: 'credits', units: 500, rollover: true }, isBestValue: true },
+    { key: 'credits100', productId: 'prod_100', name: '100 credits', description: null, amount: 1000, currency: 'eur', credits: { meter: 'credits', units: 100, rollover: true }, features: [], featureKeys: [], isBestValue: false },
+    { key: 'credits500', productId: 'prod_500', name: '500 credits', description: null, amount: 4000, currency: 'eur', credits: { meter: 'credits', units: 500, rollover: true }, features: [], featureKeys: [], isBestValue: true },
   ]
 
   it('preselects the smallest pack that covers what the refused call needed', async () => {
@@ -2957,6 +2959,14 @@ describe('GiftClaimBanner', () => {
     expect(wrapper.emitted('claimed')).toEqual([[1]])
     expect(wrapper.find('[data-gift="live"] [data-gift="claimed"]').text()).toContain('Gift received')
     wrapper.unmount()
+  })
+
+  it('says that a feature or a plan given for good is the recipient\'s to keep', async () => {
+    giftList.value = [{ id: 'g1', status: 'paid', purchaserName: 'Grace', createdAt: 1, pack: 'export4k', lifetime: true }]
+    const wrapper = mount(GiftClaimBanner)
+    await wrapper.find('[data-gift="claim"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-gift="live"] [data-gift="claimed"]').text()).toContain('It\'s yours for good.')
   })
 
   it('says a claimed plan pass starts now, where a pack\'s credits arrive in a moment', async () => {

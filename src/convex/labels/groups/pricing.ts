@@ -52,6 +52,15 @@ const PRICING_LABELS = {
   perCredit: '{price} per {unit}',
   lessPerCredit: '{percent}% less per {unit}',
   bestValue: 'Best value',
+  // A pack that sells a feature or a plan for good, bought once: said under its price, then the plan it holds, then its button.
+  oneTime: 'One-time payment',
+  includesPlan: 'Everything in {plan}, with nothing to renew',
+  // To a subscriber of the plan it holds: what happens to the subscription.
+  endsSubscription: 'Your subscription ends with the period you paid for.',
+  buy: 'Buy',
+  signInToBuy: 'Sign in to buy',
+  // In place of the button of a plan or a pack the workspace owns for good.
+  owned: 'Yours for good',
   // A promotion on a price (`<PricingTable discount>`): its real terms, then
   // the regular price, and its real end as a date. {off} is a percentage or
   // an amount; {price} the regular price with its period.

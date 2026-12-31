@@ -1,6 +1,6 @@
-import { type Catalog, type CatalogInterval, type CatalogPlan, freePlanOf, isFreePlan, packPricesByCurrency, passPurchaseAmounts, passPurchaseKey, planCreditUnits, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals, providerTrialOf, QUOTA_METADATA_PREFIX } from './catalog.js'
+import { type Catalog, type CatalogInterval, type CatalogPack, type CatalogPlan, coversPlan, freePlanOf, isFreePlan, isOwnedPack, packPricesByCurrency, passPurchaseAmounts, passPurchaseKey, planCreditUnits, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals, providerTrialOf, QUOTA_METADATA_PREFIX } from './catalog.js'
 import { backendError, getBackendError } from '../core/errors.js'
-import { LOCAL_ID_PREFIX } from './grants.js'
+import { LOCAL_ID_PREFIX, ownedProductId } from './grants.js'
 import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilities.js'
 import { billingProviderName, createBillingProvider } from './providers/index.js'
 import type { BillingCapabilities, BillingProvider } from './providers/provider.js'
@@ -31,13 +31,17 @@ export interface ProductView {
   description: string | null
   /** How often it renews; `null` for a pack or a gift, paid once. */
   interval: CatalogInterval | null
-  /** Sold to nobody new: a retired plan's, or a product the catalog replaced. */
+  /** Sold to nobody new: a retired plan's or pack's, or a product the catalog replaced. */
   archived: boolean
   trial: { interval: 'day' | 'week' | 'month' | 'year', count: number } | null
   /** One per currency it is priced in: a lower-case code, and the amount in its smallest unit. */
   prices: Array<{ currency: string, amount: number }>
-  /** The features the plan unlocks, each with the name people read. */
+  /** The features the plan unlocks, or the pack sells for good, each with the name people read. */
   features: Array<{ key: string, name: string }>
+  /** The key of the plan a pack sells for good; absent for any other product. */
+  plan?: string
+  /** The plans its buyer need not pay for any more, by key: that one, and those that give nothing more. */
+  covers?: string[]
   /** What the plan allows of each quota. */
   quotas: Record<string, number | 'unlimited'>
   /** The credits it grants: each cycle of a plan, once for a pack. The free plan's welcome credits are none. */
@@ -183,7 +187,7 @@ export interface ProductBenefit {
 export type SoldBenefit = ProductBenefit & { benefitId: string }
 
 /** What a catalog product grants, as the entitlement cache keeps it: its features, the plan's quotas, its credits. */
-export function benefitsOf({ key, name, features, quotas, credits }: ProductView): ProductBenefit[] {
+export function benefitsOf({ key, name, features, quotas, credits }: Pick<ProductView, 'key' | 'name' | 'features' | 'quotas' | 'credits'>): ProductBenefit[] {
   const plan = key.split(':')[0]!
   const limits = Object.entries(quotas).map(([quota, limit]) => [`${QUOTA_METADATA_PREFIX}${quota}`, limit])
   return [
@@ -193,10 +197,27 @@ export function benefitsOf({ key, name, features, quotas, credits }: ProductView
   ]
 }
 
-/** What each of the catalog's products grants now, by product id, each benefit as the entitlement cache keeps it. */
-export function soldGrants(products: ProductView[]): ReadonlyMap<string, SoldBenefit[]> {
-  return new Map(products.map(product => [product.id, benefitsOf(product).map(({ id, ...benefit }) => ({ id, benefitId: id, ...benefit }))]))
+/** What each of the catalog's products grants now, by product id, and each pack owned for good, by {@link ownedProductId}: each benefit as the entitlement cache keeps it. */
+export function soldGrants(products: ProductView[], catalog: Catalog): ReadonlyMap<string, SoldBenefit[]> {
+  const grants = (benefits: ProductBenefit[]): SoldBenefit[] => benefits.map(({ id, ...benefit }) => ({ id, benefitId: id, ...benefit }))
+  return new Map([
+    ...products.map(product => [product.id, grants(benefitsOf(product))] as const),
+    ...Object.entries(catalog.packs ?? {}).filter(([, pack]) => isOwnedPack(pack)).map(([key, pack]) => [ownedProductId(key), grants(ownedBenefits(catalog, key, pack))] as const),
+  ])
 }
+
+/** What a pack owned for good gives, whatever the entity's plan: its features, and those and the limits of the plan it holds. Its own credits came once, and the plan's come each month. */
+function ownedBenefits(catalog: Catalog, key: string, pack: CatalogPack): ProductBenefit[] {
+  const plan = pack.plan === undefined ? undefined : catalog.plans?.[pack.plan]
+  return [
+    ...benefitsOf({ key, name: pack.name, features: featuresNamed(catalog, pack.features), quotas: {}, credits: null }),
+    ...(plan ? benefitsOf({ key: pack.plan!, name: plan.name, features: featuresNamed(catalog, plan.features), quotas: plan.quotas ?? {}, credits: null }) : []),
+  ]
+}
+
+/** Feature keys, each with the name people read. */
+const featuresNamed = (catalog: Catalog, keys: readonly string[] = []): ProductView['features'] =>
+  keys.map(key => ({ key, name: catalog.features?.[key]?.description ?? key }))
 
 /** The credits a plan's product at `interval` grants each cycle: none for welcome credits (`once`), which the runtime grants. */
 function planCredits({ credits, meterCycle }: CatalogPlan, interval: CatalogInterval): ProductView['credits'] {
@@ -210,7 +231,7 @@ function priceIn(currency: string | undefined, amount: number): ProductView['pri
   return { currency: (currency ?? 'usd').toLowerCase(), amount }
 }
 
-/** What a product bought once has, beside its key, name, price and credits. */
+/** What a product bought once has, beside its key, name, price and what it gives. */
 const PAID_ONCE = { interval: null, archived: false, trial: null, features: [], quotas: {} } satisfies Partial<ProductView>
 
 /**
@@ -296,22 +317,26 @@ function planRows(definition: Catalog, ids: CatalogIds, key: string, plan: Catal
     archived: plan.retired === true,
     trial: trial ? { interval: trial.interval, count: trial.count ?? 1 } : null,
     prices: planPricesByCurrency(plan, definition.currency).flatMap(([currency, amounts]) => typeof amounts[interval] === 'number' ? [priceIn(currency, amounts[interval])] : []),
-    features: (plan.features ?? []).map(feature => ({ key: feature, name: definition.features?.[feature]?.description ?? feature })),
+    features: featuresNamed(definition, plan.features),
     quotas: plan.quotas ?? {},
     credits: planCredits(plan, interval),
   }))
 }
 
-/** A pack's product row: one-time, its credits kept. */
-function packRow(definition: Catalog, key: string, pack: NonNullable<Catalog['packs']>[string], id: string): ProductView {
+/** A pack's product row: one-time, with its credits, which are kept, and the features it sells for good, those of the plan it holds included. */
+function packRow(definition: Catalog, key: string, pack: CatalogPack, id: string): ProductView {
+  const { credits, plan } = pack
   return {
     ...PAID_ONCE,
+    archived: pack.retired === true,
     id,
     key,
     name: pack.name,
     description: pack.description ?? null,
     prices: packPricesByCurrency(pack, definition.currency).map(([currency, amount]) => priceIn(currency, amount)),
-    credits: { meter: pack.credits.meter, units: pack.credits.units, rollover: pack.credits.rollover ?? true },
+    features: featuresNamed(definition, [...new Set([...(plan === undefined ? [] : definition.plans?.[plan]?.features ?? []), ...(pack.features ?? [])])]),
+    ...(plan === undefined ? {} : { plan, covers: Object.entries(definition.plans ?? {}).filter(([other, held]) => !isFreePlan(held) && coversPlan(definition, plan, other)).map(([other]) => other) }),
+    credits: credits ? { meter: credits.meter, units: credits.units, rollover: credits.rollover ?? true } : null,
   }
 }
 

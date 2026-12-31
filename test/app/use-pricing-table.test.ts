@@ -29,7 +29,7 @@ afterEach(() => mockBackend().reset())
 
 const price = (productId: string, amount: number, fields: Record<string, unknown> = {}) => ({ productId, amount, currency: 'usd', monthly: amount, ...fields })
 const plan = (key: string, prices: Plan['prices'], fields: Partial<Plan> = {}): Plan => ({ key, name: key.toUpperCase(), description: null, retired: false, prices, features: [], featureKeys: [], ...fields })
-const PACK: Pack = { key: 'small', productId: 'prod_small', name: 'Small', description: null, amount: 500, currency: 'eur', isBestValue: false, credits: { meter: 'credits', units: 50, rollover: true } }
+const PACK: Pack = { key: 'small', productId: 'prod_small', name: 'Small', description: null, amount: 500, currency: 'eur', features: [], featureKeys: [], isBestValue: false, credits: { meter: 'credits', units: 50, rollover: true } }
 const PRICING: Pricing = {
   plans: [
     plan('starter', { month: price('prod_starter', 500) }),
