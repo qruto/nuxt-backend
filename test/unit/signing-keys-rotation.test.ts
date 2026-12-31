@@ -22,10 +22,10 @@ const OLD = 'the-secret-every-app-starts-with-0123456789'
 const NEW = 'the-secret-a-rotation-writes-9876543210abcd'
 const DAY = 86_400_000
 
-/** `keys:rotate` and `keys:retire`: internal, so the component's own types leave them out. */
+/** `signingKeys:rotate` and `signingKeys:retire`: internal, so the component's own types leave them out. */
 type KeysMutation = FunctionReference<'mutation', 'internal', { keyVersion: number }, { expired?: number, removed?: number }>
 
-const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> & { keys: Record<'rotate' | 'retire', KeysMutation> } }
+const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> & { signingKeys: Record<'rotate' | 'retire', KeysMutation> } }
 const { authComponent, createAuth } = setupAuth(components as never, queryGeneric, { email: setupEmail(components as never), rateLimiter: setupRateLimiter(components as never) as never })
 const http = httpRouter()
 authComponent.registerRoutes(http, createAuth as never)
@@ -93,8 +93,8 @@ async function rotate(options: { retire?: boolean }, between: (step: string) => 
       await between('set AUTH_SECRET')
     },
     runKeys: async (_root, fn, keyVersion) => {
-      const result = await t.mutation(components.backend.keys[fn], { keyVersion })
-      await between(`keys:${fn}`)
+      const result = await t.mutation(components.backend.signingKeys[fn], { keyVersion })
+      await between(`signingKeys:${fn}`)
       return result
     },
     staleInvites: async () => ({ count: 0, more: false }),
@@ -126,7 +126,7 @@ describe('the session signing keys, as Convex checks them', () => {
       expect(await check(before), `${step}: a token from before`).toBe('accepted')
       expect(await check((await tokenOf(ada))!), `${step}: a new token`).toBe('accepted')
     })
-    expect(steps).toEqual(['set AUTH_SECRET', 'keys:rotate'])
+    expect(steps).toEqual(['set AUTH_SECRET', 'signingKeys:rotate'])
     expect(report.state).toBe('rotating')
 
     const after = (await tokenOf(await session('bob', NEW)))!

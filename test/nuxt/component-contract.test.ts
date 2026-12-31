@@ -5,6 +5,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import type { StorageId } from 'nuxt-convex-module/client'
 import type { UploadQueueItem, UseUploadQueueOptions } from '../../src/runtime/data/composables/use-upload-queue'
 import type { OwnedPack, Pack, Plan, PricedPromotion } from '#hub/billing-records'
+import type { ApiKey } from '../../src/runtime/auth/composables/use-api-keys'
 import { COMPONENT_CONTRACT, type ContractState, type ContractedComponent } from './component-contract'
 import { backendError } from '#hub/errors'
 import { failureOf, isTransient } from '../../src/runtime/core/utils/backend-error'
@@ -188,6 +189,8 @@ const world = {
   sessionsList: ref<Array<Record<string, unknown>> | undefined>(undefined),
   sessionsLoading: ref(false),
   sessionsError: ref<Failure | null>(null),
+  apiKeys: ref<ApiKey[] | undefined>([]),
+  apiKeysError: ref<Failure | null>(null),
   reauthRequired: ref(false),
   reauthStep: ref('choose'),
   reauthPending: ref(false),
@@ -555,6 +558,27 @@ const passkeys = {
   passkeyOnly: computed(() => false),
   setPasskeyOnly: vi.fn(never),
 }
+// Two keys that share a name's first word: each button names its own.
+const API_KEYS: ApiKey[] = ['Website', 'Website shop'].map((name, index) => ({
+  id: `key_${index}`, name, permissions: ['strips:read'], status: 'active', start: 'panels_live_0123', end: `abc${index}`, creator: 'Ada', createdAt: Date.parse('2026-08-01T10:00:00.000Z'),
+  expiresAt: null, revokedAt: null, lastUsedAt: null, monthlyCredits: null, spent: 0, replaced: null,
+}))
+const apiKeys = {
+  keys: world.apiKeys,
+  permissions: computed(() => [{ name: 'strips:read', label: 'Read strips' }]),
+  canManage: computed(() => world.canManage.value && world.apiKeys.value !== undefined),
+  max: computed(() => 50),
+  maxDays: computed(() => 365),
+  usesCredits: computed(() => false),
+  isLoading: computed(() => false),
+  isReady: computed(() => world.apiKeys.value !== undefined),
+  isPending: computed(() => false),
+  error: world.apiKeysError,
+  create: vi.fn(never),
+  replace: vi.fn(never),
+  update: vi.fn(never),
+  revoke: vi.fn(never),
+}
 const sessions = {
   sessions: world.sessionsList,
   isLoading: world.sessionsLoading,
@@ -837,6 +861,7 @@ vi.mock('../../src/runtime/events/composables/use-how-did-you-hear', () => ({ us
 vi.mock('../../src/runtime/billing/composables/use-features', () => ({ useFeatures: () => features }))
 vi.mock('../../src/runtime/auth/composables/use-login-flow', () => ({ useLoginFlow: () => loginFlow }))
 vi.mock('../../src/runtime/access/composables/use-waitlist', () => ({ useWaitlist: () => waitlistFlow, waitlistSteps: () => waitlistFlow }))
+vi.mock('../../src/runtime/auth/composables/use-api-keys', () => ({ useApiKeys: () => apiKeys }))
 vi.mock('../../src/runtime/auth/composables/use-email-change', () => ({ useEmailChange: () => emailChange }))
 vi.mock('../../src/runtime/auth/composables/use-passkeys', () => ({ usePasskeys: () => passkeys }))
 vi.mock('../../src/runtime/auth/composables/use-sessions', async importOriginal => ({
@@ -945,6 +970,8 @@ const INVITATION = { id: 'inv_1', workspaceName: 'Acme', inviterEmail: 'grace@ex
 
 function reset(): void {
   vi.clearAllMocks()
+  world.apiKeys.value = API_KEYS
+  world.apiKeysError.value = null
   world.authed.value = true
   world.authLoading.value = false
   world.referral.value = 'ready'
@@ -1200,6 +1227,22 @@ const STAGING: Record<ContractedComponent, Staging> = {
         },
         shows: '[data-invitation="failure"][role="alert"]',
       },
+    },
+  },
+  ApiKeySettings: {
+    props: { confirm: () => true },
+    states: {
+      ready: { shows: '[data-api-keys="key"] [data-api-keys="key-actions"]' },
+      empty: { before: () => (world.apiKeys.value = []), shows: '[data-api-keys="empty"][role="status"]' },
+      pending: { busy: '[data-api-keys="revoke"]', shows: '[data-api-keys="root"][aria-busy="true"]' },
+      error: {
+        before: () => {
+          world.apiKeys.value = undefined
+          world.apiKeysError.value = failure()
+        },
+        shows: '[data-api-keys="error"]',
+      },
+      refused: { before: () => (world.canManage.value = false), shows: null },
     },
   },
   PricingTable: {

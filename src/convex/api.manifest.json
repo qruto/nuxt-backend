@@ -15,6 +15,18 @@
       "needs": "billing"
     },
     {
+      "name": "admitApiKey",
+      "domain": "apiKeys",
+      "kind": "mutation",
+      "visibility": "internal",
+      "args": "d13d83ee1405fe08",
+      "returns": "f507230f45b2d9e3",
+      "policy": {
+        "access": "internal"
+      },
+      "needs": "apiKeys"
+    },
+    {
       "name": "admitEmails",
       "domain": "access",
       "kind": "mutation",
@@ -235,6 +247,23 @@
       "policy": {
         "access": "public"
       }
+    },
+    {
+      "name": "createApiKey",
+      "domain": "apiKeys",
+      "kind": "action",
+      "visibility": "public",
+      "args": "e27f5fb79da95eb3",
+      "returns": "771ba7d85a28bfd4",
+      "policy": {
+        "access": "member",
+        "recentSignIn": true,
+        "roles": [
+          "owner",
+          "admin"
+        ]
+      },
+      "needs": "apiKeys"
     },
     {
       "name": "createCheckout",
@@ -1117,7 +1146,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "aba4a69d6728db62",
-      "returns": "43186292e83898d2",
+      "returns": "c2e0025bedbc903f",
       "policy": {
         "access": "user"
       }
@@ -1128,7 +1157,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "aba4a69d6728db62",
-      "returns": "d48a23bb42c17e86",
+      "returns": "787cc9db78828a65",
       "policy": {
         "access": "admin"
       }
@@ -1212,6 +1241,22 @@
       }
     },
     {
+      "name": "listApiKeys",
+      "domain": "apiKeys",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "78b3c65c14c1602b",
+      "policy": {
+        "access": "member",
+        "roles": [
+          "owner",
+          "admin"
+        ]
+      },
+      "needs": "apiKeys"
+    },
+    {
       "name": "listGifts",
       "domain": "billing",
       "kind": "query",
@@ -1229,7 +1274,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "aba4a69d6728db62",
-      "returns": "73d96a0b7c11a31d",
+      "returns": "94a0ecf027833a23",
       "policy": {
         "access": "user",
         "sensitive": true
@@ -1247,6 +1292,17 @@
         "entity": "manage"
       },
       "needs": "billing"
+    },
+    {
+      "name": "listPermissions",
+      "domain": "permissions",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "b6509f91fccbca0b",
+      "policy": {
+        "access": "member"
+      }
     },
     {
       "name": "listRoomMembers",
@@ -1302,7 +1358,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "aba4a69d6728db62",
-      "returns": "43186292e83898d2",
+      "returns": "c2e0025bedbc903f",
       "policy": {
         "access": "member",
         "roles": [
@@ -1457,6 +1513,35 @@
       "needs": "billing"
     },
     {
+      "name": "remindOfApiKey",
+      "domain": "apiKeys",
+      "kind": "mutation",
+      "visibility": "internal",
+      "args": "df4f8302095eb824",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      },
+      "needs": "apiKeys"
+    },
+    {
+      "name": "replaceApiKey",
+      "domain": "apiKeys",
+      "kind": "action",
+      "visibility": "public",
+      "args": "aa3fbe04ed1dbc12",
+      "returns": "771ba7d85a28bfd4",
+      "policy": {
+        "access": "member",
+        "recentSignIn": true,
+        "roles": [
+          "owner",
+          "admin"
+        ]
+      },
+      "needs": "apiKeys"
+    },
+    {
       "name": "replayWebhook",
       "domain": "webhooks",
       "kind": "action",
@@ -1557,6 +1642,23 @@
         "access": "internal"
       },
       "needs": "billing"
+    },
+    {
+      "name": "revokeApiKey",
+      "domain": "apiKeys",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "8b114161049d5d20",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "roles": [
+          "owner",
+          "admin"
+        ],
+        "sensitive": true
+      },
+      "needs": "apiKeys"
     },
     {
       "name": "revokeInvite",
@@ -1832,6 +1934,18 @@
       }
     },
     {
+      "name": "storeApiKey",
+      "domain": "apiKeys",
+      "kind": "mutation",
+      "visibility": "internal",
+      "args": "29cb29f8c9c6dec2",
+      "returns": "00404e686415370f",
+      "policy": {
+        "access": "internal"
+      },
+      "needs": "apiKeys"
+    },
+    {
       "name": "submitContactMessage",
       "domain": "email",
       "kind": "action",
@@ -1964,6 +2078,23 @@
         "access": "user",
         "sensitive": true
       }
+    },
+    {
+      "name": "updateApiKey",
+      "domain": "apiKeys",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "04b52377b31485e4",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "member",
+        "recentSignIn": true,
+        "roles": [
+          "owner",
+          "admin"
+        ]
+      },
+      "needs": "apiKeys"
     },
     {
       "name": "updateProfile",

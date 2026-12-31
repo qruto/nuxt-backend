@@ -10,6 +10,7 @@ import { SECRET_OUTBOX_TTL_MS } from './email.js'
 import { checksIn, scheduleHeartbeat } from './monitoring.js'
 import { pruneJoins, retryMirrors, WAITLIST_DECLINE_RETENTION_MS, WAITLIST_JOIN_TTL_MS, WAITLIST_MIRROR_RETRY_MS } from './waitlist.js'
 import { MEMBER_TICKET_RETENTION_MS } from './access.js'
+import { dropPartsOf, ENDED_KEY_RETENTION_MS, noteLastUse, REPLY_RETENTION_MS } from './apiKeys.js'
 import { UNCLAIMED_FILE_MS } from '../../data/files.js'
 import { INBOUND_RETENTION_MS, REPLY_ADDRESS_RETENTION_MS } from '../../email/inbound/rules.js'
 import { GUEST_TRIES_RETENTION_MS, JOB_RETENTION_MS } from './jobs.js'
@@ -319,6 +320,26 @@ export const MAINTENANCE_TASKS = {
   // A member ticket, 30 days after it ended: its link reads `unknown` from then on.
   memberTickets: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'accessInvites', [ctx.db.query('accessInvites')
     .withIndex('heldUntil', q => q.gt('heldUntil', 0).lt('heldUntil', startedAt - MEMBER_TICKET_RETENTION_MS))]),
+
+  // An API key, 90 days after it was turned off or ran out, with its secrets.
+  apiKeys: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'apiKeys', [
+    ctx.db.query('apiKeys').withIndex('revokedAt', q => q.gt('revokedAt', 0).lt('revokedAt', startedAt - ENDED_KEY_RETENTION_MS)),
+    ctx.db.query('apiKeys').withIndex('expiresAt', q => q.gt('expiresAt', 0).lt('expiresAt', startedAt - ENDED_KEY_RETENTION_MS)),
+  ], async (row) => {
+    await dropPartsOf(ctx, row._id)
+    return undefined
+  }),
+
+  // A replaced API key secret once it stopped working: its last use stays on the key.
+  apiKeySecrets: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'apiKeySecrets', [ctx.db.query('apiKeySecrets')
+    .withIndex('expiresAt', q => q.gt('expiresAt', 0).lt('expiresAt', startedAt))], async (row) => {
+    await noteLastUse(ctx, row)
+    return undefined
+  }),
+
+  // The kept answer to an API write, a day after it.
+  apiReplies: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'apiReplies', [ctx.db.query('apiReplies')
+    .withIndex('at', q => q.lt('at', startedAt - REPLY_RETENTION_MS))]),
 
   // A launch-news contact left pending or drifting is written again; nothing is deleted.
   waitlistMirror: async (ctx: MutationCtx, startedAt: number): Promise<Batch> => {

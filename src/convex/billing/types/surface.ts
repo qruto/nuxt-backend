@@ -280,8 +280,10 @@ export interface BillingDomain {
    * self-heal (required from mutation contexts — the refresh fetches).
    * `hold`, in ms, keeps the reservation that long instead of ten minutes
    * (a week at most): a queued job's credits, held until it starts.
+   * `apiKey` is the API key that spends, by id, where the call is not its
+   * own: over the key's monthly cap it throws `quota_exceeded`.
    */
-  reserveCredits: (ctx: RunWriteCtx & { auth?: Auth }, event: SpendCreditsOptions & { allowRefresh?: boolean, hold?: number }) => Promise<Reservation>
+  reserveCredits: (ctx: RunWriteCtx & { auth?: Auth }, event: SpendCreditsOptions & { allowRefresh?: boolean, hold?: number, apiKey?: string }) => Promise<Reservation>
   /**
    * Finalize the spend in the deployment's own credit ledger, at
    * `finalAmount` when given (never above the reservation), and record its

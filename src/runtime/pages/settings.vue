@@ -14,15 +14,17 @@ import { useApiNamespace } from '../core/utils/namespace'
  * plan in whatever state its subscription is in, and credits in one place —
  * the billing entity is the active workspace — then the history: past
  * charges with their invoices for whoever manages the billing, and the
- * metered usage for every member, and the workspace's activity for its
- * owners and admins. An app without billing shows the workspaces and the
- * activity, and one whose catalog has no credits shows neither them nor the
- * usage. The heading and document title are the `settings.title` label.
+ * metered usage for every member, and the workspace's API keys and activity
+ * for its owners and admins. An app without billing or API keys shows no
+ * section for them, and one whose catalog has no credits shows neither them
+ * nor the usage. The heading and document title are the `settings.title`
+ * label.
  */
 defineOptions({ name: 'BackendSettingsPage' })
 
 const { t } = useLabels('settings')
 const sells = useApiNamespace('billing') !== undefined
+const issuesKeys = useApiNamespace('apiKeys') !== undefined
 const billing = sells ? useBilling() : null
 const credits = sells ? useCredits() : null
 const workspace = useWorkspace()
@@ -39,6 +41,8 @@ const readsActivity = computed(() => hasAnyRole(workspace.role.value, ['owner', 
     <!-- Charges and invoices are the billing managers' to read: the server refuses anyone else. -->
     <BillingHistory v-if="billing?.canManage.value" />
     <UsageHistory v-if="credits && credits.hasMeter.value !== false" />
+    <!-- Renders nothing for a member who may not manage the keys. -->
+    <ApiKeySettings v-if="issuesKeys" />
     <!-- The workspace's activity is its owners' and admins' to read: for anyone else it is not asked for. -->
     <AuditLog
       v-if="readsActivity"

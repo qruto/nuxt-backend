@@ -54,6 +54,7 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   // Repeated while there is work, and only then.
   'jobs.sweep': { idle: 'never', ends: 'every minute while a job waits in a line that runs, or runs' },
   'maintenance.sweep': { idle: 'never', ends: 'at once, while a task of the hourly pass has rows left' },
+  'apiKeys.dropWorkspace': { idle: 'never', ends: 'when a deleted workspace has no key left' },
   'webhooks.trim': { idle: 'never', ends: 'at once, while a full batch of the log has expired' },
   'lifecycle.sweep': { idle: 'never', ends: 'at once, while a full batch of steps is due' },
   'account.sweep': { idle: 'never', ends: 'when the erasure is done, or stopped after its attempts' },
@@ -94,6 +95,7 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'ai/jobs/queue.ts RUN_QUEUE': { idle: 'never', ends: 'once, for a job that joined, ended or was canceled' },
   'ai/knowledge.ts embedRef': { idle: 'never', ends: 'once, for a document' },
   'ai/metering.ts cache.release': { idle: 'never', ends: 'once, for a reply or a document' },
+  'keys/index.ts makeFunctionReference<\'mutation\'>(REMIND_API_KEY_FUNCTION)': { idle: 'never', ends: 'twice for a secret with an end: 14 days and 3 days before it' },
   'auth/entities.ts makeFunctionReference<\'action\'>(START_FREE_PLAN_FUNCTION)': { idle: 'never', ends: 'once, for a billing entity created' },
   'billing/gifts.ts sweepReference': { idle: 'never', ends: 'once, on a gift\'s date' },
   'components/backend/account.ts row.remove': { idle: 'never', ends: 'once, for a thread or a document erased' },

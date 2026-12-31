@@ -64,10 +64,10 @@ beforeEach(() => {
   deployment.env.clear()
   deployment.url = CLOUD
   deployment.functions = {
-    'keys:rotate': () => ({ expired: 2 }),
-    'keys:retire': () => ({ removed: 2 }),
+    'signingKeys:rotate': () => ({ expired: 2 }),
+    'signingKeys:retire': () => ({ removed: 2 }),
     'access:staleInvites': () => ({ count: 0, more: false }),
-    'keys:sealed': () => ({ rows: [], cursor: null }),
+    'signingKeys:sealed': () => ({ rows: [], cursor: null }),
   }
   deployment.calls.length = 0
   lines = []
@@ -99,12 +99,12 @@ describe('env rotate AUTH_SECRET, on the deployment', () => {
     expect(deployment.calls.map(call => call.args)).toEqual([
       ['env', 'get', 'AUTH_SECRET'],
       ['env', 'set', 'AUTH_SECRET'],
-      ['run', '--component', 'backend', 'keys:rotate', JSON.stringify({ keyVersion: VERSION })],
+      ['run', '--component', 'backend', 'signingKeys:rotate', JSON.stringify({ keyVersion: VERSION })],
     ])
     const written = deployment.env.get('AUTH_SECRET')!
     expect(written).toMatch(new RegExp(`^${VERSION}:[\\w+/=]{40,},0:${OLD}$`))
     expect(deployment.calls[1]!.input).toBe(written)
-    expect(lines).toContain('  done     expire the session signing keys (keys:rotate): the next token is signed with a new key, the old keys stay published — 2 expired')
+    expect(lines).toContain('  done     expire the session signing keys (signingKeys:rotate): the next token is signed with a new key, the old keys stay published — 2 expired')
     expect(output).toMatchObject({ state: 'rotating', retiresAt: new Date(NOW + AUTH_SECRET_WINDOW_MS).toISOString() })
     const fresh = written.split(',')[0]!.split(':')[1]!
     expect(exposed()).not.toContain(fresh)
@@ -145,7 +145,7 @@ describe('env rotate AUTH_SECRET, on the deployment', () => {
     const writes = deployment.calls.flatMap(call => call.input ?? [])
     expect(writes[0]).toMatch(new RegExp(`^${VERSION}:[\\w+/=]{40,},${VERSION - 86_400}:${current},0:${OLD}$`))
     expect(deployment.env.get('AUTH_SECRET')).toBe(writes[0]!.split(',')[0])
-    expect(deployment.calls.map(call => call.args.find(arg => /^(?:keys|access):/.test(arg)) ?? call.args[1])).toEqual(['get', 'set', 'keys:rotate', 'access:staleInvites', 'keys:sealed', 'keys:retire', 'set'])
+    expect(deployment.calls.map(call => call.args.find(arg => /^(?:signingKeys|access):/.test(arg)) ?? call.args[1])).toEqual(['get', 'set', 'signingKeys:rotate', 'access:staleInvites', 'signingKeys:sealed', 'signingKeys:retire', 'set'])
     expect(exposed()).not.toContain(current)
   })
 
@@ -170,8 +170,8 @@ describe('env rotate AUTH_SECRET, on the deployment', () => {
     expect(deployment.calls.map(call => call.args)).toEqual([
       ['env', 'get', 'AUTH_SECRET'],
       ['run', '--component', 'backend', 'access:staleInvites', JSON.stringify({ keyVersion: VERSION, now: later })],
-      ['run', '--component', 'backend', 'keys:sealed', JSON.stringify({ keyVersion: VERSION, cursor: null })],
-      ['run', '--component', 'backend', 'keys:retire', JSON.stringify({ keyVersion: VERSION })],
+      ['run', '--component', 'backend', 'signingKeys:sealed', JSON.stringify({ keyVersion: VERSION, cursor: null })],
+      ['run', '--component', 'backend', 'signingKeys:retire', JSON.stringify({ keyVersion: VERSION })],
       ['env', 'set', 'AUTH_SECRET'],
     ])
     expect(output?.steps[0]).toMatchObject({ outcome: 'done', note: '50+ open' })
@@ -182,7 +182,7 @@ describe('env rotate AUTH_SECRET, on the deployment', () => {
 
   it('stops when the deployment fails a step', async () => {
     deployment.env.set('AUTH_SECRET', OLD)
-    deployment.functions['keys:rotate'] = () => {
+    deployment.functions['signingKeys:rotate'] = () => {
       throw new Error('convex run exited with code 1: the backend component is not mounted')
     }
     // Not a refusal: the runner reports the error itself.

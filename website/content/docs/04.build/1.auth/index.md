@@ -103,4 +103,4 @@ Everything the package ships for this part of the app, generated from the code. 
 ::what-you-get{area="auth"}
 ::
 
-API keys and roles that a workspace owner defines are not built yet ([Roadmap](/docs/start/roadmap#service-app-features)).
+Programs sign in with [API keys](/docs/build/data/api). Roles that a workspace owner defines are not built yet ([Roadmap](/docs/start/roadmap#service-app-features)).

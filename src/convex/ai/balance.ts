@@ -6,8 +6,8 @@ import { logBackend } from '../core/log.js'
 import type { CreditsBalanceEvent } from './config.js'
 import type { AiContext } from './context.js'
 
-/** The spend a balance is told of: whose credits, on which meter, and the member who spent them. */
-export type BalanceSpend = Pick<CreditsBalanceEvent, 'entityId' | 'userId' | 'meter' | 'meterId'>
+/** The spend a balance is told of: whose credits, on which meter, and the member or the API key that spent them. */
+export type BalanceSpend = Pick<CreditsBalanceEvent, 'entityId' | 'userId' | 'apiKey' | 'meter' | 'meterId'>
 
 /** A meter's balance with a spend, and what it would be without it. */
 export type BalanceChange = Pick<SettleOutcome, 'balance' | 'balanceBefore'>
@@ -62,7 +62,8 @@ export function createBalance({ config, billing }: Pick<AiContext, 'config' | 'b
     if (zero) await billing.recordEvent(ctx, spend.entityId, { type: 'billing.credits_exhausted', ...by, data: { balance, ...meter } })
     const event: CreditsBalanceEvent = {
       entityId: spend.entityId,
-      userId: spend.userId,
+      ...(spend.userId === undefined ? {} : { userId: spend.userId }),
+      ...(spend.apiKey === undefined ? {} : { apiKey: spend.apiKey }),
       meter: spend.meter,
       meterId: spend.meterId,
       balance,

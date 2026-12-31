@@ -94,6 +94,8 @@ export const vPendingSpend = v.object({
    * lapses ten minutes after `at`.
    */
   until: v.optional(v.number()),
+  /** The API key that spends it, by id: held credits count against its monthly cap as spent ones do. */
+  apiKey: v.optional(v.string()),
   /**
    * The scheduled auto-release that hands this reservation back if its flow
    * never settles (an abandoned stream), sooner than it would lapse.

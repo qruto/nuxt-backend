@@ -52,6 +52,7 @@ const SPENDS_NO_WRITE: Record<string, string> = {
   'backend:unsubscribePush': 'a way out',
   'backend:revokeShareLink': 'a way out: takes a shared link back',
   'backend:revokeInviteLink': 'a way out: closes the workspace to strangers',
+  'backend:revokeApiKey': 'turns a key off: how a leak is stopped',
   'backend:cancelSubscription': 'a way out: ends the plan',
   'backend:withdraw': 'a way out: the EU withdrawal right',
   'backend:sendHeartbeat': 'beats every few seconds while a room is open',

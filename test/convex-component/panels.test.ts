@@ -930,6 +930,32 @@ describe('templates/panels/backend', () => {
     expect(await t.query(fn<'query'>('strips:shared'), { token: 'not-a-token' })).toBeNull()
   })
 
+  test('a program with an API key reads its workspace\'s strips, and has a draft drawn up to the key\'s monthly cap', async () => {
+    const ada = await withCredits('delivered+program@resend.dev')
+    const grace = await asUser(t)
+    const before = await balance(ada)
+    const { secret } = await ada.action(fn<'action'>('backend:createApiKey'), { name: 'Website', permissions: ['strips:read', 'strips:draw'], days: 30, monthlyCredits: 40 }) as { secret: string }
+    const ask = async (path: string, method = 'GET') => {
+      const answer = await t.fetch(`/api/v1${path}`, { method, headers: { authorization: `Bearer ${secret}` } })
+      return { status: answer.status, body: answer.status === 204 ? null : await answer.json() as unknown }
+    }
+    const [id, second] = await Promise.all(['A cat learns to surf', 'A dog learns to sail'].map(idea => ada.mutation(fn<'mutation'>('strips:create'), { idea }))) as [string, string]
+    const theirs = await grace.mutation(fn<'mutation'>('strips:create'), { idea: 'A fish learns to fly' }) as string
+
+    holdTheClock()
+    expect(await ask(`/strips/${id}/drawing`, 'POST')).toEqual({ status: 204, body: null })
+    // The first one took 30 of the key's 40 credits.
+    expect(await ask(`/strips/${second}/drawing`, 'POST')).toMatchObject({ status: 402, body: { code: 'quota_exceeded', quota: 'api_key_credits', limit: 40, used: 30 } })
+    await drain()
+
+    expect(await ask(`/strips/${id}`)).toMatchObject({ status: 200, body: { id, idea: 'A cat learns to surf', status: 'ready', panels: [{ caption: expect.any(String), url: expect.any(String) }] } })
+    expect((await ask('/strips')).body).toMatchObject([{ id: second, status: 'draft', panels: [] }, { id }])
+    expect(await balance(ada)).toBe(before! - 30)
+    // Another workspace's strip reads as none.
+    expect(await ask(`/strips/${theirs}`)).toMatchObject({ status: 404 })
+    expect(await ask(`/strips/${theirs}/drawing`, 'POST')).toMatchObject({ status: 404 })
+  })
+
   test('removing an intimate image takes the drawn panels with it, not the photo alone', async () => {
     const ada = await asUser(t, { email: 'delivered+removal@resend.dev' })
     const id = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string

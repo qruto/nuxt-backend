@@ -162,7 +162,7 @@ export function useNotifications(options: UseNotificationsOptions = {}): UseNoti
     for (const [name, value] of Object.entries(data)) filled[name] = Array.isArray(value) ? value.join(', ') : typeof value === 'string' || typeof value === 'number' ? value : String(value)
     // An amount is kept in the currency's smallest unit; the words read it as the person's currency writes it.
     if (typeof data.amount === 'number' && typeof data.currency === 'string') filled.amount = formatMoney(data.amount, data.currency, labels.locale.value)
-    filled.actor = actor.name ?? labels.t(({ you: 'actorSomeone', user: 'actorSomeone', administrator: 'actorAdministrator', app: 'actorApp', erased: 'actorErased' } as const)[actor.kind])
+    filled.actor = actor.name ?? labels.t(({ you: 'actorSomeone', user: 'actorSomeone', administrator: 'actorAdministrator', key: 'actorKey', app: 'actorApp', erased: 'actorErased' } as const)[actor.kind])
     filled.workspace = workspace?.name ?? labels.t('workspaceUnnamed')
     return filled
   }

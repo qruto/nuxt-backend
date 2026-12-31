@@ -40,6 +40,7 @@ import { createFunctions, type FunctionsComponents } from './core/functions.js'
 import { logBackend } from './core/log.js'
 import type { BackendPaths } from './core/paths.js'
 import type { RegisteredDataModel } from './core/register.js'
+import { checkPermissions, type PermissionDefinitions, setupPermissions } from './core/permissions.js'
 import { DEFAULT_LIMITS, type RateLimitConfig, type RateLimiterComponents, setupRateLimiter } from './core/rate-limit.js'
 import { claimBackend, type ForwardedFunction, isRegisteredFunction, type OptionalDomain, setBackend } from './core/registry.js'
 import { leaveRooms, type BackendPresence, type PresenceComponents, type PresenceOptions, setupPresence } from './data/presence.js'
@@ -53,7 +54,10 @@ import { type Flags, type FlagsComponents, setupFlags } from './flags/index.js'
 import { checkFlags, type FlagDefinitions } from './flags/rules.js'
 import { setupLimits } from './core/limits.js'
 import { type BackendRetention, createRetention } from './core/retention.js'
-import { registerBackendRoutes } from './core/routes.js'
+import { registerBackendRoutes, type RegisterBackendRoutesOptions } from './core/routes.js'
+import { type Api, defineApi, type EndpointDeps, type KeyBuilder, keyBuilder } from './keys/endpoints.js'
+import { type ApiKeys, type ApiKeysOptions, apiKeysRefs, setupApiKeys } from './keys/index.js'
+import type { ApiEndpoints } from './keys/routes.js'
 
 // `nuxt-backend/server`: the whole backend from one call in the app's
 // `backend/backend.ts`. No type argument and no `components`: the component
@@ -211,7 +215,7 @@ export interface BackendHooks {
    * - When it throws: logged as `ai.balance_hook_failed` and swallowed; the spend stays settled
    * - Idempotency: a notification needs none; key anything else on `entityId` and the day
    */
-  'credits:low'?: (ctx: GenericActionCtx<RegisteredDataModel>, event: { entityId: string, userId: string, meter?: string, meterId?: string, balance: number, previousBalance: number, spent: number, threshold?: number }) => unknown
+  'credits:low'?: (ctx: GenericActionCtx<RegisteredDataModel>, event: { entityId: string, userId?: string, apiKey?: string, meter?: string, meterId?: string, balance: number, previousBalance: number, spent: number, threshold?: number }) => unknown
   /**
    * After a metered AI call or a job's charge took the balance from above zero to zero or
    * below. Needs the `ai` key.
@@ -223,7 +227,7 @@ export interface BackendHooks {
    * - When it throws: logged as `ai.balance_hook_failed` and swallowed; the spend stays settled
    * - Idempotency: a notification needs none; key anything else on `entityId` and the day
    */
-  'credits:exhausted'?: (ctx: GenericActionCtx<RegisteredDataModel>, event: { entityId: string, userId: string, meter?: string, meterId?: string, balance: number, previousBalance: number, spent: number, threshold?: number }) => unknown
+  'credits:exhausted'?: (ctx: GenericActionCtx<RegisteredDataModel>, event: { entityId: string, userId?: string, apiKey?: string, meter?: string, meterId?: string, balance: number, previousBalance: number, spent: number, threshold?: number }) => unknown
   /**
    * After a verified event of the email provider: a delivery, a bounce, a
    * contact, mail received. `event.type` narrows `event.data`. A type
@@ -276,6 +280,13 @@ export interface BackendOptions extends BackendConfig {
   hooks?: BackendHooks
   /** Your limit definitions, merged over `DEFAULT_LIMITS`. Checked when `backend.ts` is evaluated: one that cannot work fails the push, naming the limit. */
   limits?: LimitsOptions
+  /**
+   * What a holder may be allowed to do in your app, by name, with what a
+   * person reads beside its checkbox: `{ 'strips:write': 'Create and change comic strips' }`.
+   * One list for everything that is given some of them. Checked when
+   * `backend.ts` is evaluated: a name that cannot work fails the push.
+   */
+  permissions?: PermissionDefinitions
   /** Sign-in: methods, gates, workspaces. */
   auth?: AuthOptions
   /** Account data: export, erasure, consents. */
@@ -306,6 +317,13 @@ export interface BackendOptions extends BackendConfig {
   referrals?: ReferralsOptions
   /** Who is here. Optional, and needs `@convex-dev/presence` installed and mounted: without the key, the presence functions answer `unavailable`. */
   presence?: PresenceOptions
+  /**
+   * API keys, so other programs can call this app: a workspace's owners and
+   * admins make them, and `backend.defineApi` lists what they may call.
+   * Optional, and needs `permissions` beside it: without the key, the key
+   * functions answer `unavailable` and no address of the API is mounted.
+   */
+  apiKeys?: ApiKeysOptions
   /** Only query, mutation and action builders of your own. */
   builders?: BackendBuilders
   /**
@@ -334,6 +352,8 @@ interface BackendFunctions {
   member: ReturnType<typeof createFunctions<RegisteredDataModel>>['workspace']
   /** A person with the `admin` role. */
   admin: ReturnType<typeof createFunctions<RegisteredDataModel>>['admin']
+  /** A program with an API key: `ctx.workspace` and `ctx.caller`. What it builds is an endpoint, for {@link Backend.defineApi}. */
+  key: KeyBuilder
 }
 
 /** The auth instance and the factory of its Better Auth server, for an HTTP action of your own. */
@@ -364,8 +384,33 @@ interface BackendAccess extends Access {
  * `unavailable`, reason `unconfigured`.
  */
 export interface Backend {
-  /** The app's own function builders: `user`, `member`, `admin`. */
+  /** The app's own function builders: `user`, `member`, `admin`, and `key` for the API. */
   functions: BackendFunctions
+  /**
+   * What other programs may call, by method and path. The file that holds the
+   * list is its version: `backend/v1.ts` is served at `/api/v1`. Needs the
+   * `apiKeys` key.
+   *
+   * @example
+   * ```ts [backend/v1.ts]
+   * import { v } from 'convex/values'
+   * import { backend, key } from './backend'
+   *
+   * export const { read, write, describe } = backend.defineApi({
+   *   'GET /strips': key.query({
+   *     permission: 'strips:read',
+   *     summary: 'The newest strips',
+   *     args: {},
+   *     returns: v.array(v.object({ id: v.id('strips'), title: v.string() })),
+   *     handler: async (ctx) => {
+   *       const strips = await ctx.db.query('strips').withIndex('workspaceId', q => q.eq('workspaceId', ctx.workspace.id)).order('desc').take(20)
+   *       return strips.map(strip => ({ id: strip._id, title: strip.title }))
+   *     },
+   *   }),
+   * })
+   * ```
+   */
+  defineApi: (endpoints: ApiEndpoints) => Api
   /** The one rate limiter: the defaults and your `limits`. */
   limits: ReturnType<typeof setupRateLimiter<LimitsOptions>>
   /** The workflow manager durable work runs on. */
@@ -419,7 +464,7 @@ function collectApis(into: Map<string, ForwardedFunction>, domains: Record<strin
 }
 
 /** The optional domains: each is built only once its key is in the options. */
-const OPTIONAL_DOMAINS = ['billing', 'ai', 'referrals', 'presence'] as const satisfies readonly OptionalDomain[]
+const OPTIONAL_DOMAINS = ['billing', 'ai', 'referrals', 'presence', 'apiKeys'] as const satisfies readonly OptionalDomain[]
 
 /**
  * The app's limits, checked when `backend.ts` is evaluated. The names are
@@ -478,14 +523,27 @@ function inWorkspaceRoom<Event extends { workspace: { id: string } }>(
   }
 }
 
+/**
+ * The hook of a membership's end, which first tells the workspace of the
+ * working API keys whose secret that member has read. A failure is logged,
+ * never the request's: the member is gone either way.
+ */
+function withKeysWarning(apiKeys: ApiKeys | undefined, hook: BackendHooks['member:removed']): BackendHooks['member:removed'] {
+  if (!apiKeys) return hook
+  return async (ctx, event) => {
+    await apiKeys.memberLeft(ctx, { workspaceId: event.workspace.id, userId: event.userId }).catch(error => logBackend('warn', 'api_keys.warning_failed', 'Someone who left a workspace may have read the secret of its API keys, and the workspace was not told.', error))
+    await hook?.(ctx, event)
+  }
+}
+
 /** The hooks auth calls in its own requests; one left out leaves auth its default. */
-function authHooks(hooks: BackendHooks, presence: BackendPresence | undefined): Pick<SetupAuthOptions<RegisteredDataModel>, 'onUserCreated' | 'onWorkspaceCreated' | 'onWorkspaceDeleted' | 'onMemberAdded' | 'onMemberRemoved'> {
+function authHooks(hooks: BackendHooks, presence: BackendPresence | undefined, apiKeys: ApiKeys | undefined): Pick<SetupAuthOptions<RegisteredDataModel>, 'onUserCreated' | 'onWorkspaceCreated' | 'onWorkspaceDeleted' | 'onMemberAdded' | 'onMemberRemoved'> {
   const named: Record<string, unknown> = {
     onUserCreated: heard(hooks['user:created']),
     onWorkspaceCreated: heard(hooks['workspace:created']),
     onMemberAdded: heard(hooks['member:added']),
     onWorkspaceDeleted: inWorkspaceRoom(presence, hooks['workspace:deleted'], (ctx, room) => presence!.removeRoom(ctx, room)),
-    onMemberRemoved: inWorkspaceRoom(presence, hooks['member:removed'], (ctx, room, { userId }) => presence!.removeRoomUser(ctx, room, userId)),
+    onMemberRemoved: inWorkspaceRoom(presence, withKeysWarning(apiKeys, hooks['member:removed']), (ctx, room, { userId }) => presence!.removeRoomUser(ctx, room, userId)),
   }
   return Object.fromEntries(Object.entries(named).filter(([, hook]) => hook))
 }
@@ -531,6 +589,30 @@ function checkLifecycleEmails({ ai, billing, email }: BackendOptions): void {
 function accessParts(options: BackendOptions['access']) {
   const { waitlist: { questions, ...waitlistRule } = {}, ...rest } = options ?? {}
   return { questions, rule: options ? { ...rest, waitlist: waitlistRule } : { phases: ['public'] as const } }
+}
+
+/** How an endpoint's writes are built: with the app's own `internalMutation` where it has builders, so its triggers hear of them. */
+function apiWrites(builders: BackendBuilders | undefined): Pick<EndpointDeps, 'internalMutation' | 'missesInternalMutation'> {
+  if (!builders) return {}
+  return builders.internalMutation ? { internalMutation: builders.internalMutation as EndpointDeps['internalMutation'] } : { missesInternalMutation: true }
+}
+
+/** The keys of the app's workspaces, once the `apiKeys` key is in the options. */
+function apiKeysOf(components: AppComponents, { apiKeys, brand, billing }: BackendOptions, deps: Omit<Parameters<typeof setupApiKeys>[2], 'brandName' | 'makerPays'>): ApiKeys | undefined {
+  return apiKeys && setupApiKeys(components, apiKeys, { ...deps, brandName: brand?.name, makerPays: billing?.billTo === 'user' })
+}
+
+/** What the router serves the API with; with no `apiKeys` key it mounts none. */
+function apiRoute({ apiKeys, brand }: BackendOptions): Pick<RegisterBackendRoutesOptions, 'api'> {
+  return apiKeys ? { api: { title: brand?.name, openapi: apiKeys.openapi ?? 'public' } } : {}
+}
+
+/** `backend.defineApi`: with no `apiKeys` key it says what is missing, since nothing could call what it lists. */
+function apiDefiner(apiKeys: ApiKeys | undefined, deps: Omit<EndpointDeps, 'programs'>): Backend['defineApi'] {
+  return (endpoints) => {
+    if (!apiKeys) throw new TypeError('[nuxt-backend] defineApi needs the `apiKeys` key of defineBackend: without it nothing can call the API.')
+    return defineApi(endpoints, { ...deps, programs: { key: apiKeys.program } })
+  }
 }
 
 /** The `routes` key as the router takes it: only the paths the app set. */
@@ -625,6 +707,8 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   // Left out as a key, not passed as undefined: a factory reads an undefined dependency as an import cycle.
   const ownBilling = billing ? { billing } : {}
   const presence = configured.has('presence') ? setupPresence(components, options.presence) : undefined
+  const permissions = checkPermissions(options.permissions)
+  const apiKeys = apiKeysOf(components, options, { permissions, audit: events, rateLimiter: limiter, credits: configured.has('billing') })
   const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter, ...accountHooks(hooks, presence) })
   const { questions, rule } = accessParts(options.access)
   // Bound late, as billing's own domains come after this one. Read when a sign-up is admitted.
@@ -641,7 +725,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     account,
     access,
     ownerChanged: billing?.ownerChanged,
-    ...authHooks(hooks, presence),
+    ...authHooks(hooks, presence, apiKeys),
   })
   // One shared limiter: a `user` or a `member` write spends `write`.
   const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames, forward: events.forward })
@@ -661,7 +745,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const forwarded = new Map<string, ForwardedFunction>()
   collect(forwarded, 'auth', { ...authApi, setUserRole })
   collect(forwarded, 'email', emailFunctions(email.api, options.email))
-  collectApis(forwarded, { account, admin, webhooks, notifications, events, access, waitlist, flags, limits: limitReads, storage, billing, ai, referrals, presence })
+  collectApis(forwarded, { account, admin, webhooks, notifications, events, access, waitlist, flags, limits: limitReads, permissions: setupPermissions(components, permissions), storage, billing, ai, referrals, presence, apiKeys })
 
   setBackend({
     forwarded,
@@ -673,6 +757,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
         email,
         ai: ai ?? DORMANT_ROUTES.ai,
         storage,
+        ...apiRoute(options),
         administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds },
         facts: {
           withdrawal: Boolean(billing && options.billing?.lifecycle?.withdrawal),
@@ -687,7 +772,15 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   }, new Set(Object.keys(packaged)))
 
   return {
-    functions: { user: authed, member: workspace, admin: adminTier },
+    functions: { user: authed, member: workspace, admin: adminTier, key: keyBuilder },
+    defineApi: apiDefiner(apiKeys, {
+      permissions,
+      replies: apiKeysRefs(components),
+      ...ownBilling,
+      limiter: limits,
+      limitNames,
+      ...apiWrites(options.builders),
+    }),
     limits,
     workflows,
     search: createSearch<RegisteredDataModel>(builders.query, ctx => authorization.requireUser(ctx)),
@@ -721,7 +814,13 @@ export { DAY, HOUR, MINUTE, SECOND } from '@convex-dev/rate-limiter'
 
 // The types of functions, policies and monitoring, and the domain objects
 // `Backend` is made of.
+export type { Permission, PermissionDefinitions } from './core/permissions.js'
+export type { ProgramCaller } from './core/caller.js'
 export type { Policy } from './core/policy.js'
+export type { ApiKeysOptions } from './keys/index.js'
+export type { Api, EndpointCaller, EndpointMutationCtx, EndpointQueryCtx, KeyBuilder, MutationEndpointOptions, QueryEndpointOptions } from './keys/endpoints.js'
+export type { JsonSchema } from './keys/json-schema.js'
+export type { ApiEndpoints, ApiRouteDescription, Endpoint, EndpointDefinition, WriteMethod } from './keys/routes.js'
 export type { BackendError, BackendErrorCode, BackendErrorData, FunctionDeclaration, User, Workspace, RetentionOptions } from './core/functions.js'
 export { withCheckIn, withReporting } from './core/monitoring/index.js'
 export type { CheckInOptions, CronSchedule, ReportErrorOptions } from './core/monitoring/index.js'

@@ -109,7 +109,7 @@ export function scaffoldProducts() {
 
 /**
  * config.generated.ts: the options an app turns on beside the generated
- * config, each of which builds functions of its own: AI, presence, a referral program,
+ * config, each of which builds functions of its own: AI, presence, API keys, a referral program,
  * content reports, the contact form, and launch phases with invitations.
  */
 export function scaffoldConfig({ config }: { config: object }) {
@@ -118,6 +118,8 @@ export function scaffoldConfig({ config }: { config: object }) {
       ...config,
       ai: {},
       presence: {},
+      permissions: { 'strips:read': 'Read strips' },
+      apiKeys: {},
       referrals: { rewards: { referrer: { pack: 'credits500' } } },
       access: { phases: ['early-access', 'invite-only', 'public'], memberTickets: {} },
       email: { contact: {} },

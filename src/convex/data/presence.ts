@@ -13,6 +13,7 @@
 import type { Presence } from '@convex-dev/presence'
 import { v } from 'convex/values'
 import type { FunctionReference, GenericActionCtx, GenericDataModel, GenericMutationCtx, RegisteredMutation, RegisteredQuery } from 'convex/server'
+import { identityOf } from '../core/caller.js'
 import { backendError, getBackendError } from '../core/errors.js'
 import { fromMounted } from '../core/mounted.js'
 import { callerId, packagedBuilders } from '../core/packaged.js'
@@ -218,7 +219,7 @@ export function setupPresence(components: PresenceComponents, options: PresenceO
       const workspaceId = WORKSPACE_ROOM.exec(roomId)?.[1]
       if (workspaceId && !await reads.memberRole(ctx, caller, workspaceId)) throw refused()
       if (options.canJoin) {
-        const claims = await ctx.auth.getUserIdentity() as unknown as Record<string, unknown>
+        const claims = await identityOf(ctx) as unknown as Record<string, unknown>
         if (!await options.canJoin({ roomId, userId: caller, claims }, ctx as unknown as GenericMutationCtx<RegisteredDataModel>)) throw refused()
       }
       return presence.heartbeat(ctx, roomId, caller, sessionPlace(roomId, caller, sessionId), Math.min(INTERVAL.max, Math.max(INTERVAL.min, interval)))

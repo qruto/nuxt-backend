@@ -7,8 +7,8 @@ import schema from '#hub/component-schema'
 import { api, internal } from '#hub/component-api'
 
 // The session signing keys, one for each version of AUTH_SECRET: the
-// adapter's `create` stores no second one, and `keys:rotate` and
-// `keys:retire`, the keys' half of `nuxt-backend env rotate AUTH_SECRET`,
+// adapter's `create` stores no second one, and `signingKeys:rotate` and
+// `signingKeys:retire`, the keys' half of `nuxt-backend env rotate AUTH_SECRET`,
 // take the older secrets' keys only. A second key for a version is one Convex
 // has not read, and it refuses every session signed with it.
 
@@ -52,7 +52,7 @@ describe('making a signing key', () => {
     expect(await rows()).toHaveLength(2)
     // A request that began before the rotation, still holding the old secret, puts no key over the new one.
     expect((await make(0, 'late'))._id).toBe(old._id)
-    await t.mutation(internal.keys.rotate, { keyVersion: NEW })
+    await t.mutation(internal.signingKeys.rotate, { keyVersion: NEW })
     expect((await make(0, 'later'))._id).toBe(one._id)
   })
 
@@ -72,13 +72,13 @@ describe('making a signing key', () => {
   })
 })
 
-describe('keys:rotate', () => {
+describe('signingKeys:rotate', () => {
   test('expires the older secrets\' keys and keeps them all, so their public halves stay published', async () => {
     await t.run(async (ctx) => {
       await ctx.db.insert('jwks', key(0, 'signing'))
       await ctx.db.insert('jwks', key(0, 'expired', Date.now() - 4000))
     })
-    expect(await t.mutation(internal.keys.rotate, { keyVersion: NEW })).toEqual({ expired: 1, kept: 1 })
+    expect(await t.mutation(internal.signingKeys.rotate, { keyVersion: NEW })).toEqual({ expired: 1, kept: 1 })
     const stored = await rows()
     expect(stored).toHaveLength(2)
     for (const row of stored) expect(row.expiresAt).toBeLessThanOrEqual(Date.now())
@@ -87,25 +87,25 @@ describe('keys:rotate', () => {
   test('leaves the key the new secret already has: Convex may have read it', async () => {
     await make(0, 'old')
     const { _id } = await make(NEW, 'new')
-    expect(await t.mutation(internal.keys.rotate, { keyVersion: NEW })).toEqual({ expired: 1, kept: 1 })
+    expect(await t.mutation(internal.signingKeys.rotate, { keyVersion: NEW })).toEqual({ expired: 1, kept: 1 })
     expect((await rows()).find(row => row._id === _id)!.expiresAt).toBeUndefined()
   })
 
   test('refuses to run without the version, so no key rotates apart from its secret', async () => {
     await make(0, 'signing')
-    await expect(t.mutation(internal.keys.rotate, {} as never)).rejects.toThrow()
+    await expect(t.mutation(internal.signingKeys.rotate, {} as never)).rejects.toThrow()
     expect((await rows())[0]!.expiresAt).toBeUndefined()
   })
 })
 
-describe('keys:retire', () => {
+describe('signingKeys:retire', () => {
   test('removes the older secrets\' keys, expired or not, and keeps the one signing now', async () => {
     await t.run(async (ctx) => {
       await ctx.db.insert('jwks', key(0, 'expired', Date.now() - 4000))
       await ctx.db.insert('jwks', key(0, 'never expired'))
       await ctx.db.insert('jwks', key(NEW, 'signing'))
     })
-    expect(await t.mutation(internal.keys.retire, { keyVersion: NEW })).toEqual({ removed: 2, signing: 1 })
+    expect(await t.mutation(internal.signingKeys.retire, { keyVersion: NEW })).toEqual({ removed: 2, signing: 1 })
     expect((await rows()).map(row => row.privateKey)).toEqual([key(NEW, 'signing').privateKey])
   })
 })
@@ -118,13 +118,13 @@ describe('authenticator apps through a rotation', () => {
     const ids = [] as string[]
     for (let n = 0; n < 25; n++) ids.push(await app(`u${n}`, 0))
     const fresh = await app('fresh', NEW)
-    const first = await t.query(internal.keys.sealed, { keyVersion: NEW, cursor: null })
-    const second = await t.query(internal.keys.sealed, { keyVersion: NEW, cursor: first.cursor })
+    const first = await t.query(internal.signingKeys.sealed, { keyVersion: NEW, cursor: null })
+    const second = await t.query(internal.signingKeys.sealed, { keyVersion: NEW, cursor: first.cursor })
     expect([...first.rows, ...second.rows].map(row => row.id)).toEqual(ids)
     expect(second.cursor).toBeNull()
 
     const [one, two] = first.rows
-    const moved = await t.mutation(internal.keys.reseal, { keyVersion: NEW, rows: [
+    const moved = await t.mutation(internal.signingKeys.reseal, { keyVersion: NEW, rows: [
       { id: one!.id, secret: sealedAs(NEW, 'moved'), backupCodes: sealedAs(NEW, 'moved') },
       // Under no newer secret, or replaced since: neither is written.
       { id: two!.id, secret: 'bare' },

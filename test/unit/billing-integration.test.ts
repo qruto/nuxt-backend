@@ -715,7 +715,7 @@ describe('billing entity resolution (billTo)', () => {
     const signedOut = identityCtx(null)
 
     expect(await instance.resolveEntity(signedOut as never)).toBeNull()
-    expect(resolveEntity).toHaveBeenCalledWith(signedOut)
+    expect(resolveEntity).toHaveBeenCalledWith(signedOut, undefined)
     expect(await handlerOf(instance.api.getCredits)(signedOut, {})).toBeNull()
     await expect(handlerOf(instance.api.createCheckout)(signedOut, checkoutArgs))
       .rejects.toMatchObject({ data: { code: 'unauthenticated' } })

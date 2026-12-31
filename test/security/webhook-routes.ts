@@ -25,6 +25,7 @@ export const ROUTES: Record<string, 'webhook' | string> = {
   'GET /email/unsubscribe': 'the one-click unsubscribe page: a signed link is its authorization',
   'POST /email/unsubscribe': 'the one-click unsubscribe (RFC 8058): a signed link is its authorization',
   'GET /storage/*': 'the file route: a signed share link or the owner\'s session',
+  ...Object.fromEntries(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map(method => [`${method} /api/*`, 'the app\'s API: a workspace\'s API key, checked before anything else of the request is read (src/convex/keys/http.ts)'])),
 }
 
 /** The webhook routes of {@link ROUTES}: method and path. */

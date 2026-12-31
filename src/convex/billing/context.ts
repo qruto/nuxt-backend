@@ -1,4 +1,5 @@
 import type { Auth } from 'convex/server'
+import { identityOf, type ProgramCaller, programOf } from '../core/caller.js'
 import { type BillingLaunch, billingLaunch } from './launch.js'
 import { BILLING_MANAGER_ROLES, DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { packagedBuilders, type PackagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
@@ -224,14 +225,17 @@ export function createBillingContext(components: BillingComponents, config: Setu
   /**
    * Resolve the billing entity: `billing.resolveEntity` when given,
    * else identity claims — the active workspace (org mode) or the signed-in
-   * user (user mode). Claims carry `email` and `activeOrganizationId` via
+   * user (user mode) — or the API key that calls: its workspace, or the
+   * account that made it. Claims carry `email` and `activeOrganizationId` via
    * this package's JWT payload. Every Convex context has `auth`, and an
    * internal call with no caller has a `null` identity: the default resolves
    * it to nobody, and a custom resolver is handed the context to do the same.
    */
-  const resolveEntity = async (ctx: BillingEntityCtx): Promise<BillingEntity | null> => {
-    if (config.resolveEntity) return config.resolveEntity(ctx)
-    const identity = await ctx.auth.getUserIdentity()
+  const resolveEntity = async (ctx: BillingEntityCtx, rule?: BillingAccessRule): Promise<BillingEntity | null> => {
+    const program = programOf(ctx)
+    if (config.resolveEntity) return config.resolveEntity(program ? { ...ctx, program } : ctx, rule)
+    if (program) return { id: billTo === 'workspace' ? program.workspace.id : program.userId, kind: billTo, email: '' }
+    const identity = await identityOf(ctx)
     if (!identity) return null
     const claims = identity as unknown as Record<string, unknown>
     const entityId = billTo === 'workspace'
@@ -268,12 +272,30 @@ export function createBillingContext(components: BillingComponents, config: Setu
    */
   const resolveFor = async (ctx: RunQueryCtx & { auth?: Auth }, rule: BillingAccessRule): Promise<BillingEntity | Error | null> => {
     try {
-      return config.resolveEntity ? await config.resolveEntity(ctx as BillingEntityCtx, rule) : await resolveEntity(ctx as BillingEntityCtx)
+      return await resolveEntity(ctx as BillingEntityCtx, rule)
     }
     catch (error) {
       if (error instanceof Error && CALLER_REFUSALS.has(getBackendError(error)?.code ?? '')) return error
       throw error
     }
+  }
+
+  const noEntity = (detail: string): Error => config.resolveEntity
+    ? backendError('no_workspace', {}, '[nuxt-backend] Billing found no billing entity for this caller: `billing.resolveEntity` returned null.')
+    : backendError('no_workspace', {}, detail)
+
+  /**
+   * The same for a call by an API key, which was read fresh as the call was
+   * let in: it spends and reads what its workspace pays for, and changes
+   * nothing of how it pays.
+   */
+  const decideForProgram = async (ctx: RunQueryCtx & { auth?: Auth }, program: ProgramCaller, rule: BillingAccessRule): Promise<BillingEntity | Error> => {
+    if (rule.access !== 'member') return backendError('forbidden', { reason: 'permission' }, '[nuxt-backend] Billing: an API key reads and spends what its workspace pays for. Buying, and changing the plan, takes a person.')
+    const entity = await resolveFor(ctx, rule)
+    if (entity instanceof Error) return entity
+    if (!entity) return noEntity('[nuxt-backend] Billing found no billing entity for this API key.')
+    if (billTo === 'workspace' && entity.id !== program.workspace.id) return backendError('forbidden', { reason: 'not_member' }, '[nuxt-backend] Billing: this API key works in another workspace.')
+    return entity
   }
 
   const decide = async (ctx: RunQueryCtx & { auth?: Auth }, rule: BillingAccessRule): Promise<BillingEntity | Error> => {
@@ -282,7 +304,9 @@ export function createBillingContext(components: BillingComponents, config: Setu
     if (rule.access !== 'member' && rule.access !== 'manage') {
       return backendError('forbidden', { reason: 'permission' }, `[nuxt-backend] Billing: unknown access ${JSON.stringify(rule.access)} — use 'member' or 'manage'.`)
     }
-    const identity = await ctx.auth?.getUserIdentity()
+    const program = programOf(ctx)
+    if (program) return await decideForProgram(ctx, program, rule)
+    const identity = await identityOf(ctx)
     const detail = billTo === 'workspace'
       ? '[nuxt-backend] Billing needs an active workspace — sign in (a personal workspace is created automatically) or activate one.'
       : '[nuxt-backend] Billing needs a signed-in user.'
@@ -294,11 +318,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
     if (account.banned) return backendError('forbidden', { reason: 'banned' }, '[nuxt-backend] Billing: this account is banned.')
     const entity = await resolveFor(ctx, rule)
     if (entity instanceof Error) return entity
-    if (!entity) {
-      return config.resolveEntity
-        ? backendError('no_workspace', {}, '[nuxt-backend] Billing found no billing entity for this caller: `billing.resolveEntity` returned null.')
-        : backendError('no_workspace', {}, detail)
-    }
+    if (!entity) return noEntity(detail)
     if (billTo !== 'workspace') return entity
     const role = await reads.memberRole(ctx, identity.subject, entity.id, rule.reread)
     if (!role) return backendError('forbidden', { reason: 'not_member' }, '[nuxt-backend] Billing: the caller is no member of this workspace (any more).')
@@ -382,7 +402,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
   }
 
   const throttleCaller: BillingContext['throttleCaller'] = async (ctx, what) => {
-    const subject = (await ctx.auth?.getUserIdentity())?.subject
+    const subject = (await identityOf(ctx))?.subject
     // Every caller here passed the entity check, so signed in: a missing subject refuses as one would.
     if (!subject) throw backendError('unauthenticated', {}, `[nuxt-backend] ${what}: sign in first.`)
     await throttle(ctx, subject, what)

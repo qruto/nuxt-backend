@@ -1,5 +1,6 @@
 import { type Auth, paginationOptsValidator } from 'convex/server'
 import { type Infer, v } from 'convex/values'
+import { callerIdOf, identityOf } from '../../core/caller.js'
 import { backendError } from '../../core/errors.js'
 import { chargeInFlight, MAX_CONCURRENCY, type QueuePolicy, refundInFlight } from '../jobs-policy.js'
 import { logBackend } from '../../core/log.js'
@@ -96,7 +97,7 @@ function createApi(core: QueueCore, { countBudget, holdCredits, afterEnd, cancel
     args: { jobId: v.string() },
     returns: v.union(vJobView, v.null()),
     handler: async (ctx, { jobId }): Promise<Job | null> => {
-      const identity = await ctx.auth.getUserIdentity()
+      const identity = await identityOf(ctx)
       const job = identity ? await ctx.runQuery(queue.get, { jobId }) as JobRow | null : null
       if (!identity || !job || !await mayRead(ctx, job, identity.subject)) return null
       const live = job.status === 'queued' || job.status === 'running'
@@ -108,7 +109,7 @@ function createApi(core: QueueCore, { countBudget, holdCredits, afterEnd, cancel
     const job = await ctx.runQuery(queue.get, { jobId }) as JobRow | null
     if (!job) return null
     const { canCancel: _, ...view } = await viewOf(ctx, job, false)
-    return defined({ ...view, owner: job.owner, userId: job.userId, args: job.args })
+    return defined({ ...view, owner: job.owner, userId: job.userId, apiKey: job.apiKey, args: job.args })
   }
 
   /**
@@ -150,9 +151,8 @@ function createApi(core: QueueCore, { countBudget, holdCredits, afterEnd, cancel
   const cancel: JobQueue['cancel'] = async (ctx, jobId, cancelOptions = {}) => {
     const job = await ctx.runQuery(queue.get, { jobId }) as JobRow | null
     if (!job) return null
-    // The app's own mutation decided who may: the caller, when somebody signed in, is who canceled it.
-    const caller = (await ctx.auth.getUserIdentity())?.subject
-    return await cancelLive(ctx, job, caller ?? APP_OWNER, cancelOptions.refund === true)
+    // The app's own mutation decided who may: the caller, when a person or an API key calls, is who canceled it.
+    return await cancelLive(ctx, job, await callerIdOf(ctx) ?? APP_OWNER, cancelOptions.refund === true)
   }
 
   // The Queue tab: for administrators in person, refused (`forbidden`) to anyone else.

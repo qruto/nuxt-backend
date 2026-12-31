@@ -3717,6 +3717,135 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    apiKeys: {
+      admit: FunctionReference<
+        "mutation",
+        "internal",
+        { hash: string },
+        | { id: string; workspaceId: string }
+        | { refused: "unknown" | "revoked" | "expired" },
+        Name
+      >;
+      caller: FunctionReference<
+        "query",
+        "internal",
+        { id: string; makerPays: boolean },
+        {
+          createdBy: string;
+          id: string;
+          name: string;
+          permissions: Array<string>;
+          workspace: { id: string; name: string; slug: string };
+        } | null,
+        Name
+      >;
+      create: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          createdBy: string;
+          expiresAt?: number;
+          maxLive: number;
+          monthlyCredits?: number;
+          name: string;
+          permissions: Array<string>;
+          secret: { end: string; hash: string; start: string };
+          workspaceId: string;
+        },
+        string | null,
+        Name
+      >;
+      ending: FunctionReference<
+        "query",
+        "internal",
+        { expiresAt: number; id: string },
+        { name: string; workspaceId: string } | null,
+        Name
+      >;
+      keepReply: FunctionReference<
+        "mutation",
+        "internal",
+        { caller: string; reply: string; request: string; token: string },
+        null,
+        Name
+      >;
+      list: FunctionReference<
+        "query",
+        "internal",
+        { makerPays: boolean; workspaceId: string },
+        Array<{
+          createdAt: number;
+          createdBy: string;
+          creator: string | null;
+          end: string;
+          expiresAt: number | null;
+          id: string;
+          lastUsedAt: number | null;
+          monthlyCredits: number | null;
+          name: string;
+          permissions: Array<string>;
+          replaced: {
+            end: string;
+            expiresAt: number;
+            lastUsedAt: number | null;
+          } | null;
+          revokedAt: number | null;
+          spent: number;
+          start: string;
+          stopped: boolean;
+        }>,
+        Name
+      >;
+      madeBy: FunctionReference<
+        "query",
+        "internal",
+        { userId: string; workspaceId: string },
+        Array<{ id: string; name: string }>,
+        Name
+      >;
+      replace: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          by: string;
+          expiresAt?: number;
+          id: string;
+          makerPays: boolean;
+          overlap: number;
+          secret: { end: string; hash: string; start: string };
+          workspaceId: string;
+        },
+        { name: string } | null,
+        Name
+      >;
+      reply: FunctionReference<
+        "query",
+        "internal",
+        { caller: string; token: string },
+        { reply: string; request: string } | null,
+        Name
+      >;
+      revoke: FunctionReference<
+        "mutation",
+        "internal",
+        { by: string; id: string; workspaceId: string },
+        { name: string } | null,
+        Name
+      >;
+      update: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          id: string;
+          monthlyCredits?: number | null;
+          name?: string;
+          permissions?: Array<string>;
+          workspaceId: string;
+        },
+        { name: string; permissions: Array<string> } | null,
+        Name
+      >;
+    };
     audit: {
       firstEvents: FunctionReference<
         "query",
@@ -3843,6 +3972,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         {
           allowOverage?: boolean;
           amount: number;
+          apiKey?: string;
           externalId: string;
           hold?: number;
           meterId: string;
@@ -3850,8 +3980,9 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         {
           balance: number;
+          cap?: { limit: number; used: number };
           ok: boolean;
-          reason?: "no-row" | "no-meter" | "insufficient";
+          reason?: "no-row" | "no-meter" | "insufficient" | "key-cap";
         },
         Name
       >;
@@ -3882,6 +4013,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
+          apiKey?: string;
           externalId: string;
           finalAmount?: number;
           spend?: {
@@ -5308,6 +5440,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
+          apiKey?: string;
           args: any;
           budgetCounted: number;
           budgetWindow?: number;

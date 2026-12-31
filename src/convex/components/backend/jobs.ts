@@ -379,6 +379,8 @@ export const join = mutation({
     args: v.any(),
     owner: v.string(),
     userId: v.optional(v.string()),
+    /** The API key that puts it in line, by id. */
+    apiKey: v.optional(v.string()),
     /** A guest job's visitor: it ranks after every tier, and its owner is `guest:<visitor>`. */
     visitor: v.optional(v.string()),
     cost: v.number(),

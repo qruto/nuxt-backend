@@ -7,6 +7,7 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { setupRateLimiter } from '#hub/rate-limit'
 import { backendError, getBackendError } from '#hub/errors'
 import { setupStorage } from '#hub/storage'
+import { actingAs } from '../../src/convex/core/caller'
 import { exifJpeg, jpegSegments, orientationOf } from '../helpers/images'
 import { exportedAccount } from '../helpers/account-export'
 
@@ -131,6 +132,14 @@ const readFile = actionGeneric({
   args: { fileId: v.string() },
   handler: async (ctx, { fileId }) => (await storage.bytes(ctx, fileId))?.byteLength ?? null,
 })
+// What an endpoint of the app's API does with an id its caller sent, the caller an API key.
+const byKey = actionGeneric({
+  args: { fileId: v.string() },
+  handler: async (ctx, { fileId }) => {
+    const key = actingAs(ctx, { kind: 'key', id: 'k1', name: 'Zapier', workspace: { id: 'w1', slug: 'acme', name: 'Acme' }, permissions: [], userId: 'u1' })
+    return { read: (await storage.bytes(key, fileId))?.byteLength ?? null, dropped: await storage.discard(key, fileId) }
+  },
+})
 // An upload accepted in one call: the strip's check, a content check, the
 // claim. The content check is a stand-in for `ai`: it answers what
 // `safety.verdict` says, and records what it read.
@@ -215,7 +224,7 @@ http.route({ path: '/noop', method: 'GET', handler: httpActionGeneric(async () =
 const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './storage.js': () => Promise.resolve(storage.api),
-  './strips.js': () => Promise.resolve({ create, addPhoto, addOwnPhoto, attachFile, remove, shared, downloadUrl, dropUpload, dropUploadLater, readFile, expirePhoto, expireFile, shareEvents, checkCover, keepCover, acceptCover }),
+  './strips.js': () => Promise.resolve({ create, addPhoto, addOwnPhoto, attachFile, remove, shared, downloadUrl, dropUpload, dropUploadLater, readFile, byKey, expirePhoto, expireFile, shareEvents, checkCover, keepCover, acceptCover }),
   './http.js': () => Promise.resolve({ default: http }),
 })
 type App = ReturnType<typeof testApp>
@@ -237,6 +246,7 @@ const ref = {
   downloadUrl: makeFunctionReference<'query', { storageId: string, ttl?: number }, string | null>('strips:downloadUrl'),
   dropUpload: makeFunctionReference<'mutation', { fileId: string }, boolean>('strips:dropUpload'),
   readFile: makeFunctionReference<'action', { fileId: string }, number | null>('strips:readFile'),
+  byKey: makeFunctionReference<'action', { fileId: string }, { read: number | null, dropped: boolean }>('strips:byKey'),
   dropUploadLater: makeFunctionReference<'action', { fileId: string }, boolean>('strips:dropUploadLater'),
   acceptCover: makeFunctionReference<'action', { id: string, fileId: string, unchecked?: boolean, misconfigured?: boolean, answer?: boolean, caption?: string }, { fileId: string }>('strips:acceptCover'),
   expirePhoto: makeFunctionReference<'mutation', { id: string, at: number | null }, boolean>('strips:expirePhoto'),
@@ -700,6 +710,14 @@ describe('discard', () => {
     }
     expect(await author.query(ref.getFileUrl, { storageId: kept })).toMatch(/^https:/)
     expect(await author.query(ref.getFileUrl, { storageId: claimed })).toMatch(/^https:/)
+  })
+
+  test('an API key neither reads nor deletes an upload a person has not claimed', async () => {
+    const t = appUnderTest()
+    const author = await asUser(t)
+    const fileId = await upload(author, png())
+    expect(await t.action(ref.byKey, { fileId })).toEqual({ read: null, dropped: false })
+    expect(await exists(t, fileId)).toBe(true)
   })
 
   test('does nothing for no id, an unknown one, or one of another table', async () => {

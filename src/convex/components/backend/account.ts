@@ -32,6 +32,7 @@ import { exportEmailPreferences, forgetEmailContact } from './preferences.js'
 import { reserveSlug } from './slugs.js'
 import { eraseFiles, readFile } from './storage.js'
 import { writeEvent } from './trail.js'
+import { eraseKeys } from './apiKeys.js'
 import { zipSync } from 'fflate'
 
 /**
@@ -608,6 +609,9 @@ export const ERASURE_PARTICIPANTS = {
 
   // The devices the account allowed web push on.
   pushSubscriptions: async (ctx, { userId }) => erasePushSubscriptions(ctx, userId, ERASURE_BATCH),
+
+  // The API keys it made for a workspace that stays keep working, with the pseudonym as their maker; a workspace that goes takes its own.
+  apiKeys: async (ctx, { userId, alias, deleted }) => eraseKeys(ctx, { userId, alias, deleted }, ERASURE_BATCH),
 
   // The announcements the account dismissed; its id becomes the pseudonym on the ones it published or sent.
   announcements: async (ctx, { userId, alias }) => eraseAnnouncements(ctx, { userId, alias }, ERASURE_BATCH),

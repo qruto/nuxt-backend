@@ -1,4 +1,5 @@
 import type { Auth, FunctionReference } from 'convex/server'
+import { identityOf } from '../core/caller.js'
 import { resolveBackendPaths } from '../core/paths.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
@@ -265,7 +266,7 @@ export function createLifecycle(
     const { interval, startConsent } = checkout
     if (!interval || !checkout.productId) return
     try {
-      const userId = (await ctx.auth?.getUserIdentity())?.subject
+      const userId = (await identityOf(ctx))?.subject
       const terms = userId ? await ctx.runQuery(components.backend.consents.latest, { userId, kind: 'terms' }) : null
       await ctx.runMutation(records.recordConsent, {
         checkoutId: checkout.id,

@@ -196,6 +196,50 @@ export const BACKEND_EVENTS = {
     recordedBy: '`/organization/update-member-role`',
   },
 
+  // ── API keys ──────────────────────────────────────────────────────────
+  'api_key.created': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: ['in-app', 'email'],
+    description: 'An API key was made for the workspace. `targetId` is the key, `label` the name it was given; never its secret.',
+    recordedBy: '`backend:createApiKey`',
+  },
+  'api_key.replaced': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: ['in-app', 'email'],
+    description: 'An API key got a new secret and a new end. The old secret stops at once, or after the overlap whoever replaced it chose.',
+    recordedBy: '`backend:replaceApiKey`',
+  },
+  'api_key.updated': {
+    scope: 'workspace',
+    data: { label: STRING, added: 'string[]?', removed: 'string[]?' },
+    channels: [],
+    description: 'An API key\'s name, permissions or monthly cap changed: `added` and `removed` are the permissions it gained and lost.',
+    recordedBy: '`backend:updateApiKey`',
+  },
+  'api_key.revoked': {
+    scope: 'workspace',
+    data: { label: STRING },
+    channels: ['in-app', 'email'],
+    description: 'An API key was turned off, for good.',
+    recordedBy: '`backend:revokeApiKey`',
+  },
+  'api_key.ending': {
+    scope: 'workspace',
+    data: { label: STRING, days: NUMBER },
+    channels: ['in-app', 'email'],
+    description: 'An API key stops working in `days` days unless somebody replaces its secret. Nobody\'s act: the app records it.',
+    recordedBy: 'A reminder scheduled 14 and 3 days before the key\'s end, while the key still ends then',
+  },
+  'api_key.maker_left': {
+    scope: 'workspace',
+    data: { labels: 'string[]' },
+    channels: ['in-app', 'email'],
+    description: 'Someone who made API keys, or replaced their secret last, left the workspace or was removed from it, and the keys in `labels` still work: that person has read their secrets.',
+    recordedBy: 'A membership\'s end, while a key the member made works',
+  },
+
   // ── Administration ────────────────────────────────────────────────────
   'admin.impersonation_started': {
     scope: 'account',

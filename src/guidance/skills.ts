@@ -113,11 +113,11 @@ export const TASK_SKILLS = [
   },
   {
     name: 'nuxt-backend-data',
-    covers: 'the function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, retention, tokens and the Convex components for counts, queues, cached actions, crons and migrations',
+    covers: 'the function tiers, queries and mutations, errors, search, workflows, uploads, share links, presence, API keys for other programs, retention, tokens and the Convex components for counts, queues, cached actions, crons and migrations',
     docs: ['/docs/build/data'],
     entrypoints: ['nuxt-backend/data'],
-    composables: ['getBackendError', 'useBackendClient', 'useConnectionState', 'useSearch', 'useWorkflowStatus', 'useRoomPresence', 'useShareLink', 'useUpload', 'useUploadQueue', 'useUploadField', 'preparePhoto', 'isPhotoFile', 'PhotoPrepError', 'useConnectionStatus'],
-    components: ['ConnectionStatus', 'UploadField'],
+    composables: ['getBackendError', 'useBackendClient', 'useConnectionState', 'useSearch', 'useWorkflowStatus', 'useRoomPresence', 'useShareLink', 'useUpload', 'useUploadQueue', 'useUploadField', 'preparePhoto', 'isPhotoFile', 'PhotoPrepError', 'useConnectionStatus', 'useApiKeys', 'useApiKeySettings'],
+    components: ['ConnectionStatus', 'UploadField', 'ApiKeySettings'],
   },
   {
     name: 'nuxt-backend-ui',

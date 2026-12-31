@@ -33,6 +33,7 @@ const WRITE_POINTS = [
   'src/convex/auth/admin/webhooks.ts',
   'src/convex/core/authorization.ts',
   'src/convex/flags/index.ts',
+  'src/convex/keys/index.ts',
   'src/convex/access/index.ts',
   'src/convex/auth/launch-gate.ts',
   'src/convex/access/waitlist/index.ts',
@@ -69,7 +70,7 @@ const writePoints = WRITE_POINTS.map(path => ({ path, code: codeOf(path) }))
 
 describe('the event catalog', () => {
   it.each(KINDS)('%s is named <area>.<what happened>, and its fields are flat and personal-data free', (type, kind) => {
-    expect(type).toMatch(/^(?:auth|workspace|admin|flag|announcement|access|waitlist|report|consent|agent|billing|gift|referral|email|account|job|webhook|ai)\.[a-z]+(?:_[a-z]+)*$/)
+    expect(type).toMatch(/^(?:auth|workspace|api_key|admin|flag|announcement|access|waitlist|report|consent|agent|billing|gift|referral|email|account|job|webhook|ai)\.[a-z]+(?:_[a-z]+)*$/)
     expect(kind.description.length).toBeGreaterThan(10)
     for (const [field, fieldType] of Object.entries(kind.data)) {
       expect(['string', 'string?', 'string[]', 'string[]?', 'boolean', 'boolean?', 'number', 'number?']).toContain(fieldType)
