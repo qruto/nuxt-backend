@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResizeObserver } from '@vueuse/core'
 import { SESSIONS } from '~~/shared/home-sessions'
 
 /**
@@ -32,11 +33,22 @@ async function ask(index: number) {
   picked.value = index
   said.value = ''
   at.value = 0
+  well.value?.[0]?.scrollTo(0, 0)
   // Emptied on the page first, so the same request asked again is read out again.
   await nextTick()
   play(true)
 }
 const root = useTemplateRef<HTMLElement>('root')
+
+// The lines are code, so they scroll sideways and never break. The well takes the
+// focus while they do, as a block of the docs does (plugins/code-scroll.client.ts).
+const well = useTemplateRef<HTMLElement[]>('well')
+const wrote = useTemplateRef<HTMLElement[]>('wrote')
+const scrolls = ref(false)
+useResizeObserver([() => well.value?.[0], () => wrote.value?.[0]], () => {
+  const { scrollWidth = 0, clientWidth = 0 } = well.value?.[0] ?? {}
+  scrolls.value = scrollWidth > clientWidth
+})
 usePlayOnce(root, { blank: () => (at.value = 0), play })
 </script>
 
@@ -68,19 +80,26 @@ usePlayOnce(root, { blank: () => (at.value = 0), play })
           </p>
           <div
             v-if="index === 1"
-            class="slot py-4 font-mono text-xs leading-relaxed text-(--lcd-ink) sm:ms-6 sm:text-[13px]"
+            ref="well"
+            class="slot overflow-x-auto overscroll-x-contain py-4 font-mono text-xs leading-relaxed text-(--lcd-ink) [scrollbar-width:thin] sm:ms-6 sm:text-[13px]"
+            :tabindex="scrolls ? 0 : undefined"
           >
-            <p
-              v-for="(line, number) in session.wrote"
-              :key="number"
-              class="ps-13 pe-4 -indent-9 whitespace-pre-wrap transition-opacity duration-150"
-              :class="{ 'opacity-0': number >= lines }"
+            <div
+              ref="wrote"
+              class="w-max min-w-full px-4"
             >
-              <span
-                class="me-3 font-bold text-(--ok-lit)"
-                aria-hidden="true"
-              >+</span>{{ line }}
-            </p>
+              <p
+                v-for="(line, number) in session.wrote"
+                :key="number"
+                class="whitespace-pre transition-opacity duration-150"
+                :class="{ 'opacity-0': number >= lines }"
+              >
+                <span
+                  class="me-3 font-bold text-(--ok-lit)"
+                  aria-hidden="true"
+                >+</span>{{ line }}
+              </p>
+            </div>
           </div>
         </li>
       </ol>
