@@ -139,7 +139,7 @@ check-ins (`nuxt-backend/server`, experimental). Point an uptime check at
 
 ## Flags and kill switches
 
-Declare flags with `defineFlags` from `nuxt-backend/flags`, as the `flags` key of `defineBackend`;
+Declare flags under the `flags` key of `defineBackend`, each with a default and a description;
 guard a function with `backend.flags.requireFlag(ctx, key)`, a page with `useFlag(key)`. The package's own switches are
 `pause_signups`, `pause_checkout`, `pause_ai` and `maintenance`. Never flip a switch in production
 unless the user asks. Overrides, rollouts, key rules and the audit trail are in
@@ -175,7 +175,7 @@ unless the user asks. Overrides, rollouts, key rules and the audit trail are in
 **Operate**
 
 - [Monitor errors and uptime](https://nuxt-backend.dev/docs/operate/monitoring): Connect Sentry to get a report when something breaks, an alert before a quota runs out, and a check that your app is up. Reach for `nuxt-backend/server`.
-- [Roll out features and pause services](https://nuxt-backend.dev/docs/operate/flags): Show a new feature to some people first, then to everyone, without a deploy. Pause sign-ups, checkout or AI with one switch when something goes wrong. Reach for `nuxt-backend/flags`.
+- [Roll out features and pause services](https://nuxt-backend.dev/docs/operate/flags): Show a new feature to some people first, then to everyone, without a deploy. Pause sign-ups, checkout or AI with one switch when something goes wrong. Reach for `nuxt-backend/access`.
 - [Respond to incidents and restore](https://nuxt-backend.dev/docs/operate/runbooks): Find the steps for what breaks in production, from webhooks that fail to a secret that leaked. Back up every week, restore a backup, and undo a deploy.
 - [Upgrade to a new version](https://nuxt-backend.dev/docs/operate/releases/upgrade): Move your app to a new release: install it, repair the project's files, check your code, then deploy.
 - [Monitor production](https://nuxt-backend.dev/docs/operate): Where to look once real people use your app: what is up, what failed, what it costs, and what to do about it.

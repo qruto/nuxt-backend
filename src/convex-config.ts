@@ -1,678 +1,134 @@
 /**
- * The `convex-config` doctor check and its `--fix`: whether the app's
- * `convex.config.ts` mounts every component the managed file mounts (and
- * the optional ones its backend code calls for), and, where it lists the
- * `backend` mount's env by name, forwards every name the component
- * declares. What "every" means is read from the managed file, so a component
- * a release adds to it is checked — and added by `--fix` — without a list
- * kept here.
- *
- * An app that predates a mount keeps working without it, until code uses the
- * component: so a missing mount warns, and fails only once a backend file
- * needs it. `--fix` parses the file with magicast and inserts text at
- * the parsed positions, keeping everything else byte for byte (a BOM and
- * every line end included); it mounts only on a top-level `defineApp()`
- * variable, re-parses the result and refuses to write one that does not
- * come out as intended, and writes through a temporary file. A file that
- * does not parse is reported, never touched.
+ * What the app's `convex.config.ts` mounts, against what its backend needs:
+ * the package's own component with every env name it declares forwarded, and
+ * the Convex component behind each optional feature a backend file turns on
+ * (chats, knowledge stores, room presence). Read from the file's syntax:
+ * the `convex-config` doctor check, and the DevTools panel's Overview.
  */
-import { existsSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { sourceFiles } from './backend-sources'
+import { backendFileOf, setsOption } from './backend-file'
 import { FORWARDED_ENV } from './convex/core/forwarded-env'
 import { finding, type PreflightFinding } from './diagnostics/findings'
-import { definedOptions } from './backend-file'
 import { resolveFunctionsDir } from './functions-dir'
-import { applyEdits, keyOf, type Magicast, type Node, parse, readSource, readTextIfPresent, type SourceText, walk, writeSource } from './source-text'
-import { MANAGED_FILE_TEMPLATES } from './templates'
+import { aiFeatures } from './named-models'
+import { keyOf, type Node, parse, readTextIfPresent, walk } from './source-text'
 
-/** The file an app's own is measured against: the managed `convex.config.ts` of this version. */
-const reference: Readonly<Record<'convex.config.ts', string>> = MANAGED_FILE_TEMPLATES
-
-/** One mount `convex.config.ts` should have: its import, its `app.use(…)` statement, and where it goes. */
-interface ExpectedMount {
-  /** The import source, `@convex-dev/aggregate/convex.config`. */
+/** One component, by its import source: the name the app mounts it by (the usual one while it is missing), and whether it is mounted. */
+export interface ComponentMount {
   from: string
-  /** The name the scaffold binds it to, `aggregate`. */
-  local: string
-  /** The statement as the scaffold writes it, `app.use(aggregate)`. */
-  statement: string
-  /** Where the mounted identifier sits in `statement`, so another name can take its place. */
-  argument: { start: number, end: number }
-  /** The sources mounted before it, which a restored mount follows. */
-  earlier: string[]
-  /** What makes an optional mount expected in a backend file: an import (`<source>:<name>`), or a key of `defineBackend` (`defineBackend:<key>`); absent for the scaffold's own. */
-  neededBy?: string
-  /** The package an optional mount needs installed. */
-  requires?: string
+  name: string
+  mounted: boolean
 }
 
-/**
- * Components the scaffold leaves out but a backend file can ask for, by what
- * needs them: a file importing `Crons` from `@convex-dev/crons` needs that
- * component mounted (and installed), and so does one importing the action
- * cache, an aggregate or the migrations runner directly, or one setting the
- * `presence` key of `defineBackend`.
- */
-const LAST_SCAFFOLD_MOUNT = '@convex-dev/workpool/convex.config'
-const OPTIONAL_MOUNTS = [
-  { from: '@convex-dev/action-cache/convex.config', local: 'actionCache', neededBy: '@convex-dev/action-cache:ActionCache', requires: '@convex-dev/action-cache', after: LAST_SCAFFOLD_MOUNT },
-  { from: '@convex-dev/aggregate/convex.config', local: 'aggregate', neededBy: '@convex-dev/aggregate:TableAggregate', requires: '@convex-dev/aggregate', after: LAST_SCAFFOLD_MOUNT },
-  { from: '@convex-dev/migrations/convex.config', local: 'migrations', neededBy: '@convex-dev/migrations:Migrations', requires: '@convex-dev/migrations', after: LAST_SCAFFOLD_MOUNT },
-  { from: '@convex-dev/crons/convex.config', local: 'crons', neededBy: '@convex-dev/crons:Crons', requires: '@convex-dev/crons', after: LAST_SCAFFOLD_MOUNT },
-  { from: '@convex-dev/presence/convex.config', local: 'presence', neededBy: 'defineBackend:presence', requires: '@convex-dev/presence', after: LAST_SCAFFOLD_MOUNT },
-] as const
-
-/**
- * The scaffold mounts `defineBackend` reads as it is called, by the import
- * that calls it: a file importing it needs the `backend` mount as surely as
- * one reading `components.backend` does. A mount only some of its domains
- * read (the workpool) is missed when they run, so it warns.
- */
-const HELPER_MOUNTS: Record<string, readonly string[]> = {
-  'nuxt-backend/server:defineBackend': ['backend', 'rateLimiter'],
-}
-
-/**
- * The comment that marks scaffold mounts an app left out on purpose, by the
- * scaffold's name for them: `// nuxt-backend-unmounted: aggregate`. Doctor
- * neither reports nor restores them.
- */
-const UNMOUNTED_MARKER = 'nuxt-backend-unmounted:'
-
-/** What the app's two files lack, by the scaffold's measure. */
-export interface ConvexConfigDrift {
-  /** The functions directory, relative to the app root. */
-  functionsDir: string
-  /** Import sources of expected components `convex.config.ts` does not mount and `--fix` can add; every one when the file is missing. */
-  missingMounts: string[]
-  /** The names of those a backend file already needs, so the push fails without them. */
-  usedButUnmounted: string[]
-  /** Expected components `--fix` leaves alone, each with why. */
-  blocked: Array<{ name: string, reason: string }>
+/** What `convex.config.ts` mounts and forwards. */
+export interface ConvexConfig {
+  /** The file, relative to the app root. */
+  file: string
+  /** The components the backend needs, then every other one the app mounts. */
+  mounts: ComponentMount[]
+  /** What needs each component the file does not mount: `ai.chat`, by its import source. */
+  missing: Array<{ from: string, name: string, feature?: string }>
   /**
-   * Every expected component, in the scaffold's order, then every other one
-   * the app mounts: its import source, its name (the identifier mounted, the
-   * scaffold's for one that is missing), and whether it is mounted.
-   */
-  mounts: Array<{ from: string, name: string, mounted: boolean, scaffold: boolean }>
-  /**
-   * Names the `backend` component declares that the app's mount does not
-   * forward: only for an `env` object written out by name, where one the
-   * component gained since is easy to miss. `forwardEnv(app.env)` forwards
-   * them all.
+   * Names the `backend` component declares that the mount does not forward:
+   * only for an `env` object written out by name, where one the component
+   * gained since is easy to miss. `forwardEnv(app.env)` forwards them all.
    */
   missingForwards: string[]
-  /** Files that could not be read as TypeScript, each with the parser's message. */
-  unreadable: string[]
-}
-
-/** A `<object>.use(<identifier>, …)` call: the object's name and the identifier mounted. */
-function useCall(node: Node): { app: string, local: string } | undefined {
-  if (node.type !== 'CallExpression') return undefined
-  const callee = node.callee as Node
-  const [first] = node.arguments as Node[]
-  const object = callee.object as Node | undefined
-  const property = callee.property as Node | undefined
-  if (callee.type !== 'MemberExpression' || object?.type !== 'Identifier' || property?.type !== 'Identifier' || property.name !== 'use') return undefined
-  return first?.type === 'Identifier' ? { app: object.name as string, local: first.name as string } : undefined
-}
-
-/** A top-level `<app>.use(<identifier>, …)` statement's call. */
-function mountOf(statement: Node): { app: string, local: string } | undefined {
-  return statement.type === 'ExpressionStatement' ? useCall(statement.expression as Node) : undefined
-}
-
-/** Every identifier the program mounts anywhere: at the top level, in a branch, in a function. */
-function mountedLocals(program: Node): Set<string> {
-  const locals = new Set<string>()
-  walk(program, (node) => {
-    const call = useCall(node)
-    if (call) locals.add(call.local)
-  })
-  return locals
-}
-
-/** The program's import bindings: local name → source. */
-function importSources(program: Node): Map<string, string> {
-  const sources = new Map<string, string>()
-  for (const statement of program.body as Node[]) {
-    if (statement.type !== 'ImportDeclaration') continue
-    for (const specifier of statement.specifiers as Node[]) {
-      sources.set((specifier.local as Node).name as string, (statement.source as Node).value as string)
-    }
-  }
-  return sources
-}
-
-/** The names one top-level statement declares: a variable's, a function's or a class's. */
-function declaredNames(statement: Node): string[] {
-  const declaration = (statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement) as Node | null
-  if (declaration?.type === 'VariableDeclaration') {
-    return (declaration.declarations as Node[]).map(declarator => declarator.id as Node).filter(id => id.type === 'Identifier').map(id => id.name as string)
-  }
-  const id = (declaration?.type === 'FunctionDeclaration' || declaration?.type === 'ClassDeclaration') ? declaration.id as Node | null : null
-  return id ? [id.name as string] : []
-}
-
-/** Every name the program binds at its top level: imports, variables, functions and classes. */
-function topLevelNames(program: Node): Set<string> {
-  return new Set([...importSources(program).keys(), ...(program.body as Node[]).flatMap(declaredNames)])
-}
-
-/**
- * The top-level variable `defineApp()` is assigned to, and the index of its
- * statement: where a mount added at the top level can see it. `undefined`
- * when the app is built anywhere else (in a function, a branch).
- */
-function topLevelApp(program: Node): { name: string, index: number } | undefined {
-  const body = program.body as Node[]
-  for (const [index, statement] of body.entries()) {
-    const declaration = (statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement) as Node | null
-    if (declaration?.type !== 'VariableDeclaration') continue
-    for (const declarator of declaration.declarations as Node[]) {
-      const init = declarator.init as Node | undefined
-      const id = declarator.id as Node
-      if (init?.type === 'CallExpression' && (init.callee as Node).type === 'Identifier' && (init.callee as Node).name === 'defineApp' && id.type === 'Identifier') {
-        return { name: id.name as string, index }
-      }
-    }
-  }
-  return undefined
-}
-
-/** The identifiers top-level `<app>.use(…)` statements mount after the app's declaration. */
-function topLevelMounts(program: Node, app: { name: string, index: number }): Set<string> {
-  const locals = new Set<string>()
-  for (const statement of (program.body as Node[]).slice(app.index + 1)) {
-    const mount = mountOf(statement)
-    if (mount?.app === app.name) locals.add(mount.local)
-  }
-  return locals
-}
-
-/** The source text of a node, from the code it was parsed from. */
-function textOf(code: string, node: Node): string {
-  return code.slice(node.start as number, node.end as number)
-}
-
-/** The scaffold's mounts, read from its `convex.config.ts` template. */
-function scaffoldMounts(magicast: Magicast): ExpectedMount[] {
-  const code = reference['convex.config.ts']
-  const program = magicast.parseModule(code).$ast as unknown as Node
-  const sources = importSources(program)
-  const mounts: ExpectedMount[] = []
-  for (const statement of program.body as Node[]) {
-    const mount = mountOf(statement)
-    const from = mount && sources.get(mount.local)
-    if (!mount || !from) continue
-    const argument = ((statement.expression as Node).arguments as Node[])[0]!
-    const start = statement.start as number
-    const range = { start: (argument.start as number) - start, end: (argument.end as number) - start }
-    mounts.push({ from, local: mount.local, statement: textOf(code, statement), argument: range, earlier: mounts.map(entry => entry.from) })
-  }
-  return mounts
-}
-
-/**
- * What the backend's own files use, read from their syntax: the imports
- * (`<source>:<name>`), the keys they hand `defineBackend`
- * (`defineBackend:<key>`), and the `components.<name>` they read, directly or
- * through a package helper ({@link HELPER_MOUNTS}).
- */
-interface BackendUsage {
-  imports: Set<string>
-  components: Set<string>
-}
-
-/** The `<source>:<name>` of every name a program imports. */
-function importedNames(program: Node): string[] {
-  return (program.body as Node[]).filter(statement => statement.type === 'ImportDeclaration').flatMap(statement =>
-    (statement.specifiers as Node[]).map((specifier) => {
-      const imported = specifier.imported as Node | undefined
-      const name = specifier.type === 'ImportSpecifier' ? (imported?.name ?? imported?.value) : 'default'
-      return `${(statement.source as Node).value as string}:${name as string}`
-    }))
-}
-
-/** The `<name>` of every `components.<name>` a program reads. */
-function componentReads(program: Node): string[] {
-  const names: string[] = []
-  walk(program, (node) => {
-    const object = node.object as Node | undefined
-    const property = node.property as Node | undefined
-    if (node.type === 'MemberExpression' && !node.computed && object?.type === 'Identifier' && object.name === 'components' && property?.type === 'Identifier') {
-      names.push(property.name as string)
-    }
-  })
-  return names
-}
-
-/** What the backend's files use (`convex.config.ts` aside). A file that does not parse uses nothing. */
-function backendUsage(magicast: Magicast, rootDir: string, functionsDir: string): BackendUsage {
-  const usage: BackendUsage = { imports: new Set(), components: new Set() }
-  const dir = join(rootDir, functionsDir)
-  for (const file of sourceFiles(dir).filter(path => path !== join(dir, 'convex.config.ts'))) {
-    const program = parse(magicast, readTextIfPresent(file) ?? '')
-    if (typeof program === 'string') continue
-    for (const name of importedNames(program)) usage.imports.add(name)
-    for (const key of definedOptions(program).options ?? []) usage.imports.add(`defineBackend:${key}`)
-    for (const name of componentReads(program)) usage.components.add(name)
-  }
-  const mounted = Object.entries(HELPER_MOUNTS).filter(([helper]) => usage.imports.has(helper)).flatMap(([, mounts]) => mounts)
-  for (const mount of mounted) usage.components.add(mount)
-  return usage
-}
-
-/** Whether `pkg` resolves from the app's root, as Convex's bundler would find it. */
-function installed(rootDir: string, pkg: string): boolean {
-  try {
-    createRequire(join(rootDir, 'package.json')).resolve(`${pkg}/package.json`)
-    return true
-  }
-  catch {
-    return false
-  }
-}
-
-/** The version of `pkg` that resolves from `from`, a file or a folder's `package.json`; `undefined` when none does. */
-function versionFrom(from: string, pkg: string): string | undefined {
-  try {
-    return (createRequire(from)(`${pkg}/package.json`) as { version?: string }).version
-  }
-  catch {
-    return undefined
-  }
-}
-
-/** The release line a caret range keeps to: `0.5` of 0.5.1, `2` of 2.3.0. */
-const lineOf = (version: string): string => /^0\.\d+|^\d+/.exec(version)?.[0] ?? version
-
-/**
- * The mounted components that resolve, from the app, to another release line
- * than the one this package calls. An install over an existing
- * `node_modules` can leave the older copy another dependency needs at the
- * top, where Convex's bundler looks.
- */
-function strayMounts(rootDir: string, mounts: ConvexConfigDrift['mounts']): Array<{ pkg: string, found: string, wanted: string }> {
-  return mounts.filter(mount => mount.mounted && mount.from.startsWith('@convex-dev/')).flatMap(({ from }) => {
-    const pkg = from.replace(/\/convex\.config(?:\.js)?$/, '')
-    const [found, wanted] = [versionFrom(join(rootDir, 'package.json'), pkg), versionFrom(import.meta.url, pkg)]
-    return found && wanted && lineOf(found) !== lineOf(wanted) ? [{ pkg, found, wanted }] : []
-  })
-}
-
-/** The mounts `convex.config.ts` should have: the scaffold's, then each optional one a backend file asks for. */
-function expectedMounts(magicast: Magicast, usage: BackendUsage): ExpectedMount[] {
-  const mounts = scaffoldMounts(magicast)
-  for (const optional of OPTIONAL_MOUNTS) {
-    if (!usage.imports.has(optional.neededBy)) continue
-    const statement = `app.use(${optional.local})`
-    const earlier = mounts.slice(0, mounts.findIndex(mount => mount.from === optional.after) + 1).map(mount => mount.from)
-    mounts.push({ from: optional.from, local: optional.local, statement, argument: { start: 8, end: 8 + optional.local.length }, earlier, neededBy: optional.neededBy, ...'requires' in optional ? { requires: optional.requires } : {} })
-  }
-  return mounts
-}
-
-/** The scaffold names an app marked as left out on purpose (`// nuxt-backend-unmounted: a, b`). */
-function unmountedOnPurpose(code: string): Set<string> {
-  const names = new Set<string>()
-  for (const line of code.split('\n')) {
-    const at = line.indexOf(UNMOUNTED_MARKER)
-    if (at < 0) continue
-    for (const name of line.slice(at + UNMOUNTED_MARKER.length).split(',')) {
-      if (name.trim()) names.add(name.trim())
-    }
-  }
-  return names
-}
-
-/** Why `--fix` cannot add `mount`, or `undefined` when it can. */
-function blockedReason(mount: ExpectedMount, context: { sources: Map<string, string>, mounted: Set<string>, app: unknown, rootDir: string }): string | undefined {
-  const { sources, mounted } = context
-  if (mount.requires && !installed(context.rootDir, mount.requires)) return `needs ${mount.requires}, which is not installed: install it (\`npm install ${mount.requires}\`), then run doctor --fix again`
-  if (!context.app) return 'has no top-level `const app = defineApp()` to mount on, so the mount is ambiguous: mount it by hand'
-  const imported = [...sources].find(([, from]) => from === mount.from)?.[0]
-  if (imported) return `imports it as ${imported} but no \`use(${imported})\` was found; mount it yourself, or remove the import`
-  const other = sources.get(mount.local)
-  if (other && mounted.has(mount.local)) return `mounts a ${mount.local} from ${other}; if that is the same component, mark it with \`// ${UNMOUNTED_MARKER} ${mount.local}\``
-  return undefined
+  /** Why the file could not be read: it is not there, or the parser's message. */
+  unreadable?: string
 }
 
 /** The package's own component, as `convex.config.ts` imports it. */
 const BACKEND_COMPONENT = 'nuxt-backend/convex.config'
 
-/**
- * The `env` object of the `<app>.use(<backend>, { env: { … } })` mount of
- * a program, and the app's name; `undefined` without one.
- */
-function backendForwards(program: Node): { env: Node, app: string } | undefined {
-  const local = [...importSources(program)].find(([, from]) => from === BACKEND_COMPONENT)?.[0]
-  if (!local) return undefined
-  let found: { env: Node, app: string } | undefined
-  walk(program, (node) => {
-    const call = useCall(node)
-    if (found || call?.local !== local) return
-    const options = (node.arguments as Node[])[1]
-    const env = options?.type === 'ObjectExpression' ? (options.properties as Node[]).find(property => keyOf(property) === 'env')?.value as Node | undefined : undefined
-    if (env?.type === 'ObjectExpression') found = { env, app: call.app }
-  })
-  return found
+/** The components the backend in `rootDir` needs mounted: the package's own, then one for each optional feature its files turn on. */
+async function neededMounts(rootDir: string): Promise<ConvexConfig['missing']> {
+  const { chat, knowledge } = aiFeatures(rootDir)
+  const presence = setsOption(await backendFileOf(rootDir), 'presence')
+  return [
+    { from: BACKEND_COMPONENT, name: 'backend' },
+    ...chat ? [{ from: '@convex-dev/agent/convex.config', name: 'agent', feature: 'ai.chat' }] : [],
+    ...knowledge ? [{ from: '@convex-dev/rag/convex.config', name: 'rag', feature: 'ai.knowledge' }] : [],
+    ...presence ? [{ from: '@convex-dev/presence/convex.config', name: 'presence', feature: 'the presence key' }] : [],
+  ]
 }
 
-/** The names the component declares that the app's mount does not forward; none when it forwards no `env` object. */
-function forwardDrift(program: Node | undefined): string[] {
-  const forwards = program ? backendForwards(program) : undefined
-  if (!forwards) return []
-  const present = new Set((forwards.env.properties as Node[]).map(keyOf))
+/** The program's import bindings: local name → source, a `.js` ending dropped. */
+function importSources(program: Node): Map<string, string> {
+  return new Map((program.body as Node[]).filter(statement => statement.type === 'ImportDeclaration').flatMap(statement =>
+    (statement.specifiers as Node[]).map(specifier => [(specifier.local as Node).name as string, ((statement.source as Node).value as string).replace(/\.js$/, '')] as const)))
+}
+
+/** Every `<app>.use(<identifier>, …)` call of the program, wherever it is: the source the identifier is imported from, its name, and the call's options. */
+function mountCalls(program: Node): Array<{ from: string, name: string, options?: Node }> {
+  const sources = importSources(program)
+  const calls: Array<{ from: string, name: string, options?: Node }> = []
+  walk(program, (node) => {
+    const callee = node.callee as Node | undefined
+    if (node.type !== 'CallExpression' || callee?.type !== 'MemberExpression' || (callee.property as Node).name !== 'use') return
+    const [component, options] = node.arguments as Node[]
+    const from = component?.type === 'Identifier' ? sources.get(component.name as string) : undefined
+    if (from) calls.push({ from, name: component!.name as string, options })
+  })
+  return calls
+}
+
+/** The names the component declares that its mount leaves out of an `env` object written by name; none for any other `env`. */
+function unforwarded(options: Node | undefined): string[] {
+  if (options?.type !== 'ObjectExpression') return []
+  const env = (options.properties as Node[]).find(property => keyOf(property) === 'env')?.value as Node | undefined
+  if (env?.type !== 'ObjectExpression') return []
+  const present = new Set((env.properties as Node[]).map(keyOf))
   return FORWARDED_ENV.filter(name => !present.has(name))
 }
 
-/** What `convex.config.ts` mounts against what it should, or why it could not be read. */
-type MountDrift
-  = | { unreadable: string }
-    | { unreadable?: undefined, missing: ExpectedMount[], used: ExpectedMount[], blocked: ConvexConfigDrift['blocked'], mounts: ConvexConfigDrift['mounts'] }
+/** What `unreadable` says of a file that is not there. */
+const ABSENT = 'there is no such file'
 
-/** What `convex.config.ts` mounts against what it should: see {@link ConvexConfigDrift}. */
-function mountDrift(magicast: Magicast, code: string | undefined, usage: BackendUsage, rootDir: string): MountDrift {
-  const expected = expectedMounts(magicast, usage)
-  const program = code === undefined ? undefined : parse(magicast, code)
-  if (typeof program === 'string') return { unreadable: program }
-  const sources = program ? importSources(program) : new Map<string, string>()
-  const mounted = program ? mountedLocals(program) : new Set<string>()
-  const optOut = unmountedOnPurpose(code ?? '')
-  const mountedFrom = new Map([...mounted].flatMap(local => sources.has(local) ? [[sources.get(local)!, local] as const] : []))
-  const absent = expected.filter(mount => !mountedFrom.has(mount.from) && !optOut.has(mount.local))
-  const context = { sources, mounted, app: program ? topLevelApp(program) : true, rootDir }
-  const blocked = absent.flatMap(mount => (reason => reason ? [{ name: mount.local, reason }] : [])(blockedReason(mount, context)))
-  const missing = absent.filter(mount => !blocked.some(entry => entry.name === mount.local))
-  const used = absent.filter(mount => mount.neededBy || usage.components.has(mount.local))
-  const expectedFrom = new Set(expected.map(mount => mount.from))
-  const mounts = [
-    ...expected.map(mount => ({ from: mount.from, name: mountedFrom.get(mount.from) ?? mount.local, mounted: mountedFrom.has(mount.from), scaffold: !mount.neededBy })),
-    ...[...mountedFrom].filter(([from]) => !expectedFrom.has(from)).map(([from, name]) => ({ from, name, mounted: true, scaffold: false })),
-  ]
-  return { missing, used, blocked, mounts }
-}
-
-/**
- * Compare the app's `convex.config.ts` with the managed one. A missing
- * file counts as missing every mount; `doctor --fix` restores it first.
- * Never throws on what the file holds: one that does not parse is listed
- * in `unreadable`.
- */
-export async function readConvexConfigDrift(rootDir: string): Promise<ConvexConfigDrift> {
-  const magicast = await import('magicast')
-  const functionsDir = resolveFunctionsDir(rootDir)
-  const configPath = join(rootDir, functionsDir, 'convex.config.ts')
-  const code = existsSync(configPath) ? readSource(configPath).code : undefined
-  const mounts = mountDrift(magicast, code, backendUsage(magicast, rootDir, functionsDir), rootDir)
-  if (mounts.unreadable !== undefined) return { functionsDir, ...mountFields(mounts), missingForwards: [], unreadable: [`${functionsDir}/convex.config.ts: ${mounts.unreadable}`] }
-  const parsed = code === undefined ? undefined : parse(magicast, code)
-  const program = typeof parsed === 'string' ? undefined : parsed
-  return { functionsDir, ...mountFields(mounts), missingForwards: forwardDrift(program), unreadable: [] }
-}
-
-/** The drift's mount fields: none for a `convex.config.ts` that does not parse. */
-function mountFields(mounts: ReturnType<typeof mountDrift>): Pick<ConvexConfigDrift, 'missingMounts' | 'usedButUnmounted' | 'blocked' | 'mounts'> {
-  if (mounts.unreadable !== undefined) return { missingMounts: [], usedButUnmounted: [], blocked: [], mounts: [] }
-  return { missingMounts: mounts.missing.map(mount => mount.from), usedButUnmounted: mounts.used.map(mount => mount.local), blocked: mounts.blocked, mounts: mounts.mounts }
-}
-
-/** The finding for a drift with nothing missing: each mounted component is of the release this package calls, or which is not. */
-function mountedFinding(rootDir: string, drift: ConvexConfigDrift): PreflightFinding {
-  const stray = strayMounts(rootDir, drift.mounts)
-  if (stray.length > 0) {
-    return finding(
-      'convex-config',
-      'warn',
-      `${drift.functionsDir}/convex.config.ts mounts ${stray.map(({ pkg, found, wanted }) => `${pkg} ${found}, where nuxt-backend calls ${wanted}`).join(', and ')}: a deployment that ran the newer one refuses the push, as its data no longer fits the schema.`,
-      `Add it to the app's own dependencies, so the install puts that version where Convex looks: \`npm install ${stray.map(({ pkg, wanted }) => `${pkg}@^${wanted}`).join(' ')}\`.`,
-    )
+/** Read the app's `convex.config.ts`. Never throws on what the file holds. */
+export async function readConvexConfig(rootDir: string): Promise<ConvexConfig> {
+  const dir = resolveFunctionsDir(rootDir)
+  const file = `${dir}/convex.config.ts`
+  const code = readTextIfPresent(join(rootDir, dir, 'convex.config.ts'))
+  const program = code === undefined ? ABSENT : parse(await import('magicast'), code)
+  if (typeof program === 'string') return { file, mounts: [], missing: [], missingForwards: [], unreadable: program }
+  const calls = mountCalls(program)
+  const needed = await neededMounts(rootDir)
+  const callOf = (from: string) => calls.find(call => call.from === from)
+  return {
+    file,
+    mounts: [
+      ...needed.map(({ from, name }) => ({ from, name: callOf(from)?.name ?? name, mounted: Boolean(callOf(from)) })),
+      ...calls.filter(call => !needed.some(({ from }) => from === call.from)).map(({ from, name }) => ({ from, name, mounted: true })),
+    ],
+    missing: needed.filter(({ from }) => !callOf(from)),
+    missingForwards: unforwarded(callOf(BACKEND_COMPONENT)?.options),
   }
-  return finding('convex-config', 'pass', `Every component the managed ${drift.functionsDir}/convex.config.ts mounts is mounted.`)
 }
 
 /** The `convex-config` finding for the app in `rootDir`. */
 export async function convexConfigFinding(rootDir: string): Promise<PreflightFinding> {
-  const drift = await readConvexConfigDrift(rootDir)
-  const { functionsDir } = drift
-  if (drift.unreadable.length > 0) {
-    return finding('convex-config', 'warn', `Could not check the mounts: ${drift.unreadable.join('; ')}.`, 'Fix the syntax error, then run doctor again; --fix leaves a file it cannot parse alone.')
+  const { file, missing, missingForwards, unreadable } = await readConvexConfig(rootDir)
+  if (unreadable !== undefined) {
+    return finding('convex-config', 'warn', `Could not check the mounts: ${file}: ${unreadable}.`, unreadable === ABSENT ? 'Run `npx nuxt-backend doctor --fix`, which writes it.' : 'Fix the syntax error, then run doctor again.')
   }
-  const missing = drift.mounts.filter(mount => drift.missingMounts.includes(mount.from)).map(mount => mount.name)
-  const gaps = [
-    ...missing.length ? [`${functionsDir}/convex.config.ts does not mount ${missing.join(', ')}`] : [],
-    ...drift.missingForwards.length ? [`${functionsDir}/convex.config.ts does not forward ${drift.missingForwards.join(', ')} to the backend component`] : [],
-    ...drift.blocked.map(entry => `${entry.name} is left alone: ${functionsDir}/convex.config.ts ${entry.reason}`),
-  ]
-  if (gaps.length === 0) return mountedFinding(rootDir, drift)
-  const fixHint = missing.length + drift.missingForwards.length > 0
-    ? `Run \`npx nuxt-backend doctor --fix\` to add them; mark a component you left out on purpose with \`// ${UNMOUNTED_MARKER} <name>\`.`
-    : 'Resolve it by hand: doctor --fix will not guess.'
-  if (drift.usedButUnmounted.length > 0) {
-    return finding('convex-config', 'fail', `${gaps.join('; ')} — and ${drift.usedButUnmounted.join(', ')} is needed by a backend file, so the push fails.`, fixHint)
+  if (missing.length > 0) {
+    return finding(
+      'convex-config',
+      'fail',
+      `${file} does not mount ${missing.map(({ name, feature }) => feature ? `${name}, which ${feature} runs on` : `${name}, the package's own component`).join('; ')}.`,
+      missing.map(({ from, name, feature }) => feature
+        ? `\`pnpm add ${from.replace('/convex.config', '')}\`, then \`import ${name} from '${from}'\` and \`app.use(${name})\` in ${file}`
+        : `\`import ${name} from '${from}'\` and \`app.use(${name}, { env: forwardEnv(app.env) })\` in ${file}, with \`env\` and \`forwardEnv\` from 'nuxt-backend/app'`).join('; '),
+    )
   }
-  return finding('convex-config', 'warn', `${gaps.join('; ')}: the features that need them stay off until they are added.`, fixHint)
-}
-
-/** A local name free in `bindings`: `name`, else `name` with a numeric suffix. */
-function freeName(name: string, bindings: Set<string>): string {
-  if (!bindings.has(name)) return name
-  let index = 2
-  while (bindings.has(`${name}${index}`)) index++
-  return `${name}${index}`
-}
-
-/** The index of the last element `matches` accepts, or -1. */
-function lastIndex<T>(items: T[], matches: (item: T) => boolean): number {
-  for (let index = items.length - 1; index >= 0; index--) {
-    if (matches(items[index]!)) return index
+  if (missingForwards.length > 0) {
+    return finding(
+      'convex-config',
+      'warn',
+      `${file} does not forward ${missingForwards.join(', ')} to the backend component: the features that read them stay off.`,
+      `Write \`app.use(backend, { env: forwardEnv(app.env) })\`, with \`forwardEnv\` from 'nuxt-backend/app': it forwards every name.`,
+    )
   }
-  return -1
-}
-
-/** Text to insert at an offset of the original code. */
-interface Insertion {
-  at: number
-  text: string
-}
-
-/**
- * Apply insertions to `code`. Offsets are the original code's; several at
- * one offset land in the order they were made.
- */
-function applyInsertions(source: SourceText, insertions: Insertion[]): string {
-  return applyEdits(source, insertions.map(({ at, text }) => ({ start: at, end: at, text })))
-}
-
-/** Where the line `offset` is on ends: before its line break, a CRLF's `\r` included. */
-function lineEndAt(code: string, offset: number): number {
-  const newline = code.indexOf('\n', offset)
-  if (newline < 0) return code.length
-  return code[newline - 1] === '\r' && newline - 1 >= offset ? newline - 1 : newline
-}
-
-/**
- * Where a line inserted after a node goes: past a comment that ends the
- * node's line, so the comment stays with the line it annotates.
- */
-function afterLine(code: string, offset: number): number {
-  const lineEnd = lineEndAt(code, offset)
-  return /^\s*(?:;\s*)?(?:\/\/.*|\/\*.*\*\/\s*)?$/.test(code.slice(offset, lineEnd)) ? lineEnd : offset
-}
-
-/**
- * A new line after the line `offset` is on (past a comment ending it):
- * inserted at the start of the next line, so the line break it ends with,
- * CRLF or LF, stays with that line. At the end of a file without a final
- * line break, it is added before the new line instead.
- */
-function lineAfter(code: string, offset: number, line: string): Insertion {
-  const end = afterLine(code, offset)
-  return code[end] === '\n' ? { at: end + 1, text: `${line}\n` } : { at: end, text: `\n${line}` }
-}
-
-/** How the file writes a statement's end: a semicolon when most of its lines end in one. */
-function statementEnd(magicast: Magicast, code: string): string {
-  return magicast.detectCodeFormat(code).useSemi ? ';' : ''
-}
-
-/** `import <specifier> from '<from>'`, in the file's quotes. */
-function importLine(magicast: Magicast, code: string, specifier: string, from: string): string {
-  const quote = magicast.detectCodeFormat(code).quote === 'double' ? '"' : '\''
-  return `import ${specifier} from ${quote}${from}${quote}${statementEnd(magicast, code)}`
-}
-
-/** Where a restored import goes: after the import of an `earlier` source, else after the last import, else first. */
-function importInsertion(code: string, body: Node[], earlier: Set<string>, line: string): Insertion {
-  const after = lastIndex(body, node => node.type === 'ImportDeclaration' && earlier.has((node.source as Node).value as string))
-  const anchor = after >= 0 ? after : lastIndex(body, node => node.type === 'ImportDeclaration')
-  return anchor < 0 ? { at: 0, text: `${line}\n` } : lineAfter(code, body[anchor]!.end as number, line)
-}
-
-/**
- * Where a restored `app.use(…)` goes: after an `earlier` top-level mount
- * of the app, else after its last one, else right after the app's
- * declaration, so the app is always in scope.
- */
-function mountInsertion(code: string, body: Node[], sources: Map<string, string>, app: { name: string, index: number }, earlier: Set<string>, statement: string): Insertion {
-  const ofApp = (node: Node, index: number) => index > app.index && mountOf(node)?.app === app.name
-  let anchor = lastIndex(body.map((node, index) => ({ node, index })), ({ node, index }) => ofApp(node, index) && earlier.has(sources.get(mountOf(node)!.local) ?? ''))
-  if (anchor < 0) anchor = lastIndex(body.map((node, index) => ({ node, index })), ({ node, index }) => ofApp(node, index))
-  if (anchor < 0) anchor = app.index
-  return lineAfter(code, body[anchor]!.end as number, statement)
-}
-
-/**
- * Add the missing mounts to `convex.config.ts`: each import after the
- * import of the mount the scaffold lists before it, and each `app.use(…)`
- * after that mount's, so an untouched file comes out as the scaffold writes
- * it. The rest of the file is kept byte for byte. Returns the new code and
- * the components added.
- */
-function addMounts(magicast: Magicast, source: SourceText, missing: ExpectedMount[]): { code: string, added: string[] } {
-  const { code } = source
-  // It parses: its drift was read from it.
-  const program = parse(magicast, code) as Node
-  const body = program.body as Node[]
-  const sources = importSources(program)
-  const bindings = topLevelNames(program)
-  const app = topLevelApp(program)
-  if (!app) return { code: source.raw, added: [] }
-  const insertions: Insertion[] = []
-  const added: string[] = []
-  for (const mount of missing) {
-    const earlier = new Set(mount.earlier)
-    const local = freeName(mount.local, bindings)
-    bindings.add(local)
-    insertions.push(importInsertion(code, body, earlier, importLine(magicast, code, local, mount.from)))
-    const { start, end } = mount.argument
-    const statement = `${mount.statement.slice(0, start)}${local}${mount.statement.slice(end)}`.replace(/\bapp\./g, `${app.name}.`) + statementEnd(magicast, code)
-    insertions.push(mountInsertion(code, body, sources, app, earlier, statement))
-    added.push(local)
-  }
-  return { code: applyInsertions(source, insertions), added }
-}
-
-/** Fix `convex.config.ts` if it needs it; returns the change line, or why it was left alone. */
-function fixMounts(magicast: Magicast, path: string, label: string, usage: BackendUsage, rootDir: string): string[] {
-  const source = readSource(path)
-  const drift = mountDrift(magicast, source.code, usage, rootDir)
-  if (drift.unreadable !== undefined || drift.missing.length === 0) return []
-  const { code, added } = addMounts(magicast, source, drift.missing)
-  // Verify the edit: it parses, and each new mount is a top-level use of the
-  // app, after its declaration, of a binding imported from the right source.
-  const program = parse(magicast, code)
-  const app = typeof program === 'string' ? undefined : topLevelApp(program)
-  const sources = typeof program === 'string' ? new Map<string, string>() : importSources(program)
-  const mountedHere = typeof program === 'string' || !app ? new Set<string>() : topLevelMounts(program, app)
-  const missed = drift.missing.filter((mount, index) => !mountedHere.has(added[index] ?? '') || sources.get(added[index] ?? '') !== mount.from).map(mount => mount.local)
-  if (missed.length > 0) return [`${label}: left as it is — the edit did not come out mounting ${missed.join(', ')}; add them by hand`]
-  writeSource(path, source, code)
-  return [`${label}: mounted ${added.join(', ')}`]
-}
-
-/** `convex.config.ts` at `path`, parsed, with the `backend` mount's `env` object; `null` when it does not parse. */
-function readForwards(magicast: Magicast, path: string): { source: SourceText, program: Node, forwards: ReturnType<typeof backendForwards> } | null {
-  const source = readSource(path)
-  const program = parse(magicast, source.code)
-  return typeof program === 'string' ? null : { source, program, forwards: backendForwards(program) }
-}
-
-/**
- * Forward the env names the `backend` mount lacks, each after the name
- * the component declares before it, on the app's own name. Re-parses the
- * edit and leaves the file alone when it does not come out forwarding them.
- */
-function fixForwards(magicast: Magicast, path: string, label: string): string[] {
-  const read = readForwards(magicast, path)
-  if (!read?.forwards) return []
-  const { source, program, forwards } = read
-  const missing = forwardDrift(program)
-  if (missing.length === 0) return []
-  const insertions = FORWARDED_ENV.flatMap((name, position) => missing.includes(name)
-    ? propertyInsertions(source.code, forwards.env, new Set(FORWARDED_ENV.slice(0, position)), `${name}: ${forwards.app}.env.${name}`)
-    : [])
-  const code = applyInsertions(source, insertions)
-  const edited = parse(magicast, code.replace(/\r\n/g, '\n'))
-  const left = typeof edited === 'string' ? missing : forwardDrift(edited)
-  if (left.length > 0) return [`${label}: left as it is — the edit did not come out forwarding ${missing.join(', ')}; add them by hand`]
-  writeSource(path, source, code)
-  return [`${label}: forwarded ${missing.join(', ')}`]
-}
-
-/** The whitespace a line starts with, for the line `offset` is on. */
-function indentAt(code: string, offset: number): string {
-  const lineStart = code.lastIndexOf('\n', offset - 1) + 1
-  return /^[\t ]*/.exec(code.slice(lineStart))![0]
-}
-
-/**
- * Where a property goes in an object literal: on a line of its own after
- * an `earlier` key (past a comment ending that key's line), else first, at
- * their indent.
- */
-function propertyInsertions(code: string, object: Node, earlier: Set<string>, property: string): Insertion[] {
-  const properties = object.properties as Node[]
-  const anchor = lastIndex(properties, node => earlier.has(keyOf(node) ?? ''))
-  if (anchor >= 0) {
-    const node = properties[anchor]!
-    const indent = indentAt(code, node.start as number)
-    const lineEnd = lineEndAt(code, node.end as number)
-    if (!/^\s*(?:,\s*)?(?:\/\/.*|\/\*.*\*\/\s*)?$/.test(code.slice(node.end as number, lineEnd))) {
-      return [{ at: node.end as number, text: `,\n${indent}${property}` }]
-    }
-    const comma = /^\s*,/.test(code.slice(node.end as number, lineEnd))
-    return [...comma ? [] : [{ at: node.end as number, text: ',' }], lineAfter(code, lineEnd, `${indent}${property}${comma ? ',' : ''}`)]
-  }
-  const first = properties[0]
-  if (first) return [{ at: first.start as number, text: `${property},\n${indentAt(code, first.start as number)}` }]
-  const indent = indentAt(code, object.start as number)
-  return [{ at: (object.start as number) + 1, text: `\n${indent}  ${property},\n${indent}` }]
-}
-
-/**
- * `doctor --fix` for `convex-config`: add the missing mounts and forwarded
- * env names to `convex.config.ts`. Run it after the scaffold restored any
- * missing file, so every import it adds resolves.
- * A file that does not parse, or whose edit does not re-parse to what was
- * intended, is left as it is. Returns a line per change or refusal, for the
- * repair's progress output.
- */
-export async function fixConvexConfig(rootDir: string): Promise<string[]> {
-  const magicast = await import('magicast')
-  const drift = await readConvexConfigDrift(rootDir)
-  const { functionsDir } = drift
-  if (drift.unreadable.length > 0) return drift.unreadable.map(entry => `${entry.split(':')[0]}: left as it is — it does not parse`)
-  const configPath = join(rootDir, functionsDir, 'convex.config.ts')
-  const mounted = drift.missingMounts.length > 0 && existsSync(configPath)
-    ? fixMounts(magicast, configPath, `${functionsDir}/convex.config.ts`, backendUsage(magicast, rootDir, functionsDir), rootDir)
-    : []
-  return [
-    ...mounted,
-    // Read again: the mounts' edit, if any, is on disk now.
-    ...drift.missingForwards.length > 0 && existsSync(configPath) ? fixForwards(magicast, configPath, `${functionsDir}/convex.config.ts`) : [],
-  ]
+  return finding('convex-config', 'pass', `${file} mounts every component the backend needs.`)
 }

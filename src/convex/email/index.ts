@@ -29,7 +29,6 @@ import {
 } from './templates.js'
 import { backendEnvironment, isSandboxAddress, readEnv } from '../core/delivery.js'
 import { publishesDevInbox } from '../core/environment.js'
-import { forceColorScheme } from './scheme.js'
 import { backendError } from '../core/errors.js'
 import type { AppLabels } from '../labels/index.js'
 import { normalizeLocale } from '../core/locale.js'
@@ -133,11 +132,9 @@ export interface EmailComponents {
      * has it; without it, every email is written in the default locale.
      */
     adapter?: { findOne: unknown }
+    /** The workflow component's functions, which the email sequences run on. */
+    workflow?: { workflow: unknown }
   }
-  /** The rate limiter component, when the app mounts one: the contact form and inbound mail spend its limits. */
-  rateLimiter?: unknown
-  /** The workflow component, which the email sequences run on. */
-  workflow?: { workflow?: unknown }
 }
 
 /**
@@ -1127,7 +1124,7 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
     },
   })
 
-  const sequences = createSequences({ refs: { runs: components.workflow?.workflow, noteSequence: components.backend.email.noteSequence, sequences: components.backend.email.sequences } as SequenceRefs, fn, send })
+  const sequences = createSequences({ refs: { runs: components.backend.workflow?.workflow, noteSequence: components.backend.email.noteSequence, sequences: components.backend.email.sequences } as SequenceRefs, fn, send })
 
   return {
     api: {
@@ -1184,5 +1181,5 @@ function readProcessEnv(name: string): string | undefined {
   return (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[name]
 }
 
-export { forceColorScheme, html, trustedHtml }
+export { html, trustedHtml }
 export { describeOrigin, formatPrice, linkBlocks } from './helpers.js'

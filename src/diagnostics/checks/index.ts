@@ -1,4 +1,4 @@
-import { aiSpendLimitFinding, aiGatewayBudgetFinding, aiComponentsFinding, usesConvexGateway } from './ai'
+import { aiSpendLimitFinding, aiGatewayBudgetFinding, usesConvexGateway } from './ai'
 import { billingDeploymentFindings } from '../../api-doctor'
 import type { CapabilityName } from '../../convex/core/capabilities'
 import { adminBootstrapFindings, deploymentHasAdmin } from '../../cli/admin'
@@ -106,7 +106,6 @@ export const CHECKS: Readonly<Record<CapabilityName, readonly DoctorCheck[]>> = 
   ],
   ai: [
     deploymentEnvCheck('ai', PUSH_DEPLOYMENT_ENV),
-    { id: 'ai.components', capability: 'ai', run: context => [aiComponentsFinding(context.rootDir)] },
     webhookRouteCheck('ai'),
     // Under --prod, what caps what model calls cost there.
     { id: 'ai.production', capability: 'ai', run: async (context) => {

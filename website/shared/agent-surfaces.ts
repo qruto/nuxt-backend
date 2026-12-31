@@ -2,7 +2,6 @@ import { CORE_SKILL, TASK_SKILLS } from '../../src/guidance/skills'
 import { DOCS_MCP_URL } from './docs-mcp'
 import { BUILD_GROUPS, DOCS_TABS, REFERENCE_ROUTE } from './docs-routes'
 import { DOCS_VERSION } from './docs-version'
-import { markedDescription, PLANNED_RELEASE } from './planned'
 import { PM_NOTE } from './pm'
 
 // THE SITE AS AN AGENT FINDS IT. nuxt-agent-discovery (which Docus
@@ -33,8 +32,6 @@ export interface AgentPage {
   description?: string
   kind?: string
   status?: string
-  /** The unit that brings the code to a changing page's API (shared/planned.ts). */
-  changedBy?: string
 }
 
 /** One llms.txt section, as nuxt-llms takes it. */
@@ -146,20 +143,16 @@ export const LLMS_DETAILS: string[] = [
   + 'for the fix of any finding it reports.',
   'Every page below is Markdown: the links point at each page\'s twin, and any page URL answers Markdown with `.md` '
   + 'appended or `Accept: text/markdown`. Each twin opens with the release line, the page\'s tab, kind (landing, '
-  + `tutorial, how-to, concept, recipe or reference) and status. ${PM_NOTE} A page whose status is \`planned\` describes what `
-  + `arrives in ${PLANNED_RELEASE} and is not built yet: its link below says so, and nothing it names exists before then. `
-  + `A page whose status is \`changing\` shows a built feature's API as ${PLANNED_RELEASE} reshapes it: its link says which `
-  + 'unit brings the code there, and until then the code has the previous names. '
+  + `tutorial, how-to, concept, recipe or reference) and status. ${PM_NOTE} `
   + 'The generated API reference is left out of the links: '
   + 'the Reference section points at its index, and `/sitemap.md` lists every page by tab, the API pages included.',
 ]
 
 /**
  * The llms.txt sections (LLMS_SECTIONS): one per tab, titled as the tab is,
- * Build split by group, each section's landing first and the rest in journey order. A planned or changing page's
- * description opens with its marker (shared/planned.ts), so an agent never
- * builds on what the code does not have yet. The generated API reference is left
- * out of the links and so out of llms-full.txt, which follows them; the
+ * Build split by group, each section's landing first and the rest in journey
+ * order. The generated API reference is left out of the links and so out of
+ * llms-full.txt, which follows them; the
  * tab that holds it names its index in prose, which nothing follows, and
  * /sitemap.md lists every page of it.
  */
@@ -168,11 +161,11 @@ export function llmsSections(pages: readonly AgentPage[], siteUrl: string): Llms
   return LLMS_SECTIONS.map(tab => ({
     title: tab.title,
     ...(llmsSectionOf(REFERENCE_ROUTE) === tab
-      ? { description: `The generated API reference, a page per import path with the small ones together and one for the composables, is a lookup rather than a page to read through: start at its [index](${siteUrl}/raw${REFERENCE_ROUTE}.md), or follow a page's API link.` }
+      ? { description: `The generated API reference, a page per import path with the small ones together, is a lookup rather than a page to read through: start at its [index](${siteUrl}/raw${REFERENCE_ROUTE}.md), or follow a page's API link.` }
       : {}),
     links: readable.filter(page => llmsSectionOf(page.route) === tab).map(page => ({
       title: page.title,
-      ...(page.description ? { description: markedDescription(page, page.description) } : {}),
+      ...(page.description ? { description: page.description } : {}),
       href: `${siteUrl}${page.route}`,
     })),
   }))

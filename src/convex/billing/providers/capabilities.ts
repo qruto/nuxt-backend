@@ -25,8 +25,6 @@ import type { BillingProviderName } from './types.js'
  * - Creem: docs.creem.io/api-reference. Its API refunds a transaction in
  *   full (`POST /v1/refunds`, checked 2026-12-08; part of one is refunded in
  *   the dashboard) and has no invoice endpoint: Creem emails every receipt.
- *
- * @experimental
  */
 export const BILLING_CAPABILITIES: Readonly<Record<BillingProviderName, BillingCapabilities>> = {
   polar: { pause: 'until-date', refunds: 'partial', invoices: 'link', redirect: 'plain', scheduledChanges: true, trialChanges: true, trials: true, discounts: 'catalog', meters: true, features: true, catalog: true, currencies: true, gifts: true, prefillName: true, erasure: true, replay: true, checkedAt: '2026-12-15' },

@@ -13,7 +13,7 @@ import { text } from 'node:stream/consumers'
 const LEAVING = 'delivered+leaving@resend.dev'
 const MEMBER = 'delivered+member@resend.dev'
 /** The queue every app has: the rate limiter's. */
-const QUEUE = 'rateLimiter/batchWorker'
+const QUEUE = 'backend/rateLimiter/batchWorker'
 const HOUR = 3_600_000
 
 /**

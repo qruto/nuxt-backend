@@ -33,7 +33,7 @@ type Runs = FunctionReference<'query', 'internal', { name: string, order: 'asc' 
 
 /** The component functions the sequences run on. */
 export interface SequenceRefs {
-  /** The workflow component (`components.workflow.workflow`). */
+  /** The workflow component (`components.backend.workflow.workflow`). */
   runs: {
     getStatus: FunctionReference<'query', 'internal', { workflowId: string }, { workflow: { name?: string } }>
     listByName: Runs

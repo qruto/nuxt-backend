@@ -1,4 +1,3 @@
-import { RateLimiter } from '@convex-dev/rate-limiter'
 import { type Auth, type FunctionReference, type GenericActionCtx, type GenericDataModel, makeFunctionReference, type MutationMeta, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import {
@@ -40,7 +39,6 @@ import type { EmailPreferences } from '../email/preferences/index.js'
 import { type AdapterFindOne, type Administrators, createAccessReads } from '../core/policy.js'
 import { callerId, type PackagedBuilders, packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
 import { vAccessConsole, vAccessPhase, vAccessPhaseState, vAdmitResult, vInviteStatus, vMemberTicket } from './validators.js'
-import { DEFAULT_LIMITS } from '../core/rate-limit.js'
 import { clientAddressKey } from '../core/tokens.js'
 
 // Launch phases, invite codes, access links and invitations by address:
@@ -376,10 +374,9 @@ export interface AccessEmail {
   preferences: Pick<EmailPreferences, 'prepare'>
 }
 
-/** The `backend` component (and the rate limiter) as access reads them. */
+/** The `backend` component as access reads it. */
 export interface AccessComponents {
   backend: unknown
-  rateLimiter?: unknown
 }
 
 interface AccessRefs {
@@ -537,9 +534,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
   const audit = options.audit
   const reads = createAccessReads(refs.adapter.findOne)
   const administrators: Administrators = { roles: options.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: options.adminUserIds ?? [] }
-  const limiter = options.rateLimiter ?? (components.rateLimiter
-    ? new RateLimiter(components.rateLimiter as never, { inviteCheck: DEFAULT_LIMITS.inviteCheck, inviteCheckGlobal: DEFAULT_LIMITS.inviteCheckGlobal })
-    : undefined)
+  const limiter = options.rateLimiter
 
   const phase: Access['phase'] = async ctx => effectivePhase(await ctx.runQuery(refs.access.getPhase, {}), phases)
   const fn = packagedBuilders({ components: components as never, administrators, rateLimiter: options.rateLimiter as PackagedRateLimiter | undefined })
@@ -931,5 +926,4 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
 export { setupWaitlist } from './waitlist/index.js'
 export type { WaitlistCaps, AdminWaitlist, WaitlistEntry, WaitlistPlace } from './waitlist/index.js'
 export type { WaitlistOptions, WaitlistRule, WaitlistStatus } from './waitlist/rules.js'
-export { ACCESS_PHASES } from './tickets.js'
 export type { AccessPhase, AccessTicket, InviteKind, InviteStatus } from './tickets.js'

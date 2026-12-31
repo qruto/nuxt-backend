@@ -35,7 +35,7 @@ It needs the [`ai` key](/docs/build/ai#turn-it-on) in `defineBackend`. Keep the 
 | `models` | [How many calls a minute](/docs/build/ai/jobs/operate#model-limits) each model takes. |
 | `stallAfter` | After how long without a sign of life a job counts as failed. 5 minutes if you leave it out. |
 | `guest` | Lets a visitor [try once](/docs/build/ai/jobs/priority#guests) before they sign up. |
-| `workflow` | The Workflow mount the jobs run on. `components.workflow` if you leave it out. |
+| `workflow` | A Workflow component of your own to run the jobs on. The package's if you leave it out. |
 
 ## Define a job
 
@@ -181,7 +181,7 @@ const job = useJob(() => strip.value?.jobId)
 </template>
 ```
 
-`strips.get` is a query of yours. [`useJob`](/docs/reference/api/composables#usejob) also gives you the `result`, and [what a job is waiting for](/docs/build/ai/jobs/priority#show-the-place-in-line).
+`strips.get` is a query of yours. [`useJob`](/docs/reference/nuxt/composables#usejob) also gives you the `result`, and [what a job is waiting for](/docs/build/ai/jobs/priority#show-the-place-in-line).
 
 Every member of the workspace can see its jobs. The person who started one, and the workspace's owners and admins, can cancel it.
 
@@ -229,7 +229,7 @@ export const backend = defineBackend({
 })
 ```
 
-`kind` is the job's file and name, so one hook serves them all. It runs as a mutation, once for each end. If it throws, only its own changes are undone.
+`kind` is the job's file and name, so one hook serves them all. It runs as a mutation, once for each end. If it throws, only its own changes are undone. To call another service, schedule an action from it. `vJobEnd` from `nuxt-backend/ai` is that action's `args`.
 
 An administrator can run a failed job again, and then you hear a second end. `retries` counts the runs, so keep the newest, as above. Credits are already taken care of. If the owner's account is erased, its jobs are deleted and the hook doesn't run.
 
@@ -239,7 +239,7 @@ From your own functions, `jobs.get(ctx, jobId)` reads a job and `jobs.cancel(ctx
 
 - A step runs as a Convex action, so Convex stops it after 30 minutes, or after 10 in a file with `"use node"`.
 - Image, video and voice models are alpha on Convex's gateway, so they may change (checked on 2026-12-31).
-- Jobs share Convex's workflow component with [email sequences](/docs/build/growth/engage/lifecycle-emails). To separate them, mount a second one and pass it as `workflow`.
+- Jobs share the package's workflow component with [email sequences](/docs/build/growth/engage/lifecycle-emails). To separate them, install and [mount](/docs/build/data/convex#add-a-component) `@convex-dev/workflow`, and pass `components.workflow` as `workflow`.
 
 ## Before you launch
 

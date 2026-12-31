@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BILLING_CAPABILITIES } from 'nuxt-backend/billing'
+import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import { setupBilling } from '#hub/billing'
 import type { SetupBillingConfig } from '../../src/convex/billing/types/setup'
 import type { Catalog } from '#hub/catalog'

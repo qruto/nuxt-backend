@@ -1,30 +1,17 @@
-import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { convexConfigFinding, fixConvexConfig, readConvexConfigDrift } from '../../src/convex-config'
+import { convexConfigFinding, readConvexConfig } from '../../src/convex-config'
 import { FORWARDED_ENV } from '../../src/convex/core/forwarded-env'
 import { readBackendHealth } from '../../src/devtools/health'
 import { MANAGED_FILE_TEMPLATES } from '../../src/templates'
 
-// The convex-config check and its fix, over an app's own files. What an
-// app should mount is read from the managed convex.config.ts. Most cases
-// are of an app's own `convex.config.ts`, the managed one without its
-// marker line: each starts from that text and takes something away,
-// including the shapes a real file takes: a BOM, CRLF line ends, comments,
-// branches, a syntax error.
+// The convex-config check, over an app's files: what the backend runs on, and
+// whether `convex.config.ts` mounts it, in the shapes a real file takes.
 
-const MANAGED_CONFIG = MANAGED_FILE_TEMPLATES['convex.config.ts']
-const MANAGED_HTTP = MANAGED_FILE_TEMPLATES['http.ts']
-const CONFIG = MANAGED_CONFIG.slice(MANAGED_CONFIG.indexOf('\n') + 1)
-const HTTP = MANAGED_HTTP
-/** An app's own file that forwards the component's env by name: every name the component declares. */
-const FORWARDING = CONFIG.replace('app.use(backend, { env: forwardEnv(app.env) })', `app.use(backend, {\n  env: {\n${FORWARDED_ENV.map(name => `    ${name}: app.env.${name},\n`).join('')}  },\n})`)
-
-/** The mounts the file lacks after a fix: none, once it restored them. */
-async function missingMountsAfterFix() {
-  return (await readConvexConfigDrift(root)).missingMounts
-}
+const MANAGED = MANAGED_FILE_TEMPLATES['convex.config.ts']
+const MOUNT = 'app.use(backend, { env: forwardEnv(app.env) })'
 
 let root: string
 
@@ -41,341 +28,94 @@ function write(file: string, contents: string) {
   writeFileSync(join(root, 'backend', file), contents)
 }
 
-function read(file: string) {
-  return readFileSync(join(root, 'backend', file), 'utf-8')
+/** The managed file with components of the app's own beside the package's. */
+function mounting(...components: string[]) {
+  const imports = components.map(name => `import ${name} from '@convex-dev/${name}/convex.config'\n`).join('')
+  return `${imports}${MANAGED.replace(MOUNT, [MOUNT, ...components.map(name => `app.use(${name})`)].join('\n'))}`
 }
 
-/** The template without one mount: its import line and its `app.use` line. */
-function withoutMount(code: string, name: string) {
-  return code.split('\n').filter(line => !line.startsWith(`import ${name} from`) && line !== `app.use(${name})`).join('\n')
-}
-
-/** Install a stand-in `@convex-dev/crons` in the app, as `npm install` would. */
-function installCrons() {
-  mkdirSync(join(root, 'node_modules/@convex-dev/crons'), { recursive: true })
-  writeFileSync(join(root, 'node_modules/@convex-dev/crons/package.json'), '{ "name": "@convex-dev/crons", "version": "0.2.3" }\n')
-}
-
-/** Put a stand-in component at the top of the app's `node_modules`, where Convex looks. */
-function hoist(name: string, version: string) {
-  mkdirSync(join(root, 'node_modules/@convex-dev', name), { recursive: true })
-  writeFileSync(join(root, 'node_modules/@convex-dev', name, 'package.json'), JSON.stringify({ name: `@convex-dev/${name}`, version }))
-}
-
-/** A backend file that schedules jobs at runtime, so the optional crons component is needed. */
-const DIGEST = 'import { Crons } from \'@convex-dev/crons\'\nimport { components } from \'./_generated/api\'\nexport const schedules = new Crons(components.crons)\n'
-
-describe('convex-config and the managed files', () => {
-  it('passes for the managed files as they are', async () => {
-    write('backend.ts', 'export * from \'nuxt-backend/api\'\n')
-    write('convex.config.ts', MANAGED_CONFIG)
-    write('http.ts', MANAGED_HTTP)
-    expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: [], unreadable: [] })
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
-    expect(await fixConvexConfig(root)).toEqual([])
-  })
-
-  it('measures an app\'s own convex.config.ts against the managed file, and mounts what it lacks', async () => {
-    write('convex.config.ts', withoutMount(MANAGED_CONFIG, 'workpool'))
-    write('http.ts', MANAGED_HTTP)
-    expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: ['@convex-dev/workpool/convex.config'] })
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'warn', message: expect.stringContaining('does not mount workpool') })
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted workpool'])
-    expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: [] })
-  })
-})
-
-describe('convex-config and the versions that resolve', () => {
-  const own = (name: string) => (JSON.parse(readFileSync(join(import.meta.dirname, '../../node_modules/@convex-dev', name, 'package.json'), 'utf-8')) as { version: string }).version
-
-  beforeEach(() => {
-    write('convex.config.ts', MANAGED_CONFIG)
-  })
-
-  it('warns when the app mounts an older release of a component than the package calls', async () => {
-    hoist('workpool', '0.4.15')
-    hoist('rate-limiter', own('rate-limiter'))
-    expect(await convexConfigFinding(root)).toMatchObject({
-      status: 'warn',
-      message: expect.stringContaining(`mounts @convex-dev/workpool 0.4.15, where nuxt-backend calls ${own('workpool')}:`),
-      fixHint: expect.stringContaining(`npm install @convex-dev/workpool@^${own('workpool')}\``),
+describe('the package\'s own component', () => {
+  it('passes for the managed file', async () => {
+    write('convex.config.ts', MANAGED)
+    expect(await readConvexConfig(root)).toEqual({
+      file: 'backend/convex.config.ts',
+      mounts: [{ from: 'nuxt-backend/convex.config', name: 'backend', mounted: true }],
+      missing: [],
+      missingForwards: [],
     })
-  })
-
-  it('passes another patch of the same release', async () => {
-    hoist('workpool', `${own('workpool').split('.').slice(0, 2).join('.')}.99`)
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
-  })
-})
-
-describe('convex-config of an app\'s own', () => {
-  it('passes for the scaffold as it is', async () => {
-    write('convex.config.ts', CONFIG)
-    write('http.ts', HTTP)
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
-    expect(await fixConvexConfig(root)).toEqual([])
-  })
-
-  it('warns about a mount the scaffold has and the app lacks, and the fix restores the scaffold\'s file', async () => {
-    write('convex.config.ts', withoutMount(withoutMount(CONFIG, 'workpool'), 'workflow'))
-    write('http.ts', HTTP)
-    const reported = await convexConfigFinding(root)
-    expect(reported).toMatchObject({ status: 'warn', fixHint: expect.stringContaining('doctor --fix') })
-    expect(reported.message).toContain('does not mount workflow, workpool')
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted workflow, workpool'])
-    expect(await missingMountsAfterFix()).toEqual([])
-    // Written through a temporary file, which is gone.
-    expect(readdirSync(join(root, 'backend')).filter(file => file.endsWith('.tmp'))).toEqual([])
-  })
-
-  it('fails when a backend file already uses a component it does not mount', async () => {
-    write('convex.config.ts', withoutMount(CONFIG, 'rateLimiter'))
-    write('http.ts', HTTP)
-    write('counts.ts', 'import { components } from \'./_generated/api\'\nexport const counter = components.rateLimiter\n')
-    const reported = await convexConfigFinding(root)
-    expect(reported.status).toBe('fail')
-    expect(reported.message).toContain('rateLimiter is needed by a backend file')
-  })
-
-  it.each(['backend', 'rateLimiter'])('fails when a backend file calls defineBackend without the %s mount it reads', async (mount) => {
-    write('convex.config.ts', withoutMount(CONFIG, mount))
-    write('http.ts', HTTP)
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'warn' })
-    write('backend.ts', 'import { defineBackend } from \'nuxt-backend/server\'\nexport const backend = defineBackend({})\n')
-    const reported = await convexConfigFinding(root)
-    expect(reported.status).toBe('fail')
-    expect(reported.message).toContain(`${mount} is needed by a backend file`)
-    expect(await fixConvexConfig(root)).toEqual([`backend/convex.config.ts: mounted ${mount}`])
-    expect(await missingMountsAfterFix()).toEqual([])
-  })
-
-  it('expects the optional crons component only once a backend file imports Crons from it', async () => {
-    installCrons()
-    write('convex.config.ts', CONFIG)
-    write('http.ts', HTTP)
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
-    write('digest.ts', DIGEST)
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'fail', message: expect.stringContaining('does not mount crons') })
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted crons'])
-    const fixed = read('convex.config.ts')
-    expect(fixed).toContain('import workpool from \'@convex-dev/workpool/convex.config\'\nimport crons from \'@convex-dev/crons/convex.config\'\n')
-    expect(fixed).toContain('app.use(workpool)\napp.use(crons)\n')
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
   })
 
-  it('keeps a BOM and CRLF line ends', async () => {
-    write('convex.config.ts', `\uFEFF${withoutMount(CONFIG, 'workpool').replace(/\n/g, '\r\n')}`)
-    write('http.ts', HTTP)
-    await fixConvexConfig(root)
-    const fixed = read('convex.config.ts')
-    expect(fixed.startsWith('\uFEFF')).toBe(true)
-    expect(fixed.replace(/\r\n/g, '')).not.toContain('\n')
-    expect(await missingMountsAfterFix()).toEqual([])
+  it('fails when the file does not mount it, with the lines to add', async () => {
+    write('convex.config.ts', 'import { defineApp } from \'convex/server\'\nexport default defineApp()\n')
+    const found = await convexConfigFinding(root)
+    expect(found).toMatchObject({ status: 'fail', message: expect.stringContaining('does not mount backend') })
+    expect(found.fixHint).toContain('import backend from \'nuxt-backend/convex.config\'')
+    expect(found.fixHint).toContain(MOUNT)
   })
 
-  it('keeps a comment on the line it annotates', async () => {
-    write('convex.config.ts', withoutMount(CONFIG, 'workpool')
-      .replace('app.use(workflow)', 'app.use(workflow) // counts')
-      .replace('import workflow from \'@convex-dev/workflow/convex.config\'', 'import workflow from \'@convex-dev/workflow/convex.config\' // counts'))
-    write('http.ts', HTTP)
-    await fixConvexConfig(root)
-    const fixed = read('convex.config.ts')
-    expect(fixed).toContain('app.use(workflow) // counts\napp.use(workpool)\n')
-    expect(fixed).toContain('import workflow from \'@convex-dev/workflow/convex.config\' // counts\nimport workpool from \'@convex-dev/workpool/convex.config\'\n')
-  })
-
-  it('counts a mount inside a branch as mounted', async () => {
-    write('convex.config.ts', withoutMount(CONFIG, 'workpool')
-      .replace('app.use(rateLimiter)', 'app.use(rateLimiter)\nif (process.env.MIGRATE) {\n  app.use(workpool)\n}')
-      .replace('import rateLimiter', 'import workpool from \'@convex-dev/workpool/convex.config\'\nimport rateLimiter'))
-    write('http.ts', HTTP)
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
-    expect(await fixConvexConfig(root)).toEqual([])
-  })
-
-  it('leaves alone a component mounted under the scaffold\'s name from another file, and says why', async () => {
-    write('convex.config.ts', withoutMount(CONFIG, 'workpool')
-      .replace('import rateLimiter', 'import workpool from \'./workpool.config\'\nimport rateLimiter')
-      .replace('app.use(rateLimiter)', 'app.use(rateLimiter)\napp.use(workpool)'))
-    write('http.ts', HTTP)
-    const before = read('convex.config.ts')
-    const reported = await convexConfigFinding(root)
-    expect(reported.status).toBe('warn')
-    expect(reported.message).toContain('workpool is left alone')
-    expect(reported.message).toContain('./workpool.config')
-    expect(await fixConvexConfig(root)).toEqual([])
-    expect(read('convex.config.ts')).toBe(before)
-  })
-
-  it('leaves alone an import that is never mounted, and says why', async () => {
-    write('convex.config.ts', CONFIG.replace('app.use(workpool)\n', ''))
-    write('http.ts', HTTP)
-    expect((await convexConfigFinding(root)).message).toContain('imports it as workpool but no `use(workpool)` was found')
-    expect(await fixConvexConfig(root)).toEqual([])
-  })
-
-  it('takes a scaffold mount marked as left out on purpose as it is', async () => {
-    write('convex.config.ts', `${withoutMount(CONFIG, 'rateLimiter')}// nuxt-backend-unmounted: rateLimiter\n`)
-    write('http.ts', HTTP)
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
-    expect(await fixConvexConfig(root)).toEqual([])
-  })
-
-  it('mounts on the defineApp variable, in the file\'s quotes and semicolons', async () => {
+  it('knows it by its import, whatever the file calls it and wherever it mounts it', async () => {
     write('convex.config.ts', [
       'import { defineApp } from "convex/server";',
-      'import backend from "nuxt-backend/convex.config";',
-      '',
-      'const project = defineApp();',
-      'project.use(backend);',
-      '',
-      'export default project;',
-      '',
-    ].join('\n'))
-    write('http.ts', HTTP)
-    await fixConvexConfig(root)
-    const fixed = read('convex.config.ts')
-    expect(fixed).toContain('import rateLimiter from "@convex-dev/rate-limiter/convex.config";')
-    expect(fixed).toContain('project.use(workpool);\n\nexport default project;')
+      'import saas from "nuxt-backend/convex.config.js";',
+      'function build() {',
+      '  const root = defineApp();',
+      '  if (root) root.use(saas);',
+      '  return root;',
+      '}',
+      'export default build();',
+    ].join('\r\n'))
+    expect((await readConvexConfig(root)).mounts).toEqual([{ from: 'nuxt-backend/convex.config', name: 'saas', mounted: true }])
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
   })
 
-  it('picks another name when the scaffold\'s is taken', async () => {
-    write('convex.config.ts', `${withoutMount(CONFIG, 'workpool')}\nconst workpool = 1\n`)
-    write('http.ts', HTTP)
-    await fixConvexConfig(root)
-    expect(read('convex.config.ts')).toContain('import workpool2 from \'@convex-dev/workpool/convex.config\'')
-    expect(read('convex.config.ts')).toContain('app.use(workpool2)')
+  it('warns about a file that is not there, and one it cannot parse', async () => {
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'warn', fixHint: expect.stringContaining('doctor --fix') })
+    write('convex.config.ts', 'const app = defineApp({\n')
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'warn', message: expect.stringContaining('Could not check the mounts') })
   })
+})
 
-  it('reports a file that does not parse, never crashes, and never writes it', async () => {
-    const broken = `${withoutMount(CONFIG, 'workpool')}\nconst = ;\n`
-    write('convex.config.ts', broken)
-    write('http.ts', HTTP)
-    const reported = await convexConfigFinding(root)
-    expect(reported.status).toBe('warn')
-    expect(reported.message).toContain('Could not check the mounts: backend/convex.config.ts')
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: left as it is — it does not parse'])
-    expect(read('convex.config.ts')).toBe(broken)
-    await expect(readBackendHealth(root)).resolves.toMatchObject({ mounts: [] })
+describe('the env the component reads', () => {
+  const byName = (names: readonly string[]) => MANAGED.replace('forwardEnv(app.env)', `{ ${names.map(name => `${name}: app.env.${name}`).join(', ')} }`)
+
+  it('names what an env object written out by name leaves out', async () => {
+    write('convex.config.ts', byName(FORWARDED_ENV))
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
+    write('convex.config.ts', byName(FORWARDED_ENV.filter(name => name !== 'MONITORING_DSN')))
+    const found = await convexConfigFinding(root)
+    expect(found).toMatchObject({ status: 'warn', message: expect.stringContaining('does not forward MONITORING_DSN') })
+    expect(found.fixHint).toContain('forwardEnv(app.env)')
   })
+})
 
-  it('names a name the component declares that an env object written out by name lacks, and doctor --fix forwards it in its place', async () => {
-    const without = FORWARDING.replace('    MONITORING_DSN: app.env.MONITORING_DSN,\n', '')
-    write('convex.config.ts', without)
-    write('http.ts', HTTP)
-    expect(await readConvexConfigDrift(root)).toMatchObject({ missingForwards: ['MONITORING_DSN'] })
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'warn', message: expect.stringContaining('does not forward MONITORING_DSN to the backend component') })
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: forwarded MONITORING_DSN'])
-    expect(read('convex.config.ts')).toBe(FORWARDING)
+describe('the components optional features run on', () => {
+  const CHAT = 'import { backend } from \'./backend\'\nexport const { send } = backend.ai.chat({ name: \'Helper\' })\n'
+  const KNOWLEDGE = 'import { backend } from \'./backend\'\nexport const library = backend.ai.knowledge({ name: \'library\' })\n'
+  const PRESENCE = 'import { defineBackend } from \'nuxt-backend/server\'\nimport { config } from \'./config.generated\'\nexport * from \'nuxt-backend/api\'\nexport const backend = defineBackend({ ...config, presence: {} })\n'
+
+  it('asks for each one once a backend file turns its feature on', async () => {
+    write('convex.config.ts', MANAGED)
+    write('chat.ts', CHAT)
+    write('knowledge.ts', KNOWLEDGE)
+    write('backend.ts', PRESENCE)
+    expect((await readConvexConfig(root)).missing.map(mount => mount.name)).toEqual(['agent', 'rag', 'presence'])
+    const found = await convexConfigFinding(root)
+    expect(found).toMatchObject({ status: 'fail', message: expect.stringContaining('agent, which ai.chat runs on') })
+    expect(found.fixHint).toContain('pnpm add @convex-dev/rag')
+    expect(found.fixHint).toContain('app.use(presence)')
+
+    write('convex.config.ts', mounting('agent', 'rag', 'presence'))
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
   })
 
-  it('forwards several missing names on the app\'s own name, each after the one before it', async () => {
-    const config = FORWARDING.replace(/\bapp\b/g, 'project')
-    write('convex.config.ts', config.replace('    EMAIL_FROM: project.env.EMAIL_FROM,\n', '').replace('    BACKEND_ENVIRONMENT: project.env.BACKEND_ENVIRONMENT,\n', ''))
-    write('http.ts', HTTP)
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: forwarded BACKEND_ENVIRONMENT, EMAIL_FROM'])
-    expect(read('convex.config.ts')).toBe(config)
-  })
-
-  it('asks nothing of a mount that forwards through forwardEnv', async () => {
-    write('convex.config.ts', CONFIG)
-    write('http.ts', HTTP)
-    expect(await readConvexConfigDrift(root)).toMatchObject({ missingForwards: [] })
-  })
-
-  it('expects the presence component once defineBackend has the `presence` key, and mounts it', async () => {
-    mkdirSync(join(root, 'node_modules/@convex-dev/presence'), { recursive: true })
-    writeFileSync(join(root, 'node_modules/@convex-dev/presence/package.json'), '{ "name": "@convex-dev/presence", "version": "0.3.0" }\n')
-    write('convex.config.ts', CONFIG)
-    write('http.ts', HTTP)
-    write('backend.ts', 'import { defineBackend } from \'nuxt-backend/server\'\nexport const backend = defineBackend({})\n')
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
-    write('backend.ts', 'import { defineBackend } from \'nuxt-backend/server\'\nexport const backend = defineBackend({ presence: {} })\n')
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'fail', message: expect.stringContaining('does not mount presence') })
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted presence'])
-    expect(read('convex.config.ts')).toContain('app.use(presence)')
-  })
-
-  it('lists the app\'s own mounts beside the scaffold\'s', async () => {
-    write('convex.config.ts', CONFIG.replace('export default app', 'import presence from \'@convex-dev/presence/convex.config\'\napp.use(presence)\n\nexport default app'))
-    write('http.ts', HTTP)
-    const { mounts } = await readConvexConfigDrift(root)
-    expect(mounts.at(-1)).toEqual({ from: '@convex-dev/presence/convex.config', name: 'presence', mounted: true, scaffold: false })
-    expect(mounts.find(mount => mount.name === 'workpool')).toMatchObject({ mounted: true, scaffold: true })
-  })
-
-  it('reads Crons only from an import, in any file of the functions directory', async () => {
-    installCrons()
-    write('convex.config.ts', CONFIG)
-    write('http.ts', HTTP)
-    // A doc comment, a block comment and a string name it without importing it.
-    write('notes.ts', '/** Call new Crons(components.crons) to schedule. */\n/* Crons */\nexport const hint = \'Crons\'\n')
-    // A URL's // does not hide the code after it.
-    write('links.ts', 'export const docs = \'https://nuxt-backend.dev\'; export const n = 1\n')
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
-    mkdirSync(join(root, 'backend/jobs'))
-    write('jobs/digest.ts', DIGEST)
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'fail', message: expect.stringContaining('does not mount crons') })
-  })
-
-  it('leaves the crons mount out, and says to install it, while @convex-dev/crons is not installed', async () => {
-    write('convex.config.ts', CONFIG)
-    write('http.ts', HTTP)
-    write('digest.ts', DIGEST)
-    const reported = await convexConfigFinding(root)
-    expect(reported.status).toBe('fail')
-    expect(reported.message).toContain('needs @convex-dev/crons, which is not installed')
-    expect(await fixConvexConfig(root)).toEqual([])
-    expect(read('convex.config.ts')).toBe(CONFIG)
-  })
-
-  it('mounts only on a top-level defineApp variable, and leaves an app built in a function alone', async () => {
-    const iife = [
-      'import { defineApp } from \'convex/server\'',
-      'import backend from \'nuxt-backend/convex.config\'',
-      '',
-      'export default (() => {',
-      '  const app = defineApp()',
-      '  app.use(backend)',
-      '  return app',
-      '})()',
-      '',
-    ].join('\n')
-    write('convex.config.ts', iife)
-    write('http.ts', HTTP)
-    const reported = await convexConfigFinding(root)
-    expect(reported.status).toBe('warn')
-    expect(reported.message).toContain('ambiguous')
-    expect(await fixConvexConfig(root)).toEqual([])
-    expect(read('convex.config.ts')).toBe(iife)
-  })
-
-  it('keeps every line end of a file that mixes CRLF and LF', async () => {
-    const lines = withoutMount(CONFIG, 'workpool').split('\n')
-    const mixed = lines.map((line, index) => index % 3 === 0 ? `${line}\r` : line).join('\n')
-    write('convex.config.ts', mixed)
-    write('http.ts', HTTP)
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted workpool'])
-    const fixed = read('convex.config.ts')
-    // Removing the two added lines gives back the original, byte for byte.
-    const added = ['import workpool from \'@convex-dev/workpool/convex.config\'', 'app.use(workpool)']
-    expect(fixed.split('\n').filter(line => !added.includes(line.replace(/\r$/, ''))).join('\n')).toBe(mixed)
-  })
-
-  it('writes through a symlink to the real file, and keeps its mode', async () => {
-    mkdirSync(join(root, 'shared'))
-    writeFileSync(join(root, 'shared/convex.config.ts'), withoutMount(CONFIG, 'workpool'))
-    chmodSync(join(root, 'shared/convex.config.ts'), 0o640)
-    // What the file system kept of it: Windows keeps only the read-only bit.
-    const mode = statSync(join(root, 'shared/convex.config.ts')).mode & 0o777
-    symlinkSync(join(root, 'shared/convex.config.ts'), join(root, 'backend/convex.config.ts'))
-    write('http.ts', HTTP)
-    await fixConvexConfig(root)
-    expect(lstatSync(join(root, 'backend/convex.config.ts')).isSymbolicLink()).toBe(true)
-    expect(readFileSync(join(root, 'shared/convex.config.ts'), 'utf-8')).toContain('app.use(workpool)')
-    expect(statSync(join(root, 'shared/convex.config.ts')).mode & 0o777).toBe(mode)
-    expect(readdirSync(join(root, 'shared')).filter(file => file.endsWith('.tmp'))).toEqual([])
+  it('lists what the app mounts beside them, for the DevTools panel', async () => {
+    write('convex.config.ts', mounting('aggregate'))
+    write('chat.ts', CHAT)
+    expect((await readBackendHealth(root)).mounts).toEqual([
+      { from: 'nuxt-backend/convex.config', name: 'backend', mounted: true },
+      { from: '@convex-dev/agent/convex.config', name: 'agent', mounted: false },
+      { from: '@convex-dev/aggregate/convex.config', name: 'aggregate', mounted: true },
+    ])
   })
 })

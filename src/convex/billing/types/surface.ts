@@ -342,8 +342,8 @@ export interface BillingDomain {
   launch: BillingLaunch
   /**
    * Queue the catalog's free plan for one billing entity: the app's own
-   * plan, with nothing at the provider, started through the scaffold's workpool
-   * (else the scheduler) by `backend:startFreePlan`. Nothing happens for
+   * plan, with nothing at the provider, started through the backend
+   * component's queue by `backend:startFreePlan`. Nothing happens for
    * an entity that holds a plan already, or when the catalog has no free
    * plan. Every workspace (or user, with `billTo: 'user'`) the auth layer
    * makes is queued — through `backend.routes()` where the auth routes
@@ -357,7 +357,7 @@ export interface BillingDomain {
    *
    * @guarantee
    * - Runs: in the mutation or action that calls it; the start runs later, as an internal action
-   * - Delivery: through the scaffold's workpool, retried up to five attempts; without one, once through the scheduler (re-run the backfill for any it missed)
+   * - Delivery: through the backend component's queue, up to five attempts (re-run the backfill for any it missed)
    * - Order: after the entity exists; whether it holds a plan is read from the backend's own records when the start runs
    * - When it throws: only when the queue can't be written to; the caller's work is not undone by a failed start
    * - Idempotency: safe to repeat; an entity on a plan, free or paid, is left as it is

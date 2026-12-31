@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import packageJson from '../../package.json' with { type: 'json' }
-import { COMPOSABLES_REFERENCE, REFERENCE_ROUTE, REFERENCE_SECTIONS } from '../../website/shared/docs-routes'
+import { REFERENCE_ROUTE, REFERENCE_SECTIONS } from '../../website/shared/docs-routes'
 import { contentRoute, GENERATED_REFERENCE, read, walk, headingAnchor } from './helpers'
 
 // The generated API reference (scripts/typedoc-reference.mjs): a page per
-// import path and one for the composables, each short enough to read whole.
+// import path, each short enough to read whole.
 // The import paths with a few exports are sections of the first page.
 
 const pages = new Map(walk(GENERATED_REFERENCE, ['.md']).map(file => [contentRoute(file), read(file)]))
@@ -16,9 +16,9 @@ describe('the API reference', () => {
     .filter(path => !path.endsWith('.js') && !path.endsWith('.json') && !path.includes('_generated'))
     .map(path => path === '.' ? ['module', 'nuxt-backend'] : [path.slice(2).replace(/[/.]/g, '-'), `nuxt-backend/${path.slice(2)}`]))
 
-  it('has one page per import path, one for the composables and the one that holds the small ones', () => {
+  it('has one page per import path, and the one that holds the small ones', () => {
     const own = Object.keys(paths).filter(slug => !(slug in REFERENCE_SECTIONS))
-    expect([...pages.keys()].sort()).toEqual([REFERENCE_ROUTE, COMPOSABLES_REFERENCE, ...own.map(slug => `${REFERENCE_ROUTE}/${slug}`)].sort())
+    expect([...pages.keys()].sort()).toEqual([REFERENCE_ROUTE, ...own.map(slug => `${REFERENCE_ROUTE}/${slug}`)].sort())
   })
 
   it('has a section on the first page for every other import path, under the anchor its links use', () => {

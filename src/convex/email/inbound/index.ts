@@ -1,4 +1,3 @@
-import { RateLimiter } from '@convex-dev/rate-limiter'
 import type { FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
 import { v } from 'convex/values'
 import type { Resend } from 'resend'
@@ -34,7 +33,6 @@ import { type AdapterFindOne, refuseCaller } from '../../core/policy.js'
 import { callerId, type PackagedBuilders } from '../../core/packaged.js'
 import { vInboundSyncReport, vInboxConsole } from './validators.js'
 import { verifyHuman } from '../../core/functions.js'
-import { DEFAULT_LIMITS } from '../../core/rate-limit.js'
 import { emailProvider } from '../provider.js'
 import { findWebhook, webhookUrl } from '../sync.js'
 
@@ -274,7 +272,7 @@ export interface InboundRateLimiter {
 }
 
 export interface InboundDeps {
-  components: { backend: Record<string, unknown>, rateLimiter?: unknown }
+  components: { backend: Record<string, unknown> }
   inbound: InboundOptions | undefined
   contact: ContactOptions | undefined
   /** The package's function builders, over the email domain's administrators. */
@@ -333,10 +331,7 @@ export function createInbound(deps: InboundDeps) {
   const { inbound, contact } = deps
   const refs = deps.components.backend as unknown as InboundRefs
   const { fn } = deps
-  const own = deps.components.rateLimiter
-    ? new RateLimiter(deps.components.rateLimiter as never, { contact: DEFAULT_LIMITS.contact, contactGlobal: DEFAULT_LIMITS.contactGlobal, inboundMail: DEFAULT_LIMITS.inboundMail, inboundMailRecipient: DEFAULT_LIMITS.inboundMailRecipient, inboundMailGlobal: DEFAULT_LIMITS.inboundMailGlobal, admin: DEFAULT_LIMITS.admin })
-    : undefined
-  const limiter = (deps.rateLimiter ?? own) as InboundRateLimiter | undefined
+  const limiter = deps.rateLimiter
   const domain = inbound?.domain?.trim().toLowerCase()
   const support = inbound?.support?.trim().toLowerCase()
 

@@ -20,8 +20,8 @@
     "webhooks": 2
   },
   "findings": {
-    "all": 120,
-    "failProduction": 29
+    "all": 119,
+    "failProduction": 28
   },
   "taskSkills": 8,
   "files": {

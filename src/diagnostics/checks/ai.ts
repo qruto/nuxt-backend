@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { deploymentEnvId, finding, type FindingId, type PreflightFinding } from '../findings'
 import { GATEWAY_KEY_FIX, GATEWAY_ORDER_UNREAD, gatewayKeyIsTheFix } from '../../convex/core/capabilities/gateway-route'
 import { backendFileName } from '../../backend-file'
-import { aiFeatures, checksImages, chosenGateways, chosenRoutes, moderationProviders, mountsComponent, type NamedModerationProvider, namesModerationModel, type NamedGateway, namedModels, pinnedRegion } from '../../named-models'
+import { aiFeatures, checksImages, chosenGateways, chosenRoutes, moderationProviders, type NamedModerationProvider, namesModerationModel, type NamedGateway, namedModels, pinnedRegion } from '../../named-models'
 import { routeKeyFor } from '../../convex/ai/model-id'
 import type { ProductionPosture } from '../../cli/posture'
 
@@ -261,28 +261,6 @@ export function provenanceKeyFinding(name: 'PROVENANCE_PRIVATE_KEY' | 'PROVENANC
     'warn',
     `The backend turns provenance on, but ${name} is not set on the deployment: generated images are stored with the IPTC source type only, no signed C2PA manifest (ai.provenance_unsigned).`,
     `Run \`npx nuxt-backend env push${flag}\`: it generates a signing key and its certificate when .env.local has none, keeps them there and sets them on the deployment.`,
-  )
-}
-
-/**
- * `ai.chat` needs Convex's Agent component and `ai.knowledge` its RAG
- * component, each mounted by the app in `convex.config.ts`: without the
- * mount, every call is refused (`unavailable`).
- */
-export function aiComponentsFinding(rootDir: string): PreflightFinding {
-  const { chat, knowledge } = aiFeatures(rootDir)
-  const missing = [
-    ...chat && !mountsComponent(rootDir, '@convex-dev/agent') ? [{ call: 'ai.chat', pkg: '@convex-dev/agent', name: 'agent' }] : [],
-    ...knowledge && !mountsComponent(rootDir, '@convex-dev/rag') ? [{ call: 'ai.knowledge', pkg: '@convex-dev/rag', name: 'rag' }] : [],
-  ]
-  if (missing.length === 0) {
-    return finding('ai-components', 'pass', chat || knowledge ? 'The components the chats and knowledge stores run on are mounted.' : 'No backend file declares a chat or a knowledge store.')
-  }
-  return finding(
-    'ai-components',
-    'warn',
-    `The backend declares ${listed(missing.map(entry => entry.call))}, but convex.config.ts does not mount ${listed(missing.map(entry => entry.pkg))}: every call is refused.`,
-    missing.map(entry => `\`pnpm add ${entry.pkg}\`, then \`import ${entry.name} from '${entry.pkg}/convex.config'\` and \`app.use(${entry.name})\` in convex.config.ts`).join('; '),
   )
 }
 

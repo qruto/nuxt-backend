@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
-import { BILLING_CAPABILITIES, type Catalog, type Reservation } from 'nuxt-backend/billing'
+import type { Catalog, Reservation } from 'nuxt-backend/billing'
+import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import type { BillingEntityCtx } from '../../src/convex/billing/types/setup'
 import { setupBilling } from '#hub/billing'
 import { setupEmail } from '#hub/email'
 import { backendError, getBackendError } from '#hub/errors'
-import { RECENT_SIGN_IN_TTL } from 'nuxt-backend/auth'
+import { RECENT_SIGN_IN_TTL } from '#hub/functions'
 
 // `setupBilling` over a stand-in of the backend component and of Polar's
 // API: every component function is a named reference (`billing.debit`,

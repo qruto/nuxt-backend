@@ -7,7 +7,7 @@ import { BACKEND_ENV } from '../../src/convex/core/env-registry'
 import { finding, FINDING_GROUPS, FINDINGS, type FindingGroup, type FindingId, type PreflightFinding } from '../../src/diagnostics/findings'
 import type { FindingEntries } from '../../src/diagnostics/findings/types'
 import { detectCapabilities, capabilityHealth, capabilityOfEnv, capabilityOfGroup, CAPABILITY_NAMES, CAPABILITY_STATE_MEANING, CAPABILITY_STATES, CAPABILITIES, capabilityStatus, capabilitySummary, type CapabilityContext, type CapabilityName, type CapabilityStatus } from '../../src/convex/core/capabilities'
-import { aheadOfCode, contentFile, read } from '../docs/helpers'
+import { contentFile, read } from '../docs/helpers'
 import { panelsRoutes } from '../helpers/panels-routes'
 
 // The capability registry against everything a capability claims: each entry complete,
@@ -362,24 +362,16 @@ describe('capabilityHealth', () => {
 })
 
 describe('the capabilities in the docs', () => {
-  // A page ahead of the code (`status: planned` or `changing`,
-  // website/shared/planned.ts) describes the capabilities its unit brings, not
-  // the registry's of today: these pins skip it until the unit lands.
-  const pinned = (route: string) => !aheadOfCode(contentFile(route))
-
   it('names every capability on its page', () => {
-    if (!pinned('/docs/reference/capabilities')) return
     const page = read(contentFile('/docs/reference/capabilities'))
     for (const name of CAPABILITY_NAMES) expect(page, name).toContain(`\`${name}\``)
   })
 
   it('says what each state means, and its light, in the registry\'s words wherever the docs list them', () => {
     const rows = CAPABILITY_STATES.map(state => `| \`${state}\` | ${CAPABILITY_STATE_MEANING[state].light} | ${CAPABILITY_STATE_MEANING[state].means} |`)
-    if (pinned('/docs/reference/capabilities')) {
-      for (const row of rows) expect(read(contentFile('/docs/reference/capabilities'))).toContain(row)
-    }
+    for (const row of rows) expect(read(contentFile('/docs/reference/capabilities'))).toContain(row)
     const lights = CAPABILITY_STATES.map(state => CAPABILITY_STATE_MEANING[state].light)
-    if (pinned('/docs/reference/cli')) expect(read(contentFile('/docs/reference/cli'))).toContain(`in ${lights.slice(0, -1).join(', ')} and ${lights.at(-1)} on a terminal`)
-    if (pinned('/docs/start/dev-loop')) expect(read(contentFile('/docs/start/dev-loop'))).toContain(CAPABILITY_STATES.map(state => `${CAPABILITY_STATE_MEANING[state].light} ${state}`).join(', '))
+    expect(read(contentFile('/docs/reference/cli'))).toContain(`in ${lights.slice(0, -1).join(', ')} and ${lights.at(-1)} on a terminal`)
+    expect(read(contentFile('/docs/start/dev-loop'))).toContain(CAPABILITY_STATES.map(state => `${CAPABILITY_STATE_MEANING[state].light} ${state}`).join(', '))
   })
 })

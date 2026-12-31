@@ -135,7 +135,7 @@ Four things people expect at first, and what is true instead:
   The two halves of the package, and the path of a request between them.
   :::
 
-  :::card{icon="i-pixelarticons-map" title="Feature map" to="/docs/reference/feature-map"}
+  :::card{icon="i-pixelarticons-map" title="Capabilities" to="/docs/reference/capabilities"}
   Every feature, with its status and its page.
   :::
 

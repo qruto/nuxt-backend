@@ -103,11 +103,11 @@ These are tagged `@experimental` in the source and the API reference. At `1.0` e
 - `useWorkflowStatus` — follows the status of the workflow component before its 1.0.
 - `useAdminInbox` — the support inbox and its tab in the admin console, which follow the email provider's Inboxes, new in October 2026.
 - `useSandboxInbox` — the dev inbox, with its function and the `email inbox` command: how far back it reads, how many bodies it fetches and the code it extracts.
-- `EmailPreview`, `forceColorScheme` — the sample emails of the DevTools Email tab, in `nuxt-backend/email`.
+- `EmailPreview` — the sample emails of the DevTools Email tab, in `nuxt-backend/email`.
 - `useGiftForm`, `GiftForm` — the gift form: its fields, the address it reads the choice from, and what sending resolves with.
 - `CatalogPlan.gift`, `Plan.gift` — a plan sold as a gift: its lengths, its prices, and how its end reads beside a paid plan.
 - `CatalogQuota`, `Catalog.quotas`, `CatalogPlan.quotas`, `CatalogIds.quotas`, `billing.getQuota`, `billing.requireQuota`, `billing.releaseQuota`, `Quota`, `useFeatures().quotas`, `useFeatures().quota()`, `useFeatures().remaining()`, `Plan.quotas`, `Pricing.quotas`, `usePricing().quotas`, `<Gate quota>`, `quota_exceeded` — plan quotas: whether one counts claims or rows, and how a downgrade below what is held reads.
-- `BILLING_CAPABILITIES`, `BillingHttpError`, `BillingUnsupportedError` — selling through Stripe, Dodo or Creem (`BILLING_PROVIDER`), products written by `billing sync` included. They follow the three providers' APIs. A call a provider can't make is refused as `unavailable`, reason `provider_unsupported`.
+- `BillingCapabilities` — selling through Stripe, Dodo or Creem (`BILLING_PROVIDER`), products written by `billing sync` included. They follow the three providers' APIs. A call a provider can't make is refused as `unavailable`, reason `provider_unsupported`.
 - `DIGITAL_CONSENT`, `DIGITAL_CONTENT_CONSENT` and `PLAN_CONSENT`, with the `digitalConsent` option of a checkout — a buyer's consent to get credits, digital content or a plan at once. The texts, their versions and the record kept with the order may change.
 - `nuxt-backend/test-utils` — the backend mock and `renderEmail`, which answer the way the auth and billing flows answer today.
 - `backendTest`, `asUser`, `seedWorkspace` — the test app of `nuxt-backend/test`, with the rest of that path but its default export, the `backend` component's own `register`, `schema` and `modules`:

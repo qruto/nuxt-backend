@@ -82,12 +82,9 @@ Nitro auto-imports, in server code: `backendAuth`.
 
 | Export | What it is |
 |---|---|
-| `ACCOUNT_DATA_SOURCES` | The package's participants, by key, in the order an erasure runs them. |
-| `IMPERSONATION_TTL` | How long a session an administrator opens by impersonating an account lasts, in milliseconds: thirty minutes, the longest the package allows. |
-| `RECENT_SIGN_IN_TTL` | How recent a sign-in a sensitive action takes, in milliseconds: ten minutes. |
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInviteInput`, `WorkspaceOptions`, `WorkspacePerson`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
+Types: `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `BackendWorkspaces`, `InviteLink`, `InviteLinkOptions`, `InviteLinkPreview`, `Session`, `SignInAlert`, `WorkspaceCreateInput`, `WorkspaceInfo`, `WorkspaceInviteInput`, `WorkspaceOptions`, `WorkspacePerson`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
 
 ### `nuxt-backend/auth.config`
 
@@ -100,18 +97,12 @@ Types: `AuthConfigOptions`.
 
 ### `nuxt-backend/access`
 
-| Export | What it is |
-|---|---|
-| `ACCESS_PHASES` | Every launch phase, in order: an app lists the ones it goes through. |
-| `MAX_MAINTENANCE_MESSAGE` | The longest maintenance message, in characters. |
-
-Types: `AdminAccess`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `InviteStatus`, `MemberTicket`, `MemberTicketsOptions`, `WaitlistCaps`, `AdminWaitlist`, `WaitlistEntry`, `WaitlistOptions`, `WaitlistPlace`, `WaitlistStatus`, `PausableService`, `AccessOptions`.
+Types: `AdminAccess`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `InviteStatus`, `MemberTicket`, `MemberTicketsOptions`, `WaitlistCaps`, `AdminWaitlist`, `WaitlistEntry`, `WaitlistOptions`, `WaitlistPlace`, `WaitlistStatus`, `AdminFlag`, `BackendFlag`, `FlagDefinition`, `FlagOverride`, `FlagSubject`, `FlagValues`, `PausableService`, `AccessOptions`.
 
 ### `nuxt-backend/events`
 
 | Export | What it is |
 |---|---|
-| `BACKEND_EVENTS` | The package's event kinds, by type. |
 | `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
 | `vBackendEvent` | The event the `'event:recorded'` hook receives: the row as recorded, with its id and when it happened (epoch ms). |
 

@@ -2,7 +2,7 @@
 /**
  * Test helpers for an app's Convex functions — `nuxt-backend/test`:
  * {@link backendTest}, your app in `convex-test` with the
- * `backend` component and every component the scaffold mounts;
+ * `backend` component mounted;
  * {@link asUser}, a caller signed in as a real session leaves one; and the
  * helpers around them for uploads, billing state, scheduled work and storage
  * URLs; and {@link fixtures}, the inputs a test hands them. Add
@@ -14,10 +14,8 @@
 import { convexTest, type TestConvex } from 'convex-test'
 import { actionGeneric, componentsGeneric, type FunctionReference, type GenericSchema, mutationGeneric, queryGeneric, type SchemaDefinition } from 'convex/server'
 import { v } from 'convex/values'
-import actionCache from '@convex-dev/action-cache/test'
 import aggregate from '@convex-dev/aggregate/test'
 import batchWorker from '@convex-dev/batch-worker/test'
-import migrations from '@convex-dev/migrations/test'
 import rateLimiter from '@convex-dev/rate-limiter/test'
 import resend from '@convex-dev/resend/test'
 import workflow from '@convex-dev/workflow/test'
@@ -85,11 +83,10 @@ type AnySchema = SchemaDefinition<GenericSchema, boolean>
 /**
  * Register the nuxt-backend all-in-one `backend` component with a test Convex
  * instance, the way the app mounts it: under its name, with its real schema
- * (indexes and document validation included), and with its children
- * registered beneath it: the email provider at `<name>/resend`, the
- * waitlist's queue and mirror at `<name>/waitlistRank` and `<name>/waitlistMirror`, and the
- * growth funnel's counts at `<name>/funnelCounts` — convex-test
- * resolves a component's own child calls to those paths.
+ * (indexes and document validation included), and with the components
+ * nested in it (the email provider, the rate limiter, the workflows, the
+ * queues and the counts) registered beneath it, at the paths convex-test
+ * resolves a component's own child calls to.
  *
  * The component owns its auth schema locally (hybrid component pattern), so
  * there is no upstream `betterAuth` child to register.
@@ -115,24 +112,24 @@ function register<Schema extends AnySchema>(
   name: string = 'backend',
 ): void {
   t.registerComponent(name, schema, { ...modules, [TEST_KIT_MODULE]: () => Promise.resolve(testKitModule) })
-  // The provider's helper is not generic over the app schema (it never reads it).
-  resend.register(t as unknown as TestConvex<AnySchema>, `${name}/resend`)
-  // The waitlist's queue (an aggregate, with the batch worker its queued writes run on) and its mirror's workpool.
-  aggregate.register(t as unknown as TestConvex<AnySchema>, `${name}/waitlistRank`)
-  batchWorker.register(t as unknown as TestConvex<AnySchema>, `${name}/waitlistRank/batchWorker`)
-  workpool.register(t as unknown as TestConvex<AnySchema>, `${name}/waitlistMirror`)
-  // The growth funnel's counts (an aggregate, written in the transaction that records each event).
-  aggregate.register(t as unknown as TestConvex<AnySchema>, `${name}/funnelCounts`)
-  batchWorker.register(t as unknown as TestConvex<AnySchema>, `${name}/funnelCounts/batchWorker`)
+  // The helpers are not generic over the app schema (they never read it).
+  const any = t as unknown as TestConvex<AnySchema>
+  resend.register(any, `${name}/resend`)
+  rateLimiter.register(any, `${name}/rateLimiter`)
+  workflow.register(any, `${name}/workflow`)
+  workpool.register(any, `${name}/planStarts`)
+  workpool.register(any, `${name}/waitlistMirror`)
+  // An aggregate, with the batch worker its queued writes run on: the waitlist's order, and the growth funnel's counts.
+  for (const counts of ['waitlistRank', 'funnelCounts']) {
+    aggregate.register(any, `${name}/${counts}`)
+    batchWorker.register(any, `${name}/${counts}/batchWorker`)
+  }
 }
 
 /**
  * Your app under test: a fresh convex-test instance per call, with the
- * `backend` component and every component the scaffolded `convex.config.ts`
- * mounts (the action cache, aggregate, migrations, the billing provider,
- * the rate limiter, workflows and the workpool) registered under the names
- * it mounts them by, and the Agent and RAG components (`agent`, `rag`) when the app installs
- * them.
+ * `backend` component mounted, and the Agent and RAG components (`agent`,
+ * `rag`) when the app installs them.
  * Call it once per test, so no test sees another's rows.
  *
  * The environment a deployment holds is set once, when
@@ -145,18 +142,13 @@ function register<Schema extends AnySchema>(
  * `vi.stubEnv('SITE_URL', undefined)` unsets it for the instances made
  * after it, and `vi.unstubAllEnvs()` puts these values back.
  *
- * A component your app mounts a second time under a name of its own (a
- * `workflow` mounted as `generation`, say) goes in `mounts`, with its
- * test helper: `{ generation: workflow }`, `workflow` from
- * `@convex-dev/workflow/test`.
+ * Any other component your app mounts goes in `mounts`, by the name it is
+ * mounted under, with its test helper: `{ aggregate }`, `aggregate` from
+ * `@convex-dev/aggregate/test`.
  *
  * Each instance also has `fileExists` ({@link BackendTest}): whether a file
  * is still in the `backend` component's storage. {@link asUser} answers with
  * `upload`, which sends one there.
- *
- * The aggregate's own batch worker is left out, as `@convex-dev/aggregate/test`
- * leaves it out: a test of async aggregate writes registers it from
- * `@convex-dev/batch-worker/test` at `aggregate/batchWorker`.
  *
  * @experimental
  *
@@ -187,7 +179,7 @@ export function backendTest<Schema extends AnySchema>(
   setDeploymentEnv()
   const mounts = Object.entries(options.mounts ?? {})
   for (const [mount, kit] of mounts) {
-    if (typeof kit?.register !== 'function') throw new TypeError(`[nuxt-backend] backendTest: mounts.${mount} is a component's test helper, the default export of its \`/test\` entry (\`import workflow from '@convex-dev/workflow/test'\`).`)
+    if (typeof kit?.register !== 'function') throw new TypeError(`[nuxt-backend] backendTest: mounts.${mount} is a component's test helper, the default export of its \`/test\` entry (\`import aggregate from '@convex-dev/aggregate/test'\`).`)
   }
   return () => {
     // A fresh instance has stored nothing yet: what stubStorage serves starts empty.
@@ -197,12 +189,6 @@ export function backendTest<Schema extends AnySchema>(
     register(t)
     // Each helper's own generic bound differs; none of them reads the app schema.
     const any = t as unknown as TestConvex<AnySchema>
-    actionCache.register(any)
-    aggregate.register(any)
-    migrations.register(any)
-    rateLimiter.register(any)
-    workflow.register(any)
-    workpool.register(any)
     for (const kit of optionalKits) kit?.register(any)
     for (const [mount, kit] of mounts) kit.register(any, mount)
     return Object.assign(t, {
@@ -218,9 +204,9 @@ export function backendTest<Schema extends AnySchema>(
  */
 export interface BackendTestOptions {
   /**
-   * Components your app mounts under a name of its own, beside the ones the
-   * scaffold mounts: the mount name from `convex.config.ts`, and the
-   * component's test helper (the default export of its `/test` entry).
+   * The components your app mounts beside `backend`: the mount name from
+   * `convex.config.ts`, and the component's test helper (the default
+   * export of its `/test` entry).
    */
   mounts?: Record<string, ComponentTestKit>
 }

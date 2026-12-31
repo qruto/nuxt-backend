@@ -9,7 +9,7 @@ import { buildCommandAdvice, deployHost, vercelEnvNames, vercelListsDeployment, 
 import { packageManagerOf, type PackageManager } from '../../src/cli/deploy/package-manager'
 import { productionOrigin, runDeploy, type DeployDeps, type DeployReport } from '../../src/cli/deploy/run'
 import { ensureUsageWarnings, type UsageLimitsClient } from '../../src/cli/deploy/usage-warnings'
-import { EMAIL_EVENTS } from 'nuxt-backend/email'
+import { EMAIL_EVENTS } from '#hub/email'
 import type { Stage } from '../../src/convex/core/environment'
 import { finding } from '../../src/diagnostics/findings'
 import { type DeploymentUsageLimit, type UsageWarning, usageWarnings } from '../../src/monitoring'

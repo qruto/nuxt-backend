@@ -436,8 +436,7 @@ npm only lets you configure Trusted Publishing after a package exists, which it 
   nuxt-backend`, `npx nuxt-backend init`, then `CONVEX_AGENT_MODE=anonymous npm run dev` until Nuxt
   serves `/login` (the `dev` script `init` wrote sets up the deployment and provisions its env
   first; a bare `convex dev --once` fails its push on a new deployment), `npm run build`, `npx
-  nuxt-backend doctor` — under npm, and once more under strict pnpm with the `publicHoistPattern`
-  the installation docs give. Then the template path, the same way:
+  nuxt-backend doctor` — under npm, and once more under pnpm. Then the template path, the same way:
   `pnpm create nuxt@latest smoke-template -t gh:qruto/nuxt-backend/templates/starter` and
   `npm create nuxt@latest smoke-template-npm -- -t gh:qruto/nuxt-backend/templates/starter`, then
   `CONVEX_AGENT_MODE=anonymous pnpm dev` and `pnpm build` in the first,

@@ -50,7 +50,7 @@ import { type Email, type EmailComponents, type EmailEvent, setupEmail, type Set
 import { type Notifications, type NotificationsComponents, setupNotifications } from './email/notifications/index.js'
 import { type Audit, type AuditComponents, type BackendEvent, setupAudit, type SetupAuditOptions } from './events/index.js'
 import { type Flags, type FlagsComponents, setupFlags } from './flags/index.js'
-import { defineFlags, type FlagDefinitions } from './flags/rules.js'
+import { checkFlags, type FlagDefinitions } from './flags/rules.js'
 import { setupLimits } from './core/limits.js'
 import { type BackendRetention, createRetention } from './core/retention.js'
 import { registerBackendRoutes } from './core/routes.js'
@@ -422,20 +422,6 @@ function collectApis(into: Map<string, ForwardedFunction>, domains: Record<strin
 const OPTIONAL_DOMAINS = ['billing', 'ai', 'referrals', 'presence'] as const satisfies readonly OptionalDomain[]
 
 /**
- * The app's flags, checked when `backend.ts` is evaluated. `defineFlags`
- * names the flag; the message says where this app declared it.
- */
-function checkedFlags(flags: FlagDefinitions = {}): FlagDefinitions {
-  try {
-    return defineFlags(flags)
-  }
-  catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    throw new Error(message.replace('defineFlags: `', 'defineBackend: `flags.'), { cause: error })
-  }
-}
-
-/**
  * The app's limits, checked when `backend.ts` is evaluated. The names are
  * plain strings in the types (see {@link defineBackend}), so a definition
  * that cannot work is refused here, by name, and fails the push.
@@ -663,7 +649,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const admin = setupAdmin<RegisteredDataModel>(components, { ...options.admin, email, audit: events, paths, rateLimiter: limiter })
   const webhooks = setupWebhooks(components, { ...administrators, ...routePaths(options.routes), audit: events })
   const limitReads = setupLimits(components, { limiter: limits, names: limitNames, ...ownBilling })
-  const flags = setupFlags(components, { flags: checkedFlags(options.flags), audit: events, ...ownBilling, ...administrators })
+  const flags = setupFlags(components, { flags: checkFlags(options.flags ?? {}), audit: events, ...ownBilling, ...administrators })
   const storage = setupStorage<RegisteredDataModel>(components, { ...options.storage, ...ownBilling, rateLimiter: limiter })
   // What `backend.search` checks a signed-in caller with.
   const authorization = createAuthorization(components)
@@ -729,7 +715,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
 // What a function of the app's own reaches for beside the instance.
 export { BACKEND_ERRORS, backendError, getBackendError } from './core/errors.js'
 export { verifyHuman } from './core/functions.js'
-export { checkIn, isReportable, MONITORING_TAGS, reportError } from './core/monitoring/index.js'
+export { checkIn, reportError } from './core/monitoring/index.js'
 export { DEFAULT_LIMITS } from './core/rate-limit.js'
 export { DAY, HOUR, MINUTE, SECOND } from '@convex-dev/rate-limiter'
 

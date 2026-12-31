@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aheadOfCode, at, contentFile, interfaceKeys, read, walk } from '../helpers'
+import { at, contentFile, interfaceKeys, read, walk } from '../helpers'
 import { entries, prose } from './shared'
 
 // The docs contract (shared.ts says what it holds) for auth: the route
@@ -45,10 +45,6 @@ describe('route middleware', () => {
 })
 
 describe('page guard', () => {
-  // A page ahead of the code (`status: planned` or `changing`,
-  // website/shared/planned.ts) shows the rules as its unit leaves them, so it
-  // may write a rule the guard reads only once that unit lands, and Protect
-  // pages, when it is ahead, keeps a row for each rule and reason that stays.
   const source = at('src/runtime/auth/utils/access-rules.ts')
   const rules = interfaceKeys(source, 'PageAccessRules')
   const reasons = [...(read(source).match(/ACCESS_DENIED_REASONS\b[^=]*=\s*\[([^\]]*)\]/)?.[1] ?? '').matchAll(/'(\w+)'/g)].map(([, reason]) => reason!)
@@ -56,23 +52,22 @@ describe('page guard', () => {
   const page = read(file)
   /** The first cells of a page's table rows: `| \`role\` | … |` → `role`. */
   const rowKeys = [...page.matchAll(/^\| `([^`]+)` \|/gm)].map(([, key]) => key!)
-  const described = (names: string[]) => aheadOfCode(file) ? names.filter(name => rowKeys.includes(name)) : names
 
   it('reads the rules and the reasons', () => {
     expect(rules).toEqual(expect.arrayContaining(['role', 'workspace', 'feature', 'hidden']))
     expect(reasons).toEqual(expect.arrayContaining(['role', 'workspace', 'feature', 'banned']))
-    expect(described(rules)).toContain('role')
+    expect(rules).toContain('role')
   })
 
-  it.each(described(rules))('the rule `%s` has a row on Protect pages', (rule) => {
+  it.each(rules)('the rule `%s` has a row on Protect pages', (rule) => {
     expect(rowKeys).toContain(rule)
   })
 
-  it.each(described(reasons))('the 403\'s reason `%s` has a row on Protect pages', (reason) => {
+  it.each(reasons)('the 403\'s reason `%s` has a row on Protect pages', (reason) => {
     expect(rowKeys).toContain(reason)
   })
 
-  it.each([...prose, ...skillDocs].filter(file => !aheadOfCode(file)))('%s writes only rules the guard reads in `definePageMeta({ auth })`', (file) => {
+  it.each([...prose, ...skillDocs])('%s writes only rules the guard reads in `definePageMeta({ auth })`', (file) => {
     for (const key of pageRuleKeys(read(file))) {
       expect(rules, `${file} writes the page rule \`${key}\``).toContain(key)
     }

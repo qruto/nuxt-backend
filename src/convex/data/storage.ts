@@ -1,4 +1,3 @@
-import { RateLimiter } from '@convex-dev/rate-limiter'
 import {
   type Auth,
   type DocumentByName,
@@ -40,7 +39,6 @@ import type { BillingDomain } from '../billing/types/surface.js'
 import type { ModerationCtx, ModerationInput, ModerationSubject } from '../ai/moderation.js'
 import type { AdapterFindOne } from '../core/policy.js'
 import { callerId, packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
-import { DEFAULT_LIMITS } from '../core/rate-limit.js'
 import { randomToken, sha256Hex } from '../core/tokens.js'
 
 // Files for the app: checked uploads kept with their owner records in the
@@ -267,7 +265,7 @@ export interface SetupStorageOptions {
   /**
    * The app's rate limiter, whose `upload` limit bounds upload URLs and
    * whose `write` limit every signed-in write spends. Default: the
-   * package's own on `components.rateLimiter`, with `upload` alone.
+   * package's own, with `upload` alone.
    */
   rateLimiter?: { limit: (ctx: never, name: 'upload' | 'write', options: { key: string, throws?: boolean }) => Promise<{ ok: boolean, retryAfter?: number }> }
 }
@@ -373,10 +371,9 @@ export interface Storage<DM extends GenericDataModel = GenericDataModel> {
   fileRoute: PublicHttpAction
 }
 
-/** The `backend` component as storage reads it, and the rate limiter it limits upload URLs with. */
+/** The `backend` component as storage reads it. */
 export interface StorageComponents {
   backend: unknown
-  rateLimiter?: unknown
 }
 
 type Limits = { files?: number, bytes?: number }
@@ -513,7 +510,6 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
   const fn = packagedBuilders({ components: components as never, rateLimiter: options.rateLimiter as PackagedRateLimiter | undefined })
   const { maxSize, accept, strip, quota, catalogQuota } = checkedOptions(options)
   const limiter = options.rateLimiter
-    ?? (components.rateLimiter ? new RateLimiter(components.rateLimiter as ConstructorParameters<typeof RateLimiter>[0], { upload: DEFAULT_LIMITS.upload }) : null)
   const shareables = new Map<string, ShareableOptions<DM, TableNamesInDataModel<DM>>>()
 
   /** Whose quota a file counts against: the billing entity for a catalog quota, else the workspace, else the account. */
@@ -887,5 +883,3 @@ async function rowOf<DM extends GenericDataModel>(ctx: GenericQueryCtx<DM>, tabl
   const normalized = ctx.db.normalizeId(table as TableNamesInDataModel<DM>, id)
   return normalized ? await ctx.db.get(table as TableNamesInDataModel<DM>, normalized) as DocumentByName<DM, TableNamesInDataModel<DM>> | null : null
 }
-
-export { DEFAULT_ACCEPTED_TYPES, DEFAULT_MAX_FILE_SIZE, MAX_SIGNED_URL_TTL, SIGNED_URL_TTL, sniffContentType, stripImageMetadata } from './files.js'

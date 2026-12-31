@@ -3,7 +3,7 @@ title: Manage subscriptions
 description: "People see and change their plan on /settings: upgrade, switch to yearly, cancel, pause. Use the ready-made section, or build your own page with useBilling."
 kind: how-to
 capability: billing
-api: /docs/reference/api/composables#usebilling
+api: /docs/reference/nuxt/composables#usebilling
 source: src/runtime/billing/composables/use-billing.ts
 navigation:
   title: Manage
@@ -108,7 +108,7 @@ Only your catalog counts. Something you add in the provider's dashboard, such as
 | `canManage` | This person may change the plan |
 | `canPause` | The provider can pause |
 
-A visitor who isn't signed in has no plan: `plan` is `null`. `subscription` has the rest, and is `null` on the free plan ([`useBilling`](/docs/reference/api/composables#usebilling)).
+A visitor who isn't signed in has no plan: `plan` is `null`. `subscription` has the rest, and is `null` on the free plan ([`useBilling`](/docs/reference/nuxt/composables#usebilling)).
 
 ## Change the plan
 
@@ -261,4 +261,4 @@ In your provider's test mode, subscribe with the test card, then cancel, pause a
 - [Open checkout and the portal](/docs/build/billing/subscriptions/checkout): how a subscription starts.
 - [Handle cancellations and win people back](/docs/build/growth/engage/cancel-flow): ask why, and offer a pause or a cheaper plan.
 - [Follow subscription law](/docs/ship/compliance/subscriptions): reminders, consent and withdrawal.
-- [`useBilling`](/docs/reference/api/composables#usebilling): every field and option.
+- [`useBilling`](/docs/reference/nuxt/composables#usebilling): every field and option.
